@@ -95,3 +95,21 @@ def test_a_film_with_no_score_is_named_apart_and_the_map_is_asked_once(monkeypat
     assert s["aspect_map_whole"] == 0 and s["aspect_map_no_score"] == 1
     n = []; monkeypatch.setattr(ASP, "issues", lambda *a, **k: (n.append(1), ["planted problem"])[1])
     assert SW.aspect_of(core, "EPV59B") == (False, "the aspect map is broken: planted problem") and len(n) == 1
+
+
+def test_a_map_that_is_switched_off_is_not_counted_by_the_sweep():
+    """RUL-MU2fix 32 (CR-V5 4): with ASPECT_MAP_ON FALSE the sweep's words never start "the aspect map held", so the counter does not count it."""
+    from tools import sweep as SW
+    core.set_setting("ASPECT_MAP_ON", "FALSE")
+    ok, words = SW.aspect_of(core, "EPV59C")
+    assert ok and not words.startswith("the aspect map held") and "off" in words, words
+    assert SW.summary([{"id": "a", "outcome": "ok", "aspect": words}])["aspect_map_whole"] == 0
+
+def test_the_look_bar_is_asked_before_the_aspect_map_at_every_site():
+    """RUL-MU2fix 33 (CR-V5 3): at each of the three sites the look bar is asked first. Measured on the tree: the first site is not gated by an
+    outcome test (look at 483, aspect at 485, nothing between but the look's own late line); the two later sites are, and the gate follows the look."""
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "sweep.py"), encoding="utf-8").read()
+    parts = src.split('ok_a, res["aspect"]'); assert len(parts) == 4
+    for p in parts[:3]: assert 'ok_l, res["look"]' in p
+    assert p.count("\n") and parts[0][parts[0].rfind('ok_l, res["look"]'):].count("\n") == 2, "the first site: the look is the statement before the aspect"
+    for p in parts[1:3]: assert p.rfind('if res["outcome"] == "ok":') > p.rfind('ok_l, res["look"]')

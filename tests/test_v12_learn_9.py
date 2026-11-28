@@ -88,3 +88,16 @@ def test_a_zero_base_is_no_breakout():
     for k in range(5): _snap(f"e{k}", NOW - 10 * DAY + k * DAY, 60 + k, 0)
     _snap("now1", NOW - dt.timedelta(minutes=60), 60, 0)
     assert LRN.early(now=NOW) == 0 and _early_memos() == []
+
+
+def test_the_psyche_tag_is_a_family_of_the_library():
+    """RUL-MU2fix 24 (RUL-B8 3): the lead drive of V4b's psyche tags (Video_Features.drives) is a family of the brain's library, with a real level."""
+    import json
+    from whatifs import brain as BR
+    from whatifs.org import psyche as PSY
+    d = next(iter(PSY.DRIVES))
+    for k in range(4):
+        store().append("Video_Features", [{"video_key": f"vk{k}", "yt_id": f"y{k}", "format": "short", "drives": json.dumps({"lead": d})}])
+        store().append("Analytics", [{"episode_id": f"E{k}", "yt_id": f"y{k}", "views": 100, "engaged_views": 60, "avg_view_pct": 50}])
+    res = BR.update_library(now=NOW, fmt="short")
+    assert f"short:psyche:{d}" in res, res

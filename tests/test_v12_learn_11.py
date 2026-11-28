@@ -244,3 +244,10 @@ def test_a_clip_is_found_by_its_shot_not_its_unit():
     assert LRN.shown(d, shots, {0: "a.mp4"})["line_map"][1][3] == "living"
     d = {"line_map": LRN.line_map(units, shots)}
     assert LRN.shown(d, shots, {1: "x.mp4"})["line_map"][1][3] == "still"
+
+
+def test_a_map_that_cannot_be_corrected_is_left_out_of_the_stored_draw():
+    """RUL-MU2fix 22 (source pin; the behavioural cases of item 23 are NEEDS RULING): no map is better than a map of pictures nobody saw."""
+    from whatifs import episode as EPI22
+    src = inspect.getsource(EPI22._finish)
+    assert 'the map is left out", "WARN")' in src and 'dict(S_.get("d") or {}, line_map=[])' in src and 'line map not cleared' in src

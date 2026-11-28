@@ -499,7 +499,8 @@ def again(sid, now=None):
     from whatifs.org import repairs as RP
     now = now or now_utc(); ps = missing(sid); t0 = parse_iso((_short_row(sid) or {}).get("made"))
     if not RP.on() or not ps: return ""
-    if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): return f"kept, but nothing more is sent: {sid} is older than {S('LADDER_WINDOW_DAYS', int)} days."
+    if not t0: log(f"ladder: the made date of {sid} could not be read", "WARN"); return f"kept, but nothing more is sent: the made date of {sid} could not be read."      # RUL-MU2fix 27
+    if (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): return f"kept, but nothing more is sent: {sid} is older than {S('LADDER_WINDOW_DAYS', int)} days."
     for p in ps: _save(sid, p, now, state=RETRY, tries=max(0, S("RELEASE_TRIES_MAX", int) - 1), note="one more try: he kept it")
     for r in records(sid): _save(sid, r["platform"], now, checked="")
     return f"kept: {sid} is sent once more to {', '.join(NAMES[p] for p in ps)} at the next pass; you are told again if it still does not go up"

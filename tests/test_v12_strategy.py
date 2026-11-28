@@ -61,6 +61,13 @@ def test_the_pace_is_the_newest_readings_when_the_brief_leaves_before_the_days_r
     setting("STRATEGY_ON", "TRUE"); plant({"date": "2026-10-18", "subs": 12}, {"date": "2026-11-15", "subs": 40})
     assert "40 of 1,000 subscribers (about 960 days at this pace)" in SB.line(SB_NOW), SB.line(SB_NOW)
 
+def test_a_reading_of_an_earlier_day_is_said_to_be_one(setting):
+    """RUL-MU2fix 28: the line says whose day its numbers are when today's reading is missing; a reading of today says nothing more."""
+    setting("STRATEGY_ON", "TRUE"); plant({"date": "2026-11-15", "subs": 40})
+    assert SB.line(SB_NOW).endswith("(the numbers of 2026-11-15: today's could not be read)"), SB.line(SB_NOW)
+    plant({"date": "2026-11-16", "subs": 40})
+    assert not SB.line(SB_NOW).endswith("today's could not be read)"), SB.line(SB_NOW)
+
 def test_the_bars_are_data_and_the_rise_is_said_until_it_comes(setting):
     setting("STRATEGY_ON", "TRUE"); plant({"date": "2027-02-01", "subs": 40})
     after = SB.line(dt.datetime(2027, 2, 1, 4, 0, tzinfo=dt.timezone.utc))

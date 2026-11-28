@@ -47,6 +47,7 @@ def test_with_the_organisation_off_nothing_is_tried_and_no_memo_is_written(setti
         setting(k, "FALSE"); assert not RP.on() and RP.tries(FID) == 0
         n = len(MEM.rows()); out = [("M1", "repair_verified", "x")]
         assert RP.proofs(EP, "script", {FID: "PASS"}, out) is out and len(MEM.rows()) == n
+        assert RP.rewrite(EP, "2026-12-01T15:00:00Z", [(FID, "x")]) is False and len(MEM.rows()) == n      # RUL-MU2fix 29: a call that COULD write a memo
         setting(k, "TRUE")
     assert RP.on() and RP.tries(FID) == 1
 

@@ -100,4 +100,5 @@ def line(now=None):
         rise = dt.date.fromisoformat(str(bar["until"])) + dt.timedelta(days=1)
         R = f" The bars rise on {rise:%d %b %Y}: {int(later['hours']):,} hours or {int(later['shorts']):,} Shorts views."
     return (f"Scoreboard: {head} | Shorts views that count: {shorts:,} of {bar_s:,} in 90 days - {shorts / 90:,.0f} a day, the bar needs {bar_s / 90:,.0f}"
-            f" | long watch hours: {hours:.1f} of {bar_h:,} in 12 months - {hours / 365:.2f} a day, the bar needs {bar_h / 365:.1f}{E}.{R}")
+            f" | long watch hours: {hours:.1f} of {bar_h:,} in 12 months - {hours / 365:.2f} a day, the bar needs {bar_h / 365:.1f}{E}.{R}"
+            + (f" (the numbers of {r.get('date')}: today's could not be read)" if str(r.get("date") or "") != now.date().isoformat() else ""))      # RUL-MU2fix 28: he judges what he sees - yesterday's number is never shown as today's

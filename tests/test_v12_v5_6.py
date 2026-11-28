@@ -478,6 +478,7 @@ def test_two_watches_that_share_no_answered_question_do_not_agree():
     """RULINGS_U3v 1 (CODEREVIEW_V5_2 3 a): a question answered on one watch only is a disagreement; one neither watch answered counts for nothing."""
     qs = list(ASP.QUESTIONS); one = {q: None for q in qs}; two = dict(one); one[qs[0]] = "yes"; two[qs[1]] = "yes"
     assert OBS.agree(one, two) < OBS.AGREE_MIN and OBS.agree(one, dict(one)) == 1.0
+    assert OBS.agree({qs[0]: "yes", qs[1]: "no"}, {qs[0]: "yes"}) == 0.5      # RUL-MU2fix 31: "either" gives 0.5, the refused "both" gives 1.0
 
 
 def test_step_13_waits_on_v4c_and_goes_red_the_day_v4c_lands():

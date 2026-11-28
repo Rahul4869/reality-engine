@@ -754,7 +754,8 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
                                                                            "plan": plan, "total": vo.duration}, ep),
                      measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "script"), settle=WR.gate_settle(ep, "script"))
         if not g["ok"]:
-            if not fix and stage not in ("assets", "hold") and RP.rewrite(ep, slot_iso, g["failed"], _ep_cost(ep)):      # v12 B7 step 4: the viewer's seat held it - written once more, once a slot, before any card
+            from whatifs.org import salvo as SAL_                # RUL-MU2fix 21: a pair video keeps the salvo's own clock and counted tries
+            if not fix and stage not in ("assets", "hold") and not SAL_.hold_card(d) and RP.rewrite(ep, slot_iso, g["failed"], _ep_cost(ep)):      # v12 B7 step 4: the viewer's seat held it - written once more, once a slot, before any card
                 return {"ok": False, "skipped": "rewrite", "why": "the viewer's seat held the script: the slot is written once more", "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
             st.update("Episodes", "episode_id", ep, {"status": "HOLD_QC", "notes": CK.set_attempts("contract hold (script): " + ", ".join(f for f, _ in g["failed"]), 1), "updated": iso()})
             from whatifs.org import salvo as SAL_                # v12 V4b step 6a (0b), R23 (3)/R24: a pair video's card says its clock; every other card is the base's
@@ -967,7 +968,10 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     try:                                                                          # v12 B8 (RULINGS_U2m 2): the line map names what was SHOWN - a clip that gave up is a still
         from whatifs.org import learning as LRN11
         if (S_.get("d") or {}).get("line_map"): st.update("Episodes", "episode_id", ep, {"draw_json": LRN11.fit_line_map(LRN11.shown(S_["d"], S_.get("shots"), files.get("clips")))})
-    except Exception as x: log(f"line map not corrected for delivered clips: {str(x)[:160]}", "WARN")
+    except Exception as x:
+        log(f"line map not corrected for delivered clips: {str(x)[:160]} - the map is left out", "WARN")      # RUL-MU2fix 22: no map is better than a map of pictures nobody saw
+        try: st.update("Episodes", "episode_id", ep, {"draw_json": dict(S_.get("d") or {}, line_map=[])})
+        except Exception as y: log(f"line map not cleared: {str(y)[:160]}", "WARN")
     vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if _pair else slot_iso), privacy=("private" if _pair else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
     st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "slot_et": slot_iso, "status": "UPLOADED", "uploaded_at": iso(), "updated": iso()})   # recorded at once: no double upload | v12 B-OWNER (step 10b): uploaded_at's ONE writer, beside the id
     try: APP_.uploaded(ep, vid)                                  # v12 V4b step 6a: the plan row's yt_id, outside its JSON

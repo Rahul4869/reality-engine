@@ -100,7 +100,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
                 from whatifs.anim import style_words as _sw; sw_len = len(_sw()) + 2      # v10.2: room for the show's look words
             except Exception: sw_len = 0
             try: from whatifs.anim import NOBODY as _nb
-            except Exception: _nb = ""
+            except Exception as e: _nb = ""; log(f"image prompt: the no-face guard could not be loaded ({type(e).__name__})", "WARN")      # RUL-MU2fix 26
             prompt = with_directive(prompt, S("IMAGE_PROMPT_MAX_CHARS", int) - (len(lock_) + 2 if lock_ and not premium else 0) - sw_len, vertical=h > w, keep=_nb)
     if FAKE:
         cost("image_premium" if premium else "image", "fal", 1, 0.0, episode)      # v12 V2d: offline, what WOULD be paid is on record without a rupee - the estimate is checked against it (costguard.reconcile)

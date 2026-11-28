@@ -11,7 +11,7 @@ NEXT = "2099-12-03T15:00:00Z"
 PAST = "2020-01-06T15:00:00Z"
 T0 = "2026-11-20T12:00:00Z"      # CR-B7 15: the test's own stamps, never the machine's clock
 SEAT = [("viewer_promise", "the promise is not met in the first 30 seconds")]
-K4 = 'if not fix and stage not in ("assets", "hold") and RP.rewrite(ep, slot_iso, g["failed"], _ep_cost(ep)):'
+K4 = 'if not fix and stage not in ("assets", "hold") and not SAL_.hold_card(d) and RP.rewrite(ep, slot_iso, g["failed"], _ep_cost(ep)):'      # RUL-MU2fix 21: the pin moves with the line (a pair video keeps the salvo's clock)
 
 @pytest.fixture(autouse=True)
 def loop(setting):
@@ -91,15 +91,18 @@ def test_the_months_rewrites_are_capped(loop):
 # ------------------------------------------------------------------ 3. never after a picture was paid, never on his fix
 def test_a_fix_run_and_a_resume_with_paid_pictures_are_never_rewritten():
     src = inspect.getsource(EPI.produce); assert K4 in src
-    i = src.index(K4); assert src[src.rfind('if not g["ok"]:', 0, i):i].strip() == 'if not g["ok"]:'                   # the first line inside the gate's hold ...
+    i = src.index(K4); pre = [l.strip() for l in src[src.rfind('if not g["ok"]:', 0, i):i].strip().splitlines()]
+    assert pre[0] == 'if not g["ok"]:' and len(pre) == 2 and pre[1].startswith("from whatifs.org import salvo as SAL_")      # RUL-MU2fix 21: the one line before it is the salvo import                   # the first line inside the gate's hold ...
     assert i < src.index('CON.owner_card(ep, "script"') and i < src.index('"status": "HOLD_QC"')                         # ... before the hold and its card
     assert '"skipped": "rewrite"' in src[i:i + 400]
     cond = K4[len("if "):-1]; asked = []
     class R: rewrite = staticmethod(lambda *a: asked.append(a) or True)
     for fix, stage, want in ((True, None, 0), (True, "plan", 0), (False, "assets", 0), (False, "hold", 0), (False, None, 1), (False, "plan", 1)):
-        asked.clear(); v = eval(cond, {"fix": fix, "stage": stage, "RP": R, "ep": "E", "slot_iso": SLOT, "g": {"failed": SEAT}, "_ep_cost": lambda e: 7.0})
+        asked.clear(); v = eval(cond, {"fix": fix, "stage": stage, "RP": R, "SAL_": type("S", (), {"hold_card": staticmethod(lambda d: None)}), "d": {}, "ep": "E", "slot_iso": SLOT, "g": {"failed": SEAT}, "_ep_cost": lambda e: 7.0})
         assert len(asked) == want and bool(v) is bool(want), (fix, stage)
     assert asked == [("E", SLOT, SEAT, 7.0)]
+    pair = type("P", (), {"hold_card": staticmethod(lambda d: ("a card", "x", 24))}); asked.clear()      # RUL-MU2fix 21: a pair video's hold card -> never the base's rewrite
+    assert not eval(cond, {"fix": False, "stage": None, "RP": R, "SAL_": pair, "d": {"salvo": 1}, "ep": "E", "slot_iso": SLOT, "g": {"failed": SEAT}, "_ep_cost": lambda e: 7.0}) and asked == []
 
 def test_a_rewrite_run_that_stops_before_the_drop_is_the_hold_of_today(monkeypatch):
     """REVIEW CHANGE 4: a repair run that raises before the drop leaves the hold of today (never FAILED over a held script); after the drop it stands."""

@@ -243,6 +243,13 @@ def test_the_sending_window_ends_after_exactly_its_days(monkeypatch, setting):
     assert REL.again(sid, t0 + W * DAY).startswith(f"kept: {sid} is sent once more") and _recs(sid)["instagram"]["state"] == REL.RETRY
     assert REL._missing_past({sid: _row(sid)}, t0 + (W + 1) * DAY) == 1 and _ids(sid) == []
 
+def test_a_short_whose_row_cannot_be_read_is_not_told_as_too_old(monkeypatch, setting):
+    """RUL-MU2fix 27: a missing Specials row is told as what it is ("could not be read"), never as "older than" the window."""
+    sid = _past_tries(monkeypatch, setting, "SHB7C27", "What if the Moon left tonight?")
+    monkeypatch.setattr(REL, "_short_row", lambda s: None)
+    said = REL.again(sid, NOW + H)
+    assert said == f"kept, but nothing more is sent: the made date of {sid} could not be read." and "older" not in said, said
+
 def test_his_keep_is_stored_when_the_one_more_try_fails(monkeypatch, setting):
     sid = _past_tries(monkeypatch, setting, "SHB7C22", "What if the Moon left tonight?")
     m = _mine(sid)[0]

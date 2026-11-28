@@ -56,7 +56,7 @@ def _takes(pair, st=None):
     try:
         rs = MEM.rows(st); m = MEM.get(pair[0], rs=rs)
         return bool(m) and m["status"] in MEM.LIVE and "D8" in MEM.holders(m) and pair[1] in MEM.TYPES[m["type"]]["resolved_by"] and not MEM._proof_problem(m, pair[1], pair[2], "D8", rs, st)
-    except Exception: return False
+    except Exception as e: log(f"repair loop: memo {pair[0]} could not be read for the settle list ({type(e).__name__}) - left out this pass", "WARN"); return False      # RUL-MU2fix 25
 
 def proofs(ep, stage, rows, out, st=None):
     """The settle list of a gate run with the repairs' proof: a repair memo of this stage is verified by the gate's PASS row of THIS run (and its problem

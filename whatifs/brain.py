@@ -11,7 +11,7 @@ HOOK_ARCHETYPES = {
     "countdown":      "a ticking clock: 'In 8 minutes, the sky goes dark'",
     "you_pov":        "drop the viewer into the situation in second person, in the first frame",
 }
-FAMILIES = ("hook", "title", "topic", "length", "lead", "origin")
+FAMILIES = ("hook", "title", "topic", "length", "lead", "origin", "psyche")      # v12 B8 step 9 point 3 (RUL-B8 3): the lead drive of V4b's psyche tags (Video_Features.drives), read by _obs
 TOPICS = {"space": r"moon|sun|planet|star|galax|black hole|mars|jupiter|orbit|asteroid|comet|space",
           "earth": r"ocean|earth|volcano|weather|ice|climate|tide|earthquake|forest",
           "body":  r"body|brain|sleep|blood|heart|eat|human|skin|bone|dna",
@@ -77,7 +77,9 @@ def _obs(fmt):
         if f.get("format") != fmt or f.get("yt_id") not in oc: continue
         o = oc[f["yt_id"]]
         if o["views"] <= 0: continue
-        rows.append(dict(f, **o))
+        try: dv = json.loads(f.get("drives") or "{}")
+        except (TypeError, ValueError): dv = {}
+        rows.append(dict(f, psyche=(dv.get("lead") if isinstance(dv, dict) and isinstance(dv.get("lead"), str) else ""), **o))      # RUL-B8 3: family "psyche" = the video's lead drive
     return rows
 
 # ------------------------------------------------------------------ the library (Beta-binomial, pooled, against the channel baseline)

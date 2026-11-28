@@ -283,6 +283,7 @@ def aspect_of(core, ep):
     """v12 V5 step 9: (ok, words) - THE SWEEP COUNTS THE ASPECT MAP on every id: the map's own check (aspects.issues), then the film's weakest
     aspect against our own last ten (aspects.weakest), or that it has no score to compare."""
     from whatifs import aspects as ASP
+    if not ASP.on(): return True, "the aspect map is off (ASPECT_MAP_ON FALSE): not counted"      # RUL-MU2fix 32
     iss = ASP.issues()                                                          # FIX-V5b (CR 17): asked once
     if iss: return False, "the aspect map is broken: " + " | ".join(iss[:2])
     w = ASP.weakest(ep)

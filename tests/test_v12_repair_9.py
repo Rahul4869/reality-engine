@@ -195,3 +195,18 @@ def test_a_second_start_in_the_same_minute_is_refused_and_spends_nothing(monkeyp
     assert r == {"ok": False, "skipped": "same_minute", "why": f"episode {ep} exists"}, r
     assert [e["episode_id"] for e in core.store().rows("Episodes")] == [ep] and paid == []
     core.flush_costs(); assert not [c for c in core.store().rows("Cost_Log") if c not in cost0]
+
+# ------------------------------------------------------------------ RUL-MU2fix 21: a pair video keeps the salvo's own clock and counted tries
+def test_a_pair_video_keeps_the_salvos_clock():
+    """The salvo's tries (SALVO_FLAG_TRIES / SALVO_P2_TRIES) are the counted bound on a pair's re-writes; B7's once-a-slot drop is for every other draw."""
+    assert 'and not SAL_.hold_card(d) and RP.rewrite(' in inspect.getsource(EPI.produce)
+
+# ------------------------------------------------------------------ RUL-MU2fix 30 (CR-B7 3): the floor line, behaviourally
+def test_a_film_below_the_breakout_bar_is_not_paid_a_jury_even_when_the_critique_passes(monkeypatch, tmp_path):
+    """The harness is tests/test_v12_repair_6.py's own (the two real lines of _finish): critique 10, the breakout bar failing -> the floor is never asked."""
+    from tests.test_v12_repair_6 import _finish_floor
+    seen = []
+    def bar_fails(stage, ctx, ep, **k): seen.append(k.get("only")); return {"failed": [("breakout_bar", "below the bar")], "rows": []}
+    monkeypatch.setattr(CON, "run", bar_fails)
+    asked, cctx = _finish_floor(monkeypatch, tmp_path, 10)
+    assert asked == [] and "floor" not in cctx and set(cctx["critique"].values()) == {10} and seen == [(CON.p_critique, CON.p_breakout_bar)], (asked, seen)
