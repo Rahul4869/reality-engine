@@ -148,7 +148,7 @@ def test_a_waived_row_refuses_the_repair():
 def test_the_loop_is_protected_wired_and_shipped_on():
     prot = next(l for l in _src("tools/repair.py").splitlines() if l.startswith("PROTECTED = "))
     assert '"whatifs/org/repairs.py"' in prot
-    assert '"wraps": ("whatifs/contract.py", "whatifs/enforce.py", "whatifs/qc.py", "whatifs/fixes.py", "whatifs/org/repairs.py")' in _src("whatifs/org/registry.py")
+    assert '"wraps": ("whatifs/contract.py", "whatifs/enforce.py", "whatifs/qc.py", "whatifs/fixes.py", "whatifs/org/exam.py", "whatifs/org/repairs.py")' in _src("whatifs/org/registry.py")      # CR-MU2fix 3: merged with V4c's exam.py
     assert core.DEFAULTS["REPAIR_LOOP_ON"][0] == "TRUE"
 
 # ------------------------------------------------------------------ CR-B7 7: a void session whose log is lost removes its viewing

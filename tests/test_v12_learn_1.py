@@ -206,8 +206,17 @@ def test_the_daily_pass_writes_its_time_last_and_a_pass_that_raises_writes_none(
 
 
 def test_one_bad_daily_step_never_stops_the_others(monkeypatch):
-    """RUL-MU2fix 14: a council step that raises is counted in out["errors"]; the due case is still heard."""
+    """RUL-MU2fix 14: a council step that raises never stops the others: the due case is still heard, the first error is raised after them and the pass is not stamped (CR-MU2fix 2)."""
     def boom(st, now): raise RuntimeError("the council step broke")
     monkeypatch.setattr(LRN, "file_council", boom)
-    cid = _file(); out = LRN.daily(now=NOW + 2 * DAY)
-    assert _row(cid)["verdict"] == "held" and out["errors"] == 1, out
+    cid = _file()
+    with pytest.raises(RuntimeError, match="the council step broke"): LRN.daily(now=NOW + 2 * DAY)      # CR-MU2fix 2: the first step error is raised after the cases are heard
+    assert _row(cid)["verdict"] == "held" and core.S("LEARN_DAILY_AT") != iso(NOW + 2 * DAY)            # the pass is not stamped: the catch-up runs it again
+
+
+def test_a_windows_step_that_raises_never_stops_the_hearing_and_is_not_stamped(monkeypatch):
+    """CR-MU2fix 2 (reader TG 4): the windows step raises -> the due case is still heard, the error reaches the caller, LEARN_DAILY_AT stays."""
+    monkeypatch.setattr(LRN, "windows", lambda st, now: (_ for _ in ()).throw(RuntimeError("windows broke")))
+    cid = _file()
+    with pytest.raises(RuntimeError, match="windows broke"): LRN.daily(now=NOW + 2 * DAY)
+    assert _row(cid)["verdict"] == "held" and core.S("LEARN_DAILY_AT") != iso(NOW + 2 * DAY)

@@ -101,3 +101,15 @@ def test_the_psyche_tag_is_a_family_of_the_library():
         store().append("Analytics", [{"episode_id": f"E{k}", "yt_id": f"y{k}", "views": 100, "engaged_views": 60, "avg_view_pct": 50}])
     res = BR.update_library(now=NOW, fmt="short")
     assert f"short:psyche:{d}" in res, res
+
+
+
+def test_a_bad_drives_cell_is_no_psyche_family_and_the_video_is_still_counted():
+    """CR-MU2fix (reader TG 7): drives that is not JSON -> psyche "" (no short:psyche:* level); the video stays in the other families."""
+    from whatifs import brain as BR
+    for k in range(4):
+        store().append("Video_Features", [{"video_key": f"vk{k}", "yt_id": f"y{k}", "format": "short", "drives": "not json"}])
+        store().append("Analytics", [{"episode_id": f"E{k}", "yt_id": f"y{k}", "views": 100, "engaged_views": 60, "avg_view_pct": 50}])
+    obs = BR._obs("short")
+    assert len(obs) == 4 and all(r["psyche"] == "" for r in obs)
+    assert not [x for x in BR.update_library(now=NOW, fmt="short") if x.startswith("short:psyche:")]

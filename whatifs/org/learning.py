@@ -97,13 +97,13 @@ def daily(st=None, now=None):
     if not on(): return {}
     from whatifs.core import set_setting
     st = st or store(); now = now or now_utc()
-    out = {}
+    out = {}; err = None
     for name, fn in (("arms", file_arms), ("council", file_council), ("seed", file_seed), ("windows", windows), ("early", early)):      # RUL-MU2fix 14: one bad step never stops the others
         try:
             r = fn(st, now)
             if name in ("windows", "early"): out[name] = r
         except Exception as e:
-            log(f"learning: the daily {name} step stopped: {scrub(e)[:140]}", "WARN"); out["errors"] = out.get("errors", 0) + 1
+            log(f"learning: the daily {name} step stopped: {scrub(e)[:140]}", "WARN"); out["errors"] = out.get("errors", 0) + 1; err = err or e
             if name in ("windows", "early"): out[name] = 0
     try:
         rr = reasons(st, now)                                       # B8 step 14 point 6: a repeated blind-judge reason goes to Strategy's door once
@@ -125,6 +125,7 @@ def daily(st=None, now=None):
                 try: park(cur, f"{type(e).__name__}: {e}", st, now); out["parked"] = out.get("parked", 0) + 1
                 except Exception as x: log(f"learning case {case['id']} not parked: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN")
             continue
+    if err: raise err      # one bad step never stops the others, and the pass is not stamped: the catch-up runs it again
     set_setting("LEARN_DAILY_AT", iso(now))
     return out
 
@@ -140,9 +141,9 @@ def _to(want):
     return [d for d in want if REG.DEPTS[d]["cadence"] in ("daily", "tick")] or ["D1"]
 
 
-def _owed(st, now):
+def _owed(st, now, extra=0):
     """(video row, name, days, processed, key) of every window owed today: from `days` (+ YouTube's delay when it needs processed numbers) after
-    the public time, for OWED_DAYS days. The videos of both kinds and their public time come from tab Monitor48."""
+    the public time, for OWED_DAYS (+ extra) days. The videos of both kinds and their public time come from tab Monitor48."""
     from whatifs import brain as BR
     out = []
     for v in st.rows("Monitor48"):
@@ -150,7 +151,7 @@ def _owed(st, now):
         age = (now - parse_iso(v["published"])).total_seconds() / 86400
         for name, days, processed in MARKS:
             day = days + (BR.LATENCY_DAYS if processed else 0)
-            if day <= age < day + OWED_DAYS: out.append((v, name, days, processed, f"perf|{v['yt_id']}|{name}"))
+            if day <= age < day + OWED_DAYS + extra: out.append((v, name, days, processed, f"perf|{v['yt_id']}|{name}"))
     return out
 
 
@@ -280,7 +281,7 @@ def issues(st=None, now=None):
         if "council-test" in tags and iid not in refs: problems.append(f"Palace test {iid} has no case: nobody will judge it")
     have = {k for m in rs if m.get("type") == "performance_memo" for k in [(m.get("links") or {}).get("key")] + list((m.get("links") or {}).get("keys") or []) if k}
     pulled = {str(a.get("yt_id") or "") for a in st.rows("Analytics")}      # RULINGS_U3e 7: the wait's own reading (a "no data" row counts: read)
-    for v, name, days, processed, key in _owed(st, now):
+    for v, name, days, processed, key in _owed(st, now, extra=3):      # CR-MU2fix 5: the check keeps an unreadable window 3 more days (slack of its own cadence); the writer's _owed is unchanged
         if key in have or (now - parse_iso(v["published"])).total_seconds() / 86400 <= days + (BR.LATENCY_DAYS if processed else 0) + 3: continue
         video = str(v.get("video_key") or v["yt_id"]); m = _window_metrics(v, name, days, processed, st, now)
         if _waits(v, name, days, pulled, now, slack=3): notes.append(f"the {name} memo of {video} waits for learn's one pull of its curve (a note, not a problem)"); continue

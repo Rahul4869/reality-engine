@@ -163,6 +163,13 @@ def test_an_item_and_what_came_from_it_are_not_folded():
     assert LIB.fold(now=NOW) == 0 and _status(c) == "accepted" and _status(e) == "accepted"      # the older one came from the newer: no copy either
 
 
+def test_two_proven_near_copies_are_both_kept():
+    """CR-MU2fix 7: a proven item always stays - with BOTH proven, neither is folded."""
+    a = _add("t.pv.a", "Open with the strongest question", LONG, NOW - 3 * DAY, status="proven", actor="D10")
+    b = _add("t.pv.b", "Open with the strongest question first", LONG + " Always.", NOW - 2 * DAY, status="proven", actor="D10")
+    assert LIB.fold(now=NOW) == 0 and _status(a) == "proven" and _status(b) == "proven"
+
+
 def test_the_weeks_run_folds_its_copies():
     a = _add("t.wk.a", "Open with the strongest question", LONG, NOW - 3 * DAY)
     b = _add("t.wk.b", "Open with the strongest question first", LONG + " Always.", NOW - 2 * DAY)

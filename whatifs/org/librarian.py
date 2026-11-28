@@ -33,8 +33,9 @@ def digest_limits(st=None, now=None):
     its own budget in palace.playbook and is rewritten only when the list of left-out limits changes. Returns the number written."""
     from whatifs.org import palace as PAL
     st = st or store(); now = now or now_utc(); n = 0
+    rs = PAL.rows(st)      # CR-MU2fix 12: read once, again only after an add_many
     for dept in sorted(REG.DEPTS):
-        rs = PAL.rows(st); by = {r["id"]: r for r in rs}
+        by = {r["id"]: r for r in rs}
         try: pb = PAL.playbook(dept, rs=rs, record=False, now=now, st=st)
         except Exception as x:
             log(f"the Librarian could not read {dept}'s playbook: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN"); continue
@@ -50,7 +51,7 @@ def digest_limits(st=None, now=None):
                     "summary": PAL._fit([f"{r['title']}: {_clause(r['summary'])}" for r in left]), "departments": [dept], "stages": ["all"],
                     "evidence": [{"source": "Palace limits left out: " + ", ".join(r["id"] for r in left)[:180], "date": iso(now)[:10], "type": "own data"}],
                     "derived_from": [r["id"] for r in left], "topic_tags": ["librarian", "digest"]}
-            PAL.add_many([item], "librarian", status="accepted", st=st, now=now); n += 1
+            PAL.add_many([item], "librarian", status="accepted", st=st, now=now); n += 1; rs = PAL.rows(st)
     return n
 
 
@@ -69,6 +70,7 @@ def fold(st=None, now=None):
             if a["id"] in b["derived_from"] or b["id"] in a["derived_from"]: continue
             ta, tb = PAL._terms(a["title"] + " " + a["summary"]), PAL._terms(b["title"] + " " + b["summary"])
             if not ta or not tb: continue
+            if a["status"] == "proven" and b["status"] == "proven": continue      # CR-MU2fix 7: a proven one always stays
             if len(ta & tb) / len(ta | tb) >= S("LIBRARIAN_DUP_SHARE", float):
                 old, new = (b, a) if a["status"] == "proven" and b["status"] != "proven" else (a, b)
                 try:

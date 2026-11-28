@@ -217,3 +217,18 @@ def test_the_open_lane_paces_the_challengers_and_the_wide_keys_in_one_call(setti
     monkeypatch.setattr(FIN, "lane", lambda now=None: None)
     t = SG._credit_target(NOW)
     assert all(t[k]["target"] == "0" for k in ("THINK_BOOST_VARIANTS",) + SG.CHALLENGER_KEYS + SG.WIDE_KEYS), t
+
+
+def test_a_credit_line_or_a_gate_that_cannot_be_read_shuts_the_wide_keys(setting, monkeypatch):
+    """CR-MU2fix 6 (money fails closed): a gate that raises is shut (the key stays); a credit line that cannot be read in the wide step shuts every wide key, the challenger keys stay."""
+    _behind(setting, monkeypatch); setting("GOLD_PAIRS_PER_CARD", "30"); setting("DOCTOR_SHARE_PCT", "100")
+    monkeypatch.setattr(SG, "_wide_gate", lambda k, now: (_ for _ in ()).throw(RuntimeError("x")))
+    assert SG._credit_target(NOW)["GOLD_PAIRS_PER_CARD"]["target"] == "30"
+    real = FIN.line_state
+    def pick(now=None):                      # raises only for the wide step of _credit_target (the challenger step and the wide report read the same line)
+        import sys
+        if sys._getframe(1).f_code.co_name == "_credit_target": raise RuntimeError("y")
+        return real(now)
+    monkeypatch.setattr(FIN, "line_state", pick)
+    t = SG._credit_target(NOW)
+    assert all(t[k]["target"] == "0" for k in SG.WIDE_KEYS) and "THINK_BOOST_VARIANTS" in t and all(k in t for k in SG.CHALLENGER_KEYS), t

@@ -2028,7 +2028,7 @@ def test_effect_reads_the_three_share_keys_as_the_share_times_the_taper_while_th
     from whatifs import models as M
     from whatifs.org import finance as FIN, strategy as ST
     from whatifs import governor as G; monkeypatch.setattr(G, "claude_allowed", lambda *a, **k: True)      # fake mode: no balance, so Claude is not allowed unless said
-    assert ST.RULES[0]["id"] == "CREDIT" and ST.RULES[0]["keys"] == ("THINK_BOOST_VARIANTS",) + ST.CHALLENGER_KEYS + ST.WIDE_KEYS and len(ST.RULES[0]["keys"]) == 7 and      # RUL-MU2fix 5: U1's 4 + V4c's 3 wide keys ST.rule_of("CHALLENGER_SHARE_SHORT")["id"] == "CREDIT"
+    assert ST.RULES[0]["id"] == "CREDIT" and ST.RULES[0]["keys"] == ("THINK_BOOST_VARIANTS",) + ST.CHALLENGER_KEYS + ST.WIDE_KEYS and len(ST.RULES[0]["keys"]) == 7 and ST.rule_of("CHALLENGER_SHARE_SHORT")["id"] == "CREDIT"      # RUL-MU2fix 5: U1's 4 + V4c's 3 wide keys
     setting("STRATEGY_ON", "TRUE"); setting("CHALLENGER_ON", "TRUE"); setting("USD_INR", "99"); T = _at10("2026-11-27")
     for until, want in (("2026-12-30", 100), ("2026-12-05", 50), ("2026-12-01", 0), ("2026-11-20", 0)):
         setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-01", until))); FIN.forget()
@@ -2038,13 +2038,15 @@ def test_effect_reads_the_three_share_keys_as_the_share_times_the_taper_while_th
     setting("CHALLENGER_ON", "FALSE"); assert ST.effect("CHALLENGER_SHARE_HOOK", "100", T) == 0
 
 
-def test_the_taper_reads_the_until_cell_with_no_credit_lines(setting):
+def test_the_taper_reads_the_until_cell_with_no_credit_lines(setting, monkeypatch):
     """RUL-MU2fix 6/11: with CLAUDE_CREDIT_LINES empty ("[]") the taper reads the one UNTIL cell; a junk cell is no end date: every challenger share 0."""
     from whatifs import models as M
     from whatifs.org import finance as FIN
     setting("CLAUDE_CREDIT_LINES", "[]"); now = dt.datetime(2026, 11, 25, 12, tzinfo=dt.timezone.utc)
     setting("CLAUDE_CREDIT_UNTIL", "2026-12-05"); FIN.forget(); assert M.challenger_taper(now) == 0.5
     setting("CLAUDE_CREDIT_UNTIL", "soon"); FIN.forget(); assert M.challenger_taper(now) == 0.0
+    warns = []; monkeypatch.setattr(FIN, "lines", lambda now=None: (_ for _ in ()).throw(RuntimeError("x"))); monkeypatch.setattr(M, "log", lambda msg, level="INFO": warns.append((level, msg)))
+    assert M.challenger_taper(now) == 0.0 and any(l == "WARN" and "could not be read" in m for l, m in warns), warns      # CR-MU2fix 9: the logged except itself
 
 
 def test_a_wide_lane_error_never_drops_the_boost_or_the_challengers(setting, monkeypatch):
