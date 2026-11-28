@@ -724,6 +724,10 @@ def learn():
         if les: st.append("Lessons", [{"ts": iso(), "lesson": les, "evidence": f"{e['episode_id']} vs channel medians", "applies_to": GR.DIAG_ROUTE[diag]}])
         dl = GR.dip_lesson(m.get("curve"), d.get("beat_map"), d.get("duration_sec") or d.get("runtime_sec"), e.get("title") or e["episode_id"])      # v8.7: WHERE viewers left
         if dl: st.append("Lessons", [{"ts": iso(), "lesson": dl, "evidence": f"{e['episode_id']} retention curve", "applies_to": "holding"}])
+        try:                                                     # v12 B8 step 11 (miss 311): the watching curve tied to script lines, once a video
+            from whatifs.org import learning as LRN11
+            LRN11.teach(e, m.get("curve"), d, st)
+        except Exception as x: log(f"line marks skipped: {scrub(x)}", "WARN")
         try:                                                     # v9.1: the whole curve mapped to beats and shot types (report only)
             from whatifs import insights as INS
             try: sh91 = json.loads(e.get("shots_json") or "[]")
@@ -1336,8 +1340,9 @@ def ripe(st=None, now=None):
 def _analytics(vid, t, dur=None, end=None):
     if FAKE:
         r = random.Random(vid); vv = r.randint(200, 9000)
-        return {"views": vv, "engaged_views": int(vv * r.uniform(0.45, 0.8)), "avg_view_pct": r.uniform(25, 55), "avg_view_sec": r.uniform(120, 330), "ret30": r.uniform(0.5, 0.8),
+        a = {"views": vv, "engaged_views": int(vv * r.uniform(0.45, 0.8)), "avg_view_pct": r.uniform(25, 55), "avg_view_sec": r.uniform(120, 330), "ret30": r.uniform(0.5, 0.8),
                                         "ctr": 0.0, "ctr_kind": "proxy", "likes": 10, "shares": 2, "subs": 3, "from_shorts": r.randint(0, 150)}
+        a["sources"] = {"SHORTS": a["from_shorts"], "SUBSCRIBER": vv - a["from_shorts"]}; return a      # v12 B8 step 12: every source (fake: the Shorts feed and the rest; no new draw)
     try:
         p = {"ids": "channel==MINE", "startDate": t.strftime("%Y-%m-%d"), "endDate": (end or now_utc()).strftime("%Y-%m-%d"), "filters": f"video=={vid}",      # v12 V4: `end` = the ripe reading's last day
              "metrics": "views,averageViewPercentage,averageViewDuration,likes,shares,subscribersGained,engagedViews"}      # v11: engaged views = the 'stayed' signal
@@ -1349,11 +1354,11 @@ def _analytics(vid, t, dur=None, end=None):
         ret = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=rp, timeout=30).json().get("rows", [])
         cut = min(0.5, 30.0 / float(dur)) if dur and float(dur) > 60 else 0.05      # v8.7: exactly 30 s when the video's length is known (YouTube's Intro moment)
         ret30 = next((r[1] for r in ret if r[0] >= cut), None)    # v8.6: no curve = unknown (was a made-up 0.6)
-        from_shorts = None
+        from_shorts = sources = None
         try:                                                     # v8.5: how many long-video views arrived from our Shorts (traffic source SHORTS)
             tp = dict(p, metrics="views", dimensions="insightTrafficSourceType")
             tr = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=tp, timeout=30).json()
-            if "rows" in tr: from_shorts = int(sum(float(r[1]) for r in tr["rows"] if str(r[0]).upper() == "SHORTS"))
+            if "rows" in tr: from_shorts = int(sum(float(r[1]) for r in tr["rows"] if str(r[0]).upper() == "SHORTS")); sources = {str(r[0]).upper(): int(float(r[1])) for r in tr["rows"]}      # v12 B8 step 12: every source kept, not only the Shorts feed
         except Exception: pass
         ctr, kind, imp = 0.0, "proxy", None
         try:          # v8.7: impressions too, so the CTR unit can be checked (percentage vs ratio) instead of assumed
@@ -1369,7 +1374,7 @@ def _analytics(vid, t, dur=None, end=None):
                 rel30 = next((float(r[1]) for r in rr if float(r[0]) >= cut), None); rel_avg = round(sum(float(r[1]) for r in rr) / len(rr), 4)
         except Exception: pass
         return {"ctr_kind": kind, "views": row[0], "avg_view_pct": row[1], "avg_view_sec": row[2], "likes": row[3], "shares": row[4], "subs": row[5],
-                "engaged_views": row[6] if len(row) > 6 else None, "ret30": None if ret30 is None else float(ret30), "ctr": ctr if kind == "real" else None, "from_shorts": from_shorts,
+                "engaged_views": row[6] if len(row) > 6 else None, "ret30": None if ret30 is None else float(ret30), "ctr": ctr if kind == "real" else None, "from_shorts": from_shorts, "sources": sources,
                 "impressions": imp, "rel30": rel30, "rel_avg": rel_avg,
                 "curve": [(float(r[0]), float(r[1])) for r in ret if len(r) > 1]}
     except Exception as e: log(f"analytics failed for {vid}: {e}", "WARN"); return None

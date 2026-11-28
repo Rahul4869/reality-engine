@@ -295,8 +295,9 @@ def daily(now=None):
     """The learning job's brain step: ingest, update both libraries, score forecasts. Never raises."""
     if not S("BRAIN_ON", bool): return {}
     out = {}
+    from whatifs.org import learning as LRN          # v12 B8: the learning loop's daily pass is the last named step
     for name, fn in (("shorts_ingested", lambda: ingest_shorts(now)), ("short_lib", lambda: update_library(now, "short")),
-                     ("long_lib", lambda: update_library(now, "long")), ("forecasts", score_forecasts)):
+                     ("long_lib", lambda: update_library(now, "long")), ("forecasts", score_forecasts), ("learning", lambda: LRN.daily(now=now))):
         try: out[name] = fn()
         except Exception as e: log(f"brain step {name} failed: {str(e)[:120]}", "WARN"); out[name] = None
     return out

@@ -85,6 +85,31 @@ def strategy_catch_up():
             log("Strategy's round is overdue: this production job runs it first", "WARN"); strategy_round()
     except Exception as x: log(f"Strategy catch-up skipped: {type(x).__name__}: {str(x)[:160]}", "WARN")
 
+def learning_catch_up():
+    """v12 B8: the script gate judges learning_due, but only the daily learning job runs the learning loop's pass - a production job that finds the
+    last pass (LEARN_DAILY_AT) older than 26 h runs it first, before the gate (level-triggered). Never stops the production."""
+    try:
+        from whatifs.core import S, parse_iso, now_utc
+        from whatifs.org import learning as LRN
+        last = S("LEARN_DAILY_AT")
+        if LRN.on() and (not last or (now_utc() - parse_iso(last)).total_seconds() > 26 * 3600):
+            log("the learning loop's daily pass is late: this production job runs it first", "WARN"); LRN.daily()
+    except Exception as x:
+        from whatifs.core import scrub
+        log(f"Learning catch-up skipped: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN")
+    librarian_round(8)                                              # the week's half: its own try, inside librarian_round
+
+def librarian_round(days=7):
+    """v12 B8: the Librarian's weekly run (L), under the runner as D2's weekly run is: in the daily learning job when L's last run is `days` old or
+    more, and from a production job's catch-up (8 days) before the gate. Never stops the job."""
+    try:
+        from whatifs.org import runner as ORG, librarian as LIB
+        last, _age = LIB.last_run_days()
+        if LIB.on() and (last is None or last >= days): ORG.work("L", "librarian", "", LIB.week, measure=lambda o: dict(o or {}))
+    except Exception as x:
+        from whatifs.core import scrub
+        log(f"the Librarian's week failed: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN")
+
 def research_catch_up():
     """v12 B5: the script gate judges research_cadence, but only the daily learning job ran the round - a dropped cron, or an organisation switched
     back on after days, would HOLD a video for work any job can do. A production job that would meet a stale round runs it first (level-triggered:
@@ -120,6 +145,7 @@ def main():
             research_catch_up()                                         # v12 B5: never hold a video for a research round this job can run itself
             council_catch_up()                                          # v12 B6b: nor for the Council's session
             strategy_catch_up()                                         # v12 V4: nor for Strategy's round
+            learning_catch_up()                                         # v12 B8: nor for the learning loop's daily pass
             slot = sys.argv[2]; res = produce(slot)
             print(json.dumps({k: res.get(k) for k in ("ok", "episode", "yt")}, default=str))      # no title or file names in the public log
         elif cmd == "release1":                                         # the long video's release step (v12 V2c-b2b: one step - no cut-down reels follow)
@@ -130,7 +156,7 @@ def main():
             from whatifs.manage import learn, money_check
             from whatifs.org import runner as ORG, wraps as WR          # v12: the daily learning job is the Growth & Learning department's run
             research_round(); council_round()                           # v12 B5: R&D and the Review Board run first; v12 B6b: then the Council
-            ORG.work("D10", "daily", "", lambda b: learn(), measure=WR.m_learn); strategy_round(); ORG.daily_check(); money_check()      # v12 V4: then the CEO's round
+            ORG.work("D10", "daily", "", lambda b: learn(), measure=WR.m_learn); strategy_round(); librarian_round(); ORG.daily_check(); money_check()      # v12 V4: then the CEO's round
         elif cmd == "brief":
             from whatifs.manage import monthly_brief; monthly_brief()
         elif cmd == "research":

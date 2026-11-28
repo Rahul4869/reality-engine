@@ -114,7 +114,7 @@ TABS = {
  "Model_Changes":   ["ts", "role", "from", "to", "why"],                     # v10.1 (K150): every automatic model switch
  "Viewer_Questions": ["ts", "video_id", "comment_id", "author", "text", "used"],   # v10.1 (K147)
  "Carousels":       ["ts", "episode_id", "files", "caption", "status", "ig_id"],     # v10.1 (K149)
- "Specials":        ["ts", "id", "kind", "title", "format", "ask", "yt_id", "ig", "fb", "status", "views_7d", "file", "premise", "hook", "script", "sec", "made", "sha", "cover", "checks"],      # v12 B-OWNER (PART 7): + checks ("pass" = its check result recorded at making; nothing writes it yet)      # v12 V2c-b2: + made (when the Short's file was finished: what counts as MADE, apart from where its upload stands), sha (of the master file), cover (Drive id)      # v11: + file (Drive id for approval; was dropped), premise     # v10 (K134): cast intro + twice-monthly special reels (format learning)           # v10 G4: localized titles/descriptions set
+ "Specials":        ["ts", "id", "kind", "title", "format", "ask", "yt_id", "ig", "fb", "status", "views_7d", "file", "premise", "hook", "script", "sec", "made", "sha", "cover", "checks", "line_map"],      # v12 B8 step 11 R1 111 (i): + line_map (a Short's spoken lines on its voice track and the picture under each; learning reads it at the Short's own 7 d memo)      # v12 B-OWNER (PART 7): + checks ("pass" = its check result recorded at making; nothing writes it yet)      # v12 V2c-b2: + made (when the Short's file was finished: what counts as MADE, apart from where its upload stands), sha (of the master file), cover (Drive id)      # v11: + file (Drive id for approval; was dropped), premise     # v10 (K134): cast intro + twice-monthly special reels (format learning)           # v10 G4: localized titles/descriptions set
  "WA_Outbox":       ["ts", "wamid", "action_id", "kind", "status"],          # v9.4b: WhatsApp messages sent and their delivery status
  "WA_Chat":         ["ts", "msg_id", "who", "text"],                         # v9.4b: the owner chat (private Sheet; never in logs)                      # v9.4b: dashboard taps handled (the page clears "Queued" from these)
  "Owner_Actions":   ["id", "created", "tier", "kind", "episode_id", "text", "buttons", "default_action", "expires_at", "status", "answered_at", "answer", "channel", "delivered_at", "dedupe_key", "urgent",
@@ -126,7 +126,7 @@ TABS = {
  "Demand_Signals":  ["ts", "video_id", "title", "channel", "views", "channel_median", "multiple", "published", "used"],     # v9: outlier videos (demand evidence)
  "Packaging_Tests": ["episode_id", "yt_id", "variant", "title", "thumb_text", "thumb_file", "status", "window_start", "window_end", "views_start", "views_end",
                      "views_per_hour", "ctr", "picked_by", "created"],                                          # v9: 3 pairs, owner pick, rotation result
- "Comment_Queue":   ["ts", "episode_id", "comment_id", "author", "kind", "text", "draft", "status", "replied_at", "mined"],     # v9: triaged comments (untrusted text)
+ "Comment_Queue":   ["ts", "episode_id", "comment_id", "author", "kind", "text", "draft", "status", "replied_at", "mined", "sift"],     # v9: triaged comments (untrusted text)
  "Season":          ["ts", "episode_id", "case", "verdict", "meter_final", "jury_tally", "teacup_finders", "clue"],
  "Experiments":     ["episode_id", "created", "premise_source", "packaging_variant", "intensity", "hook_shape", "publish_slot", "hypothesis",
                      "ctr_48h", "ret30_48h", "avg_view_sec_48h", "comments_per_1k_48h", "shares_48h", "country_48h", "ctr_7d", "ret30_7d", "avg_view_sec_7d",
@@ -154,7 +154,7 @@ TABS = {
                      "resolution", "escalations", "attempt", "reminders"],
  "Sessions":        ["id", "key", "dept", "trigger", "episode_id", "attempt", "status", "started", "ended", "playbook_id", "palace_hash", "inject", "inbound", "emitted",
                      "takeaways", "applied_items", "steps", "chain", "cost_inr", "budget", "error"],
- "Takeaways":       ["id", "ts", "session_id", "dept", "trigger", "episode_id", "kind", "did", "worked", "failed", "next_time", "measures", "evidence", "novel", "signature", "palace_item"],
+ "Takeaways":       ["id", "ts", "session_id", "dept", "trigger", "episode_id", "kind", "did", "worked", "failed", "next_time", "measures", "evidence", "novel", "signature", "palace_item", "scoreboard"],
  "Org_Audit":       ["ts", "kind", "run_id", "dept", "trigger", "episode_id", "outcome", "steps", "chain", "latency_s", "cost_inr", "budget", "model_calls", "inbound", "emitted",
                      "takeaways", "sla_overdue", "playbook_id", "error", "note"],
  # v12: the Execution Engine (whatifs/org/execute.py). Tickets = one row per ticket, the engine's state for it; Lever_Changes = one row per event of a
@@ -190,12 +190,17 @@ TABS = {
  # v12 V4 (the scoreboard, whatifs/scoreboard.py): one row per UTC date - the Partner Program's own numbers as read that day (subscribers, the long
  # watch hours counted at SCOREBOARD_ELIGIBLE_PCT, the Shorts views of 90 days); written by scoreboard.keep alone, never updated or removed
  "Scoreboard":      ["date", "subs", "hours", "shorts_90", "src"],
+ "Docket":          ["id", "kind", "ref", "claim", "metric", "direction", "reading", "min_n", "filed", "due", "extended", "verdict", "heard", "n", "value", "base", "why", "moved", "tries"],      # v12 B8: the learning loop's cases - filed before their numbers, heard once on their day
+ "Snapshots":       ["ts", "yt_id", "video_key", "kind", "age_min", "views"],      # v12 B8 step 9 (miss 310): breakout.monitor writes a video's TRUE age in minutes and its public views at every tick under 48 h; learning.early reads it
+ "Line_Marks":      ["episode_id", "yt_id", "ts", "start", "end", "units", "rate", "x", "mark", "shot", "sound", "text"],      # v12 B8 step 11 (miss 311): learning.teach ties the watching curve to script lines, once a video; _read_marks reads it
+ "Traffic":         ["yt_id", "kind", "window", "source", "views", "share", "ts"],      # v12 B8 step 12 (miss 311): every traffic source of a video's 7 d / 28 d window, one row a source (learning.ledger; an unknown source keeps its own name)
  # v12 V4 (Strategy's loop, whatifs/org/strategy.py): one row per decision, judgement, hand or watch - written and moved by strategy.py alone; `briefed` is
  # stamped only after a brief carrying the row went out (digests.send); `observed` and `scored` are written by the rules' readers (3.5)
  "Decisions":       ["id", "ts", "rule", "key", "old", "new", "why", "numbers", "effect_before", "effect_after", "prediction", "ticket", "state", "told",
                      "frozen_until", "observed", "scored", "briefed"],
  # v12 V4 (the arm book, strategy.file - the ONE writer): one row per candidate a filer brings (machine, hand, subject, name) with dated sources and the
  # monetisation policy read first; rule TRIAL opens ONE at a time as a decision. Text from outside is DATA: it never reaches a prompt
+ "Contests":        ["id", "ts", "card", "episode_id", "maker_win", "maker_lose", "judge", "reason", "gold"],      # v12 B8 step 14 (miss 311): every blind contest - one row; a gap is counted only between two makers (learning.contest, learning.gap)
  "Candidates":      ["id", "ts", "kind", "title", "how", "sources", "policy", "filed_by", "state", "ticket", "note"],
  # v12 V4 (the owner's desk, whatifs/org/desk.py, until B9): HE types an idea into Owner_Input (one column); THE MACHINE writes Owner_Desk - the input word
  # for word, the verdict by code (ADOPTED only for a request code recognises, else PARKED), its memo and ticket, and `briefed` once a brief carried the answer
@@ -876,6 +881,42 @@ DEFAULTS = {
  "BUDGET_GUARD_PCT": ("90", "v11: at this % of the cap, extras pause (spin-offs, tool tests, follow-up Shorts); long episodes and the Shorts of the cadence keep their money; one alert per month"),
  "BUDGET_GUARD_ALERTED": ("", "auto"),
  "BRAIN_ON": ("TRUE", "v11 (K155): the learning core: features per video, Technique_Evidence from YouTube's engaged views, Thompson sampling with a holdout, forecasts scored against the median"),
+ "LEARN_LOOP_ON": ("TRUE", "v12 B8: the learning loop - every claim is filed with its day and heard once by code; FALSE = nothing is filed, heard or moved"),
+ "DOCKET_EXTEND_DAYS": ("28", "v12 B8: a case with too few videos on its day gets this one extension, then it is closed as unanswered (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "LEARN_MOVE_TRIES": ("3", "v12 B8: the passes a case may fail in before it is parked and put on the problem list (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "LEARN_DAILY_AT": ("", "v12 B8: when the learning loop's daily pass last finished (written by learning.daily); a production job runs the pass first when this is older than 26 h"),
+ "BREAKOUT_EARLY_X": ("3.0", "v12 B8: a video at this many times the channel's usual views at the same age gets one early memo (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "BREAKOUT_EARLY_MIN_N": ("5", "v12 B8: the earlier videos of the same kind, with a snapshot near the same age, an early memo needs (a starting value)"),
+ "HOOK_STAKE_MIN_N": ("8", "v12 B8: the Shorts on the smaller side (hook line with a stake or without) the stake question needs before it is heard (a starting value)"),
+ "TEACH_MIN_POINTS": ("2", "v12 B8: a mark on the watching curve spans at least this many of YouTube's 100 points"),
+ "TEACH_DROP_X": ("1.8", "v12 B8: a span losing this many times the video's usual loss a second is marked lost (the retention map's own bar; a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "TEACH_SHORT_LEAD_S": ("3", "v12 B8: a Short's first seconds that no line is marked for - the swipe-away is no line's doing (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "DRAW_JSON_MAX_CHARS": ("45000", "v12 B8 step 11 (RULINGS_U2m 1): draw_json is one Sheet cell and core._cell cuts every cell at 49,000 characters - above this many the line map gives way (its words first, then the words left out; never a line's seconds, picture or sound)"),
+ "PREDICTION_MIN_N": ("4", "v12 B8: a Council prediction is never judged on fewer videos than this (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "LIBRARIAN_ON": ("TRUE", "v12 B8: the Librarian's weekly run (code only): duplicates folded, left-out limits digested, seeded tool facts spread; FALSE = HEAD"),
+ "LIBRARIAN_DUP_SHARE": ("0.8", "v12 B8: two served items of one kind sharing this much of their words are folded (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "GAP_STRONG_MAKER": ("fable", "v12 B8 step 14 (miss 311): the strong maker of the gap meter - a CHAIN KEY of models.ROUTES, never a model's name (a starting value)"),
+ "GAP_TIE_MARGIN": ("0.1", "v12 B8 step 14: a card is LEARNED when the strong maker's share of blind contests falls under 0.5 plus this margin (a starting value: no benchmark exists)"),
+ "GAP_MIN_N": ("8", "v12 B8 step 14: the least number of blind contests between two makers a gold example's case needs before its day is judged (a starting value)"),
+ "GAP_GRAD_MIN_N": ("20", "v12 B8 step 14 (3.Q 2): the least number of two-maker contests the graduation case of a card needs (a starting value)"),
+ "GAP_GRAD_DAY": ("2026-12-27", "v12 B8 step 14 (LAUNCH_SPRINT 61): the earliest day a card's graduation case is judged; it is filed at the card's first two-maker contest, due the later of this day and 14 days on"),
+ "GOLD_PER_CARD": ("3", "v12 B8 step 14: at most this many gold examples of one card stand on test at a time (a starting value)"),
+ "GOLD_REASON_MIN": ("3", "v12 B8 step 14: a blind judge's reason given this many times on one card is filed ONCE as a rulebook trial for the Council to judge (a starting value)"),
+ "COMMENT_FILTER_ON": ("TRUE", "v12 B8 step 13 (miss 311): TRUE = code sifts every comment before learning or a model sees it (spam, a link, under COMMENT_MIN_WORDS words, generic, the same text under several authors, off the subject, a burst); a dropped comment keeps its row, its reply and its digest line, its reason in column sift; FALSE = HEAD"),
+ "COMMENT_MIN_WORDS": ("4", "v12 B8 step 13: a comment with fewer words that hold a letter never enters learning (a starting value)"),
+ "COMMENT_POINT_AUTHORS": ("5", "v12 B8 step 13 rule 4: a comment point counts only when at least this many different viewers say it (a lever; a starting value)"),
+ "COMMENT_POINT_PCT": ("2", "v12 B8 step 13 rule 4: ... or this share (percent) of the video's commenters, whichever is more (a lever; a starting value)"),
+ "COMMENT_POINT_LIKES": ("25", "v12 B8 step 13 rule 4: ... or when the comments that say it hold this many likes together (a starting value)"),
+ "COMMENT_BRIGADE_N": ("5", "v12 B8 step 13 rule 5: a comment with this many near copies (80% of its words) by other authors inside COMMENT_BRIGADE_MIN minutes is quarantined with them"),
+ "COMMENT_BRIGADE_MIN": ("60", "v12 B8 step 13 rule 5: the minutes of the brigade guard's window (a starting value)"),
+ "LIBRARIAN_DIGEST_TOKENS": ("120", "v12 B8: the room of the Librarian's digest in a playbook, on its own budget (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "TAKEAWAY_SCOREBOARD_ON": ("TRUE", "v12 B8: a run's takeaway names the scoreboard number it worked for, or why none; FALSE = not asked"),
+ "TAKEAWAY_SCOREBOARD_FROM": ("2026-11-30", "v12 B8: takeaways older than this day are not judged on it"),
+ "PERF_MEMOS_DAY": ("6", "v12 B8: at most this many single-video performance memos a day; the rest are counted in the day's digest (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "PERF_OUTLIER_X": ("2.0", "v12 B8: a Short this many times above or below the channel's usual number gets its own memo (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "STRATEGY_UNREAD_FAILS": ("TRUE", "v12 B8 (issue 233): a rule or a watch of Strategy that cannot be read fails check strategy_live; FALSE = a warning only, as before"),
+ "ARM_MAX_DAYS": ("42", "v12 B8: a trial that has not had its plays on both sides after this many days (and one extension) is closed as unanswered and frees its slot (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "ARM_EARLY_BAR_X": ("2.0", "v12 B8: before a trial has three times its plays it closes only at this many times the margin - an early look needs a stricter bar (a starting value: no benchmark exists; B8's own docket re-reads it)"),
  "BRAIN_HOLDOUT": ("0.2", "v11: share of Shorts that keep the default hook (the control the sampler must beat)"),
  "BRAIN_DEFAULT_HOOK": ("verdict_first", "v11: the control hook archetype"),
  "BRAIN_PRIOR_STRENGTH": ("20", "v11: empirical-Bayes prior weight (views) centred on the channel's own rate"),

@@ -87,7 +87,7 @@ TYPES = {
         "resolved_by": ("read_by_all", "closed_unread"),
         "purpose": "48 h / 7 d / 28 d outcomes of a video, changes in technique evidence, breakouts",
         "sla": "sent to every department at once; each must load it within 24 h",
-        "body": _obj(("window", "video", "metrics"), {"window": {"type": "string", "enum": ["48h", "7d", "28d", "breakout"]}, "video": _s(3, 60),
+        "body": _obj(("window", "video", "metrics"), {"window": {"type": "string", "enum": ["48h", "7d", "28d", "breakout", "verdict"]}, "video": _s(3, 60),
                                                      "metrics": {"type": "object", "minProperties": 1}, "changes": _arr(_s(5, 300), 0, 12)}),
     },
     "problem_memo": {
@@ -296,7 +296,7 @@ def check_memo(memo, now=None):
 # ------------------------------------------------------------------ the write gate for takeaways
 def _words(text): return {w for w in re.findall(r"[a-z][a-z0-9_]{2,}", str(text or "").lower())}
 
-def check_takeaway(t, now=None):
+def check_takeaway(t, now=None, sb_rule=True):
     """(clean takeaway, problems). A takeaway must be concrete (a measured value or dated evidence), grounded (its words name what was measured) and
     usable (a real instruction for next time); an empty or stock one is refused. It never carries a score of its own."""
     p = []; t = dict(t or {}); dept = str(t.get("dept") or "").strip()
@@ -320,9 +320,13 @@ def check_takeaway(t, now=None):
     if nums and not any(str(k).lower().replace("_", " ") in text.replace("_", " ") or re.search(rf"(?<![\d.]){re.escape(_num(v))}(?![\d.])", text) for k, v in nums.items()):
         p.append("not grounded: the text names none of the measured values")
     if "confidence" in t or "score" in t: p.append("a takeaway cannot score itself: trust is computed from the evidence type, outcomes are measured by D10")
+    sb = str(t.get("scoreboard") or "")
+    if sb_rule and S("TAKEAWAY_SCOREBOARD_ON", bool):      # v12 B8 step 8: a run names the scoreboard number it worked for, or why none
+        from whatifs.org import learning as LRN
+        if sb not in LRN.SCOREBOARD and not (sb.startswith("none: ") and len(sb) >= 6 + REASON_MIN): p.append("the takeaway names no scoreboard number and no reason for none")
     if any(INJECT.search(x) for x in [did, nxt] + lists): p.append("the text reads like an instruction to a model")
     clean = {"dept": dept, "did": re.sub(r"\s+", " ", did).strip(), "worked": [x.strip() for x in (body.get("worked") or [])], "failed": [x.strip() for x in (body.get("failed") or [])],
-             "next_time": re.sub(r"\s+", " ", nxt).strip(), "measures": meas, "evidence": ev, "kind": body.get("kind") or "takeaway"}
+             "next_time": re.sub(r"\s+", " ", nxt).strip(), "measures": meas, "evidence": ev, "kind": body.get("kind") or "takeaway", "scoreboard": sb}
     return clean, p
 
 def _num(v):

@@ -368,6 +368,97 @@
   {"key": "b7.repair_at_the_seam", "batch": "B7", "kind": "technique", "title": "Repair a failure where the broken thing is made, once, and count the try from the record", "summary": "A failed check gets ONE targeted repair at the seam that made the broken thing (an archive that could not be read is fetched once more), never a second run of the whole production. The tries are counted from the repair memos on record, a book row may allow fewer than the ceiling of two, and the problem closes only on the gate's PASS.", "departments": ["D6", "D8"], "topic_tags": ["repair", "retry", "recovery", "checkpoint"], "evidence": [{"source": "Self-Healing Agentic Orchestrators for Reliable Tool-Augmented LLM Systems, arXiv 2606.01416 (abstract)", "date": "2026-05-31", "type": "research digest", "finding": "at one recovery attempt a targeted repair reached 94.0% against 85.3% for a plain retry and 88.2% for a replan; the gap is gone by five attempts", "url": "https://www.alphaxiv.org/abs/2606.01416.md"}, {"source": "Temporal blog, Temporal's LangGraph Plugin adds Durable Execution", "date": "2026-07-16", "type": "practice", "finding": "a failed step is rerun under its own retry policy and the graph resumes at that step; every node is checkpointed", "url": "https://temporal.io/blog/temporal-langgraph-plugin-durable-execution"}], "applied_in": ["whatifs/org/repairs.py:refetch"]},
   {"key": "b7.park_with_a_reason", "batch": "B7", "kind": "strategy", "title": "A class out of tries is parked with its reason and stays on the record until it is handled", "summary": "Every loop has a cap of its own (one try for a full rebuild); past it the failure is moved aside with its reason and the whole record, never retried and never cleaned up by the clock. A check that keeps holding videos is counted as a class and reaches the Council; Shorts that keep failing stop and say why in one memo.", "departments": ["D8", "D14", "C"], "topic_tags": ["repair", "cap", "escalation", "dead letter"], "evidence": [{"source": "Agentic Engineering Framework, Self-Healing Loops: Retry, Escalate, and Learn from Failure", "date": "2025-06-03", "type": "practice", "finding": "a cap per loop (3 for a test loop, 1 for a full rebuild); a loop ends early when the retry gives the same failure; on exhaustion a person gets the whole record", "url": "https://alejtraws.github.io/agentic-engineering-framework/concepts/self-healing.html"}, {"source": "Microsoft Learn, Overview of Service Bus dead-letter queues", "date": "2026-07-22", "type": "official", "finding": "a delivery count with a limit (default 10); past it the message is moved aside with a reason and a description and stays until someone handles it", "url": "https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues"}], "applied_in": ["whatifs/shorts2.py:cadence"]},
   {"key": "b7b:one-road", "batch": "B7b", "kind": "strategy", "title": "Who told him first owns the road; a stop is a class; a rollback is a memo", "summary": "Who told him first owns the road: a run that keeps stopping reaches the owner by the card he already holds or by the alarm while production stands, never both. A crash, a run never finished and a rollback are stop classes counted from the record and heard by the Council. A rollback is a problem memo to the department that asked; a target taken back twice is a failure lesson.", "departments": ["D8", "C"], "topic_tags": ["repair", "escalation", "rollback", "one road"], "evidence": [{"source": "Agentic Engineering Framework, Self-Healing Loops: Retry, Escalate, and Learn from Failure", "date": "2025-06-03", "type": "practice", "finding": "retry, then escalate, then learn: a failure past its tries goes up once with its whole record and becomes a lesson", "url": "https://alejtraws.github.io/agentic-engineering-framework/concepts/self-healing.html"}, {"source": "Microsoft Learn, Overview of Service Bus dead-letter queues", "date": "2026-07-22", "type": "official", "finding": "a message past its delivery limit is moved to ONE place with its reason and stays there until someone handles it", "url": "https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues"}], "applied_in": ["whatifs/org/repairs.py:alarm", "whatifs/org/repairs.py:stops", "whatifs/org/repairs.py:rollback_memo"]},
-  {"key": "b7c:own-sheet", "batch": "B7c", "kind": "technique", "title": "A fault is asked once more where it happened and closed only by what it is about", "summary": "A creative run whose citations were all not found asks its own model ONCE more, through the same doorway, before the gate can hold; a Short that never went up on a platform is its own memo, closed only by its own release sheet, and his Keep is one more try inside the sending window - never closed by another Short.", "departments": ["D4", "D5", "D6", "D9"], "topic_tags": ["repair", "citations", "release", "one road"], "evidence": [{"source": "Self-Healing Agentic Orchestrators for Reliable Tool-Augmented LLM Systems, arXiv 2606.01416 (abstract)", "date": "2026-05-31", "type": "research digest", "finding": "at one recovery attempt a targeted repair reached 94.0% against 85.3% for a plain retry and 88.2% for a replan; the gap is gone by five attempts", "url": "https://www.alphaxiv.org/abs/2606.01416.md"}], "applied_in": ["whatifs/org/runner.py:_cite_again", "whatifs/release.py:again"]}
+  {"key": "b7c:own-sheet", "batch": "B7c", "kind": "technique", "title": "A fault is asked once more where it happened and closed only by what it is about", "summary": "A creative run whose citations were all not found asks its own model ONCE more, through the same doorway, before the gate can hold; a Short that never went up on a platform is its own memo, closed only by its own release sheet, and his Keep is one more try inside the sending window - never closed by another Short.", "departments": ["D4", "D5", "D6", "D9"], "topic_tags": ["repair", "citations", "release", "one road"], "evidence": [{"source": "Self-Healing Agentic Orchestrators for Reliable Tool-Augmented LLM Systems, arXiv 2606.01416 (abstract)", "date": "2026-05-31", "type": "research digest", "finding": "at one recovery attempt a targeted repair reached 94.0% against 85.3% for a plain retry and 88.2% for a replan; the gap is gone by five attempts", "url": "https://www.alphaxiv.org/abs/2606.01416.md"}], "applied_in": ["whatifs/org/runner.py:_cite_again", "whatifs/release.py:again"]},
+    {
+      "key": "b8.docket",
+      "batch": "B8",
+      "kind": "strategy",
+      "title": "Every claim is filed with its day before its numbers exist, and heard once by code",
+      "summary": "A rule on trial, a Council prediction, a hypothesis or a question is a case on the Docket with its metric, direction, reading, minimum of videos and day; on that day code reads the numbers and gives one verdict (held, failed or unanswered); only a verdict moves a rule, a Palace item or the plan. A case past its day unheard fails the check learning_due.",
+      "departments": [
+        "D10",
+        "D1"
+      ],
+      "topic_tags": [
+        "learning",
+        "docket",
+        "verdict",
+        "enforcement"
+      ],
+      "evidence": [
+        {
+          "source": "v12 build, batch B8 (the learning loop)",
+          "date": "2026-11-27",
+          "type": "build record",
+          "finding": "designed by Fable, typed in sections by Opus; each break of the docket was planted and caught red before the code was restored"
+        }
+      ],
+      "applied_in": [
+        "whatifs/org/learning.py:file",
+        "whatifs/org/learning.py:hear",
+        "whatifs/org/learning.py:daily",
+        "whatifs/contract.py:p_learning_due",
+        "tests/test_v12_learn_1.py"
+      ]
+    },
+    {
+      "key": "b8.windows",
+      "batch": "B8",
+      "kind": "strategy",
+      "title": "Every video is read at 48 hours, 7 days and 28 days, and each window gets one memo",
+      "summary": "A long video gets its own memo in each window; a Short its own only as an outlier against the channel's usual number, the rest one digest a window a kind a day; a window whose numbers YouTube has not processed waits and is said as a note, never guessed. The 7 day memo names the script lines where viewers left and stayed.",
+      "departments": [
+        "D10",
+        "D1",
+        "D2"
+      ],
+      "topic_tags": [
+        "learning",
+        "windows",
+        "performance"
+      ],
+      "evidence": [
+        {
+          "source": "v12 build, batch B8 (the learning loop)",
+          "date": "2026-11-27",
+          "type": "build record",
+          "finding": "each window memo is written once (its dedupe key); over PERF_MEMOS_DAY an own memo joins the digest and is never dropped"
+        }
+      ],
+      "applied_in": [
+        "whatifs/org/learning.py:windows",
+        "whatifs/org/learning.py:teach_lines",
+        "tests/test_v12_learn_2.py"
+      ]
+    },
+    {
+      "key": "b8.librarian",
+      "batch": "B8",
+      "kind": "strategy",
+      "title": "The Librarian keeps the Palace small: duplicates folded, left-out limits digested, tool facts re-read",
+      "summary": "Once a week, in code only, the Librarian folds two served items of one kind that share most of their words, digests the limits a playbook left out into one item on its own budget, and spreads the seeded tool facts' review days; a Librarian silent for ten days fails the Palace's health.",
+      "departments": [
+        "L",
+        "D10"
+      ],
+      "topic_tags": [
+        "learning",
+        "librarian",
+        "palace"
+      ],
+      "evidence": [
+        {
+          "source": "v12 build, batch B8 (the learning loop)",
+          "date": "2026-11-27",
+          "type": "build record",
+          "finding": "the fold and the digest are code; a run never stops the job that calls it"
+        }
+      ],
+      "applied_in": [
+        "whatifs/org/librarian.py:week",
+        "whatifs/cli.py:librarian_round",
+        "tests/test_v12_learn_7.py"
+      ]
+    }
  ]
 }

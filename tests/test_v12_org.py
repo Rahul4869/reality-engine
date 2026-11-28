@@ -343,7 +343,7 @@ def test_a_run_without_a_takeaway_fails():
     assert takeaways() == []
 
 GOOD_TK = {"did": "Wrote the script for EP1 with 900 words and 14 punchlines", "worked": ["punchlines landed every 38 seconds"], "failed": [],
-           "next_time": "Keep punchlines under 40 seconds apart and open on the viewer.", "measures": {"words": 900, "punchlines": 14}}
+           "next_time": "Keep punchlines under 40 seconds apart and open on the viewer.", "measures": {"words": 900, "punchlines": 14}, "scoreboard": "share watched"}
 BAD_TK = [
     (dict(GOOD_TK, next_time="n/a"), "not an instruction"),
     (dict(GOOD_TK, next_time="do better"), "not an instruction"),

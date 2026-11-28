@@ -158,12 +158,18 @@ def _history(st, dept, trigger, n=HISTORY):
         if isinstance(m, dict): out.append(m)
     return out
 
+def _scoreboard(dept, named=None):
+    """v12 B8 step 8 (R1 10 (a)): the scoreboard number a run worked for - the one it names when that is one of the four, else its department's
+    declaration in the registry; a run breaks on it only if a declaration is deleted."""
+    from whatifs.org import learning as LRN, registry as REG
+    sb = str(named or ""); return sb if sb in LRN.SCOREBOARD else str((REG.DEPTS.get(dept) or {}).get("scoreboard") or "")
+
 def build_takeaway(dept, trigger, episode, measures, hist, err=None, lessons=(), seconds=None, cost=None):
     """The takeaway of a wrapped department, made by code from what the run measured, compared with its own earlier runs. A deviation, a named
     lesson or a failure makes it a NEW finding ('_signatures'); otherwise it confirms the baseline. None = the department reported nothing
     about its own output, which the LEARN step refuses."""
-    num = SC._num; isnum = SC._KIND["number"]
-    meas = {str(k)[:40]: v for k, v in (measures or {}).items() if isinstance(v, (int, float, str)) and not isinstance(v, bool)}
+    num = SC._num; isnum = SC._KIND["number"]; sb = _scoreboard(dept, (measures or {}).get("scoreboard"))      # v12 B8 step 8
+    meas = {str(k)[:40]: v for k, v in (measures or {}).items() if isinstance(v, (int, float, str)) and not isinstance(v, bool) and k != "scoreboard"}
     nums = {k: float(v) for k, v in meas.items() if isnum(v)}; lessons = [(str(k)[:60], str(t)[:300]) for k, t in (lessons or [])]
     if not nums and not lessons and err is None: return None
     if seconds is not None: meas["seconds"] = round(float(seconds), 1)
@@ -191,7 +197,7 @@ def build_takeaway(dept, trigger, episode, measures, hist, err=None, lessons=(),
     else:
         k, v = next(iter(nums.items())); nxt = f"Compare the next {trigger} run of {dept} with this baseline: {k} {num(v)}."
     sigs = ([f"fail:{type(err).__name__}"] if err is not None else []) + [k for k, _t in lessons[:3]] + [f"dev:{k}:{'up' if ch > 0 else 'down'}" for k, v, med, ch, n in devs[:2]]
-    return {"did": did[:500], "worked": worked[:10], "failed": failed[:10], "next_time": nxt[:400], "measures": meas, "kind": "takeaway", "_signatures": sigs}
+    return {"did": did[:500], "worked": worked[:10], "failed": failed[:10], "next_time": nxt[:400], "measures": meas, "kind": "takeaway", "scoreboard": sb, "_signatures": sigs}
 
 def _propose(st, dept, stage, trigger, episode, sid, tk, sig, now):
     """A new finding goes to the Palace as PROPOSED (never served until the Council accepts it). The id is the finding's class (department,
@@ -358,7 +364,7 @@ def run(dept, trigger, act, *, episode="", topic="", stage=None, context=None, m
     # ---- 4 LEARN
     tids, novel, proposed = [], 0, []
     try:
-        tks = [dict(t) for t in out.takeaways]; today = iso(t0)[:10]
+        tks = [dict(t, scoreboard=_scoreboard(dept, t.get("scoreboard"))) for t in out.takeaways]; today = iso(t0)[:10]      # v12 B8 step 8: the same rule for its own
         if not tks:
             meas = dict(out.measures)
             if measure is not None and err is None: meas.update(measure(out.output) or {})
@@ -383,7 +389,7 @@ def run(dept, trigger, act, *, episode="", topic="", stage=None, context=None, m
             novel += 1 if sigs else 0
             rows.append({"id": tid, "ts": iso(t0), "session_id": sid, "dept": dept, "trigger": trigger, "episode_id": episode, "kind": c["kind"], "did": c["did"], "worked": c["worked"],
                          "failed": c["failed"], "next_time": c["next_time"], "measures": c["measures"], "evidence": c["evidence"], "novel": "TRUE" if sigs else "",
-                         "signature": ",".join(sigs)[:200], "palace_item": pid}); tids.append(tid)
+                         "signature": ",".join(sigs)[:200], "palace_item": pid, "scoreboard": c.get("scoreboard", "")}); tids.append(tid)
         st.append(TTAB, rows)
     except ContractBreach as e: breaches.append((e.step, e.why))
     except Exception as e: breaches.append(("LEARN", f"{type(e).__name__}: {scrub(e)[:160]}"))
@@ -511,7 +517,9 @@ def _takeaway_problems(row, now=None):
         except (TypeError, ValueError): v = None
         return v if v is not None else d
     return SC.check_takeaway({"dept": row.get("dept"), "did": row.get("did"), "worked": js("worked", []), "failed": js("failed", []), "next_time": row.get("next_time"),
-                              "measures": js("measures", {}), "evidence": js("evidence", []), "kind": row.get("kind") or "takeaway"}, now)[1]
+                              "measures": js("measures", {}), "evidence": js("evidence", []), "kind": row.get("kind") or "takeaway",
+                              "scoreboard": row.get("scoreboard")}, now,
+                             sb_rule=bool(row.get("scoreboard")) or str(row.get("ts") or "") >= S("TAKEAWAY_SCOREBOARD_FROM", str))[1]      # v12 B8 step 8
 
 # ------------------------------------------------------------------ upkeep
 def audit(st=None, now=None):

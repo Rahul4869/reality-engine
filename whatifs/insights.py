@@ -114,7 +114,7 @@ def mine_candidates(rows=None, known=()):
     for r in (rows if rows is not None else _rows("Comment_Queue")):
         t = str(r.get("text") or "")
         m = re.search(r"what if[^?!.\n]{8,150}[?!.]?", t, re.I)
-        if not m or r.get("mined") or triage(t) == "spam_risk": continue                      # the WHOLE comment must be clean (injection attempts dropped)
+        if not m or r.get("mined") or (r.get("sift") or "") not in ("", "off the subject") or triage(t) == "spam_risk": continue                      # the WHOLE comment must be clean (injection attempts dropped); RULINGS_U3f 3: "off the subject" alone is no fault of a new premise
         q = re.sub(r"\s+", " ", m.group(0)).strip()
         if PII.search(q) or BAD.search(q) or not 20 <= len(q) <= 160: continue
         if similar(q, list(known) + [o["text"] for o in out], 0.5): continue
@@ -163,7 +163,7 @@ def ai_drafts():
     if S("COMMENT_DRAFTS_DAY") == day: return 0
     n = 0
     with V91.guard("COMMENT_AI_DRAFTS_ON"):
-        q = [r for r in _rows("Comment_Queue") if r.get("kind") == "question" and r.get("status") == "QUEUED" and not r.get("draft")][: S("COMMENT_AI_DRAFTS_DAILY_CAP", int)]
+        q = [r for r in _rows("Comment_Queue") if r.get("kind") == "question" and r.get("status") == "QUEUED" and not r.get("draft") and not r.get("sift")][: S("COMMENT_AI_DRAFTS_DAILY_CAP", int)]
         set_setting("COMMENT_DRAFTS_DAY", day)
         if not q: return 0
         from whatifs import models as M

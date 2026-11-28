@@ -295,7 +295,7 @@ def test_the_ceos_round_runs_only_when_a_decision_could_become_a_ticket(monkeypa
     setting("ORG_ON", "FALSE"); assert CLI.strategy_round() is False and calls == [1]
     assert ("whatifs/cli.py", "watch") in REG.ENTRY["D11"] and "D11" not in REG.PENDING and "whatifs/org/finance.py" in REG.DEPTS["D11"]["wraps"] and REG.entry_issues() == []
     assert "MONTH_RESERVE_INR" in REG.DEPTS["D11"]["levers"] and "THINK_BOOST_VARIANTS" in REG.DEPTS["D1"]["levers"] and LV.issues() == []
-    assert 'lambda b: learn(), measure=WR.m_learn); strategy_round(); ORG.daily_check()' in open(os.path.join(ROOT, "whatifs", "cli.py"), encoding="utf-8").read()
+    assert 'lambda b: learn(), measure=WR.m_learn); strategy_round(); librarian_round(); ORG.daily_check()' in open(os.path.join(ROOT, "whatifs", "cli.py"), encoding="utf-8").read()
     from tools import repair as RP; assert "whatifs/org/finance.py" in RP.PROTECTED and "whatifs/scoreboard.py" in RP.PROTECTED
 
 # ------------------------------------------------------------------ step 3: the loop (whatifs/org/strategy.py; D1's run `review`; the rule SLOTS)
@@ -633,7 +633,7 @@ def test_the_effect_gate_runs_its_own_arithmetic_for_a_long_share_the_boost_and_
 def test_what_stays_his_is_a_list_no_lever_moves_without_his_tap_and_d1_is_wired():
     for k in STR.OWNER_ONLY: assert k in core.DEFAULTS and (LV.owner_of(k) == "" or LV.LEVERS[k]["owner"] == "always"), k
     assert LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["lo"] == 4 and LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["hi"] == 8 and LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["owner"] == ""
-    assert ("whatifs/cli.py", "review") in REG.ENTRY["D1"] and REG.PENDING == {"D0": "B9", "L": "B8"} and REG.DEPTS["D1"]["cadence"] == "daily"
+    assert ("whatifs/cli.py", "review") in REG.ENTRY["D1"] and REG.PENDING == {"D0": "B9"} and REG.DEPTS["D1"]["cadence"] == "daily"
     assert "whatifs/org/strategy.py" in REG.DEPTS["D1"]["wraps"] and REG.entry_issues() == [] and LV.issues() == [] and NTF.INFORM_KINDS == ("strategy", "desk")
     assert "def link(" in open(os.path.join(ROOT, "whatifs", "notify.py"), encoding="utf-8").read() and "def _link(" not in open(os.path.join(ROOT, "whatifs", "notify.py"), encoding="utf-8").read()
 

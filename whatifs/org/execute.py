@@ -399,11 +399,12 @@ def _undo_setting(row, st, now):
 def _plan_arm(t, row, st, now):
     if str(t["body"].get("target") or "").strip() == "MODEL_ROUTES": return _plan_route(t, row, st, now)      # RULING_R5: a ladder change is an arm with a holdout
     from whatifs import playbook as PB
+    from whatifs.org import learning as LRN
     m = re.match(r"^playbook:(\w+)$", str(t["body"].get("target") or "").strip())
     if not m or m.group(1) not in PB.DEPTS: raise Refused("the target of an experiment lever is 'playbook:<" + " | ".join(PB.DEPTS) + ">'")
     if not S("PLAYBOOK_ON", bool): raise Refused("the rulebook trials are switched off (PLAYBOOK_ON): an arm could never be assigned to a video")
     v = t["body"].get("value") if isinstance(t["body"].get("value"), dict) else {}; have = PB.rows()
-    ok, bad = PB.vet([{"rule": v.get("rule"), "department": m.group(1), "metric": v.get("metric"), "source_url": v.get("source_url"), "evidence": v.get("evidence"), "why": v.get("why") or t["subject"]}], have, iso(now))
+    ok, bad = PB.vet([{"rule": v.get("rule"), "department": m.group(1), "metric": v.get("metric"), "source_url": v.get("source_url"), "evidence": v.get("evidence"), "why": v.get("why") or t["subject"]}], have, iso(now), counted=LRN.counted_sources(v, st))
     if not ok: raise Refused(f"the rulebook refuses the arm: {bad[0][1] if bad else 'it is not a rule'}")
     trials = [r for r in have if r.get("status") == "trial"]
     if len(trials) >= PB.MAX_TRIALS: raise Refused(f"all {PB.MAX_TRIALS} trial slots are in use ({', '.join(str(r.get('rule_id')) for r in trials)}): an arm that cannot start cannot be verified")
@@ -418,6 +419,10 @@ def _do_arm(row, op, st, now):
     if row["target"] == "MODEL_ROUTES": return _do_route(row, op, st, now)
     from whatifs import playbook as PB
     if _arm(row["new"]) is None: st.append(PB.TAB, [op["arm"]])
+    from whatifs.org import learning as LRN
+    if LRN.on():
+        try: LRN.file_arms(st, now)
+        except Exception as e: log(f"exec: the trial {row['new']} was not filed on the docket: {scrub(e)[:160]}", "WARN")
 
 def _present_arm(row, st, now):
     if row["target"] == "MODEL_ROUTES": return _present_route(row, st, now)

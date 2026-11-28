@@ -499,6 +499,16 @@ def p_council_held(ctx):
                   f"{s.get('C', 0)} experiment, {s.get('none', 0)} no change; {s.get('waiting', 0)} waiting inside the week; spent Rs {s.get('C_inr', 0)}"
                   f"; {s.get('capped', 0)} wait for the month to turn (the Council's cap is spent)")
 
+def p_learning_due(ctx):
+    """v12 B8 (the learning loop, D10): every claim has its day and is heard on it; every test has a judge; the 48 h / 7 d / 28 d memos are written.
+    N/A with the loop switched off. A line fails only when the loop itself is broken (learning.issues), never for a late pass or a missing number."""
+    from whatifs.org import learning as LRN
+    if not LRN.on(): return NA, "the learning loop is switched off (LEARN_LOOP_ON, or the organisation)"
+    p, s = LRN.issues()
+    if p: return FAIL, f"{len(p)} problem(s): " + " | ".join(p[:3])
+    return PASS, (f"{s['cases']} case(s): {s['held']} held, {s['failed']} failed, {s['unanswered']} unanswered, {s['open']} open; "
+                  f"{s['windows']} window memo(s)" + "".join(f"; {x}" for x in s["named"] + s["notes"]))
+
 def p_viewer_plain(ctx):
     """v12 V1b (the layman test, D13): few expert words - the distinct words a layman would not know, in the whole narration, in the first 30 s and
     piled into one sentence. Counted by code (whatifs/org/layman.py); names and the title's own words are not counted."""
@@ -1050,6 +1060,7 @@ FEATURES = [
     ("strategy_live", "script", p_strategy_live, "the CEO is alive: Strategy reviewed within STRATEGY_STALE_H hours and every decision became a ticket the engine executes (no decision stays text)"),
     ("aspect_map", "script", p_aspect_map, "every aspect of a release and of the channel is a row with an owner department and a check or a written reason (the aspect map)"),
     ("council_held", "script", p_council_held, "the Council met on schedule with everything that waited for it; every decision is the code's own result on what was judged (the Review Board's verdict, or its own blind two-family jury with a rejected canary), was made in a session on record, cites what it closes and names the tickets that carry it"),
+    ("learning_due", "script", p_learning_due, "every claim has its day and is heard on it; every test has a judge; the 48 h / 7 d / 28 d memos are written"),
     ("research_cadence", "script", p_research_cadence, "R&D researched on schedule with sources proven by code, and the Review Board judged every research memo in time, blind, across two model families, with a rejected canary and the verdict computed by code"),
     ("viewer_promise", "script", p_viewer_promise, "the video opens on a made picture and the thumbnail's promise is on screen within PROMISE_BY_SEC seconds (the viewer's seat)"),
     ("viewer_breath", "script", p_viewer_breath, "the voice breathes: a real pause at least every BREATH_EVERY_S seconds (the viewer's seat)"),

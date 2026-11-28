@@ -225,6 +225,14 @@ def write(topic, fmt, hook, ep, hist):
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o)) for o in outs)[:200])
     clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
     win, _info = R2.jury(["\n".join(FMT.short_lines(g)) for g in pool], FMT.short_rubric(fmt), f"Premise: {topic['premise']}", ep, "short")
+    try:                                   # v12 B8 step 14: the blind judge's verdict is logged once (ONE maker here, so it counts as no gap; the challenger names two makers)
+        from whatifs.org import learning as LRN14
+        from whatifs.models import ROUTES as RT14
+        from whatifs.core import log as _log14, scrub as _scrub14
+        if LRN14.on():
+            mk = RT14["short_writer"][0]; why = " ".join(str(n)[:80] for i, ns in (_info.get("notes") or {}).items() if i != win for n in ns[:1])[:200]
+            LRN14.contest(fmt, ep, mk, mk, "+".join(str(n) for _, n in R2.JURY), why or "no reason given", text="\n".join(FMT.short_lines(pool[win])))
+    except Exception as e: _log14(f"blind contest not logged: {_scrub14(e)[:120]}", "WARN", ep)
     sc = dict(pool[win]); fixed = 0
     sc = _first_line_contest(sc, fmt, hist, topic, ep)                  # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean
     left = SEAT.script_issues(sc, fmt, hist)
@@ -530,6 +538,11 @@ def run(force=False, publish=True, now=None, episode_id=None):
             ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
             g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
             rec["sec"] = pl.get("seconds")
+            try:                                             # v12 B8 step 11 R1 111 (i) (miss 311): the Short's lines on its REAL voice track, the picture under each
+                from whatifs.org import learning as LRN11
+                # RULINGS_U3e 8 (U2m 2 (d)): the planned map IS the shown one - make() has no "gave up -> still" path (MD.animate delivers a clip or raises: no made Short)
+                rec["line_map"] = json.dumps(LRN11.line_map(v["timeline"].get("units") or [], pl.get("shots") or []), separators=(",", ":"))
+            except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")
             if not g["ok"]:
                 failed = [f for f, _ in g["failed"]]
                 store().append("Specials", [dict(rec, status=("HELD (" + ", ".join(failed) + ")")[:120])])

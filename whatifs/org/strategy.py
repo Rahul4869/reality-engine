@@ -333,6 +333,19 @@ def targets(now=None):
         except Exception as e: log(f"strategy: rule {r['id']} could not be read: {scrub(e)[:140]}", "WARN")
     return out
 
+def unread(st=None, now=None):
+    """v12 B8 (issue 233): the ids of the rules (targets) and the watches (risk.run) that are there and cannot be read today - the same calls inside
+    the same `try`, no state kept between runs."""
+    from whatifs.org import risk as RK
+    st = st or store(); now = now or now_utc(); out = []
+    for r in RULES:
+        try: r["target"](now)
+        except Exception: out.append(r["id"])
+    for w in RK.WATCH:
+        try: w["measure"](now, st)
+        except Exception: out.append(w["id"])
+    return out
+
 # ------------------------------------------------------------------ what the running code will do with a value (the readers' own arithmetic)
 def _vector(sh, key, value, prefix):
     sh = dict(sh); f = key[len(prefix):]
@@ -1149,6 +1162,8 @@ def live_issues(st=None, now=None):
         if hasattr(EX, "size_of"):                                              # once step 11 sizes a change: a MEDIUM one carries its cost line
             nocost = [c["number"] for c in changes(now, st) if c["size"] == "MEDIUM" and c["est_inr"] is None]
             if nocost: p.append(f"a change without a cost line: {len(nocost)} medium change(s) of the month have no estimated cost: " + ", ".join(nocost[:5]))
+    u = unread(st, now) if S("STRATEGY_UNREAD_FAILS", bool) else []
+    if u and S("STRATEGY_UNREAD_FAILS", bool): p.append(f"{len(u)} rule(s) or watch(es) cannot be read: " + ", ".join(u[:3]))
     stats = {"h": round((now - last).total_seconds() / 3600) if last else None, "n": sum(1 for r in rows if r.get("ticket")),
              **{k: sum(1 for r in rows if r["state"] == k) for k in ("verified", "rolled_back", "undone", "void")}}
     return p, stats, ""

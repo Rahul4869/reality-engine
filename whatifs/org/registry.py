@@ -13,53 +13,53 @@ EVERYONE = ("owner_memo", "performance_memo", "problem_memo", "decision_memo", "
 # the direction that needs the owner: whatifs/org/levers.py); cap_inr = monthly cap for its own paid THINKING (None = it has no paid thinking of its own; production money stays
 # with the governor); takes = memo types beyond EVERYONE; inject = how the Palace playbook reaches its work.
 DEPTS = {
-    "D0":  {"mission": "capture every owner input verbatim, route it, guarantee it is honoured; the input desk, his three messages, the click lists, Decided while you were away, delivering the recharge advice", "cadence": "tick", "cap_inr": None, "inject": "brief",
+    "D0":  {"scoreboard": "none: carries his words, which move no viewer number themselves", "mission": "capture every owner input verbatim, route it, guarantee it is honoured; the input desk, his three messages, the click lists, Decided while you were away, delivering the recharge advice", "cadence": "tick", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/wa.py", "whatifs/notify.py", "whatifs/dash.py", "whatifs/owner_view.py", "whatifs/org/desk.py"), "levers": ("WA_ON", "DASH_ON"), "takes": ()},
-    "D1":  {"mission": "goals, the monthly and weekly plan, cadence, priorities, budget allocation, urgency; the department line, the pre-mortem and risk register, the calendar", "cadence": "daily", "cap_inr": None, "inject": "brief",
+    "D1":  {"scoreboard": "watch hours", "mission": "goals, the monthly and weekly plan, cadence, priorities, budget allocation, urgency; the department line, the pre-mortem and risk register, the calendar", "cadence": "daily", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/replan.py", "whatifs/manage.py", "whatifs/org/strategy.py", "whatifs/org/risk.py"), "levers": ("STANDARD_MAX_LONG_PER_MONTH", "PUBLISH_DAYS", "VIDEOS_PER_MONTH_EST", "FORMAT_SHARE_F1", "FORMAT_SHARE_F2", "FORMAT_SHARE_F3", "THINK_BOOST_VARIANTS",
                        "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "MOVING_SHARE_LONG", "DEEP_TRIAL_ON", "CASEFILES_ON", "DRAWN_SHARE_PCT", "EXPLORE_ROUNDS_WEEK", "DEPT_LINE_N", "DEPT_LINE_HIST_MIN", "DEPT_LINE_BAND_PCT"), "takes": ()},      # v12 V4: the plan's cells are Strategy's. v12 DRAWN: + the drawn arm's share (the memo's design question E: D1 once it is wired)
-    "D2":  {"mission": "automatic research: outliers, techniques, platform policy, tools, audience, competitors; the feature and release-mechanics watches", "cadence": "daily", "cap_inr": 300, "inject": "brief",
+    "D2":  {"scoreboard": "views", "mission": "automatic research: outliers, techniques, platform policy, tools, audience, competitors; the feature and release-mechanics watches", "cadence": "daily", "cap_inr": 300, "inject": "brief",
             "wraps": ("whatifs/org/rnd.py", "whatifs/outlier_lab.py", "whatifs/demand.py", "whatifs/research.py", "whatifs/scout.py", "whatifs/facts_watch.py", "whatifs/aspects.py", "whatifs/observatory.py"), "levers": ("RESEARCH_ON", "IDEA_MIN_MULTIPLE", "RESEARCH_PER_WEEK", "ASPECT_STALE_DAYS", "OBS_CAP_INR", "OBS_PAIRS_PER_WEEK", "OBS_HIT_MULT", "OBS_ALPHA"), "takes": ()},
-    "D3":  {"mission": "assess every research and creative memo: evidence, novelty, impact, feasibility, cost, risk; scoring medium cases, screening knowledge against the core", "cadence": "weekly", "cap_inr": 120, "inject": "brief",
+    "D3":  {"scoreboard": "share watched", "mission": "assess every research and creative memo: evidence, novelty, impact, feasibility, cost, risk; scoring medium cases, screening knowledge against the core", "cadence": "weekly", "cap_inr": 120, "inject": "brief",
             "wraps": ("whatifs/org/board.py", "whatifs/room2.py"), "levers": ("BOARD_MIN_EVIDENCE",), "takes": ("research_memo",)},
-    "D4":  {"mission": "premises, scripts, jokes, hooks, world-building", "cadence": "episode", "cap_inr": None, "inject": "brief",
+    "D4":  {"scoreboard": "share watched", "mission": "premises, scripts, jokes, hooks, world-building", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/premise.py", "whatifs/room.py", "whatifs/room2.py", "whatifs/hooks.py", "whatifs/show.py", "whatifs/playbook.py", "whatifs/doctor.py"),
             "levers": ("ROOM_MODE", "ROOM_V2_DRAFTS", "REHOOK_MAX_GAP_SEC", "JOKE_EVERY_SEC_LONG", "COLD_OPEN_LORE_FREE_SEC", "DOCTOR_SHARE_PCT"), "takes": ()},
-    "D5":  {"mission": "titles, thumbnails, the promise, packaging tests", "cadence": "episode", "cap_inr": None, "inject": "brief",
+    "D5":  {"scoreboard": "views", "mission": "titles, thumbnails, the promise, packaging tests", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/packaging.py", "whatifs/art.py"), "levers": ("PROMISE_BY_SEC",), "takes": ()},
-    "D6":  {"mission": "stills, animated scenes, living characters, particles, micro-cuts, the render", "cadence": "episode", "cap_inr": None, "inject": "brief",
+    "D6":  {"scoreboard": "share watched", "mission": "stills, animated scenes, living characters, particles, micro-cuts, the render", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/media.py", "whatifs/anim.py", "whatifs/living.py", "whatifs/render.py", "whatifs/shotplan.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/path.py", "whatifs/drawn.py", "whatifs/scenes.py"),
             "levers": ("ANIM_SHOTS", "VISUAL_CHANGE_MAX_S", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "RESTYLE_SHARE_PCT", "CAMERA_MOTION", "OPENING_FIT", "OPENING_ENLARGE_MAX", "MOVING_SHARE_MIN_LONG", "STOCK_SHARE_MAX_PCT", "ACT_MIN_S", "PLACE_CHANGES_PER_MIN_MAX",
                        "DRAWN_TEXT_MIN_PCT", "SHORT_GRADE_ON"), "takes": ()},      # v12 DRAWN: the drawn scenes' smallest text (the arm's share is D1's: the memo's design question E, D1 wired by V4)      # v12 V2c-b2b: the opening from the Short's footage
-    "D7":  {"mission": "voices, sound worlds, story events, the music bed, the pause before a punchline", "cadence": "episode", "cap_inr": None, "inject": "brief",
+    "D7":  {"scoreboard": "share watched", "mission": "voices, sound worlds, story events, the music bed, the pause before a punchline", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/voice.py", "whatifs/tts_gemini.py", "whatifs/sound.py"), "levers": ("SOUND_DESIGN_ON", "TTS_ENGINE", "SHORT_SOUND_BY_S", "MAKER_LINE_MAX_WORDS"), "takes": ()},
-    "D8":  {"mission": "the Feature Contract, the Impact Map, the enforcement matrix, problem memos, the repair loop; the never-forget core's checks, the slop and variety rules for additions", "cadence": "episode", "cap_inr": None, "inject": "brief",
+    "D8":  {"scoreboard": "share watched", "mission": "the Feature Contract, the Impact Map, the enforcement matrix, problem memos, the repair loop; the never-forget core's checks, the slop and variety rules for additions", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/contract.py", "whatifs/enforce.py", "whatifs/qc.py", "whatifs/fixes.py", "whatifs/org/exam.py", "whatifs/org/repairs.py"), "levers": ("CONTRACT_OFF", "BREAKOUT_HARD_BAR", "CRITIQUE_MIN", "GOLD_PAIRS_PER_CARD", "EXAM_PASS_PCT", "DRIFT_BAND_SLOP", "DRIFT_BAND_SIMILAR", "DRIFT_BAND_SOURCED_PCT", "DRIFT_BAND_FLOOR_PCT", "DRIFT_BAND_VARIETY"), "takes": ("repair_memo",)},
-    "D9":  {"mission": "uploads, the release sheet (every setting of every platform set by code and read back), one native upload of a Short per platform, schedules, spin-offs; the HD gate, release levers, receipts", "cadence": "episode", "cap_inr": None, "inject": "brief",
+    "D9":  {"scoreboard": "views", "mission": "uploads, the release sheet (every setting of every platform set by code and read back), one native upload of a Short per platform, schedules, spin-offs; the HD gate, release levers, receipts", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/publish.py", "whatifs/spinoff.py", "whatifs/deeptrial.py", "whatifs/specials.py", "whatifs/release.py"),
             "levers": ("REEL1_DELAY_MIN", "NEXT_LINK_ON", "IG_TRIAL_REELS_ON", "SHORT_THUMB_ON"), "takes": ()},      # v12 V2c-b2: two rows of the release sheet
-    "D10": {"mission": "analytics, technique evidence, sampling, forecasts, the 48-hour monitor, the ladder from a Short to its long video (the promote rule), the winner's follow-up; appetite, psyche results, experiments, action results, promise accuracy", "cadence": "daily", "cap_inr": None, "inject": "brief",
-            "wraps": ("whatifs/brain.py", "whatifs/breakout.py", "whatifs/growth.py", "whatifs/reach.py", "whatifs/ladder.py"),
+    "D10": {"scoreboard": "watch hours", "mission": "analytics, technique evidence, sampling, forecasts, the 48-hour monitor, the ladder from a Short to its long video (the promote rule), the winner's follow-up; appetite, psyche results, experiments, action results, promise accuracy", "cadence": "daily", "cap_inr": None, "inject": "brief",
+            "wraps": ("whatifs/org/learning.py", "whatifs/brain.py", "whatifs/breakout.py", "whatifs/growth.py", "whatifs/reach.py", "whatifs/ladder.py"),
             "levers": ("BRAIN_ON", "BRAIN_HOLDOUT", "LADDER_WINDOW_DAYS", "LADDER_MIN_ENGAGED"), "takes": ()},
-    "D11": {"mission": "caps, the guard, the breakout fund, cost forecasts, spend vetoes; the ring-fence, value per rupee, the treasury, cost lines, pricing medium cases, build caps", "cadence": "daily", "cap_inr": None, "inject": "brief",
+    "D11": {"scoreboard": "none: guards the month's money, which moves no viewer number", "mission": "caps, the guard, the breakout fund, cost forecasts, spend vetoes; the ring-fence, value per rupee, the treasury, cost lines, pricing medium cases, build caps", "cadence": "daily", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/governor.py", "whatifs/costguard.py", "whatifs/org/finance.py"), "levers": ("BUDGET_GUARD_PCT", "BREAKOUT_FUND_CAP_INR", "AUTO_FIX_PAID_INR", "MONTH_RESERVE_INR", "AUDIT_EVERY_M", "FEATURES_EVERY_D", "EXAM_EVERY_D", "BUILD_CAPS"), "takes": ()},
-    "D12": {"mission": "reliability, the watchdog, model ladders, deprecations, incidents, build requests; builds and repairs inside caps, the self-hosted runner, model ladders", "cadence": "tick", "cap_inr": None, "inject": "brief",
+    "D12": {"scoreboard": "none: keeps the machine running", "mission": "reliability, the watchdog, model ladders, deprecations, incidents, build requests; builds and repairs inside caps, the self-hosted runner, model ladders", "cadence": "tick", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/steward.py", "whatifs/builds.py", "tools/repair.py"), "levers": ("PREFLIGHT_ON",), "takes": ("build_request",)},
-    "D13": {"mission": "the viewer's seat: what a first-time viewer meets is measured and repaired before any picture is paid - the promise first, a voice that breathes, few numbers", "cadence": "episode", "cap_inr": None, "inject": "brief",
+    "D13": {"scoreboard": "share watched", "mission": "the viewer's seat: what a first-time viewer meets is measured and repaired before any picture is paid - the promise first, a voice that breathes, few numbers", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/org/audience.py", "whatifs/org/layman.py", "whatifs/org/shortseat.py", "whatifs/org/inside.py"),
             "levers": ("NUMBERS_PER_MIN_MAX", "GRAPHICS_MAX_LONG", "GRAPHICS_FREE_SEC", "BREATH_EVERY_S", "PLAIN_HARD_PER_MIN_MAX", "PLAIN_OPENING_HARD_MAX", "PLAIN_HARD_PER_SENTENCE_MAX",
                        "SHORT_HOOK_WORDS_MAX", "SHORT_HOOK_BY_S", "SHORT_NUMBERS_MAX", "SHORT_EXPERT_MAX", "SHORT_PROMISE_WORDS_MAX", "SHORT_TELLS_MAX",
                        "INSIDE_MIN_PCT_F1", "INSIDE_MIN_PCT_F2", "INSIDE_MIN_PCT_F3", "LECTURE_MAX_F1", "LECTURE_MAX_F2", "LECTURE_MAX_F3", "ENDING_FREE_S",
                        "VIEW_FLOOR_WATCH_S", "VIEW_FLOOR_EYE_WAIT_H", "VIEW_FLOOR_REFS_MAX", "VIEW_FLOOR_DOWNS_MAX", "LOOK_BAR_PCT"), "takes": ()},      # v12 V1c: the judged floor's minute, the owner's eye, his references and down-canaries
-    "D14": {"mission": "the short video as a product of its own: its formats, its brief, three scripts judged blind, every second animated, the loop - built to win alone, never a cut-down", "cadence": "episode", "cap_inr": None, "inject": "brief",
+    "D14": {"scoreboard": "views", "mission": "the short video as a product of its own: its formats, its brief, three scripts judged blind, every second animated, the loop - built to win alone, never a cut-down", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/shorts2.py",),
             "levers": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_MIN_S", "SHORT_MAX_S_S1", "SHORT_MAX_S_S2", "SHORT_MAX_S_S3",
                        "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CHALLENGER_SHARE_HOOK", "CHALLENGER_SHARE_TITLE", "CHALLENGER_SHARE_SHORT"), "takes": ()},      # v12 V2c-b: the cadence and the double-down line
-    "C":   {"mission": "bring research, creative, owner, performance and problem memos together, decide, issue tickets - five jobs: the monthly plan with D1, medium decisions (DO, TEST FIRST, LATER, NO), act or explain, the company line and scorecard, answering the auditor", "cadence": "weekly", "cap_inr": 150, "inject": "brief",
+    "C":   {"scoreboard": "watch hours", "mission": "bring research, creative, owner, performance and problem memos together, decide, issue tickets - five jobs: the monthly plan with D1, medium decisions (DO, TEST FIRST, LATER, NO), act or explain, the company line and scorecard, answering the auditor", "cadence": "weekly", "cap_inr": 150, "inject": "brief",
             "wraps": ("whatifs/org/council.py",), "levers": ("ORG_SLA_HOURS", "PROMISE_MIN_PCT"), "takes": ("assessment_memo", "creative_memo")},
     "A":   {"mission": "once a month read the facts alone - never a reason, a memo's body or a brief - with a model that is not the CEO's, and point out at most five things; it can change nothing", "cadence": "monthly", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/org/audit.py",), "levers": (), "takes": ()},      # v12 V4c step 13: no lever, no cap (its money is the maintenance reserve's), no playbook of its own
-    "L":   {"mission": "keep the Palace consolidated, free of duplicates and contradictions, versioned and bounded", "cadence": "weekly", "cap_inr": 40, "inject": "brief",
+    "L":   {"scoreboard": "none: keeps the knowledge clean", "mission": "keep the Palace consolidated, free of duplicates and contradictions, versioned and bounded", "cadence": "weekly", "cap_inr": 40, "inject": "brief",
             "wraps": ("whatifs/org/palace.py",), "levers": ("PALACE_PLAYBOOK_TOKENS", "PALACE_PLAYBOOK_TOKENS_BY_DEPT", "PALACE_LIMITS_SHARE", "PALACE_REVIEW_DAYS", "PALACE_KIND_CAPS"),
             "takes": ("takeaway",)},
 }
@@ -94,11 +94,12 @@ ENTRY = {
     "D12": (("whatifs/org/execute.py", "operate"),),
     "D13": (("whatifs/episode.py", "seat"), ("whatifs/episode.py", "probe"), ("whatifs/shorts2.py", "short_seat"), ("whatifs/episode.py", "floor"), ("whatifs/org/verdicts.py", "verdict"), ("whatifs/shorts2.py", "short_look"), ("whatifs/episode.py", "look"), ("whatifs/org/repairs.py", "repair")),      # v12 V1: the viewer's seat, right before the Animation Director; V2c: the seat for a Short; V1c: the judged floor (never demanded by a gate: it runs only on a film the measured checks passed) and his verdict scoring it (on his tap)
     "A":   (("whatifs/manage.py", "audit"),),                                        # v12 V4c step 13: the independent auditor's monthly run, in the daily learning job
+    "L":   (("whatifs/cli.py", "librarian"),),                                      # v12 B8: the Librarian's weekly run, in the daily learning job
     "D14": (("whatifs/shorts2.py", "write"), ("whatifs/shorts2.py", "make")),                                        # v12 V2c: the Shorts Studio writes and makes every standalone Short
     "C":   (("whatifs/cli.py", "session"),),      # v12 B6b: the Council's session, in the learning job's council round
 }
 # Departments with no run of their own yet -> the build batch that wires them. A RATCHET: this list may only shrink (tests/test_v12_org.py).
-PENDING = {"D0": "B9", "L": "B8"}      # v12 B6b: C is wired
+PENDING = {"D0": "B9"}      # v12 B6b: C is wired; v12 B8: L is wired
 OFF_SWITCH = {"C": "COUNCIL_ON"}      # v12 B6b: a wired department whose own switch is off cannot act - the ladder skips it and no money is held for it
 
 # The runs an episode must have finished before each gate (the gate itself is the run in flight).
@@ -119,7 +120,7 @@ CHECK_OWNER = {
     "designed_voices": "D7", "music_bed": "D7", "animation": "D6", "real_motion": "D6", "no_frozen_frames": "D6", "slop_guard": "D6", "impact_map": "D6",
     "visual_change": "D6", "living_characters": "D6", "aliveness": "D6", "promise_paid": "D6", "thumbnails": "D5", "titles": "D5", "chapters": "D5",
     "self_review": "D8", "breakout_bar": "D1", "dept_contract": "D8", "takeaways_written": "D8", "problem_loop_closed": "D8",
-    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "aspect_map": "D2", "council_held": "C", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
+    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "aspect_map": "D2", "council_held": "C", "learning_due": "D10", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
     "viewer_numbers": "D13", "viewer_breath": "D13", "viewer_promise": "D13", "viewer_plain": "D13", "viewer_probe": "D13", "viewer_inside": "D13", "format_kept": "D4", "format_ending": "D4",
     "short_open": "D13", "short_plain": "D13", "short_shape": "D13", "short_kept": "D14", "short_contract": "D8", "topic_ladder": "D10", "release_sheet": "D9",
     "moving_share": "D6", "stock_share": "D6", "short_moving": "D6", "short_sound": "D7",      # v12 V2d-b: the motion ladder, real footage, a Short's first second

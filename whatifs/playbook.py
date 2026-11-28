@@ -70,14 +70,14 @@ def ensure_seed(st=None):
         st.ensure_tabs(); st.append(TAB, seed_rows()); return len(seed_rows())
     except Exception as e: log(f"playbook seed skipped: {scrub(e)}", "WARN"); return 0
 
-def vet(cands, existing=(), now=None):
+def vet(cands, existing=(), now=None, own=(), counted=()):
     """(accepted rows, rejected [(text, why)]). The model's text is data: only the fields below are kept, each checked."""
     ok, bad = [], []; seen = list(existing)
     for c in cands or []:
         if not isinstance(c, dict): bad.append((str(c)[:80], "not a rule")); continue
         rule = re.sub(r"\s+", " ", str(c.get("rule") or "")).strip(); url = str(c.get("source_url") or "").strip()
         dept = str(c.get("department") or "").strip().lower(); metric = str(c.get("metric") or "").strip().lower()
-        why = ("no source link" if not re.match(r"^https?://[^\s/]+\.[^\s/]+", url) else "unknown department" if dept not in DEPTS else
+        why = ("no source link" if not (re.match(r"^https?://[^\s/]+\.[^\s/]+", url) or (rule in own and url.startswith("sheet:")) or url in counted) else "unknown department" if dept not in DEPTS else
                "unknown metric" if metric not in METRICS else "too short or too long" if not 20 <= len(rule) <= 240 else
                "games the platform or breaks policy" if BAD.search(rule) else "repeats an existing rule" if _dup(rule, seen) else "")
         if why: bad.append((rule[:80], why)); continue
@@ -122,22 +122,41 @@ def judge(st=None):
     """Promote / retire trials with enough plays on BOTH sides, then fill free trial slots from the queue (oldest first). Returns the changes."""
     st = st or store(); out = []; need = max(1, S("PLAYBOOK_EVAL_PLAYS", int))
     from whatifs import growth as GR
+    from whatifs.org import learning as LRN
+    early = S("ARM_EARLY_BAR_X", float) if LRN.on() else 1.0
     for r in rows():
         if r.get("status") != "trial": continue
         pn, pf = int(_num(r.get("plays_on")) or 0), int(_num(r.get("plays_off")) or 0)
         if pn < need or pf < need: continue
         diff = (_num(r.get("sum_on")) or 0) / pn - (_num(r.get("sum_off")) or 0) / pf
-        if diff >= MARGIN: new, why = "active", f"helped: +{diff:.3f} on {r['metric']} ({pn} on / {pf} off)"
-        elif diff <= -MARGIN: new, why = "retired", f"hurt: {diff:.3f} on {r['metric']} ({pn} on / {pf} off)"
+        bar = MARGIN * (1.0 if min(pn, pf) >= 3 * need else early)
+        if diff >= bar: new, why = "active", f"helped: +{diff:.3f} on {r['metric']} ({pn} on / {pf} off)"
+        elif diff <= -bar: new, why = "retired", f"hurt: {diff:.3f} on {r['metric']} ({pn} on / {pf} off)"
         elif min(pn, pf) >= 3 * need: new, why = ("active" if r.get("evidence") == "official" else "retired"), f"no measurable effect after {pn} on / {pf} off"
         else: continue
         st.update(TAB, "rule_id", r["rule_id"], {"status": new, "note": why[:200]}); out.append((r["rule_id"], new, why))
         GR.log_change("playbook", "kept" if new == "active" else "rolled_back", r["rule_id"], "", round(diff, 4), why)
         safe_append("Lessons", [{"ts": iso(), "lesson": f"playbook: '{r['rule'][:120]}' {why}", "evidence": "Playbook trial", "applies_to": r.get("department", "")}])
+        try: LRN.close_arm(r["rule_id"], new, why, diff, pn, pf, bar)
+        except Exception as e: log(f"playbook: the case of {r['rule_id']} was not closed on the docket: {scrub(e)[:160]}", "WARN")
     rs = rows(); free = MAX_TRIALS - sum(1 for r in rs if r.get("status") == "trial")
     for r in [x for x in rs if x.get("status") == "queued"][:max(0, free)]:
         st.update(TAB, "rule_id", r["rule_id"], {"status": "trial"}); out.append((r["rule_id"], "trial", "trial slot free"))
+    if LRN.on():
+        try: LRN.file_arms(st)
+        except Exception as e: log(f"playbook: the trials were not filed on the docket: {scrub(e)[:160]}", "WARN")
     return out
+
+def close(rid, why, st=None):
+    """v12 B8: a trial the learning loop heard as unanswered (no plays on both sides by ARM_MAX_DAYS and its one extension) is retired - only while it
+    is still "trial"; its slot is free at the next judge."""
+    st = st or store()
+    r = next((x for x in st.rows(TAB) if x.get("rule_id") == rid), None)
+    if not r or r.get("status") != "trial": return False
+    from whatifs import growth as GR
+    st.update(TAB, "rule_id", rid, {"status": "retired", "note": why[:200]})
+    GR.log_change("playbook", "rolled_back", rid, "", "", why)
+    return True
 
 def research(ask_fn=None):
     """The weekly research call (maintenance budget, inside the cap). Never raises: a failed search simply means no new rules this week."""

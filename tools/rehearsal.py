@@ -623,6 +623,8 @@ def run(ep_id=None):
         sh9b = [rs12["id"], rs12b["id"]]; okh9b, saidh9b = hd9b(core12, sh9b); assert okh9b, ("the HD gate did not hold", saidh9b)
         print("owner road:", saidw9b.replace("the owner's road held: ", "", 1) + f"; HD gate: {len(sh9b)} of {len(sh9b)} uploads")
         print(observatory_week())                      # v12 V5 step 9 point 3: the Observatory's week, last, on a Sheet of its own
+        from whatifs.org import learning as LRN10                 # v12 B8 step 10: the rehearsal says what the learning loop learned (read, never assumed)
+        print(LRN10.said())
         print("REHEARSAL: GREEN")
     finally:
         V.KokoroBackend = real; replay.close()                                      # U1 J 202: a replay's wrap is undone

@@ -202,6 +202,7 @@ def _stage_plan(ep, out, eps_left, slot_iso):
     shots = OPEN.mark(shots, units, opn)                    # v12 V2c-b2b: the Short's picture track is laid under the first sentences (pure code)
     shots = MAKER.mark(shots, units, mk)                    # v12 V1c: under his words, the film's last picture - one still a unit of his, marked `maker` (it buys nothing)
     if S("SOUND_DESIGN_ON", bool): shots = SD.plan_sounds(shots, units, SD.density_of(d["strategies"].get("sound")))      # v8.7: close textures under the shots that show them
+    from whatifs.org import learning as LRN11; d["line_map"] = LRN11.line_map(units, shots); LRN11.fit_line_map(d)      # v12 B8 step 11 (miss 311): each line's seconds, picture and sound - the teacher loop ties the watching curve to them
     if not pkg.get("thumb_prompt") and (d.get("promise") or {}).get("thumb_scene"): pkg["thumb_prompt"] = d["promise"]["thumb_scene"]
     st.update("Episodes", "episode_id", ep, {"draw_json": d, "updated": iso()})          # v8.7: promise, rhythm plan, retention check, beat map, playbook flags
     S0 = {"ep": ep, "slot": slot_iso, "d": d, "plan": plan, "room": room, "hook_rec": hook_rec, "shots": shots, "pkg": pkg, "chs": chs, "opening": opn,
@@ -963,6 +964,10 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         CON.owner_card(ep, "final", g["failed"], "Nothing was uploaded.")
         return held
     _pair = bool(SAL.on() and isinstance(d, dict) and d.get("salvo"))      # v12 V4b step 6a (memo 996, R19): a pair video is uploaded PRIVATE WITH NO TIME - YouTube holds no clock for it until contract.approve gives it one
+    try:                                                                          # v12 B8 (RULINGS_U2m 2): the line map names what was SHOWN - a clip that gave up is a still
+        from whatifs.org import learning as LRN11
+        if (S_.get("d") or {}).get("line_map"): st.update("Episodes", "episode_id", ep, {"draw_json": LRN11.fit_line_map(LRN11.shown(S_["d"], S_.get("shots"), files.get("clips")))})
+    except Exception as x: log(f"line map not corrected for delivered clips: {str(x)[:160]}", "WARN")
     vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if _pair else slot_iso), privacy=("private" if _pair else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
     st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "slot_et": slot_iso, "status": "UPLOADED", "uploaded_at": iso(), "updated": iso()})   # recorded at once: no double upload | v12 B-OWNER (step 10b): uploaded_at's ONE writer, beside the id
     try: APP_.uploaded(ep, vid)                                  # v12 V4b step 6a: the plan row's yt_id, outside its JSON

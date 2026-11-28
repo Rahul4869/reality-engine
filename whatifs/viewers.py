@@ -24,6 +24,10 @@ def collect():
     for e in eps[-4:]:
         try: cs = _comments(e["yt_id"])
         except Exception as x: log(f"comments not read: {scrub(x)[:80]}", "WARN"); continue
+        if S("COMMENT_FILTER_ON", bool):          # v12 B8 step 13 point 7: a comment handed to a model passed the code filter first
+            from whatifs import community as CM
+            kept, dropped = CM.sift(cs, CM.stems(f"{e.get('title') or ''} {e.get('premise') or ''}"))
+            cs = kept + [c for c, why in dropped if why == "off the subject"]          # RULINGS_U3f 3: a viewer's new premise is off the video's subject by nature; every other drop holds
         for c in cs:
             m = RX.search(str(c.get("text") or ""))
             if not m or c.get("id") in seen: continue

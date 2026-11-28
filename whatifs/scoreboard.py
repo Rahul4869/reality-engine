@@ -27,9 +27,10 @@ def _subs():
         log(f"scoreboard: the subscriber count was not read: {scrub(e)[:120]}", "WARN"); return None
 
 def read(now=None):
-    """{subs, hours, shorts_90, at}: the numbers the Partner Program counts, as YouTube's APIs give them today."""
+    """{subs, hours, shorts_90, at}: the numbers the Partner Program counts, as YouTube's APIs give them today; None when YouTube refused."""
     from whatifs import ypp
     p = ypp.progress(now)
+    if p is None: log("the scoreboard was not read today: YouTube refused the request", "WARN"); return None      # v12 B8 (MISS 204)
     hours = round(p["hours"] * S("SCOREBOARD_ELIGIBLE_PCT", float) / 100, 1)
     return {"subs": _subs(), "hours": hours, "shorts_90": p["shorts_views_90d"], "at": iso()}
 
@@ -39,6 +40,7 @@ def keep(now=None):
     day = _day(now).isoformat(); st = store()
     if any(str(r.get("date") or "") == day for r in st.rows("Scoreboard")): return None
     r = read(now)
+    if r is None: return None      # v12 B8 (MISS 204): no row - the line keeps yesterday's number
     row = {"date": day, "subs": "" if r["subs"] is None else r["subs"], "hours": r["hours"], "shorts_90": r["shorts_90"], "src": SRC}
     st.append("Scoreboard", [row]); return row
 

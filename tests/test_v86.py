@@ -117,6 +117,7 @@ def test_missing_analytics_are_retried_then_recorded_as_no_data_never_scored(mon
     core.store().update("Episodes", "episode_id", "EPM", {"slot_et": (core.now_utc() - dt.timedelta(days=12)).strftime("%Y-%m-%dT%H:%M:%SZ")})
     MG.learn(); a = next(a for a in core.store().rows("Analytics") if a["episode_id"] == "EPM")
     assert a["data_note"].startswith("no data") and a["score"] == "" and str(_s("HK")["plays"]) in ("0", "")
+    assert core.store().rows("Traffic") == []                     # v12 B8 step 12 (RULINGS_U2m 4): learn writes no Traffic row
 
 def test_strategies_are_credited_per_dimension_and_missing_parts_are_skipped(monkeypatch):
     for dm, nm in (("title", "TT"), ("hook", "HH"), ("story", "SS"), ("reel", "RR"), ("reel", "R2")): _strat(dm, nm)

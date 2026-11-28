@@ -9,6 +9,7 @@ from whatifs.org import DEPARTMENTS, STAGES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SEED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed")
+NOT_FOUNDING = ("hypotheses.json",)      # v12 B8 step 6: the register of hypotheses (learning.py SEED) lives in this folder; it is no founding item
 TAB, VTAB, PTAB = "Palace_Items", "Palace_Versions", "Palace_Playbooks"
 
 KINDS = ("takeaway", "technique", "strategy", "plan", "world_canon", "style_rule", "policy_rule", "tool_fact", "audience_insight", "failure_lesson", "owner_preference")
@@ -570,6 +571,22 @@ def screen(row, st=None, now=None):
     if w.get("weakens") is True: return _screened(row, False, w.get("rule") or w.get("why") or "it weakens a pinned rule", "board", st, now)
     return _screened(row, True, w.get("why") or "no pinned rule is weakened", "board", st, now)
 
+def fold_into(old_id, into_id, actor, note="", st=None, now=None):
+    """Fold a copy into an item that already exists: the old one is kept as 'superseded' with a pointer to the item that stays and can never be
+    served again; everything derived from it goes back for re-validation. Nothing of the item that stays is touched."""
+    _actor_ok(actor); st = st or store(); now = now or now_utc(); old = _need(old_id, st); into = _need(into_id, st)
+    allowed = MOVES.get((old["status"], "superseded"))
+    if allowed is None or actor not in allowed: raise PalaceError([f"'{actor}' may not supersede {old_id} (status {old['status']})"])
+    _owner_rule(old, actor)
+    if into_id == old_id: raise PalaceError(["an item is not folded into itself"])
+    if into["status"] not in SERVABLE or into["superseded_by"]: raise PalaceError([f"{into_id} is not served: nothing is folded into it"])
+    if into["kind"] != old["kind"]: raise PalaceError([f"{old_id} and {into_id} are not of one kind"])
+    if old_id in into["derived_from"]: raise PalaceError([f"{into_id} is derived from {old_id}: it is not a copy of it"])
+    st.update(TAB, "id", old_id, {"status": "superseded", "superseded_by": into_id, "updated": iso(now), "actor": actor, "status_note": (note or f"folded into {into_id}")[:300]})
+    _log([(actor, "supersede", old_id, old["version"], old["status"], "superseded", note or into_id)], st)
+    _cascade([old_id], f"superseded by {into_id}", st, now)
+    return _need(old_id, st)
+
 def is_limit(r):
     return bool(r.get("owner_input")) or r.get("kind") in LIMIT_KINDS
 
@@ -740,10 +757,13 @@ def playbook(dept, stage=None, topic="", rs=None, record=True, cap=None, now=Non
     def take(pool, budget):
         for r in pool:
             if r["id"] not in chosen and used[0] + cost[r["id"]] <= budget: chosen.add(r["id"]); used[0] += cost[r["id"]]
-    lim = [r for r in ranked if _lane(r) == 0]; canon = [r for r in ranked if _lane(r) == 1]; rest = [r for r in ranked if _lane(r) > 1]
+    digs = {item_id(f"librarian.limits.{d}") for d in DEPARTMENTS}      # v12 B8 (MISS 198): the Librarian's digest rides on its own budget
+    dig = [r for r in ranked if r["id"] in digs]
+    lim = [r for r in ranked if _lane(r) == 0 and r["id"] not in digs]; canon = [r for r in ranked if _lane(r) == 1]; rest = [r for r in ranked if _lane(r) > 1]
     pin = [r for r in ranked if is_pinned(r)]; pinned_tokens = sum(cost[r["id"]] for r in pin)       # v12 V4c step 6: the pinned core is taken first, with no budget test
     chosen.update(r["id"] for r in pin); used[0] += pinned_tokens
     take(lim, min(cap, base + int(cap * limits_share())) + pinned_tokens)
+    if dig: u1 = used[0]; take(dig, u1 + S("LIBRARIAN_DIGEST_TOKENS", int)); cap += used[0] - u1      # it pushes no limit out
     u0 = used[0]; take(canon, u0 + canon_tokens()); extra = used[0] - u0    # v12 B6a: the cast, then the newest aired cases, on their own budget
     cap += extra; cap += pinned_tokens; take(rest, cap); take(lim, cap)
     picked = [r for r in ranked if r["id"] in chosen]
@@ -815,7 +835,7 @@ def _core_seed():
 _SEED: dict = {}
 def seed_items():
     """(clean items, problems) from every seed file; cached while the files do not change. File = {"defaults": {...}, "items": [{"key": ...}, ...]}."""
-    files = sorted(glob.glob(os.path.join(SEED_DIR, "*.json")))
+    files = sorted(f for f in glob.glob(os.path.join(SEED_DIR, "*.json")) if os.path.basename(f) not in NOT_FOUNDING)
     sig = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in files) + (("core", S("CORE_PIN_ON", bool)),)
     if _SEED.get("sig") == sig: return _SEED["items"], _SEED["bad"]
     items, bad, seen = [], [], {}
@@ -853,7 +873,10 @@ def ensure_seed(st=None, now=None):
     for it in items:
         old = have.get(it["id"])
         if old is None:
-            new.append(_row(it, "build", it["status"], now, it["body_ref"])); events.append(("build", "seed", it["id"], 1, "", it["status"], it["seed_key"]))
+            row = _row(it, "build", it["status"], now, it["body_ref"])
+            if it["kind"] == "tool_fact" and row.get("review_by") and S("LIBRARIAN_ON", bool):      # v12 B8 (B6b 3.P): the seeded tool facts fall due over six weeks
+                row["review_by"] = iso(parse_iso(row["review_by"]) - dt.timedelta(days=7 * (int(it["id"][-2:], 16) % 6)))
+            new.append(row); events.append(("build", "seed", it["id"], 1, "", it["status"], it["seed_key"]))
         elif old["content_hash"] != it["content_hash"]:
             ver = _write_update(old, it, "build", st, now, body_ref=it["body_ref"]); changed += 1
             events.append(("build", "update", it["id"], ver, old["status"], old["status"], it["seed_key"]))
@@ -1034,6 +1057,10 @@ def health(st=None, now=None):
             if pb["limits_left_out"]: squeezed.append(f"{dept} {len(pb['limits_left_out'])}")
         except Exception as e: problems.append(f"playbook {dept} could not be built: {scrub(e)[:100]}")
     if squeezed: notes.append("limits that did not fit a playbook cap (lowest priority first out; consolidate them or raise the cap): " + ", ".join(squeezed))
+    if S("LIBRARIAN_ON", bool):      # v12 B8: the Librarian's week is level-triggered (whatifs/cli.py), so a silent Librarian is a broken loop
+        from whatifs.org import librarian as LIB
+        last, store_age_days = LIB.last_run_days(st, now); days_since_last_L_run = last if last is not None else store_age_days
+        if store_age_days is not None and days_since_last_L_run > 9 and store_age_days > 9: problems.append(f"the Librarian has not run for {days_since_last_L_run:.0f} days")
     s = stats(rs, now, st)
     if s["limits_due"]: notes.append(f"{s['limits_due']} limit(s) overdue for review (still served, marked review due)")
     if s["inline_bodies"]: notes.append(f"{s['inline_bodies']} item body(ies) kept inline after a Drive failure")

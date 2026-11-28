@@ -177,5 +177,6 @@ def learned(demo=False):
         rows = v.get(key) or []
         out.append(f"- {name}: " + ("; ".join(line(r) for r in rows[:3]) if rows else "none yet"))
     out.append(f"- Forecasts: {v.get('learning')}")
+    from whatifs.org import learning as LRN; out += ["- " + x for x in LRN.summary()]      # v12 B8 step 6: the docket's verdicts, D13's score, the jury's hit rate
     return "\n".join(out)
 

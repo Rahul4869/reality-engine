@@ -137,6 +137,13 @@ def monitor(now=None):
     vids = _recent_videos(now)
     if not vids: return []
     views = _views([v[1] for v in vids])
+    snaps = [{"ts": iso(now), "yt_id": y, "video_key": key, "kind": kind, "age_min": int(round((now - parse_iso(pub)).total_seconds() / 60)), "views": views.get(y, 0)}
+             for key, y, pub, kind in vids if (now - parse_iso(pub)).total_seconds() < S("BREAKOUT_WINDOW_H", float) * 3600]
+    if snaps: st.append("Snapshots", snaps)                    # v12 B8 step 9 (miss 310): the TRUE age in minutes makes either clock honest (GitHub's tick ran ~3.5 times a day)
+    try:
+        from whatifs.org import learning as LRN9
+        LRN9.early(st, now)                                       # the ONE early look: a memo, never a verdict and never a card (the 24 h / 48 h card stays below)
+    except Exception as e: log(f"the early look failed: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     found = []
     for key, y, pub, kind in vids:
         age_h = (now - parse_iso(pub)).total_seconds() / 3600
