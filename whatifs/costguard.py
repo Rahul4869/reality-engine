@@ -149,12 +149,16 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
     long video that opens on its own pictures: an override, or the ladder off), 'ladder' (a long video about a promoted Short: its opening is that
     Short's footage, already paid - one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'), 'short' (fmt = its Short format; shots = its real plan once
-    it exists; seconds = its real length). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
+    it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
     is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
+    if kind == "observatory":                                                 # v12 V5 step 9: THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE - each hit, its sibling, one video a week twice
+        n = round((S("OBS_PAIRS_PER_WEEK", int) * 2 + 1) * 30 / 7)
+        return [_line("obs_watch", "the first minute of each hit and of its sibling, watched at low resolution (one video a week twice)", n,
+                      S("OBS_WATCH_EST_INR", float), "ai_writing", "", "gemini_flash", {"text:obs_watch": n})]
     if kind == "short":
         from whatifs import shorts2 as SH
         if shots is not None:

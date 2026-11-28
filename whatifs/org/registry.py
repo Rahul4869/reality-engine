@@ -19,7 +19,7 @@ DEPTS = {
             "wraps": ("whatifs/replan.py", "whatifs/manage.py", "whatifs/org/strategy.py", "whatifs/org/risk.py"), "levers": ("STANDARD_MAX_LONG_PER_MONTH", "PUBLISH_DAYS", "VIDEOS_PER_MONTH_EST", "FORMAT_SHARE_F1", "FORMAT_SHARE_F2", "FORMAT_SHARE_F3", "THINK_BOOST_VARIANTS",
                        "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "MOVING_SHARE_LONG", "DEEP_TRIAL_ON", "CASEFILES_ON", "DRAWN_SHARE_PCT", "EXPLORE_ROUNDS_WEEK", "DEPT_LINE_N", "DEPT_LINE_HIST_MIN", "DEPT_LINE_BAND_PCT"), "takes": ()},      # v12 V4: the plan's cells are Strategy's. v12 DRAWN: + the drawn arm's share (the memo's design question E: D1 once it is wired)
     "D2":  {"mission": "automatic research: outliers, techniques, platform policy, tools, audience, competitors; the feature and release-mechanics watches", "cadence": "daily", "cap_inr": 300, "inject": "brief",
-            "wraps": ("whatifs/org/rnd.py", "whatifs/outlier_lab.py", "whatifs/demand.py", "whatifs/research.py", "whatifs/scout.py", "whatifs/facts_watch.py"), "levers": ("RESEARCH_ON", "IDEA_MIN_MULTIPLE", "RESEARCH_PER_WEEK"), "takes": ()},
+            "wraps": ("whatifs/org/rnd.py", "whatifs/outlier_lab.py", "whatifs/demand.py", "whatifs/research.py", "whatifs/scout.py", "whatifs/facts_watch.py", "whatifs/aspects.py", "whatifs/observatory.py"), "levers": ("RESEARCH_ON", "IDEA_MIN_MULTIPLE", "RESEARCH_PER_WEEK", "ASPECT_STALE_DAYS", "OBS_CAP_INR", "OBS_PAIRS_PER_WEEK", "OBS_HIT_MULT", "OBS_ALPHA"), "takes": ()},
     "D3":  {"mission": "assess every research and creative memo: evidence, novelty, impact, feasibility, cost, risk; scoring medium cases, screening knowledge against the core", "cadence": "weekly", "cap_inr": 120, "inject": "brief",
             "wraps": ("whatifs/org/board.py", "whatifs/room2.py"), "levers": ("BOARD_MIN_EVIDENCE",), "takes": ("research_memo",)},
     "D4":  {"mission": "premises, scripts, jokes, hooks, world-building", "cadence": "episode", "cap_inr": None, "inject": "brief",
@@ -87,7 +87,7 @@ ENTRY = {
     "D8":  (("whatifs/episode.py", "script_gate"), ("whatifs/episode.py", "final_gate"), ("whatifs/shorts2.py", "short_gate"), ("whatifs/shorts2.py", "short_file_gate"), ("whatifs/release.py", "release_gate")),      # v12 V2c-b2: the gate after a Short's uploads
     "D9":  (("whatifs/episode.py", "publish"), ("whatifs/release.py", "short_publish")),      # v12 V2c-b2: a Short goes out through Publishing's own run
     "D10": (("whatifs/cli.py", "daily"), ("whatifs/ladder.py", "promote")),      # v12 V2c-b: the promote rule runs when a long video is about to start
-    "D2":  (("whatifs/cli.py", "daily"), ("whatifs/cli.py", "weekly")),             # v12 B5: the learning job runs R&D first (daily always, weekly when due)
+    "D2":  (("whatifs/cli.py", "daily"), ("whatifs/cli.py", "weekly"), ("whatifs/cli.py", "observe")),             # v12 B5: the learning job runs R&D first (daily always, weekly when due)
     "D3":  (("whatifs/cli.py", "assess"),),                                          # v12 B5: then the Review Board, whenever a research memo waits
     "D1":  (("whatifs/cli.py", "review"),),                                          # v12 V4: Strategy's daily review, in the learning job's strategy round
     "D11": (("whatifs/cli.py", "watch"),),                                           # v12 V4: Finance's daily watch, in the learning job's strategy round
@@ -117,7 +117,7 @@ CHECK_OWNER = {
     "designed_voices": "D7", "music_bed": "D7", "animation": "D6", "real_motion": "D6", "no_frozen_frames": "D6", "slop_guard": "D6", "impact_map": "D6",
     "visual_change": "D6", "living_characters": "D6", "aliveness": "D6", "promise_paid": "D6", "thumbnails": "D5", "titles": "D5", "chapters": "D5",
     "self_review": "D8", "breakout_bar": "D1", "dept_contract": "D8", "takeaways_written": "D8",
-    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
+    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "aspect_map": "D2", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
     "viewer_numbers": "D13", "viewer_breath": "D13", "viewer_promise": "D13", "viewer_plain": "D13", "viewer_probe": "D13", "viewer_inside": "D13", "format_kept": "D4", "format_ending": "D4",
     "short_open": "D13", "short_plain": "D13", "short_shape": "D13", "short_kept": "D14", "short_contract": "D8", "topic_ladder": "D10", "release_sheet": "D9",
     "moving_share": "D6", "stock_share": "D6", "short_moving": "D6", "short_sound": "D7",      # v12 V2d-b: the motion ladder, real footage, a Short's first second

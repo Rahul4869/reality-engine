@@ -56,7 +56,7 @@ TYPES = {
                       # v12 B5 (optional, written by whatifs/org/rnd.py): what kind of question, which gap started it, the evidence ceiling code computed,
                       # the pre-registered predictions (action index, metric, direction, horizon in videos) and the Palace item a re-validation is about
                       "kind": {"type": "string", "enum": list(RESEARCH_KINDS)}, "gap": _obj(("source", "ref"), {"source": _s(2, 40), "ref": _s(1, 200)}),
-                      "evidence_ceiling": _SCORE, "palace_ref": _s(0, 60), "sources_dropped": {"type": "object"},
+                      "evidence_ceiling": _SCORE, "palace_ref": _s(0, 60), "sources_dropped": {"type": "object"}, "how": {"type": "object"}, "count": {"type": "object"},
                       "predictions": _arr(_obj(("action", "metric", "direction", "horizon_videos"), {"action": {"type": "integer", "minimum": 0, "maximum": 7}, "metric": _s(2, 40),
                                                 "direction": {"type": "string", "enum": ["up", "down"]}, "horizon_videos": {"type": "integer", "minimum": 1, "maximum": 8}}), 0, 8)}),
     },

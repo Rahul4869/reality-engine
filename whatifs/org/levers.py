@@ -88,6 +88,11 @@ LEVERS = {
     "PALACE_PLAYBOOK_TOKENS": _n("int", 200, 6000, 600, "", "", ("palace_health",)), "PALACE_PLAYBOOK_TOKENS_BY_DEPT": _j("dept", 200, 6000, checks=("palace_health",)),
     "PALACE_LIMITS_SHARE": _n("float", 0.1, 0.9, 0.2, "", "", ("palace_health",)), "PALACE_REVIEW_DAYS": _j("kind", 0, 3650, checks=("palace_health",)),
     "PALACE_KIND_CAPS": _j("kind", 1, 5000, checks=("palace_health",)),
+    "ASPECT_STALE_DAYS": _n("int", 14, 120, 15, "", "", ("aspect_map",)),      # v12 V5 step 2: a row of the aspect map asks its own research question after this many days (D2)
+    "OBS_CAP_INR": _n("int", 0, 150, 50, "up", COST, ("research_cadence",)),      # v12 V5 step 5: the Observatory's monthly cap, inside R&D's own (D2)
+    "OBS_PAIRS_PER_WEEK": _n("int", 1, 15, 2, "up", COST, ("research_cadence",)),      # v12 V5 step 6: pairs watched a week (D2)
+    "OBS_HIT_MULT": _n("float", 3, 20, 2, "down", GATE, ("research_cadence",)),       # v12 V5 step 6: a hit's multiple of its channel's median (D2)
+    "OBS_ALPHA": _n("float", 0.01, 0.2, 0.05, "up", GATE, ("research_cadence",)),       # v12 V5 step 7: the margin of a pattern (D2; loosening needs the owner)
 }
 
 # The eleven levers (v12 V4c step 17, RUL-H17R: + BUILD_CAPS -> locked_words; a build runs on his Claude plan, no rupee, so never above_cap) whose owner reason is its own sentence (not one of the four above) are all "locked_words" (RULINGS_U3h 1): each is a gate, a plan or something he

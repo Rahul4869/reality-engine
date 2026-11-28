@@ -475,7 +475,12 @@ def decide(c, now=None, st=None):
     st.append(TAB, [row]); return row, memo
 
 # ------------------------------------------------------------------ telling him (level-triggered)
-def text_of(r):
+def text_of(r, st=None):
+    if r.get("rule") == "TRIAL":                                              # v12 V5 step 8: a trial an Observatory pattern opened says itself in one line
+        from whatifs import observatory as OBS
+        cid = _js(r.get("numbers"), {}).get("candidate")
+        cand = next((c for c in (st or store()).rows(CAND) if c.get("id") == cid), None) if cid else None          # FIX-V5b (CR 16): the caller's own Sheet
+        if (cand or {}).get("filed_by") == "observatory": return OBS.seen_line(cand, r)
     p = _js(r.get("prediction"), {}); up = "up" if p.get("direction") == "up" else "down"
     return (f"Strategy decided: {plain(r['key'], r['old'], r['new'])} ({r['key']} {r['old']} -> {r['new']}). Why: {r['why']}. It should move "
             f"{BOARD_WORDS.get(p.get('board'), p.get('board'))}: {METRIC_WORDS.get(p.get('metric'), p.get('metric'))} {up}. Nothing to do - tap Undo to take it back.")
@@ -489,7 +494,7 @@ def tell(now=None, st=None):
     st = st or store(); n = 0
     for r in _rows(st):
         if r["state"] not in IN_FORCE + ("verified",) or r.get("told") or not r.get("ticket") or not MEM.get(r["ticket"], st): continue      # V4's finish C17: told late, never lost
-        aid = NT.send("strategy", text_of(r), [("Undo", f"STRATEGY UNDO {r['id']}")], tier="week", default="it stays", dedupe_key=f"strategy|{r['id']}")
+        aid = NT.send("strategy", text_of(r, st), [("Undo", f"STRATEGY UNDO {r['id']}")], tier="week", default="it stays", dedupe_key=f"strategy|{r['id']}")
         MEM.note_owner_told(r["ticket"], aid, st, now); _save(st, r, told=str(aid)); n += 1
     return n
 
@@ -519,9 +524,11 @@ def brief(now=None, st=None):
         else:
             if not r.get("told"): continue      # V4's finish C17: a decision reaches the brief with its Undo link
             a = _action(r, st); lnk = NT.link(f"STRATEGY UNDO {r['id']}", a["id"]) if a else ""
-            lines.append(text_of(r) + (f" Undo: {lnk}" if lnk else ""))
+            lines.append(text_of(r, st) + (f" Undo: {lnk}" if lnk else ""))
     from whatifs.org import desk as DESK
     lines += DESK.lines(now, st)                                                       # the owner's desk: his inputs answered (3.9)
+    from whatifs import aspects as ASP
+    lines += ASP.release_lines(now, st)                                                # v12 V5 step 3: every film's line names its weakest aspect against our last ten
     wk = weekly(now, st)
     if wk: lines.append(wk)
     if not lines:
@@ -601,6 +608,7 @@ def briefed(now=None, st=None):
         if r["state"] in IN_FORCE + ("verified",) and not r.get("told"): continue      # not shown yet: not stamped
         _save(st, r, briefed=iso(now)); n += 1
     if _weekly_due(now): set_setting("STRATEGY_WEEKLY_AT", iso(now))
+    set_setting("STRATEGY_BRIEFED_AT", iso(now))                                      # v12 V5 (RULINGS_U2b 1): the clock of the films' lines on the older path
     from whatifs.org import desk as DESK
     return n + DESK.briefed(now, st)
 
@@ -821,16 +829,19 @@ def file(c, now=None, st=None):
            "policy": json.dumps(pol, ensure_ascii=False) if pol else str(c.get("policy") or "")[:200], "filed_by": str(c.get("filed_by") or "")[:40], "state": state, "ticket": "", "note": ""}
     st.append(CAND, [row]); return row
 
-def _filed(now=None):
-    """The candidates to file today: the Observatory (V5) will call `file`; until it exists the stand-in list in fake mode when ARM_STAND_IN_ON."""
+def _filed(now=None, st=None):
+    """The candidates to file today: what the Observatory's patterns became on a "test" verdict of the Board (V5 step 8; nothing while it is off),
+    and after them, in fake mode with ARM_STAND_IN_ON, the stand-in list."""
     from whatifs.core import FAKE
+    from whatifs import observatory as OBS
+    out = OBS.tested(st, now=now) if OBS.on() else []                         # FIX-V5b (CR 16): read on the Sheet that file() writes to
     if FAKE and S("ARM_STAND_IN_ON", bool):
         from whatifs import fakes as FK
-        return FK.features()
-    return []
+        out += FK.features()
+    return out
 
 def intake(now=None, st=None):
-    st = st or store(); return [file(c, now, st) for c in _filed(now)]
+    st = st or store(); return [file(c, now, st) for c in _filed(now, st)]
 
 def trial_move(now=None, st=None):
     """RULE TRIAL - ONE TRIAL AT A TIME: with no candidate in trial and none opened in the last TRIAL_GAP_DAYS, the oldest filed machine candidate."""

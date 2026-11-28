@@ -21,6 +21,13 @@ def research_round():
         if RND.deep_due(): ORG.run("D2", "weekly", RND.deep, budget="org", urgency="P0" if RND.p0_waiting() else "P1")
     except ORG.CapReached as x: log(f"R&D weekly research waits: {x}", "WARN")
     except Exception as x: log(f"R&D weekly research failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
+    from whatifs import observatory as OBS                                      # v12 V5 step 6: after the weekly block, before the Board's
+    try: OBS.purge()                                                            # on EVERY research round, whatever OBSERVATORY_ON says (REVIEW CHANGE 7 c)
+    except Exception as e: log(f"the Observatory's purge failed: {e}", "WARN")
+    try:
+        if OBS.due(): ORG.run("D2", "observe", OBS.run, budget="org")
+    except ORG.CapReached as x: log(f"the Observatory waits: {x}", "WARN")
+    except Exception as x: log(f"the Observatory's weekly run failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
     try:
         if BRD.due(): ORG.run("D3", "assess", BRD.assess, budget="org")
     except ORG.CapReached as x: log(f"Review Board waits: {x}", "WARN")

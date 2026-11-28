@@ -570,6 +570,7 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
             "generationConfig": {"temperature": temperature, "maxOutputTokens": min(OUT_CEILING, int(max_tokens) + (THINK_ROOM if think is None else int(think)))}}      # v8.9.3: thinking shares this limit
     if search: body["tools"] = [{"google_search": {}}]
     elif want_json: body["generationConfig"]["responseMimeType"] = "application/json"
+    if video and len(video) > 2 and video[2] == "low": body["generationConfig"]["mediaResolution"] = "MEDIA_RESOLUTION_LOW"      # v12 V5 (the Observatory): the blind watch asks for low resolution
     _t0 = time.time()
     r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
@@ -583,9 +584,9 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
         cost("gemini_" + ("pro" if pro else "flash"), "google", out_tok, usd, episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=in_tok, out_tok=out_tok, basis="measured", ms=_ms)
         CACHE.record_other(episode, usd)
     except Exception: pass
-    if str(c.get("finishReason", "")).upper() == "MAX_TOKENS": raise Truncated(f"Gemini {role} reply was cut at {body['generationConfig']['maxOutputTokens']} tokens")
     chunks = [x.get("web") or {} for x in ((c.get("groundingMetadata") or {}).get("groundingChunks") or []) if isinstance(x, dict)]
     _note_call("gemini", answered, mid, usd, (), [{"url": str(w.get("uri") or ""), "title": str(w.get("title") or "")[:200], "page_age": ""} for w in chunks if w.get("uri")])
+    if str(c.get("finishReason", "")).upper() == "MAX_TOKENS": raise Truncated(f"Gemini {role} reply was cut at {body['generationConfig']['maxOutputTokens']} tokens")          # FIX-V5c (CODEREVIEW_V5_2 4): noted first - a cut reply was charged above, and its caller spends that charge
     return "".join(p.get("text", "") for p in c.get("content", {}).get("parts", []))
 
 MAINTENANCE_JOBS = ("trends", "learn", "brief", "research", "money", "setup", "voices")     # may use the small reserve above the cap (policy guard, learning)
@@ -866,6 +867,27 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None):
     if monthly_cap_reached(maintenance=False): return None
     try: return parse_json(_gemini("gem_flash", system, prompt, 2000, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
     except Exception as e: log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
+
+def ask_sheet(system, prompt, youtube_url, seconds=60):
+    """v12 V5 (the Observatory): Gemini Flash watches the first `seconds` of ONE public video at low resolution and answers the closed sheet.
+    Returns (the parsed JSON or None, the rupees it cost). Never raises."""
+    if FAKE:
+        from whatifs.fakes import fake_sheet
+        return parse_json(fake_sheet(youtube_url)), 0.0
+    from whatifs.governor import monthly_cap_reached
+    if monthly_cap_reached(maintenance=False): log("sheet watch skipped: the month's AI cap is reached", "WARN"); return None, 0.0          # FIX-V5b (CR 13): said, never silent
+    def spent():
+        try: return round(float(last_call().get("usd") or 0) * S("USD_INR", float), 2)
+        except Exception: return 0.0
+    was = (getattr(_CUR, "task", None), getattr(_CALL, "task", None)); _CALL.last = {}          # FIX-V5b (CR 13): only this call's charge is read
+    _CUR.task = "obs_watch"; _CALL.task = "obs_watch"
+    try:
+        out = parse_json(_gemini("gem_flash", system, prompt, 1500, 0.0, False, True, video=(youtube_url, seconds, "low"), think=2000)); inr = spent()
+    except Exception as e:
+        log(f"sheet watch failed: {str(e)[:160]}", "WARN"); out, inr = None, spent()          # FIX-V5b (CR 13): a call charged before the fault is spent
+    finally:
+        for o, v in ((_CUR, was[0]), (_CALL, was[1])): o.__dict__.pop("task", None) if v is None else setattr(o, "task", v)          # FIX-V5b (CR 13): the tags as before the call
+    return out, inr
 
 def _b64(path):
     with open(path, "rb") as f: return base64.b64encode(f.read()).decode()

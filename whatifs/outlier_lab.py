@@ -14,6 +14,7 @@ def _search():
     return [{"id": i["id"]["videoId"], "title": i["snippet"]["title"]} for i in r.get("items", []) if i.get("id", {}).get("videoId")]
 
 def run():
+    if S("OBS_LAB_ENDS_ON", bool): return []                                   # v12 V5 step 6: the daily watching call has ended (FALSE = the lab as built)
     if not S("OUTLIER_LAB_ON", bool): return []
     from whatifs import governor as G, orchestra as OR
     if not OR.heavy_allowed(what="Outlier Lab"): return []

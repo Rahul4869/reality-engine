@@ -52,6 +52,51 @@ def replaying(ep_id):
     try: yield
     finally: RUN.born_under_org = real
 
+def observatory_week():
+    """v12 V5 step 9 point 3 (redesign 10.9): THE OBSERVATORY'S WEEK, walked whole on A SHEET OF ITS OWN - a fresh LocalStore in the rehearsal's
+    work folder, founded as setup founds one (the Palace seeded, the departments installed); the main Sheet's store and cells are put back in a
+    finally. One trial at a time is V4's rule and the rehearsal month has used the slot on the main Sheet: the week is not bent around that rule.
+    The organisation, Strategy and the engine on as tools/sweep.py:_strategy_of sets them (with its round (d)'s hand on the four keys a round may
+    move, so the trial opens); seven channels watched, twelve pairs a week; one policy rule put into the Palace by "build". Returns its words."""
+    from whatifs import core, observatory as OBS
+    from whatifs.org import runner as ORG, board as BRD, strategy as STR, palace as PAL, memos as MEM
+    core.flush_log(); keep = (core._store, core._settings_cache)          # FIX-V5a (CR 6): the log buffer too (flush_log flushes costs): no line crosses between the Sheets
+    path = os.path.join(os.environ.get("WI_WORK", "rh"), "observatory_week.json")
+    if os.path.exists(path): os.remove(path)
+    try:
+        core._store = core.LocalStore(path); core._store.ensure_tabs(); core._settings_cache = None
+        st = core.store(); PAL.maintain(st); ORG.install(st)
+        for k, v in (("STRATEGY_ON", "TRUE"), ("ARM_STAND_IN_ON", "TRUE"), ("PLAYBOOK_ON", "TRUE"), ("SHORT_FORMAT_FORCE", ""), ("SHORT_SHARE_S2", "40"),
+                     ("OBSERVATORY_ON", "TRUE"), ("OBS_WATCHLIST", "lane:UCobs01,lane:UCobs02,near:UCobs03,near:UCobs04,far:UCobs05,far:UCobs06,far:UCobs07"),
+                     ("OBS_PAIRS_PER_WEEK", "12")): core.set_setting(k, v)
+        url = "https://support.google.com/youtube/answer/1311392"
+        seed = next(x for x in PAL.seed_items()[0] if x.get("kind") == "policy_rule" and any(e.get("url") == url for e in x.get("evidence") or []))
+        PAL.add({k: v for k, v in seed.items() if k != "id"}, "build", status="accepted", st=st)
+        res = ORG.run("D2", "observe", OBS.run, budget="org"); out = getattr(res, "output", res)
+        ORG.run("D3", "assess", BRD.assess, budget="org")
+        for k in ("THINK_BOOST_VARIANTS", "STANDARD_MAX_LONG_PER_MONTH", "SHORTS_PER_MONTH", "SHORTS_PER_WEEK"): STR.hand(k, core.S(k))
+        ORG.run("D1", "review", STR.review); STR.tell(); core.flush_costs()
+        ps = st.rows(OBS.TAB); chans = {p.get("chan") for p in ps}
+        assert len(ps) == 12 and len(chans) == 6 and "UCobs07" not in chans, f"the week did not collect 12 pairs from 6 channels and none from UCobs07: {len(ps)} pair(s) from {sorted(chans)}"
+        assert all(p.get("state") == "watched" and p.get("sheet_hit") not in ("", "{}") and p.get("sheet_sib") not in ("", "{}") for p in ps), "a pair of the week has a sheet left empty"
+        assert not [k for p in ps for k in p if "view" in k.lower()], "a row of the week holds a view count"
+        cs = OBS.count(st, core.now_utc()); t29 = cs.get("t29") or {}
+        assert out.get("patterns") == ["t29"] and (t29.get("a"), t29.get("n")) == (10, 10) and OBS.is_pattern(t29), f"the week did not find the one pattern camera_moving 10 of 10 from 6 channels: {out.get('patterns')}, t29 {t29}"
+        assert out.get("refused") == [{"trait": "t18", "why": "7 differing pair(s): 10 are needed"}], f"the week did not refuse t18 for too few pairs: {out.get('refused')}"
+        bs = [m["body"] if isinstance(m["body"], dict) else json.loads(m["body"] or "{}") for m in MEM.find(st) if m["type"] == "assessment_memo"]
+        assert len(bs) == 1 and bs[0].get("verdict") == "test" and str(bs[0].get("canary") or "").startswith("rejected by"), f"the Board's verdict on the pattern memo is not test with its canary rejected: {[(b.get('verdict'), b.get('canary')) for b in bs]}"
+        cd = [r for r in st.rows(STR.CAND) if r.get("filed_by") == "observatory"]
+        assert len(cd) == 1 and json.loads(cd[0].get("policy") or "{}").get("url", "").startswith("https://support.google.com/youtube/"), f"the week did not file one candidate with a policy reading: {[(r.get('title'), r.get('policy')) for r in cd]}"
+        tr = [r for r in st.rows("Decisions") if r.get("rule") == "TRIAL"]
+        assert len(tr) == 1 and json.loads(tr[0].get("prediction") or "{}").get("metric") and not tr[0].get("observed") and not tr[0].get("scored"), f"the week did not open one trial with its prediction written before any result: {[(r.get('key'), r.get('prediction'), r.get('observed')) for r in tr]}"
+        sa = [a for a in st.rows("Owner_Actions") if a.get("kind") == "strategy"]
+        assert len(sa) == 1 and sa[0]["text"].startswith("Seen:") and '"Undo"' in str(sa[0].get("buttons")), f"the week did not send one line beginning Seen: with its Undo button: {[(a['text'][:80], a.get('buttons')) for a in sa]}"
+        au = [a for a in st.rows("Org_Audit") if a.get("dept") == "D2" and a.get("trigger") == "observe"]
+        assert au and all(a.get("budget") == "org" for a in au), f"the Observatory's runs are not on the organisation's budget: {[a.get('budget') for a in au]}"
+        return "the Observatory's week held: 12 pairs, 1 pattern, 1 refused, 1 trial, 1 line"
+    finally:
+        core.flush_log(); core._store, core._settings_cache = keep
+
 def run(ep_id=None):
     """ep_id = a fixed id for the long episode (the sweep); else the id is the minute. The Shorts' ids are derived from it, so one id reproduces the whole run."""
     assert os.environ.get("WI_FAKE") == "1", "rehearsal needs WI_FAKE=1"
@@ -551,6 +596,7 @@ def run(ep_id=None):
         okw9b, saidw9b = screens9b(core12, [epid]); assert okw9b, ("his two screens did not hold", saidw9b)
         sh9b = [rs12["id"], rs12b["id"]]; okh9b, saidh9b = hd9b(core12, sh9b); assert okh9b, ("the HD gate did not hold", saidh9b)
         print("owner road:", saidw9b.replace("the owner's road held: ", "", 1) + f"; HD gate: {len(sh9b)} of {len(sh9b)} uploads")
+        print(observatory_week())                      # v12 V5 step 9 point 3: the Observatory's week, last, on a Sheet of its own
         print("REHEARSAL: GREEN")
     finally:
         V.KokoroBackend = real; replay.close()                                      # U1 J 202: a replay's wrap is undone

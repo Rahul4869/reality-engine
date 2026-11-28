@@ -101,6 +101,7 @@ TABS = {
  "Tool_Scout":      ["ts", "endpoint_id", "name", "category", "unit_price", "unit", "aa_elo", "note"],   # v11 (K165)
  "Reach":           ["key", "date", "video_id", "impressions", "ctr", "updated"],   # v11 (K162): Reporting API channel_reach_basic_a1
  "Breakout_Scores": ["ts", "episode_id", "format", "score", "grade", "weakest", "components", "missing"],   # v11 (K158)
+ "Obs_Pairs": ["id", "week", "ring", "chan", "chan_h", "small", "kind", "hit_id", "sib_id", "hit_date", "sib_date", "collected", "sheet_hit", "sheet_sib", "state", "inr", "purged"],   # v12 V5 step 6: NO column for a view count, a median or a multiple
  "Monitor48":       ["yt_id", "video_key", "kind", "published", "v24", "v48", "updated"],                        # v11 (K158)
  "Breakout_Queue":  ["ts", "video_key", "status", "plan", "left", "due", "done"],          # v12 V2c-b: + due (the clock of a winner's follow-up), done (the Short that paid it)
  "Jury_Log":        ["ts", "episode_id", "stage", "judge", "order", "ranking", "n"],   # v11 (K157): every blind jury decision (judges are scored later)
@@ -977,6 +978,7 @@ DEFAULTS = {
  "STRATEGY_RETRY_DAYS": ("7", "v12 V4: a key whose move the engine refused or rolled back is not moved again for this many days (two such tries: frozen 28 days, a memo to Operations)"),
  "STRATEGY_STALE_H": ("36", "v12 V4: check strategy_live fails when Strategy's newest complete review is older than this many hours"),
  "STRATEGY_WEEKLY_AT": ("", "auto - v12 V4: when the brief last carried Strategy's weekly line"),
+ "STRATEGY_BRIEFED_AT": ("", "auto - v12 V5: when the brief's part Decisions last went (strategy.briefed); on the older path the films' lines count from it"),
  "SHORT_ARM_MIN": ("8", "v12 V4 (rule SHORT_ARMS): a Short format is judged at its 8th measured Short (and the others need 8 together); a cell, not a lever, until B8 reads its results"),
  "SHORT_ARM_RETIRE": ("16", "v12 V4 (rule SHORT_ARMS): the second judgement point - below the others' first quartile again: the format's share goes to 0"),
  "ARM_MIN_VIDEOS": ("8", "v12 V4 (rule ARMS): a long-video format is judged at its 8th RIPE video"),
@@ -1409,6 +1411,23 @@ DEFAULTS = {
  "OCCASION_DAY": ("", "auto - the UTC date of the last occasion heads-up (R22 (12): the first tick at or after 09:00 UTC, once a UTC day)"),
  "HD_LONG_CAP_MIN": ("120","v12 B-OWNER (PART 9): minutes past its slot after which a long video goes public whatever YouTube shows (YouTube's own schedule publishes it; the miss is logged)"),
  "DESK_MONTHLY_CAP_INR": ("40", "v12 B-OWNER: rupees a month for weighing his inputs (one strong call an input, role owner_desk; an estimate: 40 to 80 inputs); above it the input is kept word for word and read on the 1st of next month. Inside the chat's cap"),
+ "ASPECT_MAP_ON": ("TRUE", "v12 V5: the aspect map - check aspect_map judges the list, a stale row asks its own research question, every film's line names its weakest aspect [FALSE = none of the three]"),
+ "ASPECT_STALE_DAYS": ("45", "v12 V5: a row of the aspect map whose newest evidence is older than this many days asks its own research question (14-120)"),
+ "OBSERVATORY_ON": ("FALSE", "v12 V5: the Breakout Observatory - weekly, D2 reads the channels of OBS_WATCHLIST, pairs each hit with a sibling of the same channel, has both watched blind on the closed sheet and counts patterns [FALSE = nothing is collected, watched or filed. TRUE only after the pilot's policy line is read (B10's runbook)]"),
+ "OBS_CAP_INR": ("150", "v12 V5: the most the Observatory may cost in a month, inside R&D's own cap (0-150; 0 = it watches nothing AND the weekly reading of new platform features waits - V4c)"),
+ "OBS_WATCH_EST_INR": ("2.3", "v12 V5: rupees one watched minute is assumed to cost; a watch starts only while the cap has this much room"),
+ "OBS_SECONDS": ("60", "v12 V5: the seconds of each video the watcher sees"),
+ "OBS_WATCHLIST": ("", "v12 V5: the channels the Observatory reads, as ring:channel id, comma separated; rings lane, near, far, own (own:mine = our own channel only, the fall-back). Empty = nothing is read. Filled at the pilot"),
+ "OBS_PAIRS_PER_WEEK": ("4", "v12 V5: pairs of hit and sibling watched a week while the cap has room (1-15)"),
+ "OBS_HIT_MULT": ("5", "v12 V5: a hit has at least this many times the median views of its channel's other settled uploads of its kind (3-20)"),
+ "OBS_ALPHA": ("0.05", "v12 V5: the margin of a pattern - the chance that a split of hits against siblings is luck, multiplied by every trait of the sheet, must be at or under this (0.01-0.2)"),
+ "OBS_SETTLED_SHORT_D": ("10", "v12 V5: a video is compared only when it is at least this many days old (its views have mostly arrived)"),
+ "OBS_SETTLED_LONG_D": ("30", "v12 V5: a video is compared only when it is at least this many days old (its views have mostly arrived)"),
+ "OBS_MAX_AGE_D": ("120", "v12 V5: a video older than this many days is not compared"),
+ "OBS_SMALL_SUBS": ("50000", "v12 V5: a channel below this many subscribers is small: its hits are watched first"),
+ "OBS_QUOTA_UNITS": ("300", "v12 V5: the most YouTube quota units one run of the Observatory may use (a budget of its own in code: one project, one key)"),
+ "OBS_EVERY_DAYS": ("7", "v12 V5: days between two weekly runs of the Observatory"),
+ "OBS_LAB_ENDS_ON": ("TRUE", "v12 V5: the Outlier Lab's daily watching call has ended; its money is the Observatory's [FALSE = the lab watches daily as built]"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:

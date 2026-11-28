@@ -279,6 +279,15 @@ def screens_of(core, ids=()):
     return True, (f"the owner's road held: {len(rows)} rows, all registered; WhatsApp, by the two planted ticks: {n['morning']} morning, {n['needs']} needs; "
                   f"{tot['alarm']} alarm in the run{tail}")
 
+def aspect_of(core, ep):
+    """v12 V5 step 9: (ok, words) - THE SWEEP COUNTS THE ASPECT MAP on every id: the map's own check (aspects.issues), then the film's weakest
+    aspect against our own last ten (aspects.weakest), or that it has no score to compare."""
+    from whatifs import aspects as ASP
+    iss = ASP.issues()                                                          # FIX-V5b (CR 17): asked once
+    if iss: return False, "the aspect map is broken: " + " | ".join(iss[:2])
+    w = ASP.weakest(ep)
+    return True, f"the aspect map held: {len(ASP.ASPECTS)} rows whole" + (f", weakest {w[0]}" if w else ", no score to compare")
+
 # ------------------------------------------------------------------ one id (runs in its own process: module state never leaks between ids)
 def appetite_of(core, ep, org, salvo=False):
     """v12 V4b (step 12 (1)): (ok, words) - THE SWEEP WALKS THE APPETITE PLAN of every long video, and it costs no production. With the organisation on the
@@ -475,6 +484,8 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             if not ok_w: late.append("his two screens: " + res["screens"][:240])
             ok_l, res["look"] = look_of(core, ep, short=ep)                            # v12 DRAWN-b (L1c): THE SWEEP WALKS THE LOOK - the Short under test was looked at blind beside his sheets
             if not ok_l: late.append("the look bar: " + res["look"][:240])
+            ok_a, res["aspect"] = aspect_of(core, ep)                                  # v12 V5 step 9: THE SWEEP COUNTS THE ASPECT MAP - asked of every id
+            if not ok_a: late.append("the aspect map: " + res["aspect"][:240])
             res["problems"] = [f"the first Short: {x}" for x in (r0.get("failed") or ([r0.get("why")] if not r0.get("ok") else []))] + [str(x) for x in (r.get("failed") or [])] + late + ([] if okr or not r.get("ok") else [f"release sheet: {whyr[:200]}"])
             if r0.get("ok") and r.get("ok") and os.path.exists(str(r.get("path") or "")) and okr and not late and r.get("status") == "POSTED":
                 res["outcome"] = "ok"; res["short"] = f"{r0.get('format')}>{r.get('format')}"; res["release"] = ("approved:" if approve else "") + "+".join(x["state"] for x in REL.records(ep))
@@ -509,6 +520,9 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             if res["outcome"] == "ok":                                              # v12 DRAWN-b (L1c): THE SWEEP WALKS THE LOOK - the rehearsal's long video, on its Short (R16 (a))
                 ok_l, res["look"] = look_of(core, ep, short="SH" + ep[2:], long=True)
                 if not ok_l: res["outcome"] = "odd"; res["problems"].append("the look bar: " + res["look"]); res["error"] = res["look"][:300]
+            if res["outcome"] == "ok":                                              # v12 V5 step 9: THE SWEEP COUNTS THE ASPECT MAP - asked of every id
+                ok_a, res["aspect"] = aspect_of(core, ep)
+                if not ok_a: res["outcome"] = "odd"; res["problems"].append("the aspect map: " + res["aspect"]); res["error"] = res["aspect"][:300]
         else:                                                                      # the recipe of the end-to-end test in tests/test_v12_org.py
             core._store = core.LocalStore(os.path.join(work, "sheet.json")); core._store.ensure_tabs(); core._settings_cache = None
             for k, v in TEST_SETTINGS.items(): core.set_setting(k, v)
@@ -570,6 +584,9 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             if res["outcome"] == "ok":                                              # v12 DRAWN-b (L1c): THE SWEEP WALKS THE LOOK - a long video that climbed, on its Short; one made under an override has none (R16 (a))
                 ok_l, res["look"] = look_of(core, ep, short="SH" + ep[2:] if res.get("ladder") == "climbed" else None, long=True)
                 if not ok_l: res["outcome"] = "odd"; res["problems"].append("the look bar: " + res["look"]); res["error"] = res["look"][:300]
+            if res["outcome"] == "ok":                                              # v12 V5 step 9: THE SWEEP COUNTS THE ASPECT MAP - asked of every id
+                ok_a, res["aspect"] = aspect_of(core, ep)
+                if not ok_a: res["outcome"] = "odd"; res["problems"].append("the aspect map: " + res["aspect"]); res["error"] = res["aspect"][:300]
         res.update(evidence(core, ep, org))
     except BaseException as e:                                                      # a crash is a result too: the last line of the traceback names it
         if isinstance(e, KeyboardInterrupt): raise
@@ -734,6 +751,8 @@ def summary(results):
             "strategy_month_held": sum(1 for r in results if str(r.get("strategy") or "").startswith("the month's decision held") and r["outcome"] == "ok"),      # v12 V4
             "hd_gated": sum(1 for r in results if str(r.get("hd") or "").startswith("the HD gate held") and r["outcome"] == "ok"),          # v12 B-OWNER: asked only of runs with the organisation on (R24)
             "owner_road_ok": sum(1 for r in results if str(r.get("screens") or "").startswith("the owner's road held") and r["outcome"] == "ok"),      # v12 B-OWNER: every id
+            "aspect_map_whole": sum(1 for r in results if str(r.get("aspect") or "").startswith("the aspect map held") and not str(r.get("aspect") or "").endswith("no score to compare") and r["outcome"] == "ok"),      # v12 V5 step 9: every id
+            "aspect_map_no_score": sum(1 for r in results if str(r.get("aspect") or "").startswith("the aspect map held") and str(r.get("aspect")).endswith("no score to compare") and r["outcome"] == "ok"),      # FIX-V5b (CR 17): named apart, never counted whole
             "bad_ids": sorted(r["id"] for r in results if r["outcome"] != "ok"), "fail_classes": {k: sorted(set(v)) for k, v in sorted(fails.items())},
             "warn_classes": {k: len(v) for k, v in sorted(warn.items())}, "degraded_classes": {k: len(v) for k, v in sorted(deg.items())}, "owner_message_kinds": {k: len(v) for k, v in sorted(own.items())},
             "owner_weekday_kinds": weekday_kinds(own)}                     # U1 J 200: the kinds the run's weekday decides, named

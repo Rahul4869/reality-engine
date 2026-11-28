@@ -19,7 +19,7 @@ BARREN_MIN = 2                # a weekly run that asked at least this many quest
 REVALIDATE_KINDS = ("tool_fact", "plan", "policy_rule")
 FACT_KINDS = ("policy", "tool", "revalidate")            # questions about facts: the only ones the Review Board may "accept"
 ORG_CHECKS = ("docs_current", "palace_health", "dept_contract", "takeaways_written", "decisions_executed", "lever_verified", "research_cadence",
-              "palace_injected", "palace_cited", "canon_in_brief", "short_contract", "strategy_live", "appetite_plan", "depth_frozen")   # checks on the organisation's own machinery: code faults, never research topics or prediction metrics
+              "palace_injected", "palace_cited", "canon_in_brief", "short_contract", "strategy_live", "appetite_plan", "depth_frozen", "aspect_map")   # checks on the organisation's own machinery: code faults, never research topics or prediction metrics
 SHOW_CHECKS = 67           # v12 DRAWN-b L3: + look_bar. v12 DRAWN-b L1a: + short_look. v12 V4b step 7: + psyche_tags, short_psyche. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V4b step 3b: + cliffhanger. RB-U1-c: 62 + 2 (DRAWN-b) + 3 (V4b) = 67 on the U1 stack. Every other contract check is a promise about the show; a NEW check must be put on one side (tests/test_v12_rnd.py counts)
 OFFICIAL = ("youtube.com", "youtu.be", "blog.youtube", "google.com", "googleblog.com", "ai.google.dev", "anthropic.com", "claude.com", "fal.ai", "meta.com",
             "facebook.com", "instagram.com", "fb.com", "tiktok.com", "openai.com", "artificialanalysis.ai", "x.ai", "elevenlabs.io", "ftc.gov", "europa.eu")
@@ -175,6 +175,8 @@ def verify(reply, call, kind, now=None):
 
 def ceiling_of(memo, now=None):
     """Recompute a stored research memo's ceiling from what it carries (evidence, kind, phantoms, grounding): check research_cadence compares."""
+    from whatifs import observatory as OBS
+    if (memo.get("links") or {}).get("verified") == "observatory.count": return OBS.count_ceiling((memo.get("body") or {}).get("count") or {})
     now = now or now_utc(); b = memo.get("body") or {}; ev = memo.get("evidence") or []; kind = b.get("kind")
     fresh_days = 120 if kind in FACT_KINDS else 730
     created = (parse_iso(memo.get("created")) or now).date()
@@ -270,6 +272,10 @@ def gaps(st=None, now=None):
             add("tools", r.get("endpoint_id") or r.get("name"), f"A new {r.get('category') or 'video'} model appeared at our provider: {r.get('name') or r.get('endpoint_id')}. "
                 f"By measured comparisons, is it better or cheaper than what we use for the same job, and is it stable?", "tool", ["D6", "D12"], "P2", 3)
     except Exception as e: log(f"research agenda: tool scout not read: {scrub(e)[:120]}", "WARN")
+    try:
+        from whatifs import aspects as ASP
+        for a, age in ASP.stale(st, now): add("aspect", a["id"], ASP.question(a, age), "technique", [a["owner"]], "P2", 2 + min(3, (135 if age is None else age) // 45))
+    except Exception as e: log(f"research agenda: the aspect map not read: {scrub(e)[:120]}", "WARN")
     period = now.toordinal() // POLICY_EVERY_DAYS                    # counted from a fixed day, not from 1 January: no short period (a second question) at New Year
     add("policy", f"p{period}", f"What changed in the last {POLICY_EVERY_DAYS + 2} days in YouTube's monetisation, AI-content, Shorts and made-for-kids "
         f"policies that affects an AI-assisted animated channel, and what must we do about it?", "policy", ["D9", "D8"], "P1", 6)
@@ -295,7 +301,7 @@ def refresh(st=None, now=None):
             st.update(TAB, "id", r["id"], dict(upd, status="open", note="open again: the gap came back")); rep["reopened"] += 1
         elif (r.get("status") in ("answered", "unanswered") and (parse_iso(r.get("asked_at") or r.get("updated")) or now) + repeat <= now
               and (MEM.get(r.get("memo_id"), st) or {}).get("status") not in SC.LIVE):           # never while its last memo is still open
-            st.update(TAB, "id", r["id"], dict(upd, status="open", note=f"asked again: the gap is still there ({str(r.get('note') or '')[:120]})")); rep["reopened"] += 1
+            st.update(TAB, "id", r["id"], dict(upd, status="open", note=f"asked again: the gap is still there ({str(r.get('note') or '')[:120]})" if r.get("status") == "answered" else f"asked again: it had no answer ({str(r.get('note') or '')[:120]})")); rep["reopened"] += 1          # RULINGS_U2j 4
     if new: st.append(TAB, new)
     for sg, r in have.items():
         if r.get("status") == "open" and sg not in seen:
@@ -474,17 +480,21 @@ def cadence_issues(st=None, now=None):
     recomputes; every research memo was assessed within its SLA or escalated; every assessment's verdict is the code's verdict on its own checklist;
     neither department spent past its cap without an owner (P0) question."""
     from whatifs.org import runner as ORG, board as BRD
-    if not ORG.on(): return [], {}, "organisation switched off"
-    if not S("RESEARCH_ON", bool): return [], {}, "research switched off (RESEARCH_ON)"
+    from whatifs import observatory as OBS
+    if not ORG.on() or not S("RESEARCH_ON", bool):                           # RULINGS_U2i 3 (c): the platform's 30 days are judged whatever is switched off
+        late = OBS.purge_issues(st, now)
+        return (late, {}, "") if late else ([], {}, "organisation switched off" if not ORG.on() else "research switched off (RESEARCH_ON)")
     st = st or store(); now = now or now_utc(); since = parse_iso(S("ORG_SINCE"))
     if not since or now - since < dt.timedelta(hours=GRACE_H):
-        return [], {}, f"the organisation is {0 if not since else round((now - since).total_seconds() / 3600)} h old on this Sheet: research is judged from {GRACE_H} h"
+        late = OBS.purge_issues(st, now)                                # RULINGS_U2k 8.C: the platform's 30 days are judged inside the grace too
+        return (late, {}, "") if late else ([], {}, f"the organisation is {0 if not since else round((now - since).total_seconds() / 3600)} h old on this Sheet: research is judged from {GRACE_H} h")
     s = Counter(); p, d, w = _schedule(st, now, since)
     for m in MEM.rows(st):
         if m["type"] == "research_memo":
             s["research_memos"] += 1; ln = m.get("links") or {}; b = m["body"]
-            if ln.get("verified") != "rnd.verify" or "evidence_ceiling" not in b or not b.get("gap"):
+            if ln.get("verified") not in ("rnd.verify", "observatory.count") or "evidence_ceiling" not in b or not b.get("gap"):
                 p.append(f"research memo {m['id']} was not written through rnd.verify (no provenance stamp)"); continue
+            if ln.get("verified") == "observatory.count" and not OBS.recount_ok(m): p.append(f"pattern memo {m['id']} does not recount: its numbers are not the code's own count"); continue
             if ceiling_of(m, now) < float(b.get("evidence_ceiling") or 0):
                 p.append(f"research memo {m['id']} claims evidence ceiling {b.get('evidence_ceiling')} but its sources support {ceiling_of(m, now)}")
             due = parse_iso(m["sla_due"]) or now; res = m.get("resolution") or {}
@@ -496,6 +506,8 @@ def cadence_issues(st=None, now=None):
             if bad: p += [f"assessment {m['id']}: {x}" for x in bad[:2]]
             else: s[m["body"].get("verdict")] += 1
     p0 = any(r.get("urgency") == "P0" and str(r.get("asked_at") or "")[:7] == now.strftime("%Y-%m") for r in st.rows(TAB))
+    from whatifs import observatory as OBS                                      # v12 V5 step 6: the purge is judged also while the Observatory is off
+    p += OBS.purge_issues(st, now) + (OBS.schedule_issues(st, now) if OBS.on() else [])
     for dept in ("D2", "D3"):
         cap = float(REG.caps().get(dept) or 0); sp = REG.spent(dept, st, now)
         if sp > cap + _cost_estimate(st) and not p0: p.append(f"{dept} spent Rs {sp:.0f} this month against a cap of Rs {cap:.0f} with no owner question asked")

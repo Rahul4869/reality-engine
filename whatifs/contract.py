@@ -476,6 +476,16 @@ def p_strategy_live(ctx):
     return PASS, (f"Strategy reviewed {s.get('h')} h ago; {s.get('n', 0)} decisions on record ({s.get('verified', 0)} verified, {s.get('rolled_back', 0)} rolled back, "
                   f"{s.get('undone', 0)} undone, {s.get('void', 0)} void)")
 
+def p_aspect_map(ctx):
+    """v12 V5 (the aspect map, D2): every aspect of a release and of the channel is a row with an owner department and a check or a written reason; a
+    show check on no row is named in the PASS words. N/A with ASPECT_MAP_ON FALSE."""
+    from whatifs import aspects as ASP
+    if not ASP.on(): return NA, "the aspect map is switched off (ASPECT_MAP_ON)"
+    p = ASP.issues()
+    if p: return FAIL, f"{len(p)} problem(s): " + " | ".join(p[:3])
+    un = ASP.unplaced()
+    return PASS, f"{len(ASP.ASPECTS)} aspects, each with an owner and a check or a reason" + (("; on no row yet: " + ", ".join(un[:6])) if un else "")
+
 def p_viewer_plain(ctx):
     """v12 V1b (the layman test, D13): few expert words - the distinct words a layman would not know, in the whole narration, in the first 30 s and
     piled into one sentence. Counted by code (whatifs/org/layman.py); names and the title's own words are not counted."""
@@ -1015,6 +1025,7 @@ FEATURES = [
     ("decisions_executed", "script", p_decisions_executed, "nothing the organisation decided stays text: every decision has tickets, every ticket is executed with proof, refused with a reason or escalated"),
     ("lever_verified", "script", p_lever_verified, "every change made by ticket is written down before and after, verified by later evidence or rolled back; none sits past its window"),
     ("strategy_live", "script", p_strategy_live, "the CEO is alive: Strategy reviewed within STRATEGY_STALE_H hours and every decision became a ticket the engine executes (no decision stays text)"),
+    ("aspect_map", "script", p_aspect_map, "every aspect of a release and of the channel is a row with an owner department and a check or a written reason (the aspect map)"),
     ("research_cadence", "script", p_research_cadence, "R&D researched on schedule with sources proven by code, and the Review Board judged every research memo in time, blind, across two model families, with a rejected canary and the verdict computed by code"),
     ("viewer_promise", "script", p_viewer_promise, "the video opens on a made picture and the thumbnail's promise is on screen within PROMISE_BY_SEC seconds (the viewer's seat)"),
     ("viewer_breath", "script", p_viewer_breath, "the voice breathes: a real pause at least every BREATH_EVERY_S seconds (the viewer's seat)"),
