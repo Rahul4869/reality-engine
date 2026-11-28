@@ -232,3 +232,11 @@ def test_a_credit_line_or_a_gate_that_cannot_be_read_shuts_the_wide_keys(setting
     monkeypatch.setattr(FIN, "line_state", pick)
     t = SG._credit_target(NOW)
     assert all(t[k]["target"] == "0" for k in SG.WIDE_KEYS) and "THINK_BOOST_VARIANTS" in t and all(k in t for k in SG.CHALLENGER_KEYS), t
+
+
+def test_a_credit_line_that_cannot_be_read_shuts_the_challenger_shares_too(setting, monkeypatch):
+    """CR-MU2fixc 2 (money fails closed): FIN.line_state raising for EVERY caller -> rule CREDIT is still read: the three challenger shares and the three wide keys are 0, none keeps its cell."""
+    _behind(setting, monkeypatch); setting("CHALLENGER_ON", "TRUE"); setting("CHALLENGER_SHARE_HOOK", "20"); setting("GOLD_PAIRS_PER_CARD", "30")
+    monkeypatch.setattr(FIN, "line_state", lambda now=None: (_ for _ in ()).throw(RuntimeError("z")))
+    t = SG.targets(NOW)
+    assert all(k in t and t[k]["target"] == "0" and t[k]["rule"] == "CREDIT" for k in SG.CHALLENGER_KEYS + SG.WIDE_KEYS), t

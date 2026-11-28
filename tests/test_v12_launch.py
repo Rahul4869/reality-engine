@@ -2045,6 +2045,7 @@ def test_the_taper_reads_the_until_cell_with_no_credit_lines(setting, monkeypatc
     setting("CLAUDE_CREDIT_LINES", "[]"); now = dt.datetime(2026, 11, 25, 12, tzinfo=dt.timezone.utc)
     setting("CLAUDE_CREDIT_UNTIL", "2026-12-05"); FIN.forget(); assert M.challenger_taper(now) == 0.5
     setting("CLAUDE_CREDIT_UNTIL", "soon"); FIN.forget(); assert M.challenger_taper(now) == 0.0
+    setting("CLAUDE_CREDIT_UNTIL", "2026-12-30"); FIN.forget()      # reader TG 4: a real end date again, so 0.0 below can only come from the except
     warns = []; monkeypatch.setattr(FIN, "lines", lambda now=None: (_ for _ in ()).throw(RuntimeError("x"))); monkeypatch.setattr(M, "log", lambda msg, level="INFO": warns.append((level, msg)))
     assert M.challenger_taper(now) == 0.0 and any(l == "WARN" and "could not be read" in m for l, m in warns), warns      # CR-MU2fix 9: the logged except itself
 

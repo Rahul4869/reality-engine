@@ -138,8 +138,10 @@ def test_a_window_never_readable_by_its_last_owed_day_is_a_problem_not_a_note():
 def test_an_unreadable_window_stays_a_problem_for_three_days_past_its_owed_days():
     """CR-MU2fix 5: the check keeps an unreadable window 3 more days than the writer; a processed window (7d) past its last day is a problem too (reader TG 7)."""
     from whatifs import brain as BR
-    _vid("yM", v48="", age=2 + LRN.OWED_DAYS + 1); _vid("yP", age=7 + BR.LATENCY_DAYS + LRN.OWED_DAYS - 0.5)
+    _vid("yM", v48="", age=2 + LRN.OWED_DAYS + 1); _vid("yP", age=7 + BR.LATENCY_DAYS + LRN.OWED_DAYS + 1)      # yP: past the last owed day of the writer (reached only with extra=3)
+    _vid("yQ", age=7 + BR.LATENCY_DAYS + 2); store().append("Analytics", [{"yt_id": "yQ", "pulled": iso(NOW)}])      # yQ: pulled, inside the LATENCY term of the skip line
     p = _p()
     assert f"the 48h memo of ep-yM was never written: its numbers were not readable in {LRN.OWED_DAYS} days" in p, p
     assert "the 7d memo of ep-yP was not written" in p, p
+    assert not [x for x in p if "7d memo of ep-yQ" in x], p                                                      # reader TG 2: the LATENCY term of the skip line keeps a window not yet processed out
     assert not [x for x in LRN._owed(store(), NOW) if x[0]["yt_id"] == "yM" and x[1] == "48h"] and [x for x in LRN._owed(store(), NOW, extra=3) if x[0]["yt_id"] == "yM" and x[1] == "48h"]

@@ -239,7 +239,11 @@ def _challenger_targets(now):
     his money) and its card is not dry (3.8's gate: models.challenger_dry above 0). One move a review: one key differs from its cell."""
     from whatifs import models as M
     from whatifs.org import finance as FIN, levers as LV
-    cells = {k: max(0, int(float(_cell(k) or 0))) for k in CHALLENGER_KEYS}; line = next((l for l in FIN.line_state(now) if l["open"]), None)
+    cells = {k: max(0, int(float(_cell(k) or 0))) for k in CHALLENGER_KEYS}
+    try: line = next((l for l in FIN.line_state(now) if l["open"]), None)
+    except Exception as e:      # CR-MU2fixc 2 (money fails closed): a credit line that cannot be read is no curve to follow - every share goes to 0, none stays where it is
+        log(f"strategy CREDIT: the credit line could not be read: {scrub(e)[:120]}", "WARN")
+        return {k: {"target": "0", "why": "the credit line could not be read", "numbers": {}, "evidence": "ok", "count": ""} for k in CHALLENGER_KEYS}
     state = line["state"] if line else "on"; cover = FIN.cover(now); nums = {"state": state, "cover_inr": cover, "behind_inr": line["behind_inr"] if line else 0}
     out = {k: {"target": str(cells[k]), "why": f"the credit's curve is {state}: the share stays", "numbers": dict(nums), "evidence": "ok", "count": ""} for k in CHALLENGER_KEYS}
     if state == "behind":

@@ -69,6 +69,7 @@ def test_a_reading_of_an_earlier_day_is_said_to_be_one(setting):
     assert SB.line(SB_NOW).endswith("(the numbers of 2026-11-15: today's reading comes with the daily learning job)"), SB.line(SB_NOW)      # CR-MU2fix 4: yesterday's row is the normal morning
     plant({"date": "2026-11-16", "subs": 40})
     assert not SB.line(SB_NOW).endswith("today's could not be read)"), SB.line(SB_NOW)
+    assert "(the numbers of" not in SB.line(SB_NOW), SB.line(SB_NOW)      # reader TG 3: a reading of today says nothing more
 
 def test_the_bars_are_data_and_the_rise_is_said_until_it_comes(setting):
     setting("STRATEGY_ON", "TRUE"); plant({"date": "2027-02-01", "subs": 40})
