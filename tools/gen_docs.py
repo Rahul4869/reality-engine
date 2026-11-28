@@ -68,6 +68,7 @@ def _palace(A):
     """Section 10: the Knowledge Palace, read from whatifs/org/palace.py and the seed files (never typed here)."""
     from whatifs.org import palace as PAL, DEPARTMENTS, STAGES
     items, bad = PAL.seed_items()
+    items, bad = [i for i in items if i["seed_file"] != "core"], [b for b in bad if not b.startswith("core:")]      # v12 V4c step 6: the folder's items only; the pinned core has its own line, the same text with CORE_PIN_ON TRUE or FALSE
     by_kind, by_file = {}, {}
     for it in items:
         by_kind[it["kind"]] = by_kind.get(it["kind"], 0) + 1; by_file[it["seed_file"]] = by_file.get(it["seed_file"], 0) + 1
@@ -90,6 +91,8 @@ def _palace(A):
     A("")
     A(f"**Founding knowledge** ({len(items)} items in `whatifs/org/seed/`; {len(bad)} invalid): " + ", ".join(f"{k} {v}" for k, v in sorted(by_file.items())) + ".")
     A("By kind: " + ", ".join(f"{k} {v}" for k, v in sorted(by_kind.items())) + ".")
+    from whatifs import enforce as ENF
+    A(f"**Pinned core** ({len(ENF.CORE)} rows of `whatifs/enforce.py:CORE`, served as Palace items of priority 3 while CORE_PIN_ON is TRUE; v12 V4c step 6, owner's item 146): " + ", ".join(r["id"] for r in ENF.CORE) + ".")
     A("")
     A("**Life cycle** (`palace.MOVES`; a move that is not listed is illegal for everyone)")
     A("")

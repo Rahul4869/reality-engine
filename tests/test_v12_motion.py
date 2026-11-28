@@ -17,6 +17,11 @@ OLD_LIVING = OLD_MOTION["FAL_LIVING_MODEL"]
 DEC = dt.datetime(2026, 12, 1, 6, 0, tzinfo=dt.timezone.utc)
 OWN_IDS = ("EP209906070900", "EP209906140900", "SH209906070900", "SH209906210900", "SH209906280900", "EP209907050900")      # the whole productions of this file: ids no other test file uses (a test proves it)
 
+@pytest.fixture(autouse=True)
+def _no_stale_platform():
+    shutil.rmtree(os.path.join(core.WORK, "_platform"), ignore_errors=True)      # RUL-RR-M3b (b): open_desc globs WORK/_platform - no upload record of an earlier test is read here (as test_v12_hdgate.py:16, RUL-M2R)
+    yield
+
 @pytest.fixture
 def ladder(setting):
     """The cells as the code ships them: the clip market and the motion ladder ON (the older tests run with both off: tests/conftest.py)."""
@@ -579,6 +584,13 @@ def open_desc(ep):
         except OSError: continue
         if "Real footage" in t: return t
     return ""
+
+def test_no_upload_record_outlives_its_test():
+    """RUL-RR-M3b (b): open_desc reads every record under WORK/_platform; the file's autouse fixture empties it before each test, so no earlier test's record is read."""
+    import glob
+    needle = "shutil.rmtree(os.path.join(core.WORK, " + '"_platform"), ignore_errors=True)'
+    assert open(__file__, encoding="utf-8").read().count(needle) == 1
+    assert not glob.glob(os.path.join(core.WORK, "_platform", "**", "*.json"), recursive=True) and open_desc(None) == ""
 
 def test_a_whole_long_video_whose_cast_art_is_gone_shows_nobody_and_is_held(ladder, setting, monkeypatch, tmp_path):
     from tools.sweep import climb

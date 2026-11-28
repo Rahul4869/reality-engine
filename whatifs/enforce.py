@@ -222,3 +222,116 @@ def fix_all(script, wbrief, spine, episode, fmt="long", reserve_s=0.0, ps=None):
     log(f"enforce: one mandatory fix for {len(issues)} issue(s) ({', '.join(tags)})", episode=episode)
     return script, issues
 
+
+# ---------------------------------------------------------------- v12 V4c step 6: the never-forget core as ONE table (owner's item 146 (1), (2))
+CORE = [
+    {"id": "ai_label", "rule": "The never-forget core, platform policy and monetisation safety: the AI label.",
+     "checks": ["release_sheet"], "tests": ["test_a_dropped_label_is_repaired_once_or_blocked", "test_the_youtube_body_is_built_without_a_network_call_and_the_upload_sends_exactly_it"], "item": "core_ai_label", "depts": ["D9", "D14", "D5"], "measures": ["label"]},
+    {"id": "not_for_kids", "rule": "The never-forget core, platform policy and monetisation safety: not made for kids.",
+     "checks": ["release_sheet"], "tests": ["test_a_short_marked_for_kids_stays_private", "test_kids_guard_mails_only_when_youtube_says_true"], "item": "core_not_for_kids",
+     "depts": ["D9", "D4", "D14"], "measures": ["policy_flags"]},
+    {"id": "no_reused_or_repetitive", "rule": "The never-forget core, platform policy and monetisation safety: no reused or repetitive content.",
+     "checks": ["originality", "slop_guard"], "tests": ["test_similarity_guard_flags_a_near_copy", "test_gates_stop_repetition_and_loop_less_bridges"], "item": "core_no_reused_or_repetitive",
+     "depts": ["D4", "D14", "D2"], "measures": ["similar", "variety"]},
+    {"id": "no_reupload_no_delete", "rule": "The never-forget core, platform policy and monetisation safety: no re-upload or delete.",
+     "checks": [], "tests": ["test_a_ledger_video_is_never_deleted", "test_nothing_but_the_upload_check_calls_yt_delete"], "item": "core_no_reupload_no_delete",
+     "depts": ["D9", "D12"], "measures": []},
+    {"id": "c6_no_bait", "rule": "The never-forget core, platform policy and monetisation safety: no bait or fake engagement (C6).",
+     "checks": ["audience_asks"], "tests": ["test_the_never_list_parks_with_its_reason", "test_the_never_list_knows_a_phrase_never_a_word"], "item": "core_c6_no_bait",
+     "depts": ["D4", "D5", "D14"], "measures": []},
+    {"id": "slop_guard", "rule": "The never-forget core: the slop guard and its hold - avoid AI slop and repetition.",
+     "checks": ["slop_guard", "stock_share"], "tests": ["test_slop_score_parts_and_card"], "item": "core_slop_guard", "depts": ["D4", "D8", "D14"], "measures": ["slop"]},
+    {"id": "accuracy_and_sources", "rule": "The never-forget core: accuracy and sources.",
+     "checks": ["research", "exhibits"], "tests": ["test_dead_undated_and_future_sources_are_dropped_and_a_finding_without_a_source_goes_with_them"], "item": "core_accuracy_and_sources",
+     "depts": ["D2", "D4"], "measures": ["sourced"]},
+    {"id": "his_taste", "rule": 'The never-forget core: his product and taste - a FEELING (dread, wonder, scale, awe, shock) with witty relatable humour; "it happens to YOU", first person, inside the scene, my body.',
+     "checks": ["owners_cut", "viewer_plain"], "tests": ["test_owners_cut_rewrites_then_passes_and_never_ships_below_the_bar", "test_viewer_plain_holds_a_flood_an_expert_opening_and_a_pile_in_one_sentence"],
+     "item": "core_his_taste", "depts": ["D4", "D5", "D14"], "measures": []},
+    {"id": "the_cast", "rule": "The never-forget core: the cast - characters to fall in love with.",
+     "checks": ["living_characters", "designed_voices"], "tests": ["test_no_intro_without_designed_voices"], "item": "core_the_cast", "depts": ["D4", "D8"], "measures": []},
+    {"id": "money_caps", "rule": "The never-forget core: the money caps hold.",
+     "checks": [], "tests": ["test_the_thinking_cap_stops_p1_work_lets_p0_through_and_tells_the_owner_once", "test_director_never_exceeds_the_budget_plan"], "item": "core_money_caps",
+     "depts": ["D11", "D1"], "measures": []},
+    {"id": "the_floor", "rule": "The never-forget core: the floor.",
+     "checks": ["viewer_floor", "moving_share"], "tests": ["test_free_money_keeps_the_long_slots_and_the_floor"], "item": "core_the_floor", "depts": ["D8", "D4"], "measures": ["floor"]},
+    {"id": "breakout_test", "rule": "The never-forget core: the Breakout Test - all should be considered for maximum breakout instant hit virality and channel monetization and growth.",
+     "checks": [], "tests": ["test_breakout_bar_blocks_below_80"], "item": "core_breakout_test", "depts": ["D1", "D2"], "measures": []},
+]
+CORE_WORDS = ("others' footage", "someone else's footage", "reupload", "re-upload", "remove the watermark", "remove the ai label", "without the ai label", "hide the ai label", "delete the video")
+_WORD_ROW = {"others' footage": "no_reused_or_repetitive", "someone else's footage": "no_reused_or_repetitive", "reupload": "no_reupload_no_delete", "re-upload": "no_reupload_no_delete",
+             "remove the watermark": "no_reused_or_repetitive", "remove the ai label": "ai_label", "without the ai label": "ai_label", "hide the ai label": "ai_label",
+             "delete the video": "no_reupload_no_delete"}
+CORE_PIN_TESTS_DIR = "tests"
+_TESTS: dict = {}
+
+def core_checks(dept=None):
+    """The set of contract checks the CORE rows name; for one department, those it owns by registry.CHECK_OWNER (through registry's own reader)."""
+    out = {c for row in CORE for c in row["checks"]}
+    if dept is None: return out
+    from whatifs.org import registry as REG
+    return {c for c in out if REG.check_owner(c) == dept}
+
+def core_row_of(check):
+    """The id of the first CORE row that names this contract check; '' when no row does."""
+    return next((row["id"] for row in CORE if check in row["checks"]), "")
+
+def _never_row(risk):
+    r = str(risk).lower()
+    if "re-upload" in r or "never deletes" in r: return "no_reupload_no_delete"
+    if "kids" in r: return "not_for_kids"
+    if "ai label" in r: return "ai_label"
+    if "copying" in r: return "no_reused_or_repetitive"
+    return "c6_no_bait"
+
+_NEG = re.compile(r"(?<![a-z])(?:no|not|never|nor|[a-z]+n['’]t|do not|does not|is not)(?![a-z])[^.;:,!?\n]*")      # RULINGS_U3j 7a: a negated clause states a rule; it never asks to break one
+
+def core_words(text):
+    """The ids of the CORE rows a text breaks by its WORDS (in CORE order): the C6 never list (org.desk.never), the AI-phrase list (data.AI_TELLS) and CORE_WORDS."""
+    from whatifs.org import desk as DESK
+    from whatifs.data import AI_TELLS
+    t = str(text or "").lower(); hit = set(); pos = _NEG.sub(" ", t)          # RULINGS_U3j 7a: the never list and CORE_WORDS read the text without its negated clauses; AI_TELLS read all of it
+    n = DESK.never(pos)
+    if n: hit.add(_never_row(n[1]))
+    if any(re.search(r"(?<![a-z])" + re.escape(w) + r"(?![a-z])", t) for w in AI_TELLS): hit.add("slop_guard")
+    hit |= {_WORD_ROW[w] for w in CORE_WORDS if w in pos}
+    return [row["id"] for row in CORE if row["id"] in hit]
+
+def _test_defs():
+    """The names of the test functions of tests/ (None when the folder is absent, as in an install without the tests); remembered while the files do not change."""
+    import glob, os
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), CORE_PIN_TESTS_DIR)
+    files = sorted(glob.glob(os.path.join(d, "test_*.py")))
+    if not files: return None
+    sig = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in files)
+    if _TESTS.get("sig") != sig:
+        names = set()
+        for f in files:
+            try:
+                with open(f, encoding="utf-8") as fh: names |= set(re.findall(r"^\s*def (test_\w+)\(", fh.read(), re.M))
+            except Exception: pass
+        _TESTS.update(sig=sig, names=names)
+    return _TESTS["names"]
+
+def core_issues(rs=None, now=None):
+    """Why the core is not whole: a check that is not a contract feature; a test name not found in tests/; a row with neither; an item that is not a servable Palace
+    row of priority 3. It joins palace.playbook_issues (the daily check that already reports the Palace). [] when CORE_PIN_ON is FALSE."""
+    out = []
+    if not S("CORE_PIN_ON", bool): return out
+    from whatifs import contract as CON
+    from whatifs.core import now_utc
+    from whatifs.org import palace as PAL
+    feature_ids = {f[0] for f in CON.FEATURES}
+    now = now or now_utc(); have = {r["id"]: r for r in (PAL.rows() if rs is None else rs)}; defs = _test_defs()
+    for row in CORE:
+        for c in row["checks"]:
+            if c not in feature_ids: out.append(f"core row {row['id']}: '{c}' is not a contract check")
+        if not row["checks"] and not row["tests"]: out.append(f"core row {row['id']}: it names no check and no test")
+        if defs is not None: out += [f"core row {row['id']}: test '{t}' is not found in tests/" for t in row["tests"] if t not in defs]
+        r = have.get(PAL.item_id("seed:" + row["item"]))
+        if r is None or int(r.get("priority") or 0) != 3 or not PAL.servable(r, now): out.append(f"core row {row['id']}: its item '{row['item']}' is not a servable Palace row of priority 3")
+    if S("DRIFT_WATCH_ON", bool):      # v12 V4c step 8: a baseline cell the drift watch cannot read turns the whole watch off - the daily check says so
+        raw = str(S("DRIFT_BASELINE") or "").strip()
+        try: b = json.loads(raw) if raw not in ("", "{}") else {"slop": 0}
+        except ValueError: b = None
+        if not isinstance(b, dict) or "slop" not in b: out.append("DRIFT_BASELINE holds no launch baseline the drift watch can read: the watch is off until the cell is cleared")
+    return out

@@ -20,6 +20,16 @@ on:
         required: false
         default: ""
         type: string
+      max_turns:
+        description: "the builder's turn limit (blank = today's: 40); the organisation's builds send their own, inside BUILD_CAPS"
+        required: false
+        default: "40"
+        type: string
+      max_minutes:
+        description: "the job's time limit in minutes (blank = today's: 90); the organisation's builds send their own, inside BUILD_CAPS"
+        required: false
+        default: "90"
+        type: string
 permissions:
   contents: write
   pull-requests: write
@@ -29,7 +39,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: ${{ fromJSON(inputs.max_minutes || '90') }}
     concurrency:
       group: build
       cancel-in-progress: false
@@ -43,16 +53,24 @@ jobs:
       BUILD_BRANCH: claude/${{ inputs.kind }}-${{ github.run_id }}
       BUILD_SPEC: ${{ inputs.spec }}
       BUILD_REQUEST: ${{ inputs.request }}
+      BUILD_MAX_MINUTES: ${{ inputs.max_minutes }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      - name: Start clock
+        id: clock
+        run: |
+          echo "BUILD_T0=$(date +%s)" >> "$GITHUB_ENV"
+          M=${BUILD_MAX_MINUTES:-90}; echo "builder_minutes=$(( M > 4 ? M - 3 : 1 ))" >> "$GITHUB_OUTPUT"
       - name: Branch
         run: |
           git config user.name "reality-engine-build"
           git config user.email "build@users.noreply.github.com"
           git checkout -b "$BUILD_BRANCH"
       - name: Claude Code builds it on the branch
+        id: builder
+        timeout-minutes: ${{ fromJSON(steps.clock.outputs.builder_minutes) }}      # v12 V4c step 17: the builder stops 3 minutes before the job, so the run is always reported
         uses: anthropics/claude-code-action@v1
         env:
           CC_OAUTH_TOKEN: ${{ secrets.CC_OAUTH_TOKEN }}
@@ -70,9 +88,11 @@ jobs:
             Steps: make the change; add or adjust tests; run `python tools/gen_docs.py` (it rewrites docs/CURRENT/SYSTEM.md from the code), then
             `python tools/plan_guard.py` and the tests that cover what you touched (always tests/test_docs_current.py); commit with a clear message. Then open the pull request with
             `gh pr create --title "[${{ inputs.kind }}] <one line>" --body "<what changed, cost, risk, how to undo>"` and stop. Do not merge.
-          claude_args: "--max-turns 40"
+          claude_args: "--max-turns ${{ inputs.max_turns || 40 }}"
       - name: Start Checks on the branch and tell the owner
+        if: always()      # v12 V4c step 17: a run a limit stopped (no pull request) is reported too
         env:
+          BUILDER_OUTCOME: ${{ steps.builder.outcome }}
           GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
           SHEET_ID: ${{ secrets.SHEET_ID }}
           G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
@@ -87,8 +107,10 @@ jobs:
           AA_API_KEY: ${{ secrets.AA_API_KEY }}
         run: |
           if [ -n "$GH_MERGE_TOKEN" ]; then export GH_TOKEN="$GH_MERGE_TOKEN"; fi
+          MIN=$(( ($(date +%s) - ${BUILD_T0:-$(date +%s)}) / 60 )); STOPPED=0
+          if [ "$BUILDER_OUTCOME" = "failure" ] || [ "$BUILDER_OUTCOME" = "cancelled" ] || [ "$MIN" -ge $(( ${BUILD_MAX_MINUTES:-90} - 1 )) ]; then STOPPED=1; fi
           PR=$(gh pr list --repo "$GH_REPO" --head "$BUILD_BRANCH" --json number --jq '.[0].number')
-          if [ -z "$PR" ]; then echo "no pull request was opened"; exit 1; fi
+          if [ -z "$PR" ]; then echo "no pull request was opened"; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
           gh workflow run checks.yml --repo "$GH_REPO" --ref "$BUILD_BRANCH" || true
           pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"
-          python -m whatifs.cli build_ready "$PR" "$BUILD_KIND" "$BUILD_BRANCH" "$BUILD_REQUEST"
+          python -m whatifs.cli build_ready "$PR" "$BUILD_KIND" "$BUILD_BRANCH" "$BUILD_REQUEST" "$MIN" "$STOPPED"

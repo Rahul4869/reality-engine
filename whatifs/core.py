@@ -143,6 +143,8 @@ TABS = {
                      "superseded_by", "derived_from", "owner_input", "created", "updated", "review_by", "applied_count", "last_applied", "outcome_score", "cost_note",
                      "applied_in", "content_hash", "actor", "status_note", "priority"],
  "Palace_Versions": ["version", "ts", "actor", "action", "item_id", "item_version", "from_status", "to_status", "palace_hash", "note"],          # one row per change
+ "Risks":           ["id", "risk", "dept", "likelihood", "damage", "warning", "threshold", "mitigation", "kind", "source", "state", "created"],      # v12 V4c step 12: the risk register - a risk is kept only when code can watch it
+ "Core_Screens":    ["item", "hash", "verdict", "rule", "why", "by", "ts"],      # v12 V4c step 7: one row per screening of a knowledge item (asked once per item hash)
  "Palace_Playbooks": ["playbook_id", "ts", "dept", "stage", "topic", "palace_hash", "n_items", "tokens", "cap", "item_ids", "body_ref"],        # each distinct playbook once
  # v12: the organisation (whatifs/org/memos.py, runner.py). Memos = one row per memo; Sessions = one row per department run with its six receipts;
  # Takeaways = what every run learned; Org_Audit = one row per run, escalation and watchdog pass that did something.
@@ -157,12 +159,17 @@ TABS = {
  # v12: the Execution Engine (whatifs/org/execute.py). Tickets = one row per ticket, the engine's state for it; Lever_Changes = one row per event of a
  # change (intent before it, applied after it, then verified or rolled_back), only ever appended.
  "Tickets":         ["id", "created", "updated", "from_dept", "dept", "lever_class", "target", "state", "change_id", "old", "new", "undo", "applied_at", "verify_by",
-                     "need", "proof", "attempts", "approved", "owner_action", "decision_ref", "request_id", "pr", "note", "session"],
+                     "need", "proof", "attempts", "approved", "owner_action", "decision_ref", "request_id", "pr", "note", "session", "core_rows"],
  "Lever_Changes":   ["ts", "change_id", "ticket_id", "lever_class", "dept", "target", "action", "old", "new", "by", "proof", "note"],
  # v12 B5: R&D and the Review Board (whatifs/org/rnd.py, board.py). Research_Agenda = one row per gap the organisation should research (computed
  # from its own failures, owner memos, outliers, expiring facts, policy and tools); Board_Log = one row per judge, order and memo of a Review Board session.
+ "Watch_Pages": ["url", "hashes", "ts"],            # v12 V4c step 16: one row a watched page - the 8-character hashes of its sentences (never the text), written over each run
+ "Features": ["id", "week", "url", "class", "what", "claim", "source_date", "action", "ts"],      # v12 V4c step 16: what the feature watch classed, one row a change (and the seeded first queue)
  "Research_Agenda": ["id", "ts", "updated", "source", "ref", "signature", "question", "kind", "target_depts", "urgency", "priority", "status", "memo_id", "asked_at",
                      "cost_inr", "note", "palace_ref"],
+ "Gold":            ["id", "card", "flaw", "good", "bad", "source_ref", "planted_by", "created", "state"],      # v12 V4c step 3 (org/exam.py ONLY): a gold pair = a text that passed (good) and its twin with one planted flaw (bad); state live | dropped | refused
+ "Exams":           ["id", "card", "judge", "chain", "pairs", "right_both", "right_one", "score_pct", "score_code_pct", "by_flaw", "by_pair", "cost_inr", "ts"],      # v12 V4c step 3: one row a run of a card's judge over its live pairs
+ "Doctor":          ["id", "episode", "line", "edits_offered", "edits_taken", "refused", "won", "cost_inr", "ts"],      # v12 V4c step 4 (doctor.py ONLY): one row a script the doctor read (line = the credit line's `until`)
  "Board_Log":       ["ts", "session_id", "memo_ref", "label", "canary", "judge", "family", "role", "model", "order", "answers", "verdict"],
  # v12 V2c-b (the ladder, whatifs/ladder.py): one row per Short = one step of a topic toward its long video; an override is a row too
  # v12 V2c-b2 (the release sheet, whatifs/release.py): one row per Short and platform - the id the platform gave, the hash of the file it was sent, what was
@@ -596,7 +603,7 @@ DEFAULTS = {
  # v9.1 (K103): every v9.1 feature has its own flag; V91_SAFE_MODE switches them ALL off at once (= exactly v9)
  # v9.2 (from the first real Script Preview)
  "TRUNC_RETRY_LOWER_EFFORT": ("TRUE", "v9.2: a reply cut at its limit is retried ONCE at LOWER effort with the same limit and a tighter instruction (never with more room); then the next model [FALSE = v8 behaviour: more room]"),
- "THINK_CAPS": ('{"writer": 14000, "rewrite": 14000, "premise_bank": 12000, "bench": 16000}', "v9.2: thinking room (tokens) per role on top of the answer; caps one call's cost (Opus writer: 16k answer + 14k thinking = at most about Rs 59)"),
+ "THINK_CAPS": ('{"writer": 14000, "rewrite": 14000, "premise_bank": 12000, "bench": 16000, "gold": 6000, "doctor": 8000}', "v9.2: thinking room (tokens) per role on top of the answer; caps one call's cost (Opus writer: 16k answer + 14k thinking = at most about Rs 59); gold 6000 = the bound of GOLD_PAIR_EST_INR 22 (RULINGS_U3j 6.4); doctor 8000 = the worst read inside DOCTOR_EST_INR 60 (RULINGS_U3l 2)"),
  "THINK_CAP_DEFAULT": ("16000", "v9.2: the thinking room for any role not in THINK_CAPS is at most this"),
  "CACHE_ALIGN_EFFORT": ("TRUE", "NOT ACTIVE (no code reads this cell): each call keeps the effort its task is routed with; two efforts on one cached prefix cost one extra cache write, logged on every run. Was meant as: calls that share a cached prefix use the first call's effort"),
  "BACKGROUND_IN_ROOM": ("FALSE", "v9.2: FALSE = the monthly premise bank and a new research brief are made ONLY by the background (learning / research) jobs; Script Preview and production just read them [TRUE = v9.1]"),
@@ -995,6 +1002,8 @@ DEFAULTS = {
  "V12V4_MOVE_DONE": ("", "v12 V4: set once after the one-time move (the two spin-offs paused, the Max credit's old end date cleared) on a live Sheet"),
  "DASH_DRAIN_TRIES": ("", "auto - v12 U1 fix 237 (J19-3): the failed tries of each kept input of his (by its key, never his words); at the third the drain passes it, kept, and sends one alarm"),
  "STRATEGY_TODAY": ("", "auto - v12 V4: the newest review's refusals and counting, for the brief's one line on a day without a decision"),
+ "CREDIT_WINDOW_MAX_D": ("35", "v12 V4c step 18 (his cell, a breaker): the longest a credit window may run, in days - a monthly credit cannot be longer; a longer one is closed and told to him until he raises this or types the right days"),
+ "FINANCE_PENDING": ("{}", "auto - v12 V4c step 18: the overrun memos Finance's last watch returned ({keys, from}); if one is not in the store at the next watch the seen mark goes back to `from`"),
  "FINANCE_SEEN_TS": ("", "auto - v12 V4: the newest cost summary Finance's watch has read (an overrun after it becomes a memo to Operations)"),
  "GEMINI_CREDIT_USD_MONTH": ("0", "v9.4a: monthly Gemini API credit from Google AI Pro (10 when linked); money view only"),
  "FACTS_WATCH_ON": ("TRUE", "v9.4a: weekly check of the official change logs (YouTube API, YPP, Anthropic, Gemini, fal, Meta, Cloudflare, GitHub); a change that affects us becomes one card"),
@@ -1249,6 +1258,55 @@ DEFAULTS = {
  "CREATIVE_MEMO_MAX_PER_RUN": ("1", "v12 B6a: proposals (new ideas, experiments, joke or hook banks, world-building) a creative run may send to the Council as creative memos (0-3)"),
  "CREATIVE_MEMO_SAME_MAX": ("0.5", "v12 B6a: a proposal whose words overlap an earlier creative memo this much (0-1) is dropped as the same idea - the Council sees distinct options"),
  "PALACE_PROMPT_EST_INR": ("15", "v12 B6a: allowance per long video for the Palace playbook inside the creative prompts and the citations: about 2,000 input tokens at the end of each creative call (not cached, so the cached brief is never re-written; about Rs 10) plus about 120 output tokens of citations a call (about Rs 4); counted in the episode estimate while ORG_PROMPT_INJECT is on. Reconcile with Cost_Log after 2-3 videos"),
+ "CORE_PIN_ON": ("TRUE", "v12 V4c step 6 (item 146 (1), (2)): TRUE = the never-forget core is pinned - a Palace item of priority 3 never expires, is served first and never counts against a playbook's size, and the twelve core items are seeded; FALSE = the Palace as built (no item is pinned, none is seeded, the line palace is not raised)"),
+ "CORE_PIN_TOKENS_MAX": ("1200", "v12 V4c step 6: the bound of the pinned block one department is served, in estimated tokens; above it the daily check says so ('consolidate it') and every pinned item is STILL served - a bound that drops nothing; 0 = every pinned block is reported"),
+ "CORE_PIN_EST_INR": ("7", "v12 V4c step 6: allowance per long video for serving the pinned core inside the creative prompts - up to 1,200 more input tokens on about 15 creative calls at the Opus input cell (USD 0.072); added to the line palace while CORE_PIN_ON is TRUE; 0 = no allowance"),
+ "CORE_SCREEN_ON": ("TRUE", "v12 V4c step 7 (item 147): TRUE = a ticket that loosens a pinned rule is refused, a setting change is also judged by the core checks its department owns, a new knowledge item is screened (code, then one Review Board question) before it is served, and a code change that touches the core or whose core tests are not green never merges by itself [FALSE = levers, the Palace and merges as built]"),
+ "CORE_SCREEN_EST_INR": ("2", "v12 V4c step 7: allowance in rupees for the Review Board's one question on a new knowledge item, counted as the cost model's kind 'org' inside D3's cap (0 = the screen adds nothing to the estimate)"),
+ "DRIFT_WATCH_ON": ("TRUE", "v12 V4c step 8: the drift watch (FALSE = the watch book keeps its four rows as built)"),
+ "DRIFT_BASE_N": ("6", "v12 V4c step 8: how many published videos with their measures write the launch baseline, once"),
+ "DRIFT_MIN_N": ("3", "v12 V4c step 8: fewest videos of the last 28 days for a drift reading; fewer is silence, never a zero"),
+ "DRIFT_CONFIRM_N": ("2", "v12 V4c step 8: weekly readings in a row that must fire before the newest change is undone (the first only speaks)"),
+ "DRIFT_BASELINE": ("", "auto: the launch baseline of the pinned measures (JSON), written once; only the owner resets it by clearing the cell"),
+ "DRIFT_BAND_SLOP": ("10", "v12 V4c step 8: STARTING LIMIT (no measured pairs behind it): the median slop of the last 28 days may be this many points above the baseline"),
+ "DRIFT_BAND_SIMILAR": ("0.05", "v12 V4c step 8: STARTING LIMIT: the median likeness of the last 28 days may be this far above the baseline"),
+ "DRIFT_BAND_SOURCED_PCT": ("5", "v12 V4c step 8: STARTING LIMIT: the share of sourced claims may fall this many points below the baseline"),
+ "DRIFT_BAND_FLOOR_PCT": ("20", "v12 V4c step 8: STARTING LIMIT: the share of long videos that passed the floor without a hold may fall this many points"),
+ "DRIFT_BAND_VARIETY": ("1", "v12 V4c step 8: STARTING LIMIT: variety issues a video may rise this far above the baseline"),
+ "DEPT_LINE_ON": ("TRUE", "v12 V4c step 9: the department line (FALSE = no department is named the weakest link)"),
+ "DEPT_LINE_N": ("4", "v12 V4c step 9: STARTING LIMIT: how many of the newest long videos that have a department's number make its 'now'"),
+ "DEPT_LINE_HIST_MIN": ("6", "v12 V4c step 9: STARTING LIMIT: fewest older videos that must have the number before it has a median; fewer is unknown, never zero"),
+ "DEPT_LINE_BAND_PCT": ("10", "v12 V4c step 9: STARTING LIMIT: a department is the weakest link only when its number is more than this many percent under its own median"),
+ "PREMORTEM_ON": ("TRUE", "v12 V4c step 12 (item 151 (4)): TRUE = the monthly pre-mortem asks why the channel failed (FALSE = no pre-mortem call; the register's seed rows and its watch stay)"),
+ "PREMORTEM_EST_INR": ("20", "v12 V4c step 12: STARTING LIMIT: the estimate of one pre-mortem reading in rupees (the door and the cost line use it)"),
+ "PREMORTEM_MONTH": ("", "auto: the month (YYYY-MM) of the first pre-mortem reading"),
+ "PREMORTEM_AGAIN_MONTH": ("", "auto: the month (YYYY-MM) of the second pre-mortem reading (after a breakout, a worse month or a classed policy change)"),
+ "AUDITOR_ON": ("TRUE", "v12 V4c step 13 (item 151 (5)): TRUE = once a month a model that is not the CEO's reads the facts and points out at most five things (FALSE = no audit call; the findings already written stay)"),
+ "AUDIT_EST_INR": ("25", "v12 V4c step 13: STARTING LIMIT: the estimate of one audit in rupees (sized from one measured fake-mode run of the facts; the door and the cost line use it)"),
+ "AUDIT_MONTH": ("", "auto: the month (YYYY-MM) and the audit calls spent in it, as YYYY-MM:n, or YYYY-MM:done once a valid audit was written"),
+ "AUDIT_TRIES_MONTH": ("2", "v12 V4c step 13: STARTING LIMIT: the most audit calls a month (the second only after a void or failed one)"),
+ "TREASURY_ON": ("TRUE", "v12 V4c step 14 (item 157): last month's unspent money becomes a reserve of two pockets under one cap; FALSE = the breakout fund of v11 exactly"),
+ "RESERVE_CAP_INR": ("", "v12 V4c step 14: the most the reserve carries in; empty = one month's cap"),
+ "QUALITY_FUND_INR": ("0", "auto"), "QUALITY_FUND_MONTH": ("", "auto"),
+ "QUALITY_ITEMS": ("quality", "v12 V4c step 14: Cost_Log role/item prefixes paid from the quality pocket"),
+ "AUDIT_EVERY_M": ("1", "v12 V4c step 14: months between two audits (1-2; a slower cadence is Finance's to set)"),
+ "FEATURES_EVERY_D": ("7", "v12 V4c step 14: days between two feature-watch calls (7-14; a slower cadence is Finance's to set)"),
+ "RECHARGE_ADVICE_ON": ("TRUE", "v12 V4c step 15: TRUE = ONE recharge advice a month (and once more when a breakout needs fuel) in the morning message's Money part replaces the two Top-up reminder e-mails; money about to stop stays an alarm. FALSE = the two reminder e-mails as built"),
+ "ADVICE_MONTH": ("", "auto - the month (YYYY-MM) of the last recharge advice"),
+ "ADVICE_BREAKOUT_MONTH": ("", "auto - the month (YYYY-MM) of the extra recharge advice for a breakout that needs fuel (once a month, never a third)"),
+ "EXPIRY_WARN_DAYS": ("14", "v12 V4c step 15: a credit line that ends within this many days with money that has no planned use is one line a week in the morning message"),
+ "HUNT_CACHE_MIN_PCT": ("50", "v12 V4c step 15: the savings hunt sends a problem memo about a role with a stable prefix whose cache-read share of its input is under this percent"),
+ "EXAM_SWAP_MARGIN": ("3", "v12 V4c step 15: a cheaper Claude chain for a JUDGE role whose exam scores within this many points of the present chain's becomes one class C ticket"),
+ "FEATURE_WATCH_ON": ("TRUE", "v12 V4c step 16 (item 154): TRUE = a changed platform page is classified by the organisation (one call a week, inside R&D's cap), never handed to him; FALSE = the weekly card as built"),
+ "FEATURE_WATCH_URLS": ("", "v12 V4c step 16: more platform pages to watch (comma list); a page joins only after one successful read - none was added that was not read"),
+ "FEATURE_OFFICIAL_HOSTS": ("youtube.com,blog.youtube,support.google.com,developers.google.com,about.instagram.com,developers.facebook.com", "v12 V4c step 16: the hosts whose pages confirm a claim of more reach (with a dated source); any other address leaves it unconfirmed"),
+ "FEATURES_EST_INR": ("8", "v12 V4c step 16: STARTING LIMIT: the estimate of the week's one feature call in rupees (the cost line and R&D's room use it)"),
+ "FEATURES_WEEK": ("", "auto - the ISO week of the last feature-watch call (one call a week)"),
+ "REGISTER_MAX": ("30", "v12 V4c step 12: STARTING LIMIT: the most live rows in the risk register; above it the lowest likelihood x damage of source premortem is retired"),
+ "ORG_KEEP_FOR_DAILY_INR": ("40", "v12 V4c step 12: STARTING LIMIT: the rupees of the maintenance reserve kept for the four daily roles before a monthly reading may run (raising it only makes the monthly readings rarer)"),
+ "ACT_OR_EXPLAIN_ON": ("TRUE", "v12 V4c step 10 (item 151 (6)): TRUE = a finding past its cycle with neither an action (a ticket or decision that cites it) nor a written reason of 20 characters fails the daily check (FALSE = no such check)"),
+ "INVEST_CASE_ON": ("TRUE", "v12 V4c step 11 (item 158 (1)-(4)): TRUE = a medium change starts only with its case (number, move, evidence, cost, test, kill rule, reading date) and a decision of C that says DO or TEST FIRST; FALSE = no such gate"),
+ "PROMISE_MIN_PCT": ("50", "v12 V4c step 11 (item 158 (3)): STARTING LIMIT: a department whose kept promises are under this share of its newest 10 read promises may start a medium change only as TEST FIRST"),
  "PALACE_REVIEW_DAYS": ("", "optional JSON {kind: days} that overrides how long an item stays valid before it must be re-validated (defaults: REVIEW_DAYS in whatifs/org/palace.py; 0 = never)"),
  "PALACE_KIND_CAPS": ("", "optional JSON {kind: most served items}; over the cap the lowest-value item of that kind is expired by code (defaults: KIND_CAPS in whatifs/org/palace.py)"),
  "PALACE_FOLDER_ID": ("", "auto: the Drive folder palace/ for item bodies, playbook texts and snapshots; found or created on first use"),
@@ -1271,7 +1329,9 @@ DEFAULTS = {
  "EXEC_BUILD_WAIT_H": ("6", "hours a code build may take to open its pull request before it counts as failed (1-48)"),
  "EXEC_TICK_AT": ("", "auto: when the Execution Engine's tick pass last finished (check lever_verified fails when tickets wait and this is more than a day old)"),
  "EXEC_AUTO_MERGE_ON": ("TRUE", "TRUE = a code build asked for by ticket merges by itself when every check is green AND its real diff only adds new test files (nothing deleted, no other file); anything else waits for the owner's Merge tap [FALSE = the owner merges every build]"),
- "ORG_BUILDS_ON": ("FALSE", "v12 V4 (RR-36, the owner's item 160): FALSE = a code change the organisation asks for by ticket (lever class E) is refused before any build starts, logged and told to the owner once; the after-launch batch B-ORG turns it on with its caps (a build request carries no cost estimate or cap today). Not touched: his own builds (the dashboard, WhatsApp, a card's Build button) and the repair loop (tools/repair.py)"),
+ "BUILD_CAPS_ON": ("TRUE", "v12 V4c step 17 (the owner's item 158 (5)): TRUE = a build the organisation asks for must carry its kind, turn limit and minute limit, stay inside its kind's row of BUILD_CAPS and inside its kind's builds a week, or it is refused (nothing in rupees: a build runs on his Claude plan). It does not switch the builds on: that is ORG_BUILDS_ON, his"),
+ "BUILD_CAPS": ('{"feature": {"a_week": 1, "max_minutes": 90, "max_turns": 60}, "fix": {"a_week": 2, "max_minutes": 40, "max_turns": 40}, "test": {"a_week": 3, "max_minutes": 20, "max_turns": 25}}', "v12 V4c step 17 (D11): JSON {kind: {max_turns, max_minutes, a_week}} for the kinds test, fix, feature - STARTING LIMITS; two builds of a kind stopped by a limit lower that kind's turns and minutes by a quarter (a ticket of D11)"),
+ "ORG_BUILDS_ON": ("FALSE", "v12 V4 (RR-36, the owner's item 160): FALSE = a code change the organisation asks for by ticket (lever class E) is refused before any build starts, logged and told to the owner once; it stays FALSE and his: until you switch them on (ORG_BUILDS_ON); their caps exist now (V4c step 17: BUILD_CAPS_ON, BUILD_CAPS). Not touched: his own builds (the dashboard, WhatsApp, a card's Build button) and the repair loop (tools/repair.py)"),
  # v12 B5: R&D (D2) and the Review Board (D3)
  "RESEARCH_PER_WEEK": ("4", "questions the weekly deep research asks (web search, about Rs 10-15 each, inside the R&D cap of Rs 300 a month); the owner's own questions (P0) are asked on top (1-8)"),
  "RESEARCH_EST_INR": ("15", "rupees one research question is assumed to cost before any is measured; the weekly run stops asking when the R&D budget left is below this or the median measured cost, whichever is higher"),
@@ -1293,6 +1353,30 @@ DEFAULTS = {
  "DRAWN_WORDS_MAX": ("30", "v12 DRAWN: the most words on screen in one drawn scene, its title not counted - three full rungs at their longest (a 1-3-word time and a 5-7-word event a rung: 18 to 30 words; measured on twenty real-length timelines: at 14 none was drawn, at 28 nineteen of twenty): never a flood of four or five (a starting value)"),
  "DRAWN_HOLD_MAX_S": ("2.0", "v12 DRAWN: the longest a drawn scene stands still before every part of it pulses once (the upper end of a change every 1.5-2 s; a starting value)"),
  "DRAWN_EST_INR": ("38", "v12 DRAWN: the estimate of the drawn scenes' one writer's call a long video, at the bound that cannot be exceeded - the sonnet chain falls back to Opus, its input at the 1-hour cache-write price: 2,300 x USD 4 x 2 + 18,000 x USD 20 a million = USD 0.378 = Rs 37.5 at 99 (NOT measured on a bill); a line of its own in the estimate"),
+ "DRAWN_EST_BY_ARM_ON": ("TRUE", "v12 V4c (P-E): TRUE = the drawn scenes' line is in the estimate of a video in the arm at its bound, absent outside the arm, and at the share's expected value where no video is named [FALSE = in every estimate, as DRAWN built it]"),
+ "CREDIT_WIDE_ON": ("TRUE", "v12 V4c (step 2): TRUE = the credit's wide lanes (a call whose id starts CRD: the doctor, the gold pairs, the exam, the explore rounds) may run while a credit line is open and his CREDIT_TRUE_ZERO_OK is TRUE; FALSE = none runs and every CRD call is refused before it is made (V4's credit as it was)"),
+ "CREDIT_WIDE_CALLS_DAY": ("80", "v12 V4c (step 2): the most wide calls a UTC day, read before a job starts (one job may pass it by its own calls, no further job starts that day); 0 = no wide job starts"),
+ "CREDIT_WIDE_FAILED": ("{}", "auto - v12 V4c (step 2): the day a wide lane failed ({lane: YYYY-MM-DD}); a failed lane is not tried again the same day; {} = none failed"),
+ "CREDIT_WIDE_COVERED": ("{}", "auto - v12 V4c (step 2): what the credit's wide lanes paid in each month ({YYYY-MM: rupees}), written by Finance's daily watch and never lowered; {} = the meter alone"),
+ "DOCTOR_SHARE_PCT": ("100", "v12 V4c (step 2; its lever is step 4's): the share of long videos whose script the doctor reads a second time on the credit; 0 = the doctor never runs"),
+ "DOCTOR_EST_INR": ("60", "v12 V4c (step 2; step 4's): the allowance for one doctor reading of a long video's script (the lane's line of the cost model)"),
+ "GOLD_PAIRS_PER_CARD": ("30", "v12 V4c (step 2; its lever is step 3's): the gold pairs seeded for each card; 0 = no pair is seeded"),
+ "GOLD_PAIR_EST_INR": ("22", "v12 V4c (step 2; step 3's): the allowance for one gold pair (the lane's line of the cost model)"),
+ "EXAM_CALL_EST_INR": ("3.3", "v12 V4c (step 2; step 3's): the allowance for one exam call (the lane's line of the cost model)"),
+ "EXAM_ON": ("TRUE", "v12 V4c (step 3): TRUE = gold pairs are made and judges are examined on them (credit-only calls, through the wide lanes); FALSE = no pair is made, no exam runs, and `passes` is False so the lanes that read it stay shut"),
+ "EXAM_PASS_PCT": ("80", "v12 V4c (step 3): the share (percent) of the CODE-planted pairs a judge must get right in both orders for `passes`; a starting limit with no measured pairs behind it (lowering it needs you)"),
+ "EXAM_MAX_AGE_D": ("35", "v12 V4c (step 3): an exam older than this many days (or EXAM_EVERY_D + 5 when that is larger) no longer passes; 0 = EXAM_EVERY_D + 5 days alone"),
+ "EXAM_EVERY_D": ("30", "v12 V4c (step 3): days between two FULL exams of a card (a newer pair or another judge asks sooner); the older results are carried forward in between"),
+ "GOLD_EDIT_MAX_PCT": ("30", "v12 V4c (step 3): a writer's twin of a gold text is refused when more than this share (percent) of its words changed; 0 = every writer's twin is refused"),
+ "DOCTOR_ON": ("TRUE", "v12 V4c (step 4): TRUE = while the credit's wide lanes are open the script doctor reads each finished long script once on the credit (edits of single lines, code and a blind pair decide); FALSE = no script is read by the doctor"),
+ "DOCTOR_EDITS_MAX": ("5", "v12 V4c (step 4): the most single-line edits the doctor may offer for one script; 0 = it offers none"),
+ "DOCTOR_GROW_MAX_PCT": ("25", "v12 V4c (step 4): an edit is refused when its line grows by more than this share; 0 = no line may grow"),
+ "DOCTOR_WINDOW": ("8", "v12 V4c (step 4): how many of the newest Doctor rows of the present credit line the value gate looks at"),
+ "DOCTOR_MIN_WINS": ("3", "v12 V4c (step 4): the wins the doctor needs in a full window or its lane closes for the rest of the line; 0 = it never closes itself"),
+ "EXPLORE_ROUNDS_WEEK": ("0", "v12 V4c (step 2; its lever is step 5's): the explore rounds a week on the credit; 0 = none"),
+ "EXPLORE_WINDOW": ("8", "v12 V4c (step 5): the long videos made after the first premise exploration put on the bench that must exist before its second gate reads them; fewer = the gate stays open"),
+ "EXPLORE_MIN_USED": ("2", "v12 V4c (step 5): of the newest EXPLORE_WINDOW such videos, the least that must have been made from a premise exploration made, or exploration closes (its key's target is 0); 0 = the gate never closes"),
+ "EXPLORE_CARRY": ("", "v12 V4c (step 5): the fraction of an exploration round carried to the next day, as JSON {day, carry}, so that EXPLORE_ROUNDS_WEEK 2 is 2 a week; empty = nothing carried (finance.daily_wide writes it)"),
  "DRAWN_INK_MIN": ("3.0", "v12 DRAWN: the lowest contrast of a drawn scene's text, read on the FINISHED FILE (ratio to 1, WCAG's form on the encoder's luma); under it the scene is shown as its still. A limit set only from measured pairs (test 8: every good at least 4.5; a frame without our text at most 1.5; a text at 30% opacity at most 2.6; this value strictly between them) - never moved to make a video pass"),
  "DRAWN_RENDER_MAX_S": ("90", "v12 DRAWN: seconds the proof of one drawn scene may take before it is refused (its still is shown)"),
   # v12 DRAWN-b (D13): the look bar - one strong judge answers yes/no questions about the art direction of a finished film's pictures (whatifs/org/look.py)

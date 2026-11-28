@@ -32,6 +32,7 @@ _NUM = {"type": "number", "minimum": 0}
 _SCORE = {"type": "number", "minimum": 0, "maximum": 10}
 _DEPT = {"type": "string", "enum": sorted(DEPARTMENTS)}
 EVIDENCE = _arr(_obj(("source", "date", "type"), {"source": _s(3, 200), "url": _s(0, 300), "date": _s(8, 25), "type": {"type": "string", "enum": list(EVIDENCE_TYPES)}, "finding": _s(0, 600)}))
+CASE = _obj((), {"number": _s(2, 80), "by": _s(0, 300), "evidence": _arr(_s(3, 300), 0, 5), "cost_inr": {"type": "number", "minimum": 0}, "test": _s(0, 300), "kill": _s(0, 300), "read_on": _s(0, 25)})      # V4c step 11 item 1: a medium change's case; every field optional HERE, so execute._start can name what is missing
 
 # Every memo type as data. mode: ask = someone must do something and prove it; inform = every addressee must read it; record = stored, no clock.
 # ack_h / resolve_h: the two clocks at urgency P1 (by_urgency overrides both; fixed = the urgency never changes them). done_when: the fixed end
@@ -113,13 +114,13 @@ TYPES = {
                       "tickets": _arr(_s(3, 40), 0, 20), "owner_approval": {"type": "boolean"}}),
     },
     "ticket": {
-        "from": ("C",) + tuple(DEPARTMENTS), "to": ANY, "single": True, "mode": "ask", "urgency": "P1", "by_urgency": {"P0": (1, 6), "P1": (24, 48), "P2": (48, 168)},
+        "from": ("C",) + tuple(d for d in DEPARTMENTS if d != "A"), "to": ANY, "single": True, "mode": "ask", "urgency": "P1", "by_urgency": {"P0": (1, 6), "P1": (24, 48), "P2": (48, 168)},
         "done_when": None, "resolved_by": ("lever_verified", "rolled_back", "owner_answer"), "verifier": "engine", "await_days": 130,
         "purpose": "ONE executable change: lever, target, value or diff, acceptance test, rollback",
         "sla": "P0 6 h, P1 48 h, P2 7 days",
         "body": _obj(("lever_class", "target", "value", "acceptance_test", "rollback"),
                      {"lever_class": {"type": "string", "enum": ["A", "B", "C", "D", "E"]}, "target": _s(2, 200), "value": {}, "acceptance_test": _s(10, 400),
-                      "rollback": _s(5, 400), "decision_ref": _s(0, 40)}),
+                      "rollback": _s(5, 400), "decision_ref": _s(0, 40), "case": CASE}),
     },
     "build_request": {
         "from": ("D12",), "to": ("D12",), "mode": "ask", "urgency": "P1", "ack_h": 24, "resolve_h": 72, "fixed": True, "done_when": None,
@@ -127,7 +128,8 @@ TYPES = {
         "purpose": "a code change that no lever can make: the spec, the files, the tests to add and the acceptance",
         "sla": "a pull request within 72 h or escalated",
         "body": _obj(("spec", "files", "tests_to_add", "acceptance"), {"spec": _s(40, 4000), "files": _arr(_s(3, 200), 1, 30), "tests_to_add": _arr(_s(10, 400), 1, 20),
-                                                                      "acceptance": _s(10, 600), "auto_merge": {"type": "boolean"}}),
+                                                                      "acceptance": _s(10, 600), "auto_merge": {"type": "boolean"},
+                                                                      "kind": {"type": "string", "enum": ["test", "fix", "feature"]}, "max_turns": {"type": "integer", "minimum": 1, "maximum": 500}, "max_minutes": {"type": "integer", "minimum": 1, "maximum": 600}}),      # v12 V4c step 17: a build's own limits (optional here; BUILD_CAPS_ON makes them required); no rupee field
     },
     "takeaway": {
         "from": ANY, "to": ("L",), "mode": "record", "urgency": "P2", "ack_h": 0, "resolve_h": 0, "done_when": "stored", "resolved_by": (),
@@ -251,7 +253,7 @@ def check_memo(memo, now=None):
     elif d["from"] != ANY and frm not in d["from"]: p.append(f"a {mtype} is sent by {' / '.join(d['from'])}, not by {frm}")
     to = m.get("to_depts"); to = [to] if isinstance(to, str) else list(to or [])
     to = [str(x).strip() for x in to]
-    if "all" in to: to = [x for x in DEPARTMENTS if x != frm]
+    if "all" in to: to = [x for x in DEPARTMENTS if x != frm and x != "A"]      # V4c step 13: the auditor loads no memo, so "all" never names it
     to = list(dict.fromkeys(to))
     if not to: p.append("to_depts must name at least one department")
     elif any(x not in DEPARTMENTS for x in to): p.append("to_depts names an unknown department: " + ", ".join(x for x in to if x not in DEPARTMENTS))

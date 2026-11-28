@@ -671,6 +671,12 @@ def learn():
     try:                                                        # v12: Knowledge Palace upkeep, then mirrors of the learning core (just updated above) and the show records
         from whatifs.org import palace as PAL; PAL.daily(st)
     except Exception as x: log(f"palace upkeep skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12 V4c step 12 (item 151 (4); CR-D12 R7): the monthly pre-mortem, in the daily learning job where nobody waits (half price by batch_due)
+        from whatifs.org import risk as RK; RK.premortem(None, st)
+    except Exception as x: log(f"pre-mortem skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12 V4c step 13 (item 151 (5)): the monthly independent audit (department A), in the daily learning job where nobody waits
+        from whatifs.org import runner as ORG, audit as AUD; ORG.run("A", "audit", AUD.work, budget="org")
+    except Exception as x: log(f"audit skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4a: weekly platform change-log watch + Visual Lab ideas (₹0), never near a release
         from whatifs import orchestra as OR, facts_watch as FW, visual_lab as VL
         if OR.heavy_allowed(what="weekly watch") and now_utc().strftime("%a") in ("Sun",):
@@ -1399,7 +1405,7 @@ def settings_keys():
     return {r["key"] for r in store().rows("Settings")}
 
 def money_check():
-    JOB["name"] = "money"; msgs = []
+    JOB["name"] = "money"; msgs = []; advised = S("RECHARGE_ADVICE_ON", bool) and str(S("ADVICE_MONTH") or "") == now_utc().strftime("%Y-%m")      # v12 V4c step 15 (CR-H15 R-A): the reminder stops only once this month's advice was told
     failure_watch()
     try:                                                         # v9: 70 % / 90 % spend warnings and the weekly estimate-vs-measured email
         from whatifs import costguard as CG
@@ -1418,19 +1424,18 @@ def money_check():
     except Exception as x: log(f"headroom / Gemini credit check skipped: {scrub(x)}", "WARN")
     if S("GREENLIGHT_TIERS_ON", bool):                           # v9: report only - measured savings vs the estimate over the last videos
         try:
-            from whatifs.models import ai_estimate_inr
-            sm = [r for r in store().rows("Cost_Log") if r.get("item") == "ai_per_video_summary"][-6:]
-            sav = sum(max(0.0, float(r.get("est_inr") or 0) - float(r.get("measured_inr") or 0)) for r in sm)
-            if sav > 0: msgs.append(f"<li><b>Greenlight</b>: the last {len(sm)} videos came in Rs {sav:.0f} under their AI estimate; that measured saving could fund an upgraded tier (nothing changes by itself).</li>")
+            from whatifs.org import finance as FIN
+            sav, n_sm = FIN.under_estimate()                       # v12 V4c step 14: the sum lives in finance.savings
+            if sav > 0: msgs.append(f"<li><b>Greenlight</b>: the last {n_sm} videos came in Rs {sav:.0f} under their AI estimate; that measured saving could fund an upgraded tier (nothing changes by itself).</li>")
         except Exception as x: log(f"greenlight report skipped: {scrub(x)}", "WARN")
     if S("AUTO_RELOAD_ON", bool):
-        if msgs: NT.mail("topup", "Top-up reminder", "<ul>" + "".join(msgs) + "</ul>", dedupe_key="topup|" + NT._india_day())
+        if msgs and not advised: NT.mail("topup", "Top-up reminder", "<ul>" + "".join(msgs) + "</ul>", dedupe_key="topup|" + NT._india_day())
         return
     for prov, url, name in (("fal", "https://fal.ai/dashboard/billing", "fal.ai"), ("anthropic", "https://platform.claude.com/settings/billing", "Anthropic")):
         days = G.runway_days(prov)
         if days <= S("REFILL_WARN_DAYS", int):
             msgs.append(f"<li><b>{name}</b>: about {days:.0f} days left. <a href='{url}'>Top up here</a>, then add the amount to the {prov.upper() if prov=='fal' else 'ANTHROPIC'}_FUNDED_USD cell (or switch on auto-reload and set AUTO_RELOAD_ON to TRUE).</li>")
-    if msgs: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html="<ul>" + "".join(msgs) + "</ul><p>If you do nothing: videos already scheduled still publish, but NO new video can be made once fal.ai credit or Anthropic credit runs out (pictures have no free fallback; writing falls back to Gemini).</p>")
+    if msgs and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html="<ul>" + "".join(msgs) + "</ul><p>If you do nothing: videos already scheduled still publish, but NO new video can be made once fal.ai credit or Anthropic credit runs out (pictures have no free fallback; writing falls back to Gemini).</p>")
 
 def monthly_brief():
     JOB["name"] = "brief"; st = store()

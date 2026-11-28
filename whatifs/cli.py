@@ -48,7 +48,7 @@ def strategy_catch_up():
     (or a decision standing as text) runs the round first. Never stops the production."""
     try:
         from whatifs.org import strategy as STR
-        if STR.live_issues()[0]:
+        if [p for p in STR.live_issues()[0] if not p.startswith(STR.ROUND_CLOSES_NOT)]:      # RUL-U3af 4: an act-or-explain issue is closed by a ticket or a reason, never by the round
             log("Strategy's round is overdue: this production job runs it first", "WARN"); strategy_round()
     except Exception as x: log(f"Strategy catch-up skipped: {type(x).__name__}: {str(x)[:160]}", "WARN")
 
@@ -191,7 +191,9 @@ def main():
             import json as _json
             from whatifs.dash import build_snapshot; print(_json.dumps(build_snapshot())[:2000])
         elif cmd == "build_ready":                                       # v9.4a (WP3): claude-build.yml -> one owner message (Merge / Reject)
-            from whatifs.builds import build_ready; print(build_ready(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "", sys.argv[5] if len(sys.argv) > 5 else ""))
+            from whatifs.builds import build_ready; print(build_ready(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "", sys.argv[5] if len(sys.argv) > 5 else "", minutes=sys.argv[6] if len(sys.argv) > 6 else "", stopped=sys.argv[7] if len(sys.argv) > 7 else ""))
+        elif cmd == "build_used":                                        # v12 V4c step 17: claude-build.yml, a run that opened no pull request -> its minutes on the ticket's ledger
+            from whatifs.org.execute import build_used; print(build_used(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "", sys.argv[4] if len(sys.argv) > 4 else ""))
         elif cmd == "salvo":                                             # v12 V4b (step 3a): arm the launch flagship (a pack step; data, no lever)
             from whatifs.org.salvo import arm; print(arm())
         elif cmd == "preprod":                                           # v9.4a (WP2): the writers' room early, at half price

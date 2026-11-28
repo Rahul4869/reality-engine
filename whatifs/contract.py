@@ -148,8 +148,8 @@ def p_exhibits(ctx):
     if _pre_grammar(ctx): return NA, "owner-approved Script Preview written before the trial grammar"
     lines = [l for l in _script_text(ctx).split("\n") if re.search(r"(?i)\bexhibit [a-z]\b", l)]
     sourced = [l for l in lines if re.search(r"\b(1[89]|20)\d{2}\b", l)]
-    if len(lines) < 3: return FAIL, f"{len(lines)} exhibit(s); need at least 3"
-    if len(sourced) < 2: return FAIL, f"only {len(sourced)} exhibit(s) name a source year"
+    if len(lines) < 3: return FAIL, f"{len(lines)} exhibit(s); need at least 3 ({len(lines)} exhibits, {len(sourced)} with a source year)"
+    if len(sourced) < 2: return FAIL, f"only {len(sourced)} exhibit(s) name a source year ({len(lines)} exhibits, {len(sourced)} with a source year)"
     return PASS, f"{len(lines)} exhibits, {len(sourced)} with a source year"
 
 def p_prototype(ctx):

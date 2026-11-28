@@ -996,7 +996,7 @@ def test_every_decision_has_a_plain_name():
     name of its own within WhatsApp's 24 characters - never the code's word ("Floor eye", "Hd blocked", "Ypp tier"); a kind outside the table keeps
     its own word with spaces."""
     asked = [k for k, (c, _g) in NT.KINDS.items() if c in (NT.ALARM, NT.HOLD, NT.CARD)]
-    assert len(asked) == 51 and "input_unread" in asked and set(NT.NAMES) == set(asked), sorted(set(asked) ^ set(NT.NAMES))      # U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)
+    assert len(asked) == 53 and "input_unread" in asked and set(NT.NAMES) == set(asked), sorted(set(asked) ^ set(NT.NAMES))      # U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)
     for k in asked:
         n = NT.name(k); assert n == NT.NAMES[k] and 3 < len(n) <= 24 and "_" not in n and n[0].isupper(), (k, n)
     assert NT.name("floor_eye") == "Watch before it posts" and NT.name("hd_blocked") == "Video kept private" and NT.name("ypp_tier") == "Apply for monetisation"
@@ -1489,7 +1489,7 @@ def test_an_after_launch_note_says_what_it_asks_of_him(setting):
     """Item 199 (R1-55 (2)): a part that comes after the launch says on his dashboard that it needs nothing from him - where that is true; the
     treasury's note, which names his own recharge, says what holds until then."""
     setting("TWO_SCREENS_ON", "TRUE"); s = DS.build_snapshot()
-    assert s["learning"]["department_line"]["note"] == "The department line comes with the first batch after the launch. It needs nothing from you."
+    assert s["learning"]["department_line"]["note"] == "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you."
     assert s["plan"]["department_line"]["note"] == s["learning"]["department_line"]["note"]
     assert s["learning"]["features"]["note"] == "The feature watch comes after the launch. It needs nothing from you."
     assert s["money"]["treasury"]["note"].endswith("Building it needs nothing from you; until then the top-up reminders reach you as they do today.")

@@ -91,13 +91,14 @@ def _judge(role, pitches, recent, episode, fake_key):
         except Exception: pass
     return out
 
-def score(pitches, recent, episode=None):
+def score(pitches, recent, episode=None, claude_only=False):
     """Adds p['combined'] (0-10), p['claude'], p['gemini'], p['criteria'] to every pitch. Judges run independently; one missing judge = the other alone
     (noted); none = the scout's own scores scaled to 0-10 (noted, never a pass by default)."""
     from whatifs.data import PREMISE_CRITERIA
     if not pitches: return pitches
     res = {}
     for name, role, fk in (("claude", "premise_judge", "premise_judge_claude"), ("gemini", "flash", "premise_judge_gemini")):      # v8.11: Claude judge = Opus, high effort
+        if claude_only and name != "claude": continue                  # v12 V4c step 5: a judge on a Gemini chain is his money - the credit asks only the Claude one
         try: res[name] = _judge(role, pitches, recent, episode, fk)
         except Exception as e: log(f"premise judge {name} unavailable: {scrub(e)[:120]}", "WARN", episode)
     for i, p in enumerate(pitches):
@@ -223,19 +224,17 @@ def bench_mark_used(episode, premise):
             st.update("Premise_Bench", "bench_id", r["bench_id"], {"status": "USED", "episode_id": episode or "", "used_at": iso()}); return True
     return False
 
-def refill_bench(force=False, episode=None):
-    """Daily learning job: when READY bench premises fall below PREMISE_BENCH_MIN, generate new ones with EXTRA EFFORT (PREMISE_BENCH_EFFORT), score
-    them with BOTH blind judges, and keep only those at or above PREMISE_MIN_SCORE until PREMISE_BENCH_TARGET is reached. Only when the month can pay
-    for every remaining video plus the refill. Never raises. Returns the number of premises added."""
-    if not S("PREMISE_BENCH_ON", bool): return 0
-    have = bench_rows(); want = S("PREMISE_BENCH_TARGET", int) - len(have)
-    if not force and len(have) >= S("PREMISE_BENCH_MIN", int): return 0
-    if want <= 0: return 0
-    from whatifs import governor as G
-    room = G.production_room_inr(); need = G.min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float) + S("PREMISE_BENCH_EST_INR", float)      # never blocks the next video
-    if not force and room < need:
-        log(f"premise bench low ({len(have)} ready) but the month's room (Rs {room:.0f}) is kept for videos (needs Rs {need:.0f}) - refill waits", "WARN"); return 0
-    from whatifs.models import ask
+def _bench_row(c, source):
+    return {"bench_id": "B" + hashlib.md5(c["premise"].encode()).hexdigest()[:8].upper(), "added": iso(), "status": "READY", "premise": c["premise"],
+            "headline": c["headline"], "family": c["family"], "ptype": c["ptype"], "claude_score": c.get("claude", ""), "gemini_score": c.get("gemini", ""),
+            "combined": c["combined"], "criteria_json": json.dumps(c.get("criteria") or {}), "source": source, "episode_id": "",
+            "used_at": "", "note": "", "src": c.get("src", "original"), "demand_json": json.dumps(c.get("demand") or {})}
+
+def _bench_make(want, episode, asker=None, comments=True, claude_only=False):
+    """v12 V4c step 5 (THE SHARED GENERATOR): generate premises, score them, and return (cands, keep) - keep = those at or above PREMISE_MIN_SCORE, best first,
+    judged by both blind judges (or, claude_only, by the Claude one). `asker` defaults to models.ask; the explore lane passes it explicitly. None when the call failed."""
+    if asker is None:
+        from whatifs.models import ask as asker
     from whatifs.data import FAMILIES, TASTE_LIKED, TASTE_BORING, TASTE_NOTE
     from whatifs import craft as CR
     st = store()
@@ -243,13 +242,13 @@ def refill_bench(force=False, episode=None):
     banned = [r["phrase"] for r in st.rows("Banned")]
     known = [r.get("premise") for r in safe_rows("Premise_Bench")]
     try:
-        out = ask("bench", P.fill(P.PREMISE_BANK, n=max(8, want * 2), constitution=CR.constitution(), liked=json.dumps(TASTE_LIKED), boring=json.dumps(TASTE_BORING),
+        out = asker("bench", P.fill(P.PREMISE_BANK, n=max(8, want * 2), constitution=CR.constitution(), liked=json.dumps(TASTE_LIKED), boring=json.dumps(TASTE_BORING),
                                   taste_note=TASTE_NOTE, notebook=CR.notebook() or "none", families=json.dumps({k: v[0] for k, v in FAMILIES.items()}),
                                   avoid=json.dumps((banned + past + known)[-150:])[:7000]),
                   "Invent the bank now. These go on the PREMISE BENCH: only premises you would bet the channel on; take your time and reject your own weak ideas." + _demand_text(),
                   episode=episode, fake_key="bench", temperature=1.0, max_tokens=8000)
     except Exception as e:
-        log(f"premise bench not refilled ({scrub(e)[:160]})", "WARN"); return 0
+        log(f"premise bench not refilled ({scrub(e)[:160]})", "WARN"); return None
     cands = []
     for p in (out.get("premises") or [])[: max(8, want * 2)]:
         txt = re.sub(r"\s+", " ", str(p.get("premise") or "")).strip()[:200]
@@ -262,21 +261,37 @@ def refill_bench(force=False, episode=None):
                       "src": "outlier" if dem else "original", "demand": ({"video_id": dem["video_id"], "multiple": dem.get("multiple"), "channel_median": dem.get("channel_median"),
                                                                            "date": dem.get("published") or dem.get("ts")} if dem else {})})
     st_ = store()                                                  # v9.1: viewers' mined suggestions (CANDIDATE, src=comment) are judged in the SAME refill
-    for r in [r for r in safe_rows("Premise_Bench") if str(r.get("status")) == "CANDIDATE"][: S("COMMENT_MINING_DAILY_CAP", int)]:
+    for r in ([r for r in safe_rows("Premise_Bench") if str(r.get("status")) == "CANDIDATE"][: S("COMMENT_MINING_DAILY_CAP", int)] if comments else []):
         if not similar(r.get("premise", ""), past + [c["premise"] for c in cands]):
             cands.append({"premise": r["premise"], "headline": r.get("headline") or r["premise"][:90], "family": r.get("family") or "", "ptype": r.get("ptype") or "collective",
                           "src": "comment", "demand": {}, "_bench_id": r["bench_id"]})
-    if not cands: return 0
-    score(cands, past[-25:], episode)
+    if not cands: return [], []
+    score(cands, past[-25:], episode, **({"claude_only": True} if claude_only else {}))
     log_scores(cands, episode or "", 0, "bench")
-    keep = sorted([c for c in cands if c.get("judges") == "both" and c.get("combined", 0) >= S("PREMISE_MIN_SCORE", float)], key=lambda c: -c["combined"])[:want]
+    ok = ("both", "one") if claude_only else ("both",)
+    keep = sorted([c for c in cands if c.get("judges") in ok and c.get("combined", 0) >= S("PREMISE_MIN_SCORE", float)], key=lambda c: -c["combined"])
     for c in [c for c in cands if c.get("_bench_id")]:             # a judged suggestion leaves CANDIDATE either way (never judged twice)
         st_.update("Premise_Bench", "bench_id", c["_bench_id"], {"status": "JUDGED", "claude_score": c.get("claude", ""), "gemini_score": c.get("gemini", ""),
                                                                   "combined": c.get("combined", "")})
-    rows = [{"bench_id": "B" + hashlib.md5(c["premise"].encode()).hexdigest()[:8].upper(), "added": iso(), "status": "READY", "premise": c["premise"],
-             "headline": c["headline"], "family": c["family"], "ptype": c["ptype"], "claude_score": c.get("claude", ""), "gemini_score": c.get("gemini", ""),
-             "combined": c["combined"], "criteria_json": json.dumps(c.get("criteria") or {}), "source": "bench-" + now_utc().strftime("%Y-%m"), "episode_id": "",
-             "used_at": "", "note": "", "src": c.get("src", "original"), "demand_json": json.dumps(c.get("demand") or {})} for c in keep]
+    return cands, keep
+
+def refill_bench(force=False, episode=None):
+    """Daily learning job: when READY bench premises fall below PREMISE_BENCH_MIN, generate new ones with EXTRA EFFORT (PREMISE_BENCH_EFFORT), score
+    them with BOTH blind judges, and keep only those at or above PREMISE_MIN_SCORE until PREMISE_BENCH_TARGET is reached. Only when the month can pay
+    for every remaining video plus the refill. Never raises. Returns the number of premises added."""
+    if not S("PREMISE_BENCH_ON", bool): return 0
+    have = bench_rows(); want = S("PREMISE_BENCH_TARGET", int) - len(have)
+    if not force and len(have) >= S("PREMISE_BENCH_MIN", int): return 0
+    if want <= 0: return 0
+    from whatifs import governor as G
+    room = G.production_room_inr(); need = G.min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float) + S("PREMISE_BENCH_EST_INR", float)      # never blocks the next video
+    if not force and room < need:
+        log(f"premise bench low ({len(have)} ready) but the month's room (Rs {room:.0f}) is kept for videos (needs Rs {need:.0f}) - refill waits", "WARN"); return 0
+    made = _bench_make(want, episode)
+    if not made: return 0
+    cands, keep = made; keep = keep[:want]
+    if not cands: return 0
+    rows = [_bench_row(c, "bench-" + now_utc().strftime("%Y-%m")) for c in keep]
     if rows: safe_append("Premise_Bench", rows)
     log(f"premise bench: {len(rows)} of {len(cands)} new premise(s) passed both blind judges ({len(have) + len(rows)} ready)")
     return len(rows)
@@ -293,3 +308,52 @@ def skip_slot(why, episode=None, slot=None):
               "<p>Quality over quantity: no video was made below the bar. The next slot tries again with fresh ideas. To guide it, add a note in the "
               "Craft_Notebook tab, or lower PREMISE_MIN_SCORE / OWNERS_CUT_MIN in Settings.</p>")
     return {"ok": False, "skipped": "quality", "episode": episode, "why": str(why)[:300]}
+
+
+# ---------------------------------------------------------------- v12 V4c step 5: exploration (the elastic lane, on the credit)
+def _f(v):
+    try: return float(v)
+    except (TypeError, ValueError): return 0.0
+
+def explore_gate(now=None, st=None):
+    """THE SECOND GATE [R1-c1]: "" or the reason. Counted only over the long videos made AFTER the first premise entered by exploration (`since`); open until
+    EXPLORE_WINDOW such videos exist; then, when fewer than EXPLORE_MIN_USED of the newest EXPLORE_WINDOW were made from a premise exploration made, closed."""
+    st = st or store(); now = now or now_utc()
+    mine = [r for r in st.rows("Premise_Bench") if str(r.get("source") or "").startswith("explore-")]
+    if not mine: return ""
+    first = min(str(r.get("added") or "") for r in mine)
+    key = lambda e: str(e.get("created") or e.get("slot_et") or "")
+    since = sorted([e for e in st.rows("Episodes") if e.get("premise") and key(e) > first and str(e.get("status") or "").upper() not in ("KILLED", "FAILED", "SKIPPED")], key=key)
+    texts = {str(r.get("premise") or "").strip().lower() for r in mine}
+    used = sum(1 for e in since[-S("EXPLORE_WINDOW", int):] if str(e.get("premise") or "").strip().lower() in texts)
+    if len(since) >= S("EXPLORE_WINDOW", int) and used < S("EXPLORE_MIN_USED", int): return "production did not choose the premises exploration made"
+    return ""
+
+def explore_bench(now=None):
+    """One exploration round on the credit -> {"made", "entered", "displaced"} or {"closed": why}. K1 (the premise judge's exam), then the second gate, then only
+    through FIN.wide_run("explore"); asks only roles whose chain starts on Claude. A new premise ENTERS only when the bench is below PREMISE_BENCH_TARGET or its
+    score is above the lowest READY premise's, which is then marked DISPLACED (the row stays: tabs are append-only)."""
+    from whatifs.org import finance as FIN, exam as EXAM
+    from whatifs import models as M
+    now = now or now_utc()
+    if not FIN.on(): return {"closed": "the CEO is off"}
+    if not EXAM.passes("premise", now): return {"closed": "the premise judge has no passing exam"}
+    why = explore_gate(now, store())
+    if why: return {"closed": why}
+    for role in ("bench", "premise_judge"):
+        if not M.starts_on_claude(M.route(role)[0]): return {"closed": f"the {role} role does not start on a Claude chain"}
+    def job():
+        ep = FIN.wide_id("explore", now, 0); target = S("PREMISE_BENCH_TARGET", int); st = store()
+        made = _bench_make(max(1, target - len(bench_rows(mark_stale=False))), ep, M.ask, False, True)
+        if made is None: raise RuntimeError("the explore bench call failed")
+        if not made: return {"made": 0, "entered": 0, "displaced": 0}
+        cands, keep = made; entered = displaced = 0
+        for c in keep:
+            ready = bench_rows(mark_stale=False); score = _f(c.get("combined"))
+            if len(ready) >= target and score <= min(_f(r.get("combined")) for r in ready): continue
+            if len(ready) >= target:
+                low = min(ready, key=lambda r: _f(r.get("combined"))); st.update("Premise_Bench", "bench_id", low["bench_id"], {"status": "DISPLACED"}); displaced += 1
+            safe_append("Premise_Bench", [_bench_row(c, "explore-" + now.strftime("%Y-%m"))]); entered += 1
+        return {"made": len(cands), "entered": entered, "displaced": displaced}
+    status, res = FIN.wide_run("explore", S("PREMISE_BENCH_EST_INR", float), job, now)
+    return res if status == "ran" else {"closed": str(res)}

@@ -694,7 +694,7 @@ def _strategy_of(core, ep, org=True):
     STR.briefed(now)
     if "Strategy decided:" in DG.compose("daily", now=now + dt.timedelta(minutes=1))[0]: p.append("(f) the decision's line is shown again after it went")
     if p: return False, "; ".join(p)
-    n_dec = sum(1 for r in st.rows("Decisions") if r.get("rule") not in ("HAND", "WATCH", "RISK") and r.get("state") not in ("judged", "hand", "watch"))   # counted, never typed
+    n_dec = sum(1 for r in st.rows("Decisions") if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE") and r.get("state") not in ("judged", "hand", "watch"))   # counted, never typed
     return True, (f"the month's decision held: {n_dec} decisions (SHORT_SHARE_S2 40 -> 20 decided, told, executed and undone; the trial opened); one judgement; "
                   "a rejected video closed and reopened the uploads")
 

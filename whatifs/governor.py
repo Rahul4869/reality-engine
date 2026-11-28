@@ -77,11 +77,45 @@ def breakout_spend_inr():
 def breakout_fund_left_inr():
     return max(0.0, breakout_fund_inr() - breakout_spend_inr())
 
+def quality_fund_inr():
+    """v12 V4c step 14: the QUALITY pocket of the reserve (set once a month by rollover_month); 0 when TREASURY_ON is off or it is not this month's."""
+    if not S("TREASURY_ON", bool) or str(S("QUALITY_FUND_MONTH") or "") != now_utc().strftime("%Y-%m"): return 0.0
+    return max(0.0, S("QUALITY_FUND_INR", float))
+
+def quality_spend_inr():
+    mk = now_utc().strftime("%Y-%m"); tot = 0.0; pre = _prefixes("QUALITY_ITEMS")
+    for r in store().rows("Cost_Log"):
+        if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk): continue
+        key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()
+        if any(key.startswith(x) or f" {x}" in key for x in pre):
+            try: tot += float(r.get("inr") or 0)
+            except Exception: pass
+    return tot
+
+def quality_fund_left_inr():
+    return max(0.0, quality_fund_inr() - quality_spend_inr())
+
 def rollover_month(now=None):
-    """Once per month: record last month's cap/spend and set this month's breakout fund = min(cap, unspent). Idempotent."""
+    """Once per month: record last month's cap/spend and set this month's breakout fund = min(cap, unspent). Idempotent. v12 V4c step 14 (TREASURY_ON): the carry
+    (unspent, at most RESERVE_CAP_INR, empty = one month's cap) is two pockets - the quality pocket first, up to the month's own-money savings, the rest breakout."""
     now = now or now_utc(); mk = now.strftime("%Y-%m")
     if str(S("BREAKOUT_FUND_MONTH") or "") == mk: return None
     prev_cap, prev_spend = S("LAST_MONTH_CAP_INR", float), S("LAST_MONTH_SPEND_INR", float)
+    if S("TREASURY_ON", bool):
+        from whatifs.org import finance as FIN
+        raw = str(S("RESERVE_CAP_INR") or "").strip()
+        try: cap = float(raw) if raw else cap_inr()
+        except ValueError: cap = cap_inr()
+        cap = min(cap, S("BREAKOUT_FUND_CAP_INR", float))      # CR-2C F1: the pockets sit INSIDE this month's cap (production_room_inr), so the reserve never takes more of it than v11's fund did
+        carry = min(cap, max(0.0, prev_cap - prev_spend)) if (S("BREAKOUT_FUND_ON", bool) and prev_cap > 0) else 0.0
+        try: sv = FIN.savings(now.replace(day=1) - dt.timedelta(days=1))
+        except Exception as e: sv = {}; log(f"month {mk}: the savings were not read ({str(e)[:100]}); the whole carry is the breakout pocket", "WARN")      # CR-2C F2
+        own_saved = sv.get("batch", 0.0) + sv.get("under_estimate", 0.0) + sv.get("cheaper_model", 0.0)      # the savings are INSIDE the carry, never added again
+        quality = min(carry, own_saved); breakout = carry - quality
+        set_setting("QUALITY_FUND_INR", f"{quality:.2f}"); set_setting("QUALITY_FUND_MONTH", mk)
+        set_setting("BREAKOUT_FUND_INR", f"{breakout:.2f}"); set_setting("BREAKOUT_FUND_MONTH", mk)
+        log(f"month {mk}: reserve Rs {carry:.0f} = quality Rs {quality:.0f} + breakout Rs {breakout:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})")
+        return breakout
     fund = min(S("BREAKOUT_FUND_CAP_INR", float), max(0.0, prev_cap - prev_spend)) if (S("BREAKOUT_FUND_ON", bool) and prev_cap > 0) else 0.0
     set_setting("BREAKOUT_FUND_INR", f"{fund:.0f}"); set_setting("BREAKOUT_FUND_MONTH", mk)
     log(f"month {mk}: breakout fund Rs {fund:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})")
@@ -135,20 +169,38 @@ def long_videos_this_month(now=None):
 def credit_cover_inr():
     """v9.4a: this month's spend covered by provider credits (money view only; budget gates still count list prices, the safe side).
     Claude credit counts only until CLAUDE_CREDIT_UNTIL (Max ends 10 Dec 2026); Gemini credit while GEMINI_CREDIT_USD_MONTH > 0."""
-    fx = S("USD_INR", float) or 99.0; out = 0.0; today = now_utc().strftime("%Y-%m-%d")
+    fx = S("USD_INR", float) or 99.0; out = 0.0
     def spent(prefixes):
         return month_spend_of(prefixes)
-    until = str(S("CLAUDE_CREDIT_UNTIL") or "")
-    if S("CLAUDE_CREDIT_USD_MONTH", float) > 0 and (not until or today <= until):
+    from whatifs.org import finance as FIN
+    until = FIN._day(S("CLAUDE_CREDIT_UNTIL"))                                                  # v12 V4c step 18: a day typed without its zero is the same day; text that is no day counts nothing
+    if S("CLAUDE_CREDIT_USD_MONTH", float) > 0 and (not str(S("CLAUDE_CREDIT_UNTIL") or "").strip() or (until is not None and now_utc().date() <= until)):
         out += min(spent(["writer", "memo", "objection", "critic", "bible", "showrunner", "scout", "owner_chat", "hook", "punchup", "editor", "claude"]),
                    S("CLAUDE_CREDIT_USD_MONTH", float) * fx)
     if S("GEMINI_CREDIT_USD_MONTH", float) > 0:
         out += min(spent(["gemini", "tts", "voice", "judge", "fact", "vision", "thumb_eye", "faces"]), S("GEMINI_CREDIT_USD_MONTH", float) * fx)
     return out
 
-def extras_allowed(est_inr, kind="extra"):
+def _decision(ref):
+    """The Decisions row `ref` names, with its lever class (the row's own, else the numbers' lever_class, else the ticket memo's body); None if there is none."""
+    row = next((dict(r) for r in store().rows("Decisions") if ref and str(r.get("id")) == str(ref)), None)
+    if row is None or row.get("class"): return row
+    try:
+        import json
+        from whatifs.org import memos as MEM
+        cls = (json.loads(row.get("numbers") or "{}") or {}).get("lever_class") or ((MEM.get(row.get("ticket")) or {}).get("body") or {}).get("lever_class")
+    except Exception: cls = None
+    row["class"] = cls or ""; return row
+
+def extras_allowed(est_inr, kind="extra", ref=None):
     """v9.4a (K124, protected core): (ok, reason) for any growth extra (Shorts Lab, research, chat...). Allowed only while (a) the month's extras stay inside
     GROWTH_ALLOWANCE_INR and (b) after this spend the remaining slots' production still fits. Extras pause first; production is never squeezed."""
+    if kind == "quality":                                                                     # v12 V4c step 14: the quality pocket pays only a change that WON its experiment
+        row = _decision(ref)
+        won = row is not None and str(row.get("class")) == "C" and str(row.get("state")) in ("kept", "verified")
+        if not won: return False, "a quality spend needs a change that won its experiment"
+        if est_inr <= quality_fund_left_inr(): return True, "quality pocket"
+        return False, f"the quality pocket has Rs {quality_fund_left_inr():.0f} left"
     if kind == "breakout":                                                                    # v11: breakout follow-ups first use the carried-in fund
         if est_inr <= breakout_fund_left_inr(): return True, "breakout fund"
     elif own_spend_inr() + est_inr > S("BUDGET_GUARD_PCT", float) / 100.0 * cap_inr():        # v11: the 90% guard pauses extras (never production); v12 V4: of his own money
@@ -199,9 +251,10 @@ def org_left_inr():
 
 def own_spend_inr(now=None):
     """v12 V4: what HIS money paid this month - the list-price spend less what the Claude credit covered (finance.cover: 0 with STRATEGY_ON FALSE or
-    the lane closed, at most CREDIT_COVER_MONTH_MAX_INR - beyond it Claude's rows count against his cap again and the cap is the breaker it was)."""
+    the lane closed, at most CREDIT_COVER_MONTH_MAX_INR - beyond it Claude's rows count against his cap again and the cap is the breaker it was) and
+    less the credit's wide lanes' own cover (finance.wide_cover, v12 V4c step 2: a row of a wide lane is never his money)."""
     from whatifs.org import finance as FIN
-    return month_spend() - FIN.cover(now)
+    return month_spend() - FIN.cover(now) - FIN.wide_cover(now)
 
 def remaining_inr(): return cap_inr() - own_spend_inr()
 
@@ -211,6 +264,7 @@ def production_room_inr():
     from whatifs.org import floor as FLR                                                                              # imported here: floor imports governor
     return (remaining_inr() - max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - earmark_left_inr() - specials_left_inr()      # v9.4a/v10: earmarks are never production money
             - breakout_fund_left_inr()                                                                                     # v11: nor is the breakout fund
+            - quality_fund_left_inr()                                                                                      # v12 V4c step 14: nor the quality pocket
             - org_left_inr()                                                                                               # v12 B5: nor the organisation's thinking caps
             - FLR.pilot_left_inr())                                                                                        # code review C18 (8), RULINGS_U1c 4.2: nor what is left for a pilot still owed
 
@@ -356,29 +410,32 @@ def moving_floor(kind=None, runtime=None):
     lf = max(0, out["floor_s"] - own)
     return dict(out, living_s=lf, living_target_s=max(lf, out["target_s"] - own), inr_s=round(usd * (S("USD_INR", float) or 99.0), 4))
 
-def moving_plan(kind=None, runtime=None, mine=False, now=None):
+def moving_plan(kind=None, runtime=None, mine=False, now=None, ep=None):
     """THE MOVING SECONDS THIS LONG VIDEO GETS (v12 V2d-b): the floor, plus what the month's split leaves free (`split()["free_inr"]`: after the long
     videos still to come at their floor, the Shorts still to make and the reserve), shared by the long videos still to make, up to the target
     MOVING_SHARE_LONG. `mine` = the video being planned already has its row on tab Episodes, so the split no longer counts it among those to
     come: its own floor cost is taken from what is free first. Returns moving_floor's fields with living_s = what this video buys, bought_pct
-    (the share its plan reaches) and free_inr."""
+    (the share its plan reaches) and free_inr. v12 V4c (P-E): ep = this video's id - with `mine` its OWN estimate is taken (the drawn line
+    follows its arm)."""
     mf = moving_floor(kind, runtime)
     if not mf["on"]: return dict(mf, bought_pct=0.0, free_inr=0.0)
     m = S("BUDGET_SAFETY_MARGIN", float); sp = split(now); n = sp["long_left"] + (1 if mine else 0)
-    free = float(sp["free_inr"]) - (full_episode_inr(kind=mf["kind"]) * m if mine else 0.0)
+    free = float(sp["free_inr"]) - (full_episode_inr(kind=mf["kind"], ep=(ep if mine else None)) * m if mine else 0.0)      # v12 V4c (P-E): the video's OWN estimate - its drawn line at the bound in the arm, none outside it
     extra = max(0, int(free // (n * m * mf["inr_s"]))) if n > 0 else 0
     ls = min(mf["living_target_s"], mf["living_s"] + extra)
     return dict(mf, living_floor_s=mf["living_s"], living_s=ls, bought_pct=round(100.0 * (mf["own_s"] + ls) / max(1.0, mf["runtime_s"]), 1), free_inr=round(free, 0))
 
 def palace_prompt_inr():
     """v12 B6a: the Palace playbook inside the creative model prompts (about 2,000 input tokens at the end of about 15 creative calls, outside the cached layers, plus the citations)."""
-    return S("PALACE_PROMPT_EST_INR", float) if (S("ORG_PROMPT_INJECT", bool) and S("ORG_ON", bool) and S("PALACE_ON", bool)) else 0.0
+    if not (S("ORG_PROMPT_INJECT", bool) and S("ORG_ON", bool) and S("PALACE_ON", bool)): return 0.0
+    return S("PALACE_PROMPT_EST_INR", float) + (S("CORE_PIN_EST_INR", float) if S("CORE_PIN_ON", bool) else 0.0)       # v12 V4c step 6: up to 1,200 more input tokens, the pinned core, at the Opus input cell
 
-def full_episode_inr(kling=None, kind=None):
+def full_episode_inr(kling=None, kind=None, ep=None):
     """Honest cost of one FULL-tier long video at the current settings. v12 V2d: the sum of the lines of the one cost model (costguard.lines) -
-    every paid second and call; kind None = the next long video's own kind (long_kind)."""
-    from whatifs import costguard as CG
-    return CG.total(CG.lines(kind or long_kind(), kling=kling))
+    every paid second and call; kind None = the next long video's own kind (long_kind). v12 V4c (P-E): ep = a named video - its drawn line
+    follows its arm; None = the share's expected value (the split, month_fit, headroom and every caller of today)."""
+    from whatifs import costguard as CG, scenes as SCN
+    return CG.total(CG.lines(kind or long_kind(), kling=kling, drawn=(SCN.arm(ep) if ep else None)))
 
 def short_inr():
     """What one Short costs as the month's plan counts it: the estimate of each Short format, weighted by the formats' shares."""

@@ -19,5 +19,6 @@ DEPARTMENTS = {
     "D14": ("Shorts Studio", "writing"),
     "C":   ("The Council", "planning"),
     "L":   ("The Librarian", "ops"),
+    "A":   ("The Independent Auditor", "qa"),      # v12 V4c step 13 (item 151 (5)): reads facts once a month and points; it owns no lever and sends no ticket
 }
 STAGES = ("ideation", "writing", "packaging", "visual", "sound", "qa", "publishing", "growth", "finance", "ops", "planning", "research")

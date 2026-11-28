@@ -126,13 +126,13 @@ def run(ep_id=None):
         assert BR12.ingest_shorts() == 2 and all(BR12.reading_complete(a) and a.get("first_json") not in ("", "{}") for a in st.rows("Analytics")), "the Shorts' numbers were not read over their first three processed days"
         from whatifs.org import memos as OMEM4, execute as EXE4          # v12 B4: one decision of the organisation is carried from ticket to ledger proof inside the rehearsal
         tk4 = OMEM4.write({"type": "ticket", "from_dept": "C", "to_depts": ["D6"], "subject": "Rehearsal: serve Visual Production one new technique",
-                           "body": {"lever_class": "A", "target": "palace:rehearsal-b4-knowledge-lever", "acceptance_test": "a later shot plan of Visual Production is served the item and cites it with a quote from its shots", "rollback": "retire the item",
+                           "body": {"lever_class": "A", "target": "palace:rehearsal-b4-knowledge-lever", "acceptance_test": "a later shot plan of Visual Production is served the item and cites it with a quote from its shots", "rollback": "retire the item", "case": {"number": "shorts_engaged_90d", "by": "a later shot plan of Visual Production is served the item and cites it", "evidence": ["tools/rehearsal.py: the B4 rehearsal of the Execution Engine"], "cost_inr": 0, "test": "the next shot plan of Visual Production cites the item", "kill": "retire the item when the number does not rise", "read_on": (now_utc() + dt.timedelta(days=30)).strftime("%Y-%m-%d")},
                                     "value": {"kind": "technique", "title": "Rehearsal item: a slow push in over the city", "departments": ["D6"], "stages": ["visual"], "topic_tags": ["camera"],
                                               "summary": "Rehearsal item of the Execution Engine: hold a slow push in on the floating object over the city, the camera drifting, instead of a locked frame.",
                                               "evidence": [{"source": "tools/rehearsal.py", "date": now_utc().strftime("%Y-%m-%d"), "type": "build record", "finding": "written by the rehearsal to prove the engine end to end"}]}},
                            "done_when": "a later shot plan of Visual Production was served the item and cited it"})
         OMEM4.write({"type": "decision_memo", "from_dept": "C", "to_depts": ["D6"], "subject": "Rehearsal decision: one knowledge lever for Visual Production",
-                     "body": {"decision": "Serve Visual Production the rehearsal technique.", "why": "The rehearsal must prove that a decision becomes a verified change.", "memos_cited": [tk4["id"]],
+                     "body": {"decision": "DO: serve Visual Production the rehearsal technique.", "why": "The rehearsal must prove that a decision becomes a verified change.", "memos_cited": [tk4["id"]],
                               "lever_class": "A", "tickets": [tk4["id"]], "owner_approval": False}})
         set_setting("DRAWN_SHARE_PCT", "100")                                      # v12 DRAWN: the rehearsal's long video is in the drawn arm (this Sheet only)
         r = EP.produce(slot, episode_id=epid); print("produce ok", json.dumps(r, default=str)[:400])
@@ -242,7 +242,7 @@ def run(ep_id=None):
         assert act4["text"] == STR4.text_of(dec4), ("the owner was not told the decision word for word", act4["text"][:200], STR4.text_of(dec4)[:200])
         assert act4["text"].startswith("Strategy decided: ") and f" ({dec4['key']} {dec4['old']} -> {dec4['new']}). Why: " in act4["text"] and act4["text"].endswith(STRATEGY_TOLD_TAIL), \
             ("the decision was not told against the words typed here (V4 audit F10: text_of compared with itself)", act4["text"][-220:])      # U1Q-256: an independent source
-        n4 = sum(1 for x in st.rows("Decisions") if x.get("rule") not in ("HAND", "WATCH", "RISK") and x.get("state") not in ("judged", "hand", "watch"))
+        n4 = sum(1 for x in st.rows("Decisions") if x.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE") and x.get("state") not in ("judged", "hand", "watch"))
         u4 = sum(1 for x in st.rows("Decisions") if x.get("state") == "undone")
         STRATEGY_SAID[:] = [said4]                                                           # the sweep's rehearsal branch takes these words (a second walk would plant twice)
         print("strategy:", sum(1 for x in st.rows("Ladder") if str(x.get("id", "")).startswith("RM")), "Shorts tested,", len(prom4), "promoted,", n4,

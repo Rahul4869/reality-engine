@@ -16,7 +16,7 @@ def _two():
     return S("TWO_SCREENS_ON", bool)
 
 PRIVATE_LINE = "{name}: the text is in WhatsApp and your e-mail."      # v12 B-OWNER (PART 6): a row whose text holds a script or an unreleased premise
-NOTES = {"department_line": "The department line comes with the first batch after the launch. It needs nothing from you.",          # R5-5 (4): where a row's batch has not landed the section says so
+NOTES = {"department_line": "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.",          # R5-5 (4): where a row's batch has not landed the section says so
          "treasury": "The savings line, the two pockets and the monthly recharge advice come with the treasury batch after the launch. Building it needs nothing from you; until then the top-up reminders reach you as they do today.",
          "features": "The feature watch comes after the launch. It needs nothing from you.",
          "appetite": "The appetite readings come with batch V4b."}
@@ -249,9 +249,14 @@ def _learning(two, learned):
     """What the channel learns: lessons (the snapshot's `learned`), research and observations with their source and date, experiments, and the notes of
     what lands with a later batch."""
     out = {"lessons": [], "research": {"topics": [], "outliers": [], "observations": []}, "experiments": [],
-           "appetite": {"note": NOTES["appetite"]}, "features": {"note": NOTES["features"]}, "department_line": {"note": NOTES["department_line"]}}
+           "appetite": {"note": NOTES["appetite"]}, "features": {"note": NOTES["features"]}, "department_line": {"note": NOTES["department_line"]}, "register": []}
     if not two: return out
     from whatifs import owner_view as OV
+    from whatifs.org import risk as RISK
+    out["register"] = _section(lambda: {"rows": sorted(RISK._risk_rows(__import__("whatifs.core", fromlist=["store"]).store()), key=RISK._score, reverse=True), "src": "Risks"})      # V4c step 12: the live register, by likelihood x damage
+    if S("FEATURE_WATCH_ON", bool):                                                  # V4c step 16: what the feature watch classed (the note stays; the rows come beside it)
+        from whatifs import facts_watch as FW
+        out["features"] = {"note": "Each week the feature watch classes what changed on the platform pages; its rows are below.", **_section(lambda: {"rows": FW.recent(), "src": "Features"})}
     hot = _section(OV.hot_topics); obs = _section(OV.observations); xs = _section(OV.experiments)
     out["lessons"] = list(learned)
     out["research"] = {"topics": hot.get("topics") or [], "outliers": hot.get("outliers") or [], "observations": obs.get("items") or [],
@@ -262,11 +267,15 @@ def _learning(two, learned):
 def _plan(two, now=None):
     """The plan: the CEO's lines of today (`strategy.brief`) and the rule-based plan (`owner_view.strategy`), the next five slots (times only: a title
     not yet released is a premise), and the department line's note."""
-    out = {"lines": [], "slots": [], "department_line": {"note": NOTES["department_line"]}}
+    out = {"lines": [], "slots": [], "department_line": {"note": NOTES["department_line"]}, "dept_line": {}, "changes": {}, "scorecard": {}}
     if not two: return out
+    from whatifs.org import risk as RISK
+    out["dept_line"] = _section(lambda: dict(RISK.dept_line(), src="Analytics"))      # V4c step 9: the five numbers and the weakest link
     from whatifs import owner_view as OV
     from whatifs.org import strategy as STR
     from whatifs.manage import next_slots
+    out["changes"] = _section(lambda: {"rows": STR.changes(now), "src": "Tickets, Cost_Log"})      # V4c step 10: every change of the month with its cost
+    out["scorecard"] = _section(lambda: dict(STR.scorecard(now), company=STR.company_line(now)))      # V4c step 10: the month's scorecard and the company line
     brief = _section(lambda: {"lines": [x for x in str(STR.brief(now) or "").splitlines() if x.strip()]})
     rule = _section(OV.strategy)
     out["lines"] = (brief.get("lines") or []) + (rule.get("plan") or [])
@@ -275,8 +284,12 @@ def _plan(two, now=None):
     return out
 
 def _owner_money(two, now=None):
-    """The Money tab's new lines: his WhatsApp month (`costguard.owner_messages`, PART 8), the treasury's note and (v12 V4b step 10) the credit's field."""
-    out = {"whatsapp": {}, "treasury": {"note": NOTES["treasury"]}, "credit": {}}
+    """The Money tab's new lines: his WhatsApp month (`costguard.owner_messages`, PART 8), the treasury's note and (v12 V4b step 10) the credit's field and (V4c step 14) the monthly savings line."""
+    out = {"whatsapp": {}, "treasury": {"note": NOTES["treasury"]}, "credit": {}, "savings": {"line": "", "src": "Cost_Log, Cache_Stats, Decisions"}}
+    try:
+        from whatifs.org import finance as FIN
+        out["savings"]["line"] = FIN.savings_line()                                  # v12 V4c step 14: the monthly savings line (snapshot field money.savings)
+    except Exception: pass
     if two:
         from whatifs import costguard as CG
         out["whatsapp"] = {**_section(CG.owner_messages), "src": "Cost_Log (item whatsapp)"}
@@ -304,7 +317,7 @@ def unsourced(snap):
         elif isinstance(x, list):
             for v in x: walk(v)
     for k in ("learning", "plan", "groups"): walk(snap.get(k))
-    for k in ("whatsapp", "treasury", "credit"): walk((snap.get("money") or {}).get(k))
+    for k in ("whatsapp", "treasury", "credit", "savings"): walk((snap.get("money") or {}).get(k))
     return bad
 
 def _without(x, bad):

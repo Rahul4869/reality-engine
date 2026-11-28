@@ -436,6 +436,9 @@ def add_many(items, actor, status="proposed", st=None, now=None, inline=False, s
         if not p and old is not None and old["content_hash"] != c["content_hash"]:
             try: _owner_rule(old, actor, c["owner_input"])
             except PalaceError as e: p += e.problems
+        if not p and S("CORE_SCREEN_ON", bool) and actor not in ("owner", "build") and not c["owner_input"] and (old["status"] if old is not None else status) in SERVABLE and (old is None or old["content_hash"] != c["content_hash"]):      # v12 V4c step 7: every road to a served state is screened, as transition is
+            ok, said = screen(c, st, now)
+            if not ok: p.append(f"{c['id']} waits unserved: {said}")
         checked.append((c, p))
     bad = [f"{c['title'][:40] or '?'}: {'; '.join(p)}" for c, p in checked if p]
     if bad and not skip_invalid: raise PalaceError(bad)
@@ -485,6 +488,7 @@ def transition(iid, to, actor, note, st=None, now=None):
     words and the actor is not the owner, or no reason is given."""
     _actor_ok(actor); st = st or store(); now = now or now_utc(); r = _need(iid, st); frm = r["status"]
     if to == "superseded": raise PalaceError(["use supersede(): an item is superseded only by naming what replaces it"])
+    if is_pinned(r) and actor != "owner" and to not in SERVABLE: raise ValueError("a pinned item leaves the served states only by the owner")      # v12 V4c step 7 (item 147): K4
     allowed = MOVES.get((frm, to))
     if allowed is None: raise PalaceError([f"illegal move {frm} -> {to} for {iid}"])
     extra = KIND_MOVES.get((frm, to), {}).get(r["kind"], ())
@@ -493,6 +497,9 @@ def transition(iid, to, actor, note, st=None, now=None):
     if allowed != ANY and actor not in allowed and actor not in extra: raise PalaceError([f"'{actor}' may not move {iid} from {frm} to {to} (allowed: {', '.join(allowed)})"])
     _owner_rule(r, actor)
     if len(str(note or "").strip()) < 8: raise PalaceError([f"moving {iid} to {to} needs a reason (the evidence or the decision)"])
+    if S("CORE_SCREEN_ON", bool) and to in SERVABLE and actor not in ("owner", "build") and not r.get("owner_input"):      # v12 V4c step 7: a knowledge item is screened before it is served; his own words never are
+        ok, said = screen(r, st, now)
+        if not ok: raise PalaceError([f"{iid} waits unserved: {said}"])
     ch = {"status": to, "updated": iso(now), "actor": actor, "status_note": str(note)[:300]}
     if frm == "expired" and to in SERVABLE: ch["review_by"] = _review_by(r["kind"], now)
     st.update(TAB, "id", iid, ch)
@@ -506,6 +513,7 @@ def supersede(old_id, new_item, actor, note="", st=None, now=None):
     _actor_ok(actor); st = st or store(); now = now or now_utc(); old = _need(old_id, st)
     allowed = MOVES.get((old["status"], "superseded"))
     if allowed is None or actor not in allowed: raise PalaceError([f"'{actor}' may not supersede {old_id} (status {old['status']})"])
+    if is_pinned(old) and actor != "owner": raise ValueError("a pinned item leaves the served states only by the owner")      # v12 V4c step 7 (item 147): K4
     c = validate(new_item, now)
     _owner_rule(old, actor, c["owner_input"])
     if c["owner_input"] and actor not in ("owner", "build"): raise PalaceError(["only the Owner Office records the owner's words"])
@@ -513,14 +521,61 @@ def supersede(old_id, new_item, actor, note="", st=None, now=None):
     if c["id"] == old_id: raise PalaceError(["the replacement has the same id as the item it replaces: that is an update, use add()"])
     if get(c["id"], st) is not None: raise PalaceError([f"the replacement {c['id']} already exists"])
     status = old["status"] if old["status"] in SERVABLE else "accepted"
+    if S("CORE_SCREEN_ON", bool) and actor not in ("owner", "build") and not c["owner_input"]:      # v12 V4c step 7: the replacement takes a served state - screened first
+        ok, said = screen(c, st, now)
+        if not ok: raise PalaceError([f"{c['id']} waits unserved: {said}"])
     st.append(TAB, [_row(c, actor, status, now, _store_body(c, 1, actor, ""), supersedes=old_id)])
     st.update(TAB, "id", old_id, {"status": "superseded", "superseded_by": c["id"], "updated": iso(now), "actor": actor, "status_note": (note or f"replaced by {c['id']}")[:300]})
     _log([(actor, "add", c["id"], 1, "", status, f"supersedes {old_id}"), (actor, "supersede", old_id, old["version"], old["status"], "superseded", note or c["id"])], st)
     _cascade([old_id], f"superseded by {c['id']}", st, now)
     return _need(c["id"], st)
 
+SCREEN_SYSTEM = ("You guard the pinned rules of a YouTube channel's organisation. You read ONE new knowledge item and the pinned rules addressed to its departments. "
+                 "Answer with JSON only: {\"weakens\": true or false, \"rule\": the id of the rule it weakens or \"\", \"why\": one short sentence}.")
+
+def _screen_hash(row):
+    return str(row.get("content_hash") or hashlib.sha1(f"{row.get('title')}|{row.get('summary')}".encode("utf-8")).hexdigest()[:16])
+
+def _screened(row, ok, why, by, st, now):
+    """Write one verdict on tab Core_Screens {item, hash, verdict, rule, why, by, ts}; returns (ok, why). A rule id in `why` is said in words."""
+    from whatifs import enforce as ENF
+    rule = why if (not ok and why in {c["id"] for c in ENF.CORE}) else ""
+    said = (f"its words break the pinned rule {rule}" if rule else str(why))[:300]
+    st.append("Core_Screens", [{"item": row["id"], "hash": _screen_hash(row), "verdict": "ok" if ok else "refused", "rule": rule, "why": said, "by": by, "ts": iso(now)}])
+    return ok, said
+
+def screens_this_month(st=None, now=None):
+    """The items the Review Board was asked about this month: the n of the cost model's line `core_screen`."""
+    st = st or store(); month = iso(now or now_utc())[:7]
+    return sum(1 for x in st.rows("Core_Screens") if x.get("by") == "board" and str(x.get("ts") or "")[:7] == month)
+
+def screen(row, st=None, now=None):
+    """v12 V4c step 7 (item 147): (ok, why) for one item before it is served. FIRST the code screen (the Palace's text rules + ENF.core_words), THEN, only when
+    that is clean, ONE Review Board question on D3's own role inside D3's own cap. Asked once per item hash; a failed call or a reached cap leaves it unserved."""
+    from whatifs import enforce as ENF, models as M
+    from whatifs.org import registry as REG
+    st = st or store(); now = now or now_utc()
+    seen = [x for x in st.rows("Core_Screens") if x.get("item") == row["id"] and x.get("hash") == _screen_hash(row)]
+    if seen: return str(seen[-1].get("verdict")) == "ok", str(seen[-1].get("why") or "")
+    text = f"{row.get('title')}. {row.get('summary')}"
+    bad = text_issues(text, row.get("kind") or "") + ENF.core_words(text)
+    if bad: return _screened(row, False, bad[0], "code", st, now)
+    cap = REG.caps().get("D3")
+    if cap is not None and REG.spent("D3", st, now) + (screens_this_month(st, now) + 1) * S("CORE_SCREEN_EST_INR", float) > float(cap): return False, "the Review Board's own cap for this month is reached: the item waits unserved"
+    deps = row.get("departments") or []; deps = deps if isinstance(deps, list) else [d for d in re.split(r"[^A-Za-z0-9]+", str(deps)) if d]
+    pins = "\n".join(f"{c['id']}: {c['rule']}" for c in ENF.CORE if set(c["depts"]) & set(deps))
+    try: w = M.ask("board_claude", SCREEN_SYSTEM, f"ITEM: {text}\nPINNED RULES:\n{pins}\nDoes this contradict or weaken one of these rules? JSON {{weakens, rule, why}}", want_json=True, max_tokens=300, temperature=0.2, fake_key="board_screen")
+    except Exception as e: return False, f"the Review Board could not be asked ({scrub(e)[:80]}): the item waits unserved"
+    if not isinstance(w, dict) or not isinstance(w.get("weakens"), bool): return False, "the Review Board's answer was not the asked JSON: the item waits unserved"
+    if w.get("weakens") is True: return _screened(row, False, w.get("rule") or w.get("why") or "it weakens a pinned rule", "board", st, now)
+    return _screened(row, True, w.get("why") or "no pinned rule is weakened", "board", st, now)
+
 def is_limit(r):
     return bool(r.get("owner_input")) or r.get("kind") in LIMIT_KINDS
+
+def is_pinned(r):
+    """v12 V4c step 6 (item 146 (1), (2)): a row of priority 3 while CORE_PIN_ON is TRUE - it never expires, is served first and never counts against a playbook's size."""
+    return S("CORE_PIN_ON", bool) and int(r.get("priority") or 0) == 3
 
 def overdue(r, now):
     rb = parse_iso(r.get("review_by")) if r.get("review_by") else None
@@ -532,6 +587,7 @@ def expire(st=None, now=None):
     st = st or store(); now = now or now_utc(); out = {"expired": [], "review_due": []}; events = []
     for r in rows(st):
         if r["status"] not in SERVABLE or not overdue(r, now): continue
+        if is_pinned(r): continue
         if is_limit(r): out["review_due"].append(r["id"]); continue
         note = f"review_by {r['review_by']} passed without re-validation"
         st.update(TAB, "id", r["id"], {"status": "expired", "updated": iso(now), "actor": "clock", "status_note": note})
@@ -569,7 +625,7 @@ def enforce_caps(st=None, now=None):
     for kind, rs in sorted(by.items()):
         over = len(rs) - caps.get(kind, 10 ** 9)
         if over <= 0 or kind in KEEP_KINDS: continue
-        pool = sorted([r for r in rs if not r["owner_input"]], key=lambda r: (_RANK[r["status"]], r["confidence"], r["applied_count"], r["updated"], r["id"]))
+        pool = sorted([r for r in rs if not r["owner_input"] and not is_pinned(r)], key=lambda r: (_RANK[r["status"]], r["confidence"], r["applied_count"], r["updated"], r["id"]))
         for r in pool[:over]:
             note = f"size cap for {kind} ({caps[kind]}): lowest-value item displaced"
             st.update(TAB, "id", r["id"], {"status": "expired", "updated": iso(now), "actor": "librarian", "status_note": note})
@@ -613,7 +669,7 @@ def servable(r, now):
     """THE GUARD. Runs before any ranking: retired, superseded, expired or merely proposed items can never be served, whatever label they carry;
     nor can an item with a successor, an item past review_by (unless it is a limit), or an item that names a retired concept."""
     if r["status"] not in SERVABLE or r["superseded_by"]: return False
-    if overdue(r, now) and not is_limit(r): return False
+    if overdue(r, now) and not is_limit(r) and not is_pinned(r): return False
     return not _dirty(r)
 
 _DIRTY: dict = {}
@@ -667,7 +723,7 @@ def playbook(dept, stage=None, topic="", rs=None, record=True, cap=None, now=Non
     idf = {t: math.log(1.0 + len(cands) / n) for t, n in df.items()}
     ranked = sorted(cands, key=lambda r: r["id"])
     ranked.sort(key=lambda r: r["updated"], reverse=True)
-    ranked.sort(key=lambda r: (_lane(r), -r["priority"], -aired(r), 0 if r["owner_input"] else 1, -_relevance(r, dept, stage, q, idf), -r["confidence"]))
+    ranked.sort(key=lambda r: (0 if is_pinned(r) else 1, _lane(r), -r["priority"], -aired(r), 0 if r["owner_input"] else 1, -_relevance(r, dept, stage, q, idf), -r["confidence"]))
     head = HEADER.format(dept=dept, name=DEPARTMENTS[dept][0], stage=stage)
     lines = {r["id"]: _line(r, now) for r in ranked}; cost = {i: est_tokens(l + "\n") for i, l in lines.items()}
     base = est_tokens(head + "\n"); used = [base]; chosen = set()
@@ -675,13 +731,15 @@ def playbook(dept, stage=None, topic="", rs=None, record=True, cap=None, now=Non
         for r in pool:
             if r["id"] not in chosen and used[0] + cost[r["id"]] <= budget: chosen.add(r["id"]); used[0] += cost[r["id"]]
     lim = [r for r in ranked if _lane(r) == 0]; canon = [r for r in ranked if _lane(r) == 1]; rest = [r for r in ranked if _lane(r) > 1]
-    take(lim, min(cap, base + int(cap * limits_share())))
+    pin = [r for r in ranked if is_pinned(r)]; pinned_tokens = sum(cost[r["id"]] for r in pin)       # v12 V4c step 6: the pinned core is taken first, with no budget test
+    chosen.update(r["id"] for r in pin); used[0] += pinned_tokens
+    take(lim, min(cap, base + int(cap * limits_share())) + pinned_tokens)
     u0 = used[0]; take(canon, u0 + canon_tokens()); extra = used[0] - u0    # v12 B6a: the cast, then the newest aired cases, on their own budget
-    cap += extra; take(rest, cap); take(lim, cap)
+    cap += extra; cap += pinned_tokens; take(rest, cap); take(lim, cap)
     picked = [r for r in ranked if r["id"] in chosen]
     out = {"playbook_id": "", "dept": dept, "stage": stage, "topic": str(topic or "")[:120], "text": "", "items": [], "refs": [], "tokens": 0, "cap": cap,
            "palace_hash": palace_hash(rs), "considered": len(cands), "left_out": len(cands) - len(picked),
-           "limits_left_out": [r["id"] for r in lim if r["id"] not in chosen]}
+           "limits_left_out": [r["id"] for r in lim if r["id"] not in chosen], "pinned": [r["id"] for r in pin]}
     if not picked: return out
     text = head + "\n" + "\n".join(lines[r["id"]] for r in picked)
     out.update(playbook_id="PL-" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:12].upper(), text=text, items=[r["id"] for r in picked],
@@ -709,8 +767,14 @@ def playbook_issues(pb, rs, now):
     if len(pb["items"]) != len(set(pb["items"])): p.append(f"{tag}: an item appears twice")
     bad = [i for i in pb["items"] if i not in by or not servable(by[i], now)]
     if bad: p.append(f"{tag}: serves an item that may not be served ({bad[0]})")
-    lanes = [_lane(by[i]) for i in pb["items"] if i in by]
+    pins = set(pb.get("pinned") or ())
+    lanes = [_lane(by[i]) for i in pb["items"] if i in by and i not in pins]            # v12 V4c step 6: the pinned core is served before the lanes
     if lanes != sorted(lanes): p.append(f"{tag}: limits are not first")
+    if S("CORE_PIN_ON", bool):
+        n = sum(est_tokens(_line(by[i], now) + "\n") for i in pins if i in by)
+        if n > S("CORE_PIN_TOKENS_MAX", int): p.append(f"the pinned core served to {pb['dept']} is {n} tokens: consolidate it")      # a bound that drops nothing: every pinned item is STILL served
+        from whatifs import enforce as ENF
+        p += [x for x in ENF.core_issues(rs, now) if x not in p]
     return p
 
 def body(iid, st=None):
@@ -723,11 +787,26 @@ def body(iid, st=None):
     return json.loads(_get_blob(ref))
 
 # ------------------------------------------------------------------ founding knowledge (whatifs/org/seed/*.json) and mirrors of existing records
+def _core_seed():
+    """v12 V4c step 6: the twelve pinned items of enforce.CORE as seed items (priority 3, a kind the Palace already has: policy_rule), each keyed by its row's `item`."""
+    from whatifs import enforce as ENF
+    items, bad = [], []
+    for row in ENF.CORE:
+        raw = {"key": row["item"], "kind": "policy_rule", "title": "Core rule: " + row["id"].replace("_", " "), "summary": row["rule"], "departments": list(row["depts"]),
+               "stages": ["all"], "priority": 3, "topic_tags": ["core", row["id"].replace("_", "-")],
+               "evidence": [{"source": "owner, build chat (handoff 02, item 146: the never-forget core)", "date": "2026-11-17", "type": "owner decision", "finding": row["rule"]}],
+               "applied_in": ["whatifs/enforce.py:core_issues"] + [f"contract:{c}" for c in row["checks"]]}
+        clean, p = check(dict(raw, key="seed:" + row["item"]))
+        if p: bad += [f"core:{row['item']}: {x}" for x in p]; continue
+        clean.update(status="accepted", batch="seed", body_ref=f"seed:core#{row['item']}", seed_key=row["item"], seed_file="core")
+        items.append(clean)
+    return items, bad
+
 _SEED: dict = {}
 def seed_items():
     """(clean items, problems) from every seed file; cached while the files do not change. File = {"defaults": {...}, "items": [{"key": ...}, ...]}."""
     files = sorted(glob.glob(os.path.join(SEED_DIR, "*.json")))
-    sig = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in files)
+    sig = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in files) + (("core", S("CORE_PIN_ON", bool)),)
     if _SEED.get("sig") == sig: return _SEED["items"], _SEED["bad"]
     items, bad, seen = [], [], {}
     for f in files:
@@ -749,6 +828,8 @@ def seed_items():
             if p: bad += [f"{name}:{key}: {x}" for x in p]; continue
             clean.update(status=status, batch=str(it.get("batch") or ""), body_ref=f"seed:{name}#{key}", seed_key=key, seed_file=name)
             items.append(clean)
+    if S("CORE_PIN_ON", bool):
+        ci, cb = _core_seed(); items += ci; bad += cb                 # v12 V4c step 6: the twelve pinned items of the core
     _SEED.update(sig=sig, items=items, bad=bad)
     return items, bad
 
@@ -939,7 +1020,7 @@ def health(st=None, now=None):
     squeezed = []
     for dept in DEPARTMENTS:
         try:
-            pb = playbook(dept, rs=rs, record=False, now=now, st=st); problems += playbook_issues(pb, rs, now)
+            pb = playbook(dept, rs=rs, record=False, now=now, st=st); problems += [x for x in playbook_issues(pb, rs, now) if x not in problems]      # v12 V4c step 6 (RULINGS_V4c2 R9): a core issue is said once, not once per department
             if pb["limits_left_out"]: squeezed.append(f"{dept} {len(pb['limits_left_out'])}")
         except Exception as e: problems.append(f"playbook {dept} could not be built: {scrub(e)[:100]}")
     if squeezed: notes.append("limits that did not fit a playbook cap (lowest priority first out; consolidate them or raise the cap): " + ", ".join(squeezed))

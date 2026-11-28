@@ -10,13 +10,13 @@ TEXT = ("text:", "vision", "batch")          # what the writing lines stand for 
 # v12 V4b step 9 (memo 3.9; D11): THREE LISTS BY `models.ROUTES` KEY - every key is in exactly one (a test fails on one in none or in two).
 # OVERHEAD = the organisation's own thinking; PROTECTED = never refused, never batched (the policy watch, his cheap chat answer); PRODUCTION = every other key, written out.
 OVERHEAD = ("strategy", "brief", "technique_intake", "rnd_research", "board_gemini", "board_claude", "owner_chat", "owner_chat_deep",
-    "occasions_check", "owner_desk")
+    "occasions_check", "owner_desk", "premortem", "auditor", "features")
 PROTECTED = ("policy_rescue", "owner_chat_cheap")
-PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "challenger", "challenger_base", "depth",
+PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "challenger", "challenger_base", "depth", "gold", "doctor",
     "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
     "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap
-UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
+UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
 BATCH_JOBS = ("learn", "research", "brief", "money", "trends")      # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
 
 def _month_rows(now=None):
@@ -34,7 +34,7 @@ def overhead_month(now=None):
     return round(sum(_inr(r) for r in _month_rows(now) if str(r.get("role") or "") in OVERHEAD or str(r.get("item") or "") == "whatsapp"), 2)
 
 def uncapped_month(now=None):
-    """This month's Cost_Log rows of the four roles with no cap of their own (the door's meter)."""
+    """This month's Cost_Log rows of the roles in UNCAPPED, the overhead roles with no cap of their own (the door's meter)."""
     return round(sum(_inr(r) for r in _month_rows(now) if str(r.get("role") or "") in UNCAPPED), 2)
 
 def envelope():
@@ -119,12 +119,40 @@ def _challenger_line(kind):
         L.append(_line("short_first_line_jury", "the second jury on a Short's first line: two sentences, blind", 1, S("SHORT_LINE_JURY_EST_INR", float), "ai_writing"))
     return L
 
-def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None):
+def _credit_lines():
+    """v12 V4c (step 2, memo 3.M): the credit's wide lanes as lines of the one cost model - one line a lane (the doctor, the gold pairs, the exam, the
+    explore rounds), n = the month's count at the keys' present values. EVERY paid call of a wide lane is a line here: no video's estimate holds one."""
+    from whatifs.org import finance as FIN
+    what = {"doctor": "the doctor: a second reading of a script on his credit (one call a long video, by its share)",
+            "gold": "the gold pairs: a seed pair of scripts judged by Claude (one call a pair)",
+            "exam": "the exam: each live pair examined again on his credit (one call)",
+            "explore": "the explore rounds: a premise bench round on his credit"}
+    return [_line(k, what[k], n, S(v["est"], float), "ai_writing", "", None, {"text:" + k: n}) for k, v in FIN.LANES.items() for n in [FIN.wide_count(k)]]
+
+def _org_lines():
+    """v12 V4c step 7: the lines of the organisation's own questions - never part of a video's estimate or of month_fit."""
+    out = []
+    if S("CORE_SCREEN_ON", bool):
+        from whatifs.org import palace as PAL
+        out.append(_line("core_screen", "the Review Board's one question on a new knowledge item", PAL.screens_this_month(), S("CORE_SCREEN_EST_INR", float), "ai_writing", "", None, {"text:board_claude": 1}))
+    if S("PREMORTEM_ON", bool):                                                  # V4c step 12: at most two a month, one without one of its three events
+        from whatifs.org import risk as RK
+        out.append(_line("premortem", "the monthly pre-mortem: why the channel failed, given facts only", RK.readings_this_month(), S("PREMORTEM_EST_INR", float), "ai_writing", "", None, {"text:premortem": 1}))
+    if S("AUDITOR_ON", bool):                                                   # V4c step 13: a void audit is paid, so the line counts every call the month may make
+        out.append(_line("auditor", "the monthly independent audit: facts only, a model that is not the CEO's", S("AUDIT_TRIES_MONTH", int), S("AUDIT_EST_INR", float), "ai_writing", "", None, {"text:auditor": 1}))
+    if S("FEATURE_WATCH_ON", bool):                                             # V4c step 16: one call every FEATURES_EVERY_D days, inside R&D's cap (in place of one research question)
+        out.append(_line("features", "the feature watch: one call classes what changed on the platform pages", max(1, round(30 / max(1, S("FEATURES_EVERY_D", int)))), S("FEATURES_EST_INR", float), "ai_writing", "", None, {"text:features": 1}))
+    return out
+
+def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
     cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
     long video that opens on its own pictures: an override, or the ladder off), 'ladder' (a long video about a promoted Short: its opening is that
     Short's footage, already paid - one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'), 'short' (fmt = its Short format; shots = its real plan once
-    it exists; seconds = its real length). Every gate reads this one table (governor, episode, shorts2)."""
+    it exists; seconds = its real length). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
+    is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
+    if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
+    if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
     if kind == "short":
@@ -191,9 +219,12 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
                        "ai_writing", "", None, {"vision": None}))
     from whatifs.org import look as LOOK                                  # v12 DRAWN-b: the look bar's one session (one strong judge) - its estimate, not a bill
     if LOOK.on(): L.append(_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2}))
-    from whatifs import scenes as SCN                                     # v12 DRAWN: the drawn scenes' one writer's call - in EVERY long video's estimate (three in four do not pay it)
-    if SCN.on() and S("DRAWN_SHARE_PCT", int) > 0: L.append(_line("drawn_scenes", "the explaining scenes drawn by code: one writer's call for the video's diagrams", 1,
-                                                                    S("DRAWN_EST_INR", float), "ai_writing", "", None, {"text:scene": 1}))
+    from whatifs import scenes as SCN                                     # v12 DRAWN | v12 V4c (P-E): the drawn scenes' one writer's call - in an arm video's own estimate; the share's expected value where no video is named
+    if SCN.on() and S("DRAWN_SHARE_PCT", int) > 0:
+        share = min(100, S("DRAWN_SHARE_PCT", int))
+        n_drawn = 1 if (drawn is True or share >= 100 or not S("DRAWN_EST_BY_ARM_ON", bool)) else (0 if drawn is False else share / 100)
+        if n_drawn > 0: L.append(_line("drawn_scenes", "the explaining scenes drawn by code: one writer's call for the video's diagrams", n_drawn,
+                                       S("DRAWN_EST_INR", float), "ai_writing", "", None, {"text:scene": 1}))      # the same calls in every form: a ceiling, at most one call
     return L + [_line(k_, "a small community line", 1, v, k_) for k_, v in v91_lines().items() if v]
 
 def estimate_lines():

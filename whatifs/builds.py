@@ -17,12 +17,14 @@ def dispatch(workflow, inputs, ref="main"):
     if r.status_code >= 300: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); return False
     return True
 
-def request_build(spec, kind="tweak", request=""):
+def request_build(spec, kind="tweak", request="", max_turns=0, max_minutes=0):
     """An owner-ordered change (kind tweak|feature), a repair, or a build the organisation asked for by ticket (request = its build request id).
     Returns True when the build workflow was started."""
     if not S("BUILDS_ON", bool): log("builds are switched off (BUILDS_ON)"); return False
     inputs = {"spec": str(spec)[:6000], "kind": kind if kind in ("tweak", "feature", "repair") else "tweak"}
     if request: inputs["request"] = str(request)[:40]
+    if max_turns: inputs["max_turns"] = str(int(max_turns))      # v12 V4c step 17: sent only when set - a build started by his own hand runs as today
+    if max_minutes: inputs["max_minutes"] = str(int(max_minutes))
     return dispatch("claude-build.yml", inputs)
 
 def commit_state(sha):
@@ -84,14 +86,14 @@ def _on_default(row):
     if str(row.get("default_action") or "").startswith("auto-merge"):
         ok, msg = merge_pr(_pr_of(row), "auto-merge after 24 h green (decision 11)"); log(msg)
 
-def build_ready(pr, kind, branch="", request="", note=""):
+def build_ready(pr, kind, branch="", request="", note="", minutes="", stopped=""):
     """Called by claude-build.yml once the pull request exists: one owner message with Merge / Reject (notify, 'now' tier). A build the organisation
     asked for by ticket (request) is handed to the Execution Engine instead: it follows the checks, merges inside its narrow scope by itself and asks
     the owner only for what is outside it (then with `note` = why)."""
     from whatifs import notify as NT
     if request:
         from whatifs.org import execute as EXE
-        if EXE.build_opened(request, pr, branch): return f"pull request #{pr} belongs to build request {request}: the Execution Engine follows it"
+        if EXE.build_opened(request, pr, branch, **({"minutes": minutes, "stopped": stopped} if str(minutes).strip() else {})): return f"pull request #{pr} belongs to build request {request}: the Execution Engine follows it"
     NT.register("build_ready", on_answer=_on_answer, on_default=_on_default)
     tweak = kind == "tweak" and S("AUTO_MERGE_TWEAKS_ON", bool) and not note
     text = f"Change #{pr} ({kind}) is built and its checks are running. " + ("It merges by itself 24 h after every check is green unless you stop it." if tweak else "Tap Merge when you want it live.") + (f" {note}" if note else "")

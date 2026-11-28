@@ -146,6 +146,8 @@ ROUTES = {
     "psyche": ("board_c", "judge"),                       # v12 V4b (step 7, memo 3.7): the psyche tags - a label that can hold a video is never a cheap model's (strong, one family; hard rule 9)
     "challenger_base": ("fable", "creative"),             # v12 V4b step 8b-M1: the same route as "challenger", paid from the base (the lane closed)
     "challenger": ("fable", "creative"),                  # v12 V4b (step 8b, memo 3.0): the challenger's three cards (hook lines, titles, a Short's first line) - CHAINS["fable"] falls to Opus by itself
+    "doctor": ("fable", "creative"),                      # v12 V4c step 4: the script doctor (doctor.py) - always a credit-only call (id CRD-doctor-..)
+    "gold": ("fable", "creative"),                        # v12 V4c step 3: a gold pair's writer-planted twin (org/exam.py) - always a credit-only call (id CRD-gold-..)
     "depth": ("fable", "creative"),                       # v12 V4b (step 8a, memo 3.0): the depth pass (salvo.depth_split) - CHAINS["fable"] falls to Opus by itself
     "writer": ("script", "creative"), "rewrite": ("script", "creative"),
     "memo": ("sonnet", "edit"), "objections": ("sonnet", "edit"), "director_read": ("sonnet", "edit"), "director": ("sonnet", "edit"), "scene": ("sonnet", "edit"),
@@ -161,6 +163,9 @@ ROUTES = {
     "probe_gemini": ("flash", "judge"), "probe_claude": ("haiku", "chore"),          # v12 V1b: the promise line-up's two cheap readers (the right answer is known to code: no taste call)
     "floor_gemini": ("board_g", "judge"), "floor_claude": ("board_c", "judge"),      # v12 V1c: the judged floor's two first-time viewers - the Board's own chains (strong, one family each)
     "look_claude": ("board_c", "judge"),                                                      # v12 DRAWN-b: the look bar's one strong judge (D13) - the Board's own Claude chain
+    "premortem": ("opus", "judge"),      # v12 V4c step 12 (item 151 (4)): the monthly pre-mortem - one call given facts only
+    "auditor": ("opus", "judge"),      # v12 V4c step 13 (item 151 (5)): the monthly independent audit - the CEO's `strategy` is on the sonnet chain; a sonnet answer is VOID (org/audit.py)
+    "features": ("sonnet", "edit"),      # v12 V4c step 16 (item 154): the week's one classification of what changed on a platform page (facts_watch.classify)
     "owner_desk": ("board_c", "judge"),      # v12 B-OWNER (PART 5, R17 (9 c)): his input is weighed by the Board's own chain - strong, one family, no cheap fall-back (hard rule 9)
 }
 SAVER_MEDIUM = ("scout", "showrunner", "bible", "premise_judge", "memo", "objections", "director", "director_read", "hooks", "packager", "immersion")
@@ -175,12 +180,13 @@ CHALLENGER_CARDS = {"hook": ("CHALLENGER_SHARE_HOOK", 12), "title": ("CHALLENGER
 
 def challenger_taper(now=None):
     """v12 V4b step 8b: 1, then 0.5 inside the last 14 days before CLAUDE_CREDIT_UNTIL, 0 inside the last 7 (and 0 with no end date: no lane)."""
-    from datetime import date
     from whatifs.core import now_utc
     try:
         from whatifs.org import finance as FIN      # v12 V4b step 10: the end of the LAST credit line (with CLAUDE_CREDIT_LINES empty, the cell)
-        ls = FIN.lines(now); d = (date.fromisoformat(str(ls[-1]["until"] if ls else S("CLAUDE_CREDIT_UNTIL") or "").strip()[:10]) - (now or now_utc()).date()).days
+        ls = FIN.lines(now); until = FIN._day(ls[-1]["until"] if ls else S("CLAUDE_CREDIT_UNTIL"))      # v12 V4c step 18: the same day parser as the credit's meter
     except Exception: return 0.0
+    if until is None: return 0.0
+    d = (until - (now or now_utc()).date()).days
     return 0.0 if d < 7 else (0.5 if d < 14 else 1.0)
 
 def challenger_dry(card, now=None):
@@ -698,9 +704,34 @@ def _note_batch(task, search):
     if task not in CG.OVERHEAD: return False
     due, why = batch_due(task, search); LAST_BATCH.update(task=task, due=due, why=why); return due
 
+class LaneClosed(RuntimeError):
+    """v12 V4c (step 2): a credit-only call (episode id starts CRD) was refused before it was made - its lane is closed, or it asked for a batch, or no Claude model answered."""
+
+def _wide_door(episode, batch=False):
+    """v12 V4c (step 2): the door of the credit's wide lanes - False for any id that does not start CRD; else the call is refused unless the CEO is on, the
+    lanes are on, a credit line is open and he has confirmed his true zero; and it is always direct (a batch is refused). True = a credit-only call."""
+    from whatifs.org import finance as FIN
+    if not str(episode or "").startswith(FIN.WIDE_PREFIX): return False
+    why = FIN.wide_why()
+    if why: raise LaneClosed("the credit's wide lanes are closed: " + why)
+    if batch: raise LaneClosed("a credit-only call is always direct: ask, never ask_batch")
+    return True
+
+def chain_for(role, episode=None):
+    """v12 V4c (step 2): the models `ask` walks for a role - its chain as today, and for a credit-only call (id starts CRD) only its Claude models."""
+    from whatifs.org import finance as FIN
+    chain = list(CHAINS[route(role)[0]]); wide = str(episode or "").startswith(FIN.WIDE_PREFIX)
+    return [m for m in chain if m[0] == "c"] if wide else chain
+
+def starts_on_claude(chain):
+    """v12 V4c (step 3, K4): True when the chain (a key of CHAINS, or a list of (provider, model)) starts on a Claude model - the only chains an exam may examine."""
+    ch = CHAINS.get(chain) if isinstance(chain, str) else chain
+    return bool(ch) and ch[0][0] == "c"
+
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
+    wide = _wide_door(episode)                                                 # v12 V4c (step 2): a credit-only call is refused here, before the fake branch, unless its lanes are open
     task = role; chain_key, ecls = route(role); _CUR.task = str(task); _CALL.task = str(task)          # v9.1: Cost_Log 'role'; v9.2: per-role caps
     _ring_fence(task)                                                      # v12 V4b step 9: the door, before anything is routed or faked
     _due = False if _direct else _note_batch(task, search)                 # v12 V4b step 9 (P-7): decided here so a test can read LAST_BATCH
@@ -718,7 +749,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
             res = haiku_repair(out, episode)
             if res is None: raise
         return _rtap(task, fake_cite(res, system)) if REPLY_TAPS else res
-    if not _direct and _preprod_batch(chain_key, search):                     # v9.4a (WP2): same request, half price, nobody waiting
+    if not _direct and not wide and _preprod_batch(chain_key, search):                     # v9.4a (WP2): same request, half price, nobody waiting
         return ask_batch(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature,
                          force=True, max_wait_min=S("ROOM_BATCH_MAX_WAIT_MIN", float))
     if _due:                                                                 # v12 V4b step 9 (P-7): an overhead call nobody waits for, at half price; `_direct` is honoured above, so the batch's fall-back cannot loop
@@ -727,7 +758,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     from whatifs.governor import claude_allowed, opus_allowed, monthly_cap_reached
     if monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS):
         raise RuntimeError("monthly budget cap reached; no new paid model calls will be started")
-    chain = list(CHAINS[chain_key])
+    chain = chain_for(role, episode)                                          # v12 V4c (step 2): a credit-only call walks Claude models only
     if chain_key in ("opus", "fable") and not opus_allowed(): chain = [x for x in chain if x[1] not in ("opus", "fable")] or chain
     if not claude_allowed(): chain = [x for x in chain if x[0] == "g"] + [x for x in chain if x[0] == "c"]     # v8.1: Claude stays the LAST resort (a stale balance estimate must never leave a role with no model)
     last = None; refreshed = False; parse_fails = 0; first = chain[0] if chain else None; eff = effort_for(task, ecls)
@@ -764,6 +795,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 last = e; log(f"{task} via {r} failed: {e}", "WARN", episode); time.sleep(3 + 5 * attempt)
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models()
+    if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
     raise RuntimeError(f"all models failed for {task}: {last}")
 
 # ---------------------------------------------------------------- v9: Message Batches for non-urgent jobs (50 % price; bounded wait, then the normal path)
@@ -772,6 +804,7 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
     polled for at most BATCH_MAX_WAIT_MIN minutes; on any error or timeout it is cancelled and the SAME request goes through ask() once (never two paid
     answers: a cancelled batch request that already finished is used instead). Cost is logged at PRICE_BATCH_DISCOUNT x the normal rate.
     Prompt caching inside batches is applied as usual; whether the discounts stack was not verified (see the report)."""
+    _wide_door(episode, batch=True)                                           # v12 V4c (step 2): a credit-only call is always direct, never a batch
     _ring_fence(role)                                                      # v12 V4b step 9: the door
     chain_key, ecls = route(role)
     if ASK_TAPS: system = _tap(role, system, prompt)
@@ -805,6 +838,7 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         CACHE.record(episode, mid, toks, usd, saved, info)
         txt = "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")
         if j.get("stop_reason") in ("max_tokens", "refusal"): raise RuntimeError(f"batch stop {j.get('stop_reason')}")
+        _note_call("claude", fam, mid, usd)      # CR-2C F3: last_call() names the model that answered a batch too (the audit's K2 reads it)
         return (_rtap(role, parse_json(txt)) if REPLY_TAPS else parse_json(txt)) if want_json else txt
     except Exception as e:
         log(f"batch path not used for {role} ({str(e)[:140]}) - normal call instead", "WARN", episode)

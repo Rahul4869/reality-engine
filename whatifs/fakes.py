@@ -291,8 +291,15 @@ def _fake_desk(prompt):
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
     if key == "owner_desk": return _fake_desk(prompt)
+    if key == "premortem": return json.dumps({"risks": [{"risk": "the Shorts views that count fall under the Partner Programme line", "dept": "D1", "likelihood": 3, "damage": 5, "warning": "shorts_engaged_90d", "threshold": 1000,
+                                                         "kind": "lever", "mitigation": "SHORTS_PER_WEEK"}]})      # v12 V4c step 12: one risk code can watch
+    if key == "auditor": return json.dumps({"findings": [{"title": "the month's spend runs ahead of its curve", "evidence": ["tab:Cost_Log", "setting:AUDIT_EST_INR"], "impact": "money", "size": "small", "severity": "P2",
+                                                          "suggested": "check the maintenance reserve against the daily roles"}]})      # v12 V4c step 13: one finding whose evidence resolves
+    if key == "features":                                               # v12 V4c step 16: one change of the week, class D, nothing to do (the tests plant their own answers)
+        return json.dumps({"changes": [{"i": i, "class": "D", "what": "a small wording change on the page", "source_date": "", "claim": "", "lever": ""} for i in range(prompt.count("CHANGE "))]})
     if key == "rnd_research": return _fake_research(prompt)
     if key == "board": return _fake_board(prompt)
+    if key == "board_screen": return json.dumps({"weakens": False, "rule": "", "why": "the offline screen: no pinned rule is weakened"})      # v12 V4c step 7: the Palace's screen of a new knowledge item
     if key == "probe": return _fake_probe(prompt)
     if key == "outlier_video":
         return json.dumps({"hook_device": "a number on frame 0", "first_frame": "close-up of a hand", "cut_rhythm": "a cut every 1.5 s", "sound_moment": "a hit at 0:02",
@@ -336,6 +343,12 @@ def fake_reply(key, prompt):
         _vw = ("your bathroom", "your kitchen", "your street", "the town square", "the edge of town", "the hill above town") if _PATH.on() else ("v",) * 6
         return json.dumps({"conflicts": [{"issue": "i", "decision": "d"}], "beats": [{"n": i, "purpose": "p", "feeling": "f", "visual_world": _vw[i - 1], "sound": "s", "key_line": "k"} for i in range(1, 7)],
             "look": "cinematic, deep teal shadows, single warm key light, 35mm, fine grain", "recurring_motif": "m", "cta": {"like": "Tap like if your pillow is still here.", "subscribe": "Subscribe before the next object leaves.", "share": "Send this to the friend who sleeps on three pillows."}})
+    if key == "doctor":                                               # v12 V4c step 4: the script doctor - one edit of the fourth numbered line (words only, nothing new)
+        import re as _re
+        nl = _re.findall(r"^(\d+): (.+)$", prompt, _re.M)
+        return json.dumps({"edits": ([{"line": int(nl[3][0]), "old": nl[3][1], "new": nl[3][1].rstrip(".") + ", truly.", "why": "a plainer ending", "drive": "clarity"}] if len(nl) > 3 else [])})
+    if key == "gold":                                                 # v12 V4c step 3: a gold pair's twin - the same text with one small change (the test set's writer)
+        return prompt.split("TEXT:\n", 1)[-1].rstrip() + " Whatever."
     if key == "jury":                                                 # v11 (K157): a blind ranking, the reverse of the order shown (exercises position handling)
         import re as _re
         letters = sorted(set(_re.findall(r"^\[([A-Z])\]$", prompt, _re.M)))

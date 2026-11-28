@@ -10,8 +10,9 @@ IN_FORCE = ("decided", "applied")                         # a decision whose tic
 TAKEN_BACK = ("rolled_back", "refused", "no_effect", "void")
 DECIDED_MAX_H = 26                                        # a row "decided" this long whose ticket is not on tab Memos: its memo is sent again at each review until it is written ("resent"); void when that written ticket is no longer on tab Memos, or at once when it cannot be written (U1b 210)
 OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_MODE", "PAUSED", "PUBLISH_DAYS",
-              "CREDIT_COVER_MONTH_MAX_INR", "CLAUDE_CREDIT_USD_MONTH", "CLAUDE_CREDIT_FROM", "CLAUDE_CREDIT_UNTIL", "CLAUDE_CREDIT_LINES", "CREDIT_TRUE_ZERO_OK",     # item 53: the cap and deleting stay his
-              "ORG_BUILDS_ON",     # RR-36: only B-ORG turns the organisation's builds on
+              "CREDIT_COVER_MONTH_MAX_INR", "CLAUDE_CREDIT_USD_MONTH", "CLAUDE_CREDIT_FROM", "CLAUDE_CREDIT_UNTIL", "CLAUDE_CREDIT_LINES", "CREDIT_TRUE_ZERO_OK", "CREDIT_WINDOW_MAX_D",     # item 53: the cap and deleting stay his
+              "DRIFT_BASELINE",     # V4c step 8: only he resets the launch baseline (he clears the cell)
+              "ORG_BUILDS_ON",     # RR-36: the organisation's builds stay off until you switch them on (ORG_BUILDS_ON); their caps exist now
               "TWO_SCREENS_ON", "WA_ON", "QUIET_HOURS_IST", "NOTIFY_NOW_MAX_PER_DAY", "DIGEST_DAILY_HOUR_IST", "NEEDS_HOUR_IST", "WA_MONTHLY_CAP_INR",
               "DASH_ON")           # v12 B-OWNER (item 180): no department turns the cells around an alarm - each is no lever or one whose every move needs his tap
 
@@ -269,15 +270,41 @@ def _boost_target(now, c, cell):
                                                             else f"a step up waits: the credit has paid Rs {FIN.cover(now):.0f} of the Rs {cost:.0f} it would cost"),
                                      "numbers": {"cost_inr": cost, "cover_inr": FIN.cover(now)}, "evidence": "ok", "count": ""}}
 
+WIDE_KEYS = ("DOCTOR_SHARE_PCT", "GOLD_PAIRS_PER_CARD", "EXPLORE_ROUNDS_WEEK")      # v12 V4c step 5: the wide lanes' keys, in value order
+
+def _wide_gate(k, now):
+    """"" when the key's OWN gate is open, else why: the doctor's (value and exam), the gold cards' (a card still short of its pairs) and exploration's (the premise judge's exam and the second gate)."""
+    from whatifs.org import exam as EX
+    if k == "DOCTOR_SHARE_PCT":
+        from whatifs import doctor as DOC
+        return "" if DOC.open_gate(now) else "the doctor's gate is shut"
+    if k == "GOLD_PAIRS_PER_CARD": return "" if any(not EX._full(c) for c in EX.CARDS) else "every card is at 95 twice"
+    from whatifs import premise as PRM
+    return "" if EX.passes("premise", now) and not PRM.explore_gate(now, store()) else "exploration's gate is shut"
+
 def _credit_target(now):
-    """RULE CREDIT (V4's boost, then V4b step 10's three challenger shares): lane closed -> every key 0; open -> the boost's rule and the curve's rule for the shares."""
-    from whatifs.org import finance as FIN
-    cell = int(float(_cell("THINK_BOOST_VARIANTS") or 0)); c = FIN.lane(now)
-    if not c: return {k: {"target": "0", "why": "the Claude credit's lane is closed", "numbers": {}, "evidence": "ok", "count": ""} for k in ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS}
-    return {**_boost_target(now, c, cell), **_challenger_targets(now)}
+    """RULE CREDIT (V4's boost, V4b step 10's three challenger shares, V4c step 5's wide keys): lane closed -> every key 0; open -> the boost's rule, the curve's rule for the shares,
+    and for the wide keys: BEHIND the curve -> the first key below its range's top whose own gate is open has ONE step more; AHEAD -> the last one above 0 has one step less
+    (GOLD_PAIRS_PER_CARD never falls: pairs made are kept)."""
+    from whatifs.org import finance as FIN, levers as LV
+    cell = int(float(_cell("THINK_BOOST_VARIANTS") or 0)); c = FIN.lane(now); why = FIN.wide_why(now); _now = lambda k: int(float(_cell(k) or 0))
+    wide_shut = {k: {"target": "0", "why": f"the wide lanes are closed: {why or 'the Claude credit lane is closed'}", "numbers": {}, "evidence": "ok", "count": ""} for k in WIDE_KEYS}
+    if not c: return {**{k: {"target": "0", "why": "the Claude credit's lane is closed", "numbers": {}, "evidence": "ok", "count": ""} for k in ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS}, **wide_shut}
+    out = {**_boost_target(now, c, cell), **_challenger_targets(now)}
+    if why: return {**out, **wide_shut}
+    cur = {k: {"target": str(_now(k)), "why": "the wide lanes pace with the curve: on it", "numbers": {}, "evidence": "ok", "count": ""} for k in WIDE_KEYS}
+    ls = next((x for x in FIN.line_state(now) if x["open"]), None); state = ls["state"] if ls else "on"
+    if state == "behind":
+        for k in WIDE_KEYS:
+            if _now(k) < LV.LEVERS[k]["hi"] and not _wide_gate(k, now):
+                cur[k] = {**cur[k], "target": str(min(LV.LEVERS[k]["hi"], _now(k) + LV.LEVERS[k]["step"])), "why": f"the line is behind its curve and {k}'s own gate is open: one step more"}; break
+    elif state == "ahead":
+        down = [k for k in reversed(WIDE_KEYS) if k != "GOLD_PAIRS_PER_CARD" and _now(k) > 0]
+        if down: cur[down[0]] = {**cur[down[0]], "target": str(max(0, _now(down[0]) - LV.LEVERS[down[0]]["step"])), "why": "the line is ahead of its curve: one step less"}
+    return {**out, **cur}
 
 RULES = (
-    {"id": "CREDIT", "keys": ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS, "target": _credit_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},
+    {"id": "CREDIT", "keys": ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS + WIDE_KEYS, "target": _credit_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},
     {"id": "SHORT_ARMS", "keys": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3"), "target": _short_arms_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},
     {"id": "SLOTS", "keys": ("STANDARD_MAX_LONG_PER_MONTH",), "target": _slots_target, "metric": "long_hours_per_video_28d", "board": "hours", "direction": "up", "horizon": 4},
     {"id": "SPLIT", "keys": ("SHORTS_PER_MONTH", "SHORTS_PER_WEEK"), "target": _split_target, "metric": "shorts_engaged_90d", "board": "shorts", "direction": "up", "horizon": 12},
@@ -348,6 +375,9 @@ def effect(key, value, now=None):
         try: v = int(float(value))
         except (TypeError, ValueError): v = 0
         return S("SHORTS_VARIANTS", int) + (v if (FIN.credit(now)["open"] and G.claude_allowed()) else 0)
+    if key in WIDE_KEYS:                                                               # v12 V4c step 5: the value while the wide lanes are open, else "0"
+        from whatifs.org import finance as FIN
+        return str(value).strip() if FIN.wide_open(now) else "0"
     return str(value).strip().upper() if str(value).strip().upper() in ("TRUE", "FALSE") else str(value).strip()
 
 def at_target(key, target, now=None): return effect(key, _cell(key), now) == effect(key, target, now)
@@ -474,7 +504,9 @@ def brief(now=None, st=None):
     st = st or store(); now = now or now_utc(); lines = []
     for r in _rows(st):
         if r.get("briefed") or r["state"] == "hand" or (parse_iso(r.get("ts")) or now) > now: continue
-        if r["state"] == "watch": lines.append(f"Risk: {r['why']}")
+        if r["state"] == "watch":
+            from whatifs.org import risk as RISK
+            lines.append(f"Risk: {r['why']}" + (" " + RISK.dept_words(r) if r["key"] == "dept_line" else ""))      # V4c step 9: the five numbers, only on the day the weakest changes
         elif r["state"] == "judged": lines.append(f"{r['rule']} judged {r['key']} at {r['new']}: {r['why']}")
         elif r["state"] in TAKEN_BACK:
             ex = _js(r.get("numbers"), {}).get("engine_note") or r["state"].replace("_", " ")
@@ -534,11 +566,18 @@ def weekly(now=None, st=None):
     if cnt: out.append("Counting: " + ", ".join(cnt) + ".")
     rw = risk_words(now)
     if rw: out.append(rw)
-    out += FIN.lapse_lines(now)                                                          # v12 V4b step 10 (memo 3.10 THE REPORT): per line, what WILL lapse at the measured pace
+    _lapse = iter(FIN.lapse_lines(now))                                                  # v12 V4b step 10 (memo 3.10 THE REPORT): the sentence of each OPEN line is finance.lapse_lines (one writer)
+    for ls in (FIN.line_state(now) if FIN.on() else []):
+        if ls["open"]: out += [w for w in [next(_lapse, "")] if w]
+        if ls["open"]:                                                                  # v12 V4c step 5 (THE REPORT): each lane's share, what it bought, and the one reason the wide lanes are closed
+            bl = ls.get("by_lane") or {}
+            out.append("Lanes of that line: base Rs {base:.0f}, V4b lanes Rs {lanes_v4b:.0f}, doctor Rs {doctor:.0f}, gold Rs {gold:.0f}, exam Rs {exam:.0f}, explore Rs {explore:.0f}.".format(**{k: bl.get(k, 0.0) for k in ("base", "lanes_v4b", "doctor", "gold", "exam", "explore")}))
+            if ls.get("bought"): out.append(f"It bought: {ls['bought']}.")
+            if FIN.wide_why(now): out.append(f"The wide lanes are closed ({FIN.wide_why(now)}): about Rs {ls['will_lapse_inr']:.0f} of this line will lapse.")
     out.append("Spin-offs: switched off; they come back only rebuilt.")
     cw = candidate_words(st)
     if cw: out.append(cw)
-    rows = _rows(st); wk = [r for r in rows if r.get("rule") not in ("HAND", "WATCH", "RISK") and r["state"] not in ("hand", "watch", "judged") and (parse_iso(r.get("ts")) or now) > now - dt.timedelta(days=7)]
+    rows = _rows(st); wk = [r for r in rows if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE") and r["state"] not in ("hand", "watch", "judged") and (parse_iso(r.get("ts")) or now) > now - dt.timedelta(days=7)]
     if wk:
         v = sum(1 for r in wk if r.get("observed")); x = sum(1 for r in wk if r["state"] in TAKEN_BACK + ("undone",)); w = len(wk) - v - x
         out.append(f"{len(wk)} decision(s) this week: {v} took effect, {w} not seen yet, {x} taken back.")
@@ -910,6 +949,162 @@ def register():
     from whatifs import notify as NT
     NT.register("strategy", on_answer=_answer)
 
+# ------------------------------------------------------------------ V4c step 10: ACT OR EXPLAIN, THE SCORECARD, THE COMPANY LINE (item 151 (6), (7))
+# A finding is a thing the organisation was told or found; it is closed by an ACTION (a ticket or decision that cites it) or a REASON written down
+# (at least REASON_MIN characters). Source -> the days of its cycle (None = the memo's own SLA in schemas.py). Closed data: a test pins the keys.
+FINDING_SOURCES = {"watch": 7, "auditor": 7, "memo": None, "desk": 7, "exam": 30, "screen": 30}
+FINDING_MEMO_TYPES = ("problem_memo", "research_memo", "assessment_memo")      # memos addressed to C
+REASON_MIN = 20
+CLOSE_WORDS = ("LATER", "NO")                                                   # a decision memo of C that opens with one of these is a written reason (step 11), any other verb is an action
+VERDICTS = ("TEST FIRST", "LATER", "DO", "NO")                                  # C's words on a decision memo (step 11); one parser for step 10 and step 11
+DO_NOT = ("DO NOT", "DON'T", "DON\u2019T", "DONT", "DO NOTHING")               # RUL-V4c2K R3: C's "do not" is C's NO, never DO
+NO_ACTION = ("refused", "failed")                                               # RUL-V4c2K R4: a ticket refused or failed changed nothing: it is no action on its finding (item 151 (6))
+ROUND_CLOSES_NOT = ("act or explain:", "a change without a cost line:")        # live issues the CEO's round cannot close: cli.strategy_catch_up ignores them (RUL-U3af 4)
+
+def verdict(body):
+    """C's word on a decision memo body: the verdict its `decision` opens with, '' for none (RUL-U3af 1 (c): step 10's closure and step 11's gate share it)."""
+    d = str((body or {}).get("decision") or "").strip().upper()
+    if any(d == n or any(d.startswith(n + c) for c in " :,.-") for n in DO_NOT): return "NO"      # RUL-V4c2K R3: read before VERDICTS ("DO NOT" begins with "DO ")
+    return next((v for v in VERDICTS if d == v or any(d.startswith(v + c) for c in " :,.-")), "")
+ENDING = "The aim is recorded; nothing here is a promise."                      # item 117: the company line promises nothing
+
+def _born(v, now): return parse_iso(v) or now
+
+def _names(fid, text):
+    """True when `text` names the id `fid` whole: DESK-7 is not named by DESK-71, W1 not by W12 (CODEREVIEW_V4c2b_1 CR5)."""
+    import re
+    return re.search(r"(?<![\w-])" + re.escape(fid) + r"(?![\w-])", text) is not None
+
+def _closure(fid, st):
+    """(action, reason) of one finding: the id of a ticket or decision that cites it; the why of a LATER / NO decision memo of C that cites it (RUL-U3af 1: the one channel)."""
+    from whatifs.org import memos as MEM
+    action, reason = "", ""
+    for t in st.rows("Tickets"):
+        if str(t.get("decision_ref") or "") == fid and str(t.get("id") or "") and str(t.get("state") or "") not in NO_ACTION: action = str(t["id"]); break
+    rows = st.rows(TAB)
+    if not action:
+        for r in rows:
+            if r.get("rule") != "WATCH" and r.get("id") and _names(fid, str(r.get("numbers") or "") + " " + str(r.get("why") or "")): action = str(r["id"]); break
+    for m in MEM.find(st, live=False, type="decision_memo"):
+        b = m.get("body") or {}
+        if fid not in [str(x) for x in (b.get("memos_cited") or [])]: continue
+        if verdict(b) in CLOSE_WORDS: reason = max([reason, str(b.get("why") or "").strip()], key=len)
+        elif not action: action = str(m["id"])
+    return action, reason
+
+def _candidates(now, st):
+    """(source, key, id, born, due, own action) of every open finding the sources hold."""
+    from whatifs.org import memos as MEM, schemas as SC, registry as REG
+    out = []; days = FINDING_SOURCES
+    for r in st.rows(TAB):                                                         # the watch book's rows in state watch (V4's four, drift, dept_line, the register's)
+        if r.get("rule") == "WATCH" and r.get("state") == "watch" and r.get("id"):
+            b = _born(r.get("ts"), now); out.append(("watch", str(r.get("key") or ""), str(r["id"]), b, b + dt.timedelta(days=days["watch"]), str(r.get("ticket") or "")))
+    for m in MEM.rows(st):                                                         # problem, research and assessment memos addressed to C: their own SLA
+        if m["type"] in FINDING_MEMO_TYPES and "C" in (m.get("to_depts") or []) and m["status"] in SC.LIVE and "C" not in REG.PENDING:      # RUL-U3af 7: counted once B6 wires C
+            b = _born(m.get("created"), now); sla = SC.TYPES.get(m["type"], {}).get("resolve_h") or 168
+            out.append(("memo", m["type"], m["id"], b, parse_iso(m.get("sla_due")) or b + dt.timedelta(hours=sla), ""))
+    for r in st.rows("Owner_Desk"):                                                # his inputs the desk answered TAKEN
+        if r.get("verdict") == "TAKEN" and str(r.get("n") or ""):
+            b = _born(r.get("ts"), now); out.append(("desk", "desk", f"DESK-{r['n']}", b, b + dt.timedelta(days=days["desk"]), str(r.get("ticket") or r.get("memo") or "")))
+    newest = {}
+    for r in sorted(st.rows("Exams"), key=lambda r: str(r.get("ts"))): newest[str(r.get("card"))] = r
+    for card, r in newest.items():                                                 # a card whose newest exam failed
+        try: failed = float(r.get("score_code_pct") or 0) < S("EXAM_PASS_PCT", float)
+        except (TypeError, ValueError): failed = False
+        if failed and r.get("id"): b = _born(r.get("ts"), now); out.append(("exam", card, str(r["id"]), b, b + dt.timedelta(days=days["exam"]), ""))
+    for r in st.rows("Core_Screens"):                                              # a refused screen
+        if r.get("verdict") == "refused" and str(r.get("hash") or ""):
+            b = _born(r.get("ts"), now); out.append(("screen", str(r.get("item") or ""), f"SCREEN-{r['hash']}", b, b + dt.timedelta(days=days["screen"]), ""))
+    for r in st.rows(TAB):                                                         # the auditor's findings (step 13): rule AUDIT, state watch, 7 days
+        if r.get("rule") == "AUDIT" and r.get("state") == "watch" and r.get("id"):
+            b = _born(r.get("ts"), now); out.append(("auditor", str(r.get("key") or ""), str(r["id"]), b, b + dt.timedelta(days=days["auditor"]), ""))
+    return out
+
+def findings(now=None, st=None):
+    """Rows {id, source, born, due, action, reason} of every open finding; a watch row the watch itself cleared is closed."""
+    st = st or store(); now = now or now_utc(); out = []
+    judged = [r for r in st.rows(TAB) if r.get("rule") == "WATCH" and r.get("state") == "judged" and "cleared" in str(r.get("why") or "")]
+    for src, key, fid, born, due, own in _candidates(now, st):
+        cleared = {r["key"] for r in judged if str(r.get("ts") or "") >= iso(born)}
+        if src == "watch" and key in cleared: continue
+        action, reason = _closure(fid, st)
+        out.append({"id": fid, "source": src, "born": iso(born), "due": iso(due), "action": own or action, "reason": reason})
+    return out
+
+def changes(now=None, st=None):
+    """One row a verified or flying change of the month: {what, dept, est_inr, measured_inr, budget, number, before, after, size}. est_inr is the case's cost (step 11), None
+    without one; measured_inr is the Cost_Log rows of the ticket (0 for a lever)."""
+    from whatifs.org import execute as EX, memos as MEM, registry as REG
+    st = st or store(); now = now or now_utc(); ym = iso(now)[:7]; out = []; spent = {}
+    for r in st.rows("Cost_Log"):
+        try: spent[str(r.get("episode_id"))] = spent.get(str(r.get("episode_id")), 0.0) + float(r.get("measured_inr") or r.get("inr") or 0)
+        except (TypeError, ValueError): pass
+    for t in EX._rows(st):
+        if t["state"] not in ("verified",) + EX.FLYING or (t.get("updated") or t.get("created") or "")[:7] != ym: continue
+        m = MEM.get(t["id"], st); case = ((m or {}).get("body") or {}).get("case"); est = None
+        if isinstance(case, dict) and case.get("cost_inr") not in (None, ""):
+            try: est = float(case["cost_inr"])
+            except (TypeError, ValueError): est = None
+        cap = (REG.DEPTS.get(t["dept"]) or {}).get("cap_inr")
+        out.append({"what": f"{t['target']}: {t['old']} -> {t['new']}", "dept": t["dept"], "est_inr": est, "measured_inr": round(spent.get(t["id"], 0.0), 2),
+                    "budget": f"{t['dept']} cap Rs {cap}" if cap else f"{t['dept']} (no thinking cap)", "number": t["id"], "before": t["old"], "after": t["new"],
+                    "size": str(EX.size_of(t, st)) if hasattr(EX, "size_of") else ""})
+    return out
+
+def promise(dept, now=None, st=None):
+    """V4c step 11 (item 158 (3)): kept / (kept + missed) x 100 over the department's newest 10 READ promises (rule PROMISE, state kept or missed, newest by the date it was
+    read); None under 4 of them."""
+    st = st or store(); now = now or now_utc(); read = []
+    for r in st.rows(TAB):
+        if r.get("rule") != "PROMISE" or r.get("state") not in ("kept", "missed") or _js(r.get("numbers"), {}).get("dept") != dept: continue
+        read.append((str(r.get("scored") or r.get("ts") or ""), r["state"]))
+    read = sorted(read, reverse=True)[:10]
+    return None if len(read) < 4 else round(100.0 * sum(1 for _, s in read if s == "kept") / len(read), 1)
+
+def scorecard(now=None, st=None):
+    """The month's scorecard (the month's brief, the Plan tab): findings, acted, explained, late; changes kept, undone; promise accuracy; the auditor's findings."""
+    from whatifs.org import execute as EX, registry as REG
+    st = st or store(); now = now or now_utc(); ym = iso(now)[:7]
+    fs = [f for f in findings(now, st) if f["born"][:7] == ym]
+    acted = [f for f in fs if f["action"]]; explained = [f for f in fs if not f["action"] and len(str(f["reason"] or "").strip()) >= REASON_MIN]
+    late = [f for f in fs if f["due"] < iso(now) and not f["action"] and len(str(f["reason"] or "").strip()) < REASON_MIN]
+    ts = [t for t in EX._rows(st) if (t.get("updated") or t.get("created") or "")[:7] == ym]
+    return {"month": ym, "findings": len(fs), "acted": len(acted), "explained": len(explained), "late": len(late),
+            "changes_kept": sum(1 for t in ts if t["state"] == "verified"), "changes_undone": sum(1 for t in ts if t["state"] == "rolled_back"),
+            "promise_accuracy": {d: promise(d, now, st) for d in REG.DEPTS}, "auditor": _auditor_line(now, st)}      # step 13: the auditor's findings and its grade
+
+def _auditor_line(now, st):
+    try:
+        from whatifs.org import audit as AUD
+        return AUD.line(now, st)
+    except Exception as e: log(f"strategy: the auditor's line was not read: {scrub(e)[:100]}", "WARN"); return "not yet read"
+
+def company_line(now=None):
+    """The monthly review's company line: spend, revenue, profit, cost per 1,000 engaged views, revenue per video, the road to the Partner Programme.
+    A figure that is not known is the word 'unknown', never 0."""
+    from whatifs import governor as G, scoreboard as SB
+    now = now or now_utc(); st = store(); spend = G.own_spend_inr(now)
+    last = (now.replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
+    mine = [r for r in st.rows("Revenue_Log") if G.month_key(r.get("month", "")) == last and str(r.get("inr_received") or "").strip()]
+    revenue = sum(G.money_num(r.get("inr_received")) for r in mine) if mine else None
+    rev = "unknown" if revenue is None else f"Rs {revenue:,.0f}"
+    profit = "unknown (revenue is last month's, his spend is this month's so far: no closed month holds both)"      # RUL-U3af 3: one window or unknown
+    engaged = STR_METRIC("shorts_engaged_90d", now)
+    per_k = "unknown" if not engaged else f"Rs {spend / engaged * 1000:,.2f}"
+    lg, sh = uploads(now, 28, st)
+    per_v = "unknown" if revenue is None or lg + sh == 0 else f"Rs {revenue / (lg + sh):,.0f}"
+    bar = SB.bars(now); rows = SB._rows(); lastrow = rows[-1] if rows else {}
+    def fig(v, bar_v): return f"{'unknown' if v is None else format(v, ',.0f')} of {float(bar_v):,.0f}"
+    road = (f"Road to the Partner Programme: subscribers {fig(SB._num(lastrow.get('subs'), int), bar.get('subs') or 0)}; then watch hours "
+            f"{fig(SB._num(lastrow.get('hours'), float), bar.get('hours') or 0)} or Shorts views that count {fig(SB._num(lastrow.get('shorts_90'), float), bar.get('shorts') or 0)}.")
+    return (f"His spend this month Rs {spend:,.0f}; last month's revenue {rev}; profit {profit}; cost per 1,000 engaged views {per_k} (this month's spend over the last 90 days' engaged Shorts views); revenue per video {per_v} (last month's revenue over the last 28 days' uploads). {road} {ENDING}")
+
+def STR_METRIC(name, now):
+    """A strategy metric read, None when it cannot be read."""
+    try: return METRICS[name](now)
+    except Exception as e:
+        log(f"strategy: metric {name} not read: {scrub(e)[:100]}", "WARN"); return None
+
 # ------------------------------------------------------------------ check strategy_live (the script gate)
 def _not_judged(now=None):
     """U1b finding 9: check strategy_live's not-judged conditions, ONE reading for the check and for the brief's old-word line - the check's N/A answer
@@ -937,6 +1132,12 @@ def live_issues(st=None, now=None):
     for r in rows:
         if r["state"] == "decided" and now - (parse_iso(r.get("ts")) or now) > dt.timedelta(hours=DECIDED_MAX_H) and not MEM.get(r["ticket"], st):
             p.append(f"decision {r['id']} ({r['key']} {r['old']} -> {r['new']}) has stood {DECIDED_MAX_H}+ h with no ticket: only text")
+    if S("ACT_OR_EXPLAIN_ON", bool):                                            # V4c step 10 (item 151 (6)): a finding past its cycle ends in an action or a written reason
+        late = [f for f in findings(now, st) if f["due"] < iso(now) and not f["action"] and len(str(f["reason"] or "").strip()) < 20]
+        if late: p.append(f"act or explain: {len(late)} finding(s) past their cycle with neither an action nor a reason of 20 characters: " + ", ".join(f["id"] for f in late[:5]))
+        if hasattr(EX, "size_of"):                                              # once step 11 sizes a change: a MEDIUM one carries its cost line
+            nocost = [c["number"] for c in changes(now, st) if c["size"] == "MEDIUM" and c["est_inr"] is None]
+            if nocost: p.append(f"a change without a cost line: {len(nocost)} medium change(s) of the month have no estimated cost: " + ", ".join(nocost[:5]))
     stats = {"h": round((now - last).total_seconds() / 3600) if last else None, "n": sum(1 for r in rows if r.get("ticket")),
              **{k: sum(1 for r in rows if r["state"] == k) for k in ("verified", "rolled_back", "undone", "void")}}
     return p, stats, ""

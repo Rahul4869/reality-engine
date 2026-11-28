@@ -47,8 +47,16 @@ LEVERS = {
     "SHORT_MAX_S_S2": _n("int", 20, 60, 5, "up", GATE, ("short_shape",)), "SHORT_MAX_S_S3": _n("int", 20, 60, 5, "up", GATE, ("short_shape",)),
     "SHORT_HOOK_WORDS_MAX": _n("int", 4, 20, 2, "up", GATE, ("short_open",)), "SHORT_HOOK_BY_S": _n("float", 1.5, 6, 1, "up", GATE, ("short_open",)),
     "SHORT_NUMBERS_MAX": _n("int", 0, 4, 1, "up", GATE, ("short_plain",)), "SHORT_EXPERT_MAX": _n("int", 0, 3, 1, "up", GATE, ("short_plain",)),
+    "EXPLORE_ROUNDS_WEEK": _n("int", 0, 14, 2),      # v12 V4c step 5: the explore rounds a week on the credit (D1: RULE CREDIT paces it)
+    "BUILD_CAPS": _j("build", 0, 600, "up", "a larger cap lets a build use more of your Claude plan"),      # v12 V4c step 17: the caps of a build the organisation asks for (D11)
+    "DOCTOR_SHARE_PCT": _n("int", 0, 100, 50),      # v12 V4c step 4: the share of long videos whose script the doctor reads a second time on the credit (D4)
+    "GOLD_PAIRS_PER_CARD": _n("int", 10, 100, 10),      # v12 V4c step 3: the gold pairs seeded for each card (30 to 100 pairs: a score near 80% has a standard error of 7.3 points on 30, 4.0 on 100)
+    "EXAM_PASS_PCT": _n("int", 60, 95, 5, "down", GATE),      # v12 V4c step 3: the share of code-planted pairs a judge must get right; lowering it needs him
     "SHORT_TELLS_MAX": _n("int", 0, 2, 1, "up", GATE, ("short_plain",)),      # v12 V4b step 1: the AI phrases one Short may say
     "SHORT_PROMISE_WORDS_MAX": _n("int", 2, 10, 2, "up", GATE, ("short_open",)),
+    "DRIFT_BAND_SLOP": _n("int", 2, 30, 4, "up", GATE), "DRIFT_BAND_SIMILAR": _n("float", 0.02, 0.2, 0.03, "up", GATE), "DRIFT_BAND_SOURCED_PCT": _n("int", 2, 20, 3, "up", GATE),      # v12 V4c step 8: the drift bands (D8); a wider band is looser, so it needs the owner
+    "DRIFT_BAND_FLOOR_PCT": _n("int", 5, 50, 5, "up", GATE), "DRIFT_BAND_VARIETY": _n("int", 0, 4, 1, "up", GATE),
+    "DEPT_LINE_N": _n("int", 2, 12, 1, "up", GATE), "DEPT_LINE_HIST_MIN": _n("int", 3, 20, 1, "up", GATE), "DEPT_LINE_BAND_PCT": _n("int", 2, 40, 2, "up", GATE),      # v12 V4c step 9: the department line (D1); more videos or a wider band is a quieter, looser line
     "ROOM_MODE": _e(("v2", "v1"), ("v1",), "v1 is the older writers' room without the blind jury", ("owners_cut",)),
     "ROOM_V2_DRAFTS": _n("int", 2, 5, 1, "up", COST, ("owners_cut",)), "REHOOK_MAX_GAP_SEC": _n("int", 30, 120, 15, "up", GATE, ("retention",)),
     "JOKE_EVERY_SEC_LONG": _n("int", 8, 60, 10, "up", GATE, ("joke_density",)), "COLD_OPEN_LORE_FREE_SEC": _n("int", 10, 45, 10, "down", GATE, ("cold_open",)),
@@ -75,15 +83,17 @@ LEVERS = {
     "MONTH_RESERVE_INR": _n("int", 0, 1000, 100, "down", "it removes the month's safety reserve"), "THINK_BOOST_VARIANTS": _n("int", 0, 4, 2),      # v12 V4: Finance's reserve (D11); Strategy's boost that ends by itself (D1)
     "PREFLIGHT_ON": _b("off", "paid steps would start without the free health checks"),
     "ORG_SLA_HOURS": _j("memo", 0.25, 720, "always", "it changes how fast the organisation must act", pair=True),
+    "PROMISE_MIN_PCT": _n("int", 10, 90, 10, "down", GATE),      # v12 V4c step 11 (item 158 (3)): C's floor for a department's kept promises; lowering it loosens a gate, so it needs him
+    "AUDIT_EVERY_M": _n("int", 1, 2, 1), "FEATURES_EVERY_D": _n("int", 7, 14, 7), "EXAM_EVERY_D": _n("int", 30, 60, 30),      # v12 V4c step 14: the three cadence levers of D11 (a slower cadence never needs him)
     "PALACE_PLAYBOOK_TOKENS": _n("int", 200, 6000, 600, "", "", ("palace_health",)), "PALACE_PLAYBOOK_TOKENS_BY_DEPT": _j("dept", 200, 6000, checks=("palace_health",)),
     "PALACE_LIMITS_SHARE": _n("float", 0.1, 0.9, 0.2, "", "", ("palace_health",)), "PALACE_REVIEW_DAYS": _j("kind", 0, 3650, checks=("palace_health",)),
     "PALACE_KIND_CAPS": _j("kind", 1, 5000, checks=("palace_health",)),
 }
 
-# The ten levers whose owner reason is its own sentence (not one of the four above) are all "locked_words" (RULINGS_U3h 1): each is a gate, a plan or something he
+# The eleven levers (v12 V4c step 17, RUL-H17R: + BUILD_CAPS -> locked_words; a build runs on his Claude plan, no rupee, so never above_cap) whose owner reason is its own sentence (not one of the four above) are all "locked_words" (RULINGS_U3h 1): each is a gate, a plan or something he
 # relies on - MONTH_RESERVE_INR's "it removes the month's safety reserve" buys nothing at a price, it lowers the floor under his money, so it is never "above_cap".
 ASK.update({LEVERS[k]["why"]: "locked_words" for k in ("VIEW_FLOOR_REFS_MAX", "VIEW_FLOOR_DOWNS_MAX", "MAKER_LINE_MAX_WORDS",
-            "ROOM_MODE", "DRAWN_TEXT_MIN_PCT", "DEEP_TRIAL_ON", "CASEFILES_ON", "BRAIN_ON", "MONTH_RESERVE_INR", "PREFLIGHT_ON")})
+            "ROOM_MODE", "DRAWN_TEXT_MIN_PCT", "DEEP_TRIAL_ON", "CASEFILES_ON", "BRAIN_ON", "MONTH_RESERVE_INR", "PREFLIGHT_ON", "BUILD_CAPS")})
 
 def owner_of(key):
     """The department whose lever this cell is ('' = nobody's)."""
@@ -104,6 +114,27 @@ def _json_keys(sp):
         return set(PAL.KINDS)
     from whatifs.org import schemas as SC
     return {t for t, d in SC.TYPES.items() if d["mode"] != "record"}
+
+BUILD_KINDS = ("test", "fix", "feature")
+BUILD_LIMITS = {"max_turns": (1, 500), "max_minutes": (1, 600), "a_week": (0, 50)}
+
+def _norm_build(value):
+    """v12 V4c step 17: BUILD_CAPS holds all three kinds, each with exactly its three limits, whole numbers inside their range."""
+    j = value
+    if isinstance(j, str):
+        try: j = json.loads(j) if j.strip() else {}
+        except ValueError: return "", "is not valid JSON"
+    if not isinstance(j, dict) or set(j) != set(BUILD_KINDS): return "", "needs a JSON object with exactly the kinds " + ", ".join(BUILD_KINDS)
+    out = {}
+    for kd in BUILD_KINDS:
+        row = j[kd]
+        if not isinstance(row, dict) or set(row) != set(BUILD_LIMITS): return "", f"'{kd}' needs exactly " + ", ".join(BUILD_LIMITS)
+        out[kd] = {}
+        for f, (lo, hi) in BUILD_LIMITS.items():
+            v = _num({"kind": "int"}, row[f])
+            if v is None or not lo <= v <= hi: return "", f"'{kd}' {f} must be a whole number from {lo} to {hi}"
+            out[kd][f] = int(v)
+    return json.dumps(out, sort_keys=True), ""
 
 def _norm(sp, value):
     """(the value as the cell will hold it, why it is refused or '')."""
@@ -130,6 +161,7 @@ def _norm(sp, value):
         ids = [x.strip() for x in (value if isinstance(value, (list, tuple)) else str(value).split(",")) if str(x).strip()]; known = {f[0] for f in CON.FEATURES}
         bad = [x for x in ids if x not in known]
         return ("", f"names a check that does not exist ({bad[0]})") if bad else (",".join(sorted(set(ids))), "")
+    if sp.get("keys") == "build": return _norm_build(value)
     j = value
     if isinstance(j, str):
         try: j = json.loads(j) if j.strip() else {}
@@ -169,6 +201,10 @@ def _owner_reason(sp, key, old, new):
         return why if (o == "up" and b > a) or (o == "down" and b < a) else ""
     if sp["kind"] == "bool": return why if (o == "off" and new == "FALSE") or (o == "on" and new == "TRUE") else ""
     if sp["kind"] == "enum": return why if new in o else ""
+    if sp["kind"] == "json" and sp.get("keys") == "build" and o == "up":      # v12 V4c step 17: a cap moved UP needs the owner, a cap moved down does not
+        try: a, b = json.loads(old or "{}"), json.loads(new or "{}")
+        except ValueError: return why
+        return why if any(int((b.get(k) or {}).get(f, 0)) > int((a.get(k) or {}).get(f, 0)) for k in BUILD_KINDS for f in BUILD_LIMITS) else ""
     return why
 
 def check(dept, key, value):
@@ -189,6 +225,10 @@ def check(dept, key, value):
         if a is not None and abs(b - a) > sp["step"] + 1e-9:
             out["why"] = f"{key}: {old} to {new} is more than one step ({sp['step']:g}); move it in steps so each one can be judged"; return out
     out["new"] = new; out["owner"] = _owner_reason(sp, key, old, new)
+    from whatifs import enforce as ENF      # v12 V4c step 7 (item 147): a pinned rule is never loosened by ticket; the same for a CONTRACT_OFF value that names a core check
+    core_hit = sorted((set(sp["checks"]) | ({c.strip() for c in str(new).split(",")} if key == "CONTRACT_OFF" else set())) & ENF.core_checks())
+    if S("CORE_SCREEN_ON", bool) and out["owner"] and core_hit:
+        out["why"] = f"{key}: it loosens a pinned rule ({ENF.core_row_of(core_hit[0])}) - a pinned rule is never loosened by ticket"; out["owner"] = ""
     return out
 
 def issues():
@@ -212,7 +252,7 @@ def issues():
         if sp["owner"] and not sp["why"]: p.append(f"lever {k} needs the owner in one direction but does not say why")
     return p
 
-def merge_scope(files, need_tests=True):
+def merge_scope(files, need_tests=True, core_green=True):
     """(inside, reasons): may this pull request merge without the owner? Judged on the REAL diff, never on what the request or the builder said:
     only NEW test files (tests/test_*.py) and the regenerated SYSTEM.md; nothing deleted, nothing else touched, at least one new test, a bounded size."""
     why = []; added = tests = 0
@@ -230,4 +270,10 @@ def merge_scope(files, need_tests=True):
         else: why.append(f"{name or '?'}: outside the automatic scope (new test files only)")
     if added > MERGE_MAX_LINES: why.append(f"{added} added lines (more than {MERGE_MAX_LINES}): too big to merge unread")
     if need_tests and files and not tests: why.append("the diff adds no test")
+    if S("CORE_SCREEN_ON", bool):      # v12 V4c step 7 (item 147): no merge without the core's tests green, and a file of the core is the owner's to merge
+        from whatifs import enforce as ENF
+        names = {t for row in ENF.CORE for t in row["tests"]}
+        if not core_green: why.append("the core's tests are not green on this pull request")
+        if any(str(f.get("filename") or "") == "whatifs/enforce.py" or (re.fullmatch(r"tests/test_\w+\.py", str(f.get("filename") or "")) and any(re.search(r"\bdef " + re.escape(n) + r"\(", str(f.get("patch") or "")) for n in names)) for f in files or []):
+            why.append("it changes a file of the core: yours to merge")
     return (not why), why

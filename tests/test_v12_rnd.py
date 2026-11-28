@@ -177,6 +177,14 @@ def test_the_weekly_run_asks_the_top_questions_inside_the_cap_and_the_owners_que
     st().append("Org_Audit", [{"ts": core.iso(), "kind": "run", "dept": "D2", "budget": "org", "cost_inr": 20}])
     with pytest.raises(RUN.CapReached): RUN.run("D2", "weekly", RND.deep, budget="org", urgency="P1")         # at the cap: only P0 work starts
 
+def test_the_feature_watchs_call_takes_one_question_of_the_weeks_quota(setting, monkeypatch):
+    t = now(); tue = t - ((t.weekday() - 1) % 7) * D          # the latest Tuesday: the test never meets the Sunday on which the 7 days end
+    monkeypatch.setattr(RND, "now_utc", lambda: tue)
+    _gaps_everywhere(); setting("RESEARCH_PER_WEEK", "2"); setting("FEATURE_WATCH_ON", "TRUE"); setting("FEATURES_WEEK", f"{tue - 7 * D:%G-W%V}")
+    RND.refresh(); assert sum(1 for x in agenda().values() if x["urgency"] != "P0") >= 3          # the room is not what holds the count down: more than two ordinary questions wait
+    r = RUN.run("D2", "weekly", RND.deep, budget="org", urgency="P1")
+    assert r.ok and r.output["asked"] == 2 and sum(1 for x in agenda().values() if x["urgency"] != "P0" and x["status"] != "open") == 1          # the owner's question beyond the quota + two a week less the one the feature watch's call took (CR-2C F8)
+
 def test_the_deep_research_is_due_by_level_not_by_calendar(setting):
     assert RND.deep_due()
     st().append("Sessions", [{"id": "S-W", "dept": "D2", "trigger": "weekly", "status": "ok", "started": core.iso(now() - 2 * D)}]); assert not RND.deep_due()

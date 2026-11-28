@@ -64,6 +64,8 @@ def run(mode="preview"):
     except (PR.SkipSlot, CR.BelowBar) as e:
         if not pre: NT.mail("preview_none", "Script Preview: nothing reached the bar", f"<p>No draft was saved. {html.escape(str(e))}</p><p>Every pitch and score is in the Premise_Scores tab.</p>", dedupe_key=f"preview_none|{draft}")
         log(f"preview: {e}", "WARN"); flush_log(); return {"ok": False, "why": str(e)[:300]}
+    from whatifs import doctor as DOC                              # v12 V4c step 4: the script doctor reads the finished script once (credit only); any failure keeps the original
+    room["script"]["script"] = DOC.run(room["script"]["script"], draft)
     clean, _, _b = _strip_beats(room["script"]["script"]); units = approx_units(clean)      # v12 V2b: _strip_beats also returns the beat of every line
     import time as _t9; t_sp = _t9.time()
     try: shots = ROOM.plan_shots(room, units, d, plan, draft)

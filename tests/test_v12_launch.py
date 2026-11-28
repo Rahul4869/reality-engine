@@ -1811,12 +1811,12 @@ def _cl9(role, inr, item="", basis="measured"):
     return {"ts": "2026-11-27T10:00:00Z", "episode_id": "EPX", "item": item, "provider": "claude", "inr": inr, "basis": basis, "role": role}
 
 def test_every_route_is_in_exactly_one_of_the_three_lists_and_the_uncapped_four_are_overhead():
-    """V4b step 9 (memo 3.9): OVERHEAD, PROTECTED and PRODUCTION by ROUTES key - a key in none or in two fails; UNCAPPED is four overhead roles."""
+    """V4b step 9 (memo 3.9): OVERHEAD, PROTECTED and PRODUCTION by ROUTES key - a key in none or in two fails; UNCAPPED is the overhead roles with no cap of their own (V4b's four + V4c step 12's premortem)."""
     from whatifs import models as MDL, costguard as CG
     lists = {"OVERHEAD": CG.OVERHEAD, "PROTECTED": CG.PROTECTED, "PRODUCTION": CG.PRODUCTION}
     for k in MDL.ROUTES: assert sum(1 for v in lists.values() if k in v) == 1, (k, [n for n, v in lists.items() if k in v])
     assert all(k in MDL.ROUTES for v in lists.values() for k in v) and len(CG.PRODUCTION) == len(set(CG.PRODUCTION))
-    assert CG.UNCAPPED == ("strategy", "brief", "technique_intake", "occasions_check") and set(CG.UNCAPPED) <= set(CG.OVERHEAD)
+    assert CG.UNCAPPED == ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor") and set(CG.UNCAPPED) <= set(CG.OVERHEAD)      # V4c step 12 (design 966): premortem joins OVERHEAD and UNCAPPED
     assert "owner_chat_cheap" in CG.PROTECTED and "policy_rescue" in CG.PROTECTED and not (set(CG.UNCAPPED) & set(CG.PROTECTED))
 
 def test_the_door_refuses_the_four_uncapped_roles_at_the_maintenance_reserve_and_answers_every_role_with_a_cap_of_its_own_and_his_chat(monkeypatch, setting):

@@ -415,7 +415,8 @@ def deep(brief):
     pb = brief.take(); st = store(); now = now_utc()
     refresh(st, now)
     rows = sorted([r for r in st.rows(TAB) if r.get("status") == "open"], key=lambda r: (_URG.get(r.get("urgency"), 1), -float(r.get("priority") or 0), r.get("ts") or ""))
-    pick = [r for r in rows if r.get("urgency") == "P0"] + [r for r in rows if r.get("urgency") != "P0"][:max(0, S("RESEARCH_PER_WEEK", int))]
+    from whatifs import facts_watch as FW
+    pick = [r for r in rows if r.get("urgency") == "P0"] + [r for r in rows if r.get("urgency") != "P0"][:max(0, S("RESEARCH_PER_WEEK", int) - (1 if S("FEATURE_WATCH_ON", bool) and FW.took_a_question(now) else 0))]
     cap = float(REG.caps().get("D2") or 0); spent = REG.spent("D2", st, now); est = _cost_estimate(st)
     memos, stat, inr, why = [], Counter(), 0.0, []
     for r in pick:

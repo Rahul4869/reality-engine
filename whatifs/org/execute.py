@@ -36,7 +36,7 @@ def _int(key, lo, hi):
     try: return int(min(hi, max(lo, float(S(key) or 0))))
     except (TypeError, ValueError): return int(float(core.DEFAULTS[key][0]))
 
-TABS_COLS = tuple(c for c in core.TABS[TAB] if c not in ("undo", "attempts"))
+TABS_COLS = tuple(c for c in core.TABS[TAB] if c not in ("undo", "attempts", "core_rows"))
 
 def _rows(st):
     try: raw = st.rows(TAB)
@@ -48,6 +48,7 @@ def _rows(st):
         r = dict(r)
         for c in TABS_COLS: r[c] = str(r.get(c) or "").strip()
         r["undo"] = _js(r.get("undo"), [])
+        r["core_rows"] = _js(r.get("core_rows"), [])      # V4c step 7 item 4: the pinned rows the decision touches
         try: r["attempts"] = int(float(r.get("attempts") or 0))
         except (TypeError, ValueError): r["attempts"] = 0
         out.append(r)
@@ -101,6 +102,144 @@ def idle(st, now):
         t = parse_iso(e.get("updated"))
         if str(e.get("status") or "") in MAKING and t and 0 <= (now - t).total_seconds() < lim: return False
     return True
+
+# ------------------------------------------------------------------ V4c step 11: the size of a change, its case, its promise (item 158 (1)-(4))
+CASE_FIELDS = ("number", "by", "evidence", "cost_inr", "test", "kill", "read_on")      # what a medium change's case holds (schemas.CASE)
+
+def _money(v):
+    try: return max(0.0, float(v))
+    except (TypeError, ValueError): return 0.0
+
+def _day(v):
+    d = parse_iso(str(v or "").strip())
+    if d is None:
+        try: d = dt.datetime.fromisoformat(str(v).strip()[:10]).replace(tzinfo=dt.timezone.utc)
+        except (TypeError, ValueError): return None
+    return d
+
+def _case(t, st=None):
+    """The ticket memo's `case` object ({} when it has none)."""
+    c = ((MEM.get(t["id"], st or store()) or {}).get("body") or {}).get("case")
+    return c if isinstance(c, dict) else {}
+
+def _case_missing(case):
+    """The fields of a medium change's case that are absent or empty (a number that is neither a key of strategy.METRICS nor a check of the core is also missing)."""
+    from whatifs import enforce as ENF
+    from whatifs.org import strategy as STR
+    case = case or {}; out = []
+    for f in CASE_FIELDS:
+        v = case.get(f)
+        if v is None or (isinstance(v, str) and not v.strip()) or (isinstance(v, (list, tuple)) and not [x for x in v if str(x).strip()]): out.append(f)
+    if "number" not in out and str(case["number"]).strip() not in STR.METRICS and str(case["number"]).strip() not in ENF.core_checks(): out[0:0] = ["number (a key of strategy.METRICS or a contract check)"]
+    if "read_on" not in out and _day(case["read_on"]) is None: out.append("read_on (a date)")
+    return out
+
+ALARM_FROM = ("D8", "D9", "D12")      # RUL-V4c2K R6: an alarm (urgency P0) is PROTECTED only from quality, the platform or reliability (registry.py D8, D9, D12) - never the sender's own word for its size
+
+def _protected(t, m, st, target, old, new):
+    """PROTECTED = a repair of a quality or policy failure and every alarm: never gated, its cost only logged."""
+    if str(m.get("urgency") or "") == "P0" and str(t.get("from_dept") or m.get("from_dept") or "") in ALARM_FROM: return True                                                       # an alarm
+    pm = (m.get("links") or {}).get("problem_memo")
+    if pm and (MEM.get(pm, st) or {}).get("type") == "problem_memo": return True                              # it resolves a problem memo (of D8)
+    ref = str(t.get("decision_ref") or "").strip()
+    if ref and any(r.get("id") == ref and r.get("rule") == "WATCH" for r in st.rows("Decisions")): return True      # the watch (D9's platform flag among its rows)
+    if target == "CONTRACT_OFF":                                                                              # a core check being RESTORED leaves the list of checks switched off
+        from whatifs import enforce as ENF
+        gone = {c.strip() for c in str(old or _cell(target)).split(",") if c.strip()} - {c.strip() for c in str(new or "").split(",") if c.strip()}
+        if gone & ENF.core_checks(): return True
+    return False
+
+def _engine_own(t, st):
+    """RUL-V4c2J R1: the ticket Strategy's engine wrote for its OWN Decisions row (strategy.decide / the trial writer: from D1, decision_ref = the row, the row's `ticket` = this ticket).
+    Its case is that row (numbers, prediction, the owner's Undo); it is no department's request, so the sender's lever test does not size it."""
+    ref = str(t.get("decision_ref") or "").strip()
+    return bool(ref) and t.get("from_dept") == "D1" and any(r.get("id") == ref and r.get("ticket") == t["id"] and r.get("rule") not in ("WATCH", "PROMISE", "HAND", "RISK") for r in st.rows("Decisions"))
+
+def size_of(t, st=None):
+    """V4c step 11 (item 158 (2)): the size of a change, decided by code - the ticket's own word for its size is never read. `t` = the engine row of `_rows(st)`.
+    PROTECTED (never gated) > LARGE (the registry already sends it to him) > SMALL (a lever of the sender's own, one step, no cost) > MEDIUM (everything else)."""
+    from whatifs.org import strategy as STR
+    st = st or store(); m = MEM.get(t["id"], st) or {}; body = m.get("body") or {}; cls = t["lever_class"]; target = str(t.get("target") or body.get("target") or "")
+    case = body.get("case") if isinstance(body.get("case"), dict) else {}; cost = _money(case.get("cost_inr")); old = t.get("old") or ""; new = t.get("new") or body.get("value")
+    if _protected(t, m, st, target, old, new): return "PROTECTED"
+    sp = LV.LEVERS.get(target) if cls == "B" else None; cap = (REG.DEPTS.get(t["dept"]) or {}).get("cap_inr")
+    if sp is not None and new not in (None, ""):
+        nv, bad = LV._norm(sp, new)
+        if not bad and LV._owner_reason(sp, target, old or _cell(target), nv): return "LARGE"
+    if target in STR.OWNER_ONLY or (cap is not None and cost > cap): return "LARGE"
+    if cls in ("B", "C") and not cost and _engine_own(t, st): return "SMALL"      # RUL-V4c2J R1: the engine's own decision - its case is its Decisions row; the class's plan still checks the lever at apply
+    mine = False
+    if cls == "B" and new not in (None, ""):
+        try: mine = REG.may_change(t["from_dept"], target) and not LV.check(t["from_dept"], target, new)["why"]
+        except Exception: mine = False
+    if cls == "B" and mine and not cost: return "SMALL"
+    return "MEDIUM"
+
+def _over_cap(row, case):
+    """RUL-V4c2K R2: the case states a cost above the executing department's cap_inr - the LARGE change no class plan sends to him by itself."""
+    cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr")
+    return cap is not None and _money((case or {}).get("cost_inr")) > cap
+
+def _decision_of(tid, st):
+    """The newest decision memo of C that cites the ticket (in memos_cited or tickets), or None."""
+    ms = [m for m in MEM.find(st, live=False, type="decision_memo") if m.get("from_dept") == "C"
+          and tid in [str(x) for x in ((m.get("body") or {}).get("memos_cited") or []) + ((m.get("body") or {}).get("tickets") or [])]]
+    return max(ms, key=lambda m: str(m.get("created") or "")) if ms else None
+
+def _month_price(row, t, case):
+    """D11 PRICES BY CODE where code can: a class B lever that moves the month's estimate (a count governor.month_fit takes) states at least the month's difference."""
+    from whatifs import governor as G
+    key = row["target"]
+    if row["lever_class"] != "B" or key not in ("STANDARD_MAX_LONG_PER_MONTH", "SHORTS_PER_MONTH"): return ""
+    try:
+        nl, ns, new = int(S("STANDARD_MAX_LONG_PER_MONTH", float)), int(S("SHORTS_PER_MONTH", float)), int(float(t["body"].get("value")))
+        a = G.month_fit(nl, ns)["need_inr"]; b = G.month_fit(new if key == "STANDARD_MAX_LONG_PER_MONTH" else nl, new if key == "SHORTS_PER_MONTH" else ns)["need_inr"]
+    except Exception as e: return f"{key}: D11 could not price the month with and without it ({type(e).__name__}: {scrub(e)[:120]}): a change that moves the month's estimate starts only when it is priced"      # CODEREVIEW_V4c2b_1 CR3: never priced = never a silent pass
+    cost = _money(case.get("cost_inr"))
+    if b - a > cost + 1e-9: return f"{key}: the month needs Rs {a:,.0f} now and Rs {b:,.0f} with it (a difference of Rs {b - a:,.0f}), and the case states a cost of Rs {cost:,.0f}: state at least the difference"
+    return ""
+
+def _promise_start(row, st, now):
+    """At the start of a change: a protected repair's cost is logged; a medium change with its case writes down the number as it stands (Decisions, rule PROMISE, state open)."""
+    try:
+        size = size_of(row, st); case = _case(row, st)
+        if size == "PROTECTED": _log(st, row, "protected", now, by=row["dept"], note=f"a protected repair, never gated; its cost Rs {_money(case.get('cost_inr')):,.0f} is logged, not judged")
+        elif (size == "MEDIUM" or (size == "LARGE" and _over_cap(row, case))) and case and not _case_missing(case) and not any(r.get("id") == "PRM-" + row["id"] for r in st.rows("Decisions")):
+            from whatifs.org import strategy as STR
+            r = {c: "" for c in core.TABS["Decisions"]}
+            r.update({"id": "PRM-" + row["id"], "ts": iso(now), "rule": "PROMISE", "key": str(case["number"]).strip(), "new": str(case["by"])[:200], "why": str(case["kill"])[:400], "ticket": row["id"],
+                      "numbers": json.dumps({"dept": row["dept"], "ticket": row["id"], "read_on": str(case["read_on"]).strip()}), "state": "open", "told": iso(now), "briefed": iso(now),
+                      "effect_before": json.dumps(STR.STR_METRIC(str(case["number"]).strip(), now))})
+            st.append("Decisions", [r])
+    except Exception as e:
+        log(f"execution engine: promise of {row['id']} not written: {type(e).__name__}: {scrub(e)[:120]}", "WARN")
+        try: _save(st, row, now, note=f"its promise was NOT written ({type(e).__name__}): its number will not be read on its date and no kill rule can undo it - send the case again"[:400])      # CODEREVIEW_V4c2b_1 CR4
+        except Exception as e2: log(f"execution engine: ticket {row['id']}: the note of its missing promise was not written either: {type(e2).__name__}", "WARN")
+
+def _read_promise(row, t, st, now):
+    """On its reading date the engine reads the change's number again against the one it wrote down at the start. The kill rule is met when the number did not move up:
+    the change is undone (`_rollback`) and the promise is marked missed; else kept. Returns the ticket's new state when it was undone, else ''."""
+    if not S("INVEST_CASE_ON", bool): return ""
+    pr = next((r for r in st.rows("Decisions") if r.get("id") == "PRM-" + row["id"] and r.get("state") == "open"), None)
+    if pr is None: return ""
+    info = _js(pr.get("numbers"), {}); due = _day(info.get("read_on")); before = _js(pr.get("effect_before"), None)
+    if due is None or due > now or before is None: return ""
+    from whatifs.org import strategy as STR
+    seen = STR.STR_METRIC(str(pr.get("key") or ""), now)
+    if seen is None: return ""                                       # not readable now: the promise stays open and is tried again on the next pass
+    missed = float(seen) <= float(before)
+    st.update("Decisions", "id", pr["id"], {"state": "missed" if missed else "kept", "effect_after": json.dumps(seen), "scored": iso(now)})
+    if not missed: return ""
+    return _rollback(row, t, f"the promise was missed: {pr['key']} was {before} and reads {seen} on {info.get('read_on')} (the kill rule: {str(pr.get('why') or '')[:200]})", st, now)
+
+def _read_verified(st, now, rep):
+    """A promise is read on its date even when the change was already verified (the engine's tick pass skips settled rows)."""
+    if not S("INVEST_CASE_ON", bool): return
+    ms = {m["id"]: m for m in MEM.rows(st)}
+    for r in [r for r in _rows(st) if r["state"] == "verified"]:
+        try: out = _read_promise(r, ms.get(r["id"]), st, now) if r["id"] in ms else ""
+        except Exception as e: out = ""; log(f"execution engine: promise of {r['id']} not read: {type(e).__name__}: {scrub(e)[:120]}", "WARN")
+        if out: rep["moved"][r["id"]] = f"verified -> {out}"
 
 # ------------------------------------------------------------------ lever class A (knowledge) and D (prompt rule): a Palace item
 def _old_item(old, st):
@@ -208,7 +347,10 @@ def _present_setting(row, st, now):
 def _verify_setting(row, st, now):
     key = row["target"]; t0 = parse_iso(row["applied_at"]) or now; cur = _cell(key)
     if not LV.same(key, cur, row["new"]): return "gone", f"{key} now holds '{cur}': it was changed by hand after the engine set '{row['new']}' (the owner's hand wins)"
-    ses = st.rows(RUN.STAB); eps = _born(t0, st, ses); checks = LV.LEVERS[key]["checks"]
+    ses = st.rows(RUN.STAB); eps = _born(t0, st, ses); own = LV.LEVERS[key]["checks"]
+    from whatifs import enforce as ENF      # v12 V4c step 7 (item 147): a video made after the change must pass the core checks its department owns too
+    extra = tuple(sorted(ENF.core_checks(row["dept"]) - set(own))) if S("CORE_SCREEN_ON", bool) else ()
+    checks = own + extra
     if checks:
         led = {}
         for r in st.rows("Feature_Ledger"):
@@ -234,6 +376,7 @@ def _undo_setting(row, st, now):
 
 # ------------------------------------------------------------------ lever class C (experiment): a trial in the research rulebook (coin flip per video)
 def _plan_arm(t, row, st, now):
+    if str(t["body"].get("target") or "").strip() == "MODEL_ROUTES": return _plan_route(t, row, st, now)      # RULING_R5: a ladder change is an arm with a holdout
     from whatifs import playbook as PB
     m = re.match(r"^playbook:(\w+)$", str(t["body"].get("target") or "").strip())
     if not m or m.group(1) not in PB.DEPTS: raise Refused("the target of an experiment lever is 'playbook:<" + " | ".join(PB.DEPTS) + ">'")
@@ -251,14 +394,17 @@ def _arm(rid):
     return next((r for r in PB.rows() if r.get("rule_id") == rid), None)
 
 def _do_arm(row, op, st, now):
+    if row["target"] == "MODEL_ROUTES": return _do_route(row, op, st, now)
     from whatifs import playbook as PB
     if _arm(row["new"]) is None: st.append(PB.TAB, [op["arm"]])
 
 def _present_arm(row, st, now):
+    if row["target"] == "MODEL_ROUTES": return _present_route(row, st, now)
     r = _arm(row["new"])
     return (True, f"rulebook trial {row['new']} is {r.get('status')}") if r is not None and r.get("status") in ("trial", "active", "retired") else (False, f"rulebook trial {row['new']} is not in the rulebook")
 
 def _verify_arm(row, st, now):
+    if row["target"] == "MODEL_ROUTES": return _verify_route(row, st, now)
     rid = row["new"]; t0 = parse_iso(row["applied_at"]) or now; r = _arm(rid)
     if r is None: return "gone", f"trial {rid} was removed from the rulebook"
     if r.get("status") in ("active", "retired"): return "verified", f"trial {rid} was judged on its data: {r.get('status')} ({str(r.get('note'))[:120]})"
@@ -271,11 +417,118 @@ def _verify_arm(row, st, now):
     return None
 
 def _undo_arm(row, st, now):
+    if row["target"] == "MODEL_ROUTES": return _undo_route(row, st, now)
     from whatifs import playbook as PB
     r = _arm(row["new"])
     if r is None or r.get("status") not in ("trial", "queued"): return "skipped", f"trial {row['new']} is {r.get('status') if r else 'gone'}: left as it is"
     st.update(PB.TAB, "rule_id", row["new"], {"status": "retired", "note": f"rolled back by the Execution Engine (ticket {row['id']})"[:200]})
     return "done", f"trial {row['new']} was taken out of the rulebook"
+
+# ------------------------------------------------------------------ lever class C on MODEL_ROUTES (RULING_R5): a judge one step down the Claude ladder, judged on a holdout
+ROUTE_HOLDOUT_PAIRS = 10      # live code-planted pairs the case's exam never saw that a ladder arm is judged on before it is verified
+
+def route_case(from_dept, value, st=None, now=None):
+    """The case of a ladder change (an arm with a holdout): ONE judge role, ONE step down the Claude ladder, proposed by Finance (D11) or the Council, whose
+    chain exam of this cadence scored within EXAM_SWAP_MARGIN of the present chain. QUALITY NEVER PAYS FOR A SAVING (K2). -> the case; else Refused."""
+    from whatifs.org import finance as FIN, exam as EX
+    from whatifs import models as M
+    st = st or store(); now = now or now_utc()
+    if from_dept not in ("D11", "C"): raise Refused(f"a ladder change is proposed by Finance (D11) or the Council, not by {from_dept}")
+    if not isinstance(value, dict) or len(value) != 1: raise Refused("a ladder change carries ONE {role: chain}")
+    role, cand = next(iter(value.items())); role, cand = str(role).strip(), str(cand).strip().lower()
+    if role not in FIN.JUDGE_ROLES: raise Refused(f"QUALITY NEVER PAYS FOR A SAVING (K2): only a judge role ({', '.join(FIN.JUDGE_ROLES)}) moves down the ladder, not {role}")
+    present = M.route(role)[0]
+    if present not in FIN.CLAUDE_LADDER or cand not in FIN.CLAUDE_LADDER or FIN.CLAUDE_LADDER.index(cand) != FIN.CLAUDE_LADDER.index(present) + 1:
+        raise Refused(f"{role} moves one step down the Claude ladder from {present}, not to {cand}")
+    card = next((c for c, d in EX.CARDS.items() if d["judge"] == role), None)
+    if card is None: raise Refused(f"{role} has no exam card: no holdout could judge it")
+    since = iso(now - dt.timedelta(days=max(1, S("EXAM_EVERY_D", int))))
+    base = next((r for r in reversed(EX._exams(card, st)) if not r.get("chain") and str(r.get("judge") or "").startswith(f"{role}:{present}:")), None)      # CR-R5 F4: the present chain's own exam
+    res = next((r for r in reversed(EX._exams(card, st)) if r.get("chain") == cand and str(r.get("ts") or "") >= since), None)
+    if base is None or res is None: raise Refused(f"no exam of {cand} against {present} on the {card} pairs in the last {S('EXAM_EVERY_D', int)} days: the arm has no case (the savings hunt runs it)")
+    try: inside = float(res.get("score_code_pct")) >= float(base.get("score_code_pct")) - S("EXAM_SWAP_MARGIN", float)
+    except (TypeError, ValueError): inside = False
+    if not inside: raise Refused(f"{cand} scored {res.get('score_code_pct')} against {base.get('score_code_pct')} on {present}: outside EXAM_SWAP_MARGIN")
+    return {"role": role, "chain": cand, "present": present, "card": card, "base_pct": float(base.get("score_code_pct")), "exam": str(res.get("id") or "")}
+
+def _plan_route(t, row, st, now):
+    """A ladder change is an arm with a holdout: the role's MODEL_ROUTES entry moves one step down; the holdout = the card's live pairs the case's exam never saw."""
+    from whatifs import models as M
+    c = route_case(t["from_dept"], t["body"].get("value"), st, now)
+    return {"target": "MODEL_ROUTES", "old": json.dumps(M._json_setting("MODEL_ROUTES"), sort_keys=True), "new": json.dumps(c, sort_keys=True),
+            "undo": [{"op": "route_back", "role": c["role"]}], "need": str(ROUTE_HOLDOUT_PAIRS)}
+
+def _route_holdout(c, st, now):
+    """RULING CR-R5 R1: the holdout of a ladder arm is planted BY CODE when the arm is applied - ROUTE_HOLDOUT_PAIRS new live pairs of the card from its source
+    texts not yet used, outside GOLD_PAIRS_PER_CARD and the card's full gate (the daily seeding stops at both, so it would never plant one). Only the code
+    planters run: no call, nothing spent; a text is used once, as in exam.seed. -> the ids of the live pairs planted."""
+    from whatifs.org import exam as EX
+    return EX.plant_holdout(c["card"], ROUTE_HOLDOUT_PAIRS, st, now)     # RUL-M3G: only exam.py names the Gold tab ([R1-c3])
+
+def _do_route(row, op, st, now):
+    from whatifs import models as M
+    c = json.loads(row["new"]); cur = M._json_setting("MODEL_ROUTES")
+    if str(cur.get(c["role"]) or "").strip().lower() == c["chain"]: return
+    got = _route_holdout(c, st, now)                       # RULING CR-R5 R1: the holdout is planted by code before the route moves
+    if len(got) < ROUTE_HOLDOUT_PAIRS: raise Refused(f"the {c['card']} card's source gave {len(got)} of {ROUTE_HOLDOUT_PAIRS} new code-planted holdout pairs: no holdout could judge {c['chain']}")
+    set_setting("MODEL_ROUTES", json.dumps(dict(cur, **{c["role"]: c["chain"]}), sort_keys=True))
+
+def _present_route(row, st, now):
+    from whatifs import models as M
+    c = json.loads(row["new"]); on = M.route(c["role"])[0]
+    return (True, f"{c['role']} runs on {on}") if on == c["chain"] else (False, f"{c['role']} runs on {on}, not {c['chain']}")
+
+def _route_saving(row, c, st, now):
+    """The SAVING row of a verified ladder arm (finance.savings reads it as cheaper_model), measured from Cost_Log: the role's calls from the change to now priced at
+    the role's own mean per call of the 28 days before it, less what they cost; the exam's own calls are not counted. Written once (id SAV-<ticket>).
+    RULING CR-R5 R2: a number nobody measured is never written - no call before or after the change, or a cell that is no number -> the row is "unmeasured"
+    with no saved_inr (finance.savings counts only "verified"); a measured rise is returned negative and no row is written (the arm is rolled back). -> (saved | None, why)."""
+    from whatifs.org import finance as FIN
+    sid = "SAV-" + row["id"]; old = next((r for r in st.rows("Decisions") if r.get("id") == sid), None)
+    if old: n = _js(old.get("numbers"), {}); return (float(n["saved_inr"]) if old.get("state") == "verified" and "saved_inr" in n else None), "as written in " + sid
+    t0 = parse_iso(row["applied_at"]) or now; a, b = iso(t0 - dt.timedelta(days=28)), iso(t0); ex = f"{FIN.WIDE_PREFIX}-exam-"
+    mine = [r for r in st.rows("Cost_Log") if r.get("role") == c["role"] and r.get("basis") != "summary" and not str(r.get("episode_id") or "").startswith(ex)]
+    before = [r for r in mine if a <= str(r.get("ts") or "") < b]; after = [r for r in mine if str(r.get("ts") or "") >= b]
+    try: bi, ai = [float(r.get("inr")) for r in before], [float(r.get("inr")) for r in after]
+    except (TypeError, ValueError): bi = ai = None
+    why = ("no call of the role in the 28 days before the change" if not before else "no call of the role since the change" if not after
+           else "a Cost_Log inr cell of the role is no number" if bi is None else "")
+    per = sum(bi) / len(bi) if not why else 0.0; saved = round(per * len(ai) - sum(ai), 2) if not why else None
+    if saved is not None and saved < 0: return saved, f"its {len(ai)} call(s) since the change cost Rs {-saved:,.2f} more than at the old mean per call"
+    num = {"source": "finance", "calls_before": len(before), "calls_after": len(after), "from": b, "to": iso(now)}
+    if saved is not None: num.update(saved_inr=saved, inr_per_call_before=round(per, 2), inr_after=round(sum(ai), 2))
+    sav = {k: "" for k in core.TABS["Decisions"]}
+    sav.update({"id": sid, "ts": iso(now), "rule": "SAVING", "key": c["role"], "old": c["present"], "new": c["chain"], "ticket": row["id"],
+                "state": "verified" if saved is not None else "unmeasured",
+                "why": (f"{c['role']} moved from {c['present']} to {c['chain']} inside EXAM_SWAP_MARGIN on its holdout pairs; measured over {len(after)} call(s) from {b} to {iso(now)}"
+                        if saved is not None else f"{c['role']} moved from {c['present']} to {c['chain']} inside EXAM_SWAP_MARGIN; saving NOT measured: {why}")[:400],
+                "numbers": json.dumps(num)})
+    st.append("Decisions", [sav]); return saved, why or "measured"
+
+def _verify_route(row, st, now):
+    from whatifs.org import exam as EX
+    from whatifs import models as M
+    c = json.loads(row["new"]); t0 = str(row["applied_at"] or "")
+    if M.route(c["role"])[0] != c["chain"]: return "gone", f"{c['role']} no longer runs on {c['chain']}: MODEL_ROUTES was changed by hand (the owner's hand wins)"
+    seen = set(EX._j(next((r.get("by_pair") for r in EX._exams(c["card"], st) if r.get("id") == c["exam"]), "{}")))
+    post = next((r for r in reversed(EX._exams(c["card"], st)) if not r.get("chain") and str(r.get("ts") or "") >= t0 and str(r.get("judge") or "").startswith(f"{c['role']}:{c['chain']}:")), None)
+    if post is None: return ("rollback", f"no exam of the {c['card']} card under {c['chain']} ran by {str(row['verify_by'])[:10]}: the holdout was never read") if (parse_iso(row["verify_by"]) or now) < now else None
+    got = EX._j(post.get("by_pair")); hold = [p["id"] for p in EX._live(c["card"], st) if p["id"] in got and p["id"] not in seen and p.get("planted_by") == "code"]
+    if len(hold) < max(1, int(float(row["need"] or 1))): return None
+    pct = round(100.0 * sum(1 for k in hold if got[k] == "both") / len(hold), 1)
+    if pct < c["base_pct"] - S("EXAM_SWAP_MARGIN", float): return "rollback", f"{c['role']} on {c['chain']} scored {pct:g} on {len(hold)} holdout pairs against {c['base_pct']:g} on {c['present']}: outside the margin"
+    saved, why = _route_saving(row, c, st, now)
+    if saved is not None and saved < 0: return "rollback", f"{c['role']} on {c['chain']} held its holdout ({pct:g}) but {why}: a cheaper chain that costs more is no saving"
+    return "verified", f"{c['role']} on {c['chain']} scored {pct:g} on {len(hold)} holdout pairs (base {c['base_pct']:g} on {c['present']}); " + (f"measured saving Rs {saved:,.0f}" if saved is not None else f"saving not measured: {why}")
+
+def _undo_route(row, st, now):
+    from whatifs import models as M
+    c = json.loads(row["new"]); cur = M._json_setting("MODEL_ROUTES")
+    if str(cur.get(c["role"]) or "").strip().lower() != c["chain"]: return "skipped", f"MODEL_ROUTES holds {cur.get(c['role']) or 'nothing'} for {c['role']}, not the engine's {c['chain']}: left as it is"
+    back = {k: v for k, v in cur.items() if k != c["role"]}; prev = (json.loads(row["old"] or "{}") or {}).get(c["role"])
+    if prev: back[c["role"]] = prev
+    set_setting("MODEL_ROUTES", json.dumps(back, sort_keys=True))
+    return ("done", f"{c['role']} is back on {M.route(c['role'])[0]}") if M.route(c["role"])[0] == c["present"] else ("failed", f"{c['role']} could not be set back to {c['present']}")
 
 # ------------------------------------------------------------------ lever class E (code): a build request, the build workflow, checks, merge, checks again
 def _spec_text(req, t):
@@ -287,13 +540,27 @@ def _spec_text(req, t):
 
 def _org_build_held(t, now):
     """v12 V4 (RR-36): an organisation build request refused while ORG_BUILDS_ON is FALSE - logged and told to the owner once (nothing lost: the spec stays on the ticket)."""
-    log(f"execution engine: the build of ticket {t['id']} is refused - organisation builds are off until B-ORG (ORG_BUILDS_ON)", "WARN")
+    log(f"execution engine: the build of ticket {t['id']} is refused - organisation builds are off until you switch them on (ORG_BUILDS_ON); their caps exist now", "WARN")
     try:
         from whatifs import notify as NT
         NT.send("org_build_held", f"The organisation asked for a code change: {str(t.get('subject') or '')[:160]}. Builds the organisation asks for stay off "
-                f"until their caps exist (batch B-ORG): nothing was built and nothing was spent. The request is kept on ticket {t['id']}.",
+                f"until you switch them on (ORG_BUILDS_ON); their caps exist now: nothing was built and nothing was spent. The request is kept on ticket {t['id']}.",
                 (), tier="week", default="nothing is built", expires_h=72, dedupe_key=f"org_build|{t['id']}")
     except Exception as e: log(f"execution engine: the refused build was not told: {scrub(e)[:120]}", "WARN")
+
+def _week_of(ts):
+    c = ts.isocalendar(); return (c[0], c[1])
+
+def _builds_started(kind, week, skip, st):
+    """v12 V4c step 17 (K2): the builds of this kind that were started in this ISO week, counted from the tickets and their requests (the ticket `skip` is the one being planned)."""
+    n = 0
+    for r in _rows(st):
+        if r["lever_class"] != "E" or not r["request_id"] or r["id"] == skip: continue
+        at = parse_iso(r["applied_at"])
+        if at is None or _week_of(at) != week: continue
+        q = MEM.get(r["request_id"], st)
+        if q is not None and str((q.get("body") or {}).get("kind") or "") == kind: n += 1
+    return n
 
 def _plan_build(t, row, st, now):
     if row["dept"] != "D12": raise Refused("a code change is built by Operations: address a lever class E ticket to D12")
@@ -302,16 +569,30 @@ def _plan_build(t, row, st, now):
     req = {"type": "build_request", "from_dept": "D12", "to_depts": ["D12"], "subject": t["subject"], "links": {"ticket": t["id"]}, "dedupe_key": f"build|{t['id']}",
            "body": {"spec": v.get("spec"), "files": v.get("files"), "tests_to_add": v.get("tests_to_add"), "acceptance": v.get("acceptance") or t["body"].get("acceptance_test")},
            "done_when": "the pull request is merged and every check on the merge commit is green"}
+    for k in ("kind", "max_turns", "max_minutes"):      # v12 V4c step 17: a build's own limits - in turns and minutes, never in rupees
+        if v.get(k) is not None: req["body"][k] = v[k]
     c, p = SC.check_memo(req, now)
     if p: raise Refused("not a valid build request: " + "; ".join(p[:3]))
     if not S("ORG_BUILDS_ON", bool):
-        _org_build_held(t, now); raise Refused("code changes the organisation asks for are off until the batch B-ORG adds their caps (ORG_BUILDS_ON)")
+        _org_build_held(t, now); raise Refused("code changes the organisation asks for are off until you switch them on (ORG_BUILDS_ON); their caps exist now")
+    if S("BUILD_CAPS_ON", bool):
+        lim = req["body"]; caps = _js(S("BUILD_CAPS"), {}); kind = str(lim.get("kind") or "")
+        miss = [k for k in ("kind", "max_turns", "max_minutes") if not lim.get(k)]
+        if miss: raise Refused("a build the organisation asks for needs its " + ", ".join(miss) + " (BUILD_CAPS_ON)")
+        if kind not in caps: raise Refused(f"a {kind} build has no row in BUILD_CAPS")
+        over = [k for k in ("max_turns", "max_minutes") if int(lim[k]) > int(caps[kind][k])]
+        if over: raise Refused(f"a {kind} build may not ask for more than its cap: " + ", ".join(f"{k} {lim[k]} is above {caps[kind][k]}" for k in over))
+        started = _builds_started(kind, _week_of(now), t["id"], st)
+        if started >= int(caps[kind]["a_week"]): raise Refused(f"the organisation has already started {started} {kind} build(s) this week")
     return {"target": str(t["body"].get("target") or "code")[:200], "old": "", "new": "", "undo": [{"op": "revert_build"}], "request": req, "need": "merge"}
 
 def _dispatch(row, req, t, why, st, now):
     from whatifs import builds as BLD
     text = _spec_text(req, t) + (f"\n\nTHE PREVIOUS ATTEMPT FAILED: {why}" if why else "")
-    if not BLD.request_build(text, "repair" if why else "feature", request=req["id"]): raise RuntimeError("the build workflow could not be started")
+    lim = {k: req["body"][k] for k in ("max_turns", "max_minutes") if req["body"].get(k)}      # v12 V4c step 17: the limits reach the runner; sent only when set
+    if why and S("BUILD_CAPS_ON", bool):      # v12 V4c step 17: a retry is sent inside its kind's cap as it is NOW (a tightening since the first run binds the retry too)
+        cap = _js(S("BUILD_CAPS"), {}).get(str(req["body"].get("kind") or "")) or {}; lim = {k: min(int(v), int(cap.get(k) or v)) for k, v in lim.items()}
+    if not BLD.request_build(text, "repair" if why else "feature", request=req["id"], **lim): raise RuntimeError("the build workflow could not be started")
 
 def _do_build(row, op, st, now):
     req = MEM.write(op["request"], st, now); row["request_id"] = req["id"]
@@ -320,12 +601,27 @@ def _do_build(row, op, st, now):
 
 def _present_build(row, st, now): return bool(row["request_id"]), f"build request {row['request_id'] or '(none)'} was sent to the build workflow"
 
-def build_opened(request, pr, branch="", st=None, now=None):
+def _log_used(st, row, minutes, stopped, now):
+    """v12 V4c step 17: one ledger row "build_used" {kind, minutes, stopped} on the ticket - never a Cost_Log row."""
+    q = MEM.get(row["request_id"], st); kind = str(((q or {}).get("body") or {}).get("kind") or "")
+    stop = str(stopped).strip().lower() in ("1", "true", "yes")
+    _log(st, row, "build_used", now, by="build", proof=json.dumps({"kind": kind, "minutes": float(minutes), "stopped": stop}, sort_keys=True),
+         note=f"the run used {float(minutes):g} minute(s)" + ("; a limit stopped it" if stop else ""))
+
+def build_used(request, minutes, stopped="", st=None, now=None):
+    """v12 V4c step 17: called by the build workflow when a run ended WITHOUT a pull request (a limit stopped it, or it failed): what it used is kept all the same; no state moves (the wait for its pull request decides the retry)."""
+    st = st or store(); now = now or now_utc()
+    row = next((r for r in _rows(st) if r["request_id"] == str(request or "").strip() and r["state"] == "dispatched"), None)
+    if row is None or not on() or not str(minutes).strip(): return False
+    _log_used(st, row, minutes, stopped, now); return True
+
+def build_opened(request, pr, branch="", st=None, now=None, minutes=None, stopped=None):
     """Called by the build workflow once the pull request of an organisation build exists. True = the engine owns this pull request from here."""
     st = st or store(); now = now or now_utc()
     row = next((r for r in _rows(st) if r["request_id"] == str(request or "").strip() and r["state"] == "dispatched"), None)
     if row is None or not on(): return False
     _save(st, row, now, state="pr_open", pr=str(pr)); _log(st, row, "pr_open", now, by="build", note=f"pull request #{pr} {branch}".strip())
+    if minutes is not None: _log_used(st, row, minutes, stopped, now)      # v12 V4c step 17: what the run used is kept on the ticket's own ledger, in minutes - NO Cost_Log row (no rupee was paid for it)
     return True
 
 def _retry_build(row, m, why, st, now):
@@ -338,9 +634,35 @@ def _retry_build(row, m, why, st, now):
     _save(st, row, now, state="dispatched", pr="", owner_action="", attempts=row["attempts"] + 1, applied_at=iso(now)); _log(st, row, "retry", now, note=why)
     return None
 
+def _tighten_caps(row, kind, st, now):
+    """v12 V4c step 17: one class B ticket from D11 that lowers `kind`'s turns and minutes by a quarter; the ledger row that follows restarts the count of that kind."""
+    caps = _js(S("BUILD_CAPS"), {})
+    if kind not in caps: return
+    if any(m["type"] == "ticket" and (m.get("body") or {}).get("target") == "BUILD_CAPS" and m.get("status") != "resolved" for m in MEM.rows(st)):      # v12 V4c step 17: one BUILD_CAPS ticket at a time - the next is written from the cell once the earlier one is done (an older snapshot would move another kind back up)
+        log(f"execution engine: the caps of {kind} builds wait for the open BUILD_CAPS ticket", "WARN"); return
+    n = sum(1 for r in st.rows(LOG) if r.get("action") == "build_tightened" and (_js(r.get("proof"), {}) or {}).get("kind") == kind)
+    new = json.loads(json.dumps(caps)); new[kind]["max_turns"] = max(1, int(int(caps[kind]["max_turns"]) * 3 / 4)); new[kind]["max_minutes"] = max(1, int(int(caps[kind]["max_minutes"]) * 3 / 4))
+    memo = {"type": "ticket", "from_dept": "D11", "to_depts": ["D11"], "subject": f"Finance: lower the caps of {kind} builds by a quarter: two were stopped by a limit"[:200],
+            "body": {"lever_class": "B", "target": "BUILD_CAPS", "value": json.dumps(new, sort_keys=True), "acceptance_test": f"the {kind} row of BUILD_CAPS holds a quarter less turns and minutes",
+                     "rollback": "BUILD_CAPS back to its earlier value"}, "dedupe_key": f"build_caps|{kind}|{n}", "done_when": "the engine verified BUILD_CAPS or took it back"}
+    try: tk = MEM.write(memo, st, now)
+    except (MemoError, ValueError) as e: log(f"execution engine: the caps of {kind} builds were not tightened: {scrub(e)[:160]}", "WARN"); return
+    _log(st, row, "build_tightened", now, by="D11", proof=json.dumps({"kind": kind, "ticket": tk["id"]}, sort_keys=True), note=f"two {kind} builds were stopped by a limit: ticket {tk['id']} lowers their turns and minutes by a quarter")
+
 def _verify_build(row, st, now, m=None):
     from whatifs import builds as BLD
     t0 = parse_iso(row["applied_at"]) or now; wait = _int("EXEC_BUILD_WAIT_H", 1, 48) * 3600
+    if S("BUILD_CAPS_ON", bool) and row["state"] in ("dispatched", "pr_open"):      # v12 V4c step 17 (K3): two builds of a kind stopped by a limit -> one ticket of D11 lowers that kind's turns and minutes by a quarter
+        try:
+            q = MEM.get(row["request_id"], st); kind = str(((q or {}).get("body") or {}).get("kind") or ""); stopped = []
+            for r in st.rows(LOG):
+                pf = _js(r.get("proof"), {}) if r.get("action") in ("build_used", "build_tightened") else {}
+                if not isinstance(pf, dict) or pf.get("kind") != kind: continue
+                if r["action"] == "build_tightened": stopped = []
+                elif pf.get("stopped"): stopped.append(r)
+            if len(stopped) >= 2:
+                _tighten_caps(row, kind, st, now)
+        except Exception as e: log(f"execution engine: the over-runs of build ticket {row['id']} were not counted: {type(e).__name__}: {scrub(e)[:120]}", "WARN")      # v12 V4c step 17: a side count never stops the build's own follow-up
     if row["state"] == "dispatched":
         return _retry_build(row, m, f"no pull request was opened within {wait // 3600} hours", st, now) if (now - t0).total_seconds() > wait else None
     ps = BLD.pr_state(row["pr"])
@@ -351,7 +673,7 @@ def _verify_build(row, st, now, m=None):
         if ps.get("state") == "closed": return "fail", f"pull request #{row['pr']} was closed without a merge"
         if ps.get("checks") == "red": return _retry_build(row, m, f"the checks of pull request #{row['pr']} are red", st, now)
         if ps.get("checks") != "green" or row["owner_action"]: return None
-        inside, why = LV.merge_scope(BLD.pr_files(row["pr"]))
+        inside, why = LV.merge_scope(BLD.pr_files(row["pr"]), core_green=ps.get("checks") == "green")      # v12 V4c step 7: the state of the pull request head's Checks run (the one read above; unreadable = not green)
         if inside:
             ok, msg = BLD.merge_pr(row["pr"], f"organisation build inside the automatic scope (ticket {row['id']})")
             _log(st, row, "auto_merge" if ok else "merge_failed", now, note=msg)
@@ -391,6 +713,9 @@ def apply(ticket, brief=None, st=None, now=None):
                "target": str(b.get("target") or "")[:200], "state": "queued", "change_id": "", "old": "", "new": "", "undo": [], "applied_at": "", "verify_by": "", "need": "", "proof": "",
                "attempts": 0, "approved": "", "owner_action": "", "decision_ref": str(b.get("decision_ref") or ""), "request_id": "", "pr": "", "note": "",
                "session": str(getattr(brief, "session_id", "") or "")}          # the run that hands the ticket over: it began before the change and can never be its proof
+        if not row["decision_ref"] and row["dept"]:      # RULINGS_U3ae R1 (V4c step 9 item 5): a ticket of the department the line's live memo asks is a change the line asked for
+            from whatifs.org import risk as RISK
+            row["decision_ref"] = RISK.dept_line_ref_for(row["dept"], str(ticket.get("created") or ""), st)
         st.append(TAB, [row])
     elif row["state"] != "queued": return row["state"]
     return _start(row, ticket, st, now, episode=str(getattr(brief, "episode", "") or ""))
@@ -406,14 +731,53 @@ def _wait(row, t, why, st, now):
     if t and t["status"] in ("open", "acknowledged") and t["level"] == 0: _memo_move(MEM.start, row["id"], row["dept"], f"with the Execution Engine: {why}"[:200], st, now)
     return "queued"
 
+def _core_checks_of(row, t):
+    """v12 V4c step 7 (item 147): the contract checks the ticket's target touches - a setting: its lever's own checks; any other class: the checks of the CORE rows with `measures` that its department is served."""
+    from whatifs import enforce as ENF
+    key = str(t["body"].get("target") or "").strip()
+    if row["lever_class"] == "B" and key in LV.LEVERS: return tuple(LV.LEVERS[key]["checks"])
+    return tuple(sorted({c for r in ENF.CORE if row["dept"] in r["depts"] and r["measures"] for c in r["checks"]}))
+
 def _start(row, t, st, now, episode=""):
     cls = row["lever_class"]
     if cls not in _CLASS: return _refuse(row, t, f"unknown lever class '{cls}'", st, now)
+    if S("CORE_SCREEN_ON", bool):                      # V4c step 7 item 4: a decision lists the pinned rows it touches; a change on a pinned measure must be an experiment
+        from whatifs import enforce as ENF
+        own = _core_checks_of(row, t); core_rows = sorted({r["id"] for r in ENF.CORE if set(r["checks"]) & set(own)})      # RULINGS_V4c2 R8: EVERY row
+        _save(st, row, now, core_rows=core_rows)
+        pm = (t.get("links") or {}).get("problem_memo"); resolves = bool(pm) and (MEM.get(pm) or {}).get("type") == "problem_memo"      # RULINGS_U3m C6
+        if core_rows and cls in ("A", "B", "D") and not resolves:      # until step 11's size_of is typed: a ticket that names a REAL problem memo is the protected one
+            msg = f"it touches a pinned measure ({core_rows[0]}): send it as an experiment with a holdout (lever class C)"
+            if cls == "A": msg += " - a knowledge item cannot be an experiment: it starts when it resolves a problem memo"      # RULINGS_U3m C7
+            return _refuse(row, t, msg, st, now)
+    if row.get("decision_ref"):                        # V4c step 9 (item 139): a change the department line asked for - ONE unverified change a department
+        from whatifs.org import risk as RISK
+        if RISK.is_dept_line_ref(row["decision_ref"], st):
+            busy = next((r for r in _rows(st) if r["dept"] == row["dept"] and r["state"] in FLYING and r["id"] != row["id"] and RISK.is_dept_line_ref(r.get("decision_ref"), st)), None)
+            if busy: return _wait(row, t, f"waits until change {busy['change_id']} ({busy['target']}) of {row['dept']} is verified: the department line allows one unverified change a department", st, now)
+    if S("INVEST_CASE_ON", bool):                      # V4c step 11 (item 158 (1)-(4)): the size is code's; a medium change carries its case and starts on C's word (RUL-U3af 1: one parser, STR.verdict)
+        from whatifs.org import strategy as STR
+        size = size_of(row, st); case = _case(row, st); missing = _case_missing(case)
+        over = size == "LARGE" and _over_cap(row, case)      # RUL-V4c2K R2: a cost above the department's cap passes the whole medium gate, then goes to him
+        if over and missing: return _refuse(row, t, "a change above its department's cap needs its whole case: " + ", ".join(missing), st, now)
+        if size == "MEDIUM" and missing: return _refuse(row, t, "a medium change needs its case: " + ", ".join(missing), st, now)
+        if size == "MEDIUM" or over:
+            dm = _decision_of(row["id"], st); verdict = STR.verdict((dm or {}).get("body")); acc = STR.promise(row["dept"], now, st)
+            if dm is None: return _wait(row, t, "a medium change starts only when a decision of C that says DO or TEST FIRST cites it: none does yet", st, now)      # RUL-V4c2J R4: undecided waits - before the promise gate, so C can still say TEST FIRST
+            if acc is not None and acc < S("PROMISE_MIN_PCT", float) and verdict != "TEST FIRST":
+                return _refuse(row, t, f"{row['dept']} kept {acc:g}% of its newest read promises, under {S('PROMISE_MIN_PCT', float):g}%: its medium changes may start only as TEST FIRST", st, now)
+            if verdict not in ("DO", "TEST FIRST"):
+                return _refuse(row, t, f"a medium change starts only on a decision of C that says DO or TEST FIRST (the decision says {verdict or 'neither'})", st, now)
+            if verdict == "TEST FIRST" and cls != "C": return _refuse(row, t, "TEST FIRST is a test: send it as an experiment with a holdout (lever class C)", st, now)
+            priced = _month_price(row, t, case)
+            if priced: return _refuse(row, t, priced, st, now)
     if row["attempts"] > _int("EXEC_BUILD_RETRIES", 0, 4): return _fail(row, t, f"an interrupted apply was tried {row['attempts']} times", st, now)
     plan, do, present, _v, undo = _CLASS[cls]
     try: op = plan(t, row, st, now)
     except (Refused, PalaceError, MemoError) as e: return _refuse(row, t, str(e), st, now)
     if op.get("owner") and not row["approved"]: return _ask_owner(row, t, op, st, now)
+    if not row["approved"] and S("INVEST_CASE_ON", bool) and _over_cap(row, _case(row, st)) and size_of(row, st) == "LARGE":      # RUL-V4c2K R2: LARGE = what the registry sends to him
+        cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr"); return _ask_owner(row, t, dict(op, owner=f"its case states a cost of Rs {_money(_case(row, st).get('cost_inr')):,.0f}, above the cap of Rs {cap:,.0f} of {row['dept']}"), st, now)
     if cls in ("B", "C"):
         if episode or not idle(st, now): return _wait(row, t, "a setting or an experiment changes between videos, never while one is being made", st, now)
         busy = next((r for r in _rows(st) if r["dept"] == row["dept"] and r["lever_class"] in ("B", "C") and r["state"] in ("intent", "applied") and r["id"] != row["id"]), None)
@@ -438,6 +802,7 @@ def _applied(row, t, seen, st, now):
     _save(st, row, now, state=state, applied_at=iso(now), verify_by=iso(until), proof="")
     _log(st, row, state, now, by=row["dept"], proof=f"read back: {seen}"); _audit(st, row, state, f"{row['old'] or '-'} -> {row['new'] or '-'}", now)
     _memo_move(MEM.await_proof, row["id"], until, row["change_id"], st, now)
+    if S("INVEST_CASE_ON", bool): _promise_start(row, st, now)
     return state
 
 def _ask_owner(row, t, op, st, now):
@@ -505,7 +870,15 @@ def _rollback(row, t, why, st, now, gone=False):
     _close(row, "rolled_back", f"{why}; {note}"[:300], st, now)
     return "rolled_back"
 
+def undo_for(tid, why, st=None, now=None):
+    """v12 V4c step 8 (the drift watch): the ONE public door to `_rollback` for a change the engine verified - never a road of the watch's own. '' = nothing was undone."""
+    st = st or store(); now = now or now_utc(); row = _get(tid, st)
+    if row is None or row["state"] != "verified": return ""
+    return _rollback(row, MEM.get(tid, st), why, st, now)
+
 def _judge(row, t, st, now):
+    out = _read_promise(row, t, st, now)                              # V4c step 11: on its date a promised number is read again; a missed one is undone
+    if out: return out
     verify = _CLASS[row["lever_class"]][3]
     v = verify(row, st, now, t) if row["lever_class"] == "E" else verify(row, st, now)
     late = (parse_iso(row["verify_by"]) or now) < now
@@ -538,7 +911,7 @@ def reconcile(st=None, now=None):
     st = st or store(); now = now or now_utc(); rep = {"open": 0, "moved": {}}
     if not on(): return rep
     rows = [r for r in _rows(st) if r["state"] not in DONE]
-    if not rows: return rep
+    if not rows: _read_verified(st, now, rep); return rep
     ms = {m["id"]: m for m in MEM.rows(st)}
     for r in sorted(rows, key=lambda r: (r["created"], r["id"])):
         was = r["state"]
@@ -556,6 +929,7 @@ def reconcile(st=None, now=None):
             out = was; log(f"execution engine: ticket {r['id']} skipped this pass: {type(e).__name__}: {scrub(e)[:160]}", "WARN")
         if out != was: rep["moved"][r["id"]] = f"{was} -> {out}"
         if out not in DONE: rep["open"] += 1
+    _read_verified(st, now, rep)
     return rep
 
 def overview(st=None):

@@ -242,7 +242,12 @@ def take(text, channel, ref="", card="", now=None):
 def weigh(text):
     """ONE call of a strong text model (role `owner_desk`: the Board's own chain, never a cheap model - hard rule 9), JSON only. The model LABELS; code decides."""
     from whatifs.models import ask
-    w = ask("owner_desk", WEIGH_SYSTEM, "OWNER INPUT:\n" + str(text)[:4000], want_json=True, max_tokens=600, fake_key="owner_desk")
+    system = WEIGH_SYSTEM
+    if S("CORE_SCREEN_ON", bool):                  # V4c step 7 item 6: his input is also weighed against the pinned rows; the model only LABELS - code writes the answer
+        from whatifs import enforce as ENF
+        system += (" Also reply with \"clashes\": the id of ONE of these pinned rules the message would break or weaken, else \"none\". PINNED RULES: "
+                   + " | ".join(f"{c['id']}: {c['rule']}" for c in ENF.CORE))
+    w = ask("owner_desk", system, "OWNER INPUT:\n" + str(text)[:4000], want_json=True, max_tokens=600, fake_key="owner_desk")
     if not isinstance(w, dict) or "kind" not in w: raise ValueError("the reply was not the asked JSON")
     return w
 
@@ -250,6 +255,12 @@ def decide(w, row):
     """Pure: the model's labels -> (verdict, how, act). Item 138's three conditions are the first branch: TAKEN only for a preference that raises the
     breakout, needs no code, opens no new arm and names a department - flip any one alone and it is PARKED."""
     k = str(w.get("kind") or "other"); dept = str(w.get("department") or "none"); n = row["n"]
+    if S("CORE_SCREEN_ON", bool) and k != "question":      # V4c step 7 item 6: CLASHES - the row's id and rule; his answer decides (nothing is changed)
+        from whatifs import enforce as ENF
+        c = next((r for r in ENF.CORE if r["id"] == str(w.get("clashes") or "").strip()), None)
+        if c: return "PARKED", f"CLASHES with the pinned rule {c['id']}: {c['rule']} - following it as written risks the checks {', '.join(c['checks'])}; your answer decides", None      # RULINGS_U3m C8
+        lab = str(w.get("clashes") or "").strip()
+        if lab and lab.lower() != "none" and not c: return "PARKED", f"CLASHES with a pinned rule the check named '{lab[:40]}' (no such row) - your answer decides", None
     if k == "preference" and w.get("raises_breakout") is True and w.get("needs_code") is False and w.get("new_arm") is False and dept in DESK_DEPTS:      # CA5-7: never a "no" the model did not give
         return "TAKEN", dept, "palace"
     if k == "question": return "ANSWERED", "", "chat"

@@ -71,9 +71,11 @@ def blend():
 def est_cost_inr(d):
     """v12 V2d: the estimate of THIS episode - the lines of the one cost model (costguard.lines) at its own tier. A video about a promoted Short
     is its own kind (one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'); the table read is counted only where it runs."""
-    from whatifs import costguard as CG, opening as OPEN
+    from whatifs import costguard as CG, opening as OPEN, scenes as SCN
     kind = ("ladder" if OPEN.source(d)[0] == "short" else "long") if d.get("ladder") else G.long_kind()
-    return CG.total(CG.lines(kind, kling=d["kling"], stills=d["stills"], living=d["living"], living_s=d.get("living_s"), table_read=TR.active_arm(d.get("episode_id", ""))[0] == "on"))
+    i = d.get("episode_id", "")                                  # v12 V4c (P-E): a named video's drawn line follows its arm; a draft has no id and keeps the expected value
+    return CG.total(CG.lines(kind, kling=d["kling"], stills=d["stills"], living=d["living"], living_s=d.get("living_s"), table_read=TR.active_arm(d.get("episode_id", ""))[0] == "on",
+                             drawn=(SCN.arm(i) if i else None)))
 
 def chapters(timeline, beats_at):
     ch = [("0:00", "Intro")]
@@ -116,7 +118,7 @@ def _stage_plan(ep, out, eps_left, slot_iso):
         from whatifs import deeptrial as DT; DT.maybe(d, ep, slot_iso)
     except Exception as x: log(f"Deep Trial check skipped: {scrub(x)}", "WARN", ep)
     SAL.mark(d, ep)                                          # v12 V4b (step 3a): THE DRAW, BEFORE THE FORMAT - the launch flagship is marked before an approved draft or the format is taken
-    mp = G.moving_plan(None, d.get("runtime_sec"), mine=True)       # v12 V2d-b: the moving seconds this video gets - the floor, plus what the month's split leaves free, up to the target
+    mp = G.moving_plan(None, d.get("runtime_sec"), mine=True, ep=ep)       # v12 V4c (P-E): its OWN estimate (the drawn line follows its arm) | v12 V2d-b: the moving seconds this video gets - the floor, plus what the month's split leaves free, up to the target
     if mp["on"]: d["living_s"] = mp["living_s"]
     plan = plan_for_episode(est_cost_inr(d), eps_left, living_s=d.get("living_s"), floor_s=mp.get("living_floor_s"))
     if plan.get("hold"): raise RuntimeError(plan["reason"] + " - nothing was spent; the slot is skipped (budget gate)")
@@ -148,6 +150,9 @@ def _stage_plan(ep, out, eps_left, slot_iso):
                                               "status": "VOICING", "draw_json": d, "updated": iso()})
     _mark_premise(room["spine"]["premise"], ep)
     script = room["script"]["script"]
+    if not took:                                            # v12 V4c step 4: the script doctor - BEFORE the hook lab, the fact gates and every later gate; an adopted draft was read at its writing (the Doctor row)
+        from whatifs import doctor as DOC
+        script = DOC.run(script, ep)
     from whatifs import opening as OPEN                     # v12 V2c-b2b: the footage of the Short this video is about - its pictures open the video and its hook is the first line
     opn = OPEN.fetch(d, out)
     script, hook_rec = HOOKS.run_hooks(script, room["spine"], ep, out, proven=OPEN.proven(opn))
