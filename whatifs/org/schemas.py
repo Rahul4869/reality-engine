@@ -96,7 +96,8 @@ TYPES = {
         "purpose": "what failed, where, the evidence and the attempt count",
         "sla": "at most 2 automatic repair attempts, then the Council, then the owner",
         "body": _obj(("what_failed", "where", "attempt"), {"what_failed": _s(5, 400), "where": _s(3, 200), "attempt": {"type": "integer", "minimum": 1},
-                                                          "check": _s(0, 60), "stage": _s(0, 20), "error_class": _s(0, 80)}),
+                                                          "check": _s(0, 60), "stage": _s(0, 20), "error_class": _s(0, 80),
+                                                          "short": _s(0, 40), "platforms": _arr(_s(2, 20), 0, 8)}),      # v12 B7c (issue 115): the Short that never went up and the platforms it is missing on (release._missing_emit)
     },
     "repair_memo": {
         "from": ANY, "to": ("D8",), "mode": "ask", "urgency": "P1", "ack_h": 24, "resolve_h": 24, "needs_evidence": True,

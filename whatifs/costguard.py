@@ -229,6 +229,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         n_drawn = 1 if (drawn is True or share >= 100 or not S("DRAWN_EST_BY_ARM_ON", bool)) else (0 if drawn is False else share / 100)
         if n_drawn > 0: L.append(_line("drawn_scenes", "the explaining scenes drawn by code: one writer's call for the video's diagrams", n_drawn,
                                        S("DRAWN_EST_INR", float), "ai_writing", "", None, {"text:scene": 1}))      # the same calls in every form: a ceiling, at most one call
+    from whatifs.org import cite as CITE, registry as _REG                # v12 B7c (issue 52): the second ask for citations - at most one per judged run
+    n_again = len(_REG.CREATIVE_RUNS) if CITE.again_on() else 0           # CR-B7c 6 (RULINGS_U3e 4): each judged run (D4 write, D5 package, D6 plan) may ask once - all are counted
+    if n_again > 0: L.append(_line("cite_again", "one more ask for citations after a miss (at most one per judged run)", n_again, S("PRICE_CITE_AGAIN_INR", float), "ai_writing", "call", None, {t: None for t in TEXT}))
     return L + [_line(k_, "a small community line", 1, v, k_) for k_, v in v91_lines().items() if v]
 
 def estimate_lines():

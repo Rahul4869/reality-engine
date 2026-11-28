@@ -1441,6 +1441,8 @@ DEFAULTS = {
  "OBS_EVERY_DAYS": ("7", "v12 V5: days between two weekly runs of the Observatory"),
  "OBS_LAB_ENDS_ON": ("TRUE", "v12 V5: the Outlier Lab's daily watching call has ended; its money is the Observatory's [FALSE = the lab watches daily as built]"),
  "REPAIR_LOOP_ON": ("TRUE", "v12 B7: the repair loop - a failed promise gets its one written repair before a hold; FALSE = a failure holds at once, as before B7"),
+ "CITE_AGAIN_ON": ("TRUE", "v12 B7c: a creative run none of whose citations is found in its final answer asks its model ONCE more to quote that answer, before the citation gate can hold the video (one short call; FALSE = the hold at once, as before)"),
+ "PRICE_CITE_AGAIN_INR": ("6", "v12 B7c: planning price of one second ask for citations (an estimate from its caps, NOT measured: set it from tab Cost_Log after the first live one)"),
  "REPAIR_MAX": ("2", "v12 B7: the most automatic repairs one class of failure gets for one video (the memo law: at most 2); a row of the book may ask for fewer, never more"),
  "REPAIR_REWRITES_MONTH": ("2", "v12 B7: the most slots a month the repair loop writes once more by itself after the viewer's seat held a script (each is one more paid writing and voice); 0 = never, the card comes at once"),
 "FAILURE_LESSON_MIN": ("3", "v12 B7: a check that held this many videos inside FAILURE_LESSON_DAYS is a failure class: the Council hears it and it becomes a failure lesson in the playbooks"),

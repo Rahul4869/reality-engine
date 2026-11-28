@@ -131,6 +131,20 @@ def _cost_tap(inr, provider, item):
     with _LOCK:
         if _ACTIVE: _ACTIVE[-1].cost += float(inr or 0)
 
+def _cite_again(R, output, episode):
+    """v12 B7c (issue 52): the department's ONE second ask for citations - through the same doorway as its first call (both taps), on its own key task; returns how many it got,
+    -1 when the ask raised or never ran (CR-B7c 5: then it is no second ask)."""
+    key = str(R.spec.get("key") or "")
+    if not key: return -1
+    with _LOCK: _ACTIVE.append(R); n0 = len(R.cites); ok = False
+    try: M.ask(key, CITE.AGAIN_SYS, CITE.again_prompt(output), want_json=True, max_tokens=1200, temperature=0.0, episode=episode or None, fake_key="cite_again"); ok = True
+    except Exception as e: log(f"{key}: the second ask for citations failed: {scrub(e)[:120]}", "WARN", episode or None)
+    finally:
+        with _LOCK:
+            if R in _ACTIVE: _ACTIVE.remove(R)
+    R.cites = R.cites[n0:] + R.cites[:n0]                                # `verify` reads the first 60 - the second ask's quotes are read first
+    return len(R.cites) - n0 if ok else -1
+
 if _ask_tap not in M.ASK_TAPS: M.ASK_TAPS.append(_ask_tap)
 if _reply_tap not in M.REPLY_TAPS: M.REPLY_TAPS.append(_reply_tap)
 if _cost_tap not in core.COST_TAPS: core.COST_TAPS.append(_cost_tap)
@@ -273,7 +287,7 @@ def run(dept, trigger, act, *, episode="", topic="", stage=None, context=None, m
     finally:
         with _LOCK:
             if R in _ACTIVE: _ACTIVE.remove(R)
-    secs = round(time.time() - tw, 2); native = isinstance(raw, Out); out = raw if native else Out(raw); proof = ""; applied = []; vr = None; adopted = ""
+    secs = round(time.time() - tw, 2); native = isinstance(raw, Out); out = raw if native else Out(raw); proof = ""; applied = []; vr = None; adopted = ""; again = 0
     if err is None:
         if R.mode == "prompt" and adopt:                                       # v12 B6a: a pre-production draft is adopted only with its own run's proof
             src, why = _adoptable(st, dept, adopt)
@@ -286,6 +300,8 @@ def run(dept, trigger, act, *, episode="", topic="", stage=None, context=None, m
             proof = f"in {R.injected} model prompt(s)" if R.injected else ""
             if not R.injected: breaches.append(("ACT", "no playbook injection: no model call of this run carried the playbook"))
             vr = CITE.verify(R.cites, pb["items"], limits, out.output)
+            if CITE.again_on() and CITE.judged(dept, trigger) and CITE.again_due(vr, len(pb["items"]) - len(limits)):      # v12 B7c (issue 52): ONE second ask before the gate can hold
+                again = 1 if _cite_again(R, out.output, episode) >= 0 else 0; vr = CITE.verify(R.cites, pb["items"], limits, out.output)      # CR-B7c 5: an ask that raised or never ran is not one
         else:
             proof = "handed over with the brief" if brief.taken else ""
             if not brief.taken: breaches.append(("ACT", "no playbook injection: the department never took its playbook"))
@@ -305,6 +321,7 @@ def run(dept, trigger, act, *, episode="", topic="", stage=None, context=None, m
         keep = [{"id": i, "where": (vr or {}).get("quotes", {}).get(i, "")} for i in ((vr or {}).get("verified", []) + (vr or {}).get("unverified", []))][:CITE.MAX_CITES]
         act_rec.update(injected_tasks=sorted(R.injected_tasks), cited=len(R.cites), citable=len(pb["items"]) - len(limits), unverified=(vr or {}).get("unverified", []),
                        ghost=(vr or {}).get("ghost", []), citations=keep, adopted=adopted)
+        if again: act_rec["again"] = 1
     R.receipt("ACT", act_rec)
     # ---- 3 EMIT
     written, settled, handled, pstats = [], [], 0, None

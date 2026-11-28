@@ -315,9 +315,16 @@ def _on_answer(row, choice):
     if m is None or m["status"] in TERMINAL: return "already closed"
     if verb.upper() == "DROP":
         reject(mid, "owner", "dropped by the owner from the stuck-item message", st); return "dropped"
+    said = ""
+    if (m["body"] or {}).get("short"):                                               # v12 B7c (issue 115): his Keep on a Short that never went up IS one more try
+        from whatifs import release as REL
+        try: said = REL.again(str(m["body"]["short"]))
+        except Exception as e:                                                       # CR-B7c 4 + RULINGS_U3j 4: his Keep is never lost to the retry, and he is told the retry failed
+            log(f"{mid}: his Keep is stored, the one more try was not: {type(e).__name__}: {scrub(e)[:120]}", "WARN")
+            said = f"kept: it stays on the list, but {m['body']['short']} could not be sent once more ({type(e).__name__}) - you will be told again if it is still stuck"
     st.update(TAB, "id", mid, {"sla_due": iso(now_utc() + dt.timedelta(hours=_esc_hours(2, m["urgency"]))), "owner_notified": f"{iso()} kept by the owner", "updated": iso(),
                                "reminders": min(m["reminders"], int(S("ORG_OWNER_REMINDS_MAX", float) or 0))})      # FINISHED BY FABLE (CA3-4; R1-104 (2)): his Keep re-arms ONE reminder - "you will be told again" is true
-    return "kept: it stays on the list and you will be told again if it is still stuck"
+    return said or "kept: it stays on the list and you will be told again if it is still stuck"
 
 def register():
     from whatifs import notify as NT

@@ -28,6 +28,21 @@ def block(pb_text, task, spec, must_ids=()):
     if any(str(task).startswith(t) for t in spec.get("propose", ())): parts.append(PROPOSE)
     return "\n".join(p for p in parts if p)
 
+# ------------------------------------------------------------------ the second ask (v12 B7c, issue 52)
+AGAIN_CHARS = 24000                   # characters of the final answer the second ask shows, from its start
+MARK = "YOUR FINAL ANSWER, WORD FOR WORD:\n"
+AGAIN_SYS = "CITE AGAIN. You finished this work. Code looked for every quote you gave and found none of them in your final answer (a later pass may have changed the line, or the list was missing)."
+AGAIN = ("Read your final answer below. Reply with JSON holding ONLY \"applied_items\": a list of {\"id\", \"where\"} - one entry per playbook line you really applied, \"where\" = 4-30 words copied EXACTLY from the text below. Change nothing, add nothing, invent nothing: if you applied no playbook line, send an empty list.\n" + MARK)
+
+def again_on():
+    """v12 B7c: does a judged creative run whose citations were all not found ask its model once more (the repair loop AND CITE_AGAIN_ON)?"""
+    from whatifs.org import repairs as RP
+    return RP.on() and S("CITE_AGAIN_ON", bool)
+
+def judged(dept, trigger): return (dept, trigger) in REG.CREATIVE_RUNS      # CR-B7c 3: the run itself - D4 'draft' is a prompt run that no gate judges
+def again_due(vr, citable): return bool(vr is not None and int(citable or 0) > 0 and not vr["verified"])
+def again_prompt(output): return AGAIN + flat(output)[:AGAIN_CHARS]
+
 # ------------------------------------------------------------------ quotes
 def tokens(text):
     return re.findall(r"[a-z0-9]+", str(text or "").lower())
@@ -158,5 +173,5 @@ def episode_issues(ep, which, st=None):
             v, u, g = act.get("applied") or [], act.get("unverified") or [], act.get("ghost") or []
             s["verified"] += len(v); s["unverified"] += len(u); s["ghost"] += len(g)
             if int(act.get("citable") or 0) and not v:
-                p.append(f"{tag}: no verified citation - {act.get('cited', 0)} cited, {len(u)} quote(s) not found in the output, {len(g)} id(s) never offered")
+                p.append(f"{tag}: no verified citation - {act.get('cited', 0)} cited, {len(u)} quote(s) not found in the output, {len(g)} id(s) never offered" + (" after a second ask" if act.get("again") else ""))
     return res

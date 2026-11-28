@@ -353,6 +353,9 @@ def _fake_council(prompt):
 
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
+    if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
+        from whatifs.org import cite as CITE
+        return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
     if key == "owner_desk": return _fake_desk(prompt)
     if key == "premortem": return json.dumps({"risks": [{"risk": "the Shorts views that count fall under the Partner Programme line", "dept": "D1", "likelihood": 3, "damage": 5, "warning": "shorts_engaged_90d", "threshold": 1000,
                                                          "kind": "lever", "mitigation": "SHORTS_PER_WEEK"}]})      # v12 V4c step 12: one risk code can watch

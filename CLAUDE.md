@@ -122,7 +122,7 @@ pipeline run uses the new code. Nothing restarts.
   (`shorts2._made`); where its upload stands is `status` and the records - never read one for the other. Hand-over is a record too (`release.queue`), not a status word. `release.py` is the ONE door for every upright video: `truth.short_doors` finds
   every function that calls `ig_reel`, `fb_reel` or `yt_upload(short=True)`, and outside `release.py` only the four older doors of `truth.OLD_DOORS` may exist (special reels, pilot Shorts, the
   hero-still Short, the audio-drop Reel - each shut by a switch that is FALSE by default; the list may only shrink). A long video makes NO cut-down reels: never add a second short upload
-  beside the standalone Short - rebuild it on `release.py` (a kind of its own on tab `Release_Sheet`) or leave it out. After touching any of it: `tests/test_v12_release.py` and `tools/sweep.py --mode short`.
+  beside the standalone Short - rebuild it on `release.py` (a kind of its own on tab `Release_Sheet`) or leave it out. After touching any of it: `tests/test_v12_release.py` and `tools/sweep.py --mode short`. A Short past its tries is its own memo - `release.missing`, `release.again`; never close it from another Short's sheet (v12 B7c).
 - **The opening** (`whatifs/opening.py`, department D6): a long video about a promoted Short opens on that Short's kept footage. `opening.fetch` brings the archive of the draw's
   ladder row (in the plan stage, and again in `episode.produce` wherever the job runs: the manifest travels in `plan.json`), `opening.lay` is the rule (pure: which stretch of
   which clip each first sentence shows), `opening.mark` writes it onto the shot list (`short` = {id, parts}; the first one carries the promise), `opening.cut` makes one clip a

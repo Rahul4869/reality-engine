@@ -448,11 +448,81 @@ def release_lessons(out):
     """What Publishing must learn from a release: every row a platform did not keep, by platform and row."""
     return [(f"release:{p}:{k}", f"{NAMES[p]}, row '{k}': {v[1]}"[:240]) for p, rs in ((out or {}).get("receipts") or {}).items() for k, v in rs.items() if v[0] in BAD]
 
+# ------------------------------------------------------------------ v12 B7c (issue 115): a Short past its tries on a platform is its own memo
+MISSING = "NeverWentUp"
+TOLD = "past its tries on a platform: only the owner can say whether it is sent once more"
+def _gone(r): return r.get("state") == FAILED and not str(r.get("native_id") or "").strip()
+
+def missing(sid):
+    """v12 B7c (issue 115): the platforms a Short never reached though it was tried to the limit - read from tab Release_Sheet, the one truth."""
+    return [r["platform"] for r in records(sid) if _gone(r)]
+
+def _missing_key(sid): return f"release|missing|{sid}"
+
+def _missing_memo(sid):
+    from whatifs.org import memos as MEM
+    return next((m for m in MEM.find(type="problem_memo", from_dept="D9") if str(m.get("dedupe_key") or "").split("#")[0] == _missing_key(sid)), None)
+
+def _unsent(sid, m): have = {r["platform"] for r in records(sid) if str(r.get("native_id") or "").strip()}; return [p for p in (((m or {}).get("body") or {}).get("platforms") or []) if p not in have]
+
+def _missing_emit(sid, now):
+    def emit(out, brief):
+        from whatifs.org import repairs as RP
+        recs = records(sid); gone = [r for r in recs if _gone(r)]
+        if not RP.on() or not gone or not all(r.get("state") in FINAL for r in recs): return []
+        names = ", ".join(NAMES[r["platform"]] for r in gone)
+        why = "; ".join(f"{NAMES[r['platform']]}: {str(r.get('note') or '')[:120]}" for r in gone)
+        return [{"type": "problem_memo", "from_dept": "D9", "to_depts": ["D9"], "urgency": "P1", "owner_visible": True,
+                 "subject": f"\"{_hook(_short_row(sid) or {})[:60]}\" ({sid}) never went up on {names}"[:140],
+                 "body": {"what_failed": f"{sid} is not on {names} after {S('RELEASE_TRIES_MAX', int)} tries - {why}"[:400], "where": f"{sid} release", "attempt": 1, "error_class": MISSING,
+                          "short": sid, "platforms": [r["platform"] for r in gone]},
+                 "links": {"trigger": "short_publish"},
+                 "done_when": f"{sid} is on {names} (its own row on tab Release_Sheet has the platform's id). Keep pushing sends it once more; Drop it leaves it off.",
+                 "episode_id": "", "dedupe_key": _missing_key(sid),
+                 "evidence": [{"source": f"Release_Sheet:{sid}:{gone[0]['platform']}", "date": iso(now)[:10], "type": "own data", "finding": why[:300]}]}]
+    return emit
+
+def _missing_settle(sid):
+    def settle_(out, brief):
+        m = _missing_memo(sid)
+        return [(m["id"], "repair_verified", f"Release_Sheet:{sid}:{','.join(m['body'].get('platforms') or [])}")] if m and not _unsent(sid, m) else []
+    return settle_
+
+def _tell_missing(sid, now):
+    from whatifs.org import memos as MEM
+    m = _missing_memo(sid)
+    for _ in range(2 if m and missing(sid) else 0): MEM.escalate(m["id"], TOLD, now=now)
+
+def again(sid, now=None):
+    """v12 B7c (issue 115): he kept a Short that never went up - every platform it is missing on gets ONE more try at the next pass, inside the
+    sending window. Returns what he is told ('' = nothing is missing here)."""
+    from whatifs.org import repairs as RP
+    now = now or now_utc(); ps = missing(sid); t0 = parse_iso((_short_row(sid) or {}).get("made"))
+    if not RP.on() or not ps: return ""
+    if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): return f"kept, but nothing more is sent: {sid} is older than {S('LADDER_WINDOW_DAYS', int)} days."
+    for p in ps: _save(sid, p, now, state=RETRY, tries=max(0, S("RELEASE_TRIES_MAX", int) - 1), note="one more try: he kept it")
+    for r in records(sid): _save(sid, r["platform"], now, checked="")
+    return f"kept: {sid} is sent once more to {', '.join(NAMES[p] for p in ps)} at the next pass; you are told again if it still does not go up"
+
+def _missing_past(made, now):
+    """v12 B7c (issue 115): past the sending window nothing can be sent any more - a Short's own memo closes itself; one whose named platforms all
+    have an id by then is closed as repaired; the sheet keeps FAILED and his card is cleared at the next watchdog pass. `made` = the Specials rows
+    `settle` read: a Short that is not in it is never closed by a guess. Returns the memos closed."""
+    from whatifs.org import memos as MEM, repairs as RP
+    n = 0
+    if not RP.on(): return 0
+    for m in MEM.find(type="problem_memo", from_dept="D9", error_class=MISSING):
+        sid = str((m["body"] or {}).get("short") or ""); ps = _unsent(sid, m); t0 = parse_iso((made.get(sid) or {}).get("made"))
+        if not t0 or (now - t0).days <= max(1, S("LADDER_WINDOW_DAYS", int)): continue
+        try: MEM.resolve(m["id"], "D9", "episode_closed" if ps else "repair_verified", f"Release_Sheet:{sid}:{','.join(ps or (m['body'] or {}).get('platforms') or [])}:past the window", "past the sending window: nothing more can be sent" if ps else "its own sheet says it is up; the run that sent it never settled", now=now); n += 1
+        except Exception as e: log(f"{sid}: its memo past the window was not closed: {scrub(e)[:140]}", "WARN", sid)
+    return n
+
 def _gate_emit(sid):
     def emit(g, brief):
         return [{"type": "problem_memo", "from_dept": "D8", "to_depts": ["D9"], "subject": f"{fid}: a Short's release sheet has a row the platform did not keep"[:140],
                  "body": {"what_failed": f"contract check {fid}: {str(ev)[:300]}", "where": f"{sid} release gate", "attempt": 1, "check": fid, "stage": "release"},
-                 "done_when": f"a Short passes check {fid} at the release gate", "episode_id": "", "dedupe_key": f"gate|release|{fid}",
+                 "done_when": f"a Short passes check {fid} at the release gate", "episode_id": "", "owner_visible": False, "dedupe_key": f"gate|release|{fid}",      # V15 (RULINGS_U3e 5): D9's work, never a second line of his for one Short
                  "evidence": [{"source": f"Feature_Ledger:{sid}:release:{fid}", "date": iso()[:10], "type": "own data", "finding": str(ev)[:300]}]}
                 for fid, ev in ((g or {}).get("failed") or [])]
     return emit
@@ -466,7 +536,7 @@ def _gate_settle(sid):
     return settle_
 
 def gate(sid, now=None):
-    """D8's run `release_gate`: check release_sheet judges the receipts of a Short whose every platform is final. Once per Short. The Short is public
+    """D8's run `release_gate`: check release_sheet judges the receipts of a Short whose every platform is final. Once per pass of tries. The Short is public
     by then, so nothing is held and the owner is not asked: a row the platform did not keep is a problem memo to Publishing."""
     from whatifs import contract as CON
     from whatifs.org import runner as ORG, wraps as WR
@@ -481,9 +551,10 @@ def short(sid, path=None, cover_path=None, now=None):
     Short that waited for uploads to open - and finishes what a platform made wait. When every platform is final, the release gate judges the sheet."""
     from whatifs.org import runner as ORG
     now = now or now_utc()
-    out = ORG.work("D9", "short_publish", sid, lambda b: _release(sid, path, cover_path, now), measure=m_release, lesson=release_lessons)
+    out = ORG.work("D9", "short_publish", sid, lambda b: _release(sid, path, cover_path, now), measure=m_release, lesson=release_lessons, emit=_missing_emit(sid, now), settle=_missing_settle(sid))
     recs = records(sid)
     if recs and all(r.get("state") in FINAL for r in recs) and not all(str(r.get("checked") or "").strip() for r in recs): gate(sid, now)
+    _tell_missing(sid, now)                                                         # v12 B7c (issue 115): a Short past its tries goes straight to his list
     return out
 
 def report(sid, now=None):
@@ -531,6 +602,8 @@ def settle(now=None):
     if not by: return []
     try: made = {r["id"]: r for r in store().rows("Specials") if r.get("kind") == "short" and str(r.get("made") or "").strip()}
     except Exception: return []
+    try: _missing_past(made, now)                                                   # v12 B7c (issue 115): past the window a Short's own memo closes itself
+    except Exception as e: log(f"release settle: memos past the window not closed: {scrub(e)[:140]}", "WARN")
     for sid, recs in by.items():
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
