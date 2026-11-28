@@ -387,6 +387,7 @@ class Job:
         if "reuse_run" in codes:
             run = [i for i, s in enumerate(shots) if s["type"] == "still" and i not in self.own() and not s.get("maker")]      # v12 V1c: never a picture "accurate to" his line
             if run: targets.add(run[len(run) // 2])
+        kept = {i for i in targets if i < len(shots) and shots[i]["type"] == "kling" and i in f["clips"] and i in f["img"]} - {anchor_of(i) for i in (idx or []) if i not in f["img"]}; targets -= kept      # v12 B7b (issue 207): a picture under a clip that exists is bought only with that clip, once
         for i in sorted(targets):
             if spent() >= cap_inr: break
             try:

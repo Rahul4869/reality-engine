@@ -210,10 +210,10 @@ def lighting_directive(vertical=False):
          "an iconic silhouette, one dominant hue plus one accent hue")
     return d + (", vertical 9:16 framing with the subject in the centre third." if vertical else ".")
 
-def with_directive(prompt, max_chars=None, vertical=False):
-    """The prompt + the directive, never longer than max_chars: the DIRECTIVE is shortened first, never the prompt or its style lock."""
+def with_directive(prompt, max_chars=None, vertical=False, keep=""):
+    """The prompt + the directive, never longer than max_chars: the DIRECTIVE is shortened first, never the prompt or its style lock; a last sentence given as keep is never cut."""
     mx = int(max_chars or S("IMAGE_PROMPT_MAX_CHARS", int)); d = lighting_directive(vertical); p = str(prompt or "").rstrip()
     room = mx - len(p) - 2
-    if room <= 40: return p[:mx]
+    if room <= 40: return p[:mx] if not (keep and p.endswith(keep) and len(p) > mx > len(keep) + 2) else p[:mx - len(keep) - 2].rstrip(". ,") + ". " + keep
     if len(d) > room: d = d[:room].rsplit(" ", 1)[0].rstrip(",") + "."
     return p + ". " + d if not p.endswith(".") else p + " " + d

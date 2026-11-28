@@ -920,6 +920,8 @@ def _rollback(row, t, why, st, now, gone=False):
     _save(st, row, now, state="rolled_back", proof=note[:500], note=str(why)[:400])
     _log(st, row, "rolled_back" if res == "done" else "rollback_skipped", now, proof=note, note=why); _audit(st, row, "rolled_back", f"{why}; {note}", now)
     _close(row, "rolled_back", f"{why}; {note}"[:300], st, now)
+    try: from whatifs.org import repairs as RP; (None if gone or res != "done" else RP.rollback_memo(row, why, note, st, now))      # v12 B7b step 3: a rollback is a problem on the record; CR-B7b 2 (RULINGS_U3e 2): only a change really taken back
+    except Exception as e: log(f"repair loop: the rollback of {row['id']} left no memo ({type(e).__name__}: {scrub(e)[:120]})", "WARN")
     return "rolled_back"
 
 def undo_for(tid, why, st=None, now=None):
@@ -939,6 +941,8 @@ def _judge(row, t, st, now):
     kind, text = v
     if kind == "verified":
         _save(st, row, now, state="verified", proof=text[:500]); _log(st, row, "verified", now, proof=text); _audit(st, row, "verified", text, now)
+        try: from whatifs.org import repairs as RP; RP.rollback_clear(row, st, now)      # v12 B7b step 3: a verified change closes the target's rollback memo
+        except Exception as e: log(f"repair loop: the memo of an older rollback of {row['target']} stays open ({type(e).__name__}: {scrub(e)[:120]})", "WARN")
         _close(row, "lever_verified", text[:300], st, now); return "verified"
     if kind == "fail":                                                 # a build that ran out of attempts or time: an unmerged pull request is closed; merged code is never reverted on a guess
         try:

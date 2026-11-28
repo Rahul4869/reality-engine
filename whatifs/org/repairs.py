@@ -192,6 +192,12 @@ def source(st, now):
                             f"Check {fid} failed on {c['n']} videos in {S('FAILURE_LESSON_DAYS', int)} days"[:120], BRD._clean(c["words"])[:600],
                             [REG.check_owner(fid)], "P1", None, "", [{"source": f"Memos:{c['memos'][-1]}", "date": iso(now)[:10], "type": "own data"}],
                             None, "", 0, []))
+    for k, c in sorted(stops(st, now).items()) if on() else []:     # v12 B7b step 1: a run that keeps stopping is one item too, at the same number
+        if int(c["n"]) < S("FAILURE_LESSON_MIN", int): continue
+        out.append(CL._idea("stop:" + iso(now)[:7] + ":" + hashlib.sha1("|".join(k).encode("utf-8")).hexdigest()[:10], "repair",
+                            f"{k[0]} {k[1]}: {k[2]} {c['n']} times, the last inside {S('FAILURE_LESSON_DAYS', int)} days"[:120], BRD._clean(c["words"])[:600],
+                            [k[0]], "P1", None, "", [{"source": f"Memos:{c['memos'][-1]}", "date": iso(now)[:10], "type": "own data"}],
+                            None, "", 0, []))
     return out
 
 def _lesson_cut(text, n):
@@ -241,3 +247,86 @@ def short_clear(now):
     for m in MEM.find(type="problem_memo", from_dept="D14", error_class="ShortStop"):
         try: MEM.resolve(m["id"], "D14", "repair_verified", "Specials:made", "a Short was made after the stop", None, now)
         except Exception as e: log(f"repair loop: the Shorts' stop memo {m['id']} was not closed: {e}", "WARN")
+SKIP = ("ContractBreach", "ShortStop")
+
+def _stop(m): b = m["body"] or {}; return m["type"] == "problem_memo" and bool(b.get("error_class")) and not b.get("check") and b["error_class"] not in SKIP and str(m.get("dedupe_key") or "").startswith(("crash|", "rollback|"))
+
+def _last(m):
+    """When a stop last HAPPENED (CR-B7b 1, RULINGS_U3e 1; CR-B7 8's rule): its creation, or the day its newest recurrence's evidence names (memos.write
+    appends each recurrence's evidence, dated the day it happened) - never `updated`, which an ack, resolve, escalation or reminder also moves."""
+    c = str(m.get("created") or ""); d = max([str(e.get("date") or "")[:10] for e in (m.get("evidence") or []) if isinstance(e, dict)] or [""])
+    return c if d <= c[:10] else d + "T23:59:59Z"
+
+def stops(st=None, now=None):
+    """{(dept, trigger, error_class): {"n", "episodes", "memos", "words", "to"}}: the memos `_stop` takes (a crash, a run never finished, a rollback)
+    of tab Memos (live or closed) of the last FAILURE_LESSON_DAYS days, one class a department's run and its error. n counts the videos it stopped;
+    a memo of no episode counts its recurrences (its attempt). A stop class is never a writers' lesson: `lessons` reads `classes` only."""
+    st = st or store(); now = now or now_utc(); out = {}
+    since = iso(now - dt.timedelta(days=S("FAILURE_LESSON_DAYS", int)))
+    for m in MEM.rows(st):
+        b = m["body"] or {}
+        if not _stop(m) or _last(m) < since: continue      # CR-B7b 1 (RULINGS_U3e 1): the stop's last occurrence, never a later resolve or ack
+        k = (m["from_dept"], str((m["links"] or {}).get("trigger") or ""), str(b["error_class"]))
+        c = out.setdefault(k, {"n": 0, "episodes": [], "memos": [], "words": "", "to": []})
+        c["n"] += int(m.get("attempt") or 1) if not m["episode_id"] else 1
+        c["episodes"].append(m["episode_id"]); c["memos"].append(m["id"]); c["words"] = str(b.get("what_failed") or "")
+        c["to"] = sorted(set(c["to"]) | set(m["to_depts"] or []))
+    return out
+
+def alarm(eps, st=None, now=None):
+    """ONE road to him for a run that keeps stopping (issue 15): who told him first owns the road. (send, lines, mids) for the last FAILED videos
+    `eps`: send False = he already holds the card of every live stop memo of them (the card and its reminders are the road); else the alarm goes,
+    its lines the classes in plain words, `mids` the memos `told` takes off the card road once the mail went. The loop off or no memo: today's alarm."""
+    if not on(): return True, [], []
+    st = st or store(); now = now or now_utc()
+    ids = {str(e.get("episode_id") or "") for e in eps} - {""}
+    live = [m for m in MEM.find(st, type="problem_memo") if m["episode_id"] in ids and _stop(m)]
+    if not live: return True, [], []
+    cov = {m["episode_id"] for m in live}
+    if ids <= cov and all(int(m.get("reminders") or 0) > 0 for m in live): return False, [], []      # CR-B7b 3 (RULINGS_U3e 3): silent only when he holds the card of EVERY failed video
+    rest = [f"{e.get('episode_id') or '?'}: {str(e.get('notes') or '')[:180]}" for e in eps if str(e.get("episode_id") or "") not in cov]      # a failed video with no stop memo, named as today's alarm names it
+    return True, sorted({f"{m['from_dept']} {(m['links'] or {}).get('trigger')}: {m['body'].get('what_failed')}"[:200] for m in live}) + rest, [m["id"] for m in live]
+
+def told(mids, st=None, now=None):
+    """The alarm went: each of its memos is marked as told and leaves the card road (owner_visible empty); the alarm's own 3-day clock reminds him."""
+    st = st or store(); now = now or now_utc()
+    for i in mids: MEM.note_owner_told(i, "the pipeline's alarm (3 failed tries)", st, now); st.update(MEM.TAB, "id", i, {"owner_visible": ""})
+
+def rollback_memo(row, why, note, st=None, now=None):
+    """Step 3 (issue 31): a rollback is ONE problem memo from the lever's owner to the department that asked, class `Rollback` (a stop class of
+    step 1); never a card for him - the change is undone. A second rollback of the same target is the same memo, one attempt more."""
+    if not on(): return None
+    now = now or now_utc(); t = f"lever {row['lever_class']} {row['target']}"[:80]
+    return MEM.write({"type": "problem_memo", "from_dept": row["dept"], "to_depts": [row["from_dept"] or row["dept"]], "subject": f"{row['target']} was taken back by the engine"[:140],
+                      "body": {"what_failed": f"the change of {row['target']} to {str(row['new'])[:80]} was taken back: {why}"[:400], "where": f"execute {t} change {row['change_id'] or row['id']}"[:200], "attempt": 1, "error_class": "Rollback"},
+                      "done_when": f"a later change of {row['target']} is verified by the engine"[:200], "links": {"trigger": t}, "owner_visible": False,
+                      "evidence": [{"source": f"Lever_Changes:{row['change_id'] or row['id']}", "date": iso(now)[:10], "type": "own data", "finding": str(note)[:300]}],
+                      "dedupe_key": f"rollback|{row['lever_class']}|{row['target']}"}, st, now)["id"]
+
+def rollback_clear(row, st=None, now=None):
+    """A later change of the same target was verified by the engine: its live rollback memo is closed by the department that sent it."""
+    if not on(): return
+    t = f"lever {row['lever_class']} {row['target']}"[:80]
+    for m in MEM.find(st, type="problem_memo", error_class="Rollback"):
+        if (m["links"] or {}).get("trigger") == t: MEM.resolve(m["id"], m["from_dept"], "repair_verified", f"Lever_Changes:{row['change_id'] or row['id']}", "a later change of the same target was verified", st, now)
+
+def rolled(st=None, now=None):
+    """Step 3: a target the engine took back ROLLBACK_LESSON_MIN times with the last inside FAILURE_LESSON_DAYS is ONE failure lesson for the
+    department that asked and the lever's owner, in the ledger's own words (no model). The Council's act by count, in its session."""
+    if not on(): return []
+    from whatifs.org import palace as PAL, board as BRD
+    from whatifs.org import DEPARTMENTS
+    st = st or store(); now = now or now_utc(); days = S("FAILURE_LESSON_DAYS", int); items = []
+    for k, c in sorted(stops(st, now).items()):
+        if k[2] != "Rollback" or c["n"] < S("ROLLBACK_LESSON_MIN", int): continue
+        target = k[1].split(" ", 2)[-1]
+        items.append({"key": f"fl:lever:{target}"[:60], "kind": "failure_lesson", "title": f"Own data: {target} was taken back {c['n']} times, the last inside {days} days"[:120],
+                      "summary": f"The engine changed {target} and took the change back {c['n']} times, the last inside {days} days. The ledger's words: {BRD._clean(c['words'])[:300]}. Do not ask for this change again without new evidence.",
+                      "departments": sorted(set(c["to"]) | {k[0]}), "topic_tags": [target[:40], "rollback", "own-data", "repair-loop"],
+                      "stages": sorted({DEPARTMENTS[d][1] for d in set(c["to"]) | {k[0]}}), "review_by": "never",
+                      "evidence": [{"source": f"Memos:{i}", "date": iso(now)[:10], "type": "own data", "finding": c["words"][:200]} for i in c["memos"][-3:]],
+                      "applied_in": ["whatifs/org/repairs.py:rolled", "tab:Lever_Changes"], "derived_from": [f"Memos:{i}" for i in c["memos"][-8:]]})
+    done = PAL.add_many(items, "council", "accepted", st, now, inline=True, skip_invalid=True) if items else []
+    refused = [d for d in done if d.get("result") == "refused"]
+    if refused: log("repair loop: the Palace refused " + str(len(refused)) + " rollback lesson(s): " + "; ".join(f"{d['id']} ({d.get('why') or '?'})" for d in refused)[:300], "WARN")
+    return done

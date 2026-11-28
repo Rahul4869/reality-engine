@@ -1415,10 +1415,18 @@ def failure_watch():
     if len(eps) == 3 and all(e.get("status") == "FAILED" for e in eps):
         last = parse_iso(S("FAIL_MAIL_AT")) if "FAIL_MAIL_AT" in settings_keys() else None
         if not last or now_utc() - last > dt.timedelta(days=3):
-            NT.mail("pipeline_stop", "Needs a look (3 failed tries)", dedupe_key="pipeline_stop|fails", html="<p>The last 3 episode attempts failed. Reasons:</p><ul>" +
-                      "".join(f"<li>{e.get('notes','')[:200]}</li>" for e in eps) +
+            from html import escape
+            from whatifs.org import repairs as RP                       # v12 B7b (issue 15): who told him first owns the road - the alarm, or the card he holds already
+            try: send, why, mids = RP.alarm(eps)
+            except Exception as x: log(f"repair loop: the alarm's class could not be read ({type(x).__name__}: {scrub(x)[:120]}) - the alarm goes as before", "WARN"); send, why, mids = True, [], []
+            if not send: return
+            sent = NT.mail("pipeline_stop", "Needs a look (3 failed tries)", dedupe_key="pipeline_stop|fails", html="<p>The last 3 episode attempts failed. Reasons:</p><ul>" +
+                      "".join(f"<li>{x}</li>" for x in (why and [escape(w) for w in why] or [escape(e.get('notes','')[:200]) for e in eps])) +
                       "</ul><p>Paste the Run_Log tab into your Claude setup chat: it will tell you whether it is an account/key issue (fix by clicking) or a code issue (a separate Claude code chat). Publishing retries hourly.</p>")
-            set_setting("FAIL_MAIL_AT", iso())
+            if sent is not False:                                       # CR-B7b_1 4: the memos leave the card road only on a mail that went (PUB.email answers False without raising)
+                try: RP.told(mids)
+                except Exception as x: log(f"repair loop: the alarm's memos were not marked ({type(x).__name__}: {scrub(x)[:120]}) - their cards go as before", "WARN")
+                set_setting("FAIL_MAIL_AT", iso())                      # READERS_B7bc_sf 2: the 3-day gap starts only on a mail that went - a False answer is tried again at the next watch
 
 def settings_keys():
     return {r["key"] for r in store().rows("Settings")}

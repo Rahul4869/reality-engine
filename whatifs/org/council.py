@@ -951,6 +951,7 @@ def session(brief):
             if d["body"]["lever_class"] == "none": meas["no_change"] += 1
             if (d.get("links") or {}).get("refused"): meas["refused"] += 1
     RP.lessons(st, now)      # v12 B7: a failure class is a failure lesson BEFORE a finding is taken up
+    RP.rolled(st, now)      # v12 B7b: a target taken back again and again is a lesson for who asked
     acc, ret = findings(st, now); days = _within("TAKEAWAY_RETIRE_DAYS", 30, 7, 180); ref = f"findings:{sid}"; took = []      # the findings that waited (open issue 17)
     links = {"session": sid, "item": ref, "basis": "findings"}
     if acc: did = MEM.id_for(_decision(ref, "findings", "-", "-", "A", [], [r["id"] for r in acc], links), st, now)       # its id first: every ticket names it
