@@ -160,6 +160,8 @@ def episode_issues(ep, script_text, st=None, now=None, fmt=None):
     pre = CITE.episode_issues(ep, "injected", st)
     if pre["na"]: res["na"] = pre["na"]; return res
     p = res["problems"]
+    from whatifs import show as SHOW
+    p += [f"the character bible is unsafe: {x}" for x in SHOW.bible_issues(st.rows("Characters"))[:3]]
     if r is None: p.append("the D4 run that wrote the script is not recorded" + (f" ({how})" if how and how != "own run" else "")); return res
     load = CITE._receipt(r, "LOAD"); act = CITE._receipt(r, "ACT"); rs = PAL.rows(st)
     if act.get("legacy_draft") and r.get("inject") != "prompt":

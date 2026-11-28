@@ -595,6 +595,8 @@ def learn():
     except Exception as x: log(f"v12 flips skipped: {scrub(x)}", "WARN")
     try: v12b6a_upgrade(st)                                      # v12 B6a: the writers' playbook cap (the owner's limits fit again)
     except Exception as x: log(f"v12 B6a flips skipped: {scrub(x)}", "WARN")
+    try: v12b6b_upgrade(st)                                      # v12 B6b: the Council's playbook cap (its limits fit)
+    except Exception as x: log(f"v12 B6b flips skipped: {scrub(x)}", "WARN")
     try: v12v1_upgrade(st)                                       # v12 V1: the viewer's seat defaults (9:00 at most, the promise first)
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
@@ -848,6 +850,23 @@ def v12b6a_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("V12B6A_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("v12 B6a: the writers' playbook cap moved to 2,400 tokens (the owner's limits fit again)")
+    return done
+
+V12B6B_COUNCIL_CAP = 3000
+
+def v12b6b_upgrade(st):
+    """ONE time: the Council's playbook cap moves to 3,000 tokens where the cell names no cap for C (a cap he or a ticket typed for any department is kept).
+    Never runs twice."""
+    if str(S("V12B6B_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    try: caps = json.loads(have.get("PALACE_PLAYBOOK_TOKENS_BY_DEPT") or V12B6A_FLIPS[0][2])      # code review 1 (FIX-B6b-b, finding 15): an empty cell is B6a's writers' cap, never "no caps" (D4's 2,400 kept)
+    except ValueError: caps = None
+    if not isinstance(caps, dict):
+        set_setting("V12B6B_FLIPS_DONE", iso() + " left: not JSON"); return []
+    done = []
+    if "C" not in caps: caps["C"] = V12B6B_COUNCIL_CAP; set_setting("PALACE_PLAYBOOK_TOKENS_BY_DEPT", json.dumps(caps)); done.append("C")
+    set_setting("V12B6B_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 B6b: the Council's playbook cap moved to 3,000 tokens")
     return done
 
 # v12 V1 (the viewer's seat): two defaults changed - a long video is at most 9:00 and the promise is the first picture. Moved once, only where the
@@ -1499,6 +1518,8 @@ def setup():
     except Exception as x: log(f"v12 flips skipped: {scrub(x)}", "WARN")
     try: v12b6a_upgrade(st)                                      # v12 B6a: the writers' playbook cap (the owner's limits fit again)
     except Exception as x: log(f"v12 B6a flips skipped: {scrub(x)}", "WARN")
+    try: v12b6b_upgrade(st)                                      # v12 B6b: the Council's playbook cap (its limits fit)
+    except Exception as x: log(f"v12 B6b flips skipped: {scrub(x)}", "WARN")
     try: v12v1_upgrade(st)                                       # v12 V1: the viewer's seat defaults (9:00 at most, the promise first)
     except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
     try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters

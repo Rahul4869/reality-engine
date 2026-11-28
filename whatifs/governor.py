@@ -231,7 +231,7 @@ def _org_wired_caps():
     from whatifs.org import runner as ORG, registry as REG
     if not ORG.on(): return {}
     caps = REG.caps(); res = S("RESEARCH_ON", bool)
-    return {d: float(caps[d]) for d in caps if d in REG.ENTRY and (res or d not in ("D2", "D3"))}
+    return {d: float(caps[d]) for d in caps if REG.runnable(d) and (res or d not in ("D2", "D3"))}
 
 def org_caps_inr():
     """v12 V4b step 9 (memo 3.9): the sum of the caps of exactly the departments org_left_inr counts - the part of the envelope production already keeps back."""
@@ -450,7 +450,7 @@ def _org_caps_inr():
         from whatifs.org import runner as ORG, registry as REG
         if not ORG.on(): return 0.0
         caps = REG.caps(); res = S("RESEARCH_ON", bool)
-        return float(sum(float(caps[d]) for d in caps if d in REG.ENTRY and (res or d not in ("D2", "D3"))))
+        return float(sum(float(caps[d]) for d in caps if REG.runnable(d) and (res or d not in ("D2", "D3"))))
     except Exception: return 0.0
 
 def month_room_inr():

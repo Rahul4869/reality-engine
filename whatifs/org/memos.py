@@ -62,13 +62,20 @@ def _esc_hours(level, urgency):
     except Exception: tbl = ESCALATE_H
     return float((tbl.get(level) or ESCALATE_H[level]).get(urgency, 72))
 
-def _first_level(to_depts):
+def _council_can(mtype): return REG.runnable("C") and mtype in SC.COUNCIL_HEARS
+
+def _council_hold_h(mtype, urgency):
+    """v12 B6b: hours a memo the Council can decide may sit at the Council's level before it climbs to him: the Council's week and two days (0 = the clocks
+    as before; a P0 memo never waits, a session is due at once)"""
+    return (max(3.0, min(14.0, S("COUNCIL_EVERY_DAYS", float) or 7.0)) + 2) * 24 if urgency != "P0" and _council_can(mtype) else 0.0
+
+def _first_level(to_depts, mtype=""):
     """Escalation never waits on a department that cannot act: the level at which somebody can actually pick the memo up."""
     if any(REG.runnable(d) for d in to_depts): return 0
-    return 1 if REG.runnable("C") else 2
+    return 1 if _council_can(mtype) else 2
 
-def _next_level(level):
-    return 1 if (level < 1 and REG.runnable("C")) else 2
+def _next_level(level, mtype=""):
+    return 1 if (level < 1 and _council_can(mtype)) else 2
 
 def _audit(st, kind, note, now=None, **kw):
     try: st.append(AUDIT, [dict({"ts": iso(now), "kind": kind, "note": str(note)[:400]}, **kw)])
@@ -97,10 +104,11 @@ def write(memo, st=None, now=None):
               "session_id": c["session_id"], "updated": iso(now)}
         st.update(TAB, "id", mid, ch)
         return dict(_need(mid, st), result="recurred")
-    ack_due, sla_due = SC.clocks(c["type"], c["urgency"], now); lvl = _first_level(c["to_depts"]); esc = []
+    ack_due, sla_due = SC.clocks(c["type"], c["urgency"], now); lvl = _first_level(c["to_depts"], c["type"]); esc = []
     if lvl:
         esc = [{"ts": iso(now), "from": 0, "to": lvl, "why": "no addressed department can act yet (it has no wired run)"}]
-        ack_due = iso(now + dt.timedelta(hours=ESCALATE_ACK_H)); sla_due = iso(now + dt.timedelta(hours=_esc_hours(lvl, c["urgency"])))
+        h = _council_hold_h(c["type"], c["urgency"]) if lvl == 1 else 0.0      # v12 B6b: a memo the Council can decide waits for its session
+        ack_due = iso(now + dt.timedelta(hours=max(ESCALATE_ACK_H, h))); sla_due = iso(now + dt.timedelta(hours=max(_esc_hours(lvl, c["urgency"]), h)))
     links = dict(c["links"], **({"follows": prev["id"]} if prev else {}))
     row = {"id": mid, "type": c["type"], "from_dept": c["from_dept"], "to_depts": c["to_depts"], "holder": ",".join(c["to_depts"]) if not lvl else ("C" if lvl == 1 else "owner"),
            "level": lvl, "status": "escalated" if lvl else "open", "urgency": c["urgency"], "created": iso(now), "updated": iso(now), "ack_due": ack_due, "sla_due": sla_due,
@@ -239,12 +247,31 @@ def escalate(mid, why, by="clock", st=None, now=None):
     """One step up the ladder (department -> Council -> owner), skipping a level that cannot act. New clocks start for the new holder."""
     st = st or store(); now = now or now_utc(); m = _need(mid, st)
     if m["level"] >= 2: return m
-    lvl = _next_level(m["level"]); log_ = (m["escalations"] + [{"ts": iso(now), "from": m["level"], "to": lvl, "why": str(why)[:200]}])[-10:]
-    out = _move(m, "escalated", by, {"level": lvl, "holder": "C" if lvl == 1 else "owner", "escalations": log_, "ack_due": iso(now + dt.timedelta(hours=ESCALATE_ACK_H)),
-                                     "sla_due": iso(now + dt.timedelta(hours=_esc_hours(lvl, m["urgency"])))}, st, now)
+    lvl = _next_level(m["level"], m["type"]); h = _council_hold_h(m["type"], m["urgency"]) if lvl == 1 else 0.0; log_ = (m["escalations"] + [{"ts": iso(now), "from": m["level"], "to": lvl, "why": str(why)[:200]}])[-10:]
+    out = _move(m, "escalated", by, {"level": lvl, "holder": "C" if lvl == 1 else "owner", "escalations": log_, "ack_due": iso(now + dt.timedelta(hours=max(ESCALATE_ACK_H, h))),
+                                     "sla_due": iso(now + dt.timedelta(hours=max(_esc_hours(lvl, m["urgency"]), h)))}, st, now)
     _audit(st, "escalation", f"{mid} ({m['type']}) -> {'Council' if lvl == 1 else 'owner'}: {why}", now, dept=m["from_dept"], episode_id=m["episode_id"], outcome="escalated", run_id=mid)
     log(f"memo {mid} escalated to {'the Council' if lvl == 1 else 'the owner'}: {why}", "WARN", m["episode_id"] or None)
     return out
+
+def reclaim(mid, by, why, st=None, now=None):
+    """v12 B6b: a memo that climbed past a holder who could not act then (the Council was not sitting, or the Board's session was void) goes back to
+    the level where somebody can act on it now, with fresh clocks. Only the Council takes a memo back, only one the owner was never told about, only downward."""
+    st = st or store(); now = now or now_utc(); m = _need(mid, st)
+    if m["status"] in TERMINAL: raise MemoError(f"{mid} is {m['status']}: a closed memo accepts no further change")
+    if by != "C" or not REG.runnable("C"): raise MemoError(f"{mid}: only the Council takes a memo back ('{by}' asked)")
+    if m["owner_notified"] or m["owner_visible"]: raise MemoError(f"{mid}: the owner was already told about it: it stays with him")
+    lvl = _first_level(m["to_depts"], m["type"])
+    if lvl >= m["level"]: raise MemoError(f"{mid}: nobody below level {m['level']} can act on it")
+    ack_due, sla_due = SC.clocks(m["type"], m["urgency"], now)
+    if lvl == 1:
+        h = _council_hold_h(m["type"], m["urgency"])
+        ack_due = iso(now + dt.timedelta(hours=max(ESCALATE_ACK_H, h))); sla_due = iso(now + dt.timedelta(hours=max(_esc_hours(lvl, m["urgency"]), h)))
+    log_ = (m["escalations"] + [{"ts": iso(now), "from": m["level"], "to": lvl, "why": str(why)[:200]}])[-10:]
+    st.update(TAB, "id", mid, {"level": lvl, "holder": ",".join(m["to_depts"]) if lvl == 0 else "C", "status": "open" if lvl == 0 else "escalated",
+                               "escalations": log_, "ack_due": ack_due, "sla_due": sla_due, "acks": {}, "updated": iso(now)})
+    _audit(st, "reclaim", f"{mid} ({m['type']}) level {m['level']} -> {lvl}: {why}", now, dept=m["from_dept"], episode_id=m["episode_id"], outcome="reclaimed", run_id=mid)
+    return _need(mid, st)
 
 # ------------------------------------------------------------------ the SLA watchdog (every tick)
 def _owner_text(m):

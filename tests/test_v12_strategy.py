@@ -633,7 +633,7 @@ def test_the_effect_gate_runs_its_own_arithmetic_for_a_long_share_the_boost_and_
 def test_what_stays_his_is_a_list_no_lever_moves_without_his_tap_and_d1_is_wired():
     for k in STR.OWNER_ONLY: assert k in core.DEFAULTS and (LV.owner_of(k) == "" or LV.LEVERS[k]["owner"] == "always"), k
     assert LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["lo"] == 4 and LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["hi"] == 8 and LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["owner"] == ""
-    assert ("whatifs/cli.py", "review") in REG.ENTRY["D1"] and REG.PENDING == {"D0": "B9", "C": "B6", "L": "B8"} and REG.DEPTS["D1"]["cadence"] == "daily"
+    assert ("whatifs/cli.py", "review") in REG.ENTRY["D1"] and REG.PENDING == {"D0": "B9", "L": "B8"} and REG.DEPTS["D1"]["cadence"] == "daily"
     assert "whatifs/org/strategy.py" in REG.DEPTS["D1"]["wraps"] and REG.entry_issues() == [] and LV.issues() == [] and NTF.INFORM_KINDS == ("strategy", "desk")
     assert "def link(" in open(os.path.join(ROOT, "whatifs", "notify.py"), encoding="utf-8").read() and "def _link(" not in open(os.path.join(ROOT, "whatifs", "notify.py"), encoding="utf-8").read()
 

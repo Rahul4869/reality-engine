@@ -172,7 +172,7 @@ def _stage_plan(ep, out, eps_left, slot_iso):
         log(f"narration {vo.duration:.0f}s is under {floor}s - asking the writer for ~{add_words} more words (free step)", "WARN")
         longer = ROOM.extend(room, script, add_words, ep)
         if longer: script = longer; clean, beat_marks, beats = _strip_beats(script); voiced, vbeats = MAKER.attach(clean, beats, mk)
-        vo = narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw)
+        vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 B6b (open issue 14): the longer script is narrated inside Sound's own run
     if vo.duration < floor:
         raise RuntimeError(f"narration {vo.duration:.0f}s still under {floor}s - not spending on visuals; will retry")
     room["script"]["script"] = script

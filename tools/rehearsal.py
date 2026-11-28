@@ -380,6 +380,24 @@ def run(ep_id=None):
         since5 = _S12("ORG_SINCE"); set_setting("ORG_SINCE", (now_utc() - dt.timedelta(hours=72)).strftime("%Y-%m-%dT%H:%M:%SZ"))   # the check waits 48 h on a new Sheet: age it to judge the cycle just run
         rc5 = CON5.p_research_cadence({}); set_setting("ORG_SINCE", since5); assert rc5[0] == "PASS", rc5
         print("R&D + Review Board:", len(rm5), "research memo(s) ->", ", ".join(f"{m['body']['kind']}:{m['body']['verdict']}" for m in am5), "| canary rejected by both families |", rc5[1][:120])
+        from whatifs.org import council as COUNCIL11, schemas as SC11      # v12 B6b: the learning job's Council round, run for real after the Board; no Strategy round follows (a trial it files is taken in a later round)
+        CLI5.council_round(); st11 = store()
+        cs11 = [s for s in st11.rows("Sessions") if s.get("dept") == "C" and s.get("trigger") == "session"]
+        assert cs11 and cs11[-1]["status"] == "ok", ("the Council did not sit a clean session", [(s.get("status"), s.get("error")) for s in cs11])
+        sid11 = cs11[-1]["id"]; by11 = {m["id"]: m for m in OMEM.rows(st11)}
+        dm11 = [m for m in by11.values() if m["type"] == "decision_memo" and m["from_dept"] == "C" and (m.get("links") or {}).get("session") == sid11]
+        for a11 in [m for m in by11.values() if m["type"] == "assessment_memo"]:
+            r11 = a11.get("resolution") or {}; d11 = by11.get(str(r11.get("ref") or "")) or {}
+            assert (a11["status"] == "resolved" and r11.get("kind") == "decision_memo" and d11.get("from_dept") == "C") or (a11["status"] in SC11.LIVE and "C" in OMEM.holders(a11)), ("an assessment the Council neither decided nor holds", a11["id"], a11["status"], r11)
+        assert all(COUNCIL11.decision_issues(d11, by11, st11) == [] for d11 in dm11), [(d11["id"], COUNCIL11.decision_issues(d11, by11, st11)) for d11 in dm11]
+        jl11 = [x for x in st11.rows("Council_Log") if x.get("session_id") == sid11 and x.get("kind") == "judge"]; fams11 = sorted({x["family"] for x in jl11})
+        assert COUNCIL11._void_memo(st11) is None, ("the Council's jury was void: its void memo is open (code review 1, finding 16; READERS_B6b_sf 1)", [x["family"] for x in jl11])
+        if jl11: assert fams11 == ["claude", "gemini"] and all(any(x.get("canary") == "TRUE" for x in jl11 if x["family"] == f11) for f11 in fams11), ("the Council's jury was not both families with the canary rejected (code review 1, finding 16: a void jury fails)", fams11)
+        assert not EXE4.decision_issues(st11)[0] and COUNCIL11.schedule_issues(st11, now_utc()) == [], (EXE4.decision_issues(st11)[:2], COUNCIL11.schedule_issues(st11, now_utc()))
+        ms11 = next((t.get("measures") for t in st11.rows("Takeaways") if t.get("session_id") == sid11), None) or {}; ms11 = json.loads(ms11) if isinstance(ms11, str) else ms11
+        print("council:", len(dm11), "decision(s) |", sum(len(d11["body"].get("tickets") or []) for d11 in dm11), "ticket(s),", sum(1 for d11 in dm11 if (d11.get("links") or {}).get("candidate")), "filed with Strategy,",
+              sum(1 for d11 in dm11 if d11["body"].get("lever_class") == "none"), "no change | jury:", "+".join(fams11) or "not needed", "| canary", "rejected" if jl11 and COUNCIL11._void_memo(st11) is None else "-",
+              "| options", ms11.get("options", 0), "stood", ms11.get("stood", 0), "| Rs", round(sum(float(x.get("cost_inr") or 0) for x in st11.rows("Org_Audit") if x.get("run_id") == sid11 and x.get("budget") == "org"), 2))
         from whatifs.core import S as _S89; np89 = _S89("NEXT_PREMISE")      # v8.9: the scheduled video leaves its tease for the next episode (v8.9.1: only a saved plan uses it up)
         # v7.4 checks: research brief, the opening line, reviewable cut map. v12 V2c-b2b: this long video is about a promoted Short, so its first line is that
         # Short's own hook and no hook lab ran (the lab's ten lines and their rules are proven by the long video made under an override, tests/test_v12_opening_e2e.py)

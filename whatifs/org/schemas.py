@@ -21,6 +21,7 @@ MOVES = {
     "rejected":     (LIVE, ("holder", "owner")),
 }
 LADDER = ("department", "C", "owner")                            # level 0, 1, 2: who holds a memo after each escalation
+COUNCIL_HEARS = ("assessment_memo", "creative_memo", "research_memo")      # v12 B6b: the memo types the Council can decide; the ladder stops at the Council only for these (every other type climbs past it, as before the Council sat, until its own batch gives the Council a rule for it - B7 adds problem_memo)
 SUBJECT = (8, 140); DONE_WHEN = (10, 300); CONSTRAINT = (5, 240); MAX_CONSTRAINTS = 8; BODY_MAX = 6000; REASON_MIN = 20
 EVIDENCE_TYPES = tuple(_TRUST)                                    # the Palace's own evidence vocabulary: a memo's evidence can enter the Palace unchanged
 RESEARCH_KINDS = ("technique", "policy", "tool", "revalidate", "owner", "problem", "audience")   # v12 B5: what a research question is about (policy / tool / revalidate are FACTS)

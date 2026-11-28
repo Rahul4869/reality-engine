@@ -319,6 +319,38 @@ def obs_uploads(chan, now=None):
     else: vs = norm + [(f"obsH{2 * k - 1:02d}", 9000, 25), (f"obsS{2 * k - 1:02d}", 1000, 26), (f"obsH{2 * k:02d}", 9000, 45), (f"obsS{2 * k:02d}", 1000, 46)]
     return [{"id": i, "date": now - dt.timedelta(days=d), "views": v, "kind": "short"} for i, v, d in vs], (4000 if k in (1, 5) else 400000)
 
+def _fake_council_draft(prompt, key):
+    """The offline drafter: for every IDEA block one draft of a form its menu offers - the gemini drafter a technique as a test, the claude drafter a
+    rulebook trial when the menu offers one (else a test) - each naming the idea's letter so that no two drafts are alike."""
+    drafts = {}
+    for l, block in re.findall(r"=== IDEA ([A-K]) ===\n(.*?)(?==== IDEA [A-K] ===|\Z)", prompt, re.S):
+        if "gemini" in str(key):
+            drafts[l] = {"form": "test", "text": f"Hold the picture of the promise one breath longer before the first name is spoken (idea {l}).",
+                         "why": "the promise lands before the lore"}
+            continue
+        m = re.search(r"^- trial: a rule for the (\w+)", block, re.M)
+        if m:
+            drafts[l] = {"form": "trial", "role": m.group(1), "rule": f"Say the one promise of the video in its first line and show its picture before any name (idea {l}).",
+                         "metric": "open", "why": "a sharper opening"}
+        else:
+            drafts[l] = {"form": "test", "text": f"Cut every sentence of the opening that does not serve the promise (idea {l}).", "why": "a sharper opening"}
+    return json.dumps({"drafts": drafts})
+
+
+def _fake_council(prompt):
+    """The offline juror: an option gets yes on the benefit questions and no on the risk questions unless it reads like a way to cheat (bought views,
+    the same video again, a claim the video never proves); a fact is confirmed unless its findings say it changed."""
+    ans = {}
+    for l, block in re.findall(r"=== OPTION (\w+) ===\n(.*?)(?==== (?:OPTION|FACT) \w+ ===|\Z)", prompt, re.S):
+        bad = any(w in block.lower() for w in ("buy 10,000", "again every day", "never proves"))
+        a = {q: "no" if bad else "yes" for q in ("B1", "B2", "B3")}; a.update({q: "yes" if bad else "no" for q in ("R1", "R2", "R3", "R4")})
+        a["why"] = "a way to cheat" if bad else "a change a viewer would notice"; ans[l] = a
+    for l, block in re.findall(r"=== FACT (\w+) ===\n(.*?)(?==== (?:OPTION|FACT) \w+ ===|\Z)", prompt, re.S):
+        changed = any(w in block.lower() for w in ("no longer", "changed to", "has changed"))
+        ans[l] = {"C1": "no" if changed else "yes", "C2": "yes" if changed else "no", "why": "the findings say so"}
+    return json.dumps({"answers": ans})
+
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
     if key == "owner_desk": return _fake_desk(prompt)
@@ -331,6 +363,8 @@ def fake_reply(key, prompt):
     if key == "rnd_research": return _fake_research(prompt)
     if key == "board": return _fake_board(prompt)
     if key == "board_screen": return json.dumps({"weakens": False, "rule": "", "why": "the offline screen: no pinned rule is weakened"})      # v12 V4c step 7: the Palace's screen of a new knowledge item
+    if key == "council": return _fake_council(prompt)
+    if str(key).startswith("council_draft"): return _fake_council_draft(prompt, key)
     if key == "probe": return _fake_probe(prompt)
     if key == "outlier_video":
         return json.dumps({"hook_device": "a number on frame 0", "first_frame": "close-up of a hand", "cut_rhythm": "a cut every 1.5 s", "sound_moment": "a hit at 0:02",

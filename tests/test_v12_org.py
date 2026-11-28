@@ -218,12 +218,12 @@ def test_sla_escalation_unacknowledged_then_unresolved_and_nothing_before_the_de
     assert e["escalations"][-1]["why"] == "not acknowledged in time" and MEM.inbox("D4") == []
     assert any(r["kind"] == "escalation" and r["run_id"] == mid for r in core.store().rows("Org_Audit")) and core.S("ORG_WATCHDOG_AT")
 
-def test_the_ladder_goes_through_the_council_once_it_can_act(monkeypatch):
-    monkeypatch.setattr(REG, "ENTRY", dict(REG.ENTRY, C=(("whatifs/episode.py", "council"),)))
-    t0 = now(); m = MEM.write(problem(), now=t0); mid = m["id"]
+def test_the_ladder_goes_through_the_council_once_it_can_act():
+    core.set_setting("COUNCIL_ON", "TRUE")          # v12 B6b: the Council is wired behind its switch; it hears a research memo (pin moved BY DESIGN)
+    t0 = now(); m = MEM.write(GOOD["research_memo"], now=t0); mid = m["id"]; t0 = core.parse_iso(m["ack_due"]) - 2 * H
     MEM.watchdog(now=t0 + 3 * H); e = MEM.get(mid); assert e["level"] == 1 and e["holder"] == "C" and [x["id"] for x in MEM.inbox("C")] == [mid]
-    assert MEM.watchdog(now=t0 + 3 * H + 23 * H)["escalated"] == []                                  # the Council has 24 h to acknowledge
-    MEM.watchdog(now=t0 + 3 * H + 25 * H); assert MEM.get(mid)["level"] == 2
+    assert MEM.watchdog(now=t0 + 3 * H + 215 * H)["escalated"] == []                                 # the Council has its week and two days to take it up (216 h at COUNCIL_EVERY_DAYS 7; HEAD's 24 h acknowledge clock is under it)
+    MEM.watchdog(now=t0 + 3 * H + 217 * H); assert MEM.get(mid)["level"] == 2
     a = MEM.write(GOOD["assessment_memo"]); assert a["level"] == 0 and a["status"] == "open"         # and a memo to the Council now starts with the Council
 
 def test_escalation_never_waits_on_a_department_that_cannot_act():
@@ -581,7 +581,7 @@ def test_the_daily_check_tells_the_owner_once_when_the_watchdog_is_dead(setting)
 def test_health_and_the_organisation_section_of_the_generated_doc():
     h = RUN.health(); assert h["ok"] and h["stats"]["wired"] == len(REG.ENTRY) and h["stats"]["pending"] == len(REG.PENDING)
     doc = open(os.path.join(ROOT, "docs", "CURRENT", "SYSTEM.md"), encoding="utf-8").read()
-    assert "## 11. The organisation" in doc and "LOAD -> ACT -> EMIT -> LEARN -> EXECUTE -> REPORT" in doc and "| problem_memo |" in doc and "pending (B6)" in doc
+    assert "## 11. The organisation" in doc and "LOAD -> ACT -> EMIT -> LEARN -> EXECUTE -> REPORT" in doc and "| problem_memo |" in doc and "pending (B8)" in doc
 
 def test_the_full_episode_runs_under_the_contract_and_a_bypassed_department_holds_it(monkeypatch):
     from whatifs import episode as EP, manage as MG

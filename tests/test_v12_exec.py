@@ -208,8 +208,13 @@ def test_a_rollback_that_fails_is_escalated_and_the_owner_hears_of_it(monkeypatc
     MEM.watchdog(now=T + 3 * H); msg = owner_msgs("org_stuck"); assert len(msg) == 1 and "Change JOKE_EVERY_SEC_LONG for the next videos" in msg[0]["text"]          # not silent
 
 # ------------------------------------------------------------------ lever class A (knowledge) and D (prompt rule)
+def stored(did):
+    """RULINGS_U2l X2 (a set-up change): the Council's ticket names a STORED decision memo (this file's own decision() helper), kept under the id the
+    asserts name."""
+    m = decision([]); st().update("Memos", "id", m["id"], {"id": did})
+
 def test_a_knowledge_ticket_is_accepted_served_to_the_next_run_and_only_then_verified():
-    t = ticket("D6", "A", "palace:b4-push-in", item(), ref="M-DECISION0001"); T = now(); run("D6", "plan", at=T); row = trow(t["id"]); iid = P.item_id("b4-push-in")
+    stored("M-DECISION0001"); t = ticket("D6", "A", "palace:b4-push-in", item(), ref="M-DECISION0001"); T = now(); run("D6", "plan", at=T); row = trow(t["id"]); iid = P.item_id("b4-push-in")
     it = P.get(iid); assert row["state"] == "applied" and row["target"] == f"palace:{iid}" and row["need"] == "served" and it["status"] == "accepted" and it["actor"] == "council"
     assert t["id"] in it["derived_from"] and "M-DECISION0001" in it["derived_from"] and iid in P.playbook("D6", record=False)["items"]
     assert ledger(t["id"])[-1]["proof"] == f"read back: {iid} is accepted v1 and inside the playbook of D6" and row["undo"] == [{"op": "retire", "id": iid}]
@@ -504,7 +509,7 @@ def decision(tickets, cls="B", **k):
 
 def test_decisions_executed_passes_on_real_tickets_and_fails_on_text_only_decisions():
     assert {(f[0], f[1]) for f in CON.FEATURES} >= {("decisions_executed", "script"), ("lever_verified", "script")} and REG.check_owner("decisions_executed") == "C" and REG.check_owner("lever_verified") == "D12"
-    assert sum(1 for f in CON.FEATURES if f[1] == "script") == 46 and sum(1 for f in CON.FEATURES if f[1] == "final") == 26 and sum(1 for f in CON.FEATURES if f[1] == "short") == 6 and sum(1 for f in CON.FEATURES if f[1] == "release") == 1          # v12 V5 step 1: + aspect_map, script 45 -> 46 (a pin moved BY DESIGN). v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown (pins moved BY DESIGN; V4 had moved it 40 -> 41 for strategy_live). v12 V2c: + the short gate; v12 DRAWN-b L3: + look_bar (final 24 -> 25, moved BY DESIGN) (a standalone Short); V2c-b2: + its release gate; V2c-b2b: + the opening (one check at each gate of the long video)   # v12 V4b step 3b: + cliffhanger. v12 V4b steps 7a + 8a: script 43 -> 45 (+ psyche_tags, depth_frozen) and short 5 -> 6 (+ short_psyche) (BY DESIGN; sections 21 and 22 had not run this file - the pin is moved here). v12 V4b step 6a: final 24 -> 25, + appetite_plan (BY DESIGN). RB-U1-c: re-counted on the U1 stack - final 24 + look_bar (DRAWN-b) + appetite_plan (V4b) = 26
+    assert sum(1 for f in CON.FEATURES if f[1] == "script") == 47 and sum(1 for f in CON.FEATURES if f[1] == "final") == 26 and sum(1 for f in CON.FEATURES if f[1] == "short") == 6 and sum(1 for f in CON.FEATURES if f[1] == "release") == 1          # v12 V5 step 1: + aspect_map, script 45 -> 46 (a pin moved BY DESIGN). v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown (pins moved BY DESIGN; V4 had moved it 40 -> 41 for strategy_live). v12 V2c: + the short gate; v12 DRAWN-b L3: + look_bar (final 24 -> 25, moved BY DESIGN) (a standalone Short); V2c-b2: + its release gate; V2c-b2b: + the opening (one check at each gate of the long video)   # v12 V4b step 3b: + cliffhanger. v12 V4b steps 7a + 8a: script 43 -> 45 (+ psyche_tags, depth_frozen) and short 5 -> 6 (+ short_psyche) (BY DESIGN; sections 21 and 22 had not run this file - the pin is moved here). v12 V4b step 6a: final 24 -> 25, + appetite_plan (BY DESIGN). RB-U1-c: re-counted on the U1 stack - final 24 + look_bar (DRAWN-b) + appetite_plan (V4b) = 26      # RB-MU2-a: V5 + B6b merged, script 46 (V5: + aspect_map) + 1 (B6b: + council_held) = 47 (a pin moved BY DESIGN). ; B6b step 4: + council_held (script 45 -> 46, BY DESIGN)
     s, ev = CON.p_decisions_executed({}); assert s == CON.NA and "nothing to execute" in ev and CON.p_lever_verified({})[0] == CON.PASS          # nothing decided yet: not a PASS (the lever table is still judged)
     t, T = applied_setting(); d = decision([t["id"]]); s, ev = CON.p_decisions_executed({}); assert s == CON.PASS and ev.startswith("1 decision(s), 1 ticket(s): none is text only; 1 open")
     d2 = decision([], subject="Change the camera style for the cold open"); assert CON.p_decisions_executed({})[0] == CON.PASS                # inside the two hours in which its tickets may still arrive

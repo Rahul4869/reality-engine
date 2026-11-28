@@ -32,6 +32,7 @@ OLD_LIVING = {"LIVING_CHARACTERS_ON": "TRUE", "V12DRAWN_FLIPS_DONE": "test", "V1
 OLD_SCREENS = {"TWO_SCREENS_ON": "FALSE", "HD_GATE_ON": "FALSE"}
 # v12 V5: ... and without the aspect map and the Observatory (each entry is added in the step of the batch that adds its cell). The batch's own tests are tests/test_v12_v5_<n>.py.
 OLD_OBS = {"ASPECT_MAP_ON": "FALSE", "OBS_LAB_ENDS_ON": "FALSE"}
+OLD_COUNCIL = {"COUNCIL_ON": "FALSE", "PALACE_PLAYBOOK_TOKENS_BY_DEPT": '{"D4": 2400}'}      # v12 B6b: the older tests run without the Council (test_v12_council_*)
 
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):

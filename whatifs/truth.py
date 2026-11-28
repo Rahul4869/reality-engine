@@ -304,7 +304,6 @@ UNUSED_TABS = {
 }
 UNWIRED_FUNCTIONS = {
     "whatifs/models.py:aligned_effort": "never called (see UNREAD_SETTINGS, CACHE_ALIGN_EFFORT)",
-    "whatifs/show.py:bible_issues": "only tests call it: a hand edit of the Characters tab is not checked for protected names, real people or child characters",
     "whatifs/enforce.py:fix_markers": "never called",
     "whatifs/enforce.py:fix_retention": "never called: the writers' room runs its own retention fix",
     "whatifs/prompts.py:episode_pack": "never called",
@@ -312,7 +311,7 @@ UNWIRED_FUNCTIONS = {
     "whatifs/data.py:ptype_for": "never called",
     "whatifs/shotplan.py:prompt_variety": "a measure that only a test uses",
 }
-UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 2, 8          # ratchets: lower them with every entry that is wired or removed, never raise them
+UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 2, 7          # ratchets: lower them with every entry that is wired or removed, never raise them
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _LISTS = {"whatifs/core.py": ("DEFAULTS", "TABS"), "whatifs/truth.py": ("UNREAD_SETTINGS", "UNUSED_TABS", "UNWIRED_FUNCTIONS", "OLD_DOORS")}      # tables that LIST names: being listed is not being used
 

@@ -166,6 +166,8 @@ ROUTES = {
     "premortem": ("opus", "judge"),      # v12 V4c step 12 (item 151 (4)): the monthly pre-mortem - one call given facts only
     "auditor": ("opus", "judge"),      # v12 V4c step 13 (item 151 (5)): the monthly independent audit - the CEO's `strategy` is on the sonnet chain; a sonnet answer is VOID (org/audit.py)
     "features": ("sonnet", "edit"),      # v12 V4c step 16 (item 154): the week's one classification of what changed on a platform page (facts_watch.classify)
+    "council_draft_gemini": ("board_g", "creative"), "council_draft_claude": ("board_c", "creative"),      # v12 B6b: the Council's two drafters - the Board's own chains (strong, one family each, no cheap fall-back)
+    "council_gemini": ("board_g", "judge"), "council_claude": ("board_c", "judge"),      # v12 B6b: the Council's jury - the Board's own chains
     "owner_desk": ("board_c", "judge"),      # v12 B-OWNER (PART 5, R17 (9 c)): his input is weighed by the Board's own chain - strong, one family, no cheap fall-back (hard rule 9)
 }
 SAVER_MEDIUM = ("scout", "showrunner", "bible", "premise_judge", "memo", "objections", "director", "director_read", "hooks", "packager", "immersion")

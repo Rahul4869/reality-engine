@@ -56,7 +56,7 @@ DEPTS = {
             "levers": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_MIN_S", "SHORT_MAX_S_S1", "SHORT_MAX_S_S2", "SHORT_MAX_S_S3",
                        "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CHALLENGER_SHARE_HOOK", "CHALLENGER_SHARE_TITLE", "CHALLENGER_SHARE_SHORT"), "takes": ()},      # v12 V2c-b: the cadence and the double-down line
     "C":   {"mission": "bring research, creative, owner, performance and problem memos together, decide, issue tickets - five jobs: the monthly plan with D1, medium decisions (DO, TEST FIRST, LATER, NO), act or explain, the company line and scorecard, answering the auditor", "cadence": "weekly", "cap_inr": 150, "inject": "brief",
-            "wraps": (), "levers": ("ORG_SLA_HOURS", "PROMISE_MIN_PCT"), "takes": ("assessment_memo", "creative_memo")},
+            "wraps": ("whatifs/org/council.py",), "levers": ("ORG_SLA_HOURS", "PROMISE_MIN_PCT"), "takes": ("assessment_memo", "creative_memo")},
     "A":   {"mission": "once a month read the facts alone - never a reason, a memo's body or a brief - with a model that is not the CEO's, and point out at most five things; it can change nothing", "cadence": "monthly", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/org/audit.py",), "levers": (), "takes": ()},      # v12 V4c step 13: no lever, no cap (its money is the maintenance reserve's), no playbook of its own
     "L":   {"mission": "keep the Palace consolidated, free of duplicates and contradictions, versioned and bounded", "cadence": "weekly", "cap_inr": 40, "inject": "brief",
@@ -95,9 +95,11 @@ ENTRY = {
     "D13": (("whatifs/episode.py", "seat"), ("whatifs/episode.py", "probe"), ("whatifs/shorts2.py", "short_seat"), ("whatifs/episode.py", "floor"), ("whatifs/org/verdicts.py", "verdict"), ("whatifs/shorts2.py", "short_look"), ("whatifs/episode.py", "look")),      # v12 V1: the viewer's seat, right before the Animation Director; V2c: the seat for a Short; V1c: the judged floor (never demanded by a gate: it runs only on a film the measured checks passed) and his verdict scoring it (on his tap)
     "A":   (("whatifs/manage.py", "audit"),),                                        # v12 V4c step 13: the independent auditor's monthly run, in the daily learning job
     "D14": (("whatifs/shorts2.py", "write"), ("whatifs/shorts2.py", "make")),                                        # v12 V2c: the Shorts Studio writes and makes every standalone Short
+    "C":   (("whatifs/cli.py", "session"),),      # v12 B6b: the Council's session, in the learning job's council round
 }
 # Departments with no run of their own yet -> the build batch that wires them. A RATCHET: this list may only shrink (tests/test_v12_org.py).
-PENDING = {"D0": "B9", "C": "B6", "L": "B8"}      # v12 V4: D11 and D1 are wired
+PENDING = {"D0": "B9", "L": "B8"}      # v12 B6b: C is wired
+OFF_SWITCH = {"C": "COUNCIL_ON"}      # v12 B6b: a wired department whose own switch is off cannot act - the ladder skips it and no money is held for it
 
 # The runs an episode must have finished before each gate (the gate itself is the run in flight).
 EPISODE_RUNS = {
@@ -117,7 +119,7 @@ CHECK_OWNER = {
     "designed_voices": "D7", "music_bed": "D7", "animation": "D6", "real_motion": "D6", "no_frozen_frames": "D6", "slop_guard": "D6", "impact_map": "D6",
     "visual_change": "D6", "living_characters": "D6", "aliveness": "D6", "promise_paid": "D6", "thumbnails": "D5", "titles": "D5", "chapters": "D5",
     "self_review": "D8", "breakout_bar": "D1", "dept_contract": "D8", "takeaways_written": "D8",
-    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "aspect_map": "D2", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
+    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "aspect_map": "D2", "council_held": "C", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
     "viewer_numbers": "D13", "viewer_breath": "D13", "viewer_promise": "D13", "viewer_plain": "D13", "viewer_probe": "D13", "viewer_inside": "D13", "format_kept": "D4", "format_ending": "D4",
     "short_open": "D13", "short_plain": "D13", "short_shape": "D13", "short_kept": "D14", "short_contract": "D8", "topic_ladder": "D10", "release_sheet": "D9",
     "moving_share": "D6", "stock_share": "D6", "short_moving": "D6", "short_sound": "D7",      # v12 V2d-b: the motion ladder, real footage, a Short's first second
@@ -135,7 +137,7 @@ CHECK_OWNER = {
 
 def runnable(dept):
     """Can this department act today (does any call site run it under the runner)? The escalation ladder skips a holder that cannot."""
-    return dept in ENTRY
+    return dept in ENTRY and (dept not in OFF_SWITCH or S(OFF_SWITCH[dept], bool))
 
 def inject(dept, trigger=None):
     """How the playbook reaches this run: 'prompt' for a creative run named in PROMPT while ORG_PROMPT_INJECT is on, else the department's base mode."""

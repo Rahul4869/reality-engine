@@ -33,6 +33,22 @@ def research_round():
     except ORG.CapReached as x: log(f"Review Board waits: {x}", "WARN")
     except Exception as x: log(f"Review Board session failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
 
+def council_round():
+    """v12 B6b: the Council's round in the daily learning job, after the Review Board and before Strategy. When a session is due the memos stranded above
+    the Council come back first, then ONE session runs under the department contract (paid thinking inside the Council's cap; an owner question makes it
+    P0). Returns at once with the Council off or the channel paused (a decision for a channel that makes nothing could never be verified). A failure is
+    recorded by the runner and never stops the job."""
+    from whatifs.org import runner as ORG, council as COUNCIL
+    from whatifs.manage import paused
+    try:
+        if not COUNCIL.on() or paused() or not COUNCIL.due(): return False
+        COUNCIL.take_up()
+        ORG.run("C", "session", COUNCIL.session, budget="org", urgency=COUNCIL.urgency())
+        return True
+    except ORG.CapReached as x: log(f"the Council waits: {x}", "WARN")
+    except Exception as x: log(f"the Council's session failed: {type(x).__name__}: {str(x)[:160]}", "WARN")
+    return False
+
 def strategy_round():
     """v12 V4: the CEO's round inside the daily learning job, right after Growth & Learning's run: Finance's watch (D11). It returns at once unless the
     CEO is on (STRATEGY_ON), the Execution Engine is on (with the organisation or the engine off a decision could never become a ticket) and the
@@ -49,6 +65,16 @@ def strategy_round():
     try: STR.tell()                                                                         # level-triggered: a decision whose ticket is on tab Memos is told once
     except Exception as x: log(f"Strategy's message was not sent: {type(x).__name__}: {str(x)[:160]}", "WARN")
     return True
+
+def council_catch_up():
+    """v12 B6b: the script gate judges council_held, but only the daily learning job runs the Council's round - a dropped cron, or a Council switched
+    back on after days, would HOLD a video for a session any job can run. A production job that would meet an overdue session runs it first
+    (level-triggered: nothing happens while the learning job keeps its schedule). Never stops the production."""
+    try:
+        from whatifs.org import council as COUNCIL
+        if COUNCIL.overdue():
+            log("the Council's session is overdue (the daily learning job missed it): this production job runs it first", "WARN"); council_round()
+    except Exception as x: log(f"the Council's catch-up skipped: {type(x).__name__}: {str(x)[:160]}", "WARN")
 
 def strategy_catch_up():
     """v12 V4: the script gate judges strategy_live, but only the daily learning job runs the round - a production job that would meet a stale review
@@ -92,6 +118,7 @@ def main():
         elif cmd == "produce":
             from whatifs.episode import produce
             research_catch_up()                                         # v12 B5: never hold a video for a research round this job can run itself
+            council_catch_up()                                          # v12 B6b: nor for the Council's session
             strategy_catch_up()                                         # v12 V4: nor for Strategy's round
             slot = sys.argv[2]; res = produce(slot)
             print(json.dumps({k: res.get(k) for k in ("ok", "episode", "yt")}, default=str))      # no title or file names in the public log
@@ -102,7 +129,7 @@ def main():
         elif cmd == "learn":
             from whatifs.manage import learn, money_check
             from whatifs.org import runner as ORG, wraps as WR          # v12: the daily learning job is the Growth & Learning department's run
-            research_round()                                            # v12 B5: R&D and the Review Board run first
+            research_round(); council_round()                           # v12 B5: R&D and the Review Board run first; v12 B6b: then the Council
             ORG.work("D10", "daily", "", lambda b: learn(), measure=WR.m_learn); strategy_round(); ORG.daily_check(); money_check()      # v12 V4: then the CEO's round
         elif cmd == "brief":
             from whatifs.manage import monthly_brief; monthly_brief()

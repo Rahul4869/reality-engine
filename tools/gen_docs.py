@@ -27,7 +27,8 @@ ORG_STATUS = [
     ("Playbooks inside the creative departments' model prompts, cited back with quotes code verifies, the show's canon written by code and paid back in every script, creative memos (`whatifs/org/cite.py`, `canon.py`; checks `palace_injected`, `palace_cited`, `canon_in_brief`)", "built (B6a)"),
     ("Execution Engine (`whatifs/org/levers.py`, `execute.py`: a ticket becomes a typed change that is written down before and after, verified by later evidence or rolled back; checks `decisions_executed`, `lever_verified`; section 12)", "built"),
     ("R&D and the Review Board (`whatifs/org/rnd.py`, `board.py`; check `research_cadence`)", "built (B5)"),
-    ("The Council, QA repair loop, learning loop with the Librarian's merges and outcome scores, Owner Office", "not built yet"),
+    ("The Council (`whatifs/org/council.py`; check `council_held`; switched off by `COUNCIL_ON`)", "built (B6b)"),
+    ("QA repair loop, learning loop with the Librarian's merges and outcome scores, Owner Office", "not built yet"),
 ]
 
 # Tabs whose name invites a wrong reading.
@@ -87,7 +88,7 @@ def _palace(A):
       "Same Palace state = byte-identical text; `playbook_id` is the hash of the text.")
     A("- Runs in production: `palace.daily` in the learning job, `palace.maintain` in Setup, contract check `palace_health` on every episode.")
     A("- Every wired department run loads its playbook (section 11); the creative runs (D4 write and draft, D5 package, D6 plan) put it INTO their model")
-    A("  prompts and cite what they applied (v12 B6a). Not yet wired (later batches): the Council, the Librarian's merges, outcome scores.")
+    A("  prompts and cite what they applied (v12 B6a). Not yet wired (later batches): the Librarian's merges, outcome scores.")
     A("")
     A(f"**Founding knowledge** ({len(items)} items in `whatifs/org/seed/`; {len(bad)} invalid): " + ", ".join(f"{k} {v}" for k, v in sorted(by_file.items())) + ".")
     A("By kind: " + ", ".join(f"{k} {v}" for k, v in sorted(by_kind.items())) + ".")
@@ -132,7 +133,7 @@ def _org(A):
     A("  (`memos.resolve`), never rewritten while open, never reopened once closed. The id is the hash of type, sender, audience and dedupe key.")
     A(f"- Statuses: {', '.join(SC.STATUSES)} (closed: {', '.join(SC.TERMINAL)}). Two clocks per memo: acknowledge and resolve. Acknowledging stops only the first.")
     A("- The SLA watchdog (`memos.watchdog`, every tick): a memo whose clock ran out climbs department -> Council -> owner, skipping a level that has no")
-    A(f"  wired run. The owner hears about a stuck item once, then at most {MEM.core_default('ORG_OWNER_REMINDS_MAX')} reminders, {MEM.OWNER_MESSAGES_PER_PASS} messages a pass at most.")
+    A(f"  wired run; the Council holds only the memo types it can decide. The owner hears about a stuck item once, then at most {MEM.core_default('ORG_OWNER_REMINDS_MAX')} reminders, {MEM.OWNER_MESSAGES_PER_PASS} messages a pass at most.")
     A("- EXECUTE: every open ticket of the running department goes to the Execution Engine (`execute.apply`, section 12). With the engine switched off")
     A("  (`EXEC_ON`) a ticket is escalated at once with the reason - it is never left as text.")
     A("")
@@ -207,6 +208,19 @@ def _exec(A):
         own = sp["owner"] if isinstance(sp["owner"], str) else ("value " + " / ".join(sp["owner"]) if sp["owner"] else "")
         A(f"| {k} | {LV.owner_of(k)} | {sp['kind']} | {rng} | {sp['step']:g} | {_cell(own + ': ' + sp['why']) if own else '-'} | {', '.join(sp['checks']) or 'the next complete run'} |" if "step" in sp
           else f"| {k} | {LV.owner_of(k)} | {sp['kind']} | {rng} | - | {_cell(own + ': ' + sp['why']) if own else '-'} | {', '.join(sp['checks']) or 'the next complete run'} |")
+    A("")
+
+def _council(A):
+    from whatifs import core
+    from whatifs.org import council as COUNCIL, memos as MEM, schemas as SC
+    D = MEM.core_default
+    A("## 13. The Council (`whatifs/org/council.py`; check `council_held`)")
+    A(f"- It holds only the memo types it can decide: {', '.join(SC.COUNCIL_HEARS)}; it also hears, through `council.SOURCES`: {', '.join(n for n, _f in COUNCIL.SOURCES)}.")
+    A("- Options are drafted apart by two model families, compiled by the Execution Engine before anyone judges them, judged blind on a fixed checklist")
+    A("  with a planted canary, in both orders; code decides; a family never carries its own draft. A decision is only ever a ticket the engine can run.")
+    A("- The checklist: " + "; ".join(f"{q} ({d}) {t}" for q, d, t in COUNCIL.QUESTIONS))
+    A("- What an idea becomes: " + ", ".join(f"{f} -> lever {c}" for f, c in COUNCIL.FORM_CLASS.items()) + ".")
+    A("- Cells: " + ", ".join(f"`{k}` {D(k)}" for k in sorted(core.DEFAULTS) if k.startswith("COUNCIL_")) + ". `COUNCIL_ON` FALSE switches the Council off.")
     A("")
 
 def _jobs():
@@ -312,6 +326,7 @@ def render():
     _palace(A)
     _org(A)
     _exec(A)
+    _council(A)
     return "\n".join(L)
 
 def drift():

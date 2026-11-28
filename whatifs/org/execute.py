@@ -14,6 +14,7 @@ DONE = ("verified", "rolled_back", "refused", "failed")
 STATES = WAITING + FLYING + DONE
 CLASSES = {"A": "knowledge", "B": "setting", "C": "experiment", "D": "prompt rule", "E": "code"}
 RULE_KINDS = ("style_rule", "policy_rule")                               # what lever class D may carry (the department's rulebook)
+OP_WORDS = ("key", "as", "revalidate", "supersedes", "note")      # v12 B6b: the words of a knowledge ticket's value that tell the engine HOW; never part of the item
 MAKING = ("PLANNING", "VOICING", "VISUALS")                              # Episodes statuses of a video that is being made right now
 GRACE_H = 2.0                                                            # how late the tick pass may be before a check calls the engine dead
 INTENT_MIN = 5                                                           # an apply still marked 'intent' after this many minutes was interrupted
@@ -255,16 +256,31 @@ def _plan_knowledge(t, row, st, now):
     m = re.match(r"^palace:(.+)$", str(body.get("target") or "").strip())
     if not m: raise Refused("the target of a knowledge or rule lever is 'palace:<item key or id>'")
     if t["from_dept"] != "C": raise Refused(f"knowledge is accepted by the Council (or the owner), not by {t['from_dept']}: send the Council a memo with the evidence")
-    key = m.group(1).strip(); val = body.get("value") if isinstance(body.get("value"), dict) else {}
+    key = m.group(1).strip(); val = dict(body.get("value")) if isinstance(body.get("value"), dict) else {}
+    start = "testing" if val.pop("as", "") == "test" else "accepted"
+    content = {k: v for k, v in val.items() if k not in OP_WORDS}
     rs = PAL.rows(st); old = PAL.get(key, rs=rs) or PAL.get(PAL.item_id(key), rs=rs); iid = old["id"] if old else PAL.item_id(key); item = None
-    if val:
-        refs = list(dict.fromkeys([str(x) for x in (val.get("derived_from") or [])] + [t["id"]] + ([str(body["decision_ref"])] if body.get("decision_ref") else [])))
-        item = dict({k: v for k, v in val.items() if k != "key"}, id=iid, derived_from=refs); item.setdefault("departments", [dept])
+    if content:
+        refs = list(dict.fromkeys([str(x) for x in (content.get("derived_from") or [])] + [t["id"]] + ([str(body["decision_ref"])] if body.get("decision_ref") else [])))
+        item = dict(content, id=iid, derived_from=refs); item.setdefault("departments", [dept])
         clean, p = PAL.check(item, now)
         if p: raise Refused("the Palace refuses the item: " + "; ".join(p[:3]))
     elif old is None: raise Refused(f"there is no Palace item '{key}' to accept and the ticket carries none")
     else: clean = old
+    if old is not None and PAL.aired(old) and item is not None and clean["content_hash"] != old["content_hash"]: raise Refused("a case that aired is the show's history: it is never changed by lever")
     if clean["owner_input"] or clean["kind"] == "owner_preference" or (old and old["owner_input"]): raise Refused("the owner's own words enter and change only through the Owner Office, never by lever")
+    if val.get("revalidate"):                                          # v12 B6b step 9: a fact research confirmed - only its review date moves
+        if old is None: raise Refused(f"there is no Palace item '{key}' to re-validate")
+        if old["status"] not in PAL.SERVABLE + ("expired",): raise Refused(f"{iid} is {old['status']}: it cannot be re-validated")
+        undo = [{"op": "review_by", "value": old["review_by"]}]          # review change 1: a rollback gives the old date back, never retires a fact confirmed true
+        return {"target": f"palace:{iid}", "old": f"{old['status']} v{old['version']} review due {str(old['review_by'])[:10] or 'never'}", "new": old["content_hash"], "undo": undo, "item": None, "start": "", "revalidate": str(val.get("note") or f"re-validated by ticket {t['id']}")[:300], "need": "served"}
+    sup = str(val.get("supersedes") or "").strip()
+    if sup:                                                            # v12 B6b step 9: a fact research found changed - a new item replaces it
+        so = PAL.get(sup, rs=rs)
+        if so is None or so["status"] not in PAL.SERVABLE + ("expired",): raise Refused(f"'{sup}' is not an item a new one can replace")
+        if so["owner_input"]: raise Refused("the owner's own words are replaced only through the Owner Office, never by lever")
+        if old is not None: raise Refused("the replacement must be a new item (its key is already in the Palace)")
+        if item is None: raise Refused("a replacement carries the new item")
     if cls == "D" and clean["kind"] not in RULE_KINDS: raise Refused(f"a prompt-rule lever carries a rule ({' / '.join(RULE_KINDS)}), not a {clean['kind']}: use lever class A")
     if cls == "A" and clean["kind"] in RULE_KINDS: raise Refused(f"a {clean['kind']} is a rule: use lever class D (a department's rulebook is bounded)")
     if "all" not in clean["departments"] and dept not in clean["departments"]: raise Refused(f"the item is not addressed to {dept}: no run of {dept} could ever prove it was used")
@@ -277,11 +293,13 @@ def _plan_knowledge(t, row, st, now):
         if item is not None and clean["content_hash"] != old["content_hash"]: undo.append({"op": "restore", "item": _old_item(old, st)})
         if old["status"] not in PAL.SERVABLE: undo.append({"op": "retire", "id": iid})
     return {"target": f"palace:{iid}", "old": f"{old['status']} v{old['version']}" if old else "", "new": clean["content_hash"], "undo": undo, "item": item,
-            "need": "cited" if REG.prompted(dept) else "served"}          # v12 B6a: a department whose creative calls carry the playbook must cite the item
+            "need": "cited" if REG.prompted(dept) else "served", "start": start, "supersedes": so["id"] if sup else ""}          # v12 B6a: a department whose creative calls carry the playbook must cite the item
 
 def _do_knowledge(row, op, st, now):
     iid = row["target"].split(":", 1)[1]
-    if op["item"] is not None: PAL.add(op["item"], "council", "accepted", st=st, now=now)
+    if op.get("revalidate"): PAL.revalidate(iid, "council", op["revalidate"], st=st, now=now); return
+    if op.get("supersedes"): PAL.supersede(op["supersedes"], op["item"], "council", f"replaced by ticket {row['id']}", st=st, now=now); return
+    if op["item"] is not None: PAL.add(op["item"], "council", op.get("start") or "accepted", st=st, now=now)
     cur = PAL.get(iid, st)
     if cur["status"] == "retired": cur = PAL.transition(iid, "proposed", "council", f"brought back by ticket {row['id']}", st=st, now=now)
     if cur["status"] not in PAL.SERVABLE: PAL.transition(iid, "accepted", "council", f"accepted by ticket {row['id']}", st=st, now=now)
@@ -292,6 +310,7 @@ def _present_knowledge(row, st, now):
     if cur is None: return False, f"{iid} is not in the Palace"
     if cur["content_hash"] != row["new"]: return False, f"{iid} does not hold the text of the ticket"
     if cur["status"] not in PAL.SERVABLE: return False, f"{iid} is {cur['status']}"
+    if "review due" in row["old"] and PAL.overdue(cur, now): return False, f"{iid} is still past its review date"
     pb = PAL.playbook(row["dept"], rs=rs, record=False, now=now, st=st)
     if iid not in pb["items"]: return False, f"the playbook of {row['dept']} has no room for it ({pb['tokens']} of {pb['cap']} tokens used, {pb['left_out']} items left out)"
     return True, f"{iid} is {cur['status']} v{cur['version']} and inside the playbook of {row['dept']}"
@@ -327,6 +346,8 @@ def _undo_knowledge(row, st, now):
             PAL.add(u["item"], "council", st=st, now=now); did.append("the earlier text is back")
         elif u.get("op") == "retire" and cur["status"] in PAL.SERVABLE:
             PAL.transition(iid, "retired", "council", f"rolled back: ticket {row['id']} was not verified", st=st, now=now); did.append("retired")
+        elif u.get("op") == "review_by":
+            PAL.unvalidate(iid, "council", u.get("value") or "", f"rolled back: ticket {row['id']} was not verified", st=st, now=now); did.append("its review date is back")
     return "done", f"{iid}: " + (", ".join(did) or "nothing had been changed")
 
 # ------------------------------------------------------------------ lever class B (setting): a registered cell, between videos
@@ -703,22 +724,37 @@ _CLASS = {"A": (_plan_knowledge, _do_knowledge, _present_knowledge, _verify_know
           "E": (_plan_build, _do_build, _present_build, _verify_build, _undo_build)}
 
 # ------------------------------------------------------------------ the life of a ticket inside the engine
+def _row_of(ticket, now, brief=None):
+    """The engine's row of a new ticket (ONE builder: `apply` stores it, `dry_run` only plans on it)."""
+    b = ticket["body"]
+    return {"id": ticket["id"], "created": iso(now), "updated": iso(now), "from_dept": ticket["from_dept"], "dept": (ticket["to_depts"] or [""])[0], "lever_class": str(b.get("lever_class") or ""),
+               "target": str(b.get("target") or "")[:200], "state": "queued", "change_id": "", "old": "", "new": "", "undo": [], "applied_at": "", "verify_by": "", "need": "", "proof": "",
+               "attempts": 0, "approved": "", "owner_action": "", "decision_ref": str(b.get("decision_ref") or ""), "request_id": "", "pr": "", "note": "",
+               "session": str(getattr(brief, "session_id", "") or "")}          # the run that hands the ticket over: it began before the change and can never be its proof
+
 def apply(ticket, brief=None, st=None, now=None):
     """The EXECUTE step of a department run hands every open ticket of that department to this function. A new ticket gets its row and is started;
     a ticket that is waiting for a free moment is tried again; a ticket whose change is under way belongs to the tick pass. Returns the state."""
     st = st or store(); now = now or now_utc(); row = _get(ticket["id"], st)
     if row is None:
-        b = ticket["body"]
-        row = {"id": ticket["id"], "created": iso(now), "updated": iso(now), "from_dept": ticket["from_dept"], "dept": (ticket["to_depts"] or [""])[0], "lever_class": str(b.get("lever_class") or ""),
-               "target": str(b.get("target") or "")[:200], "state": "queued", "change_id": "", "old": "", "new": "", "undo": [], "applied_at": "", "verify_by": "", "need": "", "proof": "",
-               "attempts": 0, "approved": "", "owner_action": "", "decision_ref": str(b.get("decision_ref") or ""), "request_id": "", "pr": "", "note": "",
-               "session": str(getattr(brief, "session_id", "") or "")}          # the run that hands the ticket over: it began before the change and can never be its proof
+        row = _row_of(ticket, now, brief)
         if not row["decision_ref"] and row["dept"]:      # RULINGS_U3ae R1 (V4c step 9 item 5): a ticket of the department the line's live memo asks is a change the line asked for
             from whatifs.org import risk as RISK
             row["decision_ref"] = RISK.dept_line_ref_for(row["dept"], str(ticket.get("created") or ""), st)
         st.append(TAB, [row])
     elif row["state"] != "queued": return row["state"]
     return _start(row, ticket, st, now, episode=str(getattr(brief, "episode", "") or ""))
+
+def dry_run(ticket, st=None, now=None):
+    """v12 B6b: would the engine start this ticket? ('', the plan) when its planner accepts it, (the refusal in words, None) when not. Nothing is
+    written and nothing is changed. The Council asks this of every option BEFORE anyone judges it: a decision is only ever made of changes the
+    engine can make. The ticket handed in needs only id, from_dept, to_depts, subject and body."""
+    st = st or store(); now = now or now_utc()
+    row = _row_of(ticket, now); cls = row["lever_class"]
+    if cls not in _CLASS: return f"unknown lever class '{cls}'", None
+    if cls == "E": return "a code change is not the Council's to order: organisation builds have their own switch and caps (ORG_BUILDS_ON)", None
+    try: return "", _CLASS[cls][0](ticket, row, st, now)
+    except (Refused, PalaceError, MemoError) as e: return str(e), None
 
 def _refuse(row, t, why, st, now, by=None):
     _save(st, row, now, state="refused", note=str(why)[:400]); _log(st, row, "refused", now, by=by or row["dept"], note=why); _audit(st, row, "refused", why, now)
@@ -737,6 +773,21 @@ def _core_checks_of(row, t):
     key = str(t["body"].get("target") or "").strip()
     if row["lever_class"] == "B" and key in LV.LEVERS: return tuple(LV.LEVERS[key]["checks"])
     return tuple(sorted({c for r in ENF.CORE if row["dept"] in r["depts"] and r["measures"] for c in r["checks"]}))
+
+def _council_gate(row, st):
+    """v12 B6b: a ticket of a Council decision above the Council's own limit waits for the owner (its decision memo says so: owner_approval); a trial
+    Strategy starts from a candidate filed above that limit waits the same way (the arm book's row says so: RULINGS_U2d 2)."""
+    from whatifs.org import strategy as STR
+    ref = str(row.get("decision_ref") or ""); d = MEM.get(ref, st) if ref else None
+    if ref and (d is None or str(d.get("type") or "") != "decision_memo") and not any(str(r.get("id") or "") == ref for r in st.rows(STR.TAB)): return f"the decision {ref[:40]} of this ticket cannot be read: the change waits for his OK"          # RULINGS_U3d 1 + RULINGS_U3j 5a: only a stored DECISION memo or a Strategy decision, else fail closed
+    if d is not None and d["type"] == "decision_memo" and d["from_dept"] == "C" and d["body"].get("owner_approval") is True:
+        return str((d["links"] or {}).get("owner_why") or "the Council's decision is above its own limit")
+    c = next((r for r in st.rows(STR.CAND) if str(r.get("ticket") or "") == row["id"]), None)
+    if c is None: return ""
+    how = _js(c.get("how"), None)
+    if not isinstance(how, dict): return "the arm book's record of this trial cannot be read"
+    return str(how.get("owner") or "")[:400]
+
 
 def _start(row, t, st, now, episode=""):
     cls = row["lever_class"]
@@ -775,6 +826,7 @@ def _start(row, t, st, now, episode=""):
     plan, do, present, _v, undo = _CLASS[cls]
     try: op = plan(t, row, st, now)
     except (Refused, PalaceError, MemoError) as e: return _refuse(row, t, str(e), st, now)
+    if not op.get("owner"): op["owner"] = _council_gate(row, st)
     if op.get("owner") and not row["approved"]: return _ask_owner(row, t, op, st, now)
     if not row["approved"] and S("INVEST_CASE_ON", bool) and _over_cap(row, _case(row, st)) and size_of(row, st) == "LARGE":      # RUL-V4c2K R2: LARGE = what the registry sends to him
         cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr"); return _ask_owner(row, t, dict(op, owner=f"its case states a cost of Rs {_money(_case(row, st).get('cost_inr')):,.0f}, above the cap of Rs {cap:,.0f} of {row['dept']}"), st, now)
@@ -978,7 +1030,8 @@ def decision_issues(st=None, now=None):
         state = (tk.get(t["id"]) or {}).get("state", ""); kind = (t["resolution"] or {}).get("kind")
         if t["status"] == "resolved" and kind in ("lever_verified", "rolled_back") and state != {"lever_verified": "verified", "rolled_back": "rolled_back"}[kind]:
             p.append(f"ticket {t['id']} is closed as {kind} but the engine holds it as '{state or 'unknown'}'")
-        if t["status"] in SC.LIVE and (parse_iso(t["sla_due"]) or now) + grace < now and (t["level"] < 2 or not t["owner_notified"]):
+        owner_has_it = state == "awaiting_owner" and bool(t["owner_notified"])     # his card is out (_ask_owner): the ticket is with him at any level (code review 1 of B6b, finding 4)
+        if t["status"] in SC.LIVE and (parse_iso(t["sla_due"]) or now) + grace < now and (t["level"] < 2 or not t["owner_notified"]) and not owner_has_it:
             p.append(f"ticket {t['id']} ('{t['subject'][:60]}') is past its deadline and nobody above was told (level {t['level']})")
     live = sum(1 for t in tickets if t["status"] in SC.LIVE)
     return p, {"decisions": len(decs), "tickets": len(tickets), "live": live, "with_owner": sum(1 for t in tickets if t["status"] in SC.LIVE and t["level"] >= 2)}

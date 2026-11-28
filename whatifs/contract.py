@@ -486,6 +486,19 @@ def p_aspect_map(ctx):
     un = ASP.unplaced()
     return PASS, f"{len(ASP.ASPECTS)} aspects, each with an owner and a check or a reason" + (("; on no row yet: " + ", ".join(un[:6])) if un else "")
 
+def p_council_held(ctx):
+    """v12 B6b (the Council, C; 01 section 7): the Council met on schedule with everything that waited for it, and no decision of it can be forged -
+    every decision memo from C was made in a session on record, is the code's own result on what was judged, cites what it closes and its tickets
+    name it back; it never spent past its cap without an owner question. N/A with the Council or the organisation off, while the organisation is
+    younger than COUNCIL_EVERY_DAYS and a day, and while nothing has ever waited for it. A spent cap never holds a video (the memos wait for the month)."""
+    from whatifs.org import council as COUNCIL
+    p, s, na = COUNCIL.held_issues()
+    if na: return NA, na
+    if p: return FAIL, f"{len(p)} problem(s): " + " | ".join(p[:3])
+    return PASS, (f"{s.get('sessions', 0)} session(s); {s.get('decisions', 0)} decision(s) re-read: {s.get('A', 0) + s.get('D', 0)} knowledge or rule, {s.get('B', 0)} setting, "
+                  f"{s.get('C', 0)} experiment, {s.get('none', 0)} no change; {s.get('waiting', 0)} waiting inside the week; spent Rs {s.get('C_inr', 0)}"
+                  f"; {s.get('capped', 0)} wait for the month to turn (the Council's cap is spent)")
+
 def p_viewer_plain(ctx):
     """v12 V1b (the layman test, D13): few expert words - the distinct words a layman would not know, in the whole narration, in the first 30 s and
     piled into one sentence. Counted by code (whatifs/org/layman.py); names and the title's own words are not counted."""
@@ -1026,6 +1039,7 @@ FEATURES = [
     ("lever_verified", "script", p_lever_verified, "every change made by ticket is written down before and after, verified by later evidence or rolled back; none sits past its window"),
     ("strategy_live", "script", p_strategy_live, "the CEO is alive: Strategy reviewed within STRATEGY_STALE_H hours and every decision became a ticket the engine executes (no decision stays text)"),
     ("aspect_map", "script", p_aspect_map, "every aspect of a release and of the channel is a row with an owner department and a check or a written reason (the aspect map)"),
+    ("council_held", "script", p_council_held, "the Council met on schedule with everything that waited for it; every decision is the code's own result on what was judged (the Review Board's verdict, or its own blind two-family jury with a rejected canary), was made in a session on record, cites what it closes and names the tickets that carry it"),
     ("research_cadence", "script", p_research_cadence, "R&D researched on schedule with sources proven by code, and the Review Board judged every research memo in time, blind, across two model families, with a rejected canary and the verdict computed by code"),
     ("viewer_promise", "script", p_viewer_promise, "the video opens on a made picture and the thumbnail's promise is on screen within PROMISE_BY_SEC seconds (the viewer's seat)"),
     ("viewer_breath", "script", p_viewer_breath, "the voice breathes: a real pause at least every BREATH_EVERY_S seconds (the viewer's seat)"),
@@ -1326,6 +1340,10 @@ def _kept(ep):
     if not SAL.keep_tap(ep): return f"Not kept: {why}, and there is no appetite plan for it to carry your Approve, so nothing will approve it by itself. Your Approve stays open: tap it again once that is done."      # RUL-U1c A2: a tap that was not written is never told "Kept"
     return f"Kept: {why}. It goes public by itself when that is done."
 
+def _bible_bad():
+    from whatifs import show as SHOW
+    return [str(x) for x in SHOW.bible_issues(store().rows("Characters"))]
+
 def _answer(row, choice):
     parts = str(choice).split()
     if len(parts) >= 3 and parts[0].upper() == "CONTRACT" and parts[1].upper() == "WAIVE":
@@ -1336,6 +1354,10 @@ def _answer(row, choice):
         w = json.loads(S("CONTRACT_WAIVERS") or "{}"); w[ep] = sorted(set(w.get(ep, [])) | set(feats)); set_setting("CONTRACT_WAIVERS", json.dumps(w))
         return _ran(row, ep, f"waived {', '.join(feats)} for {ep}; it continues")
     if len(parts) >= 3 and parts[0].upper() == "CONTRACT" and parts[1].upper() == "FIX":
+        bad = _bible_bad() if len(parts) > 3 and parts[3] == "script" else []
+        if bad:
+            if row and row.get("id"): store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})
+            return f"{parts[2]}: NOT rewritten - the character bible is unsafe ({bad[0][:120]}). A new script cannot pass while that row of tab Characters stands: nothing was dropped, nothing was paid. Correct the row, then tap Rewrite again (the card is open again)"
         if len(parts) > 3 and parts[3] == "script": _drop_for_rewrite(parts[2]); return f"{parts[2]} dropped: a fresh episode is written for its slot"
         return _ran(row, parts[2], f"{parts[2]}: the one-click fix is running")
     if len(parts) >= 2 and parts[0].upper() == "APPROVE":                    # v12 V4b step 6a (memo 1004-1006): on every road his Approve of a pair video that is not clear is KEPT

@@ -607,6 +607,16 @@ def revalidate(iid, actor, note, st=None, now=None):
     _log([(actor, "revalidate", iid, r["version"], r["status"], r["status"], note)], st)
     return _need(iid, st)
 
+def unvalidate(iid, actor, review_by, note, st=None, now=None):
+    """v12 B6b: take a re-validation back (the Execution Engine rolls a ticket back): the review date returns to what it was; the clock then does its
+    own work. Owner, Council or D10 only, with a reason."""
+    _actor_ok(actor); st = st or store(); now = now or now_utc(); r = _need(iid, st)
+    if actor not in ("owner", "council", "D10"): raise PalaceError([f"'{actor}' may not take a re-validation back (owner, council or D10 only)"])
+    if len(str(note or "").strip()) < 8: raise PalaceError(["taking a re-validation back needs a reason (the ticket that was not verified)"])
+    st.update(TAB, "id", iid, {"review_by": str(review_by or ""), "updated": iso(now), "actor": actor, "status_note": str(note)[:300]})
+    _log([(actor, "unvalidate", iid, r["version"], r["status"], r["status"], note)], st)
+    return _need(iid, st)
+
 def mark_applied(ids, st=None, now=None):
     """Count a use: called when a department cites an item in applied_items. Usage is bookkeeping, not a new Palace version."""
     st = st or store(); now = now or now_utc(); have = {r["id"]: r for r in rows(st)}; n = 0
