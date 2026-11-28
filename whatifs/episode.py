@@ -154,7 +154,8 @@ def _stage_plan(ep, out, eps_left, slot_iso):
         from whatifs import doctor as DOC
         script = DOC.run(script, ep)
     from whatifs import opening as OPEN                     # v12 V2c-b2b: the footage of the Short this video is about - its pictures open the video and its hook is the first line
-    opn = OPEN.fetch(d, out)
+    from whatifs.org import repairs as RP                   # v12 B7 step 2: an archive that could not be read is fetched once more (free), ONE try an episode
+    opn = RP.refetch(ep, d, out, OPEN.fetch(d, out))
     script, hook_rec = HOOKS.run_hooks(script, room["spine"], ep, out, proven=OPEN.proven(opn))
     room["script"]["script"] = script
     beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
@@ -688,6 +689,9 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
                 log(f"no long video is started: {why_l} (nothing spent; your override is one tap on the message)", "WARN"); LAD.refuse(slot_iso, why_l)
                 return {"ok": False, "skipped": "ladder", "why": why_l}
     ep = episode_id or (prev["episode_id"] if prev else "EP" + now_utc().strftime("%Y%m%d%H%M"))
+    if not episode_id and not prev and any(e["episode_id"] == ep for e in st.rows("Episodes")):          # code review 1 of B7 finding 13 (RULINGS_U3d 5): one new episode per minute; the id format is unchanged
+        log(f"episode {ep} was started in this same minute - a second one is not started (nothing spent; the next tick starts it)", "WARN")
+        return {"ok": False, "skipped": "same_minute", "why": f"episode {ep} exists"}
     JOB["episode"] = ep; out = os.path.join(WORK, ep); os.makedirs(out, exist_ok=True)
     try: refresh_spend()           # v8.3: spend made by other jobs since this one started counts before any new paid step
     except Exception as e: log(f"spend refresh skipped: {scrub(e)}", "WARN")
@@ -717,7 +721,8 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         vo = _vo_of(S_, out); tl = json.load(open(vo.timeline_path)); units = tl["units"]
         S_ = plan_check(S_, units); shots = S_["shots"]          # v8.9: the last free check before any picture money is spent
         from whatifs import opening as OPEN                     # v12 V2c-b2b: the Short's footage is fetched again where this job runs (free) and the marks are rebuilt from the rule
-        S_["opening"] = OPEN.fetch(d, out); S_["shots"] = shots = OPEN.mark(shots, units, S_["opening"])
+        from whatifs.org import repairs as RP                   # v12 B7 step 2: ... once more only if the plan stage has not tried it in vain
+        S_["opening"] = RP.refetch(ep, d, out, OPEN.fetch(d, out)); S_["shots"] = shots = OPEN.mark(shots, units, S_["opening"])
         from whatifs import stock as STK                        # v12 V2d-b: real footage under its rules (never first, never two in a row, a short anchor, a tenth of the film at most) - by code, before any money
         S_["shots"] = shots = STK.shape(shots, units, vo.duration)
         from whatifs.org import audience as AUD                 # v12 V1 (D13): the viewer's seat - free repairs BEFORE the Animation Director places its scenes
@@ -747,11 +752,13 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
                                                                            "plan": plan, "total": vo.duration}, ep),
                      measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "script"), settle=WR.gate_settle(ep, "script"))
         if not g["ok"]:
+            if not fix and stage not in ("assets", "hold") and RP.rewrite(ep, slot_iso, g["failed"], _ep_cost(ep)):      # v12 B7 step 4: the viewer's seat held it - written once more, once a slot, before any card
+                return {"ok": False, "skipped": "rewrite", "why": "the viewer's seat held the script: the slot is written once more", "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
             st.update("Episodes", "episode_id", ep, {"status": "HOLD_QC", "notes": CK.set_attempts("contract hold (script): " + ", ".join(f for f, _ in g["failed"]), 1), "updated": iso()})
             from whatifs.org import salvo as SAL_                # v12 V4b step 6a (0b), R23 (3)/R24: a pair video's card says its clock; every other card is the base's
             _hc = SAL_.hold_card(d)
             if _hc: CON.owner_card(ep, "script", g["failed"], _hc[0], default=_hc[1], expires_h=_hc[2])
-            else: CON.owner_card(ep, "script", g["failed"], "No picture money was spent.")
+            else: extra_, rw_ = RP.card(ep, g["failed"], S_.get("opening")); CON.owner_card(ep, "script", g["failed"], extra_, rewrite=rw_)      # v12 B7 step 2: the base card (No picture money was spent.) and its Rewrite button, said by one function
             return {"ok": False, "held": True, "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
         st.update("Episodes", "episode_id", ep, {"status": "VISUALS", "updated": iso()})
         # ---- assets (only what is missing is made on a resume)
@@ -932,9 +939,9 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     try: APP_.plan(ep, d, now_utc())
     except Exception as e: log(f"appetite plan not written: {scrub(e)} - check appetite_plan holds the film", "WARN", ep)
     pre = CON.run("final", dict(cctx, critique={"hook": 10, "clarity": 10, "humour": 10, "visual_variety": 10, "audio": 10, "accuracy": 10}), ep, write=False)   # measured checks first (not logged)
-    from whatifs.org import floor as FLOOR, verdicts as VER     # v12 V1c (D13): the judged floor - only a film every measured check passed is paid a jury; his approved films are its references
-    if FLOOR.on() and not pre["failed"]: cctx["floor"] = FLOOR.plain(ORG.work("D13", "floor", ep, lambda b: FLOOR.run(b, ep, master, out, VER.references(ep), VER.downs(ep)), measure=FLOOR.m_run))
     cctx["ledger_rows"] = pre["rows"]; cctx["critique"] = CON.critique(cctx, ep)
+    from whatifs.org import floor as FLOOR, verdicts as VER     # v12 V1c (D13): the judged floor - only a film every measured check passed is paid a jury; his approved films are its references
+    if FLOOR.on() and not pre["failed"] and not CON.run("final", cctx, ep, write=False, only=(CON.p_critique, CON.p_breakout_bar))["failed"]: cctx["floor"] = FLOOR.plain(ORG.work("D13", "floor", ep, lambda b: FLOOR.run(b, ep, master, out, VER.references(ep), VER.downs(ep)), measure=FLOOR.m_run))
     g = ORG.work("D8", "final_gate", ep, lambda b: CON.run("final", cctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "final"), settle=WR.gate_settle(ep, "final"))
     if CON.floor_waived(cctx.get("floor"), g.get("rows")): cctx["floor"] = dict(cctx["floor"], waived=True)      # RUL-U1p2: only HIS waiver of THIS refusal ("Publish anyway") silences the report - never a waiver of another check, an integrity or a crash FAIL
     try:                                                         # v11 (K158): the Breakout Score - ranks and alerts, never holds by itself
@@ -1225,6 +1232,8 @@ def _mark_premise(premise, ep):
     st.append("Banned", [{"phrase": premise.lower()[:80], "reason": "already made"}])
 
 def _ep_cost(ep):
+    from whatifs.core import flush_costs
+    flush_costs()      # CR-B7 1: core.cost holds up to 5 rows or 45 s in its buffer - the sum is read after they are on the Sheet
     t = 0.0
     for r in store().rows("Cost_Log"):
         if r.get("episode_id") == ep:

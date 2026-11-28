@@ -10,6 +10,7 @@ from whatifs.org.palace import PalaceError
 from whatifs import models as M, playbook as PB
 from whatifs.org import levers as LV, cite as CITE
 from whatifs.org import DEPARTMENTS
+from whatifs.org import repairs as RP                 # v12 B7 step 5: the repair loop's class is a source (repairs imports council only inside `source`)
 
 LOG = "Council_Log"
 ORDER = ("D4", "D5", "D6", "D7", "D14", "D13", "D9", "D10", "D2", "D1", "D11", "D8", "D3", "D12")      # who gets a knowledge ticket: a department that runs in every video first (its next complete run proves the item was served), Operations last (it runs only when it holds a ticket)
@@ -368,7 +369,7 @@ def _parked(st, now):
     return out
 
 
-SOURCES = (("verdict", _his_verdicts), ("arm_book", _parked))      # who else the Council hears; B7 and B9 add a row each
+SOURCES = (("verdict", _his_verdicts), ("arm_book", _parked), ("repair", RP.source))      # who else the Council hears; B7 and B9 add a row each (v12 B7 step 5: + "repair")
 
 
 def others(st, now):
@@ -949,6 +950,7 @@ def session(brief):
             meas["decided"] += 1; meas["tickets"] += len(d["body"]["tickets"])
             if d["body"]["lever_class"] == "none": meas["no_change"] += 1
             if (d.get("links") or {}).get("refused"): meas["refused"] += 1
+    RP.lessons(st, now)      # v12 B7: a failure class is a failure lesson BEFORE a finding is taken up
     acc, ret = findings(st, now); days = _within("TAKEAWAY_RETIRE_DAYS", 30, 7, 180); ref = f"findings:{sid}"; took = []      # the findings that waited (open issue 17)
     links = {"session": sid, "item": ref, "basis": "findings"}
     if acc: did = MEM.id_for(_decision(ref, "findings", "-", "-", "A", [], [r["id"] for r in acc], links), st, now)       # its id first: every ticket names it

@@ -1440,6 +1440,13 @@ DEFAULTS = {
  "OBS_QUOTA_UNITS": ("300", "v12 V5: the most YouTube quota units one run of the Observatory may use (a budget of its own in code: one project, one key)"),
  "OBS_EVERY_DAYS": ("7", "v12 V5: days between two weekly runs of the Observatory"),
  "OBS_LAB_ENDS_ON": ("TRUE", "v12 V5: the Outlier Lab's daily watching call has ended; its money is the Observatory's [FALSE = the lab watches daily as built]"),
+ "REPAIR_LOOP_ON": ("TRUE", "v12 B7: the repair loop - a failed promise gets its one written repair before a hold; FALSE = a failure holds at once, as before B7"),
+ "REPAIR_MAX": ("2", "v12 B7: the most automatic repairs one class of failure gets for one video (the memo law: at most 2); a row of the book may ask for fewer, never more"),
+ "REPAIR_REWRITES_MONTH": ("2", "v12 B7: the most slots a month the repair loop writes once more by itself after the viewer's seat held a script (each is one more paid writing and voice); 0 = never, the card comes at once"),
+"FAILURE_LESSON_MIN": ("3", "v12 B7: a check that held this many videos inside FAILURE_LESSON_DAYS is a failure class: the Council hears it and it becomes a failure lesson in the playbooks"),
+"FAILURE_LESSON_DAYS": ("30", "v12 B7: the window, in days, in which the failures of one check are counted as one class"),
+"SHORT_STOP_AFTER": ("3", "v12 B7: this many Shorts in a row held or crashed, none made between, stop the Shorts for SHORT_STOP_WAIT_H hours"),
+"SHORT_STOP_WAIT_H": ("72", "v12 B7: hours the Shorts wait after such a row before ONE more try (24 before B7, without end)"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:

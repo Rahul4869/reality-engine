@@ -730,7 +730,7 @@ def p_one_story(ctx):
     its runner-up is another look at the same scene; judged on the package and the opening at the script gate, before any picture is paid."""
     from whatifs import story as STORY
     d = ctx.get("d") if isinstance(ctx.get("d"), dict) else {}
-    ok, why = STORY.report(d, ctx.get("pkg"), ctx.get("opening"))
+    ok, why = STORY.report(d, ctx.get("pkg"), ctx.get("opening"), ctx.get("shots"))
     return (NA if ok is None else PASS if ok else FAIL), why[:380]
 
 def p_opening_shown(ctx):
@@ -1028,6 +1028,15 @@ def p_lever_verified(ctx): return _exec_gate("levers")
 def p_dept_contract(ctx): return _org_gate(ctx, "script")
 def p_takeaways_written(ctx): return _org_gate(ctx, "final")
 
+def p_problem_loop_closed(ctx):
+    """v12 B7 (D8): the repair loop's own record holds - a problem closed by a repair is proven by the gate's ledger row, no class was repaired more often than its book row allows, no repair ran without its memo."""
+    from whatifs.org import repairs as RP
+    if not RP.on(): return NA, "the repair loop is switched off (REPAIR_LOOP_ON)"
+    p = RP.issues(ctx.get("ep"))
+    if p: return FAIL, "; ".join(p[:3])[:380]
+    if not RP.repaired(ctx.get("ep")): return NA, "no repair on this video: the loop had nothing to prove"          # code review 1 of B7 finding 9 (RULINGS_U3d 4)
+    return PASS, RP.summary(ctx.get("ep"))[:380]
+
 FEATURES = [
     ("retention",     "script", p_retention,    "re-hook at least every REHOOK_MAX_GAP_SEC, promise shown early, every opened question answered"),
     ("brain_playbook", "script", p_brain_playbook, "the channel's own proven/retired evidence reached the writer"),
@@ -1036,6 +1045,7 @@ FEATURES = [
     ("palace_health", "script", p_palace_health, "Knowledge Palace fit to feed departments: evidenced items tied to real code, nothing retired or expired served, playbooks inside their caps"),
     ("dept_contract", "script", p_dept_contract, "every department that worked on the script ran under the department contract: memos and playbook loaded, work done, memos sent, takeaway written, tickets executed, run reported"),
     ("decisions_executed", "script", p_decisions_executed, "nothing the organisation decided stays text: every decision has tickets, every ticket is executed with proof, refused with a reason or escalated"),
+    ("problem_loop_closed", "final", p_problem_loop_closed, "every repair is on the record and proven by the gate's own row or refused, never claimed; nothing is repaired by itself more often than its row of the book allows"),
     ("lever_verified", "script", p_lever_verified, "every change made by ticket is written down before and after, verified by later evidence or rolled back; none sits past its window"),
     ("strategy_live", "script", p_strategy_live, "the CEO is alive: Strategy reviewed within STRATEGY_STALE_H hours and every decision became a ticket the engine executes (no decision stays text)"),
     ("aspect_map", "script", p_aspect_map, "every aspect of a release and of the channel is a row with an owner department and a check or a written reason (the aspect map)"),
@@ -1131,13 +1141,14 @@ def floor_waived(res, rows):
     return any(isinstance(r_, dict) and r_.get("feature") == "viewer_floor" and r_.get("status") == WAIVED and str(r_.get("evidence") or "") == ev for r_ in rows or [])
 
 # ------------------------------------------------------------------ the gate
-def run(stage, ctx, ep, write=True):
-    """Evaluate every feature of a stage. Returns {'ok', 'failed': [(id, evidence)], 'rows'}. Writes Feature_Ledger. Never raises."""
+def run(stage, ctx, ep, write=True, only=None):
+    """Evaluate every feature of a stage. Returns {'ok', 'failed': [(id, evidence)], 'rows'}. Writes Feature_Ledger. Never raises.
+    only = the probes to judge (v12 B7 step 6: the critique-fed checks before the floor is asked); None = every feature of the stage."""
     from whatifs import formats as FMT
     rows, held = [], []                                              # v12 B-OWNER (PART 7): `held`, so that the module's `failed` is the one expression that holds a video
     fmt = str((ctx.get("d") or {}).get("format") or "") if isinstance(ctx.get("d"), dict) else ""      # v12 V2a: the three-tier contract - a DEVICE is judged by the episode's format
     for fid, stg, probe, what in FEATURES:
-        if stg != stage or not enabled(fid): continue
+        if stg != stage or not enabled(fid) or (only is not None and probe not in only): continue
         rule = FMT.rule(fid, fmt)
         if rule == "never": status, ev = NA, f"not part of format {fmt} ({FMT.name(fmt)})"
         else:
@@ -1318,11 +1329,12 @@ def unpost(ep, verdict=True):
         return f"{title} is private again. Nothing was deleted. To put it back: Decided for you, Approve."
     return f"{title} is private again. Nothing was deleted. To publish it later: YouTube Studio, Visibility, Public."
 
-def owner_card(ep, stage, failed, extra="", default="stays held", expires_h=48):      # v12 V4b step 6a (0b), R23 (3): the card says its clock (one function, never a copy)
+def owner_card(ep, stage, failed, extra="", default="stays held", expires_h=48, rewrite=True):      # v12 V4b step 6a (0b), R23 (3): the card says its clock (one function, never a copy)      # v12 B7 step 2: rewrite=False leaves the Rewrite button out
     from whatifs import notify as NT
     lines = "; ".join(f"{f}: {str(ev)[:90]}" for f, ev in failed[:5])
     btn = [("Rewrite" if stage == "script" else "Fix", f"CONTRACT FIX {ep} {stage}"), ("Approve anyway", f"CONTRACT WAIVE {ep} {','.join(f for f, _ in failed)}"), ("Discuss", f"DISCUSS contract {ep}")]
     if stage == "quality": btn = [b for b in btn if not b[1].startswith("CONTRACT WAIVE")]      # FINISHED BY FABLE (CA2-1): the final QC reads no waiver - "Approve anyway" would only start the fix and hold it again
+    if not rewrite: btn = [b for b in btn if not b[1].startswith("CONTRACT FIX")]      # v12 B7 step 2: a Rewrite would meet the same archive - the card leaves it out
     text = f"{ep} is HELD at the {stage} check (nothing goes public). Failed: {lines}. {extra}".strip()
     old = next((r for r in NT.open_rows() if r.get("dedupe_key") == f"contract|{ep}|{stage}"), None)      # FINISHED BY FABLE (CA2-11 re-cut as CA3-6; R1-94 (3), R1-104 (2)): held again with other failures - a NEW card says what failed now
     if old and old.get("text") != text[:1500]: store().update("Owner_Actions", "id", old["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "held again - a newer card took its place"})
@@ -1422,12 +1434,12 @@ def _open_fix_issue(ep):
                       json={"title": f"FIX {ep}", "body": "Opened from the owner's tap (contract hold)."}, timeout=30)
     return r.status_code < 300
 
-def _drop_for_rewrite(ep):
+def _drop_for_rewrite(ep, why="contract"):
     """Script-stage hold + [Rewrite]: the episode is dropped (nothing paid for pictures yet) and its slot gets a fresh episode on the next tick."""
     try:
         from whatifs import checkpoint as CK; CK.clear(ep)
     except Exception: pass
-    store().update("Episodes", "episode_id", ep, {"status": "DROPPED", "notes": "dropped for a rewrite (contract)", "updated": iso()})
+    store().update("Episodes", "episode_id", ep, {"status": "DROPPED", "notes": f"dropped for a rewrite ({why})", "updated": iso()})      # v12 B7 step 4: why = "repair loop: <checks>" when the loop drops it
 
 def register():
     from whatifs import notify as NT

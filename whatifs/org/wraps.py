@@ -63,16 +63,20 @@ def m_learn(_result=None):
 def gate_lessons(g):
     return [(f"check:{fid}", f"check {fid} failed: {str(ev)[:220]}") for fid, ev in ((g or {}).get("failed") or [])]
 
+def gate_memo(ep, stage, fid, ev):
+    """The problem memo of one failed check at a gate (the gate's own; v12 B7: `repairs.problem` writes it when the gate has not run yet)."""
+    return {"type": "problem_memo", "from_dept": "D8", "to_depts": [REG.check_owner(fid)], "subject": f"{fid} failed at the {stage} gate for {ep}"[:140],
+            "body": {"what_failed": f"contract check {fid}: {str(ev)[:300]}", "where": f"{ep} {stage} gate", "attempt": 1, "check": fid, "stage": stage},
+            "done_when": f"check {fid} passes for {ep}, or the owner waives it", "episode_id": ep, "dedupe_key": f"gate|{ep}|{stage}|{fid}",
+            "evidence": [{"source": f"Feature_Ledger:{ep}:{stage}:{fid}", "date": iso()[:10], "type": "own data", "finding": str(ev)[:300]}]}
+
 def gate_memos(ep, stage):
     """emit hook for a gate run: one problem memo per failed check, addressed to the owning department. When the contract held the episode the
     owner already has the contract's own message, so the watchdog must not send a second one about the same failure."""
     def emit(g, brief):
         out = []; held = not (g or {}).get("ok", True)
         for fid, ev in ((g or {}).get("failed") or []):
-            m = {"type": "problem_memo", "from_dept": "D8", "to_depts": [REG.check_owner(fid)], "subject": f"{fid} failed at the {stage} gate for {ep}"[:140],
-                 "body": {"what_failed": f"contract check {fid}: {str(ev)[:300]}", "where": f"{ep} {stage} gate", "attempt": 1, "check": fid, "stage": stage},
-                 "done_when": f"check {fid} passes for {ep}, or the owner waives it", "episode_id": ep, "dedupe_key": f"gate|{ep}|{stage}|{fid}",
-                 "evidence": [{"source": f"Feature_Ledger:{ep}:{stage}:{fid}", "date": iso()[:10], "type": "own data", "finding": str(ev)[:300]}]}
+            m = gate_memo(ep, stage, fid, ev)
             if held: m["_owner_told"] = "the contract's own hold message"
             out.append(m)
         return out
@@ -87,5 +91,6 @@ def gate_settle(ep, stage):
             s = rows.get(m["body"].get("check"))
             if s == "PASS": out.append((m["id"], "repair_verified", f"Feature_Ledger:{ep}:{stage}:{m['body'].get('check')}:PASS"))
             elif s == "WAIVED": out.append((m["id"], "owner_waived", f"Feature_Ledger:{ep}:{stage}:{m['body'].get('check')}:WAIVED"))
-        return out
+        from whatifs.org import repairs as RP
+        return RP.proofs(ep, stage, rows, out)
     return settle

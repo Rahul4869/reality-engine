@@ -288,6 +288,41 @@ def _parse(out, P, lab):
         else: res[str(n)] = [lab[y], "no answer"]
     return res
 
+class LogLost(RuntimeError):
+    """v12 B7 step 6 (MISS B 188): the floor's log refused the looks twice - they ride along to be kept beside the film."""
+    def __init__(self, rows, err):
+        super().__init__(f"the floor's log could not be written ({type(err).__name__})"); self.rows = rows; self.res = None
+
+def keep(rows):
+    """The ONE writer of the floor's log: a refused write is tried once more; refused again, the looks are handed back (LogLost), never lost."""
+    err = None
+    for _try in (0, 1):
+        try: store().append(LOG, rows); return
+        except Exception as e: err = e
+    raise LogLost(rows, err)
+
+def _put(out, rows):
+    """Looks the log lost, kept beside the film: the next finish files them FIRST (no jury is paid twice for looks already paid)."""
+    os.makedirs(os.path.join(out, "floor"), exist_ok=True)
+    with open(os.path.join(out, "floor", "lost.json"), "w", encoding="utf-8") as f: json.dump(rows, f, default=str)
+
+def _replay(out):
+    """The kept looks go on the log before it is read (through `keep`, the log's one writer); the file goes once they are on it. A session the log
+    already holds is never filed again (CR-B7 3: a remove that failed, or a job stopped between the two, would count its looks twice - void, a jury paid again)."""
+    p = os.path.join(out, "floor", "lost.json")
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f: rows = json.load(f)
+        on_log = {str(r.get("session_id") or "") for r in store().rows(LOG)}
+        rows = [r for r in rows if str(r.get("session_id") or "") not in on_log]
+        if rows: keep(rows)
+        os.remove(p)
+
+def _unfile(vid, ep):
+    """A run that stopped after the viewing was filed removes that file (a viewing no row names is never kept)."""
+    from whatifs import publish as PUB
+    try: PUB.drive_delete(vid)
+    except Exception as e: log(f"judged floor: the viewing {vid} was not removed ({type(e).__name__})", "WARN", ep)
+
 def session(sid, sha, new, canary, twin_v, refs, downs, episode, view=""):
     """One floor session. Items N (the new film), C (the canary), Z (its frozen twin), R1..Rk (videos he approved), D1..Dj (down-canaries), in an order chosen by
     the session id and named A, B, C... (blind). Each family looks twice - the items in that order, then reversed - and a family whose look failed, came
@@ -331,8 +366,10 @@ def session(sid, sha, new, canary, twin_v, refs, downs, episode, view=""):
     res = again(rows)
     if res["status"] == "void":                                      # a void session's viewing is not kept: no row names it
         for r in rows: r["view"] = ""
-    store().append(LOG, rows)
-    return dict(res, session=sid, sha=sha, looks=rows, notes=notes, view=view if res["status"] != "void" else "")
+    done_ = dict(res, session=sid, sha=sha, looks=rows, notes=notes, view=view if res["status"] != "void" else "")
+    try: keep(rows)
+    except LogLost as e: e.res = done_; raise                         # RULINGS_U2k 5: the paid verdict rides with the looks
+    return done_
 
 # ------------------------------------------------------------------ D13's run
 def month_cap():
@@ -419,7 +456,7 @@ def run(brief, ep, master, out, refs=(), downs=()):
     if not on():
         res = {"status": "off", "why": "the judged floor is switched off (VIEW_FLOOR_ON / VIEWER_SEAT_ON)"}
         return Out(output=res, memo_actions=acts, measures=m_run(res))
-    mine = [r for r in store().rows(LOG) if str(r.get("episode_id") or "") == str(ep)]           # rules (1) and (2): outside any try
+    _replay(out); mine = [r for r in store().rows(LOG) if str(r.get("episode_id") or "") == str(ep)]           # rules (1) and (2): outside any try (v12 B7 step 6: kept looks first)
     by, seq = {}, []
     for r in mine:
         s_ = str(r.get("session_id") or "")
@@ -437,6 +474,7 @@ def run(brief, ep, master, out, refs=(), downs=()):
         res = dict(res, status="void", why=res["why"] + f" (not judged again: {len(seq)} sessions could not judge this video)", session=seq[-1], looks=by[seq[-1]], view="", view_url="")
         return Out(output=res, memo_actions=acts, measures=m_run(res))
     sid = getattr(brief, "session_id", "") or "S-" + iso(now)
+    vid = ""
     try:                                                                                          # rule (3) on: ONE try
         from whatifs import governor as G, publish as PUB, release as REL
         from whatifs.core import flush_costs
@@ -471,8 +509,16 @@ def run(brief, ep, master, out, refs=(), downs=()):
                     try: PUB.drive_delete(vid)
                     except Exception: pass
     except Exception as e:
-        res = {"status": "void", "why": f"the floor could not run: {type(e).__name__}"}
-        log(f"judged floor could not run: {type(e).__name__}: {scrub(e)[:160]}", "WARN", ep)
+        kept_ = getattr(e, "res", None) if isinstance(e, LogLost) else None
+        judged_ = bool(kept_) and kept_.get("status") in ("pass", "fail")
+        if vid and not judged_: _unfile(vid, ep)                                                  # a viewing no kept verdict names is removed
+        if isinstance(e, LogLost): _put(out, e.rows)
+        if judged_:
+            res = dict(kept_, notes=list(kept_.get("notes") or []) + ["the floor's log refused these looks twice: they are kept beside the film and filed first at its next finish; the paid verdict stands"])
+            log(f"judged floor: {res['status']} - the log refused the looks twice; they are kept beside the film", "WARN", ep)
+        else:
+            res = {"status": "void", "why": f"the floor could not run: {type(e).__name__}"}
+            log(f"judged floor could not run: {type(e).__name__}: {scrub(e)[:160]}", "WARN", ep)
     res["view_url"] = link(res.get("view") or "")
     memos = []
     if res["status"] == "void":

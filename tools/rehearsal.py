@@ -180,8 +180,16 @@ def run(ep_id=None):
                      "body": {"decision": "DO: serve Visual Production the rehearsal technique.", "why": "The rehearsal must prove that a decision becomes a verified change.", "memos_cited": [tk4["id"]],
                               "lever_class": "A", "tickets": [tk4["id"]], "owner_approval": False}})
         set_setting("DRAWN_SHARE_PCT", "100")                                      # v12 DRAWN: the rehearsal's long video is in the drawn arm (this Sheet only)
+        from whatifs import publish as PUB                                          # v12 B7 step 8: the fake Drive's faults (this file imported no publish before)
+        PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}          # v12 B7: ONE forced failure - the Short's archive cannot be fetched the first time
         r = EP.produce(slot, episode_id=epid); print("produce ok", json.dumps(r, default=str)[:400])
         assert r.get("ok"), ("the long video was held or not made - what held it:", r.get("problems"), r.get("skipped"), r.get("why"))      # v12 V2d-b red 1: never a KeyError on a held video (open issue 179)
+        rm7 = OMEM4.find(live=False, type="repair_memo", episode_id=epid)          # v12 B7 step 8 (03 line 123): the ONE forced failure above was repaired by itself and proven by the gate
+        assert len(rm7) == 1 and (rm7[0]["resolution"] or {}).get("kind") == "repair_verified" and str((rm7[0]["resolution"] or {}).get("ref")).endswith(":PASS"), ("the forced failure was not repaired and proven", rm7)
+        pm7 = OMEM4.get(rm7[0]["links"]["problem"]); assert (pm7["resolution"] or {}).get("kind") == "repair_memo" and (pm7["resolution"] or {}).get("ref") == rm7[0]["id"], ("the problem was not closed by its repair", pm7)
+        fl7 = {x["feature"]: x.get("status") for x in st_rows("Feature_Ledger") if x.get("episode_id") == epid and x.get("feature") in ("opening_footage", "problem_loop_closed")}
+        assert fl7 == {"opening_footage": "PASS", "problem_loop_closed": "PASS"} and not [x for x in store().rows("Owner_Actions") if x.get("kind") == "contract_hold" and x.get("episode_id") == epid and str(x.get("dedupe_key") or "").startswith("contract|") and x.get("status") == "OPEN"], ("the repaired video failed a check or was held", fl7)
+        assert PUB.FAKE_FAULTS["drive"]["download_fail"] == 0, ("the forced failure was never met", PUB.FAKE_FAULTS["drive"])
         assert os.path.exists(r["master"]) and "reels" not in r, "missing outputs, or a cut-down reel was made"
         lad12 = {x["id"]: x for x in LAD12.rows()}; used12 = [x for x in lad12.values() if x["state"] == "USED"]; e12 = store().rows("Episodes")[-1]
         assert len(used12) == 1 and used12[0]["episode_id"] == epid == e12["episode_id"] and e12["premise"] == used12[0]["premise"] and used12[0]["evidence"] == "measured", ("the long video is not about the promoted Short's topic", used12, e12.get("premise"))

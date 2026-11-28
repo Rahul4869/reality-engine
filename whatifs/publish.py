@@ -475,6 +475,7 @@ def drive_upload(path, name, public=False, parent=None):
 
 def drive_download(fid, path):
     if FAKE:
+        if _fault("drive", "download_fail", 0) > 0: FAKE_FAULTS["drive"]["download_fail"] -= 1; raise RuntimeError("fake mode: the download failed (forced)")      # v12 B7 step 8: the rehearsal's ONE forced failure
         import shutil; src = os.path.join(_fake_drive(), str(fid))
         if not os.path.exists(src): raise RuntimeError("fake mode: no such drive file")
         shutil.copyfile(src, path); return path

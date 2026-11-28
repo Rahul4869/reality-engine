@@ -343,8 +343,13 @@ def sweep_episodes(st=None, now=None, rs=None):
     try: eps = {e.get("episode_id"): str(e.get("status") or "") for e in st.rows("Episodes")}
     except Exception: return 0
     for m in (rows(st) if rs is None else rs):
+        s_ = eps.get(m["episode_id"]) if m["episode_id"] else None
+        if m["status"] in LIVE and m["type"] == "repair_memo" and (s_ in CLOSED or (s_ == "DROPPED" and (m["links"] or {}).get("act") != "rewrite")):      # CR-B7 12: the repair of a video that will never be made is refused with it (a rewrite waits for its slot's fresh episode)
+            try: resolve(m["id"], "D8", "repair_refused", f"Episodes:{m['episode_id']}:{s_}", "refused with the episode's own state", st, now); n += 1
+            except MemoError as e: log(f"memo {m['id']} not refused with its episode: {e}", "WARN")
+            continue
         if m["status"] not in LIVE or m["type"] != "problem_memo" or not m["episode_id"]: continue
-        s = eps.get(m["episode_id"]); kind = "repair_verified" if s in PASSED else ("episode_closed" if s in CLOSED else "")
+        s = eps.get(m["episode_id"]); kind = "repair_verified" if s in PASSED else ("episode_closed" if s in CLOSED or (s == "DROPPED" and S("REPAIR_LOOP_ON", bool)) else "")      # v12 B7 step 4: a dropped episode is never made
         if not kind: continue
         try: resolve(m["id"], m["from_dept"], kind, f"Episodes:{m['episode_id']}:{s}", "closed by the episode's own state", st, now); n += 1
         except MemoError as e: log(f"memo {m['id']} not closed with its episode: {e}", "WARN")

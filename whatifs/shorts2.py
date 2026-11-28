@@ -42,6 +42,9 @@ def cadence(now=None):
     now = now or now_utc(); per_w, per_m = max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int))
     mine = [(parse_iso(r.get("ts")), _unmade(r)) for r in _rows() if not _followup(r)]; mine = [(t, h) for t, h in mine if t]
     made = [t for t, h in mine if not h]
+    if made and not any(h and t > max(made) for t, h in mine):      # CR-B7 10: a Short made after the stop clears its memo at once - before the week, the month and the spacing answer
+        from whatifs.org import repairs as RP
+        if RP.on(): RP.short_clear(now)
     week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400); month = sum(1 for t in made if t.strftime("%Y-%m") == now.strftime("%Y-%m"))
     if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
@@ -54,6 +57,11 @@ def cadence(now=None):
             apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
     if made and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     held = [t for t, h in mine if h]
+    from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
+    run_ = [t for t in held if not made or t > max(made)]
+    if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
+        RP.short_stop(len(run_), now)
+        if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600: return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
     if held and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
         return False, f"a Short was held or failed {(now - max(held)).total_seconds() / 3600:.0f} hours ago (the next try comes {HELD_WAIT_H} hours after it)"
     return True, ""

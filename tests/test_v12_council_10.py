@@ -79,7 +79,7 @@ def test_the_council_writes_neither_his_verdicts_nor_the_parked_row():
 
 
 def test_the_sources_are_a_table():
-    assert [n for n, _f in COUNCIL.SOURCES] == ["verdict", "arm_book"]          # a later batch that adds a source moves this pin BY DESIGN
+    assert [n for n, _f in COUNCIL.SOURCES] == ["verdict", "arm_book", "repair"]          # a later batch that adds a source moves this pin BY DESIGN (v12 B7 step 5: + "repair")
 
 
 def test_his_verdict_waits_when_no_drafter_answers(monkeypatch):

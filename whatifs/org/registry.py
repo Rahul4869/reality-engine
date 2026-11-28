@@ -34,7 +34,7 @@ DEPTS = {
     "D7":  {"mission": "voices, sound worlds, story events, the music bed, the pause before a punchline", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/voice.py", "whatifs/tts_gemini.py", "whatifs/sound.py"), "levers": ("SOUND_DESIGN_ON", "TTS_ENGINE", "SHORT_SOUND_BY_S", "MAKER_LINE_MAX_WORDS"), "takes": ()},
     "D8":  {"mission": "the Feature Contract, the Impact Map, the enforcement matrix, problem memos, the repair loop; the never-forget core's checks, the slop and variety rules for additions", "cadence": "episode", "cap_inr": None, "inject": "brief",
-            "wraps": ("whatifs/contract.py", "whatifs/enforce.py", "whatifs/qc.py", "whatifs/fixes.py", "whatifs/org/exam.py"), "levers": ("CONTRACT_OFF", "BREAKOUT_HARD_BAR", "CRITIQUE_MIN", "GOLD_PAIRS_PER_CARD", "EXAM_PASS_PCT", "DRIFT_BAND_SLOP", "DRIFT_BAND_SIMILAR", "DRIFT_BAND_SOURCED_PCT", "DRIFT_BAND_FLOOR_PCT", "DRIFT_BAND_VARIETY"), "takes": ("repair_memo",)},
+            "wraps": ("whatifs/contract.py", "whatifs/enforce.py", "whatifs/qc.py", "whatifs/fixes.py", "whatifs/org/exam.py", "whatifs/org/repairs.py"), "levers": ("CONTRACT_OFF", "BREAKOUT_HARD_BAR", "CRITIQUE_MIN", "GOLD_PAIRS_PER_CARD", "EXAM_PASS_PCT", "DRIFT_BAND_SLOP", "DRIFT_BAND_SIMILAR", "DRIFT_BAND_SOURCED_PCT", "DRIFT_BAND_FLOOR_PCT", "DRIFT_BAND_VARIETY"), "takes": ("repair_memo",)},
     "D9":  {"mission": "uploads, the release sheet (every setting of every platform set by code and read back), one native upload of a Short per platform, schedules, spin-offs; the HD gate, release levers, receipts", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/publish.py", "whatifs/spinoff.py", "whatifs/deeptrial.py", "whatifs/specials.py", "whatifs/release.py"),
             "levers": ("REEL1_DELAY_MIN", "NEXT_LINK_ON", "IG_TRIAL_REELS_ON", "SHORT_THUMB_ON"), "takes": ()},      # v12 V2c-b2: two rows of the release sheet
@@ -82,7 +82,7 @@ CREATIVE_RUNS = (("D4", "write"), ("D5", "package"), ("D6", "plan"))      # judg
 ENTRY = {
     "D4":  (("whatifs/episode.py", "write"), ("whatifs/preview.py", "draft")),      # v12 B6a: pre-production writing is a D4 run too
     "D5":  (("whatifs/episode.py", "package"),),
-    "D6":  (("whatifs/episode.py", "plan"), ("whatifs/episode.py", "assets"), ("whatifs/episode.py", "render"), ("whatifs/episode.py", "drawn"), ("whatifs/episode.py", "look_fix")),      # v12 DRAWN: the explaining moments (only with DRAWN_ON: not an EPISODE_RUN)
+    "D6":  (("whatifs/episode.py", "plan"), ("whatifs/episode.py", "assets"), ("whatifs/episode.py", "render"), ("whatifs/episode.py", "drawn"), ("whatifs/episode.py", "look_fix"), ("whatifs/org/repairs.py", "repair")),      # v12 DRAWN: the explaining moments (only with DRAWN_ON: not an EPISODE_RUN)
     "D7":  (("whatifs/episode.py", "voice"), ("whatifs/shorts2.py", "short_voice")),      # v12 V2c: a Short is voiced by the same voice job
     "D8":  (("whatifs/episode.py", "script_gate"), ("whatifs/episode.py", "final_gate"), ("whatifs/shorts2.py", "short_gate"), ("whatifs/shorts2.py", "short_file_gate"), ("whatifs/release.py", "release_gate")),      # v12 V2c-b2: the gate after a Short's uploads
     "D9":  (("whatifs/episode.py", "publish"), ("whatifs/release.py", "short_publish")),      # v12 V2c-b2: a Short goes out through Publishing's own run
@@ -92,7 +92,7 @@ ENTRY = {
     "D1":  (("whatifs/cli.py", "review"),),                                          # v12 V4: Strategy's daily review, in the learning job's strategy round
     "D11": (("whatifs/cli.py", "watch"),),                                           # v12 V4: Finance's daily watch, in the learning job's strategy round
     "D12": (("whatifs/org/execute.py", "operate"),),
-    "D13": (("whatifs/episode.py", "seat"), ("whatifs/episode.py", "probe"), ("whatifs/shorts2.py", "short_seat"), ("whatifs/episode.py", "floor"), ("whatifs/org/verdicts.py", "verdict"), ("whatifs/shorts2.py", "short_look"), ("whatifs/episode.py", "look")),      # v12 V1: the viewer's seat, right before the Animation Director; V2c: the seat for a Short; V1c: the judged floor (never demanded by a gate: it runs only on a film the measured checks passed) and his verdict scoring it (on his tap)
+    "D13": (("whatifs/episode.py", "seat"), ("whatifs/episode.py", "probe"), ("whatifs/shorts2.py", "short_seat"), ("whatifs/episode.py", "floor"), ("whatifs/org/verdicts.py", "verdict"), ("whatifs/shorts2.py", "short_look"), ("whatifs/episode.py", "look"), ("whatifs/org/repairs.py", "repair")),      # v12 V1: the viewer's seat, right before the Animation Director; V2c: the seat for a Short; V1c: the judged floor (never demanded by a gate: it runs only on a film the measured checks passed) and his verdict scoring it (on his tap)
     "A":   (("whatifs/manage.py", "audit"),),                                        # v12 V4c step 13: the independent auditor's monthly run, in the daily learning job
     "D14": (("whatifs/shorts2.py", "write"), ("whatifs/shorts2.py", "make")),                                        # v12 V2c: the Shorts Studio writes and makes every standalone Short
     "C":   (("whatifs/cli.py", "session"),),      # v12 B6b: the Council's session, in the learning job's council round
@@ -118,7 +118,7 @@ CHECK_OWNER = {
     "grimm_prototype": "D4", "verdict_line": "D4", "research": "D2", "brain_playbook": "D10", "docs_current": "D12", "palace_health": "L",
     "designed_voices": "D7", "music_bed": "D7", "animation": "D6", "real_motion": "D6", "no_frozen_frames": "D6", "slop_guard": "D6", "impact_map": "D6",
     "visual_change": "D6", "living_characters": "D6", "aliveness": "D6", "promise_paid": "D6", "thumbnails": "D5", "titles": "D5", "chapters": "D5",
-    "self_review": "D8", "breakout_bar": "D1", "dept_contract": "D8", "takeaways_written": "D8",
+    "self_review": "D8", "breakout_bar": "D1", "dept_contract": "D8", "takeaways_written": "D8", "problem_loop_closed": "D8",
     "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "aspect_map": "D2", "council_held": "C", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
     "viewer_numbers": "D13", "viewer_breath": "D13", "viewer_promise": "D13", "viewer_plain": "D13", "viewer_probe": "D13", "viewer_inside": "D13", "format_kept": "D4", "format_ending": "D4",
     "short_open": "D13", "short_plain": "D13", "short_shape": "D13", "short_kept": "D14", "short_contract": "D8", "topic_ladder": "D10", "release_sheet": "D9",

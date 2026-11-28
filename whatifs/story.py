@@ -49,13 +49,14 @@ def align(pkg, d, opening):
     pkg["one_story"] = {"short": str(d["ladder"]), "words": w}
     return pkg
 
-def report(d, pkg, opening):
+def report(d, pkg, opening, shots=None):
     """(ok, why) for check one_story, judged on the package and the opening the script gate holds - before any picture is paid. ok None = not judged."""
     from whatifs import opening as OPEN
     if not on(): return None, "one story is switched off (ONE_STORY_ON)"
     kind, r = OPEN.source(d)
     if kind == "override": return None, "made under an override: its own promise scene opens it (viewer_promise, promise_paid)"
     if kind != "short": return None, OPEN.none_words(kind, r)
+    if isinstance(opening, dict) and opening.get("none"): return None, str(opening.get("why") or "the Short's footage is not here")[:300]
     w = _one(first_picture(opening))
     if not w: return None, "the Short's archive holds no picture words"
     pkg = pkg if isinstance(pkg, dict) else {}
@@ -64,4 +65,5 @@ def report(d, pkg, opening):
         return False, "the thumbnail's scene is not the picture this video opens on"
     b = str(pkg.get("thumb_prompt_b") or "")
     if b.strip() and not b.startswith(w + "; "): return False, "the runner-up thumbnail is not the opening's scene"
+    if shots is not None and not OPEN.marked(shots): return None, "the Short's footage is not laid on the opening: check opening_footage judges that"
     return True, f"the thumbnail is drawn from the first picture of Short {one['short']}, the picture this video opens on: '{w}'"
