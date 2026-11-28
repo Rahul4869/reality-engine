@@ -2086,6 +2086,12 @@ def test_the_sweep_judges_one_frozen_appetite_plan_row_per_long_video_with_its_s
     st.append("Feature_Ledger", [{"episode_id": "EPSW1", "stage": "final", "feature": "appetite_plan", "status": "PASS", "evidence": "the appetite plan is written"}])
     ok, said = SW.appetite_of(core, "EPSW1", True); assert ok and said.startswith("the appetite plan held: ") and r["sha"][:12] in said, said
     assert SW.summary([{"id": "EPSW1", "outcome": "ok", "appetite": said}])["appetite_held"] == 1 and SW.summary([{"id": "EPSW1", "outcome": "odd", "appetite": said}])["appetite_held"] == 0
+    st.update("Appetite_Plans", "ep", "EPSW1", {"state": "fired"}); ok, said = SW.appetite_of(core, "EPSW1", True); assert not ok and "fired, expected frozen" in said, said   # DIAG-SWU1: fired with no reading of the tick - never
+    st.append("Appetite", [{"ts": core.iso(core.now_utc()), "ep": "EPSW1", "yt_id": "FAKE_SW1", "h": 8, "views": 3360, "askers": 0, "line": 333.3, "fired": True}])
+    ok, said = SW.appetite_of(core, "EPSW1", True); assert ok and ", fired, sha " in said, said                                      # the walk's own tick read hour 8 and fired it by its line (release_of, the rehearsal)
+    st.append("Appetite", [{"ts": core.iso(core.now_utc()), "ep": "EPSW1", "yt_id": "FAKE_SW1", "h": 9, "views": 3400, "askers": 0, "line": 375.0, "fired": True}])
+    ok, said = SW.appetite_of(core, "EPSW1", True); assert not ok and "fired, expected frozen" in said, said                         # two fired readings: a second fire is never one plan's
+    st.update("Appetite_Plans", "ep", "EPSW1", {"state": "frozen"})
     st.update("Appetite_Plans", "ep", "EPSW1", {"plan": r["plan"].replace('"mult": 5.0', '"mult": 1.0')})
     ok, said = SW.appetite_of(core, "EPSW1", True); assert not ok and "no longer hashes" in said, said                       # nobody moves the line after the plan was frozen
     APP.plan("EPSW2", {"salvo": {"role": "flagship"}}); ok, said = SW.appetite_of(core, "EPSW2", True); assert not ok and "open" in said, said
