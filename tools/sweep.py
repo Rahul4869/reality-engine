@@ -282,7 +282,7 @@ def screens_of(core, ids=()):
 # ------------------------------------------------------------------ one id (runs in its own process: module state never leaks between ids)
 def appetite_of(core, ep, org, salvo=False):
     """v12 V4b (step 12 (1)): (ok, words) - THE SWEEP WALKS THE APPETITE PLAN of every long video, and it costs no production. With the organisation on the
-    id's own video has ONE row on tab Appetite_Plans, state "frozen", whose JSON hashes to its `sha`, and its ledger says appetite_plan PASS; with the
+    id's own video has ONE row on tab Appetite_Plans, state "frozen" (or "fired" when exactly one Appetite reading of the walk's own tick fired it, DIAG-SWU1; "fired" on the --salvo id), whose JSON hashes to its `sha`, and its ledger says appetite_plan PASS; with the
     organisation off no row was written. Both good cases begin "the appetite plan held: "."""
     from whatifs.org import appetite as APP
     st = core.store(); rows = [r for r in st.rows("Appetite_Plans") if str(r.get("ep") or "") == str(ep)] if "Appetite_Plans" in core.TABS else []
@@ -290,8 +290,9 @@ def appetite_of(core, ep, org, salvo=False):
         return (True, "the appetite plan held: the organisation is off, no plan row was written") if not rows else (False, f"the organisation is off but {len(rows)} appetite plan row(s) were written")
     if len(rows) != 1: return False, f"{len(rows)} appetite plan row(s) for {ep}, expected exactly one"
     r = rows[0]; led = [x for x in st.rows("Feature_Ledger") if x.get("episode_id") == ep and x.get("feature") == "appetite_plan"]; last = led[-1] if led else {}
+    want = "fired" if salvo else "frozen"                                 # v12 V4b (RULINGS_U3o 2): on the --salvo id the walk ran first - it froze the flagship's row (step 2 checks it) and fired it (step 5)
     fired_by_read = [a for a in st.rows("Appetite") if str(a.get("ep") or "") == str(ep) and str(a.get("fired")).lower() == "true"] if "Appetite" in core.TABS else []
-    want = "fired" if salvo or len(fired_by_read) == 1 else "frozen"      # v12 V4b (RULINGS_U3o 2): on the --salvo id the walk ran first - it froze the flagship's row (step 2 checks it) and fired it (step 5); DIAG-SWU1: the walk's own release tick (release_of, the rehearsal: slot_et 8 h back) read the video and `appetite.read` fired it by its line - ONE fired reading
+    if not salvo and len(fired_by_read) == 1: want = "fired"              # DIAG-SWU1: the walk's own release tick (release_of, the rehearsal: slot_et 8 h back) read the video and `appetite.read` fired it by its line - ONE fired reading
     if str(r.get("state") or "") != want: return False, f"the plan row is {r.get('state') or 'without a state'}, expected {want}"
     if APP.unsealed(r) or not r.get("sha") or APP.sha(r.get("plan")) != str(r.get("sha")): return False, APP.unsealed(r) or "the plan row has no sha or its JSON no longer hashes to it"
     if last.get("status") != "PASS": return False, f"the ledger says appetite_plan {last.get('status') or 'missing'}: {str(last.get('evidence') or '')[:140]}"

@@ -2089,6 +2089,10 @@ def test_the_sweep_judges_one_frozen_appetite_plan_row_per_long_video_with_its_s
     st.update("Appetite_Plans", "ep", "EPSW1", {"state": "fired"}); ok, said = SW.appetite_of(core, "EPSW1", True); assert not ok and "fired, expected frozen" in said, said   # DIAG-SWU1: fired with no reading of the tick - never
     st.append("Appetite", [{"ts": core.iso(core.now_utc()), "ep": "EPSW1", "yt_id": "FAKE_SW1", "h": 8, "views": 3360, "askers": 0, "line": 333.3, "fired": True}])
     ok, said = SW.appetite_of(core, "EPSW1", True); assert ok and ", fired, sha " in said, said                                      # the walk's own tick read hour 8 and fired it by its line (release_of, the rehearsal)
+    st.append("Appetite", [{"ts": core.iso(core.now_utc()), "ep": "EPSWX", "yt_id": "FAKE_SWX", "h": 8, "views": 3360, "askers": 0, "line": 333.3, "fired": True}]); ok, said = SW.appetite_of(core, "EPSW1", True); assert ok and ", fired, sha " in said, said   # another video's fire is never this plan's
+    st.append("Appetite", [{"ts": core.iso(core.now_utc()), "ep": "EPSW1", "yt_id": "FAKE_SW1", "h": 27, "views": 3400, "askers": 0, "line": 1125.0, "fired": False}]); ok, said = SW.appetite_of(core, "EPSW1", True); assert ok and ", fired, sha " in said, said   # the rehearsal's hour-27 tick reads again and does not fire
+    st.update("Appetite_Plans", "ep", "EPSW1", {"state": "frozen"}); ok, said = SW.appetite_of(core, "EPSW1", True); assert not ok and "frozen, expected fired" in said, said   # one fired reading with the row still frozen (fire's write lost) - never
+    st.update("Appetite_Plans", "ep", "EPSW1", {"state": "fired"})
     st.append("Appetite", [{"ts": core.iso(core.now_utc()), "ep": "EPSW1", "yt_id": "FAKE_SW1", "h": 9, "views": 3400, "askers": 0, "line": 375.0, "fired": True}])
     ok, said = SW.appetite_of(core, "EPSW1", True); assert not ok and "fired, expected frozen" in said, said                         # two fired readings: a second fire is never one plan's
     st.update("Appetite_Plans", "ep", "EPSW1", {"state": "frozen"})
