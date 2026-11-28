@@ -203,3 +203,11 @@ def test_the_daily_pass_writes_its_time_last_and_a_pass_that_raises_writes_none(
     core.set_setting("BRAIN_ON", "TRUE"); monkeypatch.setattr(LRN, "daily", lambda now=None: "ran")
     for n in ("ingest_shorts", "update_library", "score_forecasts"): monkeypatch.setattr(brain, n, lambda *a, **k: None)
     assert brain.daily(now=NOW)["learning"] == "ran"                                               # the learning job's last named step
+
+
+def test_one_bad_daily_step_never_stops_the_others(monkeypatch):
+    """RUL-MU2fix 14: a council step that raises is counted in out["errors"]; the due case is still heard."""
+    def boom(st, now): raise RuntimeError("the council step broke")
+    monkeypatch.setattr(LRN, "file_council", boom)
+    cid = _file(); out = LRN.daily(now=NOW + 2 * DAY)
+    assert _row(cid)["verdict"] == "held" and out["errors"] == 1, out

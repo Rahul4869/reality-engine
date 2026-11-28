@@ -225,3 +225,22 @@ def test_a_shorts_clip_that_fails_leaves_no_made_short(monkeypatch, tmp_path):
     v = SH.voice(sc, "SHL1", wd); pl = SEAT.shape(SH.plan(sc, v["timeline"], "S1"), sc, "S1")
     with pytest.raises(RuntimeError, match="the clip gave up"): SH.make(sc, v, pl, "SHL1", wd)
     assert n[0] == 2 and not [r for r in store().rows("Specials") if r.get("line_map")]
+
+
+def test_a_short_with_no_line_map_is_not_taught_and_says_so(monkeypatch):
+    """RUL-MU2fix 16: a Short that cannot be taught leaves a WARN line, never a silent []."""
+    from whatifs.core import iso
+    store().append("Specials", [{"id": "SH-s9", "kind": "short", "sec": "45.0", "line_map": "[]"}])
+    seen = []; monkeypatch.setattr(LRN, "log", lambda m, *a, **k: seen.append(m))
+    v = {"yt_id": "s9", "video_key": "SH-s9", "published": iso(NOW - dt.timedelta(days=10))}
+    assert LRN._short_teach(v, 7, store(), NOW) == [] and any("not taught" in m for m in seen), seen
+
+
+def test_a_clip_is_found_by_its_shot_not_its_unit():
+    """RUL-MU2fix 17: clips are keyed by the SHOT's place in the plan; a unit-keyed shown() fails both halves."""
+    units = [{"i": 0, "start": 0.0, "end": 5.0, "text": "line 0"}, {"i": 1, "start": 5.0, "end": 10.0, "text": "line 1"}]
+    shots = [{"unit": 1, "type": "living"}, {"unit": 0, "type": "still"}]
+    d = {"line_map": LRN.line_map(units, shots)}
+    assert LRN.shown(d, shots, {0: "a.mp4"})["line_map"][1][3] == "living"
+    d = {"line_map": LRN.line_map(units, shots)}
+    assert LRN.shown(d, shots, {1: "x.mp4"})["line_map"][1][3] == "still"

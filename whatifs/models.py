@@ -186,7 +186,7 @@ def challenger_taper(now=None):
     try:
         from whatifs.org import finance as FIN      # v12 V4b step 10: the end of the LAST credit line (with CLAUDE_CREDIT_LINES empty, the cell)
         ls = FIN.lines(now); until = FIN._day(ls[-1]["until"] if ls else S("CLAUDE_CREDIT_UNTIL"))      # v12 V4c step 18: the same day parser as the credit's meter
-    except Exception: return 0.0
+    except Exception as e: log(f"challenger taper: the credit's end day could not be read ({type(e).__name__}) - every challenger share is 0", "WARN"); return 0.0
     if until is None: return 0.0
     d = (until - (now or now_utc()).date()).days
     return 0.0 if d < 7 else (0.5 if d < 14 else 1.0)

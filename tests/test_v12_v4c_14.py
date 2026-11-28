@@ -144,3 +144,11 @@ def test_the_exams_cost_is_found_by_their_lane_and_halved():
                                      drow("Cost_Log", ts=ts, item="claude_jury_claude", role="jury_claude", episode_id="EP-1", inr="70", basis="measured")])
     core.set_setting("EXAM_EVERY_D", "30"); v = FIN.value(NOW)["the exams"]
     assert v["cost_inr"] == 100 and v["verdict"] == "halved" and v["new"] == 60          # RR-2C F6: production's jury call (EP-1) is not the exams' cost
+
+
+def test_a_savings_line_that_cannot_be_read_says_so_on_the_money_tab(monkeypatch):
+    """RUL-MU2fix 10: a savings line that raises is told to him in words, never a silent blank."""
+    from whatifs import dash as DSH
+    def boom(*a, **k): raise RuntimeError("no sheet")
+    monkeypatch.setattr(FIN, "savings_line", boom)
+    assert DSH._owner_money(False, NOW)["savings"]["line"] == "the savings line could not be read"

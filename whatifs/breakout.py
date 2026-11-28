@@ -107,6 +107,7 @@ def _views(yt_ids):
     out = {}
     for k in range(0, len(yt_ids), 50):
         r = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "statistics", "id": ",".join(yt_ids[k:k + 50])}, timeout=30)
+        if r.status_code >= 300: log(f"breakout: YouTube refused the views ({r.status_code}) - no snapshot for these videos", "WARN"); continue      # RUL-MU2fix 12
         for it in (r.json().get("items") or []): out[it["id"]] = int(it.get("statistics", {}).get("viewCount", 0) or 0)
     return out
 
@@ -138,7 +139,7 @@ def monitor(now=None):
     if not vids: return []
     views = _views([v[1] for v in vids])
     snaps = [{"ts": iso(now), "yt_id": y, "video_key": key, "kind": kind, "age_min": int(round((now - parse_iso(pub)).total_seconds() / 60)), "views": views.get(y, 0)}
-             for key, y, pub, kind in vids if (now - parse_iso(pub)).total_seconds() < S("BREAKOUT_WINDOW_H", float) * 3600]
+             for key, y, pub, kind in vids if y in views and (now - parse_iso(pub)).total_seconds() < S("BREAKOUT_WINDOW_H", float) * 3600]      # RUL-MU2fix 12: a video with no reading gets no 0-view snapshot
     if snaps: st.append("Snapshots", snaps)                    # v12 B8 step 9 (miss 310): the TRUE age in minutes makes either clock honest (GitHub's tick ran ~3.5 times a day)
     try:
         from whatifs.org import learning as LRN9

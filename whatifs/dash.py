@@ -289,7 +289,7 @@ def _owner_money(two, now=None):
     try:
         from whatifs.org import finance as FIN
         out["savings"]["line"] = FIN.savings_line()                                  # v12 V4c step 14: the monthly savings line (snapshot field money.savings)
-    except Exception: pass
+    except Exception as e: log(f"dash: the savings line could not be read: {str(e)[:120]}", "WARN"); out["savings"]["line"] = "the savings line could not be read"      # RUL-MU2fix 10
     if two:
         from whatifs import costguard as CG
         out["whatsapp"] = {**_section(CG.owner_messages), "src": "Cost_Log (item whatsapp)"}

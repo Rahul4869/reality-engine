@@ -205,3 +205,15 @@ def test_the_report_says_what_it_could_not_read(setting, monkeypatch):
     def boom(*a, **k): raise RuntimeError("planted")
     monkeypatch.setattr(EX, "passes", boom)
     ls = [x for x in FIN.line_state(NOW) if x["open"]][0]; assert "could not be read" in ls["bought"], ls["bought"]
+
+
+def test_the_open_lane_paces_the_challengers_and_the_wide_keys_in_one_call(setting, monkeypatch):
+    """RUL-MU2fix 8: ONE _credit_target(T) gives the challenger keys their curve targets AND the first open wide key one step more; the lane closed -> all 7 keys 0."""
+    _behind(setting, monkeypatch)
+    setting("CHALLENGER_ON", "TRUE"); setting("DOCTOR_SHARE_PCT", "100"); setting("GOLD_PAIRS_PER_CARD", "30"); setting("EXPLORE_ROUNDS_WEEK", "0")
+    _exam_row("long_script", 90, TS); _exam_row("premise", 90, TS)
+    t = SG._credit_target(NOW); ch = SG._challenger_targets(NOW)
+    assert all(t[k]["target"] == ch[k]["target"] for k in SG.CHALLENGER_KEYS) and t["GOLD_PAIRS_PER_CARD"]["target"] == "40", t
+    monkeypatch.setattr(FIN, "lane", lambda now=None: None)
+    t = SG._credit_target(NOW)
+    assert all(t[k]["target"] == "0" for k in ("THINK_BOOST_VARIANTS",) + SG.CHALLENGER_KEYS + SG.WIDE_KEYS), t

@@ -72,3 +72,19 @@ def test_the_stake_question_has_a_case_and_no_seat_rule():
     assert r["n"] == 2 and r["value"] == pytest.approx(0.7) and r["base"] == pytest.approx(0.3)
     from whatifs.org import shortseat as SEAT
     assert "stake" not in inspect.getsource(SEAT)      # item 124: no rule from belief - the Short's seat asks for no stake
+
+
+def test_a_video_youtube_gave_no_reading_for_gets_no_snapshot(monkeypatch):
+    """RUL-MU2fix 12: no public reading is no snapshot (a false 0-view row would feed a false early memo)."""
+    core.set_setting("BREAKOUT_MONITOR_ON", "TRUE")
+    store().append("Episodes", [{"episode_id": "E1", "yt_id": "y1", "slot_et": iso(NOW - dt.timedelta(minutes=90))}])
+    monkeypatch.setattr(BRK, "_views", lambda ids: {})
+    BRK.monitor(NOW)
+    assert [r for r in store().rows("Snapshots") if r["yt_id"] == "y1"] == []
+
+
+def test_a_zero_base_is_no_breakout():
+    """RUL-MU2fix 13: five earlier videos at 0 public views and a new one at 0 is no breakout memo."""
+    for k in range(5): _snap(f"e{k}", NOW - 10 * DAY + k * DAY, 60 + k, 0)
+    _snap("now1", NOW - dt.timedelta(minutes=60), 60, 0)
+    assert LRN.early(now=NOW) == 0 and _early_memos() == []

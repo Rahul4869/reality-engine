@@ -2028,7 +2028,7 @@ def test_effect_reads_the_three_share_keys_as_the_share_times_the_taper_while_th
     from whatifs import models as M
     from whatifs.org import finance as FIN, strategy as ST
     from whatifs import governor as G; monkeypatch.setattr(G, "claude_allowed", lambda *a, **k: True)      # fake mode: no balance, so Claude is not allowed unless said
-    assert ST.RULES[0]["id"] == "CREDIT" and ST.RULES[0]["keys"] == ("THINK_BOOST_VARIANTS",) + ST.CHALLENGER_KEYS and ST.rule_of("CHALLENGER_SHARE_SHORT")["id"] == "CREDIT"
+    assert ST.RULES[0]["id"] == "CREDIT" and ST.RULES[0]["keys"] == ("THINK_BOOST_VARIANTS",) + ST.CHALLENGER_KEYS + ST.WIDE_KEYS and len(ST.RULES[0]["keys"]) == 7 and      # RUL-MU2fix 5: U1's 4 + V4c's 3 wide keys ST.rule_of("CHALLENGER_SHARE_SHORT")["id"] == "CREDIT"
     setting("STRATEGY_ON", "TRUE"); setting("CHALLENGER_ON", "TRUE"); setting("USD_INR", "99"); T = _at10("2026-11-27")
     for until, want in (("2026-12-30", 100), ("2026-12-05", 50), ("2026-12-01", 0), ("2026-11-20", 0)):
         setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-01", until))); FIN.forget()
@@ -2036,6 +2036,27 @@ def test_effect_reads_the_three_share_keys_as_the_share_times_the_taper_while_th
     setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-01", "2026-12-30"))); FIN.forget()
     assert M.challenger_taper(T) == 1.0 and ST.effect("CHALLENGER_SHARE_TITLE", "50", T) == 50 and ST.effect("CHALLENGER_SHARE_SHORT", "junk", T) == 0
     setting("CHALLENGER_ON", "FALSE"); assert ST.effect("CHALLENGER_SHARE_HOOK", "100", T) == 0
+
+
+def test_the_taper_reads_the_until_cell_with_no_credit_lines(setting):
+    """RUL-MU2fix 6/11: with CLAUDE_CREDIT_LINES empty ("[]") the taper reads the one UNTIL cell; a junk cell is no end date: every challenger share 0."""
+    from whatifs import models as M
+    from whatifs.org import finance as FIN
+    setting("CLAUDE_CREDIT_LINES", "[]"); now = dt.datetime(2026, 11, 25, 12, tzinfo=dt.timezone.utc)
+    setting("CLAUDE_CREDIT_UNTIL", "2026-12-05"); FIN.forget(); assert M.challenger_taper(now) == 0.5
+    setting("CLAUDE_CREDIT_UNTIL", "soon"); FIN.forget(); assert M.challenger_taper(now) == 0.0
+
+
+def test_a_wide_lane_error_never_drops_the_boost_or_the_challengers(setting, monkeypatch):
+    """RUL-MU2fix 7/9: one error in the wide lanes' reading shuts the three wide keys (0) and never drops the boost's rule or the three challenger shares."""
+    from whatifs.org import finance as FIN, strategy as ST
+    from whatifs import governor as G; monkeypatch.setattr(G, "claude_allowed", lambda *a, **k: True)
+    setting("STRATEGY_ON", "TRUE"); setting("CHALLENGER_ON", "TRUE"); setting("USD_INR", "99"); T = _at10("2026-11-27")
+    setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-01", "2026-12-30"))); FIN.forget()
+    def boom(*a, **k): raise RuntimeError("the wide reading broke")
+    monkeypatch.setattr(FIN, "wide_why", boom)
+    tg = ST.targets(T)
+    assert all(tg[k]["rule"] == "CREDIT" for k in ("THINK_BOOST_VARIANTS",) + ST.CHALLENGER_KEYS) and all(tg[k]["target"] == "0" for k in ST.WIDE_KEYS), tg
 
 
 # ------------------------------------------------------------------ step 10 (b): the credit's report on the Money tab and in the morning message (T-V4b-25)

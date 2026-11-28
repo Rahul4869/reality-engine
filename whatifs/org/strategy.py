@@ -287,21 +287,30 @@ def _credit_target(now):
     and for the wide keys: BEHIND the curve -> the first key below its range's top whose own gate is open has ONE step more; AHEAD -> the last one above 0 has one step less
     (GOLD_PAIRS_PER_CARD never falls: pairs made are kept)."""
     from whatifs.org import finance as FIN, levers as LV
-    cell = int(float(_cell("THINK_BOOST_VARIANTS") or 0)); c = FIN.lane(now); why = FIN.wide_why(now); _now = lambda k: int(float(_cell(k) or 0))
+    cell = int(float(_cell("THINK_BOOST_VARIANTS") or 0)); c = FIN.lane(now); _now = lambda k: int(float(_cell(k) or 0))
+    try: why = FIN.wide_why(now)
+    except Exception as e: why = "the wide lanes could not be read"; log(f"strategy CREDIT: {why}: {scrub(e)[:120]}", "WARN")      # RUL-MU2fix 9: one wide error never drops the boost and the three challenger shares
     wide_shut = {k: {"target": "0", "why": f"the wide lanes are closed: {why or 'the Claude credit lane is closed'}", "numbers": {}, "evidence": "ok", "count": ""} for k in WIDE_KEYS}
     if not c: return {**{k: {"target": "0", "why": "the Claude credit's lane is closed", "numbers": {}, "evidence": "ok", "count": ""} for k in ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS}, **wide_shut}
     out = {**_boost_target(now, c, cell), **_challenger_targets(now)}
     if why: return {**out, **wide_shut}
     cur = {k: {"target": str(_now(k)), "why": "the wide lanes pace with the curve: on it", "numbers": {}, "evidence": "ok", "count": ""} for k in WIDE_KEYS}
-    ls = next((x for x in FIN.line_state(now) if x["open"]), None); state = ls["state"] if ls else "on"
+    try: ls = next((x for x in FIN.line_state(now) if x["open"]), None); state = ls["state"] if ls else "on"
+    except Exception as e: log(f"strategy CREDIT: the credit line could not be read: {scrub(e)[:120]}", "WARN"); return {**out, **wide_shut}
     if state == "behind":
         for k in WIDE_KEYS:
-            if _now(k) < LV.LEVERS[k]["hi"] and not _wide_gate(k, now):
+            if _now(k) < LV.LEVERS[k]["hi"] and not _wide_gate_safe(k, now):
                 cur[k] = {**cur[k], "target": str(min(LV.LEVERS[k]["hi"], _now(k) + LV.LEVERS[k]["step"])), "why": f"the line is behind its curve and {k}'s own gate is open: one step more"}; break
     elif state == "ahead":
         down = [k for k in reversed(WIDE_KEYS) if k != "GOLD_PAIRS_PER_CARD" and _now(k) > 0]
         if down: cur[down[0]] = {**cur[down[0]], "target": str(max(0, _now(down[0]) - LV.LEVERS[down[0]]["step"])), "why": "the line is ahead of its curve: one step less"}
     return {**out, **cur}
+
+def _wide_gate_safe(k, now):
+    """RUL-MU2fix 9: a wide key's gate that cannot be read is SHUT (fails closed on money)."""
+    try: return _wide_gate(k, now)
+    except Exception as e: log(f"strategy CREDIT: {k}'s gate could not be read: {scrub(e)[:120]}", "WARN"); return "its gate could not be read"
+
 
 RULES = (
     {"id": "CREDIT", "keys": ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS + WIDE_KEYS, "target": _credit_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},

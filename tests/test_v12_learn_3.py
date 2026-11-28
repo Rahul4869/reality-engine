@@ -125,3 +125,11 @@ def test_an_unreadable_rule_is_a_warning_when_switched_off(monkeypatch):
     _rules(monkeypatch); core.set_setting("STRATEGY_UNREAD_FAILS", "FALSE")
     assert not [x for x in STR.live_issues(now=NOW)[0] if "cannot be read" in x]
     assert STR.targets(NOW) == {}                                                                     # HEAD's warning: the rule is left out, logged
+
+
+def test_a_window_never_readable_by_its_last_owed_day_is_a_problem_not_a_note():
+    """RUL-MU2fix 15: day 2 + OWED_DAYS - 0.5 -> a problem; a video still inside the wait stays the note."""
+    _vid("yL", v48="", age=2 + LRN.OWED_DAYS - 0.5); _vid("yU", v48="")
+    p, s = LRN.issues(now=NOW)
+    assert f"the 48h memo of ep-yL was never written: its numbers were not readable in {LRN.OWED_DAYS} days" in p
+    assert not [x for x in p if "ep-yU" in x] and s["notes"] == ["the 48h numbers of ep-yU cannot be read yet (YouTube's delay: a note, not a problem)"], s

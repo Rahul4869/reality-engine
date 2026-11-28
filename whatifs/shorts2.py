@@ -228,11 +228,10 @@ def write(topic, fmt, hook, ep, hist):
     try:                                   # v12 B8 step 14: the blind judge's verdict is logged once (ONE maker here, so it counts as no gap; the challenger names two makers)
         from whatifs.org import learning as LRN14
         from whatifs.models import ROUTES as RT14
-        from whatifs.core import log as _log14, scrub as _scrub14
         if LRN14.on():
             mk = RT14["short_writer"][0]; why = " ".join(str(n)[:80] for i, ns in (_info.get("notes") or {}).items() if i != win for n in ns[:1])[:200]
             LRN14.contest(fmt, ep, mk, mk, "+".join(str(n) for _, n in R2.JURY), why or "no reason given", text="\n".join(FMT.short_lines(pool[win])))
-    except Exception as e: _log14(f"blind contest not logged: {_scrub14(e)[:120]}", "WARN", ep)
+    except Exception as e: log(f"blind contest not logged: {scrub(e)[:120]}", "WARN", ep)      # RUL-MU2fix 20: the module's own log/scrub (shorts2.py:4) - a logging aid never stops a Short
     sc = dict(pool[win]); fixed = 0
     sc = _first_line_contest(sc, fmt, hist, topic, ep)                  # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean
     left = SEAT.script_issues(sc, fmt, hist)

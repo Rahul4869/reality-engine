@@ -97,8 +97,14 @@ def daily(st=None, now=None):
     if not on(): return {}
     from whatifs.core import set_setting
     st = st or store(); now = now or now_utc()
-    file_arms(st, now); file_council(st, now); file_seed(st, now)
-    out = {"windows": windows(st, now), "early": early(st, now)}      # B8 step 9: the early look also runs in the daily pass
+    out = {}
+    for name, fn in (("arms", file_arms), ("council", file_council), ("seed", file_seed), ("windows", windows), ("early", early)):      # RUL-MU2fix 14: one bad step never stops the others
+        try:
+            r = fn(st, now)
+            if name in ("windows", "early"): out[name] = r
+        except Exception as e:
+            log(f"learning: the daily {name} step stopped: {scrub(e)[:140]}", "WARN"); out["errors"] = out.get("errors", 0) + 1
+            if name in ("windows", "early"): out[name] = 0
     try:
         rr = reasons(st, now)                                       # B8 step 14 point 6: a repeated blind-judge reason goes to Strategy's door once
         if rr["filed"]: out["reasons"] = len(rr["filed"])
@@ -278,6 +284,8 @@ def issues(st=None, now=None):
         if key in have or (now - parse_iso(v["published"])).total_seconds() / 86400 <= days + (BR.LATENCY_DAYS if processed else 0) + 3: continue
         video = str(v.get("video_key") or v["yt_id"]); m = _window_metrics(v, name, days, processed, st, now)
         if _waits(v, name, days, pulled, now, slack=3): notes.append(f"the {name} memo of {video} waits for learn's one pull of its curve (a note, not a problem)"); continue
+        if m is None and (now - parse_iso(v["published"])).total_seconds() / 86400 >= days + (BR.LATENCY_DAYS if processed else 0) + OWED_DAYS - 1:
+            problems.append(f"the {name} memo of {video} was never written: its numbers were not readable in {OWED_DAYS} days"); continue      # RUL-MU2fix 15: the last owed day is a problem, never a silent drop
         if m is None: notes.append(f"the {name} numbers of {video} cannot be read yet (YouTube's delay: a note, not a problem)"); continue
         problems.append(f"the {name} memo of {video} was not written")
     parked = [c["id"] for c in rows if str(c.get("moved") or "").startswith("parked")]
@@ -626,6 +634,7 @@ def early(st=None, now=None):
         n = len(near)
         if n < S("BREAKOUT_EARLY_MIN_N", int): continue
         base = _median(near)
+        if not base or base <= 0: continue      # RUL-MU2fix 13: a zero base is no breakout ("0.0 times the usual 0")
         if views >= base * S("BREAKOUT_EARLY_X", float):
             MEM.write({"type": "performance_memo", "from_dept": "D10", "to_depts": _to(["D1", "D9", "D14"]), "subject": f"breakout: {v['key'] or y} early, {views} views at {age} min"[:140],
                        "body": {"window": "breakout", "video": str(v["key"] or y)[:60].ljust(3), "metrics": {"views": views, "metric": "public views", "age_min": age},
@@ -683,10 +692,11 @@ def _short_teach(v, days, st, now):
     try: lm = json.loads(sp.get("line_map") or "[]")
     except (TypeError, ValueError): lm = []
     dur = _num(sp.get("sec"), 0.0); t = v["published"] if isinstance(v["published"], dt.datetime) else parse_iso(v["published"])
-    if not lm or dur <= 0 or t is None: return []
+    if not lm or dur <= 0 or t is None: log(f"Short {y} not taught: " + ("no line map" if not lm else "no length or public day"), "WARN"); return []      # RUL-MU2fix 16
     a = MG._analytics(y, t, dur, end=t + dt.timedelta(days=days)) or {}
     try: ledger(y, "short", "7d", a.get("sources"), st, now)        # v12 B8 step 12 R1 113 (i): the same pull ledgers the Short's 7 d traffic sources (no request added)
     except Exception as x: log(f"traffic ledger of a Short skipped: {scrub(x)}", "WARN")
+    if not a.get("curve"): log(f"Short {y} not taught: its curve was not pulled", "WARN")      # RUL-MU2fix 16
     return teach({"episode_id": key, "yt_id": y}, a.get("curve"), {"duration_sec": dur, "line_map": lm}, st, now)
 
 

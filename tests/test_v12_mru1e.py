@@ -3,7 +3,7 @@ import pytest
 from whatifs import core, clips as CL, governor as G, costguard as CG
 from tests import conftest as CF
 
-PINNED = [k for d in (CF.OLD_CLIPS, CF.OLD_MOTION, CF.OLD_INSIDE, CF.OLD_VIEW, CF.OLD_STRATEGY, CF.OLD_DRAWN, CF.OLD_LOOK, CF.OLD_LIVING, CF.OLD_SCREENS, CF.OLD_V4B)
+PINNED = [k for d in (CF.OLD_CLIPS, CF.OLD_MOTION, CF.OLD_INSIDE, CF.OLD_VIEW, CF.OLD_STRATEGY, CF.OLD_DRAWN, CF.OLD_LOOK, CF.OLD_LIVING, CF.OLD_SCREENS, CF.OLD_V4B, CF.OLD_V4C, CF.OLD_OBS, CF.OLD_COUNCIL, CF.OLD_REPAIR, CF.OLD_LEARN)
           for k in d if not k.endswith("_FLIPS_DONE")] + ["FORMAT_FORCE", "LADDER_ON", "DEEP_TRIAL_ON", "CREATIVE_REVIEW_FIRST_N", "MONTH_CAP_OVERRIDES"]
 
 @pytest.mark.parametrize("drawn", ["25", "100"])                     # 25 = shipped; 100 = what the rehearsal sets at :137

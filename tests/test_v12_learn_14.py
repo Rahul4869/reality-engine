@@ -215,3 +215,21 @@ def test_a_question_that_is_no_graduation_is_told_to_strategy_only(monkeypatch):
     seen = []; monkeypatch.setattr(LRN, "tell", lambda case, to, st=None, now=None, word="": seen.append(list(to)))
     LRN._move_hypothesis({"id": "Q1", "ref": "grad:hook"}, store(), NOW); LRN._move_hypothesis({"id": "Q2", "ref": "no-such-hypothesis"}, store(), NOW)
     assert seen == [["D1", "D11"], ["D1"]], seen
+
+
+def test_the_contest_reason_is_the_losers_note(monkeypatch):
+    """RUL-MU2fix 18: the Contests row's reason is the loser's note from the jury."""
+    from whatifs import shorts2 as SH, room2 as R2
+    monkeypatch.setattr(R2, "jury", lambda *a, **k: (0, {"notes": {1: ["the loser's hook is late"]}}))
+    SH.write({"premise": "What if the Moon left tonight?"}, "S1", "you_pov", "SHT1", [])
+    assert "the loser's hook is late" in store().rows("Contests")[0]["reason"]
+
+
+def test_a_short_is_written_when_the_learning_import_fails(monkeypatch):
+    """RUL-MU2fix 19/20: the contest log is a logging aid; its import failing never stops a Short (red before: NameError in the except)."""
+    import sys
+    import whatifs.org as ORG
+    from whatifs import shorts2 as SH
+    monkeypatch.delattr(ORG, "learning", raising=False); monkeypatch.setitem(sys.modules, "whatifs.org.learning", None)
+    out = SH.write({"premise": "What if the Moon left tonight?"}, "S1", "you_pov", "SHT1", [])
+    assert out

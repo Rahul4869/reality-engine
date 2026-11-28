@@ -10,6 +10,11 @@ NOW = dt.datetime(2026, 12, 1, 12, 0, tzinfo=dt.timezone.utc)
 NO = "the takeaway names no scoreboard number and no reason for none"
 
 
+@pytest.fixture(autouse=True)
+def scoreboard_on(fresh_store):
+    core.set_setting("TAKEAWAY_SCOREBOARD_ON", "TRUE")      # RUL-MU2fix 2: conftest.OLD_LEARN pins it FALSE for the older tests; this file asserts the rule
+
+
 def _tk(dept="D2", **meas):
     tk = RUN.build_takeaway(dept, "daily", "", dict({"found": 3}, **meas), [])
     tk.pop("_signatures", None)
@@ -42,7 +47,7 @@ def test_every_department_declares_a_number_of_the_four_or_a_reason():
         assert sb in LRN.SCOREBOARD or (sb.startswith("none: ") and len(sb) >= 6 + SC.REASON_MIN), d
     want = {"views": {"D2", "D5", "D9", "D14"}, "share watched": {"D3", "D4", "D6", "D7", "D8", "D13"}, "watch hours": {"D1", "D10", "C"}}
     for k, ds in want.items(): assert {d for d in REG.DEPTS if REG.DEPTS[d]["scoreboard"] == k} == ds, k
-    assert {d for d in REG.DEPTS if REG.DEPTS[d]["scoreboard"].startswith("none: ")} == {"D0", "D11", "D12", "L"}
+    assert {d for d in REG.DEPTS if REG.DEPTS[d]["scoreboard"].startswith("none: ")} == {"D0", "D11", "D12", "L", "A"}
 
 
 def test_takeaways_older_than_the_day_are_not_judged():
