@@ -80,7 +80,7 @@
  "base_commit": "5495cc6b3ae3002b81634356becb42d1d90fd71a",
  "batch": "U1",
  "fable_design_gate": true,
- "final_code_commit": "",
+ "final_code_commit": "5fe8cb2f07fdf4b971b136ccdee4e5472f6abcd1",
  "history": [
   {
    "at": "2026-11-13T11:25:00Z",
@@ -594,6 +594,15 @@
    "from": "DESIGN_REVIEW",
    "to": "BUILD",
    "why": ""
+  },
+  {
+   "at": "2026-11-29T01:27:12Z",
+   "batch": "U1",
+   "by": "",
+   "commit": "5fe8cb2",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": ""
   }
  ],
  "order": [
@@ -608,8 +617,8 @@
   "U3",
   "V3"
  ],
- "phase": "BUILD",
+ "phase": "BUILT",
  "red_notes": [],
  "red_rounds": 0,
- "updated": "2026-11-28T02:38:01Z"
+ "updated": "2026-11-29T01:27:12Z"
 }
