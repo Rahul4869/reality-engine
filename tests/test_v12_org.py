@@ -432,6 +432,14 @@ def test_the_thinking_cap_stops_p1_work_lets_p0_through_and_tells_the_owner_once
     assert RUN.run("D2", "research", act, budget="org", urgency="P0", measure=lambda o: {"sources": 5}).ok and calls == [1]
     assert RUN.run("D2", "research", act, measure=lambda o: {"sources": 5}).ok                       # production money is the governor's business, not this cap
 
+def test_a_librarian_switched_off_holds_no_money(setting):
+    """RUL-MU2r2 H3 (B6b's law, registry.py OFF_SWITCH): a wired department whose own switch is off cannot run, and the thinking-cap sum holds nothing for it."""
+    from whatifs import governor as G
+    setting("ORG_ON", "TRUE"); setting("COUNCIL_ON", "TRUE"); setting("LIBRARIAN_ON", "TRUE")
+    assert REG.runnable("L") is True; a = G._org_caps_inr()
+    setting("LIBRARIAN_ON", "FALSE")
+    assert REG.runnable("L") is False and G._org_caps_inr() == a - 40.0
+
 def test_a_ticket_is_executed_by_the_engine_or_escalated_never_left_as_text(monkeypatch):
     core.set_setting("EXEC_ON", "FALSE")                                                              # v12 B4: the engine exists now; switched off, a ticket still never stays text
     t = MEM.write(ticket()); r = good_run(); e = MEM.get(t["id"]); ex = next(x for x in r.receipts if x["step"] == "EXECUTE")

@@ -94,7 +94,7 @@ def test_a_row_that_cannot_be_the_hero_says_why(market):
     assert "failing or retired" in CL.issues(CL.row(HEY), dead={HEY})[0] and CL.pick(_rows(), 0.07, dead={HEY})["row"]["id"] == H3
 
 def test_the_line_is_what_the_months_plan_can_pay_for_a_second_of_hero_clip(market, setting):
-    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.040 < line < 0.045 and G.month_room_inr() == 5000 - 100 - 200 - 460, line          # Rs 5,000 less the reserve, the earmark and the organisation's caps      # RUL-MU2r1 G7: B8 wires L (Rs 40): the organisation caps 420 -> 460
+    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.040 < line < 0.045 and G.month_room_inr() == 5000 - 100 - 200 - 420, line          # Rs 5,000 less the reserve, the earmark and the organisation's caps
     setting("FAL_HERO_MODEL", H3); assert G.line_usd_s() == pytest.approx(line)                                    # it does not depend on the PRICE of the model in use
     setting("SHORTS_PER_MONTH", "20"); more = G.line_usd_s(); assert more < line
     setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "900"); assert G.line_usd_s() < line

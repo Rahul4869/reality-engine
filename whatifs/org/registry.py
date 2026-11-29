@@ -100,7 +100,7 @@ ENTRY = {
 }
 # Departments with no run of their own yet -> the build batch that wires them. A RATCHET: this list may only shrink (tests/test_v12_org.py).
 PENDING = {"D0": "B9"}      # v12 B6b: C is wired; v12 B8: L is wired
-OFF_SWITCH = {"C": "COUNCIL_ON"}      # v12 B6b: a wired department whose own switch is off cannot act - the ladder skips it and no money is held for it
+OFF_SWITCH = {"C": "COUNCIL_ON", "L": "LIBRARIAN_ON"}      # v12 B6b, RUL-MU2r2 H3: a wired department whose own switch is off cannot act - the ladder skips it and no money is held for it
 
 # The runs an episode must have finished before each gate (the gate itself is the run in flight).
 EPISODE_RUNS = {

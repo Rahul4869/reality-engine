@@ -33,7 +33,7 @@ F9_NOW = dt.datetime(2027, 1, 1, 12, 0, tzinfo=dt.timezone.utc)                 
 
 def test_every_card_v4_sends_is_run_and_names_its_default_and_its_deadline_as_the_memo_keeps_them(monkeypatch, setting):
     """(audit V4 F9 (a), RULINGS_U1e 3) Every `NT.send(` of the three V4 files is RUN through its own sender - strategy.tell, risk.lock, risk._act_platform
-    (rejected, gone), desk.tick, desk.weigh_row on its three roads (parked, TAKEN, idea) - with NT.send replaced by a recorder that keeps the raw arguments,
+    (rejected, gone), risk._act_drift (a first firing reading), risk._act_dept_line, desk.tick, desk.weigh_row on its three roads (parked, TAKEN, idea) - with NT.send replaced by a recorder that keeps the raw arguments,
     the caller (file, function, line) and returns an id. RULE D: a default not empty after strip() - except the TAKEN desk row and the idea row (None).
     RULE E: a deadline above 0 - except the kinds the memo keeps open (None there: a deadline may not be added, CA5-8). The sites recorded = the sends in
     the files, counted the scan test's way (tests/test_v12_strategy.py, which stays beside this test unedited)."""
@@ -60,6 +60,10 @@ def test_every_card_v4_sends_is_run_and_names_its_default_and_its_deadline_as_th
     RISK.lock("F9V1", "planted rejection", F9_NOW, "Planted title")
     RISK._act_platform({"kind": "rejected", "point": "F9V2", "why": "planted rejection", "title": "Planted two"}, F9_NOW, None)
     RISK._act_platform({"kind": "gone", "point": "F9V3", "why": "gone", "title": "Planted three"}, F9_NOW, None)
+    # risk (V4c steps 8 and 9, RUL-MU2r2 H1): the drift card of a first firing reading (it only speaks), and the department line's card
+    setting("DRIFT_CONFIRM_N", "2")
+    RISK._act_drift({"fires": True, "point": "F9W|2027-W01", "kind": "drift_F9", "why": "planted drift", "numbers": {"measure": "F9", "value": 2.0, "baseline": 1.0, "band": 0.5}}, F9_NOW, core.store())
+    RISK._act_dept_line({"fires": True, "point": "D4|F9V4", "kind": "dept_line", "to": "D4", "why": "Planted: D4 is the weakest link.", "numbers": {}}, F9_NOW, core.store())
     # the desk: its tick's parked road, then weigh_row's three roads
     LABELS = {"road taken": {"kind": "preference", "raises_breakout": True, "needs_code": False, "new_arm": False, "department": DESK.DESK_DEPTS[0]},
               "road idea": {"kind": "change_request", "needs_code": True}}
@@ -82,8 +86,8 @@ def test_every_card_v4_sends_is_run_and_names_its_default_and_its_deadline_as_th
         else: assert isinstance(c["default"], str) and c["default"].strip(), c                         # RULE D: every other card says what his silence does
         if c["kind"] in OPEN_BY_DESIGN: assert c["expires_h"] is None, c                               # RULE E: kept open by the memo, nor may a deadline be added
         else: assert isinstance(c["expires_h"], (int, float)) and not isinstance(c["expires_h"], bool) and c["expires_h"] > 0, c      # RULE E
-    assert {c["kind"] for c in got} == {"desk", "idea", "risk_gone", "risk_lock", "strategy"}, got
+    assert {c["kind"] for c in got} == {"desk", "idea", "risk_gone", "risk_lock", "strategy", "drift", "dept_line"}, got
     assert sum(c["kind"] == "desk" and c["key"].startswith("desk|taken|") for c in got) == 1 and any(c["kind"] == "idea" for c in got), got
-    sends = sum(open(os.path.join(F9_ROOT, rel), encoding="utf-8").read().count("NT.send(") for rel in F9_FILES)      # the scan test's count (7 today)
+    sends = sum(open(os.path.join(F9_ROOT, rel), encoding="utf-8").read().count("NT.send(") for rel in F9_FILES)      # the scan test's count (9 today: + risk's drift and dept_line cards, V4c)
     sites = {c["site"] for c in got}
     assert all(s[0] in F9_FILES for s in sites) and len(sites) == sends, (sorted(sites), sends)        # every site ran; none is excused
