@@ -603,6 +603,15 @@
    "from": "BUILD",
    "to": "BUILT",
    "why": ""
+  },
+  {
+   "at": "2026-11-29T01:27:45Z",
+   "batch": "U1",
+   "by": "",
+   "commit": "5fe8cb2",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
   }
  ],
  "order": [
@@ -617,8 +626,8 @@
   "U3",
   "V3"
  ],
- "phase": "BUILT",
+ "phase": "PROVING",
  "red_notes": [],
  "red_rounds": 0,
- "updated": "2026-11-29T01:27:12Z"
+ "updated": "2026-11-29T01:27:45Z"
 }
