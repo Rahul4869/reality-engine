@@ -29,7 +29,7 @@ def _cases(kind): return [c for c in store().rows("Docket") if c["kind"] == kind
 
 def test_a_contest_of_one_maker_is_no_gap():
     for i in range(4): K("hook", i, win="fable", lose="fable")
-    assert LRN.gap(store(), NOW) == {} and len(store().rows("Contests")) == 4 and _gold() == [] and _cases("question") == []
+    assert LRN.gap(store(), NOW) == {} and len(store().rows("Card_Contests")) == 4 and _gold() == [] and _cases("question") == []
 
 
 def test_the_gap_is_the_strong_makers_share():
@@ -122,7 +122,7 @@ def test_a_repeated_reason_stands_filed_at_strategys_door(monkeypatch):
     r = rows[0]; how = json.loads(r["how"])
     assert r["state"] == "filed" and r["kind"] == "machine" and r["filed_by"] == "D10" and r["title"].startswith("contest reason, hook: ")
     assert how["lever_class"] == "C" and how["target"] == "playbook:writer" and how["value"]["for"] == "long" and how["value"]["rule"] == REASON
-    assert how["value"]["metric"] == "open" and how["value"]["source_url"].startswith("sheet:Contests/") and len(json.loads(r["sources"])) == 3
+    assert how["value"]["metric"] == "open" and how["value"]["source_url"].startswith("sheet:Card_Contests/") and len(json.loads(r["sources"])) == 3
 
 
 def test_a_repeated_reason_without_a_policy_reading_is_not_filed_and_is_retried(monkeypatch):
@@ -170,8 +170,8 @@ def test_a_reason_no_counted_row_holds_is_refused_no_source_link(monkeypatch):
 
 def test_a_one_maker_row_is_no_source(monkeypatch):
     v = dict(_value(monkeypatch)); mine = K("hook", 9, win="fable", lose="fable")
-    assert LRN.counted_sources(dict(v, source_url=f"sheet:Contests/{mine['id']}"), store()) == ()
-    assert LRN.counted_sources(dict(v, source_url="sheet:Contests/CT00000000"), store()) == ()
+    assert LRN.counted_sources(dict(v, source_url=f"sheet:Card_Contests/{mine['id']}"), store()) == ()
+    assert LRN.counted_sources(dict(v, source_url="sheet:Card_Contests/CT00000000"), store()) == ()
 
 
 def test_a_contest_reason_passes_the_rulebook_on_its_counted_rows_and_runs(monkeypatch):
@@ -180,7 +180,7 @@ def test_a_contest_reason_passes_the_rulebook_on_its_counted_rows_and_runs(monke
     import re
     from whatifs.org import memos as MEMO, execute as EX
     core.set_setting("STRATEGY_ON", "TRUE"); core.set_setting("PLAYBOOK_ON", "TRUE"); PB.ensure_seed()
-    v = _value(monkeypatch); cand = _filed_row(); assert cand["state"] == "filed" and v["source_url"].startswith("sheet:Contests/")
+    v = _value(monkeypatch); cand = _filed_row(); assert cand["state"] == "filed" and v["source_url"].startswith("sheet:Card_Contests/")
     row, memo = STR.decide_trial(STR.trial_move(NOW), NOW); MEMO.write(memo)
     assert memo["to_depts"] == ["D4"] and memo["body"]["target"] == "playbook:writer" and memo["body"]["value"]["rule"] == REASON and row["ticket"]
     EX.apply(MEMO.get(row["ticket"]), now=NOW)
@@ -194,11 +194,11 @@ def test_a_short_written_logs_one_contest_of_one_maker_and_none_with_the_loop_of
     """B8 step 14 (miss 311): shorts2.write logs the blind jury's verdict ONCE a Short - a Contests row of ONE maker (so no gap), the format as its card."""
     from whatifs import shorts2 as SH
     SH.write({"premise": "What if the Moon left tonight?"}, "S1", "you_pov", "SHT1", [])
-    rs = store().rows("Contests"); assert len(rs) == 1, rs
+    rs = store().rows("Card_Contests"); assert len(rs) == 1, rs
     r = rs[0]; assert r["card"] == "S1" and r["episode_id"] == "SHT1" and r["maker_win"] == r["maker_lose"] and r["judge"] and r["reason"]
     assert LRN.gap(store(), NOW) == {} and _cases("question") == []                                  # one maker: no gap, no graduation case
     core.set_setting("LEARN_LOOP_ON", "FALSE"); SH.write({"premise": "What if the Moon left tonight?"}, "S1", "you_pov", "SHT2", [])
-    assert len(store().rows("Contests")) == 1                                                        # the loop off: nothing is logged
+    assert len(store().rows("Card_Contests")) == 1                                                        # the loop off: nothing is logged
 
 
 def test_the_graduation_verdict_of_a_card_is_told_to_strategy_and_to_finance():
@@ -222,7 +222,7 @@ def test_the_contest_reason_is_the_losers_note(monkeypatch):
     from whatifs import shorts2 as SH, room2 as R2
     monkeypatch.setattr(R2, "jury", lambda *a, **k: (0, {"notes": {1: ["the loser's hook is late"]}}))
     SH.write({"premise": "What if the Moon left tonight?"}, "S1", "you_pov", "SHT1", [])
-    assert "the loser's hook is late" in store().rows("Contests")[0]["reason"]
+    assert "the loser's hook is late" in store().rows("Card_Contests")[0]["reason"]
 
 
 def test_a_short_is_written_when_the_learning_import_fails(monkeypatch):

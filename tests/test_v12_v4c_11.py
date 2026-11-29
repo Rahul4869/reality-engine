@@ -19,6 +19,7 @@ CASE = {"number": "shorts_engaged_90d", "by": "ten percent more Shorts views tha
 def _on(monkeypatch):
     for k in ("INVEST_CASE_ON", "ACT_OR_EXPLAIN_ON", "STRATEGY_ON", "ORG_ON", "PALACE_ON", "EXEC_ON"): core.set_setting(k, "TRUE")
     core.set_setting("ORG_SINCE", iso(NOW - dt.timedelta(days=30)))
+    core.set_setting("SHORTS_PER_MONTH", "12")          # RUL-MU2r1 G3: the value these numbers (12 -> 14: 2000 -> 2100) were written for; core.py's default is 8 on this stack
     monkeypatch.setitem(STR.METRICS, "shorts_engaged_90d", lambda now=None: 100.0)
     monkeypatch.setattr(G, "month_fit", lambda nl, ns, extra_inr=0.0, now=None: {"need_inr": 1000.0 + 100.0 * nl + 50.0 * ns})
 

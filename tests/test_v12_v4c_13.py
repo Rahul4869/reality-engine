@@ -125,7 +125,7 @@ def test_a_batch_answer_names_its_model(monkeypatch):
     core.set_setting("BATCH_ON", "TRUE"); monkeypatch.setattr(M, "FAKE", False)
     for n in ("claude_allowed", "opus_allowed"): monkeypatch.setattr(G, n, lambda: True)
     monkeypatch.setattr(G, "monthly_cap_reached", lambda *a, **k: False)
-    monkeypatch.setattr(M, "_claude_body", lambda *a, **k: ({}, {}, {}, 0, "claude-opus-test", None))
+    monkeypatch.setattr(M, "_claude_body", lambda *a, **k: ({}, {}, {}, 0, "model-under-test", None))
     monkeypatch.setattr(M.requests, "post", lambda *a, **k: types.SimpleNamespace(status_code=200, json=lambda: {"id": "b1"}))
     ended = types.SimpleNamespace(json=lambda: {"processing_status": "ended", "results_url": "u"})
     result = types.SimpleNamespace(text=json.dumps({"result": {"type": "succeeded", "message": {"content": [{"type": "text", "text": json.dumps({"findings": []})}], "usage": {}, "stop_reason": "end_turn"}}}))

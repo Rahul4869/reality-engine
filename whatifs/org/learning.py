@@ -281,9 +281,11 @@ def issues(st=None, now=None):
         if "council-test" in tags and iid not in refs: problems.append(f"Palace test {iid} has no case: nobody will judge it")
     have = {k for m in rs if m.get("type") == "performance_memo" for k in [(m.get("links") or {}).get("key")] + list((m.get("links") or {}).get("keys") or []) if k}
     pulled = {str(a.get("yt_id") or "") for a in st.rows("Analytics")}      # RULINGS_U3e 7: the wait's own reading (a "no data" row counts: read)
+    base = {x[4] for x in _owed(st, now)}
     for v, name, days, processed, key in _owed(st, now, extra=3):      # CR-MU2fix 5: the check keeps an unreadable window 3 more days (slack of its own cadence); the writer's _owed is unchanged
         if key in have or (now - parse_iso(v["published"])).total_seconds() / 86400 <= days + (BR.LATENCY_DAYS if processed else 0) + 3: continue
         video = str(v.get("video_key") or v["yt_id"]); m = _window_metrics(v, name, days, processed, st, now)
+        if key not in base and not processed and m is not None: continue      # RUL-MU2r1 G12: the 3 days of slack are for a window waiting on learn's pull (processed) or one not readable - a closed, readable 48h window is the writer's, never a late problem
         if _waits(v, name, days, pulled, now, slack=3): notes.append(f"the {name} memo of {video} waits for learn's one pull of its curve (a note, not a problem)"); continue
         if m is None and (now - parse_iso(v["published"])).total_seconds() / 86400 >= days + (BR.LATENCY_DAYS if processed else 0) + OWED_DAYS - 1:
             problems.append(f"the {name} memo of {video} was never written: its numbers were not readable in {OWED_DAYS} days"); continue      # RUL-MU2fix 15: the last owed day is a problem, never a silent drop
@@ -938,7 +940,7 @@ READINGS["marks"] = _read_marks
 
 
 # ------------------------------------------------------------------ step 14: the gap meter; wins become gold examples (miss 311, LAUNCH_SPRINT 52-63)
-CONTESTS = "Contests"
+CONTESTS = "Card_Contests"
 CARD_ROLE = {"title": "packager"}                 # a card's rulebook role (every other card: the writer's)
 CARD_METRIC = {"hook": "open", "title": "pack"}   # the rulebook metric a card's rule is judged on (every other card: "hold")
 LONG_CARDS = ("hook", "title")                    # a rulebook trial is judged on long videos only: a card of Shorts (D14's format ids) is parked by Strategy's door
@@ -946,7 +948,7 @@ METRICS["gap"] = "share of blind contests the strong maker wins"
 
 
 def _two(st, card=None):
-    """The rows of tab Contests between two makers, oldest first - a contest of ONE maker says nothing about a gap."""
+    """The rows of tab Card_Contests between two makers, oldest first - a contest of ONE maker says nothing about a gap."""
     rs = [r for r in st.rows(CONTESTS) if str(r.get("maker_win") or "") and r.get("maker_win") != r.get("maker_lose") and (card is None or r.get("card") == card)]
     return sorted(rs, key=lambda r: str(r.get("ts") or ""))
 
@@ -992,7 +994,7 @@ def _gold(row, text, st, now):
     if on_test >= S("GOLD_PER_CARD", int): return None
     item = {"key": f"gold.{card}.{row['id']}", "kind": "technique", "title": f"Gold example of {card}"[:120].ljust(8, "."), "summary": PAL._fit([text]).ljust(20, "."),
             "departments": ["D4"], "stages": ["ideation", "writing", "packaging", "planning"], "topic_tags": ["gold", card], "priority": 1, "derived_from": [],
-            "evidence": [{"source": f"Contests:{row['id']}", "date": iso(now)[:10], "type": "own data", "finding": f"the blind judge chose it: {row['reason']}"[:200]}]}
+            "evidence": [{"source": f"Card_Contests:{row['id']}", "date": iso(now)[:10], "type": "own data", "finding": f"the blind judge chose it: {row['reason']}"[:200]}]}
     iid = PAL.add(item, "D10", status="testing", st=st, now=now)["id"]
     file("technique", iid, f"gold example of {card}", "gap", "down", "gap", S("GAP_MIN_N", int), now + dt.timedelta(days=28), st, now)
     return iid
@@ -1062,16 +1064,16 @@ def reasons(st=None, now=None):
         before = {r["id"] for r in st.rows(STR.CAND)}
         row = STR.file({"kind": "machine", "title": f"contest reason, {card}: {same[0]['reason'][:80]}", "how": {"lever_class": "C", "target": f"playbook:{CARD_ROLE.get(card, 'writer')}",
                         "metric": "long_hours_per_video_28d", "value": {"rule": rule, "metric": CARD_METRIC.get(card, "hold"), "for": "long" if card in LONG_CARDS else "short",
-                        "source_url": f"sheet:Contests/{same[0]['id']}", "evidence": f"the blind judge gave it on {len(same)} contests of {card}"}},
-                        "sources": [{"url": f"sheet:Contests/{r['id']}", "date": str(r["ts"])[:10]} for r in same[:8]], "policy": pol, "filed_by": "D10"}, now, st)
+                        "source_url": f"sheet:Card_Contests/{same[0]['id']}", "evidence": f"the blind judge gave it on {len(same)} contests of {card}"}},
+                        "sources": [{"url": f"sheet:Card_Contests/{r['id']}", "date": str(r["ts"])[:10]} for r in same[:8]], "policy": pol, "filed_by": "D10"}, now, st)
         if row["id"] not in before: filed.append(card)
     return {"filed": filed, "waiting": waiting, "short": short}
 
 
 def counted_sources(v, st):
     """MISS3 R1: playbook.vet's `counted` - CODE re-counts the evidence of a contest reason. The rule must be, word for word, the stored reason of a two-maker row
-    of tab Contests, and its card must hold GOLD_REASON_MIN two-maker rows that say the same; a text no counted row holds can never claim the exemption."""
-    m = re.match(r"^sheet:Contests/(\S+)$", str(v.get("source_url") or ""))
+    of tab Card_Contests, and its card must hold GOLD_REASON_MIN two-maker rows that say the same; a text no counted row holds can never claim the exemption."""
+    m = re.match(r"^sheet:Card_Contests/(\S+)$", str(v.get("source_url") or ""))
     r = next((x for x in st.rows(CONTESTS) if m and x["id"] == m.group(1)), None)
     if r is None or not (r["maker_win"] != r["maker_lose"] and _rule_text(r["reason"]) == v.get("rule")): return ()
     n = sum(1 for x in _two(st, r["card"]) if _overlap(x["reason"], r["reason"]))

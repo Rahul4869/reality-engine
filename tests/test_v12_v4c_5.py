@@ -240,3 +240,4 @@ def test_a_credit_line_that_cannot_be_read_shuts_the_challenger_shares_too(setti
     monkeypatch.setattr(FIN, "line_state", lambda now=None: (_ for _ in ()).throw(RuntimeError("z")))
     t = SG.targets(NOW)
     assert all(k in t and t[k]["target"] == "0" and t[k]["rule"] == "CREDIT" for k in SG.CHALLENGER_KEYS + SG.WIDE_KEYS), t
+    assert t["THINK_BOOST_VARIANTS"]["target"] == "0" and t["THINK_BOOST_VARIANTS"]["rule"] == "CREDIT", t          # RUL-MU2r1 G14 (C2): the boost stays under CREDIT, shut, not left at its cell

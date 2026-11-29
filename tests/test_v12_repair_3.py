@@ -69,7 +69,7 @@ def test_off_is_not_judged(setting):
     setting("REPAIR_LOOP_ON", "TRUE"); setting("ORG_ON", "FALSE"); assert _verdict()[0] == CON.NA
 
 def test_it_is_an_org_check_never_a_show_metric():
-    assert "problem_loop_closed" in RND.ORG_CHECKS and "problem_loop_closed" not in RND.metrics() and RND.SHOW_CHECKS == 62
+    assert "problem_loop_closed" in RND.ORG_CHECKS and "problem_loop_closed" not in RND.metrics() and RND.SHOW_CHECKS == 67      # RUL-MU2r1 G8: 62 -> 67, the five added on the U1 stack (rnd.py line 23): look_bar, short_look (DRAWN-b), psyche_tags, short_psyche, cliffhanger (V4b); the other two clauses read true alone
     assert [f[1] for f in CON.FEATURES if f[0] == "problem_loop_closed"] == ["final"] and REG.check_owner("problem_loop_closed") == "D8"
 
 def test_a_fault_on_another_videos_record_holds_nothing_here():

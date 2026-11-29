@@ -45,6 +45,7 @@ def test_the_sweep_counts_a_whole_map_and_names_a_broken_one(monkeypatch):
     """The sweep asks of every id: the map's own check, then the film's weakest aspect (or that it has no score to compare); a broken map is named
     with its first two problems; the counter aspect_map_whole counts a good id only; every mode of `one()` asks it."""
     from tools import sweep as SW
+    core.set_setting("ASPECT_MAP_ON", "TRUE")          # RUL-MU2r1 G11: the counting path, the map switched on (the off-test below stays as the off proof)
     assert SW.aspect_of(core, "EPV59A") == (True, "the aspect map held: 24 rows whole, no score to compare")
     core.store().append("Breakout_Scores", [{"ts": core.iso(NOW), "episode_id": "EPV59A", "format": "F2", "score": 60, "grade": "B", "weakest": "hook",
                                              "components": "{}", "missing": ""}])
@@ -90,6 +91,7 @@ def test_the_rehearsal_week_keeps_each_log_line_on_its_own_sheet(monkeypatch):
 def test_a_film_with_no_score_is_named_apart_and_the_map_is_asked_once(monkeypatch):
     """FIX-V5b (CR 17): "no score to compare" is not counted whole - the summary names it apart; the map's own check is asked once."""
     from tools import sweep as SW
+    core.set_setting("ASPECT_MAP_ON", "TRUE")          # RUL-MU2r1 G11: the counting path, the map switched on
     ok, words = SW.aspect_of(core, "EPV59B"); assert ok and words.endswith("no score to compare"), words
     s = SW.summary([{"id": "a", "outcome": "ok", "aspect": words}])
     assert s["aspect_map_whole"] == 0 and s["aspect_map_no_score"] == 1

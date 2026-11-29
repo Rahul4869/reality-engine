@@ -8,8 +8,8 @@ from whatifs import notify as NT
 TEXT = ("text:", "vision", "batch")          # what the writing lines stand for in the paid-call counter: every text call, vision check and batch submission
 
 # v12 V4b step 9 (memo 3.9; D11): THREE LISTS BY `models.ROUTES` KEY - every key is in exactly one (a test fails on one in none or in two).
-# OVERHEAD = the organisation's own thinking; PROTECTED = never refused, never batched (the policy watch, his cheap chat answer); PRODUCTION = every other key, written out.
-OVERHEAD = ("strategy", "brief", "technique_intake", "rnd_research", "board_gemini", "board_claude", "owner_chat", "owner_chat_deep",
+# OVERHEAD = the organisation's own thinking; PROTECTED = never refused, never batched (the policy watch, his cheap chat answer); PRODUCTION = every other key, written out.      # RUL-MU2r1 G6: the Council's four routes (two drafters, two jury) are overhead, capped by C's Rs 150, never UNCAPPED
+OVERHEAD = ("strategy", "brief", "technique_intake", "rnd_research", "board_gemini", "board_claude", "owner_chat", "owner_chat_deep", "council_draft_gemini", "council_draft_claude", "council_gemini", "council_claude",
     "occasions_check", "owner_desk", "premortem", "auditor", "features")
 PROTECTED = ("policy_rescue", "owner_chat_cheap")
 PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "challenger", "challenger_base", "depth", "gold", "doctor",

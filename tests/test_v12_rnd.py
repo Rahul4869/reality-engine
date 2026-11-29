@@ -340,10 +340,10 @@ def test_d2_and_d3_are_wired_and_their_levers_are_registered():
     assert M.CHAINS["board_g"] == [("g", "gem_pro")] and all(p == "c" and r in BRD.STRONG for p, r in M.CHAINS["board_c"])            # no cheap model in a Board chain
 
 def test_the_unspent_organisation_caps_are_never_production_money(setting):
-    base = G.org_left_inr(); assert base == 420.0
+    base = G.org_left_inr(); assert base == 460.0      # RUL-MU2r1 G7: B8 wires L (Rs 40)
     room = G.production_room_inr()
-    st().append("Org_Audit", [{"ts": core.iso(), "kind": "run", "dept": "D2", "budget": "org", "cost_inr": 100}]); assert G.org_left_inr() == 320.0
-    setting("RESEARCH_ON", "FALSE"); assert G.org_left_inr() == 0.0
+    st().append("Org_Audit", [{"ts": core.iso(), "kind": "run", "dept": "D2", "budget": "org", "cost_inr": 100}]); assert G.org_left_inr() == 360.0
+    setting("RESEARCH_ON", "FALSE"); assert G.org_left_inr() == 40.0      # RUL-MU2r1 G7: L (Rs 40) is not R&D
     setting("RESEARCH_ON", "TRUE"); setting("ORG_ON", "FALSE"); assert G.org_left_inr() == 0.0 and G.production_room_inr() > room
 
 def test_last_call_reads_the_citations_the_api_returned(monkeypatch):

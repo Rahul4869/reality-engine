@@ -52,7 +52,7 @@ def test_every_card_v4_sends_is_run_and_names_its_default_and_its_deadline_as_th
     setting("STRATEGY_ON", "TRUE"); setting("TWO_SCREENS_ON", "FALSE")                               # TRUE would take desk.tick to _tick_two, away from its own send
     # strategy.tell: one decided row with its ticket on tab Memos
     row = {"id": "F9D1", "state": STR.IN_FORCE[0], "told": "", "ticket": "F9T1"}
-    monkeypatch.setattr(STR, "_rows", lambda st=None: [row]); monkeypatch.setattr(STR, "text_of", lambda r: "Strategy decided: planted.")
+    monkeypatch.setattr(STR, "_rows", lambda st=None: [row]); monkeypatch.setattr(STR, "text_of", lambda r, st=None: "Strategy decided: planted.")
     monkeypatch.setattr(STR, "_save", lambda st, r, **ch: r.update(ch)); monkeypatch.setattr(MEM, "get", lambda t, st=None: {"id": t})
     monkeypatch.setattr(MEM, "note_owner_told", lambda *a, **k: None)
     assert STR.tell(F9_NOW) == 1

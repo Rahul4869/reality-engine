@@ -416,7 +416,7 @@ def _arm(rid):
     return next((r for r in PB.rows() if r.get("rule_id") == rid), None)
 
 def _do_arm(row, op, st, now):
-    if row["target"] == "MODEL_ROUTES": return _do_route(row, op, st, now)
+    if row.get("target") == "MODEL_ROUTES": return _do_route(row, op, st, now)
     from whatifs import playbook as PB
     if _arm(row["new"]) is None: st.append(PB.TAB, [op["arm"]])
     from whatifs.org import learning as LRN
@@ -779,12 +779,27 @@ def _core_checks_of(row, t):
     if row["lever_class"] == "B" and key in LV.LEVERS: return tuple(LV.LEVERS[key]["checks"])
     return tuple(sorted({c for r in ENF.CORE if row["dept"] in r["depts"] and r["measures"] for c in r["checks"]}))
 
+_FIN_REF = re.compile(r"^(?:HUNT-(?P<card>.+)-(?P<hm>\d{6})|VALUE-(?P<cell>.+)-(?P<vm>\d{6}))$")
+
+
+def _finance_ref(row, ref, st):
+    """RUL-MU2r1 G5: True only when `ref` is a record Finance itself wrote and can read back - the stored D11 ticket memo of this row, whose decision_ref is `ref`
+    and whose dedupe_key is the one finance.hunt (HUNT-<card>-<yyyymm>) or finance.halve (VALUE-<cell>-<yyyymm>) builds from that ref. Never a bare prefix pass."""
+    m = _FIN_REF.match(ref)
+    if not m or str(row.get("from_dept") or "") != "D11": return False
+    key = f"hunt|judge|{m['card']}|{m['hm'][:4]}-{m['hm'][4:]}" if m["card"] else f"value|{m['cell']}|{m['vm']}"
+    t = MEM.get(str(row.get("id") or ""), st)
+    if t is None or str(t.get("type") or "") != "ticket" or str(t.get("from_dept") or "") != "D11": return False
+    k = str(t.get("dedupe_key") or "")
+    return str((t.get("body") or {}).get("decision_ref") or "") == ref and (k == key or k.startswith(key + "#"))
+
+
 def _council_gate(row, st):
     """v12 B6b: a ticket of a Council decision above the Council's own limit waits for the owner (its decision memo says so: owner_approval); a trial
     Strategy starts from a candidate filed above that limit waits the same way (the arm book's row says so: RULINGS_U2d 2)."""
     from whatifs.org import strategy as STR
     ref = str(row.get("decision_ref") or ""); d = MEM.get(ref, st) if ref else None
-    if ref and (d is None or str(d.get("type") or "") != "decision_memo") and not any(str(r.get("id") or "") == ref for r in st.rows(STR.TAB)): return f"the decision {ref[:40]} of this ticket cannot be read: the change waits for his OK"          # RULINGS_U3d 1 + RULINGS_U3j 5a: only a stored DECISION memo or a Strategy decision, else fail closed
+    if ref and (d is None or str(d.get("type") or "") != "decision_memo") and not any(str(r.get("id") or "") == ref for r in st.rows(STR.TAB)) and not _finance_ref(row, ref, st): return f"the decision {ref[:40]} of this ticket cannot be read: the change waits for his OK"          # RULINGS_U3d 1 + RULINGS_U3j 5a: only a stored DECISION memo or a Strategy decision, else fail closed
     if d is not None and d["type"] == "decision_memo" and d["from_dept"] == "C" and d["body"].get("owner_approval") is True:
         return str((d["links"] or {}).get("owner_why") or "the Council's decision is above its own limit")
     c = next((r for r in st.rows(STR.CAND) if str(r.get("ticket") or "") == row["id"]), None)

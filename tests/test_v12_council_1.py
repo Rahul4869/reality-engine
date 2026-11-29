@@ -74,7 +74,7 @@ def test_the_ladder_stops_at_the_council_only_for_what_it_hears():
 
 def test_no_money_is_held_for_a_council_that_is_off():
     left_on, room_on = G.org_left_inr(), G.month_room_inr()
-    core.set_setting("COUNCIL_ON", "FALSE"); assert (left_on, G.org_left_inr()) == (570.0, 420.0)
+    core.set_setting("COUNCIL_ON", "FALSE"); assert (left_on, G.org_left_inr()) == (610.0, 460.0)      # RUL-MU2r1 G7: B8 wires L (Rs 40)
     assert round(G.month_room_inr() - room_on, 2) == 150.0
 
 

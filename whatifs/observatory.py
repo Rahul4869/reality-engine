@@ -273,12 +273,29 @@ def _last_run(st):
                             and r.get("status") in ("ok", "breach")) if t), default=None)
 
 
+def room_inr(st=None, now=None):
+    """RUL-MU2r1 G10 (V5 step 13): the rupees OBS_CAP_INR still has this month - the cap less the Observatory's measured spend."""
+    return round(S("OBS_CAP_INR", float) - spent(st, now), 2)
+
+
+def features_issues(st, now):
+    """REVIEW CHANGE 12 b + RULINGS_U2k 8.0: [] or the one line "the features reading has waited 3 weeks or more for room under OBS_CAP_INR" - while the weekly
+    reading is on (FEATURE_WATCH_ON), the cap's room is under its estimate (FEATURES_EST_INR) and the newest "features" row of Cost_Log is over 21 days old. A
+    MISSING row counts as 21 days old only when ORG_SINCE is 21 days back or unreadable (a fresh Sheet does not say it on its first day)."""
+    if not S("FEATURE_WATCH_ON", bool) or room_inr(st, now) >= S("FEATURES_EST_INR", float): return []
+    seen = [t for t in (parse_iso(str(r.get("ts") or "")) for r in st.rows("Cost_Log") if str(r.get("role") or "") == "features" and str(r.get("basis") or "") != "summary") if t]
+    since = parse_iso(S("ORG_SINCE") or "")
+    stale = (now - max(seen) > dt.timedelta(days=21)) if seen else (since is None or now - since >= dt.timedelta(days=21))
+    return ["the features reading has waited 3 weeks or more for room under OBS_CAP_INR"] if stale else []
+
+
 def schedule_issues(st=None, now=None):
     """With a watch-list and room for at least 3 watches: a problem when the last good "observe" run is missing or older than OBS_EVERY_DAYS + 2."""
     st = st or store(); now = now or now_utc()
-    if not on(): return []                                                    # FIX-V5b (RULINGS_U2i 3 and 4): these lines sit under on() - silent from the launch to P1
+    pf = features_issues(st, now)          # REVIEW CHANGE 12 b, RULINGS_U2k 8.0: asked whatever OBSERVATORY_ON says - ABOVE the guard
+    if not on(): return pf                                                    # FIX-V5b (RULINGS_U2i 3 and 4): these lines sit under on() - silent from the launch to P1
     _, bad, typed = _entries()
-    p0 = [f"OBS_WATCHLIST has {len(bad)} entry(ies) the Observatory cannot read ({', '.join(repr(x) for x in bad[:3])}): each must read ring:channel id, comma separated, rings {', '.join(RINGS)}"] if bad else []
+    p0 = pf + ([f"OBS_WATCHLIST has {len(bad)} entry(ies) the Observatory cannot read ({', '.join(repr(x) for x in bad[:3])}): each must read ring:channel id, comma separated, rings {', '.join(RINGS)}"] if bad else [])
     if not typed: return p0 + ["OBSERVATORY_ON is TRUE and OBS_WATCHLIST names no channel: nothing is watched"]
     if room(st, now) < 3: return p0
     old = now - dt.timedelta(days=S("OBS_EVERY_DAYS", float) + 2)

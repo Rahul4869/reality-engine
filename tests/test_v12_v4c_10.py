@@ -134,9 +134,12 @@ def test_a_taken_desk_row_without_ticket_or_memo_is_late():
 def test_a_memo_for_a_pending_department_is_no_finding_yet(monkeypatch):
     from whatifs.org import registry as REG
     st = core.store(); old = iso(NOW - dt.timedelta(days=9)); due = iso(NOW - dt.timedelta(days=2))
+    # RUL-MU2r1 G4: no typed claim about what the registry holds today. strategy.py counts a memo only for C ("C" not in REG.PENDING), so the test puts C into PENDING itself
+    # (a ruling's "D0" would never be counted either way) and then takes it out: the same two asserts as typed.
+    was = dict(REG.PENDING); monkeypatch.setattr(REG, "PENDING", {**was, "C": "B6"})
     monkeypatch.setattr(MEM, "rows", lambda st=None: [{"id": "AM-1", "type": "assessment_memo", "to_depts": ["C"], "status": "open", "created": old, "sla_due": due}])
-    assert STR.findings(NOW, st) == []                                   # C is PENDING (B6)
-    monkeypatch.setattr(REG, "PENDING", {k: v for k, v in REG.PENDING.items() if k != "C"})
+    assert STR.findings(NOW, st) == []                                   # C is PENDING (set above)
+    monkeypatch.setattr(REG, "PENDING", {k: v for k, v in was.items() if k != "C"})
     assert [f["id"] for f in STR.findings(NOW, st)] == ["AM-1"] and len(issues(st)) == 1
 
 def test_a_finding_is_closed_only_by_a_row_that_names_it_whole():      # CODEREVIEW_V4c2b_1 CR5 (readers TG 7, SF 6)

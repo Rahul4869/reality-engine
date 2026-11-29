@@ -233,17 +233,24 @@ def _challenger_month_inr(shares):
     return (G.max_long_videos() * est * (shares["CHALLENGER_SHARE_HOOK"] + shares["CHALLENGER_SHARE_TITLE"])
             + S("SHORTS_PER_MONTH", int) * (est + S("SHORT_LINE_JURY_EST_INR", float)) * shares["CHALLENGER_SHARE_SHORT"]) / 100.0
 
+def _credit_unread(keys, e):
+    """RUL-MU2r1 G14 (money fails closed): any raise while the credit's curve is read -> each of `keys` goes to 0, with the why; none keeps its cell."""
+    log(f"strategy CREDIT: the credit line could not be read: {scrub(e)[:120]}", "WARN")
+    return {k: {"target": "0", "why": "the credit line could not be read", "numbers": {}, "evidence": "ok", "count": ""} for k in keys}
+
 def _challenger_targets(now):
+    """The three challenger shares by the curve (`_challenger_targets_read`); FIN.cover, the month's estimate or a card's dryness raising shuts all three (RUL-MU2r1 G14)."""
+    try: return _challenger_targets_read(now)
+    except Exception as e: return _credit_unread(CHALLENGER_KEYS, e)
+
+def _challenger_targets_read(now):
     """v12 V4b step 10 (THE CURVE): BEHIND the curve -> the FIRST share below its range's top has the top as its target; AHEAD -> the LAST share above 0 has one
     step less; ON -> every share stays. A share rises only while `FIN.cover` plus the challenger's month estimate stays under CREDIT_COVER_MONTH_MAX_INR (never
     his money) and its card is not dry (3.8's gate: models.challenger_dry above 0). One move a review: one key differs from its cell."""
     from whatifs import models as M
     from whatifs.org import finance as FIN, levers as LV
     cells = {k: max(0, int(float(_cell(k) or 0))) for k in CHALLENGER_KEYS}
-    try: line = next((l for l in FIN.line_state(now) if l["open"]), None)
-    except Exception as e:      # CR-MU2fixc 2 (money fails closed): a credit line that cannot be read is no curve to follow - every share goes to 0, none stays where it is
-        log(f"strategy CREDIT: the credit line could not be read: {scrub(e)[:120]}", "WARN")
-        return {k: {"target": "0", "why": "the credit line could not be read", "numbers": {}, "evidence": "ok", "count": ""} for k in CHALLENGER_KEYS}
+    line = next((l for l in FIN.line_state(now) if l["open"]), None)      # a raise here or below is caught by `_challenger_targets`: CR-MU2fixc 2, a credit line that cannot be read is no curve to follow
     state = line["state"] if line else "on"; cover = FIN.cover(now); nums = {"state": state, "cover_inr": cover, "behind_inr": line["behind_inr"] if line else 0}
     out = {k: {"target": str(cells[k]), "why": f"the credit's curve is {state}: the share stays", "numbers": dict(nums), "evidence": "ok", "count": ""} for k in CHALLENGER_KEYS}
     if state == "behind":
@@ -296,7 +303,8 @@ def _credit_target(now):
     except Exception as e: why = "the wide lanes could not be read"; log(f"strategy CREDIT: {why}: {scrub(e)[:120]}", "WARN")      # RUL-MU2fix 9: one wide error never drops the boost and the three challenger shares
     wide_shut = {k: {"target": "0", "why": f"the wide lanes are closed: {why or 'the Claude credit lane is closed'}", "numbers": {}, "evidence": "ok", "count": ""} for k in WIDE_KEYS}
     if not c: return {**{k: {"target": "0", "why": "the Claude credit's lane is closed", "numbers": {}, "evidence": "ok", "count": ""} for k in ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS}, **wide_shut}
-    out = {**_boost_target(now, c, cell), **_challenger_targets(now)}
+    try: out = {**_boost_target(now, c, cell), **_challenger_targets(now)}
+    except Exception as e: return {**_credit_unread(("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS, e), **_credit_unread(WIDE_KEYS, e)}      # RUL-MU2r1 G14 (C1): the boost's cost read (FIN.cover) raising shuts the boost, the shares and the wide keys
     if why: return {**out, **wide_shut}
     cur = {k: {"target": str(_now(k)), "why": "the wide lanes pace with the curve: on it", "numbers": {}, "evidence": "ok", "count": ""} for k in WIDE_KEYS}
     try: ls = next((x for x in FIN.line_state(now) if x["open"]), None); state = ls["state"] if ls else "on"
@@ -1159,7 +1167,7 @@ def _not_judged(now=None):
 
 def live_issues(st=None, now=None):
     """(problems, stats, na) for check strategy_live."""
-    from whatifs.org import memos as MEM
+    from whatifs.org import execute as EX, memos as MEM
     now = now or now_utc(); na = _not_judged(now)
     if na: return na
     st = st or store(); lim = dt.timedelta(hours=S("STRATEGY_STALE_H", float))
