@@ -94,7 +94,7 @@ def test_a_row_that_cannot_be_the_hero_says_why(market):
     assert "failing or retired" in CL.issues(CL.row(HEY), dead={HEY})[0] and CL.pick(_rows(), 0.07, dead={HEY})["row"]["id"] == H3
 
 def test_the_line_is_what_the_months_plan_can_pay_for_a_second_of_hero_clip(market, setting):
-    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.040 < line < 0.045 and G.month_room_inr() == 5000 - 100 - 200 - 420, line          # Rs 5,000 less the reserve, the earmark and the organisation's caps
+    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.045 < line < 0.047 and G.month_room_inr() == 5200 - 100 - 200 - 420, line          # his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps
     setting("FAL_HERO_MODEL", H3); assert G.line_usd_s() == pytest.approx(line)                                    # it does not depend on the PRICE of the model in use
     setting("SHORTS_PER_MONTH", "20"); more = G.line_usd_s(); assert more < line
     setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "900"); assert G.line_usd_s() < line
@@ -311,10 +311,10 @@ def test_the_months_split_says_how_many_shorts_fit(market, setting, monkeypatch)
     monkeypatch.setattr(G, "episodes_left_this_month", lambda: 4)
     sp = G.split(DEC); assert sp["fits"] and sp["fit"] == sp["plan"] == 8 and sp["long_left"] == 4 and sp["reserve_inr"] == 300 and sp["free_inr"] > 900, sp
     assert sp["need_long_inr"] == pytest.approx(4 * G.full_episode_inr() * 1.1, abs=1) and sp["short_inr"] == pytest.approx(G.short_inr(), abs=0.1)
-    setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); sp = G.split(DEC); assert not sp["fits"] and sp["fit"] == 8, sp           # at USD 0.06 a second: eight, not twelve
-    setting("FAL_HERO_MODEL", KLING); sp = G.split(DEC); assert not sp["fits"] and sp["fit"] == 5, sp        # at the price of the model this batch replaced: five
+    setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); sp = G.split(DEC); assert not sp["fits"] and sp["fit"] == 9, sp           # at USD 0.06 a second: nine, not twelve (his item 379: cap 5200: room 4480 - 2117 - 300 = 2063 / 224.7 = 9.18; was 1863 / 224.7 = 8.29 = eight)
+    setting("FAL_HERO_MODEL", KLING); sp = G.split(DEC); assert not sp["fits"] and sp["fit"] == 6, sp        # at the price of the model this batch replaced: six (his item 379: cap 5200: Rs 200 more room; was five)
     setting("SHORTS_PER_MONTH", "4"); assert G.split(DEC)["fits"] and G.split(DEC)["fit"] == 4
-    setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "0"); assert G.split(DEC)["fit"] == 6
+    setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "0"); assert G.split(DEC)["fit"] == 7      # his item 379: cap 5200: (4480 - 2117) / the model's Short = 7; was 6
     mid = DEC.replace(day=16); setting("MONTH_RESERVE_INR", "300"); assert G.split(mid)["reserve_inr"] == pytest.approx(300 * 16 / 31, abs=1)      # the reserve belongs to the days left
 
 def _made(n, now, apart_h=60):

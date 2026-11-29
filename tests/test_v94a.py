@@ -92,7 +92,7 @@ def test_runway_by_tap_and_growth_by_revenue(setting, monkeypatch):
     PV.decide("MODE STANDARD"); assert G.budget_mode() == "standard"
     last = (core.now_utc().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
     core.store().append("Revenue_Log", [{"month": last, "inr_received": "10000"}])
-    assert G.budget_mode() == "growth" and G.cap_inr() == pytest.approx(5000 + 10000 * 0.25)
+    assert G.budget_mode() == "growth" and G.cap_inr() == pytest.approx(5200 + 10000 * 0.25)      # his item 379: cap 5200: 5200 + 2500 = 7700
     setting("GROWTH_AUTO_ON", "FALSE"); assert G.budget_mode() == "standard"
 
 def test_standard_makes_at_most_4_long_videos(setting):                  # v12: the owner's cadence (10 Nov 2026: 4 a month); was 8
