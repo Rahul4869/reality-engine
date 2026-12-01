@@ -624,7 +624,7 @@ def evidence(core, ep, org):
             ses = [s for s in st.rows("Sessions") if s.get("episode_id") == ep]
             out["runs"] = len(ses); out["runs_bad"] = sorted(f"{s['dept']}.{s['trigger']}:{s['status']}" for s in ses if s.get("status") != "ok" or RUN.verify(s))
             live = [m for m in MEM.rows(st) if m.get("status") not in ("resolved", "rejected")]; out["memos_live"] = len(live)
-            out["memos_open"] = sorted(f"{m.get('type')}>{m.get('to_depts')}:{str(m.get('subject'))[:60]}" for m in live if m.get("type") == "problem_memo")      # a problem nobody settled is a fault class
+            out["memos_open"] = sorted(f"{m.get('type')}>{m.get('to_depts')}:{str(m.get('subject'))[:60]}" for m in live if m.get("type") == "problem_memo" and not _his_undo(st, m))      # a problem nobody settled is a fault class
         except Exception as e: out["org_error"] = (type(e).__name__ + ": " + str(e))[:200]
     return out
 
@@ -645,6 +645,16 @@ def child(ep, a, base):
     res.setdefault("sec", round(time.time() - t0))
     if not a.keep: shutil.rmtree(work, ignore_errors=True)                         # production refuses to start under 1 GB free disk: never leave episode folders behind
     return res
+
+def _his_undo(st, m):
+    """U2 DIAG-SWEEPU2: True only for B7b's Rollback memo (repairs.rollback_memo, DESIGN_B7b step 3: finished business, never a card) of a target whose
+    EVERY rolled-back ticket is the ticket of a decision HE undid (strategy.undo: the sweep's own step (c) of _strategy_of) - his designed Undo, not a
+    fault. Any other rollback of the same target (a verification the engine failed) keeps the memo a fault class."""
+    if m.get("type") != "problem_memo" or (m.get("body") or {}).get("error_class") != "Rollback": return False
+    from whatifs.org import execute as EX
+    undone = {r.get("ticket") for r in st.rows("Decisions") if r.get("state") == "undone" and r.get("ticket")}
+    took = [r for r in EX._rows(st) if r.get("state") == "rolled_back" and f"lever {r.get('lever_class')} {r.get('target')}"[:80] == (m.get("links") or {}).get("trigger")]
+    return bool(took) and all(r["id"] in undone for r in took)
 
 def strategy_of(core, ep, org=True):
     """v12 V4: the CEO's month on the id's own Sheet (see _strategy_of). A rehearsal pair's forced Short format belongs to its production, not to this month (V4's finish C22)."""
@@ -685,6 +695,9 @@ def _strategy_of(core, ep, org=True):
     if core.S("SHORT_SHARE_S2") != "20": p.append(f"(b) after the engine's pass SHORT_SHARE_S2 reads {core.S('SHORT_SHARE_S2')}")
     said = NT.answer(sa[0]["id"], f"STRATEGY UNDO {d['id']}")                                                     # (c)
     if core.S("SHORT_SHARE_S2") != "40" or next(r for r in st.rows("Decisions") if r["id"] == d["id"])["state"] != "undone": p.append(f"(c) the Undo did not take it back ({said[:80]})")
+    from whatifs.org import repairs as RP                                                                         # (c) U2 DIAG-SWEEPU2: B7b's record of his take-back - ONE Rollback memo to D1, never a card
+    rb = [m for m in MEM.find(st, type="problem_memo", error_class="Rollback") if str((m.get("links") or {}).get("trigger") or "").endswith(" SHORT_SHARE_S2")]
+    if len(rb) != (1 if RP.on() else 0) or any(m.get("owner_visible") for m in rb) or not all(_his_undo(st, m) for m in rb): p.append(f"(c) the Undo left {len(rb)} Rollback memo(s) {[(m['to_depts'], m.get('owner_visible')) for m in rb]}")
     for k in ("THINK_BOOST_VARIANTS", "STANDARD_MAX_LONG_PER_MONTH", "SHORTS_PER_MONTH", "SHORTS_PER_WEEK"): STR.hand(k, core.S(k))      # (d) proves the trial opens when nothing else may move (P10; V4's finish C12 lets SPLIT move)
     real = STR.now_utc; STR.now_utc = lambda: real() + dt.timedelta(days=1)                                      # (d) a planted day later
     try: CLI.strategy_round()
