@@ -34,7 +34,33 @@ def test_a_process_born_before_its_parent_is_not_in_the_tree(monkeypatch):
     monkeypatch.setattr(MP, "_parents", lambda: parents); monkeypatch.setattr(MP, "_born", born.get)
     assert sorted(MP.tree(10)) == [10, 11, 12] and sorted(MP.tree(20)) == [20, 21]        # an orphan's own child, born after it, still counts
     monkeypatch.setattr(MP, "_born", lambda pid: None if pid == 11 else born[pid])
-    assert sorted(MP.tree(10)) == [10]                                                     # a birth that cannot be read never joins the tree
+    # RUL-MU2u (was [10], "never joins the tree"): a birth that cannot be read takes its parent's (11 -> 100), so the live children under it still
+    # count - 12, and also 30 (105), which 11's own 110 would drop: the probe errs toward too much (DOES NOT FIT), never toward too little.
+    assert sorted(MP.tree(10)) == [10, 11, 12, 30]
+    monkeypatch.setattr(MP, "_born", lambda pid: None if pid == 10 else born[pid])      # RUL-MU2u (TG F2): an unreadable ROOT takes 0 -
+    assert sorted(MP.tree(10)) == [10, 11, 12, 20, 21]     # every child it names counts, deeper births still filter (30 out); never a TypeError
+
+
+def test_the_real_birth_reading_puts_a_parent_before_its_child():
+    """RUL-MU2u (CR-MU2t F1, both readers' F1): the REAL _born, not a stand-in. tree() is only as good as it: a constant birth, or the wrong FILETIME
+    (the exit time reads 0 while a process runs), lets every reused pid back in with every other test green. Linux needs no birth: 0 for every pid."""
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(2)"])
+    try:
+        me, kid = MP._born(os.getpid()), MP._born(p.pid)        # Popen holds p's handle, so its birth stays readable even if it has already ended
+        if os.name == "nt":
+            assert me is not None and kid is not None and 0 < kid - me < 10**7 * 86400 * 7, (me, kid)  # 100 ns units: this process first, its child after, within a week
+            assert me > 116444736000000000 and MP._born(0) is None, me                                  # the whole 64-bit FILETIME (after 1970); pid 0 is never opened
+        else:
+            assert me == kid == 0, (me, kid)
+    finally: p.wait()
+
+
+def test_reading_a_birth_closes_its_handle(monkeypatch):
+    """RUL-MU2u (TG F3): _born opens one handle per process per sample (about 1,500 samples in a 52-minute block pre-check); each one is closed."""
+    if os.name != "nt": return                                                   # Linux opens no handle
+    real, shut = MP._k32.CloseHandle, []
+    monkeypatch.setattr(MP._k32, "CloseHandle", lambda h: shut.append(h) or real(h))
+    assert MP._born(os.getpid()) and len(shut) == 1 and shut[0], shut
 
 
 def test_with_the_budget_at_100_mb_the_printed_rule_is_does_not_fit(tmp_path, capsys, monkeypatch):

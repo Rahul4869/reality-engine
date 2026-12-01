@@ -147,14 +147,15 @@ def tree(root):
     for pid, pp in _parents().items():
         if pid != pp: kids.setdefault(pp, []).append(pid)
 
-    def b(q):
-        if q not in born: born[q] = _born(q)
+    def b(q, floor=0):      # RUL-MU2u: a birth that cannot be read (gone after the snapshot, or not ours to open) takes its parent's (the root's: 0),
+        if q not in born: born[q] = _born(q)      # so the live children under it still count: the tree errs toward too much (DOES NOT FIT), never too little
+        if born[q] is None: born[q] = floor
         return born[q]
     out, todo = [], [root]
     while todo:
         p = todo.pop()
         if p in out: continue
-        out.append(p); todo += [c for c in kids.get(p, []) if b(p) is not None and b(c) is not None and b(c) >= b(p)]
+        out.append(p); todo += [c for c in kids.get(p, []) if b(c, b(p)) >= b(p)]
     return out
 
 
