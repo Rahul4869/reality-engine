@@ -381,6 +381,7 @@ def test_a_levers_open_promise_rows_take_none_of_the_ceos_moves(monkeypatch, set
     """LOOP-U2REH (the rehearsal's red at tools/rehearsal.py:293): an open PROMISE row (execute._promise_start, V4c step 11) is a department's promise about its
     own change, not a move of Strategy - like strategy.py:622 and execute.py:157, the one-a-day and the seven-day limits leave it out, so the CEO still decides."""
     ceo(setting); monkeypatch.setattr(STR, "PORTFOLIO", ("FORMAT_SHARE_F1",))
+    setting("STRATEGY_MOVES_PER_WEEK", "3"); setting("STRATEGY_ONE_A_DAY", "TRUE")                    # the two limits the three rows fill - set here, never left to the defaults (SF F4)
     monkeypatch.setattr(STR, "targets", lambda now=None: {"FORMAT_SHARE_F1": {"target": "40", "why": "w", "numbers": {}, "evidence": "ok", "count": "", "rule": "T"}})
     monkeypatch.setattr(STR, "rule_of", lambda key: {"id": "T", "metric": "shorts_engaged_90d", "board": "shorts", "direction": "up", "horizon": 4})
     monkeypatch.setattr(STR, "effect", lambda key, value, now=None: str(value))
@@ -396,6 +397,7 @@ def test_a_departments_saving_rows_take_none_of_the_ceos_moves(monkeypatch, sett
     """CR-U2REH F1: a SAVING row (execute._route_saving, V4c step 15) is Finance's ledger of a department's ladder ticket, not a move of Strategy - the note of
     STRATEGY_MOVES_PER_WEEK says the desk's tickets do not count; like a PROMISE row, the one-a-day and the seven-day limits leave it out, so the CEO still decides."""
     ceo(setting); monkeypatch.setattr(STR, "PORTFOLIO", ("FORMAT_SHARE_F1",))
+    setting("STRATEGY_MOVES_PER_WEEK", "3"); setting("STRATEGY_ONE_A_DAY", "TRUE")                    # the two limits the three rows fill - set here, never left to the defaults (SF F4)
     monkeypatch.setattr(STR, "targets", lambda now=None: {"FORMAT_SHARE_F1": {"target": "40", "why": "w", "numbers": {}, "evidence": "ok", "count": "", "rule": "T"}})
     monkeypatch.setattr(STR, "rule_of", lambda key: {"id": "T", "metric": "shorts_engaged_90d", "board": "shorts", "direction": "up", "horizon": 4})
     monkeypatch.setattr(STR, "effect", lambda key, value, now=None: str(value))
@@ -406,6 +408,24 @@ def test_a_departments_saving_rows_take_none_of_the_ceos_moves(monkeypatch, sett
         core.store().append("Decisions", [r])
     c, refused = STR.next_move(JAN)
     assert c is not None and c["key"] == "FORMAT_SHARE_F1", refused
+
+def test_a_trial_still_opens_on_a_day_a_levers_open_promise_rows_stand(monkeypatch, setting):
+    """FIX2-U2REH D (TG F2): the trial gate of strategy.review (:809) calls the same two limit functions as next_move; three open PROMISE rows of the day
+    (a lever's own promises, execute._promise_start) must not shut it - the one-a-day and the seven-day limits leave them out."""
+    from whatifs import cli as CLI
+    from whatifs.org import finance as FINX, memos as MEMX, runner as RUNX
+    ceo(setting); setting("STRATEGY_MOVES_PER_WEEK", "3"); setting("STRATEGY_ONE_A_DAY", "TRUE")
+    for mod in (STR, FINX, EX, MEMX, RUNX): monkeypatch.setattr(mod, "now_utc", lambda t=JAN: t)
+    monkeypatch.setattr(STR, "targets", lambda now=None: {})                                          # nothing is due for the CEO: the day is free for the trial
+    STR.file(machine("Trial idea"), JAN)
+    for i in range(3):                                                                                  # three on the same day: the day's AND the week's limit
+        r = {c: "" for c in core.TABS["Decisions"]}
+        r.update({"id": f"PRM-TKT{i}", "ts": core.iso(JAN), "rule": "PROMISE", "key": "shorts_engaged_90d", "new": "a later shot plan cites the item", "ticket": f"TKT{i}",
+                  "numbers": json.dumps({"dept": "D6", "ticket": f"TKT{i}", "read_on": "2027-02-01"}), "state": "open"})
+        core.store().append("Decisions", [r])
+    assert STR.trial_move(JAN) is not None                                                              # a trial is due, so only the gate can stop it
+    assert CLI.strategy_round() is True
+    assert cands()["Trial idea"]["state"] == "trial" and any(r["rule"] == "TRIAL" and r["state"] in STR.IN_FORCE for r in decisions()), decisions()
 
 def test_a_departments_saving_row_is_never_told_to_the_owner_as_a_strategy_decision(monkeypatch, setting):
     """FIX2-U2REH C (SF F1, 'possible'): tell() reads every Decisions row; a verified SAVING row (execute._route_saving) has an empty `told` and a ticket that is on
@@ -1283,6 +1303,20 @@ def test_the_ceos_month_does_not_count_a_levers_open_promise_row_as_a_decision(s
     core.store().append("Decisions", [r])
     ok, said = SW.strategy_of(core, "EP209912310900", org=True)
     assert ok and said.startswith("the month's decision held:"), said
+
+def test_the_ceos_month_still_fails_check_a_on_a_second_real_decision_beside_a_levers_promise_row(setting):
+    """FIX2-U2REH D (TG F1, the over-exclusion side of tools/sweep.py:680): leaving PROMISE out of check (a) must not let a SECOND real decision of the month
+    through - the open PROMISE row of a lever AND a verified decision of another key: check (a) still says which decisions it found."""
+    import json as _j
+    from tools import sweep as SW
+    r = {c: "" for c in core.TABS["Decisions"]}
+    r.update({"id": "PRM-TKU2", "ts": core.iso(core.now_utc()), "rule": "PROMISE", "key": "shorts_engaged_90d", "new": "a later shot plan cites the item", "ticket": "TKU2",
+              "numbers": _j.dumps({"dept": "D6", "ticket": "TKU2", "read_on": "2099-01-01"}), "state": "open"})
+    x = {c: "" for c in core.TABS["Decisions"]}
+    x.update({"id": "DEC-x2", "ts": core.iso(core.now_utc() - dt.timedelta(days=2)), "rule": "T", "key": "FORMAT_SHARE_F1", "old": "30", "new": "40", "state": "verified"})
+    core.store().append("Decisions", [r, x])
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert not ok and said.startswith("(a) ") and "FORMAT_SHARE_F1" in said and "SHORT_SHARE_S2" in said, said
 
 def test_with_the_organisation_off_the_ceos_month_says_its_count_of_decisions(setting):
     """V4's repair C24 (RED round 1, red 4): part B's words "nothing was written" had no number for the block's watch line `(\\d+) decision`."""

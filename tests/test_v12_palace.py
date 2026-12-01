@@ -80,6 +80,7 @@ def test_trust_is_computed_from_the_evidence_never_typed():
     assert c(ev("measured") + ev("practice", s="another source")) == 0.85 and c(ev("measured") + ev("measured")) == 0.8        # independent sources add a little
     assert c(ev("official guidance")) == 0.8 and c(ev("measured") * 9 + ev("own data", s="b") + ev("official", s="c")) == 0.95  # only the owner reaches 1.0
     assert put(confidence=1.0)["confidence"] == 0.8
+    assert c(ev("build record")) == 0.7 and c(ev("build record") + ev("own data", s="another source")) == 0.95      # FIX2-U2REH D (TG F3): the rehearsal's tk4 item (tools/rehearsal.py:177) rests on this lift
 
 def test_code_references_must_be_real():
     for good in ("contract:palace_health", "setting:BUDGET_CEILING_INR", "tab:Episodes", "truth:brand_what_ifs", "whatifs/org/palace.py", "whatifs/org/palace.py:servable",
