@@ -64,6 +64,8 @@ def test_the_rehearsal_week_is_whole():
     """Step 9 point 3: the week, walked on its own Sheet, says what it held; the rehearsal walks it as its last scene, before its green line."""
     from tools import rehearsal as RH
     assert RH.observatory_week() == "the Observatory's week held: 12 pairs, 1 pattern, 1 refused, 1 trial, 1 line"
+    wk = core.LocalStore(os.path.join(os.environ["WI_WORK"], "observatory_week.json")).rows("Decisions")      # RUL-U2BRK: the week's own Sheet
+    assert {r["key"] for r in wk if r.get("rule") == "HAND" and r.get("state") == "hand"} >= {"THINK_BOOST_VARIANTS", "STANDARD_MAX_LONG_PER_MONTH", "SHORTS_PER_MONTH", "SHORTS_PER_WEEK"}, f"the week's round may move a key: no hand on {sorted({'THINK_BOOST_VARIANTS', 'STANDARD_MAX_LONG_PER_MONTH', 'SHORTS_PER_MONTH', 'SHORTS_PER_WEEK'} - {r['key'] for r in wk if r.get('rule') == 'HAND'})}"
     src = inspect.getsource(RH.run); at = src.index("print(observatory_week())")
     assert src.index('print("owner road:"') < at < src.index('print("REHEARSAL: GREEN")')
 
