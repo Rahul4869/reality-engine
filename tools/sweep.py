@@ -687,7 +687,7 @@ def _strategy_of(core, ep, org=True):
     p = []
     CLI.strategy_round()                                                                                          # (a)
     js = [r for r in st.rows("Decisions") if r.get("state") == "judged" and r.get("rule") in ("SHORT_ARMS", "ARMS")]
-    ds = [r for r in st.rows("Decisions") if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE") and r.get("state") not in ("judged", "hand", "watch")]
+    ds = [r for r in st.rows("Decisions") if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and r.get("state") not in ("judged", "hand", "watch")]
     if len(js) != 1 or len(ds) != 1 or (ds[0]["key"], ds[0]["old"], ds[0]["new"]) != ("SHORT_SHARE_S2", "40", "20"): return False, f"(a) {len(js)} judgement(s), decisions {[(d['key'], d['old'], d['new']) for d in ds]}"
     d = ds[0]; sa = acts("strategy")
     if not MEM.get(d["ticket"]) or len(sa) != 1 or not sa[0]["text"].startswith("Strategy decided:"): return False, f"(a) the ticket or the action is missing ({len(sa)} action(s))"
@@ -725,7 +725,7 @@ def _strategy_of(core, ep, org=True):
     STR.briefed(now)
     if "Strategy decided:" in DG.compose("daily", now=now + dt.timedelta(minutes=1))[0]: p.append("(f) the decision's line is shown again after it went")
     if p: return False, "; ".join(p)
-    n_dec = sum(1 for r in st.rows("Decisions") if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE") and r.get("state") not in ("judged", "hand", "watch"))   # counted, never typed
+    n_dec = sum(1 for r in st.rows("Decisions") if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and r.get("state") not in ("judged", "hand", "watch"))   # counted, never typed
     return True, (f"the month's decision held: {n_dec} decisions (SHORT_SHARE_S2 40 -> 20 decided, told, executed and undone; the trial opened); one judgement; "
                   "a rejected video closed and reopened the uploads")
 

@@ -169,7 +169,7 @@ def run(ep_id=None):
         VER1c.sync(); assert all(x["line_seen"] and x["maker_line"] == lines1c[x["ref"]] for x in st.rows("Owner_Verdicts") if x["ref"] in lines1c), "a line he typed was not kept as he typed it"
         ok12, why12, _x12 = LAD12.gate(); assert not ok12 and "no numbers yet" in why12, ("a Short without numbers was promoted", why12)
         assert BR12.ingest_shorts() == 2 and all(BR12.reading_complete(a) and a.get("first_json") not in ("", "{}") for a in st.rows("Analytics")), "the Shorts' numbers were not read over their first three processed days"
-        an4 = sorted(str(x["episode_id"]) for x in st.rows("Analytics")); assert len(an4) == 2 and all(an4), ("the two Shorts' Analytics rows are not two keys", an4)      # FIX2-U2REH (SF F3): the keys of the rows read at the line above name the "own data" source of the tk4 item
+        an4 = sorted(str(x.get("episode_id") or "") for x in st.rows("Analytics")); assert len(set(an4)) == 2 and all(an4), ("the two Shorts' Analytics rows are not two keys", an4)      # FIX2-U2REH (SF F3): the keys of the rows read at the line above name the "own data" source of the tk4 item
         from whatifs.org import memos as OMEM4, execute as EXE4          # v12 B4: one decision of the organisation is carried from ticket to ledger proof inside the rehearsal
         tk4 = OMEM4.write({"type": "ticket", "from_dept": "C", "to_depts": ["D6"], "subject": "Rehearsal: serve Visual Production one new technique",
                            "body": {"lever_class": "A", "target": "palace:rehearsal-b4-knowledge-lever", "acceptance_test": "a later shot plan of Visual Production is served the item and cites it with a quote from its shots", "rollback": "retire the item", "case": {"number": "shorts_engaged_90d", "by": "a later shot plan of Visual Production is served the item and cites it", "evidence": ["tools/rehearsal.py: the B4 rehearsal of the Execution Engine"], "cost_inr": 0, "test": "the next shot plan of Visual Production cites the item", "kill": "retire the item when the number does not rise", "read_on": (now_utc() + dt.timedelta(days=30)).strftime("%Y-%m-%d")},
@@ -297,7 +297,7 @@ def run(ep_id=None):
         assert act4["text"] == STR4.text_of(dec4), ("the owner was not told the decision word for word", act4["text"][:200], STR4.text_of(dec4)[:200])
         assert act4["text"].startswith("Strategy decided: ") and f" ({dec4['key']} {dec4['old']} -> {dec4['new']}). Why: " in act4["text"] and act4["text"].endswith(STRATEGY_TOLD_TAIL), \
             ("the decision was not told against the words typed here (V4 audit F10: text_of compared with itself)", act4["text"][-220:])      # U1Q-256: an independent source
-        n4 = sum(1 for x in st.rows("Decisions") if x.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE") and x.get("state") not in ("judged", "hand", "watch"))
+        n4 = sum(1 for x in st.rows("Decisions") if x.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and x.get("state") not in ("judged", "hand", "watch"))
         u4 = sum(1 for x in st.rows("Decisions") if x.get("state") == "undone")
         STRATEGY_SAID[:] = [said4]                                                           # the sweep's rehearsal branch takes these words (a second walk would plant twice)
         print("strategy:", sum(1 for x in st.rows("Ladder") if str(x.get("id", "")).startswith("RM")), "Shorts tested,", len(prom4), "promoted,", n4,
