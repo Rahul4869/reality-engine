@@ -377,6 +377,21 @@ def test_a_second_round_on_one_day_decides_nothing_more(monkeypatch, setting):
     assert json.loads(core.S("STRATEGY_TODAY"))["refused"] == ["not taken: one decision was taken today already"]
     day(JAN + dt.timedelta(days=1)); CLI.strategy_round(); assert len(dec()) == 2              # a second key WAS due: the test cannot pass on an empty month
 
+def test_a_levers_open_promise_rows_take_none_of_the_ceos_moves(monkeypatch, setting):
+    """LOOP-U2REH (the rehearsal's red at tools/rehearsal.py:293): an open PROMISE row (execute._promise_start, V4c step 11) is a department's promise about its
+    own change, not a move of Strategy - like strategy.py:622 and execute.py:157, the one-a-day and the seven-day limits leave it out, so the CEO still decides."""
+    ceo(setting); monkeypatch.setattr(STR, "PORTFOLIO", ("FORMAT_SHARE_F1",))
+    monkeypatch.setattr(STR, "targets", lambda now=None: {"FORMAT_SHARE_F1": {"target": "40", "why": "w", "numbers": {}, "evidence": "ok", "count": "", "rule": "T"}})
+    monkeypatch.setattr(STR, "rule_of", lambda key: {"id": "T", "metric": "shorts_engaged_90d", "board": "shorts", "direction": "up", "horizon": 4})
+    monkeypatch.setattr(STR, "effect", lambda key, value, now=None: str(value))
+    for i in range(3):                                                                                  # three on the same day: the day's AND the week's limit
+        r = {c: "" for c in core.TABS["Decisions"]}
+        r.update({"id": f"PRM-TKP{i}", "ts": core.iso(JAN), "rule": "PROMISE", "key": "shorts_engaged_90d", "new": "a later shot plan cites the item", "ticket": f"TKP{i}",
+                  "numbers": json.dumps({"dept": "D6", "ticket": f"TKP{i}", "read_on": "2027-02-01"}), "state": "open"})
+        core.store().append("Decisions", [r])
+    c, refused = STR.next_move(JAN)
+    assert c is not None and c["key"] == "FORMAT_SHARE_F1", refused
+
 def test_the_ticket_is_told_once_it_exists_and_the_brief_carries_the_whole_text_and_its_undo_link(monkeypatch, setting):
     from whatifs.org import memos as MEMO
     ceo(setting); at(monkeypatch, JAN); monkeypatch.setenv("GH_REPO", "owner/repo")

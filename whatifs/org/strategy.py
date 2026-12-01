@@ -436,12 +436,12 @@ def _retry_wait(rows, key, now):
 
 def _moves_this_week(rows, now):
     t = now - dt.timedelta(days=7)
-    return sum(1 for r in rows if r.get("rule") not in ("HAND", "WATCH", "UNDO") and r["state"] not in ("hand", "watch", "judged")
+    return sum(1 for r in rows if r.get("rule") not in ("HAND", "WATCH", "UNDO", "PROMISE") and r["state"] not in ("hand", "watch", "judged")
                and parse_iso(r.get("ts")) and parse_iso(r["ts"]) > t)
 
 def _moved_today(rows, now):
     """A decision was already taken on this UTC day: the limit is one a DAY, whichever job runs the round (V4b step 0c)."""
-    return any(r.get("rule") not in ("HAND", "WATCH", "UNDO") and r["state"] not in ("hand", "watch", "judged")
+    return any(r.get("rule") not in ("HAND", "WATCH", "UNDO", "PROMISE") and r["state"] not in ("hand", "watch", "judged")
                and parse_iso(r.get("ts")) and parse_iso(r["ts"]).date() == now.astimezone(dt.timezone.utc).date() for r in rows)
 
 def _step(key, old, target):
