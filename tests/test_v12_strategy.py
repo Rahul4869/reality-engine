@@ -1348,7 +1348,7 @@ class _StubStore:
 def _rb(error_class="Rollback", typ="problem_memo", trig="lever B SHORT_SHARE_S2"):
     return {"type": typ, "body": {"error_class": error_class}, "links": {"trigger": trig}}
 
-def _tk(i, state="rolled_back"): return {"id": i, "state": state, "lever_class": "B", "target": "SHORT_SHARE_S2"}
+def _tk(i, state="rolled_back", note="the ticket was closed by owner while the engine held it"): return {"id": i, "state": state, "lever_class": "B", "target": "SHORT_SHARE_S2", "note": note}
 
 def test_the_judge_accepts_a_rollback_memo_only_when_every_rolled_back_ticket_is_his_undo():
     """FIX3-SWEEPU2 D1 (DIAG-SWEEPU2 NEEDS RULING 2): `tools.sweep._his_undo` is True for B7b's Rollback memo of his own Undo and for nothing else - an engine-made
@@ -1362,6 +1362,9 @@ def test_the_judge_accepts_a_rollback_memo_only_when_every_rolled_back_ticket_is
     assert SW._his_undo(_StubStore([undone], [_tk("T1")]), _rb(typ="note")) is False
     assert SW._his_undo(_StubStore([undone], [_tk("T1", state="verified")]), _rb()) is False            # nothing rolled back = no proof it was his Undo
     assert SW._his_undo(_StubStore([undone], [_tk("T1")]), _rb(trig="lever B OTHER_KEY")) is False
+    assert SW._his_undo(_StubStore([undone], [_tk("T1", note="no evidence within 7 days")]), _rb()) is False      # CR-FIX3 1: the engine took it back, he undid the decision after
+    long_t = "palace:" + "x" * 90                                                                                 # CR-FIX3 TG F2: the trigger is cut at 80 characters as repairs.rollback_memo cuts it
+    assert SW._his_undo(_StubStore([undone], [dict(_tk("T1"), target=long_t)]), _rb(trig=f"lever B {long_t}"[:80])) is True
 
 def test_the_ceos_month_leaves_one_rollback_memo_for_his_undo_never_a_card_and_the_judge_refuses_it_otherwise(setting, monkeypatch):
     """FIX3-SWEEPU2 D3: step (c) of the sweep's month proves B7b's record of his take-back - ONE live Rollback memo on SHORT_SHARE_S2, never owner_visible, and it is
@@ -1412,7 +1415,7 @@ def test_the_rehearsal_reads_the_two_shorts_keys_and_leaves_a_savings_row_out_of
     """FIX3-SWEEPU2 HYG-1 and HYG-2 (a source pin: the rehearsal is a whole production, no unit run reaches tools/rehearsal.py:172 and :300): a missing Analytics key can
     no longer pass as the text 'None', the two keys must differ, and the rehearsal's count of decisions leaves a department SAVING row out as the product does."""
     src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "rehearsal.py"), encoding="utf-8").read()
-    assert 'str(x.get("episode_id") or "") for x in st.rows("Analytics")' in src and "assert len(set(an4)) == 2 and all(an4)" in src
+    assert 'str(x.get("episode_id") or "") for x in st.rows("Analytics")' in src and "assert len(an4) == len(set(an4)) == 2 and all(an4)" in src
     assert 'x.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and x.get("state") not in ("judged", "hand", "watch")' in src
 
 def test_with_the_organisation_off_the_ceos_month_says_its_count_of_decisions(setting):

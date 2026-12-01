@@ -649,12 +649,12 @@ def child(ep, a, base):
 def _his_undo(st, m):
     """U2 DIAG-SWEEPU2: True only for B7b's Rollback memo (repairs.rollback_memo, DESIGN_B7b step 3: finished business, never a card) of a target whose
     EVERY rolled-back ticket is the ticket of a decision HE undid (strategy.undo: the sweep's own step (c) of _strategy_of) - his designed Undo, not a
-    fault. Any other rollback of the same target (a verification the engine failed) keeps the memo a fault class."""
+    fault. Any other rollback of the same target (a verification the engine failed - also of a decision he undid after the engine took it back) keeps the memo a fault class."""
     if m.get("type") != "problem_memo" or (m.get("body") or {}).get("error_class") != "Rollback": return False
     from whatifs.org import execute as EX
     undone = {r.get("ticket") for r in st.rows("Decisions") if r.get("state") == "undone" and r.get("ticket")}
     took = [r for r in EX._rows(st) if r.get("state") == "rolled_back" and f"lever {r.get('lever_class')} {r.get('target')}"[:80] == (m.get("links") or {}).get("trigger")]
-    return bool(took) and all(r["id"] in undone for r in took)
+    return bool(took) and all(r["id"] in undone and str(r.get("note") or "").startswith("the ticket was closed by owner ") for r in took)      # CR-FIX3 1: HE closed it (execute.reconcile), not an engine take-back of a ticket he undid later
 
 def strategy_of(core, ep, org=True):
     """v12 V4: the CEO's month on the id's own Sheet (see _strategy_of). A rehearsal pair's forced Short format belongs to its production, not to this month (V4's finish C22)."""
