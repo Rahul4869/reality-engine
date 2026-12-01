@@ -507,7 +507,7 @@ def cadence_issues(st=None, now=None):
             else: s[m["body"].get("verdict")] += 1
     p0 = any(r.get("urgency") == "P0" and str(r.get("asked_at") or "")[:7] == now.strftime("%Y-%m") for r in st.rows(TAB))
     from whatifs import observatory as OBS                                      # v12 V5 step 6: the purge is judged also while the Observatory is off
-    p += OBS.purge_issues(st, now) + (OBS.schedule_issues(st, now) if OBS.on() else [])
+    p += OBS.purge_issues(st, now) + OBS.schedule_issues(st, now)               # RUL-MU2s 4 (RULINGS_U2k 8.0): schedule_issues keeps its own on() guard and returns the features line alone while the Observatory is off
     for dept in ("D2", "D3"):
         cap = float(REG.caps().get(dept) or 0); sp = REG.spent(dept, st, now)
         if sp > cap + _cost_estimate(st) and not p0: p.append(f"{dept} spent Rs {sp:.0f} this month against a cap of Rs {cap:.0f} with no owner question asked")

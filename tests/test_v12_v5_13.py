@@ -7,6 +7,8 @@ from whatifs import core, observatory as OBS
 NOW = dt.datetime(2026, 11, 27, 12, 0, tzinfo=dt.timezone.utc)
 D = dt.timedelta(days=1)
 LINE = "the features reading has waited 3 weeks or more for room under OBS_CAP_INR"
+LINE_D2 = "the features reading has waited 3 weeks or more for room under R&D's cap (ORG_CAPS_INR D2)"
+LINE_BOTH = "the features reading has waited 3 weeks or more for room under OBS_CAP_INR and R&D's cap (ORG_CAPS_INR D2)"
 
 
 def _no_room(setting, since):
@@ -37,7 +39,8 @@ def test_the_features_line_reads_the_room_that_holds_the_reading_not_only_the_ob
     assert OBS.schedule_issues(now=NOW) == []                                                                       # the reading is not held: nothing waits
     setting("ORG_CAPS_INR", '{"D2": 0}')
     assert OBS.room_inr(core.store(), NOW) >= core.S("FEATURES_EST_INR", float) and not FW._room(core.store(), NOW)   # only R&D's cap is used up
-    assert OBS.schedule_issues(now=NOW) == [LINE]                                                                   # held week after week: named, whatever OBS_CAP_INR says
+    assert OBS.schedule_issues(now=NOW) == [LINE_D2]                                                                # RUL-MU2s 6: held by R&D's cap alone - the line names R&D's cap, not OBS_CAP_INR
+    setting("OBS_CAP_INR", "0"); assert OBS.schedule_issues(now=NOW) == [LINE_BOTH]                                 # both caps short: both named
 
 
 def test_the_features_line_is_asked_while_the_observatory_is_on_too(setting):
@@ -71,3 +74,14 @@ def test_an_unreadable_org_since_with_no_features_row_names_the_line(setting):
     _no_room(setting, NOW - D); setting("ORG_SINCE", "")
     assert core.parse_iso(core.S("ORG_SINCE") or "") is None
     assert OBS.schedule_issues(now=NOW) == [LINE]
+
+
+def test_the_features_line_reaches_rnds_cadence_check_once_whatever_observatory_on_says(setting):
+    """RUL-MU2s 4 (RD-MU2s SF F1 = TG F1; RULINGS_U2k 8.0): the real road - rnd.cadence_issues, the only caller of schedule_issues - names the line in the
+    launch state (OBSERVATORY_ON FALSE) and exactly once with the Observatory on."""
+    from whatifs.org import rnd as RND
+    for k in ("ORG_ON", "PALACE_ON", "RESEARCH_ON"): setting(k, "TRUE")                 # cadence_issues judges nothing while the organisation or research is off (rnd.py:485)
+    _no_room(setting, NOW - 22 * D)                                                     # OBSERVATORY_ON FALSE, OBS_CAP_INR 0, ORG_SINCE 22 days back (past GRACE_H 48), no features row
+    p, _, na = RND.cadence_issues(core.store(), NOW); assert not na and p.count(LINE) == 1, (p, na)
+    setting("OBSERVATORY_ON", "TRUE")
+    p, _, na = RND.cadence_issues(core.store(), NOW); assert not na and p.count(LINE) == 1, (p, na)

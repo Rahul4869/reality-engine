@@ -279,16 +279,18 @@ def room_inr(st=None, now=None):
 
 
 def features_issues(st, now):
-    """REVIEW CHANGE 12 b + RULINGS_U2k 8.0: [] or the one line "the features reading has waited 3 weeks or more for room under OBS_CAP_INR" - while the weekly
+    """REVIEW CHANGE 12 b + RULINGS_U2k 8.0: [] or the one line "the features reading has waited 3 weeks or more for room under <each cap that holds it: OBS_CAP_INR, R&D's cap (ORG_CAPS_INR D2), or both joined by " and ">" (RUL-MU2s 6) - while the weekly
     reading is on (FEATURE_WATCH_ON), room is wanting (the Observatory's cap under the estimate FEATURES_EST_INR, or R&D's own cap, the gate that holds the reading:
     facts_watch._room - RUL-MU2r SF F1) and the newest "features" row of Cost_Log is over 21 days old. A MISSING row counts as 21 days old only when ORG_SINCE is
     21 days back or unreadable (a fresh Sheet does not say it on its first day)."""
     from whatifs import facts_watch as FW
-    if not S("FEATURE_WATCH_ON", bool) or (room_inr(st, now) >= S("FEATURES_EST_INR", float) and FW._room(st, now)): return []
+    if not S("FEATURE_WATCH_ON", bool): return []
+    held = [n for n, ok in (("OBS_CAP_INR", room_inr(st, now) >= S("FEATURES_EST_INR", float)), ("R&D's cap (ORG_CAPS_INR D2)", FW._room(st, now))) if not ok]      # RUL-MU2s 6 (RD-MU2s SF F2): the line names the cap(s) that hold the reading
+    if not held: return []
     seen = [t for t in (parse_iso(str(r.get("ts") or "")) for r in st.rows("Cost_Log") if str(r.get("role") or "") == "features" and str(r.get("basis") or "") != "summary") if t]
     since = parse_iso(S("ORG_SINCE") or "")
     stale = (now - max(seen) > dt.timedelta(days=21)) if seen else (since is None or now - since >= dt.timedelta(days=21))
-    return ["the features reading has waited 3 weeks or more for room under OBS_CAP_INR"] if stale else []
+    return [f"the features reading has waited 3 weeks or more for room under {' and '.join(held)}"] if stale else []
 
 
 def schedule_issues(st=None, now=None):

@@ -64,7 +64,8 @@ def test_system_md_is_generated_from_the_code_and_matches_it():
     for k in ("BUDGET_CEILING_INR", "ROOM_MODE", "FAL_HERO_MODEL", "BREAKOUT_HARD_BAR"): assert f"| {k} | {core.DEFAULTS[k][0]} |" in t, k
 
 def test_system_md_drift_fails_when_the_doc_is_edited_by_hand(tmp_path, monkeypatch):
-    p = str(tmp_path / "SYSTEM.md"); open(p, "w", encoding="utf-8", newline="\n").write(GEN.render().replace("Rs 5,000 a month", "Rs 9,999 a month"))
+    cap = f"Rs {int(float(core.DEFAULTS['BUDGET_CEILING_INR'][0])):,} a month"; good = GEN.render(); bad = good.replace(cap, "Rs 9,999 a month"); assert bad != good, cap      # his item 379 (cap 5200): the hand edit really changes the doc, whatever the cap is
+    p = str(tmp_path / "SYSTEM.md"); open(p, "w", encoding="utf-8", newline="\n").write(bad)
     monkeypatch.setattr(GEN, "OUT", p)
     assert "differs from the code" in GEN.drift()
     os.remove(p); assert "missing" in GEN.drift()
@@ -198,3 +199,10 @@ def test_the_readme_tells_a_buyer_how_to_arm_the_salvo():
         for path in re.findall(r"docs/[A-Za-z0-9_./-]+", span):
             refs += 1; assert os.path.isfile(os.path.join(ROOT, path)), path
     assert refs >= 3, refs
+
+
+def test_the_cap_truth_and_the_override_note_name_todays_cap():
+    """RUL-MU2s 9 (RD-MU2s TG F3; his item 379): the retired-cap rule's truth and the MONTH_CAP_OVERRIDES note name the cap the code holds - the next cap change cannot leave them stale unseen (how CR-MU2r MED-1 happened)."""
+    cap = f"Rs {int(float(core.DEFAULTS['BUDGET_CEILING_INR'][0])):,}"
+    rule = next(r for r in TRU.RETIRED if r["id"] == "old_month_cap")
+    assert rule["truth"].startswith(f"the cap is {cap} a month") and cap in core.DEFAULTS["MONTH_CAP_OVERRIDES"][1], (cap, rule["truth"], core.DEFAULTS["MONTH_CAP_OVERRIDES"][1])
