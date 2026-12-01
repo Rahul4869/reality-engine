@@ -313,6 +313,18 @@ def test_every_test_file_asks_only_for_what_the_proofs_serial_runner_gives():
                     and x.value.attr == "mark" and x.attr != "parametrize":
                 bad.append(f"{f}: pytest.mark.{x.attr}")
     assert bad == [], bad
+    def gives_a_value(fn):                                       # RUL-GATE-U2 R1: a `return <value>` of fn's own body (a nested def, lambda or class answers for itself)
+        todo = list(fn.body)
+        while todo:
+            x = todo.pop()
+            if isinstance(x, ast.Return) and x.value is not None and not (isinstance(x.value, ast.Constant) and x.value.value is None): return True
+            if not isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)): todo.extend(ast.iter_child_nodes(x))
+        return False
+    fns = [(f"{f}::{n.name}", n) for f, t in trees.items() if f.startswith("test_") or f.endswith("_test.py") for n in t.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    fns += [(f"{f}::{c.name}::{n.name}", n) for f, t in trees.items() if f.startswith("test_") or f.endswith("_test.py") for c in t.body if isinstance(c, ast.ClassDef) and c.name.startswith("Test")
+            for n in c.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    returns = [name for name, n in fns if n.name.startswith("test") and gives_a_value(n)]
+    assert returns == [], f"pytest collects every function whose name starts with 'test' (not only 'test_'); one that returns a value ends the run '..., 1 warning in' and the gate's 'N passed in' is red (RUL-GATE-U2 R1): {returns}"
 
 def _look(fam, order, items, answers, status="counted"):
     return {"family": fam, "order": order, "items": json.dumps(items), "answers": json.dumps(answers), "status": status, "downs": "[]"}

@@ -170,7 +170,7 @@ def cm(kind, key, cost=0, urg="P2"):
     if cost: b["cost_inr"] = cost
     return MEM.write({"type": "creative_memo", "from_dept": "D5", "to_depts": ["C"], "urgency": urg, "subject": f"A {kind} from the packager {key}", "body": b,
                       "owner_visible": False, "dedupe_key": f"creative|{key}"})
-def tested(): return [r for r in PAL.rows() if r["kind"] == "technique" and "council-test" in r["topic_tags"]]
+def _tested(): return [r for r in PAL.rows() if r["kind"] == "technique" and "council-test" in r["topic_tags"]]
 def ideas_out(monkeypatch):
     """What step 8's `_ideas` returned in each session (its acts and its measures, before the runner files them)."""
     seen, real = [], COUNCIL._ideas
@@ -191,7 +191,7 @@ def test_with_strategy_off_the_trial_is_the_councils_own_ticket():
 
 def test_a_creative_idea_is_tried_as_a_test_and_world_building_becomes_canon():
     core.set_setting("STRATEGY_ON", "FALSE"); a, b = cm("idea", "c1"), cm("world_building", "c2"); round_(); EXE.engine_tick()
-    assert [r for r in tested() if r["status"] == "testing" and a["id"] in json.dumps(r, default=str)]          # CODEREVIEW_B6b_2 R1: the item of memo a, not any testing item
+    assert [r for r in _tested() if r["status"] == "testing" and a["id"] in json.dumps(r, default=str)]          # CODEREVIEW_B6b_2 R1: the item of memo a, not any testing item
     assert [r for r in PAL.rows() if r["kind"] == "world_canon" and r["status"] == "accepted"]
     assert MEM.get(a["id"])["status"] == "resolved" and MEM.get(b["id"])["status"] == "resolved"
 
@@ -202,11 +202,11 @@ def test_above_its_limit_the_council_asks_him_and_nothing_changes_before_his_tap
     d = decisions()[0]; assert bool(d["body"].get("owner_approval")) is (cost == 400) and len(d["body"]["tickets"]) == 1
     tid = d["body"]["tickets"][0]; EXE.engine_tick(); row = EXE._get(tid, st()); msgs = owner_msgs("org_lever")
     if cost == 400:
-        assert row["state"] == "awaiting_owner" and len(msgs) == 1 and not tested()
+        assert row["state"] == "awaiting_owner" and len(msgs) == 1 and not _tested()
         assert "above the Council's own limit" in msgs[0]["text"]
         EXE.engine_tick(); assert len(owner_msgs("org_lever")) == 1                                 # asked once
-        EXE._on_answer({}, f"APPROVE {tid}"); assert EXE._get(tid, st())["state"] == "applied" and tested()
-    else: assert row["state"] == "applied" and msgs == [] and tested()                           # under the limit: no card, applied at once
+        EXE._on_answer({}, f"APPROVE {tid}"); assert EXE._get(tid, st())["state"] == "applied" and _tested()
+    else: assert row["state"] == "applied" and msgs == [] and _tested()                         # under the limit: no card, applied at once
 
 
 def test_no_more_ideas_than_the_session_may_judge(monkeypatch):
