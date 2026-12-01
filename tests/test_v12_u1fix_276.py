@@ -26,6 +26,17 @@ def test_the_whole_tree_is_measured_and_the_tool_returns_the_commands_own_exit_c
         assert len(line) == 1 and line[0].startswith(f"mem_probe t{code}: peak tree ") and line[0].endswith(f"exit code {code}"), line
 
 
+def test_a_process_born_before_its_parent_is_not_in_the_tree(monkeypatch):
+    """RUL-MU2t: Windows keeps a dead parent's pid in its orphans; a new process that reuses that pid must not take them in (the whole-suite run 2
+    counted 82 processes and 1,178 MB for a 200 MB grandchild under 6 pytest workers). A child counts only when it was born no earlier than its parent."""
+    parents = {10: 1, 11: 10, 12: 11, 20: 10, 21: 20, 30: 11}          # 20 and 30 name a reused pid: both were born before 10 / 11
+    born = {1: 5, 10: 100, 11: 110, 12: 110, 20: 50, 21: 60, 30: 105}  # 12 has its parent's very time (one clock step): it counts
+    monkeypatch.setattr(MP, "_parents", lambda: parents); monkeypatch.setattr(MP, "_born", born.get)
+    assert sorted(MP.tree(10)) == [10, 11, 12] and sorted(MP.tree(20)) == [20, 21]        # an orphan's own child, born after it, still counts
+    monkeypatch.setattr(MP, "_born", lambda pid: None if pid == 11 else born[pid])
+    assert sorted(MP.tree(10)) == [10]                                                     # a birth that cannot be read never joins the tree
+
+
 def test_with_the_budget_at_100_mb_the_printed_rule_is_does_not_fit(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(MP, "BUDGET_MB", 100)
     assert MP.main(["--label", "small", "--out", str(tmp_path), "--", *_child(0, str(tmp_path / "e"))]) == 0

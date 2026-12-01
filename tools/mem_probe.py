@@ -39,6 +39,7 @@ if os.name == "nt":
     _k32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
     _k32.GlobalMemoryStatusEx.argtypes = [ctypes.POINTER(_MSX)]
     _psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PMC), wintypes.DWORD]
+    _k32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
     _BAD = ctypes.c_void_p(-1).value; _QUERY = 0x1000 | 0x0010; _SYNC = 0x00100000      # PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, SYNCHRONIZE
 
     def _parents():
@@ -57,6 +58,15 @@ if os.name == "nt":
         try:
             c = _PMC(); c.cb = ctypes.sizeof(_PMC)
             return int(c.WorkingSetSize) if _psapi.GetProcessMemoryInfo(h, ctypes.byref(c), c.cb) else 0
+        finally: _k32.CloseHandle(h)
+
+    def _born(pid):
+        """When the process was created (100 ns units since 1601), or None when it cannot be read (it is gone, or not ours to open)."""
+        h = _k32.OpenProcess(0x1000, False, pid)
+        if not h: return None
+        try:
+            t = [wintypes.FILETIME() for _ in range(4)]
+            return (t[0].dwHighDateTime << 32 | t[0].dwLowDateTime) if _k32.GetProcessTimes(h, *[ctypes.byref(x) for x in t]) else None
         finally: _k32.CloseHandle(h)
 
     def _available():
@@ -88,6 +98,10 @@ else:
                 for ln in f:
                     if ln.startswith("VmRSS:"): return int(ln.split()[1]) * 1024
         except Exception: pass
+        return 0
+
+    def _born(pid):
+        """Linux re-parents an orphan to init (or a subreaper) at once, so a parent pid there always names the live parent: no birth check is needed."""
         return 0
 
     def _available():
@@ -126,15 +140,21 @@ class _Child:
 
 
 def tree(root):
-    """The pids of the whole tree under `root` (itself included), from one reading of every process's parent."""
-    kids = {}
+    """The pids of the whole tree under `root` (itself included), from one reading of every process's parent. A child counts only when it was born
+    no earlier than its parent: Windows keeps a dead parent's pid in its orphans, and a new process that reuses that pid would else take them all in
+    (RUL-MU2t: the whole-suite run 2 counted 82 processes and 1,178 MB for a 200 MB grandchild; the same check as psutil's Process.children)."""
+    kids, born = {}, {}
     for pid, pp in _parents().items():
         if pid != pp: kids.setdefault(pp, []).append(pid)
+
+    def b(q):
+        if q not in born: born[q] = _born(q)
+        return born[q]
     out, todo = [], [root]
     while todo:
         p = todo.pop()
         if p in out: continue
-        out.append(p); todo += kids.get(p, [])
+        out.append(p); todo += [c for c in kids.get(p, []) if b(p) is not None and b(c) is not None and b(c) >= b(p)]
     return out
 
 

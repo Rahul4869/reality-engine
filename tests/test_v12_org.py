@@ -589,7 +589,13 @@ def test_the_daily_check_tells_the_owner_once_when_the_watchdog_is_dead(setting)
 def test_health_and_the_organisation_section_of_the_generated_doc():
     h = RUN.health(); assert h["ok"] and h["stats"]["wired"] == len(REG.ENTRY) and h["stats"]["pending"] == len(REG.PENDING)
     doc = open(os.path.join(ROOT, "docs", "CURRENT", "SYSTEM.md"), encoding="utf-8").read()
-    assert "## 11. The organisation" in doc and "LOAD -> ACT -> EMIT -> LEARN -> EXECUTE -> REPORT" in doc and "| problem_memo |" in doc and "pending (B8)" in doc
+    assert "## 11. The organisation" in doc and "LOAD -> ACT -> EMIT -> LEARN -> EXECUTE -> REPORT" in doc and "| problem_memo |" in doc
+    # re-pinned (RUL-MU2t, 1 Dec 2026): v12 B8 wired L (registry.py:102 PENDING == {"D0": "B9"}), so the stale "pending (B8)" left the generated doc;
+    # the claim stays: the organisation section prints every still-pending department with the batch that wires it and every wired one with its runs
+    for d, (name, _stage) in DEPARTMENTS.items():
+        runs = ", ".join(f"{t} ({f})" for f, t in REG.ENTRY.get(d, ())) or f"pending ({REG.PENDING[d]})"
+        assert f"| {d} | {name} | {REG.DEPTS[d]['cadence']} | {runs} |" in doc, (d, runs)
+    assert "pending (B8)" not in doc
 
 def test_the_full_episode_runs_under_the_contract_and_a_bypassed_department_holds_it(monkeypatch):
     from whatifs import episode as EP, manage as MG
