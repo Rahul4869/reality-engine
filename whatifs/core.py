@@ -200,7 +200,7 @@ TABS = {
                      "frozen_until", "observed", "scored", "briefed"],
  # v12 V4 (the arm book, strategy.file - the ONE writer): one row per candidate a filer brings (machine, hand, subject, name) with dated sources and the
  # monetisation policy read first; rule TRIAL opens ONE at a time as a decision. Text from outside is DATA: it never reaches a prompt
-"Card_Contests":       ["id", "ts", "card", "episode_id", "maker_win", "maker_lose", "judge", "reason", "gold"],      # v12 B8 step 14 (miss 311): every blind contest - one row; a gap is counted only between two makers (learning.contest, learning.gap)
+ "Card_Contests":       ["id", "ts", "card", "episode_id", "maker_win", "maker_lose", "judge", "reason", "gold"],      # v12 B8 step 14 (miss 311): every blind contest - one row; a gap is counted only between two makers (learning.contest, learning.gap)
  "Candidates":      ["id", "ts", "kind", "title", "how", "sources", "policy", "filed_by", "state", "ticket", "note"],
  # v12 V4 (the owner's desk, whatifs/org/desk.py, until B9): HE types an idea into Owner_Input (one column); THE MACHINE writes Owner_Desk - the input word
  # for word, the verdict by code (ADOPTED only for a request code recognises, else PARKED), its memo and ticket, and `briefed` once a brief carried the answer
@@ -871,7 +871,7 @@ DEFAULTS = {
  "JURY_ORDERINGS": ("2", "v11: each judge ranks in the original and the reversed order (position bias cancels)"),
  "JOKE_TOURNAMENT_ON": ("TRUE", "v11: scene-ending lines get alternatives ranked by strong judges; the original always competes"),
  "JOKE_SLOTS": ("8", "v11: joke slots per episode"), "JOKE_CANDIDATES": ("12", "v11: alternatives per slot"),
- "MONTH_CAP_OVERRIDES": ("", "v11: one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to Rs 5,000)"),
+ "MONTH_CAP_OVERRIDES": ("", "v11: one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 5,200, his item 379))"),
  "V11_FLIPS_DONE": ("", "auto"), "V12_FLIPS_DONE": ("", "auto"),
  "BREAKOUT_FUND_ON": ("TRUE", "v11 (owner-approved): last month's unspent money carries in as a breakout fund, only for breakout follow-ups and extra episodes on proven topics"),
  "BREAKOUT_FUND_CAP_INR": ("1000", "v11: the most that carries over"),

@@ -235,8 +235,9 @@ def _challenger_month_inr(shares):
 
 def _credit_unread(keys, e):
     """RUL-MU2r1 G14 (money fails closed): any raise while the credit's curve is read -> each of `keys` goes to 0, with the why; none keeps its cell."""
-    log(f"strategy CREDIT: the credit line could not be read: {scrub(e)[:120]}", "WARN")
-    return {k: {"target": "0", "why": "the credit line could not be read", "numbers": {}, "evidence": "ok", "count": ""} for k in keys}
+    why = f"the credit line could not be read ({type(e).__name__}: {scrub(e)[:60]})"           # the cause stays in the why: a code bug never looks like a credit outage (CR-MU2r SF F2)
+    log(f"strategy CREDIT: {why}", "WARN")
+    return {k: {"target": "0", "why": why, "numbers": {}, "evidence": "ok", "count": ""} for k in keys}
 
 def _challenger_targets(now):
     """The three challenger shares by the curve (`_challenger_targets_read`); FIN.cover, the month's estimate or a card's dryness raising shuts all three (RUL-MU2r1 G14)."""
@@ -304,7 +305,7 @@ def _credit_target(now):
     wide_shut = {k: {"target": "0", "why": f"the wide lanes are closed: {why or 'the Claude credit lane is closed'}", "numbers": {}, "evidence": "ok", "count": ""} for k in WIDE_KEYS}
     if not c: return {**{k: {"target": "0", "why": "the Claude credit's lane is closed", "numbers": {}, "evidence": "ok", "count": ""} for k in ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS}, **wide_shut}
     try: out = {**_boost_target(now, c, cell), **_challenger_targets(now)}
-    except Exception as e: return {**_credit_unread(("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS, e), **_credit_unread(WIDE_KEYS, e)}      # RUL-MU2r1 G14 (C1): the boost's cost read (FIN.cover) raising shuts the boost, the shares and the wide keys
+    except Exception as e: return _credit_unread(("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS + WIDE_KEYS, e)      # RUL-MU2r1 G14 (C1): the boost's cost read (FIN.cover) raising shuts the boost, the shares and the wide keys; ONE call = ONE log line (SF F3)
     if why: return {**out, **wide_shut}
     cur = {k: {"target": str(_now(k)), "why": "the wide lanes pace with the curve: on it", "numbers": {}, "evidence": "ok", "count": ""} for k in WIDE_KEYS}
     try: ls = next((x for x in FIN.line_state(now) if x["open"]), None); state = ls["state"] if ls else "on"

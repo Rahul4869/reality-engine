@@ -45,6 +45,7 @@ def test_a_win_becomes_a_gold_example_on_test_never_accepted():
     r = K("hook", 1, text="Hook: tonight the whole ocean tilts toward one city.")
     K("hook", 2, win="opus", lose="fable", text="an Opus hook that wins")          # only the strong maker's win is an example
     g = _gold(); assert len(g) == 1 and g[0]["status"] == "testing" and g[0]["id"] == r["gold"] == PAL.item_id(f"gold.hook.{r['id']}")
+    assert g[0]["evidence"][0]["source"] == f"Card_Contests:{r['id']}"                    # CR-MU2r TG F4: the rename reaches the Palace evidence (never salvo's tab "Contests")
     assert "tilts toward one city" in g[0]["summary"]
     c = _cases("technique"); assert len(c) == 1 and (c[0]["ref"], c[0]["reading"], c[0]["metric"], c[0]["direction"], int(c[0]["min_n"])) == (g[0]["id"], "gap", "gap", "down", 8)
     assert parse_iso(c[0]["due"]) == NOW + 28 * DAY
@@ -123,6 +124,7 @@ def test_a_repeated_reason_stands_filed_at_strategys_door(monkeypatch):
     assert r["state"] == "filed" and r["kind"] == "machine" and r["filed_by"] == "D10" and r["title"].startswith("contest reason, hook: ")
     assert how["lever_class"] == "C" and how["target"] == "playbook:writer" and how["value"]["for"] == "long" and how["value"]["rule"] == REASON
     assert how["value"]["metric"] == "open" and how["value"]["source_url"].startswith("sheet:Card_Contests/") and len(json.loads(r["sources"])) == 3
+    assert all(s["url"].startswith("sheet:Card_Contests/") for s in json.loads(r["sources"]))          # CR-MU2r TG F4: each Candidate source points at Card_Contests, never salvo's tab
 
 
 def test_a_repeated_reason_without_a_policy_reading_is_not_filed_and_is_retried(monkeypatch):

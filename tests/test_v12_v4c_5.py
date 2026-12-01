@@ -241,3 +241,25 @@ def test_a_credit_line_that_cannot_be_read_shuts_the_challenger_shares_too(setti
     t = SG.targets(NOW)
     assert all(k in t and t[k]["target"] == "0" and t[k]["rule"] == "CREDIT" for k in SG.CHALLENGER_KEYS + SG.WIDE_KEYS), t
     assert t["THINK_BOOST_VARIANTS"]["target"] == "0" and t["THINK_BOOST_VARIANTS"]["rule"] == "CREDIT", t          # RUL-MU2r1 G14 (C2): the boost stays under CREDIT, shut, not left at its cell
+
+
+def test_the_boosts_cost_read_raising_shuts_the_boost_the_shares_and_the_wide_keys_with_the_cause_in_the_why(setting, monkeypatch):
+    """CR-MU2r SF F2 + F3 (RUL-MU2r1 G14 C1; money fails closed): FIN.cover raising inside _boost_target while FIN.line_state works -> the boost, the three shares and the three wide keys read "0";
+    every why carries the cause (the exception class and its text: a code bug never looks like a credit outage); ONE WARN line is written for the one fault."""
+    _behind(setting, monkeypatch); setting("CHALLENGER_ON", "TRUE"); setting("CHALLENGER_SHARE_HOOK", "20"); setting("GOLD_PAIRS_PER_CARD", "30")
+    monkeypatch.setattr(FIN, "cover", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("cover broke")))
+    warns = []; monkeypatch.setattr(SG, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m)))
+    t = SG._credit_target(NOW); keys = ("THINK_BOOST_VARIANTS",) + SG.CHALLENGER_KEYS + SG.WIDE_KEYS
+    assert all(t[k]["target"] == "0" and t[k]["why"].startswith("the credit line could not be read (RuntimeError: cover broke") for k in keys), t
+    assert len([m for lvl, m in warns if lvl == "WARN" and "the credit line could not be read" in m]) == 1, warns
+
+
+def test_a_raise_in_the_challenger_read_alone_shuts_the_three_shares_and_leaves_the_boost(setting, monkeypatch):
+    """CR-MU2r TG F3 (G14): only the challenger read raising (FIN.cover, the month's estimate or a card's dryness inside it) -> the three shares read "0" with the cause in the why,
+    while THINK_BOOST_VARIANTS keeps its own computed target and why: the inner catch of `_challenger_targets` answers, not the outer one of `_credit_target`."""
+    _behind(setting, monkeypatch); setting("CHALLENGER_ON", "TRUE"); setting("CHALLENGER_SHARE_HOOK", "20")
+    ok = SG._credit_target(NOW)
+    monkeypatch.setattr(SG, "_challenger_targets_read", lambda now: (_ for _ in ()).throw(RuntimeError("read broke")))
+    t = SG._credit_target(NOW)
+    assert all(t[k]["target"] == "0" and t[k]["why"].startswith("the credit line could not be read (RuntimeError: read broke") for k in SG.CHALLENGER_KEYS), t
+    assert t["THINK_BOOST_VARIANTS"] == ok["THINK_BOOST_VARIANTS"] and not t["THINK_BOOST_VARIANTS"]["why"].startswith("the credit line could not be read"), t
