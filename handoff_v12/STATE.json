@@ -86,10 +86,10 @@
    "verdict": "VERDICT: FINDINGS (2) - the re-audit of C25 by Fable (R2, 19"
   }
  ],
- "base_commit": "5495cc6b3ae3002b81634356becb42d1d90fd71a",
- "batch": "U1",
+ "base_commit": "5fe8cb2f07fdf4b971b136ccdee4e5472f6abcd1",
+ "batch": "U2",
  "fable_design_gate": true,
- "final_code_commit": "5fe8cb2f07fdf4b971b136ccdee4e5472f6abcd1",
+ "final_code_commit": "",
  "history": [
   {
    "at": "2026-11-13T11:25:00Z",
@@ -630,6 +630,15 @@
    "from": "PROVING",
    "to": "ACCEPTED",
    "why": ""
+  },
+  {
+   "at": "2026-12-01T07:39:02Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "",
+   "from": "ACCEPTED",
+   "to": "DESIGN",
+   "why": ""
   }
  ],
  "order": [
@@ -644,8 +653,8 @@
   "U3",
   "V3"
  ],
- "phase": "ACCEPTED",
+ "phase": "DESIGN",
  "red_notes": [],
  "red_rounds": 0,
- "updated": "2026-11-29T05:47:21Z"
+ "updated": "2026-12-01T07:39:02Z"
 }
