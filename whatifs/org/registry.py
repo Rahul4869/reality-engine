@@ -81,25 +81,26 @@ CREATIVE_RUNS = (("D4", "write"), ("D5", "package"), ("D6", "plan"))      # judg
 # named here is missing or a call found there is not named here.
 ENTRY = {
     "D4":  (("whatifs/episode.py", "write"), ("whatifs/preview.py", "draft")),      # v12 B6a: pre-production writing is a D4 run too
-    "D5":  (("whatifs/episode.py", "package"),),
+    "D5":  (("whatifs/episode.py", "package"), ("whatifs/manage.py", "rescue")),      # v12 B10 (issue 13): the packaging rescue of the daily learning job
     "D6":  (("whatifs/episode.py", "plan"), ("whatifs/episode.py", "assets"), ("whatifs/episode.py", "render"), ("whatifs/episode.py", "drawn"), ("whatifs/episode.py", "look_fix"), ("whatifs/org/repairs.py", "repair")),      # v12 DRAWN: the explaining moments (only with DRAWN_ON: not an EPISODE_RUN)
     "D7":  (("whatifs/episode.py", "voice"), ("whatifs/shorts2.py", "short_voice")),      # v12 V2c: a Short is voiced by the same voice job
     "D8":  (("whatifs/episode.py", "script_gate"), ("whatifs/episode.py", "final_gate"), ("whatifs/shorts2.py", "short_gate"), ("whatifs/shorts2.py", "short_file_gate"), ("whatifs/release.py", "release_gate")),      # v12 V2c-b2: the gate after a Short's uploads
     "D9":  (("whatifs/episode.py", "publish"), ("whatifs/release.py", "short_publish")),      # v12 V2c-b2: a Short goes out through Publishing's own run
     "D10": (("whatifs/cli.py", "daily"), ("whatifs/ladder.py", "promote")),      # v12 V2c-b: the promote rule runs when a long video is about to start
-    "D2":  (("whatifs/cli.py", "daily"), ("whatifs/cli.py", "weekly"), ("whatifs/cli.py", "observe")),             # v12 B5: the learning job runs R&D first (daily always, weekly when due)
+    "D2":  (("whatifs/cli.py", "daily"), ("whatifs/cli.py", "weekly"), ("whatifs/cli.py", "observe"), ("whatifs/cli.py", "brief"), ("whatifs/cli.py", "trends")),             # v12 B5: the learning job runs R&D first (daily always, weekly when due); v12 B10 (issues 13, 44): the hand-started brief and the trends job
     "D3":  (("whatifs/cli.py", "assess"),),                                          # v12 B5: then the Review Board, whenever a research memo waits
     "D1":  (("whatifs/cli.py", "review"),),                                          # v12 V4: Strategy's daily review, in the learning job's strategy round
     "D11": (("whatifs/cli.py", "watch"),),                                           # v12 V4: Finance's daily watch, in the learning job's strategy round
+    "D0":  (("whatifs/org/desk.py", "desk"),),      # v12 B9: the owner's desk - a tick that has an input to weigh
     "D12": (("whatifs/org/execute.py", "operate"),),
     "D13": (("whatifs/episode.py", "seat"), ("whatifs/episode.py", "probe"), ("whatifs/shorts2.py", "short_seat"), ("whatifs/episode.py", "floor"), ("whatifs/org/verdicts.py", "verdict"), ("whatifs/shorts2.py", "short_look"), ("whatifs/episode.py", "look"), ("whatifs/org/repairs.py", "repair")),      # v12 V1: the viewer's seat, right before the Animation Director; V2c: the seat for a Short; V1c: the judged floor (never demanded by a gate: it runs only on a film the measured checks passed) and his verdict scoring it (on his tap)
     "A":   (("whatifs/manage.py", "audit"),),                                        # v12 V4c step 13: the independent auditor's monthly run, in the daily learning job
     "L":   (("whatifs/cli.py", "librarian"),),                                      # v12 B8: the Librarian's weekly run, in the daily learning job
-    "D14": (("whatifs/shorts2.py", "write"), ("whatifs/shorts2.py", "make")),                                        # v12 V2c: the Shorts Studio writes and makes every standalone Short
+    "D14": (("whatifs/shorts2.py", "write"), ("whatifs/shorts2.py", "make"), ("whatifs/cli.py", "special"), ("whatifs/cli.py", "casefiles")),                                        # v12 V2c: the Shorts Studio writes and makes every standalone Short
     "C":   (("whatifs/cli.py", "session"),),      # v12 B6b: the Council's session, in the learning job's council round
 }
 # Departments with no run of their own yet -> the build batch that wires them. A RATCHET: this list may only shrink (tests/test_v12_org.py).
-PENDING = {"D0": "B9"}      # v12 B6b: C is wired; v12 B8: L is wired
+PENDING = {}      # v12 B6b: C is wired; v12 B8: L is wired; v12 B9: D0 is wired
 OFF_SWITCH = {"C": "COUNCIL_ON", "L": "LIBRARIAN_ON"}      # v12 B6b, RUL-MU2r2 H3: a wired department whose own switch is off cannot act - the ladder skips it and no money is held for it
 
 # The runs an episode must have finished before each gate (the gate itself is the run in flight).
@@ -120,7 +121,7 @@ CHECK_OWNER = {
     "designed_voices": "D7", "music_bed": "D7", "animation": "D6", "real_motion": "D6", "no_frozen_frames": "D6", "slop_guard": "D6", "impact_map": "D6",
     "visual_change": "D6", "living_characters": "D6", "aliveness": "D6", "promise_paid": "D6", "thumbnails": "D5", "titles": "D5", "chapters": "D5",
     "self_review": "D8", "breakout_bar": "D1", "dept_contract": "D8", "takeaways_written": "D8", "problem_loop_closed": "D8",
-    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "aspect_map": "D2", "council_held": "C", "learning_due": "D10", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
+    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "owner_memos_honoured": "D0", "aspect_map": "D2", "council_held": "C", "learning_due": "D10", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
     "viewer_numbers": "D13", "viewer_breath": "D13", "viewer_promise": "D13", "viewer_plain": "D13", "viewer_probe": "D13", "viewer_inside": "D13", "format_kept": "D4", "format_ending": "D4",
     "short_open": "D13", "short_plain": "D13", "short_shape": "D13", "short_kept": "D14", "short_contract": "D8", "topic_ladder": "D10", "release_sheet": "D9",
     "moving_share": "D6", "stock_share": "D6", "short_moving": "D6", "short_sound": "D7",      # v12 V2d-b: the motion ladder, real footage, a Short's first second
@@ -182,20 +183,38 @@ def spent(dept, st=None, now=None):
     return round(total, 2)
 
 _CALLS: dict = {}
+_RUNNER = "whatifs.org.runner"
 def _calls(rel, root=None):
-    """Every `<x>.work("<dept>", "<trigger>", ...)` / `.run(...)` call written in a file, read from its syntax tree (remembered per file change)."""
+    """Every `<x>.work("<dept>", "<trigger>", ...)` / `.run(...)` call written in a file, read from its syntax tree (remembered per file change).
+    v12 B10 (issue 219): what the scan cannot read is kept beside it as issues (see _unreadable) - a variable is never resolved."""
     p = os.path.join(root or ROOT, *rel.split("/"))
     try: m = os.path.getmtime(p)
     except OSError: return None
     if _CALLS.get(p, (None, None))[0] != m:
         with open(p, encoding="utf-8") as f: tree = ast.parse(f.read())
-        found = set()
+        found, bad, names = set(), [], set()
+        for n in ast.walk(tree):                                      # the names this file binds to the runner MODULE
+            if isinstance(n, ast.Import): names |= {a.asname for a in n.names if a.name == _RUNNER and a.asname}
+            elif isinstance(n, ast.ImportFrom) and n.module == "whatifs.org": names |= {a.asname or a.name for a in n.names if a.name == "runner"}
+            elif isinstance(n, ast.ImportFrom) and n.module == _RUNNER and any(a.name in ("work", "run") for a in n.names):
+                bad.append('imports the runner\'s work by name - call it as RUN.work("<dept>", "<trigger>", ...)')
+            if isinstance(n, ast.Import) and any(a.name == _RUNNER and not a.asname for a in n.names): bad.append("imports the runner without a name - write: from whatifs.org import runner as RUN")
+            if isinstance(n, ast.ImportFrom) and n.level and ((n.module == "runner" and any(a.name in ("work", "run") for a in n.names)) or (not n.module and any(a.name == "runner" for a in n.names))): bad.append("imports the runner by a relative path - write: from whatifs.org import runner as RUN")
+        def ours(x): return isinstance(x, ast.Attribute) and x.attr in ("work", "run") and isinstance(x.value, ast.Name) and x.value.id in names
+        called = set()
         for n in ast.walk(tree):
-            if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("work", "run") and len(n.args) >= 2
-                    and all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in n.args[:2]) and n.args[0].value in DEPARTMENTS):
-                found.add((n.args[0].value, n.args[1].value))
-        _CALLS[p] = (m, found)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("work", "run"):
+                called.add(id(n.func))
+                if (len(n.args) >= 2 and all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in n.args[:2])
+                        and n.args[0].value in DEPARTMENTS): found.add((n.args[0].value, n.args[1].value))
+                elif ours(n.func): bad.append("a runner call whose department or trigger is not written out")
+        bad += ["the runner's work is given another name" for n in ast.walk(tree) if ours(n) and id(n) not in called]
+        _CALLS[p] = (m, found, sorted(set(bad)))
     return _CALLS[p][1]
+
+def _unreadable(rel, root=None):
+    """v12 B10 (issue 219): the runner calls of one file that the scan cannot read: a bare import, a variable department or trigger, another name."""
+    return [] if _calls(rel, root) is None else list(_CALLS[os.path.join(root or ROOT, *rel.split("/"))][2])
 
 def entry_issues(root=None):
     """Is the registry honest? Every department is either wired (each named call site exists in the code) or pending - never both, never neither;
@@ -217,6 +236,7 @@ def entry_issues(root=None):
         if have is None: p.append(f"{rel} does not exist"); continue
         p += [f"{rel}: no runner call for {d} '{t}' (the registry says it runs there)" for d, t in sorted(want - have)]
         p += [f"{rel}: runner call for {d} '{t}' is not in the registry" for d, t in sorted(have - want)]
+        p += [f"{rel}: {b}" for b in _unreadable(rel, root)]
     wired = {(d, t) for d, sites in ENTRY.items() for _f, t in sites}
     for gate, runs in EPISODE_RUNS.items():
         p += [f"gate '{gate}' requires {d} '{t}', which is not a wired call site" for d, t in runs if (d, t) not in wired]

@@ -121,6 +121,7 @@ def seed_techniques():
 # ---------------------------------------------------------------- technique research (weekly, inside trend scout)
 def _yt(path, params):
     r = requests.get("https://www.googleapis.com/youtube/v3/" + path, headers=gheaders(), params=params, timeout=30)
+    from whatifs import drift as DR; DR.yt_seen(r, "search" if path == "search" else "main")      # v12 DRIFT S7 step 22
     if r.status_code != 200: raise RuntimeError(f"YouTube {r.status_code}: {r.text[:200]}")
     return r.json()
 
@@ -134,6 +135,9 @@ def fetch_videos(n=None):
     import datetime as dt
     from whatifs.core import now_utc
     after = (now_utc() - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    from whatifs import drift as DR
+    if not DR.yt_allowed("search"): return []      # v12 DRIFT S7 step 22: a research read is skipped, never an upload
+    DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
     s = _yt("search", {"part": "snippet", "q": "what if", "type": "video", "order": "viewCount", "publishedAfter": after, "maxResults": n,
                        "relevanceLanguage": "en", "videoDuration": "medium"})
     ids = [i["id"]["videoId"] for i in s.get("items", []) if i.get("id", {}).get("videoId")]

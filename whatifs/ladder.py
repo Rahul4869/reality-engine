@@ -64,9 +64,11 @@ def enter(rec, topic=None, footage="", hook_line=""):
     st = store(); sid = str((rec or {}).get("id") or "")
     if not sid or any(r.get("id") == sid for r in st.rows(TAB)): return False
     parent = row(str((topic or {}).get("follow_of") or "")); yt = str(rec.get("yt_id") or "")
+    note = (f"follow-up of {parent['id']}" if parent else "") + ("" if footage else ("; " if parent else "") + "footage not kept")
+    if (topic or {}).get("origin") == "viewer": note += ("; " if note else "") + f"viewer question {topic.get('comment_id') or ''}"      # v12 PK3: the anchor a later reply needs and the source of shorts2._viewer_week
     st.append(TAB, [{"id": sid, "topic": (parent or {}).get("topic") or sid, "premise": str(rec.get("premise") or ""), "title": str(rec.get("title") or "")[:120],
                      "format": rec.get("format", ""), "hook": rec.get("hook", ""), "yt_id": yt, "posted": (rec.get("ts") or iso()) if yt else "", "state": "POSTED" if yt else "MADE",
-                     "footage": footage, "by": "D14", "note": (f"follow-up of {parent['id']}" if parent else "") + ("" if footage else ("; " if parent else "") + "footage not kept"),
+                     "footage": footage, "by": "D14", "note": note,
                      "hook_line": str(hook_line or "")}])
     return True
 

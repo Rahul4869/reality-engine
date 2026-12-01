@@ -23,6 +23,30 @@ from whatifs.core import S, TABS
 
 STRATEGY_SAID = []        # v12 V4: the CEO's month as the rehearsal walked it - the sweep's rehearsal branch takes these words
 
+def desk_late(now=None):
+    """v12 B9 (step 9): a late input of his walked end to end by the CAP's road (the second of desk.LATE's reasons needs no failing model): with
+    DESK_MONTHLY_CAP_INR at 0 the input waits for the 1st; one tick past its hour (and its grace) he is told ONCE on "Needs you", a second tick tells
+    nothing more, and check owner_memos_honoured finds nothing. The cap is put back as it was. Returns the report line."""
+    from whatifs.core import set_setting, store, now_utc, parse_iso
+    from whatifs.org import desk as DESK
+    if not DESK.clock_on():
+        return "desk: the clock is off (" + (", ".join(c for c in ("STRATEGY_ON", "DESK_CLOCK_ON", "TWO_SCREENS_ON") if not S(c, bool)) or "DESK_CLOCK_ON") + " FALSE) - the late input is not walked"      # CODEREVIEW_B9_2 A: names the cell(s) that are off (as contract.py:888 does); the caller prints the line, never a blank
+    t0 = now or now_utc()
+    def row(n): return next(r for r in store().rows("Owner_Desk") if str(r.get("n")) == str(n))
+    old = S("DESK_MONTHLY_CAP_INR")
+    try:
+        set_setting("DESK_MONTHLY_CAP_INR", "0")
+        n, line = DESK.take("Rehearsal: make the next Short about the deep sea", "sheet", now=t0)
+        assert "You will have the answer with the morning message of" in line, line
+        t1 = parse_iso(row(n)["due"]) + dt.timedelta(hours=S("DESK_LATE_GRACE_H", float), minutes=1)
+        DESK.tick(t1); DESK.tick(t1 + dt.timedelta(minutes=30))
+        told = [a for a in store().rows("Owner_Actions") if a.get("kind") == "desk_late" and f"Your input {n} " in str(a.get("text"))]
+        assert len(told) == 1 and "this month's money" in told[0]["text"], told
+        assert DESK.issues(t1) == [], DESK.issues(t1)
+        t2 = t1 + dt.timedelta(hours=DESK.LATE_SLACK_H + 1); assert DESK.issues(t2) == [], DESK.issues(t2)      # FIX-B9a (CR-B9 item 12): past the check's slack too - only there can the "not told" rule fail
+    finally: set_setting("DESK_MONTHLY_CAP_INR", old)
+    return f"desk: input {n} waited for this month's money, he was told once on Needs you, check owner_memos_honoured PASS"
+
 def gate_tick(slot):
     """v12 B-OWNER (step 10d, CD-11): the clock of the ONE planted tick of the long video's gate - thirty minutes before its slot, never before the
     slot's India midnight: his window speaks on the slot's India day only, and the rehearsal's slot is its start + 10 hours (00:00 to 00:29 India
@@ -316,6 +340,7 @@ def run(ep_id=None):
             o13 = [x for x in st.rows(LAD13.QUEUE) if x.get("video_key") == epid]
             assert APP13.plan_row(epid)["state"] == "fired" and len(o13) == 1, ("the fire left no single order", APP13.plan_row(epid).get("state"), len(o13), APP13.acts(APP13.plan_row(epid)))
             print(f"appetite: plan frozen, {n13} reading(s), fired at hour 48 by V4's rule, {len(o13)} order")
+        print(desk_late())                                                                   # v12 B9 (step 9): a late input of his, walked by the cap's road
         # v7.2 independent checks on the real rendered files
         from whatifs import qc as QC
         from whatifs.render import probe_dur

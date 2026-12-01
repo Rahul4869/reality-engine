@@ -292,7 +292,7 @@ def render():
       f"{len(TRU.UNWIRED_FUNCTIONS)} functions are not (built but never wired); both lists may only shrink and a new one fails the same three guards:")
     for k, what in list(TRU.UNUSED_TABS.items()) + list(TRU.UNWIRED_FUNCTIONS.items()): A(f"  - `{k}`: {what}.")
     A(f"- A short video reaches a platform only through Publishing's own run (`whatifs/release.py`: one master file, three native uploads, a receipt for every row). "
-      f"{len(TRU.OLD_DOORS)} older doors still exist, each off by default; the list may only shrink and a new door fails the same three guards:")
+      + (f"{len(TRU.OLD_DOORS)} older doors still exist, each off by default; the list may only shrink and a new door fails the same three guards:" if TRU.OLD_DOORS else "No older door is left."))
     for k, what in TRU.OLD_DOORS.items(): A(f"  - `{k}`: {what}.")
     A("")
     A("## 5. Contract checks (`whatifs/contract.py` FEATURES)")

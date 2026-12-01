@@ -31,6 +31,13 @@ def row(mid=None, rows=None):
     mid = str(mid or S("FAL_HERO_MODEL") or "").strip()
     return next((r for r in (table() if rows is None else rows) if r.get("id") == mid), None)
 
+def add_row(r):
+    """v12 MS1: a scouted model that won its paid test joins the table when its id is absent (False when it is already there), so the weekly refresh keeps its licence,
+    schema and price honest."""
+    rows = table()
+    if any(x.get("id") == r.get("id") for x in rows): return False
+    set_setting("CLIP_MODELS", json.dumps(rows + [dict(r)])); return True
+
 def hero():
     """The row of the hero clip model while the clip market is on; None = the older way (a flat price for a 5-second clip)."""
     r = row() if on() else None
@@ -244,8 +251,12 @@ def review(now=None):
     if not p: log("clip market: no model in the table can be the hero - the model in use stays", "WARN"); return dict(out, pick=None)
     out.update(pick=p["row"]["id"], fits=p["fits"], why=p["why"])
     five = usd(p["row"], SCENE_S)
-    if p["row"]["id"] != cur: STW.switch("hero", {"id": p["row"]["id"], "usd": five}, "picked by value: " + p["why"], tier="week")
-    elif abs(S("PRICE_KLING_USD", float) - five) > 1e-9: set_setting("PRICE_KLING_USD", str(five))
+    if p["row"]["id"] != cur and not STW.won_paid_test(cur, rows): STW.switch("hero", {"id": p["row"]["id"], "usd": five}, "picked by value: " + p["why"], tier="week")
+    elif p["row"]["id"] == cur and abs(S("PRICE_KLING_USD", float) - five) > 1e-9: set_setting("PRICE_KLING_USD", str(five))
+    elif p["row"]["id"] != cur:                                    # CR-PKMS SF8: a paid test's winner holds its seat - its own price stays honest and the hold is said
+        cr = row(cur, rows); cu = usd(cr, SCENE_S) if cr else None
+        if cu is not None and abs(S("PRICE_KLING_USD", float) - cu) > 1e-9: set_setting("PRICE_KLING_USD", str(cu))
+        log(f"clip market: the value pick {p['row']['id']} waits - {cur} holds its seat by a paid test (at most {STW.TEST_HOLD_DAYS} days)"); out["held"] = cur
     if ladder():                                                  # v12 V2d-b: the living tier is picked by the same rule (today the same model: nothing licensed is cheaper)
         pl = choice(rows=rows, role="living"); curl = str(S("FAL_LIVING_MODEL") or "")
         if pl:

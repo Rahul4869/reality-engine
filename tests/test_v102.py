@@ -82,19 +82,19 @@ def test_v102_flips_only_old_defaults(setting):
     done = MG.v102_upgrade(st)
     assert "FAL_HERO_MODEL" in done and "KLING_CLIPS" not in done and MG.v102_upgrade(st) == []
 
-def test_cast_intro_is_voiced_set_driven_and_waits_for_approval(monkeypatch):
-    _quiet(monkeypatch)                                        # (SPECIALS_REVIEW_ON is TRUE by default)
-    from whatifs import specials as SP
+def test_cast_intro_is_voiced_set_driven_and_made_and_held_never_posted(monkeypatch):
+    _quiet(monkeypatch)                                        # v12 B10: code posts no special; it is made, kept in his Drive and told on both screens
+    from whatifs import specials as SP, publish as PUB
+    def _never(*a, **k): raise AssertionError("code posted a special")
+    for name in ("yt_upload", "ig_reel", "fb_reel"): monkeypatch.setattr(PUB, name, _never)
     r = SP.run("cast_intro", force=True)
-    assert r["ok"] and r["status"] == "AWAITING_APPROVAL" and r["file"].startswith("drive:")
+    assert r["ok"] and r["status"] == "HELD" and r["file"].startswith("drive:")
     import subprocess, json as J
     o = J.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", r["path"]], capture_output=True, text=True).stdout)
     assert {"video", "audio"} <= {s["codec_type"] for s in o["streams"]} and float(o["format"]["duration"]) > 15
-    row = next(x for x in core.store().rows("Owner_Actions") if x["kind"] == "special_review")
-    assert "nothing is posted yet" in row["text"] and "GRIMM:" in row["text"]
-    posted = []
-    monkeypatch.setattr(SP, "_publish", lambda path, title, ep: posted.append(ep) or {"status": "POSTED", "yt_id": "y1"})
-    assert "posted" in NT.answer(row["id"], f"SPECIAL APPROVE {r['id']}") and posted == [r["id"]]
+    held = [x for x in core.store().rows("Owner_Actions") if x["kind"] == "special_held"]
+    assert len(held) == 1 and held[0]["text"].startswith(f"Special {r['id']} is made and kept. Code posts no special: post it by hand, or leave it.")
+    assert not [x for x in core.store().rows("Owner_Actions") if x["kind"] in ("special_review", "special_ready")]      # no card asks him to approve a post that never happens
     assert all(b.get("world") and b.get("line") for b in SP.CAST_INTRO)
 
 def test_no_intro_without_designed_voices(monkeypatch):

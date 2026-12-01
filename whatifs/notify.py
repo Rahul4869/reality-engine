@@ -12,7 +12,7 @@ DEFAULTS = {}          # kind -> callable(row) run when the row expires unanswer
 
 def _ensure_handlers():
     """Every feature's answer/default handlers are known before an answer or a default runs (any entry point: email, dashboard, WhatsApp, tick)."""
-    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register")):
+    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register")):
         try: getattr(__import__(mod, fromlist=[fn]), fn)()
         except Exception as e: log(f"handlers from {mod} not loaded: {scrub(e)[:80]}", "WARN")
 
@@ -36,12 +36,13 @@ KINDS = {
     # CARD, a decision with a deadline and a default
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "script_preview",
-             "sheets_review", "voice_pick", "prepublic", "audit_p0"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
+             "sheets_review", "voice_pick", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price"),
-    **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
+    **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
+             "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
     # INFORM, what was done - by group
-    **_kinds(INFORM, "decided", "strategy", "decided_post", "pick_ack", "sheets_locked", "appetite", "dept_line"),      # v12 V4b step 6c: "appetite" - the early release told, its Undo and Bring it back
-    **_kinds(INFORM, "inputs", "desk", "idea", "drift"),
+    **_kinds(INFORM, "decided", "strategy", "decided_post", "pick_ack", "sheets_locked", "special_held", "appetite", "dept_line"),      # v12 V4b step 6c: "appetite" - the early release told, its Undo and Bring it back
+    **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift"),
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss"),      # RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "research", "comments_digest", "region", "similar_script", "slop"),
     **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "repair_waiting", "org_cap", "org_build_held", "occasion_dates", "card_rule"),
@@ -77,7 +78,8 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "sheets_review": "Character pictures", "voice_pick": "Voice samples", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
     "budget_guard": "Budget guard", "split": "Shorts this month", "clip_price": "A clip price changed", "scout_price": "A price changed",
     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",
-    "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use",
+    "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
+    "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
 }
 
 def name(kind):
@@ -93,7 +95,8 @@ def group_rows(g, now=None, limit=20):
         now = now or now_utc(); since = (now - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
         rows = [r for r in store().rows("Owner_Actions")
                 if (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED"))
-                or (g == "decided" and r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since)]
+                or (g == "decided" and r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since)
+                or (g == "decided" and r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since)]      # PK1: closed by itself, 48 hours
     return sorted(rows, key=lambda r: str(r.get("created") or ""), reverse=True)[:limit]
 
 def outcome(row, text):
@@ -409,6 +412,46 @@ def expire_defaults(now=None):
     return n
 
 
+# ------------------------------------------------------------------ v12 PK1: ALARMS THAT CLOSE THEMSELVES (never money, publishing, policy, sign-in, his message)
+SELF_CLOSE = ("org_watchdog", "pipeline_stop")      # PK1: the only alarms whose detector re-checks its own cause; never money, publishing, policy, sign-in, his message
+SELF_CLOSE_KEYS = ("org_watchdog|", "pipeline_stop|preflight|", "pipeline_stop|fails")      # and of those kinds only these keys
+SELF_CLOSED = "closed by itself"
+
+def cleared(prefix, why, now=None, since=None):
+    """PK1: a detector saw its own cause gone. Every OPEN alarm of a SELF_CLOSE kind whose key starts with `prefix` (one of SELF_CLOSE_KEYS)
+    and that last fired before `since` (None = any) is closed, logged and shown for 48 hours as "closed by itself". Anything else: nothing
+    is closed and a WARN is logged. Never raises. Returns how many were closed."""
+    try:
+        kind = str(prefix).split("|")[0]
+        if not _on(): return 0
+        if kind not in SELF_CLOSE or klass(kind) != ALARM or str(prefix) not in SELF_CLOSE_KEYS: log(f"cleared() refused for {prefix}: not a self-closing alarm", "WARN"); return 0
+        now = now or now_utc(); n = 0
+        for r in open_rows():
+            if r.get("kind") != kind or not str(r.get("dedupe_key") or "").startswith(str(prefix)): continue
+            fired = parse_iso(r.get("last_at") or r.get("created"))
+            if since is not None and (fired is None or fired >= since): continue
+            try:
+                store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(now), "answer": (SELF_CLOSED + ": " + str(why))[:120], "channel": "self"})
+                log(f"alarm {r['id']} ({kind}) {SELF_CLOSED}: {str(why)[:100]}"); n += 1
+            except Exception as e: log(f"the {kind} alarm was not closed: {scrub(e)[:120]}", "WARN")
+        return n
+    except Exception as e: log(f"cleared() failed: {scrub(e)[:120]}", "WARN"); return 0
+
+def self_closed(now=None, since=None):
+    """PK1: the alarms that closed themselves (status ANSWERED, channel "self") answered after `since` (a datetime; None = the 7 days before
+    `now`) - what the digest lists once. Compared as parsed datetimes, never as strings (R6)."""
+    now = now or now_utc(); since = since if since is not None else now - dt.timedelta(days=7); out = []
+    for r in store().rows("Owner_Actions"):
+        if r.get("status") != "ANSWERED" or r.get("channel") != "self": continue
+        t = parse_iso(r.get("answered_at"))
+        if t is not None and t > since: out.append(r)
+    return sorted(out, key=lambda r: str(r.get("answered_at") or ""))
+
+def closed_label(row):
+    """PK1: how both screens name a self-closed row - its answer ("closed by itself: <reason>")."""
+    return str(row.get("answer") or SELF_CLOSED)
+
+
 def _digest_due(now=None):
     now = (now or now_utc()).astimezone(IST)
     days = [d.strip()[:3] for d in str(S("DIGEST_DAYS") or "Tue,Sat,Sun").split(",")]
@@ -420,6 +463,12 @@ def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
     if not force and not _digest_due(now): return False
     from whatifs import governor as G
+    raw = str(S("DIGEST_SENT_AT") or ""); prev = parse_iso(raw)      # PK1 (R6): the last digest, BEFORE anything is written - parse_iso reads only the Z format, the digest writes an IST isoformat
+    if prev is None:
+        try: prev = dt.datetime.fromisoformat(raw)
+        except Exception: prev = None
+    if prev is not None and prev.tzinfo is None: prev = prev.replace(tzinfo=dt.timezone.utc)
+    if prev is None and raw.strip(): log("digest: DIGEST_SENT_AT not read - the self-closed alarms of the last 7 days are listed", "WARN")      # CR-PKMS SF5
     st = store(); eps = st.rows("Episodes"); week_ago = (now_utc() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
     recent = [e for e in eps if str(e.get("slot_et", "")) >= week_ago]
     opens = [r for r in open_rows("week") + open_rows("now") if r.get("kind") not in INFORM_KINDS]      # v12 V4: "Nothing to do" is never shown as waiting
@@ -439,6 +488,11 @@ def digest(now=None, force=False):
     else: lines.append(f"<p><b>Mode:</b> {G.budget_mode()} · <b>spend this month:</b> Rs {spent:.0f} of Rs {G.cap_inr():.0f}"
                        + (f" (about Rs {cover:.0f} of it covered by free credits)" if cover > 0 else "") + "</p>")
     lines.append("<p><b>This week:</b> " + (", ".join(f"{str(e.get('title') or e.get('episode_id'))[:50]} [{e.get('status')}]" for e in recent) or "no videos yet") + "</p>")
+    if _on():                                                                              # PK1: every self-close since the previous digest, once
+        try:
+            from html import escape as _esc
+            for r in self_closed(now or now_utc(), since=prev): lines.append("<p>Closed by itself: " + _esc(str(r.get("text") or "")[:160]) + " (" + _esc(closed_label(r)) + ")</p>")
+        except Exception as e: log(f"digest: the self-closed alarms were not listed: {scrub(e)[:120]}", "WARN")
     if opens:
         lines.append("<p><b>Waiting for you (optional):</b></p><ul>" + "".join(f"<li>{r['text'][:160]} " + " ".join(f"<a href='{link(v, r['id'])}'>{l}</a>" for l, v in json.loads(r.get('buttons') or '[]') if link(v, r['id'])) + "</li>" for r in opens[:12]) + "</ul>")
     else: lines.append("<p>Nothing is waiting for you.</p>")
@@ -461,3 +515,39 @@ def tick():
         try: out[name] = fn()
         except Exception as e: log(f"notify {name} failed: {scrub(e)[:120]}", "WARN")
     return out
+
+
+# ------------------------------------------------------------------ v12 DRIFT S8 step 23: the alarm that must not need Google
+_OOB_SENT = set()          # (kind, day) sent by out_of_band in this process - its once-a-day dedupe when KV is not set up
+
+def out_of_band(kind, text, kv=None):
+    """The alarm that must not need Google: when the Google sign-in (or the Sheets store itself) is dead, no Sheet row and no Gmail can carry it.
+    It calls NO `S()` and no `store()`. WhatsApp: the Open template built here from core.DEFAULTS (WA_GRAPH_VERSION, WA_OPEN_TEMPLATE,
+    WA_TEMPLATE_LANG) and the env keys, ALWAYS as the template (the 24-hour window cannot be read without the Sheet), payload OPEN|needs, posted
+    through wa.wire_raw - no WA_Outbox row and no Cost_Log row (the Sheet is gone; the next good run bills nothing for it: one template a day at
+    Meta's template price, inside the worst-month line). The dashboard: the last snapshot re-published with this alarm on top (dash.alarm_on_top).
+    Once a day per kind: the KV key alarm_oob:<kind> (in this process only, when KV is not set up). Returns {"whatsapp", "dashboard"}, or None
+    when it was sent today already."""
+    from whatifs import core as C, wa as WA, dash as D
+    day = now_utc().strftime("%Y-%m-%d"); key = f"alarm_oob:{kind}"
+    try: kv = kv if kv is not None else D._kv()
+    except Exception: kv = None
+    try: seen = (kind, day) in _OOB_SENT or (kv is not None and kv.get(key) == day)
+    except Exception: seen = (kind, day) in _OOB_SENT
+    if seen: return None
+    line = whole(re.sub(r"\s+", " ", _plain(scrub(text))).strip(), 700) or "-"
+    d0 = C.DEFAULTS
+    body = {"type": "template", "template": {"name": d0["WA_OPEN_TEMPLATE"][0], "language": {"code": d0["WA_TEMPLATE_LANG"][0]}, "components": [
+        {"type": "body", "parameters": [{"type": "text", "text": "Alarm"}, {"type": "text", "text": line}]},
+        {"type": "button", "sub_type": "quick_reply", "index": "0", "parameters": [{"type": "payload", "payload": "OPEN|needs"}]}]}}
+    try: wa = bool((FAKE or (env("WA_TOKEN") and env("WA_PHONE_ID") and env("OWNER_WA"))) and WA.wire_raw(d0["WA_GRAPH_VERSION"][0], body))
+    except Exception: wa = False
+    row = {"id": f"OOB-{kind}", "kind": kind, "title": line[:90], "text": line, "count": 1, "last_at": now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"), "links": [], "buttons": {}}
+    try: dsh = bool(kv is not None and D.alarm_on_top(row, kv))
+    except Exception: dsh = False
+    _OOB_SENT.add((kind, day))
+    try:
+        if kv is not None: kv.put(key, day)
+    except Exception: pass
+    log(f"out-of-band alarm {kind}: WhatsApp {'sent' if wa else 'NOT sent'}, dashboard {'updated' if dsh else 'NOT updated'}", "ERROR")
+    return {"whatsapp": wa, "dashboard": dsh}

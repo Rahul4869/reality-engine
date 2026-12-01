@@ -299,6 +299,14 @@ def owner_sweep(st=None):
     ids = {str(r.get("dedupe_key") or "").split("|")[1] for r in NT.open_rows() if r.get("kind") == "org_stuck" and str(r.get("dedupe_key") or "").count("|") >= 2}
     return sum(_clear_cards(mid, st) for mid in ids if live.get(mid) is False)
 
+def _desk_holds(m, st, now=None):
+    """v12 B9 - an owner memo of an input the desk still weighs under its own clock: the desk tells him at ITS hour (`desk.late`), so the stuck card is not sent."""
+    if m["type"] != "owner_memo": return False
+    from whatifs.org import desk as DESK
+    try: return DESK.holds(m["id"], st, now)
+    except Exception as e:                                                   # FIX-B9a (CR-B9 item 8): a failed read of Owner_Desk holds nothing - the stuck card, P0 included, still goes
+        log(f"watchdog: the desk's hold of memo {m['id']} was not read, its card is not held: {scrub(e)[:120]}", "WARN"); return False
+
 def _tell_owner(m, st, now):
     from whatifs import notify as NT
     text, buttons = _owner_text(m); p0 = m["urgency"] == "P0"
@@ -388,7 +396,7 @@ def watchdog(st=None, now=None):
     try: owner_sweep(st)                                                     # FINISHED BY FABLE (CA2-12): a stuck item's card stands only while its memo is LIVE
     except Exception as e: log(f"watchdog: stuck-item cards not cleared: {scrub(e)[:140]}", "WARN")
     sent = 0; cap = int(S("ORG_OWNER_REMINDS_MAX", float) or 0)
-    for m in sorted([x for x in rows(st) if x["status"] in LIVE and x["level"] >= 2 and x["owner_visible"]], key=lambda x: (_URG.get(x["urgency"], 1), x["sla_due"])):
+    for m in sorted([x for x in rows(st) if x["status"] in LIVE and x["level"] >= 2 and x["owner_visible"] and not _desk_holds(x, st, now)], key=lambda x: (_URG.get(x["urgency"], 1), x["sla_due"])):
         if sent >= OWNER_MESSAGES_PER_PASS: break
         first = not m["owner_notified"]
         if not first and not (late(m["sla_due"]) and m["reminders"] <= cap): continue      # told already; reminded at most ORG_OWNER_REMINDS_MAX times, then it rests on his list

@@ -603,6 +603,8 @@ def summary(st=None, now=None):
     if S("COMMENT_FILTER_ON", bool):          # v12 B8 step 13 (R1 107): rule 3 is met by code - the pilot's number for whether a classifier would add anything
         from whatifs import community as CM
         out.append(f"comments kept {CM.kept_count(st)}, raised a point {sum(1 for c in st.rows(TAB) if c.get('kind') == 'point')}")
+    lean = family_lean(st)
+    if lean: out.append("Leaning to: " + ", ".join(lean))               # v12 PK4: the premise families whose Shorts grow the channel
     out += _gap_lines(st, now or now_utc())                          # B8 step 14: the gap of each card, said in words
     return out
 
@@ -664,6 +666,43 @@ def _read_stake(case, st, now):
 
 
 READINGS["stake"] = _read_stake
+
+
+# ------------------------------------------------------------------ v12 PK4: which kind of premise grows the channel
+FAMILY_MIN_SHORTS = 10
+FAMILY_LEAN_BAND = 0.5
+
+
+def family_growth(st=None):
+    """{family: {"n", "engaged_share", "subs_per_1000"}} from the channel's MEASURED Shorts (tab Ladder, evidence "measured") joined to the premise's family
+    on tab Premise_Bench (premise, lower-cased and stripped). engaged is capped at views; a row with no family, no views or no measured numbers is left
+    out; any failure = {}. A reading of what happened, never a verdict on why."""
+    try:
+        st = st or store(); fam = {}
+        for b in st.rows("Premise_Bench"):
+            k = str(b.get("premise") or "").strip().lower()
+            if k and str(b.get("family") or "").strip(): fam[k] = str(b["family"]).strip()
+        acc = {}
+        for r in st.rows("Ladder"):
+            if str(r.get("evidence") or "") != "measured": continue
+            f = fam.get(str(r.get("premise") or "").strip().lower()); v = _num(r.get("views"), 0.0)
+            if not f or v <= 0: continue
+            a = acc.setdefault(f, {"n": 0, "views": 0.0, "engaged": 0.0, "subs": 0.0})
+            a["n"] += 1; a["views"] += v; a["engaged"] += min(max(_num(r.get("engaged"), 0.0), 0.0), v); a["subs"] += max(_num(r.get("subs"), 0.0), 0.0)
+        return {f: {"n": a["n"], "engaged_share": a["engaged"] / a["views"], "subs_per_1000": 1000 * a["subs"] / a["views"]} for f, a in acc.items()}
+    except Exception as e: log(f"family lean not read: {scrub(e)[:120]}", "WARN"); return {}      # CR-PKMS SF2: never the same as "no family has 10 Shorts"
+
+
+def family_lean(st=None):
+    """The premise families with FAMILY_MIN_SHORTS measured Shorts whose engaged share AND subscribers per 1000 views are both above the median of such
+    families, best first by subscribers per 1000. Fewer than two such families, or PREMISE_FAMILY_LEAN_ON FALSE = []."""
+    try:
+        if not S("PREMISE_FAMILY_LEAN_ON", bool): return []
+        g = {f: v for f, v in family_growth(st).items() if v["n"] >= FAMILY_MIN_SHORTS}
+        if len(g) < 2: return []
+        me = _median([v["engaged_share"] for v in g.values()]); ms = _median([v["subs_per_1000"] for v in g.values()])
+        return sorted((f for f, v in g.items() if v["engaged_share"] > me and v["subs_per_1000"] > ms), key=lambda f: -g[f]["subs_per_1000"])
+    except Exception as e: log(f"family lean not read: {scrub(e)[:120]}", "WARN"); return []      # CR-PKMS SF2
 
 
 # ------------------------------------------------------------------ step 8: every run names its scoreboard number (the redesign's 565-566, 585)

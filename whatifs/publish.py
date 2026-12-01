@@ -48,6 +48,8 @@ def yt_body(title, description, tags, publish_at=None, made_for_kids=False, ai_l
                         "defaultLanguage": "en", "defaultAudioLanguage": "en"},
             "status": {"privacyStatus": privacy or ("private" if publish_at else "public"), "selfDeclaredMadeForKids": made_for_kids,
                        "embeddable": True, "license": "youtube", "containsSyntheticMedia": bool(ai_label)}}
+    if S("PAID_DECLARE_ON", bool): body["paidProductPlacementDetails"] = {"hasPaidProductPlacement": S("YT_PAID_PLACEMENT", bool)}      # v12 DRIFT S7 step 20
+    elif S("YT_PAID_PLACEMENT", bool): body["paidProductPlacementDetails"] = {"hasPaidProductPlacement": True}      # RUL-FAB-U3P 1: a sponsored video ALWAYS declares - PAID_DECLARE_ON FALSE stops only the routine "no", never a disclosure
     if publish_at: body["status"]["publishAt"] = publish_at
     return body
 
@@ -130,6 +132,30 @@ def seen_public(yt_id, now=None):
         return bool(st.update(LEDGER, "yt_id", yt_id, {"public_at": iso(now or now_utc())}))
     except Exception as e: log(f"upload ledger: {yt_id} not marked public ({e})", "WARN"); return False
 
+def _yt_count(bucket, what):
+    """v12 DRIFT S7 step 21: count a costly YouTube call in the day's quota ledger (drift.yt_spend), one line BEFORE its request."""
+    from whatifs import drift as DR; DR.yt_spend(bucket, None, what)
+
+def _yt_seen(r, bucket="main"):
+    """v12 DRIFT S7 step 22: the reply of a counted call - a 403 quotaExceeded marks its bucket and alarms once (drift.yt_seen). Returns the reply."""
+    from whatifs import drift as DR; DR.yt_seen(r, bucket); return r
+
+def _paid_unset(vid):
+    """RUL-U3R 3 (READERS_U3R_sf 1) + RUL-U3B 3: the insert refused the paid-placement field and the set right after failed or did not read back.
+    With YT_PAID_PLACEMENT TRUE (a sponsored video) it is told to him once a video (the existing card kind api_drift at tier now: his alarm list is
+    fixed, RULINGS_U3a 3 (a)) and, for a long video, written to its episode notes (episode.py:1036; a Short's note is not kept - the card is its one
+    carrier); never only a log line. With FALSE (the default) the missing field is YouTube's own default (no paid promotion): nothing is wrong, so
+    nothing is sent and nothing is noted. Never raises: the upload went through."""
+    if not S("YT_PAID_PLACEMENT", bool): log(f"upload {vid}: the paid-placement field was refused on insert and not confirmed after; YT_PAID_PLACEMENT is FALSE = YouTube's own default, nothing to set", "WARN"); return      # RUL-U3B 3: never a card for an already-OFF field
+    log(f"upload {vid}: the paid-placement setting could NOT be set after the insert refused it - set it in YouTube Studio", "ERROR")
+    try:
+        from whatifs.core import note_degraded; note_degraded(f"paid-placement setting NOT set on {vid}")
+        from whatifs import notify as NT
+        txt = (f"YouTube refused the paid-promotion setting when video {vid} was uploaded, and setting it right after failed or did not hold. In YouTube Studio open "
+               "the video, Details, and set Paid promotion to ON (cell YT_PAID_PLACEMENT is TRUE: the video is sponsored).")
+        NT.send("api_drift", txt, tier="now", default="the video stays as it is, without the paid-promotion setting, until it is set in Studio", expires_h=24 * 7, dedupe_key=f"paid|{vid}")
+    except Exception as e: log(f"upload {vid}: the paid-placement card was not sent ({e})", "ERROR")
+
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True):
     """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
@@ -141,16 +167,22 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     if led and not fsha: raise RuntimeError(f"upload refused: {os.path.basename(str(path))} could not be read to take its hash (ANTI_MYTH_ON) - nothing was sent")      # RUL-U1c C3: an empty hash matches nothing - never an unguarded upload
     if led: _published(fsha, script_sha)                     # v12 V4b step 2: the ledger is read first - before the body, the offline stand-in and every request
     gate = bool(hd_gate) and not publish_at and (privacy or "public") == "public" and S("HD_GATE_ON", bool)
+    from whatifs import drift as DR
+    if DR.yt_exceeded("upload", now): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: never hammered
     body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy)
     if FAKE:
         if _fault("youtube", "fail"): raise RuntimeError("YouTube start 503: offline fault")
-        vid = "FAKE_" + os.path.basename(path); _fake_put("youtube", vid, sent=body)
+        later = bool(_fault("youtube", "refuse_paid")) and body.pop("paidProductPlacementDetails", None) is not None      # v12 DRIFT S7: the stand-in refuses the insert field
+        vid = "FAKE_" + os.path.basename(path); _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body))
         if led: _ledger_add(vid, "short" if short else "long", fsha, script_sha, now)
+        if later and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246)
         if gate:
             from whatifs import hdgate as HG; HG.enter(vid, "short" if short else "video", now, ai=bool(ai_label))      # as soon as the id is known
         return vid
     session = {}                                   # v8.3: the upload session survives a retry, so a lost final answer can never create a second video
+    later = {}                                     # v12 DRIFT S7: the insert refused the paid-placement field - set right after
     def go():
+        if DR.yt_exceeded("upload"): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: a retry never asks again
         size = os.path.getsize(path); chunk = 64 * 1024 * 1024; sent = 0
         if session.get("loc"):
             rp = _resume_point(session["loc"], size)
@@ -159,11 +191,19 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
             else: session.clear()
         if not session.get("loc"):
             h = gheaders(); h.update({"Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(size)})
-            r = requests.post(UP + "videos?uploadType=resumable&part=snippet,status", headers=h, json=body, timeout=60)
+            _yt_count("upload", "upload")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
+            r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body), headers=h, json=body, timeout=60)
             if r.status_code == 400 and "containsSyntheticMedia" in r.text:
                 log("upload: YouTube refused the AI label on insert; uploading without it and setting it right after (L2 read-back)", "WARN")
                 body["status"].pop("containsSyntheticMedia", None)
-                r = requests.post(UP + "videos?uploadType=resumable&part=snippet,status", headers=h, json=body, timeout=60)
+                _yt_count("upload", "upload")
+                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body), headers=h, json=body, timeout=60)
+            if r.status_code == 400 and "paidProductPlacement" in r.text and "paidProductPlacementDetails" in body:      # v12 DRIFT S7: as for the AI label
+                log("upload: YouTube refused the paid-placement field on insert; uploading without it and setting it right after (read-back)", "WARN")
+                body.pop("paidProductPlacementDetails", None); later["paid"] = True
+                _yt_count("upload", "upload")
+                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body), headers=h, json=body, timeout=60)
+            _yt_seen(r, "upload")      # v12 DRIFT S7 step 22
             if r.status_code >= 400: raise RuntimeError(f"YouTube start {r.status_code}: {r.text[:400]}")
             session["loc"] = r.headers["Location"]
         loc = session["loc"]
@@ -185,6 +225,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         raise RuntimeError("upload ended without id")
     vid = retry(go, tries=3, wait=30, what="youtube upload")
     if led: _ledger_add(vid, "short" if short else "long", fsha, script_sha, now)      # v12 V4b step 2: as soon as the id is known
+    if later.get("paid") and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246) - one videos.list, only on this rare path
     if gate:
         from whatifs import hdgate as HG; HG.enter(vid, "short" if short else "video", now, ai=bool(ai_label))          # v12 B-OWNER: as soon as the id is known
     if verify:
@@ -216,6 +257,27 @@ def verify_upload(vid, want_privacy, want_publish_at=None, want_label=True):
     elif found: log(f"upload read-back {vid}: {'; '.join(found)}", "WARN")
     return found
 
+def yt_parts(body):
+    """v12 DRIFT S7 step 20: the parts an upload body really carries, in this order - YouTube ignores a field whose part the request does not name."""
+    return ",".join(p for p in ("snippet", "status", "paidProductPlacementDetails") if p in body)
+
+def yt_set_paid(vid, on=None):
+    """v12 DRIFT S7 step 20: set paidProductPlacementDetails on an uploaded video - videos.update with ONLY that part (about 50 quota units): the
+    insert's fall-back and the release sheet's one repair. on = YT_PAID_PLACEMENT. True when set. Offline the faults refuse / ignore "paid" act as
+    they do for the label."""
+    on = S("YT_PAID_PLACEMENT", bool) if on is None else bool(on)
+    if FAKE:
+        ok = "paid" not in (_fault("youtube", "refuse") or ())
+        if ok and "paid" not in (_fault("youtube", "ignore") or ()): _fake_put("youtube", vid, fixed={**(_fake_get("youtube", vid).get("fixed") or {}), "paid": on})
+        return ok
+    try:
+        _yt_count("main", "update")
+        rr = requests.put(YT + "videos?part=paidProductPlacementDetails", headers=gheaders(), json={"id": vid, "paidProductPlacementDetails": {"hasPaidProductPlacement": on}}, timeout=30)
+        _yt_seen(rr)
+        if rr.status_code >= 400: log(f"paid-placement update failed {rr.status_code}: {rr.text[:200]}", "WARN"); return False
+        return True
+    except Exception as e: log(f"paid-placement update failed: {e}", "WARN"); return False
+
 def yt_set_label(vid, on=True):
     """v9.3.1: set status.containsSyntheticMedia on an uploaded video (videos.update, about 50 quota units). True when set."""
     if FAKE:
@@ -226,7 +288,9 @@ def yt_set_label(vid, on=True):
         r = requests.get(YT + f"videos?part=status&id={vid}", headers=gheaders(), timeout=30).json()
         if not r.get("items"): return False
         stt = r["items"][0]["status"]; stt["containsSyntheticMedia"] = bool(on)
+        _yt_count("main", "update")
         rr = requests.put(YT + "videos?part=status", headers=gheaders(), json={"id": vid, "status": stt}, timeout=30)
+        _yt_seen(rr)
         if rr.status_code >= 400: log(f"AI label update failed {rr.status_code}: {rr.text[:200]}", "WARN"); return False
         return True
     except Exception as e: log(f"AI label update failed: {e}", "WARN"); return False
@@ -236,7 +300,9 @@ def yt_delete(vid):
     if S("ANTI_MYTH_ON", bool) and vid and any(str(r.get("yt_id")) == str(vid) for r in store().rows(LEDGER)):
         raise RuntimeError(f"refused: {vid} is on the upload ledger (tab {LEDGER}) - an uploaded video is never deleted by code; only the upload check's own clip is")
     if FAKE: return True
+    _yt_count("main", "delete")
     r = requests.delete(YT + f"videos?id={vid}", headers=gheaders(), timeout=30)
+    _yt_seen(r)
     if r.status_code >= 400: raise RuntimeError(f"delete failed {r.status_code}: {r.text[:200]}")
     return True
 
@@ -264,11 +330,11 @@ def yt_read(vid):
         out = {"title": sn.get("title"), "description": sn.get("description"), "tags": list(sn.get("tags") or []), "category": sn.get("categoryId"),
                "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"), "privacy": stt.get("privacyStatus"),
                "kids": bool(stt.get("selfDeclaredMadeForKids")), "ai": stt.get("containsSyntheticMedia"), "processed": not _fault("youtube", "processing"),
-               "hd": not _fault("youtube", "sd")}
+               "hd": not _fault("youtube", "sd"), "paid": (body.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement")}
         out.update(_fault("youtube", "drift") or {}); out.update(rec.get("fixed") or {})      # a repair made after the upload wins over what the platform dropped
         return out
     try:
-        r = requests.get(YT + f"videos?part=snippet,status,processingDetails,contentDetails&id={vid}", headers=gheaders(), timeout=30).json()
+        r = requests.get(YT + f"videos?part=snippet,status,processingDetails,contentDetails,paidProductPlacementDetails&id={vid}", headers=gheaders(), timeout=30).json()
         it = (r.get("items") or [None])[0]
         if not it: return {}
         sn, stt = it.get("snippet") or {}, it.get("status") or {}
@@ -276,7 +342,8 @@ def yt_read(vid):
                 "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"), "privacy": stt.get("privacyStatus"),
                 "kids": bool(stt.get("selfDeclaredMadeForKids") or stt.get("madeForKids")), "ai": stt.get("containsSyntheticMedia"),
                 "processed": (it.get("processingDetails") or {}).get("processingStatus") == "succeeded",
-                "hd": (it.get("contentDetails") or {}).get("definition") == "hd"}
+                "hd": (it.get("contentDetails") or {}).get("definition") == "hd",
+                "paid": (it.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement")}      # v12 DRIFT S7: None when YouTube leaves it out
     except Exception as e: log(f"read-back of {vid} failed: {e}", "WARN"); return {}
 
 def yt_thumbnail(vid, path):
@@ -285,7 +352,9 @@ def yt_thumbnail(vid, path):
         if ok: _fake_put("youtube", vid, thumbnail=os.path.basename(str(path)))
         return ok
     h = gheaders(); h["Content-Type"] = "image/jpeg"
+    _yt_count("main", "thumbnail")
     r = requests.post(UP + f"thumbnails/set?videoId={vid}", headers=h, data=open(path, "rb").read(), timeout=120)
+    _yt_seen(r)
     if r.status_code >= 400: log(f"thumbnail failed {r.status_code}: {r.text[:300]} (is the channel phone-verified?)", "WARN"); return False
     return True
 
@@ -299,7 +368,9 @@ def yt_captions(vid, srt_path):
     body = (f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{json.dumps(meta)}\r\n--{boundary}\r\n"
             f"Content-Type: application/octet-stream\r\n\r\n").encode() + open(srt_path, "rb").read() + f"\r\n--{boundary}--".encode()
     h = gheaders(); h["Content-Type"] = f"multipart/related; boundary={boundary}"
+    _yt_count("main", "captions")
     r = requests.post(UP + "captions?uploadType=multipart&part=snippet", headers=h, data=body, timeout=120)
+    _yt_seen(r)
     if r.status_code >= 400: log(f"captions failed {r.status_code}: {r.text[:300]}", "WARN"); return False
     return True
 
@@ -312,8 +383,10 @@ def yt_playlist(vid, name):
         r = requests.get(YT + "playlists?part=snippet&mine=true&maxResults=50", headers=gheaders(), timeout=30).json()
         pl = next((p["id"] for p in r.get("items", []) if p["snippet"]["title"] == name), None)
         if not pl:
-            pl = requests.post(YT + "playlists?part=snippet,status", headers=gheaders(), json={"snippet": {"title": name}, "status": {"privacyStatus": "public"}}, timeout=30).json()["id"]
-        rr = requests.post(YT + "playlistItems?part=snippet", headers=gheaders(), json={"snippet": {"playlistId": pl, "resourceId": {"kind": "youtube#video", "videoId": vid}}}, timeout=30)
+            _yt_count("main", "playlist")
+            pl = _yt_seen(requests.post(YT + "playlists?part=snippet,status", headers=gheaders(), json={"snippet": {"title": name}, "status": {"privacyStatus": "public"}}, timeout=30).json())["id"]
+        _yt_count("main", "playlist")
+        rr = _yt_seen(requests.post(YT + "playlistItems?part=snippet", headers=gheaders(), json={"snippet": {"playlistId": pl, "resourceId": {"kind": "youtube#video", "videoId": vid}}}, timeout=30))
         if not 200 <= rr.status_code < 300: log(f"playlist insert failed {rr.status_code}: {rr.text[:200]}", "WARN"); return False      # v12 V4b step 5: True only on a 2xx of the insert
         return True
     except Exception as e: log(f"playlist failed: {e}", "WARN"); return False
@@ -329,8 +402,9 @@ def yt_comment(vid, text):
         _fake_put("youtube", vid, comments=list(_fake_get("youtube", vid).get("comments") or []) + [{"id": cid, "text": str(text)}]); return cid
     try:
         ch = requests.get(YT + "channels?part=id&mine=true", headers=gheaders(), timeout=30).json()["items"][0]["id"]
-        r = requests.post(YT + "commentThreads?part=snippet", headers=gheaders(), json={"snippet": {"channelId": ch, "videoId": vid,
-                          "topLevelComment": {"snippet": {"textOriginal": text}}}}, timeout=30)
+        _yt_count("main", "comment")
+        r = _yt_seen(requests.post(YT + "commentThreads?part=snippet", headers=gheaders(), json={"snippet": {"channelId": ch, "videoId": vid,
+                          "topLevelComment": {"snippet": {"textOriginal": text}}}}, timeout=30))
         if 200 <= r.status_code < 300: return r.json()["id"]
         log(f"comment refused {r.status_code}: {r.text[:200]}", "WARN"); return None
     except Exception as e: log(f"comment failed: {e}", "WARN"); return None
@@ -339,7 +413,9 @@ def yt_reply(parent_id, text):
     """v9: a reply under a comment (comments.insert). Same OAuth scope as yt_comment. True when posted."""
     if FAKE or not text: return True
     try:
+        _yt_count("main", "comment")
         r = requests.post(YT + "comments?part=snippet", headers=gheaders(), json={"snippet": {"parentId": parent_id, "textOriginal": text}}, timeout=30)
+        _yt_seen(r)
         return r.status_code < 300
     except Exception as e: log(f"reply failed: {e}", "WARN"); return False
 
@@ -354,7 +430,9 @@ def yt_set_privacy(vid, privacy):
     r = requests.get(YT + f"videos?part=status&id={vid}", headers=gheaders(), timeout=30).json()
     if not r.get("items"): return False
     stt = r["items"][0]["status"]; stt["privacyStatus"] = privacy; stt.pop("publishAt", None)
+    _yt_count("main", "update")
     rr = requests.put(YT + "videos?part=status", headers=gheaders(), json={"id": vid, "status": stt}, timeout=30)
+    _yt_seen(rr)
     if rr.status_code >= 400: log(f"privacy change failed {rr.status_code}: {rr.text[:300]}", "WARN"); return False
     return True
 
@@ -371,7 +449,9 @@ def yt_schedule(vid, publish_at):
     r = requests.get(YT + f"videos?part=status&id={vid}", headers=gheaders(), timeout=30).json()
     if not r.get("items"): raise RuntimeError(f"video {vid} not found")
     stt = r["items"][0]["status"]; stt["privacyStatus"] = "private"; stt["publishAt"] = publish_at
+    _yt_count("main", "update")
     rr = requests.put(YT + "videos?part=status", headers=gheaders(), json={"id": vid, "status": stt}, timeout=30)
+    _yt_seen(rr)
     if rr.status_code >= 400: raise RuntimeError(f"reschedule failed {rr.status_code}: {rr.text[:300]}")
     return True
 
@@ -403,7 +483,9 @@ def yt_set_title(vid, title):
     t, _, _ = clean_meta(title, "", [])
     body = {"id": vid, "snippet": {k: sn[k] for k in ("title", "description", "tags", "categoryId", "defaultLanguage", "defaultAudioLanguage") if k in sn}}
     body["snippet"]["title"] = t
+    _yt_count("main", "update")
     rr = requests.put(YT + "videos?part=snippet", headers=gheaders(), json=body, timeout=30)
+    _yt_seen(rr)
     if rr.status_code >= 400: log(f"title change failed {rr.status_code}: {rr.text[:300]}", "WARN"); return False
     return True
 

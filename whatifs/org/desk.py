@@ -3,7 +3,7 @@
 # with the verdict BY CODE - ADOPTED only where code can recognise the whole input as a request (three patterns), PARKED otherwise.
 from __future__ import annotations
 import datetime as dt, hashlib, json, re
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, set_setting
 
 IN, DESK = "Owner_Input", "Owner_Desk"
 HEAD = r"^\s*(?:please\s+)?(?:(?:make|do|post|set|give me|i want|we want|go to)\s+)?"
@@ -11,6 +11,12 @@ TAIL = r"\s*[.!]?\s*$"
 PATTERNS = ((re.compile(HEAD + r"(\d{1,2})\s+shorts?\s+(?:a|per|every)\s+month" + TAIL), "SHORTS_PER_MONTH"),
             (re.compile(HEAD + r"(\d)\s+shorts?\s+(?:a|per|every)\s+week" + TAIL), "SHORTS_PER_WEEK"),
             (re.compile(HEAD + r"(\d)\s+(?:long\s+)?videos?\s+(?:a|per|every)\s+month" + TAIL), "STANDARD_MAX_LONG_PER_MONTH"))
+DONE = {"SHORTS_PER_MONTH": "{v} Short{s} a month", "SHORTS_PER_WEEK": "{v} Short{s} a week", "STANDARD_MAX_LONG_PER_MONTH": "{v} long video{s} a month"}
+
+def done_words(key, value):
+    """A fully done request in his words (D-T4-1 ruling): what the channel now makes, never a cell name."""
+    v = str(value).strip(); return DONE[key].format(v=v, s="" if v == "1" else "s")
+
 FIRST = " Ideas go in the tab Owner_Input; your verdict on a video goes in Owner_Verdicts."
 
 def on(): return S("STRATEGY_ON", bool)
@@ -121,7 +127,9 @@ def _next_steps(st, now):
         rec = recognise(r.get("verbatim")); t = MEM.get(r["ticket"], st)
         if not rec or t is None or t["status"] != "resolved" or (t.get("resolution") or {}).get("kind") != "lever_verified": continue
         key, value = rec; cur = STR._cell(key)
-        if str(cur) == str(value): continue
+        if str(cur) == str(value):
+            if CAME not in str(r.get("how") or ""): _set(st, r, {"how": f"{r.get('how')}; {CAME}the channel now makes {done_words(key, value)}, as you asked", "briefed": ""})
+            continue
         new = STR._step(key, cur, value)
         try: nt = _ticket(r["n"], key, new, cur, now, f"desk|{r['n']}|{new}"); st.update(DESK, "n", r["n"], {"ticket": nt["id"]})
         except Exception as e: log(f"desk: the next step of input {r['n']} was not written: {scrub(e)[:120]}", "WARN")
@@ -186,6 +194,134 @@ NEVER = ((r"\bbuy(?:ing)?\b.{0,30}\b(?:views|followers|subscribers|subs|likes)\b
          (r"\bcopy\s+(?:(?:another|other|others'|other's|someone|someone's|somebody's|their|his|her|that|a|the|competitor|competitor's|competitors'|rival|rival's|channel|channel's|creator|creator's)\s+){1,4}(?:videos?|scripts?|channels?|shorts?)\b", "copying another channel's video is reused content and a copyright risk"),
          (r"\bcomment\b.{0,40}\b(?:dm|direct message)\b", "a comment-for-a-DM ask is engagement bait under YouTube's spam policy"))      # LAUNCH_MAX C6, the never list - FINISHED BY FABLE (CB-2): each pattern is a PHRASE; a word alone ("pod", "bot") parks nothing
 ACK = "Saved word for word as your input {n}. The answer comes with tomorrow's morning message."
+ACK_DUE = "Saved word for word as your input {n}. You will have the answer {t}."      # v12 B9 step 1: the acknowledgement names the day its answer is due
+IST = dt.timedelta(hours=5, minutes=30)
+CAPPED = "is used, so it is read on"   # the words of weigh_row's cap branch: never re-typed there, pinned by a test
+
+def clock_on(): return on() and S("DESK_CLOCK_ON", bool) and S("TWO_SCREENS_ON", bool)      # FIX-B9a (CR-B9 item 4): the clock runs on the two-screens desk only - only its tick weighs a waiting row again and calls late/unsaid; with TWO_SCREENS_ON off no hour is promised, no stuck card held, the check is N/A
+
+def due(now, hour, cap_h, first=None):
+    """v12 B9 (step 1), PURE (no store, no cell): the hour his answer is due = the first morning message (hour `hour`, India time) at or after `first`,
+    or at or after `now` + 1 hour; never later than `now` + `cap_h` unless `first` is given."""
+    start = first or now + dt.timedelta(hours=1)
+    loc = start + IST; m = loc.replace(hour=int(hour), minute=0, second=0, microsecond=0)
+    if m < loc: m += dt.timedelta(days=1)
+    d = m - IST
+    return d if first else min(d, now + dt.timedelta(hours=cap_h))
+
+def _due_of(now, first=None): return due(now, S("DIGEST_DAILY_HOUR_IST", int), S("DESK_ANSWER_H", float), first)
+
+def ack(n, d):
+    """v12 B9 (step 1): the acknowledgement with the DAY its answer is due - "with the morning message of" when the promised hour is that message's, else "on"."""
+    loc = d + IST; hour = S("DIGEST_DAILY_HOUR_IST", int)
+    return ACK_DUE.format(n=n, t=f"with the morning message of {loc:%a %d %b}" if (loc.hour, loc.minute) == (hour, 0) else f"on {loc:%a %d %b}")
+
+LATE = (("this month's money for reading your inputs", "this month's money for reading your inputs is used", "it is read on the 1st and answered with that morning's message"),
+        ("[tries", "it could not be read yet", "it is tried again at the next run; after the third try it is kept as stored and you are told so"),
+        ("", "its answer could not be written yet", "it is weighed again at the next run"))      # v12 B9 step 2: the CLOSED table of reasons - never a model's sentence
+
+def late_reason(r): how = str(r.get("how") or ""); return next((why, nxt) for mark, why, nxt in LATE if mark in how)
+
+def holds(mid, st=None, now=None):
+    """v12 B9; FIX-B9a (CR-B9 item 3): the stuck card of an owner memo is held only while the desk can still tell him at ITS hour - up to one grace and
+    the check's day of slack past the promised hour, or once his late notice is written - and only while that notice is kept on his list (INFORM_KEEP_H hours, READERS_B9_sf 4). Past that edge with no late notice (`late` never ran: the
+    tick raised, D0's LOAD failed) the watchdog's card comes back: never a row on which nobody tells him."""
+    if not clock_on(): return False
+    from whatifs import notify as NT
+    now = now or now_utc(); edge = dt.timedelta(hours=S("DESK_LATE_GRACE_H", float) + LATE_SLACK_H); keep = dt.timedelta(hours=NT.INFORM_KEEP_H)
+    for r in _rows(st or store()):
+        d = parse_iso(r.get("due")); lt = parse_iso(str(r.get("late") or "").split(" ")[0])      # READERS_B9_sf 4: the late notice holds the card only while it is kept (it closes after INFORM_KEEP_H)
+        if r.get("memo") == mid and not r.get("verdict") and d is not None and ((lt is not None and now <= lt + keep) or now <= d + edge): return True
+    return False
+
+def late(now=None, st=None):
+    """v12 B9 (step 2): every row with a promised hour, no verdict and no late notice, one grace past its hour, is told ONCE as a row of his list - never an
+    alarm; called by the tick AFTER every such row was weighed again."""
+    from whatifs import notify as NT
+    if not clock_on(): return []
+    st = st or store(); now = now or now_utc(); g = dt.timedelta(hours=S("DESK_LATE_GRACE_H", float)); out = []
+    for r in _rows(st):
+        d = parse_iso(r.get("due"))
+        if r.get("verdict") or r.get("late") or d is None or now < d + g: continue
+        why, nxt = late_reason(r)
+        try:
+            aid = NT.send("desk_late", f"Your input {r['n']} has no answer yet: {why}. What happens next: {nxt}.", (), tier="week", default="nothing is needed from you", dedupe_key=f"desk|late|{r['n']}", expires_h=NT.INFORM_KEEP_H)
+            _set(st, r, {"late": f"{iso(now)} {aid}"}); out.append(r["n"])
+        except Exception as e: log(f"desk: the late notice of input {r['n']} was not written: {scrub(e)[:120]}", "WARN")
+    return out
+
+LATE_SLACK_H = 24                                           # the check's own slack: a day of ticks cannot have missed a late row (measured tick gaps: up to 11 hours)
+ANYWAY = "your own word overrode the money's fit"            # the words _do writes on the row: never re-typed there, pinned by a test
+
+def issues(now=None, st=None):
+    """v12 B9 (step 3), check owner_memos_honoured: what cannot happen unless the desk's code was skipped; recomputed from tabs Owner_Desk and Memos."""
+    from whatifs.org import memos as MEM
+    st = st or store(); now = now or now_utc(); p = []
+    edge = dt.timedelta(hours=S("DESK_LATE_GRACE_H", float) + LATE_SLACK_H)
+    for r in _rows(st):
+        d = parse_iso(r.get("due")); how = str(r.get("how") or ""); n = r.get("n")
+        if d is None: continue                                 # a row from before the clock: not judged
+        if not r.get("verdict") and not r.get("late") and now > d + edge: p.append(f"input {n} has no answer a day after its hour and he was not told")
+        if r.get("verdict") and not how.strip(): p.append(f"input {n} has the verdict {r.get('verdict')} and no reason")
+        if ANYWAY in how and (not r.get("ticket") or MEM.get(r["ticket"], st) is None): p.append(f"input {n}: his 'do it anyway' is on the row without its ticket")
+        if r.get("verdict") and not r.get("briefed") and CAME not in how and r.get("memo"):
+            m = MEM.get(r["memo"], st); a = parse_iso(m.get("updated")) if m and m["status"] not in MEM.LIVE else None
+            if a and now > a + dt.timedelta(hours=K4_H + LATE_SLACK_H): p.append(f"input {n} was answered and no message carried the answer to him")
+    return p
+
+def summary(now=None, st=None):
+    """v12 B9 (step 3): the check's PASS line, from the rows with a promised hour (a = with a verdict, l = told late, w = neither)."""
+    st = st or store(); rows = [r for r in _rows(st) if parse_iso(r.get("due"))]
+    a = sum(1 for r in rows if r.get("verdict") and r.get("verdict") != "STORED"); l = sum(1 for r in rows if r.get("late")); w = sum(1 for r in rows if not r.get("verdict") and not r.get("late"))
+    s = sum(1 for r in rows if r.get("verdict") == "STORED")      # FIX-B9a (CR-B9 item 13): kept as stored is not an answer
+    return f"{a} of {len(rows)} inputs answered, {l} told late, {w} waiting inside their hour" + (f", {s} kept as stored (not answered)" if s else "")
+
+CAME = "what came of it: "
+K4_H = 48                                                   # two mornings: an answer is carried by the next message or the one after; past them `unsaid` says it in ONE card, and a day later (LATE_SLACK_H) the check fails
+
+def went(now=None):
+    """v12 B9 (step 7): a morning message really went (WhatsApp took it or the mail went) - its time is kept in DESK_BRIEF_WENT, read by the check
+    owner_memos_honoured and by `unsaid`. Off: nothing is written."""
+    if clock_on(): set_setting("DESK_BRIEF_WENT", iso(now or now_utc()))
+
+def unsaid(now=None, st=None):
+    """v12 B9 (step 7): an answer that no morning message carried within two mornings is said by ONE card of his list (kind `desk_late`: no new
+    kind) and the row is stamped `briefed`; returns how many were said. Off: 0."""
+    if not clock_on(): return 0
+    from whatifs import notify as NT
+    from whatifs.org import memos as MEM
+    st = st or store(); now = now or now_utc(); wt = parse_iso(S("DESK_BRIEF_WENT")); said = None; k = 0
+    for r in _rows(st):
+        how = str(r.get("how") or "")
+        if not (parse_iso(r.get("due")) and r.get("verdict") and not r.get("briefed") and r.get("memo")) or CAME in how: continue
+        m = MEM.get(r["memo"], st); a = parse_iso(m.get("updated")) if m and m["status"] not in MEM.LIVE else None
+        if not a or now <= a + dt.timedelta(hours=K4_H) or (wt and wt > a): continue
+        if said is None: said = lines(now, st)                 # the SAME code that words the morning message's answers: no second wording
+        ans = next((x for x in said if x.startswith(f"Your input {r['n']} (")), "")
+        if not ans: continue                                   # no line to say: no card and no stamp - K4 fails a day later, never a silent pass
+        if NT.send("desk_late", f"{ans} No morning message has gone since, so it is said here.", (), tier="week", default="nothing is needed from you", dedupe_key=f"desk|unsaid|{r['n']}", expires_h=NT.INFORM_KEEP_H): _set(st, r, {"briefed": iso(now)}); k += 1
+    return k
+
+def clock(r, now=None):
+    """v12 B9 (step 7): an input's clock as he reads it on the page - '' (no promised hour), 'answered', 'late - you were told', 'due Day DD Mon' (the
+    day in India time, never a clock time), or due and not answered yet."""
+    d = parse_iso(r.get("due"))
+    if d is None: return ""
+    if r.get("verdict") == "STORED": return "kept as stored - not answered"      # FIX-B9a (CR-B9 item 13)
+    if r.get("verdict"): return "answered"
+    if r.get("late"): return "late - you were told"
+    loc = d + IST
+    return f"due {loc:%a %d %b}" if (now or now_utc()) <= d else f"due {loc:%a %d %b}, not answered yet: the next run answers it or tells you why"
+
+def brief_line(now=None, st=None):
+    """v12 B9 (step 7): the morning head's desk line - '' unless an input waits or was told late."""
+    if not clock_on(): return ""
+    st = st or store(); rows = [r for r in _rows(st) if parse_iso(r.get("due"))]
+    wait = sorted((r for r in rows if not r.get("verdict") and not r.get("late")), key=lambda r: str(r.get("due")))
+    lt = [r for r in rows if not r.get("verdict") and r.get("late")]
+    if not wait and not lt: return ""
+    ans = len(lines(now, st)); loc = (parse_iso(wait[0]["due"]) + IST) if wait else None
+    return f"Your desk: {ans} answered, {len(wait)} waiting" + (f" (the oldest is due {loc:%a %d %b})" if wait else "") + f", {len(lt)} late."
 WEIGH_SYSTEM = ("You read ONE message the owner of a YouTube channel typed to the machine that runs it. You only LABEL it; code decides what is done. "
                 "Reply with JSON only: {\"kind\": \"preference\" | \"video_idea\" | \"change_request\" | \"question\" | \"feedback\" | \"other\", \"restated\": "
                 "one sentence, \"department\": \"D4\" | \"D5\" | \"D6\" | \"D7\" | \"D9\" | \"D14\" | \"none\", \"raises_breakout\": true | false, \"why\": one "
@@ -232,10 +368,15 @@ def take(text, channel, ref="", card="", now=None):
     n = _next_n(_rows(st))
     row = {"n": n, "ts": iso(now), "sha": _sha(text), "verbatim": text[:4000], "verdict": "", "how": "", "memo": "", "ticket": "", "action": "", "briefed": "",
            "channel": str(channel), "card": str(card or ""), "ref": str(ref or f"{channel}|{n}|{iso(now)}")}
+    if clock_on(): row["due"] = iso(_due_of(now))
     st.append(DESK, [row])
     line = weigh_row(row["ref"], now, waiting=True)
     if line is None:                                              # only a failed or a waiting weighing leaves the acknowledgement
         how = str(next((x for x in _rows(st) if str(x.get("ref")) == row["ref"]), row).get("how") or "")
+        cur = next((x for x in _rows(st) if str(x.get("ref")) == row["ref"]), row)
+        if clock_on() and not cur.get("verdict"):
+            d = parse_iso(cur.get("due")) or _due_of(now)
+            return n, ack(n, d) + ("" if not how or "[tries" in how else f" ({how.split('; ', 1)[-1]}.)")
         return n, (ACK.format(n=n) if not how or "[tries" in how else f"Saved word for word as your input {n}; {how.split('; ', 1)[-1]}.")
     return n, line
 
@@ -311,6 +452,7 @@ def weigh_row(ref, now=None, waiting=False):
     memo and its closing. A failed call leaves the verdict "" and is tried at the next two ticks, then STORED. Returns the line for him ("" for a question),
     or None when nothing was decided. `waiting` = the job that took it (he waits: a question is answered there and stamped briefed)."""
     from whatifs.org import execute as EX
+    from whatifs.org import memos as MEM
     from whatifs import notify as NT
     st = store(); now = now or now_utc()
     r = next((x for x in _rows(st) if str(x.get("ref") or "") == str(ref)), None)
@@ -324,6 +466,9 @@ def weigh_row(ref, now=None, waiting=False):
         try: _set(st, r, {"memo": _memo(n, text, "weighed on the owner's desk", now, channel=str(r.get("channel") or ""))["id"]})
         except Exception as e:
             _set(st, r, {"verdict": "STORED", "how": f"Your input {n} is stored; it could not be filed ({scrub(e)[:200]})"}); return _line(r)
+        if clock_on():
+            try: MEM.ack(r["memo"], "D1", now=now)             # v12 B9 (F3): the desk has it - the memo's 1-hour alarm is not for a row the desk itself is weighing
+            except Exception as e: log(f"desk: the owner memo of input {n} was not acknowledged: {scrub(e)[:120]}", "WARN")
     ch = {"briefed": ""}                                          # an answer written later reaches the next morning message
     rec = recognise(text); bad = never(text)
     try:
@@ -343,7 +488,7 @@ def weigh_row(ref, now=None, waiting=False):
             cap = S("DESK_MONTHLY_CAP_INR", float)
             if month_spend_of(["owner_desk"]) >= cap:
                 nxt = (now.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
-                _set(st, r, {"how": f"kept word for word; this month's money for reading your inputs (Rs {cap:.0f}) is used, so it is read on {nxt:%d %b}"})
+                _set(st, r, {"how": f"kept word for word; this month's money for reading your inputs (Rs {cap:.0f}) is used, so it is read on {nxt:%d %b}", **({"due": iso(_due_of(now, first=nxt.replace(hour=0, minute=0, second=0, microsecond=0)))} if clock_on() and CAPPED not in str(r.get("how") or "") else {})})
                 return None
             try: w = weigh(text)
             except Exception as e:
@@ -406,7 +551,8 @@ def _tick_two(now=None):
         if line is None: continue
         out.append(next(x for x in _rows(st) if x.get("ref") == r["ref"]))
         if line and WA.in_window(now): WA.reply_answer(line, now)
-    _next_steps(st, now)
+    late(now, st); _next_steps(st, now)
+    unsaid(now, st)
     return out
 
 def _undo(n):
@@ -419,6 +565,49 @@ def _undo(n):
     except PAL.PalaceError as e: return "not taken back: " + "; ".join(e.problems)[:200]
     _set(st, r, {"how": f"taken back {day} - it is no longer served (it was: {str(r.get('how') or '')[:300]})"})
     return f"taken back {day}"
+
+def m_desk(rows):
+    """v12 B9 (RULINGS_U3b 2) - what D0's run 'desk' reports about its own output: the share of the inputs it had to weigh that left the run answered, and how many still wait unweighed on the desk (a row capped until the 1st is not one). Never the count of his inputs: that follows his day, not the desk's work."""
+    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, (list, tuple)) else []; ans = sum(1 for r in rows if str(r.get("verdict") or "").strip())
+    now = now_utc()                                             # RULINGS_U3r B (ii): a capped row is not "left" only UNTIL its hour (the 1st); past it has_work weighs it again and it is owed
+    left = sum(1 for r in _rows() if not r.get("verdict") and r.get("ref") and not (CAPPED in str(r.get("how") or "") and (parse_iso(r.get("due")) is None or now < parse_iso(r["due"]))))
+    return {"left_unanswered": left, "answered_pct": round(100.0 * ans / (ans + left), 1) if ans + left else 100.0}
+
+def has_work(st=None, now=None):
+    """v12 B9 (D0 wired): a new line on tab Owner_Input, or a row not yet weighed (REVIEW change 12: a capped row that waits for the 1st is no
+    work until the day before its `due`)."""
+    st = st or store(); rows = _rows(st); seen = {r.get("sha") for r in rows if r.get("channel") in ("", None, "sheet")}
+    return any(not r.get("verdict") and r.get("ref") and not (CAPPED in str(r.get("how") or "") and parse_iso(r.get("due")) and (now or now_utc()) < parse_iso(r["due"]) - dt.timedelta(hours=24)) for r in rows) or any(str(x.get("input") or "").strip() and _sha(str(x.get("input") or "")) not in seen for x in st.rows(IN))
+
+def _act(b, now):
+    """CR-B9 finding 7 (RULINGS_U3e 6): D0's ACT, native. The tick weighs his inputs; every other memo the run loaded goes up the ladder at once (a failed
+    owner_memos_honoured is a fault of the desk's own code, which no department repairs) - nothing D0 loads is acked and left unread."""
+    from whatifs.org import runner as RUN, memos as MEM
+    done = tick(now); acts = {}
+    for m in b.memos:
+        if m["from_dept"] == "D0" and (m.get("body") or {}).get("error_class"): continue      # the runner's own memo about D0's runs: a clean run closes it (runner.py 333-335)
+        MEM.escalate(m["id"], ("the owner's desk cannot repair its own code: " + str(m.get("subject") or ""))[:200], "D0")
+        acts[m["id"]] = ("deferred", "sent up the ladder at once: the owner's desk cannot repair its own code")
+    return RUN.Out(done, memo_actions=acts)
+
+def _load_memo(e, now):
+    """READERS_B9_sf 5 (CODEREVIEW_B9_3 ruling): D0's LOAD failure is filed ONCE as the runner's crash memo of D0 (dedupe "crash|D0|desk||LOAD") - the watchdog's
+    ladder carries it to his level if it lasts, the next clean D0 run closes it (runner's repair_verified); a memo that cannot be written is one WARN, never a raise."""
+    from whatifs.org import runner as RUN, memos as MEM
+    t = now or now_utc()
+    try: MEM.write(dict(RUN._crash_memo("D0", "desk", None, RuntimeError(f"LOAD: {e.why}"), "", t), session_id="", episode_id=None, dedupe_key="crash|D0|desk||LOAD"), store(), t)
+    except Exception as x: log(f"the owner's desk: its LOAD failure could not be filed as a memo ({scrub(x)[:100]})", "WARN")
+
+def run(now=None):
+    """v12 B9 (D0 wired) - the tick's door: a tick with an input to weigh is D0's run 'desk'; a tick with nothing new stays a bare tick (no
+    Sessions row every half hour - and none for a capped input that only waits for the 1st, a month of ticks: the bare tick still weighs it, as today)."""
+    from whatifs.org import runner as RUN
+    if not on(): return []
+    if not has_work(now=now): return tick(now)
+    try: return RUN.work("D0", "desk", None, lambda b: _act(b, now), measure=m_desk)
+    except RUN.ContractBreach as e:
+        if e.step != "LOAD": raise
+        log(f"the owner's desk could not LOAD ({scrub(e.why)[:120]}) - his inputs are weighed by the bare tick this time", "WARN"); _load_memo(e, now); return tick(now)          # CR-B9 finding 6 (RULINGS_U3d 9): his words are never left unweighed because the Palace or a Memos read failed
 
 def register():
     from whatifs import notify as NT

@@ -6,11 +6,11 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 ## 1. Facts (read from the code)
 - Channel: "Reality on Trial" (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
 - Money: hard cap Rs 5,200 a month, everything included (`BUDGET_CEILING_INR`); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
-- Quality: 85 HARD contract checks (48 at the script stage and 27 on the final video of an episode, 6 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
+- Quality: 86 HARD contract checks (49 at the script stage and 27 on the final video of an episode, 6 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 156 code modules, 1123 settings, 111 Sheet tabs, 25 GitHub workflows.
+- Size: 157 code modules, 1154 settings, 111 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -75,11 +75,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
   - `whatifs/publish.py:meta_bio`: never called (a stub).
   - `whatifs/data.py:ptype_for`: never called.
   - `whatifs/shotplan.py:prompt_variety`: a measure that only a test uses.
-- A short video reaches a platform only through Publishing's own run (`whatifs/release.py`: one master file, three native uploads, a receipt for every row). 4 older doors still exist, each off by default; the list may only shrink and a new door fails the same three guards:
-  - `whatifs/specials.py:_publish`: the special reels and the hand-started cast intro (SPECIALS_ON is FALSE: paused), and a standalone Short only when RELEASE_SHEET_ON is FALSE: one text for every platform, an ask, nothing read back.
-  - `whatifs/pilots.py:run`: the pilot Shorts (PILOTS_ON is FALSE: paused - every topic is tested by its own standalone Short): four stills, an ask, YouTube only, nothing read back.
-  - `whatifs/herostill.py:make_for_episode`: the hero-still reel as a YouTube Short (HERO_STILL_SHORTS_ON is FALSE): one still with a camera move, nothing read back.
-  - `whatifs/insights.py:post_drop`: the audio drop as an Instagram Reel (AUDIO_DROP_POST_ON is FALSE): nothing read back.
+- A short video reaches a platform only through Publishing's own run (`whatifs/release.py`: one master file, three native uploads, a receipt for every row). No older door is left.
 
 ## 5. Contract checks (`whatifs/contract.py` FEATURES)
 | check | stage | what it guarantees |
@@ -91,6 +87,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | palace_health | script | Knowledge Palace fit to feed departments: evidenced items tied to real code, nothing retired or expired served, playbooks inside their caps |
 | dept_contract | script | every department that worked on the script ran under the department contract: memos and playbook loaded, work done, memos sent, takeaway written, tickets executed, run reported |
 | decisions_executed | script | nothing the organisation decided stays text: every decision has tickets, every ticket is executed with proof, refused with a reason or escalated |
+| owner_memos_honoured | script | every input of his is kept word for word, answered with its reason by the hour he was told or told late with the reason, and his 'do it anyway' has its ticket |
 | problem_loop_closed | final | every repair is on the record and proven by the gate's own row or refused, never claimed; nothing is repaired by itself more often than its row of the book allows |
 | lever_verified | script | every change made by ticket is written down before and after, verified by later evidence or rolled back; none sits past its window |
 | strategy_live | script | the CEO is alive: Strategy reviewed within STRATEGY_STALE_H hours and every decision became a ticket the engine executes (no decision stays text) |
@@ -364,7 +361,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Brain_Log | 6 | ts, event, technique_id, from, to, evidence |  |
 | Forecasts | 11 | ts, video_key, format, metric, lo, mid ... |  |
 | Feature_Ledger | 7 | ts, episode_id, stage, feature, status, evidence ... |  |
-| Model_Changes | 5 | ts, role, from, to, why |  |
+| Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
 | Specials | 21 | ts, id, kind, title, format, ask ... |  |
@@ -416,7 +413,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Card_Contests | 9 | id, ts, card, episode_id, maker_win, maker_lose ... |  |
 | Candidates | 11 | id, ts, kind, title, how, sources ... |  |
 | Owner_Input | 1 | input |  |
-| Owner_Desk | 13 | n, ts, sha, verbatim, verdict, how ... |  |
+| Owner_Desk | 15 | n, ts, sha, verbatim, verdict, how ... |  |
 | HD_Wait | 10 | vid, kind, uploaded, cap_min, ai, state ... |  |
 | Upload_Hashes | 6 | ts, yt_id, kind, file_sha, script_sha, public_at |  |
 | Appetite_Plans | 12 | ts, ep, role, yt_id, plan, sha ... |  |
@@ -456,6 +453,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/digests.py | The daily and weekly WhatsApp briefs, built only from the owner view. |
 | whatifs/doctor.py | v12 V4c step 4: the script doctor reads a finished long script once on the credit, offers single-line edits and keeps one only when code and a blind pair agree; it never holds a video. |
 | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
+| whatifs/drift.py | Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. |
 | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
 | whatifs/engage.py | Engagement engine and emotion beats: typed, in-character audience prompts and one earned emotion beat in the writer brief. |
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
@@ -492,7 +490,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/owner_view.py | The owner view: one evidence-labelled data layer for WhatsApp, the dashboard, the digests and the chat brain. |
 | whatifs/packaging.py | Title and thumbnail pairs per video, the owner pick, rotation in the first 48 hours, hook shapes and the ad-risk check. |
 | whatifs/path.py | The camera path (Visual Production, D6): one place per act seen from where the viewer stands, one direction of travel inside an act, no picture of another act. |
-| whatifs/pilots.py | Pilot Shorts: cheap 12-15 s Shorts that test bench premises before a long video is written. |
+| whatifs/pilots.py | Pilot Shorts' measurement: `measure` scores the rows of tab Pilots that were posted before; no pilot Short is made any more. |
 | whatifs/playbook.py | The research-based rulebook: weekly proposed practices, vetted by code (source, evidence label) and trialled on half the episodes. |
 | whatifs/preflight.py | Free health checks before any paid step; a red critical check stops the run before money is spent. |
 | whatifs/premise.py | Premise quality: the generated premise bank, scoring and the Premise_Bench that ships the best premise. |
@@ -598,8 +596,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Every wired department run loads its playbook (section 11); the creative runs (D4 write and draft, D5 package, D6 plan) put it INTO their model
   prompts and cite what they applied (v12 B6a). Not yet wired (later batches): the Librarian's merges, outcome scores.
 
-**Founding knowledge** (234 items in `whatifs/org/seed/`; 0 invalid): breakout.json 15, build.json 158, feel.json 15, owner.json 31, platform.json 15.
-By kind: audience_insight 8, failure_lesson 7, owner_preference 27, plan 2, policy_rule 12, strategy 52, takeaway 24, technique 78, tool_fact 24.
+**Founding knowledge** (240 items in `whatifs/org/seed/`; 0 invalid): breakout.json 15, build.json 164, feel.json 15, owner.json 31, platform.json 15.
+By kind: audience_insight 8, failure_lesson 7, owner_preference 27, plan 2, policy_rule 12, strategy 52, takeaway 25, technique 79, tool_fact 28.
 **Pinned core** (12 rows of `whatifs/enforce.py:CORE`, served as Palace items of priority 3 while CORE_PIN_ON is TRUE; v12 V4c step 6, owner's item 146): ai_label, not_for_kids, no_reused_or_repetitive, no_reupload_no_delete, c6_no_bait, slop_guard, accuracy_and_sources, his_taste, the_cast, money_caps, the_floor, breakout_test.
 
 **Life cycle** (`palace.MOVES`; a move that is not listed is illegal for everyone)
@@ -694,12 +692,12 @@ By kind: audience_insight 8, failure_lesson 7, owner_preference 27, plan 2, poli
 
 | id | department | rhythm | runs under the runner | playbook | thinking cap (Rs / month) | levers (Settings cells) |
 |---|---|---|---|---|---|---|
-| D0 | Owner Office | tick | pending (B9) | brief | - | WA_ON, DASH_ON |
+| D0 | Owner Office | tick | desk (whatifs/org/desk.py) | brief | - | WA_ON, DASH_ON |
 | D1 | Strategy & Planning | daily | review (whatifs/cli.py) | brief | - | STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS, VIDEOS_PER_MONTH_EST, FORMAT_SHARE_F1, FORMAT_SHARE_F2, FORMAT_SHARE_F3, THINK_BOOST_VARIANTS, SHORTS_PER_WEEK, SHORTS_PER_MONTH, MOVING_SHARE_LONG, DEEP_TRIAL_ON, CASEFILES_ON, DRAWN_SHARE_PCT, EXPLORE_ROUNDS_WEEK, DEPT_LINE_N, DEPT_LINE_HIST_MIN, DEPT_LINE_BAND_PCT |
-| D2 | R&D - Research | daily | daily (whatifs/cli.py), weekly (whatifs/cli.py), observe (whatifs/cli.py) | brief | 300 | RESEARCH_ON, IDEA_MIN_MULTIPLE, RESEARCH_PER_WEEK, ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA |
+| D2 | R&D - Research | daily | daily (whatifs/cli.py), weekly (whatifs/cli.py), observe (whatifs/cli.py), brief (whatifs/cli.py), trends (whatifs/cli.py) | brief | 300 | RESEARCH_ON, IDEA_MIN_MULTIPLE, RESEARCH_PER_WEEK, ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA |
 | D3 | Review Board | weekly | assess (whatifs/cli.py) | brief | 120 | BOARD_MIN_EVIDENCE |
 | D4 | Creative - Ideation & Writers' Room | episode | write (whatifs/episode.py), draft (whatifs/preview.py) | brief | - | ROOM_MODE, ROOM_V2_DRAFTS, REHOOK_MAX_GAP_SEC, JOKE_EVERY_SEC_LONG, COLD_OPEN_LORE_FREE_SEC, DOCTOR_SHARE_PCT |
-| D5 | Packaging | episode | package (whatifs/episode.py) | brief | - | PROMISE_BY_SEC |
+| D5 | Packaging | episode | package (whatifs/episode.py), rescue (whatifs/manage.py) | brief | - | PROMISE_BY_SEC |
 | D6 | Visual Production | episode | plan (whatifs/episode.py), assets (whatifs/episode.py), render (whatifs/episode.py), drawn (whatifs/episode.py), look_fix (whatifs/episode.py), repair (whatifs/org/repairs.py) | brief | - | ANIM_SHOTS, VISUAL_CHANGE_MAX_S, PARTICLES_ON, LIVING_CHARACTERS_ON, RESTYLE_SHARE_PCT, CAMERA_MOTION, OPENING_FIT, OPENING_ENLARGE_MAX, MOVING_SHARE_MIN_LONG, STOCK_SHARE_MAX_PCT, ACT_MIN_S, PLACE_CHANGES_PER_MIN_MAX, DRAWN_TEXT_MIN_PCT, SHORT_GRADE_ON |
 | D7 | Sound | episode | voice (whatifs/episode.py), short_voice (whatifs/shorts2.py) | brief | - | SOUND_DESIGN_ON, TTS_ENGINE, SHORT_SOUND_BY_S, MAKER_LINE_MAX_WORDS |
 | D8 | QA & Enforcement | episode | script_gate (whatifs/episode.py), final_gate (whatifs/episode.py), short_gate (whatifs/shorts2.py), short_file_gate (whatifs/shorts2.py), release_gate (whatifs/release.py) | brief | - | CONTRACT_OFF, BREAKOUT_HARD_BAR, CRITIQUE_MIN, GOLD_PAIRS_PER_CARD, EXAM_PASS_PCT, DRIFT_BAND_SLOP, DRIFT_BAND_SIMILAR, DRIFT_BAND_SOURCED_PCT, DRIFT_BAND_FLOOR_PCT, DRIFT_BAND_VARIETY |
@@ -708,7 +706,7 @@ By kind: audience_insight 8, failure_lesson 7, owner_preference 27, plan 2, poli
 | D11 | Finance | daily | watch (whatifs/cli.py) | brief | - | BUDGET_GUARD_PCT, BREAKOUT_FUND_CAP_INR, AUTO_FIX_PAID_INR, MONTH_RESERVE_INR, AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, BUILD_CAPS |
 | D12 | Operations | tick | operate (whatifs/org/execute.py) | brief | - | PREFLIGHT_ON |
 | D13 | Audience | episode | seat (whatifs/episode.py), probe (whatifs/episode.py), short_seat (whatifs/shorts2.py), floor (whatifs/episode.py), verdict (whatifs/org/verdicts.py), short_look (whatifs/shorts2.py), look (whatifs/episode.py), repair (whatifs/org/repairs.py) | brief | - | NUMBERS_PER_MIN_MAX, GRAPHICS_MAX_LONG, GRAPHICS_FREE_SEC, BREATH_EVERY_S, PLAIN_HARD_PER_MIN_MAX, PLAIN_OPENING_HARD_MAX, PLAIN_HARD_PER_SENTENCE_MAX, SHORT_HOOK_WORDS_MAX, SHORT_HOOK_BY_S, SHORT_NUMBERS_MAX, SHORT_EXPERT_MAX, SHORT_PROMISE_WORDS_MAX, SHORT_TELLS_MAX, INSIDE_MIN_PCT_F1, INSIDE_MIN_PCT_F2, INSIDE_MIN_PCT_F3, LECTURE_MAX_F1, LECTURE_MAX_F2, LECTURE_MAX_F3, ENDING_FREE_S, VIEW_FLOOR_WATCH_S, VIEW_FLOOR_EYE_WAIT_H, VIEW_FLOOR_REFS_MAX, VIEW_FLOOR_DOWNS_MAX, LOOK_BAR_PCT |
-| D14 | Shorts Studio | episode | write (whatifs/shorts2.py), make (whatifs/shorts2.py) | brief | - | SHORT_SHARE_S1, SHORT_SHARE_S2, SHORT_SHARE_S3, SHORT_MIN_S, SHORT_MAX_S_S1, SHORT_MAX_S_S2, SHORT_MAX_S_S3, SHORTS_BREAKOUT_X, FOLLOWUP_WITHIN_H, CHALLENGER_SHARE_HOOK, CHALLENGER_SHARE_TITLE, CHALLENGER_SHARE_SHORT |
+| D14 | Shorts Studio | episode | write (whatifs/shorts2.py), make (whatifs/shorts2.py), special (whatifs/cli.py), casefiles (whatifs/cli.py) | brief | - | SHORT_SHARE_S1, SHORT_SHARE_S2, SHORT_SHARE_S3, SHORT_MIN_S, SHORT_MAX_S_S1, SHORT_MAX_S_S2, SHORT_MAX_S_S3, SHORTS_BREAKOUT_X, FOLLOWUP_WITHIN_H, CHALLENGER_SHARE_HOOK, CHALLENGER_SHARE_TITLE, CHALLENGER_SHARE_SHORT |
 | C | The Council | weekly | session (whatifs/cli.py) | brief | 150 | ORG_SLA_HOURS, PROMISE_MIN_PCT |
 | L | The Librarian | weekly | librarian (whatifs/cli.py) | brief | 40 | PALACE_PLAYBOOK_TOKENS, PALACE_PLAYBOOK_TOKENS_BY_DEPT, PALACE_LIMITS_SHARE, PALACE_REVIEW_DAYS, PALACE_KIND_CAPS |
 | A | The Independent Auditor | monthly | audit (whatifs/manage.py) | brief | - | - |
@@ -731,7 +729,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | build_request | D12 | D12 | ask | 24 / 72 | merged_verified, owner_answer | a code change that no lever can make: the spec, the files, the tests to add and the acceptance |
 | takeaway | any | L | record | 0 / 0 | - | one atomic learning from one department run (kept in the Takeaways tab, proposed to the Palace when it is new) |
 
-**Who owns each contract check** (a failed check becomes a problem memo to that department): D1: appetite_plan, breakout_bar, strategy_live; D2: aspect_map, research, research_cadence; D4: audience_asks, canon_in_brief, cliffhanger, cold_open, depth_frozen, emotion_beat, end_tease, exhibits, format_ending, format_kept, grimm_prototype, hook_lab, idea_evidence, joke_density, no_retired, originality, owners_cut, palace_cited, palace_injected, psyche_tags, retention, send_and_awe, short_psyche, time_ladder, verdict_line, verdict_style; D5: chapters, one_story, thumbnails, titles; D6: aliveness, animation, camera_path, camera_shown, drawn_plan, drawn_shown, impact_map, living_characters, moving_share, no_frozen_frames, opening_footage, opening_shown, promise_paid, real_motion, short_moving, slop_guard, stock_share, visual_change; D7: designed_voices, makers_line, music_bed, short_sound; D8: dept_contract, problem_loop_closed, self_review, short_contract, takeaways_written; D9: release_sheet; D10: brain_playbook, learning_due, topic_ladder; D12: docs_current, lever_verified; D13: look_bar, short_look, short_open, short_plain, short_shape, viewer_breath, viewer_floor, viewer_inside, viewer_numbers, viewer_plain, viewer_probe, viewer_promise; D14: short_kept; C: council_held, decisions_executed; L: palace_health.
+**Who owns each contract check** (a failed check becomes a problem memo to that department): D0: owner_memos_honoured; D1: appetite_plan, breakout_bar, strategy_live; D2: aspect_map, research, research_cadence; D4: audience_asks, canon_in_brief, cliffhanger, cold_open, depth_frozen, emotion_beat, end_tease, exhibits, format_ending, format_kept, grimm_prototype, hook_lab, idea_evidence, joke_density, no_retired, originality, owners_cut, palace_cited, palace_injected, psyche_tags, retention, send_and_awe, short_psyche, time_ladder, verdict_line, verdict_style; D5: chapters, one_story, thumbnails, titles; D6: aliveness, animation, camera_path, camera_shown, drawn_plan, drawn_shown, impact_map, living_characters, moving_share, no_frozen_frames, opening_footage, opening_shown, promise_paid, real_motion, short_moving, slop_guard, stock_share, visual_change; D7: designed_voices, makers_line, music_bed, short_sound; D8: dept_contract, problem_loop_closed, self_review, short_contract, takeaways_written; D9: release_sheet; D10: brain_playbook, learning_due, topic_ladder; D12: docs_current, lever_verified; D13: look_bar, short_look, short_open, short_plain, short_shape, viewer_breath, viewer_floor, viewer_inside, viewer_numbers, viewer_plain, viewer_probe, viewer_promise; D14: short_kept; C: council_held, decisions_executed; L: palace_health.
 
 ## 12. The Execution Engine: from a decision to a change that runs (`whatifs/org/levers.py`, `execute.py`)
 - A ticket is ONE change: lever class, target, value. The engine compiles it into a typed operation with a registered way to verify and to undo it,

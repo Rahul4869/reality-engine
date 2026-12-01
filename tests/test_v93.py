@@ -6,11 +6,10 @@ from whatifs import core, growth as GR, packaging as PK, hooks as H, show as SHO
 from whatifs import room as ROOM, publish as PUB
 
 NEW = ["COLD_OPEN_YOU_ON", "COLD_OPEN_LORE_FREE_SEC", "COLD_OPEN_YOU_MIN", "AD_SAFE_ON", "MICRO_CUTS_ON", "PIECE_MAX_SEC", "PIECE_MAX_SEC_OPENING", "PIECE_MIN_SEC",
-       "CUTMAP_MAX_HOLD_SEC", "HERO_SHORT_DELAY_MIN", "PKG_ROTATE_START_H", "PKG_ROTATE_MIN_VIEWS", "CTA_JURY_ON", "V93_FLIPS_ON", "V93_FLIPS_DONE"]
+       "CUTMAP_MAX_HOLD_SEC", "PKG_ROTATE_START_H", "PKG_ROTATE_MIN_VIEWS", "CTA_JURY_ON"]
 
 def test_every_v93_setting_has_a_default_and_a_note():
     for k in NEW: assert k in core.DEFAULTS and core.DEFAULTS[k][1].strip(), k
-    assert core.DEFAULTS["HERO_STILL_REELS_ON"][0] == "TRUE" and core.DEFAULTS["HERO_STILL_SHORTS_ON"][0] == "FALSE"      # v10.1: static Shorts off (repetition risk)
 
 # ------------------------------------------------------------------ K111 cold open
 FILL = "[DIRECTOR] [calm] The light settles over the quiet street and nothing moves."
@@ -140,24 +139,6 @@ def test_cut_map_measures_still_holds():
     assert [c["kind"] for c in m["cuts"]].count("static_hold") == 1 and m["pacing"]["median_hold_sec"] == 3.0 and m["pacing"]["over_limit"] == 1
     assert "Pacing (v9.3)" in CM.to_markdown(m) and "pacing" not in CM.build_cutmap(None, tl, None, 30, (), "EPC")
 
-# ------------------------------------------------------------------ K114 Shorts keep the payoff
-def test_hero_short_is_scheduled_after_the_long_video_and_linked(monkeypatch, tmp_path, setting):
-    setting("HERO_STILL_SHORTS_ON", "TRUE")                                    # v10.1 default is off; the mechanism is still tested
-    from whatifs import herostill as HS
-    ups = []
-    monkeypatch.setattr(HS, "pick_best", lambda paths, n=None: ("still.png", 9.0, 0))
-    monkeypatch.setattr(HS, "build", lambda *a, **k: str(tmp_path / "h.mp4"))
-    monkeypatch.setattr(PUB, "drive_upload", lambda *a, **k: ("id", ""))
-    monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: ups.append((a, k)) or "SID")
-    V91._OFF.clear()
-    assert HS.make_for_episode("EPH", str(tmp_path), ["s"], "m.mp4", [], "HOOK") and not ups                      # no slot: never uploaded
-    args = dict(slot_iso="2026-12-01T15:00:00Z", long_id="LONG1", title="Your Pillow Is Rising")
-    HS.make_for_episode("EPH", str(tmp_path), ["s"], "m.mp4", [], "HOOK", **args); assert not ups                 # audit not approved: never uploaded
-    setting("API_AUDIT_STATUS", "approved"); HS.make_for_episode("EPH", str(tmp_path), ["s"], "m.mp4", [], "HOOK", **args)
-    (a, k), = ups
-    assert k["publish_at"] == "2026-12-02T03:00:00Z" and "youtu.be/LONG1" in a[2] and a[1] == "HOOK" and k.get("short")      # v9.3.1: hook = title
-    assert "#shorts" not in (a[1] + a[2]).lower()
-
 # ------------------------------------------------------------------ K116 asks in character
 def test_trial_asks_are_recognised_short_and_in_character():
     for kind, pool in CTA.TRIAL_POOLS.items():
@@ -174,15 +155,3 @@ def test_ensure_uses_jury_lines_in_the_trial_and_the_old_lines_when_off(setting)
     s, added, _ = CTA.ensure(sc, "EPJ", ""); assert sorted(added) == ["like", "share", "subscribe"] and any(t in s for t in trial)
     f = CTA.description_footer("EPJ", "https://x?sub_confirmation=1"); assert any(x in f for x in CTA.TRIAL_DESC_SUB) and len(f.splitlines()) == 3
     setting("CTA_JURY_ON", "FALSE"); s2, _, _ = CTA.ensure(sc, "EPJ", ""); assert not any(t in s2 for t in trial)
-
-# ------------------------------------------------------------------ K117 one-time default flips
-def test_v93_flips_only_old_defaults_and_only_once(setting):
-    st = core.store(); st.append("Settings", [{"key": "HERO_STILL_REELS_ON", "value": "FALSE", "note": ""}, {"key": "HERO_STILL_SHORTS_ON", "value": "no", "note": ""}])
-    core._settings_cache = None
-    assert MG.v93_upgrade(st) == ["HERO_STILL_REELS_ON"] and core.S("HERO_STILL_REELS_ON", bool) and not core.S("HERO_STILL_SHORTS_ON", bool)
-    setting("HERO_STILL_REELS_ON", "FALSE"); assert MG.v93_upgrade(st) == [] and not core.S("HERO_STILL_REELS_ON", bool)      # never twice
-
-def test_v93_flips_can_be_switched_off(setting):
-    setting("V93_FLIPS_ON", "FALSE"); st = core.store(); st.append("Settings", [{"key": "HERO_STILL_REELS_ON", "value": "FALSE", "note": ""}])
-    core._settings_cache = None
-    assert MG.v93_upgrade(st) == [] and not core.S("HERO_STILL_REELS_ON", bool)

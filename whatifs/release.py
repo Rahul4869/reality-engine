@@ -33,6 +33,7 @@ SHEET = (
     ("youtube", "language", "code", "read", "English, title and audio"),
     ("youtube", "kids", "code", "read", "not made for kids"),
     ("youtube", "ai", "code", "read", "the altered-content field, true to what the video is (AI_LABEL_DEFAULT)"),
+    ("youtube", "paid", "code", "read", "paid placement declared: no - set by the upload (PAID_DECLARE_ON, YT_PAID_PLACEMENT), proven by the read-back"),
     ("youtube", "privacy", "code", "read", "public, set by us and read back: at once while HD_GATE_ON is off (the shipped value); with it on, private until YouTube shows it in HD (at most HD_SHORT_CAP_MIN minutes and the wait for the pipeline's next tick), then public"),      # v12 B-OWNER (PART 9, R22 (5), R22 (11): true of both states)
     ("youtube", "thumbnail", "code", "sent", "the Short's own cover, set only after YouTube has processed the video (SHORT_THUMB_ON)"),
     ("youtube", "playlist", "code", "sent", "the playlist of its Short format"),
@@ -155,7 +156,8 @@ def want_youtube(tx):
     b = PUB.yt_body(tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], ai_label=S("AI_LABEL_DEFAULT", bool))
     sn, stt = b["snippet"], b["status"]
     return b, {"title": sn["title"], "description": sn["description"], "tags": sn["tags"], "category": sn["categoryId"], "language": sn["defaultLanguage"],
-               "kids": False, "ai": stt["containsSyntheticMedia"], "privacy": stt["privacyStatus"]}
+               "kids": False, "ai": stt["containsSyntheticMedia"], "privacy": stt["privacyStatus"],
+               **({"paid": b["paidProductPlacementDetails"]["hasPaidProductPlacement"]} if "paidProductPlacementDetails" in b else {})}      # v12 DRIFT S7
 
 def compare(platform, want, got):
     """Receipts for the rows a platform's own answer can prove: {row: [state, detail]}. KEPT = the platform shows what was wanted; DRIFT = it shows
@@ -230,13 +232,31 @@ def cover(row, path=None):
     try: return _fetch(row["cover"], os.path.join(WORK, row["id"], "cover.jpg"))
     except Exception as e: log(f"the cover of {row['id']} could not be fetched ({scrub(e)[:80]})", "WARN", row["id"]); return ""
 
+def _paid_receipt(vid, rc, was=""):
+    """v12 DRIFT S7 step 20: the paid-placement row is KEPT only on a read-back that shows the declared value; anything else gets ONE yt_set_paid
+    and a second read - still not shown = DRIFT (the sheet's drift road: never called verified on a field YouTube did not show back).
+    ONE repair a video for its whole life: a stored FIXED or DRIFT is never set again (RULINGS_U2m 6)."""
+    from whatifs import publish as PUB
+    if "paid" not in rc:
+        if S("YT_PAID_PLACEMENT", bool): return rc                                 # RUL-FAB-U3P 1: a sponsored video's missing row is never written OFF (OFF counts as good, GOOD above)
+        if not S("PAID_DECLARE_ON", bool): rc["paid"] = [OFF, "PAID_DECLARE_ON is FALSE"]
+        return rc
+    if rc["paid"][0] == KEPT: return rc
+    if was in (FIXED, DRIFT):                                                  # RULINGS_U2m 6: repaired once already - never a second videos.update (50 units)
+        rc["paid"] = [DRIFT, "YouTube does not show the paid-placement field as declared; it was repaired once already, nothing more is sent"]; return rc
+    want = S("YT_PAID_PLACEMENT", bool); fixed = PUB.yt_set_paid(vid, want) and PUB.yt_read(vid).get("paid") is want
+    rc["paid"] = ([FIXED, "YouTube did not show the paid-placement field as declared; set again and read back"] if fixed
+                  else [DRIFT, "YouTube does not show the paid-placement field as declared and the repair did not hold"])
+    return rc
+
 # ------------------------------------------------------------------ one platform at a time
-def _extras_youtube(vid, rc, row, cov, got, first, now):
+def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     """The rows of YouTube that are calls of their own: the AI field repaired once, the thumbnail (only after processing), the playlist."""
     from whatifs import publish as PUB, formats as FMT
     if rc.get("ai", [""])[0] == DRIFT and got.get("ai") is False:                # YouTube dropped the label: set it again, once, and read it back
         fixed = PUB.yt_set_label(vid, True) and PUB.yt_read(vid).get("ai") is True
         rc["ai"] = [FIXED, "YouTube had dropped the AI field; set again and read back"] if fixed else [DRIFT, "YouTube shows no AI field and the repair did not hold"]
+    rc = _paid_receipt(vid, rc, was_paid)
     if rc.get("thumbnail", [""])[0] not in (SENT, OFF, REFUSED):
         if not cov: rc["thumbnail"] = [OFF, "no cover (SHORT_THUMB_ON is FALSE, or none was kept): YouTube picks a frame"]
         else:
@@ -296,12 +316,12 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now)      # CI-1: its record says the gate took it, its row is missing
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
-    got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {})
+    got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
     rc.update(compare("youtube", want, got) if got else {k: [SENT, "the upload could not be read back"] for k in want})
     if gated is False and got.get("privacy") == "private":                          # asked public, came back private: the lock - the detector alerts and production pauses (a gated Short: hdgate.go_public reads it; unread: not judged)
         from whatifs import launch as LA; LA.lock_detected(vid, ["a Short came back private (asked public)"])
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["short"] = [KEPT, "upright, at most 180 s"]
-    rc = _extras_youtube(vid, rc, row, cov, got, first, now)
+    rc = _extras_youtube(vid, rc, row, cov, got, first, now, was_paid)
     if gated:                                                                       # R17 (1): the gate is the door's LAST act - the thumbnail and the playlist go first
         try: state, m, note = HG.finish(vid, S("HD_SHORT_WAIT_S", float) if first and not FAKE else 0, now)
         except HG.Unread as e: gated = None; log(f"release: {vid}: {e} - the HD gate could not finish it: its privacy is not judged this pass", "WARN")
@@ -400,6 +420,8 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
               note="; ".join(f"{k}: {v[1]}" for k, v in rc.items() if v[0] in BAD + (WAITING,))[:300])
         return stt
     except Exception as e:
+        if type(e).__name__ == "QuotaHeld":      # v12 DRIFT S7 step 22: YouTube's quota is used up - the try is not counted; settle tries again on a later tick, after the reset
+            _save(sid, platform, now, state=RETRY, tries=tries, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
         tries += 1; stt = FAILED if tries >= max(1, S("RELEASE_TRIES_MAX", int)) else RETRY
         _save(sid, platform, now, state=stt, tries=tries, note=f"try {tries}: {scrub(e)[:200]}")
         log(f"release of {sid} to {NAMES[platform]} failed (try {tries}): {scrub(e)[:160]}", "WARN", sid); return stt

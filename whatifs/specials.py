@@ -13,7 +13,7 @@ CAST_INTRO = [        # v10.2 (owner 2026-11-09: witty, set-driven, voiced): one
     {"who": "ROSA", "world": "court", "sec": 4.5, "card": "NANA ROSA", "style": "deadpan, unimpressed, warm underneath",
      "line": "Sit down, Doctor. Tea first. Then the universe."},
     {"who": "ARCHIVIST", "world": "case", "sec": 4.0, "card": "REALITY ON TRIAL", "style": "formal, warm, a hint of mischief",
-     "line": "Every Tuesday and Saturday, reality goes on trial. You are the jury."},
+     "line": "Reality goes on trial. You are the jury."},
 ]
 # ---------------------------------------------------------------- the Character Love Engine (owner 2026-11-08)
 # Renewable formats (weights are learned from each format's engaged views at 7 days, with an exploration floor); lore drops are rationed.
@@ -276,7 +276,7 @@ def concept(kind, fmt=None, occasion=None, topical=""):
         beats = [dict(b) for b in CAST_INTRO]
         fest = str(S("CAST_INTRO_FESTIVE") or "").strip()
         if fest:                                                   # e.g. "Diwali": the courtroom glows with lamps and the court greets the viewers
-            beats[-1]["line"] = f"Happy {fest} from the court. Every Tuesday and Saturday, reality goes on trial. You are the jury."
+            beats[-1]["line"] = f"Happy {fest} from the court. Reality goes on trial. You are the jury."
         return {"title": "Meet the court: Reality on Trial", "beats": beats, "format": "cast_intro", "ask": ASKS["identity"]}
     from whatifs.models import ask
     try:                                                         # v10.3 (K154): the owner's locked reel topic comes first
@@ -321,6 +321,13 @@ def record_views(now=None):
             if v is not None: st.update("Specials", "id", r["id"], {"views_7d": int(v)}); n += 1
         except Exception as e: log(f"special views not read: {scrub(e)[:80]}", "WARN")
     return n
+
+def m_reel(o):
+    """v12 B10 (RULINGS_U3c 6) - what D14's runs 'special' and 'casefiles' report about their own output, in RULINGS_U3b 2's form: the order to make
+    one reel was answered (a reel, or a gate that named why not) or it was not (a crash, or a reply with neither). Never 'made' 0/1: a gate's no
+    follows the money, the archive and the Shorts ceiling, not the run's work."""
+    ok = isinstance(o, dict) and not o.get("failed") and bool(o.get("ok") or str(o.get("why") or "").strip())
+    return {"left_unanswered": 0 if ok else 1, "answered_pct": 100.0 if ok else 0.0}
 
 def run(kind="special", force=False, publish=True):
     """Make (and post) one special reel. Returns a dict; never raises (fail-forward: nothing posted on any error)."""
@@ -386,42 +393,22 @@ def run(kind="special", force=False, publish=True):
         if voices: snd = _mix(snd, voices, os.path.join(wd, "mix.wav"))
         out = _assemble(clips, [b["sec"] for b in beats], cards, end, snd, os.path.join(wd, f"{episode}.mp4"), W, H)
         rec = {"ts": iso(), "id": episode, "kind": kind, "title": c["title"], "format": c.get("format", ""), "ask": c.get("ask", ""), "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": ""}
-        if publish and S("SPECIALS_REVIEW_ON", bool):            # v10.2: the owner sees it first; nothing is posted before Approve
-            rec.update(_await_review(out, c, kind, episode, beats, checks=rec.get("checks", "")))      # v12 B-OWNER (R18 (7 c), R1-59 (3)): nothing records it yet
-        elif publish: rec.update(_publish(out, c["title"], episode))
+        if publish: rec.update(_held(episode, out))              # v12 B10: made, kept in his Drive (private), told on both screens - code posts no special, so no card asks him to approve a post
         store().append("Specials", [rec]); log(f"special reel {episode} ({kind}) {rec['status']}", episode=episode)
         return {"ok": True, **rec, "path": out}
     except Exception as e:
-        log(f"special reel failed (nothing posted): {scrub(e)[:200]}", "WARN", episode); return {"ok": False, "why": str(e)[:200]}
+        log(f"special reel failed (nothing posted): {scrub(e)[:200]}", "WARN", episode); return {"ok": False, "why": str(e)[:200], "failed": True}
 
-def _publish(path, title, episode, desc=None):
-    """desc = the text under the upload (a standalone Short brings its own: no courtroom, no ask); None = the special reels' own text."""
-    from whatifs import publish as PUB, launch as LA
-    res = {"status": "MADE"}
-    if not LA.uploads_open(): res["status"] = "HELD (uploads not confirmed open)"; return res
-    desc = desc or (f"{title}\nNew trials every Tuesday and Saturday: Reality on Trial on the Reality Engine channel. Take your seat on the jury: subscribe.\n"
-            "AI-assisted visuals; original characters and story.")
-    try: res["yt_id"] = PUB.yt_upload(path, title[:90], desc, ["reality on trial", "what if"], short=True, ai_label=True)
-    except Exception as e: log(f"special: YouTube upload failed: {scrub(e)[:120]}", "WARN", episode)
-    links, opened = {}, []
-    def link(p):
-        if p not in links:
-            fid, url = PUB.drive_upload(p, os.path.basename(p), public=True); opened.append(fid); links[p] = url
-        return links[p]
-    if not PUB.meta_ready():                                      # v10.1: Meta not connected yet: YouTube only, no Drive link opened
-        log("special: Instagram/Facebook not connected - posted to YouTube only", "INFO", episode)
-        res["status"] = "POSTED" if res.get("yt_id") else "MADE (not posted)"; return res
-    try:
-        try: res["ig"] = str(PUB.ig_reel(None, desc.replace("Reality Engine channel", "Reality Engine channel (link in bio)"), None, video_path=path, url_fn=lambda: link(path)) or "")
-        except Exception as e: log(f"special: Instagram failed: {scrub(e)[:120]}", "WARN", episode)
-        try: res["fb"] = str(PUB.fb_reel(None, desc, video_path=path, url_fn=lambda: link(path)) or "")
-        except Exception as e: log(f"special: Facebook failed: {scrub(e)[:120]}", "WARN", episode)
-    finally:
-        for fid in opened:
-            try: PUB.drive_private(fid)
-            except Exception: pass
-    res["status"] = "POSTED" if res.get("yt_id") else "MADE (not posted)"
-    return res
+def _held(episode, path=None, what="Special"):
+    """v12 B10 (issues 136, 160): a special is never posted through the older door (one text for every platform, nothing read back). It is made
+    and KEPT - in his Drive, private - and he is told on both screens (item 149: a log line is not his screen); it goes out by his own hand
+    until a special is a kind of the release sheet."""
+    from whatifs import publish as PUB, notify as NT
+    fid = PUB.drive_upload(path, f"{episode}.mp4", public=False)[0] if path else ""
+    log(f"{what} {episode} is made and HELD: code posts no special (the older door is gone; the release sheet carries Shorts)", "WARN", episode)
+    NT.send("special_held", f"{what} {episode} is made and kept. Code posts no {what.lower()}: post it by hand, or leave it." + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
+            (), tier="now", episode=episode, dedupe_key=f"special_held|{episode}")
+    return {"status": "HELD", **({"file": f"drive:{fid}"} if fid else {})}
 
 def due(now=None):
     """True on this month's special slots (occasions first, then SPECIALS_DAYS) when no special was made that day."""
@@ -440,8 +427,6 @@ def _await_review(path, c, kind, episode, beats, checks=""):
     fid, _ = PUB.drive_upload(path, f"{episode}.mp4", public=False)
     script = " | ".join(f"{b.get('who')}: {b.get('line', '')}" for b in beats if b.get("line"))
     btn = [("Approve", f"SPECIAL APPROVE {episode}"), ("Remake", f"SPECIAL REMAKE {kind}")]
-    if kind == "cast_intro" and any(r.get("kind") == "cast_intro" and r.get("yt_id") for r in store().rows("Specials")):
-        btn.insert(1, ("Approve + hide old", f"SPECIAL APPROVE {episode} REPLACE"))
     head = f"New {kind.replace('_', ' ')} ready for your review (nothing is posted yet)."
     tail = f" Watch: https://drive.google.com/file/d/{fid}/view  Script: {script[:600]}"; text = head + tail
     if not S("TWO_SCREENS_ON", bool):                              # RUL-U1f 3: his silence holds it for good - the card says so, before the script any cut meets first
@@ -498,24 +483,16 @@ def _answer(row, choice):
     return "recorded"
 
 def approve(sid, replace=False):
-    """Post an approved special (downloaded from Drive); REPLACE hides the earlier cast intro on YouTube (set private, reversible)."""
-    from whatifs import publish as PUB
+    """v12 B10 (REV1 6): an approved SHORT goes out through the release sheet (`release.approved`). Code posts no special, and no Short by the
+    older door: a tap on a card sent before B10 gets the plain line and changes nothing - no file is fetched, no earlier intro is hidden."""
     st = store(); row = next((r for r in st.rows("Specials") if r.get("id") == sid), None)
     if not row: return f"{sid} not found"
-    desc = None
-    if row.get("kind") == "short":                               # v12 V2c-b2: a standalone Short is no special reel - it goes out through Publishing's own run, under its OWN words
-        from whatifs import release as REL                       # (before, an approved Short was posted under the special reels' text: a courtroom, a cadence, an ask)
+    what = "Short" if row.get("kind") == "short" else "Special"
+    if what == "Short":
+        from whatifs import release as REL
         if REL.on(): return REL.approved(sid)
-        desc = REL.texts(row)["youtube"]["description"]
-    path = os.path.join(WORK, sid, f"{sid}.mp4"); os.makedirs(os.path.dirname(path), exist_ok=True)
-    if not os.path.exists(path): PUB.drive_download(str(row.get("file", "")).replace("drive:", ""), path)
-    old = [r for r in st.rows("Specials") if r.get("kind") == "cast_intro" and r.get("yt_id") and r.get("id") != sid] if replace else []
-    res = _publish(path, row.get("title") or "Reality on Trial", sid) if desc is None else _publish(path, row.get("title") or "Reality on Trial", sid, desc=desc)
-    st.update("Specials", "id", sid, res)
-    for r in old:
-        try: PUB.yt_set_privacy(r["yt_id"], "private"); st.update("Specials", "id", r["id"], {"status": "REPLACED"})
-        except Exception as e: log(f"old intro not hidden: {scrub(e)[:80]}", "WARN", sid)
-    return f"posted {sid}" + (f"; the old intro is now private on YouTube (archive it on Instagram by hand)" if old else "")
+    st.update("Specials", "id", sid, {"status": "HELD"})
+    return f"{what} {sid} is made and kept. Code posts no {what.lower()}: post it by hand, or leave it."
 
 def register():
     from whatifs import notify as NT

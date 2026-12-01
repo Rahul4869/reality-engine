@@ -21,13 +21,20 @@ def _post(body, kind="reply", now=None):
         _outbox("", "", kind, "refused_window"); log(f"WhatsApp: a {kind} message outside the 24-hour window was not sent (only the template may go there)", "WARN"); return ""
     wamid = _wire(body)
     if wamid and _on(): _bill(body, kind)
+    elif _on() and body.get("type") == "template":                    # U3Q-319 (R1-109, CR-4-2): Meta refused the one template - said on the dashboard (dash._health)
+        _outbox("", "", kind, "refused_template"); log(f"WhatsApp: Meta refused the template ({kind}) - outside the 24-hour window WhatsApp is silent; the e-mail and the dashboard carry every alarm", "WARN")
     return wamid
 
 def _wire(body):
     """The wire itself: one POST to Meta (the stand-in answers in fake mode). Returns the message id or ''."""
+    return wire_raw(S('WA_GRAPH_VERSION'), body)
+
+def wire_raw(version, body):
+    """v12 DRIFT S8 step 23: the wire with its Graph version passed in - it reads no Setting, so the alarm that must not need Google
+    (notify.out_of_band) posts through it while the Sheet is gone. Returns the message id or ''."""
     if FAKE: return "wamid.FAKE." + now_utc().strftime("%H%M%S%f")
     import requests
-    url = f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/messages"
+    url = f"https://graph.facebook.com/{version}/{env('WA_PHONE_ID')}/messages"
     r = requests.post(url, headers={"Authorization": f"Bearer {env('WA_TOKEN')}"}, json={"messaging_product": "whatsapp", "to": env("OWNER_WA"), **body}, timeout=30)
     if r.status_code >= 300: log(f"WhatsApp send failed {r.status_code}", "WARN"); return ""
     try: return r.json()["messages"][0]["id"]
@@ -209,7 +216,7 @@ def group_text(g, view=None, now=None, cut=1024):
         view = view or OV.build()
         parts += [DG.learned() if s == "learned" else OV.render(s, view) for s in secs]
     rows = NT.group_rows(g, now)
-    parts.append("\n".join(f"- {NT.whole(r.get('text') or '', 300)}" + (f" ({NT.ran_label(r)})" if r.get("status") == "DEFAULTED" else "") for r in rows) if rows else "Nothing here now.")
+    parts.append("\n".join(f"- {NT.whole(r.get('text') or '', 300)}" + (f" ({NT.closed_label(r)})" if r.get("channel") == "self" else f" ({NT.ran_label(r)})" if r.get("status") == "DEFAULTED" else "") for r in rows) if rows else "Nothing here now.")
     out = "\n\n".join(p for p in parts if p)
     if cut and len(out) > cut:
         tail = "\n... more on the dashboard"; keep = out[:cut - len(tail)]

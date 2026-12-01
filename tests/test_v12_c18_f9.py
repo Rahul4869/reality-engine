@@ -33,7 +33,7 @@ F9_NOW = dt.datetime(2027, 1, 1, 12, 0, tzinfo=dt.timezone.utc)                 
 
 def test_every_card_v4_sends_is_run_and_names_its_default_and_its_deadline_as_the_memo_keeps_them(monkeypatch, setting):
     """(audit V4 F9 (a), RULINGS_U1e 3) Every `NT.send(` of the three V4 files is RUN through its own sender - strategy.tell, risk.lock, risk._act_platform
-    (rejected, gone), risk._act_drift (a first firing reading), risk._act_dept_line, desk.tick, desk.weigh_row on its three roads (parked, TAKEN, idea) - with NT.send replaced by a recorder that keeps the raw arguments,
+    (rejected, gone), risk._act_drift (a first firing reading), risk._act_dept_line, desk.tick, desk.weigh_row on its three roads (parked, TAKEN, idea), desk.late and desk.unsaid (v12 B9: kind desk_late) - with NT.send replaced by a recorder that keeps the raw arguments,
     the caller (file, function, line) and returns an id. RULE D: a default not empty after strip() - except the TAKEN desk row and the idea row (None).
     RULE E: a deadline above 0 - except the kinds the memo keeps open (None there: a deadline may not be added, CA5-8). The sites recorded = the sends in
     the files, counted the scan test's way (tests/test_v12_strategy.py, which stays beside this test unedited)."""
@@ -80,14 +80,23 @@ def test_every_card_v4_sends_is_run_and_names_its_default_and_its_deadline_as_th
         st.append(DESK.DESK, [{"n": n, "ts": core.iso(F9_NOW), "sha": f"f9{n}", "verbatim": text, "verdict": "", "how": "", "memo": "F9M1", "ticket": "",
                                "action": "", "briefed": "", "channel": "dashboard", "card": "", "ref": f"f9|{n}"}])
         DESK.weigh_row(f"f9|{n}", F9_NOW)
+    # the desk's two late cards (v12 B9 steps 2 and 7, kind desk_late; RUL-U3A): late on a row past its promised hour, unsaid on an answer no morning message carried
+    monkeypatch.setattr(DESK, "clock_on", lambda: True); monkeypatch.setattr(DESK, "_set", lambda st, r, ch: r.update(ch)); setting("DESK_BRIEF_WENT", "")
+    monkeypatch.setattr(DESK, "late_reason", lambda r: ("planted: it waits on the month's money", "the next tick weighs it again"))
+    late_row = {"n": 91, "due": core.iso(F9_NOW - dt.timedelta(hours=3)), "verdict": "", "late": "", "how": "", "ref": "f9|91"}
+    monkeypatch.setattr(DESK, "_rows", lambda st=None: [late_row]); assert DESK.late(F9_NOW, st) == [91] and late_row["late"], late_row
+    said_row = {"n": 92, "due": core.iso(F9_NOW - dt.timedelta(hours=120)), "verdict": "TAKEN", "briefed": "", "memo": "F9M2", "how": "kept, planted", "ref": "f9|92"}
+    monkeypatch.setattr(DESK, "_rows", lambda st=None: [said_row]); monkeypatch.setattr(DESK, "lines", lambda now=None, st=None: ["Your input 92 (planted): TAKEN - kept, planted."])
+    monkeypatch.setattr(MEM, "get", lambda t, st=None: {"id": t, "status": "resolved", "updated": core.iso(F9_NOW - dt.timedelta(hours=96))})
+    assert DESK.unsaid(F9_NOW, st) == 1 and said_row["briefed"], said_row
     for c in got:
         standing = (c["kind"] == "desk" and c["key"].startswith("desk|taken|")) or c["kind"] == "idea"
         if standing: assert c["default"] is None, c                                                    # RULE D: the two standing rows name no default
         else: assert isinstance(c["default"], str) and c["default"].strip(), c                         # RULE D: every other card says what his silence does
         if c["kind"] in OPEN_BY_DESIGN: assert c["expires_h"] is None, c                               # RULE E: kept open by the memo, nor may a deadline be added
         else: assert isinstance(c["expires_h"], (int, float)) and not isinstance(c["expires_h"], bool) and c["expires_h"] > 0, c      # RULE E
-    assert {c["kind"] for c in got} == {"desk", "idea", "risk_gone", "risk_lock", "strategy", "drift", "dept_line"}, got
-    assert sum(c["kind"] == "desk" and c["key"].startswith("desk|taken|") for c in got) == 1 and any(c["kind"] == "idea" for c in got), got
-    sends = sum(open(os.path.join(F9_ROOT, rel), encoding="utf-8").read().count("NT.send(") for rel in F9_FILES)      # the scan test's count (9 today: + risk's drift and dept_line cards, V4c)
+    assert {c["kind"] for c in got} == {"desk", "idea", "risk_gone", "risk_lock", "strategy", "drift", "dept_line", "desk_late"}, got
+    assert sum(c["kind"] == "desk" and c["key"].startswith("desk|taken|") for c in got) == 1 and any(c["kind"] == "idea" for c in got) and sum(c["kind"] == "desk_late" for c in got) == 2, got
+    sends = sum(open(os.path.join(F9_ROOT, rel), encoding="utf-8").read().count("NT.send(") for rel in F9_FILES)      # the scan test's count (11 today: + risk's drift and dept_line cards, V4c; + desk.late and desk.unsaid's desk_late cards, B9)
     sites = {c["site"] for c in got}
     assert all(s[0] in F9_FILES for s in sites) and len(sites) == sends, (sorted(sites), sends)        # every site ran; none is excused

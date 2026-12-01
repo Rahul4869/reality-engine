@@ -194,12 +194,28 @@ def _breath(rng: random.Random, db: float = -34.0) -> np.ndarray:
 def _sil(sec: float) -> np.ndarray: return np.zeros(int(max(0, sec) * SR), dtype=np.float32)
 
 # ---------- TTS backend ----------
+KOKORO_REPO = "hexgrad/Kokoro-82M"
+
+def kokoro_weights():
+    """v12 DRIFT S9 (T2): with the cell KOKORO_REVISION set, the folder of the weights fetched AT that revision (huggingface_hub.snapshot_download); empty cell = None
+    (today's behaviour: the loader fetches the newest upload)."""
+    try: rev = str(S("KOKORO_REVISION") or "").strip()
+    except Exception: rev = ""
+    if not rev or os.environ.get("WI_FAKE") == "1": return None
+    from huggingface_hub import snapshot_download
+    return snapshot_download(KOKORO_REPO, revision=rev, allow_patterns=["config.json", "kokoro-v1_0.pth", "voices/*.pt"])      # RULINGS_U3g 2: only what the loader reads
+
 class KokoroBackend:
     def __init__(self, blend: Blend):
         import torch
         from kokoro import KPipeline
         self.torch = torch
-        self.pipe = KPipeline(lang_code=blend.lang)
+        self.folder = kokoro_weights()
+        if self.folder:      # v12 DRIFT S9 (T2; RULINGS_U3g 2, kokoro 0.9.4 confirmed): config, weights AND voice packs come from the snapshot of KOKORO_REVISION
+            from kokoro import KModel
+            km = KModel(repo_id=KOKORO_REPO, config=os.path.join(self.folder, "config.json"), model=os.path.join(self.folder, "kokoro-v1_0.pth")).eval()
+            self.pipe = KPipeline(lang_code=blend.lang, repo_id=KOKORO_REPO, model=km)
+        else: self.pipe = KPipeline(lang_code=blend.lang)
         self.packs = {"NARRATOR": self._make_pack(blend)}
         self.pack = self.packs["NARRATOR"]
     def _make_pack(self, blend: Blend):
@@ -207,7 +223,7 @@ class KokoroBackend:
         pack = None
         for name, wgt in blend.parts.items():
             loader = getattr(self.pipe, "load_single_voice", None) or self.pipe.load_voice
-            v = loader(name).float()
+            v = loader(os.path.join(self.folder, "voices", f"{name}.pt") if getattr(self, "folder", None) else name).float()      # RULINGS_U3g 2: a set revision's own voice packs (a .pt path is loaded as it is), never the repo head's
             pack = v * (wgt / total) if pack is None else pack + v * (wgt / total)
         return pack
     def register_speaker(self, speaker: str, blend: Blend):

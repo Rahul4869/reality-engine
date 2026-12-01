@@ -39,7 +39,9 @@ def apply(vid, loc):
     body = {"id": vid, "snippet": {"title": sn["title"], "description": sn.get("description", ""), "categoryId": sn.get("categoryId", "27"),
                                    "tags": sn.get("tags", []), "defaultLanguage": sn.get("defaultLanguage") or "en"},
             "localizations": {**(it.get("localizations") or {}), **loc}}
+    from whatifs import drift as DR; DR.yt_spend("main", None, "update")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
     rr = requests.put(YT + "videos?part=snippet,localizations", headers=gheaders(), json=body, timeout=30)
+    DR.yt_seen(rr, "main")
     if rr.status_code >= 300: log(f"localizations not set ({rr.status_code}): {rr.text[:160]}", "WARN"); return False
     return True
 

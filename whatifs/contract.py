@@ -882,7 +882,7 @@ def p_makers_line(ctx):
     from whatifs import maker as MAKER
     if not MAKER.on(): return NA, "the maker's line is switched off (MAKER_LINE_ON / OWNER_VERDICT_ON)"
     if "maker" not in ctx: return NA, "planned before the maker's line existed"
-    ok, why = MAKER.report(ctx.get("units") or [], ctx.get("description") or "", ctx.get("maker"), ctx.get("maker_used") or "", ctx.get("maker_states") or [], ep=ctx.get("ep"))
+    ok, why = MAKER.report(ctx.get("units") or [], ctx.get("description") or "", ctx.get("maker"), ctx.get("maker_used") or "", ctx.get("maker_states") or [], ep=ctx.get("ep"), no=ctx.get("maker_no"), told=ctx.get("maker_told") or "")
     return (PASS if ok else FAIL), why[:380]
 
 # ------------------------------------------------------------------ v12 V2d-b: the gate of a Short's FINISHED FILE (stage "short_file": after it is made, before it is handed to Publishing)
@@ -1035,6 +1035,13 @@ def p_release_sheet(ctx):
 
 def p_decisions_executed(ctx): return _exec_gate("decisions")
 def p_lever_verified(ctx): return _exec_gate("levers")
+def p_owner_memos_honoured(ctx):
+    """v12 B9 (step 3; 03 line 131): every input of his kept word for word, answered with its reason by the hour he was told or told late with the reason,
+    his 'do it anyway' ticketed - recomputed from the tabs (desk.issues)."""
+    from whatifs.org import desk as DESK
+    if not DESK.clock_on(): return NA, "the desk's clock is switched off (" + (", ".join(c for c in ("STRATEGY_ON", "DESK_CLOCK_ON", "TWO_SCREENS_ON") if not S(c, bool)) or "DESK_CLOCK_ON") + ")"      # FIX-B9a: names the cell that is off (CR-B9 items 4, 13)
+    p = DESK.issues()
+    return (FAIL, "; ".join(p[:3])[:380]) if p else (PASS, DESK.summary()[:380])
 def p_dept_contract(ctx): return _org_gate(ctx, "script")
 def p_takeaways_written(ctx): return _org_gate(ctx, "final")
 
@@ -1055,6 +1062,7 @@ FEATURES = [
     ("palace_health", "script", p_palace_health, "Knowledge Palace fit to feed departments: evidenced items tied to real code, nothing retired or expired served, playbooks inside their caps"),
     ("dept_contract", "script", p_dept_contract, "every department that worked on the script ran under the department contract: memos and playbook loaded, work done, memos sent, takeaway written, tickets executed, run reported"),
     ("decisions_executed", "script", p_decisions_executed, "nothing the organisation decided stays text: every decision has tickets, every ticket is executed with proof, refused with a reason or escalated"),
+    ("owner_memos_honoured", "script", p_owner_memos_honoured, "every input of his is kept word for word, answered with its reason by the hour he was told or told late with the reason, and his 'do it anyway' has its ticket"),
     ("problem_loop_closed", "final", p_problem_loop_closed, "every repair is on the record and proven by the gate's own row or refused, never claimed; nothing is repaired by itself more often than its row of the book allows"),
     ("lever_verified", "script", p_lever_verified, "every change made by ticket is written down before and after, verified by later evidence or rolled back; none sits past its window"),
     ("strategy_live", "script", p_strategy_live, "the CEO is alive: Strategy reviewed within STRATEGY_STALE_H hours and every decision became a ticket the engine executes (no decision stays text)"),

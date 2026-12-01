@@ -37,6 +37,8 @@ OLD_OBS = {"ASPECT_MAP_ON": "FALSE", "OBS_LAB_ENDS_ON": "FALSE"}
 OLD_COUNCIL = {"COUNCIL_ON": "FALSE", "PALACE_PLAYBOOK_TOKENS_BY_DEPT": '{"D4": 2400}'}      # v12 B6b: the older tests run without the Council (test_v12_council_*)
 # v12 B7: ... and with the repair loop off (a failure holds at once, as before B7). The batch's own tests are tests/test_v12_repair_<n>.py.
 OLD_REPAIR = {"REPAIR_LOOP_ON": "FALSE"}
+OLD_DESK9 = {"DESK_CLOCK_ON": "FALSE"}      # v12 B9: the older tests run with the desk's clock off (HEAD's acknowledgement, no due, no late row, the check N/A) - the clock has its own tests (tests/test_v12_desk9_*.py)
+OLD_DRIFT = {"DRIFT_ON": "FALSE", "YT_QUOTA_ON": "FALSE"}      # v12 DRIFT: the older tests run without the drift book (the reason: they pin the behaviour before it); tests/test_v12_drift.py turns it on
 
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
@@ -53,7 +55,7 @@ def fresh_store(tmp_path):
     core.set_setting("V11_FLIPS_DONE", "test")
     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
-    for _k, _v in list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+    for _k, _v in list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
     from whatifs import formats as _fm; _fm.use("")
     core.set_setting("DEEP_TRIAL_ON", "FALSE")                  # v11: the monthly Deep Trial is tested on its own (test_v11_deeptrial)                  # v11: the November allowance flip is tested on its own (test_v11_stage_a)            # v10.2: older tests expect direct scheduling; the owner review gate is tested in test_v102 + the rehearsal
     yield

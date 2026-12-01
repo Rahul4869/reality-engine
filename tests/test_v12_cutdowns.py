@@ -2,11 +2,11 @@
 the older tracks are paused by default, a live Sheet is moved once, and the truth registry refuses the old words. Each rule both ways. No keys, no network."""
 import datetime as dt, json, os, shutil
 import pytest
-from whatifs import core, manage as MG, publish as PUB, contract as CON, truth as TRU, governor as G, sampler as SAM, playbook as PB, pilots as PL, specials as SP
+from whatifs import core, manage as MG, publish as PUB, contract as CON, truth as TRU, governor as G, sampler as SAM, playbook as PB, specials as SP
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GONE_CELLS = ("REELS_PER_VIDEO", "REEL_STYLE", "REEL1_SHORTS_ON", "REEL2_DELAY_MIN", "REEL3_DELAY_MIN", "REEL4_DELAY_MIN", "KINETIC_CAPTIONS_ON", "TRIAL_SHORTS_SAFE_ON")
-DOORS = ["whatifs/herostill.py:make_for_episode", "whatifs/insights.py:post_drop", "whatifs/pilots.py:run", "whatifs/specials.py:_publish"]
+DOORS = []      # v12 B10 (issues 136, 137, 160): three doors are deleted and a special is made and HELD - no older door is left
 
 def _ago(**kw): return (core.now_utc() - dt.timedelta(**kw)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -36,7 +36,7 @@ def _wire(monkeypatch, status="public"):
 def test_no_check_no_setting_no_role_and_no_module_of_the_cut_downs_is_left():
     ids = [f[0] for f in CON.FEATURES]; by = {}
     for f in CON.FEATURES: by[f[1]] = by.get(f[1], 0) + 1
-    assert "shorts" not in ids and "short_covers" not in ids and by == {"script": 48, "final": 27, "short": 6, "short_file": 3, "release": 1} and len(ids) == 85, by      # RUL-MU2fix 4: merged M-U2 count (V5 aspect_map, B6b council_held, B8 learning_due: script; B7 problem_loop_closed: final). v12 V5 step 1: + aspect_map, script 45 -> 46, total 81 -> 82 (a pin moved BY DESIGN). v12 DRAWN-b (RUL-U1f): + short_look (short_file), + look_bar (final) (BY DESIGN). v12 V4b step 8a: + depth_frozen (BY DESIGN). v12 V4b step 6a: + appetite_plan (BY DESIGN). v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V4 step 3: + strategy_live (BY DESIGN). v12 V1c step 4: + one_story; step 3: + makers_line; step 1: + viewer_floor (a pin moved BY DESIGN). v12 V2b: + viewer_inside, format_ending, camera_path, camera_shown ; v12 B7 step 3: + problem_loop_closed (final 26 -> 27; stacked on the U1 + B6b tip 81 -> 82, BY DESIGN, T-B7-8) ; RB-MU2-b: tree 46/26/82 + B7 (problem_loop_closed, final +1) = 46/27/83 by (a); the true count of the union is script 47, final 27, total 84 (council_held is not in this pin): the fix row's ; v12 B8 step 3: + learning_due (script 45 -> 46, 81 -> 82, BY DESIGN) ; RB-MU2-b: 46/27/83 + B8 (learning_due, script +1) = 47/27/84 by (a); the true count of the union is script 48, final 27, total 85 (council_held is not in this pin): the fix row's
+    assert "shorts" not in ids and "short_covers" not in ids and by == {"script": 49, "final": 27, "short": 6, "short_file": 3, "release": 1} and len(ids) == 86, by      # RUL-U3A: v12 B9 step 3 + owner_memos_honoured (script, right after decisions_executed): 48/27/85 -> 49/27/86, re-counted from run 3 (script 49, final 27, short 6, short_file 3, release 1). RUL-MU2fix 4: merged M-U2 count (V5 aspect_map, B6b council_held, B8 learning_due: script; B7 problem_loop_closed: final). v12 V5 step 1: + aspect_map, script 45 -> 46, total 81 -> 82 (a pin moved BY DESIGN). v12 DRAWN-b (RUL-U1f): + short_look (short_file), + look_bar (final) (BY DESIGN). v12 V4b step 8a: + depth_frozen (BY DESIGN). v12 V4b step 6a: + appetite_plan (BY DESIGN). v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V4 step 3: + strategy_live (BY DESIGN). v12 V1c step 4: + one_story; step 3: + makers_line; step 1: + viewer_floor (a pin moved BY DESIGN). v12 V2b: + viewer_inside, format_ending, camera_path, camera_shown ; v12 B7 step 3: + problem_loop_closed (final 26 -> 27; stacked on the U1 + B6b tip 81 -> 82, BY DESIGN, T-B7-8) ; RB-MU2-b: tree 46/26/82 + B7 (problem_loop_closed, final +1) = 46/27/83 by (a); the true count of the union is script 47, final 27, total 84 (council_held is not in this pin): the fix row's ; v12 B8 step 3: + learning_due (script 45 -> 46, 81 -> 82, BY DESIGN) ; RB-MU2-b: 46/27/83 + B8 (learning_due, script +1) = 47/27/84 by (a); the true count of the union is script 48, final 27, total 85 (council_held is not in this pin): the fix row's
     assert not [k for k in GONE_CELLS if k in core.DEFAULTS], "a Settings cell of the cut-downs is back"
     assert "REEL1_DELAY_MIN" in core.DEFAULTS and "release step" in core.DEFAULTS["REEL1_DELAY_MIN"][1], "the release step keeps its delay cell, and the note says what it is now"
     from whatifs import models, prompts, room, cta, art, episode
@@ -139,12 +139,11 @@ def _doors(root):
 def _add(root, rel, text):
     with open(os.path.join(root, *rel.split("/")), "a", encoding="utf-8", newline="\n") as f: f.write(text)
 
-def test_the_repo_has_the_four_listed_doors_and_no_other():
+def test_the_repo_has_no_listed_door_and_no_other():
     TRU.reset()
-    assert TRU.short_doors() == DOORS == sorted(TRU.OLD_DOORS) and TRU.door_issues() == [] and TRU.OLD_DOORS_MAX == len(TRU.OLD_DOORS) == 4
-    assert all("FALSE" in what for what in TRU.OLD_DOORS.values()), "every listed door says which switch keeps it shut"
-    for cell in ("PILOTS_ON", "SPECIALS_ON", "HERO_STILL_SHORTS_ON", "AUDIO_DROP_POST_ON"):
-        assert core.DEFAULTS[cell][0] == "FALSE", f"{cell}: a listed door is open by default"
+    assert TRU.short_doors() == DOORS == sorted(TRU.OLD_DOORS) and TRU.door_issues() == [] and TRU.OLD_DOORS_MAX == len(TRU.OLD_DOORS) == 0
+    assert core.DEFAULTS["SPECIALS_ON"][0] == "FALSE", "a special is made only by his own start (and then held, never posted)"
+    for cell in ("PILOTS_ON", "HERO_STILL_SHORTS_ON", "AUDIO_DROP_POST_ON"): assert cell not in core.DEFAULTS, f"{cell}: its door is deleted, so is its switch"
 
 @pytest.mark.parametrize("call, door", [
     ("PUB.ig_reel(None, 'c', None, video_path=p)", True), ("PUB.fb_reel(None, 'c', video_path=p)", True), ("fb_reel(None, 'c')", True),
@@ -169,15 +168,16 @@ def test_publishings_own_run_and_the_platform_calls_are_the_home_of_the_door(tmp
     assert _doors(r) == []
 
 def test_the_list_of_older_doors_may_only_shrink(tmp_path, monkeypatch):
-    r = _tree(tmp_path); p = os.path.join(r, "whatifs", "pilots.py"); src = open(p, encoding="utf-8").read()
+    r = _tree(tmp_path); _add(r, "whatifs/growth.py", "\ndef post_teaser(p):\n    from whatifs import publish as PUB\n    return PUB.yt_upload(p, 't', 'd', [], short=True)\n")
+    p = os.path.join(r, "whatifs", "growth.py"); src = open(p, encoding="utf-8").read()      # v12 B10: the list is empty, so a door of its own is planted in the tmp tree and listed
+    monkeypatch.setattr(TRU, "OLD_DOORS", {"whatifs/growth.py:post_teaser": "FALSE keeps it shut"}); monkeypatch.setattr(TRU, "OLD_DOORS_MAX", 1)
+    assert _doors(r) == [], _doors(r)
     assert "PUB.yt_upload(" in src
     open(p, "w", encoding="utf-8", newline="\n").write(src.replace("PUB.yt_upload(", "PUB.yt_filed("))
     got = _doors(r)
-    assert got == ["whatifs/truth.py: OLD_DOORS lists whatifs/pilots.py:run, which uploads nothing any more or is gone - delete the entry and lower OLD_DOORS_MAX"], got
-    monkeypatch.setattr(TRU, "OLD_DOORS", dict(TRU.OLD_DOORS, **{"whatifs/growth.py:post_teaser": "a new one, listed instead of rebuilt"}))
-    _add(r, "whatifs/growth.py", "\ndef post_teaser(p):\n    from whatifs import publish as PUB\n    return PUB.fb_reel(None, 'c', video_path=p)\n")
-    open(p, "w", encoding="utf-8", newline="\n").write(src)
-    assert _doors(r) == ["whatifs/truth.py: OLD_DOORS grew to 5 (limit 4): the list may only shrink"]
+    assert got == ["whatifs/truth.py: OLD_DOORS lists whatifs/growth.py:post_teaser, which uploads nothing any more or is gone - delete the entry and lower OLD_DOORS_MAX"], got
+    monkeypatch.setattr(TRU, "OLD_DOORS_MAX", 0); open(p, "w", encoding="utf-8", newline="\n").write(src)
+    assert _doors(r) == ["whatifs/truth.py: OLD_DOORS grew to 1 (limit 0): the list may only shrink"]
 
 def test_a_new_door_fails_the_truth_registry_and_the_contract_check(tmp_path, monkeypatch, setting):
     r = _tree(tmp_path)
@@ -197,15 +197,15 @@ def test_a_tree_without_the_platform_calls_is_not_judged(tmp_path):
     _add(r, "whatifs/x.py", "def f(p):" + chr(10) + "    return ig_reel(p)" + chr(10)); _add(r, "whatifs/publish.py", ""); _add(r, "whatifs/release.py", "")
     assert _doors(r) == [], "an empty stand-in for the platform calls is no repository to judge"
     _add(r, "whatifs/publish.py", "def ig_reel(*a, **k):" + chr(10) + "    return 1" + chr(10))
-    assert len(_doors(r)) == 5, "with the platform calls there, the new door is named and the four listed ones are missed"
+    assert len(_doors(r)) == 1, "with the platform calls there, the new door is named (and no listed one is missed: the list is empty - v12 B10)"
 
 # ------------------------------------------------------------------ the older tracks are paused by default
-def test_pilot_shorts_and_special_reels_are_paused_by_default_and_their_money_is_production_money(setting, monkeypatch):
+def test_special_reels_are_paused_by_default_and_their_money_is_production_money(setting, monkeypatch):
     MG.setup()
     calls = []
     monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: calls.append(a) or "UP")
-    p = PL.run(); s = SP.run(kind="special")
-    assert p == {"ok": False, "why": "PILOTS_ON is FALSE"} and s == {"ok": False, "why": "SPECIALS_ON is FALSE"} and calls == [], (p, s)
+    s = SP.run(kind="special")
+    assert s == {"ok": False, "why": "SPECIALS_ON is FALSE"} and calls == [], s
     assert G.specials_left_inr() == 0.0
     setting("SPECIALS_ON", "TRUE")
     assert G.specials_left_inr() == core.S("SPECIALS_EARMARK_INR", float) > 0, "switched back on, the special reels have their earmark again"
@@ -226,25 +226,25 @@ def _cell(k): return next(r for r in core.store().rows("Settings") if r.get("key
 def test_the_one_time_move_marks_the_dead_cells_and_pauses_the_two_tracks(setting):
     st = _live_sheet(); st.update("Settings", "key", "PILOTS_ON", {"value": "TRUE"}); st.update("Settings", "key", "SPECIALS_ON", {"value": "TRUE"}); core._settings_cache = None
     done = MG.v12v2cb2b_upgrade(st); core._settings_cache = None
-    assert sorted(done) == sorted(GONE_CELLS + ("PILOTS_ON", "SPECIALS_ON")), done
+    assert sorted(done) == sorted(GONE_CELLS + ("SPECIALS_ON",)), done      # re-pinned (RUL-U3A): v12 B10 deleted the pilot Shorts (pilots.py, PILOTS_ON) - V12V2CB2B_PAUSED is SPECIALS_ON alone; a live PILOTS_ON cell is no switch and the move leaves it
     assert all(_cell(k)["note"].startswith("RETIRED (v12 V2c-b2b)") for k in GONE_CELLS) and _cell("REELS_PER_VIDEO")["value"] == "4", "the value is left as he last saw it"
-    for k in ("PILOTS_ON", "SPECIALS_ON"):
+    for k in ("SPECIALS_ON",):
         assert _cell(k)["value"] == "FALSE" and _cell(k)["note"].startswith("PAUSED by the v12 V2c-b2b move (it was TRUE)") and core.S(k, bool) is False
     assert str(core.S("V12V2CB2B_MOVE_DONE")).strip()
 
 def test_the_move_never_runs_twice_and_leaves_his_own_choice_alone(setting):
-    st = _live_sheet(); st.update("Settings", "key", "PILOTS_ON", {"value": "FALSE", "note": "his own note"}); st.update("Settings", "key", "SPECIALS_ON", {"value": "TRUE"}); core._settings_cache = None
+    st = _live_sheet(); st.update("Settings", "key", "SPECIALS_ON", {"value": "FALSE", "note": "his own note"}); core._settings_cache = None
     done = MG.v12v2cb2b_upgrade(st); core._settings_cache = None
-    assert "PILOTS_ON" not in done and _cell("PILOTS_ON")["note"] == "his own note" and "SPECIALS_ON" in done
+    assert "SPECIALS_ON" not in done and _cell("SPECIALS_ON")["value"] == "FALSE" and _cell("SPECIALS_ON")["note"] == "his own note", done      # re-pinned (RUL-U3G, READERS_U3G_sf F1): v12 B10 deleted PILOTS_ON - his own FALSE choice is proven on the one paused track (its TRUE half: test_the_one_time_move_marks_the_dead_cells_and_pauses_the_two_tracks)
     st.update("Settings", "key", "SPECIALS_ON", {"value": "TRUE"}); core._settings_cache = None      # he switches the special reels back on
     assert MG.v12v2cb2b_upgrade(st) == [] and _cell("SPECIALS_ON")["value"] == "TRUE", "the move is ONE time: his later choice stands"
 
 def test_setup_runs_the_move():
     src = open(os.path.join(ROOT, "whatifs", "manage.py"), encoding="utf-8").read()
     assert src.count("try: v12v2cb2b_upgrade(st)") == 2, "both setup sites call the one-time move"
-    _live_sheet(); core.store().update("Settings", "key", "PILOTS_ON", {"value": "TRUE"}); core._settings_cache = None
+    _live_sheet(); core.store().update("Settings", "key", "SPECIALS_ON", {"value": "TRUE"}); core._settings_cache = None
     MG.setup(); core._settings_cache = None
-    assert _cell("PILOTS_ON")["value"] == "FALSE" and _cell("REEL_STYLE")["note"].startswith("RETIRED")
+    assert _cell("SPECIALS_ON")["value"] == "FALSE" and _cell("REEL_STYLE")["note"].startswith("RETIRED")      # re-pinned (RUL-U3A): v12 B10 deleted PILOTS_ON; the move's one paused track is the special reels
 
 # ------------------------------------------------------------------ the truth registry refuses the old words
 @pytest.mark.parametrize("line", ["Set REELS_PER_VIDEO to 4.", "The reel style comes from REEL_STYLE.", "Reel 3 goes out after REEL3_DELAY_MIN minutes.", "REEL1_SHORTS_ON sends reels to YouTube.",

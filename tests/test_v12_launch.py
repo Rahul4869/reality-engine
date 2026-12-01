@@ -1866,6 +1866,26 @@ def test_batch_due_gives_half_price_only_when_nobody_waits_and_every_overhead_ca
     assert MDL.LAST_BATCH["why"] == "somebody waits: job tick" and MDL.LAST_BATCH["due"] is False
 
 
+def test_the_canary_judge_is_asked_direct_and_never_waits_on_the_batch_door(monkeypatch, setting):
+    """RUL-FAB-U3P 2 (READERS_U3G_tg F1): drift_judge_c is an OVERHEAD route, so by its class batch_due answers 'nobody waits: half price' in a
+    nobody-waits job (the Board's class; the Gemini judge never) - but a canary is seven looks one after another whose one row is written after the
+    last, inside a job capped at 30 minutes: drift.looks asks its own judge _direct. A judge the caller hands in is called as it is."""
+    from whatifs import models as MDL, drift as DR
+    from whatifs.org import finance as FIN
+    setting("RING_FENCE_ON", "TRUE"); monkeypatch.setattr(FIN, "lane", lambda now=None: None); monkeypatch.setattr(FIN, "cover", lambda now=None: 0.0)
+    monkeypatch.setitem(core.JOB, "name", "trends")
+    assert MDL.batch_due("drift_judge_c", False, _NOW9) == MDL.batch_due("board_claude", False, _NOW9) == (True, "nobody waits: half price") and MDL.batch_due("drift_judge_g", False, _NOW9) == (False, "not a Claude chain")
+    monkeypatch.setattr(DR, "golden", lambda role: [{"task": "t1", "system": "s", "prompt": "p"}])
+    seen = []; real = MDL.ask
+    monkeypatch.setattr(MDL, "ask", lambda *a, **k: (seen.append((a[0], k.get("_direct"))), real(*a, **k))[1])
+    MDL.LAST_BATCH.update(task="", due=False, why="")
+    cur, cand = [{"task": "t1", "text": '{"a": 1}'}], [{"task": "t1", "text": '{"a": 2}'}]
+    rows = DR.looks("gem_pro", cur, cand)
+    assert seen == [("drift_judge_c", True)] * 3 and MDL.LAST_BATCH["task"] == "" and [r["kind"] for r in rows] == ["look", "look", "planted"], (seen, MDL.LAST_BATCH, rows)      # two looks + the planted one, each direct: the batch door is never asked
+    handed = []; DR.looks("gem_pro", cur, cand, lambda task, system, prompt, **k: (handed.append(k.get("_direct")), {"better": "B"})[1])
+    assert handed == [None] * 3 and len(seen) == 3                                                          # a judge the caller hands in is not wrapped
+
+
 def test_the_daily_brief_carries_the_two_money_lines_while_the_ring_fence_is_on(monkeypatch, setting):
     """V4b step 9 (memo 3.9, BOTH LINES DAILY): V4's brief (strategy.brief) ends with one line 'Videos Rs X; the organisation Rs A of Rs B.' with RING_FENCE_ON;
     without it the brief is the base's."""

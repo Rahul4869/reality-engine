@@ -11,6 +11,7 @@ rh/
 rh_tests/
 work_*/
 local_sheet.json
+last_error.txt
 *.wav
 *.mp4
 *.srt

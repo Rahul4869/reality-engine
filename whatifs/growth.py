@@ -1,6 +1,6 @@
 """The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, re, statistics
+import json, random, re, statistics
 from whatifs.core import store, S, iso, log
 
 # ------------------------------------------------------------------ 1. lessons go to the department that can use them
@@ -366,3 +366,35 @@ def dip_lesson(curve, beat_map, duration, title=""):
         if st <= a: beat = name
     return (f"holding: '{title}' lost {worst * 100:.0f} % of viewers between {_mmss(a)} and {_mmss(b)}" + (f" (beat '{beat[:40]}')" if beat else "") +
             f", {worst / med:.1f}x its usual drop; shorten that beat or put a re-hook just before it")
+
+
+# ------------------------------------------------------------------ v12 PK2: the long-video publish hour learned from the channel's own first-24-hour counts
+HOUR_WINDOW_ET = (7, 21); HOUR_MIN_VIDEOS = 20; HOUR_MIN_PER_HOUR = 5; HOUR_GAIN = 1.10
+
+def best_hour(rows, current):
+    """PK2 (pure: no store, no parse, no model). rows = [{"hour": int, "at": datetime, "v24": float}] built by manage._hour_rows. Under HOUR_MIN_VIDEOS
+    rows: `current`. A neighbour hour (one hour either side, inside HOUR_WINDOW_ET) with >= HOUR_MIN_PER_HOUR rows is compared with `current` over the
+    period both were used (the rows of `current` from the neighbour's first row on, F8); it wins when its median first-24-hour count is strictly above
+    and >= HOUR_GAIN times the current hour's. The highest winner, else `current`."""
+    if len(rows) < HOUR_MIN_VIDEOS: return current
+    best, best_score = current, None
+    for nb in range(HOUR_WINDOW_ET[0], HOUR_WINDOW_ET[1] + 1):
+        if nb == current or abs(nb - current) > 1: continue
+        mine = [r for r in rows if r["hour"] == nb]
+        if len(mine) < HOUR_MIN_PER_HOUR: continue
+        start = min(r["at"] for r in mine)
+        cur = [r for r in rows if r["hour"] == current and r["at"] >= start]
+        if len(cur) < HOUR_MIN_PER_HOUR: continue
+        nb_score, cur_score = _median([r["v24"] for r in mine]), _median([r["v24"] for r in cur])
+        if nb_score is None or cur_score is None: continue
+        if nb_score > cur_score and nb_score * 100 >= round(HOUR_GAIN * 100) * cur_score and (best_score is None or nb_score > best_score): best, best_score = nb, nb_score
+    return best
+
+def trial_hour(day, rows, current):
+    """PK2: the hour THIS day's slot uses while a neighbouring hour has too few videos to be compared: about one day in three (seeded by the day), the
+    hour after `current`, else the hour before, never outside HOUR_WINDOW_ET; else `current`. Under HOUR_MIN_VIDEOS rows: `current`."""
+    if len(rows) < HOUR_MIN_VIDEOS: return current
+    if random.Random("hour|" + str(day)).random() >= 1 / 3: return current
+    for nb in (current + 1, current - 1):
+        if HOUR_WINDOW_ET[0] <= nb <= HOUR_WINDOW_ET[1] and sum(1 for r in rows if r["hour"] == nb) < HOUR_MIN_PER_HOUR: return nb
+    return current

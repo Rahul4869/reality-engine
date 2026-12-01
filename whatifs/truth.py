@@ -378,13 +378,8 @@ def wiring_issues(root=None):
 # its upload through whatifs/release.py or by removing the track; a NEW door fails Plan Guard, the tests and check docs_current.
 DOOR_HOME = ("whatifs/release.py", "whatifs/publish.py")          # Publishing's run, and the platform calls it is built from
 DOOR_CALLS = ("ig_reel", "fb_reel")                                # a Reel on Instagram / on Facebook; and yt_upload(..., short=True): a YouTube Short
-OLD_DOORS = {
-    "whatifs/specials.py:_publish": "the special reels and the hand-started cast intro (SPECIALS_ON is FALSE: paused), and a standalone Short only when RELEASE_SHEET_ON is FALSE: one text for every platform, an ask, nothing read back",
-    "whatifs/pilots.py:run": "the pilot Shorts (PILOTS_ON is FALSE: paused - every topic is tested by its own standalone Short): four stills, an ask, YouTube only, nothing read back",
-    "whatifs/herostill.py:make_for_episode": "the hero-still reel as a YouTube Short (HERO_STILL_SHORTS_ON is FALSE): one still with a camera move, nothing read back",
-    "whatifs/insights.py:post_drop": "the audio drop as an Instagram Reel (AUDIO_DROP_POST_ON is FALSE): nothing read back",
-}
-OLD_DOORS_MAX = 4          # ratchet: lower it with every door that is rebuilt on whatifs/release.py or removed, never raise it
+OLD_DOORS = {}                     # v12 B10 (issues 136, 137, 160): three doors are deleted and a special is made and HELD - none is left
+OLD_DOORS_MAX = 0          # ratchet: lower it with every door that is rebuilt on whatifs/release.py or removed, never raise it
 
 def short_doors(root=None):
     """Every function of whatifs/ outside Publishing's own run that uploads an upright video: it calls `ig_reel` or `fb_reel`, or `yt_upload` with
@@ -420,11 +415,29 @@ def door_issues(root=None):
     if len(OLD_DOORS) > OLD_DOORS_MAX: out.append(f"whatifs/truth.py: OLD_DOORS grew to {len(OLD_DOORS)} (limit {OLD_DOORS_MAX}): the list may only shrink")
     return out
 
+FFMPEG_ACTION = "./.github/actions/ffmpeg"
+FFMPEG_BOUNDS = ("timeout 420", "timeout 600", "archive.ubuntu.com", "ffmpeg -version > /dev/null 2>&1 && ffprobe -version", "::error title=$p could not be installed")
+def workflow_issues(root=None):
+    """v12 B10 (issue 94): no workflow installs a package on its own - ffmpeg comes through the one bounded action, and the action keeps its bounds."""
+    base = root or ROOT; wf = os.path.join(base, ".github", "workflows"); out = []; named = False
+    if not os.path.isdir(wf): return out
+    for f in sorted(x for x in os.listdir(wf) if x.endswith((".yml", ".yaml"))):
+        t = _read(os.path.join(wf, f))
+        if re.search(r"apt-get .*install", t): out.append(f".github/workflows/{f}: installs a package on its own - use {FFMPEG_ACTION}")
+        if "ffmpeg" in t and f"uses: {FFMPEG_ACTION}" not in t: out.append(f".github/workflows/{f}: names ffmpeg but does not use {FFMPEG_ACTION}")
+        named = named or "ffmpeg" in t
+    a = os.path.join(base, ".github", "actions", "ffmpeg", "action.yml")
+    if not named and not os.path.exists(a): return out                 # no workflow needs ffmpeg (a mini repository of the truth tests): no action to keep
+    t = _read(a) if os.path.exists(a) else ""
+    out += [f".github/actions/ffmpeg/action.yml: the bounded install lost '{need}'" for need in FFMPEG_BOUNDS if need not in t]
+    if not re.search(r"ffmpeg could not be installed[^\n]*\n\s*exit 1", t): out.append(".github/actions/ffmpeg/action.yml: a failed install no longer stops the job")
+    return out
+
 def issues(root=None, runtime=False):
     """Everything that would make a new chat (or a model prompt) act on a retired concept. Empty list = one current truth."""
     root = root or ROOT
     out = [f"{f['file']}:{f['line']}: retired '{f['rule']}' ({f['text']}) -> {f['truth']}" for f in scan(root)]
-    if ("layout", root) not in _CACHE: _CACHE[("layout", root)] = docstring_issues(root) + layout_issues(root) + settings_issues(root) + wiring_issues(root) + door_issues(root)
+    if ("layout", root) not in _CACHE: _CACHE[("layout", root)] = docstring_issues(root) + layout_issues(root) + settings_issues(root) + wiring_issues(root) + door_issues(root) + workflow_issues(root)
     out += _CACHE[("layout", root)]
     if runtime: out += live_prompt_issues()
     return out

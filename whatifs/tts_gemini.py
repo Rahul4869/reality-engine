@@ -15,9 +15,9 @@ class TTSFailed(RuntimeError):
 
 # ---------------------------------------------------------------- model + price
 def tts_model():
-    from whatifs.models import model
-    m = None
-    try: m = model("gem_tts")
+    from whatifs.models import model, FORCED
+    m = getattr(FORCED, "ids", {}).get("gem_tts")          # v12 DRIFT step 16: a mechanical test forces the candidate
+    try: m = m or model("gem_tts")
     except Exception: m = None
     if not m and not FAKE:
         try:
@@ -26,13 +26,14 @@ def tts_model():
         except Exception as e: log(f"TTS model discovery failed: {scrub(e)}", "WARN")
     return m or ("fake-tts" if FAKE else None)
 
-def pick_tts(names):
-    """From the live model list: the newest Flash TTS model (not Lite, not preview when a stable one exists). Used by models.discover_models."""
+def pick_tts(names, allow_preview=False):
+    """From the live model list (v12 DRIFT step 6): a Flash TTS model first, else ANY non-Lite TTS model, newest first; never a preview
+    (drift.preview_ok) unless allow_preview (the role stands in PREVIEW_ALLOWED_ROLES). Used by drift.gemini_roles and models.discover_models."""
     from whatifs.models import _vernum
-    c = [n for n in names if "tts" in n and "flash" in n and "lite" not in n]
-    stable = [n for n in c if "preview" not in n] or c
-    stable.sort(key=_vernum, reverse=True)
-    return stable[0] if stable else None
+    from whatifs.drift import preview_ok
+    c = [n for n in names if "tts" in n and "lite" not in n and (allow_preview or preview_ok(n))]
+    c.sort(key=lambda n: ("flash" in n, _vernum(n)), reverse=True)
+    return c[0] if c else None
 
 def price_out():
     return S("PRICE_GEM_TTS_OUT_2027", float) if now_utc().date() >= dt.date(2027, 1, 1) else S("PRICE_GEM_TTS_OUT", float)

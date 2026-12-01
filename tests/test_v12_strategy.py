@@ -124,7 +124,7 @@ def test_no_dashboard_tile_shows_a_number_without_its_source_and_the_shorts_tile
                                        "engaged_views": str(e), "days": "3", "data_note": "ok (short)"} for i, e in enumerate((600, 500, 700))])
     core.store().append("Analytics", [{"episode_id": "EPLONG1", "yt_id": "lng1", "views": "5000", "engaged_views": "100", "avg_view_sec": "200"}])   # a long video: not a Short
     k = DSH._progress()["kpis"]
-    assert (k["stay"]["v"], k["stay"]["unit"], k["stay"]["good"]) == (70, "%", "your own median: 60% over 3 Shorts"), k["stay"]
+    assert (k["stay"]["v"], k["stay"]["unit"], k["stay"]["good"]) == (60, "%", "your own median: 60% over 3 Shorts"), k["stay"]      # U3Q-258 (J11 F1): all three Shorts (1800 / 3000), not the last row's 70
     assert unsourced(k) == []
 
 def test_one_bad_cell_never_stops_the_morning_brief(setting):
@@ -706,7 +706,7 @@ def test_the_effect_gate_runs_its_own_arithmetic_for_a_long_share_the_boost_and_
 def test_what_stays_his_is_a_list_no_lever_moves_without_his_tap_and_d1_is_wired():
     for k in STR.OWNER_ONLY: assert k in core.DEFAULTS and (LV.owner_of(k) == "" or LV.LEVERS[k]["owner"] == "always"), k
     assert LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["lo"] == 4 and LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["hi"] == 8 and LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["owner"] == ""
-    assert ("whatifs/cli.py", "review") in REG.ENTRY["D1"] and REG.PENDING == {"D0": "B9"} and REG.DEPTS["D1"]["cadence"] == "daily"
+    assert ("whatifs/cli.py", "review") in REG.ENTRY["D1"] and REG.PENDING == {} and REG.DEPTS["D1"]["cadence"] == "daily"
     assert "whatifs/org/strategy.py" in REG.DEPTS["D1"]["wraps"] and REG.entry_issues() == [] and LV.issues() == [] and NTF.INFORM_KINDS == ("strategy", "desk")
     assert "def link(" in open(os.path.join(ROOT, "whatifs", "notify.py"), encoding="utf-8").read() and "def _link(" not in open(os.path.join(ROOT, "whatifs", "notify.py"), encoding="utf-8").read()
 
@@ -1240,7 +1240,7 @@ def test_every_card_v4_sends_names_its_default_and_a_deadline_unless_the_memo_ke
             assert "default=" in c or is_taken or kind == "idea", (rel, kind)
             assert ("expires_h=" in c) == (kind not in OPEN_BY_DESIGN), (rel, kind)            # CA5-8 (R1-128): a row the memo keeps open names no expiry, nor may one be added
     assert taken == 1 and ideas == 1, (taken, ideas)                                   # an exception that no send uses any more fails here: the rule cannot rot (CA5-8: ONE idea send)
-    assert sorted(set(seen)) == ["dept_line", "desk", "drift", "idea", "risk_gone", "risk_lock", "strategy"], seen      # RULINGS_U3ag A1: V4c steps 8 and 9 add two INFORM lines, each with its default and deadline
+    assert sorted(set(seen)) == ["dept_line", "desk", "desk_late", "drift", "idea", "risk_gone", "risk_lock", "strategy"], seen      # RULINGS_U3ag A1: V4c steps 8 and 9 add two INFORM lines, each with its default and deadline; v12 B9 step 2: + desk_late (the late notice, a list row with its expiry)
 
 def test_the_second_point_takes_a_format_still_below_to_0(setting):
     """V4's finish C19 (test-gap reader): no test reached a format's second judgement point."""

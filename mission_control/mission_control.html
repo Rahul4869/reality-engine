@@ -439,7 +439,7 @@ const DEMO = {
     boosters: [ { text: "New picture after a number lands", effect: "+0.6% per min", videos: 6 }, { text: "Vale’s three-finger list", effect: "+0.4% per min", videos: 6 } ],
     killers: [ { text: "Graphic shots longer than 6 s", effect: "−0.9% per min", videos: 6 }, { text: "Two Grimm objections in a row", effect: "−0.5% per min", videos: 5 } ] },
   money: {
-    month_spend: 2140, cap: 4500,
+    month_spend: 2140, cap: 5200,
     lines: [ { label: "Writers’ room", inr: 620 }, { label: "Pictures", inr: 340 }, { label: "Kling clips", inr: 360 }, { label: "Faces of the Court", inr: 75 },
              { label: "Voices", inr: 190 }, { label: "Shorts Lab", inr: 70 }, { label: "Research and Advisor", inr: 120 }, { label: "Your chats", inr: 95 },
              { label: "Sleep Session", inr: 270 } ],
@@ -698,11 +698,11 @@ function renderProgress() {
   const p = S.progress, k = p.kpis;
   const daysToOld = Math.ceil((new Date(p.old_bar_deadline + "T23:59:59Z").getTime() - Date.now()) / D);
   const kp = Object.values(k).map(x => `<div class="kpi"><b>${esc(x.v)}${esc(x.unit)}</b><span>${esc(x.label)}</span>
-      <em class="${x.trend === "up" ? "up" : x.trend === "down" ? "down" : "flat"}">${x.trend === "up" ? "Rising. " : x.trend === "down" ? "Slipping. " : "Steady. "}${esc(cap(x.good))}</em></div>`).join("");
+      <em class="${x.trend === "up" ? "up" : x.trend === "down" ? "down" : "flat"}">${x.trend === "up" ? "Rising. " : x.trend === "down" ? "Slipping. " : x.trend === "flat" ? "Steady. " : ""}${esc(cap(x.good))}</em></div>`).join("");      // U3Q-260: no trend read = no word
   return `<div class="sec-head"><h2 class="serif">The road to monetisation</h2><p>Jury meters</p></div>
     ${meter("Subscribers", p.subs, " of 1,000", [{ at: 500, label: "500 fan funding" }, { at: 1000, label: "1,000" }], 1000, "Needed for both the fan-funding tier and ad revenue.")}
     ${meter("Watch hours, last 365 days", p.watch_hours, " h", [{ at: 4000, label: "4,000 by 31 Jan" }, { at: 8000, label: "8,000" }], 8000,
-      (daysToOld > 0 ? `The 4,000-hour bar closes in <b>${daysToOld} days</b> (31 Jan 2027). After that new channels need 8,000.` : "New channels now need 8,000 hours.") + " Fan funding needs 3,000.")}
+      (daysToOld > 0 ? `The 4,000-hour bar closes in <b>${daysToOld} days</b> (31 Jan 2027). After that new channels need 8,000.` : "New channels now need 8,000 hours.") + " Fan funding needs 3,000." + (p.watch_hours_note ? " " + esc(p.watch_hours_note) : ""))}
     ${meter("Shorts views, last 90 days", p.shorts_views_90d, " views", [{ at: 3000000, label: "3M fan funding" }], 3000000, "Shorts grow subscribers. They earn ad money only at 10M views per 90 days, so they are not counted on for income.")}
     <section class="chart"><h3>Last 14 days</h3>${bars(p.series_14d)}
       <div class="legend"><span><i style="background:var(--vale)"></i>Engaged views</span><span><i style="background:var(--panel-2);border:1px solid var(--line)"></i>All plays</span></div></section>
@@ -767,8 +767,8 @@ function renderInputs() {
   const ins = S.inputs || [], open = (S.groups || {}).inputs || [];
   const chip = v => ({ TAKEN: "high", ANSWERED: "high", PARKED: "med", STORED: "low" }[v] || "low");
   const rows = ins.map(i => `<div class="row"><p>${esc(i.text)}<br><small>${esc(i.answer || "Being read: the answer comes on both screens.")}</small><br>
-      <small>${esc(i.channel || "")}${i.at ? " · " + esc(ago(i.at)) : ""}</small></p><span class="tag ${chip(i.verdict)}">${esc(i.verdict || "READING")}</span></div>`);
-  return `<div class="sec-head"><h2 class="serif">Your inputs</h2><p>Kept word for word</p></div>
+      <small>${esc(i.channel || "")}${i.at ? " · " + esc(ago(i.at)) : ""}${i.clock ? " - " + esc(i.clock) : ""}</small></p><span class="tag ${chip(i.verdict)}">${esc(i.verdict || "READING")}</span></div>`);
+  return `<div class="sec-head"><h2 class="serif">Your inputs</h2><p>${esc((S.desk || {}).line || "Kept word for word")}</p></div>${(S.desk || {}).memos ? "<p><small>" + esc(S.desk.memos) + "</small></p>" : ""}
     <section class="box exp"><textarea id="inputBox" maxlength="2000" placeholder="Type anything: an idea, a wish, a worry" aria-label="Type anything: an idea, a wish, a worry">${esc(said._box || "")}</textarea>
       <div class="actions"><button class="btn primary wide" data-input="1">Send</button></div></section>
     ${listOr(rows, "Nothing typed yet. What you write here, on WhatsApp or in the Sheet is kept word for word and answered.")}
@@ -813,6 +813,8 @@ function renderControls() {
   const e = S.engine, st = S.settings, paused = e.status === "paused";
   const tg = (key, title, sub) => `<div class="switch-row"><p>${esc(title)}<small>${esc(sub)}</small></p>
       <button class="toggle" role="switch" aria-checked="${!!st[key]}" data-toggle="${esc(key)}" aria-label="${esc(title)}"></button></div>`;
+  const tp = (key, label) => `<div class="switch-row"><p>${esc(label)}</p>
+      <button class="toggle" role="switch" aria-checked="${!!(S.program || {})[key]}" data-toggle="${esc(key)}" data-box="program" aria-label="${esc(label)}"></button></div>`;      // v12 B9 (step 8): his two Partner Program switches; their state is S.program
   const health = S.health || {}, hs = healthState();
   return `<div class="sec-head"><h2 class="serif">Controls</h2><p>Safe defaults always on</p></div>
     <section class="pause-card"><div><b>${paused ? "The engine is paused" : "The engine is running"}</b>
@@ -823,6 +825,7 @@ function renderControls() {
       ${tg("localizations", "Titles in 6 languages", "Spanish, Portuguese, Hindi, German, French, Indonesian.")}
       ${tg("affiliate_block", "Affiliate links", "Disclosed links in descriptions and the pinned comment.")}
       ${tg("native_test_reminder", "Test & Compare reminder", "A 1-minute Studio link to test covers properly.")}
+      ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
       <div class="switch-row"><p>Shorts per week<small>Every topic starts as a Short. Three a week is the plan; each one is animated in every second.</small></p>
         <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>
     </div>
@@ -830,6 +833,7 @@ function renderControls() {
     <div class="sec-head"><h2 class="serif">Health</h2><p>Keys and runs</p></div>
     <div class="list">
       ${hs.k === "ok" || hs.k === "bad" ? "" : `<div class="row"><p>${esc(hs.line)}<br><small>${esc(hs.note)}</small></p><span class="tag low">Not read</span></div>`}
+      ${health.wa_refused ? `<div class="row"><p>${esc(health.wa_refused)}</p><span class="tag neg">Refused</span></div>` : ""}
       ${health.expiry_read === false ? `<div class="row"><p>The renewal dates could not be read this time<br><small>They are read again on the next run.</small></p><span class="tag low">Not read</span></div>` : ""}
       ${(health.last_runs || []).map(r => `<div class="row"><p>${esc(r.workflow)}<br><small>${ago(r.at)}</small></p><span class="tag ${r.ok ? "high" : "neg"}">${r.ok ? "OK" : "Failed"}</span></div>`).join("")}
       ${(health.expiring || []).map(x => `<div class="row"><p>${esc(x.name)}<br><small>Renews ${esc(x.date)}. You get a reminder 14 and 3 days before.</small></p><span class="tag low">${esc(left(x.date + "T00:00:00Z"))}</span></div>`).join("")}
@@ -940,8 +944,8 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (t.dataset.toggle) {
-    const k = t.dataset.toggle, nv = !S.settings[k];
-    if (await send(`SET|${k}|${nv}`, nv ? "Switched on" : "Switched off")) { S.settings[k] = nv; render(); }
+    const k = t.dataset.toggle, box = t.dataset.box === "program" ? S.program : S.settings, nv = !box[k];
+    if (await send(`SET|${k}|${nv}`, nv ? "Switched on" : "Switched off")) { box[k] = nv; render(); }
     return;
   }
   if (t.dataset.step) {

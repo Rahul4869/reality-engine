@@ -19,6 +19,7 @@ jobs:
       group: preview
       cancel-in-progress: false
     env:
+      WI_CRASH_FILE: last_error.txt
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
       G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}

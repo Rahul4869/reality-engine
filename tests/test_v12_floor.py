@@ -637,7 +637,7 @@ def test_the_floorkit_workflow_road_reads_the_event_file_and_logs_no_link(floor_
     (the public Actions log's last_error.txt), in no printed line and in no Run_Log row; the kit is unchanged."""
     import sys
     from whatifs import cli
-    monkeypatch.chdir(tmp_path)                                                                   # the crash handler writes last_error.txt into the current folder - NEVER the repo's
+    monkeypatch.chdir(tmp_path); monkeypatch.setenv("WI_CRASH_FILE", str(tmp_path / "last_error.txt"))   # v12 B10: the crash record lies where WI_CRASH_FILE says (the uploading jobs set it) - NEVER in the repo
     ev = tmp_path / "event.json"; ev.write_text(json.dumps({"inputs": {"link": media["film"]["clip"], "yt": ""}}), encoding="utf-8")
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(ev)); monkeypatch.setattr(sys, "argv", ["cli", "floorkit"])
     cli.main()

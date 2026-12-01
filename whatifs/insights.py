@@ -205,26 +205,3 @@ def variety_rewrite(script, wbrief, episode, ask_fn):
     return out
 
 # ---------------------------------------------------------------- audio drop posting
-def post_drop(ep, drop_path, still_path, caption):
-    """Instagram Reel of the audio drop over the hero still. Only with AUDIO_DROP_POST_ON + META_ON + keys; never twice; email on the first success."""
-    import os
-    if not V91.on("AUDIO_DROP_POST_ON", ep): return None
-    if not (S("META_ON", bool) and os.environ.get("META_TOKEN") and os.environ.get("IG_USER_ID")):
-        log("audio drop: Instagram posting skipped (no Meta keys / META_ON) - zero cost", episode=ep); return None
-    row = next((e for e in _rows("Episodes") if e.get("episode_id") == ep), {})
-    if row.get("drop_posted"): return None
-    res = None
-    with V91.guard("AUDIO_DROP_POST_ON", ep):
-        import subprocess, tempfile
-        from whatifs import publish as PUB
-        v = os.path.join(tempfile.mkdtemp(), f"{ep}_drop.mp4")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", still_path, "-i", drop_path, "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
-                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", v], check=True)
-        res = PUB.ig_reel(None, caption[:2000], video_path=v)
-        if res:
-            _store().update("Episodes", "episode_id", ep, {"drop_posted": iso()})
-            if not S("AUDIO_DROP_FIRST_MAIL"):
-                set_setting("AUDIO_DROP_FIRST_MAIL", iso())
-                try: NT.mail("audio_drop", "First audio drop posted on Instagram", f"<p>{ep}: the clip-bait audio drop is live as an Instagram Reel (original audio).</p>")
-                except Exception: pass
-    return res

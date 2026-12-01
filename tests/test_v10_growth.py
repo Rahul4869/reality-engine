@@ -138,7 +138,7 @@ def test_backstory_uses_a_canon_fact_and_the_right_ask(monkeypatch):
 def test_festive_cast_intro(setting):
     setting("CAST_INTRO_FESTIVE", "Diwali")
     c = SP.concept("cast_intro"); assert "Happy Diwali from the court" in c["beats"][-1]["line"] and c["beats"][-1]["world"] == "case"      # v10.2: voiced, set-driven
-    setting("CAST_INTRO_FESTIVE", ""); assert "reality goes on trial" in SP.concept("cast_intro")["beats"][-1]["line"]
+    setting("CAST_INTRO_FESTIVE", ""); assert SP.concept("cast_intro")["beats"][-1]["line"] == "Reality goes on trial. You are the jury."      # re-pinned (RUL-U3A): v12 B10 (DESIGN_B10 5.5) deleted the retired schedule "Every Tuesday and Saturday, " - the sentence opens the line now; no greeting without a festival
 
 def test_record_views_after_7_days(monkeypatch):
     old = (core.now_utc() - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ")

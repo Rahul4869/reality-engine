@@ -1,6 +1,6 @@
 """Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second an animated clip planned by code, the loop closed by code, and the viewer's seat for a Short before any picture is paid. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, math, os, subprocess
+import datetime as dt, json, math, os, re, subprocess
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub
 from whatifs import formats as FMT
 from whatifs.org import shortseat as SEAT
@@ -133,16 +133,68 @@ def _spent_premises():
         else: made.add(k)
     return made, {k for k, c in held.items() if c > max(0, S("SHORT_HOLD_RETRIES", int))}
 
-def pick_topic(order=None):
+VIEWER_LEAD = "A VIEWER ASKED"        # v12 PK3: line 1 of the card a viewer Short opens on; line 2 is the viewer's question itself (never the plan's promise)
+
+def _viewer_week(now=None):
+    """v12 PK3: the viewer Shorts made in the last 7 days - the Ladder rows whose note holds "viewer question " (written by ladder.enter for a viewer Short
+    and for nothing else) and whose id time (SH<yyyymmddHHMM>) is inside the week. An id with no readable time counts: the safe side, no second one."""
+    from whatifs import ladder as LAD
+    now = now or now_utc(); n = 0
+    for r in store().rows(LAD.TAB):
+        if "viewer question " not in str(r.get("note") or ""): continue
+        try: t = dt.datetime.strptime(re.search(r"\d{12}", str(r.get("id") or "")).group(0), "%Y%m%d%H%M").replace(tzinfo=dt.timezone.utc)
+        except Exception: n += 1; continue
+        if now - t < dt.timedelta(days=7): n += 1
+    return n
+
+def _viewer_ok(row):
+    """v12 PK3: a viewer's judged question, checked AGAIN where it is used: (True, its comment id) or (False, why). No personal data, no policy or slop
+    word, no injection text, and a comment id to anchor it - the judges' say alone never puts a viewer's words on a Short."""
+    from whatifs.insights import PII
+    from whatifs.community import BAD, triage
+    q = str(row.get("premise") or "").strip()
+    try: cid = str((json.loads(row.get("demand_json") or "{}") or {}).get("comment_id") or "")
+    except Exception: cid = ""
+    if not cid: return False, "no comment id"
+    if PII.search(q): return False, "personal data"
+    if BAD.search(q) or triage(q) == "spam_risk": return False, "a policy word or an injection text"
+    return True, cid
+
+def _lean_order(bench):
+    """v12 PK4: the bench rows the judges scored within FAMILY_LEAN_BAND of the best are re-ordered, the leaning premise families first (stable); a row
+    outside the band, or with a score nobody can read, keeps its place. No lean (or any failure) = the bench order alone."""
+    try:
+        from whatifs.org import learning as LRN
+        lean = LRN.family_lean(); top = float(bench[0]["combined"]) if bench and lean else None
+    except Exception as e: log(f"family lean not read: {scrub(e)[:120]}", "WARN"); return bench      # CR-PKMS SF2
+    if top is None: return bench
+    def score(b):
+        try: return float(b.get("combined"))
+        except (TypeError, ValueError): return None
+    inside = [i for i, b in enumerate(bench) if score(b) is not None and score(b) >= top - LRN.FAMILY_LEAN_BAND]
+    firsts = sorted((bench[i] for i in inside), key=lambda b: 0 if str(b.get("family") or "") in lean else 1)
+    out = list(bench)
+    for i, b in zip(inside, firsts): out[i] = b
+    return out
+
+def pick_topic(order=None, now=None):
     """The topic of the next Short: the winner's follow-up when one is ordered (with what the winner said, so the writers continue it), else the
-    best premise on the bench that no Short has used."""
+    best premise on the bench that no Short has used. v12 PK4: the premise families that grow the channel lean the order inside the judges' band. v12 PK3:
+    a viewer's question (src "comment") is taken at most VIEWER_SHORT_PER_WEEK times in 7 days and only if it passes the checks again."""
     st = store(); made, dropped = _spent_premises()
     if order:
         key = order.get("video_key"); said = next((str(s.get("script") or "") for s in st.rows("Specials") if s.get("id") == key), "")
         return {"premise": _order_premise(order), "origin": "breakout", "follow_of": key, "said": said}
     from whatifs import premise as PRM                                  # READY rows only, best first (STALE / USED never come back)
     bench = [b for b in PRM.bench_rows(mark_stale=False) if b.get("premise") and b["premise"].strip().lower() not in (made | dropped)]
-    if bench: return {"premise": bench[0]["premise"], "origin": "bench", "bench_id": bench[0].get("bench_id")}
+    week = None
+    for b in _lean_order(bench):
+        if str(b.get("src") or "") != "comment": return {"premise": b["premise"], "origin": "bench", "bench_id": b.get("bench_id")}
+        if week is None: week = _viewer_week(now)
+        if week >= S("VIEWER_SHORT_PER_WEEK", int): continue            # the question waits: not marked used, not stale
+        ok, why = _viewer_ok(b)
+        if not ok: log(f"Shorts: bench question {b.get('bench_id')} is not made a viewer Short ({why})", "WARN"); continue
+        return {"premise": b["premise"], "origin": "viewer", "bench_id": b.get("bench_id"), "comment_id": why}
     return None
 
 def hook_for(fmt, hist, ep=None):
@@ -345,7 +397,7 @@ def _accent():
     r, g, b = DRAWN.PALETTE["b"]
     return (r, g, b), "&H00%02X%02X%02X" % (b, g, r)
 
-def _ass(tl, path, promise, W, H, margin):
+def _ass(tl, path, promise, W, H, margin, lead=""):
     """Captions word by word (the spoken word lights up) `margin` of the height above the bottom edge, and the promise text at the top from the first frame."""
     rgb, acc = _accent()                                       # v12 DRAWN-b L4: the kit's accent, never a colour of its own
     fs = int(H * 0.042); hs = int(H * 0.05)
@@ -355,7 +407,9 @@ def _ass(tl, path, promise, W, H, margin):
             "Style: Hook,Anton,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,3,8,60,60,%d,1\n\n[Events]\n"
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n") % (W, H, fs, acc, max(2, fs // 9), int(H * margin), hs, acc, max(3, hs // 8), int(H * 0.12))
     def ts(t): h, m = int(t // 3600), int(t % 3600 // 60); return f"{h}:{m:02d}:{t % 60:05.2f}"
-    ev = [f"Dialogue: 1,{ts(0)},{ts(2.6)},Hook,,0,0,0,,{promise.upper()}"] if promise else []
+    promise = re.sub(r"\{[^}]*\}|[{}\\]", "", str(promise or ""))      # CR-PKMS SF10: a viewer question never carries an ASS override block or a control code
+    nl = (lead + "\\N") if lead else ""                         # v12 PK3: a viewer Short's card has a first line; "\N" is the ASS line break (an f-string cannot hold a backslash before Python 3.12)
+    ev = [f"Dialogue: 1,{ts(0)},{ts(2.6)},Hook,,0,0,0,,{nl}{promise.upper()}"] if promise else []
     for u in tl.get("units") or []:
         ws = u.get("words") or []
         if not ws:
@@ -432,7 +486,9 @@ def make(sc, v, pl, ep, wd):
             paid_s += int(s.get("buy") or SEAT.CLIP_S)
         clips.append(clip)
     tl = v["timeline"]; total = float(pl["seconds"])
-    ass = _ass(tl, os.path.join(wd, "captions.ass"), str((pl.get("promise") or {}).get("text") or ""), W, H, float((pl.get("captions") or {}).get("margin") or SEAT.CAPTION_MIN))
+    vw = pl.get("viewer") or {}
+    ass = _ass(tl, os.path.join(wd, "captions.ass"), str(vw.get("question") or (pl.get("promise") or {}).get("text") or ""), W, H, float((pl.get("captions") or {}).get("margin") or SEAT.CAPTION_MIN),
+               lead=str(vw.get("lead") or ""))
     beat_secs = []
     for s in shots:
         if beat_secs and s["beat"] == last_beat: beat_secs[-1] += float(s["end"]) - float(s["start"])
@@ -469,10 +525,6 @@ def make_lessons(r):
     """What the Shorts Studio must learn from a finished Short: a loop that did not close is reported as a failure of its own (the plan asked for it)."""
     d = float((r or {}).get("loop_diff") or 0)
     return [("loop_open", f"the last frame differs from the first by {d:.3f} (limit {LOOP_MAX}): the Short does not loop into its first picture")] if d > LOOP_MAX else []
-
-def description(sc):
-    """What stands under a Short: its title, its hook and how it was made - never an ask."""
-    return f"{sc.get('title')}\n{SEAT.hook(sc)}\nOne law of nature is different today, and it happens to you. Reality Engine.\nAI-assisted pictures and voice; an original script."
 
 # ------------------------------------------------------------------ the short gate: problems go to the department that owns the check, never to the owner
 def _gate_memos(ep, stage="short"):
@@ -513,7 +565,7 @@ def run(force=False, publish=True, now=None, episode_id=None):
         except Exception as e: log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
     order = order_due(now)                                                        # v12 V2c-b: a winner's follow-up comes before the cadence (its clock is running)
     if not order and not force and not cadence(now)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now)[1]}
-    topic = pick_topic(order)
+    topic = pick_topic(order, now)
     if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
     brk = topic.get("origin") == "breakout"
     ep = str(episode_id or f"{'BRK' if brk else 'SH'}{now:%Y%m%d%H%M}")                # BRK ids: every cost of a follow-up is charged to the breakout fund
@@ -556,6 +608,7 @@ def run(force=False, publish=True, now=None, episode_id=None):
                     if brk: LAD.order_tried(topic["follow_of"], f"no money for its plan ({str(why)[:100]})", now)
                     log(f"Short {ep}: its plan costs Rs {est2:.0f} (Rs {est:.0f} was estimated) and the month cannot pay it - not made, no picture paid ({why})", "WARN", ep)
                     return {"ok": False, "skipped": "budget", "why": why, "id": ep}
+            if topic.get("origin") == "viewer": pl["viewer"] = {"lead": VIEWER_LEAD, "question": " ".join(str(topic["premise"]).split()[:max(1, S("SHORT_PROMISE_WORDS_MAX", int))])}      # v12 PK3: the card the Short opens on, code-drawn - the plan's promise is model-written and never put in a viewer's mouth
             made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd), measure=m_make, lesson=make_lessons)
             from whatifs import costguard as CG
             CG.reconcile(ep, CG.lines("short", fmt=fmt, shots=pl["shots"], seconds=pl.get("seconds")), "short " + fmt)      # what was really paid against the lines said before
@@ -657,8 +710,7 @@ def _hand_over(rec, sc, out, cov, reviewed, now):
             REL.queue(ep, now); REL.short(ep, path=out, cover_path=cov, now=now)
             row = next((r for r in _rows() if r.get("id") == ep), {}); return {k: row.get(k, "") for k in ("yt_id", "ig", "fb", "status")}
         else:
-            upd = SP._publish(out, sc["title"], ep, desc=description(sc))
-            if upd.get("yt_id"): LAD.went_public(ep, upd["yt_id"], now)
+            upd = SP._held(ep, what="Short")
         st.update("Specials", "id", ep, upd); return upd
     except Exception as e:
         log(f"Short {ep} is made, but it could not be handed over ({scrub(e)[:160]}): Publishing's next pass takes it up", "WARN", ep)

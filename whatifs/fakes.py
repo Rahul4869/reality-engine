@@ -712,3 +712,21 @@ class FakeAnthropic:
         return _Resp(200, {"content": content, "stop_reason": "max_tokens" if body.get("max_tokens") == 0 else "end_turn", "usage": usage})
 
 FAKE_ANTHROPIC = FakeAnthropic()
+
+
+# ---------------- v12 DRIFT S10 step 29: the drift book's fake world. In fake mode no probe looks at an outside host (its reader answers "fake mode: no live look"): the
+# rehearsal walks `drift.run` offline with these canned replies, and a test plants a fault to make a row "changed" or "blind" (the style of publish.FAKE_FAULTS).
+FAKE_DRIFT = {      # book row id -> its canned reply
+    "V1": ("ok", "fake: the Claude API version is served"), "V3": ("ok", "fake: the search tool is served"), "V8": ("ok", "fake: the Facebook Graph version is served"),
+    "V9": ("ok", "fake: the WhatsApp Graph version is served"), "K2": ("ok", "fake: every key is dated"), "K3": ("ok", "fake: the Page key is dated"),
+}
+FAKE_DRIFT_FAULTS = {}      # {book row id: "changed" | "blind"} - a test plants one; it answers instead of the probe, whatever the probe said
+
+def drift_answer(rid, status, note):
+    """drift.run's fake hook -> (status, note): a planted fault first; else a "blind" whose note says only that no live look was possible, or that no key is set in a fake store, gets the row's canned reply. Live mode: untouched."""
+    from whatifs.core import FAKE
+    if not FAKE: return status, note
+    fault = FAKE_DRIFT_FAULTS.get(rid)
+    if fault in ("changed", "blind"): return fault, f"fake: a planted {fault} look"
+    if status == "blind" and rid in FAKE_DRIFT and any(w in str(note) for w in ("no live look", "no key of")): return FAKE_DRIFT[rid]
+    return status, note
