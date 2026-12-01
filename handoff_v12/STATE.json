@@ -648,6 +648,15 @@
    "from": "DESIGN",
    "to": "DESIGN_REVIEW",
    "why": ""
+  },
+  {
+   "at": "2026-12-01T07:52:07Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "BUILD",
+   "why": ""
   }
  ],
  "order": [
@@ -662,8 +671,8 @@
   "U3",
   "V3"
  ],
- "phase": "DESIGN_REVIEW",
+ "phase": "BUILD",
  "red_notes": [],
  "red_rounds": 0,
- "updated": "2026-12-01T07:51:37Z"
+ "updated": "2026-12-01T07:52:07Z"
 }
