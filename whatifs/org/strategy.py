@@ -309,7 +309,7 @@ def _credit_target(now):
     if why: return {**out, **wide_shut}
     cur = {k: {"target": str(_now(k)), "why": "the wide lanes pace with the curve: on it", "numbers": {}, "evidence": "ok", "count": ""} for k in WIDE_KEYS}
     try: ls = next((x for x in FIN.line_state(now) if x["open"]), None); state = ls["state"] if ls else "on"
-    except Exception as e: log(f"strategy CREDIT: the credit line could not be read: {scrub(e)[:120]}", "WARN"); return {**out, **wide_shut}
+    except Exception as e: return {**out, **_credit_unread(WIDE_KEYS, e)}          # RUL-MU2s 7 (RD-MU2s SF F3): the cause in the why and in its log line - never "the Claude credit lane is closed" while the lane is open (line 306)
     if state == "behind":
         for k in WIDE_KEYS:
             if _now(k) < LV.LEVERS[k]["hi"] and not _wide_gate_safe(k, now):

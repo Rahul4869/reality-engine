@@ -230,8 +230,10 @@ def test_a_credit_line_or_a_gate_that_cannot_be_read_shuts_the_wide_keys(setting
         if sys._getframe(1).f_code.co_name == "_credit_target": raise RuntimeError("y")
         return real(now)
     monkeypatch.setattr(FIN, "line_state", pick)
-    t = SG._credit_target(NOW)
+    warns = []; monkeypatch.setattr(SG, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m))); t = SG._credit_target(NOW)
     assert all(t[k]["target"] == "0" for k in SG.WIDE_KEYS) and "THINK_BOOST_VARIANTS" in t and all(k in t for k in SG.CHALLENGER_KEYS), t
+    assert all(t[k]["why"].startswith("the credit line could not be read (RuntimeError: y") for k in SG.WIDE_KEYS), t          # RUL-MU2s 7: the cause, not "the Claude credit lane is closed"
+    assert [m for lvl, m in warns if lvl == "WARN" and m.startswith("strategy CREDIT")] == ["strategy CREDIT: " + t["GOLD_PAIRS_PER_CARD"]["why"]], warns      # one fault, one line, with its cause
 
 
 def test_a_credit_line_that_cannot_be_read_shuts_the_challenger_shares_too(setting, monkeypatch):
@@ -252,6 +254,19 @@ def test_the_boosts_cost_read_raising_shuts_the_boost_the_shares_and_the_wide_ke
     t = SG._credit_target(NOW); keys = ("THINK_BOOST_VARIANTS",) + SG.CHALLENGER_KEYS + SG.WIDE_KEYS
     assert all(t[k]["target"] == "0" and t[k]["why"].startswith("the credit line could not be read (RuntimeError: cover broke") for k in keys), t
     assert len([m for lvl, m in warns if lvl == "WARN" and "the credit line could not be read" in m]) == 1, warns
+
+
+def test_a_key_inside_the_credit_raise_never_reaches_the_why_or_the_log(setting, monkeypatch):
+    """RUL-MU2s 5 (RD-MU2s TG F2): the cause in the why reaches the Decisions row and the log - scrub() takes out a key the pipeline holds (its env value) and a
+    key=... token; the [:60] cut only bounds the length."""
+    _behind(setting, monkeypatch); setting("CHALLENGER_ON", "TRUE"); setting("CHALLENGER_SHARE_HOOK", "20"); setting("GOLD_PAIRS_PER_CARD", "30")
+    monkeypatch.setenv("PEXELS_KEY", "pexels0123456789secret")
+    monkeypatch.setattr(FIN, "cover", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("cover broke pexels0123456789secret key=AKIAabcdefghijklmnop")))
+    warns = []; monkeypatch.setattr(SG, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m)))
+    t = SG._credit_target(NOW); keys = ("THINK_BOOST_VARIANTS",) + SG.CHALLENGER_KEYS + SG.WIDE_KEYS
+    assert all(t[k]["why"] == "the credit line could not be read (RuntimeError: cover broke *** key=***)" for k in keys), t
+    assert [m for lvl, m in warns if lvl == "WARN" and "the credit line could not be read" in m] == ["strategy CREDIT: " + t["THINK_BOOST_VARIANTS"]["why"]], warns
+    assert not [m for _, m in warns if "pexels0123456789secret" in m or "AKIAabcdefghijklmnop" in m], warns
 
 
 def test_a_raise_in_the_challenger_read_alone_shuts_the_three_shares_and_leaves_the_boost(setting, monkeypatch):

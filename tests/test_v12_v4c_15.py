@@ -499,6 +499,11 @@ def test_a_finance_ticket_passes_the_council_gate_by_its_hunt_ref_and_no_forged_
     assert GONE in EXE._council_gate(dict(row, decision_ref="VALUE-t-202612"), st)                                     # the other road's prefix on this ticket's key
     assert GONE in EXE._council_gate(dict(row, from_dept="D4"), st)                                                    # not a ticket of D11
     assert GONE in EXE._council_gate(dict(row, id="T-NOBODYS"), st)                                                    # no stored memo of this row
+    real_get = MEM.get                                                                                                # RUL-MU2s 10 (RD-MU2s TG F4): the STORED memo's own type and author are read, not only the row's
+    for bad in ({"from_dept": "D4"}, {"type": "note"}):
+        monkeypatch.setattr(MEM, "get", lambda i, *a, _b=bad, **k: (lambda m0: m0 and dict(m0, **_b))(real_get(i, *a, **k)))
+        assert EXE._finance_ref(row, ref, st) is False, bad
+    monkeypatch.setattr(MEM, "get", real_get); assert EXE._finance_ref(row, ref, st) is True
     MEM.reject(m["id"], "D12", "closed for the test: the month is over", st, NOW)                                                         # closed: the same month's ticket again is a successor "...#1"
     m2 = MEM.write(t[0], st, NOW); row2 = EXE._row_of(m2, NOW)
     assert m2["id"] != m["id"] and str(m2["dedupe_key"]).endswith("#1") and row2["decision_ref"] == ref
