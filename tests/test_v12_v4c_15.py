@@ -479,3 +479,41 @@ def test_a_missing_score_is_not_compared(setting, monkeypatch):
     _card(monkeypatch, _wrong_on("none", []))
     out = FIN.hunt(NOW, core.store())
     assert "not compared: a score is missing" in out["line"] and tickets(out) == []                 # F12: a missing score compares nothing
+
+
+DAY = dt.timedelta(days=1)
+GONE = "cannot be read: the change waits for his OK"
+
+
+def test_a_finance_ticket_passes_the_council_gate_by_its_hunt_ref_and_no_forged_ref_does(setting, monkeypatch):
+    """RUL-MU2r TG F1 (G5, execute._finance_ref): the HUNT ref passes only for the stored D11 ticket whose decision_ref and dedupe_key finance.hunt wrote; a forged
+    month, a bare prefix and a ticket not from D11 wait for his OK; a recurrence of the ticket (dedupe_key "...#1") passes."""
+    _open(setting, monkeypatch); present, cand = _cheaper("jury_claude"); calls = []
+    _pairs(100); _exam_row("t", 100.0, "2026-12-05T00:00:00Z"); _cost("jury_claude", 900); _card(monkeypatch, _wrong_on("none", calls))
+    t = tickets(FIN.hunt(NOW, core.store())); assert len(t) == 1
+    st = core.store(); m = MEM.write(t[0], st, NOW); row = EXE._row_of(m, NOW); ref = "HUNT-t-202612"
+    assert row["decision_ref"] == ref and row["from_dept"] == "D11" and EXE._finance_ref(row, ref, st) is True
+    assert EXE._council_gate(row, st) == ""                                                                          # the road: Finance's own stored ticket
+    assert GONE in EXE._council_gate(dict(row, decision_ref="HUNT-t-209901"), st)                                      # a forged month: no ticket of Finance holds it
+    assert GONE in EXE._council_gate(dict(row, decision_ref="HUNT-forged"), st)                                        # a bare prefix is no pass
+    assert GONE in EXE._council_gate(dict(row, decision_ref="VALUE-t-202612"), st)                                     # the other road's prefix on this ticket's key
+    assert GONE in EXE._council_gate(dict(row, from_dept="D4"), st)                                                    # not a ticket of D11
+    assert GONE in EXE._council_gate(dict(row, id="T-NOBODYS"), st)                                                    # no stored memo of this row
+    MEM.reject(m["id"], "D12", "closed for the test: the month is over", st, NOW)                                                         # closed: the same month's ticket again is a successor "...#1"
+    m2 = MEM.write(t[0], st, NOW); row2 = EXE._row_of(m2, NOW)
+    assert m2["id"] != m["id"] and str(m2["dedupe_key"]).endswith("#1") and row2["decision_ref"] == ref
+    assert EXE._council_gate(row2, st) == ""                                                                         # the "#" recurrence passes
+
+
+def test_a_halve_ticket_of_finance_passes_the_council_gate_by_its_value_ref(setting, monkeypatch):
+    """RUL-MU2r TG F2 (G5, execute._finance_ref): the VALUE-<cell>-<yyyymm> road, from the ticket finance.halve really writes (decision_ref
+    VALUE-<cell>-<yyyymm>, dedupe_key value|<cell>|<yyyymm>); a ticket with another cell's key, or another decision_ref, waits for his OK."""
+    _open(setting, monkeypatch); setting("TREASURY_ON", "TRUE"); setting("RESEARCH_PER_WEEK", "4"); _cost("rnd_research", 100, ts=iso(NOW - 5 * DAY))
+    h = [x for x in FIN.halve(NOW) if x["body"]["target"] == "RESEARCH_PER_WEEK"]; assert len(h) == 1
+    ref = f"VALUE-RESEARCH_PER_WEEK-{NOW:%Y%m}"; assert h[0]["body"]["decision_ref"] == ref and h[0]["dedupe_key"] == f"value|RESEARCH_PER_WEEK|{NOW:%Y%m}"
+    st = core.store(); m = MEM.write(h[0], st, NOW); row = EXE._row_of(m, NOW)
+    assert EXE._finance_ref(row, ref, st) is True and EXE._council_gate(row, st) == ""                                 # finance.halve's own ticket passes
+    assert EXE._finance_ref(row, f"VALUE-RESEARCH_PER_WEEK-{NOW:%Y}11", st) is False and GONE in EXE._council_gate(dict(row, decision_ref=f"VALUE-RESEARCH_PER_WEEK-{NOW:%Y}11"), st)
+    other = MEM.write(dict(h[0], dedupe_key=f"value|OTHERCELL|{NOW:%Y%m}"), st, NOW); orow = EXE._row_of(other, NOW)    # the ticket of another cell's key, naming this ticket's ref
+    assert EXE._finance_ref(orow, ref, st) is False and GONE in EXE._council_gate(orow, st)                           # its key is not the one the ref builds: the key is checked
+    assert EXE._finance_ref(orow, f"VALUE-OTHERCELL-{NOW:%Y%m}", st) is False                                         # its key fits the ref, its decision_ref does not: the ref is checked

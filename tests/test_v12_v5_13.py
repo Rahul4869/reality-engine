@@ -26,3 +26,48 @@ def test_three_weeks_without_room_for_the_features_reading_fail_the_cadence_chec
     assert OBS.schedule_issues(now=NOW) == []                                           # a features reading two days ago: nothing waits
     setting("FEATURE_WATCH_ON", "FALSE")
     assert OBS.schedule_issues(now=NOW + 30 * D) == []                                  # the weekly reading off: nothing is owed
+
+
+def test_the_features_line_reads_the_room_that_holds_the_reading_not_only_the_observatory_cap(setting):
+    """RUL-MU2r SF F1: the weekly reading waits on R&D's cap (facts_watch._room: D2's cap less its spend, less this month's features calls, plus one
+    estimate), not on OBS_CAP_INR. The Observatory's own cap untouched (room 150 against 8) and D2's cap used up: a reading 22 days old is named."""
+    from whatifs import facts_watch as FW
+    setting("OBSERVATORY_ON", "FALSE"); setting("FEATURE_WATCH_ON", "TRUE"); setting("ORG_SINCE", core.iso(NOW - 22 * D))
+    assert OBS.room_inr(core.store(), NOW) >= core.S("FEATURES_EST_INR", float) and FW._room(core.store(), NOW)       # room under both caps
+    assert OBS.schedule_issues(now=NOW) == []                                                                       # the reading is not held: nothing waits
+    setting("ORG_CAPS_INR", '{"D2": 0}')
+    assert OBS.room_inr(core.store(), NOW) >= core.S("FEATURES_EST_INR", float) and not FW._room(core.store(), NOW)   # only R&D's cap is used up
+    assert OBS.schedule_issues(now=NOW) == [LINE]                                                                   # held week after week: named, whatever OBS_CAP_INR says
+
+
+def test_the_features_line_is_asked_while_the_observatory_is_on_too(setting):
+    """RUL-MU2r TG F5: the line sits above the `on()` guard AND is carried into every later return (`p0 = pf + ...`): with the Observatory ON, the same
+    no-room / 22-day state names it - alone beside a valid watch-list, and first beside the missing-watch-list line."""
+    _no_room(setting, NOW - 22 * D); setting("OBSERVATORY_ON", "TRUE")
+    out = OBS.schedule_issues(now=NOW)
+    assert out[0] == LINE and len(out) == 2 and "names no channel" in out[1]                                         # no watch-list: the features line first
+    setting("OBS_WATCHLIST", "lane:UCobs01")
+    assert OBS.schedule_issues(now=NOW) == [LINE]                                                                   # a valid watch-list, no room for 3 watches: the line alone
+    setting("OBS_WATCHLIST", "lane:UCobs01, nowhere:UCobs02")
+    out = OBS.schedule_issues(now=NOW)
+    assert out[0] == LINE and len(out) == 2 and "cannot read" in out[1]                                              # an unreadable entry: the line first, then that line
+
+
+def test_the_features_line_follows_the_newest_features_row_and_no_summary_row_counts(setting):
+    """RUL-MU2r TG F6: the `seen` road. A features row older than 21 days names the line; a "summary" row is no reading; a newer features row clears it."""
+    _no_room(setting, NOW - 60 * D)
+
+    def row(ts, basis): core.store().append("Cost_Log", [{"ts": core.iso(ts), "role": "features", "basis": basis}])
+    row(NOW - 22 * D, "measured")
+    assert OBS.schedule_issues(now=NOW) == [LINE]                                                                   # the newest features row is 22 days old
+    row(NOW - D, "summary")
+    assert OBS.schedule_issues(now=NOW) == [LINE]                                                                   # a summary row a day ago is no reading
+    row(NOW - 2 * D, "measured")
+    assert OBS.schedule_issues(now=NOW) == []                                                                       # a newer reading: nothing waits (the newest, not the oldest)
+
+
+def test_an_unreadable_org_since_with_no_features_row_names_the_line(setting):
+    """RUL-MU2r TG F6: the `since is None` road - the install date cannot be read and no features row exists: the reading counts as waiting."""
+    _no_room(setting, NOW - D); setting("ORG_SINCE", "")
+    assert core.parse_iso(core.S("ORG_SINCE") or "") is None
+    assert OBS.schedule_issues(now=NOW) == [LINE]
