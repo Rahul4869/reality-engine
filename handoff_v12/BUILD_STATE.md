@@ -16165,7 +16165,7 @@ NOT IN THIS BATCH, ON PURPOSE - named for after the launch, each with its reason
   SUPERSEDED on 17 Nov by the dispatcher's ruling: the cast's rig is FOUND BUILT (the last part of this file, step 5).
 - THE RESTYLE TRIAL (item 123): SUPERSEDED on 17 Nov by the dispatcher's ruling: an arm that cannot fire, step 6 (a frame) in the last part.
 - THE PALACE PLAYBOOK IN THE SCENE WRITER'S PROMPT (`registry.PROMPT`): it would put an experiment arm under the hard gate
-  `palace_cited` (open issue 52); with B8's gold set.
+  `palace_cited` (open issue 52 -> B7c (N\DESIGN_B7c.md)); with B8's gold set.
 - SKIA IN THE PRODUCT, if the trial's rule names it (3.8).
 OPEN ISSUES THIS DESIGN WRITES (numbered on at the paste): (i) FOR THE PILOT: his eye on the first real drawn scenes in all three formats
 (F2's frame - letterbox, HUD - is ABSENT while a scene plays); the retention of those beats (H35); whether the kit reads as "made with a
@@ -19469,7 +19469,7 @@ row key and the same switch), and 3.5 moves from step 5 to the front as step 0b.
   ...)` - THE SAME PAID CALL, the same cost row `image_ref`, the same count: no line of the cost model moves). ITS FALL-BACK IS HANDED THE SAME
   TEXT (`M.still(prompt, ...)`, anim.py 155, as today): `media.still` then finds the lock and the look words in it and adds neither again, and
   its lighting directive goes behind the text (`atmosphere.with_directive` shortens the DIRECTIVE first; a text of `mx - 42` characters or
-  more is cut at its END - atmosphere.py 216 - where `NOBODY` stands: open issue 208; the design review, round 2, correction 3 - with
+  more is cut at its END - atmosphere.py 216 - where `NOBODY` stands: open issue 208 (CLOSED in B7b (step 4)); the design review, round 2, correction 3 - with
   today's cells `media.still` hands `mx` = 1800 - 161 - 83 = 1,556, so from 1,514 characters on; a place scene's text is about 1,000 by its
   parts, ESTIMATED, not run) - ONE FUNCTION, TWO ROADS, THE SAME LOOK WORDS ONCE ON BOTH. SAID PLAINLY: on the first road (Google's picture model) a place scene carries
   no lighting directive - no staged scene ever did; whether the two picture models draw the same words alike is the pilot's eye (H33).
@@ -19499,7 +19499,7 @@ row key and the same switch), and 3.5 moves from step 5 to the front as step 0b.
   with its clip there - hand the picture model THE SAME TEXT (`picture_request(shot, shot["anim"]["line"])`) and `media.animate` THE SAME
   TEXT (`clip_request(shot, units[i]["text"])`); THE ADDRESS a repaired scene's clip is asked with is None on both roads; `anim["frame"]`
   is the word `start_frame` returned. Breaks: `self._urls[i] = how`; road 1 left on line 365 for a scene; line 377 left on `motion + prompt`.
-  SEEN BESIDE IT, OLDER THAN V1c, NAMED AND NOT REPAIRED HERE (open issue 207): a scene flagged as `vision_artifact` is bought its start
+  SEEN BESIDE IT, OLDER THAN V1c, NAMED AND NOT REPAIRED HERE (open issue 207; CLOSED in B7b (step 4)): a scene flagged as `vision_artifact` is bought its start
   picture twice in one repair (road 1, then road 2 because it is in `redo`), and a scene flagged as `vision_mismatch` only is bought a
   picture that its clip, which stays, never shows.
   (e) THE PLACE SENTENCE: `path.lay` (100 to 109) and rule 4 of `path.plan_report` (138) treat a place scene as a still of its act -
@@ -26955,9 +26955,9 @@ Rehearsal asserts `docs_current` ran and passed.
    specials, Case Files, Deep Trial, packaging rescue, releases (Reels), the research and trends jobs. Each needs its call site + registry entry in
    its department's batch; B10 must end with `registry.PENDING` empty.
 14. (B3 -> B6) D7's voice run covers the first narration only; the "too short -> extend -> narrate again" loop re-narrates outside the run.
-15. (B3 -> B7) A step that keeps crashing may reach the owner twice: the pipeline's existing failure mail and the stuck-item message (after the third
+15. (B3 -> B7; CLOSED in B7b (step 2)) A step that keeps crashing may reach the owner twice: the pipeline's existing failure mail and the stuck-item message (after the third
    attempt or 24 h; weekly tier unless P0). B7's repair loop must make it ONE path.
-16. (B3 -> B7) `promise_paid` is judged at the final gate although the shot plan exists at the script gate: a failure costs the picture money first.
+16. (B3 -> B7; covered by V1 (`viewer_promise`, script gate); confirmed by the B7b review) `promise_paid` is judged at the final gate although the shot plan exists at the script gate: a failure costs the picture money first.
    Proposal: judge it at the script gate too (needs shots and units in the script-stage context).
 17. (B3 -> B6 / B8) Proposed takeaway items wait in the Palace until the Council exists. Bounded by class (department x step x signature), not by runs.
 18. (B3 -> B10) About 9-10 extra Sheets calls per department run, 9 runs an episode: proven on the local store only. First-run verification must watch
@@ -27007,7 +27007,7 @@ Rehearsal asserts `docs_current` ran and passed.
    after `EXEC_VERIFY_DAYS` (never reverted on a guess).
 30. (B4 -> B6 / B8 / B9; D2 and D3 unlocked in B5) A ticket for a department that has no wired run (D0, D1, D11, C, L) goes straight to the owner's level (B3 rule),
    so the 16 levers of those departments are in the table but cannot be turned by ticket yet. Each batch that wires a department unlocks its levers.
-31. (B4 -> B7) A rollback reaches the sender only through the ticket's resolution note and an `Org_Audit` row (kind `lever`). No problem memo and no
+31. (B4 -> B7; CLOSED in B7b (step 3)) A rollback reaches the sender only through the ticket's resolution note and an `Org_Audit` row (kind `lever`). No problem memo and no
    failure lesson is written for it yet: B7's repair loop must feed rollbacks into both.
 32. (B4, low) The tick job and the produce job can touch the same ticket at the same moment (two processes, one Sheet, no lock). The engine's steps are
    idempotent (same item id, compare-and-swap, a recovery pass for a half-done apply), so the worst case seen in thought is a doubled ledger row.
@@ -27059,13 +27059,13 @@ Rehearsal asserts `docs_current` ran and passed.
 50. (B6a -> B6b) The Council's playbook leaves 5 limits out at 1,800 tokens: give C its own cap or narrow audiences before the Council runs.
 51. (B6a, low) D7 Sound has no model call inside its run (TTS + code), so it can neither cite Palace knowledge nor propose; sound ideas reach the
    show only through the bible (D4). Revisit if a D7 model step is ever added.
-52. (B6a -> B7, medium) `palace_cited` and `canon_in_brief` are hard gates before picture money. In fake mode the offline model cites
+52. (B6a -> B7, medium; -> B7c (N\DESIGN_B7c.md)) `palace_cited` and `canon_in_brief` are hard gates before picture money. In fake mode the offline model cites
    perfectly; a REAL model may cite sloppily (no `applied_items`, a quote from a line a later pass rewrote). D4 is robust (the showrunner's and
    the bible's quotes sit in the room output untouched), D5 and D6 quote from one call each. A miss HOLDS the episode with an owner card - the
    enforcement the owner asked for, but a hold for citation mechanics is not a quality problem. B7's repair loop (problem memo -> at most 2
    automatic repairs -> Council -> owner) should give the department ONE automatic re-ask ('cite again, quoting your final answer') before the
    hold. Until then: read `unverified` / `ghost` in the Sessions row; the off switch is ORG_PROMPT_INJECT, never a lower bar. Note: the two
-   losing drafts of the writers' room are always listed as `unverified` (their text is not in the final script) - that is expected, not a fault.
+   losing drafts of the writers' room are always listed as `unverified` (their text is not in the final script) - that is expected, not a fault. CLOSED in B7c (step 1): `cite.again_due` / `runner._cite_again` - ONE second ask of a judged run (D4 write, D5 package, D6 plan; never a draft - CODEREVIEW_B7c_1 3) before the gate can hold.
 
 53. (B5 recheck -> B10, with 40) Source positions: counting from 1 is detected only in the clear case (no finding names source 0 and one names a
    position past the end). A reply that counts from 1 and never cites its last source is NOT detected: its findings sit on the neighbour's
@@ -27266,10 +27266,10 @@ Rehearsal asserts `docs_current` ran and passed.
 114. (V2c-b2a, low -> B10) Drive housekeeping: every Short's master (about 20 MB) and cover stay in the owner's Drive, and each
    Instagram upload leaves one copy of the cover that was public for a minute (made private again, never deleted - the pattern the
    cut-down reels' covers already use). The footage archive is deleted when a topic leaves the window; the master is not.
-115. (V2c-b2a -> B7) A row a platform did not keep is ONE problem memo per class (`gate|release|release_sheet`) to D9, closed by the
+115. (V2c-b2a -> B7; -> B7c (N\DESIGN_B7c.md)) A row a platform did not keep is ONE problem memo per class (`gate|release|release_sheet`) to D9, closed by the
    next Short whose sheet passes. So the fault of one Short (a Reel that never went up after three tries) is "closed" by the next
    clean Short although that Reel is still missing; tab `Release_Sheet` keeps the truth (FAILED). B7's repair loop should own what is
-   past the limit and tell the owner which Short is missing where.
+   past the limit and tell the owner which Short is missing where. CLOSED in B7c (step 2); the class memo's closing rule stays (DESIGN_B7c DQ-5).
 116. (V2c-b2a) An upload that comes back private trips the lock (as before), but the Short keeps its YouTube id, says POSTED on tab
    `Specials` (privacy DRIFT on its sheet) and the ladder starts its clock. Harmless while the lock pauses everything; after the lock
    such a Short is public only if he publishes it by hand (the lock mail says so).
@@ -27445,7 +27445,7 @@ Rehearsal asserts `docs_current` ran and passed.
    the writing of a Short (Rs 36) are still allowances no real run of the new code has met; the lines name the calls they
    stand for but price them as a lump, and a long video's text calls are checked for coverage, not counted one by one.
    After the first real videos: read `ai_per_video_summary` and set the cells.
-157. (V2d-a -> B7 / V4) `reconcile` writes one summary row and a warning; nothing escalates an overrun (no memo, no message):
+157. (V2d-a -> B7 / V4; covered by V4 (`finance._overrun_memo`); confirmed by the B7b review) `reconcile` writes one summary row and a warning; nothing escalates an overrun (no memo, no message):
    Finance (D11) is not wired. The weekly "estimate against measured" mail exists and now compares real lines.
 158. (V2d-a, the proof) The offline clip maker still ignores its start picture's shape (open issue 123): no rehearsal and
    no sweep id meets an upright clip, and offline the shape guard is not reached at all - it is proven on test clips and
@@ -27992,6 +27992,15 @@ Rehearsal asserts `docs_current` ran and passed.
 272. (AP2-U1, 29 Nov 2026; RD-U1r-TG 1, N\PARKED_INPUTS.md 128; low - words only, no verdict) no test checks the word "frozen" in the good message on the frozen path (a hard-coded ", fired, sha" message would pass); one line at `tests/test_v12_launch.py` ~2087, text in N\READERS_U1r_tg.md.
 273. (AP2-U1, 29 Nov 2026; chapter 5.9 step 7; low) THE PALACE ITEM `u1.takeaway` IS NOT IN THE CODE: the final code commit 5fe8cb2 could not change after its BUILT gate; its text is in U1's Step 7 (BUILD_STATE.md) - the first code commit after U1 seeds it into `whatifs/org/seed/build.json` (and moves any founding Palace count its tests pin).
 274. (AP2-U1, 29 Nov 2026; for the audit; nil effect) THIS ROW RAN ONE PYTHON COMMAND ITS BRIEF DID NOT ALLOW (`.venv/Scripts/python.exe -c "print(1)"`, by slip, before reading the block file; no product import, no file written). Logged, not hidden.
+275. (B7c, 27 Nov 2026; DESIGN_B7c 3.P 1; for the pilot) How often a real model misses, and whether its second ask is found: read `again` in the Sessions rows' ACT receipts of the
+   first ten live videos; set `PRICE_CITE_AGAIN_INR` and K11's count from tab `Cost_Log`.
+276. (B7c, 27 Nov 2026; DESIGN_B7c 3.P 2; for the pilot) Whether the card's sentence ("Stuck past its deadline: ...") reads plainly to him for a missing Short: his eye, once.
+277. (B7c, 27 Nov 2026; DESIGN_B7c 3.P 3; seen only live) An upload a platform took but answered with an error: if it happens, the cure is a read-back before the
+   extra try, a design of D9's.
+278. (B7c, 27 Nov 2026; DESIGN_B7c V14 / DQ-2; CODEREVIEW_B7c_1 finding 2; for the loop's next row) `canon.episode_issues`: can `canon_in_brief` fail ONLY because the must id's
+   citation is unverified while the call-back line IS in the script? Not answered by B7c's typists; no clause was added to `again_due`.
+279. (B7c, 27 Nov 2026; DESIGN_B7c V15 / DQ-5; CODEREVIEW_B7c_1 finding 2) The release gate's class memo `gate|release|<fid>` was owner-visible (mode "ask"), so one Short
+   could give him two lines. CLOSED in B7c (RULINGS_U3e 5): `release._gate_emit` writes `"owner_visible": False` - D9's work; the Short's own NeverWentUp memo is his ONE line.
 
 ## HOW TO RUN ON THIS LAPTOP (the Bash tool = Git Bash works; from `reality-engine/`)
 - (V1c's prover, 16 Nov 2026) THE SERIAL SUITE IS `shim/minitest.py`, NOT PYTEST: it knows only its own fixtures (`tmp_path_factory` is not one: open issue
