@@ -1318,6 +1318,103 @@ def test_the_ceos_month_still_fails_check_a_on_a_second_real_decision_beside_a_l
     ok, said = SW.strategy_of(core, "EP209912310900", org=True)
     assert not ok and said.startswith("(a) ") and "FORMAT_SHARE_F1" in said and "SHORT_SHARE_S2" in said, said
 
+def _saving_row(core, i="SAV-TKU2"):
+    r = {c: "" for c in core.TABS["Decisions"]}
+    r.update({"id": i, "ts": core.iso(core.now_utc()), "rule": "SAVING", "key": "SAVING_ROW_KEY", "new": "a department's own saving", "ticket": "TKSAV", "state": "open"})
+    return r
+
+def test_the_ceos_month_does_not_count_a_departments_saving_row_as_a_decision(setting):
+    """FIX3-SWEEPU2 HYG-1: a department SAVING row (execute.py:527) is the department's bookkeeping, not a CEO decision (strategy.py :439/:444/:531/:622 leave it
+    out), so check (a) of the sweep (tools/sweep.py :690) must still find exactly ONE open decision beside it."""
+    from tools import sweep as SW
+    core.store().append("Decisions", [_saving_row(core)])
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert ok and said.startswith("the month's decision held:") and " 2 decisions (" in said, said        # the sweep's own count n_dec (:728) leaves the SAVING row out too
+
+def test_the_ceos_month_still_fails_check_a_on_two_real_decisions_beside_a_saving_row(setting):
+    """FIX3-SWEEPU2 HYG-1, the over-exclusion side: leaving SAVING out of check (a) must not let a SECOND real decision through."""
+    from tools import sweep as SW
+    x = {c: "" for c in core.TABS["Decisions"]}
+    x.update({"id": "DEC-x3", "ts": core.iso(core.now_utc() - dt.timedelta(days=2)), "rule": "T", "key": "FORMAT_SHARE_F1", "old": "30", "new": "40", "state": "verified"})
+    core.store().append("Decisions", [_saving_row(core), x])
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert not ok and said.startswith("(a) ") and "FORMAT_SHARE_F1" in said and "SHORT_SHARE_S2" in said and "SAVING_ROW_KEY" not in said, said
+
+class _StubStore:
+    """Just the two tabs the judge helper `_his_undo` reads."""
+    def __init__(self, decisions, tickets): self.t = {"Decisions": decisions, "Tickets": tickets}
+    def rows(self, tab): return [dict(r) for r in self.t.get(tab, [])]
+
+def _rb(error_class="Rollback", typ="problem_memo", trig="lever B SHORT_SHARE_S2"):
+    return {"type": typ, "body": {"error_class": error_class}, "links": {"trigger": trig}}
+
+def _tk(i, state="rolled_back"): return {"id": i, "state": state, "lever_class": "B", "target": "SHORT_SHARE_S2"}
+
+def test_the_judge_accepts_a_rollback_memo_only_when_every_rolled_back_ticket_is_his_undo():
+    """FIX3-SWEEPU2 D1 (DIAG-SWEEPU2 NEEDS RULING 2): `tools.sweep._his_undo` is True for B7b's Rollback memo of his own Undo and for nothing else - an engine-made
+    rollback of the same lever (a ticket no undone decision owns), a memo of another class or type, and a memo with no rolled-back ticket all stay fault classes."""
+    from tools import sweep as SW
+    undone = {"id": "DEC-1", "state": "undone", "ticket": "T1"}
+    assert SW._his_undo(_StubStore([undone], [_tk("T1")]), _rb()) is True
+    assert SW._his_undo(_StubStore([undone], [_tk("T1"), _tk("T2")]), _rb()) is False                    # T2 was taken back by the engine, no Undo of his owns it
+    assert SW._his_undo(_StubStore([undone, {"id": "DEC-2", "state": "verified", "ticket": "T2"}], [_tk("T1"), _tk("T2")]), _rb()) is False
+    assert SW._his_undo(_StubStore([undone], [_tk("T1")]), _rb(error_class="Quality")) is False
+    assert SW._his_undo(_StubStore([undone], [_tk("T1")]), _rb(typ="note")) is False
+    assert SW._his_undo(_StubStore([undone], [_tk("T1", state="verified")]), _rb()) is False            # nothing rolled back = no proof it was his Undo
+    assert SW._his_undo(_StubStore([undone], [_tk("T1")]), _rb(trig="lever B OTHER_KEY")) is False
+
+def test_the_ceos_month_leaves_one_rollback_memo_for_his_undo_never_a_card_and_the_judge_refuses_it_otherwise(setting, monkeypatch):
+    """FIX3-SWEEPU2 D3: step (c) of the sweep's month proves B7b's record of his take-back - ONE live Rollback memo on SHORT_SHARE_S2, never owner_visible, and it is
+    his Undo's; a judge that no longer knows it as his Undo makes step (c) red."""
+    from tools import sweep as SW
+    from whatifs.org import memos as MEM, repairs as RP
+    for k in ("REPAIR_LOOP_ON", "ORG_ON", "PALACE_ON"): setting(k, "TRUE")                                  # the older tests run with the repair loop off (conftest OLD_REPAIR): B7b's Rollback memo needs it on
+    assert RP.on()
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert ok and said.startswith("the month's decision held:"), said
+    st = core.store(); rb = [m for m in MEM.find(st, type="problem_memo", error_class="Rollback") if str((m.get("links") or {}).get("trigger") or "").endswith(" SHORT_SHARE_S2")]
+    assert len(rb) == 1 and not any(m.get("owner_visible") for m in rb) and all(SW._his_undo(st, m) for m in rb), rb
+    assert SW.evidence(core, "EP209912310900", True).get("memos_open") == [], "his own Undo's Rollback memo is not a fault class"
+    # an engine-made rollback of another lever stays a fault class
+    RP.rollback_memo({"dept": "D6", "from_dept": "D1", "lever_class": "B", "target": "OTHER_KEY", "new": "1", "change_id": "CH-x", "id": "TK-x"}, "its read-back failed", "engine", st)
+    mo = SW.evidence(core, "EP209912310900", True).get("memos_open")
+    assert len(mo) == 1 and "was taken back by the engine" in mo[0] and "OTHER_KEY" in mo[0], mo
+
+def test_step_c_of_the_ceos_month_is_red_when_the_judge_no_longer_knows_the_rollback_memo_as_his_undo(setting, monkeypatch):
+    """FIX3-SWEEPU2 D3 (the red side): the same month with a judge that refuses the memo as his Undo's - step (c) says what the Undo left."""
+    from tools import sweep as SW
+    from whatifs.org import repairs as RP
+    for k in ("REPAIR_LOOP_ON", "ORG_ON", "PALACE_ON"): setting(k, "TRUE")                                  # the older tests run with the repair loop off (conftest OLD_REPAIR): B7b's Rollback memo needs it on
+    assert RP.on()
+    monkeypatch.setattr(SW, "_his_undo", lambda st, m: False)
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert not ok and "(c) the Undo left 1 Rollback memo(s)" in said, said
+
+@pytest.mark.parametrize("how", ["none", "two", "card"])
+def test_step_c_of_the_ceos_month_is_red_when_the_undo_leaves_no_two_or_a_visible_rollback_memo(setting, monkeypatch, how):
+    """FIX3-SWEEPU2 D3: step (c) demands exactly ONE live Rollback memo on SHORT_SHARE_S2, never owner_visible: none, two, or a card each make it red."""
+    from tools import sweep as SW
+    from whatifs.org import repairs as RP
+    for k in ("REPAIR_LOOP_ON", "ORG_ON", "PALACE_ON"): setting(k, "TRUE")                                  # the older tests run with the repair loop off (conftest OLD_REPAIR): B7b's Rollback memo needs it on
+    assert RP.on()
+    real = MEM.find
+    def find(*a, **kw):
+        out = real(*a, **kw)
+        if kw.get("error_class") != "Rollback": return out
+        if how == "none": return []
+        if how == "two": return out + [dict(m, id=str(m["id"]) + "x") for m in out]
+        return [dict(m, owner_visible=True) for m in out]
+    monkeypatch.setattr(MEM, "find", find)
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert not ok and "(c) the Undo left" in said, said
+
+def test_the_rehearsal_reads_the_two_shorts_keys_and_leaves_a_savings_row_out_of_its_decisions():
+    """FIX3-SWEEPU2 HYG-1 and HYG-2 (a source pin: the rehearsal is a whole production, no unit run reaches tools/rehearsal.py:172 and :300): a missing Analytics key can
+    no longer pass as the text 'None', the two keys must differ, and the rehearsal's count of decisions leaves a department SAVING row out as the product does."""
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "rehearsal.py"), encoding="utf-8").read()
+    assert 'str(x.get("episode_id") or "") for x in st.rows("Analytics")' in src and "assert len(set(an4)) == 2 and all(an4)" in src
+    assert 'x.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and x.get("state") not in ("judged", "hand", "watch")' in src
+
 def test_with_the_organisation_off_the_ceos_month_says_its_count_of_decisions(setting):
     """V4's repair C24 (RED round 1, red 4): part B's words "nothing was written" had no number for the block's watch line `(\\d+) decision`."""
     import re
