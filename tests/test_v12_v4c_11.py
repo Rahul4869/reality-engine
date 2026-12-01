@@ -175,6 +175,13 @@ def test_the_weekly_line_counts_no_promise_as_a_decision(monkeypatch):
                             drow("Decisions", id="PRM-w1", ts=iso(NOW - dt.timedelta(days=1)), rule="PROMISE", key="shorts_engaged_90d", numbers=json.dumps({"dept": "D1"}), state="open")])
     assert "1 decision(s) this week: 0 took effect, 1 not seen yet, 0 taken back." in STR.weekly(NOW, st)
 
+def test_the_weekly_line_counts_no_saving_row_as_a_decision(monkeypatch):      # CR-U2REH F2: a SAVING row is Finance's ledger of a department's ladder ticket (execute._route_saving), not a move of Strategy
+    st = core.store(); core.set_setting("STRATEGY_WEEKLY_AT", "")
+    monkeypatch.setattr(G, "month_fit", lambda nl, ns, extra_inr=0.0, now=None: {"need_inr": 0.0, "fits": True, "free_inr": 0.0, "room_inr": 0.0})
+    st.append("Decisions", [drow("Decisions", id="DEC-w1", ts=iso(NOW - dt.timedelta(days=1)), rule="SHORT_ARMS", key="SHORT_SHARE_S2", old="40", new="20", state="decided"),
+                            drow("Decisions", id="SAV-w1", ts=iso(NOW - dt.timedelta(days=1)), rule="SAVING", key="writer", old="claude-opus", new="claude-sonnet", numbers=json.dumps({"source": "finance"}), state="verified")])
+    assert "1 decision(s) this week: 0 took effect, 1 not seen yet, 0 taken back." in STR.weekly(NOW, st)
+
 def test_an_undecided_ticket_of_a_department_under_half_waits_for_c():      # CODEREVIEW_V4c2b_1 CR1 (RUL-V4c2J R4: no decision of C yet = wait, never refused)
     st = core.store()
     for i, s in enumerate(("kept", "missed", "missed", "missed")):

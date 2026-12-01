@@ -619,7 +619,7 @@ def weekly(now=None, st=None):
     out.append("Spin-offs: switched off; they come back only rebuilt.")
     cw = candidate_words(st)
     if cw: out.append(cw)
-    rows = _rows(st); wk = [r for r in rows if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE") and r["state"] not in ("hand", "watch", "judged") and (parse_iso(r.get("ts")) or now) > now - dt.timedelta(days=7)]
+    rows = _rows(st); wk = [r for r in rows if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and r["state"] not in ("hand", "watch", "judged") and (parse_iso(r.get("ts")) or now) > now - dt.timedelta(days=7)]
     if wk:
         v = sum(1 for r in wk if r.get("observed")); x = sum(1 for r in wk if r["state"] in TAKEN_BACK + ("undone",)); w = len(wk) - v - x
         out.append(f"{len(wk)} decision(s) this week: {v} took effect, {w} not seen yet, {x} taken back.")
