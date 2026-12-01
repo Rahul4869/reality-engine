@@ -639,6 +639,15 @@
    "from": "ACCEPTED",
    "to": "DESIGN",
    "why": ""
+  },
+  {
+   "at": "2026-12-01T07:51:37Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": ""
   }
  ],
  "order": [
@@ -653,8 +662,8 @@
   "U3",
   "V3"
  ],
- "phase": "DESIGN",
+ "phase": "DESIGN_REVIEW",
  "red_notes": [],
  "red_rounds": 0,
- "updated": "2026-12-01T07:39:02Z"
+ "updated": "2026-12-01T07:51:37Z"
 }
