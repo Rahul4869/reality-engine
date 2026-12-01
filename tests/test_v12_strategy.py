@@ -392,6 +392,21 @@ def test_a_levers_open_promise_rows_take_none_of_the_ceos_moves(monkeypatch, set
     c, refused = STR.next_move(JAN)
     assert c is not None and c["key"] == "FORMAT_SHARE_F1", refused
 
+def test_a_departments_saving_rows_take_none_of_the_ceos_moves(monkeypatch, setting):
+    """CR-U2REH F1: a SAVING row (execute._route_saving, V4c step 15) is Finance's ledger of a department's ladder ticket, not a move of Strategy - the note of
+    STRATEGY_MOVES_PER_WEEK says the desk's tickets do not count; like a PROMISE row, the one-a-day and the seven-day limits leave it out, so the CEO still decides."""
+    ceo(setting); monkeypatch.setattr(STR, "PORTFOLIO", ("FORMAT_SHARE_F1",))
+    monkeypatch.setattr(STR, "targets", lambda now=None: {"FORMAT_SHARE_F1": {"target": "40", "why": "w", "numbers": {}, "evidence": "ok", "count": "", "rule": "T"}})
+    monkeypatch.setattr(STR, "rule_of", lambda key: {"id": "T", "metric": "shorts_engaged_90d", "board": "shorts", "direction": "up", "horizon": 4})
+    monkeypatch.setattr(STR, "effect", lambda key, value, now=None: str(value))
+    for i, state in enumerate(("verified", "unmeasured", "verified")):                                   # three on the same day: the day's AND the week's limit
+        r = {c: "" for c in core.TABS["Decisions"]}
+        r.update({"id": f"SAV-TKS{i}", "ts": core.iso(JAN), "rule": "SAVING", "key": "writer", "old": "claude-opus", "new": "claude-sonnet", "ticket": f"TKS{i}",
+                  "numbers": json.dumps({"source": "finance"}), "state": state})
+        core.store().append("Decisions", [r])
+    c, refused = STR.next_move(JAN)
+    assert c is not None and c["key"] == "FORMAT_SHARE_F1", refused
+
 def test_the_ticket_is_told_once_it_exists_and_the_brief_carries_the_whole_text_and_its_undo_link(monkeypatch, setting):
     from whatifs.org import memos as MEMO
     ceo(setting); at(monkeypatch, JAN); monkeypatch.setenv("GH_REPO", "owner/repo")
