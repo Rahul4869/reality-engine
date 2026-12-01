@@ -528,7 +528,7 @@ def tell(now=None, st=None):
     if not on(): return 0
     st = st or store(); n = 0
     for r in _rows(st):
-        if r["state"] not in IN_FORCE + ("verified",) or r.get("told") or not r.get("ticket") or not MEM.get(r["ticket"], st): continue      # V4's finish C17: told late, never lost
+        if r.get("rule") == "SAVING" or r["state"] not in IN_FORCE + ("verified",) or r.get("told") or not r.get("ticket") or not MEM.get(r["ticket"], st): continue      # V4's finish C17: told late, never lost; a SAVING row is Finance's ledger, no move of Strategy (FIX2-U2REH C)
         aid = NT.send("strategy", text_of(r, st), [("Undo", f"STRATEGY UNDO {r['id']}")], tier="week", default="it stays", dedupe_key=f"strategy|{r['id']}")
         MEM.note_owner_told(r["ticket"], aid, st, now); _save(st, r, told=str(aid)); n += 1
     return n

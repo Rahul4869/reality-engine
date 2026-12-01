@@ -407,6 +407,19 @@ def test_a_departments_saving_rows_take_none_of_the_ceos_moves(monkeypatch, sett
     c, refused = STR.next_move(JAN)
     assert c is not None and c["key"] == "FORMAT_SHARE_F1", refused
 
+def test_a_departments_saving_row_is_never_told_to_the_owner_as_a_strategy_decision(monkeypatch, setting):
+    """FIX2-U2REH C (SF F1, 'possible'): tell() reads every Decisions row; a verified SAVING row (execute._route_saving) has an empty `told` and a ticket that is on
+    tab Memos, so it was told as "Strategy decided: ..." with a STRATEGY UNDO button for a change Strategy never made. A SAVING row is Finance's ledger: never told."""
+    from whatifs.org import memos as MEMO
+    ceo(setting); at(monkeypatch, JAN); monkeypatch.setenv("GH_REPO", "owner/repo")
+    c, _ = STR.next_move(JAN); row, memo = STR.decide(c, JAN); MEMO.write(memo)
+    core.store().update("Decisions", "id", row["id"], {"told": "already"})                                  # the CEO's own row is out of the way: only the ledger row is left to tell
+    r = {k: "" for k in core.TABS["Decisions"]}
+    r.update({"id": "SAV-TKS0", "ts": core.iso(JAN), "rule": "SAVING", "key": "writer", "old": "claude-opus", "new": "claude-sonnet", "ticket": row["ticket"],
+              "numbers": json.dumps({"source": "finance"}), "state": "verified"})
+    core.store().append("Decisions", [r])
+    assert STR.tell(JAN) == 0 and not [a for a in core.store().rows("Owner_Actions") if a.get("kind") == "strategy"]
+
 def test_the_ticket_is_told_once_it_exists_and_the_brief_carries_the_whole_text_and_its_undo_link(monkeypatch, setting):
     from whatifs.org import memos as MEMO
     ceo(setting); at(monkeypatch, JAN); monkeypatch.setenv("GH_REPO", "owner/repo")
