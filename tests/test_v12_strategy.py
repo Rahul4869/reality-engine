@@ -1229,6 +1229,18 @@ def test_the_ceos_month_holds_when_a_rehearsal_pair_forces_a_short_format(monkey
     assert ok and said.startswith("the month's decision held:"), said
     assert os.environ.get("WI_SHORT_FORMAT") == "S1"                                                    # put back for the rest of the pair
 
+def test_the_ceos_month_does_not_count_a_levers_open_promise_row_as_a_decision(setting):
+    """FIX-U2REH (the rehearsal's red at tools/rehearsal.py:293): a lever with a case writes an open PROMISE row (execute._promise_start); it is the lever's own
+    bookkeeping, not a Strategy decision (execute.py:157 and strategy.py:622 leave it out), so check (a) of the sweep must still find exactly ONE open decision."""
+    import json as _j
+    from tools import sweep as SW
+    r = {c: "" for c in core.TABS["Decisions"]}
+    r.update({"id": "PRM-TKU2", "ts": core.iso(core.now_utc()), "rule": "PROMISE", "key": "shorts_engaged_90d", "new": "a later shot plan cites the item", "ticket": "TKU2",
+              "numbers": _j.dumps({"dept": "D6", "ticket": "TKU2", "read_on": "2099-01-01"}), "state": "open"})
+    core.store().append("Decisions", [r])
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert ok and said.startswith("the month's decision held:"), said
+
 def test_with_the_organisation_off_the_ceos_month_says_its_count_of_decisions(setting):
     """V4's repair C24 (RED round 1, red 4): part B's words "nothing was written" had no number for the block's watch line `(\\d+) decision`."""
     import re
