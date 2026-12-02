@@ -19,11 +19,12 @@ def similarity(a, b):
     return sum(1 for x, y in zip(a, b) if x == y) / len(a)
 
 def check(script_text, episode=""):
-    """Returns (max_similarity, most_similar_episode). Stores the signature. Never raises."""
+    """Returns (max_similarity, most_similar_episode). Stores the signature. Raises when the tab of earlier fingerprints cannot be read (v12 V5, open issue 217): a guard that could not look never answers 0."""
+    rows = store().rows("Script_Fingerprints") if S("SIMILARITY_STRICT_ON", bool) else None      # v12 V5 step 10 (miss 194): read BEFORE the try - an unread tab raises; SIMILARITY_STRICT_ON FALSE = read inside it as built
     try:
         sig = signature(script_text)
         if not sig: return 0.0, ""
-        best, who = 0.0, ""; rows = store().rows("Script_Fingerprints")
+        best, who = 0.0, ""; rows = store().rows("Script_Fingerprints") if rows is None else rows
         mine = [r for r in rows if episode and str(r.get("episode_id") or "") == str(episode)]
         for r in [r for r in rows if not (episode and str(r.get("episode_id") or "") == str(episode))][-10:]:      # v12 B6a: never compared with its OWN earlier draft
             try: other = [int(x) for x in str(r.get("sig") or "").split(",") if x]

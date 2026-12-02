@@ -157,6 +157,11 @@ TRIAL_GRAMMAR = (
     " (7) NANA ROSA opens the verdict with the exact words \"Here's what's true\"."
     " (8) STAGING: every scene says who is on screen and with which prop (lab, office, courtroom, or the case scene); no lone talking head.")
 
+EVIDENCE_RULE = (                                            # v12 V5 step 12 (miss 307; launch pack): the cast as methods - added after TRIAL_GRAMMAR when TRIAL_GRAMMAR_ON and EVIDENCE_FIRST_ON are TRUE
+    " METHODS: Grimm argues from the strongest sourced evidence AGAINST the claim and Vale from the best sourced support FOR it -"
+    " each moves the meter at least once on an exhibit; the verdict goes to the side the meter favours; and the point that decides it"
+    " stands on an exhibit of kind REAL_AGENCY or DATA with its real source.")
+
 def villain_due(hist=None):
     """The villain wins about 1 in 3: True when his share of the recent verdicts is below a third (he may win, only on a real detail)."""
     hist = hist if hist is not None else history(9)
@@ -194,6 +199,7 @@ def prompt_block(hist=None):
             + "The meter swings must add up to the verdict."
             + ((f" VERDICT STYLE for this case (different from recent cases; put it in verdict.style): {next_style(hist)}.") if S("VERDICT_ROTATION_ON", bool) else "")
             + (TRIAL_GRAMMAR if S("TRIAL_GRAMMAR_ON", bool) else "")
+            + (EVIDENCE_RULE if S("TRIAL_GRAMMAR_ON", bool) and S("EVIDENCE_FIRST_ON", bool) else "")
             + __import__("whatifs.owner_brief", fromlist=["x"]).brief_block())
 
 def _irange():
@@ -288,6 +294,26 @@ def validate(plan, spine=None, hist=None):
     for k in ("charge", "defendant", "stinger"):
         for h in ip_hits(p[k]): issues.append(f"{k} names a protected character or real person ('{h}')")
     return p, issues
+
+def evidence_issues(plan):
+    """v12 V5 step 12 (miss 307; launch pack 342-344): EVIDENCE FIRST - the cast as methods, judged by code on a plan of the shape `validate` returns. Pure.
+    Each side must move the meter on an exhibit (a closing swing `validate` adds after "verdict" stands on no exhibit and counts for nothing), the verdict
+    must be the side the exhibits' own swings favour, and the exhibit named by the largest swing toward the winner (the last on a tie) must be of kind
+    REAL_AGENCY or DATA with its source. A split verdict needs no deciding exhibit. Returns the list of problems ([] = the plan is evidence first)."""
+    p = []; plan = plan if isinstance(plan, dict) else {}
+    ex = [{"id": "", "kind": "", "source": "", **e} for e in (plan.get("exhibits") or []) if isinstance(e, dict)]
+    sw = [{"after": "", "side": "", "n": 0, **s} for s in (plan.get("meter_swings") or []) if isinstance(s, dict)]
+    win = (plan.get("verdict") or {}).get("winner") if isinstance(plan.get("verdict"), dict) else None
+    ids = {e["id"] for e in ex}; on = [s for s in sw if s["after"] in ids]
+    if not any(s["side"] == "grimm" for s in on) or not any(s["side"] == "vale" for s in on): p.append("each side must move the meter on an exhibit: Grimm on the strongest evidence against, Vale on the best support")
+    if _winner_of(meter_total(on)) != win: p.append(f"the verdict says {win} and the exhibits' swings say {_winner_of(meter_total(on))}")
+    toward = [s for s in on if s["side"] == win] if win != "split" else []
+    best = None
+    for s in toward:
+        if best is None or int(s["n"] or 0) >= int(best["n"] or 0): best = s
+    dec = next((e for e in ex if best is not None and e["id"] == best["after"]), None)
+    if win != "split" and (dec is None or dec["kind"] not in ("REAL_AGENCY", "DATA") or not dec["source"]): p.append("the point that decides the verdict stands on no exhibit with a real source")
+    return p
 
 def hud_check(spec):
     """HUD spec = list of {t, type, label, value, unit} or 'none'. Labels from the allowed set per type, numeric values, times ascending,

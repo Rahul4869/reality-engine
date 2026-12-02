@@ -95,7 +95,7 @@ def test_it_is_an_org_check_never_a_show_metric():
     f = [x for x in CON.FEATURES if x[0] == "owner_memos_honoured"]
     assert len(f) == 1 and f[0][1] == "script" and f[0][2] is CON.p_owner_memos_honoured
     ids = [x[0] for x in CON.FEATURES]; assert ids.index("owner_memos_honoured") == ids.index("decisions_executed") + 1
-    assert "owner_memos_honoured" in RND.ORG_CHECKS and "owner_memos_honoured" not in RND.metrics() and RND.SHOW_CHECKS == 67      # re-pinned (RUL-U3A): B9 pinned 62 on its own base; the U1 stack's 67 (rnd.py:23, counted by test_v12_rnd.py:436) - an ORG check leaves it unmoved
+    assert "owner_memos_honoured" in RND.ORG_CHECKS and "owner_memos_honoured" not in RND.metrics() and RND.SHOW_CHECKS == 68      # re-pinned (RUL-U3A): B9 pinned 62 on its own base; the U1 stack's 67 (rnd.py:23, counted by test_v12_rnd.py:436) - an ORG check leaves it unmoved  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value
 
 def test_the_clock_cell_says_it_needs_two_screens():
     """RULINGS_U3d 10: clock_on() needs TWO_SCREENS_ON too (FIX-B9a, CR-B9 item 4); DESK_CLOCK_ON's Settings text says so - one current truth."""

@@ -116,7 +116,7 @@ GATE_RUNS = {"script": ("D8", "script_gate"), "final": ("D8", "final_gate"), "sh
 # Which department owns each contract check (a failed check becomes a problem memo to that department).
 CHECK_OWNER = {
     "retention": "D4", "no_retired": "D4", "idea_evidence": "D4", "joke_density": "D4", "send_and_awe": "D4", "hook_lab": "D4", "owners_cut": "D4", "cold_open": "D4",
-    "emotion_beat": "D4", "audience_asks": "D4", "verdict_style": "D4", "originality": "D4", "end_tease": "D4", "time_ladder": "D4", "exhibits": "D4",
+    "emotion_beat": "D4", "audience_asks": "D4", "verdict_style": "D4", "originality": "D4", "end_tease": "D4", "time_ladder": "D4", "exhibits": "D4", "evidence_first": "D4",
     "grimm_prototype": "D4", "verdict_line": "D4", "research": "D2", "brain_playbook": "D10", "docs_current": "D12", "palace_health": "L",
     "designed_voices": "D7", "music_bed": "D7", "animation": "D6", "real_motion": "D6", "no_frozen_frames": "D6", "slop_guard": "D6", "impact_map": "D6",
     "visual_change": "D6", "living_characters": "D6", "aliveness": "D6", "promise_paid": "D6", "thumbnails": "D5", "titles": "D5", "chapters": "D5",

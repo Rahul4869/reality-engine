@@ -152,6 +152,19 @@ def p_exhibits(ctx):
     if len(sourced) < 2: return FAIL, f"only {len(sourced)} exhibit(s) name a source year ({len(lines)} exhibits, {len(sourced)} with a source year)"
     return PASS, f"{len(lines)} exhibits, {len(sourced)} with a source year"
 
+def p_evidence_first(ctx):
+    """v12 V5 step 12 (miss 307; launch pack): EVIDENCE FIRST - the cast as methods. In a trial each side moves the meter on an exhibit, the verdict is the side
+    the exhibits' own swings favour and the point that decides it stands on an exhibit of a sourced kind with its source (`show.evidence_issues`, code).
+    N/A with EVIDENCE_FIRST_ON or TRIAL_GRAMMAR_ON FALSE and for a film with no trial plan."""
+    if not S("EVIDENCE_FIRST_ON", bool): return NA, "evidence first off"
+    if not S("TRIAL_GRAMMAR_ON", bool): return NA, "trial grammar off"
+    plan = (ctx.get("d") or {}).get("show_plan") or {}
+    if not plan: return NA, "no trial in this film"
+    from whatifs import show as SHOW
+    p = SHOW.evidence_issues(plan)
+    if p: return FAIL, f"{len(p)} problem(s): " + " | ".join(p[:3])
+    return PASS, "both sides argue on an exhibit, the verdict follows the meter, the deciding exhibit is sourced"
+
 def p_prototype(ctx):
     if not S("TRIAL_GRAMMAR_ON", bool): return NA, "trial grammar off"
     if _pre_grammar(ctx): return NA, "owner-approved Script Preview written before the trial grammar"
@@ -1105,6 +1118,7 @@ FEATURES = [
     ("research",      "script", p_research,     "the writers' room used the research brief"),
     ("time_ladder",   "script", p_time_ladder,  "the case is examined on the time ladder (ticking clock)"),
     ("exhibits",      "script", p_exhibits,     "science claims entered as Exhibits with real sources"),
+    ("evidence_first", "script", p_evidence_first, "evidence first: each side moves the meter on an exhibit, the verdict follows the meter, and the deciding point stands on an exhibit with a real source"),
     ("grimm_prototype", "script", p_prototype,  "Grimm's failed Prototype demonstration (mad-scientist beat)"),
     ("verdict_line",  "script", p_verdict_line, "Nana's verdict opens with 'Here's what's true'"),
     ("designed_voices", "final", p_voices,      "every character speaks in its designed voice"),

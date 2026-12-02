@@ -3,15 +3,15 @@ import pytest
 from whatifs import core, contract as CON, aspects as ASP
 from whatifs.org import rnd as RND, registry as REG
 
-# the 62 show checks known at V5, as TABLE A of the memo places them (a later batch's new check is put on a row by its own design)
+# the 63 show checks known at V5 (62 of the memo's TABLE A + evidence_first, V5 step 12, placed on row A16 by its own design), as TABLE A of the memo places them (a later batch's new check is put on a row by its own design)
 V5_SHOW_CHECKS = ("idea_evidence", "research", "brain_playbook", "no_retired", "titles", "thumbnails", "one_story", "cold_open", "hook_lab", "short_open",
                   "opening_footage", "opening_shown", "retention", "viewer_floor", "viewer_promise", "promise_paid", "viewer_plain", "viewer_probe", "short_plain",
                   "format_kept", "short_shape", "time_ladder", "emotion_beat", "send_and_awe", "grimm_prototype", "owners_cut", "self_review", "breakout_bar",
                   "viewer_breath", "joke_density", "impact_map", "designed_voices", "makers_line", "music_bed", "short_sound", "slop_guard", "visual_change",
                   "stock_share", "viewer_inside", "camera_path", "camera_shown", "animation", "real_motion", "no_frozen_frames", "living_characters", "aliveness",
-                  "moving_share", "short_moving", "drawn_plan", "drawn_shown", "viewer_numbers", "exhibits", "end_tease", "format_ending", "verdict_line",
+                  "moving_share", "short_moving", "drawn_plan", "drawn_shown", "viewer_numbers", "exhibits", "evidence_first", "end_tease", "format_ending", "verdict_line",
                   "audience_asks", "chapters", "release_sheet", "topic_ladder", "originality", "short_kept", "verdict_style")
-BY_ROW = (4, 1, 2, 5, 2, 2, 3, 9, 3, 2, 2, 4, 2, 9, 0, 2, 4, 0, 2, 0, 1, 0, 0, 3)          # the count by row of 3.A
+BY_ROW = (4, 1, 2, 5, 2, 2, 3, 9, 3, 2, 2, 4, 2, 9, 0, 3, 4, 0, 2, 0, 1, 0, 0, 3)          # the count by row of 3.A
 
 @pytest.fixture(autouse=True)
 def _map_on():
@@ -52,8 +52,8 @@ def test_a_check_on_two_rows_fails(monkeypatch):
     assert s == CON.FAIL and "check 'thumbnails' sits on 2 rows: one row each" in why, why
 
 def test_every_show_check_known_at_v5_is_on_exactly_one_row():
-    assert len(V5_SHOW_CHECKS) == len(set(V5_SHOW_CHECKS)) == 62 and ASP.placed() == set(V5_SHOW_CHECKS)
-    assert tuple(len(a["checks"]) for a in ASP.ASPECTS) == BY_ROW and sum(BY_ROW) == 62          # each on exactly one row
+    assert len(V5_SHOW_CHECKS) == len(set(V5_SHOW_CHECKS)) == 63 and ASP.placed() == set(V5_SHOW_CHECKS)
+    assert tuple(len(a["checks"]) for a in ASP.ASPECTS) == BY_ROW and sum(BY_ROW) == 63          # each on exactly one row
     show = {f[0] for f in CON.FEATURES} - set(RND.ORG_CHECKS); assert set(V5_SHOW_CHECKS) <= show
     assert ASP.unplaced() == tuple(f[0] for f in CON.FEATURES if f[0] in show - set(V5_SHOW_CHECKS))
 

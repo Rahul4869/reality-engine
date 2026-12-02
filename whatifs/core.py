@@ -1537,6 +1537,8 @@ DEFAULTS = {
  "OBS_QUOTA_UNITS": ("300", "v12 V5: the most YouTube quota units one run of the Observatory may use (a budget of its own in code: one project, one key)"),
  "OBS_EVERY_DAYS": ("7", "v12 V5: days between two weekly runs of the Observatory"),
  "OBS_LAB_ENDS_ON": ("TRUE", "v12 V5: the Outlier Lab's daily watching call has ended; its money is the Observatory's [FALSE = the lab watches daily as built]"),
+ "SIMILARITY_STRICT_ON": ("TRUE", "v12 V5 (open issue 217): a script whose similarity guard could not read the earlier fingerprints is held [FALSE = it answers 0 as built]"),
+ "EVIDENCE_FIRST_ON": ("TRUE", "v12 V5 (launch pack): a trial's two sides each argue on an exhibit, the verdict follows the meter and its deciding point is sourced [FALSE = the plan is not judged for it]"),
  "REPAIR_LOOP_ON": ("TRUE", "v12 B7: the repair loop - a failed promise gets its one written repair before a hold; FALSE = a failure holds at once, as before B7"),
  "CITE_AGAIN_ON": ("TRUE", "v12 B7c: a creative run none of whose citations is found in its final answer asks its model ONCE more to quote that answer, before the citation gate can hold the video (one short call; FALSE = the hold at once, as before)"),
  "PRICE_CITE_AGAIN_INR": ("6", "v12 B7c: planning price of one second ask for citations (an estimate from its caps, NOT measured: set it from tab Cost_Log after the first live one)"),
