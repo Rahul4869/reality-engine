@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 157 code modules, 1155 settings, 111 Sheet tabs, 25 GitHub workflows.
+- Size: 164 code modules, 1154 settings, 111 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -46,7 +46,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
   - `life_layer_active`: the breathing warp is OFF (measured ineffective); the world particle layer replaced it.
   - `technique_library_core`: Technique_Library is the outlier-video library; the learning core uses Technique_Evidence.
   - `case_file_you`: the concept is Reality on Trial; CASE FILE: YOU is parked and may return only as an R&D proposal that wins in the Council.
-  - `master_build_plans`: the plan is the v12 Organisation build (handoff_v12/BUILD_STATE.md).
+  - `master_build_plans`: the plan is the v12 Organisation build (BUILD_STATE.md of the build folder).
   - `history_pointer`: the only docs to follow are in docs/CURRENT (start at docs/CURRENT/SYSTEM.md).
   - `kernel_rule_number`: the numbered kernel rules are history; current rules are the checks listed in docs/CURRENT/ENFORCEMENT_MATRIX.md.
   - `old_version_tag`: current docs describe what the code does now, without the history of versions 7 to 10.
@@ -56,25 +56,14 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
   - `cutdown_reels`: a long video makes no cut-down reels: the channel's short videos are the standalone Shorts (whatifs/shorts2.py), each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand.
   - `presenter_silhouette`: a character is drawn or absent: it appears only as its approved character art (whatifs/living.py); without approved art nobody is shown and no shape is ever drawn in its place.
   - `shorts_cut_from_it`: v12 V4: the next slot is a long video about the Short viewers picked; the Shorts are three a week, each a topic of its own (whatifs/ladder.py) - none is cut from a long video.
-- Every Settings cell must be read by code. 8 cells are read by NO code (their notes start with 'NOT ACTIVE'); changing one changes nothing. The list may only shrink (limit 8); a new unread cell fails Plan Guard, the tests and check `docs_current`:
+- Every Settings cell must be read by code. 4 cells are read by NO code (their notes start with 'NOT ACTIVE'); changing one changes nothing. The list may only shrink (limit 4); a new unread cell fails Plan Guard, the tests and check `docs_current`:
   - `CACHE_ALIGN_EFFORT`: each call keeps the effort its task is routed with; two efforts on one cached prefix cost one extra cache write, logged on every run.
-  - `ROOM_VALUE_ON`: the blind test of the writers' room against a single prompt was never built; tab Room_Value stays empty. Owner, 10 Nov 2026: build it (with the learning loop).
-  - `ROOM_VALUE_EVERY`: belongs to the room value test, which was never built.
-  - `ROOM_MIN_WINRATE`: belongs to the room value test, which was never built.
   - `RUNTIME_HARD_MAX_SEC`: the ceiling the code enforces is RUNTIME_MAX_SEC (sampler and governor).
   - `PKG_VARIANT_C_IMAGE`: the third packaging pair never gets an image of its own.
-  - `VIEWER_NAME_ON_SCREEN`: no code puts a viewer's name on screen, so FALSE is what happens; TRUE would change nothing.
   - `PREMISE_BENCH_MAIL_MONTH`: no code writes or reads this bookkeeping cell.
-- Every Sheet tab must be used by code and every function of `whatifs/` must be called by production code. 2 tabs and 7 functions are not (built but never wired); both lists may only shrink and a new one fails the same three guards:
+- Every Sheet tab must be used by code and every function of `whatifs/` must be called by production code. 1 tabs and 1 functions are not (built but never wired); both lists may only shrink and a new one fails the same three guards:
   - `Repairs`: no code writes or reads it: the repair robot counts its repairs from the pull requests on GitHub.
-  - `Room_Value`: the room value test was never built (see UNREAD_SETTINGS).
   - `whatifs/models.py:aligned_effort`: never called (see UNREAD_SETTINGS, CACHE_ALIGN_EFFORT).
-  - `whatifs/enforce.py:fix_markers`: never called.
-  - `whatifs/enforce.py:fix_retention`: never called: the writers' room runs its own retention fix.
-  - `whatifs/prompts.py:episode_pack`: never called.
-  - `whatifs/publish.py:meta_bio`: never called (a stub).
-  - `whatifs/data.py:ptype_for`: never called.
-  - `whatifs/shotplan.py:prompt_variety`: a measure that only a test uses.
 - A short video reaches a platform only through Publishing's own run (`whatifs/release.py`: one master file, three native uploads, a receipt for every row). No older door is left.
 
 ## 5. Contract checks (`whatifs/contract.py` FEATURES)
@@ -190,6 +179,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | SHORTS_PER_MONTH | 8 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top). MR-U1e: 8, not 12 - at the shipped defaults the month's money pays 8 Shorts beside 4 long videos on the hero clip model (governor.split already made 8 of the 12); at 8 the line is USD 0.0215 a second, over HeyGen Video 1's 0.02 (9 does not fit). Strategy raises it when month_fit says the money pays more |
 | LADDER_ON | TRUE | v12 V2c-b (the ladder, D10): TRUE = every topic starts as a Short; a long video is made only about a topic the promote rule took from the Shorts of the last LADDER_WINDOW_DAYS days, or with your recorded override (check topic_ladder) [FALSE = long videos take their topics from the premise bench as before; Shorts are still measured] |
 | LADDER_WINDOW_DAYS | 30 | v12 V2c-b (a lever of Growth and Learning, D10): a Short can be promoted to a long video for this many days after it went public; then its topic is passed over and its kept footage is deleted |
+| SHORT_MASTER_KEEP_DAYS | 0 | v12 B10 (issue 114): 0 = keep everything (as shipped). Set a number of days, for example 90: a Short's master and cover then leave your Drive that many days after the Short went public on every platform and was read back - only files this pipeline made, by their recorded id. They do not go to Drive's bin: this cannot be undone. |
 | SHORTS_BREAKOUT_X | 3 | v12 V2c-b: a Short whose public views at the 24-hour or the 48-hour mark reach this many times the median of the channel's earlier Shorts at the same mark is a WINNER: one follow-up Short is ordered with a clock (FOLLOWUP_WITHIN_H) |
 | FOLLOWUP_WITHIN_H | 48 | v12 V2c-b (a lever of the Shorts Studio, D14): a winner's follow-up Short must be made within this many hours of the order; later the Shorts Studio gets a problem memo that climbs to the owner |
 | CASEFILES_ON | FALSE | one Case Files countdown a month once enough episodes are archived. v12 V4: PAUSED, not built - it publishes a long video no gate has judged (a lever of D1 that needs the owner to switch on) |
@@ -347,7 +337,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Bakeoff | 3 | ts, models, card |  |
 | Script_Fingerprints | 3 | ts, episode_id, sig |  |
 | Owner_Briefs | 10 | ts, id, target, premise, brief_json, scores_json ... |  |
-| Room_Value | 8 | ts, episode_id, winner, margin, room_score, solo_score ... |  |
 | Impact_Maps | 4 | ts, episode_id, signature, summary |  |
 | Tool_Scout | 8 | ts, endpoint_id, name, category, unit_price, unit ... |  |
 | Reach | 6 | key, date, video_id, impressions, ctr, updated |  |
@@ -403,6 +392,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Ladder | 28 | id, topic, premise, title, format, hook ... |  |
 | Floor_Log | 13 | ts, session_id, episode_id, sha, family, role ... |  |
 | Look_Log | 15 | ts, session_id, episode_id, sha, kind, role ... |  |
+| Duties | 9 | date, what, where, cells, done, told ... |  |
 | Owner_Verdicts | 17 | ref, kind, title, url, topic, asked ... |  |
 | Scoreboard | 5 | date, subs, hours, shorts_90, src |  |
 | Docket | 19 | id, kind, ref, claim, metric, direction ... |  |
@@ -432,6 +422,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
 | whatifs/breakout.py | Breakout Protocol checks and tools: promise-paid, the aliveness (still-photo) detector, the Breakout Score and the 48-hour breakout monitor. |
 | whatifs/builds.py | Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. |
+| whatifs/buyer.py | v12 B10 step 12 (d): `cli setup --ask` - the settings a buyer must give, asked one by one (whatifs/org/seed/buyer.json). |
 | whatifs/caretaker.py | Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). |
 | whatifs/carousel.py | Instagram 'Case Files' carousel per long episode: six slides from the episode's own stills and show plan. |
 | whatifs/cast.py | The Cast tab: recurring experts and rotating guests, no-repeat guest rotation, and the cast brief for the writer. |
@@ -459,6 +450,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
 | whatifs/facts_watch.py | Platform Facts watcher: weekly fingerprint of the official change-log pages; a changed page is classified by the organisation (one call a week, never handed to the owner), and switched off it sends the owner one message. |
 | whatifs/fakes.py | Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. |
+| whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
 | whatifs/fixes.py | Repairs for problems full QC finds, in a fixed order with limits: free fixes first, paid fixes only up to a rupee cap. |
 | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |
 | whatifs/formats.py | Formats: the show's formats as data - which one an episode is, what it tells the writers, and which devices it requires, allows or leaves out (the three-tier contract). |
@@ -544,7 +536,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/org/canon.py | World canon: the show's living bible as Palace items - the cast mirrored from the character bible, a case record written by code after every D4 write and accepted only when the upload is confirmed, the continuity debt the next script must pay, and the check canon_in_brief. |
 | whatifs/org/cite.py | Creative citations: the rule the creative model calls receive, quote-anchored verification of every Palace item a model says it applied, creative memos with the same-idea guard, and the episode checks palace_injected / palace_cited. |
 | whatifs/org/council.py | The Council (C): what research, the creative departments, his verdicts and the runs bring is taken up in one session - options drafted apart by two model families, compiled by the Execution Engine before anyone judges them, judged blind on a fixed checklist with a planted canary - and the decision, computed by code, leaves as a decision memo with its tickets. |
+| whatifs/org/cycle.py | v12 B10 step 8: the organisation's whole cycle (owner memo to playbook version + 1) as fourteen named links of data and ONE reader, walk, that only reads and names the first missing link. |
 | whatifs/org/desk.py | The owner's desk: what he types in tab Owner_Input is kept word for word, judged by code and answered in the next brief. |
+| whatifs/org/duties.py | The dated duties: a duty is a row with a clock on tab Duties, never a sentence in a guide (v12 B10 step 11; issue 159). |
 | whatifs/org/exam.py | Gold sets and exams (V4c step 3): pairs whose right answer is made, and the share of them a judge gets right - every call a credit-only call. |
 | whatifs/org/execute.py | Execution Engine: turns a ticket into a typed change, writes it down before and after, verifies it with evidence another component wrote later, and rolls it back when that fails. |
 | whatifs/org/finance.py | Finance (D11): the money is his own - the Claude credit's lane and meter, one boost that ends by itself, the daily watch. |
@@ -571,10 +565,13 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/org/wraps.py | Department wrappers: what each wrapped production step reports about its own output (measures, lessons, problem memos) when it runs under the department runner. |
 | tools/atmos_bench.py | Render performance check: times one still shot through the real render path with the atmosphere layer off and on (run: python tools/atmos_bench.py [seconds]). |
 | tools/ci_report.py | CI report: turns the unit-test or rehearsal log of GitHub's Checks into annotations on the run page (readable without a sign-in), so a red run names its cause and a green run shows its totals and the rehearsal's episode id. |
+| tools/demo.py | v12 B10 step 12 (c): `cli demo` - one long video and one Short made offline, with no key, into a folder (demo/ unless --out says another). |
 | tools/gen_docs.py | Generates docs/CURRENT/SYSTEM.md from the live code (run: python tools/gen_docs.py); the test suite fails when the committed file differs. |
 | tools/google_signin.py | One-time Google sign-in helper run on GitHub: prints the sign-in links, swaps the pasted address for a long-life key and emails it to the owner (never printed in the log). |
+| tools/guide_check.py | Guide check: reads a guide paper and returns every fault - a step without its CHECK, a name the code does not hold, a quoted output line the code never prints. |
 | tools/l1_trial.py | The L1 renderer trial: the drawn scenes' shapes drawn by our own drawing code and by one candidate library on the same display list, judged by a rule written before any number. |
 | tools/mem_probe.py | The memory of a run, measured (v12 U1, J 276): the WHOLE process tree of a command every 2 s and the machine's available memory, until the process ends; one json, one line, the command's own exit code. |
+| tools/package.py | Package: one command zips what a buyer may have, taken from git, and scans that zip for anything personal or secret. |
 | tools/perf_atmosphere.py | Render-time comparison of one rehearsal-size episode with ATMOSPHERE_ON true vs false (usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py). |
 | tools/plan_guard.py | Plan Guard: runs on every push; RED when code breaks a locked rule (typed model names, flagged words, duplicate definitions, retired concepts in current docs or prompts). |
 | tools/rehearsal.py | Full offline rehearsal: setup -> voices -> tick -> produce -> release -> trends -> learn -> brief with fake models, images and voice; proves every stage connects at zero cost. |
@@ -900,3 +897,166 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 - The checklist: B1 (benefit) Would a first-time viewer notice this change in our next video (see it, hear it or feel it)?; B2 (benefit) Is it likely to move a breakout number (click-through, the share of a video that is watched, shares, returning viewers) more than changing nothing would?; B3 (benefit) Is it different from everything listed under WHAT WE ALREADY DO?; R1 (risk) Would it, as written, break a platform rule (mass-produced or repetitive content, a misleading title or thumbnail, bought views, made-for-kids rules)?; R2 (risk) Would it, as written, break one of THE SHOW'S RULES listed at the top, or state something about science that is not accurate?; R3 (risk) Would it, as written, make our videos more generic, more alike or cheaper-looking?; R4 (risk) Would it, as written, make a first-time viewer understand less on one listen (more numbers, more expert words, or back-story before the promise)?
 - What an idea becomes: knowledge -> lever A, canon -> lever A, rule -> lever D, setting -> lever B, trial -> lever C.
 - Cells: `COUNCIL_DIVERGE_ON` TRUE, `COUNCIL_EVERY_DAYS` 7, `COUNCIL_MAX_ITEMS` 5, `COUNCIL_MAX_RISK` 2.5, `COUNCIL_MIN_BENEFIT` 6.5, `COUNCIL_ON` TRUE, `COUNCIL_ORDERS` 2, `COUNCIL_OWNER_COST_INR` 250, `COUNCIL_TEST_TOKENS` 240. `COUNCIL_ON` FALSE switches the Council off.
+
+
+## 14. What a video and a month cost (computed by `whatifs/costguard.py` from the shipped price cells; the live Sheet wins)
+### long
+| line | count | price (Rs) | Rs |
+|---|---|---|---|
+| animated scenes of the hero model | 20 s | 1.98 | 39.6 |
+| the reference-locked start picture of each animated scene | 4 | 6.633 | 26.53 |
+| pictures | 83 | 0.594 | 49.3 |
+| stills brought to life: seconds of a clip model of the market | 88 s | 1.98 | 174.24 |
+| the thumbnail and its runner-up | 2 | 7.92 | 15.84 |
+| the narration, by the second | 1 | 24.7787 | 24.78 |
+| the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
+| thinking tokens of the text models | 1 | 40.0 | 40.0 |
+| the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
+| the hook lab: ten opening lines and their judge | 1 | 4.0 | 4.0 |
+| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
+| the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
+| the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
+| the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
+| one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
+| a small community line | 1 | 1.5 | 1.5 |
+| a small community line | 1 | 1.5 | 1.5 |
+| one video | | | 667.29 |
+### ladder
+| line | count | price (Rs) | Rs |
+|---|---|---|---|
+| animated scenes of the hero model | 15 s | 1.98 | 29.7 |
+| the reference-locked start picture of each animated scene | 3 | 6.633 | 19.9 |
+| pictures | 82 | 0.594 | 48.71 |
+| stills brought to life: seconds of a clip model of the market | 81 s | 1.98 | 160.38 |
+| the thumbnail and its runner-up | 2 | 7.92 | 15.84 |
+| the narration, by the second | 1 | 24.7787 | 24.78 |
+| the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
+| thinking tokens of the text models | 1 | 40.0 | 40.0 |
+| the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
+| the hook lab, run only when the Short's hook has no question and no 'you' (V4's repair C25) | 1 | 4.0 | 4.0 |
+| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
+| the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
+| the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
+| the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
+| one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
+| a small community line | 1 | 1.5 | 1.5 |
+| a small community line | 1 | 1.5 | 1.5 |
+| one video | | | 636.31 |
+### short S1
+| line | count | price (Rs) | Rs |
+|---|---|---|---|
+| every second of the Short but the loop's: clips of the hero model | 28 s | 1.98 | 55.44 |
+| the start picture of each beat | 4 | 0.594 | 2.38 |
+| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| the guide's voice, by the second | 1 | 1.2619 | 1.26 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
+| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| one video | | | 109.08 |
+### short S2
+| line | count | price (Rs) | Rs |
+|---|---|---|---|
+| every second of the Short but the loop's: clips of the hero model | 36 s | 1.98 | 71.28 |
+| the start picture of each beat | 4 | 0.594 | 2.38 |
+| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| the guide's voice, by the second | 1 | 1.4913 | 1.49 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
+| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| one video | | | 125.15 |
+### short S3
+| line | count | price (Rs) | Rs |
+|---|---|---|---|
+| every second of the Short but the loop's: clips of the hero model | 28 s | 1.98 | 55.44 |
+| the start picture of each beat | 1 | 0.594 | 0.59 |
+| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| the guide's voice, by the second | 1 | 1.2619 | 1.26 |
+| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
+| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| one video | | | 107.29 |
+### the month at the shipped settings
+| line | count | price (Rs) | Rs |
+|---|---|---|---|
+| long videos | 4 | 667.29 | 2669.16 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 115.15 | 1496.95 |
+| WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
+| the comment agent | | | 0 |
+| the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
+| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 102.0 |
+| one month | | | 4457.81 |
+| the ceiling (`BUDGET_CEILING_INR`) | | | 5200 |
+
+## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
+| Card | Kind | Class | Group | If you do not answer |
+|---|---|---|---|---|
+| Marked made for kids | kids_flag | alarm | needs | nothing changes; it is reported in the morning message |
+| Policy watch: paused | policy | alarm | needs | nothing changes; it is reported in the morning message |
+| Uploads locked | risk_lock | alarm | needs | nothing changes; it is reported in the morning message |
+| A video is gone | risk_gone | alarm | needs | what the card itself says will happen |
+| Uploads kept private | uploads_private | alarm | needs | nothing changes; it is reported in the morning message |
+| Monthly budget reached | money_stop | alarm | needs | nothing changes; it is reported in the morning message |
+| Production stopped | pipeline_stop | alarm | needs | nothing changes; it is reported in the morning message |
+| The watchdog stopped | org_watchdog | alarm | needs | nothing changes; it is reported in the morning message |
+| A message was not read | input_unread | alarm | needs | nothing changes; it is reported in the morning message |
+| Video held: a check | contract_hold | hold | needs | nothing changes; it is reported in the morning message |
+| Video held: first view | floor_hold | hold | needs | nothing changes; it is reported in the morning message |
+| Video held: its look | look_hold | hold | needs | nothing changes; it is reported in the morning message |
+| Waits for your review | special_review | hold | needs | nothing changes; it is reported in the morning message |
+| Video kept private | hd_blocked | hold | needs | nothing changes; it is reported in the morning message |
+| A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
+| YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
+| Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |
+| Pick the better model | bakeoff | card | needs | nothing changes; it is reported in the morning message |
+| A video is taking off | breakout | card | needs | nothing changes; it is reported in the morning message |
+| Something expires soon | expiry | card | needs | nothing changes; it is reported in the morning message |
+| A change is ready | build_ready | card | needs | what the card itself says will happen |
+| The next long video | ladder | card | needs | nothing changes; it is reported in the morning message |
+| An occasion special | occasion | card | needs | nothing changes; it is reported in the morning message |
+| The week's plan | replan | card | needs | nothing changes; it is reported in the morning message |
+| Link the winning Shorts | linkpack | card | needs | nothing changes; it is reported in the morning message |
+| A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
+| Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
+| A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
+| Review the new video | creative_review | card | needs | what the card itself says will happen |
+| Watch before it posts | floor_eye | card | needs | what the card itself says will happen |
+| A special is ready | special_ready | card | needs | what the card itself says will happen |
+| Your line for the film | maker_line | card | needs | nothing changes; it is reported in the morning message |
+| Your verdict | owner_verdict | card | needs | nothing changes; it is reported in the morning message |
+| A department is stuck | org_stuck | card | needs | it waits on your list |
+| Pin a comment | pin_comment | card | needs | nothing changes; it is reported in the morning message |
+| Pick title + thumbnail | title_pick | card | needs | nothing changes; it is reported in the morning message |
+| A script preview | script_preview | card | needs | nothing changes; it is reported in the morning message |
+| Character pictures | sheets_review | card | needs | nothing changes; it is reported in the morning message |
+| Voice samples | voice_pick | card | needs | nothing changes; it is reported in the morning message |
+| Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
+| A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
+| A dated duty of yours | duty | card | needs | it waits on your list |
+| Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
+| Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
+| A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
+| A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
+| A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
+| A model was switched | model_switch | card | plan | nothing changes; it is reported in the morning message |
+| A planned model switch | model_plan | card | plan | nothing changes; it is reported in the morning message |
+| A newer model appeared | model_new | card | plan | nothing changes; it is reported in the morning message |
+| A model test result | model_upgrade | card | plan | nothing changes; it is reported in the morning message |
+| A platform page changed | platform_change | card | plan | nothing changes; it is reported in the morning message |
+| The advisor's note | advisor | card | plan | nothing changes; it is reported in the morning message |
+| A change to leave or use | feature_b | card | plan | nothing changes; it is reported in the morning message |
+| A check could not look | watch_blind | card | plan | nothing changes; it is reported in the morning message |
+| A new text model | text_model_new | card | plan | nothing changes; it is reported in the morning message |
+| Only a preview model | model_preview_only | card | needs | nothing changes; it is reported in the morning message |
+| Model price not known | text_model_price | card | needs | nothing changes; it is reported in the morning message |
+| A text model switched | text_model_switch | card | plan | nothing changes; it is reported in the morning message |
+| A text model went back | text_model_back | card | plan | nothing changes; it is reported in the morning message |
+| Another model answered | model_rerouted | card | plan | nothing changes; it is reported in the morning message |
+| A provider setting moved | api_drift | card | plan | nothing changes; it is reported in the morning message |
+| Web search stopped | search_lost | card | plan | nothing changes; it is reported in the morning message |
+| YouTube quota used up | yt_quota | card | plan | nothing changes; it is reported in the morning message |
+| Google sign-in expires | google_testing | card | needs | nothing changes; it is reported in the morning message |
+| Google sign-in stopped | google_signin_dead | card | needs | nothing changes; it is reported in the morning message |
+| A key has no end date | token_undated | card | needs | nothing changes; it is reported in the morning message |
+| A cast voice is gone | voice_gone | card | needs | nothing changes; it is reported in the morning message |
+| A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
