@@ -883,7 +883,7 @@ def _start(row, t, st, now, episode=""):
     except (Refused, PalaceError, MemoError) as e: return _refuse(row, t, str(e), st, now)
     if not op.get("owner"):
         op["owner"] = _council_gate(row, st)
-        if op["owner"] and "cannot be read" not in op["owner"]: op["ask"] = LV.COST      # FX-A (CR_MG_A F1): the Council's gate IS its cost limit (council._owner_gate: "it would cost about Rs N a month, above the Council's own limit"); a record that cannot be read stays a loud fault
+        if "own limit" in op["owner"]: op["ask"] = LV.COST      # FX-A + FX-A2 (CR_MG_A F1, RVD_A 1): only the Council's cost sentence is a cost ask (council._owner_gate "... above the Council's own limit"; the fallback of _council_gate "... above its own limit"); a record that cannot be read and any other sentence stay untagged = still asked, still a loud closed-list WARN
     if op.get("owner") and not row["approved"]: return _ask_owner(row, t, op, st, now)
     if not row["approved"] and S("INVEST_CASE_ON", bool) and _over_cap(row, _case(row, st)) and size_of(row, st) == "LARGE":      # RUL-V4c2K R2: LARGE = what the registry sends to him
         cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr"); return _ask_owner(row, t, dict(op, ask=LV.COST, owner=f"its case states a cost of Rs {_money(_case(row, st).get('cost_inr')):,.0f}, above the cap of Rs {cap:,.0f} of {row['dept']}"), st, now)

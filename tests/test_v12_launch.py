@@ -2494,6 +2494,20 @@ def test_the_councils_money_ask_is_a_cost_ask_so_the_closed_list_warns_of_nothin
     assert EXE.apply(C8.MEM.get(t["id"]), now=C8.NOW()) == "awaiting_owner" and len(sent) == 2
     assert [m for l, m in warns if l == "WARN" and "closed list" in m and "cannot be read" in m], warns
 
+def test_a_sentence_of_the_council_that_is_no_cost_sentence_is_still_asked_and_still_warns_of_the_closed_list(monkeypatch, setting):
+    """RVD_A 1 (FX-A2): only the Council's cost sentence ("... above the Council's own limit") is a cost ask. A decision memo of the Council with owner_approval TRUE whose
+    links.owner_why is a sentence nobody listed (a reworded gate, a hand-edited memo) still sends him the ask (the safe side) AND logs the loud closed-list WARN."""
+    from tests import test_v12_council_8 as C8
+    from whatifs.org import execute as EXE
+    for k in ("INVEST_CASE_ON", "COUNCIL_ON"): setting(k, "TRUE")           # the settings of test_v12_council_8's own autouse fixture
+    setting("ORG_SINCE", core.iso(C8.NOW() - 30 * C8.D)); setting("STRATEGY_ON", "FALSE"); setting("ASK_RULE_ON", "TRUE")
+    C8.cm("idea", "c1", cost=400); C8.round_()
+    d = C8.decisions()[0]; assert d["body"]["owner_approval"] is True and len(d["body"]["tickets"]) == 1; tid = d["body"]["tickets"][0]
+    C8.put_links(d["id"], owner_why="a reason nobody listed"); assert C8.MEM.get(d["id"])["links"]["owner_why"] == "a reason nobody listed"
+    sent, warns = _fx_capture(monkeypatch); EXE.engine_tick()
+    assert EXE._get(tid, C8.st())["state"] == "awaiting_owner" and len(sent) == 1 and "a reason nobody listed" in sent[0]["text"], sent
+    assert [m for l, m in warns if l == "WARN" and "closed list" in m and "a reason nobody listed" in m], warns
+
 def test_a_costly_trial_strategy_starts_is_a_cost_ask_too_with_no_closed_list_warn(monkeypatch, setting):
     """CR_MG_A F1 (the trial's road): the sentence rides in the candidate's how.owner (council.py `o = dict(o, owner=owner)`) and `_council_gate` returns it; it is the same cost ask."""
     from tests import test_v12_council_8 as C8
