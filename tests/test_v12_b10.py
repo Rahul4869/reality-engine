@@ -1890,7 +1890,7 @@ def test_the_offline_writer_keeps_the_tease_it_is_given_and_measures_it_in_f2(se
         assert EN.biggest_gap_lines(t) <= EN.joke_gap_max(), (EN.biggest_gap_lines(t), EN.joke_gap_max())
 
 def test_code_says_the_next_episode_tease_once_even_when_its_headline_has_no_long_word(setting):
-    """RULING_PR1D (tests/test_v12_inside.py, the whole F2 trial without the ladder, EP209909120900): room.ensure_tease knew the tease only by the 5-letter
+    """RULING_PR1D (tests/test_v12_inside.py, the whole F2 trial without the ladder): room.ensure_tease knew the tease only by the 5-letter
     words of its headline and premise - 'Next simulation: You Can Hear The Wi-Fi Now' has none of 'could', 'every', 'signal' - so after the last measured fix
     code put its OWN line back a second time: the video said its tease twice and 6 punchlines needing 6 became 6 needing 7 (106.0 s). Said once, kept once."""
     from whatifs import room as RM
