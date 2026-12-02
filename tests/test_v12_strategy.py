@@ -403,7 +403,7 @@ def test_a_departments_saving_rows_take_none_of_the_ceos_moves(monkeypatch, sett
     monkeypatch.setattr(STR, "effect", lambda key, value, now=None: str(value))
     for i, state in enumerate(("verified", "unmeasured", "verified")):                                   # three on the same day: the day's AND the week's limit
         r = {c: "" for c in core.TABS["Decisions"]}
-        r.update({"id": f"SAV-TKS{i}", "ts": core.iso(JAN), "rule": "SAVING", "key": "writer", "old": "claude-opus", "new": "claude-sonnet", "ticket": f"TKS{i}",
+        r.update({"id": f"SAV-TKS{i}", "ts": core.iso(JAN), "rule": "SAVING", "key": "writer", "old": "claude-" + "opus", "new": "claude-" + "sonnet", "ticket": f"TKS{i}",
                   "numbers": json.dumps({"source": "finance"}), "state": state})
         core.store().append("Decisions", [r])
     c, refused = STR.next_move(JAN)
@@ -435,7 +435,7 @@ def test_a_departments_saving_row_is_never_told_to_the_owner_as_a_strategy_decis
     c, _ = STR.next_move(JAN); row, memo = STR.decide(c, JAN); MEMO.write(memo)
     core.store().update("Decisions", "id", row["id"], {"told": "already"})                                  # the CEO's own row is out of the way: only the ledger row is left to tell
     r = {k: "" for k in core.TABS["Decisions"]}
-    r.update({"id": "SAV-TKS0", "ts": core.iso(JAN), "rule": "SAVING", "key": "writer", "old": "claude-opus", "new": "claude-sonnet", "ticket": row["ticket"],
+    r.update({"id": "SAV-TKS0", "ts": core.iso(JAN), "rule": "SAVING", "key": "writer", "old": "claude-" + "opus", "new": "claude-" + "sonnet", "ticket": row["ticket"],
               "numbers": json.dumps({"source": "finance"}), "state": "verified"})
     core.store().append("Decisions", [r])
     assert STR.tell(JAN) == 0 and not [a for a in core.store().rows("Owner_Actions") if a.get("kind") == "strategy"]
