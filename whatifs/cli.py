@@ -221,6 +221,13 @@ def main():
             from whatifs.models import discover_models; print(discover_models())
         elif cmd == "rehearsal":
             from tools.rehearsal import run; run()
+        elif cmd == "firstrun":                                          # v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214)
+            from whatifs import firstrun as FR
+            rows = FR.check()
+            for r in rows: print(f"{'ok ' if r['ok'] else 'RED'} {r['line']}")
+            red = [r for r in rows if not r["ok"]]
+            if red: print(f"FIRST RUN: RED - {red[0]['line']}"); sys.exit(1)
+            print(f"FIRST RUN: GREEN ({len(rows)} / {len(rows)})")
         elif cmd == "bakeoff":                                           # v10: the one-time model bake-off
             from whatifs import bakeoff as BKO; print(BKO.run(force="--force" in sys.argv))
         elif cmd == "special":                                           # v10: a special reel (--kind cast_intro|special; --if-due = only on SPECIALS_DAYS)

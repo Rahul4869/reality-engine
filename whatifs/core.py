@@ -240,6 +240,7 @@ class LocalStore:
         for t in TABS: self.d.setdefault(t, [])
         self.save()
     def rows(self, tab): return [dict(r) for r in self.d.get(tab, [])]
+    def header(self, tab): return list(TABS.get(tab, []))      # v12 B10 step 10: it keeps no header row - the columns it writes are TABS'
     def append(self, tab, rows):
         cols = TABS[tab]; self.d.setdefault(tab, [])
         for r in rows: self.d[tab].append({c: _cell(r.get(c, "")) for c in cols})
@@ -259,13 +260,17 @@ class LocalStore:
                 r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]}); self.save(); return True
         return False
 
+_SHEET_CALLS = {"n": 0, "quota": 0, "minute": {}}      # v12 B10: the store's own count - firstrun group 3 reads it
+
 class SheetStore:
     """Google Sheet via the Sheets REST API (no extra library)."""
     API = "https://sheets.googleapis.com/v4/spreadsheets/"
     def __init__(self, sheet_id): self.id = sheet_id
     def _req(self, method, url, **kw):
+        _SHEET_CALLS["n"] += 1; k10 = int(time.time() // 60); _SHEET_CALLS["minute"][k10] = _SHEET_CALLS["minute"].get(k10, 0) + 1      # v12 B10 step 10
         for a in range(5):
             r = requests.request(method, url, headers=gheaders(), timeout=60, **kw)
+            if r.status_code == 429: _SHEET_CALLS["quota"] += 1
             if r.status_code in (429, 500, 503): time.sleep(5 * (a + 1)); continue
             if r.status_code >= 400: raise RuntimeError(f"Sheets {r.status_code}: {r.text[:300]}")
             return r.json() if r.text else {}
@@ -309,6 +314,7 @@ class SheetStore:
     def _all(self, tab):
         v = self._req("GET", self.API + self.id + f"/values/{tab}").get("values", [])
         return v
+    def header(self, tab): v = self._all(tab); return list(v[0]) if v else []      # v12 B10 step 10: row 1 as the Sheet holds it (firstrun reads it; ensure_tabs is the writer)
     def rows(self, tab):
         v = self._all(tab)
         if not v: return []
@@ -352,6 +358,8 @@ class SheetStore:
                 self._req("PUT", self.API + self.id + f"/values/{tab}!A{n}?valueInputOption=RAW", json={"values": [full]})
                 return True
         return False
+
+def sheet_calls(): return {"n": _SHEET_CALLS["n"], "quota": _SHEET_CALLS["quota"], "busiest_minute": max(_SHEET_CALLS["minute"].values(), default=0)}      # v12 B10 step 10: the store's own count
 
 def grid_columns(n):
     """Columns a tab needs: its schema plus room for a few owner-added columns, never below Google's default 26."""

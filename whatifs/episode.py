@@ -678,6 +678,12 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
             log("upload lock is on: not starting (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
     except Exception as e: log(f"upload check skipped: {e}", "WARN")
     pf_ok = False                                                              # PK1 (F4): True only when a health check RAN and passed
+    if not fix and S("OWNER_VERDICT_ON", bool) and not str(S("OWNER_VERDICT_SINCE") or "").strip():      # v12 B10 (issue 212): the first tick comes first
+        from whatifs.org import verdicts as OV10
+        try: OV10.sync()
+        except Exception as e: log(f"the first tick's step could not run: {e}", "WARN")
+        if OV10.since() is None:
+            log("the first tick has not run yet: not producing (nothing spent)", "WARN"); return {"ok": False, "skipped": "first_tick"}
     if not fix and S("PREFLIGHT_ON", bool):
         ok, why = PF.check()
         if not ok:

@@ -348,11 +348,29 @@ def render():
     finally: core._settings_cache = old14
     return "\n".join(L)
 
+MATRIX = os.path.join(os.path.dirname(OUT), "ENFORCEMENT_MATRIX.md")
+# v12 B10 step 9: the rules that must have a row in the matrix besides every check of the contract (01 section 7; redesign 11.9). One literal each: a name that is not a check of the contract is a red test, never a row.
+SECTION_7 = ("palace_injected", "palace_cited", "canon_in_brief", "takeaways_written", "owner_memos_honoured", "research_cadence", "council_held", "decisions_executed",
+             "problem_loop_closed", "lever_verified", "palace_health", "docs_current")
+REDESIGN_11_9 = ("short_open", "short_plain", "short_shape", "short_kept", "moving_share", "real_motion", "no_frozen_frames", "living_characters", "stock_share", "release_sheet", "makers_line")
+
+def matrix_gaps(path=None):
+    """The checks no matrix row names: every id of the contract's FEATURES (sorted), then every name of SECTION_7 and REDESIGN_11_9 not named. A check is named only by `contract:<id>` inside backticks
+    on a row (a line that starts with '| ' and holds a backtick - the meta-test's own filter), never by a bare word in a row's prose. A matrix it cannot read RAISES."""
+    from whatifs import contract as CON
+    with open(path or MATRIX, encoding="utf-8") as f: text = f.read()
+    rows = [l for l in text.splitlines() if l.startswith("| ") and "`" in l]
+    named = {ref.split(":", 1)[1] for l in rows for ref in re.findall(r"`([^`]+)`", l) if ref.startswith("contract:")}
+    gaps = sorted({f for f, *_ in CON.FEATURES} - named)
+    return gaps + [n for n in SECTION_7 + REDESIGN_11_9 if n not in named and n not in gaps]
+
 def drift():
     """'' when the committed SYSTEM.md equals the code; otherwise a one-line reason."""
     if not os.path.exists(OUT): return "docs/CURRENT/SYSTEM.md is missing: run python tools/gen_docs.py"
     have = open(OUT, encoding="utf-8").read().replace("\r\n", "\n"); want = render()
-    if have == want: return ""
+    if have == want:
+        gaps = matrix_gaps()
+        return "" if not gaps else "docs/CURRENT/ENFORCEMENT_MATRIX.md has no row for: " + ", ".join(gaps[:8]) + (f" (and {len(gaps) - 8} more)" if len(gaps) > 8 else "")
     a, b = have.splitlines(), want.splitlines()
     i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
     return f"docs/CURRENT/SYSTEM.md differs from the code at line {i + 1} (run python tools/gen_docs.py): code says '{(b[i] if i < len(b) else '<end>')[:110]}'"

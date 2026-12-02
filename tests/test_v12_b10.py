@@ -445,3 +445,309 @@ def test_the_docs_scan_reads_the_comments_of_the_worker_file(tmp_path):
     TRU.reset(); found = [f for f in TRU.scan(root) if f["file"].startswith("mission_control/")]; TRU.reset()
     assert [(f["file"], f["rule"]) for f in found] == [("mission_control/w.js", "history_pointer")], found
     assert os.path.join(ROOT, "mission_control", "worker.js") in TRU.doc_files(ROOT)                               # the real Worker file is read; it is clean (the test of the tree)
+
+
+# ------------------------------------------------------------------ step 8: the organisation's cycle is data, and one reader proves it
+import copy, datetime as dt
+from whatifs.org import cycle as CY, memos as MEMO
+
+SINCE8 = "2026-11-01T00:00:00Z"                                                                         # the chain's own clock: every row below is dated from it (no test reads today's date)
+def _at(h): return dt.datetime(2026, 11, 1, tzinfo=dt.timezone.utc) + dt.timedelta(hours=h)
+def _hh(h): return core.iso(_at(h))
+_EV8 = [{"source": "tests/test_v12_b10.py", "date": "2026-11-01", "type": "build record", "finding": "written by the test to prove the reader"}]
+_LOOK = {"owner": "owner memo", "research": "research memo", "assess": "assessment", "creative": "creative memo", "decision": "decision memo"}
+
+def _w(st, h, memo, key):
+    return MEMO.write(dict(memo, dedupe_key=key, evidence=memo.get("evidence", []), done_when=memo.get("done_when", "proven by the rows of the chain")), st, _at(h))["id"]
+
+def _chain(st, tag="c"):
+    """The fourteen links written through memos.write / memos.resolve / st.append, each dated after the one before it. Returns the ids the checks name."""
+    ids = {}
+    ids["owner"] = _w(st, 1, {"type": "owner_memo", "from_dept": "D0", "to_depts": ["D1"], "subject": "Owner input 1 (chain)", "body": {"verbatim": "make the sky a character", "interpretation": "the sky speaks in the next episode"}}, "o|" + tag)
+    ids["research"] = _w(st, 2, {"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": "Research on the sky as a character", "links": {"verified": "rnd.verify"}, "evidence": _EV8,
+                                 "body": {"question": "does a speaking sky hold viewers", "findings": ["the sky held viewers in the channel's own data"], "confidence": 0.6, "proposed_actions": ["let the sky speak once an episode"],
+                                          "expected_impact": "a little more viewing held", "target_depts": ["D6"], "gap": {"source": "owner", "ref": ids["owner"]}}}, "r|" + tag)
+    ids["assess"] = _w(st, 3, {"type": "assessment_memo", "from_dept": "D3", "to_depts": ["C"], "subject": "Assessment of the sky research",
+                               "body": {"memo_ref": ids["research"], "verdict": "accept", "jury": ["claude", "gemini"], "rationale": "both families scored it up, the canary was rejected by both",
+                                        "scores": {k: 7 for k in ("evidence", "novelty", "impact", "feasibility", "cost", "risk")}}}, "a|" + tag)
+    MEMO.resolve(ids["research"], "D3", "assessment_memo", ids["assess"], "scored", st, _at(3))
+    ids["creative"] = _w(st, 4, {"type": "creative_memo", "from_dept": "D6", "to_depts": ["C"], "subject": "An idea: the sky wakes at dusk",
+                                 "body": {"idea": "the sky wakes at dusk and comments on the case", "kind": "idea", "rationale": "it gives the long video a second voice at no cost"}}, "k|" + tag)
+    tk = {}
+    for cls in "ABCDE":
+        tgt = "palace:chain-item" if cls == "A" else f"setting:CHAIN_{cls}"
+        tk[cls] = _w(st, 5.5, {"type": "ticket", "from_dept": "C", "to_depts": ["D6"], "subject": f"Chain ticket of class {cls}", "done_when": "the engine verified the change",
+                               "body": {"lever_class": cls, "target": tgt, "value": {"x": cls}, "acceptance_test": "the next plan cites it or the change is taken back", "rollback": "put the old value back"}}, f"t{cls}|" + tag)
+    ids["tk"] = tk
+    ids["decision"] = _w(st, 5.5, {"type": "decision_memo", "from_dept": "C", "to_depts": ["D10"], "subject": "Council: the sky wakes at dusk",
+                                   "body": {"decision": "DO: let the sky speak once an episode.", "why": "the research held and the board accepted it.", "memos_cited": [ids["assess"]],
+                                            "lever_class": "A", "tickets": [tk[c] for c in "ABCDE"], "owner_approval": False}, "done_when": "every addressed department loaded it"}, "d|" + tag)
+    st.append("Sessions", [{"id": "S-COUNCIL", "dept": "C", "trigger": "session", "status": "ok", "started": _hh(5), "ended": _hh(5.5)},
+                           {"id": "S-NEXT", "dept": "D6", "trigger": "plan", "status": "ok", "started": _hh(7), "ended": _hh(7.2),
+                            "steps": json.dumps([{"step": "ACT", "citations": [{"id": "chain-item", "where": "the sky wakes at dusk"}], "unverified": []}])},
+                           {"id": "S-TAKE", "dept": "D4", "trigger": "draft", "status": "ok", "started": _hh(11), "ended": _hh(11.2)}])
+    st.append("Council_Log", [{"ts": _hh(5.5), "session_id": "S-COUNCIL", "kind": "decision", "item_ref": "memo:" + ids["assess"], "form": "fact", "pick": "A", "decision": ids["decision"]}])
+    st.append("Tickets", [{"id": tk[c], "created": _hh(5.5), "from_dept": "C", "dept": "D6", "lever_class": c, "target": "palace:chain-item" if c == "A" else f"setting:CHAIN_{c}",
+                           "state": "verified", "applied_at": _hh(6)} for c in "ABCDE"])
+    ids["problem"] = _w(st, 8, {"type": "problem_memo", "from_dept": "D8", "to_depts": ["D12"], "subject": "A frame check failed on the chain episode", "evidence": _EV8,
+                                "body": {"what_failed": "a frozen frame at the second minute", "where": "the final cut", "attempt": 1}, "done_when": "QA re-ran the check and it passed"}, "p|" + tag)
+    ids["repair"] = _w(st, 9, {"type": "repair_memo", "from_dept": "D12", "to_depts": ["D8"], "subject": "Repair of the frozen frame", "evidence": _EV8,
+                               "body": {"problem_ref": ids["problem"], "fix": "the shot was re-rendered with motion", "proof": "the check passed on the second run"}}, "x|" + tag)
+    MEMO.resolve(ids["problem"], "D8", "repair_memo", ids["repair"], "fixed", st, _at(9))
+    ids["perf"] = _w(st, 10, {"type": "performance_memo", "from_dept": "D10", "to_depts": ["D4"], "subject": "The chain episode after seven days", "evidence": _EV8,
+                              "body": {"window": "7d", "video": "EP-CHAIN", "metrics": {"held": 0.5}}, "done_when": "every addressed department loaded it"}, "f|" + tag)
+    st.append("Takeaways", [{"id": "TK-1", "ts": _hh(11.5), "session_id": "S-TAKE", "dept": "D4", "trigger": "draft", "kind": "run", "palace_item": "chain-item"}])
+    st.append("Palace_Versions", [{"version": 1, "ts": _hh(12), "actor": "librarian", "action": "add", "item_id": "chain-item", "item_version": 1}])
+    return ids
+
+def _fresh(tmp_path, name):
+    st = core.LocalStore(str(tmp_path / (name + ".json"))); st.ensure_tabs(); core._store = st; return st
+
+def _names(res): return [n for n, _ok, _ev in res]
+def _first_red(res): return next((n for n, ok, _ev in res if not ok), None)
+
+def _copy(st, tmp_path, name):
+    s2 = core.LocalStore(str(tmp_path / (name + ".json"))); s2.d = copy.deepcopy(st.d); return s2
+
+def _drop(st, tab, key, val): st.d[tab] = [r for r in st.d[tab] if r.get(key) != val]
+def _set(st, tab, key, val, **ch):
+    for r in st.d[tab]:
+        if r.get(key) == val: r.update(ch)
+def _body(st, mid, fn):
+    row = next(r for r in st.d["Memos"] if r["id"] == mid); b = json.loads(row["body"]); fn(b); row["body"] = json.dumps(b)
+
+def _cases(ids):
+    """(link, how, the change to the rows): each takes ONE link's row away or points it somewhere else."""
+    tk = ids["tk"]
+    return [("owner_memo", "remove", lambda s: _drop(s, "Memos", "id", ids["owner"])),
+            ("research_memo", "remove", lambda s: _drop(s, "Memos", "id", ids["research"])),
+            ("research_memo", "re-point", lambda s: _body(s, ids["research"], lambda b: b["gap"].update(ref="OM-stranger"))),
+            ("assessment", "remove", lambda s: _drop(s, "Memos", "id", ids["assess"])),
+            ("assessment", "re-point", lambda s: _body(s, ids["assess"], lambda b: b.update(memo_ref="RM-stranger"))),
+            ("creative_memo", "remove", lambda s: _drop(s, "Memos", "id", ids["creative"])),
+            ("council", "remove", lambda s: _drop(s, "Sessions", "id", "S-COUNCIL")),
+            ("council", "re-point", lambda s: _set(s, "Council_Log", "session_id", "S-COUNCIL", session_id="S-STRANGER")),
+            ("decision", "remove", lambda s: _drop(s, "Memos", "id", ids["decision"])),
+            ("decision", "re-point", lambda s: _set(s, "Council_Log", "session_id", "S-COUNCIL", decision="DM-stranger")),
+            ("tickets", "remove", lambda s: _drop(s, "Tickets", "id", tk["E"])),
+            ("tickets", "re-point", lambda s: _set(s, "Tickets", "id", tk["B"], lever_class="A")),
+            ("next_episode_cites", "remove", lambda s: _drop(s, "Sessions", "id", "S-NEXT")),
+            ("next_episode_cites", "re-point", lambda s: _set(s, "Sessions", "id", "S-NEXT", steps=json.dumps([{"step": "ACT", "citations": [{"id": "other-item", "where": "x"}]}]))),
+            ("qa_problem", "remove", lambda s: _drop(s, "Memos", "id", ids["problem"])),
+            ("repair", "remove", lambda s: _drop(s, "Memos", "id", ids["repair"])),
+            ("repair", "re-point", lambda s: _body(s, ids["repair"], lambda b: b.update(problem_ref="PM-stranger"))),
+            ("performance_memo", "remove", lambda s: _drop(s, "Memos", "id", ids["perf"])),
+            ("takeaways", "remove", lambda s: _drop(s, "Takeaways", "id", "TK-1")),
+            ("takeaways", "re-point", lambda s: _set(s, "Takeaways", "id", "TK-1", session_id="S-NOPE")),
+            ("librarian", "remove", lambda s: _set(s, "Takeaways", "id", "TK-1", palace_item="")),
+            ("playbook_bumped", "remove", lambda s: _drop(s, "Palace_Versions", "item_id", "chain-item")),
+            ("playbook_bumped", "re-point", lambda s: _set(s, "Palace_Versions", "item_id", "chain-item", item_id="other-item"))]
+
+def test_the_cycle_names_exactly_the_missing_link(tmp_path):
+    st = _fresh(tmp_path, "base"); ids = _chain(st)
+    res = CY.walk(st, since=SINCE8); names = [n for n, _f in CY.CHAIN]
+    assert len(names) == 14 and len(set(names)) == 14 and _names(res) == names, _names(res)                  # fourteen links, always fourteen results, in the cycle's order
+    assert all(ok for _n, ok, _e in res), [r for r in res if not r[1]]
+    assert dict((n, e) for n, _o, e in res)["owner_memo"] == ids["owner"] and dict((n, e) for n, _o, e in res)["council"] == "S-COUNCIL"         # the evidence is the row id it stands on
+    for link, how, change in _cases(ids):
+        s2 = _copy(st, tmp_path, "case"); change(s2); r2 = CY.walk(s2, since=SINCE8); i = names.index(link)
+        assert len(r2) == 14, (link, how, len(r2))
+        assert _first_red(r2) == link, (link, how, "the first red link is", _first_red(r2), r2[i])           # the FIRST red link is the one touched ...
+        assert [n for n, ok, _e in r2 if ok] == names[:i], (link, how, [r for r in r2 if r[1]])             # ... and every earlier link stays green
+        assert all(not ok for _n, ok, _e in r2[i:]) and "stands on" in r2[-1][2] or link == "playbook_bumped", (link, how, r2[-1])
+    assert all(not ok and e == "no since given" for _n, ok, e in CY.walk(st, since="")), "an empty since must never make a link true"          # K8.2: no caller passes ""
+
+def test_a_link_met_by_a_strangers_row_is_red(tmp_path):
+    st = _fresh(tmp_path, "base"); ids = _chain(st); tk = ids["tk"]; names = [n for n, _f in CY.CHAIN]
+    s = _copy(st, tmp_path, "t1")                                                                              # (1) a second decision of the SAME session carries the class A ticket; the chain's own decision does not
+    other = _w(s, 5.6, {"type": "decision_memo", "from_dept": "C", "to_depts": ["D10"], "subject": "Council: a different matter",
+                        "body": {"decision": "DO: something else entirely.", "why": "a stranger's reasons for it.", "memos_cited": [ids["assess"]], "lever_class": "A", "tickets": [tk["A"]], "owner_approval": False},
+                        "done_when": "every addressed department loaded it"}, "d2|c")
+    _body(s, ids["decision"], lambda b: b.update(tickets=[tk[c] for c in "BCDE"]))
+    s.append("Council_Log", [{"ts": _hh(5.6), "session_id": "S-COUNCIL", "kind": "decision", "item_ref": "memo:other", "decision": other}])
+    r = CY.walk(s, since=SINCE8); assert _first_red(r) == "tickets" and "class A" in r[names.index("tickets")][2], r[names.index("tickets")]
+    s = _copy(st, tmp_path, "t2"); _drop(s, "Memos", "id", ids["assess"])                                      # (2) the assessment of another research memo does not stand in for the chain's own
+    _w(s, 3.5, {"type": "assessment_memo", "from_dept": "D3", "to_depts": ["C"], "subject": "Assessment of another matter",
+                "body": {"memo_ref": "RM-stranger", "verdict": "accept", "jury": ["claude", "gemini"], "rationale": "a stranger's assessment, scored by the same jury",
+                         "scores": {k: 7 for k in ("evidence", "novelty", "impact", "feasibility", "cost", "risk")}}}, "a2|c")
+    assert _first_red(CY.walk(s, since=SINCE8)) == "assessment"
+    s = _copy(st, tmp_path, "t3"); _set(s, "Palace_Versions", "item_id", "chain-item", item_id="stranger-item")    # (3) a version of some other item is not the chain's version
+    assert _first_red(CY.walk(s, since=SINCE8)) == "playbook_bumped"
+    s = _copy(st, tmp_path, "t4"); _set(s, "Sessions", "id", "S-NEXT", steps=json.dumps([{"step": "ACT", "citations": [{"id": "stranger-item", "where": "x"}]}]))      # (4) a session that cites another item
+    assert _first_red(CY.walk(s, since=SINCE8)) == "next_episode_cites"
+    s = _copy(st, tmp_path, "t4b"); _set(s, "Sessions", "id", "S-NEXT", steps=json.dumps([{"step": "ACT", "citations": [{"id": "chain-item", "where": "x"}], "unverified": ["chain-item"]}]))     # a claim code did not verify is no citation
+    assert _first_red(CY.walk(s, since=SINCE8)) == "next_episode_cites"
+    s = _copy(st, tmp_path, "t4c"); _set(s, "Tickets", "id", tk["A"], target="setting:CHAIN_A")                 # 8c-1: a ticket that changes no palace item is named so
+    r = CY.walk(s, since=SINCE8); assert _first_red(r) == "next_episode_cites" and "no palace item" in r[names.index("next_episode_cites")][2]
+    s = _copy(st, tmp_path, "t5"); _body(s, ids["research"], lambda b: b["gap"].update(ref="OM-of-a-stranger"))  # (5) REV2 12 (d): a research memo of another owner memo's gap
+    assert _first_red(CY.walk(s, since=SINCE8)) == "research_memo"
+    s = _copy(st, tmp_path, "t5b"); _body(s, ids["research"], lambda b: b["gap"].update(source="agenda"))
+    assert _first_red(CY.walk(s, since=SINCE8)) == "research_memo"
+    s = _copy(st, tmp_path, "t6"); _drop(s, "Sessions", "id", "S-COUNCIL"); _drop(s, "Council_Log", "session_id", "S-COUNCIL")        # (6) REV2 12 (b): only the hand-written pair - a ticket and a decision memo in C's name - and no Council session
+    r = CY.walk(s, since=SINCE8); red = [n for n, ok, _e in r if not ok]
+    assert [n for n, ok, _e in r if ok] == names[:4] and {"council", "decision", "tickets"} <= set(red), r
+    assert ids["decision"] in {m["id"] for m in MEMO.rows(s)} and all(t["id"] in {m["id"] for m in MEMO.rows(s)} for t in s.d["Tickets"]), "the pair itself must still be in the store"
+
+def test_walk_writes_nothing(tmp_path):
+    st = _fresh(tmp_path, "base"); _chain(st); before = copy.deepcopy(st.d); cells = copy.deepcopy(core.settings())
+    CY.walk(st, since=SINCE8); CY.walk(st, since="")
+    assert st.d == before, [t for t in before if before[t] != st.d.get(t)]                                     # no tab gained or changed a row
+    assert core.settings() == cells, "walk wrote a setting"
+
+
+# ------------------------------------------------------------------ step 9: the matrix holds every rule, proven both ways
+from tools import gen_docs as GD
+from whatifs import contract as CON
+
+def _matrix_text(): return open(GD.MATRIX, encoding="utf-8").read().replace("\r\n", "\n")
+def _matrix_copy(tmp_path, text, name="m.md"):
+    p = tmp_path / name; p.write_text(text, encoding="utf-8", newline="\n"); return str(p)
+def _rows_naming(text, check):
+    return [l for l in text.splitlines() if l.startswith("| ") and "`" in l and f"`contract:{check}`" in re.findall(r"`[^`]+`", l)]
+def _without(text, check):
+    gone = set(_rows_naming(text, check)); return "\n".join(l for l in text.splitlines() if l not in gone) + "\n", gone
+
+def _lost_with(text, gone):
+    """the checks no row names once the rows `gone` are away: the ids those rows named and no remaining row names"""
+    kept = "\n".join(l for l in text.splitlines() if l not in gone)
+    named = lambda t: {r.split(":", 1)[1] for l in t.splitlines() if l.startswith("| ") for r in re.findall(r"`([^`]+)`", l) if r.startswith("contract:")}
+    return sorted(named("\n".join(gone)) - named(kept))
+
+def test_every_check_has_a_row_and_a_removed_row_is_named(tmp_path):
+    assert GD.matrix_gaps() == [], GD.matrix_gaps()                                                            # the tree: every check of the contract and every rule of 01 section 7 and redesign 11.9 has a row
+    text = _matrix_text(); short, gone = _without(text, "council_held")
+    assert gone, "no row names council_held"
+    assert GD.matrix_gaps(_matrix_copy(tmp_path, short)) == _lost_with(text, gone) and "council_held" in _lost_with(text, gone)     # the row of council_held away: that name (and only what those rows alone named) is returned
+    short, gone = _without(text, "takeaways_written"); assert GD.matrix_gaps(_matrix_copy(tmp_path, short)) == ["takeaways_written"], "the row of takeaways_written removed: named"
+    outside = next(f for f, *_ in CON.FEATURES if f not in GD.SECTION_7 + GD.REDESIGN_11_9 and len(_lost_with(text, set(_rows_naming(text, f)))) == 1)          # a FEATURES id that neither fixed list names
+    short, gone = _without(text, outside); assert GD.matrix_gaps(_matrix_copy(tmp_path, short)) == [outside], outside
+
+def test_drift_is_red_on_a_gap(tmp_path, monkeypatch):
+    monkeypatch.setattr(GD, "render", lambda: open(GD.OUT, encoding="utf-8").read().replace("\r\n", "\n"))     # the committed file equals the code, so only the matrix can make it red
+    assert GD.drift() == "", GD.drift()
+    short, _gone = _without(_matrix_text(), "takeaways_written"); monkeypatch.setattr(GD, "MATRIX", _matrix_copy(tmp_path, short))
+    d = GD.drift(); assert "ENFORCEMENT_MATRIX.md has no row for" in d and "takeaways_written" in d, d
+
+def test_a_name_left_in_prose_is_still_a_gap(tmp_path):
+    text = _matrix_text(); short, gone = _without(text, "takeaways_written")
+    lines = short.splitlines(); i = next(k for k, l in enumerate(lines) if l.startswith("| ") and "`" in l)
+    lines[i] = "| takeaways_written is written about here in words only " + lines[i][2:]                       # the bare word in another row's first column
+    assert "takeaways_written" in "\n".join(lines) and GD.matrix_gaps(_matrix_copy(tmp_path, "\n".join(lines) + "\n")) == ["takeaways_written"]
+
+def test_a_missing_matrix_raises(tmp_path):
+    with pytest.raises(OSError): GD.matrix_gaps(str(tmp_path / "no_such_matrix.md"))
+
+def test_the_fixed_lists_name_only_real_checks():
+    ids = {f for f, *_ in CON.FEATURES}
+    assert len(GD.SECTION_7) == 12 and len(GD.REDESIGN_11_9) == 11 and len(set(GD.SECTION_7 + GD.REDESIGN_11_9)) == 23, "the two lists hold 12 and 11 names"
+    assert [n for n in GD.SECTION_7 + GD.REDESIGN_11_9 if n not in ids] == [], "a name of a fixed list that is no check of the contract"
+
+# ------------------------------------------------------------------ step 10: the first run is verified by code (issues 18, 92, 117, 212, 214)
+from whatifs import firstrun as FR, episode as EP10
+
+_SETUP10 = {}
+def _green_store(tmp_path, name, chain=True):
+    """A store after manage.setup() (the first run's own start) and, when asked, the fourteen links of step 8; the cells a first tick leaves are set."""
+    st = _fresh(tmp_path, name)
+    if "d" not in _SETUP10:                                                                          # manage.setup() takes about a minute: its result is kept for the next store of this run
+        core.set_setting("SETUP_FILLS_BENCH", "FALSE")
+        from whatifs import manage; manage.setup(); _SETUP10["d"] = copy.deepcopy(st.d)
+    else: st.d = copy.deepcopy(_SETUP10["d"]); core._settings_cache = None
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("ORG_SINCE", SINCE8), ("OWNER_VERDICT_SINCE", SINCE8)): core.set_setting(k, v)
+    if chain: _chain(st)
+    return st
+
+N10 = _at(24)                                                                                    # the chain's own clock for the health calls (the Librarian's age is read against it, never against today)
+def _reds(rows): return [r for r in rows if not r["ok"]]
+def _only_red(rows, group, needle):
+    red = _reds(rows)
+    assert len(red) == 1 and red[0]["group"] == group and needle in red[0]["line"], [(r["group"], r["line"]) for r in red]
+
+def test_firstrun_is_green_after_a_rehearsal_and_names_each_fault(tmp_path, monkeypatch):
+    st = _green_store(tmp_path, "fr")
+    rows = FR.check(st, now=N10)
+    assert not _reds(rows), [r["line"] for r in _reds(rows)]
+    assert sorted({r["group"] for r in rows}) == [1, 2, 3, 4, 5, 6] and all(set(r) == {"group", "what", "tab", "cell", "ok", "line"} for r in rows)
+    assert [r["line"] for r in rows if r["group"] == 4] == [f"{n}: seen" for n in _names(CY.walk(st, since=SINCE8))], "group 4 prints each link of the chain as seen"
+    assert any(r["line"] == "Takeaways: 1 rows since the organisation was installed" for r in rows)
+    # fault 1 (group 2): TWO_SCREENS_ON FALSE
+    core.set_setting("TWO_SCREENS_ON", "FALSE"); _only_red(FR.check(st, now=N10), 2, "two screens"); core.set_setting("TWO_SCREENS_ON", "TRUE")
+    # fault 2 (group 3): a tab whose header lacks a column of core.TABS; and a tab that cannot be read
+    real = core.LocalStore.header
+    monkeypatch.setattr(core.LocalStore, "header", lambda self, tab: [c for c in core.TABS[tab] if c != "ts"] if tab == "Floor_Log" else real(self, tab))
+    _only_red(FR.check(st, now=N10), 3, "tab Floor_Log: the column ts is missing")
+    def boom(self, tab):
+        if tab == "Specials": raise RuntimeError("no such tab")
+        return real(self, tab)
+    monkeypatch.setattr(core.LocalStore, "header", boom); _only_red(FR.check(st, now=N10), 3, "tab Specials: cannot be read")
+    monkeypatch.setattr(core.LocalStore, "header", real)
+    # fault 3 (group 3): a quota error row in the tick's log
+    st.append("Run_Log", [{"ts": SINCE8, "job": "tick", "level": "ERROR", "message": "Sheets busy after retries"}]); _only_red(FR.check(st, now=N10), 3, "a Sheets quota error"); st.d["Run_Log"] = []
+    # fault 4 (group 5): the first tick has not run
+    core.set_setting("OWNER_VERDICT_SINCE", ""); _only_red(FR.check(st, now=N10), 5, "OWNER_VERDICT_SINCE is empty"); core.set_setting("OWNER_VERDICT_SINCE", SINCE8)
+    # fault 5 (group 6): an unsafe Characters row, and a cast that cannot be read at all
+    st.append("Characters", [{"id": "X9", "name": "Tim", "philosophy": "a little boy who tells the court everything"}]); _only_red(FR.check(st, now=N10), 6, "X9: child characters are not allowed")
+    _drop(st, "Characters", "id", "X9")
+    from whatifs import show as SHOW
+    def cast_boom(rows): raise RuntimeError("bad row")
+    real_bi = SHOW.bible_issues; monkeypatch.setattr(SHOW, "bible_issues", cast_boom); _only_red(FR.check(st, now=N10), 6, "the cast cannot be read"); monkeypatch.setattr(SHOW, "bible_issues", real_bi)
+    # fault 6 (group 6): a measured identity call while the cell still holds the shipped bound (the key planted, REV2 17 b)
+    monkeypatch.setitem(core.DEFAULTS, "RESTYLE_ID_EST_INR", ("40", "planted by the test"))
+    core.set_setting("RESTYLE_ID_EST_INR", "40")
+    assert not _reds(FR.check(st, now=N10)) and any("no identity call is measured yet" in r["line"] for r in FR.check(st, now=N10))
+    st.append("Cost_Log", [{"ts": SINCE8, "item": "restyle_identity", "basis": "measured", "measured_inr": "3.2"}])
+    _only_red(FR.check(st, now=N10), 6, "still holds the shipped bound"); core.set_setting("RESTYLE_ID_EST_INR", "3.2"); assert not _reds(FR.check(st, now=N10))
+    # THREE CASES THAT STAY GREEN: Takeaways empty is "not yet"; the unit key not in DEFAULTS is "not in this build"; a store with no council at all
+    st.d["Takeaways"] = []; rows = FR.check(st, now=N10); assert not _reds(rows) and "Takeaways: not yet" in [r["line"] for r in rows]
+    monkeypatch.delitem(core.DEFAULTS, "RESTYLE_ID_EST_INR"); rows = FR.check(st, now=N10); assert not _reds(rows) and "the identity unit: not in this build" in [r["line"] for r in rows]
+    bare = _green_store(tmp_path, "bare", chain=False); rows = FR.check(bare, now=N10)
+    assert not _reds(rows) and all("not yet" in r["line"] for r in rows if r["group"] == 4), "a channel with no council yet is GREEN; its links print as not yet"
+
+def test_a_production_before_the_first_tick_syncs_or_holds(tmp_path, monkeypatch):
+    from whatifs.org import verdicts as OV
+    _green_store(tmp_path, "pf", chain=False); core.set_setting("OWNER_VERDICT_SINCE", ""); core.set_setting("OWNER_VERDICT_ON", "TRUE"); core.set_setting("PREFLIGHT_ON", "TRUE")
+    seen = []; monkeypatch.setattr(EP10.PF, "check", lambda: (seen.append(1), (False, "stopped by the test"))[1])
+    r = EP10.produce("2026-11-01T10:00:00Z")                                          # sync case: the empty cell is set, the production goes on to the next gate
+    assert r.get("skipped") == "preflight" and str(core.S("OWNER_VERDICT_SINCE")).strip() and seen == [1], r
+    core.set_setting("OWNER_VERDICT_SINCE", ""); seen.clear(); monkeypatch.setattr(OV, "sync", lambda now=None: 0)      # hold case: the sync leaves the cell empty
+    r = EP10.produce("2026-11-01T10:00:00Z")
+    assert r == {"ok": False, "skipped": "first_tick"} and seen == [], "the production went on before the first tick"
+    core.set_setting("OWNER_VERDICT_ON", "FALSE")                                       # the verdicts' own switch off: there is no first-three count to protect
+    r = EP10.produce("2026-11-01T10:00:00Z"); assert r.get("skipped") == "preflight" and seen == [1]
+
+def test_firstrun_writes_nothing(tmp_path, monkeypatch):
+    st = _green_store(tmp_path, "w"); before = copy.deepcopy(st.d); saves = []
+    real = core.LocalStore.save; monkeypatch.setattr(core.LocalStore, "save", lambda self: (saves.append(1), real(self))[1])
+    FR.check(st, now=N10); core.LocalStore.header(st, "Specials")
+    assert saves == [] and st.d == before, "firstrun wrote to the store"
+
+def test_the_command_ends_red_with_the_first_red_line(monkeypatch, capsys):
+    from whatifs import cli
+    mk = lambda ok, line: {"group": 1, "what": "x", "tab": "", "cell": "", "ok": ok, "line": line}
+    monkeypatch.setattr(sys, "argv", ["cli", "firstrun"])
+    monkeypatch.setattr(FR, "check", lambda st=None, now=None: [mk(True, "fine one"), mk(False, "the first red line"), mk(False, "a later red line")])
+    with pytest.raises(SystemExit) as e: cli.main()
+    out = capsys.readouterr().out.strip().splitlines(); assert e.value.code == 1 and out[-1] == "FIRST RUN: RED - the first red line", out
+    monkeypatch.setattr(FR, "check", lambda st=None, now=None: [mk(True, "fine one"), mk(True, "fine two")])
+    cli.main(); assert capsys.readouterr().out.strip().splitlines()[-1] == "FIRST RUN: GREEN (2 / 2)"
+
+class _Resp:
+    def __init__(self, code, body): self.status_code = code; self._b = body; self.text = json.dumps(body) if body is not None else ""
+    def json(self): return self._b
+
+def _stub_sheet(monkeypatch, answers):
+    monkeypatch.setattr(core, "_SHEET_CALLS", {"n": 0, "quota": 0, "minute": {}}); monkeypatch.setattr(core, "gheaders", lambda: {}); monkeypatch.setattr(core.time, "sleep", lambda s: None)
+    monkeypatch.setattr(core.requests, "request", lambda method, url, **kw: answers.pop(0))
+    return core.SheetStore("SHEET")
+
+def test_the_store_counts_its_calls_and_its_quota_errors(monkeypatch):
+    sh = _stub_sheet(monkeypatch, [_Resp(429, {"error": "quota"}), _Resp(200, {"values": [["a"]]})])
+    assert sh._req("GET", "u") == {"values": [["a"]]}
+    assert core.sheet_calls() == {"n": 1, "quota": 1, "busiest_minute": 1}, core.sheet_calls()
+    row = next(r for r in FR.check(core.store(), now=N10) if r["what"] == "the sheet's own count")
+    assert not row["ok"] and "quota errors 1" in row["line"] and "calls 1" in row["line"], row
+    # SheetStore.header (REV3 27): the row 1 the Sheet holds, short or empty (no test builds a SheetStore on a fake service elsewhere: the stub above is the fake)
+    short = core.TABS["Floor_Log"][:-1]
+    sh = _stub_sheet(monkeypatch, [_Resp(200, {"values": [short, ["x"]]}), _Resp(200, {})])
+    h = sh.header("Floor_Log"); assert h == short and [c for c in core.TABS["Floor_Log"] if c not in h] == [core.TABS["Floor_Log"][-1]]
+    assert sh.header("Floor_Log") == []                                                  # an empty tab: no header at all
