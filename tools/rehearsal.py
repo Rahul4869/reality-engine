@@ -183,7 +183,10 @@ def run(ep_id=None):
         set_setting("SHORTS_REVIEW_FIRST_N", "0")                                   # the owner's Approve of the first Shorts has its own test; here they are posted at once
         set_setting("HD_GATE_ON", "TRUE")                                           # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the rehearsal walks it - its Shorts go up private and out through the gate
         t12 = now_utc() - dt.timedelta(days=7)
-        rs12 = SH12.run(force=True, publish=True, now=t12, episode_id="SH" + epid[2:]); rs12b = SH12.run(force=True, publish=True, now=t12 + dt.timedelta(hours=48), episode_id="SHB" + epid[2:])
+        ho12 = str(S("SHORT_LOCALIZE_HOLDOUT") or "0")      # v12 F314 (RULING_U3I C4): a Short's first release pass runs inside SH12.run (shorts2.py 710), so the lane is set for each run - "1" holds out EVERY id (SH), "0" none (SHB): both branches are walked in every run, whatever minute it starts
+        set_setting("SHORT_LOCALIZE_HOLDOUT", "1"); rs12 = SH12.run(force=True, publish=True, now=t12, episode_id="SH" + epid[2:])
+        set_setting("SHORT_LOCALIZE_HOLDOUT", "0"); rs12b = SH12.run(force=True, publish=True, now=t12 + dt.timedelta(hours=48), episode_id="SHB" + epid[2:])
+        set_setting("SHORT_LOCALIZE_HOLDOUT", "1")          # for the check after the release sheet below, which asks the lane again; put back as it was there
         assert rs12.get("ok") and os.path.exists(str(rs12.get("path") or "")) and rs12b.get("ok"), ("the rehearsal's Shorts were not made", {k: v for k, v in rs12.items() if k != "script"}, {k: v for k, v in rs12b.items() if k != "script"})
         sl12 = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rs12["id"]}
         assert sl12 == {k: "PASS" for k in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche", "short_moving", "short_sound", "short_look", "release_sheet")}, ("the short gate, the gate of the Short's finished file or the release gate did not pass", sl12)
@@ -196,6 +199,18 @@ def run(ep_id=None):
         assert set(rl12) == set(REL12.PLATFORMS) and all(x["state"] == REL12.DONE and x["native_id"] and x["sha"] == sp12["sha"] and x["checked"] for x in rl12.values()), ("a platform did not get the Short, or not its master", {k: (v["state"], v["note"]) for k, v in rl12.items()})
         assert sp12["made"] and sp12["status"] == "POSTED" and sp12["yt_id"] == rl12["youtube"]["native_id"] and sp12["file"].startswith("drive:") and sp12["cover"], ("the Short's record is incomplete", sp12)
         assert all(k in rl12[p]["receipts"] for p in REL12.PLATFORMS for k in REL12.rows_of(p)) and not [v for p in rl12.values() for v in p["receipts"].values() if v[0] not in REL12.GOOD], "a row of the release sheet has no good receipt"
+        from whatifs import hours as HR12                   # v12 F314 (RULING_U3I C4; CODEREVIEW_U3I 4): the held-out lane and the language watch are walked, and judged, in both of their branches
+        rlb12 = {x["platform"]: x for x in REL12.records(rs12b["id"])}; spb12 = next(x for x in st.rows("Specials") if x["id"] == rs12b["id"])
+        tr12, trb12 = rl12["youtube"]["receipts"]["translations"], rlb12["youtube"]["receipts"]["translations"]
+        held12 = any(r.get("yt_id") == sp12["yt_id"] and str(r.get("ok")).upper() == "HOLDOUT" for r in st_rows("Localizations"))
+        assert (tr12[0] == REL12.OFF and tr12[1].startswith("held out")) == held12 == HR12.held_out(rs12["id"]), ("the held-out lane and the Short's receipt disagree", tr12)
+        assert held12 and not any(r.get("yt_id") == spb12["yt_id"] and str(r.get("ok")).upper() == "HOLDOUT" for r in st_rows("Localizations")) and trb12[0] == REL12.KEPT, ("SH was not held out, or SHB was not translated", tr12, trb12)
+        set_setting("SHORT_LOCALIZE_HOLDOUT", ho12)
+        lag12 = max(0, int(S("LANGUAGE_WATCH_LAG_DAYS") or 0))      # CODEREVIEW_U3I 3 (coordinator's note): the cell is read by name - its default 3 once T-F314d is applied, 0 before it
+        HR12.watch_tick(now_utc() + dt.timedelta(days=1 + lag12))   # SH (made 7 days ago) is then 8 + lag days old and ripe; the offline YouTube answers US 60, IN 20, BR 5
+        HR12.watch_tick(now_utc() + dt.timedelta(days=2 + lag12))   # a day later SHB (made 48 hours after SH) is 7 + lag days old and ripe too: both arms are read
+        lw12 = {r["yt_id"]: r for r in st_rows("LanguageWatch")}
+        assert lw12.get(sp12["yt_id"], {}).get("arm") == "held out" and lw12.get(spb12["yt_id"], {}).get("arm") == "translated" and all(float(lw12[k]["minutes"]) == 85.0 for k in (sp12["yt_id"], spb12["yt_id"])), ("the language watch did not read the rehearsal's two Shorts, each in its arm", lw12)
         lo12, hi12 = FMT12.short_len(rs12["format"]); assert lo12 <= float(rs12["sec"]) <= hi12 and SH12._loop_diff(rs12["path"]) <= SH12.LOOP_MAX, ("the Short has the wrong length or does not loop", rs12["sec"])
         print("short:", rs12["id"], "format", rs12["format"], "(" + FMT12.short_name(rs12["format"]) + "), hook", rs12["hook"], ",", rs12["sec"], "s; short gate 6 / 6; its finished file 3 / 3 (every half second moves, sound from the first frame, the look bar); release sheet 1 / 1 on", len(rl12), "platforms; 9 department runs")
         lad12 = {x["id"]: x for x in LAD12.rows()}
