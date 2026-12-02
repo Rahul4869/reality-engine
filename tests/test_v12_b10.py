@@ -1222,3 +1222,42 @@ def test_what_the_council_put_to_the_test_has_room_of_its_own(setting):
     assert out["cap"] == before["cap"] + mine and out["tokens"] == before["tokens"] + mine and out["left_out"] == before["left_out"] + 1, (out["cap"], before["cap"], mine)
     setting("COUNCIL_TEST_TOKENS", "0"); off = P.playbook("D4", record=False, cap=cap)
     assert off["text"] == before["text"] and off["playbook_id"] == before["playbook_id"] and off["cap"] == before["cap"] and tested["id"] not in off["items"], "with no test room the playbook is today's"
+
+
+# ------------------------------------------------------------------ K8b-5 (T2b): the readers of a 'dry' ticket (strategy reader 9, desk.py 121)
+def _dry_row(tid, ref, state="dry", note="a code change, written down and not started: organisation builds are off (ORG_BUILDS_ON) - make it faster"):
+    r = {c: "" for c in core.TABS["Tickets"]}; r.update(id=tid, decision_ref=ref, state=state, note=note)
+    core.store().append("Tickets", [r])                                                                        # the plain text "dry" is the state execute.dry_record writes
+
+
+def test_a_dry_row_is_no_action_on_a_finding():
+    """K8b-5 reader 9 (RULING_K8b): a dry run wrote the change down and started nothing, so the finding it cites still has no action; a real ticket still closes it."""
+    from whatifs.org import strategy as STR
+    st = core.store()
+    _dry_row("TK-dry1", "W-k8b9")
+    assert STR._closure("W-k8b9", st) == ("", ""), "a dry row was taken for an action on its finding"
+    _dry_row("TK-real1", "W-k8b9", state="queued")
+    assert STR._closure("W-k8b9", st) == ("TK-real1", ""), "a real ticket after the dry one must still close the finding"
+
+
+def _desk_adopted(n, ticket):
+    core.store().append("Owner_Desk", [{"n": n, "ts": core.iso(core.now_utc()), "sha": "s" + n, "verbatim": "have the engine change the code", "verdict": "ADOPTED",
+                                         "how": "a code change as a ticket now", "memo": "", "ticket": ticket, "action": "", "briefed": core.iso(core.now_utc())}])
+
+
+def test_the_desk_shows_a_dry_ticket_as_not_done_never_taken(setting):
+    """K8b-5 (iv) (RULING_K8b): a dry run is not done, so an adopted desk verdict whose ticket went dry is stored REFUSED, shown NOT DONE, told once - never TAKEN."""
+    from whatifs import dash as DA
+    from whatifs.org import desk as DK
+    setting("TWO_SCREENS_ON", "TRUE")
+    _dry_row("T-drydesk", "")
+    _desk_adopted("921", "T-drydesk"); _desk_adopted("922", "T-nobuild")
+    DK._next_steps(core.store(), core.now_utc())
+    rows = {str(r["n"]): r for r in core.store().rows("Owner_Desk")}
+    assert rows["921"]["verdict"] == "REFUSED" and rows["921"]["briefed"] == "" and "written down and not started" in rows["921"]["how"], rows["921"]
+    assert rows["922"]["verdict"] == "ADOPTED", "a ticket the engine has no row for stays as it was"
+    shown = {str(i["n"]): i["verdict"] for i in DA._inputs(True)}
+    assert shown["921"] == "NOT DONE" and shown["921"] != "TAKEN", shown
+    now = core.now_utc(); b = DK.lines(now)
+    assert len([l for l in b if l.startswith('Your input 921 ("have the engine change the code"): NOT DONE')]) == 1, b
+    assert DK.briefed(now) >= 1 and not [l for l in DK.lines(now) if l.startswith("Your input 921")]           # told once

@@ -1004,7 +1004,7 @@ REASON_MIN = 20
 CLOSE_WORDS = ("LATER", "NO")                                                   # a decision memo of C that opens with one of these is a written reason (step 11), any other verb is an action
 VERDICTS = ("TEST FIRST", "LATER", "DO", "NO")                                  # C's words on a decision memo (step 11); one parser for step 10 and step 11
 DO_NOT = ("DO NOT", "DON'T", "DON\u2019T", "DONT", "DO NOTHING")               # RUL-V4c2K R3: C's "do not" is C's NO, never DO
-NO_ACTION = ("refused", "failed")                                               # RUL-V4c2K R4: a ticket refused or failed changed nothing: it is no action on its finding (item 151 (6))
+NO_ACTION = ("refused", "failed", "dry")                                      # RUL-V4c2K R4: a ticket refused or failed changed nothing: it is no action on its finding (item 151 (6)); K8b-5 reader 9: a dry run (organisation builds off) wrote it down and started nothing
 ROUND_CLOSES_NOT = ("act or explain:", "a change without a cost line:")        # live issues the CEO's round cannot close: cli.strategy_catch_up ignores them (RUL-U3af 4)
 
 def verdict(body):

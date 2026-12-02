@@ -118,7 +118,7 @@ def _next_steps(st, now):
     for r in _rows(st):
         if r.get("verdict") != "ADOPTED" or not r.get("ticket"): continue
         es = EX.state_of(r["ticket"], st)
-        if es and es[0] in ("refused", "failed", "rolled_back"):
+        if es and es[0] in ("refused", "failed", "rolled_back", "dry"):
             v = "ROLLED_BACK" if es[0] == "rolled_back" else "REFUSED"
             if es[0] == "failed": v = "FAILED"                                              # U1b 208: "failed" is not "refused" - the change may stand (no read-back, no undo)
             how = {"ROLLED_BACK": f"the engine took it back: {es[1]}",
