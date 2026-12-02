@@ -387,10 +387,17 @@ def test_whole_shorts_pay_exactly_the_seconds_their_plan_said(market, setting, m
         assert float(row["est_inr"]) <= SH.est_inr(fmt) + 0.05 and mk["paid_s"] >= float(r["sec"]) - 6.6, (fmt, row["est_inr"], SH.est_inr(fmt))      # the estimate said before the script covers what the plan bought
         shutil.rmtree(os.path.join(core.WORK, r["id"]), ignore_errors=True); monkeypatch.undo(); q2(monkeypatch)          # nothing is left behind for a later test (one process, one work folder on GitHub)
 
+def _cards_seeded():
+    """FX-G: what the production job does before the gate and EP.produce, called directly here, does not - cli's `produce` runs the late daily pass
+    first (cli.learning_catch_up -> learning.daily -> craftbook.daily), which lays the craft cards' seed (DESIGN_F309 step 1 point 6: "so the seed
+    is in the tab before card_fields reads it"). The gate's card_fields then finds the four fields of a card the production's own hook lab contests."""
+    from whatifs.org import craftbook as CARDS
+    return CARDS.seed(core.store())
+
 def test_whole_long_videos_the_counter_and_the_lines_agree_call_by_call(market, setting, monkeypatch, tmp_path):
     from tools.sweep import climb, money_of
     from tests import test_v12_opening_e2e as E2E
-    E2E._start(monkeypatch, setting); A, B, sid = OWN_IDS
+    E2E._start(monkeypatch, setting); A, B, sid = OWN_IDS; _cards_seeded()
     assert climb(core, A) is True; c = watch(monkeypatch); r = EP.produce(E2E._slot(10), episode_id=A); a = dict(c); assert r.get("ok"), r
     L = CG.lines("ladder"); assert _covered(a, L) == [], (_covered(a, L), a)
     assert (a["clip_kling"], a["image_ref"], a["image_premium"], a["voice_job"], a.get("text:hooks", 0)) == (3, 3, 2, 1, 0), a
@@ -398,8 +405,9 @@ def test_whole_long_videos_the_counter_and_the_lines_agree_call_by_call(market, 
     assert j["paid"]["image"] <= j["lines"]["image"] and j["paid"].get("living_clip", 0) <= j["lines"]["living_clip"]
     assert (j["paid"]["image_ref"], j["lines"]["image_ref"], j["paid"]["image_premium"], j["lines"]["image_premium"]) == (3, 3, 2, 2), j          # the start pictures and the key art are on the record too
     ok, words = money_of(core, [A, sid]); assert ok and f"{A} (ladder): 15 of 15" in words and f"{sid} (short" in words, words
-    E2E._new_sheet(tmp_path, "sheet_b.json"); LAD.override("owner", "make it anyway"); c.clear()                # another Sheet: a long video under an override opens on its own pictures
+    E2E._new_sheet(tmp_path, "sheet_b.json"); LAD.override("owner", "make it anyway"); assert _cards_seeded() == 7; c.clear()      # another Sheet: a long video under an override opens on its own pictures; its daily pass seeds the cards
     r2 = EP.produce(E2E._slot(10), episode_id=B); b = dict(c); assert r2.get("ok"), r2
+    st, ev = E2E._ledger(B)["card_fields"]; assert st == "PASS" and "each with four fields" in ev, (st, ev)      # FX-G: the gate looked at the hook lab's own contest and found its four fields (never N/A, never thinned)
     L2 = CG.lines("long"); assert _covered(b, L2) == [], (_covered(b, L2), b)
     assert (b["clip_kling"], b["image_ref"], b["image_premium"], b["voice_job"]) == (4, 4, 2, 1) and b.get("text:hooks", 0) >= 1, b
     j2, row2 = _summary(B); assert j2["unlisted"] == [] and j2["over"] == [] and j2["paid"]["hero_clip"] == 20 == j2["lines"]["hero_clip"] and row2["role"].startswith("long: ")

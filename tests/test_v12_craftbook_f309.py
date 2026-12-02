@@ -122,6 +122,23 @@ def test_a_card_that_contests_in_salvos_own_tab_also_needs_its_four_fields():
     _version("depth", 2, judge_kind="model"); assert _check()[0] == CON.FAIL
 
 
+def test_every_card_a_production_writes_to_salvos_contests_has_a_seed_row():
+    """FX-G: the ruling above makes salvo's tab Contests count for card_fields, so REV1 5 ("a card typed later without its four fields is red in the
+    suite, never at the gate") reaches salvo's own writers: every card name the code hands to salvo.contest has a SEED row of its family. Without one,
+    the daily pass seeds nothing for it and the gate holds every video whose production contests it."""
+    import glob, os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(CARDS.__file__)))           # whatifs/
+    names = {}
+    for f in glob.glob(os.path.join(root, "**", "*.py"), recursive=True):
+        src = open(f, encoding="utf-8").read(); own = os.path.basename(f) == "salvo.py"
+        al = sorted(set(re.findall(r"\bsalvo as (\w+)", src)) | {"salvo"})
+        pat = r"(?<![\w.])" + (r"(?:(?:" + "|".join(al) + r")\.)?" if own else r"(?:" + "|".join(al) + r")\.") + r"contest\(\s*\"([^\"]+)\""
+        for c in re.findall(pat, src): names.setdefault(c, os.path.basename(f))
+    assert {"hook", "depth", "short"} <= set(names), names                              # the writers as typed today: hooks.py, salvo.py (depth), shorts2.py
+    seeded = {r["card"] for r in CARDS.SEED}
+    for c, f in names.items(): assert CARDS.family(c) in seeded, f"{f} writes card {c!r} to salvo's tab Contests, but it has no SEED row"
+
+
 def test_every_seed_metric_is_a_number_of_the_table():
     assert "ctr" in LRN.METRICS
     for r in CARDS.SEED: assert r["metric"] in LRN.METRICS, r["card"]
