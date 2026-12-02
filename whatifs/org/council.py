@@ -845,7 +845,7 @@ def _facts(fs, labels, bl, fam_ans, fams, sid, st, now, res, mb, mr, orders, pic
                 cls = "A"; dept = _ticket_dept(item["departments"])
                 t = _ticket(ref, cls, dept, f"palace:{item['id']}", {"revalidate": True, "note": f"confirmed by assessment {am['id']}: {n} dated source(s), the newest {date}"}, subj,
                             "a later complete run of the department is served the item with its new review date", "the review date returns to what it was", did, am["urgency"],
-                            _case_from(rm, None, cited, "a later complete run of the department is served the item with its new review date", now))
+                            _case_from(rm, None, cited, "a later complete run of the department is served the item with its new review date", now) or _code_case(f"{item['title']} {subj}", cited, "a later complete run of the department is served the item with its new review date", now))      # v12 B10 RUL-B10B: a "still true" re-validation proposes no action - code's case (K8c-3 rule (b)), never a lapsed fact
                 decision = f"Do it: re-validate the fact by a lever A ticket to {dept}: {item['title']}"
             else:
                 it = _fact_item(rm, am, now, old=item)
@@ -853,7 +853,7 @@ def _facts(fs, labels, bl, fam_ans, fams, sid, st, now, res, mb, mr, orders, pic
                 cls = "D" if it["kind"] in EXE.RULE_KINDS else "A"; dept = _ticket_dept(it["departments"])
                 acc = f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)"
                 t = _ticket(ref, cls, dept, f"palace:{it['key']}", value, subj, acc,
-                            "retire the item", did, am["urgency"], _case_from(rm, None, cited, acc, now))
+                            "retire the item", did, am["urgency"], _case_from(rm, None, cited, acc, now) or _code_case(f"{it['title']} {subj}", cited, acc, now))      # v12 B10 RUL-B10B: as the re-validation above
                 decision = f"Do it: replace the fact by a lever {cls} ticket to {dept}: {it['title']}"
             why = f"Both families, in every order, read the findings as {r} ({n} dated source(s), the newest {date})."
             refused = _gate_refuses(t, now) or EXE.dry_run(dict(t, id=MEM.id_for(t, st, now)), st, now)[0]

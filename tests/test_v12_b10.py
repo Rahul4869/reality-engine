@@ -1132,3 +1132,67 @@ def test_an_idea_no_research_memo_stands_behind_carries_codes_case():
     ri = COUNCIL.idea_of(a, {r["id"]: r}); assert ri["src"] == "research"
     t2, cand2, why2 = COUNCIL.compile_(ri, COUNCIL._as_test(ri, ri["text"], now), did, core.store(), now)
     assert (t2, cand2) == (None, None) and why2.startswith("a medium change needs its case"), (t2, why2)
+
+
+# ------------------------------------------------------------------ RULING_B10B 22: a re-validation answers "is it still true?" - a "still true" memo proposes nothing, and code's case carries the ticket
+def _rv_fact(days_left, key, kind="tool_fact", depts=("D6",)):
+    """An accepted Palace item whose review date is `days_left` days from now (as tests/test_v12_council_9.py fact() builds it)."""
+    import datetime as dt
+    from whatifs.org import palace as PAL
+    D = dt.timedelta(days=1); now = core.now_utc(); url = "https://support.google.com/youtube/answer/1311392"
+    it = {"kind": kind, "key": key, "title": f"The fact {key}", "summary": f"The voice tool costs 5 dollars a month for 30 minutes of speech ({key}).",
+          "departments": list(depts), "stages": ["all"], "topic_tags": ["tool", "price"], "priority": 2,
+          "evidence": [{"source": "YouTube Help" if kind == "policy_rule" else "the tool's price page", "url": url if kind == "policy_rule" else "https://www.example.org/pricing",
+                        "date": core.iso(now - 40 * D)[:10], "type": "official", "finding": "5 dollars a month"}]}
+    r = PAL.add(it, "council", status="accepted")
+    core.store().update(PAL.TAB, "id", r["id"], {"review_by": core.iso(now + days_left * D)})
+    return PAL.get(r["id"])
+
+def _rv_sits(item, finding, cases):
+    """The re-validation research memo of `item` (kind "revalidate") with `cases` as its body.cases (None = no row) and the Board's accepted assessment of it."""
+    import datetime as dt
+    from whatifs.org import memos as MEM, board as BRD
+    D = dt.timedelta(days=1); now = core.now_utc()
+    ev = [{"source": "Feature_Ledger row", "date": core.iso(now - 2 * D)[:10], "type": "own data", "finding": "the tool billed the same amount this month"},
+          {"source": "the tool's price page", "url": "https://www.example.org/pricing", "date": core.iso()[:10], "type": "official", "finding": "the price as listed today"}]
+    rb = {"question": f"Is the fact {item['id']} still true as written?", "findings": [finding], "confidence": 0.7, "proposed_actions": ["Keep the fact as it is written."],
+          "expected_impact": "the fact the departments are served stays true", "target_depts": ["D6"], "kind": "revalidate", "evidence_ceiling": 10, "predictions": [], "palace_ref": item["id"]}
+    if cases is not None: rb["cases"] = cases
+    r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": f"Re-validate {item['id']}", "evidence": ev, "body": rb,
+                   "owner_visible": False, "dedupe_key": f"research|reval|{item['id']}"})
+    shares = {q: (0.0 if d == "risk" else 1.0) for q, d, _t in BRD.QUESTIONS}; fams = {"claude": shares, "gemini": shares}; min_ev = float(core.S("BOARD_MIN_EVIDENCE", float))
+    v, sc = BRD.verdict(fams, 10, 0.0, "revalidate", 0, "", min_ev); assert v == "accept"
+    a = MEM.write({"type": "assessment_memo", "from_dept": "D3", "to_depts": ["C"], "urgency": "P1", "subject": f"Assessment ({v}): {r['subject']}"[:140],
+                   "body": {"memo_ref": r["id"], "scores": sc, "verdict": v, "jury": ["claude:opus", "gemini:gem_pro"], "rationale": f"{v.upper()} by code on the test's own checklist shares.",
+                            "checklist": {"families": fams, "min_evidence": min_ev, "orders": 2}, "canary": "rejected by claude, gemini (memo B)", "kind": "revalidate",
+                            "evidence_ceiling": 10, "author_family": "", "predictions": 0, "cost_inr": 0.0},
+                   "evidence": ev, "links": {"research": r["id"], "session": "S-BOARD"}, "owner_visible": False, "dedupe_key": f"assess|{r['id']}"})
+    return r, a
+
+def test_a_fact_review_without_research_cases_carries_codes_case():
+    import datetime as dt
+    from whatifs import cli as CLI
+    from whatifs.org import execute as EXE, memos as MEM, palace as PAL
+    core.set_setting("INVEST_CASE_ON", "TRUE"); core.set_setting("COUNCIL_ON", "TRUE"); core.set_setting("STRATEGY_ON", "FALSE")
+    core.set_setting("ORG_SINCE", core.iso(core.now_utc() - 30 * dt.timedelta(days=1)))
+    _rv_fact(400, "policy|seat", kind="policy_rule", depts=("all",))                  # the Council LOADs only with knowledge it is served (tests/test_v12_council_8.py POLICY)
+    still = "The voice tool still costs 5 dollars a month for 30 minutes of speech."; changed = "The price has changed to 9 dollars a month for 30 minutes of speech."
+    row = {"action": 0, "number": "shorts_engaged_first_days", "by": "more engaged views of a Short", "horizon_videos": 2}
+    conf = _rv_fact(5, "tool|conf"); chg = _rv_fact(5, "tool|chg"); kept = _rv_fact(5, "tool|kept")
+    rc, ac = _rv_sits(conf, still, None); rg, ag = _rv_sits(chg, changed, None); rk, ak = _rv_sits(kept, still, [row])
+    CLI.council_round()
+    def decision(it): (d,) = [m for m in MEM.rows() if m["type"] == "decision_memo" and m["from_dept"] == "C" and (m["links"] or {}).get("palace_ref") == it["id"]]; return d
+    def ticket(d): (t,) = [m for m in MEM.rows() if m["type"] == "ticket" and m["body"].get("decision_ref") == d["id"]]; return t
+    # (1) confirmed, the researcher proposed nothing: code's case, whole, citing the decision's own memos
+    d = decision(conf); assert d["body"]["decision"].startswith("Do it: re-validate the fact"), d["body"]["decision"]
+    t = ticket(d); case = t["body"]["case"]
+    assert t["body"]["lever_class"] == "A" and set(EXE.CASE_FIELDS) <= set(case) and EXE._case_missing(case) == [], case
+    assert case["evidence"] == d["body"]["memos_cited"] == [ac["id"], rc["id"]], (case["evidence"], d["body"]["memos_cited"])
+    EXE.engine_tick(); got = EXE._get(t["id"], core.store()); assert got["state"] == "applied" and got["need"] == "served", got.get("note")      # as test_v12_council_9 asserts
+    # (2) changed, the researcher proposed nothing: the new fact is made by a ticket with a whole case
+    d = decision(chg); assert d["body"]["decision"].startswith("Do it: replace the fact"), d["body"]["decision"]
+    t = ticket(d); case = t["body"]["case"]
+    assert set(EXE.CASE_FIELDS) <= set(case) and EXE._case_missing(case) == [] and case["evidence"] == [ag["id"], rg["id"]], case
+    EXE.engine_tick(); assert PAL.get(chg["id"])["status"] == "superseded", PAL.get(chg["id"])["status"]
+    # (3) confirmed WITH the researcher's row: rule (a) is unchanged - his number, never code's
+    t = ticket(decision(kept)); assert t["body"]["case"]["number"] == row["number"] and t["body"]["case"]["by"] == row["by"], t["body"]["case"]
