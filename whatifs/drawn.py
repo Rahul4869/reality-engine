@@ -111,7 +111,7 @@ def clean(scene):
     and a time are never slots; any other key anywhere is refused."""
     if not isinstance(scene, dict): return None, "not in the scene language: not an object"
     for k in scene:
-        if k not in ("v", "template", "variant", "slots", "cues"): return None, f"not in the scene language: {k}"
+        if k not in ("v", "template", "variant", "slots", "cues", "free"): return None, f"not in the scene language: {k}"
     for k in ("v", "template", "variant", "slots"):
         if k not in scene: return None, f"a missing slot: {k}"
     if type(scene["v"]) is not int or scene["v"] != 1: return None, "not in the scene language: v"
@@ -127,6 +127,10 @@ def clean(scene):
     if not isinstance(cues, list) or len(cues) > CUES_MAX: return None, "not in the scene language: cues"
     for c in cues:
         if not isinstance(c, str) or len(c) > CUE_LEN or not CHARS.match(c) or "://" in c or ".." in c: return None, "not in the scene language: cues"
+    if "free" in scene:                                         # v12 B8 step 15: a stored free form is re-checked against its own template scene at EVERY clean
+        base = {k: v for k, v in scene.items() if k != "free"}
+        fr, why = clean_free(scene["free"], expand(base))
+        if why: return None, why
     return scene, ""
 
 
@@ -182,7 +186,8 @@ def _pct_text(p): return f"{p:.0f}%" if p >= 10 else f"{p:.1f}%" if p >= 0.1 els
 def expand(scene):
     """The FREE FORM of a clean scene - the only thing the renderer draws: {"title", "items": [{id, kind, at, span, colour, text, value, of, ...}],
     "steps": [{show, how, cue}]}. Grid cells are (column, row) of GRID inside the safe area; a colour is a key of PALETTE, a size a key of TYPE,
-    a time a key of DUR. The ratio badge and the percentage are COMPUTED here, never slots."""
+    a time a key of DUR. The ratio badge and the percentage are COMPUTED here, never slots. A scene that carries its checked free form (B8 step 15) IS that form."""
+    if scene.get("free"): return scene["free"]
     t, v, s = scene["template"], scene["variant"], scene["slots"]
     cues = list(scene.get("cues") or [])
     def cue(k): return cues[k] if k < len(cues) else ""
@@ -249,6 +254,60 @@ def expand(scene):
         steps += [{"show": ["whole", "name_w", "val_w"], "how": "draw", "cue": w["name"]}, {"show": ["part", "name_p", "val_p"], "how": "grow", "cue": p["name"]},
                   {"show": ["pct"], "how": "pop", "cue": ""}]
     return {"title": s["label"], "items": items, "steps": steps}
+
+
+# ---------------------------------------------------------------- v12 B8 step 15: the free-written scene (miss 279) - free in the picture, bound in the content
+FREE_ITEMS_MAX = 10
+FREE_KEYS = frozenset(k for t in TEMPLATES.values() for it in expand(t["gold"])["items"] for k in it)      # the item keys the kit itself draws, COMPUTED from the five gold scenes
+_MOVES = ("id", "at", "span", "colour")                  # the only keys a free item may change against its item of the verified scene
+_ID = re.compile(r"^[a-z][a-z0-9_]{0,11}$")
+
+
+def _same(a, b):
+    """Equal within 1e-9 (as scenes._eq); two Nones are equal; a bool or a text is no number."""
+    if a is None or b is None: return a is None and b is None
+    if isinstance(a, bool) or isinstance(b, bool) or not isinstance(a, (int, float)) or not isinstance(b, (int, float)): return False
+    return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
+
+
+def _pair(v):
+    return isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in v)
+
+
+def clean_free(free, base):
+    """(free, "") or (None, reason). `free` is the writer's own arrangement of a verified scene; `base` = `expand` of that scene's template form. It may show
+    ONLY what base shows - each item's text, value and of as the verified scene has them, no item left out - and may differ from base's item only in
+    id, at, span, colour (every other key of FREE_KEYS must be equal); a size, a time and a pixel are never keys."""
+    if not isinstance(free, dict) or set(free) != {"title", "items", "steps"}: return None, "not in the scene language: free"
+    if free["title"] != base["title"]: return None, "a title the verified scene does not show"
+    items, steps = free["items"], free["steps"]
+    if not isinstance(items, list) or not isinstance(steps, list) or not 1 <= len(items) <= FREE_ITEMS_MAX: return None, "not in the scene language: free items"
+    content = [(b["text"], b["value"], b["of"]) for b in base["items"]]; ids, shown = set(), []
+    for it in items:
+        if not isinstance(it, dict): return None, "not in the scene language: an item"
+        for k in it:
+            if k not in FREE_KEYS: return None, f"not in the scene language: {k}"
+        for k in ("id", "kind", "at", "span", "colour", "text", "value", "of"):
+            if k not in it: return None, f"a missing slot: {k}"
+        if not any(it["text"] == t and _same(it["value"], v) and _same(it["of"], o) for t, v, o in content): return None, "an item the verified scene does not show"
+        if not any(all(it.get(k) == b.get(k) for k in FREE_KEYS if k not in _MOVES) for b in base["items"]): return None, "an item that differs from the verified scene's in more than its place and colour"
+        if it["kind"] not in KINDS or it["colour"] not in PALETTE: return None, "not in the scene language: kind or colour"
+        if not (_pair(it["at"]) and _pair(it["span"])) or min(it["at"]) < 0 or min(it["span"]) <= 0: return None, "not in the scene language: at or span"
+        if it["at"][0] + it["span"][0] > GRID[0] + 1e-9 or it["at"][1] + it["span"][1] > GRID[1] + 1e-9: return None, "an item outside the grid"
+        if not isinstance(it["id"], str) or not _ID.match(it["id"]) or it["id"] in ids: return None, "not in the scene language: id"
+        ids.add(it["id"]); shown.append((it["text"], it["value"], it["of"]))
+    if any(c not in shown for c in content if c[1] is not None): return None, "a number of the verified scene is left out"
+    if len(steps) > len(items): return None, "more steps than items"
+    seen = set()
+    for st in steps:
+        if not isinstance(st, dict) or set(st) != {"show", "how", "cue"}: return None, "not in the scene language: a step"
+        if not isinstance(st["show"], list) or not st["show"] or any(not isinstance(x, str) or x not in ids for x in st["show"]): return None, "a step shows an id that is no item"
+        if st["how"] not in HOWS: return None, "not in the scene language: how"
+        c = st["cue"]
+        if not isinstance(c, str) or len(c) > CUE_LEN or not CHARS.match(c) or "://" in c or ".." in c: return None, "not in the scene language: cues"
+        seen.update(st["show"])
+    if seen != ids: return None, "an item no step shows"
+    return free, ""
 
 
 # ---------------------------------------------------------------- the layout and its timing (pure; measured before a frame exists)

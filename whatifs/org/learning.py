@@ -545,6 +545,9 @@ def _read_split(case, st, now):
             arm = _arm(f)
             if "drawn" in arm and not arm["drawn"]: continue
             (a if arm.get("drawn") else b).append(x)
+        elif row.get("feature") == "arm.drawn_free":            # B8 step 15: with a free scene shown against a drawn scene shown and none of them free
+            arm = _arm(f)
+            if arm.get("drawn"): (a if arm.get("drawn_free") else b).append(x)
         elif str(f.get(row.get("feature")) or "") == row["on"][0]: a.append(x)
         elif str(f.get(row.get("feature")) or "") == row["on"][1]: b.append(x)
     n = min(len(a), len(b))

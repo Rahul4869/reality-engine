@@ -30,7 +30,7 @@ OLD_V4C = {"CREDIT_WIDE_ON": "FALSE", "EXAM_ON": "FALSE", "DOCTOR_ON": "FALSE", 
 OLD_LIVING = {"LIVING_CHARACTERS_ON": "TRUE", "V12DRAWN_FLIPS_DONE": "test", "V12DRAWNB_FLIPS_DONE": "test"}      # v12 DRAWN-b (F-2): neither move runs in an older test
 # v12 B-OWNER: ... and with the owner's messages as they were (the e-mail path; every entry is added in the step of the batch that adds its cell). The batch's own tests are tests/test_v12_owner.py.
 # RUL-MU2fix 2: from TAKEAWAY_SCOREBOARD_FROM (30 Nov) the older tests' real-clock Takeaways rows would be judged on the scoreboard; its own tests (test_v12_learn_8) switch it on
-OLD_LEARN = {"LEARN_LOOP_ON": "FALSE", "STRATEGY_UNREAD_FAILS": "FALSE", "LIBRARIAN_ON": "FALSE", "COMMENT_FILTER_ON": "FALSE", "TAKEAWAY_SCOREBOARD_ON": "FALSE"}          # v12 B8: the older tests see HEAD - no case, memo or verdict of the learning loop; its own tests switch it on (tests/test_v12_learn_<n>.py)
+OLD_LEARN = {"LEARN_LOOP_ON": "FALSE", "STRATEGY_UNREAD_FAILS": "FALSE", "LIBRARIAN_ON": "FALSE", "COMMENT_FILTER_ON": "FALSE", "TAKEAWAY_SCOREBOARD_ON": "FALSE", "DRAWN_FREE_ON": "FALSE", "DRAWN_JUDGE_ON": "FALSE", "DRAWN_SCRIPT_CHECK_ON": "FALSE"}          # v12 B8: the older tests see HEAD - no case, memo or verdict of the learning loop; its own tests switch it on (tests/test_v12_learn_<n>.py)
 OLD_SCREENS = {"TWO_SCREENS_ON": "FALSE", "HD_GATE_ON": "FALSE"}
 # v12 V5: ... and without the aspect map and the Observatory (each entry is added in the step of the batch that adds its cell). The batch's own tests are tests/test_v12_v5_<n>.py.
 OLD_OBS = {"ASPECT_MAP_ON": "FALSE", "OBS_LAB_ENDS_ON": "FALSE", "EVIDENCE_FIRST_ON": "FALSE"}

@@ -1428,6 +1428,8 @@ DEFAULTS = {
  "SCOREBOARD_ELIGIBLE_PCT": ("100", "v12 V4 (the scoreboard): of the long watch hours YouTube's API reports, the share Studio's Earn page counts as eligible - typed from Studio; no API gives it"),
  # v12 DRAWN (D6): the explaining moments drawn by code (whatifs/drawn.py, whatifs/scenes.py)
  "DRAWN_ON": ("TRUE", "v12 DRAWN (D6): TRUE = in a long video of the drawn arm each number card after the first minute becomes a diagram in the show's colours that draws itself on the narrator's words (a scene is DATA of the house kit; every word, number, pair and arrow is the script's own; a scene that cannot be drawn or read is its picture's moving still; checks drawn_plan and drawn_shown). FALSE = the number cards as before and no writer's call"),
+ "DRAWN_FREE_ON": ("TRUE", "v12 B8: the writer may arrange a drawn scene freely - only the texts and numbers of its own verified scene, only with the blind judge's pick; FALSE = template scenes only"),
+ "DRAWN_FREE_SHARE_PCT": ("25", "v12 B8: the share of drawn moments on which a free arrangement is tried - an experiment arm (a starting value the owner may move)"),
  "DRAWN_SHARE_PCT": ("25", "v12 DRAWN: the share of long videos whose number cards are drawn scenes - an experiment arm, drawn by a hash of the episode's id (so at four videos a month the share is true only on average); a lever (0-50)"),
  "DRAWN_MIN_S": ("2.4", "v12 DRAWN: an explaining moment's line must last at least this many seconds to carry a drawn scene (a starting value)"),
  "DRAWN_TEXT_MIN_PCT": ("5.0", "v12 DRAWN: the smallest text of a drawn scene, in percent of the frame's height (about 11 points on a phone held upright; no platform gives a minimum: a starting value and a lever, 4-8)"),

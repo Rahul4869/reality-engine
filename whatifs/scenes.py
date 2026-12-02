@@ -36,6 +36,11 @@ def arm(ep):
     return int(hashlib.sha256(str(ep).encode()).hexdigest(), 16) % 100 < S("DRAWN_SHARE_PCT", int)
 
 
+def free_arm(ep, i):
+    """Is a free arrangement tried on this moment? A hash of the episode's id and the moment against DRAWN_FREE_SHARE_PCT: an experiment arm (v12 B8 step 15)."""
+    return int(hashlib.sha256(f"{ep}|{i}|free".encode()).hexdigest(), 16) % 100 < S("DRAWN_FREE_SHARE_PCT", int)
+
+
 def opts(): return {"text_min": S("DRAWN_TEXT_MIN_PCT", float), "words_max": S("DRAWN_WORDS_MAX", int), "hold_max": S("DRAWN_HOLD_MAX_S", float)}
 
 
@@ -348,8 +353,11 @@ def ask(ep, wanted):
     """ONE call for the whole video: the writer fills one template card per explaining moment. {unit: its reply} - an exception, a reply that is
     not a dict or a missing unit means no writer's scene for that moment (logged once); never a second call."""
     from whatifs import models as MDL, prompts as PR
+    fl = [w["unit"] for w in wanted if free_arm(ep, w["unit"])][:2] if S("DRAWN_FREE_ON", bool) else []      # B8 step 15: at most two moments a call may carry a free form (a cut reply loses every scene)
+    shapes = json.dumps({t: DRAWN.expand(c["gold"]) for t, c in DRAWN.TEMPLATES.items()}) if fl else ""
     try:
-        r = MDL.ask("scene", PR.Packed(PR.fill(PR.SCENE_SYSTEM, cards=json.dumps(DRAWN.TEMPLATES))), "SLOTS: " + json.dumps(wanted), want_json=True, max_tokens=2000,
+        r = MDL.ask("scene", PR.Packed(PR.fill(PR.SCENE_SYSTEM, cards=json.dumps(DRAWN.TEMPLATES), free=PR.fill(PR.SCENE_FREE, shapes=shapes) if fl else "")),
+                    "SLOTS: " + json.dumps(wanted) + (" FREE: " + json.dumps(fl) if fl else ""), want_json=True, max_tokens=2000,
                     temperature=0.4, episode=ep, fake_key="scene")
     except Exception as e:
         log(f"drawn scenes: the writer's call failed ({type(e).__name__}) - the code draws the moments from the Director's graphics", "WARN", ep); return {}
@@ -405,7 +413,11 @@ def _one(shots, units, ep, i, total, reply, last, used):
     if isinstance(reply, dict):
         sc, wwhy = DRAWN.clean({"v": 1, "template": reply.get("template"), "variant": 0, "slots": reply.get("slots"), "cues": reply.get("cues") if reply.get("cues") is not None else []})
         wwhy = wwhy or verify(sc, g, texts)
-        if not wwhy: cands.append((sc, "writer"))
+        if not wwhy:
+            cands.append((sc, "writer"))
+            if S("DRAWN_FREE_ON", bool) and free_arm(ep, i) and isinstance(reply.get("free"), dict):      # B8 step 15: the writer's own arrangement of THIS verified scene, tried first
+                fsc, fwhy = DRAWN.clean(dict(sc, free=reply["free"]))
+                if not fwhy: cands.insert(0, (fsc, "free"))
     code, cwhy = DRAWN.from_graphic(g)
     if code: cands.append((code, "code"))
     why = wwhy if not code else ""
@@ -413,13 +425,23 @@ def _one(shots, units, ep, i, total, reply, last, used):
         var = _variant(sc["template"], ep, i, used, last)
         if var is None: return {"template": sc["template"], "variant": 0, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": "its composition is used twice already"}
         sc = dict(sc, variant=var)
+        if by == "free":                                        # B8 step 15: a free form fits the variant it was cleaned at (0); at the variant the loop gives, it is checked again
+            vwhy = DRAWN.clean(sc)[1]
+            if vwhy: why = f"free's scene refused: {vwhy}"; continue
         try: _lays(sc, units, i, total)
         except DRAWN.Refused as e:
             why = f"{by}'s scene refused: {e}"
-            if by == "writer": continue
+            if by in ("writer", "free"): continue
             return {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": why}
-        return {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": by, "why": "" if by == "writer" else wwhy}
+        rec = {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": by, "why": "" if by in ("writer", "free") else wwhy}
+        if by == "free": rec["free"] = sc["free"]
+        return rec
     return {"by": "", "why": why or cwhy or wwhy}
+
+
+def _core(x, free=True):
+    """A stored scene's own keys for `clean`; its free form only when it carries one - never trusted, re-checked at every clean (B8 step 15)."""
+    return {k: x.get(k) for k in ("v", "template", "variant", "slots", "cues", "free") if k != "free" or (free and "free" in x)}
 
 
 def _put_back(shots, units, ep, d, total):
@@ -429,7 +451,9 @@ def _put_back(shots, units, ep, d, total):
         i = rec.get("unit"); ok = False
         try:
             if i in idx:
-                sc, why = DRAWN.clean({"v": 1, "template": rec.get("template"), "variant": rec.get("variant"), "slots": rec.get("slots"), "cues": rec.get("cues") or []})
+                back = {"v": 1, "template": rec.get("template"), "variant": rec.get("variant"), "slots": rec.get("slots"), "cues": rec.get("cues") or []}
+                if rec.get("by") == "free": back["free"] = rec.get("free")
+                sc, why = DRAWN.clean(back)
                 if not why and not verify(sc, MD.clean_graphic(shots[i].get("graphic")), _three(units, i)):
                     _lays(sc, units, i, total); ok = True
         except Exception as e: log(f"drawn scene {i}: {type(e).__name__} after a resume - its number card stays", "WARN", ep)
@@ -475,6 +499,7 @@ def place(shots, units, ep, d, total, fresh):
             rec.update(by="", why=f"error: {type(e).__name__}"); log(f"drawn scene {i}: {type(e).__name__} - its number card stays", "WARN", ep)
         if rec["by"]:
             shots[i]["scene"] = {"v": 1, "template": rec["template"], "variant": rec["variant"], "slots": rec["slots"], "cues": rec["cues"], "by": rec["by"]}
+            if rec.get("free"): shots[i]["scene"]["free"] = rec["free"]
             used.setdefault(rec["template"], []).append(rec["variant"])
         d["drawn"]["scenes"].append(rec)
     return shots
@@ -484,7 +509,10 @@ def feature(d, shown=None):
     """The arm in the learning core's features: {"drawn": ["count0", ...]} for a video in the arm with the switch on, else {}."""
     dr = (d or {}).get("drawn") or {}
     if not (on() and dr.get("arm")): return {}
-    return {"drawn": [f"{x['template']}{x['variant']}" for x in dr.get("scenes") or [] if x.get("by") and (shown is None or x.get("unit") in shown)]}
+    out = {"drawn": [f"{x['template']}{x['variant']}" for x in dr.get("scenes") or [] if x.get("by") and (shown is None or x.get("unit") in shown)]}
+    n = sum(1 for x in dr.get("scenes") or [] if x.get("by") == "free" and (shown is None or x.get("unit") in shown))
+    if n > 0: out["drawn_free"] = n                             # B8 step 15: the shown scenes the writer arranged freely (read by H-FREE)
+    return out
 
 
 def m_place(shots):
@@ -492,8 +520,8 @@ def m_place(shots):
     try:
         sh = list(shots or []); sc = [s.get("scene") for s in sh if isinstance(s, dict) and isinstance(s.get("scene"), dict)]
         n = sum(1 for k, s in enumerate(sh) if k >= 1 and isinstance(s, dict) and s.get("type") == "graphic")
-        w = sum(1 for x in sc if x.get("by") == "writer"); c = sum(1 for x in sc if x.get("by") == "code")
-        return {"slots": n, "drawn_by_writer": w, "drawn_by_code": c, "kept_card": max(0, n - w - c)}
+        w = sum(1 for x in sc if x.get("by") == "writer"); c = sum(1 for x in sc if x.get("by") == "code"); f = sum(1 for x in sc if x.get("by") == "free")
+        return {"slots": n, "drawn_by_writer": w, "drawn_by_code": c, "kept_card": max(0, n - w - c - f)}
     except Exception: return {"slots": 0, "drawn_by_writer": 0, "drawn_by_code": 0, "kept_card": 0}
 
 
@@ -501,7 +529,7 @@ def m_place(shots):
 def proof(scene, units, i, dur, fps):
     """THE layout of the render (the only one: at the work size, on the line the render cuts) and drawn.proof on it: the report plus "L"."""
     from whatifs import render as RN
-    sc, why = DRAWN.clean({k: scene.get(k) for k in ("v", "template", "variant", "slots", "cues")})
+    sc, why = DRAWN.clean(_core(scene))
     if why: raise DRAWN.Refused(why)
     free = DRAWN.expand(sc); o = opts()
     L = DRAWN.layout(free, *RN.work_size(), float(dur), _cues(free, units[i], float(dur)), **o)
@@ -583,7 +611,7 @@ def plan_report(shots, units, d, total):
     idx = slots(shots, units, total); last = dr.get("last") or {}; seen, first = set(), {}
     for i, x in sc_:
         if i not in idx: return "FAIL", f"a scene sits on a shot that is not an explaining moment: {i}"
-        sc, why = DRAWN.clean({k: x.get(k) for k in ("v", "template", "variant", "slots", "cues")})
+        sc, why = DRAWN.clean(_core(x))
         why = why or verify(sc, MD.clean_graphic(shots[i].get("graphic")), _three(units, i))
         if why: return "FAIL", f"scene {i}: {why}"
         try: _lays(sc, units, i, total)
