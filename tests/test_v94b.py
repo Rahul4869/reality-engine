@@ -33,7 +33,7 @@ def test_snapshot_has_the_page_shape_and_only_worker_safe_verbs(monkeypatch):
         for v in c["verbs"].values():
             assert WORKER_VERB.match(v.replace("{key}", "B")), v
     assert next(c for c in s["docket"] if c["kind"] == "merge")["verbs"] == {"Merge now": "MERGE|41", "Reject": "REJECT|41"}
-    assert s["engine"]["next_release"]["title"].startswith("Your Phone") and s["money"]["cap"] == 5200      # his item 379: cap 5200
+    assert s["engine"]["next_release"]["title"].startswith("Your Phone") and s["money"]["cap"] == 5350      # his item 379: cap 5200; his item 395 (RULING_PR1C RED A): cap 5350
     assert "room_json" not in json.dumps(s) and "ANTHROPIC" not in json.dumps(s)                       # nothing private (K32)
 
 def test_every_field_the_page_reads_exists():

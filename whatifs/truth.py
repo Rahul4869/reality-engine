@@ -48,7 +48,7 @@ RETIRED = [
     {"id": "brand_what_ifs", "pattern": r"\bWhat[ -]Ifs\b|\bWhatIfs\b", "flags": 0, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the brand is Reality Engine and the show is Reality on Trial"},
     {"id": "old_month_cap", "pattern": r"(?:₹|\bRs\.?|\bINR)\s?4,?[07]00\b", "flags": 0, "unless": r"top-up|approved|rest of (the month|November)", "scopes": ("docs", "prompts"),
-     "truth": "the cap is Rs 5,200 a month all-in (his item 379, 29 Nov 2026; November 2026 only: Rs 5,226)"},
+     "truth": "the cap is Rs 5,350 a month all-in (his item 395, 2 Dec 2026; November 2026 only: Rs 5,226)"},
     {"id": "kling_v3_path", "pattern": r"kling-video/v3/standard", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists"},
     {"id": "kling_25_hero", "pattern": r"Kling 2\.5 Turbo|kling-video/v2\.5-turbo", "flags": I, "unless": r"ladder|fallback|candidate|bake-?off", "scopes": ("docs",),

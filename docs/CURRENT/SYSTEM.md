@@ -39,7 +39,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Version labels and rule numbers inside code comments are history labels, not instructions.
 - Retired concepts (18 rules). Naming one in a current doc, a module docstring or a prompt fails Plan Guard, the tests and check `docs_current`:
   - `brand_what_ifs`: the brand is Reality Engine and the show is Reality on Trial.
-  - `old_month_cap`: the cap is Rs 5,200 a month all-in (his item 379, 29 Nov 2026; November 2026 only: Rs 5,226).
+  - `old_month_cap`: the cap is Rs 5,350 a month all-in (his item 395, 2 Dec 2026; November 2026 only: Rs 5,226).
   - `kling_v3_path`: the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists.
   - `kling_25_hero`: the hero clip model is picked by value from the table CLIP_MODELS (whatifs/clips.py): the best-ranked model the month's plan can pay; older Kling models exist only as fallback rungs of MODEL_LADDERS.
   - `table_read_room`: the writers' room is v2 (diverse drafts + blind cross-family jury + one checklist revision); the table read belongs to the optional room v1.
@@ -163,7 +163,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 |---|---|---|
 | BUDGET_CEILING_INR | 5350 | hard monthly spending cap, everything included: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, retries and repairs (₹5,350 incl. ₹300 for special reels and the organisation features; was ₹5,200 by owner item 379, 29 Nov 2026; raised to ₹5,350 by owner item 395, 2 Dec 2026, for the F302 Short translations ₹32 a month and the 1 Jan 2027 voice price doubling, RULING_PR1C RED A; it stays the hard all-in cap: the plan is costed with the 1.10 margin, and the ₹300 reserve, the organisation's caps and the chat's cap sit inside it; a single month can be overridden in MONTH_CAP_OVERRIDES) |
 | BUDGET_FLOOR_INR | 5350 | monthly budget floor; paired with the ceiling for a hard cap (₹5,350 all-in incl. ₹300 for special reels and the organisation features; was ₹5,200 by owner item 379, 29 Nov 2026; raised to ₹5,350 by owner item 395, 2 Dec 2026, for the F302 Short translations ₹32 a month and the 1 Jan 2027 voice price doubling, RULING_PR1C RED A) |
-| MONTH_CAP_OVERRIDES | (blank) | one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 5,200, his item 379)) |
+| MONTH_CAP_OVERRIDES | (blank) | one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 5,350, his item 395)) |
 | BUDGET_GUARD_PCT | 90 | at this % of the cap, extras pause (spin-offs, tool tests, follow-up Shorts); long episodes and the Shorts of the cadence keep their money; one alert per month |
 | BREAKOUT_FUND_CAP_INR | 1000 | the most that carries over |
 | BUDGET_MODE | standard | standard / runway (owner's tap: email link 'MODE RUNWAY' / dashboard) / growth (set by itself when revenue exists, GROWTH_AUTO_ON) |
