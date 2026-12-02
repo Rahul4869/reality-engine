@@ -456,6 +456,22 @@ def fake_reply(key, prompt):
                                        for i in range(n)],
                            "verdicts": [["Guilty, with sprinkles.", "Acquitted. Reluctantly.", "Mistrial. Grimm ate the evidence.", "Guilty of being correct.", "Case reopened."][i % 5] for i in range(n)],
                            "vote": "Which verdict was wrong? You are the jury. Vote in the pinned comment."})
+    if key == "compilation":                                          # v12 F301: the month's new words - one 'before' and one 'after' per case, as many words as the prompt's WORDS line asks, no digit
+        import re as _re
+        n = len(_re.findall(r'"case":', prompt)) or 4
+        m = _re.search(r"WORDS: before (\d+), after (\d+)", prompt)
+        wb, wa = (int(m.group(1)), int(m.group(2))) if m else (180, 180)
+        ords = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth")
+
+        def fill(seed, k):
+            w = seed.split()
+            return " ".join((w * (k // len(w) + 1))[:max(k, 1)])
+        bef = [fill(f"Before the {ords[i % 12]} case, watch what the guide keeps back from you, because it is easy to miss. ", wb) for i in range(n)]
+        aft = [fill(("The next case shows what it means for the question. " if i < n - 1 else "That is the last case, and it closes the question. ") + f"That was the {ords[i % 12]} case, and it matters because the answer is never where you first look. ", wa) for i in range(n)]
+        opening = fill("Have you ever wondered how a handful of strange cases answer one question together? Stay with the guide and watch each case with fresh eyes. ", 90)
+        ending = fill("That is the month, and you have seen every case. Keep the question in mind and watch again with the answer in your pocket. ", 110)
+        return json.dumps({"question": "What do these cases tell you about how the world really works?", "title": "What This Month's Cases Tell You About the World",
+                           "open": opening, "before": bef, "after": aft, "end": ending})
     if key in ("short_script", "short_fix"): return _fake_short(prompt)          # v12 V2c: a standalone Short in its Short format (the fix returns a clean one)
     if key == "punchup":
         import re as _re

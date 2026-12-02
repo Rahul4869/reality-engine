@@ -329,6 +329,12 @@ def tick():
                 from whatifs import builds as BLD
                 if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
         except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships FALSE
+            from whatifs import spinoff as SPO
+            if SPO.due():
+                from whatifs import builds as BLD
+                if BLD.dispatch("special.yml", {"kind": "compilation"}): set_setting("COMPILATION_LAST_DISPATCH", iso())
+        except Exception as x: log(f"Compilation dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
             from whatifs import breakout as BRKM; BRKM.monitor()
         except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")

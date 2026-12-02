@@ -253,6 +253,9 @@ def main():
                 from whatifs import spinoff as SPO
                 from whatifs.org import runner as ORG10; out10 = {}
                 ORG10.work("D14", "casefiles", "", lambda b: (out10.update(SPO.run(force="--force" in sys.argv) or {}), out10)[1], measure=SP.m_reel); print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); return
+            if kind == "compilation":                                    # v12 F301: the month's compilation (last month's cases + a new commentary); --force passes the switch and the money door
+                from whatifs import spinoff as SPO
+                out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); return
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
                 print(json.dumps({k: v for k, v in SH2.run(force="--force" in sys.argv).items() if k != "path"}, default=str)); return

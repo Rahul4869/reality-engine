@@ -139,3 +139,166 @@ def _publish_long(path, title, desc, ep):
     if FAKE: return {"status": "POSTED", "yt_id": "fake" + ep}
     vid = PUB.yt_upload(path, title, desc, [channel_name(), "science", "what if", "countdown"], publish_at=None, ai_label=True)      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
     return {"status": "POSTED", "yt_id": vid}
+
+# ------------------------------------------------------------------ v12 F301: the month's compilation (last month's cases + a new commentary; checked by code before upload)
+COMP_KIND = "compilation"
+NUM = re.compile(r"\d[\d,.]*\d|\d")
+
+def month_before(now):
+    y, m = (now.year, now.month - 1) if now.month > 1 else (now.year - 1, 12)
+    return f"{y:04d}-{m:02d}"
+
+def month_cases(now=None):
+    """v12 F301: last month's cases - archived, public, watched at least once - the most watched FIRST."""
+    mk = month_before(now or now_utc())
+    return sorted([e for e in eligible() if str(e.get("slot_et") or "")[:7] == mk and _views(e) > 0], key=_views, reverse=True)
+
+def due(now=None):
+    """v12 F301: 'from the second month' is this rule - the film needs LAST month's cases, so the first month has none."""
+    now = now or now_utc(); mk = now.strftime("%Y-%m")
+    if not S("COMPILATION_ON", bool) or now.day < S("COMPILATION_DAY", int): return False
+    if str(S("COMPILATION_LAST_DISPATCH") or "")[:7] == mk: return False
+    if any(r.get("kind") == COMP_KIND and str(r.get("ts", "")).startswith(mk) for r in store().rows("Specials")): return False
+    return len(month_cases(now)) >= S("COMPILATION_CASES_MIN", int)
+
+def srt_text(s):
+    return " ".join(l.strip() for l in str(s or "").splitlines() if l.strip() and "-->" not in l and not l.strip().isdigit())
+
+def word_plan(n):
+    need = S("COMPILATION_MIN_S", float) * (S("COMPILATION_NEW_MIN", float) + 0.02) * 1.1 * S("COMPILATION_WPS", float)
+    return {"open": 90, "before": int((need - 200) / (2 * n)), "after": int((need - 200) / (2 * n)), "end": 110}
+
+def script_issues(plan, texts, words):
+    n, probs = len(texts), []
+    bef, aft = [str(x) for x in plan.get("before") or []], [str(x) for x in plan.get("after") or []]
+    if len(bef) != n or len(aft) != n: return ["the writer did not give one 'before' and one 'after' per case"]
+    if not str(plan.get("question", "")).strip().endswith("?"): probs.append("the month's question is not a question")
+    first = re.split(r"(?<=[.!?])\s+", str(plan.get("open", "")).strip())[0]
+    if not re.search(r"(?i)\byour?\b", first) or len(first.split()) > 20: probs.append("the first sentence does not speak to 'you' in 20 words or fewer")
+    for name, lst in (("before", bef), ("after", aft)):
+        probs += [f"case {i + 1}: the '{name}' comment is too short ({len(t.split())} of {words[name]} words)" for i, t in enumerate(lst) if len(t.split()) < 0.6 * words[name]]
+    if any(not FWD.search(a) for a in aft[:-1]): probs.append("an 'after' comment does not open the next case")
+    if len(set(x.lower() for x in bef + aft)) < 2 * n: probs.append("two comments are identical")
+    for i in range(n):
+        new = [m for m in NUM.findall(bef[i] + " " + aft[i]) if m not in texts[i]]
+        if new: probs.append(f"case {i + 1}: a number the film did not say ({', '.join(new[:3])})")
+    if [m for m in NUM.findall(str(plan.get("open", "")) + " " + str(plan.get("end", ""))) if m not in " ".join(texts)]: probs.append("the opening or the ending says a number no film said")
+    tot = sum(len(str(plan.get(k, "")).split()) for k in ("open", "end")) + sum(len(t.split()) for t in bef + aft)
+    if tot < S("COMPILATION_MIN_S", float) * (S("COMPILATION_NEW_MIN", float) + 0.02) * S("COMPILATION_WPS", float): probs.append(f"the commentary is too short to fill the film ({tot} words)")
+    return probs
+
+def layout(lengths, before_s, after_s):
+    """v12 F301: per case (b, start, x, a) - b seconds of comment over the film's first pictures, x seconds of its middle with its own sound from `start`, a seconds of comment over its last pictures. Pure. The middle is cut so the new speech keeps its share (two points of margin: the finished file is measured). None when the film cannot be made."""
+    share = S("COMPILATION_NEW_MIN", float) + 0.02
+    new = sum(before_s) + sum(after_s); left = new * (1.0 - share) / share
+    mid = [L - b - a for L, b, a in zip(lengths, before_s, after_s)]
+    if min(mid) < 10.0: return None
+    take, order = [0.0] * len(mid), sorted(range(len(mid)), key=lambda i: mid[i])
+    for k, i in enumerate(order):
+        take[i] = min(mid[i], left / (len(order) - k)); left -= take[i]
+    if min(take) < 10.0 or new + sum(take) < S("COMPILATION_MIN_S", float): return None
+    return [(round(b, 2), round(min(max(b, L * 0.57 - x / 2), L - a - x), 2), round(x, 2), round(a, 2)) for L, b, a, x in zip(lengths, before_s, after_s, take)]
+
+def new_report(parts, file_s):
+    new, rec = sum(p["s"] for p in parts if p["kind"] == "comment" and p.get("voiced")), sum(p["s"] for p in parts)
+    if file_s <= 0 or abs(rec - file_s) > 0.02 * file_s: return [f"the record ({rec:.0f} s) is not the file ({file_s:.0f} s)"]
+    return [] if new / file_s >= S("COMPILATION_NEW_MIN", float) else [f"new commentary is {new / file_s:.0%} of the film (needs {S('COMPILATION_NEW_MIN', float):.0%})"]
+
+def shape_report(parts, file_s):
+    probs, ids = [], [p["case"] for p in parts if p["kind"] == "case"]
+    if file_s < S("COMPILATION_MIN_S", float): probs.append(f"the film runs {file_s / 60:.1f} min (needs {S('COMPILATION_MIN_S', float) / 60:.0f})")
+    if len(ids) < S("COMPILATION_CASES_MIN", int): probs.append(f"{len(ids)} cases (needs {S('COMPILATION_CASES_MIN', int)})")
+    if len(set(ids)) < len(ids): probs.append("a case is shown twice")
+    if [(p["case"], p["kind"]) for p in parts] != [(c, k) for c in ids for k in ("comment", "case", "comment")]: probs.append("a case is not framed by a comment before and after it")
+    return probs
+
+def write_month(cases, texts, words, ep):
+    """v12 F301: the month's new words - ONE paid call (the writer of the countdown's role). The guide speaks alone to 'you'; the user text carries per case its title, premise and the words of its captions (9,000 characters of them: a long video runs about 7,500)."""
+    from whatifs.models import ask
+    brief = [{"case": i + 1, "title": c.get("title"), "premise": c.get("premise"), "captions": str(texts[i])[:9000]} for i, c in enumerate(cases)]
+    return ask("punchup", "You write the NEW spoken commentary of a monthly compilation film for an animated science channel. One guide speaks alone, to 'you', in the present tense; "
+               "nobody else is on screen. Choose ONE question that the cases answer between them. For every case write a 'before' comment (what to watch for) and an 'after' comment "
+               "(what the case means for the question; every 'after' except the last opens the next case, e.g. 'the next case shows...'). Say nothing as fact that the case's own words do not say, "
+               "and no number they do not say. Keep to the word counts of the WORDS line. JSON only: {\"question\": \"...?\", \"title\": \"<= 70 chars\", \"open\": \"...\", "
+               "\"before\": [\"...\"], \"after\": [\"...\"], \"end\": \"...\"}",
+               f"WORDS: before {words['before']}, after {words['after']}, open {words['open']}, end {words['end']}\nCASES (most watched first): " + json.dumps(brief, ensure_ascii=False),
+               episode=ep, fake_key="compilation", max_tokens=5000)
+
+def _comment(src, start, sec, wav, out, W, H):
+    """v12 F301: `sec` seconds of a film from `start` under a NEW comment - the film's own sound ducked by COMPILATION_DUCK_DB and mixed with the voice file; same pictures chain and codecs as `_segment`."""
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-i", wav, "-t", f"{sec:.2f}", "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
+                    "-filter_complex", f"[0:a]volume={S('COMPILATION_DUCK_DB')}dB[o];[o][1:a]amix=inputs=2:duration=first:normalize=0[a]", "-map", "0:v", "-map", "[a]",
+                    "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
+    return out
+
+def compile_month(force=False, publish=True):
+    """v12 F301: make the month's compilation - last month's cases with a NEW commentary, 30+ minutes, checked by code before upload. Returns a record (ok False + why when a gate stops it)."""
+    from whatifs import publish as PUB, governor as G, contract as CON, costguard as CG, formats as FMT
+    if not S("COMPILATION_ON", bool) and not force: return {"ok": False, "why": "switched off"}
+    ep = f"CM{now_utc():%Y%m%d%H%M}"
+    cases = month_cases(); n = len(cases)
+    if n < S("COMPILATION_CASES_MIN", int): return {"ok": False, "why": f"needs {S('COMPILATION_CASES_MIN', int)} of last month's cases (have {n})"}
+    words = word_plan(n)
+    est = CG.total(CG.lines("compilation", seconds=(words["open"] + words["end"] + n * (words["before"] + words["after"])) / S("COMPILATION_WPS", float), cases=n))
+    if est > S("SPINOFF_CAP_INR", float): return {"ok": False, "why": "G0 cost"}
+    ok, why = G.extras_allowed(est, kind="spinoff")      # v12 F301 (b): the money door, asked before any paid call
+    if not ok and not force: return {"ok": False, "why": why}
+    wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
+    srcs, texts = [], []
+    for i, c in enumerate(cases):
+        src = os.path.join(wd, f"m{i}.mp4")
+        if not os.path.exists(src): PUB.drive_download(c["master_id"], src)
+        srt, cap = "", _assets(c.get("assets")).get("_captions.srt")
+        if cap:
+            sp = os.path.join(wd, f"c{i}.srt")
+            try:
+                if not os.path.exists(sp): PUB.drive_download(cap, sp)
+                srt = open(sp, encoding="utf-8", errors="replace").read()
+            except Exception as e: log(f"Compilation: captions of case {i + 1} not read ({scrub(e)[:120]}): its premise stands in", "WARN", ep)
+        srcs.append(src); texts.append(srt_text(srt) or str(c.get("premise") or ""))
+    lengths = [_dur(p) for p in srcs]
+    if sum(lengths) < S("COMPILATION_MIN_S", float) + 30: return {"ok": False, "why": "the cases together are shorter than the film"}
+    plan = write_month(cases, texts, words, ep)
+    probs = script_issues(plan if isinstance(plan, dict) else {}, texts, words)
+    if probs: log(f"Compilation stopped by its script gates: {'; '.join(probs)}", "WARN", ep); return {"ok": False, "why": "; ".join(probs)}
+    bef = [str(x) for x in plan["before"]]; aft = [str(x) for x in plan["after"]]
+    bef[0] = str(plan["open"]).strip() + " " + bef[0]; aft[-1] = aft[-1] + " " + str(plan["end"]).strip()          # the opening heads case 1's 'before', the ending tails the last 'after'
+    wavs, secs = [], []
+    for i in range(n):
+        row = []
+        for k, text in (("b", bef[i]), ("a", aft[i])):
+            wav, s = _say(text, FMT.SHORT_VOICE, os.path.join(wd, f"{k}{i}.wav"), ep); row.append((wav, float(s) + 0.3))
+        wavs.append((row[0][0], row[1][0])); secs.append((row[0][1], row[1][1]))
+    lay = layout(lengths, [s[0] for s in secs], [s[1] for s in secs])
+    if lay is None: return {"ok": False, "why": "the cases cannot fill the film"}
+    W, H = (1920, 1080) if not os.environ.get("WI_SMALL") else (640, 360)
+    parts, files, chapters, t = [], [], [], 0.0
+    def cut(p, i, kind, voiced):
+        nonlocal t
+        d = _dur(p); files.append(p); parts.append({"case": i, "kind": kind, "s": d, "voiced": voiced}); t += d
+    for i, c in enumerate(cases):
+        b, start, x, a = lay[i]; chapters.append((t, str(c.get("title") or f"Case {i + 1}")))
+        cut(_comment(srcs[i], 0.0, b, wavs[i][0], os.path.join(wd, f"p_b{i}.mp4"), W, H), i, "comment", secs[i][0] > 0.3)
+        cut(_segment(srcs[i], start, x, os.path.join(wd, f"p_s{i}.mp4"), W, H), i, "case", False)
+        cut(_comment(srcs[i], lengths[i] - a, a, wavs[i][1], os.path.join(wd, f"p_a{i}.mp4"), W, H), i, "comment", secs[i][1] > 0.3)
+    lst = os.path.join(wd, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in files))
+    out = os.path.join(wd, f"{ep}.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True, timeout=1800)
+    ctx = {"parts": parts, "file_s": _dur(out)}
+    res = CON.run("compilation", ctx, ep)
+    title = str(plan.get("title") or "")[:70]
+    rec = {"ts": iso(), "id": ep, "kind": COMP_KIND, "title": title, "format": "compilation", "status": "MADE", "premise": str(plan.get("question") or ""), "yt_id": "", "file": ""}
+    if not res["ok"]:
+        rec["status"] = "HELD"; rec["premise"] = "; ".join(f"{f}: {ev}" for f, ev in res["failed"])[:400]
+        log(f"Compilation {ep} held, not uploaded: {rec['premise']}", "WARN", ep); store().append("Specials", [rec])
+        return dict(rec, ok=False, why=rec["premise"], path=out)
+    share = sum(p["s"] for p in parts if p["kind"] == "comment" and p["voiced"]) / max(1.0, ctx["file_s"])
+    desc = (f"{plan.get('question', '')}\n\nEvery case here has a NEW commentary.\n\nChapters:\n"
+            + "\n".join(f"{int(a_ // 60):d}:{int(a_ % 60):02d} {lbl}" for a_, lbl in chapters)
+            + "\n\nSource episodes: " + ", ".join(f"https://youtu.be/{c['yt_id']}" for c in cases))
+    if publish:
+        try: rec.update(_publish_long(out, title, desc, ep))
+        except Exception as e: rec["status"] = "FAILED"; log(f"Compilation upload failed: {scrub(e)[:160]}", "WARN", ep)
+    store().append("Specials", [rec])
+    log(f"Compilation {ep}: {n} cases, {share:.0%} new commentary, {ctx['file_s'] / 60:.1f} min -> {rec['status']}", episode=ep)
+    return dict(rec, ok=True, path=out, new_share=round(share, 3), minutes=round(ctx["file_s"] / 60, 1))

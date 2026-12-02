@@ -144,7 +144,16 @@ def _org_lines():
         out.append(_line("features", "the feature watch: one call classes what changed on the platform pages", max(1, round(30 / max(1, S("FEATURES_EVERY_D", int)))), S("FEATURES_EST_INR", float), "ai_writing", "", None, {"text:features": 1}))
     return out
 
-def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None):
+def _compilation_lines(seconds, cases):
+    """v12 F301 (M4): a compilation's money is TWO lines of the one table. `compilation_text`: the commentary's ONE writer's call (the `punchup` route is Sonnet - priced from its list-price cells on a ceiling of
+    tokens: 3 characters a token over every case's 9,000 characters of captions, 5,000 tokens out = the call's max_tokens). `compilation_voice`: the guide's new words by the second at the price of a long video's voice line
+    (`voice_inr`). The voice is written by `tts_gemini.synth`, which the paid-call counter does not see: its `calls` is empty."""
+    n = max(1, int(cases or 1)); t_in, t_out = (n * 9000 + 3000) / 3.0, 5000
+    txt = (t_in * S("PRICE_SONNET_IN", float) + t_out * S("PRICE_SONNET_OUT", float)) / 1e6 * S("USD_INR", float)
+    return [_line("compilation_text", "the month's commentary: one writer's call over every case's captions", 1, txt, "ai_writing", "", None, {"text:punchup": 1}),
+            _line("compilation_voice", "the guide's new commentary, by the second", float(seconds or 0), voice_inr(1.0), "tts", "s", "gemini_tts", None)]
+
+def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
     cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
     long video that opens on its own pictures: an override, or the ladder off), 'ladder' (a long video about a promoted Short: its opening is that
@@ -153,6 +162,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
+    if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
     if kind == "observatory":                                                 # v12 V5 step 9: THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE - each hit, its sibling, one video a week twice

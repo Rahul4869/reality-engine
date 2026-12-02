@@ -1092,6 +1092,21 @@ def p_problem_loop_closed(ctx):
     if not RP.repaired(ctx.get("ep")): return NA, "no repair on this video: the loop had nothing to prove"          # code review 1 of B7 finding 9 (RULINGS_U3d 4)
     return PASS, RP.summary(ctx.get("ep"))[:380]
 
+# ------------------------------------------------------------------ v12 F301: the compilation gate (stage "compilation": the finished file of the month's compilation, before any upload)
+def p_compilation_new(ctx):
+    """v12 F301 (M3): at least COMPILATION_NEW_MIN of the finished film is NEW spoken commentary, measured on the record of its parts against the file's own length."""
+    from whatifs import spinoff as SPO
+    probs = SPO.new_report(ctx.get("parts") or [], float(ctx.get("file_s") or 0))
+    if probs: return FAIL, "; ".join(probs)[:380]
+    return PASS, f"new commentary is at least {S('COMPILATION_NEW_MIN', float):.0%} of a {float(ctx.get('file_s') or 0) / 60:.1f} min film"
+
+def p_compilation_shape(ctx):
+    """v12 F301 (M3): the compilation runs COMPILATION_MIN_S seconds, holds at least COMPILATION_CASES_MIN cases, shows none twice and frames each by a comment before and after."""
+    from whatifs import spinoff as SPO
+    probs = SPO.shape_report(ctx.get("parts") or [], float(ctx.get("file_s") or 0))
+    if probs: return FAIL, "; ".join(probs)[:380]
+    return PASS, f"{float(ctx.get('file_s') or 0) / 60:.1f} min, {len({p['case'] for p in ctx['parts'] if p['kind'] == 'case'})} cases, each framed by a comment before and after it"
+
 FEATURES = [
     ("retention",     "script", p_retention,    "re-hook at least every REHOOK_MAX_GAP_SEC, promise shown early, every opened question answered"),
     ("brain_playbook", "script", p_brain_playbook, "the channel's own proven/retired evidence reached the writer"),
@@ -1179,6 +1194,9 @@ FEATURES = [
     ("short_kept",    "short",  p_short_kept,   "a Short is what its Short format says and is not like the last ten Shorts (Short formats as data)"),
     ("short_contract", "short", p_short_contract, "every department that worked on a Short (the Shorts Studio, Sound, Audience) ran under the department contract before the short gate"),
     ("short_psyche", "short", p_short_psyche, "every Short carries its drives: one tag of psyche.DRIVES for the premise, the title, the hook and each line, the lead never the house constant - checked before anything is made"),          # v12 V4b step 7 (memo 3.7 (b), DQ 4)
+    # v12 F301: stage "compilation" = the gate of the month's compilation FILE (whatifs/spinoff.py compile_month), after it is made and before it is uploaded; a film that fails is kept and not uploaded
+    ("compilation_new", "compilation", p_compilation_new, "35%+ of the month's compilation is new spoken commentary (COMPILATION_NEW_MIN), measured on its finished file"),
+    ("compilation_shape", "compilation", p_compilation_shape, "the month's compilation runs at least COMPILATION_MIN_S seconds, holds at least COMPILATION_CASES_MIN cases, shows none twice and frames each by a comment before and after"),
     # v12 V2d-b: stage "short_file" = the gate of a Short's FINISHED FILE (whatifs/shorts2.py), after it is made and before it is handed to Publishing; a Short that fails is kept and waits for the owner's tap
     ("short_moving",  "short_file", p_short_moving, "a Short moves in every second: every half second of its finished file changes (the motion ladder)"),
     ("short_sound",   "short_file", p_short_sound, "a Short sounds from its first frame: its place's own sound inside SHORT_SOUND_BY_S seconds at full level, the guide's first word inside SHORT_VOICE_BY_S seconds - measured on the finished file"),
