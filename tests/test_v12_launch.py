@@ -2425,3 +2425,86 @@ def test_the_over_cap_ask_is_a_cost_ask_so_the_closed_list_warns_of_nothing_and_
     assert "a cost of Rs 500, above the cap of Rs 120 of D3" in sent[0]["text"] and not [m for l, m in warns if "closed list" in m], (sent, warns)      # the money ask is on the list: no WARN
     row = V.row_of(t, st); EXE._ask_owner(row, {"urgency": "P2", "subject": "s"}, {"target": "X", "old": "1", "new": "2", "owner": f"a cost of Rs 500, above a cap nobody tagged"}, st, V.NOW)
     assert len(sent) == 2 and sent[1]["expires_h"] == 72.0 and [m for l, m in warns if l == "WARN" and "closed list" in m], (sent, warns)      # an untagged sentence still WARNs, and is still asked
+
+
+# ---------------------------------------------------------------- FX-A (readers' findings of group A): the closed list's second and third call sites - an "always" lever's ask, the Council's money ask
+def _fx_capture(monkeypatch):
+    """The asks `_ask_owner` sends and the lines it logs (execute.log), so a test reads the closed-list WARN and the deadline."""
+    from whatifs import notify as NT
+    from whatifs.org import execute as EXE
+    sent, warns = [], []
+    monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: (sent.append(dict(k, kind=kind, text=text)), "A1")[1])
+    monkeypatch.setattr(EXE, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m)))
+    return sent, warns
+
+def test_an_always_levers_real_ask_is_on_the_closed_list_so_it_logs_no_closed_list_warn_and_an_off_list_sentence_still_does(monkeypatch, setting):
+    """TESTGAP_MG_A F1 (the J13-3 defect at a third call site): a lever whose owner is "always" asks with its OWN `why` sentence (levers._owner_reason), and four of them
+    (WA_ON, DASH_ON, CONTRACT_OFF, ORG_SLA_HOURS) have a sentence that is no key of levers.ASK. `_plan_setting` tags the ask "always" (the list's locked_words class), so with
+    ASK_RULE_ON TRUE every real ask of every "always" lever is sent with its deadline and no WARN; the earlier test mapped the key "always" by hand and never saw the runtime
+    sentence. An ask outside the list (a cell that is no number, so the direction cannot be judged) still WARNs."""
+    from whatifs.org import execute as EXE, levers as LV
+    setting("ASK_RULE_ON", "TRUE"); sent, warns = _fx_capture(monkeypatch)
+    flip = lambda k: "FALSE" if str(core.settings().get(k, core.DEFAULTS[k][0])).upper() == "TRUE" else "TRUE"
+    moves = {"WA_ON": flip("WA_ON"), "DASH_ON": flip("DASH_ON"), "PUBLISH_DAYS": "sun, sat", "VIDEOS_PER_MONTH_EST": 5, "CONTRACT_OFF": "retention", "ORG_SLA_HOURS": {"ticket": [12, 36]}}
+    assert set(moves) == {k for k, sp in LV.LEVERS.items() if sp.get("owner") == "always"}, "a new always-lever needs its move here"
+    for k, v in moves.items():
+        d = LV.owner_of(k); t = {"urgency": "P2", "subject": "s", "body": {"target": k, "value": v}}; op = EXE._plan_setting(t, {"dept": d}, None, None)
+        assert op["owner"] == LV.LEVERS[k]["why"] and op["ask"] == "always" and LV.ASK[op["ask"]] == "locked_words", (k, op)
+        EXE._ask_owner({"id": "T-" + k, "dept": d, "state": "awaiting_owner"}, t, op, None, None)
+    assert len(sent) == 6 and all(s["kind"] == "org_lever" and s["expires_h"] == 72.0 and s["default"] == "it stays as it is" for s in sent), sent
+    assert not [m for l, m in warns if "closed list" in m], warns
+    EXE._ask_owner({"id": "T-X", "dept": "D4", "state": "awaiting_owner"}, {"urgency": "P2", "subject": "s"}, {"target": "X", "old": "1", "new": "2", "owner": "a reason nobody listed"}, None, None)
+    assert len(sent) == 7 and [m for l, m in warns if l == "WARN" and "closed list" in m], warns
+    t = {"urgency": "P2", "subject": "s", "body": {"target": "ANIM_SHOTS", "value": 5}}; setting("ANIM_SHOTS", "four")
+    op = EXE._plan_setting(t, {"dept": "D6"}, None, None); assert "not a number" in op["owner"] and "ask" not in op      # the one off-list reason of a lever stays loud
+    EXE._ask_owner({"id": "T-Y", "dept": "D6", "state": "awaiting_owner"}, t, op, None, None); assert len([1 for l, m in warns if "closed list" in m]) == 2, warns
+
+def test_a_contract_off_ticket_goes_to_him_through_apply_with_no_closed_list_warn(monkeypatch, setting):
+    """TESTGAP_MG_A F1 (the run through EXE.apply): a D8 ticket CONTRACT_OFF -> "retention" is a lawful ask; it waits for his tap with its deadline and the closed list WARNs of nothing."""
+    from tests import test_v12_v4c_11 as V
+    from whatifs import governor as G
+    from whatifs.org import execute as EXE, strategy as STR
+    for k in ("INVEST_CASE_ON", "ACT_OR_EXPLAIN_ON", "STRATEGY_ON", "ORG_ON", "PALACE_ON", "EXEC_ON"): setting(k, "TRUE")           # the settings of test_v12_v4c_11's own autouse fixture
+    setting("ORG_SINCE", V.iso(V.NOW - V.dt.timedelta(days=30))); setting("ASK_RULE_ON", "TRUE"); sent, warns = _fx_capture(monkeypatch)
+    st = core.store(); t = V.ticket(cls="B", target="CONTRACT_OFF", value="retention", frm="D8", to="D8", subject="switch the retention check off for the test of the closed list")
+    assert EXE.apply(t, None, st, V.NOW) == "awaiting_owner"
+    assert len(sent) == 1 and sent[0]["expires_h"] == 72.0 and "it switches a promised check off" in sent[0]["text"], sent
+    assert not [m for l, m in warns if "closed list" in m], warns
+
+def test_the_councils_money_ask_is_a_cost_ask_so_the_closed_list_warns_of_nothing_and_an_unreadable_decision_still_does(monkeypatch, setting):
+    """CR_MG_A F1 + SILENTFAIL_MG_A 2 (RULING_GJ J13-3 at its second call site): a decision of the Council above COUNCIL_OWNER_COST_INR reaches `_start`, `_council_gate` returns the
+    cost sentence of council._owner_gate ("it would cost about Rs N a month, above the Council's own limit"), and the ask is tagged `ask=LV.COST` - with ASK_RULE_ON TRUE it is
+    sent with its deadline and logs no closed-list WARN; a ticket whose decision cannot be read waits for him as before and its ask WARNs (a loud fault, not a cost)."""
+    from tests import test_v12_council_8 as C8
+    from whatifs.org import execute as EXE, levers as LV
+    for k in ("INVEST_CASE_ON", "COUNCIL_ON"): setting(k, "TRUE")           # the settings of test_v12_council_8's own autouse fixture
+    setting("ORG_SINCE", core.iso(C8.NOW() - 30 * C8.D)); setting("STRATEGY_ON", "FALSE"); setting("ASK_RULE_ON", "TRUE")
+    C8.cm("idea", "c1", cost=400); C8.round_()
+    d = C8.decisions()[0]; assert d["body"]["owner_approval"] is True and len(d["body"]["tickets"]) == 1; tid = d["body"]["tickets"][0]
+    sent, warns = _fx_capture(monkeypatch); EXE.engine_tick()
+    assert EXE._get(tid, C8.st())["state"] == "awaiting_owner" and len(sent) == 1, sent
+    assert sent[0]["expires_h"] == 72.0 and sent[0]["default"] == "it stays as it is" and "above the Council's own limit" in sent[0]["text"], sent
+    assert not [m for l, m in warns if "closed list" in m], warns
+    tk = C8.COUNCIL._ticket("idea:x2", "B", "D4", "JOKE_EVERY_SEC_LONG", 10, "Change JOKE_EVERY_SEC_LONG for the next videos", "the next video passes its check with the new value",
+                            "put the earlier value back", "M-NOWHERE001", "P2")
+    t = C8.MEM.write(dict(tk, body=dict(tk["body"], case=C8.COUNCIL._code_case("Change JOKE_EVERY_SEC_LONG for the next videos", ["M-ABC123"], "the next video passes its check with the new value", core.now_utc()))))
+    C8.MEM.write({"type": "decision_memo", "from_dept": "C", "to_depts": t["to_depts"], "subject": "TEST: the Council's decision that cites the ticket",
+                  "body": {"decision": "Do it: the change of the test.", "why": "TEST: the Council's word the INVEST gate reads (execute._start).", "memos_cited": ["M-ABC123"],
+                           "lever_class": t["body"]["lever_class"], "tickets": [t["id"]], "owner_approval": False}})
+    assert EXE.apply(C8.MEM.get(t["id"]), now=C8.NOW()) == "awaiting_owner" and len(sent) == 2
+    assert [m for l, m in warns if l == "WARN" and "closed list" in m and "cannot be read" in m], warns
+
+def test_a_costly_trial_strategy_starts_is_a_cost_ask_too_with_no_closed_list_warn(monkeypatch, setting):
+    """CR_MG_A F1 (the trial's road): the sentence rides in the candidate's how.owner (council.py `o = dict(o, owner=owner)`) and `_council_gate` returns it; it is the same cost ask."""
+    from tests import test_v12_council_8 as C8
+    from whatifs.org import execute as EXE, strategy as STR
+    for k in ("INVEST_CASE_ON", "COUNCIL_ON", "PLAYBOOK_ON", "STRATEGY_ON"): setting(k, "TRUE")
+    setting("ORG_SINCE", core.iso(C8.NOW() - 30 * C8.D)); setting("ASK_RULE_ON", "TRUE"); now = C8.NOW(); C8.policy_item(url=C8.URL)
+    r = C8._rm_costly(); it = C8.COUNCIL.idea_of({"id": "M-A" + r["id"][2:], "type": "assessment_memo", "urgency": "P2", "body": {"memo_ref": r["id"], "verdict": "test"}}, {r["id"]: r})
+    opt = dict(C8.COUNCIL.plain(it, now), owner="it would cost about Rs 300 a month, above the Council's own limit")
+    _t, cand, why = C8.COUNCIL.compile_(it, opt, "M-TESTDEC01", C8.st(), now); assert why == "" and cand["policy"]
+    assert STR.file(cand, now)["state"] == "filed"
+    c = STR.trial_move(now); _row, memo = STR.decide_trial(c, now); t = C8.MEM.write(memo); sent, warns = _fx_capture(monkeypatch)
+    assert EXE.apply(C8.MEM.get(t["id"]), now=now) == "awaiting_owner"
+    assert len(sent) == 1 and sent[0]["expires_h"] == 72.0 and "above the Council's own limit" in sent[0]["text"], sent
+    assert not [m for l, m in warns if "closed list" in m], warns

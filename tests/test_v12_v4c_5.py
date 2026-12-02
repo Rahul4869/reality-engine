@@ -282,3 +282,16 @@ def test_a_raise_in_the_challenger_read_alone_shuts_the_three_shares_and_leaves_
     t = SG._credit_target(NOW)
     assert all(t[k]["target"] == "0" and t[k]["why"].startswith("the credit line could not be read (RuntimeError: read broke") for k in SG.CHALLENGER_KEYS), t
     assert t["THINK_BOOST_VARIANTS"] == ok["THINK_BOOST_VARIANTS"] and not t["THINK_BOOST_VARIANTS"]["why"].startswith("the credit line could not be read"), t
+
+
+def test_a_share_cell_that_is_no_number_shuts_the_three_shares_alone_with_the_burn_down_off_as_with_it_on(setting, monkeypatch):
+    """CR_MG_A F3 + TESTGAP_MG_A F3 (G14 holds on both values of the switch): CREDIT_BURN_ON FALSE reads the three cells inside the same inner catch as TRUE - a typed "20%" shuts the three
+    shares (each "0", the ValueError in the why, ONE log line) and the boost and the wide keys keep exactly the target and why they have with a clean cell."""
+    setting("CREDIT_BURN_ON", "FALSE"); _behind(setting, monkeypatch); setting("CHALLENGER_ON", "TRUE"); setting("CHALLENGER_SHARE_HOOK", "20")
+    ok = SG._credit_target(NOW); assert ok["CHALLENGER_SHARE_HOOK"]["target"] == "20" and ok["CHALLENGER_SHARE_HOOK"]["why"].startswith("the burn-down is off"), ok
+    setting("CHALLENGER_SHARE_HOOK", "20%"); warns = []
+    monkeypatch.setattr(SG, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m)))
+    t = SG._credit_target(NOW)
+    assert all(t[k]["target"] == "0" and t[k]["why"].startswith("the credit line could not be read (ValueError") for k in SG.CHALLENGER_KEYS), t
+    assert all(t[k] == ok[k] for k in ("THINK_BOOST_VARIANTS",) + SG.WIDE_KEYS) and not t["THINK_BOOST_VARIANTS"]["why"].startswith("the credit line could not be read"), t
+    assert len([m for l, m in warns if l == "WARN" and "the credit line could not be read" in m]) == 1, warns

@@ -242,9 +242,10 @@ def _credit_unread(keys, e):
 
 def _challenger_targets(now):
     """The three challenger shares by the curve (`_challenger_targets_read`); FIN.cover, the month's estimate or a card's dryness raising shuts all three (RUL-MU2r1 G14)."""
-    if not S("CREDIT_BURN_ON", bool):                                  # FALSE = V4's rule CREDIT alone: no curve, every share stays at its cell
-        return {k: {"target": str(max(0, int(float(_cell(k) or 0)))), "why": "the burn-down is off (CREDIT_BURN_ON): the share stays", "numbers": {}, "evidence": "ok", "count": ""} for k in CHALLENGER_KEYS}
-    try: return _challenger_targets_read(now)
+    try:
+        if not S("CREDIT_BURN_ON", bool):                              # FALSE = V4's rule CREDIT alone: no curve, every share stays at its cell (FX-A, CR_MG_A F3: a cell that is no number is caught by the same inner catch as with TRUE - the three shares shut, the boost and the wide keys keep their own targets)
+            return {k: {"target": str(max(0, int(float(_cell(k) or 0)))), "why": "the burn-down is off (CREDIT_BURN_ON): the share stays", "numbers": {}, "evidence": "ok", "count": ""} for k in CHALLENGER_KEYS}
+        return _challenger_targets_read(now)
     except Exception as e: return _credit_unread(CHALLENGER_KEYS, e)
 
 def _challenger_targets_read(now):

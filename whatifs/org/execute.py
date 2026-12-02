@@ -364,8 +364,10 @@ def _undo_knowledge(row, st, now):
 def _plan_setting(t, row, st, now):
     key = str(t["body"].get("target") or "").strip(); c = LV.check(row["dept"], key, t["body"].get("value"))
     if c["why"]: raise Refused(c["why"])
-    return {"target": key, "old": c["old"], "new": c["new"], "undo": [{"op": "set", "key": key, "value": c["old"]}], "owner": c["owner"],
-            "need": ",".join(LV.LEVERS[key]["checks"]) or "run"}
+    op = {"target": key, "old": c["old"], "new": c["new"], "undo": [{"op": "set", "key": key, "value": c["old"]}], "owner": c["owner"],
+          "need": ",".join(LV.LEVERS[key]["checks"]) or "run"}
+    if c["owner"] and LV.LEVERS[key]["owner"] == "always": op["ask"] = "always"      # FX-A (TESTGAP_MG_A F1): an "always" lever asks with its OWN why sentence (levers._owner_reason), which is no key of levers.ASK - its class is the list's "always" (locked_words); every other reason of a lever IS a key
+    return op
 
 def _cell(key): return str(core.settings(refresh=True).get(key, "")).strip()
 
@@ -879,7 +881,9 @@ def _start(row, t, st, now, episode=""):
     plan, do, present, _v, undo = _CLASS[cls]
     try: op = plan(t, row, st, now)
     except (Refused, PalaceError, MemoError) as e: return _refuse(row, t, str(e), st, now)
-    if not op.get("owner"): op["owner"] = _council_gate(row, st)
+    if not op.get("owner"):
+        op["owner"] = _council_gate(row, st)
+        if op["owner"] and "cannot be read" not in op["owner"]: op["ask"] = LV.COST      # FX-A (CR_MG_A F1): the Council's gate IS its cost limit (council._owner_gate: "it would cost about Rs N a month, above the Council's own limit"); a record that cannot be read stays a loud fault
     if op.get("owner") and not row["approved"]: return _ask_owner(row, t, op, st, now)
     if not row["approved"] and S("INVEST_CASE_ON", bool) and _over_cap(row, _case(row, st)) and size_of(row, st) == "LARGE":      # RUL-V4c2K R2: LARGE = what the registry sends to him
         cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr"); return _ask_owner(row, t, dict(op, ask=LV.COST, owner=f"its case states a cost of Rs {_money(_case(row, st).get('cost_inr')):,.0f}, above the cap of Rs {cap:,.0f} of {row['dept']}"), st, now)
