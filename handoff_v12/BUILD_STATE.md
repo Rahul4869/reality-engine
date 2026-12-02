@@ -13787,6 +13787,5897 @@ Q5. Two videos differ in more than one text, so the count leans toward a coin an
 Q6. TO VERIFY (f): `MOVERS["question"]` with a ref that is no hypothesis.
 Q7. The seed's wording (3.D) is mine and unreviewed; reword freely, each field keeps six words or more.
 
+### U3 - B9, B10, DRIFT-1..14 + features F302, F314, PK1-PK4, MS1 (28 Nov - 2 Dec 2026) - DESIGN
+Order of the paste: F302, F314 first because next.py cuts the record at the first '### ' line (ruling of the coordinator, 2 Dec 2026); the designs after carry '### ' lines of their own (B9, DRIFT, B10, K8b, K8d; K8, K8c and PKMS_FOLDED carry none and keep their place in the order B9, DRIFT, B10, K8, K8b, K8c, K8d, PKMS_FOLDED).
+
+# DESIGN F302 - translated Short titles and descriptions (DEFERRED_TRIAGE id 302, file line 304)
+Job F-302+314, designer lane L1, written 27 Nov 2026. Sister file: DESIGN_F314.md (Hindi first; watch time per language). Neither subsumes the
+other: F302 builds the row that WRITES the translations, F314 orders the languages, holds some Shorts out and MEASURES. F314 depends on F302.
+Places read: BREAKOUT_REDESIGN.md 659-660 ("a later row (V3), not built"), 452, 540, 747; release.py 23-41 (the sheet), 153-186, 234-256,
+284-309, 487-552; hours.py 1-67; publish.py 193-217, 317-328; manage.py 310-313; core.py 89, 883-884; models.py 151; fakes.py 294-297;
+tests/test_v12_release.py 47-56; levers.py 66. Nothing was run (a design types no code).
+
+## Step 1 RESEARCH
+Read by me on 27 Nov 2026 (S1-S5 and S7 through firecrawl scrape, S6 and S8 through context7 `/websites/developers_google_youtube`).
+- S1. https://developers.google.com/youtube/data/reference/rest/v3/videos/update - YouTube Data API, videos.update. Page last updated
+  12 Nov 2026. A call costs 50 quota units. `id`, `snippet.title` and `snippet.categoryId` are required with part=snippet. A property that
+  has a value and is left out of the request is DELETED. Error 400 `defaultLanguageNotSet`: localized details sent without a default language.
+- S2. https://issuetracker.google.com/issues/585871891 - Google Issue Tracker, reported 14 Nov 2026, Google's answers 16-25 Nov 2026,
+  closed "Won't fix (Intended behavior)". part=localizations alone fails with `defaultLanguageNotSet`; part=snippet,localizations works.
+  The reporter's audio language changed (ja to en-US) and a tag was lost. Google: send `snippet.defaultAudioLanguage` back, strip the
+  read-only fields (publishedAt, channelId, thumbnails, localized); tags are normalised on every part=snippet write.
+- S3. https://blog.youtube/creator-and-artist-stories/youtube-auto-dubbing-explained/ - YouTube Blog, 15 May 2026. Auto dubbing serves 27
+  languages; YouTube itself advises creators to add translated titles and descriptions beside the dubbed audio; it does not say YouTube
+  translates titles for the creator. Studio shows results per language only through its "audio track" filter.
+- S4. https://blog.youtube/news-and-events/multi-language-audio/ - YouTube Blog, 10 Sep 2025. Over 25% of watch time on videos with more
+  audio tracks came from the non-primary language; one creator's views tripled. It names no figure for translated titles alone.
+- S5. https://developers.google.com/youtube/analytics/dimensions - YouTube Analytics API dimensions. Page last updated 12 Nov 2026. No
+  dimension is named for language, subtitles or audio track; `country` is a core dimension. So the gain of this row cannot be read "per
+  language" by code (F314 measures it by country against held-out Shorts).
+- S6. https://developers.google.com/youtube/data/revision_history - entries of 4 Nov 2015 and 19 Nov 2015. To set translations: set
+  `snippet.defaultLanguage` and send the `localizations` object; every write must carry ALL the translations the video already has, or
+  the missing ones are lost. To read them back: `localizations` in the `part` of videos.list.
+- S7. https://support.google.com/youtube/answer/6289575?hl=en - YouTube Help, "Translate your own video titles & descriptions" (no date on
+  the page). The translated title is shown to viewers in their own language; the video's own language must be chosen first.
+- S8. https://developers.google.com/youtube/analytics/channel_reports - "User activity by country" (no date read). Used by F314.
+In the pack (N\RESEARCH_F302.md) and NOT opened by me: its sources 3-6 (a 2016 Stack Overflow question, an n8n template, a GitHub tool, a
+tutorial video). They show that others translate with a model and write in one call; nothing in this design rests on them.
+What no source says: whether a translated title moves a SHORT's reach. That is why F314 measures it instead of assuming it.
+What the code showed (not in any pack): `hours.apply` (hours.py 39-41) sends the snippet back WITHOUT `defaultAudioLanguage`. By S1 and S2
+that deletes or changes the audio language of every long video it translates. Step 1 below repairs it for long videos and Shorts alike.
+
+## Step 2 CREATIVITY
+Scored 0-10 on: reach gained / money / truth of the proof / risk to the Short / size of the patch.
+A. Translate at upload: put `localizations` into the body of the upload call itself. 6/7/4/3/7 = 27. One call fewer, but the paid model
+   call then sits in front of the upload: a slow or failed model delays or stops a Short, and what YouTube kept is never read back.
+B. Let the long-video pass do it: widen `hours.tick` to take Shorts too, one per tick. 6/7/3/8/9 = 33. Smallest patch, but it runs outside
+   the release sheet: no receipt, check `release_sheet` never judges it, a refusal is only a log line, and a Short's first hours (when
+   Shorts get most of their views) pass untranslated because the tick is not half-hourly here.
+C. ORIGINAL - the row with a receipt and a purse: `translations` becomes a row that code sets AFTER the upload is on record, in the same
+   pass as the thumbnail and the playlist. It is paid for at most twice a Short, sent in ONE write that gives back every field it read
+   (S1, S2), read back from YouTube (`localizations` in the read) and judged by the existing check `release_sheet`. Code, not the model,
+   decides whether a translation may be sent (numbers kept, hashtags kept, no new link, really written in the language). Two refusals by
+   YouTube in a row stop the paying for a week. 8/8/9/8/6 = 39. CHOSEN.
+D. Buy nothing: rely on YouTube's own automatic translation. 2/10/2/9/10 = 33. No source says YouTube translates a title for the creator
+   (S3 says the opposite: it advises creators to add them); nothing could be proven.
+
+## Step 3 DESIGN MEMO
+REV1 A: folded at step 4 (e) (ruling A replaces the NEEDS RULING of tests/test_v12_release.py 52 and 54: PLANNED MOVE).
+REV1 B: folded at step 2 (ruling B replaces the NEEDS RULING of test_v10_growth / test_v12_floor: the stand-in of floor 1260, PLANNED MOVE).
+REV1 1: folded at step 2 (ruling B, word for word); tests/test_v12_floor.py 1258-1267 was already in the ORDER RULE's list; that list's
+"change NO pin" now names the planned moves of rulings A and B and change 2.
+REV1 2: folded at step 4 (b) (one lever, the two pins of 95, the RULING).
+REV1 3: folded at step 4's COST LINE (the line, the cell, `F302_ADDED`, `test_the_translation_has_its_line`, break F302-B19).
+REV1 4: folded at step 1 (`apply` answers three ways; FAKE `localize_down`), step 4 (d) 9, the test `test_a_failure_is_not_a_refusal`,
+break F302-B12, BREAKS SHARE 20. The second half of "the split of B12" has no text in the review: NOT folded (FOLD MISS).
+REV1 5: folded at step 2 (the system text's number sentence) and step 4 (d) 3 (KEPT names the languages not sent).
+DEPENDS ON: none. (JOINED, not duplicated: DESIGN_B9.md lines 227-237 put the dashboard entry `"localizations"` back on dash.py line 7
+with its tests in tests/test_v12_desk9_5.py - that is the LONG video's switch; this memo adds no dashboard entry. DESIGN_V5.md holds no
+word on translation or language - Grep, 0 hits.)
+BREAKS SHARE: 20 (REV1 4: 18, + B19 and the split of B12; said plainly: these are about 110 new lines; 18 is every assert of the ten tests below broken once. It is far below
+the 70 planned per U3 batch - padding it would mean catching the same assert twice. The coordinator balances the unit.)
+Chosen: C. New test file: tests/test_v12_f302.py (ten tests, each once red, once green). Fake mode only.
+ORDER RULE for the typist (tests/test_v12_b0b.py 233-259: a cell, tab or function typed ahead of its user is red): type each step whole,
+with its users, in the order below. Open before typing, and change NO pin (REV1 1: but the PLANNED MOVES of rulings A and B and change 2):
+tests/test_v10_growth.py 5-22, tests/test_v12_floor.py
+1258-1267, tests/test_v12_release.py 47-56, and Grep tests/ for `processingDetails,contentDetails` and for `kept, ` (receipt counts).
+
+1. `whatifs/hours.py:body_for` (new) and `hours.apply` - the one write gives back every field it read.
+   New constant: `WRITABLE = ("title", "description", "tags", "categoryId", "defaultLanguage", "defaultAudioLanguage")`.
+   `body_for(item, loc)` returns `{"id": item.get("id"), "snippet": snippet, "localizations": {**(item.get("localizations") or {}), **loc}}`
+   where `snippet = {k: sn[k] for k in WRITABLE if k in sn}` followed by `snippet.setdefault("defaultLanguage", "en")` and
+   `snippet.setdefault("categoryId", "27")`. `apply` keeps its lines 34-36 as they are (older lists name them) and builds its body with
+   `body = body_for(it, loc)`; lines 39-41 go. `apply` answers three ways - True (accepted); False (refused: status 400 or 403 and
+   `"quota"` not in `rr.text.lower()`); None (could not be asked: no items, any other status, quota, or an exception of `requests`, each
+   one WARN line). `hours.tick` reads it by truth as today. In FAKE: `if PUB._fault("youtube", "localize"): return False`; fault
+   `localize` answers False, fault `localize_down` answers None; when the stand-in holds
+   an upload for `vid` (`PUB._fake_get("youtube", vid).get("sent")`), the titles are stored under its `fixed` as
+   `"localizations": {lang: title}` in the form `publish.yt_set_label` stores its repair (publish.py 160-170 - read it first); a `vid`
+   the stand-in never saw answers True as today (tests/test_v10_growth.py 14-15 stay green).
+   TEST `test_the_write_gives_back_every_field_it_read`: an item with `defaultAudioLanguage` "en", three tags, read-only keys
+   (publishedAt, channelId, thumbnails, localized) and an existing German translation -> the body keeps the audio language and the tags,
+   carries none of the read-only keys, and holds German AND the new language.
+   BREAK F302-B01 | hours.py | `"defaultLanguage", "defaultAudioLanguage")` | `"defaultLanguage")` | the_write_gives_back_every_field_it_read
+   BREAK F302-B02 | hours.py | `{**(item.get("localizations") or {}), **loc}` | `dict(loc)` | the_write_gives_back_every_field_it_read
+   SWITCH: none new (LOCALIZATIONS_ON for long videos, SHORT_LOCALIZE_ON of step 4 for Shorts). COST: none (the same one write, 50 units, S1).
+   MATRIX ROW: | A write of translations deletes nothing the video had: every field read is sent back | `fn:hours.body_for` | test |
+
+2. `whatifs/hours.py:sound` (new) and `hours.translate` - code decides whether a translation may be sent, never the model's word.
+   `sound(lang, src, out)` returns the list of reasons it may NOT be sent ([] = it may):
+   - "no title" when the title is empty;
+   - "the title's numbers changed" when the numbers of the two titles differ - compared as
+     `sorted(re.sub(r"[.,\s]", "", x) for x in re.findall(r"\d+(?:[.,]\d+)*", title))` (so 400,000 and 400.000 are the same number);
+   - "the hashtags changed" when `set(re.findall(r"#\w+", description))` differs from the source's;
+   - "a link was added" when the translation holds a link (`https?://\S+|www\.\S+`) the source does not;
+   - "the title is not written in <language>" for `SCRIPTS = {"hi": (0x0900, 0x097F), "ar": (0x0600, 0x06FF), "ja": (0x3040, 0x30FF)}`
+     when fewer than 3 letters of the title lie in that range (3, not half: a true Hindi title keeps English words such as "DNA");
+   - "the title is the English one" for every other language when the two titles are equal after `.strip().casefold()`.
+   `translate(title, description, langs=None)`: `langs` defaults to `_langs()` (old callers unchanged). `src` is exactly what was sent to
+   the model (`{"title": title, "description": description[:4000]}`, after his line was taken out). For each language, BEFORE his line is
+   put back (today's line 27): `bad = sound(l, src, res[l])`; when bad: one WARN log line `translation <l> dropped: <reasons>` and the
+   language is left out. The system text gains one sentence at its end: `" Keep hashtags exactly; keep every number exactly as written, in Western digits (never lakh or crore). Hindi:
+   everyday spoken Hindi in Devanagari, as an Indian science channel titles a video; English words Indians say in English stay."`
+   The stand-in (`fakes.py` 294-297) gains a marker word in the language's own script for hi, ja, ar, so a faked Hindi answer is still
+   "written in Hindi": `MARK = {"hi": "हिंदी", "ja": "にほんご", "ar": "عربي"}`,
+   title `f"[{l}] {MARK.get(l, '')} {title}"` with doubled spaces collapsed, description unchanged.
+   RULING B (REV1 1). The faked "hi" texts. tests/test_v10_growth.py 7-9 pins only the SET of six languages and the 100-character limit:
+   with the new stand-in ("[hi] <marker> title") it stays green - NO ruling needed, do not touch it. BUT the design missed
+   tests/test_v12_floor.py 1258-1263: that test's OWN stand-in answers `{"title": "T " + l, ...}` for all six languages, and line 1263
+   asserts `len(loc) == 6` for the title "Your Phone Weighs 400 Kilos". Under step 2's `sound` every answer is dropped ("the title's
+   numbers changed": 400 is gone) and "hi" twice over (Latin letters): the test goes red. RULING - PLANNED MOVE on the STAND-IN ONLY, no
+   assert touched: line 1260's `"title": "T " + l` becomes `"title": x["title"] + " " + l + (" हिंदी" if l == "hi" else "")`. The test
+   still proves what it is for (his line never reaches the model and closes every language byte for byte) and now does so through the
+   gate. Then the typist prints `re.findall(r"#\w+", d)` once: if `d` or `no` holds a hashtag, the word-reversal of lines 1260 and 1267
+   breaks it, and BOTH get the same guard `(w if w.startswith("#") else w[::-1])` - line 1267's expected value mirrors the stand-in, so
+   that is the stand-in's move too, not a loosened assert. If it holds none, only the title changes. Named in TYPED either way.
+   TEST `test_a_translation_that_is_not_one_is_never_sent`: six faked answers, one fault each (English copy for es; "400" turned into
+   "40" ; a hashtag dropped; a link added; a "hi" title in Latin letters; an empty title) -> each is absent from `translate`'s result
+   and the sound seventh language is present; a German "400.000" against an English "400,000" is NOT dropped.
+   TEST `test_his_line_and_a_cut_description_are_judged_on_what_was_sent`: a description over 4,000 characters with a hashtag after the
+   cut and his line at the end -> the language is kept and ends with his line as he typed it.
+   BREAK F302-B03 | hours.py | `if bad:` (the drop in translate) | `if False:` | a_translation_that_is_not_one_is_never_sent
+   BREAK F302-B04 | hours.py | `< 3: why.append(f"the title is not written in` | `< 0: why.append(f"the title is not written in` | a_translation_that_is_not_one_is_never_sent
+   BREAK F302-B05 | hours.py | `re.sub(r"[.,\s]", "", x)` | `x` | a_translation_that_is_not_one_is_never_sent (the German 400.000 is dropped)
+   BREAK F302-B06 | hours.py | `"description": description[:4000]}` (in src) | `"description": description}` | his_line_and_a_cut_description_are_judged_on_what_was_sent
+   SWITCH: LOCALIZATIONS_ON / SHORT_LOCALIZE_ON (a dropped language costs nothing more). COST: none new.
+   MATRIX ROW: | A translated title is sent only when code finds its numbers, hashtags and language true | `fn:hours.sound` | test |
+
+3. `whatifs/publish.py:yt_read` - YouTube's own answer shows the translations.
+   The real read's part list gains `,localizations` (`part=snippet,status,processingDetails,contentDetails,localizations`) and the
+   returned dict gains `"localizations": {l: (v or {}).get("title") for l, v in (it.get("localizations") or {}).items()}`. In FAKE the key
+   comes from `rec.get("fixed")` (step 1) through the existing `out.update(rec.get("fixed") or {})`; absent = no translations.
+   TEST `test_the_read_shows_the_translated_titles`: a faked upload, then `hours.apply` with two languages -> `PUB.yt_read(vid)
+   ["localizations"]` holds both titles; before the apply the key is absent or empty.
+   BREAK F302-B07 | hours.py | the FAKE line that stores `"localizations"` under `fixed` | (nothing) | the_read_shows_the_translated_titles
+   SWITCH: none. COST: none (a read). MATRIX ROW: covered by step 4's row (the proof of that row).
+
+4. `whatifs/release.py` - the row, its receipt, its purse. Settings in `whatifs/core.py` beside line 884, levers beside levers.py 66.
+   (a) SHEET line 41 becomes `("youtube", "translations", "code", "read", "the title and description in the first SHORT_LOCALIZE_MAX
+   languages of LOCALIZE_LANGS (SHORT_LOCALIZE_ON; one paid model call per Short, at most two)"),`. The comment above the sheet keeps
+   'later' as a word a future row may use (tests/test_v12_release.py 50 allows it).
+   (b) New Settings: `"SHORT_LOCALIZE_ON": ("TRUE", ...)`, `"SHORT_LOCALIZE_MAX": ("3", ...)`, `"SHORT_LOCALIZE_RETRY_DAYS": ("7", ...)`,
+   each with a plain description; ONE lever, `"SHORT_LOCALIZE_ON": _b(checks=("release_sheet",))` beside `SHORT_THUMB_ON`
+   (whatifs/org/levers.py 66); `SHORT_LOCALIZE_MAX` and `SHORT_LOCALIZE_RETRY_DAYS` are cells only (SHORT_THUMB_WAIT_S is no lever
+   either - Grep). The lever is also named in the `levers` list of the department that holds `SHORT_THUMB_ON` in `REG.DEPTS`. Two older
+   tests pin the count 95: tests/test_v12_strategy.py 640 (`len(LV.LEVERS) == 95`) and tests/test_v12_exec.py 62 (`set(LV.LEVERS) == reg
+   and len(reg) == 95`); both literals rise by one (the rebase sums) and their comments gain 'v12 F302: + SHORT_LOCALIZE_ON'. RULING: a
+   planned move - both lines carry the comments of the batches that raised them before.
+   (c) `hours.short_langs(sid=None)`: `[]` when `SHORT_LOCALIZE_ON` is FALSE, else `_langs()[:max(0, S("SHORT_LOCALIZE_MAX", int))]`.
+   (F314 adds one line here for the held-out Shorts; `sid` is unused until then.)
+   (d) New constants in release.py: `PAID_MAX = 2` and `REFUSED_STOP = 2`. New `release._translations(vid, row, got, late, now)` returns
+   ONE receipt, in this order (rows of tab "Localizations" with this `yt_id` are the Short's memory - no new column):
+   1. `short_langs(row["id"])` empty -> `[OFF, "SHORT_LOCALIZE_ON is FALSE, or no language is set: the Short stays in English"]`;
+   2. the tab cannot be read -> `[WAITING, ...]`, never a paid call on an unread purse;
+   3. a row with ok TRUE -> every language of its `langs` has a non-empty title in `got["localizations"]`: `[KEPT, "<Hindi, Spanish, ...>"]`
+      (REV1 5: the KEPT words name the languages MISSING from `short_langs` as well: `"Hindi, Spanish (not sent: Portuguese)"` - one
+      assert in `a_translation_that_is_not_one_is_never_sent`'s release-level sister test), else `[DRIFT, "YouTube shows no title in <languages>"]`;
+   4. a row with ok REFUSED -> `[REFUSED, "YouTube refused the translated title and description"]` (never asked or paid again);
+   5. `len(mine) >= PAID_MAX` -> `[SKIPPED, "no translation that keeps the numbers and the hashtags after 2 tries: the Short stays in English"]`;
+   6. the newest `REFUSED_STOP` rows of the whole tab with ok TRUE or REFUSED are all REFUSED and the newest is younger than
+      SHORT_LOCALIZE_RETRY_DAYS -> `[OFF, "YouTube refused the last 2 translations: not paid for again for 7 days"]` (BREAKOUT 747: the
+      multi-language features may need advanced access; a channel without it must not pay on every Short);
+   7. `got` shows no title -> `[WAITING, "the upload could not be read back: nothing to translate yet"]`, or SKIPPED with the hours when `late`;
+   8. `loc = HR.translate(got["title"], got.get("description") or "", langs)`; empty -> a row ok FALSE (langs "") and `[WAITING, "the model
+      gave no translation that may be sent: tried once more"]` (the next pass lands on 5 or tries the second and last time);
+   9. `ok = HR.apply(vid, loc)`; `ok is True` -> a row ok TRUE; `ok is False` -> a row ok REFUSED and the receipt of 4; `ok is None`
+      -> a row ok FALSE (it counts as one of the two paid tries) and `[WAITING, "YouTube could not be asked: tried once more"]`; accepted ->
+      read once more (`PUB.yt_read(vid)`) and answer as in 3.
+   (e) `_extras_youtube`, after the playlist block: `if rc.get("translations", [""])[0] not in (KEPT, OFF, SKIPPED, REFUSED):
+   rc["translations"] = _translations(vid, row, got, late, now)` with `late` computed as the thumbnail block computes it (release.py 251;
+   lift that line above both blocks). `settle` needs no change: an OPEN record whose thumbnail does not wait is passed again (line 543).
+   RULING A (REV1 A). tests/test_v12_release.py 52 and 54 - PLANNED MOVE, PERMITTED, typed with step 4 (a). Line 52's list gains
+   `"translations"` as its last member; line 54's `{"hand": 1, "once": 1, "later": 1}` becomes `{"hand": 1, "once": 1}`. Not a
+   weakening: both stay exact equalities, line 52 now demands one MORE row that code sets and proves, and line 51 (unchanged) then forces
+   a proof word on it. Line 50 is NOT touched ("later" stays a word a future row may use). Break F302-B08 turns the old test red as well
+   as the new one - good.
+   NOTE: `report` (release.py 502) names a missing receipt. A record judged before this patch has none for `translations`; fake-mode tests
+   build fresh records and v12 has no live record (MEMORY: live runs v10). If a fixture holds an old judged record, its test says so - rule it.
+   TESTS: `test_translations_is_a_row_code_sets_and_reads_back` (the SHEET line; `"translations" in REL.rows_of("youtube")`);
+   `test_a_short_goes_out_translated_and_youtube_shows_it` (a faked release: receipt KEPT naming the languages, one Localizations row with
+   the Short's id, `REL.report(sid)` ok); `test_switched_off_it_costs_nothing` (SHORT_LOCALIZE_ON FALSE: receipt OFF, `HR.translate` never
+   called, report ok); `test_a_refusal_is_told_and_never_called_kept` (fault `localize`: receipt REFUSED, report not ok and names
+   translations, a second pass makes no model call); `test_a_short_is_paid_for_twice_at_most` (the model returns nothing sound: WAITING,
+   then SKIPPED; five passes, exactly 2 model calls); `test_two_refusals_stop_the_paying` (two refused Shorts, the third: OFF with zero
+   model calls; with the newest row 8 days old it pays again); `test_a_lost_translation_is_drift` (the read drops one language: DRIFT
+   naming it, report not ok); `test_a_failure_is_not_a_refusal` (REV1 4: fault `localize_down`: WAITING, then SKIPPED at the purse; no
+   REFUSED row; the weekly stop of 6 is not tripped); `test_the_translation_has_its_line` (REV1 3: the line is there with the switch on
+   and gone with it off).
+   BREAK F302-B08 | release.py | `("youtube", "translations", "code", "read",` | `("youtube", "translations", "later", "",` | translations_is_a_row_code_sets_and_reads_back
+   BREAK F302-B09 | release.py | the `rc["translations"] = _translations(` line | (nothing) | a_short_goes_out_translated_and_youtube_shows_it
+   BREAK F302-B10 | hours.py | `if not S("SHORT_LOCALIZE_ON", bool): return []` | (nothing) | switched_off_it_costs_nothing
+   BREAK F302-B11 | hours.py | `_langs()[:max(0, S("SHORT_LOCALIZE_MAX", int))]` | `_langs()` | a_short_goes_out_translated_and_youtube_shows_it (it asserts 3 languages of the 6)
+   BREAK F302-B12 | release.py | `"REFUSED" if ok is False else "FALSE"` | `"REFUSED"` | a_failure_is_not_a_refusal (REV1 4)
+   BREAK F302-B13 | release.py | the branch of 4 (`ok REFUSED` -> the REFUSED receipt) | (nothing) | a_refusal_is_told_and_never_called_kept (a second model call)
+   BREAK F302-B14 | release.py | `PAID_MAX = 2` | `PAID_MAX = 9` | a_short_is_paid_for_twice_at_most
+   BREAK F302-B15 | release.py | the append of the ok FALSE row in 8 | (nothing) | a_short_is_paid_for_twice_at_most
+   BREAK F302-B16 | release.py | `REFUSED_STOP = 2` | `REFUSED_STOP = 99` | two_refusals_stop_the_paying
+   BREAK F302-B17 | release.py | `< S("SHORT_LOCALIZE_RETRY_DAYS", int)` | `< 9999` | two_refusals_stop_the_paying (day 8 must pay again)
+   BREAK F302-B18 | release.py | `else [DRIFT, "YouTube shows no title in ` | `else [KEPT, "YouTube shows no title in ` | a_lost_translation_is_drift
+   BREAK F302-B19 | costguard.py | `if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): L.append(_line("short_localize"` | `if HR.short_langs(): L.append(_line("short_localize"` | the_translation_has_its_line (REV1 3)
+   SWITCH: SHORT_LOCALIZE_ON (TRUE), SHORT_LOCALIZE_MAX (3), SHORT_LOCALIZE_RETRY_DAYS (7).
+   COST LINE: one model call per Short on the existing route `localize` (models.py 151: sonnet, edit), at most 2 per Short. The long
+   video's own line (core.py 883) says about Rs 2 for six languages and a 4,000-character description; a Short sends three languages and
+   a description of a few lines, so it is below that. No rupee figure for a Short is quoted before the ledger's `localize` line has ten
+   Shorts on it; at 5 Shorts a week the ceiling is 10 calls a week. YouTube quota: 50 units per Short for the one write (S1).
+   REV1 3: `costguard.lines` for the kind a Short is costed under: `if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs():
+   L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed
+   first)", 1, S("SHORT_LOCALIZE_EST_INR", float), <the stage of the Short's other text lines>, "", None, {"text:localize": 1}))`; new
+   cell `"SHORT_LOCALIZE_EST_INR": ("2", "v12 F302: ceiling for one translation call of a Short - the long video's own figure until
+   costguard.reconcile has ten Shorts")`. tests/paid_calls.py gains `F302_ADDED = {"text:localize": 1}` in the form of `V12V4_ADDED`
+   (117), summed in `allowed_base`, IF the offline production it counts runs a Short's release - the typist measures the count and writes
+   it into TYPED.
+   MATRIX ROW: | A Short's title and description go out in the first languages and YouTube's own answer proves each | `fn:release._translations`, `contract:release_sheet` | check |
+
+5. Docs, same commit as step 4: `docs/CURRENT/ENFORCEMENT_MATRIX.md` gets the three MATRIX ROWs above; `docs/CURRENT/PLATFORM_FACTS.md`
+   gets two dated facts: "videos.update deletes a field left out; send back defaultAudioLanguage (reference page of 12 Nov 2026; issue
+   585871891, 17 Nov 2026)" and "every write of translations must carry the ones already there (revision history, 19 Nov 2015)".
+   BREAKOUT_REDESIGN.md 659 is not edited (history); the sheet line is now the truth.
+   TEST / BREAK: none of its own (text). SWITCH: none. COST: none.
+
+MISS ID 302: discharged by steps 1-5. Checked against the whole core: policy - translated titles are YouTube's own feature (S7), the
+text rules of a Short (no ask, no link) hold in every language because a new link is refused by `sound` and the English text was judged
+before; monetisation - none touched; slop - a machine translation that is a copy, loses a number or is not in the language is never
+sent; accuracy - numbers are compared by code; his taste - his line is never translated (hours.py 17-19 unchanged); money - two calls a
+Short at most, two refusals stop it for a week; the floor - no gate is weakened, one row is added to an existing check.
+DOUBTS: (1) whether YouTube accepts translations from a channel without advanced features is not known until the first live Short;
+receipt 4 and stop 6 are built for that answer. (2) `_fake_put`'s exact form was not read (publish.py 64-78) - step 1 says read it first.
+(3) No source shows translated titles lifting a Short; F314 measures it.
+
+# DESIGN F314 - Hindi first; watch time per language (DEFERRED_TRIAGE id 314, file line 316)
+Job F-302+314, designer lane L1, written 27 Nov 2026. Sister file: DESIGN_F302.md (the row that writes a Short's translations). This file
+is a design of its own, not a pointer: F302 writes, F314 orders, holds out and measures. Research and code reads are shared with F302.
+Places read: LAUNCH_PACK.md 355 ("Hindi first among the languages, and watch time measured per language"), 508-509;
+BREAKOUT_REDESIGN.md 452 (automatic dubbing: a channel switch, English into Hindi and more), 540, 747; hours.py 1-67; core.py 67, 89,
+883-884; manage.py 300-313, 1259-1268; release.py 23-41. Nothing was run.
+
+## Step 1 RESEARCH
+Read by me on 27 Nov 2026 (S1-S5 through firecrawl scrape, S6 through context7 `/websites/developers_google_youtube`).
+- S1. https://developers.google.com/youtube/analytics/dimensions - YouTube Analytics API, dimensions. Page last updated 12 Nov 2026. The
+  whole list was read: geography (country, province, dma, city, continent, subContinent), playback, traffic, device, demographics,
+  retention. NO dimension for language, subtitles or audio track. THE FINDING: "watch time per language" cannot be read by code.
+- S2. https://blog.youtube/creator-and-artist-stories/youtube-auto-dubbing-explained/ - YouTube Blog, 15 May 2026. Auto dubbing in 27
+  languages; as of December 2025 over 6 million viewers a day watched 10 minutes or more of auto-dubbed video; the per-language reading
+  exists only in YouTube Studio ("audio track" filter) - a hand's reading, not an API's.
+- S3. https://blog.youtube/news-and-events/multi-language-audio/ - YouTube Blog, 10 Sep 2025. Over 25% of watch time from the
+  non-primary language on videos with more audio tracks; names India, not Hindi; does not cover Shorts or translated titles.
+- S4. https://developers.google.com/youtube/data/reference/rest/v3/videos/update - page last updated 12 Nov 2026. The write F302 uses
+  (50 units; a field left out is deleted). Shared.
+- S5. https://issuetracker.google.com/issues/585871891 - 14 to 25 Nov 2026. The audio language of a video is changed by a careless
+  write of translations: a channel that wants Hindi viewers must not lose its language fields. Shared; repaired in F302 step 1.
+- S6. https://developers.google.com/youtube/analytics/channel_reports - "User activity by country" (no date read). Dimension `country`
+  (required), metrics include `views` and `estimatedMinutesWatched`, filter `video` (0 or 1). So watch minutes by country can be read
+  for ONE video in one call.
+In the pack (N\RESEARCH_F314.md) and NOT opened by me: YouTube Help 13338784 (undated; the same 25% figure and the advice to track watch
+time by audio language in Studio), a dubbing vendor's article (about Aug-Sep 2026), Social Media Today, a vendor blog, a LinkedIn post.
+The pack's own gap stands: no source gives a Hindi audience size or revenue for English-origin science Shorts. This design therefore
+claims no Hindi number; it builds the reading that will give one.
+
+## Step 2 CREATIVITY
+Scored 0-10 on: truth of the reading / his minutes / money / what it lets the organisation decide / size of the patch.
+A. Country shares for the channel: one weekly call by country, countries mapped to languages, a line "India: x% of watch time".
+   5/10/10/3/9 = 37. True as far as it goes, but India watches in English too: the share says nothing about what translation did.
+B. His hand in Studio: a weekly owner step reading the "audio track" filter. 9/1/10/5/9 = 34. The only true per-language reading (S2),
+   but it costs his minutes every week, cannot be checked by code, and audio tracks are not what F302 sets (titles are).
+C. ORIGINAL - the held-out lane that ends itself: Hindi is first in the order and the first three languages go on every Short (F302);
+   one Short in four, picked by its id and never by a person, stays in English until ten such Shorts have been read. Seven days after
+   each Short, code reads its watch minutes by country (S6) and the line compares the share of watch time from a language's countries
+   on translated Shorts against the held-out ones. The line calls itself a reading BY COUNTRY, says "too few to compare" until both
+   sides have ten Shorts, and after the tenth held-out Short nothing is held out any more. 8/10/10/9/6 = 43. CHOSEN.
+D. Hindi only, no measuring: put Hindi first and stop. 3/10/10/1/10 = 34. Half the triage line ("watch time measured") would stay unbuilt.
+
+## Step 3 DESIGN MEMO
+REV1 1: folded at step 3 (the cell LANGUAGE_WATCH_GIVE_UP_DAYS, the give-up row, its test, break F314-B13).
+REV1 2: folded at step 2 (the lane's end on READ Shorts and its hard end, SAID PLAINLY, the MATRIX ROW, the test, F314-B05, F314-B14).
+REV1 3: folded at step 4 (the median, the same weeks, the example lines, the test, F314-B15, F314-B16), BREAKS SHARE 16.
+REV1 4: folded at DEPENDS ON (the typist of THIS patch gives the line a reader).
+DEPENDS ON: F302 (its `hours.short_langs`, its `release._translations`, its rows on tab "Localizations", its Settings
+SHORT_LOCALIZE_ON and SHORT_LOCALIZE_MAX). Soft join, not needed to run: B9's weekly lines (LAUNCH_PACK 352 names them for B9; no
+function of that name was found in DESIGN_B9.md by Grep): the typist of THIS patch greps `whatifs/` for the owner's weekly lines as they
+stand after B9's merge (at HEAD: `org/strategy.py:weekly` 435, `community.py:weekly_digest` 104); where a list of the owner's lines
+exists, the patch appends `HR.language_line()` to it when "LanguageWatch" has a row, with one test; where none exists yet, the FIRST
+line of N\TYPED_F314.md is 'OPEN: language_line is only in the log - the weekly lines' builder adds one call' for the coordinator.
+Nothing is asked of the owner either way.
+DESIGN_V5.md: 0 hits for language or Hindi.
+BREAKS SHARE: 16 (REV1 1-3: 12, + F314-B13 to F314-B16; every assert of the six tests below broken once; about 80 new lines. Below the 70 planned per U3 batch, said plainly.)
+New test file: tests/test_v12_f314.py (six tests, each once red, once green). Fake mode only. Type after F302's patch is in.
+ORDER RULE (tests/test_v12_b0b.py 233-259): each step whole, with its users.
+
+1. `whatifs/core.py` line 884 - Hindi first. The default `"es,pt,hi,de,fr,id"` becomes `"hi,es,pt,de,fr,id"` and its text says the
+   ORDER counts: "v10 G4 / v12 F314: languages in order of rank - a Short takes the first SHORT_LOCALIZE_MAX (es pt hi de fr id ja ar it)".
+   `hours._langs` already keeps the order of the cell.
+   TEST `test_hindi_is_first_and_every_short_gets_it`: with shipped Settings `HR._langs()[0] == "hi"` and `HR.short_langs()[:1] == ["hi"]`;
+   with SHORT_LOCALIZE_MAX 1 the result is exactly `["hi"]`.
+   BREAK F314-B01 | core.py | `"hi,es,pt,de,fr,id"` | `"es,pt,hi,de,fr,id"` | hindi_is_first_and_every_short_gets_it
+   SWITCH: LOCALIZE_LANGS (the owner's order wins; a cell already set on an installed copy is not rewritten by a new default - v12 has
+   no live copy). COST: none. MATRIX ROW: | Hindi is the first language of every translated Short | `setting:LOCALIZE_LANGS`, `fn:hours.short_langs` | test |
+
+2. `whatifs/hours.py:held_out` (new), `hours.short_langs`, `release._translations` - the held-out lane.
+   Settings: `"SHORT_LOCALIZE_HOLDOUT": ("4", "v12 F314: one Short in this many stays in English until LANGUAGE_WATCH_MIN of them have
+   been measured, so the gain of translation is a number and not a belief; 0 = none is held out")`, `"LANGUAGE_WATCH_MIN": ("10", ...)`.
+   `held_out(sid)`: False when `S("SHORT_LOCALIZE_HOLDOUT", int) <= 0`; False when tab "LanguageWatch" holds
+   `S("LANGUAGE_WATCH_MIN", int)` rows of arm "held out" with minutes (the lane has its answer and ends itself), and False when tab
+   "Localizations" holds twice that many rows with ok HOLDOUT (the hard end: never more than twenty); else
+   `int(hashlib.sha256(str(sid).encode()).hexdigest(), 16) % n == 0` - the Short's id decides, no person and no clock.
+   `_translations` (F302 step 4 d) gains, as its FIRST acts: a row of this `yt_id` with ok HOLDOUT -> `[OFF, "held out: one Short in 4
+   stays in English so the gain of translation can be measured (SHORT_LOCALIZE_HOLDOUT)"]`; else when SHORT_LOCALIZE_ON is TRUE and
+   `HR.held_out(row["id"])` -> append ONE row `{"ts", "episode_id": row["id"], "yt_id": vid, "langs": "", "ok": "HOLDOUT"}` and the same
+   receipt. A held-out Short stays held out for good (its row decides, not the count). `short_langs(sid)` gains
+   `if sid and held_out(sid): return []` after the switch line, so no caller can translate a held-out Short by another door.
+   F302's stop 6 reads only rows with ok TRUE or REFUSED, so a HOLDOUT row never resets or trips it.
+   TEST `test_one_short_in_four_is_held_out_by_its_id_and_no_model_is_paid`: 40 ids -> the held-out set equals the ids whose sha256 is
+   divisible by 4, is the same on a second call, and for one of them a faked release gives receipt OFF with the word "held out", one
+   HOLDOUT row, zero model calls, `REL.report(sid)` ok. With SHORT_LOCALIZE_HOLDOUT 0 none is held out.
+   TEST `test_the_lane_ends_itself_after_ten`: with 10 HOLDOUT rows on the tab an id that would be held out is translated (receipt
+   KEPT); the Short that already has its HOLDOUT row keeps receipt OFF. (REV1 2:) ten HOLDOUT rows of which three are unread - the lane
+   still holds out; twenty HOLDOUT rows - it ends.
+   BREAK F314-B02 | hours.py | `% n == 0` | `% n == 1` | one_short_in_four_is_held_out_by_its_id_and_no_model_is_paid
+   BREAK F314-B03 | hours.py | `if sid and held_out(sid): return []` | (nothing) | one_short_in_four_is_held_out_by_its_id_and_no_model_is_paid (short_langs of a held-out id must be empty)
+   BREAK F314-B04 | hours.py | `<= 0` (the HOLDOUT 0 line) | `< 0` | one_short_in_four_is_held_out_by_its_id_and_no_model_is_paid (0 divides: an error, never "none")
+   BREAK F314-B05 | hours.py | the count line that ends the lane (REV1 2: the new one - `S("LANGUAGE_WATCH_MIN", int)` rows of arm "held out" with minutes on "LanguageWatch") | (nothing) | the_lane_ends_itself_after_ten
+   BREAK F314-B06 | release.py | the branch "a row of this yt_id with ok HOLDOUT" | (nothing) | the_lane_ends_itself_after_ten (the old held-out Short gets translated)
+   BREAK F314-B14 | hours.py | the hard-end line (twice LANGUAGE_WATCH_MIN rows with ok HOLDOUT) | (removed) | the_lane_ends_itself_after_ten (REV1 2)
+   SWITCH: SHORT_LOCALIZE_HOLDOUT (4; 0 = off), LANGUAGE_WATCH_MIN (10). COST: none - a held-out Short SAVES its model call.
+   SAID PLAINLY: the lane keeps Shorts in English until ten of them have been read - eleven or twelve in the usual case (those held out
+   during the seven-day wait), never more than twenty, once. At 5 Shorts a week that is about 8 weeks; at 1 a week, 40 weeks.
+   MATRIX ROW: | The gain of translating is measured against Shorts held out by their id, twenty at most | `fn:hours.held_out`, `fn:release._translations` | test |
+
+3. `whatifs/hours.py:by_country`, `hours.watch_tick` (new), tab "LanguageWatch" in `whatifs/core.py` beside line 89, the call in
+   `whatifs/manage.py` after line 313 - the reading.
+   Tab: `"LanguageWatch": ["ts", "id", "yt_id", "arm", "days", "minutes", "by_lang", "note"]` (arm = "translated" or "held out").
+   Constant: `COUNTRIES = {"hi": ("IN",), "es": ("ES", "MX", "AR", "CO", "CL", "PE"), "pt": ("BR", "PT"), "de": ("DE", "AT"),
+   "fr": ("FR",), "id": ("ID",), "ja": ("JP",), "ar": ("SA", "EG", "AE"), "it": ("IT",)}` - only countries where the language is the
+   main one; a mixed country (Switzerland, Belgium, Canada) counts for none.
+   `by_country(vid, start, end)`: one Analytics call - `ids=channel==MINE`, `metrics=estimatedMinutesWatched`, `dimensions=country`,
+   `filters=video==<vid>`, `sort=-estimatedMinutesWatched`, `maxResults=50` (S6) - returns `{country: minutes}`; an error is one WARN
+   line and None; no rows is `{}`. In FAKE it returns `dict(FAKE_COUNTRY.get(vid) or {"US": 60.0, "IN": 20.0, "BR": 5.0})`
+   (`FAKE_COUNTRY = {}` at module level, filled by tests).
+   Settings: `"LANGUAGE_WATCH_ON": ("TRUE", ...)`, `"LANGUAGE_WATCH_DAYS": ("7", ...)`, `"LANGUAGE_WATCH_PER_DAY": ("5", ...)`,
+   `"LANGUAGE_WATCH_DAY": ("", "the UTC day the reading last ran")` (the form of EXPIRY_CHECK_DAY, manage.py 300-303),
+   `"LANGUAGE_WATCH_GIVE_UP_DAYS": ("14", "v12 F314: a Short that still shows no country rows this many days after its reading was due
+   gets one row that says so - never a zero")` (REV1 1).
+   `watch_tick(now=None)`: nothing when LANGUAGE_WATCH_ON is FALSE or the day's cell equals today; else takes the rows of
+   "Localizations" with ok TRUE or HOLDOUT whose `episode_id` is the id of a Short (tab "Specials", kind "short"), whose `ts` is at
+   least LANGUAGE_WATCH_DAYS days old, and whose `yt_id` has no row on "LanguageWatch" - oldest first, at most LANGUAGE_WATCH_PER_DAY.
+   For each: `by_country(yt_id, day of ts, that day + LANGUAGE_WATCH_DAYS)`; None or `{}` writes NOTHING (Analytics lags: never
+   recorded as 0 - the rule of manage.py 1268; the Short is asked again tomorrow - but when the row's `ts` is older than LANGUAGE_WATCH_DAYS + LANGUAGE_WATCH_GIVE_UP_DAYS and the
+   answer is `{}`, ONE row is written with `minutes` "" and `note` "no country data"; None (an error) never writes. `language_line` and
+   `held_out` skip every row whose `minutes` is ""); else one row with `minutes` = the sum,
+   `by_lang` = JSON `{lang: minutes of its COUNTRIES}` for every language of LANG_NAMES. Then sets the day's cell and writes
+   `log(language_line())`. Never raises (the form of `hours.tick`). manage.py: a sibling block after 313 -
+   `try: HR.watch_tick()` / `except Exception as x: log(f"language reading skipped: {scrub(x)}", "WARN")`.
+   TEST `test_seven_days_after_a_short_its_watch_time_is_read_by_country`: two Shorts on "Localizations" (one TRUE aged 8 days, one
+   HOLDOUT aged 8 days), one aged 2 days and one long video's row -> two rows on "LanguageWatch" with arms "translated" and "held out",
+   `by_lang["hi"]` equal to the faked India minutes, `minutes` the sum; the young Short and the long video have none; a second call
+   the same day reads nothing; the next day nothing is read twice.
+   TEST `test_no_rows_yet_is_never_written_as_zero`: `FAKE_COUNTRY[vid] = {}`-style empty answer (and a None) -> no row; the day after,
+   with minutes, the row appears.
+   TEST `test_a_short_youtube_never_shows_does_not_block_the_queue` (REV1 1): six old Shorts answering `{}` and one newer readable one,
+   LANGUAGE_WATCH_PER_DAY 5: on the first day nothing readable is reached; past the give-up age the six get their "no country data" rows
+   with `minutes` "" and the seventh its minutes.
+   BREAK F314-B07 | hours.py | `COUNTRIES = {"hi": ("IN",),` | `COUNTRIES = {"hi": ("US",),` | seven_days_after_a_short_its_watch_time_is_read_by_country
+   BREAK F314-B08 | hours.py | the age line (`>= LANGUAGE_WATCH_DAYS` days) | `>= 0` | seven_days_after_a_short_its_watch_time_is_read_by_country (the 2-day Short gets a row)
+   BREAK F314-B09 | hours.py | the "no row on LanguageWatch" line | (nothing) | seven_days_after_a_short_its_watch_time_is_read_by_country (read twice the next day)
+   BREAK F314-B10 | hours.py | `if not got: continue` (None or empty writes nothing) | (nothing) | no_rows_yet_is_never_written_as_zero
+   BREAK F314-B13 | hours.py | the give-up line | (removed) | a_short_youtube_never_shows_does_not_block_the_queue (REV1 1)
+   SWITCH: LANGUAGE_WATCH_ON, LANGUAGE_WATCH_DAYS, LANGUAGE_WATCH_PER_DAY. COST: none in money - Analytics reads, at most 5 a day.
+   MATRIX ROW: | Each Short's watch time by country is read seven days on and an unripe reading is never written as zero | `fn:hours.watch_tick` | test |
+
+4. `whatifs/hours.py:language_line` (new; its first user is `watch_tick`, step 3 - type the two together) - the honest line.
+   For each language of `short_langs()` taken with the switch on (Hindi first by step 1): `share` = (REV1 3) for each side the MEDIAN
+   (`statistics.median`) of each Short's own `by_lang[lang] / minutes` over rows with minutes above 0; the translated side counts only
+   rows whose `ts` is not later than the newest held-out row's `ts` (the same weeks); over the "translated" rows and over the "held out"
+   rows, with their counts n and m. While n or m is below LANGUAGE_WATCH_MIN:
+   `"Hindi (India): a median 21% of a Short's watch time on 6 translated Shorts; 3 of 10 untranslated Shorts read - too few to compare"`.
+   Once both have it: `"Hindi (India): a median 24% of a Short's watch time on 31 translated Shorts against 15% on 10 untranslated ones
+   of the same weeks"`. The whole line ends
+   with `" - read by country: YouTube's API gives no reading by language"`. No rows at all: `"no Short has been read by country yet"`.
+   A side with 0 minutes shows "no watch time yet", never a division.
+   TEST `test_the_line_says_by_country_and_never_compares_too_few`: 6 translated and 3 held-out rows -> the line starts with "Hindi",
+   holds "too few to compare" and no "against"; with 10 and 10 it holds both percentages and "against"; in both cases it holds
+   "read by country" and never the words "per language"; an empty tab gives the no-Short sentence; a side with 0 minutes raises nothing. (REV1 3:) a translated Short of 10,000 minutes with 5%
+   from India does not move the translated side's figure; a translated row newer than the newest held-out row is not in the count.
+   BREAK F314-B11 | hours.py | `< S("LANGUAGE_WATCH_MIN", int)` (in language_line) | `< 0` | the_line_says_by_country_and_never_compares_too_few
+   BREAK F314-B12 | hours.py | `" - read by country: YouTube's API gives no reading by language"` | `" per language"` | the_line_says_by_country_and_never_compares_too_few
+   BREAK F314-B15 | hours.py | `statistics.median(` | `max(` | the_line_says_by_country_and_never_compares_too_few (REV1 3)
+   BREAK F314-B16 | hours.py | the same-weeks condition | `True` | the_line_says_by_country_and_never_compares_too_few (REV1 3)
+   SWITCH: LANGUAGE_WATCH_ON, LANGUAGE_WATCH_MIN. COST: none.
+   MATRIX ROW: | The language line names itself a reading by country and compares nothing below ten Shorts a side | `fn:hours.language_line` | test |
+
+5. Docs, same commit as step 4: the four MATRIX ROWs into `docs/CURRENT/ENFORCEMENT_MATRIX.md`; one dated fact into
+   `docs/CURRENT/PLATFORM_FACTS.md`: "YouTube Analytics API has no language, subtitle or audio-track dimension (dimensions page of
+   12 Nov 2026); watch time by audio track is shown only in Studio (YouTube Blog, 15 May 2026); code reads by country."
+   TEST / BREAK: none of its own (text). SWITCH: none. COST: none.
+
+MISS ID 314: "Hindi first" = step 1 (and F302's cap makes the order count); "watch time measured per language" = steps 2-4, built as
+the nearest reading code can truly take (by country, against held-out Shorts), named for what it is. NOT built, with the reason:
+(a) the true per-language reading - it exists only in Studio's audio-track filter (S1, S2); nothing is asked of the owner for it;
+(b) Hindi AUDIO - automatic dubbing is a channel switch set once by hand (BREAKOUT 452; the sheet's row `switches`, who 'once'), not
+code's to set; (c) long videos are not read by country here - they have no held-out arm, so the reading would compare nothing.
+Checked against the whole core: policy and monetisation - nothing touched; slop - nothing is published by this file; accuracy - an
+unripe reading is never a zero and a thin one is never a comparison; his taste and minutes - nothing asked of him; money - no paid
+call, ten model calls saved; the floor - no gate weakened; reach - at most ten Shorts stay in English, once, and the lane then ends.
+DOUBTS: (1) India watches much science in English, so even the held-out comparison reads "India", not "Hindi speakers" - the line says
+"Hindi (India)" for that reason. (2) Ten Shorts a side is a floor for speaking, not proof; the line gives counts so a reader can weigh
+it. (3) Whether `creatorContentType` may be added to the call was not needed and not tested. (4) The Analytics data delay was not read
+from a source; the "no rows = asked again tomorrow" rule covers any delay.
+
+<!-- AP-U3 INSERTS THE BATCH'S STEP 4, STEP 5 AND 6a HERE (inside the cut record, before the first ### line of the next design) -->
+
+# DESIGN_B9 - THE OWNER OFFICE D0: EVERY INPUT IS A PROMISE WITH A CLOCK (row F-B9; Fable 5.2, High; written 27 Nov 2026)
+
+STATE OF THIS FILE, SAID FIRST: Step 1 and Step 2 are COMPLETE. Step 3 holds the chosen design, its rules, the step table, the
+misses and step 5 typed out in full. PART 2 (job F-B9 continued, 27 Nov 2026) read `desk.py`, `memos.py`, `registry.py` and
+`manage.py` line by line and CLOSED steps 1, 2, 3 and 4: their key lines, tests and breaks are section 3.K at the end, and 3.K
+OVERRIDES the "DECIDED" text of steps 1-4 wherever the two differ (it says where). PART 3 (job F-B9-3, 26-27 Nov 2026)
+CLOSED steps 6, 7, 8, 9, step 5's V4 and V7, K4 of the check and the issues 203, 56, 205, 2, 19, 168: section 3.L at the end,
+which OVERRIDES the DECIDED text of steps 6-9 where it says so. ALL NINE STEPS CAN BE REVIEWED NOW. PART 4 (job RUL-U1f +
+F-B9 part 4, 26 Nov 2026 20:58 UTC) CLOSED the last two open parts: Q12 (miss 312's bar-progress line and apply-now) is
+STEP 8b and issue 43 / Q10 is STEP 7b - section 3.N at the end, which OVERRIDES every "NOT designed" / "no step" line about
+them above (3.L.3's ISSUE 43, 3.L.4 (1) second half and (2), 3.H, Q10, Q12). THE MEMO IS COMPLETE. Nothing below is a guess: what was not read is marked
+TO VERIFY, and a TO VERIFY that proves false is a DESIGN QUESTION in TYPED, never the typist's own road.
+
+REVISION 1 (row F-B9 revision 1, DESIGNER, Fable 5.2 High; 26 Nov 2026 21:43 UTC from `date -u`): the 22 changes of N\REVIEW_B9.md
+(parts 1-2) are IN this file, each at its place and marked "REVIEW change n"; per change: N\REVISION_B9_REPORT.md. New: the breaks
+B9-B067 to B9-B074 and the TO VERIFY lines V36 to V46. The reviewer's rulings on Q3 to Q17 stand as written in REVIEW_B9.md.
+
+## Step 1 RESEARCH
+
+### 1.1 Dated sources (1-4 fetched by the research job on 26 Nov 2026 and read by me in N\RESEARCH_B9.md; 5 opened by me today)
+1. Courier, "WhatsApp pricing changes October 2026", 16 Sep 2026 (updated 26 Sep 2026) -
+   https://www.courier.com/blog/whatsapp-pricing-changes-october-2026
+   From 1 Oct 2026 a free-form reply inside the 24-hour window and a utility template inside it are charged per message; inbound
+   messages and the window's mechanics are unchanged; a promotional sentence can turn a utility template into marketing.
+   USED: the acknowledgement is ONE reply, never two; the answer rides in the morning message that goes anyway (no extra push).
+2. Spurnow, "WhatsApp free entry point window and 24-hour rules", 5 Oct 2026 -
+   https://www.spurnow.com/en/blogs/whatsapp-free-entry-point-window
+   The 24-hour window opens on each message of his and restarts on each new one; outside it only an approved template goes.
+   USED: the acknowledgement always falls inside a window (his own message opened it); the answer a day later may not - so the
+   answer never depends on the window: it is in the morning message, which has its template road already (`wa.push`).
+3. Twilio changelog, "WhatsApp reclassifications", 25 Apr 2025 - https://www.twilio.com/en-us/changelog/whatsapp-reclassifications
+   Meta re-labels a template as marketing by its content and this can no longer be blocked at creation.
+   USED: the desk adds NO template and never puts his own words into one (his words can read promotional): outside the window
+   only the one template of today ("Open") is sent.
+4. Twilio changelog, "Real-time WhatsApp template approval and category updates", 27 Jul 2026 -
+   https://www.twilio.com/en-us/changelog/real-time-whatsapp-template-approval-and-category-updates-via-ev
+   Template state changes arrive as events with the state before and after. USED: nothing new is built on it - PRE-Q3's item 319
+   already keeps a refused template as a row and shows it on Controls > Health; the desk's late notice names that road (3.W).
+5. incident.io, "Escalation policy best practices: designing policies that actually work", 11 Jun 2026 -
+   https://incident.io/blog/escalation-policy-best-practices (opened today: the search excerpt and one question to the page - not
+   the whole 29-minute article). "If your P1 SLO requires acknowledgment within 5 minutes, your escalation timeout should fire at
+   minute 6, not later"; low-urgency items go to the team's channel in working hours, without automatic escalation.
+   USED: the escalation fires one tick after the promised hour, not days later; a late input is a row of the "Needs you" list,
+   never an alarm.
+
+### 1.2 Not counted (no date on the page, or the year not shown)
+- Meta's pages 1, 4, 5, 6 of N\RESEARCH_B9.md (pricing of non-template messages, error codes, the two template webhooks): undated.
+- DevHelm on alert fatigue (pack 8): the year is not shown. Its split (information to the daily digest, a page only for what is
+  urgent and can be acted on) agrees with source 5.
+- context7, read today (library `/llmstxt/developers_facebook_business-messaging_whatsapp_llms_txt`, Meta's own pages): service
+  messages are charged per message since 1 Oct 2026 with a free monthly tier per business number; an interactive reply-button
+  message carries at most THREE buttons; button text 20 characters, body 1,024. The code already holds the tier
+  (`WA_SERVICE_FREE_PER_MONTH` 1000, core.py 1225) and the cap (`WA_MONTHLY_CAP_INR` 100, core.py 1226).
+
+### 1.3 The code read today (HEAD `8276267`, branch `v12-organisation`; line numbers are the working tree's - find by function)
+THE FINDING THAT DECIDES THE DESIGN: the desk 03 asks B9 to build is LARGELY BUILT (V4 and B-OWNER). PLACES_B9 and the pack do not
+show it (they list `wa.py` as it was before B-OWNER).
+- `whatifs/org/desk.py` (405 lines): `take(text, channel, ref, card, now)` stores his words AT ONCE, word for word (4,000
+  characters), then `weigh` (ONE strong call, role `owner_desk`; the model LABELS, `decide` in code gives the verdict); `ACK` =
+  "Saved word for word as your input {n}. The answer comes with tomorrow's morning message."; `_memo` writes an `owner_memo`
+  D0 -> D1; `_close`; `_do` = "Do it anyway"; `_keep` / `_undo` (a taken preference and "Take it back"); `lines` / `briefed` (the
+  answers in the brief); `_tick_two` (tab Owner_Input is the third channel); `never` (what the channel never does); `TALK`.
+- Three channels reach `take`: WhatsApp (`wa.handle_inbound`, the branch at wa.py 401), the dashboard box (dash.py 431-435), the
+  Sheet tab (`desk.tick`, called at manage.py 216 and 245). The dashboard lists the last 20 inputs (`dash._inputs`, 226-229;
+  the page's `renderInputs`). The morning message counts the answers (digests.py 99) and Strategy's brief carries them
+  (strategy.py 422-423, 479-480). Cells: `STRATEGY_ON` (the desk's switch, `desk.on`), `DESK_MONTHLY_CAP_INR` 40.
+- `whatifs/org/memos.py`: `watchdog` climbs an overdue memo; `_tell_owner` sends the `org_stuck` card (for an owner memo its
+  default reads "nothing is done until you answer"); `stats` exists. `schemas.TYPES["owner_memo"]`: acknowledge 1 h, resolve
+  24 h, resolved by `ticket_executed` or `owner_answer`.
+- NOT BUILT (confirmed): the check `owner_memos_honoured` (no file of the repo names it); `registry.ENTRY` has no row for D0
+  (PLACES O4; TO VERIFY today's `PENDING`); dash.py line 7 still holds `"localizations"` and `"affiliate_block"` inside a comment
+  (issue 102, read today); `maker.take` (read today) returns None for "no line" and for "line not usable" alike (issue 218).
+- NOT READ (the cap): the bodies of `desk.tick`, `take`, `weigh_row`, `_memo`, `_close`, `lines`; the columns of tab Owner_Desk;
+  `maker.report`; the check `makers_line`; `registry.DEPTS`; the page's functions. Every use of them below is TO VERIFY.
+
+## Step 2 CREATIVITY
+Scored 1-5 on: his minute a day / every input honoured / cost / risk to what is built / can code prove it. Sum of five.
+
+A. THE CHECK ONLY: add `owner_memos_honoured` over tab Owner_Desk (a verdict within a day, each answer briefed) and change
+   nothing else. 3 / 2 / 5 / 5 / 4 = 19. It finds a broken promise after it broke and mends nothing; he is still told "tomorrow's
+   morning message", which is not a time, and a late input is silent.
+B. THE DESK AS A CHAT AGENT: a model talks to him on WhatsApp, routes each input to a department by itself, promises a time and
+   reports back in chat. 4 / 3 / 2 / 1 / 1 = 11. A model's promise is not a clock code can check; every extra reply is a paid
+   service message since 1 Oct 2026 (source 1); it competes with `wa.push` ("three kinds of message only") and with the rule that
+   the model labels and code decides.
+C. ORIGINAL - THE PROMISE CLOCK: the desk that exists keeps ONE more thing per input - the hour it promised - and everything
+   follows from that hour. (1) The acknowledgement says a real time ("by 09:00 on Sat 28 Nov"), computed from the hour the morning
+   message goes. (2) An input with no answer one tick after that hour is weighed once more and, still without one, is told to him
+   ONCE as a row of "Needs you" with the reason (cap reached / the model failed / waiting for a department) - never silence,
+   never an alarm (source 5). (3) "He hears the result afterwards" (redesign 4.9): when the ticket of a TAKEN input is verified,
+   or the test of a TESTED one ends, one line of the brief says what came of it. (4) The check `owner_memos_honoured` recomputes
+   all three from the tabs before picture money. (5) D0 gets its row in the registry, so its levers can be turned by ticket
+   (issue 30). No new template, no new push kind, at most one new card. 5 / 5 / 4 / 3 / 5 = 22. CHOSEN.
+
+## Step 3 DESIGN MEMO
+DEPENDS ON: PATCH_PRE-Q.patch and PATCH_PRE-Q3.patch (J 258, 260, 261, 319, 320 - typed; this memo changes the same files
+`whatifs/dash.py`, `mission_control/mission_control.html`, `whatifs/wa.py` and CALLS 319's `wa_refused` line of `dash._health`;
+it designs none of them again). No code of B6b, B7 or B8 is called. One shared line, not a call: B7 step 3 also adds a row to
+`contract.FEATURES` after `decisions_executed` and a name to `rnd.ORG_CHECKS` - whichever patch lands second re-anchors by text.
+BREAKS SHARE AFTER REVISION 1: 74 WRITTEN AND COUNTED (B9-B001 to B9-B074, no id unused) = the 66 of the next line + the 8 the
+review's changes add: step 1 = 10 (+ B068 change 9, B069 change 10), step 2 = 9, step 3 = 9, step 4 = 6 (+ B070 change 12),
+step 5 = 3, step 6 = 8 (+ B067 change 4), step 7 = 12 (+ B071 change 13, B072 change 15), step 8 = 3, step 9 = 2, step 8b = 10
+(+ B073 change 18, B074 change 20), step 7b = 2; 10+9+9+6+3+8+12+3+2+10+2 = 74. Re-worded under the same id: B010 (change 8),
+B015 (its FIND made single beside change 13's card), B026 (11), B029 and B032 (12), B040 (5), B047 (13), B063 (18).
+BREAKS SHARE AFTER PART 4: 66 WRITTEN AND COUNTED (B9-B001 to B9-B066, no id unused) = the 56 of the line below + step 8b = 8
+(B057-B064) + step 7b = 2 (B065, B066), both in 3.N.
+BREAKS SHARE: 56 WRITTEN AND COUNTED (B9-B001 to B9-B056, no id unused): step 1 = 8, step 2 = 9, step 3 = 9, step 4 = 5,
+step 5 = 3 (B030, B031, B051), step 6 = 7 (B034-B040), step 7 = 10 (B041-B050), step 8 = 3 (B054-B056), step 9 = 2 (B052, B053)
+
+### 3.0 THE FORM AND THE RULES FOR ALL STEPS
+(i) Tests of step n go into ONE new file `tests/test_v12_desk9_<n>.py`; a fixture at its top sets `DESK_CLOCK_ON` TRUE (and
+    `STRATEGY_ON`, `TWO_SCREENS_ON` TRUE); times are passed as `now=`. (ii) `tests/conftest.py` gains
+    `OLD_DESK9 = {"DESK_CLOCK_ON": "FALSE"}` beside `OLD_SCREENS`, joined to the loop of line 46: with it FALSE the desk, the
+    brief, the page and `maker.take` are HEAD's and the check is not judged. (iii) NO new module: the clock lives in
+    `whatifs/org/desk.py` (the desk's own file). (iv) NO new template, NO new push kind (`wa.PUSH_KINDS` stays three), NO new
+    tab; ONE new notify kind at most (`desk_late`, step 2 - TO VERIFY first whether `org_stuck` already carries it). (v) Breaks
+    go into `N\BREAKS_B9.json`, ids `B9-B001` on. (vi) A TO VERIFY line is read by the typist BEFORE the step; one that is false
+    is a DESIGN QUESTION in TYPED and the step waits - the typist never picks another road. (vii) Tests pin the source text of
+    calls here: before a step changes a line, Grep `tests/` for its literal text and name each pin in TYPED. (viii) His words
+    are never cut, re-worded or put into a template; no step sends a second WhatsApp message for one input.
+
+| # | Step | Section | Switch (default) | State in this file |
+|---|---|---|---|---|
+| 1 | The promised hour: the row's clock and the acknowledgement's real time | 1 | `DESK_CLOCK_ON` (TRUE); `DESK_ANSWER_H` (24) | decided; key lines WRITTEN (steps 1-4: 3.K; steps 6, 7, 9: 3.L); REVISION 1: review changes 1, 7, 8, 9, 10 applied (3.K.1) |
+| 2 | Late is never silent: weighed once more, then told once on "Needs you" | 1 | `DESK_CLOCK_ON`; `DESK_LATE_GRACE_H` (1) | decided; key lines WRITTEN (steps 1-4: 3.K; steps 6, 7, 9: 3.L); REVISION 1: review changes 2, 3 applied (3.K.2) |
+| 3 | The check `owner_memos_honoured` (03 line 131) | 1 | `DESK_CLOCK_ON` (FALSE = N/A) | decided; key lines WRITTEN (steps 1-4: 3.K; steps 6, 7, 9: 3.L); REVISION 1: review change 11 applied (3.K.3) |
+| 4 | D0 is wired: its registry row, its levers by ticket (issues 30, 34) | 2 | none (a record and a tier) | decided; key lines WRITTEN (steps 1-4: 3.K; steps 6, 7, 9: 3.L); REVISION 1: review change 12 applied (3.K.4) |
+| 5 | The two dashboard switches answer again (issue 102) | 2 | none (a repair) | TYPED OUT BELOW |
+| 6 | A line of his that was not taken is said (MISS B 195, issue 218) | 2 | `DESK_CLOCK_ON` | decided; key lines WRITTEN (steps 1-4: 3.K; steps 6, 7, 9: 3.L); REVISION 1: review changes 4, 5 applied (3.L.2) |
+| 7 | The desk on both screens: the page's clock column, the brief's desk line, "what came of it" (issues 43, 56, 205) | 3 | `DESK_CLOCK_ON` | decided; key lines WRITTEN (steps 1-4: 3.K; steps 6, 7, 9: 3.L); REVISION 1: review changes 13, 14, 15, 16 applied (3.L.3) |
+| 8 | MISS B 312: the two switches now, the rest with its written reason | 3 | `SHORTS_SERIES_ON` (FALSE); `HYPE_ASK_ON` (FALSE) | the two switches WRITTEN (3.L.4); the two halves of Q12 = step 8b; REVISION 1: review change 6 applied (3.L.4) |
+| 8b | MISS B 312, the rest: the bar's progress in the weekly head (COVERED, pinned) and apply-now (ONE card the day the bar is met) | 8 | `STRATEGY_ON` (the scoreboard's own; TRUE) | WRITTEN (3.N.1, part 4); REVISION 1: review changes 18, 19, 20 applied (3.N.1) |
+| 7b | ISSUE 43: a Review Board verdict reaches his group "Research & observations" | 2 | none new (no assessment = no line) | WRITTEN (3.N.2, part 4); REVISION 1: review change 21 applied (3.N.2) |
+| 9 | The rehearsal's late input, the documents, the seed | 3 | none (records) | decided; key lines WRITTEN (steps 1-4: 3.K; steps 6, 7, 9: 3.L); REVISION 1: review change 17 applied (3.L.5) |
+SECTIONS (three typists, about 1 h each): T-B9-1 = steps 1-3 (the clock, its escalation, its check - the largest);
+T-B9-2 = steps 4-6; T-B9-3 = steps 7-9. THE ORDER BINDS: 1 before 2, 3 and 7; 2 before 3. ACTS AT THE LAUNCH: yes - his first
+typed line is acknowledged with an hour.
+
+THE RATCHET (REVIEW change 16; tests/test_v12_b0b.py 233-259: a cell, column or function typed ahead of its user is red there):
+every cell, column and function is typed in the SAME PATCH as its first user, or moved to the step that uses it. A section is one
+patch. Named, each with its first user: `DESK_LATE_GRACE_H` and the column `late` (typed in step 1, used by step 2's `late` - same
+section T-B9-1); `CAPPED` (step 1 item 2, used by item 4); `summary` (step 3: its first user is step 3's own contract row, the line
+of B9-B001; step 7's `dash._desk` reads it again); `has_work`, `run` (step 4, used by manage.py in step 4); `retell` (step 6, used
+by episode.py in step 6); `DESK_BRIEF_WENT`, `went`, `unsaid`, `clock`, `brief_line`, `CAME`, `K4_H` (step 7, each used in step 7);
+`met`, `apply_now`, `can_tell` (step 8b, V32). TO VERIFY V46 (each typist, BEFORE typing his section): open the ratchet and name in
+TYPED every cell, column and function of the section with its reader in the same patch; where the ratchet is red inside the section
+on a per-step run, the thing is typed by the step that first uses it (`DESK_LATE_GRACE_H` and `late` then go to step 2) and TYPED
+says so.
+
+WHAT THE CLOCK IS, IN ONE PLACE: `take` stores the row (as today) -> `due(now)` = the next morning message at or after
+`now + 1 h` (hour `DIGEST_DAILY_HOUR_IST`, India time), never later than `now + DESK_ANSWER_H` -> the row keeps it -> the
+acknowledgement names it -> the answer rides in that morning message (as today) -> at `due + DESK_LATE_GRACE_H` an input still
+without a verdict is weighed once more -> still none: ONE row on "Needs you" with the reason and what happens next -> when a TAKEN
+input's ticket is verified or a TESTED input's test ends, one line "Your input n: <what came of it>" in the next brief -> the
+check recomputes every link from the tabs.
+
+## SECTION 1 (typist T-B9-1): THE CLOCK, ITS ESCALATION, ITS CHECK
+
+### STEP 1 - THE PROMISED HOUR
+WHAT: he is told a time, and the time is on the record. FILES: `desk.py`: `due` (new, pure), `ACK`, `take`; `core.py`: DEFAULTS.
+DECIDED: (a) `due(now)` as in the box above; pure; tested at 08:30, 09:00, 23:50 India time and across a month end.
+(b) The acknowledgement becomes "Saved word for word as your input {n}. You will have the answer by {HH:MM} on {Day DD Mon}, with
+the morning message." - one reply, as today (source 1). With `DESK_CLOCK_ON` FALSE: today's `ACK`, word for word.
+(c) Where the hour is kept: a column of tab Owner_Desk if `core.TABS` and the seed take one without moving an older pin, else
+inside the row's existing JSON cell. OPEN (the continuing designer decides after reading the tab's columns - never the typist).
+(d) Over `DESK_MONTHLY_CAP_INR` the acknowledgement of today says the input is read on the 1st (core.py 1238): then `due` is that
+day's morning message, and the acknowledgement says that date - the promise stays true.
+TESTS (names): `test_the_ack_names_the_hour_of_the_next_morning_message`; `test_an_input_after_the_hour_is_due_the_next_day`;
+`test_over_the_cap_the_ack_names_the_first_of_the_month`; `test_off_the_ack_is_todays_words`. BREAKS: OPEN (with the key lines).
+SWITCH: `DESK_CLOCK_ON`; `DESK_ANSWER_H` "24" ("answered within a day", redesign 4.9). COST LINE: Rs 0 expected - one service
+reply an input, as today, inside Meta's 1,000 free service messages a month (`WA_SERVICE_FREE_PER_MONTH`); 40 to 80 inputs a
+month; counted by today's Cost_Log row under `WA_MONTHLY_CAP_INR`. No model call is added.
+MATRIX ROW: | Every input of his is acknowledged with the hour its answer is due | `fn:desk.due`, `contract:owner_memos_honoured` | check |
+TO VERIFY: V1 `take` returns `(n, line)` and its `line` is what WhatsApp and the dashboard show (dash.py 435 reads `n, _line`).
+V2 the over-cap branch and its words. V3 pins of `ACK`'s text in `tests/` (rule vii).
+
+### STEP 2 - LATE IS NEVER SILENT
+WHAT: an input with no verdict at `due + DESK_LATE_GRACE_H` is weighed once more by the function the tick already has
+(`weigh_row`); still none -> he is told ONCE: "Your input {n} has no answer yet: {reason}. {what happens next}." as a row of
+"Needs you" (tier `week`, never urgent, no default that acts), deduped on the input. FILES: `desk.py`: `late` (new), `_tick_two`.
+DECIDED: reasons are a CLOSED table in code - cap reached (answer on the 1st) / the model call failed twice (it is tried again
+tomorrow) / it waits for department X (its memo's own state). Never a model's sentence.
+OPEN: whether every input already has an `owner_memo` whose 24-hour clock ends in `memos._tell_owner`'s `org_stuck` card. If
+yes, step 2 adds NO kind: it sets that memo's `sla_due` to `due + grace` and only gives the card the reason table. If no (only
+recognised requests are filed), `desk_late` is the one new kind. Read `desk._memo`, `_close`, `tick`, `weigh_row` first.
+TESTS (names): `test_a_late_input_is_weighed_once_more_before_he_is_told`; `test_he_is_told_once_with_the_reason`;
+`test_an_answered_input_is_never_called_late`; `test_late_is_a_list_row_never_an_alarm`. SWITCH: `DESK_CLOCK_ON`;
+`DESK_LATE_GRACE_H` "1" (one tick: source 5). COST LINE: at most one more weighing per late input, inside `DESK_MONTHLY_CAP_INR`.
+MATRIX ROW: | An input without an answer at its hour is tried again and then told to him with the reason | `fn:desk.late` | test |
+
+### STEP 3 - THE CHECK `owner_memos_honoured` (03 line 131)
+WHAT: recomputed from the tabs before picture money; it fails only on what cannot happen unless the desk's code was skipped.
+FILES: `desk.py`: `issues`, `summary`; `contract.py`: `p_owner_memos_honoured`, `FEATURES`; `rnd.py`: `ORG_CHECKS`.
+DECIDED, the four findings: (K1) a row past `due + grace` with no verdict and no late notice on record; (K2) a row with a
+verdict and no reason (`how` empty); (K3) a "Do it anyway" answer on record with no ticket of its input; (K4) an answered row
+older than one morning message that was never briefed. The contract function follows B7's form word for word:
+`if not DESK.clock_on(): return NA, "the desk's clock is switched off (DESK_CLOCK_ON)"`;
+`return (FAIL, "; ".join(p[:3])[:380]) if p else (PASS, DESK.summary()[:380])`; the FEATURES row after `decisions_executed`:
+`("owner_memos_honoured", "script", p_owner_memos_honoured, "every input of his is kept word for word, answered with its
+reason by the hour he was told or told late with the reason, and his 'do it anyway' has its ticket"),`; `rnd.ORG_CHECKS` gains
+the name (`SHOW_CHECKS` stays 62; `tests/test_v12_rnd.py` counts).
+TESTS (names): `test_a_clean_desk_passes_and_says_how_many_were_answered`; `test_a_silent_late_input_fails`;
+`test_a_verdict_without_its_reason_fails`; `test_do_it_anyway_without_a_ticket_fails`; `test_an_answer_never_briefed_fails`;
+`test_a_late_input_he_was_told_about_fails_nothing`; `test_off_is_not_judged`; `test_it_is_an_org_check_never_a_show_metric`.
+BREAKS (the three that need no key line of `issues`):
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B001 | contract.py | `(FAIL, "; ".join(p[:3])[:380]) if p else (PASS, DESK.summary()` | `(PASS, "; ".join(p[:3])[:380]) if p else (PASS, DESK.summary()` | a_silent_late_input_fails |
+| B9-B002 | contract.py | `return NA, "the desk's clock is switched off` | `return PASS, "the desk's clock is switched off` | off_is_not_judged |
+| B9-B003 | rnd.py | `"owner_memos_honoured"` | `"owner_memos_honoured_"` | it_is_an_org_check_never_a_show_metric |
+SWITCH: `DESK_CLOCK_ON` (FALSE = N/A). COST LINE: none.
+MATRIX ROW: | His inputs are honoured: kept, answered with a reason by the promised hour or told late, his override ticketed | `contract:owner_memos_honoured`, `fn:desk.issues` | check |
+
+## SECTION 2 (typist T-B9-2): D0 WIRED, THE TWO SWITCHES, THE LINE NOT TAKEN
+
+### STEP 4 - D0 IS WIRED (issues 30, 34)
+DECIDED: `registry.ENTRY` gains D0's row for the call sites that exist (`whatifs/manage.py`, the desk's tick) and `PENDING`
+loses D0, so a ticket for `WA_ON` / `DASH_ON` no longer goes straight to his level (issue 30). Issue 34: the approval card of a
+lever goes out on tier `now` only when the ticket is P0 (as today); B9 does NOT move the others to `now` - a `now` card counts
+against `NOTIFY_NOW_MAX_PER_DAY` (2) and sources 5 and pack 8 say only what is urgent may interrupt. Written reason, no code.
+OPEN: `entry_issues` scans for `<x>.work("<dept>", "<trigger>", ...)` literals (issue 219); `desk.tick` is called bare today.
+Whether the tick is wrapped in `runner.work("D0", "desk", ...)` (signature read: `work(dept, trigger, episode, fn, adopt=None,
+legacy=None, **kw)`) or D0 stays outside the runner with a written exemption is the continuing designer's decision after reading
+`registry.DEPTS["D0"]`, `PENDING` and `entry_issues`.
+
+### STEP 5 - THE TWO DASHBOARD SWITCHES ANSWER AGAIN (issue 102) - TYPED OUT
+WHAT: on dash.py line 7 the entries `"localizations"` and `"affiliate_block"` sit inside the comment, so both switches of the
+page answer "not allowed". FILE: `whatifs/dash.py`: `SETTINGS_MAP` (line 7).
+THE TYPING: one line. FIND
+`("SHORTS_PER_WEEK", "week"),   # v12 V2c-b: standalone Shorts a week, 1 to 5 (the owner's own tap) "localizations": ("LOCALIZATIONS_ON", "bool"), "affiliate_block": ("AFFILIATE_ON", "bool"),`
+REPLACE
+`("SHORTS_PER_WEEK", "week"), "localizations": ("LOCALIZATIONS_ON", "bool"), "affiliate_block": ("AFFILIATE_ON", "bool"),   # v12 V2c-b: standalone Shorts a week, 1 to 5 (the owner's own tap); v12 B9 (issue 102): the two entries the comment had swallowed`
+TESTS (`tests/test_v12_desk9_5.py`): `test_the_two_switches_are_entries_again` (`"localizations" in dash.SETTINGS_MAP and
+"affiliate_block" in dash.SETTINGS_MAP`, each a `(cell, "bool")` pair whose cell is a key of `core.DEFAULTS`);
+`test_a_tap_on_localizations_sets_the_cell` (through `dash.route` with the SET verb; the cell reads the new value, and the
+answer is not "not allowed"); `test_every_entry_of_the_map_names_a_real_cell` (all keys - it also guards the next swallowed entry).
+BREAK: | B9-B030 | dash.py | ` "localizations": ("LOCALIZATIONS_ON", "bool"),` | (nothing) | the_two_switches_are_entries_again |
+BREAK: | B9-B031 | dash.py | `"affiliate_block": ("AFFILIATE_ON", "bool"),` | `"affiliate_block": ("AFFILIATE_OFF", "bool"),` | every_entry_of_the_map_names_a_real_cell |
+SWITCH: none (a repair; the two cells are their own switches). COST LINE: none.
+MATRIX ROW: | Every switch of the dashboard names a real Settings cell and answers | `fn:dash.route`, `test:test_v12_desk9_5` | test |
+TO VERIFY: V4 the SET verb's exact form (the six lines around `head == "SET"` in `dash.route`). V5 the two cells exist under
+these names in `core.DEFAULTS`. V6 the line continues on line 8 (the dict is not closed on line 7). V7 the second half of
+issue 102 - "the sample data inside mission_control.html still shows an old monthly cost": OPEN, the right figure and its
+source are not known to this memo; it is step 7's, with the page.
+
+### STEP 6 - A LINE OF HIS THAT WAS NOT TAKEN IS SAID (MISS B 195; issue 218)
+READ TODAY: `maker.take` - `if not ok: log(f"maker's line of {r['ref']} not taken: {why}", "WARN", ep); return None`; the same
+None when he gave no line. DECIDED: (a) at that line he is told ONCE per edited line, deduped on the line's `_sha`: "Your line
+for '{topic}' was not used in this video: {why}. The line as you wrote it stays on your Sheet; change it there and the next video
+of the topic takes it." - a list row, not an alarm; (b) the reason travels to the check so `makers_line` says "his line was not
+usable ({why}); he was told" and never "he gave no line"; (c) nothing is judged at the moment he edits the Sheet (no hook
+exists there; `take` is the first moment code sees the edit) - said in the takeaway, not built.
+OPEN: how the reason reaches the check (issue 218: "the plan's key `maker` would have to carry the reason") - `take`'s caller,
+`maker.report` and the check were not read; the notify kind `maker.ask` uses. `line_used` is NOT to carry a refusal (it means
+"taken once") unless every reader of it is read first.
+TESTS (names): `test_an_unusable_edited_line_is_told_once_with_the_reason`; `test_the_same_line_is_not_told_twice`;
+`test_the_check_says_not_usable_never_no_line`; `test_no_line_is_still_no_line`. SWITCH: `DESK_CLOCK_ON`. COST LINE: none.
+MATRIX ROW: | A line of his that could not be used is told to him with the reason | `fn:maker.take`, `contract:makers_line` | test |
+
+## SECTION 3 (typist T-B9-3): BOTH SCREENS, MISS 312, THE RECORDS
+
+### STEP 7 - THE DESK ON BOTH SCREENS (03 line 130: brief and tab; issues 43, 56, 205)
+DECIDED: (a) `dash._inputs` gives each input its clock: "answered" / "due HH:MM" / "late - you were told"; `renderInputs` shows
+it (03's "memos/SLA tab" is this list plus one line from `memos.stats`: open, late, at his level). (b) The morning head gains
+ONE desk line only when something waits: "Your desk: n answered today, n waiting (the oldest is due HH:MM), n late." (c) "What
+came of it": `desk._next_steps` already follows a TAKEN request's tickets; the line "Your input n: <what came of it>" is added
+where the last ticket is verified. OPEN, each needs its lines read: issue 43 (does the group "Research & observations" of
+`wa.MENU_GROUPS` already show research verdicts? if yes: covered, cite the function); issue 56 (`rnd.py` 233 asks again while
+an owner memo is open - does `desk._close` close it at the answer? if yes: covered; if no: close it there); issue 205 (B-OWNER:
+"a card's default runs at its expiry" - do the creative review's 72-hour card and the contract's hold card have a registered
+default now? if not: they are sent again once through `notify`, never closed into nothing).
+
+### STEP 8 - MISS B 312 (LAUNCH_MAX_16NOV 468-469; LAUNCH_PACK 352-353: "built when there is data to build it on")
+DECIDED: the two switches are built now as cells and page switches, default FALSE, that DO NOTHING until their condition holds:
+`SHORTS_SERIES_ON` and `HYPE_ASK_ON` (LAUNCH_MAX 402: "after the Partner Program: Shorts Series on, and Hype asked for") - so
+his tap exists on the day he is in the Program and no later build is needed for the tap. NOT DECIDED HERE, each with its reason:
+the weekly lines (the gap per card, the bar's progress), apply-now and the per-line credit report (spent / lapsed / bought) read
+modules this job did not open (the craft cards of V4b, the Partner Program bar in `dash._progress`, the credit lanes of V4);
+the continuing designer gives each a step or the written reason it is covered. None needs anything from him.
+
+### STEP 9 - THE REHEARSAL'S LATE INPUT, THE DOCUMENTS, THE SEED
+DECIDED: `tools/rehearsal.py` types one input, moves the clock past `due + grace` with the fake model failing, and asserts the
+late row and a PASS of `owner_memos_honoured`; `docs/CURRENT/SYSTEM.md` and `ENFORCEMENT_MATRIX.md` get the rows above
+(`python tools/gen_docs.py`, under the HOLD RULE); the seed gets the new cells. EACH SECTION ENDS WITH: its step files,
+`tests/test_v12_owner.py`, `test_v12_owner_face.py`, `test_v12_strategy.py`, `test_v12_b0b.py`, `test_v12_rnd.py` - never the
+full suite (7.11 point 5 of the plan's rules for typing).
+
+## 3.M THE MISSES AND THE B9 LIST, EACH WITH ITS STEP OR ITS REASON
+| Item | Where |
+|---|---|
+| MISS B 195 (issue 218) | step 6 |
+| MISS B 312 | step 8 / 3.L.4: the two switches; the gap per card, lapsed and bought = no step, each with its reason; spent and left = built; the bar in the weekly head = COVERED and pinned, apply-now = step 8b (3.N.1) |
+| 03 lines 130-131: capture, routing, acknowledgement with ETA | capture and routing BUILT (`desk.take`, `weigh`, `decide`, `_memo`); the ETA = step 1; escalation = step 2; the check = step 3 |
+| 03: daily brief; dashboard memos/SLA tab | BUILT in part (`digests._send_new`, `dash._inputs`); the clock on both = step 7 |
+| Redesign 4.9: verdict with the reason, "do it anyway", "he hears the result afterwards" | BUILT (`decide`, `_do`); the result afterwards = step 7 (c) |
+| Issue 30 (D0's levers), 34 (approval tier) | step 4 |
+| Issue 43, 56, 205 | 3.L.3: 56 COVERED (rnd.py 233, memos.py 141) and pinned; 205 COVERED (contract.py 1190, 1035, 1136) and pinned by two tests; 43 NOT covered at HEAD (Q10 answered NO, F14) - step 7b (3.N.2) |
+| Issue 102 | step 5 (typed out); its second half = the demo's cap, 3.L.1 (V7 closed, B9-B051) |
+| K4 of the check (an answer never briefed) | 3.L.3 item 3, with its own proof cell `DESK_BRIEF_WENT` (F7) |
+| Issue 203 (the maker's line in reality) | his own decisions at the pilot (voice, dubbing); the part that is the desk's - how he GIVES a line - is ANSWERED (3.L.0 F8): a line typed on WhatsApp or the dashboard does NOT reach `maker.typed`; the ask names only the two roads that work; no step, Q8 |
+| Issues 2, 19, 168 (which Saturday, tuning `ORG_SLA_HOURS`, moving levers to D1 / D11) | D1's work; the redesign builds B9 "without D1" (BREAKOUT_REDESIGN 230) and V4 wired D1 and D11 since: WRITTEN in 3.L.6 - none is a B9 step; each has "done by V4 (where)" or its reason and stays OPEN in BUILD_STATE; nothing is dropped |
+| Issue 166 (people in real footage are a word list) | no step: no paid vision check is in the cost model; his eye on the release card and `STOCK_ON` stand, as the issue says. DESIGN QUESTION Q3 |
+
+## 3.W WHAT COULD THIS BREAK - THE WHOLE CORE (item 146)
+Policy / monetisation: no new template, his words never in a template (source 3) - no recategorisation risk. Slop: no model
+sentence reaches him; reasons are a closed table. Accuracy: the promised hour is computed, and the check fails when it is not
+kept. His taste: untouched (the model labels, code decides, as today). Money: Rs 0 expected on WhatsApp; at most one more
+weighing per late input inside `DESK_MONTHLY_CAP_INR` (REVIEW change 3: "Rs 0" is UNPROVEN until V36 of 3.K.2 - a held memo
+at the Council's level must cost no paid call). The floor: with WhatsApp silent (a refused template, item 319) the late
+row is still on the dashboard and in the e-mail - `notify` carries it on both screens.
+
+## 3.Q DESIGN QUESTIONS FOR THE REVIEWER (I did not guess these)
+Q1. Step 2: one new kind `desk_late`, or the owner memo's own `org_stuck` card with the reason table (if every input has a memo)?
+Q2. Step 4: D0 under the runner (`work("D0", "desk", ...)` - a Sessions row every tick) or a written exemption in the registry?
+Q3. Issue 166 is on B9's list (triage 151, "design: yes") but is no part of the Owner Office: is the written reason enough?
+Q4. `DESK_CLOCK_ON` is a second switch on a desk that `STRATEGY_ON` already switches: accepted so that FALSE restores HEAD's
+    desk exactly, or should the clock ride on `STRATEGY_ON`?
+
+## 3.H WHAT IS NOT IN THIS MEMO
+AFTER PART 4: NOTHING of the two things below is open - (1) is step 8b, (2) is step 7b (section 3.N). Left for the typists:
+the TO VERIFY lines V5, V6, V8-V12, V14-V35. The older text, kept as the record: After part 3, TWO things only: (1) miss 312's bar-progress line in the weekly head and apply-now (Q12: the readings are
+dash.py 127-149 and LAUNCH_MAX_16NOV 404-415); (2) whether a Board verdict reaches the group "Research & observations"
+(issue 43, Q10: `whatifs/owner_view.py`, its `observations` section). Neither blocks a typist of steps 1-9. Also not read by
+any part, and left as the typist's TO VERIFY lines: V5, V6, V8-V12, V14-V26.
+
+## 3.K THE KEY LINES OF STEPS 1-4 (part 2; read at HEAD `8276267`; this section overrides the DECIDED text above where it says so)
+
+### 3.K.0 WHAT THE CODE SHOWED (four findings that change the design)
+F1. Tab Owner_Desk (core.py 193-194) has NO JSON cell: its columns are plain text. So step 1 (c) is settled: TWO columns are
+    appended at the END of `core.TABS["Owner_Desk"]`: `"due"`, `"late"` (the repo's rule 6: columns are append-only; B-OWNER
+    appended `channel`, `card`, `ref` the same way). TO VERIFY V8 (typist, before step 1): Grep `tests/` for a pin of the
+    column list of `"Owner_Desk"`; a pin is named in TYPED and grown by the two names, never loosened.
+F2. Q1 ANSWERED - YES, every weighed input has an owner memo: `weigh_row` files it for every row (desk.py 303-306) and closes
+    it only when a verdict is written (360); the two waiting returns (327 the cap, 333 a failed read) leave it OPEN.
+F3. THE FAULT OF TODAY, found by F2: an owner memo is P0 with a 1-hour acknowledge clock (schemas.py 41) and nobody
+    acknowledges the desk's memo. `memos.watchdog` (343) escalates it after 1 hour; while the Council is not runnable
+    `_next_level` (70-71) jumps to his level; `_tell_owner` (275-283) then sends kind `org_stuck` on tier `now`, urgent, with
+    the words "Your instruction has not been carried out in time ... Do you still want it?" (250-252). So an input that only
+    waits for the 1st of the month, or for a second try, becomes an URGENT alarm about an hour after he wrote it, counts
+    against `NOTIFY_NOW_MAX_PER_DAY`, and asks him a question that has no answer. TO VERIFY V9: the typist writes this as the
+    FIRST test of step 2 with `DESK_CLOCK_ON` FALSE (it must PASS at HEAD: an `org_stuck` row exists 2 hours after a waiting
+    input); if it does not pass, the fault is not there - DESIGN QUESTION in TYPED, and B9-B018 / B9-B019 wait.
+F4. Q1 DECIDED - the late notice is the ONE new kind `desk_late`, NOT the memo's `org_stuck` card, for two reasons read in
+    the code: the hour of `org_stuck` moves with the Council's level (after B6b the memo climbs 0 -> 1 -> 2, each with new
+    clocks, memos.py 243-244), so no check could hold it to `due + grace`; and its words and its two buttons ask a question.
+    The memo stays the record; its card is not sent while the desk holds the row (B9-B018).
+
+### 3.K.1 STEP 1 - THE PROMISED HOUR (overrides step 1 (b), (c), (d))
+TYPING, in this order:
+1. `whatifs/core.py`, `TABS["Owner_Desk"]`: append `"due", "late"` at the end of the list. DEFAULTS, after the line of
+   `"DESK_MONTHLY_CAP_INR"` (1238), three cells:
+   `"DESK_CLOCK_ON": ("TRUE", "v12 B9: TRUE = every input of his is acknowledged with the hour its answer is due, an input without an answer at that hour is told to him once with the reason, and check owner_memos_honoured judges it; FALSE = the desk of B-OWNER exactly; FALSE brings back the desk as it was, with its fault (an input that only waits becomes an urgent card after about an hour) - switched off only to repair the clock"),`
+   `"DESK_ANSWER_H": ("24", "v12 B9: the longest an input waits for its answer, in hours (answered within a day; also the length of WhatsApp's free reply window)"),`
+   `"DESK_LATE_GRACE_H": ("1", "v12 B9: hours after the promised hour before an input still without an answer is told to him as late"),`
+2. `whatifs/org/desk.py`, after `ACK` (line 179):
+   `ACK_DUE = "Saved word for word as your input {n}. You will have the answer {t}."`
+   `IST = dt.timedelta(hours=5, minutes=30)`
+   `CAPPED = "is used, so it is read on"   # the words of line 326: never re-typed there, pinned by a test`
+   (REVIEW change 10; step 3 puts `ANYWAY` beside it.)
+   `def clock_on(): return on() and S("DESK_CLOCK_ON", bool)`
+   `def due(now, hour, cap_h, first=None):` - PURE (no store, no cell), docstring: the hour his answer is due = the first
+   morning message at or after `first`, or at or after `now` + 1 hour; never later than `now` + `cap_h` unless `first` is given.
+   Body, each on its own line:
+   `    start = first or now + dt.timedelta(hours=1)`
+   `    loc = start + IST; m = loc.replace(hour=int(hour), minute=0, second=0, microsecond=0)`
+   `    if m < loc: m += dt.timedelta(days=1)`
+   `    d = m - IST`
+   `    return d if first else min(d, now + dt.timedelta(hours=cap_h))`
+   `def _due_of(now, first=None): return due(now, S("DIGEST_DAILY_HOUR_IST", int), S("DESK_ANSWER_H", float), first)`
+   `def ack(n, d):` body: `loc = d + IST; hour = S("DIGEST_DAILY_HOUR_IST", int)` then
+   `    return ACK_DUE.format(n=n, t=f"with the morning message of {loc:%a %d %b}" if (loc.hour, loc.minute) == (hour, 0) else f"on {loc:%a %d %b}")`
+3. `desk.take`: after the row dict (line 225), before `st.append(DESK, [row])`: `    if clock_on(): row["due"] = iso(_due_of(now))`
+   (the row of a switched-off clock is HEAD's row, key for key). Line 230 - FIND
+   `        return n, (ACK.format(n=n) if not how or "[tries" in how else f"Saved word for word as your input {n}; {how.split('; ', 1)[-1]}.")`
+   and put BEFORE it (the found line stays, untouched, as the switched-off road):
+   `        cur = next((x for x in _rows(st) if str(x.get("ref")) == row["ref"]), row)`
+   `        if clock_on() and not cur.get("verdict"):`
+   `            d = parse_iso(cur.get("due")) or _due_of(now)`
+   `            return n, ack(n, d) + ("" if not how or "[tries" in how else f" ({how.split('; ', 1)[-1]}.)")`
+   (REVIEW change 9: an input `take` answered at once - a row with a verdict - falls to the found line, HEAD's 230, whose words ARE
+   the answer: it is never promised an answer it already has.)
+4. `desk.weigh_row`, the cap's branch (326) - FIND `is used, so it is read on {nxt:%d %b}"})` REPLACE
+   `is used, so it is read on {nxt:%d %b}", **({"due": iso(_due_of(now, first=nxt.replace(hour=0, minute=0, second=0, microsecond=0)))} if clock_on() and CAPPED not in str(r.get("how") or "") else {})})`
+   (step 1 (d): the promise moves to the morning message of the 1st, and the acknowledgement names that date).
+   REVIEW change 10 - THE CAP'S PROMISE IS WRITTEN ONCE AND NEVER MOVES BY ITSELF: `_tick_two` weighs every row without a verdict at
+   every tick, so on the 1st this branch runs again; a row whose `how` already holds `CAPPED` keeps its `due`, and `late` then tells
+   him once ("this month's money") - never a silent moving date. (`r` is the row `weigh_row` weighs: TO VERIFY its name at line 326.)
+WHAT HE READS (REVIEW changes 1 and 8: the DAY, never a clock time - the tick was measured at 3.5 a day with gaps to 661 minutes;
+the "by {HH:MM}" of step 1 (b) above and of Step 2's record is the older text): "Saved word for word as your input 7. You will
+have the answer with the morning message of Sat 28 Nov." In the hour before the morning message (08:00 to 09:00 India time) the
+day's bound wins and the words are "... You will have the answer on Sat 28 Nov." (no morning words: the answer comes as a reply
+inside his open window, `_tick_two` 388, and on the dashboard). Over the cap: "... You will have the answer with the morning
+message of Tue 01 Dec. (this month's money for reading your inputs (Rs 40) is used, so it is read on 01 Dec.)". An input answered
+at once reads HEAD's line - the answer itself, no promise (change 9). ONE reply, as today. `due`, the column, the late row and
+the check are NOT changed by change 1. Open issue for the pilot (step 9 writes it): the hour may return once a regular tick is
+measured.
+V1 CLOSED: `take` returns `(n, line)` (213-231). V2 CLOSED (322-327, quoted above). V3 CLOSED: `DESK.ACK.format(n=n)` is
+pinned at tests/test_v12_owner.py 863 and 1858; both run with `OLD_DESK9`, so `ACK` is not touched.
+TESTS (`tests/test_v12_desk9_1.py`; the weighing is made to fail with the fake model so the acknowledgement is returned):
+`test_the_ack_names_the_hour_of_the_next_morning_message` (now 2026-11-27 12:00 UTC: the line ends "with the morning
+message of Sat 28 Nov." AND the row's `due` is 2026-11-28 03:30 UTC); `test_an_input_after_the_hour_is_due_the_next_day`
+(`due` at 03:30 UTC exactly and at 18:20 UTC, hour 9, cap 24); `test_in_the_hour_before_the_days_bound_wins_and_no_morning_words`
+(2026-11-27 03:00 UTC: `due` is 03:00 UTC next day, the line ends "on Sat 28 Nov." and has no "morning message"); `test_due_crosses_a_month_end`;
+`test_over_the_cap_the_ack_names_the_first_of_the_month`; `test_off_the_ack_is_todays_words`; `test_off_the_row_has_no_due`;
+`test_the_default_bound_is_a_day` (`core.DEFAULTS["DESK_ANSWER_H"][0] == "24"`).
+REVIEW changes 8, 9, 10 - the pins that follow and the tests added: no test or break of step 1 pins "by HH:MM" any more;
+`test_over_the_cap_the_ack_names_the_first_of_the_month` pins "with the morning message of Tue 01 Dec. (this month's money" (now in
+Nov 2026); `test_an_input_answered_at_once_gets_its_answer_not_a_promise` (the fake model answers inside `take`: the line is HEAD's
+230 - the answer - and holds no "You will have the answer"; the row still has its `due`); `test_a_second_capping_keeps_the_first_due`
+(cap 0: `weigh_row` twice on one row - `due` is the same after the second, and the row's `how` holds `desk.CAPPED`);
+`test_a_capped_input_still_capped_on_the_first_is_told_late_not_moved` (cap 0, the REAL tick one grace past `due`: `due` unchanged,
+ONE `desk_late` row with "this month's money"; the same test pins that line 326's `how` holds `CAPPED`) - this last one needs
+`late`, so it is typed in step 2's file `tests/test_v12_desk9_2.py`; it is still the test of step 1's break B9-B069.
+BREAKS:
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B004 | desk.py | `start = first or now + dt.timedelta(hours=1)` | `start = first or now` | an_input_after_the_hour_is_due_the_next_day |
+| B9-B005 | desk.py | `if m < loc: m += dt.timedelta(days=1)` | `if m > loc: m += dt.timedelta(days=1)` | the_ack_names_the_hour_of_the_next_morning_message |
+| B9-B006 | desk.py | `return d if first else min(d, now + dt.timedelta(hours=cap_h))` | `return d` | in_the_hour_before_the_days_bound_wins_and_no_morning_words |
+| B9-B007 | desk.py | `if clock_on(): row["due"] = iso(_due_of(now))` | `if clock_on(): row["due"] = ""` | the_ack_names_the_hour_of_the_next_morning_message |
+| B9-B008 | desk.py | `**({"due": iso(_due_of(now, first=` | `**({"due_": iso(_due_of(now, first=` | over_the_cap_the_ack_names_the_first_of_the_month |
+| B9-B009 | desk.py | `def clock_on(): return on() and S("DESK_CLOCK_ON", bool)` | `def clock_on(): return on()` | off_the_ack_is_todays_words |
+| B9-B010 | desk.py | `if (loc.hour, loc.minute) == (hour, 0) else f"on {loc:%a %d %b}")` | `if True else f"on {loc:%a %d %b}")` | in_the_hour_before_the_days_bound_wins_and_no_morning_words |
+| B9-B011 | core.py | `"DESK_ANSWER_H": ("24",` | `"DESK_ANSWER_H": ("48",` | the_default_bound_is_a_day |
+| B9-B068 | desk.py | `if clock_on() and not cur.get("verdict"):` | `if clock_on():` | an_input_answered_at_once_gets_its_answer_not_a_promise |
+| B9-B069 | desk.py | ` and CAPPED not in str(r.get("how") or "")` | (nothing) | a_capped_input_still_capped_on_the_first_is_told_late_not_moved |
+SWITCH, COST LINE, MATRIX ROW: as written in step 1 above (unchanged).
+
+### 3.K.2 STEP 2 - LATE IS NEVER SILENT (overrides step 2's OPEN; Q1 closed by F2-F4)
+"Weighed once more" needs no new code: `_tick_two` (382-386) already weighs EVERY row without a verdict at every tick. The
+rows that can be late are exactly three (read in `weigh_row`): the cap (327), a failed read before its third try (333), an
+answer that could not be written (359). "It waits for department X" of step 2 above CANNOT happen (the memo is closed with the
+verdict) and is dropped from the table.
+TYPING:
+1. `desk.py`, after `ack`:
+   `LATE = (("this month's money for reading your inputs", "this month's money for reading your inputs is used", "it is read on the 1st and answered with that morning's message"),`
+   `        ("[tries", "it could not be read yet", "it is tried again at the next run; after the third try it is kept as stored and you are told so"),`
+   `        ("", "its answer could not be written yet", "it is weighed again at the next run"))`
+   `def late_reason(r): how = str(r.get("how") or ""); return next((why, nxt) for mark, why, nxt in LATE if mark in how)`
+   `def holds(mid, st=None): return clock_on() and any(r.get("memo") == mid and not r.get("verdict") and r.get("due") for r in _rows(st or store()))`
+   `def late(now=None, st=None):` docstring: every row with a promised hour, no verdict and no late notice, one grace past its
+   hour, is told ONCE as a row of his list - never an alarm; called by the tick AFTER every such row was weighed again. Body:
+   `    from whatifs import notify as NT`
+   `    if not clock_on(): return []`
+   `    st = st or store(); now = now or now_utc(); g = dt.timedelta(hours=S("DESK_LATE_GRACE_H", float)); out = []`
+   `    for r in _rows(st):`
+   `        d = parse_iso(r.get("due"))`
+   `        if r.get("verdict") or r.get("late") or d is None or now < d + g: continue`
+   `        why, nxt = late_reason(r)`
+   `        try:`
+   `            aid = NT.send("desk_late", f"Your input {r['n']} has no answer yet: {why}. What happens next: {nxt}.", (), tier="week", default="nothing is needed from you", dedupe_key=f"desk|late|{r['n']}")`
+   `            _set(st, r, {"late": f"{iso(now)} {aid}"}); out.append(r["n"])`
+   `        except Exception as e: log(f"desk: the late notice of input {r['n']} was not written: {scrub(e)[:120]}", "WARN")`
+   `    return out`
+2. `desk._tick_two`, line 389 (the `_next_steps(st, now)` of THIS function, not line 104): it becomes ONE line
+   `    late(now, st); _next_steps(st, now)`
+3. `desk.weigh_row`, right after the memo is filed (304-306, inside `if not r.get("memo"):`, after the try/except):
+   `        if clock_on():`
+   `            try: MEM.ack(r["memo"], "D1", now=now)             # v12 B9 (F3): the desk has it - the memo's 1-hour alarm is not for a row the desk itself is weighing`
+   `            except Exception as e: log(f"desk: the owner memo of input {n} was not acknowledged: {scrub(e)[:120]}", "WARN")`
+   with `from whatifs.org import memos as MEM` beside the function's other imports (293-294). The desk acts in D1's name here
+   exactly as `_close` (65) already does.
+4. `whatifs/org/memos.py`: before `_tell_owner` (275) a helper
+   `def _desk_holds(m, st):` docstring: v12 B9 - an owner memo of an input the desk still weighs under its own clock: the desk
+   tells him at ITS hour (`desk.late`), so the stuck card is not sent. Body:
+   `    if m["type"] != "owner_memo": return False`
+   `    from whatifs.org import desk as DESK`
+   `    return DESK.holds(m["id"], st)`
+   and in `watchdog`, line 352 - FIND `x["level"] >= 2 and x["owner_visible"]]` REPLACE
+   `x["level"] >= 2 and x["owner_visible"] and not _desk_holds(x, st)]`. The memo still climbs at its 24 hours (the record
+   and `memos.stats` stay true: it IS at his level); only the second, untrue card is not sent. If `memos.py` is on
+   `tools/repair.py` PROTECTED, TYPED says so.
+TO VERIFY (typist, before the step; rule vi): V10 `memos.ack` for a memo that asks (memos.py 175-182): after it the watchdog's
+line 343 no longer fires (the status leaves "open", or `ack_due` is cleared) - if neither, DESIGN QUESTION and item 3 waits
+(B9-B019 with it; B9-B018 alone still keeps the card away). V11 `notify.send` docstring (165-175) and any closed table of
+kinds (Grep `"org_stuck"` in `whatifs/` and `tests/`): if a table lists every kind, `desk_late` gets a row with the values of
+`desk`; a row with no button and a default TEXT only is allowed (`expire_defaults` 394-396: "EXPIRED when there is no
+default" handler - `desk_late` registers none, on purpose: nothing acts at its expiry).
+V36 (before item 4; REVIEW change 3): Grep what a memo at level 1 with holder "C" makes the Council do. If it costs a paid call or
+opens a Council session for an input that only waits for the 1st or for a second try: DESIGN QUESTION in TYPED and item 4 waits -
+the typist never guards line 345 by himself. ("The memo still climbs at its 24 hours" was written with the Council not runnable.)
+TESTS (`tests/test_v12_desk9_2.py`): `test_at_head_a_waiting_input_becomes_a_stuck_alarm` (V9; clock FALSE; documents F3; REVIEW
+change 2: it reaches level 2 the same way as the next test - the watchdog run again and again, `now` moved one hour past the memo's
+next due time (`ack_due` while it is open, `sla_due` after), at most 6 passes, FAILS if it never gets there - and only then asserts
+the `org_stuck` row; it never sets or assumes `REG.runnable("C")`);
+`test_a_waiting_input_raises_no_stuck_alarm` (clock TRUE, the cap reached; the watchdog is run again and again with `now` moved one hour past
+the memo's `sla_due` until its `level` is 2 - at most 6 passes, the test FAILS if it never gets there - and once more: no
+`org_stuck` row; the test never sets or assumes `REG.runnable("C")`); `test_the_desks_own_memo_does_not_climb_in_its_first_hour` (its level is 0 at +2 h);
+`test_a_late_input_is_weighed_once_more_before_he_is_told` (the fake model fails at `take`, answers at the tick after
+`due + grace`: a verdict, no `desk_late` row); `test_he_is_told_once_with_the_reason` (two ticks after `due + grace`: ONE row
+of kind `desk_late`, its text holds "it could not be read yet", and the row's `late` cell is the SAME after the second tick);
+`test_the_cap_reason_names_the_first`; `test_before_the_grace_nothing_is_told` (at `due` + 30 min);
+`test_an_answered_input_is_never_called_late`; `test_late_is_a_list_row_never_an_alarm` (tier `week`, not urgent, no button);
+`test_off_no_late_row`.
+BREAKS:
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B012 | desk.py | `or r.get("late") or d is None or now < d + g: continue` | `or d is None or now < d + g: continue` | he_is_told_once_with_the_reason |
+| B9-B013 | desk.py | `d is None or now < d + g: continue` | `d is None or now < d: continue` | before_the_grace_nothing_is_told |
+| B9-B014 | desk.py | `if r.get("verdict") or r.get("late") or d is None` | `if r.get("late") or d is None` | an_answered_input_is_never_called_late |
+| B9-B015 | desk.py | `(), tier="week", default="nothing is needed from you", dedupe_key=f"desk|late|` | `(), tier="now", default="nothing is needed from you", dedupe_key=f"desk|late|` | late_is_a_list_row_never_an_alarm |
+| B9-B016 | desk.py | `late(now, st); _next_steps(st, now)` | `_next_steps(st, now)` | he_is_told_once_with_the_reason |
+| B9-B017 | desk.py | `for mark, why, nxt in LATE if mark in how` | `for mark, why, nxt in LATE[::-1] if mark in how` | the_cap_reason_names_the_first |
+| B9-B018 | memos.py | `x["owner_visible"] and not _desk_holds(x, st)]` | `x["owner_visible"]]` | a_waiting_input_raises_no_stuck_alarm |
+| B9-B019 | desk.py | `try: MEM.ack(r["memo"], "D1", now=now)` | `try: pass` | the_desks_own_memo_does_not_climb_in_its_first_hour |
+| B9-B020 | desk.py | `r.get("memo") == mid and not r.get("verdict") and r.get("due")` | `r.get("memo") == mid and r.get("verdict") and r.get("due")` | a_waiting_input_raises_no_stuck_alarm |
+SWITCH: `DESK_CLOCK_ON`; `DESK_LATE_GRACE_H` "1". COST LINE: Rs 0 added - the weighing at the tick is today's (inside
+`DESK_MONTHLY_CAP_INR`); `desk_late` is tier `week`: a row of the list and of the morning message, no extra WhatsApp message.
+MATRIX ROW: | An input without an answer at its hour is told to him once with the reason, never as an alarm | `fn:desk.late`, `fn:memos._desk_holds` | test |
+
+### 3.K.3 STEP 3 - THE CHECK (overrides the four findings: K1 gets a slack, K3 is re-worded, K4 moves to step 7)
+WHY THE THREE CHANGES. K1: the check runs inside a production job, not after a tick; ticks on GitHub were measured up to 661
+minutes apart (19 Nov), so "past `due + grace`" alone would fail on a row the next tick is about to tell. K1 fires a further
+`LATE_SLACK_H` = 24 hours on (a constant of `desk.py`, not a cell: no lever may widen what the check forgives). K3 as written
+above would fail on a true case: `_do` (155) answers "not done" and writes NO ticket when RANGE or EFFECT refuse his
+"Do it anyway". What cannot happen is the override written on the row (161) without a real ticket. K4 needs proof that a
+morning message WAS sent after the answer (else a silent WhatsApp would hold a video): that proof is in `digests.py`, not
+read by part 2 - K4 is ONE line added to `issues` by step 7 (part 3 writes it; test `an_answer_never_briefed_fails` moves there).
+TYPING (`desk.py`, after `late`):
+   `LATE_SLACK_H = 24                                           # the check's own slack: a day of ticks cannot have missed a late row (measured tick gaps: up to 11 hours)`
+   `ANYWAY = "your own word overrode the money's fit"            # the words _do writes on the row (line 161): never re-typed there, pinned by a test`
+   `def issues(now=None, st=None):` docstring: what cannot happen unless the desk's code was skipped; recomputed from tabs
+   Owner_Desk and Memos. Body:
+   `    from whatifs.org import memos as MEM`
+   `    st = st or store(); now = now or now_utc(); p = []`
+   `    edge = dt.timedelta(hours=S("DESK_LATE_GRACE_H", float) + LATE_SLACK_H)`
+   `    for r in _rows(st):`
+   `        d = parse_iso(r.get("due")); how = str(r.get("how") or ""); n = r.get("n")`
+   `        if d is None: continue                                 # a row from before the clock: not judged`
+   `        if not r.get("verdict") and not r.get("late") and now > d + edge: p.append(f"input {n} has no answer a day after its hour and he was not told")`
+   `        if r.get("verdict") and not how.strip(): p.append(f"input {n} has the verdict {r.get('verdict')} and no reason")`
+   `        if ANYWAY in how and (not r.get("ticket") or MEM.get(r["ticket"], st) is None): p.append(f"input {n}: his 'do it anyway' is on the row without its ticket")`
+   `    return p`
+   `def summary(now=None, st=None):` returns ONE line from the same rows (only those with `due`):
+   `f"{a} of {t} inputs answered, {l} told late, {w} waiting inside their hour"` (a = with a verdict, l = `late` set,
+   w = no verdict and no `late`).
+REVIEW change 11 (binds over `summary`'s lines above wherever they differ): `summary` takes its rows as `brief_line` does -
+`rows = [r for r in _rows(st) if parse_iso(r.get("due"))]` - and never holds a second `if d is None: continue`; that text stands
+ONCE in desk.py (in `issues`), so B9-B026's FIND hangs on no run of spaces and meets no twin.
+`contract.py` and `rnd.py`: as written in step 3 above, with `DESK.issues()` as `p` (TO VERIFY V14: the name `contract.py`
+imports the desk under, and B7's row `decisions_executed` is in the working tree - else the row goes after the last
+organisation check and TYPED says so).
+TESTS (`tests/test_v12_desk9_3.py`): `test_a_clean_desk_passes_and_says_how_many_were_answered`;
+`test_a_silent_late_input_fails` (a row a day and two hours past `due`, no verdict, no `late`);
+`test_inside_the_slack_a_late_row_not_yet_told_fails_nothing` (`due` + 3 h); `test_a_late_input_he_was_told_about_fails_nothing`;
+`test_a_verdict_without_its_reason_fails`; `test_do_it_anyway_without_a_ticket_fails` (the row is first written by the REAL
+`_do`, then its `ticket` cell is emptied - this also pins that `_do` writes `ANYWAY`);
+`test_do_it_anyway_with_a_ticket_that_is_no_memo_fails`; `test_a_refused_do_it_anyway_fails_nothing` ("not done": no ticket,
+no finding); `test_a_row_from_before_the_clock_is_not_judged`; `test_off_is_not_judged`;
+`test_it_is_an_org_check_never_a_show_metric`.
+BREAKS (B9-B001 to B9-B003 stand as written in step 3 above):
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B021 | desk.py | `and not r.get("late") and now > d + edge: p.append` | `and r.get("late") and now > d + edge: p.append` | a_silent_late_input_fails |
+| B9-B022 | desk.py | `if r.get("verdict") and not how.strip(): p.append` | `if r.get("verdict") and not (how or "x").strip(): p.append` | a_verdict_without_its_reason_fails |
+| B9-B023 | desk.py | `(not r.get("ticket") or MEM.get(r["ticket"], st) is None): p.append` | `(not r.get("ticket")): p.append` | do_it_anyway_with_a_ticket_that_is_no_memo_fails |
+| B9-B024 | desk.py | `ANYWAY = "your own word overrode the money's fit"` | `ANYWAY = "your own word overrode the money's fit "` | do_it_anyway_without_a_ticket_fails |
+| B9-B025 | desk.py | `LATE_SLACK_H = 24` | `LATE_SLACK_H = 0` | inside_the_slack_a_late_row_not_yet_told_fails_nothing |
+| B9-B026 | desk.py | `if d is None: continue` | `if d is None: d = now - dt.timedelta(days=30)` | a_row_from_before_the_clock_is_not_judged |
+
+### 3.K.4 STEP 4 - D0 IS WIRED (Q2 closed by the code; issue 34 as written above)
+Q2 ANSWERED - UNDER THE RUNNER. `registry.entry_issues` (193-195) knows two states only, wired or pending ("never both,
+never neither"), `PENDING` is a ratchet that names B9 as the batch that wires D0 (96-97), and no exemption exists: a third
+state would be new machinery only to avoid a row. The worry of Q2 (a Sessions row at every tick) is met in the design: the
+runner is entered only by a tick that HAS an input to weigh.
+TYPING:
+1. `desk.py`, before `register` (403):
+   `def has_work(st=None, now=None):` docstring: a new line on tab Owner_Input, or a row not yet weighed (REVIEW change 12: a capped
+   row that waits for the 1st is no work until the day before its `due`). Body:
+   `    st = st or store(); rows = _rows(st); seen = {r.get("sha") for r in rows if r.get("channel") in ("", None, "sheet")}`
+   `    return any(not r.get("verdict") and r.get("ref") and not (CAPPED in str(r.get("how") or "") and parse_iso(r.get("due")) and (now or now_utc()) < parse_iso(r["due"]) - dt.timedelta(hours=24)) for r in rows) or any(str(x.get("input") or "").strip() and _sha(str(x.get("input") or "")) not in seen for x in st.rows(IN))`
+   `def run(now=None):` docstring: v12 B9 (D0 wired) - the tick's door: a tick with an input to weigh is D0's run 'desk'; a
+   tick with nothing new stays a bare tick (no Sessions row every half hour - and none for a capped input that only waits for the
+   1st, a month of ticks: the bare tick still weighs it, as today). Body:
+   `    from whatifs.org import runner as RUN`
+   `    if not on(): return []`
+   `    return RUN.work("D0", "desk", None, lambda _b: tick(now)) if has_work(now=now) else tick(now)`
+2. `whatifs/manage.py`: BOTH `DESK.tick()` (216 in the pause, 245) become `DESK.run()`; nothing else on the two lines changes.
+3. `registry.py`: `ENTRY` gains, after the row of D11 (91): `    "D0":  (("whatifs/org/desk.py", "desk"),),      # v12 B9: the owner's desk - a tick that has an input to weigh`
+   and line 97 becomes `PENDING = {"C": "B6", "L": "B8"}      # v12 V4: D11 and D1 are wired; v12 B9: D0` (if B6b or B8 has
+   already taken its name out, only `"D0": "B9", ` is removed). Then `python tools/gen_docs.py` (HOLD RULE, step 9).
+TO VERIFY (typist, before the step): V12 the form of a tick-less runner call - Grep `work("D1", "review"` in `whatifs/cli.py`
+and copy ITS form for the third argument and for `fn` (if `work` calls `fn` with an argument, `tick` is given as that call
+does it); V13 `whatifs/org/levers.py` has a rule for `"WA_ON"` and for `"DASH_ON"` (the levers of `registry.DEPTS["D0"]`,
+registry.py 17): both there = issue 30 is closed by the wiring alone (a ticket for them is now D0's, judged by its rule);
+one missing = DESIGN QUESTION Q5 below and the step's lever half waits - the typist types no lever rule by himself;
+V15 Grep `tests/` for `"D0": "B9"`, `DESK.tick()` and `PENDING` (rule vii; `tests/test_v12_org.py` holds the ratchet).
+V40 (before typing; REVIEW change 12): the runner calls `fn(brief)` (runner.py 422-424) - `tick` would get the brief as its `now`,
+hence `lambda _b: tick(now)`; and `runner.run(..., strict=False)` always calls `act`: a refusal that returns without it skips
+`late` too = DESIGN QUESTION.
+TESTS (`tests/test_v12_desk9_4.py`): `test_d0_is_wired_and_no_longer_pending` (`"D0" in ENTRY`, not in `PENDING`,
+`entry_issues() == []`, `runnable("D0")`); `test_the_tick_with_a_new_input_is_a_d0_run` (the REAL tick job of `manage` with one
+line on Owner_Input: a Sessions row of D0 'desk' AND the input answered); `test_a_tick_with_nothing_new_writes_no_session`;
+`test_the_paused_tick_still_answers` (the pause's road, 212-217); `test_has_work_sees_a_row_not_yet_weighed`;
+`test_a_capped_input_waiting_for_the_first_writes_no_session` (REVIEW change 12: a row capped today with its `due` on the 1st: the
+REAL tick job weighs it as today and writes NO Sessions row of D0; with `now` inside the last day before its `due`: a D0 run again).
+BREAKS:
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B027 | registry.py | `"D0":  (("whatifs/org/desk.py", "desk"),),` | `"D0":  (("whatifs/org/desk.py", "desk_"),),` | d0_is_wired_and_no_longer_pending |
+| B9-B028 | registry.py | `PENDING = {"C": "B6", "L": "B8"}` | `PENDING = {"D0": "B9", "C": "B6", "L": "B8"}` | d0_is_wired_and_no_longer_pending |
+| B9-B029 | desk.py | `return RUN.work("D0", "desk", None, lambda _b: tick(now)) if has_work(now=now) else tick(now)` | `return tick(now)` | the_tick_with_a_new_input_is_a_d0_run |
+| B9-B032 | desk.py | `if has_work(now=now) else tick(now)` | `if True else tick(now)` | a_tick_with_nothing_new_writes_no_session |
+| B9-B033 | manage.py | `DESK.run()      # (nothing is decided in a pause` | `pass      # (nothing is decided in a pause` | the_paused_tick_still_answers |
+| B9-B070 | desk.py | `not (CAPPED in str(r.get("how") or "") and` | `not (False and` | a_capped_input_waiting_for_the_first_writes_no_session |
+(REVIEW change 12: B9-B029 and B9-B032 carry the new text of `run`; B9-B033's FIND is cut byte for byte from manage.py 216 AS TYPED,
+and TYPED quotes it.)
+SWITCH: none (a record; the desk's own switches stand). COST LINE: none (no call is added; one Sessions row per tick that
+weighs). MATRIX ROW: | The Owner Office is a wired department: its desk runs under the runner and the registry says so | `fn:desk.run`, `contract:dept_contract` | check |
+
+### 3.K.Q QUESTIONS FOR THE REVIEWER, AFTER PART 2
+Q1 CLOSED (F2-F4: `desk_late`; the memo's own card is held back). Q2 CLOSED (3.K.4: under the runner, only with work).
+Q3 and Q4 stand as asked. NEW:
+Q5. Only if V13 finds a lever rule missing: which direction of `WA_ON` / `DASH_ON` needs him? My proposal: switching either
+    channel OFF always needs him (the organisation never silences his own screen); ON does not.
+Q6. The acknowledgement names an hour, and the first tick after that hour carries the answer; on GitHub's own clock ticks
+    were up to 11 hours apart (measured 19 Nov). The design keeps the hour (the late row and the check's 24-hour slack carry
+    the truth) - is that accepted, or should the words be "with the morning message of Sat 28 Nov" with no clock time?
+Q7. F3 is a fault of TODAY's desk (an urgent alarm for an input that only waits). Its repair sits behind `DESK_CLOCK_ON`;
+    with the switch FALSE the fault returns with HEAD's desk. Accepted, or should B9-B018's guard be unconditional?
+
+## 3.L THE KEY LINES OF STEPS 5 (V4-V7), 6, 7, 8, 9 AND THE OPEN ISSUES (part 3, job F-B9-3; read at HEAD `8276267`; it overrides the DECIDED text of steps 6-9 where it says so)
+
+### 3.L.0 WHAT THE CODE SHOWED (findings F5-F10)
+F5. Step 6 (c) above is WRONG IN PART: a line he types in the tab IS judged before `take` - `verdicts.sync` step (4)
+    (verdicts.py 162-165) calls `maker.typed` and he is told once (`refused|<sha>`, maker.py 92) - but ONLY while `line_seen`
+    is empty. A line he EDITS afterwards is never judged again until `take` (maker.py 140-141), which only logs. That is the gap.
+F6. The reason must NOT ride in the plan's key `maker` (every reader tests `if not mk`: `attach` 149, `mark` 156, `k` 64,
+    `report` 193) and NOT in `line_used` (writer maker.py 142; its one reader episode.py 852 -> `report` 197-200 would answer
+    "the line in this film is not on his record"). It rides in a NEW plan key `maker_no`, and "he was told" is read from the
+    row's `told` cell at the gate. The notify kind is `maker_line` through `verdicts.note` (120-124: tier `week`, no button,
+    72 hours) - the kind `maker.typed` already uses. No new kind.
+F7. K4's proof did NOT exist: `digests._send_new` sets `DIGEST_DAILY_SENT` even when nothing went (126, outside the
+    `if took or mailed` of 122), and a `briefed` stamp is also written by an answer on his own screen (desk.py 350). So step 7
+    writes the proof itself: ONE cell `DESK_BRIEF_WENT`, set inside `if took or mailed`. The answer's time is the owner memo's
+    `updated` (closed by `_close` with the verdict, F2).
+F8. Issue 203: NO typed line reaches `maker.typed` from WhatsApp or the dashboard - `wa.py` and `dash.py` hold no `LINE` and
+    no `maker` (locator, 27 Nov); the one caller is verdicts.py 165 (the tab). `maker._ask_text` (70-72) names only the two
+    roads that work (the link's title, the tab), so nothing he is told is untrue. No step; Q8 below.
+F9. `tools/rehearsal.py` holds no `desk`, `DESK` or `Owner_Input` at all (locator): the rehearsal types NO input today.
+F10. No "gap per card" is computed anywhere (`whatifs/craft.py` has no gap and no exam; no cards module exists), and the
+    credit lane has `spent` and `left` only (`finance.credit` 32: amount_inr, spent_inr, left_inr, covered_month, until;
+    shown by `dash._cover` 150 and `_money` 174) - no `lapsed`, no `bought` number exists.
+
+### 3.L.1 STEP 5 - V4 TO V7
+V4 CLOSED (dash.py 411-416): the verb is three words `SET <map key> <value>`; a bool is TRUE for true / 1 / yes / on; a key
+whose cell is not in `core.DEFAULTS` answers "that switch arrives with a later release". So
+`test_a_tap_on_localizations_sets_the_cell` sends `SET localizations on` and asserts the answer's first value is True and
+the cell reads "TRUE". V5 and V6 stay the typist's (not read; `test_every_entry_of_the_map_names_a_real_cell` decides V5 - a
+missing cell is a DESIGN QUESTION, never a new cell typed by him).
+V7 CLOSED: the page has no "sample" cost; the figure is `DEMO.money` (mission_control.html 441-442):
+`month_spend: 2140, cap: 4500,`. TYPING: `cap:` becomes the default of the cell `dash._money` (156-174) puts under its key
+`cap` (TO VERIFY V21: read that key; the owner's total is Rs 5,000, the repo's rule 2 - if the cell's default IS 4500 nothing
+is typed and TYPED says "the demo equals the cell"). TEST (`test_v12_desk9_5.py`): `test_the_demo_cap_is_the_cells_default`
+(the number after `cap: ` inside `DEMO.money` == the cell's default as an int).
+BREAK: | B9-B051 | mission_control.html | `month_spend: 2140, cap: ` | `month_spend: 2140, cap: 1` | the_demo_cap_is_the_cells_default |
+V13 of step 4 CLOSED by the locator: `levers.LEVERS` has `"WA_ON": _b("always", ...)` and `"DASH_ON": _b("always", ...)`
+(levers.py 21) - issue 30 is closed by the wiring alone and Q5 falls away.
+
+### 3.L.2 STEP 6 - A LINE OF HIS THAT WAS NOT TAKEN IS SAID (overrides (a)'s words, (b)'s OPEN and (c))
+TYPING, in this order:
+1. `whatifs/maker.py`, before `take` (129):
+   `UNUSED = "Your line for '{t}' was not used in this video: {why}. Your words stay in tab Owner_Verdicts, row {ref}; change them there and the next video of this topic takes them."`
+   `def _newest(d):` docstring: the newest line he gave for the draw's topic - (its row, the line with single spaces) or None
+   (no ladder row, an override, no line). Body = today's lines 132-139 of `take`, moved word for word, ending
+   `    return r, " ".join(str(r["maker_line"]).split())`
+   `def _unused(r, line, why):` docstring: v12 B9 (MISS B 195) - a line `take` could not use is told ONCE per line as he wrote
+   it (key `unused|<sha>` on the row's `told`); not again when he was told at typing (`refused|<sha>`). Body:
+   `    from whatifs.org import verdicts as VER`
+   `    if not S("DESK_CLOCK_ON", bool): return None                 # off: HEAD's take (the cell alone - STRATEGY_ON off never silences his line)`
+   `    s = _sha(line)`
+   `    if f"refused|{s}" in VER._js_list(r.get("told")): return None`
+   `    try: return VER.note(r["ref"], f"unused|{s}", "maker_line", UNUSED.format(t=r.get("title") or r["ref"], why=why, ref=r["ref"]))`
+   `    except Exception as e: log(f"maker's line of {r['ref']}: the notice was not written: {scrub(e)[:120]}", "WARN"); return None`
+   `def refusal(d):` docstring: v12 B9 - what `take` just refused, for the plan: {ref, why, sha}; None when he gave no line,
+   the line is usable, or the clock is off. PURE reading. Body:
+   `    got = _newest(d)`
+   `    if not S("DESK_CLOCK_ON", bool) or not got: return None`
+   `    r, line = got; ok, why = usable(line)`
+   `    return None if ok else {"ref": str(r["ref"]), "why": why, "sha": _sha(line)}`
+   `def retell(no):` docstring: v12 B9 (REVIEW change 4 b) - the gate's one repair: a notice `take` could not write is written now,
+   under the SAME key (never twice); None when the cell is off, when there is no refusal, or when he was already told. Body:
+   `    from whatifs.org import verdicts as VER`
+   `    if not S("DESK_CLOCK_ON", bool) or not no: return None`
+   `    r = VER._row(no["ref"]); told = VER._js_list((r or {}).get("told"))`
+   `    if not r or f"unused|{no['sha']}" in told or f"refused|{no['sha']}" in told: return None`
+   `    try: return VER.note(r["ref"], f"unused|{no['sha']}", "maker_line", UNUSED.format(t=r.get("title") or r["ref"], why=no["why"], ref=r["ref"]))`
+   `    except Exception as e: log(f"maker's line of {no['ref']}: the notice was not written at the gate: {scrub(e)[:120]}", "WARN"); return None`
+   (REVIEW change 5 - MISS 195 DOES NOT DIE WITH `STRATEGY_ON`: `_unused`, `refusal` and `retell` read the CELL `DESK_CLOCK_ON`
+   alone, never `DESK.clock_on()` - the maker's line is not Strategy's; no `desk as DESK` import stays where nothing else uses it.)
+2. `maker.take`: lines 132-140 become `    got = _newest(d)` / `    if not got: return None` /
+   `    r, line = got; ok, why = usable(line)` (the import of `VER` stays for line 142). Line 141 - FIND
+   `if not ok: log(f"maker's line of {r['ref']} not taken: {why}", "WARN", ep); return None` REPLACE
+   `if not ok: log(f"maker's line of {r['ref']} not taken: {why}", "WARN", ep); _unused(r, line, why); return None`
+3. `whatifs/episode.py`: line 155 (`mk = MAKER.take(d, ep, clean) if MAKER.on() else None`) is NOT touched; right after it
+   `    mk_no = MAKER.refusal(d) if MAKER.on() and not mk else None      # v12 B9 (MISS B 195): the reason a line of his was not taken travels with the plan`
+   right after the line that starts `    S0["maker"] = mk` (197): `    S0["maker_no"] = mk_no`
+   right after line 852 (`cctx["maker_used"] = ...`), THREE lines (REVIEW change 4 b: the red result "a line of his could not be
+   used and he was not told" had NO repair - `_unused` runs once inside `take`; the repair runs here, BEFORE `told` is read):
+   `    no_ = S_.get("maker_no") if not mk_ else None`
+   `    if no_: MAKER.retell(no_)      # v12 B9: the gate's one repair - a notice that was not written at take is written now (same key: never twice)`
+   `    cctx["maker_no"] = no_; cctx["maker_told"] = str((VER_._row(no_["ref"]) or {}).get("told") or "") if no_ else ""`
+4. `maker.report` (190): the signature becomes `def report(units, description, mk, used, states, ep=None, no=None, told=""):`
+   and inside `if not mk:`, BEFORE the line `return True, "he gave no line for this topic: none is spoken, none is written"`:
+   `        if no:`
+   `            if f"unused|{no['sha']}" not in told and f"refused|{no['sha']}" not in told: return False, "a line of his could not be used and he was not told"`
+   `            return True, f"his line was not usable ({no['why']}); he was told"`
+5. `contract.p_makers_line` (761): FIND `ctx.get("maker_states") or [], ep=ctx.get("ep"))` REPLACE
+   `ctx.get("maker_states") or [], ep=ctx.get("ep"), no=ctx.get("maker_no"), told=ctx.get("maker_told") or "")`
+WHAT HE READS (a row of his list, tier `week`): "Your line for 'The day the sea went quiet' was not used in this video: <the
+reason `maker.usable` gives>. Your words stay in tab Owner_Verdicts, row S-0042; change them there and the next video of this
+topic takes them." Nothing is cut or mended (rule viii).
+TO VERIFY (typist, before the step): V16 lines 155 and 197 are in ONE function and `S_` at 850 is that plan read back (a
+dict survives its JSON); V17 Grep `tests/` for the text of maker.py 132-141 and for `def report(` (rule vii; the three pins
+of "he gave no line for this topic" - test_v12_floor.py 1300, 1457, test_v12_floor_his_word.py 82 - stay green: no refusal,
+today's words); `scrub` and `log` are imported in maker.py. V44 (REVIEW changes 4, 5): `S` is imported in maker.py;
+`VER._row` and `VER._js_list` exist as item 3 and `_unused` use them; `MAKER` is the name maker.py has in the function of
+episode.py 852 (the names there end in `_`: if it is another name, that name is typed and TYPED says so).
+TESTS (`tests/test_v12_desk9_6.py`): `test_an_unusable_edited_line_is_told_once_with_the_reason` (a row with `line_seen`
+set and an unusable line; the REAL `take` returns None; ONE Owner_Actions row of kind `maker_line` whose text holds the
+reason and "row <ref>"; `told` holds `unused|<sha>`); `test_the_same_line_is_not_told_twice` (two takes: one row);
+`test_a_line_refused_at_typing_is_not_told_again` (the refusal is written by the REAL `verdicts.sync` -> `maker.typed`, a line with two spaces in it, never a `told` key typed by the test);
+ `test_an_edited_line_is_told_again` (a new sha: a second row);
+`test_the_check_says_not_usable_never_no_line` (`p_makers_line`: PASS, "his line was not usable (...); he was told");
+`test_a_refusal_he_was_not_told_fails`; `test_no_line_is_still_no_line` (PASS with today's words exactly);
+`test_the_plan_and_the_gate_carry_the_refusal` (the text of episode.py holds the five lines of item 3);
+`test_off_nothing_is_told_and_the_words_are_todays`; `test_with_the_strategy_off_he_is_still_told` (REVIEW change 5: `STRATEGY_ON`
+FALSE and `DESK_CLOCK_ON` TRUE: the notice row is written and `p_makers_line` says "his line was not usable (...); he was told");
+`test_a_notice_that_failed_at_take_is_written_at_the_gate` (REVIEW change 4 b: `VER.note` raises once at `take` - no row, no key;
+the REAL `retell` with the plan's refusal: ONE `maker_line` row, `told` holds `unused|<sha>`, `p_makers_line` PASSES with "he was
+told"; a second `retell`: still one row; a line refused at typing: `retell` writes nothing).
+BREAKS:
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B034 | maker.py | `"WARN", ep); _unused(r, line, why); return None` | `"WARN", ep); return None` | an_unusable_edited_line_is_told_once_with_the_reason |
+| B9-B035 | maker.py | `if f"refused|{s}" in VER._js_list(r.get("told")): return None` | `if False: return None` | a_line_refused_at_typing_is_not_told_again |
+| B9-B036 | maker.py | `not in told and f"refused|{no['sha']}" not in told: return False,` | `not in told and False: return False,` | a_refusal_he_was_not_told_fails |
+| B9-B037 | maker.py | `return True, f"his line was not usable ({no['why']}); he was told"` | `return True, "he gave no line for this topic: none is spoken, none is written"` | the_check_says_not_usable_never_no_line |
+| B9-B038 | contract.py | `no=ctx.get("maker_no"), told=ctx.get("maker_told") or "")` | `no=None, told=ctx.get("maker_told") or "")` | the_check_says_not_usable_never_no_line |
+| B9-B039 | episode.py | `S0["maker_no"] = mk_no` | `S0["maker_no"] = None` | the_plan_and_the_gate_carry_the_refusal |
+| B9-B040 | maker.py | `if not S("DESK_CLOCK_ON", bool): return None                 # off: HEAD's take` | `if False: return None                 # off: HEAD's take` | off_nothing_is_told_and_the_words_are_todays |
+| B9-B067 | maker.py | `if not S("DESK_CLOCK_ON", bool) or not no: return None` | `if True: return None` | a_notice_that_failed_at_take_is_written_at_the_gate |
+SWITCH: `DESK_CLOCK_ON` (the cell alone: `STRATEGY_ON` FALSE does not switch his notice off - REVIEW change 5). COST LINE: none (no
+call; one list row). MATRIX ROW: as written in step 6 above, with `fn:maker._unused`, `fn:maker.refusal`, `fn:maker.retell`,
+`contract:makers_line`.
+ISSUE 203: F8 - no step. His own decisions at the pilot (voice, dubbing) stand as the issue says.
+
+### 3.L.3 STEP 7 - THE DESK ON BOTH SCREENS, K4, "WHAT CAME OF IT" (overrides (c) in part; closes issues 43, 56, 205)
+TYPING, in this order:
+1. `whatifs/core.py` DEFAULTS, after `"DESK_LATE_GRACE_H"`:
+   `"DESK_BRIEF_WENT": ("", "v12 B9: written by code - the time of the last morning message that really went (WhatsApp took it or the mail went); check owner_memos_honoured reads it"),`
+2. `whatifs/org/desk.py`, after `summary`:
+   `CAME = "what came of it: "`
+   `K4_H = 48                                                   # two mornings: an answer is carried by the next message or the one after; past them `unsaid` says it in ONE card, and a day later (LATE_SLACK_H) the check fails`
+   `def went(now=None):` body: `    if clock_on(): set_setting("DESK_BRIEF_WENT", iso(now or now_utc()))`
+   `def clock(r, now=None):` docstring: an input's clock as he reads it on the page - '' (no promised hour), 'answered',
+   'late - you were told', 'due Day DD Mon' (the day in India time, never a clock time - REVIEW change 14), or due and not
+   answered yet. Body:
+   `    d = parse_iso(r.get("due"))`
+   `    if d is None: return ""`
+   `    if r.get("verdict"): return "answered"`
+   `    if r.get("late"): return "late - you were told"`
+   `    loc = d + IST`
+   `    return f"due {loc:%a %d %b}" if (now or now_utc()) <= d else f"due {loc:%a %d %b}, not answered yet: the next run answers it or tells you why"`
+   `def brief_line(now=None, st=None):` docstring: the morning head's desk line - '' unless an input waits or was told late. Body:
+   `    if not clock_on(): return ""`
+   `    st = st or store(); rows = [r for r in _rows(st) if parse_iso(r.get("due"))]`
+   `    wait = sorted((r for r in rows if not r.get("verdict") and not r.get("late")), key=lambda r: str(r.get("due")))`
+   `    lt = [r for r in rows if not r.get("verdict") and r.get("late")]`
+   `    if not wait and not lt: return ""`
+   `    ans = len(lines(now, st)); loc = (parse_iso(wait[0]["due"]) + IST) if wait else None`
+   `    return f"Your desk: {ans} answered, {len(wait)} waiting" + (f" (the oldest is due {loc:%a %d %b})" if wait else "") + f", {len(lt)} late."`
+   (REVIEW change 14: `ans` is `len(lines(now, st))` - the ONE line counts what the line it replaces counted, digests.py 99; the
+   page and the head name the DAY, as the acknowledgement does.)
+3. K4 (REVIEW change 13: AN ANSWER NO MESSAGE CARRIED IS SAID BY ONE CARD, AND K4 NO LONGER EXCUSES SILENCE) - `desk.issues`
+   (3.K.3): inside the loop, after the ANYWAY line (the line `wt = parse_iso(S("DESK_BRIEF_WENT"))` leaves `issues`):
+   `        if r.get("verdict") and not r.get("briefed") and CAME not in how and r.get("memo"):`
+   `            m = MEM.get(r["memo"], st); a = parse_iso(m.get("updated")) if m and m["status"] not in MEM.LIVE else None`
+   `            if a and now > a + dt.timedelta(hours=K4_H + LATE_SLACK_H): p.append(f"input {n} was answered and no message carried the answer to him")`
+   and desk.py gains, after `went`, `def unsaid(now=None, st=None):` docstring: v12 B9 - an answer that no morning message carried
+   within two mornings is said by ONE card of his list (kind `desk_late`: no new kind) and the row is stamped `briefed`; returns
+   how many were said; off = 0. Body:
+   `    if not clock_on(): return 0`
+   `    from whatifs import notify as NT`
+   `    st = st or store(); now = now or now_utc(); wt = parse_iso(S("DESK_BRIEF_WENT")); said = None; k = 0`
+   `    for r in _rows(st):`
+   `        how = str(r.get("how") or "")`
+   `        if not (parse_iso(r.get("due")) and r.get("verdict") and not r.get("briefed") and r.get("memo")) or CAME in how: continue`
+   `        m = MEM.get(r["memo"], st); a = parse_iso(m.get("updated")) if m and m["status"] not in MEM.LIVE else None`
+   `        if not a or now <= a + dt.timedelta(hours=K4_H) or (wt and wt > a): continue`
+   `        if said is None: said = lines(now, st)                 # the SAME code that words the morning message's answers: no second wording`
+   `        ans = next((x for x in said if x.startswith(f"Your input {r['n']} (")), "")`
+   `        if not ans: continue                                   # no line to say: no card and no stamp - K4 fails a day later, never a silent pass`
+   `        if NT.send("desk_late", f"{ans} No morning message has gone since, so it is said here.", (), tier="week", default="nothing is needed from you", dedupe_key=f"desk|unsaid|{r['n']}"): _set(st, r, {"briefed": iso(now)}); k += 1`
+   `    return k`
+   and the function that holds step 2's line `late(now, st); _next_steps(st, now)` (`_tick_two`) calls it on its OWN next line:
+   `    unsaid(now, st)` (B9-B016's FIND stays).
+   WHAT HE READS (one row of his list, tier `week`, never urgent, nothing asked): "Your input 7 ("<his first 80 characters>"):
+   <the verdict's word> - <the reason>. No morning message has gone since, so it is said here." The first part is the row's own
+   line of `desk.lines` (read today: it starts `Your input {r['n']} ("` and carries the link the morning message would carry), so
+   the card and the message can never word one answer two ways.
+   THE THREE CASES: (i) a message went after the answer (`wt > a`): `lines` carried it and `briefed` stamped it - no card; (ii) no
+   message went for two mornings (the cell blank, or older than the answer): ONE card, the row stamped, `issues` clean; (iii) a
+   message went and did NOT carry the answer: that cannot happen unless code was skipped - no card, and K4 FAILS at 72 hours
+   (`K4_H + LATE_SLACK_H`). The card is a row of Owner_Actions, so it is on the dashboard when WhatsApp is silent (item 149). Q14's
+   condition is met by this.
+   NO ALARM "the daily message did not go" IS ADDED: nothing in `whatifs/` raises one today (`DIGEST_DAILY_SENT` is a send gate
+   only: digests.py 44, 72, 126) and B9 may add one notify kind at most (3.0) - what B9 owes him is the ANSWER, and this card
+   carries it; that no watchdog line reads `DIGEST_DAILY_SENT` is an open issue step 9 writes for the pilot.
+   TO VERIFY V43 (before typing `unsaid`): `notify.send` returns a truthy value only when the row was written (`late` reads it so,
+   step 2) and a falsy one for a key already sent; it keeps a text of this length whole and sends a link inside a text as written.
+   A cut text or a broken link = DESIGN QUESTION in TYPED; the typist never words the answer by hand.
+4. `whatifs/digests.py`: BOTH lines `from whatifs.org import strategy as STR; STR.briefed(now)` (70 and 124) become
+   `from whatifs.org import strategy as STR, desk as DK9; DK9.went(now); STR.briefed(now)` (the proof first: a raise in the
+   stamping must not hide that the message went). `head`: after line 100 two lines
+   `    try: dl = DK.brief_line(now)`
+   `    except Exception as e: dl = ""; log(f"the morning head's desk line was not built: {scrub(e)[:120]}", "WARN")`
+   and line 101 - FIND `    if ans: lines.append(f"Answers to your inputs: {ans}")` REPLACE
+   `    if dl or ans: lines.append(dl or f"Answers to your inputs: {ans}")` (ONE line, never two: the desk line counts the answers).
+5. "What came of it" - `desk._next_steps`, the branch of line 115 (`str(cur) == str(value)`: his request is fully done), with
+   that line's own names for the key and the value:
+   `            if CAME not in str(r.get("how") or ""): _set(st, r, {"how": f"{r.get('how')}; {CAME}{key} is now {value}, as you asked", "briefed": ""})`
+   - `briefed` emptied so that `desk.lines` (120-137) carries the row once more in the next morning message, as it carries
+   every answer. TO VERIFY V38 (before item 5; REVIEW change 15): the line `desk.lines` writes for a row starts with his input's
+   number - read today at the working tree: it does (`Your input {r['n']} ("...`), so the text above stands; if the typist finds
+   otherwise, CAME's text becomes `f"{CAME}your input {r['n']} is done - {key} is now {value}, as you asked"`. `{key}` is a cell's
+   name: where the levers' table or `strategy.plain(key, old, new)` (strategy.py 244, the words the "Taken back" line uses) has plain
+   words for it they are used in place of `{key} is now {value}`; a bare cell name he never typed = DESIGN QUESTION.
+   5b. A TESTED INPUT'S END NAMES HIS INPUT NUMBER (ruling Q9, REVIEW change 15 - the key lines Q9 left open). `strategy.brief`
+   (strategy.py 404 on; 489 empties `briefed` at every change of state, so the end of a test is said by this function). After its
+   line `st = st or store(); now = now or now_utc(); lines = []`:
+   `    from whatifs.org import memos as MEM; desk_on = S("DESK_CLOCK_ON", bool)      # v12 B9: a ticket his input opened says so itself - body.decision_ref "DESK-{n}" (desk.py 51, strategy.py 364), the same on every step`
+   `    def his(r, s):`
+   `        m = MEM.get(r["ticket"], st) if desk_on and r.get("ticket") else None; n = str(((m or {}).get("body") or {}).get("decision_ref") or "")`
+   `        return f"Your input {n[5:]}: {s}" if n.startswith("DESK-") and n[5:].isdigit() else s`
+   and the THREE appends that say what became of a row take their text through it - nothing else on those lines changes:
+   `lines.append(his(r, f"{r['rule']} judged {r['key']} at {r['new']}: {r['why']}"))` (state `judged`),
+   `lines.append(his(r, f"Taken back: {plain(r['key'], r['old'], r['new'])} ({r['key']} stays {r['old']}). Why: {ex}."))` (the states
+   of `TAKEN_BACK`) and `lines.append(his(r, text_of(r) + (f" Undo: {lnk}" if lnk else "")))` (a decision in force or verified).
+   The `Risk:` line (state `watch`) is not an end and is not touched. A row whose ticket is not his reads exactly as today; with
+   `DESK_CLOCK_ON` FALSE `desk_on` is false and every line is today's, byte for byte. "He hears the result afterwards" (redesign 186)
+   is then traceable to the number the acknowledgement gave him.
+   TO VERIFY V39 (before 5b; false = DESIGN QUESTION, never a guess): (1) Grep every place a Decisions row gets its `ticket` (read by R-B9-2: strategy.py 377 only; 120, 182, 563, 631 write ""; desk.py 49-52 writes a memo and no Decisions row) and every road by which an input of his becomes a Decisions row. If NO road gives a Decisions row the id of a ticket whose `body.decision_ref` starts "DESK-": 5b, its test and B9-B072 are NOT typed, the share's first line says 73, TYPED quotes the Grep lines, and ruling Q9 is met by item 5 alone (the answer and "what came of it" both start "Your input n" through `desk.lines`) - RULED HERE by R-B9-2, no DESIGN QUESTION. (2) CLOSED by R-B9-2: `his` reads the number from the ticket memo (`MEM.get(id, st)` returns the body as a dict, as strategy.py 485 reads it), never from the desk row's cell that `_next_steps` overwrites (desk.py 117);
+   (3) `S` is imported in strategy.py (line 6: it is) and `MEM.get` makes no write and no paid call; (4) rule vii: Grep `tests/` for the
+   literal text of the three appends and name each pin (the older tests run with the clock off).
+6. `whatifs/dash.py`: `_inputs` (229) - FIND `"channel": r.get("channel") or "sheet"} for r in rows]` REPLACE
+   `"channel": r.get("channel") or "sheet", **({"clock": DESK.clock(r)} if DESK.clock_on() else {})} for r in rows]`; after `_inputs`:
+   `def _desk(two):` docstring: v12 B9 - the desk's one line and the memos' one line for the head of "Your inputs". Body:
+   `    from whatifs.org import desk as DESK, memos as MEM`
+   `    if not two or not DESK.clock_on(): return {}`
+   `    s = MEM.stats(); return {"line": DESK.summary(), "memos": f"The organisation's memos: {s['live']} open, {s['overdue']} past their own clock, {s['with_owner']} at your level"}`
+   and the snapshot (328) - FIND `"plan": _plan(on)}` REPLACE `"plan": _plan(on), "desk": _desk(on)}`.
+   (The handover's warning is kept: a memo at his level is called "at your level", never "late" - late is the desk's word.)
+7. `mission_control/mission_control.html`, `renderInputs`: line 770 - FIND `esc(ago(i.at)) : ""}</small></p>` REPLACE
+   `esc(ago(i.at)) : ""}${i.clock ? " - " + esc(i.clock) : ""}</small></p>`; line 771 - FIND
+   `<h2 class="serif">Your inputs</h2><p>Kept word for word</p></div>` REPLACE
+   `<h2 class="serif">Your inputs</h2><p>${esc((S.desk || {}).line || "Kept word for word")}</p></div>${(S.desk || {}).memos ? "<p><small>" + esc(S.desk.memos) + "</small></p>" : ""}`
+TO VERIFY (typist): V18 `memos.resolve` writes the column `updated` and nothing writes it on a closed memo afterwards (Grep
+`"updated"` in memos.py) - false = DESIGN QUESTION and item 3 with B9-B047 waits; V19 `memos.stats()` runs without
+arguments (380: `stats(st=None, now=None, rs=None)` - yes); V20 the names of the key and the value at desk.py 115, and
+`set_setting` is imported in desk.py; V22 Grep `tests/` for the snapshot's key list, for `"Answers to your inputs`, for
+the two digests lines and for `Kept word for word` (rule vii); the head's cap (8 lines, 700 characters, digests.py 102) can
+cut the desk line on a day of many alarms - said, not changed.
+ISSUE 43 - NOT COVERED AS ASKED, NO STEP, WRITTEN REASON: the group "Research & observations" (`wa.MENU_GROUPS` 116,
+`wa.send_group` 202) shows the notify kinds `research`, `comments_digest`, `region`, `similar_script`, `slop`
+(notify.py 46) and the owner view's `hot_topics` and `observations` (wa.py 118); NO line of `whatifs/` sends a row of kind
+`research` (Grep `send("research"`: nothing), so a Board verdict reaches him only if the owner view's `observations`
+carries it - `owner_view.py` was not read inside this job's cap. It is the Board's line (D12), not the Owner Office's:
+Q10 for the reviewer; nothing is dropped - issue 43 stays OPEN in BUILD_STATE with this finding.
+ISSUE 56 - COVERED: `rnd.gaps` asks only LIVE owner memos (rnd.py 233: `MEM.find(st, type="owner_memo")`; memos.py 141:
+`if live and m["status"] not in LIVE: continue`) and the desk closes the memo with the verdict (`_close`, F2). An input
+that still waits keeps its question - by design (schemas.py 42). Pinned by `test_an_answered_input_is_not_researched_again`.
+ISSUE 205 - COVERED, PINNED: the creative review's card has its default (contract.py 1190:
+`NT.register("creative_review", on_answer=_answer, on_default=_review_silence)`); the hold card (contract.py 1136-1138) is
+sent with `expires_h=48` and `default="stays held ..."`, and a second `contract_hold` card with the key `silence|{ep}`
+(1035) has no expiry, so it stays open until he answers. Two tests pin it; if the second fails AT HEAD it is a DESIGN
+QUESTION in TYPED and the typist types no handler.
+TESTS (`tests/test_v12_desk9_7.py`): `test_the_inputs_carry_their_clock` (three rows through `dash._inputs`: "answered",
+"due Sat 28 Nov", "late - you were told"); `test_off_the_inputs_have_no_clock_key`; `test_the_page_shows_the_clock` (the
+page's text holds `i.clock ? " - " + esc(i.clock)` and `S.desk`); `test_the_page_gets_the_desks_line_and_the_memos_line`;
+`test_the_head_says_what_waits_and_its_hour`; `test_the_head_has_no_desk_line_when_nothing_waits` (today's
+"Answers to your inputs: n" stands); `test_a_sent_message_is_on_record` (the REAL `_send_new` with the mail's fake: the cell
+holds `now`; with WhatsApp silent AND the mail failing: the cell is unchanged); `test_an_answer_never_briefed_fails` (a row
+answered 73 hours ago, `briefed` empty, the cell later than the answer); `test_an_answer_inside_two_mornings_fails_nothing`;
+`test_an_answer_no_message_carried_is_said_by_one_card` (REVIEW change 13; it REPLACES the test "an answer with no message sent
+fails nothing": answered 49 h ago, the cell blank and again the cell older than the answer: the REAL tick writes ONE `desk_late`
+row that holds the row's own line of `desk.lines` and "No morning message has gone since", `briefed` is set, a second tick adds
+none, `issues` == []); `test_a_tested_inputs_end_names_his_input_number` (REVIEW change 15: a desk row with a ticket and the
+strategy's row of that ticket in state `judged`: `strategy.brief` holds a line that starts "Your input <n>: "; a row with another
+ticket: today's line; clock FALSE: today's line); `test_what_came_of_it_is_said_once`
+(the REAL `_next_steps` twice on a done request: `how` holds CAME once and `briefed` is empty after the first run only);
+`test_an_answered_input_is_not_researched_again`; `test_the_creative_review_card_has_its_default`;
+`test_a_silent_hold_card_leaves_an_open_card` (the REAL hold, `notify.expire_defaults` 30 days on: a `contract_hold` row
+of the episode is OPEN, or a registered default has run).
+BREAKS:
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B041 | desk.py | `if r.get("late"): return "late - you were told"` | `if r.get("late"): return "answered"` | the_inputs_carry_their_clock |
+| B9-B042 | dash.py | `**({"clock": DESK.clock(r)} if DESK.clock_on() else {})` | `**({"clock": ""} if DESK.clock_on() else {})` | the_inputs_carry_their_clock |
+| B9-B043 | mission_control.html | `${i.clock ? " - " + esc(i.clock) : ""}` | (nothing) | the_page_shows_the_clock |
+| B9-B044 | desk.py | `if not wait and not lt: return ""` | `if False: return ""` | the_head_has_no_desk_line_when_nothing_waits |
+| B9-B045 | digests.py | `if dl or ans: lines.append(dl or f"Answers to your inputs: {ans}")` | `if ans: lines.append(f"Answers to your inputs: {ans}")` | the_head_says_what_waits_and_its_hour |
+| B9-B046 | desk.py | `if CAME not in str(r.get("how") or ""): _set(st, r, {"how": f"{r.get('how')}; {CAME}` | `if True: _set(st, r, {"how": f"{r.get('how')}; {CAME}` | what_came_of_it_is_said_once |
+| B9-B047 | desk.py | `if a and now > a + dt.timedelta(hours=K4_H + LATE_SLACK_H): p.append` | `if a and now < a + dt.timedelta(hours=K4_H + LATE_SLACK_H): p.append` | an_answer_never_briefed_fails |
+| B9-B048 | desk.py | `if clock_on(): set_setting("DESK_BRIEF_WENT", iso(now or now_utc()))` | `if False: set_setting("DESK_BRIEF_WENT", iso(now or now_utc()))` | a_sent_message_is_on_record |
+| B9-B049 | contract.py | `NT.register("creative_review", on_answer=_answer, on_default=_review_silence)` | `NT.register("creative_review", on_answer=_answer)` | the_creative_review_card_has_its_default |
+| B9-B050 | dash.py | `"plan": _plan(on), "desk": _desk(on)` | `"plan": _plan(on), "desk": {}` | the_page_gets_the_desks_line_and_the_memos_line |
+| B9-B071 | desk.py | `    unsaid(now, st)` | `    pass` | an_answer_no_message_carried_is_said_by_one_card |
+| B9-B072 | strategy.py | `return f"Your input {n[5:]}: {s}" if n.startswith("DESK-") and n[5:].isdigit() else s` | `return s` | a_tested_inputs_end_names_his_input_number |
+(B9-B050's FIND is the text BEFORE step 8 adds `"program"`; step 8 is typed after it and keeps `"desk": _desk(on)` whole.)
+SWITCH: `DESK_CLOCK_ON` (off: no `clock` key, no `desk` content, today's head line, K4 not judged, the cell not written, no card of `unsaid`, the strategy's lines without his input number).
+COST LINE: none (no call, no message: one line of the morning head, one list column).
+MATRIX ROWS: | His desk's clock is on both screens: each input's hour on the page, one desk line in the morning message | `fn:desk.clock`, `fn:desk.brief_line`, `fn:dash._desk` | test |
+| An answer reaches a morning message, or is said by one card when none went | `fn:desk.went`, `fn:desk.unsaid`, `contract:owner_memos_honoured` | check |
+| What came of a request is said once | `fn:desk._next_steps`, `test:test_v12_desk9_7` | test |
+(REVIEW change 16: the row claimed `check` for both halves; the second half is a test's, so it is split.)
+
+### 3.L.4 STEP 8 - MISS B 312 (the two switches; the three reports, each with its reason)
+TYPING:
+1. `core.py` DEFAULTS, after `"DESK_BRIEF_WENT"`:
+   `"SHORTS_SERIES_ON": ("FALSE", "v12 B9 (miss 312): his switch for Shorts Series, for the day he is in the Partner Program; FALSE until he taps it; nothing in production reads it yet"),`
+   `"HYPE_ASK_ON": ("FALSE", "v12 B9 (miss 312): his switch for asking viewers for Hype, for the day he is in the Partner Program; FALSE until he taps it; nothing in production reads it yet"),`
+2. `dash.SETTINGS_MAP`, right after step 5's two entries: `"shorts_series": ("SHORTS_SERIES_ON", "bool"), "hype_ask": ("HYPE_ASK_ON", "bool"),`
+3. `dash.py`, after `_desk`: `def _program(two): return {"shorts_series": S("SHORTS_SERIES_ON", bool), "hype_ask": S("HYPE_ASK_ON", bool)} if two else {}`
+   and the snapshot: FIND `"desk": _desk(on)}` REPLACE `"desk": _desk(on), "program": _program(on)}`.
+4. The page: two switch rows in the form of the `localizations` row (TO VERIFY V23: Grep `localizations` in
+   mission_control.html and copy ITS row; state from `S.program`), labels
+   "Shorts Series - kept for the day you are in the Partner Program; nothing changes today" and
+   "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today" (REVIEW change 6: a switch that does
+   nothing today says so on his screen).
+TO VERIFY V24 (BEFORE typing; memory "a step order meets the ratchet tests"): open tests/test_v12_b0b.py 233-259 - a cell
+with no reader is red there; `_program` is the reader. Still red = DESIGN QUESTION, the step waits.
+NOT BUILT, SAID: what TRUE must DO (a playlist per series? a Hype sentence in the description?) - both acts are HIS on
+YouTube (LAUNCH_MAX 399-402, "HIS MINUTES"), no publishing code reads the cells; Q11. Needs nothing from him.
+THE THREE REPORTS OF LAUNCH_MAX 468-469:
+(1) "the weekly lines (the gap per card, the bar's progress, honest numbers)": the gap per card - NO STEP: F10, no code
+    computes a gap and no craft card or exam exists at HEAD; a line for a number nobody computes would be an invented number.
+    It is built with the craft grid's own batch (02 items 112-113), by that batch's builder. The bar's progress - BUILT on
+    the page (`dash._progress`, dash.py 127 on: views and watch hours from tab Analytics); it is NOT added to the weekly
+    head here: `_progress`'s keys and the Program's thresholds were not read inside this job's cap (dash.py 135-149,
+    LAUNCH_MAX 404-415) - LEFT FOR THE REVIEWER TO ROUTE, said in the handover; not guessed.
+(2) "apply-now": NOT DESIGNED for the same reason (it needs the same two readings: the bar's numbers against the
+    Program's thresholds, then ONE card through `notify`). Left with (1)'s second half as ONE open item: Q12.
+(3) "the per-line credit report (spent / lapsed / bought)": spent and left - BUILT and shown (`finance.credit` 32,
+    `dash._cover` 150, `_money` 174 key `credit_cover`). Lapsed - NO STEP: it exists only when the lane closes (`until`);
+    before that day any number would be a forecast shown as a fact. Bought - NO STEP: no purchase is recorded anywhere and
+    he declined extra usage (02 item 153). Both are B10's with the runbook's dates (LAUNCH_MAX 470), by B10's builder.
+TESTS (`tests/test_v12_desk9_8.py`): `test_the_two_program_switches_exist_and_are_off`; `test_a_tap_sets_each`
+(`SET shorts_series on`, `SET hype_ask on` through `dash.route`); `test_the_page_reads_the_two_switches` (the snapshot's
+`program` follows the cells; the page's text holds both labels and the words "nothing changes today" twice).
+BREAKS:
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B054 | dash.py | `"shorts_series": ("SHORTS_SERIES_ON", "bool"),` | `"shorts_series": ("SHORTS_SERIES_OFF", "bool"),` | a_tap_sets_each |
+| B9-B055 | core.py | `"HYPE_ASK_ON": ("FALSE",` | `"HYPE_ASK_ON": ("TRUE",` | the_two_program_switches_exist_and_are_off |
+| B9-B056 | dash.py | `"hype_ask": S("HYPE_ASK_ON", bool)} if two else {}` | `"hype_ask": False} if two else {}` | the_page_reads_the_two_switches |
+SWITCH: the two cells are the switches (FALSE). COST LINE: none.
+MATRIX ROW: | His two Partner Program switches exist, are off, and answer his tap | `fn:dash._program`, `test:test_v12_desk9_8` | test |
+
+### 3.L.5 STEP 9 - THE REHEARSAL'S LATE INPUT, THE DOCUMENTS, THE SEED (overrides "the fake model failing")
+F9: the rehearsal types no input today, and it has no way to make the model fail. So the late input takes the CAP's road
+(the second of `LATE`'s three reasons needs no failure): with `DESK_MONTHLY_CAP_INR` at 0 the input waits for the 1st.
+TYPING (`tools/rehearsal.py`): a function `desk_late(now=None)` called ONCE from the rehearsal's own list of steps, in the
+form its neighbours are called (TO VERIFY V25: that list, the form of a step's report line, and `desk.take`'s arguments
+at desk.py 213 - a different form = TYPED says so; the BEHAVIOUR below binds). Its lines, in this order:
+   `    old = S("DESK_MONTHLY_CAP_INR")`
+   `    try:`
+   `        set_setting("DESK_MONTHLY_CAP_INR", "0")`
+   `        n, line = DESK.take("Rehearsal: make the next Short about the deep sea", "sheet", now=t0)`      (t0 = now or `now_utc()`)
+   `        assert "You will have the answer with the morning message of" in line, line`
+   `        t1 = parse_iso(row(n)["due"]) + dt.timedelta(hours=S("DESK_LATE_GRACE_H", float), minutes=1)`
+   `        DESK.tick(t1); DESK.tick(t1 + dt.timedelta(minutes=30))`
+   `        told = [a for a in store().rows("Owner_Actions") if a.get("kind") == "desk_late" and f"Your input {n} " in str(a.get("text"))]`
+   `        assert len(told) == 1 and "this month's money" in told[0]["text"], told`
+   `        assert DESK.issues(t1) == [], DESK.issues(t1)`
+   `    finally: set_setting("DESK_MONTHLY_CAP_INR", old)`
+   (`row(n)` = the Owner_Desk row whose `n` is n.) Skipped with one printed line when `DESK.clock_on()` is False.
+   (REVIEW change 17: (a) `take` is `take(text, channel, ref="", card="", now=None)` - V25 confirms the channel word "sheet";
+   (b) change 1 took "by" out of the acknowledgement; (c) the second tick leaves `due` where it was ONLY because of change 10 -
+   without it `len(told) == 1` fails. `test_the_rehearsal_walks_a_late_input` is the proof.)
+DOCUMENTS: `python tools/gen_docs.py` once, at the END of section 3, under the HOLD RULE; the matrix rows of steps 1-9 go
+into `docs/CURRENT/ENFORCEMENT_MATRIX.md` in the form the meta-test of `tests/test_v111_enforce.py` reads.
+THE SEED: no "seed of cells" exists - a cell's seed IS its row in `core.DEFAULTS` (steps 1, 7, 8: six cells). What is seeded
+is the knowledge: `whatifs/org/seed/build.json` gains the five dated sources of Step 1 and ONE takeaway, each with a stable
+`key` (`b9_src_1` .. `b9_src_5`, `b9_takeaway`) in the form of the file's last B-OWNER item (TO VERIFY V26: that form and
+its `applied_in` references - they name `whatifs/org/desk.py:due`, `desk.late`, `desk.issues`).
+OPEN ISSUES STEP 9 WRITES INTO BUILD_STATE (REVIEW changes 1, 7, 13 and the rulings; each needs nothing from him now): (a) change 7,
+word for word: "`DESK_CLOCK_ON` FALSE brings back the desk as it was, with its fault (an input that only waits becomes an urgent
+card after about an hour) - switched off only to repair the clock"; (b) change 1: the acknowledgement names the day, not a clock
+time - the hour may return once a regular tick is measured at the pilot; (c) ruling Q11: `SHORTS_SERIES_ON` and `HYPE_ASK_ON`
+record his tap only - what TRUE does is designed when he is in the Program, on real numbers (LAUNCH_PACK 352-353), by the batch
+that then builds it; the two acts on YouTube are his minutes and B10's runbook names them; (d) issues 166, 203, 168 and 19 stay
+OPEN as ruled (Q3, Q8, Q13, 3.L.6); (e) change 13: no watchdog, health or contract line reads `DIGEST_DAILY_SENT` - a day with no
+morning message raises nothing by itself (his ANSWERS are carried by `unsaid`'s card); (f) V36, if it finds a cost.
+TESTS (`tests/test_v12_desk9_9.py`): `test_the_rehearsal_walks_a_late_input` (`rehearsal.desk_late()` in the test store:
+no AssertionError, one `desk_late` row); `test_the_rehearsal_leaves_the_cap_as_it_was`; `test_the_rehearsal_calls_it`
+(the text of tools/rehearsal.py calls `desk_late(` outside its own `def`); `test_b9s_knowledge_is_seeded` (six keys).
+BREAKS:
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B052 | rehearsal.py | `assert len(told) == 1 and "this month's money" in told[0]["text"], told` | `assert len(told) == 0, told` | the_rehearsal_walks_a_late_input |
+| B9-B053 | rehearsal.py | `finally: set_setting("DESK_MONTHLY_CAP_INR", old)` | `finally: pass` | the_rehearsal_leaves_the_cap_as_it_was |
+SWITCH: none (records). COST LINE: none (fake mode; the cap's road makes no call).
+MATRIX ROW: | The rehearsal walks a late input of his end to end | `fn:tools/rehearsal.desk_late`, `test:test_v12_desk9_9` | test |
+
+### 3.L.6 ISSUES 2, 19, 168 (3.M's OPEN row) - EACH "DONE BY V4 (WHERE)" OR ITS REASON; NONE IS A B9 STEP
+Issue 2 (BUILD_STATE 16619: in a month of five Saturdays one week has no long video; "by design today"): D1 is wired by V4
+(`registry.ENTRY` 90-91) and owns `PUBLISH_DAYS`, `STANDARD_MAX_LONG_PER_MONTH` and `VIDEOS_PER_MONTH_EST` (registry.py
+19-20), so the choice can be made by a ticket today. Since V2c a long video is made only about a promoted Short
+(`ladder.gate`): which week has none is the promote rule's outcome, not a calendar pick. NO STEP; stays OPEN, low. The next
+five-Saturday month is January 2027 (2, 9, 16, 23, 30).
+Issue 19 (16656: `ORG_SLA_HOURS` are the master spec's defaults): the machinery is done - a lever rule exists (levers.py 72:
+`_j("memo", 0.25, 720, "always", ...)`: every change needs him) and a department holds the lever (registry.py 59). TUNING
+needs clocks that ran live, and v12 has not run live: built when there is data, by a ticket of the Council (C - wired by B6b; registry.py 58-59), nothing from him until that
+ticket asks. The one mis-set clock B9 FOUND (the desk's own memo, 1 hour, F3) is repaired in step 2. NO STEP; stays OPEN.
+Issue 168 (17185: four levers sit with the wired departments): `MOVING_SHARE_LONG` is D1's - DONE BY V4 (registry.py 19-20).
+`MOVING_SHARE_MIN_LONG` and `STOCK_SHARE_MAX_PCT` are D6's (32), `SHORT_SOUND_BY_S` is D7's (35); D11 (45) holds none. Each
+has a wired owner, so each can be moved by a ticket today; moving the rows changes WHO files the ticket, and the registry's
+rows of D6 / D7 are not the Owner Office's files. NO STEP; the issue stays OPEN, narrowed to these three (Q13).
+
+### 3.L.Q QUESTIONS FOR THE REVIEWER, AFTER PART 3 (Q3, Q4, Q6, Q7 stand; Q5 fell away with V13)
+Q8.  Issue 203 / F8: should a sentence typed on WhatsApp under the `maker_line` card become his line (a third road)? Not on
+     B9's list; today the ask names only the two roads that work.
+Q9.  Should the strategy's line about a TESTED input's end name his input number (step 7, item 5)?
+Q10. Issue 43: does the owner view's `observations` carry a Board verdict? If not, whose batch sends it (D12's)?
+Q11. Step 8: what must `SHORTS_SERIES_ON` / `HYPE_ASK_ON` do when TRUE, and who builds it?
+Q12. Miss 312's two unread halves (the bar's progress in the weekly head; apply-now): one small design job reads dash.py
+     127-149 and LAUNCH_MAX 404-415 and writes them as step 8b, or they go to B10 with the runbook. NOT designed here.
+Q13. Issue 168: are the three levers to move to D1 / D11 at all, now that their owners are wired?
+Q14. K4 forgives two mornings (`K4_H` 48) so that one failed stamp never holds a video: accepted?
+AFTER PART 4: Q10 is ANSWERED (NO - F14; step 7b) and Q12 is ANSWERED (step 8b). New for the reviewer: Q15, Q16, Q17 (3.N.Q).
+
+## 3.N PART 4 - Q12 AND ISSUE 43 / Q10 CLOSED: STEPS 8b AND 7b (job RUL-U1f + F-B9 part 4; 26 Nov 2026 20:58 UTC from `date -u`; the working tree)
+Read for this, and nothing else: dash.py 120-154 (`_progress`); N\LAUNCH_MAX_16NOV.md 404-415 (C4, C5); and, reached by Grep
+from those lines: scoreboard.py 1-100, digests.py 77-102 (`head`), ypp.py 1-36, owner_view.py 90-114 and a whole-file Grep,
+rnd.py 486-501, the `def` lists of board.py and digests.py, three Grep lines of notify.py (35, 71, 173). No code typed, nothing run.
+
+### 3.N.0 WHAT THE CODE SHOWED (findings F11-F14)
+- F11. THE BAR'S PROGRESS IS IN THE WEEKLY HEAD ALREADY. `digests.head` (77-102) puts `scoreboard.line(now)` as the SECOND line
+  of both heads, the weekly one too (83-85), with `STRATEGY_ON` TRUE. The line (scoreboard.py 79-100) is the Program's own
+  count: subscribers of the bar with the pace, the Shorts views that count in 90 days, the long watch hours of 12 months
+  (`ypp.progress` 14-24), each against the bar of today (`YPP_BARS`, `bars` 50-53), and the day the bars rise. Second of at
+  most 8 lines: the count cap (digests.py 102) never drops it.
+- F12. `dash._progress` (127-149) is NOT that count and must not feed the line: its `watch_hours` is every row of tab
+  Analytics, Shorts and long, with no 12-month window (130; its own label says "(all videos)", 146), its `subs` a sum of the
+  rows' gains (135), its `shorts_views_90d` a sum with no 90-day window (147). Beside the scoreboard's line the page can
+  show him a different number for the same bar: Q15, no step here (it is the page's, outside Q12's two halves).
+- F13. APPLY-NOW EXISTS FOR ONE TYPED TIER ONLY. `ypp.check` (26-36): `subs >= 500 and uploads_90d >= 3 and (hours >= 3000 or
+  shorts_views_90d >= 3_000_000)` sends kind `ypp_tier` (a HOLD kind labelled "Apply for monetisation", notify.py 35, 71),
+  key `ypp_tier_500`, told once (notify.py 173). Against C4 ("apply THE SAME DAY the bar is met (B9's line, his button)"):
+  the numbers are typed, not the bar of the day (when `YPP_BARS` moves to its next entry the card still fires on the old
+  ones); its `subs` is gains less losses of 365 days (19), not the count the scoreboard line shows him; its docstring says
+  WEEKLY (1) while the Scoreboard row is DAILY (`manage.learn` 649-650). Who calls `ypp.check` was not read: V27.
+- F14. A BOARD VERDICT DOES NOT REACH THE GROUP (Q10: NO). `owner_view.observations` (92-114) reads four things only: tabs
+  `Data_Rules`, `Slop_Scores`, `Model_Changes`, and `numbers()`; no line of owner_view.py names the Board, a memo or a verdict
+  (Grep `verdict|Board|board`: nothing). A verdict is the field `verdict` in the body of an `assessment_memo` from D3
+  (rnd.py 493-496, where the research check counts it once `board.assessment_issues(m)` is empty); neither rnd.py nor
+  board.py sends anything to him (Grep `send(`: nothing).
+
+### 3.N.1 STEP 8b - THE BAR IN THE WEEKLY HEAD (COVERED, PINNED) AND APPLY-NOW (overrides 3.L.4 (1) second half and (2))
+(a) THE WEEKLY LINE: no code is typed - F11. ONE test pins it and one break proves the pin (TO VERIFY V28: Grep tests/ for
+    `head("weekly"` beside `Scoreboard`; where an older test already fails under B9-B057, the break is aimed at THAT test and
+    no new test is typed).
+(b) APPLY-NOW, TYPING (key lines; the typist types the rest in the file's own style):
+1. `whatifs/scoreboard.py`, after `line`: the rule, pure -
+   `def met(r, bar):` with `subs = _num(r.get("subs"), int); hours = _num(r.get("hours"), float) or 0.0; shorts = _num(r.get("shorts_90"), int) or 0`
+   `    return subs is not None and subs >= int(bar["subs"]) and (hours >= int(bar["hours"]) or shorts >= int(bar["shorts"]))`
+   (a row with no subscriber reading is never "met": a failed read is not a finding.)
+2. `whatifs/scoreboard.py`, after `met`: `def apply_now(now=None):` -
+   `    rows = _rows() if on() else []` ; no rows = `return None` ; `r = rows[-1]` ; `today = bars(now)` ; not `met(r, today)` = `return None` ;
+   then ONE card through `notify.send`, kind `ypp_tier` (no new kind), `tier="now", urgent=True`,
+   `dedupe_key=f"ypp_bar:{today['subs']}:{today['hours']}:{today['shorts']}"` (one card per BAR: the day it is met, and again
+   only when a later, higher bar is met), no buttons (as `ypp.check`'s card: applying is his own tap in YouTube Studio).
+   THE WORDS: "The Partner Program's bar is reached by our reading of <r date>: <subs> of <bar subs> subscribers and <the road
+   that is met: 'H of B long watch hours in 12 months' or 'S of B Shorts views in 90 days'>. YouTube also asks for 3 public uploads in the last 90 days - this card does not count them. Open
+   YouTube Studio > Earn today: if it shows Apply, tap it - the review then takes about 1 to 30 days. Studio's page is the proof,
+   not this card." (REVIEW change 19, Q16: the uploads sentence is added; "the review then takes about 1 to 30 days" is a platform
+   belief typed in code - V42 below: not a dated fact of `docs/CURRENT/PLATFORM_FACTS.md` = the sentence ends at "tap it.")
+3. `whatifs/manage.py` 650: FIND `from whatifs import scoreboard as SB; SB.keep()` REPLACE
+   `from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()` (inside the try that is there: a failure is the WARN of 651).
+4. ONE TELLER, ONLY WHEN THE SCOREBOARD COULD LOOK (REVIEW change 18). `whatifs/scoreboard.py`, after `apply_now`:
+   `def can_tell(): rows = _rows() if on() else []; return bool(rows) and _num(rows[-1].get("subs"), int) is not None`
+   `whatifs/ypp.py` `check`: FIND `    if ok:` REPLACE `    from whatifs import scoreboard as SB` and, on its own
+   line, `    if ok and not SB.can_tell():` - when the Scoreboard can look (`STRATEGY_ON` TRUE and its newest row has a subscriber
+   reading) its daily rule tells him; with no row, a row without a subscriber reading, or `STRATEGY_ON` FALSE: exactly today's
+   card - never a day on which nobody tells him. `YPP_PROGRESS` is written as today in every case.
+5. THE PAGE SHOWS NO SECOND NUMBER FOR THE SAME BAR (REVIEW change 20, Q15; key lines by the designer, dash.py 127-149 read at
+   the working tree) - `dash._progress`. After the line that starts `    bar = SBD.bars(); bar_src = `:
+   `    sb = SBD._rows()[-1] if SBD.can_tell() else None                                   # v12 B9: the row the card and the weekly head quote`
+   and the line `    return {"subs": int(subs), "watch_hours": round(hours), "shorts_views_90d": int(sum(_f(r.get("shorts_views")) for r in rows)),`
+   becomes three lines (its continuation line `"old_bar_deadline": ...` stays as it is and now follows the `{`):
+   `    top = {"subs": int(subs), "watch_hours": round(hours), "shorts_views_90d": int(sum(_f(r.get("shorts_views")) for r in rows))}`
+   `    if sb: top = {"subs": SBD._num(sb.get("subs"), int), "watch_hours": round(SBD._num(sb.get("hours"), float) or 0.0), "shorts_views_90d": SBD._num(sb.get("shorts_90"), int) or 0}; k["hours_week"] = k["hours_week"] | {"v": round(SBD._num(sb.get("hours"), float) or 0.0, 1), "label": "Watch hours (long videos, 12 months - the Scoreboard's reading)"}`
+   `    return top | {`
+   The keys the page reads today are kept (`subs`, `watch_hours`, `shorts_views_90d`, `kpis.hours_week`): no line of
+   mission_control.html changes. When the Scoreboard can look, the three numbers are its newest row's - the ones `line` (79-100),
+   the weekly head and the apply-now card quote, read as scoreboard.py 85 reads them - and the tile that stands beside the bar's
+   words no longer shows the sum over all videos; otherwise today's sums and today's labels, key for key (STRATEGY_ON FALSE =
+   today's tile). The tiles `ctr`, `rel30`, `apv`, `stay`, `subs1k` are not the bar's and are not touched.
+"THE SAME DAY", SAID HONESTLY: the day OUR reading shows it - one reading a day, and YouTube's own numbers run 48 to 72
+hours late. NOT COUNTED by `met`: the 3 uploads in 90 days of ypp.py 31 (a Scoreboard row has no such column) - the card
+says Studio's page is the proof; Q16.
+TO VERIFY (before typing; false = a DESIGN QUESTION in TYPED):
+- V27. who calls `ypp.check` and how often; every test that pins its card or `ypp_tier_500` (Grep tests/ for `ypp_tier`,
+  `ypp.check`, `YPP_WATCH_ON`). A test that pins the card with `STRATEGY_ON` TRUE: typing item 4 WAITS (DESIGN QUESTION); items
+  1-3 do not wait - two cards on two keys is then the said cost.
+- V29. notify.py 165-184: with `TWO_SCREENS_ON` FALSE, is a CLOSED row with the same key sent again the next day? If yes:
+  DESIGN QUESTION (the once-rule must hold in both switch states) - never a second road around `notify.send`.
+- V30. `YPP_BARS`' entries carry `subs`, `hours`, `shorts` (scoreboard.py 86 reads them so); an `uploads` key there would
+  change Q16.
+- V31. the harness V4's tests use to run `manage.learn` in fake mode (Grep tests/ for `Scoreboard` beside `learn`); the
+  planted row is dated TODAY, so `keep` adds nothing (scoreboard.py 40) and `apply_now` reads the planted one.
+- V32. tests/test_v12_b0b.py 233-259 (the ratchet): `met` and `apply_now` have their users in the same patch.
+- V41 (REVIEW change 18). the Scoreboard's column names `subs`, `hours`, `shorts_90` as `line` (scoreboard.py 79-100) reads them,
+  and `_num(v, cast)` (55) gives None for an empty cell; `can_tell` has its user (`ypp.check`) in the same patch and the column `hours` IS the long videos' watch hours of 12 months that item 5's new label says - if it is another span, the label says what the column is, word for word from scoreboard.py.
+- V42 (REVIEW change 19). `docs/CURRENT/PLATFORM_FACTS.md` holds the DATED fact of the review's length and the card's words quote
+  it; not there = the card's sentence ends at "tap it." and TYPED says so.
+- V45 (REVIEW change 20). every test that pins `dash._progress` (Grep tests/ for `_progress(`, `"watch_hours"`,
+  `shorts_views_90d`, `Watch hours (all videos)`; rule vii) and every place of mission_control.html that reads those keys: a test
+  that pins today's sums with STRATEGY_ON TRUE and a Scoreboard row that has a subscriber reading, or a second place of the page
+  that sums the bar by itself = DESIGN QUESTION. `_progress` runs at every page build: `scoreboard._rows()` must only read the
+  tab (no API call) - else DESIGN QUESTION.
+TESTS (`tests/test_v12_desk9_8.py`, beside step 8's): `test_the_weekly_head_carries_the_bar` (STRATEGY_ON TRUE, one planted
+Scoreboard row: `digests.head("weekly", now)` has a line that starts "Scoreboard: " and holds the bar's subscribers; with
+STRATEGY_ON FALSE no such line); `test_apply_now_is_one_card_the_day_the_bar_is_met` (subs = the bar's, hours = the bar's,
+shorts 0: exactly ONE Owner_Actions row of kind `ypp_tier` with the bar's key, tier "now", text with "Studio > Earn", the sentence "this card does not count them" and
+the row's date; a second call, and a call after the next day's row that is met too: still ONE);
+`test_apply_now_is_silent_under_the_bar` (subs one under with hours over; subs "" with hours over; subs over with hours AND
+shorts one under: no row each; then shorts = the bar's with hours 0: a row); `test_apply_now_follows_the_bar_of_the_day`
+(`YPP_BARS` of two entries, the first's `until` yesterday and lower: a row that meets only the first = no card);
+`test_apply_now_is_off_with_strategy_off` (FALSE: None, no row); `test_one_teller` (`ypp.progress` planted over the typed
+tier: with STRATEGY_ON TRUE and a newest Scoreboard row that has `subs`, `ypp.check` sends no row and still writes `YPP_PROGRESS`;
+with STRATEGY_ON TRUE and the newest row's `subs` "" the `ypp_tier_500` row IS sent (REVIEW change 18); with FALSE its
+`ypp_tier_500` row); `test_the_page_and_the_head_show_the_same_bar` (REVIEW change 20: STRATEGY_ON TRUE, a planted Scoreboard row
+and Analytics rows whose sums differ from it: `dash._progress()`'s `subs`, `watch_hours`, `shorts_views_90d` and the tile
+`hours_week` are the ROW's numbers - the numbers the "Scoreboard: " line of `digests.head("weekly", now)` holds; with the newest
+row's `subs` "" and with STRATEGY_ON FALSE: today's sums and today's label, key for key);
+`test_the_daily_learning_job_asks_apply_now` (the REAL job, V31: a met row of today, one `ypp_tier` row after it).
+BREAKS:
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B057 | digests.py | `if sb: lines.append(sb)` | `if sb and kind != "weekly": lines.append(sb)` | the_weekly_head_carries_the_bar |
+| B9-B058 | scoreboard.py | `subs is not None and subs >= int(bar["subs"]) and (` | `subs is not None and (` | apply_now_is_silent_under_the_bar |
+| B9-B059 | scoreboard.py | `(hours >= int(bar["hours"]) or shorts` | `(hours >= int(bar["hours"]) and shorts` | apply_now_is_one_card_the_day_the_bar_is_met |
+| B9-B060 | scoreboard.py | `today = bars(now)` | `today = _bars()[0]` | apply_now_follows_the_bar_of_the_day |
+| B9-B061 | scoreboard.py | `dedupe_key=f"ypp_bar:{today['subs']}:{today['hours']}:{today['shorts']}"` | `dedupe_key=f"ypp_bar:{r['date']}"` | apply_now_is_one_card_the_day_the_bar_is_met |
+| B9-B062 | scoreboard.py | `rows = _rows() if on() else []` | `rows = _rows()` | apply_now_is_off_with_strategy_off |
+| B9-B063 | ypp.py | `if ok and not SB.can_tell():` | `if ok:` | one_teller |
+| B9-B064 | manage.py | `SB.keep(); SB.apply_now()` | `SB.keep()` | the_daily_learning_job_asks_apply_now |
+| B9-B073 | scoreboard.py | `return bool(rows) and _num(rows[-1].get("subs"), int) is not None` | `return on()` | one_teller |
+| B9-B074 | dash.py | `sb = SBD._rows()[-1] if SBD.can_tell() else None` | `sb = None` | the_page_and_the_head_show_the_same_bar |
+SWITCH: `STRATEGY_ON` (the scoreboard's own, scoreboard.py 11-13): FALSE = no card from the scoreboard and `ypp.check` exactly as
+today. No new cell. COST LINE: as today's card - one urgent message per bar (ypp.py 35 sends
+`tier="now", urgent=True` already; nothing new is paid); no paid call and no new API call (`apply_now`, `can_tell` and the page read
+tab Scoreboard only).
+MATRIX ROWS: | The weekly head carries the Partner Program bar's progress | `fn:digests.head`, `test:test_v12_desk9_8` | test |
+| The day the Partner Program's bar is met he gets ONE card to apply, on the bar of that day | `fn:scoreboard.apply_now`, `test:test_v12_desk9_8` | test |
+| The page shows the Partner Program's bar with the Scoreboard's numbers, never a second sum | `fn:dash._progress`, `test:test_v12_desk9_8` | test |
+WHAT COULD THIS BREAK (item 146): policy - nothing is sent to YouTube, applying stays his own tap; monetisation - the one
+day that matters is not missed by a week; slop, the floor - untouched; accuracy - the card says "by our reading" and names
+Studio as the proof; his time - one card per bar, never a reminder; money - Rs 0.
+
+### 3.N.2 STEP 7b - A REVIEW BOARD VERDICT REACHES "RESEARCH & OBSERVATIONS" (issue 43; overrides 3.L.3's "NO STEP")
+WHY A STEP AND NOT D12's: the group already shows the owner view's `observations` (wa.py 118, part 3's reading); the Board
+needs no new sender and no notify kind - one reader in the one data layer, so WhatsApp, the dashboard and the digests carry
+it alike. The verdict is never typed or re-worded here: it is shown as the code computed it.
+TYPING (key lines):
+1. `whatifs/owner_view.py`, above `observations`: `def _board(n=2):` - the newest `n` memos with `m["type"] ==
+   "assessment_memo" and m["from_dept"] == "D3" and not BRD.assessment_issues(m)` (rnd.py 493-496's own test: a verdict whose
+   stored scores differ from the code's is never shown), read through the memos' own reader (V33); any exception = a WARN log
+   and `[]` (the view never falls with the Board).
+2. `observations`, after the `Model_Changes` loop (line 100): `for m in _board():` appends `{"text": f"Review Board:
+   {m['body'].get('verdict')} - <what was assessed, V34>", "kind": "observed", "src": "Review Board (the verdict is computed
+   by code from its judges' answers)", "date": _date(<the memo's time, V33>)}`. The DEMO items (171-172) are not touched.
+TO VERIFY (before typing; false = a DESIGN QUESTION in TYPED):
+- V33. the memos' read-only reader and the memo's time field (the repo's rule names `memos.find`; its arguments were not
+  read). Never a direct read of tab `Memos` where a reader exists.
+- V34. the field of the assessment memo that says IN PLAIN WORDS what was assessed (the research question; `board.assess`
+  155 on, `rnd` where it writes the assessment). No plain field = DESIGN QUESTION: a memo id is never shown to him.
+- V35. Grep tests/ for pins on `observations`' item count or order (`obs[-n:]` keeps the last 6: with the Board's two lines
+  an older item can leave the list) and name each (rule vii).
+- V37 (REVIEW change 21). the closed list of `board.verdict`'s values: each is shown to him as a plain English word - a code word
+  or an underscore = a closed map in `owner_view` (DESIGN QUESTION for its words: the typist writes none); AND
+  `board.assessment_issues` makes no model call and no write (the view is built at every page build) - else `_board` reads a
+  stored result and the step waits. `_board` walks the memos newest first and stops at `n`.
+TESTS (step 7's file, by the files' own numbering `tests/test_v12_desk9_7.py`): `test_a_board_verdict_reaches_observations`
+(an assessment made through the Board's real road, by the harness of the Board's own tests: `OV.observations()["items"]`
+holds ONE item that starts "Review Board: " and carries the stored verdict; `OV.render("observations", OV.build())` holds
+it); `test_a_verdict_the_code_does_not_confirm_is_not_shown` (the stored scores edited, as the research check's own test
+does: no "Review Board" item); `test_no_assessment_no_line` (none: no such item, the `empty` words as today).
+BREAKS:
+| id | file | FIND | REPLACE | test that must fail |
+|---|---|---|---|---|
+| B9-B065 | owner_view.py | `for m in _board():` | `for m in []:` | a_board_verdict_reaches_observations |
+| B9-B066 | owner_view.py | ` and not BRD.assessment_issues(m)` | (nothing) | a_verdict_the_code_does_not_confirm_is_not_shown |
+SWITCH: none new - a line exists only when the Board wrote an assessment the code confirms; no assessment = today's view.
+COST LINE: none (a read). MATRIX ROW: | A Review Board verdict reaches his "Research & observations" group as the code
+computed it | `fn:owner_view._board`, `test:test_v12_desk9_7` | test |
+WHAT COULD THIS BREAK (item 146): accuracy - only a verdict the code re-computes is shown; his time - at most two lines in
+a list he already opens; policy, monetisation, slop, money, the floor - untouched.
+
+### 3.N.Q QUESTIONS FOR THE REVIEWER, AFTER PART 4
+Q15. F12: the dashboard's watch-hours tile counts all videos with no window while the scoreboard line counts what the
+     Program counts - should the tile read the newest Scoreboard row? (The page's; not designed here.)
+Q16. `apply_now` does not count the 3 uploads in 90 days that `ypp.check` asks (ypp.py 31): accepted, with Studio as the proof?
+Q17. Step 7b has no switch of its own (no assessment = no line): accepted, or one cell?
+
+HANDOVER (part 4): the memo is complete; N\BREAKS_B9.json is still NOT written (66 ids, from the tables); N\HANDOVER_F-B9.md
+was not this job's to change - its "NOT DONE" list is closed by this section.
+DONE 26 Nov 2026 20:58 UTC (the time read before the writing)
+
+# DESIGN_DRIFT - job DR2 (= DR-2 of SUNDAY_PLAN_29NOV.md section 4c). Designer: Fable 5.2, High. Written Fri 27 Nov 2026.
+STATUS: DONE. No code typed, nothing run. The designer does not review this memo (R-DRIFT does).
+HOURS, TOLD FIRST (plan 4c): the typing is about 21.0 h in ten sections (S1-S10 below; their headings carry the designed 18.5 h, the review's changes add about 2.5 h) against DR-4 + DR-5 = 18 h: 3.0 h OVER (about +2.4 Opus points, 0.8 a typing hour). DR-4 = S1-S5 (9.5 h + changes 2-8 of the review, about 1.3 h = 10.8 h against 10); DR-5 = S6-S9, then S10 LAST
+(9.0 h + changes 9-13, about 1.2 h = 10.2 h against 8). Total about 21.0 h against 18 h: 3.0 h over (about +2.4 Opus points). S10 is typed after S9,
+never before it. Nothing is cut; the 3.0 h is the coordinator's line to the owner, with hours and points, BEFORE it is typed (plan 4c, 6c line 8) - not a silent trim.
+READ FOR THIS MEMO: N\DRIFT_SWEEP.md whole (48 rows), N\RESEARCH_DRIFT.md whole, models.py 1-70, 185-204, 394-433, 606-667, steward.py
+1-114, preflight.py whole, core.py 20-44, publish.py 40-52 and 193-219, caretaker.py 1-62, facts_watch.py 10-36, tts_gemini.py 15-38, one
+locator pass (10 questions) and three small Grep rounds. Everything else named below is a PLACE, not a reading: see "DOUBTS" at the end.
+
+## Step 1 RESEARCH
+Dated sources (the date is the one the page or its entry shows). Sources 1 and 3-7 were read as the excerpts of N\RESEARCH_DRIFT.md
+(pack RS-DRIFT, 26 Nov 2026); source 2 was opened by me today (live fetch, 27 Nov 2026); source 8 is my context7 read of today.
+1. https://platform.claude.com/docs/en/release-notes/overview - entry 23 Nov 2026: one Opus generation deprecated with a retirement date
+   (22 Jan 2027); entry 30 Sep 2026: one Sonnet generation deprecated, retired 30 Nov 2026. USE: a family's current model is retired on a
+   dated notice of about 2 months; the list's own `lifecycle` / `retires_at` say it - the code must read them, not guess from the id.
+2. https://developers.google.com/youtube/data/revision_history - entry 16 Nov 2026: `paidProductPlacementDetails.hasPaidProductPlacement`
+   "no longer defaults to false"; a videos.insert / videos.update that leaves it out does not declare the video free of paid placement; it
+   must be sent as false. Entry 2 Nov 2026: a missing `status.privacyStatus` now defaults to PUBLIC (our `yt_body` always sends it: guarded).
+   Entry 1 Jun 2026: quota is moving to per-method buckets, "starting with videos.insert and search.list"; every other method stays in the
+   existing bucket. Entry 3 Jun 2026: a method in its own bucket costs 1 unit, default 10,000 a day. USE: steps 20-22.
+3. https://developers.facebook.com/documentation/development/graph-api/changelog - "Updated: Oct 29, 2026": v24.0 available until
+   18 Feb 2028; v27.0 (4 Nov 2026) until TBD; v21.0 until 21 Jan 2027. USE: step 25 (both Graph cells get a dated calendar row).
+4. https://developers.facebook.com/documentation/development/graph-api/changelog/version26.0 - "Updated: Jul 31, 2026": v20.0 removed
+   20 Sep 2026; features removed "from all remaining versions" on 27 Oct 2026. USE: a version cell alone does not protect - the watch page
+   (step 26) and the served-version probe (step 25) are both needed.
+5. https://ai.google.dev/gemini-api/docs/changelog - entry 2 Nov 2026: two 2.5 models deprecated; from 1 Dec 2026 requests are AUTO-ROUTED
+   to other models "and are billed at THOSE models' rates"; the migration names breaking changes (thinking_level replaces thinking_budget,
+   removed sampling parameters). USE: step 15 (the model that answered is read from the reply; a re-route alarms and is priced as served).
+6. https://ai.google.dev/gemini-api/docs/deprecations - newest row 5 Nov 2026: preview and dated ids are shut down on short notice and
+   re-routed. With https://ai.google.dev/gemini-api/docs/models (undated): previews "deprecated with at least 2 weeks notice". USE: step 6.
+7. https://tianpan.co/blog/2026/04/20/canary-deploys-llm-model-upgrades - 20 Apr 2026: a model swap is not a code deploy; output meaning
+   shifts and downstream parsers break. With https://mlflow.org/articles/what-is-canary-deployment-ai/ (undated, "2026 Guide": "a model can
+   be faster with zero errors yet produce logically inferior outputs"; on a failed stage route everything back) and
+   https://www.together.ai/blog/canary-rollouts-upgrade-models-in-production-without-downtime (demo stamp 16 Sep 2026: a regression gate
+   that pauses by itself). USE: steps 10-14 (mechanical gate AND blind quality looks; roll-back decided before the switch).
+8. context7, read 27 Nov 2026 (pages undated; the version string carries its own date):
+   https://platform.claude.com/docs/en/api/migration-2026-10-21 ("set the anthropic-version header to 2026-10-21"),
+   https://platform.claude.com/docs/en/api/http/beta/models (List Models: per model `line`, `lifecycle`, `deprecated_at`, `retires_at`,
+   `capabilities` {effort levels, server_tools.web_search, structured_outputs, batch, thinking types}, `max_tokens`, `max_input_tokens`,
+   `allowed_fallback_models`; paging `has_more`, `first_id`, `last_id`, query `after_id`; "`lifecycle` is the retirement signal", a past
+   `retires_at` does not mean retired), https://platform.claude.com/docs/en/api/http/compliance/activities/list ("a request that sends
+   any other value [of anthropic-version], including an empty one, returns a 400 error"). USE: steps 4, 5, 17.
+Undated, used only as support: https://developers.google.com/google-ads/api/docs/get-started/common-errors (a Testing-mode consent screen
+= refresh token dies every 7 days with `invalid_grant`), https://developers.google.com/health/setup (`refresh_token_expires_in` in the
+token reply). USE: step 23.
+NOT VERIFIED BY ANY SOURCE HERE (each is marked "CONFIRM" at its step; the typist confirms through context7 before typing or types the
+safe form given there): the `part` name `paidProductPlacementDetails`; the upload bucket's daily limit and unit costs; the Graph reply
+header `facebook-api-version`; GitHub's reply header `github-authentication-token-expiration`; Meta `debug_token` fields; whether the
+2026-10-21 Claude API version changes any reply field this code reads; whether the newer search tool type needs another tool beside it.
+
+## Step 2 CREATIVITY
+Scored 0-10 on: (a) a NEW family / tier is found, (b) no silent switch and no silent failure, (c) his work, (d) rupees, (e) typing hours,
+(f) rebuilds nothing that exists.
+A. Patch each place where it stands: more words in `discover_models`, a `notify` line beside each of the 36 gaps, a counter in publish.py.
+   No new module, no shared rule. (a) 3 - a list of words is still a list of words; (b) 6; (c) 9; (d) 9; (e) 7; (f) 9. TOTAL 43/60.
+   Fails the owner's point: the next unknown dependency is again in nobody's list, and no test can say "every outside address is watched".
+B. A second Steward for text models: hand-kept ladders per role (as `MODEL_LADDERS`), the weekly `watch` + `test_candidates` pattern
+   copied from whatifs/steward.py, cards as the Steward sends them. (a) 4 - a ladder is typed by hand, so a new family waits for a hand;
+   (b) 7; (c) 6 - he or a build keeps ladders; (d) 8; (e) 6; (f) 6 - a near-copy of the Steward. TOTAL 37/60.
+C. ORIGINAL - "the drift book and the shadow canary" (CHOSEN). Three ideas that are not in the code or in the sources as one thing:
+   (1) THE BOOK: every outside dependency is ONE row of `drift.BOOK` (its hosts, its live probe, its guard, its alarm); a ratchet test reads
+   every `https://` host in whatifs/ and fails when a host has no row - a new dependency cannot enter the code unwatched; a probe that could
+   not LOOK answers "blind", never "ok", and two blinds alarm. (2) ROLE BY THE PROVIDER'S OWN FIELDS: a model becomes a CANDIDATE for a role
+   from `line` / `lifecycle` / `capabilities` (Claude) and `baseModelId` / methods (Gemini); a new family is a candidate for every role
+   whose needs it meets - never a switch by itself. (3) THE SHADOW CANARY: a candidate with a known price row answers the role's golden
+   tasks beside the current model; code judges the mechanics, a strong judge of the OTHER provider family judges blind in both orders with
+   one planted broken reply (a judge that misses it voids the session); the switch runs on PROBATION with the old model kept as `prev`, and
+   dead signs, three failures in a row, a failed closing look or his one tap roll it back. (a) 9; (b) 9; (c) 9 - one card per event, a
+   default on every card; (d) 8 - capped per canary and per month, paid only when a new model appears; (e) 5 - 18.5 h as designed, about 21.0 h after the review; (f) 9 - facts_watch,
+   Expiry_Calendar, the Steward, pre-flight and the 400 fall-backs stay and become rows of the book. TOTAL 49/60.
+D. Pin everything: every model id and version a Settings cell changed only by his tap. (a) 2; (b) 8; (c) 2 - breaks "zero manual work";
+   (d) 10; (e) 9; (f) 8. TOTAL 39/60. Rejected: a retired pinned model stops the channel until he acts.
+
+## Step 3 DESIGN MEMO
+DEPENDS ON: none (no other batch patch's code is called). Rebase points only: publish.py 42-52 and 104-108 (V4b's review read them),
+whatifs/notify.py KINDS / NAMES (B-OWNER, in the tree), tests/conftest.py (one new OLD_ line).
+BREAKS SHARE: 34 (29 steps; steps 5, 7, 11, 14 and 22 carry two). Under the plan's about 70: DRIFT is about 21.0 h of typing, not a full batch.
+
+WHAT IS BUILT, in one paragraph. One new module `whatifs/drift.py` (docstring, one line: "Outside-provider drift: the book of live checks,
+text-model candidates, prices by model id, the canary and the roll-back. See docs/CURRENT/SYSTEM.md."). `models.discover_models` stops
+writing a changed model into tab `Models`: it hands the change to `drift.propose`. A candidate walks `price -> canary -> probation ->
+settled` in the cell `TEXT_MODEL_STATE`; every step writes tab `Model_Changes` (two columns added at the end: `kind`, `detail`) and sends
+one card. Every other dependency of the sweep gets its missing piece as a row of `drift.BOOK` run by `drift.run("daily" | "weekly")`.
+All tests live in `tests/test_v12_drift.py` (new); every probe takes an injected `get` / `fetch`, so no test touches the network.
+Worst month in rupees: canaries and price reads 300 (cell) + probes 10 a week (cell, about 45) + voice and picture tests under 15 + out-of-band
+WhatsApp alarms = at most about Rs 370 of Rs 5,000 (7%), paid only when a provider moves; it is a row of the pull request's cost table (repo rule 2).
+RULES FOR THE TYPIST: no model name typed anywhere (Plan Guard) - tests and seeds use ids like "fake-nova-1" with `line` "nova"; every
+new cell gets a default and a note over 20 characters and is read by code (ratchet tests/test_v12_b0b.py 233-242); fake mode walks every
+probe through `fakes.FAKE_DRIFT` (step 29); the older tests run with `OLD_DRIFT` (step 1). A "KEY LINE" is typed exactly - its break
+replaces exactly that text.
+A cell, a notify kind (with its NAMES entry), a BOOK row's probe and its `fakes.FAKE_DRIFT` reply are typed in the SAME section as the code that
+reads, sends or runs it; until then the BOOK row stands with probe None and its guard. Step 1 types only the cells S1-S5 read (DRIFT_*, TEXT_*,
+MODEL_PRICES, PREVIEW_ALLOWED_ROLES, ANTH_SEARCH_USD) and the OLD_DRIFT keys of those; each later section adds its own cells and its own OLD_DRIFT
+key. S10 keeps the two wired calls, the pre-flight line, the docs and its two tests.
+OLDER TESTS THIS TOUCHES: tests/test_v12_owner.py:998 - the literal 49 (kinds of class ALARM / HOLD / CARD) rises by one with every such kind a
+section adds, to 63 at the end, in the same commit as the kind; tests/test_v811.py:60-64 (`claude_usd` by family cells) and
+tests/test_v10_future.py:23-28 (`expiry_check` returns exact lists; the seed has no undated card) run under OLD_DRIFT - the reason: both pin the
+behaviour before the book; tests/test_v94a.py:265-274 (a failed fetch returns []) stays green - the blind count never adds to the returned list;
+tests/test_v810.py:100-101 (`pick_tts`) and tests/test_v101_steward.py:55-59, 112-115 (`parse_page`) must pass UNCHANGED with DRIFT on (step 28's
+"unread" needs all three signs missing); tests/test_v12_floor.py:1314 and tests/test_v12_money.py:170 pin text of `preflight.run` - the new lines of
+steps 23 and 29 go where both still hold, and the google sign-in test of step 23 runs with FAKE off for that call (`if FAKE: return r` sits in `run`).
+Before S7 and S9 the typist greps tests/ for `SHEET` / `rows_of` counts and for the seed folder's file list (locator: not searched in this review).
+
+### S1 (1.5 h) - the book [DR-4]
+1. whatifs/core.py:DEFAULTS + tests/conftest.py. Add the cells (default; note in plain words): `DRIFT_ON` TRUE; `DRIFT_PROBES_ON` TRUE;
+   `DRIFT_STATE` {}; `DRIFT_KNOWN` {}; `DRIFT_PROBE_CAP_INR` 10; `DRIFT_FLIPS_DONE` ""; `TEXT_CANARY_ON` TRUE; `TEXT_MODEL_STATE` {};
+   `MODEL_PRICES` {}; `TEXT_MAX_PRICE_RATIO` 1.0; `TEXT_CANARY_CAP_INR` 150; `TEXT_CANARY_MONTH_INR` 300; `TEXT_CANARY_EVERY_DAYS` 7;
+   `TEXT_CANARY_PASS_LOOKS` 5; `TEXT_PROBATION_DAYS` 7; `TEXT_FAILS_TO_ROLLBACK` 3; `PREVIEW_ALLOWED_ROLES` ""; `ANTH_VERSION`
+   2023-06-01; `ANTH_VERSION_NEXT` 2026-10-21; `ANTH_SEARCH_TOOL_NEXT` web_search_20260209; `ANTH_SEARCH_USD` 0.01; `YT_QUOTA_ON` TRUE;
+   `YT_QUOTA_BUCKETS` {"main": 10000, "search": 0, "upload": 0} (a limit of 0 = counted, never gated by our own count: a search is stopped only by the reserve on `main` and by YouTube's own `quotaExceeded`, step 22; no limit of search's own bucket is typed until it is READ for this project - CONFIRM b, OPEN FOR THE PILOT (3)); `YT_QUOTA_COSTS` (step 21); `YT_QUOTA_RESERVE` 1500;
+   `YT_QUOTA_LEDGER` {}; `PAID_DECLARE_ON` TRUE; `YT_PAID_PLACEMENT` FALSE; `GRAPH_VERSION_ENDS` {"v24.0": "2028-02-18", "v27.0": ""};
+   `KOKORO_REVISION` "". TYPED IN S1 (the rule above): only the DRIFT_*, TEXT_*, `MODEL_PRICES`, `PREVIEW_ALLOWED_ROLES` and `ANTH_SEARCH_USD` cells of this list, with the OLD_DRIFT keys `DRIFT_ON` and `TEXT_CANARY_ON`. `ANTH_VERSION`, `ANTH_VERSION_NEXT` and `ANTH_SEARCH_TOOL_NEXT` are typed in S6; the `YT_QUOTA_*` cells, `YT_SEARCH_MAIN_UNITS`, `PAID_DECLARE_ON`, `YT_PAID_PLACEMENT` and the OLD_DRIFT keys `YT_QUOTA_ON` and `PAID_DECLARE_ON` in S7; `GRAPH_VERSION_ENDS` in S8; `KOKORO_REVISION` in S9. This list stays the one record of their defaults. conftest: `OLD_DRIFT = {"DRIFT_ON": "FALSE", "TEXT_CANARY_ON": "FALSE", "YT_QUOTA_ON": "FALSE",
+   "PAID_DECLARE_ON": "FALSE"}` applied where the other OLD_ dicts are applied; tests/test_v12_drift.py turns them on.
+   KEY LINE (core.py): `"DRIFT_ON": ("TRUE", "v12 DRIFT: every outside provider is watched by the drift book; FALSE = the older behaviour"),`
+   TEST: test_drift_cells_exist_with_safe_defaults (each cell above in core.DEFAULTS, note > 20 chars, `S("DRIFT_ON", bool)` is True).
+   BREAK: in core.py replace `"DRIFT_ON": ("TRUE",` with `"DRIFT_ON": ("FALSE",` -> test_drift_cells_exist_with_safe_defaults fails.
+   SWITCH: DRIFT_ON. MATRIX: none (cells only). COST: none.
+2. whatifs/drift.py:BOOK, run, due, _state, alarm, alarm_kind. `BOOK` = tuple of dicts {id (the sweep's id: "G1", "V1", "Q1" ...), what, hosts,
+   probe (name of a function in drift.py, or None), guard ("fn" name of the code that guards it when there is no probe), when ("daily" |
+   "weekly" | "call" | "preflight"), kind (the notify kind of its alarm)}; one row for EACH of the sweep's 48 rows (a row whose missing
+   column is "-" keeps probe None and names its existing guard). `run(when, now=None)`: for each row of that `when` that is `due` (last
+   run older than 20 h / 6 days in `DRIFT_STATE`; level-triggered - a skipped Sunday is caught the next day) call the probe; a probe
+   returns `(status, note)` with status in ("ok", "changed", "blind"); an exception inside a probe IS "blind". `alarm(row, status, note)`
+   sends ONE card per (id, status, ISO week): `dedupe_key=f"drift|{row['id']}|{status}|{now:%G-W%V}"`; "blind" alarms only on the second
+   blind in a row (kind `watch_blind`).
+   `alarm_kind(kind, text, episode=None)`: the one sender of a drift alarm that is not a BOOK row's.
+   KEY LINE: `status, note = ("blind", scrub(e)[:160])` (in the except branch of the probe call).
+   TEST: test_a_probe_that_cannot_look_is_blind_never_ok (a probe that raises -> state "blind"; a second run -> one `watch_blind` card).
+   BREAK: replace `status, note = ("blind", scrub(e)[:160])` with `status, note = ("ok", scrub(e)[:160])` -> that test fails.
+   SWITCH: DRIFT_PROBES_ON (FALSE = `run` returns [] at once). MATRIX: `| An outside check that could not look says so and alarms; it
+   never passes | `fn:whatifs.drift.run` | weekly + daily watch |`. COST: none (probes are free unless their step says otherwise).
+3. whatifs/drift.py:hosts, NOT_A_DEPENDENCY. `hosts(root=None)` reads every .py under whatifs/ and returns the set of hosts after
+   `https://` / `http://` (48 today by my count: whatifs/*.py + whatifs/org/*.py). `NOT_A_DEPENDENCY` = hosts that are words in notes or
+   links shown to him, never called (the typist fills it from the 48; cap `NOT_A_DEPENDENCY_MAX` = its length, may only shrink).
+   KEY LINE: `missing = sorted(h for h in hosts() if h not in booked and h not in NOT_A_DEPENDENCY)`
+   TEST: test_every_outside_host_in_code_has_a_book_row (`missing == []`; every BOOK probe is `hasattr(drift, ...)`; every BOOK kind is in
+   `notify.KINDS`; `len(NOT_A_DEPENDENCY) <= NOT_A_DEPENDENCY_MAX`); and its failing half: a temp file with a new host makes it non-empty.
+   TEST gains: `truth.wiring_issues() == []` with drift.py in the tree (a probe named only in quotes must not read as unwired: if it does, BOOK holds
+   the function itself).
+   a BOOK row whose kind is typed in a later section carries kind None until then, and the test checks every kind that is not None; the count of BOOK rows with `watch: "none"` is <= `drift.UNWATCHED_MAX` (8: V7, V11, V12, V13, O1, O3, R1, R2); every row whose probe is None is listed by id in the test.
+   BREAK: replace `if h not in booked and h not in NOT_A_DEPENDENCY` with `if h not in booked and h in NOT_A_DEPENDENCY` -> the failing
+   half of that test fails (a new host is no longer reported).
+   SWITCH: none (a test, not behaviour). MATRIX: `| Every outside address the code calls is a row of the drift book | `fn:whatifs.drift.hosts`
+   | build-time ratchet |`. COST: none.
+
+### S2 (2.0 h) - discovery by the provider's own fields [DR-4] (sweep G1, G1b, G2, G5, G7)
+4. whatifs/drift.py:list_claude, list_gemini. `list_claude(get)`: `models?limit=100`, then `&after_id=<last_id>` while `has_more`
+   (at most 20 pages). `list_gemini(get)`: `models?pageSize=200`, then `&pageToken=<nextPageToken>` while one is given (at most 20 pages).
+   `get(url) -> dict` is injected; the real one uses `models.AH()` / the Gemini key header exactly as models.py 26 and 33 do today.
+   KEY LINE: `if not j.get("has_more"): break`
+   TEST: test_model_lists_are_read_to_the_last_page (a fake `get` with 3 pages: every id of page 3 is returned, for both providers).
+   BREAK: replace `if not j.get("has_more"): break` with `break` -> that test fails.
+   SWITCH: DRIFT_ON (FALSE = models.py 26-43 as today). MATRIX: with step 5. COST: none.
+5. whatifs/drift.py:claude_roles (pure). Input: the list's objects + `models.CLAUDE_FAMILIES`. Rules, in this order: (i) only
+   `m.get("lifecycle", "active") == "active"` is a candidate (a list in the older shape has no field: treated as active, as today);
+   (ii) the role is `m.get("line")`; when the field is missing, the family word found in the id (today's rule, kept as the fall-back);
+   (iii) per role newest `created_at` first; (iv) an object whose `line` is NOT a known family goes to `new[line]` - never into a role;
+   (v) the CURRENT model of a role found with lifecycle "deprecated" returns `retiring[role] = retires_at` (step 13 puts it into
+   Expiry_Calendar), with "retired" returns `dead[role]`. Returns {"roles": {...}, "new": {...}, "retiring": {...}, "dead": {...},
+   "caps": {id: capabilities}}.
+   KEY LINE A: `live = [m for m in data if m.get("lifecycle", "active") == "active"]`
+   KEY LINE B: `if line not in families: new.setdefault(line, []).append(m); continue`
+   TEST A: test_a_deprecated_or_retired_model_is_never_a_candidate. TEST B: test_a_new_family_is_a_candidate_never_a_role (an object
+   with line "nova" and an id that CONTAINS the word of a known family is in `new["nova"]` and in no role).
+   BREAK A: replace `== "active"]` with `!= "retired"]` -> test A fails. BREAK B: replace `if line not in families:` with
+   `if not line:` -> test B fails.
+   SWITCH: DRIFT_ON. MATRIX: `| A text model is chosen from the provider's own lifecycle and family fields, never from a word in its id
+   | `fn:whatifs.drift.claude_roles` | discovery rule |`. COST: none.
+6. whatifs/drift.py:gemini_roles (pure), preview_ok; whatifs/tts_gemini.py:pick_tts. THE ONE PREVIEW POLICY (text, image, TTS): an id
+   that carries "preview" or "exp", or ends in "-latest" (an alias that moves under us), is NEVER switched to, unless the role stands in
+   `PREVIEW_ALLOWED_ROLES` (his word). A role whose only newer models are previews keeps its model and he gets ONE card
+   (`model_preview_only`: buttons "Use the preview" -> adds the role to the cell; "Wait"; default "the final model is waited for").
+   A role that already RUNS on a preview keeps it (nothing breaks today) and gets the same card once. Text tier: `base =
+   m.get("baseModelId") or id`; role by the word pro / flash in `base` (today's rule on the right field); version key `gem_ver(base)` =
+   the FIRST number after "gemini-" only (today's `_vernum` read a date suffix as a version); a generateContent model whose base has
+   neither word and no word of the bad list goes to `new[base]` (a new tier - same road as a new Claude family). Image: the same policy
+   (today previews are not skipped at all). `pick_tts`: prefer a flash TTS model, else ANY non-lite TTS model (today a non-flash one is
+   never seen); never a preview while a final one exists; the price rule of step 8 then decides whether it may be used.
+   KEY LINE (drift.preview_ok): `return not any(w in mid for w in ("preview", "exp")) and not mid.endswith("-latest")`
+   TEST: test_a_preview_is_never_switched_to_without_his_word (text, image and TTS lists whose newest id is a preview: the final one is
+   chosen; with only previews: the role keeps its model and ONE `model_preview_only` card is sent; with the role in the cell: taken).
+   BREAK: replace `not any(w in mid for w in ("preview", "exp"))` with `not any(w in mid for w in ("exp",))` -> that test fails.
+   SWITCH: DRIFT_ON; PREVIEW_ALLOWED_ROLES. MATRIX: `| A preview model is skipped until its final model exists, for text, pictures and
+   voice | `fn:whatifs.drift.preview_ok` | discovery rule |`. COST: none.
+7. whatifs/models.py:discover_models (+ `_refresh_models`). With DRIFT_ON and not FAKE: lines 26-43 are replaced by
+   `found = DR.discover(dead=dead)` which calls steps 4-6 and returns `chosen` in today's shape. New signature
+   `discover_models(write=True, dead=())`. In the `if write:` block, BEFORE the rows are built: for every role with an old row and a
+   different chosen id -> `DR.propose(role, old_id, new_id, found)` and the OLD id stays in `chosen` (a role with no old row is written
+   directly: the first discovery at setup). A list call that failed keeps the old rows (today's rule) AND makes the book row G1 / G1b
+   "blind". `_refresh_models(role=None)` (called from `ask` at line 666 with the role that answered 404) passes `dead=(role,)`.
+   KEY LINE A: `if old.get(k) and old[k]["model"] != v and DR.on(): DR.propose(k, old[k]["model"], v, found); chosen[k] = old[k]["model"]`
+   KEY LINE B (drift.propose): `if st.get("cand") == new or new in st.get("rejected", ()): return False`
+   TEST A: test_discovery_never_writes_a_changed_model_into_the_models_tab (old row X, list says Y: tab `Models` still X, state cand Y,
+   one `text_model_new` card, one `Model_Changes` row of kind "candidate"). TEST B: test_a_rejected_candidate_is_not_proposed_again.
+   BREAK A: replace `chosen[k] = old[k]["model"]` with `chosen[k] = v` -> test A fails. BREAK B: replace
+   `or new in st.get("rejected", ())` with `` (nothing) -> test B fails.
+   SWITCH: DRIFT_ON (FALSE = today's silent weekly switch, for the older tests only). MATRIX: `| No model is switched silently: a newer
+   one becomes a candidate with a card and a log row | `fn:whatifs.drift.propose` | discovery rule |`. COST: none.
+
+### S3 (1.5 h) - prices by model id [DR-4] (sweep G3a, G4, G6, G7)
+8. whatifs/models.py:prices, claude_usd, _gemini (line 511) + whatifs/drift.py:price_row, price_known. `MODEL_PRICES` = JSON
+   {model id: {"in", "out", "read", "w5", "w1h"}} (TTS and image rows: {"out"} / {"usd"}). `DR.price_row(role, mid)`: the id's row; else
+   the family cells `PRICE_{F}_*` ONLY when `mid` is the model the role ran on when DRIFT first ran (written once into
+   `TEXT_MODEL_STATE[role]["base"]` - the cells were typed for that model); else `None`. New signatures `prices(fam, mid=None)` and
+   `claude_usd(fam, u, mid=None)`; `mid=None` = `model(fam)`, so every older caller and tests/test_v811.py:60-64 stay as they are. `_claude` passes
+   the id that answered: `j.get("model")` when step 15 saw another model, else its own `mid` (the forced id inside a canary); `_gemini` line 511 does
+   the same with `modelVersion`. When `DR.price_row` gives `None`, `prices` returns the DEAREST complete row it knows and calls `DR.price_missing(role, mid)` (one card, step 9) - it NEVER returns "" (today: TypeError AFTER the paid reply, the reply thrown away). `claude_usd`: `* 0.01` becomes
+   `* S("ANTH_SEARCH_USD", float)`. `_gemini` line 511: `pro = "pro" in str(mid).lower()` stays as the fall-back under the id's row.
+   KEY LINE: `p = DR.price_row(role, mid) or DR.dearest_row(role, mid)`
+   TEST: test_a_missing_price_never_throws_a_paid_reply_away (a role on an id with no row and no family cell: `claude_usd` returns a
+   number >= the dearest row's cost and one `text_model_price` card is sent; no exception).
+   TEST gains: inside `DR.forced` the Cost_Log row carries the candidate's id and the candidate's price row.
+   BREAK: replace `or DR.dearest_row(role, mid)` with `or {}` -> that test fails (KeyError).
+   SWITCH: DRIFT_ON. MATRIX: `| A paid reply is costed by its own model's price row, and never lost for a missing price | `fn:whatifs.drift.price_row`
+   | money rule |`. COST: none (it only counts).
+9. whatifs/drift.py:find_price, verify_price, price_missing. THE PRICE RULE (plan 4c): a candidate without a KNOWN row never leaves
+   state "price". A row is known when (a) it stands in `MODEL_PRICES` (his hand or a build), or (b) `find_price(mid)` found it and
+   `verify_price` kept it: ONE search call `ask("drift_price", ..., search=True, want_json=True)` returns {in, out, url, quote};
+   code keeps it only when the url's host is in `PRICE_HOSTS` (the two providers' own documentation hosts), the page fetched by
+   `facts_watch._fetch` holds the model's id or display name and both numbers on ONE line of the page's visible text (one
+   table row), else inside 200 characters, and in <= out. A row code
+   cannot verify is thrown away. Then ONE card `text_model_price` per candidate id (dedupe by id): verified -> "price read from the
+   provider's own page: $a in / $b out per million; it will be tested (at most Rs 150) and used only if it passes" (default: "it is
+   tested"); not verified -> "its price is not known, so it is NOT used; the current model stays" (button "Discuss"; default "the
+   current model stays"). Dearer than `TEXT_MAX_PRICE_RATIO` x the current out-price: the card says the per cent and has the button
+   "Test it anyway" (default "the current model stays").
+   The `text_model_price` card always carries the two numbers and the address.
+   KEY LINE: `if not (host_ok and near(text, names, row["in"], row["out"]) and row["in"] <= row["out"]): return None`
+   TEST: test_a_candidate_without_a_verified_price_never_switches (finder returns numbers the page does not hold -> row None, state
+   stays "price", `advance` over 30 simulated days never runs a canary and never writes tab `Models`; exactly one card).
+   BREAK: replace `if not (host_ok and near(` with `if not (host_ok or near(` -> that test fails.
+   SWITCH: TEXT_CANARY_ON (FALSE = candidates wait). MATRIX: `| A model without a known price row never switches; he gets one card |
+   `fn:whatifs.drift.verify_price` | money rule |`. COST: Cost_Log item `drift_price` (one search call per NEW candidate id, logged by
+   `ask` through `core.cost`; asks `governor.extras_allowed()`; about Rs 2-4 each, estimate from the Sonnet cells; job "trends" is a
+   maintenance job).
+
+### S4 (2.5 h) - the shadow canary [DR-4] (sweep G3b)
+10. whatifs/models.py (`FORCED`, `_claude_body` line 386, `_gemini` line 495) + whatifs/drift.py:golden, run_mechanical +
+    whatifs/org/seed/golden.json (new). `models.FORCED` = a thread-local {role: model id}; line 386 becomes
+    `mid = getattr(FORCED, "ids", {}).get(role) or model(role)` (the same at 495) - the ONLY way a canary makes a role answer with another
+    model; `DR.forced(role, mid)` is a context manager that always clears it. `golden(role)` = 3 tasks per role from golden.json: {task
+    (a ROUTES task that this role really answers), system, prompt, want_json, keys (required keys), search}. `run_mechanical(role, mid)`
+    runs each task as ONE direct provider call (`_claude` / `_gemini` inside `DR.forced`), never through `ask`: no chain, no `haiku_repair`, no retry;
+    `Truncated`, `Declined`, a reply `parse_json` cannot read, or any exception from that call = that task's miss; the reply's own `model` field must
+    name the forced id (step 15's `base_id`). It returns per task: text non-empty; JSON parses WITHOUT `haiku_repair`; the required keys; the stop
+    reason is not a cut; no search-tool refusal when the task searches; seconds are RECORDED in the row, not judged. Any miss = mechanical FAIL.
+    golden.json (review change 4): per role, three tasks that `models.ROUTES` maps to that role's chain and whose reply a later code step PARSES
+    (want_json with required keys); for the two writer roles one of the three is the script task. Prompt and system are frozen text cut from a
+    fake-mode run, never built at canary time. (Cost_Log shares do not exist: v12 has rendered no real video.) The seconds here and the audio length
+    of step 16: neither limit has a measured good and bad pair (5.4 question 5); they become limits after the pilot.
+    KEY LINE: `mid = getattr(FORCED, "ids", {}).get(role) or model(role)`
+    KEY LINE B: `finally: FORCED.ids.pop(role, None)`
+    TEST: test_the_canary_runs_the_candidate_and_only_inside_its_block (inside `DR.forced("sonnet", "fake-nova-1")` the fake Anthropic
+    sees model "fake-nova-1"; after the block, and after an exception inside it, it sees the role's own model).
+    TEST gains: every golden task is a key of `models.ROUTES` whose chain starts with the golden role.
+    BREAK: in `DR.forced` replace `finally: FORCED.ids.pop(role, None)` with `finally: pass` -> that test fails.
+    SWITCH: TEXT_CANARY_ON. MATRIX: with step 11. COST: with step 12.
+11. whatifs/drift.py:looks, canary_verdict (pure), log_change + whatifs/core.py:TABS (`Model_Changes` gains `kind`, `detail` at the
+    END - append-only). `looks(role, cur, cand)`: for each golden task the two replies are shown as A / B and again as B / A to ONE strong
+    judge of the OTHER provider (a Claude candidate: chain `board_g`; a Gemini candidate: `board_c` - the Review Board's one-family
+    chains); the judge answers one of "A", "B", "SAME" as JSON; plus ONE PLANTED look whose second reply is the current reply cut at 40%
+    of its length with its closing brace removed. `canary_verdict(rows)` is code: VOID when the planted look did not name the whole
+    reply; else PASS when mechanical passed AND the candidate is named or "SAME" in at least `TEXT_CANARY_PASS_LOOKS` of the 6 looks AND
+    it does not lose both orders of any one task; else FAIL. The canary writes ONE row (kind "canary", from = current, to = candidate, detail = JSON
+    list of the 7 looks + the mechanical rows); the verdict is recomputed from that row's `detail` wherever it is read. owner_view.py:99 and
+    steward.py:289 read only rows whose `kind` is "", "switch" or "rollback" (the typist reads both places first; the Steward's own rows have no
+    kind). The verdict is never typed.
+    KEY LINE A: `if not planted_ok: return "VOID"`
+    KEY LINE B: `ok = mech and wins >= need and not any(lost_both.values())`
+    TEST A: test_a_judge_that_misses_the_planted_reply_voids_the_canary (never PASS). TEST B: test_canary_verdict_is_computed_from_the_rows
+    (5 of 6 -> PASS; 4 of 6 -> FAIL; 5 of 6 with one task lost in both orders -> FAIL; mechanical fail -> FAIL).
+    BREAK A: replace `if not planted_ok: return "VOID"` with `if not planted_ok: pass` -> test A fails. BREAK B: replace
+    `and not any(lost_both.values())` with `` (nothing) -> test B fails.
+    SWITCH: TEXT_CANARY_ON. MATRIX: `| A text model switches only after a capped blind test it passed; the verdict is computed by code |
+    `fn:whatifs.drift.canary_verdict` | hard gate before a switch |`. COST: with step 12.
+12. whatifs/drift.py:canary_cost, canary_allowed, canary. `canary_cost(role, cur, cand)` = golden tasks x 2 models x `est_tokens` at
+    EACH model's own price row + 7 looks at the judge's row, x `USD_INR`. `canary_allowed`: not `paused()`, `governor.extras_allowed()`,
+    cost <= `TEXT_CANARY_CAP_INR`, `month` (the paragraph MONEY below, (c)) + cost <= `TEXT_CANARY_MONTH_INR`, the role's last canary
+    older than `TEXT_CANARY_EVERY_DAYS`. Not allowed = no call at all, state stays "canary", a `Model_Changes` row says why.
+    MONEY, RULED BY THE REVIEW (change 7; where the words above or a COST line that names the Cost_Log item `text_canary` differ, this holds): NOT a
+    line of `costguard.lines(kind)` - that table is one VIDEO's estimate (`estimate_lines`: "for one full long video") and `reconcile` judges a
+    video's own calls; drift calls belong to no video. They stand as WhatsApp (`_bill`: episode "owner", its own cap cell) and the bake-off
+    (BAKEOFF_CAP_INR) stand. (a) Every paid drift call carries the Cost_Log ROLE `drift_canary`, `drift_price` or `drift_probe` (the `role` column is
+    `models._CUR.task`, models.py:609) and `episode="drift"`. `DR.forced` sets `_CUR.task = "drift_canary"` and leaves `_CALL.task` = the golden task
+    (its thinking cap); both are restored in its `finally`. (b) New `models.ROUTES` rows (an unknown task falls through `route` as a chain key that
+    does not exist): `drift_price` and `drift_probe` with the chain and class of `rnd_research`; `drift_judge_g` / `drift_judge_c` with the chains
+    `board_g` / `board_c` and the class of `board_gemini`. Step 9's `ask("price_reader", ...)` becomes `ask("drift_price", ...)`; step 11's judge is
+    asked through the two judge tasks (their rows also carry role `drift_canary` through `DR.forced`). (c) `month` in step 12's KEY LINE =
+    `governor.month_spend_of(["drift_canary", "drift_price"])`; the price finder is inside TEXT_CANARY_MONTH_INR. `GROWTH_ITEMS` gains `drift` by the
+    one-time move under DRIFT_FLIPS_DONE, so `governor.extras_allowed` counts it (governor.py:157).
+    KEY LINE: `if cost > S("TEXT_CANARY_CAP_INR", float) or month + cost > S("TEXT_CANARY_MONTH_INR", float): return False, "above the canary cap"`
+    TEST: test_a_canary_above_its_cap_makes_no_paid_call (cap 1: `tests/paid_calls.py:watch` counts 0 calls; the row says the cap).
+    BREAK: replace `if cost > S("TEXT_CANARY_CAP_INR", float) or month + cost >` with `if month + cost >` -> that test fails (a paid call is made).
+    SWITCH: TEXT_CANARY_ON; the two cap cells. MATRIX: `| The text-model test is capped per test and per month and never runs while
+    paused | `fn:whatifs.drift.canary_allowed` | money rule |`. COST: Cost_Log item `text_canary`: one canary about Rs 65 for an
+    Opus-class role (ESTIMATE: 6 answers at about 6k in / 3k out on the $4 / $20 cells + 7 looks on the Gemini Pro cells, USD_INR 99;
+    under Rs 10 for a Haiku / Flash role); cap Rs 150 a test, Rs 300 a month; paid only when a new model appears. NOT a line of
+    `costguard.lines(kind)` - it belongs to no video, the same standing as the Steward's bake-off (bakeoff.py:60). DOUBT 1 below.
+
+### S5 (2.0 h) - switch, probation, roll-back [DR-4] (sweep G1-G3b point 4)
+13. whatifs/drift.py:advance, switch_text, register (+ notify handlers). `advance(now)` (daily, from `run`) moves each role's state:
+    "price" -> (step 9) -> "canary" -> (steps 10-12; PASS) -> `switch_text` -> "probation" -> after `TEXT_PROBATION_DAYS` one CLOSING LOOK
+    (1 golden task, both orders + the planted look, the same cap) -> settled (`prev` dropped) or `roll_back`. FAIL -> the id joins
+    `rejected`; VOID -> `tries` + 1, after 2 a card. `switch_text(role, cand, why)`: tab `Models` row of the role = cand (the ONE writer
+    beside the first discovery), `prev` = the old id, a `Model_Changes` row (kind "switch"), the price row becomes the role's row, and
+    the card `text_model_switch` (tier "week"; buttons "OK", "Go back"; default "the new model stays"; expires 72 h; dedupe by id).
+    "Go back" -> `roll_back(role, "the owner's tap")`. `retiring[role]` (step 5) writes / updates the Expiry_Calendar row
+    "Text model <role> (<id>) is retired by its maker" with the date, so `caretaker.expiry_check` cards it at 14 and 3 days.
+    KEY LINE: `if canary_verdict(rows) != "PASS": return reject(role, cand, rows)`
+    TEST: test_only_a_passed_canary_switches_and_the_switch_is_logged_and_carded (FAIL and VOID: tab `Models` unchanged; PASS: the row
+    is the candidate, one "switch" row, one card with a default; the tab `Models` is written by no other function - a source scan of
+    `store().replace("Models"` / `update("Models"` finds only `discover_models` and `switch_text` / `roll_back`).
+    TEST gains: after a canary the owner view still shows the last two SWITCHES.
+    BREAK: replace `if canary_verdict(rows) != "PASS":` with `if canary_verdict(rows) == "FAIL":` -> that test fails (a VOID switches).
+    SWITCH: TEXT_CANARY_ON. MATRIX: `| Every model switch writes Model_Changes and sends one card with a default | `fn:whatifs.drift.switch_text`
+    | logged act |`. COST: the closing look is inside `text_canary` (about a third of a canary, estimate).
+14. whatifs/drift.py:report_failure, report_success, roll_back + whatifs/models.py:ask (lines 646-666). In `ask`: after a good answer
+    `DR.report_success(r)` (writes only when a failure count stands, as steward.report_success); in the `except Exception` branch and
+    the Truncated / ValueError branches `DR.report_failure(r, e)`. `report_failure`: during probation, a dead sign (the Steward's
+    `DEAD_SIGNS`) -> `roll_back` at once; other failures count (`report_failure` returns at once (counts nothing) for 401, 403, 408, 409, 429, any
+    5xx, a time-out or a connection error: `if weather(err): return None` is its first line. Counted: `Truncated`, the unparsable-reply ValueError, a
+    400, the dead signs), `TEXT_FAILS_TO_ROLLBACK` in a row with no success between ->
+    `roll_back`. `Declined` is never counted (the model refused a topic; that is not drift). `roll_back(role, why)`: tab `Models` back to
+    `prev` when the last list did not show `prev` as "retired" (else it stays and the alarm says "no model to go back to"); the
+    candidate joins `rejected`; a `Model_Changes` row (kind "rollback"); the ALARM `text_model_back` (tier "now"; default "the older
+    model stays"). THE EMERGENCY (a role's CURRENT model answers 404, line 665): `discover_models(dead=(role,))` -> a candidate WITH a
+    known price row is switched at once ON PROBATION (production is failing; the canary runs as its closing look the same week); without
+    one, the chain's backup model carries on (today's `note_degraded`) and the price card of step 9 goes out as tier "now".
+    KEY LINE A: `if n >= S("TEXT_FAILS_TO_ROLLBACK", int) and st.get("state") == "probation": return roll_back(role, f"{mid}: {str(err)[:100]}")`
+    KEY LINE B: `if dead and not price_known(cand): return None`
+    TEST A: test_three_failures_in_a_row_on_probation_roll_the_model_back (2 fails + a success + 2 fails: no roll-back; 3 in a row:
+    `Models` is `prev`, one "rollback" row, one alarm). TEST B: test_a_dead_model_is_replaced_at_once_only_by_a_priced_candidate.
+    TEST A gains: three 529 in a row on probation: no roll-back, nothing in `rejected`.
+    BREAK A: replace `if n >= S("TEXT_FAILS_TO_ROLLBACK", int) and` with `if n > 99 and` -> test A fails. BREAK B: replace
+    `if dead and not price_known(cand): return None` with `if dead and not cand: return None` -> test B fails.
+    SWITCH: TEXT_CANARY_ON. MATRIX: `| A switched text model that fails is rolled back by code, and he is told | `fn:whatifs.drift.roll_back`
+    | automatic roll-back |`. COST: none.
+15. whatifs/models.py:_claude (line 437, `j`), _gemini (line 509, `j`) + whatifs/drift.py:served. After a 200 reply:
+    `DR.served(role, mid, j.get("model"))` (Claude) / `DR.served(role, mid, j.get("modelVersion"))` (Gemini). When the provider names
+    another model than the one asked (after cutting a date suffix from both) -> ALARM `model_rerouted` once per (asked, served) pair,
+    the reply is COSTED with the served id's row (step 8: dearest row when unknown), and the role is handed to `discover_models` at the
+    next daily run. A reply that names no model is "ok" (never an alarm for a missing field).
+    KEY LINE: `if got and base_id(got) != base_id(asked): rerouted(role, asked, got)`
+    TEST: test_a_reply_from_another_model_than_asked_alarms_once_and_is_priced_as_served (source 5: billed at the other model's rate).
+    BREAK: replace `!= base_id(asked)` with `!= base_id(got)` -> that test fails.
+    SWITCH: DRIFT_ON. MATRIX: `| A provider that answers with another model than the one asked is seen and alarmed | `fn:whatifs.drift.served`
+    | live check on every reply |`. COST: none.
+16. whatifs/drift.py:propose (roles `gem_tts`, `gem_image`). The same road with a MECHANICAL canary only (his ear and eye are the
+    judges of a voice and a picture, and the Board's text judges cannot hear): TTS - one fixed sentence in each CAST voice through
+    `tts_gemini` with the forced id: audio comes back, audio of at least 1 second (its length against the current model's is recorded, not judged);
+    image - one start frame: a picture
+    of the asked size comes back. The switch runs by itself ONLY when the role's current model is dead (404), re-routed (step 15) or announced as
+    ending (Expiry_Calendar row within 14 days): then `switch_text`, card `model_switch` with "Go back". While the current model lives, a newer one
+    that passed the mechanical test sends ONE card of the existing kind `model_new` (buttons "Use the new one", "Keep"; default "the current voice /
+    picture model stays") and nothing changes without his tap.
+    The price rule of step 9 holds (rows {"out"} / {"usd"}); the 2027 TTS price step of tts_gemini.py:37-38 stays (not rebuilt).
+    KEY LINE: `if role in ("gem_tts", "gem_image"): return mechanical_only(role, old, new)`
+    KEY LINE B: `if not ok: return reject(role, new, rows)`
+    TEST: test_a_voice_or_picture_model_switch_is_tested_logged_and_carded (a candidate whose audio is empty: no switch, a "candidate"
+    row with the reason; a good one: one "switch" row, one card).
+    TEST gains: that case (the current model lives: ONE `model_new` card, default "the current voice / picture model stays", nothing changes without
+    his tap).
+    BREAK: in `mechanical_only` replace `if not ok: return reject(role, new, rows)` with `if not ok: pass` -> that test fails.
+    SWITCH: TEXT_CANARY_ON. MATRIX: with step 13. COST: Cost_Log items as today (`gemini_tts`, the image item): one sentence per cast
+    voice / one picture per NEW model - under Rs 5 (estimate from the TTS and image cells).
+
+### S6 (1.5 h) - Claude API facts [DR-5] (sweep V1, V2, V3, P1)
+17. whatifs/models.py:AH, _claude + whatifs/manage.py:setup (line 1478) + whatifs/drift.py:probe_anth_version. `AH()` reads
+    `S("ANTH_VERSION") or "2023-06-01"`; manage.py 1478 uses `AH()` (the header is typed in ONE place). FALL-BACK in `_claude`: a 400
+    whose text names `anthropic-version` -> `_VERSION_NEXT[0] = True`, the header becomes `ANTH_VERSION_NEXT` for the rest of the job,
+    ONE retry, and the ALARM `api_drift` (tier "now"). PROBE (weekly, free): GET models with the current header -> 200 = "ok"; 400 naming
+    the version = "changed"; GET models with `ANTH_VERSION_NEXT` -> 200 = one card EVER per version ("a newer Claude API version is
+    served; the move is a build" - button "Build the move" -> `builds.request_build`; default "nothing changes"). The cell is NEVER moved
+    by code: a version move can change replies (CONFIRM: the typist reads the migration page through context7 and writes into the card
+    text what it says changes).
+    KEY LINE: `if r.status_code == 400 and "anthropic-version" in r.text and not _VERSION_NEXT[0]:`
+    TEST: test_a_refused_api_version_falls_back_once_and_alarms (fake 400 naming the header: the second post carries the NEXT value,
+    the answer is returned, one `api_drift` alarm; a second refusal raises - no loop).
+    BREAK: replace `and not _VERSION_NEXT[0]:` with `and _VERSION_NEXT[0]:` -> that test fails.
+    SWITCH: DRIFT_ON; the two cells. MATRIX: `| The Claude API version is a Settings cell with a live check and a one-step fall-back |
+    `fn:whatifs.drift.probe_anth_version` | weekly watch + fall-back |`. COST: none (a list call is free).
+18. whatifs/models.py:_claude (lines 431-433) + whatifs/drift.py:probe_search_tool. Today a refused search tool type answers WITHOUT
+    search and only logs. New order: (1) retry ONCE with `ANTH_SEARCH_TOOL_NEXT`; accepted -> the job keeps it and `DR.fell_back` (step
+    19) cards it; (2) refused again -> as today, PLUS `note_degraded("web search refused: answers carry no sources")` and the ALARM
+    `search_lost` (tier "now", once a day). PROBE (weekly, PAID, tiny): one call with `max_uses` 1 and the CURRENT type on the role of the cheapest
+    `ROUTES` task that really searches (locator question; today `rnd_research`'s role); "ok" only when
+    `usage.server_tool_use.web_search_requests >= 1` and `_claude`'s own reader returns non-empty text from that reply; a refusal -> the same probe
+    with NEXT; a NEXT that is accepted
+    while the current is refused writes nothing: ONE card `api_drift` ("the search tool type in use is refused, the next one answers; every job falls
+    back by itself; the move is a build" - button "Build the move"; default "the fall-back carries on") and a `Model_Changes` row of kind "api".
+    CONFIRM: whether the NEXT type needs another tool beside it; if it does, the probe - not production - finds it and stays "changed".
+    KEY LINE: `if r.status_code == 400 and search and "tool" in r.text.lower() and not tried_next:`
+    KEY LINE B: `DR.alarm_kind("search_lost", note, episode)`
+    TEST: test_a_refused_search_tool_tries_the_next_type_then_alarms_never_silently (refused then accepted: an answer WITH search and one
+    fell-back card; refused twice: the answer without search, one degraded note, one `search_lost` alarm).
+    BREAK: replace `DR.alarm_kind("search_lost"` with `log("search_lost"` at the second refusal -> that test fails.
+    SWITCH: DRIFT_ON. MATRIX: `| A refused web-search tool is retried with the next type and its loss is alarmed | `fn:whatifs.drift.probe_search_tool`
+    | weekly watch + fall-back |`. COST: Cost_Log item `drift_probe`: one call on the role step 18 names + one search (`ANTH_SEARCH_USD` 0.01) a week,
+    about Rs 1-2 (estimate); the week's probes stop at `DRIFT_PROBE_CAP_INR` (Rs 10).
+19. whatifs/drift.py:fell_back, supports + whatifs/models.py:_claude (lines 419-430), _claude_body. Each 400 fall-back that today only
+    logs (per-message effort, cache_control, effort, sampling, max_tokens) calls `DR.fell_back(what, mid, episode)`: the FIRST time a
+    (what, model id) pair is seen it is written into `DRIFT_KNOWN` and ONE card `api_drift` goes out (tier "fyi"; "known from now on;
+    nothing is needed"); never again for that pair (the sampling refusal of today's models is a known pair after one card - no weekly
+    noise). `supports(mid, what, value=None)` reads the `caps` step 5 kept (`capabilities.effort.<level>.supported`,
+    `server_tools.web_search`, `structured_outputs`, `batch`): `_claude_body` leaves out an effort level the model's own list entry
+    says it does not support; unknown = send as today (the 400 fall-backs stay - nothing rebuilt).
+    KEY LINE: `if key in known: return False`
+    TEST: test_a_request_fallback_cards_once_per_model_then_stays_quiet (the same pair 5 times: one card, one cell entry; a new model
+    id with the same refusal: a second card).
+    BREAK: replace `if key in known: return False` with `if key in known: pass` -> that test fails (5 cards).
+    SWITCH: DRIFT_ON. MATRIX: `| A request setting a model refuses is told to him once per model, never only logged | `fn:whatifs.drift.fell_back`
+    | card on first sight |`. COST: none.
+
+### S7 (2.5 h) - YouTube: the paid-placement field and the quota [DR-5] (new miss of 6c line 8; sweep Q1, P3)
+20. whatifs/publish.py:yt_body, yt_parts (new), yt_upload (lines 104-108), yt_set_paid (new), yt_read + whatifs/release.py:SHEET +
+    the offline stand-in. `yt_body` adds `body["paidProductPlacementDetails"] = {"hasPaidProductPlacement": S("YT_PAID_PLACEMENT",
+    bool)}` when `PAID_DECLARE_ON` (FALSE by default: the channel takes no paid placement; the cell is his). `yt_parts(body)` =
+    the parts the body really carries, in this order: snippet, status, paidProductPlacementDetails; both upload URLs (104, 108) are built
+    from it (CONFIRM the part name through context7, videos.insert `part`). FALL-BACK as for the AI label: a 400 that names
+    `paidProductPlacement` -> the key is popped, the upload goes on, and `yt_set_paid(vid)` (videos.update with ONLY that part) sets it
+    right after. READ-BACK: `yt_read` asks for the part too and returns `"paid"` (None when YouTube leaves it out; the stand-in reads
+    it from the sent body, a fault can drop it); `release.SHEET` gets the row "paid placement declared: no" (set by `yt_body`, proven
+    by `yt_read`); a read-back that is not `False` -> ONE `yt_set_paid` -> read again -> still not False = the sheet's own drift road
+    (the row is never called verified on a field the platform did not show back). The later updates (`yt_set_label`, `yt_set_privacy`,
+    `yt_schedule`, `yt_set_title`, hours.py:42) send only their own parts and are NOT changed; `release.settle` reads `paid` back after
+    them like every other row.
+    KEY LINE: `return ",".join(p for p in ("snippet", "status", "paidProductPlacementDetails") if p in body)`
+    TEST: test_every_upload_declares_no_paid_placement_and_reads_it_back (`yt_body(...)["paidProductPlacementDetails"] ==
+    {"hasPaidProductPlacement": False}`; the fake upload's URL names the part; the stand-in's `yt_read` shows `paid` False; with the
+    fault that drops it: one `yt_set_paid`, then False; with the fault that refuses the insert field: uploaded, then set).
+    BREAK: replace `for p in ("snippet", "status", "paidProductPlacementDetails")` with `for p in ("snippet", "status")` -> that test
+    fails (the part is not sent, so YouTube would ignore the field).
+    SWITCH: PAID_DECLARE_ON; YT_PAID_PLACEMENT. MATRIX: `| Every upload declares that it carries no paid product placement and reads
+    it back | `fn:whatifs.publish.yt_parts` `fn:whatifs.publish.yt_set_paid` | upload body + read-back |`. COST: none in rupees; quota:
+    0 units more on the insert, 50 only when a repair is needed (step 21 counts it).
+21. whatifs/drift.py:yt_day, yt_spend, yt_left, _yt_flush. `YT_QUOTA_LEDGER` = JSON {"day", "main", "search", "upload", "exceeded":
+    {bucket: iso}}. `yt_day(now)` = the date of `now - 8 h` (YouTube's day is Pacific Time; a fixed 8 h is at most 1 h LATE in summer -
+    the safe side - and needs no time-zone data on his laptop). `yt_spend(bucket, units, what)` adds in memory and writes the cell when
+    `units >= 50`, at every upload and search, and `atexit`. COUNTED EXACTLY, one line BEFORE the request at each costly place (the
+    request text itself is not touched - older tests pin it): publish.py `yt_upload` start ("upload"), `yt_set_label`, `yt_set_privacy`,
+    `yt_schedule`, `yt_set_title`, `yt_set_paid`, `yt_thumbnail`, `yt_captions`, `yt_playlist` (insert and item), `yt_comment`,
+    `yt_reply`, `yt_delete`, hours.py:42 ("main") and every search.list place ("search": research.py:57, craft.py:123, breakout.py:109,
+    manage.py 464-526 - the typist takes the full list from the locator: "every request to YT + 'search?'"). The 1-unit reads are NOT
+    counted one by one (30 and more places): the reserve carries them. `YT_QUOTA_COSTS` default {"update": 50, "thumbnail": 50,
+    "captions": 400, "playlist": 50, "comment": 50, "delete": 50, "search": 1, "upload": 1} - CONFIRM each against the Quota Calculator
+    through context7 on the typing day (the code's own note at publish.py:161 says about 50 for an update; the upload's cost in its own
+    bucket is NOT known to me: with limit 0 the bucket is counted and never gated).
+    `yt_left(bucket)` (written `left` in step 22's KEY LINE A) = the bucket's limit minus the day's count; for a bucket whose limit is 0 it returns `float("inf")` - counted, never gated.
+    Review change 10: new cell `YT_SEARCH_MAIN_UNITS` 100 ("units of the shared bucket one search is ALSO charged until YouTube's own search bucket is
+    confirmed for this project; then 0"), typed in S7; a search is charged 1 to `search` AND `YT_SEARCH_MAIN_UNITS` to `main`.
+    KEY LINE: `if led.get("day") != today: led = {"day": today, "main": 0, "search": 0, "upload": 0, "exceeded": {}}`
+    TEST: test_the_quota_ledger_counts_by_bucket_and_starts_again_on_youtubes_day (two updates + one search: main 200 = 100 for the updates + `YT_SEARCH_MAIN_UNITS` 100 for the search, search 1; the same with `YT_SEARCH_MAIN_UNITS` 0: main 100, search 1; at
+    07:59 UTC the day is still yesterday's, at 08:00 it is new and all counts are 0).
+    BREAK: replace `if led.get("day") != today:` with `if not led.get("day"):` -> that test fails (the ledger never starts again).
+    SWITCH: YT_QUOTA_ON. MATRIX: with step 22. COST: none.
+22. whatifs/drift.py:yt_allowed, yt_seen, yt_exceeded + the search places + whatifs/publish.py:yt_upload. `yt_allowed(what)`: "upload"
+    and the publish chain are ALWAYS allowed unless YouTube itself said `quotaExceeded` for that bucket today; "search" is allowed while its bucket has room (a limit of 0 = always: step 21's `yt_left`) AND `main` left > `YT_QUOTA_RESERVE` (1500 = the publish chain about 700 [label, thumbnail, captions 400,
+    playlist, comment, schedule] + a day's reads about 300 + margin - ESTIMATE, a cell). Each search place asks it FIRST and, on False,
+    returns what it returns today when the key is missing (research.py:53) - a research read is skipped, never an upload. `yt_seen(r)`
+    is called on the reply of the upload start and of each search: 403 with `quotaExceeded` -> `exceeded[bucket] = now`, the ALARM
+    `yt_quota` (tier "now", once a day: which bucket, when it starts again, what waits). `yt_upload` asks `yt_exceeded("upload")` at
+    its top and raises "YouTube's upload quota is used up until HH:MM" WITHOUT a request (no hammering; `release.settle` tries again
+    every tick and the video goes up after the reset - nothing is lost, nothing is dropped).
+    Review change 10: `yt_seen(r, "main")` is also called on the reply of every counted `main` write (the places of step 21) - a refused label,
+    caption or schedule update is otherwise never alarmed.
+    KEY LINE A: `if what == "search": return left("search") > 0 and left("main") > S("YT_QUOTA_RESERVE", int) and not exceeded("search")`
+    KEY LINE B: `if r.status_code == 403 and "quotaExceeded" in r.text: mark(bucket)`
+    TEST A: test_research_reads_stop_before_the_days_upload_is_at_risk (main at 8,600 of 10,000: search False, upload True; the ledger set to main 0, search 100: False when the test sets the search limit to 100, True with the default limit 0 - counted, never gated). TEST B: test_a_quota_refusal_alarms_once_and_holds_the_upload_without_hammering (a fake 403: one alarm; the
+    next `yt_upload` raises and the request counter stays 0; after the day turns it uploads).
+    TEST A gains: 85 searches with nothing else: the 86th is refused by the reserve.
+    BREAK A: replace `and left("main") > S("YT_QUOTA_RESERVE", int)` with `` (nothing) -> test A fails. BREAK B: replace
+    `"quotaExceeded" in r.text` with `"quotaExceededX" in r.text` -> test B fails.
+    SWITCH: YT_QUOTA_ON. MATRIX: `| The day's upload keeps a reserve of YouTube quota; a used-up quota is alarmed and never hammered |
+    `fn:whatifs.drift.yt_allowed` `fn:whatifs.drift.yt_seen` | gate before research reads + alarm |`. COST: none.
+
+### S8 (2.0 h) - Google sign-in, keys, Graph versions [DR-5] (sweep K1, K2, K3, V8, V9, V10)
+23. whatifs/core.py:google_access (lines 38-41), GoogleSignInDead (new) + whatifs/notify.py:out_of_band (new) +
+    whatifs/preflight.py:run (lines 28-30) + whatifs/episode.py:_preflight_mail. (a) A non-200 token reply whose JSON `error` is
+    `invalid_grant` raises `GoogleSignInDead` (a subclass of RuntimeError - every existing handler still works); other statuses raise
+    as today. (b) A 200 reply's `refresh_token_expires_in` (present only for a time-limited sign-in) is kept in `_gtok[kind]["rt_exp"]`;
+    pre-flight, after a good sign-in, writes / updates the Expiry_Calendar row "Google sign-in (G_REFRESH)" with that date and, once,
+    the card "the Google project is in Testing: the sign-in dies every 7 days until its consent screen is set to In production" (the ONE
+    step only he can do, said once, plainly). (c) `notify.out_of_band(kind, text)`: the alarm that must not need Google - no Sheet row,
+    no Gmail: WhatsApp directly: `out_of_band` calls NO `S()` and no `store()`: it builds the Open template itself with `core.DEFAULTS[...][0]` for
+    WA_GRAPH_VERSION, WA_OPEN_TEMPLATE and WA_TEMPLATE_LANG and `env` for the keys, ALWAYS as the template (the 24-hour window cannot be read without
+    the Sheet), payload `OPEN|needs`, and posts it through a new `wa.wire_raw(version, body)` that `_wire` also uses; no outbox row, no bill (the
+    Sheet is gone; the next good run bills nothing for it - said in the note) AND the dashboard: no workflow deploys the Worker (no `wrangler` under
+    .github/workflows), so a worker.js line would never reach him. `out_of_band` re-publishes the last snapshot with one row added on top of its
+    `alarms` list, in the row shape of `dash._alarms` (dash.py:208-214), through the writer `dash.publish` uses; the next good snapshot needs the
+    Sheet, so it clears the row by itself. No worker.js change. The typist reads dash.py 320-360 first; if the snapshot cannot be re-published without
+    the Sheet, that is ONE line to the coordinator before S8 is typed - never a silent half. The once-a-day dedupe stays a KV key. (d) pre-flight: a
+    failed "google sign-in" calls `out_of_band("google_signin_dead", ...)` once a day (the dedupe is a KV key,
+    not the Sheet); `_preflight_mail` stays (not rebuilt) but is no longer the only path. The same `out_of_band` is the alarm of book
+    row V10 (the Sheets store itself not readable: probe = one `store().rows("Settings")` in the daily run).
+    KEY LINE: `if str(err).lower() == "invalid_grant": raise GoogleSignInDead(msg)`
+    KEY LINE B: `NT.out_of_band("google_signin_dead", why)`
+    TEST: test_a_dead_google_sign_in_alarms_without_google (fake token reply 400 `invalid_grant`: pre-flight is critical-red, the fake
+    WhatsApp got one message, the fake KV holds `alarm_oob`, and NO call to Sheets or Gmail was made - the fake Google counts 0; a
+    500 from Google is NOT called dead).
+    TEST gains: `out_of_band` works with `core.settings` raising.
+    BREAK: in preflight.py replace `NT.out_of_band("google_signin_dead"` with `NT.mail("google_signin_dead"` -> that test fails (the
+    alarm needs the dead sign-in again).
+    SWITCH: DRIFT_ON. MATRIX: `| A dead Google sign-in reaches his WhatsApp and dashboard without using Google | `fn:whatifs.notify.out_of_band`
+    | alarm path |`. COST: one WhatsApp message a day while it is dead (Meta bills it at the template price; no Cost_Log row is written while the Sheet is gone - (c) above; it is inside the worst-month line under WHAT IS BUILT).
+24. whatifs/drift.py:probe_tokens + whatifs/caretaker.py:expiry_check (lines 52-54), EXPIRY_SEED. `probe_tokens` (weekly, free):
+    GH_MERGE_TOKEN - one GET `rate_limit` with the token, the reply header `github-authentication-token-expiration` -> the row's date
+    (CONFIRM the header; no header = the token has no end date: the row's `expires` stays "" and its `renew` text says so);
+    META_PAGE_KEY / META_TOKEN / WA_TOKEN - Meta `debug_token` (`is_valid`, `expires_at`, `data_access_expires_at`; CONFIRM): the
+    earlier date -> the row; `is_valid` false -> the ALARM `expiry` tier "now" at once. The token travels only in the request Meta's
+    own endpoint asks for and is never logged (`scrub`). New seed rows: "Meta Page key (META_PAGE_KEY)", "Google sign-in (G_REFRESH)".
+    `expiry_check`: a row WITHOUT a date that no probe could date sends ONE card ever (tag "nodate"; kind `token_undated`; "this key
+    has no end date on record: type the date it shows where it was made"; default "it is asked once, never again") - today it can
+    never alarm. GH_DISPATCH_TOKEN and CC_OAUTH_TOKEN cannot be read from here: they take that one card.
+    Review change 12: a probe that READ the key and found no end date writes the tag `noend` into the row's `reminded` and "no end date (read <day>)"
+    into `renew`; `_undated` skips a row tagged `noend` or `nodate`.
+    KEY LINE (caretaker.expiry_check): `except ValueError: sent += _undated(st, r, NT); continue`
+    TEST: test_an_undated_key_alarms_once_and_a_readable_one_gets_its_date (a row with "" -> one `token_undated` card, a second run
+    none; a fake GitHub header -> the row's date is set and the 14-day card fires on the right day).
+    BREAK: replace `except ValueError: sent += _undated(st, r, NT); continue` with `except ValueError: continue` -> that test fails.
+    SWITCH: DRIFT_ON. MATRIX: `| Every key has an end date on the calendar or alarms once that it has none | `fn:whatifs.drift.probe_tokens`
+    | weekly watch |`. COST: none.
+25. whatifs/drift.py:probe_graph + whatifs/caretaker.py:ensure_expiry_seed. `GRAPH_VERSION_ENDS` (source 3, 29 Oct 2026) -> calendar
+    rows "Meta Graph <version> (Facebook / Instagram)" and "Meta Graph <version> (WhatsApp)" with the end date of the version each cell
+    holds (`META_GRAPH_VERSION`, `WA_GRAPH_VERSION`); a version whose end Meta has not announced is tagged `noend`: the changelog page (step 26) and
+    the served-version probe watch it.
+    PROBE (weekly, free): one GET on each cell's version; the reply header `facebook-api-version` (CONFIRM) names the version Meta
+    really served - another version than the cell = "changed" (Meta moved an expired version on by itself) -> card `api_drift`
+    (tier "week": which cell, which version answered). Both cells stay (the WhatsApp flip of manage.py:1009 was deliberate); both are
+    checked.
+    KEY LINE: `if served and served != want: return "changed", f"{cell} asks {want}, Meta answered {served}"`
+    TEST: test_a_graph_version_meta_no_longer_serves_is_seen (header v25.0 for cell v24.0 -> "changed" + one card; no header ->
+    "blind", never "ok"; the calendar holds one row per cell with the date of the JSON).
+    BREAK: replace `if served and served != want:` with `if served and served == want:` -> that test fails.
+    SWITCH: DRIFT_PROBES_ON. MATRIX: `| Both Meta Graph version cells have an end date on the calendar and a live check of the version
+    served | `fn:whatifs.drift.probe_graph` | weekly watch |`. COST: none.
+
+### S9 (2.0 h) - the watchers that exist [DR-5] (sweep W1, T1, T2, F1, F2)
+26. whatifs/facts_watch.py:run + whatifs/core.py:DEFAULTS `FACTS_WATCH_URLS` + whatifs/manage.py (one-time move). (a) line 25: a page
+    that cannot be read keeps a count in the state (`state[url]["blind"] += 1`); at 2 -> ONE card `watch_blind` ("a watched page could
+    not be read twice: it may have moved"; button "Discuss"; default "it is tried again next week"); a good read sets 0. (b) four pages
+    join the default: the Anthropic model-deprecations page, the Gemini deprecations page, Meta's Graph changelog (the three addresses of
+    RESEARCH_DRIFT sections 1, 3, 4) and https://fal.ai/docs/changelog; the one-time move adds them to the WRITTEN cell under
+    `DRIFT_FLIPS_DONE` (rule 6: a default never changes a written cell). (c) `run` becomes the probe of book row W1 and is called by
+    `drift.run("weekly")` when its last full run is older than 6 days - on ANY day `heavy_allowed` says yes; the call inside the
+    Sunday block of manage.py 655-658 is removed (one caller). Hash, state cell and card text stay as they are.
+    KEY LINE: `state.setdefault(url, {})["blind"] = int(state.get(url, {}).get("blind") or 0) + 1`
+    TEST: test_a_watched_page_that_cannot_be_read_twice_is_carded (two failed reads -> one card; a good read between -> none), and
+    test_the_weekly_watch_runs_on_the_first_free_day_after_a_skipped_sunday.
+    BREAK: replace `) + 1` with `) + 0` in that KEY LINE -> the first test fails.
+    SWITCH: FACTS_WATCH_ON (exists). MATRIX: `| A watched provider page that moved is noticed, and the weekly watch survives a skipped
+    Sunday | `fn:whatifs.facts_watch.run` `fn:whatifs.drift.due` | weekly watch |`. COST: none.
+27. whatifs/drift.py:probe_voices + whatifs/voice.py (line 200 area). `probe_voices` (weekly; free with `probe=False` - the list only):
+    `tts_gemini.voice_check(probe=False)` - the function setup already uses (manage.py:1491) - for every cast voice; a cast voice that
+    is gone from the live list -> the ALARM `voice_gone` (tier "now": which character, that Kokoro's recipe speaks for it meanwhile;
+    default "the stand-in voice is used"). KOKORO (T2): `KOKORO_REVISION` cell; when it is set, the weights are loaded at that revision.
+    CONFIRM before typing: whether the Kokoro loader takes a revision; if it does not, the weights are fetched first with
+    `huggingface_hub.snapshot_download(<the repo the loader names>, revision=...)` and the loader is given that folder; empty cell =
+    today's behaviour, and `probe_voices` then reports the revision in use each week so a changed upload is seen ("changed" + one card).
+    KEY LINE: `gone = [c for c, v in cast_voices().items() if v not in live]`
+    TEST: test_a_cast_voice_that_left_the_live_list_alarms_with_the_characters_name (and: a failed list read is "blind", not "gone").
+    BREAK: replace `if v not in live]` with `if v in live and False]` -> that test fails.
+    SWITCH: DRIFT_PROBES_ON; KOKORO_REVISION. MATRIX: `| A cast voice that disappears at the provider is alarmed in the same week |
+    `fn:whatifs.drift.probe_voices` | weekly watch |`. COST: none.
+28. whatifs/steward.py:discover (line 189), parse_page (line 123), watch (line 141). (a) F1: in `discover`, an image-to-video endpoint
+    of fal's live listing that matches NO `FAMILY_RX` is not dropped silently: ONE card `clip_family_new` per family word (tier "week";
+    "a clip model family the build does not know appeared: <endpoint>; it is not used"; buttons "Discuss", "Noted"; default "noted").
+    It is NOT added by code: a clip model enters only as a row of `CLIP_MODELS` written from its page and schema (the clip market's
+    rule). (b) F2: `parse_page` gains a third answer: when the page text holds NEITHER a price sign NOR any retirement word NOR the
+    model's own id, it returns status "unread"; `watch` counts it per model in `MODEL_HEALTH` and at 2 weeks in a row makes book row F2
+    "blind" (`watch_blind`). Nothing else of the Steward changes.
+    KEY LINE: `if not (has_price or has_date_word or mid_seen): return {"status": "unread"}`
+    TEST: test_a_fal_page_the_steward_cannot_read_is_said_not_passed (an empty-shell page twice -> F2 blind + one card; today's test
+    pages still parse), and test_an_unknown_clip_family_is_carded_once_and_never_added.
+    BREAK: replace `return {"status": "unread"}` with `return {"status": "ok"}` -> the first test fails.
+    SWITCH: MODEL_STEWARD_ON (exists). MATRIX: `| The Steward says when it could not read a model page, and names a clip family it does
+    not know | `fn:whatifs.steward.parse_page` | weekly watch |`. COST: none.
+
+### S10 (1.0 h) - wiring and the record [DR-5]
+29. whatifs/manage.py:money_check (line 1349: `DR.run("daily")` - learn.yml runs it every day), trend_scout (line 458 area:
+    `DR.run("weekly")` OUTSIDE the Sunday test, after the model refresh), whatifs/preflight.py:run (one line: a red `DRIFT_STATE` row of
+    `when` "preflight" is a WARNING row "outside checks", never critical), whatifs/notify.py KINDS / NAMES / `_ensure_handlers`
+    (kinds, class, group, name - each name within 24 characters: `text_model_new` card plan "A new text model"; `text_model_price` card
+    needs "Model price not known"; `text_model_switch` card plan "A text model switched"; `text_model_back` alarm "A text model went
+    back"; `model_preview_only` card needs "Only a preview model"; `model_rerouted` alarm "A model was re-routed"; `api_drift` card plan
+    "A provider setting moved"; `search_lost` alarm "Web search stopped"; `yt_quota` alarm "YouTube quota used up";
+    `google_signin_dead` alarm "Google sign-in stopped"; `token_undated` card needs "A key has no end date"; `watch_blind` card plan
+    "A watch cannot see"; `voice_gone` alarm "A voice disappeared"; `clip_family_new` card plan "A new clip model family"; + the pair
+    ("whatifs.drift", "register")), whatifs/fakes.py:FAKE_DRIFT (canned replies of every probe + a FAULTS dict in the style of
+    `publish.FAKE_FAULTS`, so the rehearsal walks `DR.run` offline and a test can make each probe "changed" or "blind"),
+    docs/CURRENT/ENFORCEMENT_MATRIX.md (the rows above), docs/CURRENT/PLATFORM_FACTS.md (the dated facts of Step 1, each written with how it was read
+    ("opened <day>" or "pack of 26 Nov"); sources 1 and 3-7 were read as pack excerpts: accepted, said so in the doc), then
+    `python tools/gen_docs.py` and `python tools/plan_guard.py`.
+    KEY LINE (manage.money_check): `try: DR.run("daily")` + `except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("daily", e)`
+    TEST: test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs (the REAL `money_check` and the REAL `trend_scout` in fake mode
+    leave fresh `DRIFT_STATE` stamps for every daily / weekly row - the name scan cannot see a call being unwired), and
+    test_every_drift_card_has_a_name_a_class_and_a_default (each kind above is in KINDS and NAMES, len(name) <= 24, and every
+    `NT.send` in drift.py passes `default=`).
+    BREAK: in manage.money_check replace `DR.run("daily")` with `DR.run("never")` -> the first test fails.
+    SWITCH: DRIFT_ON. MATRIX: `| The drift book runs inside the daily and the weekly job | `fn:whatifs.drift.run` | wired call |`
+    (the same row as step 2 - type it once). COST: none.
+
+WHAT EXISTS AND IS NOT REBUILT: facts_watch (hash, state, card), Expiry_Calendar and its 14 / 3-day cards, the Model Steward and its
+bake-off, clips pre-flight and schema check, `graph_version()`, the upload read-back and the AI-label fall-back, the six 400 fall-backs
+of `_claude`, `selftest`, the Kokoro fall-back with its degraded note (voice.py:314 - sweep row G5's alarm half already stands there).
+SWEEP ROWS WITH NO STEP, AND WHY (each still gets its BOOK row with its existing guard named): V5, V7, V11, V12, V13, P2, P4, P5, Q2,
+Q3, F3, F5, O1, O3, R1, R2 - risk 1-2, a guard or a fall-back exists, and they keep the guard they have; P4 and V5 gain a watched page (step 26); V7,
+V11, V12, V13, O1, O3, R1, R2 stay KNOWN AND UNWATCHED: each BOOK row says `watch: "none"`, `drift.UNWATCHED_MAX` = their count and may only shrink
+(step 3's test), and docs/CURRENT/PLATFORM_FACTS.md lists them with the reason. V7 (a retired Analytics metric silences the learner) is the first to
+get a probe after the launch; it is built by a build session and needs nothing from him; a row whose probe is None is listed by test (step 3) so it
+cannot vanish. If the reviewer
+wants any of them a step, it is DR-5 time that this memo has already used: say so with hours.
+LEARNING CORE: the metric this should move is the count of `note_degraded` rows and HELD videos caused by a provider change (today not
+told apart); `Model_Changes.kind` makes them countable per month.
+
+OPEN FOR THE PILOT: (1) whether the blind looks agree with his own judgement of a script - the first real canary's `detail` row is shown to him once;
+(2) a canary's real cost against the Rs 65 estimate; (3) the reserve 1,500 and the unit costs against a real publish day's ledger; (4) whether the
+template alarm reaches his WhatsApp with the Sheet gone (one live drill at set-up, with a wrong refresh token in a scratch run); (5) the Google
+consent screen's state (Testing = 7-day sign-in) - read at the first live pre-flight; (6) the seven CONFIRM facts, each written into PLATFORM_FACTS.md
+with how it was read ("opened <day>" or "pack of 26 Nov").
+
+DOUBTS FOR THE REVIEWER (places I did not read; none is guessed in a KEY LINE):
+1. COST LINE: I gave `text_canary`, `drift_price`, `drift_probe` as Cost_Log items with caps and `governor.extras_allowed()`, not as
+   lines of `costguard.lines(kind)` (they belong to no video; the bake-off stands the same way). If rule 2 of the repo's CLAUDE.md is
+   read strictly, they need a line: the reviewer decides.
+2. The seven "CONFIRM" facts of Step 1 are not verified; each step gives the safe form (a fall-back or "counted, never gated").
+3. `notify.out_of_band` needs a WhatsApp send that works without a stored row and a worker.js line that shows `alarm_oob`; I read only
+   the function names of wa.py and dash.py. If `wa.push` needs a row, `send_open` (wa.py:131) is the road.
+4. golden.json's 9+ tasks must be real ROUTES tasks with their real prompt builders; I did not read `ROUTES` / `CHAINS`. The typist
+   takes, per role, the three tasks with the highest Cost_Log share (locator question) - never a made-up task.
+5. Step 13's source scan assumes `Models` is written only in `discover_models` today (the locator showed line 50 only).
+6. release.SHEET's row shape and the drift road of `release.settle` were not read (step 20 names them by the repo's CLAUDE.md recipe).
+7. Probation counts failures in `ask` only; `ask_batch`, `ask_vision`, `ask_video`, `ask_watch` call the models too (lines 670-800,
+   not read) - the typist adds the same two calls there or says why not.
+8. Hours are my estimate from the step sizes; no typist has timed a DRIFT section yet.
+
+# DESIGN_B10 - INTEGRATION, THE ORGANISATION'S REHEARSAL, THE DOCS, THE HAND-OVER PACKAGE (row F-B10; Fable 5.2, High; written 27 Nov 2026)
+
+PART 1 OF THIS MEMO (this job): Step 1, Step 2, and Step 3 with every step DECIDED (what, where, its test, its break, its switch, its matrix
+row). THE KEY LINES (exact FIND / REPLACE text, the exact break texts, the count of breaks) are part 2 and part 3 - N\HANDOVER_F-B10.md names
+the line ranges each needs. Where a step says OPEN, the code was not read by me inside this job's cap and I did not guess; the part that reads
+it closes it. What I read: N\PACK_B10.md whole, N\RESEARCH_B10.md whole, and the line ranges listed in 1.3.
+
+## Step 1 RESEARCH
+
+### 1.1 Dated sources (1, 2 fetched by the research job on 26 Nov 2026 and read by me in N\RESEARCH_B10.md; 3, 4, 5 found and opened by me today, 27 Nov 2026)
+1. GitHub changelog, "Coming soon: simpler pricing and a better experience for GitHub Actions", 16 Dec 2025 -
+   https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/
+   A charge on self-hosted runners was announced for 1 Mar 2026 and then postponed with no new date; hosted prices fell on 1 Jan 2026; public
+   repositories stay free. FOR B10: the runbook never states a runner price as a fact - it is a DATED DUTY (step 11) with the page to re-read.
+2. cetyler TIL, "Python Gotcha: Logging an uncaught exception", 17 Jul 2025 - https://cetyler.github.io/til/2025/2025-07-14_exception
+   A crash handler is code that can itself fail and then loses the record; it needs a test of its own. FOR B10: step 1's handler writes inside
+   a try of its own and has a test that makes it fail.
+3. Sherlocks.ai (G. Toshniwal), "Runbook Best Practices: Writing Runbooks Your On-Call Team Will Actually Use", 25 Aug 2026 (the date is the
+   page's own `article:published_time`; the visible text shows none) - https://www.sherlocks.ai/blog/runbook-best-practices
+   Seven rules; the three B10 takes: imperatives, not descriptions; EVERY STEP HAS A VERIFICATION that says what output means success and what
+   to do when it differs; a runbook never executed is a document, not a runbook. FOR B10: every line of the guides carries CHECK: and IF RED:
+   (steps 12, 13), and the guides' machine steps are executed by the rehearsal (step 10).
+4. CentriOps, "Operations Runbooks for Small Teams: Test Before You Automate", 15 Oct 2026 (page metadata; modified 26 Oct 2026) -
+   https://centriops.com/operations-runbook/
+   Test a runbook three ways: a talk-through, A SCRIPTED DRY RUN THAT COMPARES THE REAL OUTPUT WITH THE DOCUMENTED OUTPUT, and a new person
+   following it end to end. FOR B10: `guide_check` compares every output line a guide quotes with what the code prints (step 12); the fresh
+   Opus reader of plan 7.12 is the "new person".
+5. .wrk, "Smoke Testing in Software: What to Check After Every Deployment", last updated 12 Nov 2026 (shown on the page) -
+   https://dotwrk.com/blog/smoke-testing-in-software-what-to-check-after-every-deployment/
+   A smoke test covers start-up and health, configuration, sign-in, the core journeys, the integrations, background work and data changes,
+   and ends inside about five minutes. FOR B10: `cli firstrun` has exactly these groups and a time bound (step 10).
+6. Socket, "GitHub Actions pricing whiplash", 5 Jan 2026 (date from a search snippet; the page refused the fetch, so NOT verified by fetch -
+   listed sixth, not counted among the five) - https://socket.dev/blog/github-actions-pricing-whiplash
+
+### 1.2 Not counted (no date on the page) - used for facts only
+- GitHub Docs, Actions billing - https://docs.github.com/en/billing/concepts/product-billing/github-actions (free plan about 2,000 hosted
+  minutes; self-hosted free today). - OWASP, GitHub Actions Security Cheat Sheet -
+  https://cheatsheetseries.owasp.org/cheatsheets/GitHub_Actions_Security_Cheat_Sheet.html (never a self-hosted runner on a public repository:
+  the reason the pack makes the repository private BEFORE the runner). - GitHub Docs, Secure use -
+  https://docs.github.com/en/actions/reference/security/secure-use (log redaction is not guaranteed: a shown secret is rotated). -
+  platformdirs - https://platformdirs.readthedocs.io/en/stable/explanation.html (crash reports belong outside the source tree). - Python
+  Packaging User Guide - https://packaging.python.org/en/latest/tutorials/packaging-projects/ (verify an install from OUTSIDE the source
+  folder). - Flagsmith smoke-testing page (no date) - not used.
+
+### 1.3 The code and the papers read today (line numbers are the working tree's on 27 Nov 2026 - find by function, not by number)
+- 03_BATCH_PLAN 133-136; 01 section 7 (119-135) and section 12 (162-167); OPUS_BUILD_PLAN 12.11 (886-904); BREAKOUT_REDESIGN 4.10 and 11.9
+  (pack); SUNDAY_PLAN 7.12 (663-667).
+- BUILD_STATE open issues 13, 18, 44, 92, 110, 114, 117, 136, 137, 159, 160, 212, 214, 219, 266 (16645-17677).
+- AUDIT_B-OWNER.md 4, 29; RULING_F10.md 18-20; REVIEW_DRAWN-b_2.md 97-100; REVIEW_B6b.md 280-282; LAUNCH_PACK.md 236-252, 362-372, 468-480
+  and its S0-S10 headings.
+- Code, by the locator's places and my own reading: `whatifs/cli.py` 183-192 (the crash handler: `open("last_error.txt", "w")` in the
+  current folder) and its 32 commands; `whatifs/org/registry.py` 174-190 (`_calls`: an `ast.Call` whose `func` is an attribute named `work`
+  or `run`, two string constants first, the first a department), 189 `entry_issues`, 93 `PENDING`; `core.DEFAULTS` (347), `S` (1249),
+  `scrub` (1264), `TWO_SCREENS_ON` (1219, shipped "TRUE", 30 readers); `costguard.lines` (the one cost model), `governor.full_episode_inr`
+  (364); `tools/gen_docs.py` (`render` 221, `drift` 314); `tools/rehearsal.py` (`run` 30, ends `REHEARSAL: GREEN`); the meta-test
+  `tests/test_v111_enforce.py` 97; the matrix `docs/CURRENT/ENFORCEMENT_MATRIX.md` (3 columns, 201 lines); 25 workflow files, 2 bounded
+  ffmpeg blocks, 13 unbounded lines in 12 files; no `sys.excepthook`, no `faulthandler`; no file named package, runbook, first_run or daily.
+
+### 1.4 What the research changes in the design
+(1) A guide line without a check is not typed (sources 3, 4). (2) The guide is PROVEN by running it: the rehearsal runs the same command the
+guide names and the test compares the quoted output (sources 4, 5). (3) The crash record leaves the tree and its writer cannot hide the first
+error (source 2, platformdirs). (4) Every price or programme rule with a date is data with a clock, never a sentence in a guide (source 1).
+
+## Step 2 CREATIVITY
+
+Scored 0-5 on: E = hard-enforced by code; B = a buyer who is not him can run it; H = typist hours (5 = cheapest); D = cannot drift from the code.
+
+A. THE CHECKLIST BUILD (the usual way). The guides are written by hand from LAUNCH_PACK.md; the rehearsal gets more inline asserts for the
+   organisation's cycle; the matrix rows are typed by hand; the dates are sentences in the runbook; the zip is made by hand.
+   E 2, B 3, H 5, D 1 = 11. Its fault: the day a cell or a command is renamed the guide lies and nothing goes red - the failure 01 section 11
+   was written against.
+B. A SEPARATE ACCEPTANCE SUITE. `tests/e2e/` holds the organisation's cycle and an install test in a fresh virtual environment; guides as
+   documents beside it; an installer script per operating system.
+   E 4, B 2, H 2, D 3 = 11. Its fault: a second rehearsal beside the first (two truths), and the first-run check on his LIVE Sheet is still
+   only prose.
+C. ORIGINAL - ONE TRAIL, THREE READERS; A GUIDE THAT IS EXECUTED. (1) The organisation's cycle of 01 section 7 is DATA: fourteen links, each a
+   predicate over the rows the departments really wrote (ids must chain: the decision's ticket is the ticket that was executed; the next
+   episode cites the item that ticket wrote). ONE reader, `cycle.walk`, serves three users: the rehearsal in fake mode (all fourteen or red),
+   `cli firstrun` on the live Sheet (a reading, nothing written), and the tests (remove one row, exactly that link is named). (2) The guides
+   are checked like code: every command, cell, tab, workflow and secret NAME a guide writes must exist, every step line must carry CHECK:, and
+   every output line a guide quotes must be a line the code prints. (3) What only the code knows is generated, never typed: the table "what
+   each tap does" and the cost table. (4) Every dated duty (a price that changes on a day, a credit that ends) is a row with a clock that
+   reaches him on both screens before the day.
+   E 5, B 4, H 3, D 5 = 17. CHOSEN.
+D. EVERYTHING GENERATED. The whole runbook is rendered from the code by `gen_docs`.
+   E 4, B 3, H 1, D 5 = 13. Its fault: generated prose does not read like a person wrote it for a layman (item 149), and the order of his
+   accounts is a judgement, not a fact of the code. TAKEN FROM IT: only the two generated tables of C (3).
+
+## Step 3 DESIGN MEMO
+REVISION 1 (job F-B10-rev1; Fable 5.2, High; written 26 Nov 2026 22:08 UTC (27 Nov 03:38 IST)). The ten numbered changes of
+N\REVIEW_B10.md (part 1 of the review: steps 1-7 with 5b) are applied in place; every changed line carries "REV1 <n>". Steps 8-13 and
+3.L / 3.L2 / 3.B / 3.K2.A are NOT touched (part 2 of the review is theirs).
+- REV1 1: done at step 1 (3.K.S1 1.2 `except Exception`; 1.5 second half with `ValueError("x")`; 1.6 B10-B067 reworded).
+- REV1 2: done at step 2 (3.K.S2 2.1: the `[ -z "$EXTRA" ]` line is now the two lines `need=0; for p in $EXTRA ...` / `if [ "$need" = 0 ] ...`).
+- REV1 3: done at step 3 (3.K2.B 3.8.5 "`PENDING` (97) ends `{}`"; test (d) `registry.PENDING == {}`).
+- REV1 4: done at step 3 (3.K2.B 3.8.4: the PRECONDITION on how often manage.py 641 runs).
+- REV1 5: done at step 4 (3.K.S4 4.1 two `if` lines after the chain; 4.3 reworded; 4.4 two more files; 4.4b the `_CALLS` pin - it
+  stands in 3.K.S4 as an addition to 3.0's pin search, 3.0 itself was not opened).
+- REV1 6: done at step 5 (3.K.S5 head: 4.10 quoted - it holds NO sentence on the cast intro, so THE HELD VARIANT STANDS, no ninth
+  section, `SPECIALS_ON` "FALSE"; 5.4 `_held` tells both screens through a new INFORM kind `special_held`; 5.4b: no approval card for a
+  special, `approve` rewritten so no tap says "posted" or hides the earlier intro; 5.8 test; the rebuild is an open issue in TYPED).
+  Part 1's wording of step 5 ("ONE REBUILT ON THE RELEASE SHEET", and its line on "the cast intro of redesign 4.10") is replaced by
+  3.K.S5 as it now stands.
+- REV1 7: done at step 5b (3.K.S5b: 11 deletions - 4 cells, 1 tab, 6 functions; 4 names kept with their reason; test and B10-B021 rewritten).
+- REV1 8: done at step 6 ((a) 6.3 the cell ships "0", part 1's SWITCH line and 3.W follow; (b) 6.1 / 6.1a / 3.K2.C 6.1 the clock is
+  `posted` of the ladder row; (c) 6.1 the `try` in `read` and its test; (d) 6.1 `deleted:<date>` and 6.1b `release.master`; (e) 6.2
+  PRECONDITION 2 and the real path of `drive_delete`; (f) 6.6). The pack line of (a) is step 13's - part 2's, not written here.
+- REV1 9: done at step 7 (3.K2.D "REVISION 1 OF 7.4": the guard inline in `render`; (a) third test; (b) B10-B077; (c) the month WITH
+  the Shorts - `costguard.py` 51-60 and 107-155 read: no function sums a month, so the row is typed; (d) the `_EST_INR` assert;
+  (e) approved; (f) part 1's MATRIX row of step 7 now names `fn:whatifs.org.runner.run_cost`).
+- REV1 10: done at step 7 (3.K.S7 7.2: the PRECONDITION on `spent`).
+REVISION 2 (job F-B10-rev2; Fable 5.2, High; written 26 Nov 2026 22:34 UTC (27 Nov 04:04 IST)). The fourteen numbered changes 11-24 of N\REVIEW_B10.md
+PART 2 are applied to steps 8-13, their key lines (3.L, 3.L2, 3.B, 3.K2.A) and their questions; steps 1-7 are not touched. Where a
+change orders a read that could not be done on today's tree the line says NOT DONE and why - nothing is guessed. Find each by the
+words "REV2 <n>".
+- REV2 11: done at steps 8 and 9 ((a) the PRECONDITION under SECTION 4; (b) K9.1's literal tuple of twelve; (c) 3.L.9; (d) K8.3 in
+  3.L.8 - the Council's columns confirmed from N\DESIGN_B6b.md step 5 by Grep). NOT DONE, and why: the re-read of the BASE's rehearsal
+  `print(` lines and the list "NOT made" written again - the base (B6b, B7, B9 typed) is not in the tree at HEAD 8276267.
+- REV2 12: done at step 8 ((a) the strangers; (b) the stranger's test case; (c) 8c-1 closed; (d) 8c-2 closed; (e) the RULE of the five
+  classes). NOT DONE: (e)'s table of the five rows and the dry-run key line - same reason; the typist of T-B10-4 stops before the print
+  may say 14 / 14.
+- REV2 13: done at step 8 ((a) the table of the fourteen in K8.3, `since` never ""; (b) the MATRIX row; (c) `_playbook_bumped` on the
+  versions tab, B10-B035 reworded; (d) the first test's words).
+- REV2 14: done at steps 8, 10 and 12 ((a) `_chain(st)`; (b) `manage.setup()` plus `_chain(st)`; (c) the demo's film path, 120 seconds).
+- REV2 15: done at step 10 ((a) `OV10.since() is None`; (b) the older pins, one locator question, in K10.1; (c) the SWITCH line).
+- REV2 16: done at step 10 ((a) group 3 reads the five tabs - with ONE correction named for the reviewer of record: "lacks a column",
+  not "in order" (K10.4); (b) `ORG_SINCE` and the tick's lines; (c) group 7 a reading, B10-B078). NOT DONE: (b)'s two check ids - not
+  named in anything this job could read.
+- REV2 17: done at step 10 and 3.H ((a) rule (c) struck; (b) K10.2 decided at run time; (c) the MATRIX row; (d) 3.H; (e) the
+  hand-over line is the line FOR THE COORDINATOR below - this job's card names no hand-over file).
+- REV2 18: done at step 11 ((a) the tuple of `notify._ensure_handlers`, B10-B079; (b) `was` and `every`; (c) the three events,
+  B10-B080; (d) K11.5 and P6; (e) both approved).
+- REV2 19: done at step 12 ((a) `PACKED` / `NEVER` from git; (a2) the ledger replaced; (a3) the unpacked test, B10-B081, and the files
+  that name a left-out folder; (a4) the coordinator's row).
+- REV2 20: done at step 12 (b) (the patterns; the two telephone counts run by the author; the tuple of key prefixes; the private-words
+  file outside the tree).
+- REV2 21: done at step 12 (b), 3.L.12 and the MATRIX row ((a) the table SHOWN / INTERNAL; (b) the buyer's test, B10-B082; (c) the row).
+- REV2 22: done at step 12 (e), (f), (g), 3.L2.12 and P5.
+- REV2 23: done at step 13 ((a) P2 and 3.L.13; (b) 3.K2.A (46) and P1; (c) P4; (d) P6, P5 and the package line).
+- REV2 24: done at SECTIONS 5 and 6, 3.0, the DEPENDS ON line, 3.K.Q 8, 3.B and the BREAKS SHARE line below.
+- REV3 25: folded at step 12 (a5) (section 6a's), 3.B (B10-B083), the BREAKS SHARE line AFTER REVISION 3 (83) and FOUND WHILE APPLYING
+  (i) ("see (a5)"). NOT folded (FOLD MISS): its two lines (i) `owner.json` line 44 and (ii) the lines of `build.json` - the reviser
+  writes them from one reading each.
+- REV3 26: (a) folded at step 12 (a2). (b) NOT folded (FOLD MISS): it asks for one `git grep` at HEAD and a name for every hit.
+- REV3 27: folded at 3.L.10 K10.4 (the case on `SheetStore.header` itself).
+- REV3 28: folded at step 10, group 3 (iii).
+- REV3 29: folded at FOR THE COORDINATOR (4).
+- REV3 30: folded at 3.L.12 (the line MEASURED TODAY).
+FOR THE COORDINATOR (REV2 17 (e), 19 (a4), 24 (a), 11): (1) the rule "no first sheet card before the identity unit is measured" is
+DRAWN-b's repair, in its own card builder; B10 only reads and reports it (firstrun group 6) and the pack says it; a build session types
+it; it needs nothing from him. (2) Before step 13 names the zip, one TEST row runs the WHOLE suite inside the unpacked folder; a red
+there is a finding of B10. (3) ELEVEN typist sections: 1, 2, 3a, 3b, 4, 5a, 5b, 6a, 6b, 6c, 7. (4) T-B10-4 starts only when ALL of these
+hold: (a) the PRECONDITION under SECTION 4 counts all three names and `whatifs/org/council.py` exists; (b) ONE DESIGNER job (Fable 5.2
+High, the memo's author's lane, never the typist) has written into 3.L.8 K8.3, marked "REV3 11 (d)" and "REV3 12 (e)": the re-read of
+every `print(` line of `tools/rehearsal.py` on that base; `_council` and `_decision` in the words of REVIEW_B10 change 11 (d); the list
+"NOT made" written again; the table of the five ticket classes (class, state, the row the base's rehearsal leaves) and the key line
+that issues a missing class through `execute`'s own door in its dry mode; and, for change 28, the two check ids of group 3 (iii) or its
+striking; (c) a design reviewer of another lane has read ONLY those added lines against changes 11 (d), 12 (e) and 28 and written
+"ROUND 4" in N\REVIEW_B10.md. Until (b) and (c) the print of step 8 may not say 14 / 14 and no typist types step 8. Sections 1, 2, 3a,
+3b do not wait for this. (REV3 29)
+FOUND WHILE APPLYING, NOT IN THE REVIEW (for the reviewer of record; I did not guess them): (i) `whatifs/org/seed/owner.json` is
+packed by `PACKED` (`whatifs/`) and its rows cite "owner, build chat (handoff 02 ...)" (line 102) - whether it quotes his words was
+not read; before 6a either `build` replaces it the way (a2) replaces the ledger, or it is read and cleared. ANSWERED (REV3 25): see (a5). (ii) B10-B058 no longer
+turns its test red once `PACKED` is a list of what goes in - reworded at step 12, same id. (iii) step 10's group 7 reads step 11's
+`duties.due`: with section 5 split, group 7 and B10-B078 are typed in 5b. (iv) the rehearsal dates rows 7 and 8 days back
+(rehearsal.py 52, 71): the rule for `since` in K8.1 names it.
+BREAKS SHARE AFTER REVISION 1: 77 = the 76 of the FINAL LINE below + B10-B077 (step 7.4, REV1 9 (b)). Ids B10-B001 to B10-B077, none
+unused; B10-B021, B10-B023, B10-B024 and B10-B067 are reworded and keep their ids. This line replaces the three BREAKS SHARE lines
+below as to the total.
+BREAKS SHARE AFTER REVISION 2: 82 = the 77 after revision 1 + five of REVIEW_B10 part 2: B10-B078 (step 10, group 7 a reading; REV2 16
+(c)), B10-B079 (step 11, the tuple of `notify._ensure_handlers`; REV2 18 (a)), B10-B080 (step 11, an `after:` row; REV2 18 (c)),
+B10-B081 (step 12, `requirements.txt` in `PACKED`; REV2 19 (a3)), B10-B082 (step 12, one SHOWN place; REV2 21 (b)). Ids B10-B001 to
+B10-B082, none unused. Reworded, same ids: B10-B035 (REV2 13 (c)), B10-B038 (REV2 12), B10-B058 (the allow-list of REV2 19). By step
+after both revisions, steps 8-13: 8, 5, 10 (8 + B10-B076 + B10-B078), 8 (6 + B10-B079, B10-B080), 10 (8 + B10-B081, B10-B082), 0 = 41.
+This line replaces every BREAKS SHARE line above and below as to the total; question 14 of 3.K2.Q is re-summed there.
+BREAKS SHARE AFTER REVISION 3: 83 = the 82 after revision 2 + B10-B083 (step 12, (a5); REV3 25). Ids B10-B001 to B10-B083, none unused.
+This line replaces the line above as to the total.
+THREE LINES REVISION 1 LEAVES FOR THE REVIEWER OF RECORD (found while applying; I did not guess them): (1) step 6.7 - after B10-B023
+and B10-B024 moved to the two new lines, the DONE line and the age line of `drop_masters` have tests but no break of their own;
+(2) step 6.2 (3) - `publish.drive_delete` swallows a failed delete, so a row can read `deleted:<date>` while the file is still in his
+Drive; (3) step 5.4 - the new notice kind `special_held` (INFORM) and 5.4b (4), a Short's review card with `RELEASE_SHEET_ON` "FALSE".
+
+DEPENDS ON, WRITTEN AGAIN BY REVISION 2 (REV2 24 (a), 11 (a); it stands before the older line and wins where the two differ): section 4
+(steps 8, 9) is typed only on a base that holds B6b (`council_held`, `whatifs/org/council.py`), B7 (`problem_loop_closed`) and B9
+(`owner_memos_honoured`) - the PRECONDITION under SECTION 4. Order of the eleven sections: 1, 2, 3a, 3b, 4, 5a (step 10 without its
+group 7; it types K8.1's two `FR10` lines), 5b (step 11, then group 7 of `firstrun.check`, its case and B10-B078), 6a (`package.build`,
+the two scans, `CHANNEL_NAME`, the truth lists, the `.js` scan), 6b (`guide_check`, `cli demo`, `setup --ask`, the generated table,
+and the buyer's-name test of REV2 21 (b), which runs the demo's path), 6c (the five papers and `LICENSE.txt`, typed after 6b so the
+checker runs on them), 7 (the pack, after 6c and after the coordinator's TEST row of REV2 19 (a4)).
+DEPENDS ON: the typed patches of B6b (`show.bible_issues`, its step 13; department C wired), B7, B8 (department L wired), B9 (D0 wired; the
+desk's clock and "late is never silent", which step 11 uses; check `owner_memos_honoured`), DRAWN-b (`RESTYLE_ID_EST_INR`), AUDITFIX-BOWNER
+(the preflight row of AUDIT_B-OWNER F3 - read N\TYPED_AUDITFIX-BOWNER.md 23 before step 13), PATCH_PRE-Q and PRE-Q3 (dashboard files). B10 is
+typed LAST in U3: it touches `core.py` DEFAULTS, `registry.py`, `cli.py`, `tools/rehearsal.py`, `tools/gen_docs.py`,
+`docs/CURRENT/ENFORCEMENT_MATRIX.md`, `docs/CURRENT/SYSTEM.md` (generated - regenerate, never edit) and every workflow file, all of which
+earlier U3 patches also touch. A step that names a function of another batch says so; if that function is not in the tree the typist stops.
+
+BREAKS SHARE: about 70 in U3, planned as: step 1 = 5, step 2 = 5, step 3 = 5, step 4 = 6, step 5 = 6, step 6 = 4, step 7 = 5, step 8 = 8,
+step 9 = 5, step 10 = 8, step 11 = 5, step 12 = 8, step 13 = 0 (a paper; its check is step 12's `guide_check`) = 70. Ids B10-B001 to
+B10-B070, no id unused. Part 1 writes the FIRST break of each step in words exact enough to type where I read the line; the rest are
+written and counted with the key lines (parts 2 and 3).
+BREAKS SHARE, COUNTED BY PART 3 (27 Nov 2026): steps 8-13 = 35 written in 3.B (8, 5, 8, 6, 8, 0; ids B10-B032 to B10-B065 and
+B10-B071) against 34 planned. Steps 1-7 are the rows of part 2 (36 planned; ids B10-B001 to B10-B031 and B10-B066 to B10-B070).
+REAL COUNT = 35 + the rows of part 2 = 71 if part 2 writes its 36; the job that finishes last writes the final number on this line.
+FINAL COUNT, WRITTEN BY PART 2 (the job that finished last, 27 Nov 2026): 71 = 36 for steps 1-7 (3.K; step 5b is new and takes two of the six of step 5) + 35 for steps 8-13 (3.B); ids B10-B001 to B10-B071, none unused.
+FINAL COUNT, REWRITTEN BY PARTS 2b + 4 (27 Nov 2026; it replaces the line above): 76 = 36 for steps 1-7 (3.K) + 35 for steps 8-13 (3.B) + 5 written in 3.K2 / 3.L2 (B10-B072, B10-B073, B10-B074 for step 3.8; B10-B075 for step 6.4; B10-B076 for step 10, the store's counter); ids B10-B001 to B10-B076, none unused. B10-B033, B10-B034 and B10-B038 have their exact line in 3.L2.8.
+BREAKS SHARE, FINAL LINE (part 5, 26 Nov 2026 21:48 UTC (27 Nov 03:18 IST)): 76, unchanged - counted from this file: 76 distinct ids, B10-B001 to B10-B076, none unused. Part 5 added no break. B10-B033 and B10-B034 are exact (3.L2.8, answer 1); B10-B038 is exact but for the one name `iid` (3.L2.8, 8c-1). Against the planned "about 70": question 14.
+
+### 3.0 THE FORM AND THE RULES FOR ALL STEPS
+- Every step: WHERE (file:function) / DECIDED / TEST (in the new file `tests/test_v12_b10.py` unless named; it passes when the rule holds and
+  FAILS when it is broken) / BREAK (the deliberate break) / SWITCH (the Settings cell, or "none" with the reason) / MATRIX (the row for
+  `docs/CURRENT/ENFORCEMENT_MATRIX.md`, three columns as the file has them) / COST (only where a paid call is added - B10 adds NONE: every
+  step is free code, a free reading or a paper).
+- Fake mode only. Nothing in `proving/` is touched. A new Settings cell must be read by code the day it is typed
+  (`tests/test_v12_b0b.py` 233-259: a cell, tab or function typed ahead of its user is red). A grown literal breaks older pins: before a
+  section is typed, the typist searches `tests/` for every call, cell and file name the section changes and names each pin in TYPED.
+- THE BUYER'S QUESTION (OPUS_BUILD_PLAN 12.11), answered in every step: could a buyer who is not him run this?
+- SECTIONS are about one typist hour each: T-B10-1 to T-B10-7. Sections 1-5 are code; 6 is the package; 7 is LAUNCH_PACK_FINAL.md.
+  REV2 24 (a): after both revisions the sections are ELEVEN - T-B10-1, 2, 3a, 3b, 4, 5a, 5b, 6a, 6b, 6c, 7 (3a / 3b by 3.K.1; 5a / 5b
+  and 6a / 6b / 6c by REVIEW_B10 change 24: step 10 and step 11 are each a typist hour by their own key lines, section 6 held three).
+
+## SECTION 1 (typist T-B10-1, ~1 h): THE TREE AND THE WORKFLOWS ARE CLEAN
+
+### STEP 1 - THE CRASH RECORD LEAVES THE TREE (issue 110; MISS B 232 = issue 266)
+WHERE: `whatifs/core.py` (new `crash_file()` beside `scrub`); `whatifs/cli.py:main` (the `except Exception` handler, line 189);
+`.gitignore`; the tracked file `last_error.txt` (removed from the index: `git rm --cached last_error.txt`); the five workflows that upload
+it (`fix.yml` 70, `pipeline.yml` 113 and 172, `preprod.yml` 58, `preview.yml` 55).
+DECIDED: (a) `core.crash_file()` returns the path in the environment variable `WI_CRASH_FILE` when it is set, else
+`<the system's temporary folder>/reality-engine/last_error.txt` (the folder is made when missing). It never returns a path inside the
+repository unless the variable says so. (b) The handler writes `scrub(traceback)` to `crash_file()` inside its OWN `try ... except OSError`
+that only logs - then `flush_log(); raise` as today: the first error is always the one raised (source 2). (c) The five uploading jobs set
+`WI_CRASH_FILE: last_error.txt` in the job's `env:` - on a runner the checkout is thrown away, so `path: last_error.txt`, `repair.yml`
+39-45, `tools/repair.py` 53 and `tests/test_v891.py` 53 stay word for word. (d) `.gitignore` gains the line `last_error.txt` under
+"Runtime output"; the file leaves the index in the same patch. (e) The laptop's four old commits that carry a local path stay in history
+(no key, no address in them - issue 110); nothing is rewritten.
+TEST: `test_a_crash_writes_its_record_outside_the_tree_and_never_hides_the_error` - in `tmp_path` as the current folder, with
+`WI_CRASH_FILE` unset and the temporary folder pointed at a second `tmp_path`: a command made to raise leaves NO `last_error.txt` in the
+current folder, the record is at `core.crash_file()` and is scrubbed, and the error raised is the original one; with `crash_file` made to
+raise `OSError` the original error is still the one raised. `test_the_crash_file_is_ignored_and_not_tracked`: `.gitignore` holds the line
+and `git ls-files last_error.txt` prints nothing. `test_every_job_that_uploads_the_crash_record_names_where_it_is`: every workflow job with
+`path: last_error.txt` has `WI_CRASH_FILE: last_error.txt` in its `env`.
+BREAK (B10-B001): in `cli.main`'s handler put back `open("last_error.txt", "w").write(scrub(traceback.format_exc()))` - the first test fails.
+SWITCH: none - where a crash record lies is not a behaviour of the channel; the environment variable `WI_CRASH_FILE` is its one control.
+MATRIX: `| A CRASH LEAVES ITS RECORD OUTSIDE THE REPOSITORY AND NEVER HIDES THE FIRST ERROR (B10; issues 110, 266) | `fn:whatifs.core.crash_file` | test |`
+BUYER: yes - no path of this laptop; the temporary folder is the system's own.
+
+### STEP 2 - EVERY WORKFLOW INSTALLS ffmpeg THE BOUNDED WAY, FROM ONE PLACE, WITH A TEST (issue 94)
+WHERE: new `.github/actions/ffmpeg/action.yml` (a composite action - it is NOT a file of `.github/workflows`, so the workflow count of
+`tests/test_safety.py` 67 does not move); the 2 bounded blocks (`checks.yml` 19-35, `floorkit.yml` 44-58) and the 13 unbounded lines
+(`learn` 42, `fix` 49, `bakeoff` 34, `pipeline` 92 and 151, `brief` 42, `special` 52, `repair` 32, `voices` 40, `upload_check` 34, `setup`
+37, `trends` 42).
+DECIDED: (a) The action holds the bounded block of `checks.yml` 19-35 word for word, with one input `extra` (default empty; the eight jobs
+that need them pass `espeak-ng fonts-dejavu-core`), and ONE new first line: when `ffmpeg -version` and `ffprobe -version` both answer and
+`extra` is empty, it installs nothing and prints the version (our own runner of LAUNCH_PACK S2 has ffmpeg already; a hosted run saves the
+install only when the image has it). (b) All 15 places become `- uses: ./.github/actions/ffmpeg` (with `with: extra: ...` where needed), in
+the SAME position in the job's step list (`tests/test_v89.py` 172 and `tests/test_v12_b0b.py` 11 read `checks.yml`'s steps by position).
+(c) A local action needs the checkout before it: OPEN for part 2 - read the step before each of the 15 places; where no checkout comes
+first, the bounded block is copied into that job instead and the test below allows exactly those files by name.
+TEST: `test_every_workflow_installs_ffmpeg_through_the_one_bounded_step` - no workflow file holds a line matching `apt-get .*install`
+(outside the allowed list of (c)); every workflow whose text names `ffmpeg` uses the action; the action's text holds `timeout 420`,
+`timeout 600`, `archive.ubuntu.com`, the check `ffmpeg -version > /dev/null 2>&1 && ffprobe -version` and `exit 1` after the `::error` line.
+BREAK (B10-B002): in `trends.yml` put back `sudo apt-get update -y -qq && sudo apt-get install -y -qq ffmpeg espeak-ng fonts-dejavu-core > /dev/null` - the test fails and names `trends.yml`.
+SWITCH: none - a build machine's install, not a behaviour of the channel.
+MATRIX: `| NO RUN HANGS ON A PACKAGE MIRROR: ffmpeg IS INSTALLED BY ONE BOUNDED STEP IN EVERY WORKFLOW (B10; issue 94) | `test:tests/test_v12_b10.py::test_every_workflow_installs_ffmpeg_through_the_one_bounded_step` | test |`
+  (OPEN for part 2: the meta-test of `tests/test_v111_enforce.py` 97-110 decides which name forms a row may carry - `contract:`, `fn:`; if
+  `test:` is not one of them the row names `fn:` of a small reader `tools/gen_docs.py:workflow_issues` and `drift()` calls it.)
+BUYER: yes - the action is in the package; a buyer's hosted runner uses it unchanged.
+
+## SECTION 2 (typist T-B10-2, ~1 h): THE REGISTRY ENDS WHOLE
+
+### STEP 3 - `registry.PENDING` ENDS EMPTY, AND THE RESEARCH JOB RUNS UNDER THE RUNNER (issue 13; MISS B 43, second half = issue 44's last sentence)
+WHERE: `whatifs/org/registry.py` (`PENDING`, `ENTRY`); `whatifs/cli.py` (`cmd == "research"`, line 102); `tools/gen_docs.py` 141;
+`tests/test_v12_org.py` 464-465 and 567 (pins); the call sites issue 13 lists.
+DECIDED: (a) `PENDING = {}` and its ratchet test becomes `assert REG.PENDING == {}` (the comment "may only shrink" becomes "is empty: a
+department without a run is a red build"). (b) `cli research` (the hand-started `research.yml`) calls the topic brief THROUGH the runner as
+department D2 with a trigger of its own, and `ENTRY["D2"]` gains that row - so its cost, its takeaway and its audit row are written like
+every other run. (c) Each call site of issue 13 that is still outside the runner after B6b, B8 and B9 gets its `ENTRY` row and its runner
+call in this step; the sites that belong to the four older doors follow step 5 (a deleted door needs no row). OPEN for part 2: which sites
+are left - one locator question ("every call of a model or a department function from `preview.py`, `preprod.py`, `specials.py`,
+`spinoff.py`, `pilots.py`, `manage.trend_scout`, the research job, that is not inside a `.work(` call"), then the key lines.
+TEST: `test_no_department_is_pending_and_the_research_job_runs_under_the_runner` - `REG.PENDING == {}`; every key of `DEPARTMENTS` is in
+`ENTRY`; `cli research` in fake mode leaves one row in tab `Sessions` for D2 with its trigger and at least one takeaway.
+BREAK (B10-B006): `PENDING = {"D1": "B10"}` - the test fails. (Second: the research command calls the brief directly again - no `Sessions` row.)
+SWITCH: none new - the department's own cap in `registry.caps()` governs the run.
+MATRIX: `| EVERY DEPARTMENT HAS A RUN OF ITS OWN: NONE IS PENDING, AND THE HAND-STARTED RESEARCH JOB RUNS UNDER THE RUNNER (B10; issue 13, 44) | `fn:whatifs.org.registry.entry_issues` | hard gate |`
+BUYER: yes.
+
+### STEP 4 - THE REGISTRY'S SCAN SEES EVERY RUNNER CALL (MISS B 196 = issue 219)
+WHERE: `whatifs/org/registry.py:_calls` (174-188) and `entry_issues` (189).
+DECIDED: the scan keeps what it sees today and ADDS what it could not see, as issues - it does not try to resolve a variable:
+(a) a module that imports the runner's `work` or `run` BY NAME (`from whatifs.org.runner import work`, with or without `as`) -> issue
+"`<file>`: imports the runner's work by name - call it as RUN.work(\"<dept>\", \"<trigger>\", ...)";
+(b) a call `<alias>.work(...)` or `<alias>.run(...)` where `<alias>` is a name the file bound to the runner module (`import ... runner as X`,
+`from whatifs.org import runner as X`) and the first two arguments are NOT both string constants -> issue "`<file>`: a runner call whose
+department or trigger is not written out";
+(c) the runner's `work` or `run` used as a VALUE (`f = RUN.work`, passed as an argument) -> issue "`<file>`: the runner's work is given
+another name".
+`subprocess.run(a, b)` and every `.run(` of another object stay invisible, as today: only names bound to the runner module count.
+`entry_issues` returns these with its own, so `dept_contract` and `tests/test_v12_org.py` 463 hold them. None exists today (28 calls, all
+literals - issue 219), so the tree stays green.
+TEST: `test_the_scan_refuses_a_runner_call_it_cannot_read` - in a `tmp_path` tree, as `tests/test_v12_org.py` 476-485 does: one file each
+for (a), (b) with a variable department, (b) with a variable trigger, (c); each gives exactly its issue; a file with a literal call and a
+file with `subprocess.run(x, y)` give none.
+BREAK (B10-B011): in `_calls` delete the branch for `ast.ImportFrom` - case (a) gives no issue and the test fails.
+SWITCH: none - a build-time truth; the contract check `dept_contract` is its gate at run time.
+MATRIX: `| EVERY RUNNER CALL IS WRITTEN OUT: A CALL THE REGISTRY CANNOT READ (A BARE IMPORT, AN ALIAS, A VARIABLE) IS AN ISSUE (B10; issue 219) | `fn:whatifs.org.registry.entry_issues` | hard gate |`
+BUYER: yes.
+
+## SECTION 3 (typist T-B10-3, ~1 h): THE OLDER DOORS, THE DRIVE, THE MONEY
+
+### STEP 5 - THE FOUR OLDER DOORS: THREE DELETED, ONE REBUILT ON THE RELEASE SHEET (issues 136, 137, 160)
+WHERE: `whatifs/truth.py` (`OLD_DOORS`); `whatifs/specials.py:_publish` and `est_inr`; `whatifs/pilots.py` (`run`, `est_inr`);
+`whatifs/herostill.py:make_for_episode`; `whatifs/insights.py:post_drop`; `core.DEFAULTS` (`HERO_STILL_REELS_ON`,
+`HERO_STILL_SHORTS_ON` and each door's own cells); `cli.py` (`pilot`, `special`).
+DECIDED, per track, with the reason:
+- `pilots.run` (the Deep Trial pilot; its end plate says "Comment YES. Full trials Tue + Sat"): DELETED with `pilots.est_inr` and the
+  `cli pilot` command. Reason: the track is paused, its words are an ask inside a short video (11.9 "no ask") and name a retired schedule;
+  the redesign's ladder (every topic starts as a Short) replaced it.
+- `herostill.make_for_episode` and both cells: DELETED. Reason (137): a file nobody posts; a still is forbidden in Shorts (11.9 "every
+  second animated").
+- `insights.post_drop`: DELETED. Reason: it posts through the old upload and reads nothing back; nothing in the release sheet calls it.
+- `specials._publish`: REBUILT - its one living use (a standalone Short when `RELEASE_SHEET_ON` is FALSE, and the hand-started cast intro of
+  redesign 4.10) goes through `release.py` as a kind on tab `Release_Sheet`, so every field is set and read back; its old text ("New trials
+  every Tuesday and Saturday ... subscribe") is deleted; `specials.est_inr` becomes lines of `costguard.lines` (160).
+`truth.OLD_DOORS` ends EMPTY and its test becomes `== ()`. Every cell a deleted door read is deleted from `DEFAULTS` in the same patch
+(`tests/test_v12_b0b.py` 233-239). OPEN for part 2: read the four functions, `truth.OLD_DOORS`, `release.py`'s kinds, and every test that
+names `pilots`, `herostill`, `post_drop`, `OLD_DOORS`, `HERO_STILL` (tests pin the source text of calls) - then the key lines. If
+`specials._publish`'s rebuild does not fit one typist hour, part 2 says so in 3.Q and the reviewer rules: rebuild, or delete with the cast
+intro made by hand at the pilot's sitting.
+TEST: `test_no_older_door_is_left` - `truth.OLD_DOORS == ()`; the three deleted names are gone from the package (an import fails); a special
+in fake mode leaves a row in `Release_Sheet` whose every field is read back by check `release_sheet`; no text of the package holds "Tuesday
+and Saturday" or "Comment YES".
+BREAK (B10-B017): `specials._publish` uploads through the old call again - no `Release_Sheet` row, the test fails.
+SWITCH: `RELEASE_SHEET_ON` (exists) - with it FALSE a special is HELD with one plain line, never posted the old way.
+MATRIX: `| NOTHING IS POSTED THROUGH AN OLDER DOOR: THREE ARE DELETED, THE SPECIAL GOES THROUGH THE RELEASE SHEET AND IS READ BACK (B10; issues 136, 137, 160) | `contract:release_sheet` | hard gate |`
+BUYER: yes - the deleted words were this channel's own schedule; a buyer never sees them.
+
+### STEP 6 - DRIVE HOUSEKEEPING: A SHORT'S MASTER LEAVES THE DRIVE WHEN ITS WORK IS DONE (issue 114)
+WHERE: the sweep that already deletes the footage archive when a topic leaves the window (OPEN for part 2: its file:function - one locator
+question "where is the footage archive deleted from Drive"); `core.DEFAULTS`.
+DECIDED: the same sweep deletes a Short's master and cover from Drive when ALL hold: the file's Drive id is the one RECORDED on the Short's
+own row (never a search by name, never a file the pipeline did not make); YouTube's read-back shows the video public and processed; the row
+is older than `SHORT_MASTER_KEEP_DAYS`. The Instagram cover copy (public for a minute, private again today) is deleted, not kept, once the
+upload is read back. At most 10 files a tick; each deletion is one row in `Org_Audit` (what, id, why). Fake mode: the local store.
+TEST: `test_a_shorts_master_is_deleted_only_when_recorded_public_and_old` - four Shorts (not public / public but young / public and old /
+old but the id not on the row): only the third is deleted, with its audit row; with the cell "0" nothing is deleted.
+BREAK (B10-B023): drop the "public and processed" condition - the first Short's master is deleted and the test fails.
+SWITCH: `SHORT_MASTER_KEEP_DAYS` (ships "0" = keep everything - REV1 8: nothing leaves his Drive until he sets a number of days himself; 02 lines 3955-3956).
+MATRIX: `| THE DRIVE DOES NOT FILL: A SHORT'S MASTER IS DELETED ONLY WHEN IT IS THE RECORDED FILE, THE VIDEO IS PUBLIC AND THE DAYS ARE OVER (B10; issue 114) | `fn:<the sweep's function - part 2>` | soft rule (a cell) |`
+BUYER: yes - only files the pipeline made, by recorded id.
+
+### STEP 7 - THE MONEY: THE IN-RUN COUNT IS WHOLE, THE COST TABLE IS GENERATED (MISS B 43, first half = issue 44; 03 "cost model updated")
+WHERE: the in-run budget guard of a department run (`whatifs/org/runner.py` / `registry.spent` 164 - OPEN for part 2: the line that keeps
+"the last successful call of each question"); `tools/gen_docs.py:render`; `whatifs/costguard.py:lines`.
+DECIDED: (a) inside one run the guard adds the cost of EVERY model call the run made - each attempt, failed or not, that the provider bills -
+from the same cost rows that are flushed to the month's figure, so the in-run stop and `Org_Audit` can no longer disagree. (b) `render()`
+gains a section "What a month costs at the shipped settings": every line of `costguard.lines` for one long video and one Short, the month of
+4 long + 12 Shorts, WhatsApp's line, the total, and `BUDGET_CEILING_INR` beside it - generated, so `drift()` goes red when a price cell moves
+and the document was not regenerated. This table is the "cost table" OPUS_BUILD_PLAN 12.11 asks for. (c) Every line B6b-B9 added is in
+`costguard.lines` or the test names it (a paid call outside the model is red).
+TEST: `test_the_in_run_guard_counts_every_attempt` - a question answered on its third attempt counts three calls' cost and a run whose
+attempts cross the department's cap stops before the next call. `test_the_shipped_month_fits_the_cap_and_the_table_says_so` - the generated
+total is at most `BUDGET_CEILING_INR` and SYSTEM.md's table equals `render()`'s.
+BREAK (B10-B027): the guard keeps only the last call again - the first test fails.
+SWITCH: none new (`BUDGET_CEILING_INR` and the departments' caps exist).
+MATRIX: `| INSIDE A RUN EVERY BILLED ATTEMPT COUNTS, AND THE MONTH'S COST TABLE IS GENERATED FROM THE ONE COST MODEL (B10; issue 44) | `fn:whatifs.org.runner.run_cost` | hard gate |`
+COST: nothing is bought by this step; it changes only what is counted (more is counted, never less).
+BUYER: yes - the table is made from the buyer's own cells.
+
+## SECTION 4 (typist T-B10-4, ~1 h): THE ORGANISATION'S REHEARSAL AND THE MATRIX
+PRECONDITION (read before any typing; REV2 11 (a)): this section is typed only on a base where
+`git grep -c "council_held\|problem_loop_closed\|owner_memos_honoured" -- whatifs/contract.py` counts all three names and
+`whatifs/org/council.py` exists. One missing: the typist stops and writes which. The tuple of step 9 is never shortened.
+(The three are other batches' checks: `council_held` is B6b's step 4, `problem_loop_closed` is B7's step 3, `owner_memos_honoured`
+is B9's. Measured again in revision 2 at HEAD 8276267: `whatifs/contract.py` holds none of the three and there is no
+`whatifs/org/council.py` - so today this section cannot be typed.)
+
+### STEP 8 - THE ORGANISATION'S CYCLE IS DATA, AND ONE READER PROVES IT (01 section 7; 03 line 134)
+REVISION 2 OF STEP 8 (REV2 11-14). The TEST lines and the MATRIX row below are changed in place. The Council's rows, the joins, the
+five classes and the table of the fourteen links are 3.L.8, K8.3 - they replace what this step and 3.L2.8 said about a ticket `tk4`
+and a decision the rehearsal writes by hand: those two are STRANGERS to the chain. DECIDED (a)'s last join ("one more than the version
+read at the start") is computed as K8.3's last row: `walk` only reads and is given no start version. DECIDED (a)'s "tickets (A, B, C,
+D, E as a dry run)" is REV2 12 (e): five rows, one a class, or the print may not say 14 / 14.
+WHERE: new `whatifs/org/cycle.py` (`CHAIN`, `walk`); `tools/rehearsal.py:run` (one block before `print("REHEARSAL: GREEN")`).
+DECIDED: (a) `CHAIN` is the cycle of 01 section 7 as fourteen named links, in order: owner memo -> research memo -> assessment -> creative
+memo -> council -> decision -> tickets (A, B, C, D, E as a dry run) -> the next episode uses them (cited) -> QA problem -> repair ->
+performance memo -> takeaways -> librarian -> playbook version + 1. Each link is a predicate over the rows the departments wrote (tabs
+`Memos`, `Sessions`, `Takeaways`, `Org_Audit`, the tickets' tab, the palace) and returns (ok, evidence) where evidence is the row id it
+stands on. THE IDS MUST CHAIN: the assessment names the research memo's id; the decision names the council session; each ticket names its
+decision; the next episode's citation list holds an item a ticket of THIS chain wrote; the repair names the problem; the playbook's version
+is one more than the version read at the start. A link that is satisfied by some other row of the store is NOT ok. (b) `walk(st, since)`
+only READS; it returns the fourteen results. (c) The rehearsal makes the cycle happen with the real departments in fake mode (most of it
+runs today - the print lines "organisation:", "execution engine:", "R&D + Review Board:", "knowledge palace:" show it; what is missing is
+added as the smallest planted input, never a row written by the rehearsal in a department's name), then asserts all fourteen and prints
+`ORG REHEARSAL: GREEN (14 / 14 links)`. (d) OPEN for part 3: read `tools/rehearsal.py` 140-190 and the tabs' columns, write the fourteen
+predicates as key lines, and say which links the rehearsal does not yet produce.
+TEST: `test_the_cycle_names_exactly_the_missing_link` - from a store the test's own helper `_chain(st)` fills: the rows of the fourteen links written through `memos.write`,
+`memos.resolve` and `st.append`, in under a second (REV2 14 (a): no test runs the rehearsal inside pytest; the real departments are
+proven by K8.1's assert inside the rehearsal, which the Checks run), for each
+of the fourteen links: remove or re-point its row and the FIRST red link is that one and every earlier link is green (REV2 13 (d)).
+`test_a_link_met_by_a_strangers_row_is_red` - a second decision's ticket does not satisfy the chain; and (REV2 12 (b)) a store that
+holds only the rehearsal's hand-written pair (a ticket and a decision memo written with `memos.write` in C's name, no Council
+session) has `council`, `decision` and `tickets` red.
+BREAK (B10-B032): one predicate (`council`) becomes `return True, ""` - its case of the first test fails.
+SWITCH: none - the rehearsal is green or red; on the live Sheet the same reader is only a reading (step 10).
+MATRIX: `| THE ORGANISATION'S FULL CYCLE RUNS AND EVERY LINK THAT NAMES ITS CAUSE STANDS ON THAT ROW; THE OTHERS ARE OF THE SAME RUN, BY TIME (the table of B10 step 8 says which) - OWNER MEMO TO PLAYBOOK VERSION + 1 (B10; 01 section 7) | `fn:whatifs.org.cycle.walk` | rehearsal + test |`
+BUYER: yes - it reads the buyer's own tabs.
+
+### STEP 9 - THE MATRIX HOLDS EVERY RULE, PROVEN BOTH WAYS (03 line 134; 01 section 7; redesign 11.9)
+REVISION 2 OF STEP 9 (REV2 11): `owner_memos_honoured`, `council_held` and `problem_loop_closed` are other batches' checks and are in
+the base (the PRECONDITION under SECTION 4); each brings its own matrix row; step 9 writes none for them. `SECTION_7` is one literal
+tuple of the twelve names below (K9.1): `test_the_fixed_lists_name_only_real_checks` is red until all twelve exist - that is the
+rule, not a fault of the test. The "FINDING written into 3.Q" of the OPEN line below is answered by this paragraph.
+WHERE: `docs/CURRENT/ENFORCEMENT_MATRIX.md`; `tools/gen_docs.py` (new `matrix_gaps()`, called by `drift()`); the meta-test
+`tests/test_v111_enforce.py` 97.
+DECIDED: today the meta-test proves one direction: every name a row carries exists in the code. B10 adds the other: every rule has a row.
+`matrix_gaps()` returns (a) every contract check (the rows of the contract's own check list) that no matrix row names; (b) every name of the
+two fixed lists below that no row names. `drift()` fails on any gap, so the Checks go red.
+- THE TWELVE ORGANISATION CHECKS of 01 section 7: `palace_injected`, `palace_cited`, `canon_in_brief`, `takeaways_written`,
+  `owner_memos_honoured`, `research_cadence`, `council_held`, `decisions_executed`, `problem_loop_closed`, `lever_verified`,
+  `palace_health`, `docs_current`.
+- THE CHECKS OF REDESIGN 11.9: `short_open`, `short_plain`, `short_shape`, `short_kept`, `moving_share`, `real_motion`,
+  `no_frozen_frames`, `living_characters`, `stock_share`, `release_sheet`, `makers_line`.
+OPEN for part 3: one locator question for the 23 names ("is each a check of the contract, and which matrix line names it"); a name that is
+NOT a check in the code is a FINDING written into 3.Q with its batch - never a row for a check that does not exist. Every row this memo's
+steps give is added here, in step order, after line 201.
+TEST: `test_every_check_has_a_row_and_a_removed_row_is_named` - `matrix_gaps()` is empty on the tree; on a copy of the matrix without the
+row of `council_held` it returns exactly that name.
+BREAK (B10-B040): delete the row of `takeaways_written` from the matrix - `drift()` and the test fail and name it.
+SWITCH: none - the truth of a document; check `docs_current` and the Checks hold it.
+MATRIX: `| EVERY CHECK OF THE CONTRACT AND EVERY RULE OF 01 SECTION 7 AND OF REDESIGN 11.9 HAS A ROW HERE; A MISSING ROW IS A RED BUILD (B10) | `fn:tools.gen_docs.matrix_gaps` | test |`
+BUYER: yes.
+
+## SECTION 5 (REV2 24 (a): TWO typist sections, each ~1 h - T-B10-5a = step 10 without its group 7; T-B10-5b = step 11, then group 7): THE FIRST RUN AND THE DATED DUTIES - THE GUIDE'S MACHINE HALF
+
+### STEP 10 - `cli firstrun`: THE FIRST-RUN VERIFICATION IS CODE (01 section 12; issues 18, 92, 117; MISSES B 191 = issue 214, B 189 = issue 212; R-B6b step 13; R-FOLD-U1's note)
+REVISION 2 OF STEP 10 (REV2 14-17; section T-B10-5a). Changed in place below: group 1 (question 17), group 3 (rewritten), group 4,
+group 7 (a reading), rule (c) (struck), the TEST, a new BREAK, the SWITCH and the MATRIX row. Key lines: K10.1 (the second read and
+the older pins), K10.2 (the unit half, decided at run time), K10.4 (the header and the tick's trail) in 3.L.10.
+WHERE: new `whatifs/firstrun.py` (`check(st=None, now=None)`); `whatifs/cli.py` (new command `firstrun`); `whatifs/episode.py:produce`
+(the guard of (b)); `tools/rehearsal.py` (calls `check` once, after the tick).
+DECIDED: `check` only READS and returns rows (group, what, tab, cell, ok, the plain line); the command prints them and ends
+`FIRST RUN: GREEN (n / n)` or `FIRST RUN: RED - <the first red line>`. Seven groups (source 5), inside five minutes:
+1. START AND HEALTH: `runner.health()`, `palace.health()`, `steward.health()` answer ok; `registry.entry_issues()` is empty.
+   (QUESTION 17 RULED BY THE REVIEW, REV2: the steward gives a READING and never turns group 1 red - `steward.health()` is the
+   steward's memory and cannot fail (3.L2.10); a model that stops is repaired by the steward's own failover, and a red first run must
+   mean "stop the pack here, something is to be repaired by hand". The line names the models that are not usable, in plain words.)
+2. SETTINGS: every key of `DEFAULTS` is a row of tab `Settings`; `TWO_SCREENS_ON` is TRUE (the row of AUDIT_B-OWNER F3 - if AUDITFIX-BOWNER
+   already typed it in `preflight.py`, this group CALLS that row, it does not copy it); `PAUSED` is read out, never changed.
+3. THE SHEET UNDER LOAD (issues 18, 92, 117, 214; REWRITTEN BY REV2 16 (a), (b)): (i) `check` READS each of the five tabs
+   `Release_Sheet`, `Specials`, `Floor_Log`, the verdicts' tab and the eye sweep's tab itself through the store: red when the read
+   raises, or when the tab's header row on the Sheet lacks a column of `core.TABS[tab]`; the line names the tab and the first column
+   that is missing (K10.4; the review's words were "is not `core.TABS[tab]` in order" - why "in order" is not typed is written there,
+   for the reviewer of record). (ii) THE TICK'S TRAIL: for each of `Memos`, `Sessions`, `Takeaways`, `Org_Audit`, "a row of the last
+   tick" = a row whose time cell (`created`, `started`, `ts`, `ts`) is `>= S("ORG_SINCE")`; each tab is printed as a READING
+   (`<tab>: n rows since the organisation was installed` / `<tab>: not yet`), never red - K10.4 says why none is red. (iii) the two
+   organisation checks: named by the designer job of change 29, which reads the one sentence of 01 section 12 this group implements
+   (Grep of 01 for the words of group 3, that sentence only) and the check ids of `whatifs/contract.py` on the base, and writes the two
+   ids here. If that sentence names no two checks, (iii) is struck here with the sentence quoted, and the first-run line of the pack
+   (step 13) loses the same words. Until one of the two is written, section 5a is not started. (REV3 28) (iv) the store's own count of Sheet calls in the last
+   tick's busiest minute is under the quota in PLATFORM_FACTS, with NO quota error in the tick's log rows (the counter: 3.L2.10 and
+   B10-B076).
+4. THE ORGANISATION: `cycle.walk(st, since=S("ORG_SINCE"))` (REV2 13 (a)) on the live rows - printed link by link as a READING ("seen" / "not yet"), never red on its own (a new
+   channel has no council yet); this is 01 section 12's "Org rehearsal on the live Sheet in DRY mode".
+5. THE FIRST TICK CAME FIRST (issue 212): `OWNER_VERDICT_SINCE` is not empty.
+6. THE CAST AND THE MONEY UNIT: `show.bible_issues(st.rows("Characters"))` printed, each failing row named in one plain line (REVIEW_B6b
+   280-282; nothing written); `RESTYLE_ID_EST_INR` against the first measured identity call in `Cost_Log` (REVIEW_DRAWN-b_2 97-100): red
+   when a measured call exists and the cell still holds the shipped bound.
+7. THE DATES (REV2 16 (c): A READING, NEVER RED): every dated duty due inside 14 days is LISTED (`due <date>: <what>`), `ok` always
+   True; a row whose `date` still starts with `after:` is listed as `waits for: <event>` (REV2 18 (c)). Why: the seed's 1 Jan 2027
+   row is due inside 14 days from 18 Dec 2026 - as a red row it would turn every rehearsal and every Checks run red that day with no
+   change of code, for an act nobody can do before 1 Jan. Typed in section 5b, after `duties.due` exists (REV2 24 (a)).
+AND ONE RULE MADE CODE, not left to a guide (REV2 17: (c) is struck below): (b) `episode.produce` runs `verdicts.sync` first when `OWNER_VERDICT_SINCE` is empty, and when
+it is still empty afterwards the production is HELD with "the first tick has not run yet" - so a production started by hand on a Sheet that
+holds the old code's LIVE rows can never skip his first-three review. (REV2 17 (a): rule (c) IS STRUCK from B10 and from this step's
+open lines. The rule "no first sheet card before the identity unit is measured" is DRAWN-b's repair, in its own card builder; B10
+READS and REPORTS it in group 6, decided at run time (K10.2), and the pack says it (step 13 (c)); 3.H carries the line. The key lines
+of (b) are K10.1.)
+TEST: `test_firstrun_is_green_after_a_rehearsal_and_names_each_fault` - green on a store after `manage.setup()` plus `_chain(st)` (REV2 14 (b); K8.1's two
+`FR10` lines stay as the proof on the rehearsal's own store); then one fault per group
+(`TWO_SCREENS_ON` FALSE; a tab of group 3 whose header lacks a column of `core.TABS` - REV2 16 (a); a quota error row; `OWNER_VERDICT_SINCE` empty; an unsafe `Characters` row; the unit unset with
+a measured call - the key planted with `monkeypatch`, REV2 17 (b)) gives exactly its red line. THREE CASES THAT STAY GREEN (REV2 16):
+"a duty due tomorrow is listed and the result is GREEN" (typed in 5b); "`Takeaways` empty is the reading `not yet` and the result is
+GREEN"; "`RESTYLE_ID_EST_INR` not in `DEFAULTS` gives the row `the identity unit: not in this build`, ok". `test_a_production_before_the_first_tick_syncs_or_holds`.
+`test_firstrun_writes_nothing` - the store's write count is unchanged by `check`.
+BREAK (B10-B045): `produce` no longer syncs when `OWNER_VERDICT_SINCE` is empty - the second test fails.
+BREAK (B10-B078; REV2 16 (c); typed in 5b): group 7 answers `ok: False` for a due duty - the case "a duty due tomorrow is listed and
+the result is GREEN" fails.
+SWITCH: none for the reading (a command he or a session starts); (b) follows `OWNER_VERDICT_ON`, the verdicts' own switch: with it FALSE there is no first-three count to protect (REV2 15 (c)).
+MATRIX: `| THE FIRST RUN IS VERIFIED BY CODE - SETTINGS, THE SHEET UNDER LOAD, THE ORGANISATION'S TRAIL, THE CAST, THE MONEY UNIT, THE DATES - AND A PRODUCTION NEVER RUNS BEFORE THE FIRST TICK (B10; issues 18, 92, 117, 212, 214) | `fn:whatifs.firstrun.check` | hard gate ((b)) + reading |`
+BUYER: yes - it reads the buyer's own Sheet and names tab and cell in plain words.
+
+### STEP 11 - A DATED DUTY IS A ROW WITH A CLOCK, NEVER A SENTENCE IN A GUIDE (MISSES B 145 = issue 159, B 313)
+REVISION 2 OF STEP 11 (REV2 18; section T-B10-5b, which also types group 7 of `firstrun.check`). (a) his "Done" tap reaches the code
+only through the tuple of `notify._ensure_handlers` (K11.3). (b) "closed by code when those cells changed after the memo" could not
+be computed - tab `Settings` holds no time: the columns `was` and `every` (K11.1). (c) three rows have no day: `every` and the three
+`after:` events (K11.4). (d) MISS B 313: a duty without a row is the miss itself - K11.5 and P6. (e) 3.L.Q 3: `notify.send(urgent=True)`
+is APPROVED as the late message whether or not B9's helper is in the base - where (c) below says "B9's 'late is never silent'
+escalation", that call is meant, with no branch for the typist. 3.Q 5: the tab `Duties` is APPROVED.
+WHERE: new tab `Duties` in `core.TABS` (`date`, `what`, `where`, `cells`, `done`, `told`, `late`, `was`, `every` - REV2 18 (b), (c));
+`whatifs/notify.py` (one pair in the tuple of `_ensure_handlers` - REV2 18 (a)); new `whatifs/org/duties.py` (`due`, `sweep`); the tick
+(`manage.py`, beside the desk's tick); `whatifs/org/seed/` (the provider-wide rows); `whatifs/manage.py:setup` (seeds the tab).
+DECIDED: (a) the seed holds the duties that are true for EVERY owner, each with the page to re-read: 1 Jan 2027 - the voice's price doubles
+(its estimate follows by itself) and the Flash text price cells `PRICE_GEM_FLASH_IN` / `PRICE_GEM_FLASH_OUT` do NOT: re-read Google's price
+page (the row in PLATFORM_FACTS) and set both cells; the runner's price (source 1: postponed, no date - a duty with a re-read every 90
+days). (b) The duties that are HIS OWN are rows the launch session types at set-up, from LAUNCH_PACK_FINAL: the day each credit line ends,
+and YouTube's bar. OPEN for part 3: the exact dates and words of MISS B 313 - Grep N\LAUNCH_PACK.md for "10 Jan", "1 Feb", "13 Dec" and
+"credit" and copy them; I did not read those lines and write no date from memory. (c) `sweep(now)`: 7 days before a duty's date ONE memo to
+him through `notify` (both screens) with what to do and where; on the date, if `done` is empty, B9's "late is never silent" escalation;
+a duty whose `cells` are named is closed by code when EVERY named cell differs from `was` (REV2 18 (b): the named cells' values as
+JSON, written in the same update as `told`; he, or the dashboard's SET, changed them), else only by his
+tap "Done". A duty code can do itself is done by code and only REPORTED (the tool scout's price update already works that way for the
+hero model).
+TEST: `test_a_dated_duty_reaches_him_before_its_day_and_is_never_silent_after` - at 25 Dec 2026 the 1 Jan duty has exactly one memo; at
+2 Jan with no change it is escalated; after both price cells changed it is closed and nothing more is sent; with the switch FALSE nothing is
+sent and firstrun's group 7 still lists it.
+BREAK (B10-B053): `duties.due` returns `[]` - the test fails at its first assertion.
+REV2 18 TEST CASES, added to the test above: the Done case answers through `notify.answer` (never by writing `done`); a duty with
+`cells` is closed only when EVERY named cell differs from `was`; each of the three events dates its row once; an undated row is never
+told; closing a row with `every` appends ONE new row dated closing day + `every`, and the closed row is not edited again.
+BREAK (B10-B079; REV2 18 (a)): the pair `("whatifs.org.duties", "register")` is removed from the tuple of `notify._ensure_handlers`
+- the Done case fails.
+BREAK (B10-B080; REV2 18 (c)): a row whose `date` starts with `after:` is treated as due today - the case "an undated row is never
+told" fails.
+SWITCH: `DUTIES_ON` ("TRUE").
+MATRIX: `| EVERY DATED DUTY - A PRICE THAT CHANGES ON A DAY, A CREDIT THAT ENDS, A PROGRAMME BAR - REACHES HIM SEVEN DAYS BEFORE AND IS ESCALATED WHEN ITS DAY PASSES UNDONE (B10; issue 159) | `fn:whatifs.org.duties.sweep` | soft rule (a cell) + test |`
+COST: at most two WhatsApp messages a duty, counted on WhatsApp's existing line and under `WA_MONTHLY_CAP_INR`.
+BUYER: yes - the seed holds no date of his; a buyer's own dates are rows the set-up asks for.
+
+## SECTION 6 (REV2 24 (a): THREE typist sections, each ~1 h - T-B10-6a = `package.build`, the two scans, `CHANNEL_NAME`, the truth lists, the `.js` scan; T-B10-6b = `guide_check`, `cli demo`, `setup --ask`, the generated table; T-B10-6c = the five papers and `LICENSE.txt`, typed AFTER 6b so the checker runs on them): THE PACKAGE (01 section 12; OPUS_BUILD_PLAN 12.11: written for a buyer who is not him)
+
+### STEP 12 - ONE COMMAND BUILDS THE PACKAGE, AND THE PACKAGE IS SCANNED
+WHERE: new `tools/package.py` (`build`, `personal_hits`, `secret_hits`); new `tools/guide_check.py` (`check(path)`); `whatifs/cli.py`
+(new commands `demo`, and `setup --ask`); new papers in `docs/CURRENT/`: `SETUP_GUIDE.md` (the babysitting script and the one prompt),
+`FIRST_RUN.md`, `DAILY_ROUTINE.md`, `MANUAL.md`, `BYPRODUCTS.md`; `LICENSE.txt` in the root; `whatifs/org/seed/buyer.json`.
+DECIDED:
+(a) REWRITTEN BY REV2 19 - WHAT THE ZIP HOLDS IS A LIST OF WHAT GOES IN, TAKEN FROM GIT. `build(out, private=None)` writes
+`reality-engine-<short sha>.zip` and packs ONLY files that `git ls-files` names at HEAD - never the working folder - and of those
+ONLY `PACKED`: `whatifs/`, `tools/`, `tests/`, `.github/workflows/`, `mission_control/`, `docs/CURRENT/`, `requirements.txt`,
+`README.md`, `PRIVACY.md`, `CLAUDE.md`, `.gitignore`, `LICENSE.txt`. `NEVER` = `handoff_v12/`, `voice_samples/`, `docs/ARCHIVE/`,
+`archive/`, `last_error.txt`, `.keepalive`. A tracked top-level entry in neither list makes `build` FAIL and name it (`.github` and
+`docs` count as listed; a tracked file under them outside `workflows/` and `CURRENT/` is simply not packed - my reading of the
+review's rule, said so it is not guessed twice). With uncommitted changes in a packed path the zip's name ends `-dirty` and the last
+printed line says so. (Measured by the review at HEAD 8276267, tracked: `whatifs/` 138, `tests/` 97, `.github/` 25, `handoff_v12/`
+15, `tools/` 11, `voice_samples/` 10, `docs/` 10, `mission_control/` 7, and seven files in the root.)
+(a2) THE LEDGER IS HIS OWN PAPER AND IS NOT PACKED (REV2 19). `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md` quotes his own words, his
+price and his money sentence (its lines 205-212). `build` writes, in place of that file, a five-line `OWNER_REQUIREMENTS_LEDGER.md`
+from a constant of `tools/package.py` (`LEDGER_STUB`; its first line: "your own requirements ledger starts here"), so
+`truth.REQUIRED_DOCS` holds in the buyer's folder. TEST case, inside the first test: the packed file is byte for byte `LEDGER_STUB`, and `LEDGER_STUB` itself holds none of `crore`,
+`item 70`, `20k` (asserted on the constant, so the stub cannot grow them) (REV3 26 (a)).
+(The review's case names three needles of his. Typed into a test they would themselves be packed - `tests/` is in `PACKED` - so the
+case compares with the constant, and his words are scanned from the private file of (b), which is never packed. NO WORD, PRICE OR
+MONEY LINE OF HIS IS TYPED INTO ANY PACKED FILE, the tests of this step included.) THE OTHER CURRENT PAPERS, searched in this
+revision by Grep of `docs/CURRENT` for his money words and for "item <n> of 02", "owner said", "his words": hits only in the ledger
+(5 lines) and one line of `PLATFORM_FACTS.md` (35: a stock-licence sentence, not his). They were NOT read line by line (cap): the
+private-words scan of (b) is the net, and the launch session's file names his words.
+(a5) THE SEED KEEPS ITS RULES AND LOSES HIS SENTENCES (ROUND 3, change 25). For every tracked `whatifs/org/seed/*.json` `build` writes
+into the zip, in place of the file, the same JSON with ONE change: in every evidence entry whose `type` is "owner decision", `finding`
+becomes that row's own `summary` (its `title` when the row has no summary) and `source` becomes the constant `SEED_SOURCE = "the
+channel owner's standing requirement"` of `tools/package.py`. Nothing else of a row changes: key, kind, priority, departments, title,
+summary, date, type and the number of rows and of evidence entries stay. The tracked file in his own repository is never written. TEST
+cases, inside the first test: (1) in the zip no seed file holds an "owner decision" entry whose `finding` differs from its row's
+summary or title, or whose `source` is not `SEED_SOURCE`; (2) the packed `owner.json` holds none of `build chat`, `handoff 02`; (3)
+the packed `owner.json` has as many rows as the tracked one; (4) a planted row whose finding is `HIS OWN WORDS` in a copy of the seed
+comes out without those words. BREAK (next free id, B10-B083): `build` copies `owner.json` unchanged - case (2) names the file. (a5) is
+section 6a's.
+(a3) THE ZIP IS PROVEN UNPACKED (REV2 19). TEST `test_the_unpacked_package_stands_alone`: the zip unpacked into `tmp_path`; a child
+process with that folder as its working folder and no `PYTHONPATH`: `import whatifs.cli, tools.gen_docs, tools.package` ends 0,
+`truth.issues()` is empty, `gen_docs.drift()` is `""`, `pytest --collect-only -q` ends without an error, and `requirements.txt` is
+in the zip. BREAK (B10-B081): `requirements.txt` leaves `PACKED` - the test names it. WHAT EACH CODE FILE THAT NAMES A LEFT-OUT
+FOLDER DOES WHEN THE FOLDER IS ABSENT (Grep at HEAD 8276267; the lines named, the files not read whole): `whatifs/voice_lab.py` 17 -
+`out = os.path.join(WORK, "voice_samples") if FAKE else "voice_samples"; os.makedirs(out, exist_ok=True)`: the folder is created,
+nothing is read from it. `whatifs/manage.py` 320 - only the word `waiting_for_voice_samples` in a returned action: no folder is
+touched. `tools/gen_docs.py` 22 - a comment. `whatifs/truth.py` 35 - a truth sentence that names `handoff_v12/BUILD_STATE.md` as
+text; 159 - the pattern `_PATH` lists `handoff_v12` among the folders a path may start with: WHETHER `truth.issues()` then reports a
+`handoff_v12/...` path of a CURRENT paper as missing in the unpacked folder WAS NOT READ - the new test answers it, and if it is red
+the fix is the paper's line (a packed paper names no path that is not packed), never a wider `PACKED`. `whatifs/org/seed/build.json`
+- `applied_in` lists that name `handoff_v12/BUILD_STATE.md` (36, 98 and later rows): data; whether any code checks that those paths
+exist was not read - the same test answers it. NOT READ (cap): `tests/test_v87.py`, `setup.yml`, `voices.yml`, the three CURRENT
+papers. `voice_samples/` STAYS IN `NEVER`: by voice_lab.py 1-17 the five recordings are the pipeline's own synthetic voice blends
+(`narrate` with `episode.BLENDS`) reading the fixed text `DEMO` - no person's recorded voice is named in those lines, but the file
+was not read past 17 and a provider's output is under that provider's terms; a test that needs a file of the folder is "NEEDS
+RULING", never a packed recording by default.
+(a4) FOR THE COORDINATOR, NOT A TYPIST (REV2 19): before step 13 names the zip, one TEST row runs the WHOLE suite INSIDE the
+unpacked folder; a red there is a finding of B10.
+ALSO NEVER inside, as before: any work folder, `.git`, `.env*`, `node_modules` (none is tracked; `git ls-files` leaves them out).
+(b) THE TWO SCANS, each a function with a test: `personal_hits` - no path of a personal machine (`C:\Users`, `/Users/`, `OneDrive`), no
+e-mail address, no telephone number, and no hit of the names in `truth.PERSONAL` (REV2 20: ONLY the channel's name and handle, public on the channel - his own name is in no packed file, see the block under (b); the list is DATA
+so a buyer's fork scans its own); `secret_hits` - no text shaped like a key (the providers' known prefixes, a long token after `key=`), no
+Sheet id, no channel id. OPEN for part 3 (one locator count): the hits of the channel's name in `whatifs/`, `tools/`, `docs/CURRENT`,
+`.github`. THE RULE I DECIDE NOW: in the guides and every NEW file the count is zero; in code the name is read from ONE cell
+(`CHANNEL_NAME`) wherever it is shown to a viewer or to him; if more places hold it than one typist hour can move, the rest is a baseline in
+`truth.PERSONAL_BASELINE` that may only shrink (a ratchet test) and 3.Q carries the count to the reviewer. The SUBJECT (the trial, the
+cast) is the show's format as data in the seed and the `Characters` tab - `BYPRODUCTS.md` says plainly that a buyer on another subject
+replaces the seed and the cast; B10 does not rewrite the writers' prompts.
+(b) REVISION 2 OF THE TWO SCANS (REV2 20, 21; these lines replace "no e-mail address, no telephone number", "no Sheet id" and "his
+name" above; "both scans are empty" in the TEST means: empty beyond the baseline lines named here):
+- e-mail: any address whose domain is not in `("users.noreply.github.com", "example.com", "example.org")`; the one `b.com` address
+  of `tests/` is a named line of the baseline (file and count), not a wider pattern. (The review counted 6 e-mail-shaped texts.)
+- telephone: `(?<![0-9A-Za-z])\+[1-9][0-9]{9,13}(?![0-9])` and `(?<![0-9A-Za-z_.-])[6-9][0-9]{9}(?![0-9A-Za-z])`. RUN BY THE AUTHOR
+  IN THIS REVISION (`git grep -n -P` on the tracked files of `PACKED` at HEAD 8276267; `LICENSE.txt` does not exist yet): the first
+  0 hits; the second 6 hits, each a count of people (eight or nine thousand million), never a telephone, each a named baseline line
+  with that reason: `tests/test_v12_drawn.py` 11, 157, 236, 515; `whatifs/drawn.py` 35; `whatifs/fakes.py` 418.
+- a Sheet id only in its place: after `spreadsheets/d/`, or as the value on a line that names `SHEET_ID`; never a bare run.
+- the key prefixes are ONE tuple typed in this memo (the typist chooses none): REV2 20, THE TUPLE - in 3.L.12.
+- `truth.PERSONAL` holds ONLY the channel's name and handle (public on the channel). His own name and any other private word are
+  read at build time from a file OUTSIDE the tree: `build(out, private=<path>)`, one word a line, kept by the launch session in H.
+  The last printed line is `private words scanned: n` or `private words NOT scanned`; the pack's CHECK demands the first. The
+  planted-name test uses a file in `tmp_path`.
+- REV2 21 (3.Q 3 RULED: the cell plus a shrinking baseline is APPROVED, on two conditions). (a) which hits are SHOWN is this memo's
+  to say: the table in 3.L.12; every prompt, title, description, caption, card, end card, message and upload field is SHOWN and reads
+  `CHANNEL_NAME`. (b) the product is tested, not only counted: `test_a_buyers_channel_never_shows_the_sellers_name` - `CHANNEL_NAME`
+  set to `Other Show`, the demo's path of (c): no text handed to a writer (the fake's recorded prompts), no title, description,
+  caption or message holds the seller's channel name. Why it is not optional: a buyer's videos that carry his channel's name are,
+  for HIS channel, copies under his name. BREAK (B10-B082): one SHOWN place reads the literal again - that test fails. Typed in 6b
+  (it needs `cli demo`). (c) the MATRIX row below says what is true; `BYPRODUCTS.md` gives the count of `truth.PERSONAL_BASELINE`
+  and the command that lists the places.
+(c) `cli demo`: sets fake mode itself, runs the rehearsal's path to ONE long video and ONE Short in a folder `demo/`, and prints the two
+file paths and `DEMO: GREEN`. It needs no key: the test deletes every provider variable from the environment first.
+REV2 14 (c): its test follows the film path `tests/test_integration.py` already uses (`ToneVoice`, the small mode); its measured
+seconds are written into TYPED; above 120 seconds the typist stops and says so.
+(d) `cli setup --ask`: `buyer.json` lists every setting a buyer must give (each a key of `DEFAULTS`, a plain question, an example); the
+command asks them one by one, or reads `--answers <file>`; an answer missing is NAMED, nothing is guessed; then `manage.setup` as today.
+(e) THE GUIDES, one form for every line (sources 3, 4): `n. WHO (the session / YOUR HAND) | DO: one act | CHECK: the exact thing to see - a
+command's last line, a tab and cell and its value, a page and the word on it | IF RED: one act`. The session does everything code can do
+and never types a key (item 30 (f)); his hand only for secrets, sign-ins, the Feature eligibility page, PAUSED and the one-click Merge.
+`FIRST_RUN.md` is three lines of acts: `cli rehearsal` -> `REHEARSAL: GREEN`; `cli firstrun` -> `FIRST RUN: GREEN`; one real tick -> the
+tab and cell to read. `DAILY_ROUTINE.md` is his one minute: the morning message, what each card asks and what silence does (the table of (g)); the taps are named on the card (REV2 22 (c)).
+(f) `guide_check.check(path)` returns every fault (the second and third REWRITTEN BY REV2 22 (a) - as first worded it reported every
+backticked VALUE of a guide, and the pack's own lines must pass it): (1) a step line without `CHECK:`; (2) a backticked text is
+looked up only in these shapes, anything else is a value: (i) `cli <word>`: a command of `cli.main`; (ii) `[A-Z][A-Z0-9_]{3,}`: a
+key of `DEFAULTS`, or a secret a workflow reads, or one of `("TRUE", "FALSE", "GREEN", "RED")`; (iii) a text with `/` or ending
+`.py`, `.md`, `.yml`, `.json`, `.js`, `.txt`: a tracked path; (iv) the backticked word after `tab`: a tab of `TABS`; (3) a quoted
+output line is the text after `->` up to the first ` (`; it must be part of a string constant of `whatifs/` or `tools/` (read with
+`ast`, the fixed parts of an f-string included). It is run by a test on the three guides AND by the fresh Opus reader on
+LAUNCH_PACK_FINAL.md (step 13).
+(g) GENERATED, never typed: `gen_docs.render()` gains "What each card asks and what silence does" (REV2 22 (c); one line a KIND, built from notify's five names without the buttons' labels - 3.L.Q 2 APPROVED by the review: the labels are on the card he holds, and a second table of labels would be a copy that can drift; the build is 3.L2.12) from the dashboard's own verb list and WhatsApp's button list
+(the code's tables - OPEN for part 3: their names in `dash.py` 207-213 and `wa.py`), beside step 7's cost table. The guides POINT at these
+tables; they do not copy them.
+(h) `LICENSE.txt`: a plain proprietary licence - one buyer, the buyer's own channels, no resale or republication of the code, no warranty,
+every outside service under its own terms, no promise of income. `BYPRODUCTS.md`: what the build REALLY made that can be sold without his
+continuing work - the departments' prompts, the checks, the release sheet, the runbook - each with what it is and what a buyer needs to use
+it; never a figure, never a promise. The licence's legal force is for him and a lawyer of his choice - said once in the pack, not a
+question the build waits on.
+TEST: `test_the_package_holds_current_truth_only_and_nothing_personal` - built in `tmp_path`: the forbidden folders are absent, the five
+CURRENT papers and the five new ones and the licence are present, both scans are empty; a planted `C:\Users\x` line, a planted key-shaped
+string and a planted file under `docs/ARCHIVE` are each named. `test_the_guides_name_only_what_exists_and_every_step_has_its_check` -
+`guide_check` is empty on the three guides; a renamed cell, a step without `CHECK:` and a quoted line the code never prints are each named.
+`test_the_demo_makes_one_long_video_and_one_short_without_any_key`. `test_setup_asks_for_every_buyer_setting_and_names_a_missing_answer`.
+OPEN for part 3: `tests/test_docs_current.py` 57 (`test_the_repo_has_one_current_truth`) and 115 may pin the list of files in
+`docs/CURRENT` - read them and name the pin's new text.
+BREAK (B10-B058): in `package.build` remove `docs/ARCHIVE` from the list of folders never packed - the first test fails.
+B10-B058 AFTER REV2 19 (same id, reworded - found while applying): with `PACKED` a list of what goes in, taking `docs/ARCHIVE/` out
+of `NEVER` packs nothing more. The break is typed as: in `PACKED`, `docs/CURRENT/` becomes `docs/` - the planted file under
+`docs/ARCHIVE` is then packed and the first test names it.
+REV2 TESTS AND BREAKS OF STEP 12, added: `test_the_unpacked_package_stands_alone` ((a3); BREAK B10-B081); the ledger case of (a2)
+inside the first test; `test_a_buyers_channel_never_shows_the_sellers_name` ((b), REV2 21 (b); BREAK B10-B082; typed in 6b); the
+120 seconds of REV2 14 (c) on the demo's test.
+SWITCH: none - a build tool. `CHANNEL_NAME` is the one new cell (read by every place (b) moves).
+MATRIX: `| THE PACKAGE IS BUILT BY ONE COMMAND, HOLDS CURRENT TRUTH ONLY AND NOTHING PERSONAL BEYOND THE COUNTED PLACES THAT STILL HOLD THE CHANNEL'S NAME (`truth.PERSONAL_BASELINE`, which may only shrink), AND ITS GUIDES NAME ONLY WHAT EXISTS, EACH STEP WITH ITS CHECK (B10; 01 section 12; items 70, 71) | `fn:tools.package.personal_hits` | test |`
+BUYER: this step is the buyer's.
+
+## SECTION 7 (typist T-B10-7, ~1 h; a paper, no code): LAUNCH_PACK_FINAL.md (plan 7.12; owner's item 269)
+
+### STEP 13 - HIS OWN PACK: EVERY ACCOUNT, KEY AND SETTING IN ORDER, ONE STEP A LINE, EACH WITH ITS CHECK
+WHERE: `H\LAUNCH_PACK_FINAL.md` (new; in the hand-off folder, not in the repository). Typed from THIS step, from N\LAUNCH_PACK.md (section
+3's S0-S10, section 4, section 8) and from the ACCEPTED code - where the old pack and the code differ, the code wins and the line says what
+was read. Checked by a FRESH Opus reader against the accepted code; the reader's first act is `tools/guide_check.py` on the file.
+THE FORM: step 12 (e)'s line form, numbered through, no paragraph longer than three lines, plain words (he is a layman; item 149). No
+"[UNTIL ...]" or "[IF ...]" branch survives: every branch of the old pack is resolved against the accepted code or struck.
+THE PARTS, in this order:
+- P0 HOW TO READ IT (five lines): who does what; the session never types a key; a red check stops the pack at that line.
+- P1 THE ACCOUNTS AND KEYS, IN ORDER (from S0-S6): the security pass before any real secret; the repository private, THEN our own runner
+  (OWASP: never a self-hosted runner on a public repository); the provider-side spending limits before the first key; the credit readings;
+  WhatsApp's templates first, then the dashboard. Each key line: where he gets it, the exact secret NAME he pastes it under, and CHECK: the
+  workflow run or command that proves the key works without showing it.
+  REV2 23 (b): P1 gains "CHECK: the first tick after P1 ran on our own runner (the run's page names it)"; and, after P1, CHECK the
+  `runs-on` of each workflow as the accepted code has it - the Ubuntu sentence is kept only for a job that stays on GitHub's machines.
+- P2 THE SETTINGS (from S7, S9): each cell, its value, why, CHECK: the cell read back. `DRAWN_SHARE_PCT` and the look bar as the ACCEPTED
+  code of DRAWN-b and V4b has them (the old pack's "0 because DRAWN-b is not accepted" is re-decided by the reader from STATE, not copied).
+  REV2 23 (a): P2 gains the line `SHORT_MASTER_KEEP_DAYS | leave 0 | CHECK: Settings, row SHORT_MASTER_KEEP_DAYS, value 0` and one
+  sentence: "0 means no master is ever deleted from your Drive. A number of days switches the deletion on; a deleted master cannot be
+  brought back." P2 also names the special's state as REV1 6 ends it (3.K.S5: the held variant - the special is MADE AND HELD; the
+  cell `SPECIALS_ON` and its shipped value are copied from the accepted `core.DEFAULTS`, CHECK: the cell read back).
+- P3 THE FIRST RUN (step 10): `cli rehearsal`, `cli firstrun`, the clock's proof (S8), then the first real tick; "the first tick runs before
+  the first production" with its CHECK (`OWNER_VERDICT_SINCE` is not empty); the one reading of his live `Characters` tab with its CHECK.
+- P4 HIS FIRST VIDEOS (S10; redesign 4.10): he sees the HELD videos, then he un-pauses (PAUSED is his hand); the first three releases of the
+  new code wait for his Approve; from the fourth on, his silence publishes a video whose checks passed (item 223) - both said in one line each.
+  REV2 23 (c): the three are `CREATIVE_REVIEW_FIRST_N` (long) and `SHORTS_REVIEW_FIRST_N` (Shorts), counted from
+  `OWNER_VERDICT_SINCE` - CHECK: the three cells read back (contract.py 1208-1214).
+- P5 WHAT EACH CARD ASKS AND WHAT SILENCE DOES (REV2 22 (c)): the generated table of step 12 (g), copied at the accepted sha with the
+  sha named, one line a kind. By when is on each card: the hours are given a message, not a kind.
+- P6 THE DATES (step 11): each dated duty with its day; his own dates typed into tab `Duties` in this sitting, CHECK: the rows read back.
+  REV2 18 (d): when the page shows no day, the row is typed with the old pack's day (10 Jan 2027 for the credits, 1 Feb 2027 for
+  YouTube's bar) and `what` ends `(day from the old pack; not found on the page on <today>)`. CHECK: tab Duties holds one row a
+  credit line and one row for YouTube's bar.
+- P7 HIS DAILY MINUTE and P8 IF SOMETHING IS RED (one line each for the six most likely reds of LAUNCH_PACK section 6's seeds).
+- THE PACKAGE LINE (REV2 23 (d); wherever the pack names the zip): it is named only after the coordinator's TEST row ran the WHOLE
+  suite inside the unpacked folder (REV2 19 (a4)); the zip is built with `private=<the private-words file the launch session keeps
+  in H>`; CHECK: the last printed line is `private words scanned: n` - never `private words NOT scanned` - and the name does not end
+  `-dirty`.
+THE FOUR CARRIED ITEMS, each a line of the pack with its check:
+(a) AUDIT_B-OWNER F3: the FALSE branch of the old pack (243-247 and 474-477) is NOT carried. The never-off line is carried with its added
+    sentence, in his words: "`TWO_SCREENS_ON` is never switched off at or after the launch. With it off, a video the first-viewer check
+    could not judge is approved an hour and a half before its slot and can go out a week late; and a review card you do not answer ends
+    'stays private' after 72 hours and nothing asks you again - a checked video held only because you were silent." CHECK: `cli firstrun`
+    group 2 is green (the preflight row).
+(b) RULING_F10 point 5: ONE truth about the cell - it ships TRUE (`core.DEFAULTS`), the pack sets nothing, and P2 has the line
+    `TWO_SCREENS_ON | leave TRUE | CHECK: Settings, row TWO_SCREENS_ON, value TRUE`. The old line 474 ("set FALSE at set-up") is struck.
+(c) R-FOLD-U1's note: P3 has the line "the identity-check unit: `RESTYLE_ID_EST_INR` is set from the first measured identity call BEFORE
+    his first sheet card" - CHECK: `cli firstrun` group 6 green, and the cell's value equals the measured row in `Cost_Log`.
+(d) R-B6b step 13: P3's `Characters` line - CHECK: `cli firstrun` group 6 prints "0 rows to correct", or names each row in one plain line.
+TEST: `tools/guide_check.py H\LAUNCH_PACK_FINAL.md` prints nothing (the reader pastes its output); the reader also confirms by Grep that no
+"[UNTIL", "[IF " or "set it to FALSE" is left, and that each of (a)-(d) is present. BREAK: none counted (a paper; step 12's breaks prove
+the checker). SWITCH: none. MATRIX: none of its own - step 12's row covers the checker. COST: none.
+
+## 3.M THE MISSES AND THE B10 LIST, EACH WITH ITS STEP OR ITS REASON
+| Item | What | Where in this memo |
+|---|---|---|
+| MISS B 43 (issue 44) | in-run budget count; `research.yml` under the runner | step 7 (a); step 3 (b) |
+| MISS B 145 (issue 159) | re-read the Flash price on 1 Jan 2027 | step 11 (a) |
+| MISS B 189 (issue 212) | first tick before first production | step 10 group 5 and rule (b); pack P3 |
+| MISS B 191 (issue 214) | first-run check of V1c's Sheet reads | step 10 group 3 |
+| MISS B 196 (issue 219) | the registry's scan and non-literal work calls | step 4 |
+| MISS B 232 (issue 266) | the crash handler writes outside the tree | step 1 |
+| MISS B 313 | runbook dates: credits end, YouTube's bar | step 11 (b) - the dates are OPEN for part 3 (not read by me) |
+| issue 13 | `PENDING` ends empty | step 3 |
+| issues 18, 92, 117 | Sheet calls proven on the local store only | step 10 group 3 |
+| issue 94 | bounded ffmpeg install everywhere, with a test | step 2 |
+| issue 110 | untrack `last_error.txt` | step 1 |
+| issue 114 | Drive housekeeping | step 6 |
+| issues 136, 137, 160 | the four older doors | step 5 |
+| issues 3, 9, 25, 26, 29, 35, 37, 40, 46, 53, 55, 146 | named in OPUS_BUILD_PLAN 12.11's list | READ in part 2 (27 Nov 2026): each has its step or its written reason in 3.K.0 |
+| 03 line 134 | matrix extended, rehearsal green, cost model | steps 9, 8, 7 |
+| 03 line 135; 01 section 12 | docs/CURRENT complete; the package | step 12 |
+| plan 7.12 | LAUNCH_PACK_FINAL.md with (a)-(d) | step 13 |
+| OPUS_BUILD_PLAN 12.11 | the pull request `v12-organisation` -> `main` opened, never merged | NOT a typing step: under the Sunday plan the branch and STATE are the coordinator's; 3.Q question 4 |
+
+## 3.W WHAT COULD THIS BREAK - THE WHOLE CORE (item 146)
+- POLICY and MONETISATION: step 5 removes the last texts that ask for a comment or a subscription inside a short video and the last upload
+  that reads nothing back; nothing new is posted. Step 6 deletes only recorded, public, old masters - a deleted master cannot be re-uploaded,
+  so the cell ships "0" = keep everything, and days only when he sets them himself (REV1 8; question 2 is answered by the review).
+- SLOP: nothing in B10 writes or renders a frame. ACCURACY: step 10 (b) closes the one way his first-three review could be skipped.
+- HIS TASTE and HIS MINUTE: step 11 adds at most one message a duty; step 13 is written in his words, one act a line.
+- MONEY: no paid call is added; step 7 can only count more, never less; step 11's messages sit under WhatsApp's cap.
+- THE FLOOR (item 223, his silence publishes): steps 10 and 13 keep `TWO_SCREENS_ON` TRUE and say why; nothing here adds a hold on a
+  checked video. Step 10 (b)'s hold is before the film exists, not on a finished video.
+- THE OLDER PINS: steps 2, 3, 5 and 12 change workflow files, `PENDING`, deleted functions and `docs/CURRENT` - each names its pins; the
+  typist searches `tests/` before typing (3.0).
+
+## 3.Q DESIGN QUESTIONS FOR THE REVIEWER (I did not guess these)
+ANSWERED BY REVIEW_B10 PART 2 (REV2): 3.Q 3 - the cell plus a shrinking baseline, APPROVED with change 21 (step 12 (b)). 3.Q 4 - yes
+to both: the pull request is not a typing step; the coordinator opens it after U3 is ACCEPTED, no session merges it (the Merge is
+his click, last in the pack), and the generated table of step 7.4 is its cost table; where SUNDAY_PLAN_29NOV.md section 7 says
+otherwise, the plan wins. 3.Q 5 - the tab `Duties`, APPROVED. 3.Q 6 - change 17: the reading is B10's, the rule is DRAWN-b's repair.
+1. Step 5: `specials._publish` REBUILT on the release sheet (my choice, for the cast intro of redesign 4.10) or DELETED with the cast intro
+   made by hand at the pilot's sitting? Part 2 measures the rebuild; if it is more than one typist hour, rule.
+2. Step 6: `SHORT_MASTER_KEEP_DAYS` ships "90" (my choice) or "0" (nothing deleted until he sets it)? A deletion in his Drive is the one
+   act of B10 that cannot be undone.
+3. Step 12 (b): the channel's name as ONE cell plus a shrinking baseline for what one hour cannot move (my choice), or every place moved in
+   B10 at the cost of more typist hours? The count comes with part 3.
+4. The pull request to `main` of OPUS_BUILD_PLAN 12.11: is it opened by the coordinator after U3 is ACCEPTED (my reading of the Sunday plan),
+   and does the generated cost table of step 7 serve as its "cost table"?
+5. Step 11: a new tab `Duties` (my choice: he and a buyer can read and add rows) or the seed file only? A new tab moves every test that
+   counts the tabs.
+6. Step 10 (c) makes the identity unit a rule of code, not only a line of the pack: confirm it belongs to B10 and not to DRAWN-b's own repair.
+
+## 3.H WHAT IS NOT IN THIS MEMO
+- REV2 17 (d): The rule "no first sheet card before the identity unit is measured" is DRAWN-b's repair, in its own card builder; B10
+  reads and reports it (firstrun group 6) and the pack says it (step 13 (c)). A build session types it; it needs nothing from him.
+- REV2 11, 12: the two things only a read of the BASE can give - the list "NOT made" by the base's rehearsal, and the five-row table
+  of the lever classes with the dry-run key line - are one designer job on that base before T-B10-4 (3.L.8, K8.3).
+- The lines 3.K hands on to part 2b (N\HANDOVER_F-B10.md). The key lines of steps 1-7 are in 3.K, of steps 8-13 in 3.L; the 71 breaks are counted (3.K, 3.B).
+- (The twelve issues of 12.11 are read: 3.K.0.)
+- The seven J features and DRIFT that share U3: their own memos.
+- V3 (the pilot on real services): after the build; B10 ends the build and starts nothing (OPUS_BUILD_PLAN 904).
+- A rewrite of the writers' prompts for another subject: said in `BYPRODUCTS.md` as what a buyer on another subject must replace; building
+  it is after the launch, by a build session, and needs nothing from him.
+
+## 3.L THE KEY LINES OF STEPS 8-13 (row F-B10 part 3; Fable 5.2, High; 27 Nov 2026; working tree of R read today - find by text, not by number)
+
+Every fact below was read today. What I could not read inside this job's cap is marked OPEN-L with the exact place; N\HANDOVER_F-B10-3.md
+lists them. No OPEN-L is filled by a guess; a typist who meets one stops.
+
+### 3.L.8 STEP 8
+- K8.1 `tools/rehearsal.py:run` (498 lines; `st` is in scope - lines 203, 348, 353 use it). FIND, one place (line 495):
+  `        print("REHEARSAL: GREEN")`
+  REPLACE with, same indent:
+  `        from whatifs.org import cycle as CY10                                  # v12 B10: the organisation's whole cycle, link by link`
+  `        res10 = CY10.walk(st, since=t0_10); bad10 = [(n10, ev10) for n10, ok10, ev10 in res10 if not ok10]`
+  `        assert len(res10) == 14 and not bad10, ("the organisation's cycle is broken at", bad10[:1])`
+  `        print(f"ORG REHEARSAL: GREEN ({len(res10)} / 14 links)")`
+  `        from whatifs import firstrun as FR10; red10 = [r10 for r10 in FR10.check(st) if not r10["ok"]]`
+  `        assert not red10, ("the first-run check is red on the rehearsal's own store", red10[:1])`
+  `        print("REHEARSAL: GREEN")`
+  (the two `FR10` lines are step 10's call; they are typed with section 5a, not section 4.)
+  REV2 13 (a): `since` is never `""`. `run` holds no start-time variable today (Grep `now_utc()` in `tools/rehearsal.py`: 52, 54,
+  55, 71, 105 are inline uses), so the typist adds ONE line directly above the line `set_setting("OWNER_VERDICT_SINCE", ...` (52):
+  `        t0_10 = now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")                              # v12 B10: the chain is of THIS run`
+  (the format of 52 itself). If the base's `run` by then holds its own start-time variable, that variable is passed and no line is
+  added. HAZARD, written so nobody meets it by surprise: 52 and 71 date rows 8 and 7 days back; a link whose row the rehearsal's own
+  block dates before `t0_10` would be red BY TIME. Then `since` is the EARLIEST time that block itself gives a row of the chain
+  (`t12` of line 71 when the chain's first row is written under it) - never `""` - and the typist writes into TYPED which one.
+- K8.2 `whatifs/org/cycle.py`: `CHAIN` = fourteen pairs (name, predicate) in this order and under these names: `owner_memo`,
+  `research_memo`, `assessment`, `creative_memo`, `council`, `decision`, `tickets`, `next_episode_cites`, `qa_problem`, `repair`,
+  `performance_memo`, `takeaways`, `librarian`, `playbook_bumped`; each predicate is `_<name>(st, since, ctx) -> (ok, evidence)` and
+  stores the row id it stands on in `ctx[<name>]`. `walk(st=None, since="")` returns `[(name, ok, evidence)]`, always fourteen (REV2 13 (a): no caller passes `""`; an empty `since` makes every BY TIME link red with evidence "no since given", never true); a link
+  whose earlier link is red is red with evidence "stands on <earlier link>, which is missing"; `walk` calls no `append`, `update` or
+  `set_setting`.
+- THE COLUMNS READ (`core.TABS`, core.py 47; first 330 characters of each row - the tail of a row was not read):
+  `Memos` (149): id, type, from_dept, to_depts, holder, level, status, urgency, created, updated, ack_due, sla_due, subject, body,
+  done_when. `Sessions` (152): id, key, dept, trigger, episode_id, attempt, status, started, ended, playbook_id, palace_hash, inject,
+  inbound, emitted. `Takeaways` (154): id, ts, session_id, dept, trigger, episode_id, kind, did, worked, failed, next_time, measures,
+  evidence, novel, signature, palace_item. `Org_Audit` (155): ts, kind, run_id, dept, trigger, episode_id, outcome, steps, chain,
+  latency_s, cost_inr, budget, model_calls, inbound, emitted. The tickets' tab is `Tickets` (159): id, created, updated, from_dept, dept,
+  lever_class, target, state, change_id, old, new, undo, applied_at, verify_by. `Decisions` (185): id, ts, rule, key, old, new, why,
+  numbers, effect_before, effect_after, prediction, ticket, state, told.
+- THE JOINS THAT ARE CERTAIN FROM THESE COLUMNS: `takeaways` = a `Takeaways` row whose `session_id` is a `Sessions.id` of this chain;
+  `librarian` = that row's `palace_item` is not empty; `decision` -> `tickets` = REV2 12 (a): the ticket's memo id stands in the
+  Council's decision's `body["tickets"]` and the row of `Tickets` with that `id` has the executed `state` (the older join on
+  `Decisions.ticket` is struck); `playbook_bumped` = REV2 13 (c): a row of the palace's versions tab (the tab `st.append(VTAB, ...)`
+  of `whatifs/org/palace.py` 378 writes: version, ts, actor, action, item_id, ...) whose `item_id` equals the `palace_item` of the
+  takeaway `ctx["librarian"]` stands on ("equals the version at the start + 1" is struck: `walk` is given no start version).
+- REV2 11: THE LIST BELOW ("WHAT THE REHEARSAL PRODUCES TODAY") AND, IN 3.L2.8, "NOT made by these lines" AND ANSWER 4 ("NOT WHERE THE
+  LIST SAID") DESCRIBE HEAD 8276267 - a tree WITHOUT B6b's Council, B7's repair loop and B9's desk check (measured again in revision
+  2: `tools/rehearsal.py` holds `lever_class` only as "A", at 102 and 109). Section 4 is typed on the base of its PRECONDITION, where
+  K8.3 replaces them. RE-READ STILL DUE (change 11 (d) orders it of the memo's author ON THAT BASE; the base is not in the tree, so
+  revision 2 could not do it): every `print(` line of the base's `tools/rehearsal.py`, then the list "NOT made" written again. It is
+  one designer job before T-B10-4 starts - never the typist's.
+- K8.3 THE COUNCIL'S ROWS, as N\DESIGN_B6b.md step 5 writes them (confirmed by Grep of its lines 443-503; the step was not read whole):
+  `core.TABS` gains `"Council_Log": ["ts", "session_id", "kind", "item_ref", "label", "form", "author", "canary", ...` (447; the
+  columns after `canary` were not read); `council.py`: `LOG = "Council_Log"` (464); `_ticket(ref, cls, dept, target, value, subject,
+  accept, rollback, did, urg)` writes the memo `{"type": "ticket", "from_dept": "C", ...` (470); `_decision(ref, subject, decision,
+  why, cls, tickets, cited, links, owner=False)` writes `{"type": "decision_memo", "from_dept": "C", ...` (474); the log row of a
+  decision is `{"ts": iso(now), "session_id": sid, "kind": "decision", "item_ref": f"memo:{m['id']}", "form": ...` (503).
+  `_council` = the Council's own `Sessions` row AND a `Council_Log` row with `kind == "decision"` whose `session_id` equals that
+  `Sessions.id`; evidence = the session id. `_decision` = the `Memos` row of type `decision_memo` whose id that log row names
+  (`item_ref == "memo:" + id`), with `from_dept == "C"`. NOT CONFIRMED BY THE GREP: the name `session` of council.py's entry function
+  and the `dept` / `trigger` cells of the Council's `Sessions` row - so the predicate joins on `session_id` alone and compares no
+  `dept` literal.
+- REV2 12 (a): `_decision`, `_tickets` and `_next_episode_cites` stand on the Council's decision of K8.3: the ticket is a memo id
+  inside that decision's `body["tickets"]`; `tk4` and the decision of rehearsal.py 107 are STRANGERS to the chain (they stay in the
+  rehearsal as its engine proof; no predicate may accept them).
+- REV2 12 (c), 8c-1 CLOSED (`whatifs/org/execute.py` 143-144: `def _do_knowledge(row, op, st, now):` /
+  `iid = row["target"].split(":", 1)[1]`): in `_next_episode_cites`, `iid = t["target"].split(":", 1)[1]`, used only when
+  `t["target"].startswith("palace:")`; another target: the link is red with evidence "the ticket changes no palace item".
+- REV2 12 (d), 8c-2 CLOSED (`whatifs/org/rnd.py` 358-363: the research memo's `body` holds
+  `"gap": {"source": row.get("source") or "agenda", "ref": str(row.get("ref") or row.get("id"))[:200]}`): `_research_memo`:
+  `type == "research_memo"`, `links["verified"] == "rnd.verify"`, `body["gap"]["source"] == "owner"` and
+  `body["gap"]["ref"] == ctx["owner_memo"]["id"]`. Its break text for the stranger's test: that last comparison becomes `True`
+  (3.B's REV2 note says where it is carried).
+- REV2 12 (e) THE FIVE CLASSES. THE RULE, typed: `_tickets` is ok only when for EVERY class of `("A", "B", "C", "D", "E")` the tab
+  `Tickets` holds a row with that `lever_class` whose `id` stands in `body["tickets"]` of a decision memo that a `Council_Log` row of
+  kind "decision" of the session `ctx["council"]` names; evidence = the five ids; a class without its row is red and is named.
+  THE TABLE `class | the row the base's rehearsal leaves | state` IS NOT WRITTEN BY REVISION 2: at HEAD 8276267 the rehearsal issues
+  class "A" only, by hand (102, 109), and the base's rehearsal is not in the tree. It is the same designer job as the re-read above.
+  A class the base's rehearsal does not issue is issued by the rehearsal's own block through `execute`'s own door in its dry mode
+  (B6b step 5 names `dry_run` in `whatifs/org/execute.py`; DESIGN_B6b 443), as a key line of that job. UNTIL THE TABLE AND THAT LINE
+  EXIST THE PRINT MAY NOT SAY "14 / 14": the typist of T-B10-4 stops there and writes it. Nothing of 01 section 7 is cut (item 238).
+- REV2 13 (a) THE FOURTEEN LINKS (the tab and row of each predicate stay as 3.L2.8 writes them except where this table differs; the
+  third column is the rule):
+
+  | link | tab and row | the id it must equal, or BY TIME |
+  |---|---|---|
+  | `owner_memo` | `Memos`, type `owner_memo` | BY TIME (the root: `created >= since`) |
+  | `research_memo` | `Memos`, type `research_memo`, verified | `body["gap"]["ref"] == ctx["owner_memo"]["id"]`, source "owner" |
+  | `assessment` | `Memos`, the Board's assessment | names `ctx["research_memo"]` (B10-B033) |
+  | `creative_memo` | `Memos`, a creative department's memo | BY TIME |
+  | `council` | `Sessions` + `Council_Log`, kind "decision" | the log row's `session_id == Sessions.id`; against `creative_memo`: BY TIME |
+  | `decision` | `Memos`, type `decision_memo`, `from_dept == "C"` | `"memo:" + id` equals the `item_ref` of `ctx["council"]`'s log row |
+  | `tickets` | `Tickets`, the five classes | each `id` stands in that decision's `body["tickets"]` (B10-B034) |
+  | `next_episode_cites` | a later session's citations (`cite._receipt(s, "ACT")`) | a citation's `id == iid` of a ticket of `ctx["tickets"]` (B10-B038) |
+  | `qa_problem` | `Memos`, type `problem_memo` | BY TIME |
+  | `repair` | the row that closes the problem (`memos.resolve`) | names `ctx["qa_problem"]` |
+  | `performance_memo` | `Memos`, type `performance_memo` | BY TIME |
+  | `takeaways` | `Takeaways` | its `session_id` is a `Sessions.id` with `started >= since`; against `performance_memo`: BY TIME |
+  | `librarian` | the SAME `Takeaways` row | its `id == ctx["takeaways"]` and `palace_item` is not empty |
+  | `playbook_bumped` | the palace's versions tab | `item_id` equals that row's `palace_item` (B10-B035) |
+
+  BY TIME means "of this run": the row's time cell is after the time cell of the earlier link's row AND `>= since`. `since` is never
+  `""` (K8.1); step 10's group 4 passes `S("ORG_SINCE")` (the cell is at core.py 1177).
+- WHAT THE REHEARSAL PRODUCES TODAY (its print lines): research memo -> assessment (278), a ticket executed with its proof (265),
+  department runs, takeaways and live memos (258), the palace's version and the playbook id (242), the creative departments' verified
+  citations (422). NO print line shows: the owner's memo (B9's D0), a council session, a QA problem -> repair, a performance memo, a
+  version that moved by one. These five are the candidates for "the smallest planted input".
+- OPEN-L 8a: the join column of the other nine links (which field of a memo's `body`, or `Sessions.inbound` / `emitted`, carries the id of
+  the row before it) and which of the five candidates the rehearsal already makes without a print. Read `tools/rehearsal.py` 236-282 and
+  408-422 at full width and the tails of core.py 149-159 and 185. Section 4 is NOT typed before this is closed.
+- TESTS ADDED TO STEP 8's two: `test_walk_writes_nothing` (the store's write count is the same before and after `walk`);
+  `test_the_rehearsal_asserts_all_fourteen_before_it_says_green` (the source of `rehearsal.run` holds the `assert len(res10) == 14` line
+  before `REHEARSAL: GREEN`).
+
+### 3.L.9 STEP 9
+- MEASURED TODAY: `contract.FEATURES` holds 74 ids; the matrix (201 lines) names 74 of them as `contract:<id>`; gaps = 0. So list (a) is
+  empty on the tree and the test's first half holds without a new row.
+- THE 23 NAMES: 20 are in `whatifs/contract.py` and in the matrix; three (`owner_memos_honoured`, `council_held`,
+  `problem_loop_closed`) are other batches' and are in the base (change 11 (a)); each brings its own matrix row; step 9 writes none
+  for them. (REV2 11 (c); 3.L.Q point 1 is answered by it.)
+- K9.1 `tools/gen_docs.py`, above `drift` (line 314): `MATRIX` = the path of `ENFORCEMENT_MATRIX.md` beside `OUT`; `SECTION_7` = the
+  twelve names of step 9, typed as one literal tuple (REV2 11 (b): `test_the_fixed_lists_name_only_real_checks` is then red until
+  all twelve exist - that is the rule, not a fault of the test); `REDESIGN_11_9` = the eleven of step 9;
+  `matrix_gaps(path=None)`: the rows are the lines that start with `| ` and hold a backtick (the meta-test's own filter,
+  `tests/test_v111_enforce.py` 99); a check is NAMED only by `contract:<id>` inside backticks, never by a bare word in a row's prose; it
+  returns the sorted ids of `FEATURES` not named, then the names of the two tuples not named; a file it cannot read RAISES.
+- K9.2 `drift`. FIND `    if have == want: return ""` REPLACE with:
+  `    if have == want:`
+  `        gaps = matrix_gaps()`
+  `        return "" if not gaps else "docs/CURRENT/ENFORCEMENT_MATRIX.md has no row for: " + ", ".join(gaps[:8]) + (f" (and {len(gaps) - 8} more)" if len(gaps) > 8 else "")`
+- K9.3 the matrix: the rows of steps 1-12 are appended after its last line (201 today) in step order, each naming its code as
+  `fn:<module>.<function>` (the meta-test imports it: `tools.gen_docs`, `tools.package` and `whatifs.org.cycle` must import).
+- TESTS ADDED: `test_drift_is_red_on_a_gap` (with `MATRIX` pointed at a copy without one row, `drift()` names that id);
+  `test_a_name_left_in_prose_is_still_a_gap` (the row removed, the bare name written into another row's first column: still returned);
+  `test_a_missing_matrix_raises`; `test_the_fixed_lists_name_only_real_checks` (every name of both tuples is an id of `FEATURES`).
+
+### 3.L.10 STEP 10
+- K10.1 `whatifs/episode.py:produce` (line 623). FIND, one place in `produce`: `    if not fix and S("PREFLIGHT_ON", bool):`
+  INSERT BEFORE it (nothing paid runs earlier; the two returns above it have the same shape):
+  `    if not fix and S("OWNER_VERDICT_ON", bool) and not str(S("OWNER_VERDICT_SINCE") or "").strip():      # v12 B10 (issue 212): the first tick comes first`
+  `        from whatifs.org import verdicts as OV10`
+  `        try: OV10.sync()`
+  `        except Exception as e: log(f"the first tick's step could not run: {e}", "WARN")`
+  `        if OV10.since() is None:`
+  `            log("the first tick has not run yet: not producing (nothing spent)", "WARN"); return {"ok": False, "skipped": "first_tick"}`
+  Read: `whatifs/org/verdicts.py` (NOT `whatifs/verdicts.py`) `sync(now=None)` line 126 - an empty cell is set to now (line 135) and
+  nothing else happens; the same two cells gate `contract.py` 1211. REV2 15 (a): the second read is `OV10.since()`, the reader `sync`
+  itself uses (`whatifs/org/verdicts.py` 30 `def since():`; 134 `t0 = since()` / `if t0 is None:`) - no choice is left to the typist;
+  `test_a_production_before_the_first_tick_syncs_or_holds` proves it.
+  REV2 15 (b) THE OLDER PINS, from ONE locator question in this revision (HEAD 8276267). WHAT CHANGES FOR A TEST: with
+  `OWNER_VERDICT_ON` TRUE and the cell empty, `produce` now runs `OV10.sync()`, which sets the cell; from then
+  `contract.review_needed` (contract.py 1208-1214) counts only uploaded videos MADE since. (1) No test calls `produce(` on a store
+  whose `Episodes` rows hold a `yt_id` written before the call. In `tests/test_v12_floor_holds.py` 17 and 33, `test_v12_floor.py` 735
+  and 748, `test_v12_ladder.py` 303 and 321, `test_v12_owner.py` 150 (`_r9`), 1512 and 1546, `test_v12_motion.py` 541, 575 and 760,
+  `test_v82.py` 202-232, `test_v83.py` 222 and `test_v931.py` 62 the `yt_id` lines are reads, or stand in other tests: UNCHANGED, each
+  for the same reason - with no uploaded row before `produce(`, the list `done` of `review_needed` is empty with the cell empty or
+  set. (2) No test reads the source of `episode.produce` near `PREFLIGHT_ON` (the word is nowhere in `tests/`). `test_v12_floor.py`
+  1435 (`test_the_opening_is_not_drawn_a_second_time`) reads `inspect.getsource(EP.produce)` for `ROOM.package`,
+  `pkg.get("one_story")` and `S_.get("pkg")`: UNCHANGED, the inserted lines hold none of them. `test_v12_floor.py` 1491-1498 reads
+  the source of `rehearsal.run` for the order `set_setting("OWNER_VERDICT_SINCE", ...` < ... < `r = EP.produce(slot,
+  episode_id=epid)`: UNCHANGED when K8.1's new line `t0_10 = ...` stands ABOVE line 52, as K8.1 says. (3) `tests/conftest.py` 22
+  holds `OLD_VIEW` with `"OWNER_VERDICT_ON": "FALSE"`: a test under it never reaches the guard. NO SET-UP LINE IS GAINED BY ANY TEST.
+  NOT LOCATED (the question did not ask it): a test that asserts the cell `OWNER_VERDICT_SINCE` is still empty AFTER a `produce(`.
+  The section's run of those eight files shows it; a test whose ASSERT would have to change is written "NEEDS RULING <test>" and is
+  not typed.
+- K10.2 `whatifs/firstrun.py:check(st=None, now=None)` returns a list of dicts `{group, what, tab, cell, ok, line}`; it calls no write.
+  Group 2: the two-screens row is NOT copied - `preflight.run(need_voice=False)` (preflight.py 6; the `if S("TWO_SCREENS_ON", bool):` at
+  19; AUDITFIX-BOWNER typed its `else:` row "two screens", `critical=False` - N\TYPED_AUDITFIX-BOWNER.md 11 and 20; RULINGS_U1d 122
+  leaves the file unchanged); group 2 is RED when that row is in the result. If the `else:` is not in the tree the typist stops.
+  The Settings half: `{r["key"] for r in st.rows("Settings")}` against `DEFAULTS` (the line `manage.setup` itself uses).
+  Group 5: `str(S("OWNER_VERDICT_SINCE") or "").strip()`. Group 6: `show.bible_issues(rows)` is in the tree (show.py 88).
+  REV2 17 (b): `RESTYLE_ID_EST_INR` is NOT in the working tree today (no hit in `whatifs/`), and the unit half of group 6 is decided
+  at RUN time, never by the typist's day: `if "RESTYLE_ID_EST_INR" in DEFAULTS:` the comparison with the first measured identity call
+  in `Cost_Log` (red when a measured call exists and the cell still holds the shipped bound); `else:` the row
+  `the identity unit: not in this build`, ok. The fault test plants the key with `monkeypatch`. Rule (c) is struck (3.H).
+- K10.4 (REV2 16 (a), (b); located for this revision at HEAD 8276267, the bodies not opened beyond the lines named). THE HEADER:
+  `manage.setup` (manage.py 1402) calls only `st.ensure_tabs()` (1404). `SheetStore.ensure_tabs` (core.py 240) reads row 1 inline
+  (246) and WRITES: a new header (249), or the existing header PLUS the missing columns appended at its end (253-257). So (1) it is
+  no reader `check` may call - firstrun writes nothing; and (2) a Sheet that grew through versions (his live one) is never in `TABS`
+  order, while `rows` reads by name (282): "in order" would turn his own Sheet red for nothing. The store has NO header reader, and
+  the review says the typist stops then - so the line is designed here instead: both stores gain one method. `SheetStore`:
+  `    def header(self, tab): v = self._all(tab); return list(v[0]) if v else []` (`_all` is core.py 276). `LocalStore`:
+  `    def header(self, tab): return list(TABS.get(tab, []))` (it keeps no header row). Group 3:
+  `missing = [c for c in TABS[tab] if c not in st.header(tab)]`; red on the first missing column, or when the call raises. The red
+  case of the test replaces `header` with `monkeypatch`. THIS IS A CHOICE OF REVISION 2, NOT THE REVIEW'S WORDS - for the reviewer
+  of record.
+  REV3 27: `header()` IS ACCEPTED. ONE more case, on `SheetStore.header` itself, built the way the tests of `SheetStore.ensure_tabs`
+  build their store (one locator question: `where does a test build a SheetStore on a fake service`): row 1 of the tab lacks one
+  column of `TABS[tab]` -> `header(tab)` returns the short row and group 3 names that column; an empty tab -> `[]` and group 3 is red
+  with every column missing named by the first. If no test builds a `SheetStore` on a fake, the typist writes `NEEDS RULING
+  SheetStore.header: no fake service in tests/` and types the method and the monkeypatched case only. `header` writes nothing (the
+  write count of `test_firstrun_writes_nothing` covers it).
+  THE TICK'S TRAIL: `Memos` is written by `memos.write` (memos.py 78; the append at 110); `Sessions`, `Takeaways` and `Org_Audit` by
+  `runner.run` (runner.py 215; the appends at 244, 370, 391); `Org_Audit` also by the two `_audit` helpers (memos.py 73-74,
+  execute.py 71-72). The tick (`manage.tick`, manage.py 208) reaches them through `if ORGR.on(): MEMO.watchdog(); ORGR.audit();
+  EXE.engine_tick()` (295-296) and through the verdicts', the desk's and the floor's calls (242-248). No line was shown to write on
+  EVERY tick, so by the review's own rule all four tabs are READINGS, never red; the test's faults for group 3 are the header and
+  the quota row. "BOTH ORGANISATION CHECKS": the two ids are in the words of issues 18 / 92 / 117, which this job did not read
+  (cap); `contract.FEATURES` holds no id with `org` in it - the organisation's ids there are `dept_contract`, `decisions_executed`,
+  `lever_verified`, `strategy_live`, `research_cadence` (891-895) and `takeaways_written` (952). Until the designer lane names the
+  two, group 3 prints the `Feature_Ledger` rows of these six as a READING and none is red.
+  Group 7: `duties.due(now, days=14)`.
+- K10.3 `whatifs/cli.py:main` (65): the commands are one `if cmd == "setup":` (77) / `elif cmd == "tick":` (81) /
+  `elif cmd == "rehearsal":` (142) chain. Add `elif cmd == "firstrun":` after the rehearsal branch: one printed line a row, then
+  `FIRST RUN: GREEN (n / n)` or `FIRST RUN: RED - <the first red row's line>` and exit code 1.
+- OPEN-L 10a (group 3): Grep of `whatifs/core.py` for a call counter or a quota reading found none, and I did not locate the store's one
+  request function. One locator question: "where does the Sheet store call Google's API (its one request or retry function)"; the
+  counter (calls in the busiest minute of the run, quota errors seen) goes there and group 3 reads it.
+- OPEN-L 10b (group 1): `runner.health`, `palace.health`, `steward.health` are part 1's names; I verified none of the three.
+- TESTS ADDED: `test_the_command_ends_red_with_the_first_red_line`; in the first test one more case: a store with no council is GREEN
+  and group 4 prints "not yet".
+
+### 3.L.11 STEP 11
+- K11.1 `core.TABS` (core.py 47): `"Duties": ["date", "what", "where", "cells", "done", "told", "late", "was", "every"],` (REV2 18 (b), (c): `was` = the named cells' values as JSON, written in the same update as `told`; `every` = days, empty = once; 3.L.Q 4: `told` and `late` CONFIRMED, with these two) - `told` and `late` (the time
+  of the notice and of the escalation) are added by part 3: without `told` "the cells changed AFTER the memo" cannot be decided.
+  No test holds `len(TABS)` (Grep of `tests/`, 0 hits) - a fact for 3.Q question 5; `tests/test_v12_b0b.py` 233-259 still binds.
+- K11.2 `core.DEFAULTS`: `"DUTIES_ON": ("TRUE", "v12 B10: TRUE = every row of tab Duties is told to you 7 days before its date and again, urgent, when its day passes undone; FALSE = nothing is sent (cli firstrun still lists the rows)"),`
+- K11.3 the messages go through `notify.send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None,
+  urgent=False, dedupe_key=None, mailed=False)` (notify.py 165), the form `scout.py` 93-94 uses for its price message. The notice:
+  kind `duty`, buttons `[("Done", "DONE")]`, tier "week", `dedupe_key=f"duty|{date}|{what}"`. The late one: the same kind,
+  `urgent=True`, tier "now", `dedupe_key=f"duty_late|{date}|{what}"`. The kind `duty` gets its entries in `notify.KINDS` (31) and
+  `notify.NAMES` (67) and its answer in `notify.HANDLERS` (writes `done`).
+  REV2 18 (a): `notify._ensure_handlers()` (notify.py 13-15) loads handlers from a FIXED tuple of `(module, function)` pairs - twenty
+  today, the last `("whatifs.org.desk", "register")`. The tuple gains `("whatifs.org.duties", "register")`; `duties.register()` sets
+  `notify.HANDLERS["duty"]`. The test's Done case answers through notify's own answer door, `notify.answer(aid, choice, who="owner")`
+  (notify.py 372, the function the dashboard and WhatsApp call; it calls `_ensure_handlers()` at 374), never by writing `done`.
+  REV2 18 (e): the late message is `notify.send(..., urgent=True)` as written above, with or without B9's helper in the base. B9 is not typed today (N holds DESIGN_B9.md, no TYPED file):
+  step 11 does not wait for B9's helper; `memos.escalate(mid, why, by="clock", st=None, now=None)` (memos.py 238) needs a memo id a
+  duty does not have. 3.L.Q point 3.
+- K11.4 THE SEED (true for every owner): `2027-01-01 | re-read Google's price page and set both Flash cells | PLATFORM_FACTS, the Flash
+  row | PRICE_GEM_FLASH_IN,PRICE_GEM_FLASH_OUT` (core.py 439's own note says "listed to rise on 1 Jan 2027: re-check then"); and the
+  runner's price, a row re-dated 90 days on when closed, no cells.
+  REV2 18 (c): THREE ROWS HAVE NO DAY, AND `sweep` KNEW ONLY A DAY. `every` = days, empty = once: when a row with `every` is closed,
+  `sweep` appends a NEW row dated closing day + `every`; the closed row is never edited again. A seed row's `date` is a day
+  `YYYY-MM-DD`, or `after:<event>+<days or the name of a cell>` with exactly three events: `setup` (dated by `manage.setup` when it
+  seeds the row), `first_e_ticket` (`created` of the first `Tickets` row with `lever_class == "E"`), `first_weekly` (`started` of
+  the first `Sessions` row of `D2` with trigger `weekly`). `sweep` writes the real day into `date` the first time the event's row
+  exists; `due` skips a row whose `date` still starts with `after:`, and firstrun's group 7 lists it as `waits for: <event>`.
+  THE SEED: the runner's price `after:setup+90`, `every` 90; issue 29 `after:first_e_ticket+EXEC_VERIFY_DAYS`; issue 55
+  `after:first_weekly+7`. The 1 Jan 2027 row above keeps its day and has no `every`.
+- K11.5 MISS B 313 (REV2 18 (d): CLOSED by the last paragraph of this key line). N\LAUNCH_PACK.md 354 and 508 say "the Claude credits end 10 Jan 2027; YouTube's new bar of 1 Feb 2027"
+  and name no source; N\RESEARCH_B10.md holds neither date (its dated lines are 16 Dec 2025, 1 Jan 2026 and 5 Jan 2026, the runner's
+  price). So NO date of his is in the seed or the code. In the pack (P6) the session READS each day from its page in that sitting - the
+  Anthropic Billing page, one row a credit line (old pack S5, line 203), and YouTube's Partner Programme page - and types the row; the
+  two dates of line 354 are quoted only as "the old pack said", and the page wins.
+  REV2 18 (d): when the page shows NO day, the row is still typed, with the old pack's day (10 Jan 2027 for the credits, 1 Feb 2027
+  for YouTube's bar), and its `what` ends `(day from the old pack; not found on the page on <today>)`. CHECK: tab `Duties` holds one
+  row a credit line and one row for YouTube's bar. A duty without a row is the miss itself.
+- K11.6 the tick: `duties.sweep(now)` is called on the line after the tick's call of `verdicts.sync` (Grep `sync(` in
+  `whatifs/manage.py`; not read by me - OPEN-L 11a if it is not there), behind PAUSED the same way.
+- TEST ADDED: none new; the one test gains the case "a duty with no `cells` closes only by his Done".
+
+### 3.L.12 STEP 12
+- MEASURED TODAY (Grep, any case, "reality on trial"): `whatifs/` 41 hits in 23 files (SUPERSEDED - 30 hits on 29 lines in 12 tracked files at HEAD 8276267, counted twice: REV2 21 (a) and the round-3 review); `tools/` 2 in 2; `docs/CURRENT` 9 in 3;
+  `.github` 0; and `tests/` 13 in 10 files, which pin it. The handle as one word: 0 everywhere. `CHANNEL_NAME` is not a cell today and
+  `truth.PERSONAL` does not exist. 52 hits in 28 files, pinned by 10 test files, is more than one typist hour: by step 12 (b)'s own rule
+  the cell is typed and read where the name is SHOWN (REV2 21 (a): the places are the table SHOWN / INTERNAL at the end of this section - the typist lists nothing), and the rest is
+  `truth.PERSONAL_BASELINE` = {file: count} for exactly the files that hold it on the typing day, recounted then with the same Grep.
+  `personal_hits` returns every hit in a file outside the baseline and every hit above a file's count. 3.Q question 3 has its number.
+- REV2 21 (a) THE PLACES, SHOWN OR INTERNAL (one Grep in this revision: `git grep -n -i "reality on trial" -- whatifs/` on the tracked
+  files at HEAD 8276267 = 30 hits on 29 lines in 12 files. The "41 hits in 23 files" of the line above was NOT reproduced on the
+  tracked files - it may have counted untracked files of the folder; the typing day's count, by the same command, is the one that
+  binds). RULE: every prompt, title, description, caption, card, end card, message and upload field is SHOWN and reads the cell
+  `CHANNEL_NAME`; a comment, a docstring and the docs checker's own data are INTERNAL and are the baseline. The line numbers are HEAD
+  8276267's; step 5 deletes doors in `specials.py` - a listed line that is gone on the typing day is simply gone, and a NEW hit on
+  that day is SHOWN unless it is a comment or a docstring.
+
+  | file:line | SHOWN (reads the cell) | INTERNAL (baseline) |
+  |---|---|---|
+  | `whatifs/__init__.py` 1 | | the module's docstring |
+  | `whatifs/core.py` 124, 546 | | comments |
+  | `whatifs/core.py` 548 | | the note of the cell `SHOW_FORMAT` (it names the format; he reads it in the Sheet - the reviewer of record may move it to SHOWN) |
+  | `whatifs/fakes.py` 293 | a card of the fake writer's film (the demo shows it) | |
+  | `whatifs/herostill.py` 162 | the upload's title when no hook or title came | |
+  | `whatifs/org/board.py` 24, 31 | the Board's question and its prompt | |
+  | `whatifs/org/rnd.py` 35 | the research department's prompt | |
+  | `whatifs/org/seed/owner.json` 72, 73, 75, 100, 102 | | his own seed rows (data; a buyer replaces the seed - and see the finding (i) at the top of Step 3: whether this file is packed at all is open) |
+  | `whatifs/owner_brief.py` 6 | the Showrunner's prompt (`COACH`) | |
+  | `whatifs/show.py` 1 | | the module's docstring |
+  | `whatifs/show.py` 183, 391 | two prompts handed to the writer | |
+  | `whatifs/specials.py` 15 | a card | |
+  | `whatifs/specials.py` 280, 306, 309, 510 (two hits) | titles | |
+  | `whatifs/specials.py` 380 | the cover's text | |
+  | `whatifs/specials.py` 402 | the description | |
+  | `whatifs/specials.py` 404 | an upload tag | |
+  | `whatifs/spinoff.py` 140 | an upload tag | |
+  | `whatifs/truth.py` 19, 33 | | two truth sentences of the docs checker |
+
+  SHOWN: 17 lines, 18 hits, in 8 files. INTERNAL: 12 lines, 12 hits, in 5 files - `truth.PERSONAL_BASELINE` for `whatifs/` on that
+  count is `{"whatifs/__init__.py": 1, "whatifs/core.py": 3, "whatifs/org/seed/owner.json": 5, "whatifs/show.py": 1,
+  "whatifs/truth.py": 2}`, recounted on the typing day. `tools/` (2) and `docs/CURRENT` (9) were not listed line by line in this
+  revision: in the guides and every NEW file the count is zero (step 12 (b)'s rule), and their older hits are baseline lines.
+- REV2 20, THE TUPLE (typed as it stands; the typist chooses none). The 22 secrets the workflows read (`git grep -h -o -E
+  "secrets\.[A-Z0-9_]+" -- .github/workflows`, HEAD 8276267): `SECRET_NAMES = ("AA_API_KEY", "ANTHROPIC_KEY", "CC_OAUTH_TOKEN",
+  "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN", "FAL_KEY", "GEMINI_KEY", "GH_MERGE_TOKEN", "G_CLIENT_ID", "G_CLIENT_KEY",
+  "G_REFRESH", "G_REFRESH_DRIVE", "META_PAGE_KEY", "OWNER_EMAIL", "OWNER_WA", "PEXELS_KEY", "SHEET_ID", "WA_PHONE_ID",
+  "WA_RELAY_KEY", "WA_TOKEN", "WA_WABA_ID")`.
+  `KEY_PREFIXES = ("sk-ant-", "AIza", "GOCSPX-", "1//", "ghp_", "github_pat_", "gho_", "ghs_", "EAA")`: `sk-ant-` for ANTHROPIC_KEY
+  and CC_OAUTH_TOKEN, `AIza` for GEMINI_KEY, `GOCSPX-` for G_CLIENT_KEY, `1//` for G_REFRESH and G_REFRESH_DRIVE, the four `gh`
+  forms for GH_MERGE_TOKEN, `EAA` for META_PAGE_KEY and WA_TOKEN. A hit is a prefix followed by 20 or more of `[A-Za-z0-9_-]`;
+  and the ending `.apps.googleusercontent.com` (G_CLIENT_ID) is a hit by itself.
+  THE REVIEW ASKS ONE PREFIX FOR EVERY SECRET; TEN HAVE NO FIXED PREFIX I CAN VOUCH FOR (AA_API_KEY, CF_ACCOUNT_ID,
+  CF_KV_NAMESPACE_ID, CF_KV_TOKEN, FAL_KEY, PEXELS_KEY, WA_RELAY_KEY, WA_PHONE_ID, WA_WABA_ID, SHEET_ID), and the nine above are
+  written from what is known of the providers' forms, not from a page read today. I invented none. For all 22 the NAME rule stands
+  in: a hit is any name of `SECRET_NAMES` followed by `=` or `:` and a quoted or bare run of 16 or more of `[A-Za-z0-9_:./-]` that
+  does not start with `${{` - a literal value beside a secret's name. OWNER_EMAIL and OWNER_WA are his address and his number: the
+  e-mail and telephone patterns and the private-words file hold them. Every hit on the typing day is removed, or is a named
+  baseline line with its reason. For the reviewer of record.
+- `docs/CURRENT` holds exactly five files today: CONCEPT.md, ENFORCEMENT_MATRIX.md, OWNER_REQUIREMENTS_LEDGER.md, PLATFORM_FACTS.md,
+  SYSTEM.md. THE PINS: `tests/test_docs_current.py` 57 (`test_the_repo_has_one_current_truth`) runs `truth.issues()` on the real tree,
+  so the five new papers and `LICENSE.txt` must pass truth's layout rules; line 125 pins the message "required current doc is missing" -
+  the five new papers join that list in `whatifs/truth.py` (Grep the message; the list's name was not read by me).
+- (g) FINDING: THERE IS NO VERB TABLE. `dash.py` 198-216 is `_lab` and `_alarms`; a card's buttons are DATA on each notify row (`buttons`,
+  a JSON list of label and value; the dashboard builds `ACT|<id>|<i>` from it, line 213) and `wa.py` has no module-level button table.
+  What the code does hold: `notify.KINDS` (31), `notify.NAMES` (67, the plain name of every kind that can ask him or alarm him),
+  `notify.DEFAULTS` (what runs when a kind is not answered), `notify.CARD_FALLBACK` (54), `notify.WAITS` (56, cards with no clock).
+  DECIDED: the generated table is "What each card asks and what silence does", one line a kind of `NAMES`, built only from those five
+  names. The labels of the buttons are not in any table, so the table does not list them. 3.L.Q point 2.
+  OPEN-L 12a: read notify.py 31-70 for the fields of a `KINDS` entry before the table's columns are fixed.
+- K12.1 `whatifs/cli.py`: `elif cmd == "demo":`; `--ask` inside `if cmd == "setup":` (77): `manage.setup()` first (it appends every
+  key of `DEFAULTS` the Sheet lacks - manage.py, `setup`, its `st.append("Settings", ...)` line), then one `set_setting` an answer.
+- TESTS ADDED: none beyond step 12's four.
+
+### 3.L.13 STEP 13 (a paper; these are its sources, line by line)
+REV2 23 (a): the reader's Grep list of this section gains `SHORT_MASTER_KEEP_DAYS`, and for REV2 23 (c) `CREATIVE_REVIEW_FIRST_N`,
+`SHORTS_REVIEW_FIRST_N` and `OWNER_VERDICT_SINCE`. REV2 22 (c): P5 is "what each card asks and what silence does", one line a kind.
+- N\LAUNCH_PACK.md (535 lines): S0 106-113, S1 114-124, S2 125-150, S3 151-178, S4 179-202, S5 203-207, S6 208-235, S7 236-266,
+  S8 267-278, S9 279-288, S10 289-302; section 4 = 303-326; section 6 (the pre-mortem's seeds) = 367-385; section 8 = 426-535.
+- P1 from S1, S2, S4, S5, S6 in that order. P2 from S7 and S9 (the hold's cells are set BEFORE S3's merge). P3 from S8 and step 10.
+  P4 from S10, and S3 LAST (the old pack's own rule at 151: the default branch moves after everything else). P5 = the generated table
+  of 3.L.12 (g) at the accepted sha. P6 from step 11 and S5, the dates as K11.5. P7 from section 4. P8 from section 6.
+- (a) STRUCK: 243-247 (S7's "[UNTIL CR-4-1 IS APPLIED] set it to FALSE" and its losses) and 474-476 (section 8, point 4, the same
+  branch). The sentence that begins at 477 after "[IF B-OWNER ACCEPTED AND CR-4-1 APPLIED]" is the base of the never-off line, with
+  step 13 (a)'s added sentence. Of the old loss list, "every message goes the older e-mail way" and the two the old pack itself marks
+  NOT VERIFIED (an alarm not pushed again in a pause; a policy pause not told within the hour) are carried ONLY if the reader finds
+  each in the accepted code.
+- (c): if `RESTYLE_ID_EST_INR` is not in the accepted code (it is not in today's tree), the line says in one sentence that the identity
+  unit is not in this build and that a build session adds it - nothing for him to do.
+- THE READER'S GREP ON THE FINISHED FILE: 0 lines each for `[UNTIL`, `[IF `, `set it to FALSE`, `FALSE at set-up`; at least one line
+  each for `TWO_SCREENS_ON | leave TRUE`, `never switched off`, `RESTYLE_ID_EST_INR`, `Characters`, `Duties`.
+
+### 3.L.Q FOR THE REVIEWER, FROM PART 3 (to be read with 3.Q; I did not guess these)
+ANSWERED BY REVIEW_B10 PART 2 (REV2): 1 - change 11 (three other batches' checks; the tuple stays twelve). 2 - APPROVED (change 22
+(b)). 3 - APPROVED (change 18 (e)). 4 - `told` and `late` CONFIRMED, with `was` and `every` (change 18 (b)).
+1. Step 9: 01 section 7 names `council_held` and `problem_loop_closed`; the code has no check of either name. Does an existing check
+   stand for each (then the reviewer names it), or are they two checks to build - and in which batch? B10's hour does not hold them.
+2. Step 12 (g): the table generated from notify's five names without the buttons' labels (my choice), or a new data table of every
+   kind's buttons with a scan test that no `notify.send` call carries a button outside it (more typist time)?
+3. Step 11: the late message through `notify.send(urgent=True)` (my choice; B10 stands without B9), or through B9's helper once typed?
+4. Step 11: the two columns `told` and `late` added to tab `Duties` - confirm.
+
+### 3.B THE BREAKS OF STEPS 8-13 (35; each is one deliberate change, typed alone, and the named test must turn red)
+REV2 24 (b): this table now holds 40 rows for steps 8-13 (the 35 of part 3 + B10-B078 to B10-B082); B10-B076 (step 10, the store's
+counter) is in 3.L2.10 - 41 for steps 8-13, 82 in the batch. Reworded, same ids: B10-B035, B10-B038 (rows below), B10-B058 (step 12:
+`docs/CURRENT/` becomes `docs/` in `PACKED`; where its row below still says "remove `docs/ARCHIVE` from the list of folders never
+packed", step 12's line wins). REV2 12 (d)'s break text - in `_research_memo` the comparison `body["gap"]["ref"] ==
+ctx["owner_memo"]["id"]` becomes `True`, red in `test_a_link_met_by_a_strangers_row_is_red` - has NO ROW OF ITS OWN: the review
+counts five new breaks and this is not one of them, and no row of this table names `_research_memo`. It is written here as a case
+of the stranger's test; whether it takes an id is the reviewer of record's (I did not guess it).
+| Id | Step | Where | The break | The test that fails |
+|---|---|---|---|---|
+| B10-B032 | 8 | `cycle._council` | the body becomes `return True, ""` | `test_the_cycle_names_exactly_the_missing_link` (case council) |
+| B10-B033 | 8 | `cycle._assessment` | the comparison with `ctx["research_memo"]` is removed (any assessment counts) | `test_a_link_met_by_a_strangers_row_is_red` |
+| B10-B034 | 8 | `cycle._tickets` | the comparison with `ctx["decision"]` is removed | `test_a_link_met_by_a_strangers_row_is_red` |
+| B10-B035 | 8 | `cycle._playbook_bumped` | REV2 13 (c): the comparison of `item_id` (with the `palace_item` of the takeaway `ctx["librarian"]` stands on) is replaced by `True` | `test_a_link_met_by_a_strangers_row_is_red` |
+| B10-B036 | 8 | `cycle.walk` | the loop runs over `CHAIN[:-1]` | `test_the_cycle_names_exactly_the_missing_link` (fourteen results) |
+| B10-B037 | 8 | `rehearsal.run` | the line `assert len(res10) == 14 and not bad10, ...` is deleted | `test_the_rehearsal_asserts_all_fourteen_before_it_says_green` |
+| B10-B038 | 8 | `cycle._next_episode_cites` | REV2 12: `c["id"] == iid` is replaced by `True` - `iid = t["target"].split(":", 1)[1]` of a ticket `t` of the Council's decision `ctx["decision"]`, never `tk4` | `test_a_link_met_by_a_strangers_row_is_red` |
+| B10-B039 | 8 | `cycle.walk` | one `st.append("Org_Audit", [...])` is added at its end | `test_walk_writes_nothing` |
+| B10-B040 | 9 | the matrix | the row of `takeaways_written` is deleted | `test_every_check_has_a_row_and_a_removed_row_is_named`; `drift()` |
+| B10-B041 | 9 | `gen_docs.matrix_gaps` | list (a) is dropped: only the two tuples are compared | the same test, its case "a `FEATURES` id outside both tuples" |
+| B10-B042 | 9 | `gen_docs.drift` | the call of `matrix_gaps()` is removed (`return ""`) | `test_drift_is_red_on_a_gap` |
+| B10-B043 | 9 | `gen_docs.matrix_gaps` | a check counts as named when its bare word is anywhere in the file | `test_a_name_left_in_prose_is_still_a_gap` |
+| B10-B044 | 9 | `gen_docs.matrix_gaps` | the read is wrapped: `except OSError: return []` | `test_a_missing_matrix_raises` |
+| B10-B045 | 10 | `episode.produce` | the line `try: OV10.sync()` becomes `try: pass` | `test_a_production_before_the_first_tick_syncs_or_holds` (sync case) |
+| B10-B046 | 10 | `episode.produce` | the `return {"ok": False, "skipped": "first_tick"}` line is deleted | the same test (hold case) |
+| B10-B047 | 10 | `firstrun.check` group 2 | the two-screens row is always `ok: True` | `test_firstrun_is_green_after_a_rehearsal_and_names_each_fault` (fault 1) |
+| B10-B048 | 10 | `firstrun.check` group 3 | quota error rows are not read | the same test (fault 3) |
+| B10-B049 | 10 | `firstrun.check` group 4 | a link "not yet" makes its row `ok: False` | the same test (case: no council is GREEN) |
+| B10-B050 | 10 | `firstrun.check` | one `set_setting("OWNER_VERDICT_SINCE", ...)` is added | `test_firstrun_writes_nothing` |
+| B10-B051 | 10 | `cli.main`, `firstrun` | the last line is always `FIRST RUN: GREEN` | `test_the_command_ends_red_with_the_first_red_line` |
+| B10-B052 | 10 | `firstrun.check` group 6 | `bible_issues` is wrapped: `except Exception: issues = []` | the first-run test (fault 5) |
+| B10-B053 | 11 | `duties.due` | `return []` | `test_a_dated_duty_reaches_him_before_its_day_and_is_never_silent_after` (first assertion) |
+| B10-B054 | 11 | `duties.sweep` | the seven days become `0` | the same test (25 Dec) |
+| B10-B055 | 11 | `duties.sweep` | `told` is not written and the `dedupe_key` is dropped | the same test ("exactly one memo") |
+| B10-B056 | 11 | `duties.sweep` | the late branch is removed | the same test (2 Jan) |
+| B10-B057 | 11 | `duties.sweep` | `DUTIES_ON` is not read | the same test (switch FALSE) |
+| B10-B071 | 11 | `duties.sweep` | the closing by changed cells always answers "not changed" | the same test (closed after both cells changed) |
+| B10-B058 | 12 | `package.build` | `docs/ARCHIVE` leaves the never-packed list | `test_the_package_holds_current_truth_only_and_nothing_personal` |
+| B10-B059 | 12 | `package.personal_hits` | the pattern of `C:\Users` is removed | the same test (planted line) |
+| B10-B060 | 12 | `package.secret_hits` | the key-shaped patterns become an empty list | the same test (planted key) |
+| B10-B061 | 12 | `guide_check.check` | a step line without `CHECK:` is not reported | `test_the_guides_name_only_what_exists_and_every_step_has_its_check` |
+| B10-B062 | 12 | `guide_check.check` | a backticked name is not looked up in `DEFAULTS` | the same test (renamed cell) |
+| B10-B063 | 12 | `guide_check.check` | a quoted output line is not matched against the code's literals | the same test (a line never printed) |
+| B10-B064 | 12 | `cli.main`, `demo` | the line that sets fake mode is deleted | `test_the_demo_makes_one_long_video_and_one_short_without_any_key` |
+| B10-B065 | 12 | `cli.main`, `setup --ask` | a missing answer takes the default silently | `test_setup_asks_for_every_buyer_setting_and_names_a_missing_answer` |
+| B10-B078 | 10 | `firstrun.check`, group 7 (typed in 5b) | REV2 16 (c): the group answers `ok: False` for a due duty | `test_firstrun_is_green_after_a_rehearsal_and_names_each_fault` (case: a duty due tomorrow is listed and the result is GREEN) |
+| B10-B079 | 11 | `notify._ensure_handlers` | REV2 18 (a): the pair `("whatifs.org.duties", "register")` is removed from the tuple | `test_a_dated_duty_reaches_him_before_its_day_and_is_never_silent_after` (the Done case, through `notify.answer`) |
+| B10-B080 | 11 | `duties.due` | REV2 18 (c): a row whose `date` starts with `after:` is treated as due today | the same test (case: an undated row is never told) |
+| B10-B081 | 12 | `package.PACKED` | REV2 19 (a3): `requirements.txt` leaves the list | `test_the_unpacked_package_stands_alone` |
+| B10-B082 | 12 | one SHOWN place of 3.L.12's table | REV2 21 (b): it reads the literal channel name again, not `CHANNEL_NAME` | `test_a_buyers_channel_never_shows_the_sellers_name` |
+| B10-B083 | 12 | `package.build` | REV3 25 (a5): `build` copies `owner.json` unchanged | the first test of step 12, case (2) names the file |
+Step 13: no break (a paper). COUNT OF STEPS 8-13: 8 + 5 + 8 + 6 + 8 + 0 = 35 (planned 34; step 11 has one more, B10-B071, an id outside
+1-70 so that it cannot meet an id of steps 1-7). The breaks of step 8 that name a join of OPEN-L 8a (B033, B034, B038) keep their
+words; their exact line comes with the join.
+
+## 3.K THE KEY LINES OF STEPS 1-7 (part 2 of row F-B10; Fable 5.2, High; written 27 Nov 2026)
+
+Line numbers are the working tree's on 27 Nov 2026, BEFORE the U3 patches typed ahead of B10 - the typist finds every FIND by its text, never
+by its number. A FIND that is not in the tree word for word: the typist stops and writes it (3.0). Where I did not read a line I say
+"NOT READ" and name the line; nothing below is written from memory of code I did not open.
+
+### 3.K.0 THE TWELVE ISSUES OF OPUS_BUILD_PLAN 12.11 (read today in R\handoff_v12\BUILD_STATE.md, open-issues list; replaces 3.M's "NOT READ" row)
+Part 3 was finished before these rows were written and holds none of them: a row that says BELONGS TO STEP n (n = 8 to 13) is a line the next job (part 2b, N\HANDOVER_F-B10.md) adds to that step in 3.L.
+| Issue (line) | What it asks | Step or reason |
+|---|---|---|
+| 3 (16621) | `mission_control/worker.js` line 27: a comment still says fixes were "recorded in CHANGES.md" | BELONGS TO STEP 12: the package's retired-concept scan reads the comments of `mission_control/*.js` too; the comment is corrected there (the Worker file is changed by PRE-Q anyway). |
+| 9 (16635) | the Palace's real Sheets / Drive path is proven on stubs only; first run must check tab `Palace_Items` and `palace_health` in `Feature_Ledger` | BELONGS TO STEP 10 AND 13: one reading of `cli firstrun` group 3 (tab `Palace_Items` has rows; `Feature_Ledger` row `palace_health` is PASS) and one line of the pack. |
+| 25 (16683) | never-wired cells, functions and tab `Repairs`; the three lists of `whatifs/truth.py` end as short as they can be | NEW STEP 5b below (section 3b). |
+| 26 (16687) | the atmosphere's time valve drops its layers on every small fake render; first real videos: read `Episodes.atmos_json` (`dropped`) | BELONGS TO STEP 10 AND 13: a `firstrun` reading after the first real video ("layers dropped: n") and a pack line naming the cell `ATMOSPHERE_MAX_OVERHEAD_PCT` that D6 tunes. No code now: the issue itself says tune only on what the real videos show. |
+| 29 (16695) | the code lever (E) never ran against the real GitHub (`builds.pr_files`, `builds.commit_state`, the dispatch of `checks.yml` after a merge) | BELONGS TO STEP 11 AND 13: a duty row "watch the first organisation build end to end" with the clock `EXEC_VERIFY_DAYS`, and its pack line. |
+| 35 (16710) | `EXEC_AUTO_MERGE_ON` ships TRUE with the scope NEW TEST FILES ONLY (narrower than 01); he must be told and can widen it or switch it off | BELONGS TO STEP 13: one pack line in his words (what merges by itself, the one cell that stops it). The pull request's text is the coordinator's (3.Q question 4). |
+| 37 (16713) | `actions/setup-node@v4` in `checks.yml` runs on the deprecated Node.js 20: move it when a batch touches the workflows | STEP 2, key line 2.5 below. |
+| 40 (16720) | the web-search citation blocks, Gemini grounding, liveness from GitHub's runners and the real cost of a question are proven on stand-ins | BELONGS TO STEP 10 AND 13: readings of tab `Research_Agenda` (notes: ceiling, kept, dropped, rupees) and `Board_Log` (families, models) after the first weekly run. |
+| 46 (16732) | `ubuntu-latest` moved to Ubuntu 26 on 19 Oct 2026; pin `runs-on: ubuntu-24.04` ONLY if a run turns red on a system library | WRITTEN REASON: no pin (the issue's own rule; the date is past and no red run is recorded in the papers I read). Step 2 makes the one place a missing system library shows (the action names its cause). BELONGS TO STEP 13 as one pack line: "a Checks run red on a system library: set `runs-on: ubuntu-24.04` in that workflow". |
+| 53 (16761) | a research reply that counts its sources from 1 and never cites the last one is not detected | BELONGS TO STEP 10 AND 13 (with 40): the pack line "compare three findings of the first weekly run with the quote of their source". No code: the issue says read the first real runs. |
+| 55 (16769) | the learning job's limit is 60 minutes; how long the weekly day really takes is unknown | BELONGS TO STEP 11: a duty row "after the first weekly run read its duration on the Actions page; above 45 minutes open a ticket to bound the questions of one run by time". |
+| 146 (17071) | a rehearsal id from a PAST minute cannot be re-run to its end: on the fresh Sheet the organisation is younger than the episode | BELONGS TO STEP 8 (`tools/rehearsal.py:run`): with a fixed `ep_id` the organisation's install is dated before the id's minute; part 2b reads `rehearsal.py` 140-190 and writes the line and its test. |
+
+### 3.K.1 WHAT PART 1 SAID THAT THE TREE CORRECTS
+- BREAK IDS. Part 3 finished before this section and fixed the scheme (the BREAKS SHARE lines at the top of Step 3): steps 8-13 hold
+  B10-B032 to B10-B065 and B10-B071; steps 1-7 hold B10-B001 to B10-B031 and B10-B066 to B10-B070. So: step 1 = B001 and B066-B069;
+  step 2 = B002-B005 and B070; step 3 = B006-B010; step 4 = B011-B016; step 5 = B017-B020; step 5b (new, two of the six of step 5) =
+  B021-B022; step 6 = B023-B026; step 7 = B027-B031. 36 written here + 35 in 3.B = 71, no id unused; the first-break ids of part 1 stand.
+- STEP 1: `pipeline.yml` has grown a job. The uploads of `last_error.txt` are in `fix.yml` job `fix`, `pipeline.yml` jobs `produce` AND
+  `release`, `preprod.yml` job `preprod`, `preview.yml` job `preview` (five, as part 1 counted). `.gitignore` has no `last_error.txt` line and
+  `git ls-files last_error.txt` prints the file: it is tracked.
+- STEP 2: there are 12 unbounded lines, not 13 (`bakeoff`, `brief`, `fix`, `learn`, `pipeline` job `produce`, `pipeline` job `release`,
+  `repair`, `setup`, `special`, `trends`, `upload_check`, `voices`) and 2 bounded blocks (`checks`, `floorkit`): 14 places. NINE of the 12
+  install `espeak-ng fonts-dejavu-core` too (all but `bakeoff`, `repair`, `upload_check`). EVERY one of the 14 has `actions/checkout@v6`
+  earlier in the same job - so (c)'s allowed list is EMPTY and the test allows no file. The matrix's meta-test
+  (`tests/test_v111_enforce.py` 97-110) proves only `contract:` and `fn:` names; a `test:` name is never looked up - so the row names `fn:`.
+- STEP 3: `PENDING` is at `registry.py` 97 and reads `{"D0": "B9", "C": "B6", "L": "B8"}` today; D1 and D11 are wired (V4). The scan has 27
+  `.work(` calls in 9 files plus the docstring; `preview.py` and `preprod.py` are wired (D4 `draft`), so are the standalone Shorts and the
+  releases. Left outside the runner: `cli research`, the trends job (`manage.trend_scout` 454-508, its model call at 481), `specials.run`
+  (model calls at `specials.py` 102, 303; pictures at 89, 358, 371), Case Files (`spinoff.py` 55), the packaging rescue (NOT LOCATED), and
+  `pilots.run` (deleted by step 5).
+- STEP 5 IS LARGER THAN ONE HOUR. Its pins lie in eleven test files (list in 3.K.S5). SECTION 3 IS SPLIT: T-B10-3a = step 5 alone;
+  T-B10-3b = steps 5b, 6, 7. B10 has EIGHT typist sections.
+- STEP 5, `specials._publish`: MEASURED - the rebuild does not fit. `release._short_row` (207) takes only rows of kind "short"; `release.texts`
+  (123) builds every text from the row's `title` and `script`; a Short reaches the sheet with `made`, `sha`, `file`, `cover` written by
+  `shorts2._keep_master` (538). A special's row carries none of these, and its own approval path (`specials.py` 434-515) is a second track
+  beside the sheet. A rebuild is a batch step of its own (new kind in `release.py`, the special's record, its approval moved, 6 pins). So
+  3.K.S5 writes the variant that FITS and keeps part 1's outcome (no older door, nothing posted the old way): `_publish` is DELETED and a
+  special is MADE AND HELD. 3.Q question 1 stays the reviewer's: confirm, or order the rebuild as a ninth section with its own key lines.
+- STEP 7: the guard of issue 44 is in `whatifs/org/rnd.py` 419-423 (not in `runner.py`): it adds `inr`, which is the LAST call of each
+  question (`M.last_call()`, `rnd.py` 380). The runner already adds EVERY cost row of the run in flight (`runner._cost_tap` 130-132,
+  `R.cost`). `costguard.py` 7-40 does not hold `lines`; I did not read where it is.
+
+### 3.K.S1 STEP 1 - KEY LINES
+1.1 `whatifs/core.py` - NEW, directly after `scrub`'s last line (`    return s`) and its blank line, before `def _plain(t)`:
+```python
+def crash_file():
+    """v12 B10 (issues 110, 266): where a crash leaves its record - the path in WI_CRASH_FILE when it is set (the jobs that upload the record
+    set it), else <the system's temporary folder>/reality-engine/last_error.txt. Never a path inside the repository unless the variable says so."""
+    p = os.environ.get("WI_CRASH_FILE", "").strip()
+    if p: return p
+    import tempfile
+    d = os.path.join(tempfile.gettempdir(), "reality-engine"); os.makedirs(d, exist_ok=True)
+    return os.path.join(d, "last_error.txt")
+
+```
+1.2 `whatifs/cli.py:main` - FIND (three lines):
+```python
+        from whatifs.core import scrub
+        open("last_error.txt", "w").write(scrub(traceback.format_exc()))
+        flush_log(); raise
+```
+REPLACE:
+```python
+        from whatifs.core import scrub, crash_file
+        try:                                                             # v12 B10 (issues 110, 266): the record leaves the tree, and writing it can never hide the first error
+            with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub(traceback.format_exc()))
+        except Exception as w: log(f"crash record not written: {scrub(w)[:120]}", "WARN")
+        flush_log(); raise
+```
+(The bare `raise` stands outside the inner `try`, so it re-raises the command's own error.)
+1.3 The five jobs of 3.K.1 - in each job's `env:` block, as its FIRST line, at the block's indentation: `      WI_CRASH_FILE: last_error.txt`
+1.4 `.gitignore` - after the line `local_sheet.json` add the line `last_error.txt`. In the same patch: `git rm --cached last_error.txt`.
+1.5 TESTS (in `tests/test_v12_b10.py`), as part 1 wrote them; the first test makes the crash with `sys.argv = ["cli", "zz_no_such_command"]`
+(the `else: raise SystemExit` branch is NOT an `Exception` - so the test makes a real command raise instead: `monkeypatch.setattr` on
+`whatifs.manage.monthly_brief` to raise `RuntimeError("boom")` and `sys.argv = ["cli", "brief"]`), `monkeypatch.delenv("WI_CRASH_FILE",
+raising=False)`, `monkeypatch.setattr(tempfile, "gettempdir", lambda: str(second))`, `monkeypatch.chdir(first)`; it asserts
+`pytest.raises(RuntimeError, match="boom")`, no `last_error.txt` in `first`, the record at `core.crash_file()` holds "boom", and a secret put
+in `ANTHROPIC_KEY` (12 characters) and into the error's text is `***` in the record. Second half: `core.crash_file` made to raise `OSError`
+-> still `RuntimeError("boom")`; and with `crash_file` made to raise `ValueError("x")` the error raised is still `RuntimeError("boom")`
+(REV1 1: 1.2's handler is `except Exception`, not `except OSError` - `f.write` with `encoding="utf-8"` raises `UnicodeEncodeError`, a
+`ValueError`, on a lone surrogate in a Windows path of the traceback, and would hide the first error).
+1.6 BREAKS: B10-B001 (part 1's). B10-B066: in `crash_file` replace the three lines from `import tempfile` by `return "last_error.txt"` - the
+record lies in the current folder; test 1 fails. B10-B067: in 1.2 `except Exception as w: log(...)` becomes `except Exception: raise` - with
+`crash_file` raising, the error raised is the `OSError`; test 1 fails. B10-B068: delete the line `last_error.txt` from `.gitignore` - test 2
+fails. B10-B069: delete `WI_CRASH_FILE: last_error.txt` from `pipeline.yml` job `release` - test 3 fails and names `pipeline.yml`.
+
+### 3.K.S2 STEP 2 - KEY LINES
+2.1 NEW FILE `.github/actions/ffmpeg/action.yml` (whole text):
+```yaml
+name: Install ffmpeg (bounded)
+description: "v12 B10 (issue 94): the ONE way a workflow gets ffmpeg - bounded, the main archive as the fallback, a plain cause when no mirror answers."
+inputs:
+  extra:
+    description: "more apt packages for this job, separated by spaces (espeak-ng fonts-dejavu-core)"
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+      shell: bash
+      env:
+        EXTRA: ${{ inputs.extra }}
+      run: |
+        # v12 V2c-a (11 Nov 2026): four runs in a row hung an hour in this step and failed with apt's exit code 100 before any test ran -
+        # GitHub's regional mirror (azure.archive.ubuntu.com) did not answer. The step is bounded, falls back and names its cause.
+        need=0; for p in $EXTRA; do dpkg -s "$p" > /dev/null 2>&1 || need=1; done
+        if [ "$need" = 0 ] && ffmpeg -version > /dev/null 2>&1 && ffprobe -version > /dev/null 2>&1; then ffmpeg -version | head -1; exit 0; fi
+        A="-y -qq -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o DPkg::Lock::Timeout=120"
+        try() { sudo timeout 420 apt-get $A update && sudo timeout 600 apt-get $A install ffmpeg $EXTRA > /dev/null; }
+        if ! try; then
+          echo "::warning title=Package mirror::GitHub's regional Ubuntu mirror did not answer; installing ffmpeg from archive.ubuntu.com instead"
+          sudo sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
+          try || { sleep 30; try; } || true
+        fi
+        if ! (ffmpeg -version > /dev/null 2>&1 && ffprobe -version > /dev/null 2>&1); then
+          echo "::error title=ffmpeg could not be installed::no Ubuntu package mirror answered on GitHub's machine (not a fault of the code): run the workflow again later"
+          exit 1
+        fi
+        for p in $EXTRA; do dpkg -s "$p" > /dev/null 2>&1 || { echo "::error title=$p could not be installed::no Ubuntu package mirror answered (not a fault of the code): run the workflow again later"; exit 2; }; done
+        ffmpeg -version | head -1
+```
+(A composite step cannot carry `timeout-minutes`; the bound in minutes stays on the CALLING step. The old unbounded line passed silently
+when `espeak-ng` was missing only if apt said so; the `dpkg -s` line keeps that failure loud.)
+2.2 The 2 bounded blocks (`checks.yml`, `floorkit.yml`): the whole step from `      - name: Install ffmpeg (bounded; ...` to its last line
+`          ffmpeg -version | head -1` becomes, in the same position:
+```yaml
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+```
+2.3 The 12 unbounded lines: the STEP that holds the line `sudo apt-get update -y -qq && sudo apt-get install -y -qq ffmpeg ...` loses that
+line. Where the step holds nothing else (`repair.yml`: `      - run: sudo apt-get ...`), the step becomes the three lines of 2.2. Where the
+`run: |` block holds more lines (NOT READ: the lines beside it in the other eleven), the three lines of 2.2 are inserted as a step of their
+own directly BEFORE that step and the rest of the block stays. The nine jobs of 3.K.1 add:
+```yaml
+        with:
+          extra: espeak-ng fonts-dejavu-core
+```
+2.4 `whatifs/truth.py` - NEW, after `door_issues` and before `def issues(`:
+```python
+FFMPEG_ACTION = "./.github/actions/ffmpeg"
+FFMPEG_BOUNDS = ("timeout 420", "timeout 600", "archive.ubuntu.com", "ffmpeg -version > /dev/null 2>&1 && ffprobe -version", 'dpkg -s "$p"')
+def workflow_issues(root=None):
+    """v12 B10 (issue 94): no workflow installs a package on its own - ffmpeg comes through the one bounded action, and the action keeps its bounds."""
+    base = root or ROOT; wf = os.path.join(base, ".github", "workflows"); out = []
+    if not os.path.isdir(wf): return out
+    for f in sorted(x for x in os.listdir(wf) if x.endswith((".yml", ".yaml"))):
+        t = _read(os.path.join(wf, f))
+        if re.search(r"apt-get .*install", t): out.append(f".github/workflows/{f}: installs a package on its own - use {FFMPEG_ACTION}")
+        if "ffmpeg" in t and f"uses: {FFMPEG_ACTION}" not in t: out.append(f".github/workflows/{f}: names ffmpeg but does not use {FFMPEG_ACTION}")
+    a = os.path.join(base, ".github", "actions", "ffmpeg", "action.yml"); t = _read(a) if os.path.exists(a) else ""
+    out += [f".github/actions/ffmpeg/action.yml: the bounded install lost '{need}'" for need in FFMPEG_BOUNDS if need not in t]
+    if not re.search(r"ffmpeg could not be installed[^\n]*\n\s*exit 1", t): out.append(".github/actions/ffmpeg/action.yml: a failed install no longer stops the job")
+    return out
+
+```
+and in `issues()` (424; NOT READ beyond its `def` line): where it adds `door_issues(root)` it adds `workflow_issues(root)` on the same terms.
+2.5 Issue 37 - `checks.yml`: FIND `      - uses: actions/setup-node@v4` REPLACE `      - uses: actions/setup-node@v5`. Before typing, the
+typist proves the tag exists with a free reading: `git ls-remote --tags https://github.com/actions/setup-node "v5"` prints a line; when it
+prints nothing he stops and writes it (I did not open the page today; no version is typed from memory).
+2.6 TEST `test_every_workflow_installs_ffmpeg_through_the_one_bounded_step`: `TRU.workflow_issues() == []`; and in a `tmp_path` copy of
+`.github` each break below gives exactly its issue. A second assert: no file of `.github/workflows` holds `setup-node@v4`.
+MATRIX (replaces part 1's row): `| NO RUN HANGS ON A PACKAGE MIRROR: ffmpeg IS INSTALLED BY ONE BOUNDED STEP IN EVERY WORKFLOW (B10; issue 94) | `fn:whatifs.truth.workflow_issues` | hard gate |`
+PINS to search before typing (3.0): `tests/` for "timeout 420", "archive.ubuntu.com", "Install ffmpeg", "apt-get", "setup-node";
+`tests/test_v89.py` 172 and `tests/test_v12_b0b.py` 11 read `checks.yml`'s steps by position (the position does not move).
+2.7 BREAKS: B10-B002 (part 1's): `trends.yml` gets the old line back. B10-B003: in `action.yml` delete the words `timeout 600 `
+- "lost 'timeout 600'". B10-B004: in `action.yml` delete the line `          exit 1` under the `::error` line - "a failed install no longer
+stops the job". B10-B005: in `checks.yml` delete `        uses: ./.github/actions/ffmpeg` and put a `run: ffmpeg -version` in its place -
+"names ffmpeg but does not use". B10-B070: in `action.yml` delete the `for p in $EXTRA; do dpkg -s ...` line - "lost 'dpkg -s "$p"'".
+
+### 3.K.S3 STEP 3 - KEY LINES
+PRECONDITION: the typed patches of B6b, B8 and B9 put "C", "L" and "D0" into `ENTRY`. When one is missing, `entry_issues()` says "neither
+wired nor pending" after 3.1 - the typist stops and writes which.
+3.1 `whatifs/org/registry.py` - REPLACE the whole line that starts `PENDING = {` by:
+`PENDING = {}      # v12 B10 (issue 13): empty for good - a department without a run of its own is a red build`
+3.2 `tests/test_v12_org.py` - FIND the line that starts `    assert set(REG.PENDING) <= {"D0", "D1", "D2", "D3", "D11", "C", "L"}` REPLACE:
+`    assert REG.PENDING == {}, "the pending list is empty for good (B10): a department without a run is a red build"`
+(`tools/gen_docs.py` 141's `REG.PENDING.get(d, '?')` stays; SYSTEM.md is regenerated.)
+3.3 `whatifs/cli.py` - FIND:
+```python
+        elif cmd == "research":
+            from whatifs.research import main as rs; rs()
+```
+REPLACE:
+```python
+        elif cmd == "research":                                          # v12 B10 (issue 44): the hand-started topic brief is an R&D run like every other
+            from whatifs import research as RS92
+            from whatifs.org import runner as ORG
+            ORG.work("D2", "brief", "", lambda b: RS92.main(), measure=RS92.m_brief)
+```
+3.4 `whatifs/research.py:main` - after its last line (`    for n in b["notes"]: print("NOTE:", n)`) add `    return b`, and after `main` add:
+```python
+def m_brief(out):
+    """v12 B10: what the hand-started brief measured (the runner's takeaway reads it)."""
+    out = out or {}
+    return {"signals": len(out.get("signals") or []), "candidates": len(out.get("candidates") or [])}
+```
+3.5 `registry.ENTRY["D2"]` - the tuple gains `("whatifs/cli.py", "brief")` and `("whatifs/cli.py", "trends")`.
+3.6 The trends job: the ONE line of `cli.py` that calls `trend_scout` (NOT READ - Grep `trend_scout` in `whatifs/cli.py`; more than one
+hit: stop) keeps its import and its call becomes `ORG.work("D2", "trends", "", lambda b: trend_scout())` with
+`from whatifs.org import runner as ORG` on the line before.
+3.7 CORRECTION of part 1's SWITCH line: the call is written like its neighbour `ORG.work("D2", "daily", "", RND.daily)` - no `budget=`
+argument. A hand-started brief is one cheap `flash` call; it is counted in the month by its cost row as today and is never refused by R&D's
+cap (a run he starts by hand must not be turned away by a thinking cap). SWITCH: none new; `RESEARCH_ON` is not read by `main` today and
+stays so.
+3.8 NOT DESIGNED HERE - HANDED TO PART 2b (the call lines were not read; no guess): `specials.run` (decided: department D14, trigger
+"special", wrapped at its ONE caller in `cli.py`'s `special` command), the packaging rescue (decided: D5, trigger "rescue"; its function
+is not located), Case Files (`spinoff.py`; its department is decided after its first 30 lines are read). Each needs its `ENTRY` row and the
+same one-line wrap as 3.6. Until part 2b writes them, section 2 is NOT ready to type whole: 3.1-3.7 are.
+3.9 TEST as part 1 wrote it, plus: the `Sessions` row is `dept == "D2" and trigger == "brief"`, and the run's takeaway carries the measure
+`signals` equal to the brief's own count.
+3.10 BREAKS: B10-B006 (part 1's): `PENDING = {"D1": "B10"}` - "wired AND pending", the test fails. B10-B007: 3.3 is put back
+(`from whatifs.research import main as rs; rs()`) - no `Sessions` row and "no runner call for D2 'brief'". B10-B008: `("whatifs/cli.py",
+"brief")` is deleted from `ENTRY["D2"]` - "runner call for D2 'brief' is not in the registry". B10-B009: `return b` is deleted from
+`research.main` - the takeaway's `signals` is 0, the test fails. B10-B010: the trends command calls `trend_scout()` directly again - "no
+runner call for D2 'trends'".
+
+### 3.K.S4 STEP 4 - KEY LINES
+4.1 `whatifs/org/registry.py` - REPLACE the whole function `_calls` (from `def _calls(rel, root=None):` to its `return _CALLS[p][1]`) by:
+```python
+_RUNNER = "whatifs.org.runner"
+def _calls(rel, root=None):
+    """Every `<x>.work("<dept>", "<trigger>", ...)` / `.run(...)` call written in a file, read from its syntax tree (remembered per file change).
+    v12 B10 (issue 219): what the scan cannot read is kept beside it as issues (see _unreadable) - a variable is never resolved."""
+    p = os.path.join(root or ROOT, *rel.split("/"))
+    try: m = os.path.getmtime(p)
+    except OSError: return None
+    if _CALLS.get(p, (None, None))[0] != m:
+        with open(p, encoding="utf-8") as f: tree = ast.parse(f.read())
+        found, bad, names = set(), [], set()
+        for n in ast.walk(tree):                                      # the names this file binds to the runner MODULE
+            if isinstance(n, ast.Import): names |= {a.asname for a in n.names if a.name == _RUNNER and a.asname}
+            elif isinstance(n, ast.ImportFrom) and n.module == "whatifs.org": names |= {a.asname or a.name for a in n.names if a.name == "runner"}
+            elif isinstance(n, ast.ImportFrom) and n.module == _RUNNER and any(a.name in ("work", "run") for a in n.names):
+                bad.append('imports the runner\'s work by name - call it as RUN.work("<dept>", "<trigger>", ...)')
+            if isinstance(n, ast.Import) and any(a.name == _RUNNER and not a.asname for a in n.names): bad.append("imports the runner without a name - write: from whatifs.org import runner as RUN")
+            if isinstance(n, ast.ImportFrom) and n.level and ((n.module == "runner" and any(a.name in ("work", "run") for a in n.names)) or (not n.module and any(a.name == "runner" for a in n.names))): bad.append("imports the runner by a relative path - write: from whatifs.org import runner as RUN")
+        def ours(x): return isinstance(x, ast.Attribute) and x.attr in ("work", "run") and isinstance(x.value, ast.Name) and x.value.id in names
+        called = set()
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("work", "run"):
+                called.add(id(n.func))
+                if (len(n.args) >= 2 and all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in n.args[:2])
+                        and n.args[0].value in DEPARTMENTS): found.add((n.args[0].value, n.args[1].value))
+                elif ours(n.func): bad.append("a runner call whose department or trigger is not written out")
+        bad += ["the runner's work is given another name" for n in ast.walk(tree) if ours(n) and id(n) not in called]
+        _CALLS[p] = (m, found, sorted(set(bad)))
+    return _CALLS[p][1]
+
+def _unreadable(rel, root=None):
+    """v12 B10 (issue 219): the runner calls of one file that the scan cannot read: a bare import, a variable department or trigger, another name."""
+    return [] if _calls(rel, root) is None else list(_CALLS[os.path.join(root or ROOT, *rel.split("/"))][2])
+```
+4.2 `entry_issues` - after the line that ends `is not in the registry" for d, t in sorted(have - want)]` add, at the same indentation:
+`        p += [f"{rel}: {b}" for b in _unreadable(rel, root)]`
+4.3 What stays as today, said so the reviewer can test it: a literal call is found whatever its object is (the parameter `ORG` of
+`tests/test_v12_org.py` 482); `subprocess.run(a, b)` stays invisible to (b) and (c).
+REV1 5 (issue 219 asks that NO import form stays invisible): a bare `import whatifs.org.runner` and a relative import of the runner
+(`from .runner import work`, `from . import runner`) are each an issue of their own - the two `if` lines after the `if / elif / elif`
+chain of 4.1's first loop, at the loop's indentation. Measured by the reviewer on 27 Nov 2026 (Grep of `whatifs/`): nine
+`from whatifs.org.runner import Out`, no bare import, no relative import - so both new issues are green on the tree.
+4.4 TEST as part 1 wrote it, with the two (b) files written on the two import forms: variable department under
+`from whatifs.org import runner as RUN`, variable trigger under `import whatifs.org.runner as X`. Each file gives exactly one issue, read
+through `REG.entry_issues(str(tmp_path))`; the real tree gives none.
+REV1 5: the test gains one file for each new form - a file whose only import is `import whatifs.org.runner` gives exactly the issue
+"imports the runner without a name - write: from whatifs.org import runner as RUN"; a file with `from .runner import work` gives exactly
+"imports the runner by a relative path - write: from whatifs.org import runner as RUN" (and `from . import runner` the same one).
+4.4b PIN (REV1 5; it adds to 3.0's pin search for this section): Grep `_CALLS` in `tests/` - its value grows from two parts
+`(m, found)` to three `(m, found, bad)`; every test that reads or sets `_CALLS` is named in TYPED and moved to the three-part form.
+4.5 BREAKS: B10-B011 (part 1's): delete the `elif ... n.module == _RUNNER ...` branch and its `bad.append` - case (a) gives no
+issue. B10-B012: in `ours` delete `and x.value.id in names` - the `subprocess.run(x, y)` file gives an issue. B10-B013: delete the line
+`elif ours(n.func): bad.append("a runner call whose ...")` - a variable department gives none. B10-B014: delete the line that starts
+`bad += ["the runner's work is given another name"` - case (c) gives none. B10-B015: delete 4.2's line - no case gives an issue.
+B10-B016: delete the `if isinstance(n, ast.Import): names |= ...` line - the variable trigger under `import ... as X` gives none.
+
+### 3.K.S5 STEP 5 - KEY LINES (section T-B10-3a; the variant that fits: three doors deleted, the special MADE AND HELD)
+REV1 6 - 3.Q 1 = 3.K.Q 1 RULED (the review's condition, read for this revision). BREAKOUT_REDESIGN.md section 4.10 (lines 204-209, read
+whole) holds NO sentence on the cast intro. Its points are the channel page - "a trailer (the best hook)" - the first three releases,
+which "go public only with his Approve", and what every release carries. Nothing in 4.10 says the pipeline POSTS a cast intro. (The
+words "cast intro" stand in that file only at line 734, seen by Grep and not read: a list of "four older uploads" - not an order to
+post.) Part 1's reason for a rebuild ("the cast intro of redesign 4.10") therefore has no sentence behind it, and by the review's
+rule THE HELD VARIANT STANDS: no ninth section, eight typist sections, `_publish` is not rebuilt, `SPECIALS_ON` ships "FALSE" (core.py
+679), so in the shipped state no special is made at all and no checked video is newly held (item 223 is not touched); only a run he
+starts by hand reaches `_held`. Nothing is cut (item 238): the rebuild is an OPEN ISSUE that TYPED names with these words - "a
+special (the cast intro, the occasion reels) as a kind of the release sheet, posted by code with every field read back: after the
+launch, a build session; it needs nothing from him" (item 199). The review's (b) and (c) are 5.4 and 5.4b below.
+5.1 `pilots.run`: delete `whatifs/cli.py` 144-146 (the three lines of `elif cmd == "pilot":`); in `whatifs/pilots.py` delete `run` (32-73),
+`est_inr` (15-18) and `due` (19-24), then every function of the file that nothing calls any more (expected `_candidate` 25,
+`spent_this_month` 6 - the typist Greps each name; `measure` 74 STAYS: `manage.py` 646-647 calls it). The texts "Comment YES" and
+"Tue + Sat" of `pilots.py` 60 and 67 go with `run`.
+5.2 `herostill.make_for_episode`: in `whatifs/episode.py` delete the whole `try:` block that starts
+`        try:                                                     # v9.1: one hero-still reel per episode` (907) down to and with its `except`
+line (NOT READ: the line after 911); in `whatifs/herostill.py` delete `make_for_episode` (139-167) and every function only it called
+(expected `build` 85, `pick_best` 70, `next_template` 80, `hero_short_slot` 131, `poster_score` 54 - Grep each; `grammar`, `apply_grammar`,
+`courtroom` STAY: `showfx.py` 134-137 imports them). Cells deleted from `DEFAULTS`: `HERO_STILL_REELS_ON`, `HERO_STILL_SHORTS_ON`,
+`HERO_STILL_MIN_SEC`, `HERO_STILL_MAX_SEC`, `HERO_STILL_CANDIDATES` (core 628-629, 960-962) and every cell `truth.settings_issues()` then
+names as unread. `manage.py` 741 (`V93_FLIPS`) and 783 name the two switches: an upgrade pair that names a deleted cell is deleted; an
+upgrade whose pair list becomes empty is deleted with its switch cell and its tests (expected: `manage.v93_upgrade`, `V93_FLIPS`, cell
+`V93_FLIPS_ON`, `tests/test_v93.py` 180-188).
+5.3 `insights.post_drop`: in `whatifs/episode.py` delete the three lines 894-896
+```python
+                    from whatifs import insights as INS                           # v9.1: optional Instagram Reel of the drop (flag + Meta keys)
+                    st0 = next((p_ for p_ in (files.get("img") or {}).values() if isinstance(p_, str)), None)
+                    if st0: INS.post_drop(ep, dp, st0, str(title)[:200])
+```
+(when the line above them is an `if` left without a body, that line goes too - NOT READ: 893); delete `insights.post_drop` (208-230) and the
+cell `AUDIO_DROP_POST_ON`. `tests/test_v12_owner.py` 318 lists it as row 11 of the first-times table ("First audio drop posted on
+Instagram"): the row is deleted from the table that test reads (NOT READ: the table's file) and the count that pins the table moves by one.
+5.4 `specials._publish`: in `whatifs/specials.py` REPLACE the whole function `_publish` (397-424, its nested `link` with it) by:
+```python
+def _held(episode, path=None, what="Special"):
+    """v12 B10 (issues 136, 160): a special is never posted through the older door (one text for every platform, nothing read back). It is made
+    and KEPT - in his Drive, private - and he is told on both screens (item 149: a log line is not his screen); it goes out by his own hand
+    until a special is a kind of the release sheet."""
+    from whatifs import publish as PUB, notify as NT
+    fid = PUB.drive_upload(path, f"{episode}.mp4", public=False)[0] if path else ""
+    log(f"{what} {episode} is made and HELD: code posts no special (the older door is gone; the release sheet carries Shorts)", "WARN", episode)
+    NT.send("special_held", f"{what} {episode} is made and kept. Code posts no {what.lower()}: post it by hand, or leave it." + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
+            (), tier="now", episode=episode, dedupe_key=f"special_held|{episode}")
+    return {"status": "HELD", **({"file": f"drive:{fid}"} if fid else {})}
+```
+(REV1 6 (b): the sentence for a special is the review's, word for word - "Special {episode} is made and kept. Code posts no special:
+post it by hand, or leave it." The upload is the call `_await_review` makes today at specials.py 438, so "kept" is true on a GitHub
+runner too, whose disk is gone after the run. The SENDER is the one the approval card uses - `notify.send` (notify.py 165:
+`send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False)`).
+THE KIND IS NEW, `special_held`, of class INFORM in group "decided" - in `notify.KINDS` it joins the line
+`**_kinds(INFORM, "decided", "strategy", "decided_post", "pick_ack", "sheets_locked"),` (notify.py 43). Why not the card's own kind:
+`special_review` is of class HOLD (35) and is in `DASH_PRIVATE` (52), so the dashboard would show only "Waits for your review" - a wait
+with no button, and the sentence hidden on one of his two screens. PRECONDITIONS the typist reads first: (1) notify.py 31-80 and
+`_shape` - every table that names each kind (`KINDS`; the plain names at 70-75, where the new kind reads "A special is made and
+kept"; any per-kind table of `_shape`) gains `special_held` in the same patch; (2) Grep `tests/` for a pinned count of `KINDS` and
+for `"sheets_locked"` - every pin is named in TYPED; (3) an INFORM kind sent with `tier="now"` reaches WhatsApp AND the dashboard with
+its words; when it does not, he stops and writes it - the kind is then a reviewer's line, never his guess.)
+FIND (389-391), the three lines
+```python
+        if publish and S("SPECIALS_REVIEW_ON", bool):            # v10.2: the owner sees it first; nothing is posted before Approve
+            rec.update(_await_review(out, c, kind, episode, beats, checks=rec.get("checks", "")))      # v12 B-OWNER (R18 (7 c), R1-59 (3)): nothing records it yet
+        elif publish: rec.update(_publish(out, c["title"], episode))
+```
+REPLACE (one line):
+`        if publish: rec.update(_held(episode, out))              # v12 B10: made, kept in his Drive (private), told on both screens - code posts no special, so no card asks him to approve a post`
+5.4b WHAT THE APPROVAL CARD SAYS AFTER B10 (REV1 6 (c)) - READ FOR THIS REVISION, specials.py 386-392, 434-453, 497-515. FOUND: as
+part 2 typed 5.4 (`res = _held(sid)` at 510), a special made with `SPECIALS_REVIEW_ON` "TRUE" (its shipped value, core.py 841) would
+still get the card "New ... ready for your review (nothing is posted yet)" with the buttons Approve / Approve + hide old / Remake - and,
+with `TWO_SCREENS_ON` and a passed check, the words "If you do nothing for 72 hours it is posted by your silence". His tap would then
+run `approve`: nothing is posted, the answer on his screen is still `posted {sid}`, and with REPLACE the earlier cast intro on YouTube
+is set PRIVATE (509, 512-514) although no new one replaced it. Three lies and one loss on his channel. So:
+(1) NO approval card is sent for a special after B10: the three lines above send every special to `_held`, whose one sentence has no
+button and promises nothing. `_await_review` stays for its other caller, a Short (`whatifs/shorts2.py` 560, kind "short"), whose
+Approve goes out through the release sheet (`release.approved`) and is true. In `_await_review` the two lines 441-442
+(`if kind == "cast_intro" and any(...)` and its `btn.insert(1, ("Approve + hide old", ...))`) are deleted: no cast intro reaches it.
+(2) `approve` - REPLACE the whole function (497-515) by:
+```python
+def approve(sid, replace=False):
+    """v12 B10 (REV1 6): an approved SHORT goes out through the release sheet (`release.approved`). Code posts no special, and no Short by the
+    older door: a tap on a card sent before B10 gets the plain line and changes nothing - no file is fetched, no earlier intro is hidden."""
+    st = store(); row = next((r for r in st.rows("Specials") if r.get("id") == sid), None)
+    if not row: return f"{sid} not found"
+    what = "Short" if row.get("kind") == "short" else "Special"
+    if what == "Short":
+        from whatifs import release as REL
+        if REL.on(): return REL.approved(sid)
+    st.update("Specials", "id", sid, {"status": "HELD"})
+    return f"{what} {sid} is made and kept. Code posts no {what.lower()}: post it by hand, or leave it."
+```
+(`replace` stays in the signature: `_answer` (490) passes it and a card sent before B10 may still carry the REPLACE button; it is read
+by nothing, so the earlier intro is never hidden. `ready_sweep` (483) counts an answer that starts with "posted": a held one is not
+counted, as it should be. The typist Greps `whatifs/` for every name only the old `approve` used - `PUB.yt_set_privacy`, `desc`,
+`REL.texts` - and names in TYPED what `truth.wiring_issues()` then says.)
+(3) `SPECIALS_REVIEW_ON` (core.py 841) is still read by `contract.py` 1209 and stays a cell; its text "every special reel waits for
+the owner's Approve" becomes "v12 B10: a special is made and held for you - code posts none; this cell is read for the kind
+'special' by the contract". NOT READ: contract.py 1205-1212 - the typist reads it first and names in TYPED what the cell still gates;
+when it gates a post of a special, he stops and writes it.
+(4) NOT READ, a line for the reviewer of record: `whatifs/shorts2.py` 555-567 - whether a Short's review card can be sent while
+`RELEASE_SHEET_ON` is "FALSE" (it ships "TRUE", core.py 1120). If it can, that card's Approve ends in the held sentence above; the
+answer is honest, the card's words "posted by your silence" would not be.
+`whatifs/shorts2.py` FIND (566-567):
+```python
+            upd = SP._publish(out, sc["title"], ep, desc=description(sc))
+            if upd.get("yt_id"): LAD.went_public(ep, upd["yt_id"], now)
+```
+REPLACE `            upd = SP._held(ep, what="Short")` (so with `RELEASE_SHEET_ON` FALSE a Short is made and HELD - part 1's SWITCH line;
+REV1 6: he is told on both screens, and no file is passed - a Short's master is already kept on its own row by `_keep_master`). `shorts2.description`
+is deleted when nothing else calls it (Grep).
+5.5 The spoken lines that name the retired schedule (the test forbids the words): `specials.py` 16 FIND `Every Tuesday and Saturday, reality
+goes on trial. You are the jury.` REPLACE `Reality goes on trial. You are the jury.`; 279 the same clause the same way (`Happy {fest} from
+the court. Reality goes on trial. You are the jury.`); `whatifs/engage.py` 13 FIND `Jury duty is every Tuesday and Saturday. Take your seat.`
+REPLACE `Jury duty continues. Take your seat.` (question 9: these are words the viewer hears).
+5.6 `whatifs/truth.py`: `OLD_DOORS = {}` (the four entries deleted) and `OLD_DOORS_MAX = 0`. `core.py` 679 and 687 name `OLD_DOORS` in the
+texts of `SPECIALS_ON` and `PILOTS_ON`: `PILOTS_ON` and the pilot cells go with 5.1 (`truth.settings_issues()` names them); the text of
+`SPECIALS_ON` loses its clause about the old upload and says "TRUE = specials are MADE and held for you; code posts none".
+The seven plain-text places that still name the pilot Shorts as a track (`brain.py` 200, `breakout.py` 153, `core.py` 689-690,
+`owner_view.py` 53, 54, 164) are NOT READ: each is reworded or deleted so no screen names a track that is gone.
+5.7 PINS (found by the locator; each is moved or deleted in this section and named in TYPED): `tests/test_v10_future.py` 50-70 (the pilot
+asserts; `PL.measure() == 1` at 70 stays if its set-up does not need `run`); `tests/test_v12_cutdowns.py` 5, 9, 144-146, 172-180, 207;
+`tests/test_v12_hdgate.py` 288, 336-341, 347-353; `tests/test_v12_release.py` 293, 444 (444 becomes `assert "SP._publish(" not in sh and
+"SP._held(ep, what=" in sh` - REV1 6); `tests/test_v102.py` 95; `tests/test_v91_hero.py` 34-52; `tests/test_v91_e2e.py` 9, 28; `tests/test_v91_matrix.py`
+10, 23, 79; `tests/test_v93.py` 13, 145-156, 180-188; `tests/test_v931.py` 72; `tests/test_v91_insights.py` 63-67; `tests/test_v12_owner.py`
+234, 318. Also `whatifs/org/seed/build.json` 285-286 (`applied_in` names `whatifs/truth.py:OLD_DOORS` - the name stays, it exists),
+`tools/gen_docs.py` 278-279 (prints the older doors: with none it prints "No older door is left." - one `if` around the two lines),
+`docs/CURRENT/ENFORCEMENT_MATRIX.md` 118 (`fn:whatifs.pilots.run` is deleted from that row or the meta-test is red),
+`docs/CURRENT/SYSTEM.md` 79-82, 438, 462 (regenerated).
+5.8 TEST `test_no_older_door_is_left` (replaces part 1's wording where it spoke of a `Release_Sheet` row): `TRU.OLD_DOORS == {}` and
+`TRU.OLD_DOORS_MAX == 0` and `TRU.short_doors() == []` and `TRU.door_issues() == []`; `hasattr` is False for `pilots.run`,
+`herostill.make_for_episode`, `insights.post_drop`, `specials._publish`; `SP.run(kind="special", publish=True)` in fake mode, with
+`PUB.yt_upload`, `PUB.ig_reel`, `PUB.fb_reel` set to fail the test when called, returns `status == "HELD"` and tab `Release_Sheet` has no
+row of it; REV1 6: its `Specials` row holds `file` = "drive:<id>" and the fake Drive holds that file; there is ONE owner action of kind
+`special_held` whose text starts "Special <id> is made and kept. Code posts no special: post it by hand, or leave it.", and NO action
+of kind `special_review` or `special_ready` for it; `SP.approve(<id>, replace=True)` - with an older `cast_intro` row that has a
+`yt_id`, and `PUB.yt_set_privacy` and `PUB.drive_download` set to fail the test when called - returns that same sentence (it does not
+start with "posted") and the older row is unchanged; no `.py` file of `whatifs/` holds "Tuesday and Saturday" or "Comment YES".
+MATRIX (replaces part 1's row): `| NOTHING IS POSTED THROUGH AN OLDER DOOR: THREE ARE DELETED, A SPECIAL IS MADE AND HELD, THE LIST OF OLDER DOORS IS EMPTY FOR GOOD (B10; issues 136, 137, 160) | `fn:whatifs.truth.door_issues` | hard gate |`
+5.9 BREAKS: B10-B017 (part 1's, in this variant's words): `_publish` is put back with its `PUB.yt_upload(..., short=True)` call
+and 391 calls it - `door_issues()` names a door that is not listed. B10-B018: `insights.post_drop` is put back with its `ig_reel` call -
+`short_doors()` is not empty. B10-B019: `OLD_DOORS_MAX = 4` - the test fails. B10-B020: `specials.py` 16 gets the words "Every Tuesday and
+Saturday, " back - the text scan fails and names the file.
+
+### 3.K.S5b STEP 5b (NEW; issue 25) - THE THREE LISTS OF `whatifs/truth.py` END EMPTY OF WHAT NOBODY WILL EVER WIRE (section T-B10-3b)
+WHERE: `whatifs/truth.py` (`UNREAD_SETTINGS`, `UNREAD_SETTINGS_MAX`, `UNUSED_TABS`, `UNWIRED_FUNCTIONS`); `core.DEFAULTS`, `core.TABS`; the
+five modules named below.
+DECIDED (the lists as they stand on 27 Nov: 8 cells, 2 tabs, 8 functions): a name on a list is either wired by its own batch or DELETED
+here - none is carried into the package, because a buyer who reads a cell that does nothing is misled.
+- DELETED from `DEFAULTS` and from `UNREAD_SETTINGS` (REV1 7: four cells, not seven): `VIEWER_NAME_ON_SCREEN`, `ROOM_VALUE_ON`,
+  `ROOM_VALUE_EVERY`, `ROOM_MIN_WINRATE` (the room value test was never built and is in no plan).
+- DELETED from `TABS` and from `UNUSED_TABS` (REV1 7: one tab, not two): `Room_Value`.
+- KEPT ON THEIR LISTS (REV1 7; part 5's ruling, confirmed by the review - questions 7 and 12: 11 deletions, not 15, because a golden
+  file is never moved to make a deletion pass): the cells `RUNTIME_HARD_MAX_SEC`, `PKG_VARIANT_C_IMAGE`, `PREMISE_BENCH_MAIL_MONTH`
+  and the tab `Repairs`, each with the reason "a buyer's v9 Sheet (test_v91_matrix 91-92)" written beside it on its list.
+  `tests/test_v82.py` 29 is then NOT touched.
+- DELETED from their modules and from `UNWIRED_FUNCTIONS`: `enforce.fix_markers`, `enforce.fix_retention`, `prompts.episode_pack`,
+  `publish.meta_bio`, `data.ptype_for`, `shotplan.prompt_variety` (with the test lines that call it).
+- NOT B10's: `CACHE_ALIGN_EFFORT` and `models.aligned_effort` (B7's, issues 23 and 36), `show.bible_issues` (wired by B6b's step 13). When
+  the patches of B7 and B6b left one on a list, it STAYS there with its reason and the MAX counts it: B10 does not decide another batch's name.
+- `UNREAD_SETTINGS_MAX` = the number of entries left (3 or 4 - REV1 7); a new constant beside each of the other two lists is NOT added (they have
+  none today).
+TEST `test_the_three_lists_hold_only_what_another_batch_owns` (REV1 7: rewritten for 11 deletions): every key of the three lists is one
+of `CACHE_ALIGN_EFFORT`, `whatifs/models.py:aligned_effort`, `whatifs/show.py:bible_issues`, `RUNTIME_HARD_MAX_SEC`,
+`PKG_VARIANT_C_IMAGE`, `PREMISE_BENCH_MAIL_MONTH`, `Repairs` - the last four with the reason "a buyer's v9 Sheet (test_v91_matrix
+91-92)"; `TRU.settings_issues() == []` and `TRU.wiring_issues() == []`; none of `VIEWER_NAME_ON_SCREEN`, `ROOM_VALUE_ON`,
+`ROOM_VALUE_EVERY`, `ROOM_MIN_WINRATE` is in `core.DEFAULTS` and `Room_Value` is not in `core.TABS`.
+BREAKS: B10-B021 (REV1 7: its old cell now stays, so the break as first written proved nothing): `"ROOM_VALUE_ON": ("FALSE", "back")` is put into `DEFAULTS` - `settings_issues()` names an unread cell. B10-B022:
+`def meta_bio(): return ""` is put back into `whatifs/publish.py` - `wiring_issues()` names it.
+SWITCH: none (it removes switches that switched nothing). MATRIX: `| NO CELL, TAB OR FUNCTION IS SHIPPED THAT NOTHING READS: THE THREE LISTS HOLD ONLY WHAT ANOTHER BATCH OWNS (B10; issue 25) | `fn:whatifs.truth.wiring_issues` | hard gate |`
+BUYER: yes - this step is for him. NOT READ, so the typist's first act (3.0): Grep `tests/` (and `tests/golden/v9_sheet_schema.json`, which
+pins the Sheet's tabs and columns) for each of the 11 deleted names (4 cells, 1 tab, 6 functions) and the 4 kept ones (REV1 7); every pin is named in TYPED. Question 7
+is answered by the review: 11 deletions.
+
+### 3.K.S6 STEP 6 - KEY LINES (section T-B10-3b)
+WHERE, now found: the sweep is `whatifs/ladder.py:read` (88), which already calls `_drop_footage` (80-85). A Short's master and cover are
+recorded on its own row of tab `Specials`: `file` and `cover`, each "drive:<id>" (`shorts2._keep_master` 538-549). The read-back is tab
+`Release_Sheet`: one row per Short and platform, `state` = `release.DONE` when every field was sent, read back and matched (`state_of` 182).
+6.1 `whatifs/ladder.py` - NEW, after `_drop_footage`:
+```python
+def drop_masters(now=None, st=None, limit=10):
+    """v12 B10 (issue 114): the Drive does not fill. A Short's master and cover leave Drive only when ALL hold: the id is the one RECORDED on
+    the Short's own row (never a search by name, never a file this pipeline did not make); every record of the Short on the release sheet is
+    DONE - sent, read back, matched - and YouTube's is among them; the Short went PUBLIC (`posted` on its ladder row) more than SHORT_MASTER_KEEP_DAYS days ago ("0" = keep
+    everything). At most `limit` Shorts a call. Returns the ids of the Shorts whose files were deleted."""
+    from whatifs import publish as PUB, release as REL
+    keep = S("SHORT_MASTER_KEEP_DAYS", int)
+    if keep <= 0: return []
+    now = now or now_utc(); st = st or store(); gone, recs = [], {}
+    for r in st.rows("Release_Sheet"): recs.setdefault(r.get("id"), {})[r.get("platform")] = r.get("state")
+    for r in st.rows("Specials"):
+        if len(gone) >= limit: break
+        refs = [str(r.get(k) or "") for k in ("file", "cover")]; states = recs.get(r.get("id")) or {}
+        if r.get("kind") != "short" or not r.get("yt_id") or not any(x.startswith("drive:") for x in refs): continue
+        if states.get("youtube") != REL.DONE or any(v != REL.DONE for v in states.values()): continue
+        t0 = parse_iso((row(r["id"]) or {}).get("posted"))            # REV1 8 (b): the PUBLIC time - the cell `went_public` writes - never `made`
+        if not t0: continue                                           # no public time on its ladder row: it never went public - kept
+        if (now - t0).days <= keep: continue
+        for x in refs:
+            if x.startswith("drive:"): PUB.drive_delete(x[len("drive:"):])
+        st.update("Specials", "id", r["id"], {"file": f"deleted:{iso(now)[:10]}", "cover": ""}); gone.append(r["id"])      # REV1 8 (d): the row says when its master left
+        log(f"Short {r['id']}: its master and cover left Drive (public on every platform, read back, made {r.get('made')})", episode=r["id"])
+    return gone
+```
+and in `read`, directly before its `return` of the count (REV1 8 (c): a Drive fault may not stop the ladder's reading):
+`    try: drop_masters(now, st)`
+`    except Exception as e: log(f"Short masters not swept: {scrub(e)[:120]}", "WARN")`
+(`scrub`, `log`, `iso`, `parse_iso` are in scope: ladder.py 4 imports them from `whatifs.core` - read for this revision.)
+6.1a THE PUBLIC TIME (REV1 8 (b)). The cell's words say "after the Short went public"; `REL.DONE` means sent, read back and matched -
+NOT public (a Short held private for his first-three review can be DONE), and `made` is the day the file was made. The cell that
+records the public time is `posted` on the Short's LADDER row: `ladder.went_public` (73-78) writes
+`_set(sid, yt_id=str(yt_id), posted=iso(now or now_utc()), state="POSTED")`, once per Short, at the moment viewers could see it. So the
+two lines above read it through ladder.py's own reader of one ladder row (`row(sid)`, as `went_public` calls it): no public time ->
+`continue`; `t0` = that time. PRECONDITION the typist reads first: `row` (above 73) returns the ladder row whose id is the id on the
+Short's `Specials` row, or nothing; when the two tabs do not share that id, he stops and writes it.
+6.1b `whatifs/release.py`, `master` (217-222) - REV1 8 (d): a swept Short says so instead of fetching nothing. FIND (220)
+`    sid = row["id"]; p = path if (path and os.path.exists(path)) else _fetch(row.get("file") or "", os.path.join(WORK, sid, f"{sid}.mp4"))`
+REPLACE (three lines):
+`    sid = row["id"]; ref = str(row.get("file") or ""); here = bool(path and os.path.exists(path))`
+`    if not here and ref.startswith("deleted:"): raise RuntimeError(f"the master of {sid} left Drive on {ref[len('deleted:'):]}: this Short cannot be sent again")`
+`    p = path if here else _fetch(ref, os.path.join(WORK, sid, f"{sid}.mp4"))`
+TEST `test_a_swept_master_is_refused_in_plain_words`: a row with `file == "deleted:2026-11-27"` and no file at hand - `REL.master(row)`
+raises `RuntimeError` whose text holds "left Drive on 2026-11-27", and `PUB.drive_download` (set to fail the test when called) is not
+called. PIN: Grep `tests/` for the text of line 220 (`_fetch(row.get("file")`); each pin is named in TYPED.
+6.2 The copies opened for Instagram and Facebook: `whatifs/release.py`, in `_instagram` (341-344) and `_facebook` (its twin), FIND
+`try: PUB.drive_private(fid)` REPLACE `try: PUB.drive_private(fid); PUB.drive_delete(fid)` (two places; the copy was made by `_linker` 316
+for this one post and is cut off at this very line today - deleting it changes nothing a platform can still read).
+PRECONDITION the typist reads first: `publish.drive_delete` (364-369) returns at once in fake mode; when it does not, he stops.
+PRECONDITION 2 (REV1 8 (e)): the typist reads `_linker` (release.py 310, named 316 above): when `fid` can ever be the id recorded in
+`Specials.file` (no copy was made), he stops - 6.2 would then delete the master itself.
+THE REAL PATH, READ FOR REVISION 1 (`publish.drive_delete`, publish.py 364-370): outside fake mode it is
+`requests.delete(f"https://www.googleapis.com/drive/v3/files/{fid}", ...)` inside `try: ... except Exception: pass`, and the answer's
+status is never read. So: (1) a file already gone (404) is passed over - 6.1's second call and a re-run cannot fail on it;
+(2) Drive v3's delete removes the file AT ONCE, it does not go to Drive's bin (Google's API reference for files.delete; not proven on
+his account - the pilot proves it on one file, the review's question 10) - the cell's words of 6.3 say so;
+(3) FINDING, NOT RULED BY THE REVIEW: a delete that FAILS (no network, 403) is silent too, so the row would read `deleted:<date>`
+while the file is still in his Drive. Nothing of his is lost (the file stays), but the record is untrue and that file is never swept
+again. No line is typed for it here - `drive_delete` may not start raising (`_drop_footage` and 6.2 lean on it); a line for the
+reviewer of record.
+6.3 `core.DEFAULTS`, after `LADDER_WINDOW_DAYS` (1115):
+`"SHORT_MASTER_KEEP_DAYS": ("0", "v12 B10 (issue 114): 0 = keep everything (as shipped). Set a number of days, for example 90: a Short's master and cover then leave your Drive that many days after the Short went public on every platform and was read back - only files this pipeline made, by their recorded id. They do not go to Drive's bin: this cannot be undone."),`
+(REV1 8 (a), 3.Q 2 ANSWERED: THE CELL SHIPS "0". No item of the owner speaks of deleting a file from his Drive; the one record that
+touches it is 02 lines 3955-3956 - an irreversible act on his account is done only on his yes. So nothing leaves his Drive until he
+sets the cell himself. It is NOT put to him as a question (item 169): it is one plain line of his pack - step 13, part 2's, gets the
+cell's sentence as one line. The words "They do not go to Drive's bin" are (e)'s, from the real path read under 6.2.)
+and the cell joins `LADDER_WINDOW_DAYS`'s group at `tools/gen_docs.py` 12.
+6.4 The audit row of part 1 ("one row in `Org_Audit`"): HANDED TO PART 2b - it reads `core.TABS["Org_Audit"]` and writes
+the one `st.append` line for 6.1 (dept "D12", what, id, why). Until then 6.1's `log` line is the record.
+6.5 FOR THE REVIEWER (not read by me): does any check or `release.report` (487) read `file` of a Short whose records are all DONE?
+`release.master` (217) fetches by `file` for a re-send only. Grep `.get("file")` in `whatifs/release.py` and `whatifs/contract.py`.
+6.6 TEST as part 1 wrote it (four Shorts; `PUB.drive_delete` replaced by a list), plus: a fifth Short whose Instagram record is OPEN is
+kept; a second call returns `[]` and deletes nothing twice.
+REV1 8 (f), (b), (d): FIRST, with the cell as shipped ("0"), nothing is deleted and no row changes; the four-Shorts case sets the cell
+to "90" first (`core.set_setting("SHORT_MASTER_KEEP_DAYS", "90")`). Every Short of the case has its ladder row and the times stand on
+`posted`: a Short DONE on every record, made 200 days ago, with NO `posted` is kept; a Short made 200 days ago and `posted` 10 days
+ago is kept; a Short `posted` 100 days ago and DONE everywhere loses both files and its row then reads `file == "deleted:<the day of
+now>"` and `cover == ""`. REV1 8 (c): `test_a_drive_fault_does_not_stop_the_ladder_reading` - with `PUB.drive_delete` made to raise
+`RuntimeError("drive")`, `LAD.read(now)` still returns its count.
+MATRIX function: `fn:whatifs.ladder.drop_masters`.
+6.7 BREAKS (REV1 8 (b): B10-B023 and B10-B024 keep their ids and stand on the two new lines). B10-B023: the line `if not t0: continue`
+becomes `if not t0: t0 = parse_iso(r.get("made") or r.get("ts"))` - the Short that is DONE everywhere but never went public loses its
+master. B10-B024: the `t0 =` line reads `r.get("made") or r.get("ts")` in place of the ladder row's `posted` - the Short made 200 days
+ago and public for 10 loses its master. (FOR THE REVIEWER OF RECORD: after this move the line `if states.get("youtube") != REL.DONE
+or ...: continue` and the line `if (now - t0).days <= keep: continue` keep their TESTS - the fifth Short; the Short `posted` 10 days
+ago - but have no break of their own. The review fixed the batch at 77, so none is added here; I did not guess a 78th.) B10-B025: delete
+`if keep <= 0: return []` - with the cell "0" a master is deleted. B10-B026: delete the `st.update("Specials", ...)` line - the second call
+deletes the same ids again.
+
+### 3.K.S7 STEP 7 - KEY LINES (section T-B10-3b)
+7.1 `whatifs/org/runner.py` - NEW, after the line `if _cost_tap not in core.COST_TAPS: core.COST_TAPS.append(_cost_tap)` (136):
+```python
+def run_cost():
+    """v12 B10 (issue 44): the rupees of EVERY cost row written since the run in flight began - each billed attempt, failed or not; 0.0 outside a run."""
+    return float(_ACTIVE[-1].cost) if _ACTIVE else 0.0
+```
+7.2 `whatifs/org/rnd.py`, the weekly loop - FIND (422-423):
+```python
+        if r.get("urgency") != "P0" and spent + inr + est > cap:
+            stat["waiting_for_budget"] += 1; st.update(TAB, "id", r["id"], {"note": f"waits: R&D budget left Rs {max(0.0, cap - spent - inr):.0f} < Rs {est:.0f} a question", "updated": iso(now)}); continue
+```
+REPLACE:
+```python
+        used = max(inr, RUN.run_cost())                               # v12 B10 (issue 44): every billed attempt of this run counts, not the last call of each question
+        if r.get("urgency") != "P0" and spent + used + est > cap:
+            stat["waiting_for_budget"] += 1; st.update(TAB, "id", r["id"], {"note": f"waits: R&D budget left Rs {max(0.0, cap - spent - used):.0f} < Rs {est:.0f} a question", "updated": iso(now)}); continue
+```
+with `from whatifs.org import runner as RUN` as the first line of that function's body (a local import: `rnd` is imported by `cli`
+beside the runner). `max` keeps part 1's COST line true: more is counted, never less; outside a run the figure is `inr` as today.
+PRECONDITION the typist reads first (REV1 10): `spent` (rnd.py, above 419) is read ONCE before the loop and does not already hold this
+run's cost rows; when it is re-read inside the loop, `used` is counted twice and questions wait for money that is there - he stops and
+writes it.
+7.3 TEST `test_the_in_run_guard_counts_every_attempt`: inside `ORG.work("D2", "weekly", "", ...)` three calls of
+`RUN._cost_tap(10.0, "anthropic", "text:rnd")` give `RUN.run_cost() == 30.0`, and outside a run it is `0.0`; in the weekly loop, with
+R&D's cap set so that `spent + est` fits and `spent + 30 + est` does not, the question waits (`waiting_for_budget == 1`) although `inr`
+is still 0.
+7.4 Part (b) - the generated cost table - and part (c): KEY LINES HANDED TO PART 2b. I did not read `costguard.lines` (it is not in
+`costguard.py` 7-40) nor `gen_docs.render` 221-322; part 2b reads both and writes the section, its place in `render()` and the
+second test. Its three breaks are fixed here so the count holds.
+7.5 BREAKS: B10-B027 (part 1's): `used = inr` - the first test fails. B10-B028: `run_cost` returns `0.0` - it fails.
+B10-B029: one figure of the cost table in `docs/CURRENT/SYSTEM.md` is changed by hand - `drift()` is red. B10-B030: `render()` leaves out
+WhatsApp's line - the second test names the missing line. B10-B031: `BUDGET_CEILING_INR` ships "1" - the shipped month does not fit and the
+second test fails.
+
+### 3.K.Q QUESTIONS ADDED BY PART 2 (numbered on from 3.Q; I did not guess these)
+1 (measured, see 3.K.1). `specials._publish` is DELETED and a special is made and HELD - or the rebuild on the release sheet as a ninth
+   section. The cast intro of redesign 4.10 is then made by code and posted by hand.
+7. Step 5b deletes seven cells and two tabs. A Sheet that already has their rows and tabs keeps them unread (harmless); the golden schema
+   file moves. Confirm the deletion, or keep the names on the lists with their reasons.
+8. Section 3 is split in two (3a = step 5; 3b = steps 5b, 6, 7): eight typist sections, not seven. WRITTEN AGAIN BY REV2 24 (a): sections 5 and 6 are split too (5a, 5b; 6a, 6b, 6c) - ELEVEN typist sections: 1, 2, 3a, 3b, 4, 5a, 5b, 6a, 6b, 6c, 7.
+9. Step 5.5 changes three sentences a viewer hears (the schedule clause is cut). Confirm the words.
+10. Step 3.7: the hand-started brief runs as a D2 run WITHOUT R&D's cap (a run he starts is never refused). Confirm.
+
+## 3.K2 WHAT PART 2b AND PART 4 ADD (row "F-B10 (parts 2b + 4)"; Fable 5.2, High; 27 Nov 2026; working tree of R read today)
+Every line below was read in this job, at the file:line it names. What this job could not read inside its cap is marked OPEN-K2 with
+the exact read; N\HANDOVER_F-B10.md lists them (seven small reads). No OPEN-K2 is filled by a guess; a typist who meets one stops.
+PART 5 (26 Nov 2026 21:48 UTC (27 Nov 03:18 IST)): the seven reads are done; each mark a to g below now reads "K2 x, CLOSED BY PART 5" with its answer beside it. Left,
+each with its why: 7.4 (question 16) and the three reads 8c-1, 8c-2, 8c-3 of 3.L2.8.
+3.K2 overrides 3.K and 3.L where they differ (each such place says so).
+LINE NUMBERS OF THIS FILE quoted in 3.K, 3.L and 3.K2 (for example "line 1112", "at 1018") were read before one line was added at 106: from 106 on, add 1.
+
+### 3.K2.A THE TEN ISSUE ROWS OF 3.K.0 THAT BELONG TO STEPS 8-13 (one line each, added to the step named)
+- 3.L.12 + issue 3: the comment is at `mission_control/worker.js` line 29 (not 27): ` * Fixes 2026-11-07 (build chat, recorded in
+  CHANGES.md): ...`. FIND `(build chat, recorded in CHANGES.md)` REPLACE `(build chat)`. The retired-concept scan (`truth.scan`, called
+  at truth.py 427) gains the comments of `mission_control/*.js`; TEST case: a `.js` comment naming `CHANGES.md` is one finding.
+  BREAK: covered by step 12's scan break (the glob removed). K2 a, CLOSED BY PART 5: `truth.scan` (131)
+  holds NO tuple of paths. It walks `doc_files(root)` (78: every `.md` under `CURRENT_DIR`, then the tuple of line 83
+  `("CLAUDE.md", "README.md", ".github/workflows/claude-build.yml")`; scanned as "docs", 136) and `_code_texts(root)` (102, from
+  `code_files(root)`; module docstrings as "docs", string constants as "prompts" counted against `BASELINE`, 138-145). The `.js` files
+  join in `doc_files`, after the loop of line 83: every `mission_control/*.js` under `root`, sorted - never in `code_files`
+  (`_code_texts` parses Python). The typist reads truth.py 83-101 first (the docstring of 79 names "the Mission Control guide": a
+  `mission_control` path may stand there already); `_scan_text` is given the COMMENTS of a `.js` file, and when no helper of the file
+  cuts them out he stops (a new helper is a design line, not his).
+- 3.L.10 + issue 9: group 3 gains two readings: tab `Palace_Items` has at least one row; `Feature_Ledger` row `palace_health` is PASS.
+- 3.L.10 + issue 26: one reading, shown only when an `Episodes` row has `atmos_json`: "layers dropped: n" (the count under `dropped`);
+  never red - it is a number for D6, which tunes cell `ATMOSPHERE_MAX_OVERHEAD_PCT`.
+- 3.L.10 + issues 40, 53: one reading after the first weekly run: tab `Research_Agenda` (notes: ceiling, kept, dropped, rupees) and
+  tab `Board_Log` (families, models) each hold a row; before that run the row reads "not yet: no weekly run" and is not red.
+- 3.L.11 + issue 29: duty row "watch the first organisation build end to end" (`builds.pr_files`, `builds.commit_state`, the dispatch of
+  `checks.yml` after a merge); clock = cell `EXEC_VERIFY_DAYS` counted from the first ticket of lever class E; closes by his Done.
+- 3.L.11 + issue 55: duty row "after the first weekly run read its duration on the Actions page; above 45 minutes open a ticket to
+  bound one run's questions by time"; clock = 7 days from the first `Sessions` row `D2` / `weekly`; closes by his Done.
+- 3.L.13, one pack line each: (9) "first real run: tab Palace_Items has rows and palace_health is PASS"; (26) "first real videos: read
+  layers dropped; the cell is ATMOSPHERE_MAX_OVERHEAD_PCT"; (29) the duty above; (35) "EXEC_AUTO_MERGE_ON ships TRUE for NEW TEST FILES
+  ONLY: that much merges by itself; set the cell to FALSE to stop it"; (40) the two tabs above; (46) REV2 23 (b): "after P1, CHECK the `runs-on` of each workflow as the accepted code has it; the Ubuntu sentence is kept only for a job that stays on GitHub's machines" (true today: 29 `runs-on: ubuntu-latest`, no other value; P1 moves the jobs to our own runner in the same sitting) - it REPLACES the older words "the runners are ubuntu-latest
+  (Ubuntu 26 since 19 Oct 2026); pin runs-on: ubuntu-24.04 only when a run turns red on a system library"; (53) "compare three
+  findings of the first weekly run with the quote of their source"; (55) the duty above.
+- 3.L.8 + issue 146: K2 b, CLOSED BY PART 5 (the answer ends this point). `tools/rehearsal.py` 140-190 holds NO line that reads the id or dates the install (the only time read
+  there is 187 `t4 = now_utc(); b4 = t4 - dt.timedelta(days=9)`), so the line cannot be written from that range. The idiom the file
+  already has is at 276-277 (`since5 = _S12("ORG_SINCE"); set_setting("ORG_SINCE", <now - 72 h>)`, set back on 277). The read that
+  closes it: Grep `ORG_SINCE|ep_id =` in `tools/rehearsal.py`; the fix is ONE line after the install: when an id is given, `ORG_SINCE`
+  is set to the earlier of its own value and the id's minute.
+  PART 5 READ: the Grep finds `ORG_SINCE` only at 256, 276, 277 and `ep_id` only in `def run(ep_id=None):` (30) and its docstring (31):
+  the rehearsal has NO install line of its own. The install is `whatifs/org/runner.py` 231 (`if not str(S("ORG_SINCE") or "").strip():
+  install(st, t0)`) and 530 (`set_setting("ORG_SINCE", iso(now))`); runner.py 454 reads `since` beside `re.match(r"^EP(\d{12})", ...)`.
+  So the ONE line stands in `tools/rehearsal.py` directly after 256 (the first line that proves `ORG_SINCE` is set), in the idiom of 276:
+  when `ep_id` matches `^EP(\d{12})`, `set_setting("ORG_SINCE", min(_S12("ORG_SINCE"), <the id's minute as %Y-%m-%dT%H:%M:%SZ>))` (two
+  texts of that one form compare as times); an id that does not match changes nothing. The typist reads 250-256 for the names in scope.
+
+### 3.K2.B STEP 3.8 - THE CALL SITES STILL OUTSIDE THE RUNNER (completes 3.K.S3; section T-B10-2)
+Typist's first act (3.0): Grep `tests/` for `trend_scout()`, `SPO.run(`, `SP.run(`, `pkg_rescue()` - older tests pin the source text of
+calls; every pin found is rewritten in the same commit and named in the commit message.
+3.8.1 trends (confirms 3.6): `whatifs/cli.py` holds exactly ONE call, line 94:
+`            from whatifs.manage import trend_scout; trend_scout()`
+REPLACE `trend_scout()` (the call, not the import) with
+`from whatifs.org import runner as ORG10; ORG10.work("D2", "trends", "", lambda b: trend_scout())`
+3.8.2 Case Files - DECIDED: department D14, trigger "casefiles" (it is started by the `special` command as `--kind casefiles`, cli.py
+152-154, and makes a whole product - `spinoff.write` asks a model at spinoff.py 53 - like `specials.run`). FIND, cli.py 154:
+`                print(json.dumps({k: v for k, v in SPO.run(force="--force" in sys.argv).items() if k != "path"}, default=str)); return`
+REPLACE with two lines, same indent:
+`                from whatifs.org import runner as ORG10; out10 = {}`
+`                ORG10.work("D14", "casefiles", "", lambda b: (out10.update(SPO.run(force="--force" in sys.argv) or {}), out10)[1]); print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); return`
+(the result is kept in `out10` so the printed line does not depend on what `runner.work` returns - 418, not read.)
+3.8.3 the special: K2 c, CLOSED BY PART 5 (the answer ends this point). The `special` branch starts at cli.py 149; 150 imports `specials as SP`; 152-154 is Case Files; 155-156
+opens the `short` kind (`shorts2 as SH2`). The line that calls `SP.run(` is after 156 and was NOT READ (read cli.py 157-166). Its form
+is fixed: the call expression `SP.run(<its arguments, unchanged>)` becomes `ORG10.work("D14", "special", "", lambda b: SP.run(<the same>))`
+with the `out10` form of 3.8.2 when its result is printed. Whether the `short` kind (156) is a runner call already: read with it.
+PART 5 READ (cli.py 147-159): 155-157 is the `short` kind; 157 prints `SH2.run(force="--force" in sys.argv)` and returns.
+`shorts2.run` (shorts2.py 432) opens its own sessions (463 `ORG.work("D14", "write", ...)`, 465, 466), so 157 is NOT wrapped.
+158 `            if "--if-due" in sys.argv and not SP.due(): print("not due")` stays as it is.
+159 is `            else: print(SP.run(kind=kind, force=kind == "cast_intro"))`; `specials.run(kind="special", force=False, publish=True)`
+(specials.py 325) and the whole of specials.py hold no `.work(` call. What `SP.run` returns was not read and is printed as it is, so the
+wrap does NOT use `out10.update`. FIND line 159, REPLACE:
+`            else: res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1]); print(res10[-1])`
+(`ORG10` as 3.8.2 imports it; when that import stands inside the `casefiles` branch the typist repeats it on this line). B10-B072 to
+B10-B074 keep their words. Section 2 is no longer blocked.
+3.8.4 the packaging rescue: the function is `manage.pkg_rescue(now=None)` (manage.py 1147); its ONE caller is manage.py 641:
+`    try: pkg_rescue()`
+REPLACE with
+`    try: from whatifs.org import runner as ORG10; ORG10.work("D5", "rescue", "", lambda b: pkg_rescue())`
+(642, its `except`, stays). 1147-1186 holds no model call by name (`ask(`, `models`): the rescue's title comes from
+`whatifs/packaging.py`; the wrap is at the caller so every call under it is counted to D5.
+PRECONDITION the typist reads first (REV1 4): the function that holds manage.py 641. When it runs more than once a day, he stops and
+writes it (the wrap then goes inside `pkg_rescue`, around the branch that has work - a reviewer's line): a wrap that runs every tick
+would write a `Sessions` row and an audit row for D5 "rescue" on every tick with nothing to rescue.
+3.8.5 `registry.ENTRY` (80-95), in the form of 3.5: `"D14"` gains `("whatifs/cli.py", "special")` and `("whatifs/cli.py", "casefiles")`;
+`"D5"` gains `("whatifs/manage.py", "rescue")`; `"D2"`'s `("whatifs/cli.py", "trends")` is 3.5's. `PENDING` (97) ends `{}` (REV1 3: a dict, as 3.1 types it and as `tools/gen_docs.py` 141 reads it with `.get`).
+TEST `test_the_last_doors_run_under_the_runner` (step 3's test file): (a) with `spinoff.run` replaced by `lambda force=False: {"ok": 1}`,
+`cli.main` run as `special --kind casefiles` leaves ONE `Sessions` row `dept == "D14" and trigger == "casefiles" and status == "ok"`
+and prints `{"ok": 1}`; (b) `ORG.work("D5", "rescue", "", lambda b: [])` leaves a `Sessions` row and `registry.entry_issues()` is `[]`;
+(c) the source of the function that holds manage.py 641 holds `ORG10.work("D5", "rescue"`; (d) `registry.PENDING == {}`.
+BREAKS: B10-B072 cli.py 154 back to the bare `SPO.run(...)` - (a) finds no `Sessions` row. B10-B073 `ENTRY["D14"]` loses
+`("whatifs/cli.py", "casefiles")` - `entry_issues()` names the call. B10-B074 manage.py 641 back to `try: pkg_rescue()` - (c) fails.
+SWITCH: none new - the cells that gate each job today are read inside the wrapped functions, unchanged. MATRIX: step 3's row (no new
+row; its text already says every door). COST: none - the wrap adds no paid call. BUYER: nothing to do.
+
+### 3.K2.C STEP 6 - THE THREE LINES 3.K.S6 LEFT (section T-B10-3b)
+6.1 the time expression - REPLACED BY REVISION 1 (REV1 8 (b)). Part 2b typed it on `made`
+(`parse_iso(r.get("made") or r.get("ts"))`, the form of ladder.py 106); the review ruled that the words of the cell and the code must
+agree, so the clock is the PUBLIC time. The two lines are the ones now standing in 3.K.S6 6.1, with their reason in 6.1a:
+`        t0 = parse_iso((row(r["id"]) or {}).get("posted"))`
+`        if not t0: continue`
+6.2 PRECONDITION MET: `publish.drive_delete` (364-369) in fake mode removes the file from the fake Drive folder
+(`os.remove(os.path.join(_fake_drive(), str(fid)))`, a missing file is passed over) and returns; no request is made. So 6.6's test may
+also assert the fake file is gone.
+6.4 the audit row. `core.TABS["Org_Audit"]` (155-156): ts, kind, run_id, dept, trigger, episode_id, outcome, steps, chain, latency_s,
+cost_inr, budget, model_calls, inbound, emitted, takeaways, sla_overdue, playbook_id, error, note. In `drop_masters`, directly after the
+`st.update("Specials", ...)` line (1116), same indent:
+`        st.append("Org_Audit", {"ts": iso(now), "kind": "housekeeping", "run_id": "", "dept": "D12", "trigger": "drop_masters", "episode_id": r["id"], "outcome": "deleted", "note": f"master and cover left Drive: public on every platform, read back; made {r.get('made')}"})`
+(`iso` is in scope in ladder.py - 104.) PRECONDITION the typist reads first: Grep `rows("Org_Audit")` in `whatifs/`; a reader that needs
+a `run_id` that is a `Sessions.id` on every row: he stops and says so (then the row is written by running the sweep as
+`ORG.work("D12", "drop_masters", ...)`, a reviewer's decision).
+TEST added to 6.6: `test_a_dropped_master_leaves_an_audit_row` - after the sweep, ONE `Org_Audit` row with `kind == "housekeeping"`,
+`episode_id` = the Short's id, `outcome == "deleted"`; the Short that was kept has none.
+BREAK B10-B075: the `st.append("Org_Audit", ...)` line is deleted - that test fails.
+SWITCH `SHORT_MASTER_KEEP_DAYS` ("0" = nothing is deleted, no row). MATRIX: step 6's row. COST: none (a Drive delete is free).
+6.5 ANSWER FOR THE REVIEWER: `.get("file")` is read in ONE place - `release.py` 220, `release.master`:
+`_fetch(row.get("file") or "", ...)`, reached only when no local file exists and a record is sent again; `contract.py` reads it nowhere.
+A Short whose records are ALL done is never sent again, so the cell is not read. REV1 8 (d): the one risk left now has its line and is
+no longer "his to judge" - a platform added LATER to a Short that is already swept finds `file == "deleted:<date>"`, and
+`release.master` refuses it in plain words before any fetch (the update line of 6.1 and 6.1b, both in 3.K.S6).
+
+### 3.K2.D STEP 7.4 - THE GENERATED COST TABLE (section T-B10-3b)
+SOURCES READ: `costguard.lines(kind="long", ...)` (51) returns a list of lines, each `{key, what, n, unit, unit_inr, inr, stage, item,
+calls}` (`_line`, 10-12; `inr = round(n * unit_inr, 2)`); kinds named in the lines read: 'long', 'ladder' (53-54; the docstring goes on,
+55-60 not read); `costguard.total(L)` (14) is the sum; `estimate_lines()` (107-114) reads `COMMENT_AGENT_EST_INR` and
+`VIDEOS_PER_MONTH_EST`; `owner_messages(now=None)` (16) is WhatsApp's line. `tools/gen_docs.py`: `render()` 221-312 appends with
+`A(...)`; its sections are "## 1. Facts" (236) to "## 9. Modules" (304); it ends `return "\n".join(L)` (312); `drift()` 314-321.
+PLACE: a NEW LAST section, typed directly before line 312 - no section is renumbered, so no test that names "## 7." to "## 9." moves:
+`    A(""); A("## 10. What a video and a month cost (computed by `whatifs/costguard.py` from the price cells; the live Sheet wins)")`
+then, for each kind the docstring of `lines` names: `A(f"### {kind}")`, the head `| line | count | price (Rs) | Rs |`, one row a line
+(`l["what"]`, `l["n"]` with `l["unit"]`, `l["unit_inr"]`, `l["inr"]`), and a last row `| one video | | | {CG.total(L)} |`; then the
+month (REV1 9 (c): WITH the Shorts - its lines are in "REVISION 1 OF 7.4" below): the long videos, the Shorts, WhatsApp's line, the
+comment agent's line, their sum, and `BUDGET_CEILING_INR` beside it.
+K2 d, CLOSED BY PART 5 (the answer follows point (2); 7.4 now waits on question 16, not on a read): (1) `tools/gen_docs.py` 221-235 - how `render` reads a cell. The table MUST be computed
+from the SHIPPED defaults (`core.DEFAULTS`), never from a store a test has changed, or `drift()` turns red in any test that sets a price
+cell; if `S()` can be read under the defaults there, that is the call; if not, the typist stops. (2) `costguard.py` 16-25 - the shape
+`owner_messages` returns (a line, a number or a dict) and 55-60 - the full list of kinds.
+PART 5 READ: (1) `render` (gen_docs.py 221) reads a cell ONLY as `D = core.DEFAULTS` (225) and `val = lambda k: str(D[k][0])` (226),
+never `S()`. `core.S` (core.py 1249-1253) is `settings().get(key, DEFAULTS.get(key, ("",))[0])` - the live store first - and
+`CG.lines` reads `S("USD_INR", float)` and more. So `S()` can NOT be read under the defaults there and, by the rule above, THE TYPIST
+STOPPED AT 7.4 UNTIL REVISION 1 (REV1 9 below: question 16 is ruled, the guard is approved and he types it): a table from `CG.lines()` turns `drift()` red in any test that sets a price cell. The way out is a design line for the
+reviewer (question 16): `render` calls `CG.lines` inside a guard that makes `core.settings()` answer `{}` for the call and sets it
+back in `finally`; the door of core.py that allows it was not read.
+(2) `owner_messages(now=None)` (costguard.py 16) returns a DICT `{"spent", "cap", "templates", "replies", "free_left"}` read from this
+month's `Cost_Log` rows: a reading of a month, not a price. It may NOT stand in `render` ("no dates, no environment", 222). WhatsApp's
+line of the table is `val("WA_MONTHLY_CAP_INR")` (the most a month can cost) with `val("WA_SERVICE_FREE_PER_MONTH")` beside it; test
+(b) looks for that line. The kinds of `lines` are exactly three: 'long', 'ladder', 'short' (docstring 52-56); a line is
+`{key, what, n, unit, unit_inr, inr, stage, item, calls}` (10-12) and `total(L)` (14) is the rounded sum of `inr`.
+REVISION 1 OF 7.4 (REV1 9; QUESTION 16 RULED BY THE REVIEW: THE GUARD IS APPROVED, TYPED INLINE IN `render`, NOT AS A NEW FUNCTION OF
+core.py - a helper typed ahead of a user inside `whatifs/` meets the ratchet of test_v12_b0b).
+THE DOOR (read by the reviewer on 27 Nov 2026): `core.settings()` (core.py 1241-1248) returns the module global `_settings_cache` when
+it is not None, and `S` reads `settings()` (1249-1250). So section 10 of `render()` is typed:
+```python
+    old10 = core._settings_cache; core._settings_cache = {k: v[0] for k, v in D.items()}   # v12 B10: the table is computed from the SHIPPED cells, whatever the Sheet holds
+    try:
+        <the lines of section 10 that call CG.lines / CG.total>
+    finally: core._settings_cache = old10
+```
+(the full dict, not `{}`: a reader that indexes `settings()[key]` must not fail. `D` is `render`'s own `D = core.DEFAULTS`, gen_docs.py 225.)
+THE MONTH, WITH THE SHORTS (REV1 9 (c); part 1 decided "the month of 4 long + 12 Shorts" and the sum above left the Shorts out).
+Read for this revision, `costguard.py` 51-60 and 107-155: `estimate_lines()` (107-114) is {stage: Rs} of ONE long video - it reads
+`VIDEOS_PER_MONTH_EST` only to share the comment agent's month over the videos; `v91_lines()` (146-155) is per video too; `reconcile`
+(118-144) reads `Cost_Log`. NO function of the file sums a month, with or without the Shorts: nothing is there to reuse, so the month
+row is typed here. The docstring of `lines` (52-56) counts 'ladder' as a long video about a promoted Short - the SAME video with one
+scene and one start picture fewer and no hook lab, never a video more - so the month takes the dearer of the two for every long video.
+Inside the guard, after the three tables:
+```python
+        long10 = max(CG.total(CG.lines("long")), CG.total(CG.lines("ladder")))
+        shorts10 = round(int(val("SHORTS_PER_WEEK")) * 52 / 12)
+        month10 = round(int(val("VIDEOS_PER_MONTH_EST")) * long10 + shorts10 * CG.total(CG.lines("short")) + float(val("WA_MONTHLY_CAP_INR")) + float(val("COMMENT_AGENT_EST_INR")), 2)
+```
+and the month's table has one row each: the long videos (`VIDEOS_PER_MONTH_EST`, "4" as shipped, x `long10`), the Shorts (`shorts10`,
+13 with `SHORTS_PER_WEEK` "3" as shipped, x the 'short' total), WhatsApp (`val("WA_MONTHLY_CAP_INR")`, with
+`val("WA_SERVICE_FREE_PER_MONTH")` beside it - REV1 9 (e): APPROVED; `owner_messages` is a month's reading and may not stand in
+`render`), the comment agent (`val("COMMENT_AGENT_EST_INR")`), `| one month | | | {month10} |` and the ceiling
+(`val("BUDGET_CEILING_INR")`, "5000" as shipped). WHEN `month10` IS ABOVE THE CEILING THE TYPIST STOPS AND WRITES THE FIGURE - it is a
+finding, never a number to bend. PRECONDITION the typist reads first: `CG.lines("short")` and `CG.lines("ladder")` called with no
+other argument return their lines (the 'short' branch starts at costguard.py 59 and was not read past 60); when one raises or needs a
+format, he stops and writes it - the format a month is counted on is a reviewer's line, not his.
+SECOND TEST `test_the_cost_table_names_every_line_and_the_shipped_month_fits`: (a) every `l["what"]` of `CG.lines("long")` is in section
+10 of `render()`; (b) WhatsApp's line is in it; (c) THE SUM OF REV1 9 (c) - the test computes `month10` by the three lines above under
+the shipped cells, finds that figure on the row `| one month |` of section 10, finds the row of the Shorts with its count, and asserts
+`month10 <= float(core.DEFAULTS["BUDGET_CEILING_INR"][0])`; (d) REV1 9 (d), part 1's 7 (c) ("every line B6b-B9 added is in
+`costguard.lines`"): `[k for k in core.DEFAULTS if k.endswith("_EST_INR") and k not in inspect.getsource(CG)] == []` - a name it
+prints: the typist stops and writes it (a line of the model, or a written reason in the test - the lane's line, not his).
+THIRD TEST (REV1 9 (a)) `test_the_cost_table_does_not_move_with_the_sheet`: `t0 = render()`; `core.set_setting("USD_INR", "999")`;
+`render() == t0`; `core.S("USD_INR") == "999"` afterwards (the guard put the cache back). When this test is red although the guard is
+typed, `CG.lines` reads a row of the store somewhere: the typist stops and names the line.
+BREAKS (already counted): B10-B029 fails `drift()`; B10-B030 fails (b); B10-B031 fails (c). NEW, REV1 9 (b): B10-B077 - the line
+`old10 = core._settings_cache; core._settings_cache = {...}` loses its second statement - the third test fails. THE BATCH HAS 77.
+SWITCH: none (a paper made from the code). MATRIX: step 7's row, whose function is now `fn:whatifs.org.runner.run_cost` (REV1 9 (f): the
+rule is enforced by `runner.run_cost`, not by `costguard.lines`). COST: none.
+
+### 3.K2.E THE LINES 3.K MARKED "NOT READ"
+- `truth.issues` (424-431), for 3.K.S2's line at 890: FIND, line 428, `+ wiring_issues(root) + door_issues(root)` REPLACE
+  `+ wiring_issues(root) + door_issues(root) + workflow_issues(root)`. The sum is cached in `_CACHE[("layout", root)]`: a test that
+  plants a bad workflow uses a fresh root (or `T.reset()`) or it reads the cached list.
+- `episode.py` 893 (3.K.S5 at 1018): it is NOT an `if` without a body. 893 is `PUB.drive_upload(dp, ...); log(f"audio drop filed: ...")`
+  and STAYS. Deleted: 894, 895, 896 (the import of `insights`, `st0 = ...`, `if st0: INS.post_drop(...)`) - three lines, nothing else.
+- `episode.py` 908-912 (3.K.S5 at 1005): the whole block goes - 908 `try:`, 909 the import, 910-911 the call, 912 its
+  `except Exception as e: log(f"hero-still reel skipped: ...")`. 907 (the `except` of the provenance record) stays. The block is closed
+  in itself, so the line after 912 needs no change.
+- The first-times table (3.K.S5 at 1020): it is IN THE TEST FILE - `tests/test_v12_owner.py` 316-318 are rows of a list literal there;
+  row 11 is `(11, "insights.py post_drop", "audio_drop", "First audio drop posted on Instagram", "row", None, {}, _r11),`. The row and
+  its helper `_r11` are deleted and the count that pins the list moves by one (Grep `_r11` and the `len(` of that list). ALSO: kind
+  `audio_drop` is in `notify.KINDS` (notify.py 45, INFORM / "posted"): Grep `"audio_drop"` in `whatifs/`; when no sender is left the
+  kind leaves `KINDS` and `NAMES` in the same commit, when one is left (the filing at 893) the row is reworded, not deleted.
+- The eleven unbounded install lines (3.K.S2 2.3) - MEASURED: in all eleven the install line is the FIRST line of a `run: |` block
+  (bakeoff.yml 34, brief.yml 42, fix.yml 49, learn.yml 42, pipeline.yml 130 and 189, setup.yml 37, special.yml 52, trends.yml 42,
+  upload_check.yml 34, voices.yml 40); the twelfth, repair.yml 32, is a step of its own. So 2.3's second rule holds for all eleven:
+  the line leaves the block and the three lines of 2.2 are typed as a step of their own directly BEFORE the step - before its first
+  line (`      - run: |` in bakeoff.yml and upload_check.yml; the step's `- name:` / `- ` line in the nine others, whose `run: |` is a
+  key inside the step), never between two keys of a step. A block left with no line after the deletion: the whole step goes.
+- The pilot track's words (3.K.S5 at 1047) - DECIDED, and it narrows 3.K.S5's "each is reworded or deleted": `brain.py` 200 (a
+  docstring: what the channel POSTED - "reels cut from episodes, specials, pilots") and `breakout.py` 153 (a comment: other products)
+  STAY - a pilot posted under v10 is still a video of the channel and tab `Pilots` keeps its rows. `core.py` 689-690, the cells
+  `PILOT_MONTHLY_INR` and `PILOT_MEASURE_HOURS`: Grep each in `whatifs/`; a cell only `pilots.py` read is deleted with the door (else
+  `truth.settings_issues` is red), and its name is Grepped in `tests/golden/`. `owner_view.py` 53, 54, 164 (the list of the last four
+  rows of tab `Pilots` with a YouTube id, under the key `pilots`): the key STAYS (it shows history and deleting a key breaks its
+  reader); Grep `pilots` in `mission_control/` - a heading that names the track is shown only when the list is not empty.
+- STEP 5b, THE TEST PINS (one locator pass over `tests/` and `tests/golden/`): `RUNTIME_HARD_MAX_SEC` - golden/v9_sheet_schema.json
+  498, test_v82.py 29; `PKG_VARIANT_C_IMAGE` - golden 710; `PREMISE_BENCH_MAIL_MONTH` - golden 750; `VIEWER_NAME_ON_SCREEN` -
+  test_v101.py 60; tab `Repairs` - golden 169; `enforce.fix_markers` - test_v12_formats.py 72 (a CALL); `shotplan.prompt_variety` -
+  test_v92_shots.py 39 (a CALL); no hit for `ROOM_VALUE_ON`, `ROOM_VALUE_EVERY`, `ROOM_MIN_WINRATE`, `Room_Value`,
+  `enforce.fix_retention`, `prompts.episode_pack`, `publish.meta_bio`, `data.ptype_for`. The lists themselves are pinned only in
+  `tests/test_v12_b0b.py`: 236 (`len(unread) <= T.UNREAD_SETTINGS_MAX <= 8`), 253-259 (`UNUSED_TABS_MAX <= 2`,
+  `UNWIRED_FUNCTIONS_MAX <= 10`, every listed function exists, the doc names each), 265-274 and 293-306 (monkeypatched lists; 274 sets
+  the two maxima back to 10 and 2, harmless when the real ones are lower). RULES FOR THE TYPIST: (1) a function a test CALLS
+  (`fix_markers`, `prompt_variety`) is deleted together with that test line, never left to an import error; (2) K2 e, CLOSED BY PART 5 (the answer ends this rule): the four
+  names the golden file holds (three cells, tab `Repairs`) are deleted ONLY after the test that loads `v9_sheet_schema.json` is read
+  (Grep the file's name in `tests/`): when it demands that every v9 tab and cell still exists (a buyer's older Sheet), those four STAY
+  in their lists with that reason and 5b deletes 11 names, not 15 - the reviewer's question, not the typist's.
+  PART 5 READ: the one loader is `tests/test_v91_matrix.py` 89-97, `test_upgrade_from_v9_sheet_is_additive_and_idempotent`. Lines 91-92
+  demand `core.TABS[t][:len(h)] == h` for EVERY tab of the file (a `KeyError` when a v9 tab is gone), so tab `Repairs` STAYS. Lines
+  94-97 write the file's settings into a v9 Sheet and run `MG.setup()`; what the test asserts of those cells after 97 was not read, so
+  the three cells STAY too. 5b deletes 11 names, not 15; the four stay in their lists with the reason "a buyer's v9 Sheet
+  (test_v91_matrix 91-92)". Question 12 is answered: 11.
+
+## 3.L2 THE OPEN-L LINES OF PART 3, CLOSED OR NARROWED (part 4)
+
+### 3.L2.8 OPEN-L 8a - NARROWED; 8b READ BY PART 5 (answers below the list; 8c-1, 8c-2, 8c-3 stay, each with why)
+REVISION 2 OF 3.L2.8 (REV2 11, 12; the lines below are kept as the record of HEAD 8276267 and are replaced by 3.L.8's K8.3 where they
+differ): 8c-1 is CLOSED (REV2 12 (c): `iid = t["target"].split(":", 1)[1]`, only for a target that starts with `palace:`); 8c-2 is
+CLOSED (REV2 12 (d): `body["gap"]["source"] == "owner"` and `body["gap"]["ref"] == ctx["owner_memo"]["id"]`); 8c-3 and answer 4 are
+CLOSED by change 11: the Council is B6b's `whatifs/org/council.py`, in the base, and `_council` / `_decision` are K8.3. Answer 2's
+`tk4` is a STRANGER: `_next_episode_cites` and B10-B038 stand on a ticket of the Council's decision. The last lines' "Waiting on 8c-1
+... 8c-3 ... the typist's first round" no longer hold - no read of these is left to the typist.
+THE TAILS OF THE ROWS (core.py): `Memos` 150: constraints, links, evidence, cost_estimate, owner_visible, owner_notified, episode_id,
+session_id, dedupe_key, body_hash, acks (151, the row's last line, not read; a memo read through `memos.rows` carries `resolution` -
+rehearsal 272). `Sessions` 153: takeaways, applied_items, steps, chain, cost_inr, budget, error. `Org_Audit` 156: takeaways,
+sla_overdue, playbook_id, error, note. `Tickets` 160: need, proof, attempts, approved, owner_action, decision_ref, request_id, pr, note,
+session. `Decisions` 186: frozen_until, observed, scored, briefed.
+WHAT THE REHEARSAL ALREADY MAKES, WITH NO PRINT LINE (236-282, 408-422, full width):
+- research memo and assessment (271-274): `Memos` rows of type `research_memo` (`links["verified"] == "rnd.verify"`), each
+  `status == "resolved"` with `resolution["kind"] == "assessment_memo"`; as many rows of type `assessment_memo`.
+- creative memo (415-416): rows of type `creative_memo`, `to_depts == ["C"]`, `body["idea"]` distinct.
+- an executed ticket (262-264): `Tickets.state == "verified"`; tab `Lever_Changes` holds its rows (`ticket_id`) with `action` =
+  intent, applied, verified in that order; the ticket's id is also a memo's id, resolved with kind `lever_verified`.
+- the next work that cites (261; 417-421): a `Sessions` row `D6` / `plan` (key "rehearsal: the next shot plan") and the next draft's
+  `D4` / `draft` row; a session's citations are read with `cite._receipt(s, "ACT")` - `applied`, and `citations` (each `id`, `where`) -
+  and what it had to use with `cite._receipt(s, "LOAD")["must"]`.
+- NOT made by these lines: an owner memo (type `owner_memo`, memos.py 135 and 251), an open `problem_memo` (257 asserts there is none
+  for the episode), a council session, a performance memo. These are the planted inputs.
+THE JOIN OF MEMO TO MEMO: `memos.resolve(mid, by, kind, ref, note, st, now)` (208) closes a memo "with proof ... `ref` must point at
+it"; for the kinds `assessment_memo`, `decision_memo`, `repair_memo` (195) the proof is another memo. So the join column of three links
+is the EARLIER memo's `resolution`: its `kind` and the id it points at.
+THE PREDICATES THAT ARE NOW CERTAIN (m = the row `ctx` names; `res(m)` = `m.get("resolution") or {}`):
+- `_research_memo`: a `Memos` row, `type == "research_memo"`, `links["verified"] == "rnd.verify"`, `created >= since`.
+- `_assessment`: m = `ctx["research_memo"]`; `m["status"] == "resolved" and res(m)["kind"] == "assessment_memo"` and a row `a` with
+  `a["type"] == "assessment_memo" and a["id"] == <the id res(m) points at>`. B10-B033, EXACT: that last comparison of ids is replaced
+  by `True`.
+- `_creative_memo`: `type == "creative_memo" and to_depts == ["C"]`, `created >= since`.
+- `_decision`: m = `ctx["creative_memo"]`; `res(m)["kind"] == "decision_memo"` and the memo it points at exists.
+- `_tickets`: a `Tickets` row t with `state == "verified"` and a `Decisions` row d with `d["ticket"] == t["id"]`, and tab
+  `Lever_Changes` holds `ticket_id == t["id"]` with actions intent, applied, verified. B10-B034, EXACT: `d["ticket"] == t["id"]` is
+  replaced by `True`.
+- `_qa_problem`: a `Memos` row `type == "problem_memo"` with the chain's `episode_id`; `_repair`: that row is `resolved` and
+  `res(m)["kind"]` is `repair_memo` or `repair_verified` (board.py 230 closes with `repair_verified`, ref = a session id).
+- `_next_episode_cites`: a `Sessions` row started after the ticket's `applied_at` whose `cite._receipt(s, "ACT")["citations"]` holds an
+  item with `id == <the item this chain's ticket changed>`. B10-B038, EXACT: that comparison is replaced by `True`.
+L 8b - THE FIVE READS, DONE BY PART 5 (answers under the list; three narrow reads stay as 8c, each with why):
+1. `whatifs/org/memos.py` 193-225: the KEY under which `resolve` stores `ref` inside `resolution` (the three "<the id ... points at>").
+2. Grep `tk4 =` in `tools/rehearsal.py` (it is made before line 187): which cell of the ticket names the item it changes (`target`,
+   `new`) - the right side of `_next_episode_cites`.
+3. Grep `owner_memo` in `whatifs/org/rnd.py` and in `whatifs/` for its sender (B9's D0): the join owner memo -> research memo. No
+   column read here carries it; a join by time alone is NOT accepted (a stranger's row would pass).
+4. the Council: Grep `work("C"` and `"council"` in `whatifs/org/`: the `Sessions` row a council leaves and the decision memo's sender.
+5. Grep `performance` in `whatifs/org/*.py`: the memo type of the performance link (no string `performance_memo` in memos.py).
+ANSWERS OF PART 5 (27 Nov 2026):
+1. CLOSED. `resolve` (memos.py 208-216) stores `{"resolution": {"by", "ts", "kind", "ref": str(ref)[:200], "note"}}`; the `Memos` row
+   ends `"resolution", "escalations", "attempt", "reminders"` (core.py 151). THE KEY IS `ref`: every "<the id res(m) points at>" above
+   is `res(m)["ref"]`, and `_proof_problem` (195-197) has already refused a `ref` that is not a memo of type `kind`. B10-B033, EXACT
+   LINE: in `_assessment`, `a["id"] == res(m)["ref"]` is replaced by `True`. `_decision`: `res(m)["kind"] == "decision_memo"` and a
+   row d with `d["type"] == "decision_memo" and d["id"] == res(m)["ref"]`.
+2. NARROWED. `tk4` (rehearsal.py 101-104) is `OMEM4.write({"type": "ticket", "from_dept": "C", "to_depts": ["D6"], ..., "body":
+   {"lever_class": "A", "target": "palace:rehearsal-b4-knowledge-lever", "acceptance_test": ..., "rollback": "retire the item",
+   "value": {the item: kind, title, departments, stages, topic_tags, summary}}})`. The cell that names the changed item is the ticket
+   memo's `body["target"]`, form `palace:<name>`. B10-B038, EXACT LINE: in `_next_episode_cites`, `c["id"] == iid` is replaced by
+   `True`, `iid` being the Palace id of that target. 8c-1, WHY IT STAYS: `whatifs/org/execute.py` 138-148 makes `iid` from the target
+   (145 `PAL.add(op["item"], "council", "accepted", ...)`, 147-148 `PAL.transition(iid, ...)`) and was not read (the cap). The typist
+   reads those lines: `iid` is taken as line 147 takes it; if that is not plain he stops.
+3. NARROWED. The sender is `whatifs/org/desk.py` 57: `{"type": "owner_memo", "from_dept": "D0", "to_depts": ["D1"], "subject":
+   f"Owner input {n} ({where})", ...}`. The reader is rnd.py 233-236: each owner memo becomes an agenda line `add("owner", m["id"],
+   <question>, "owner", m["to_depts"], "P0", 20)`, `add(source, ref, q, kind, target, urgency, priority, palace_ref)` (211) - the owner
+   memo's id is the agenda row's `ref`, its `source` is "owner". The research memo is built from that `row` at rnd.py 358 (`{"type":
+   "research_memo", "from_dept": "D2", "to_depts": ["D3"], "urgency": row.get("urgency") ...`). So the join is by id, never by time:
+   the research memo of an owner chain is the one whose <field that carries `row["ref"]`> equals `ctx["owner_memo"]["id"]`. 8c-2, WHY
+   IT STAYS: the rest of 358-362, where that field is named, was not read (the cap); no such field there: the typist stops.
+4. NOT WHERE THE LIST SAID. `whatifs/org/` holds no `work("C"` and no session role "council": "council" is only a Palace actor
+   (palace.py 20-48; execute.py 145-190). The weekly deciding of department C (registry.py 58) is `strategy.review(brief)`
+   (strategy.py 577); 572-573 show that it answers an `owner_memo` "deferred" and counts `performance_memo` / `decision_memo`. 8c-3,
+   WHY IT STAYS: the caller that runs `review` under the runner (the `Sessions` row's dept and role) and the line that writes the
+   `decision_memo` (its `from_dept`) were not read (the cap): Grep `review` in `whatifs/org/runner.py` and `whatifs/manage.py`, and
+   `"decision_memo"` in strategy.py. Until then `_council` and the sender half of `_decision` are not typed.
+5. CLOSED. The type IS `performance_memo` (schemas.py 83; `registry.EVERYONE`, registry.py 10; types live in schemas.py, hence no
+   such string in memos.py). Its only writers are `whatifs/ladder.py` 207 (a promoted Short; to D4, D14, D9) and 356 (`MEM.write`, a
+   winner; to D14, D4, D9), both `from_dept` "D10". `_performance_memo`: a `Memos` row with `type == "performance_memo" and
+   from_dept == "D10"`, `created >= since`; it is one of the planted inputs named above.
+SECTION 4 AFTER PART 5: typed now - research memo, assessment, creative memo, the memo half of decision, tickets, QA problem, repair,
+performance memo (B10-B033 and B10-B034 exact). Waiting on 8c-1 (the right side of B10-B038), 8c-2 (owner memo -> research memo) and
+8c-3 (council; the decision's sender): three reads of under 15 lines each, the typist's first round or the reviewer's.
+
+### 3.L2.10 OPEN-L 10a AND 10b - CLOSED
+10a. The Sheet store's ONE door is `SheetStore._req(self, method, url, **kw)` - `whatifs/core.py` 233 (class at 229): it sends with
+`requests.request` (235), tries 5 times on 429 / 500 / 503 (236), raises at status 400 and above (237). Every Sheets call in the file
+goes through it; nothing in `whatifs/` reaches Google Sheets another way; there is NO counter today. KEY LINES, `whatifs/core.py`:
+- above `class SheetStore` (229): `_SHEET_CALLS = {"n": 0, "quota": 0, "minute": {}}      # v12 B10: the store's own count - firstrun group 3 reads it`
+- first line of `_req`'s body: `_SHEET_CALLS["n"] += 1; k10 = int(time.time() // 60); _SHEET_CALLS["minute"][k10] = _SHEET_CALLS["minute"].get(k10, 0) + 1`
+- in the retry loop, where the status is 429: `_SHEET_CALLS["quota"] += 1` (the line is 236 - the typist reads 233-237 first; `time`
+  must be imported in core.py or the line imports it).
+- after the class: `def sheet_calls(): return {"n": _SHEET_CALLS["n"], "quota": _SHEET_CALLS["quota"], "busiest_minute": max(_SHEET_CALLS["minute"].values(), default=0)}`
+Group 3's row: `calls {n}, busiest minute {busiest_minute}, quota errors {quota}`; RED when `quota > 0`; in fake mode (no `_req` call,
+`n == 0`) the row reads "not measured: no real Sheet in this run" and is not red. No new cell: the bound is Google's, the proof is "no
+429". TEST `test_the_store_counts_its_calls_and_its_quota_errors`: `requests.request` replaced by a stub that answers 429 once, then
+200: after one `_req`, `core.sheet_calls()` shows `n == 1`, `quota == 1`, `busiest_minute == 1`; and the firstrun row is RED on it.
+BREAK B10-B076: the `_SHEET_CALLS["quota"] += 1` line is deleted - that test fails. MATRIX: step 10's row. COST: none.
+10b. All three exist, with TWO signatures: `runner.health(st=None, now=None)` - `whatifs/org/runner.py` 533;
+`palace.health(st=None, now=None)` - `whatifs/org/palace.py` 920; `steward.health()` - `whatifs/steward.py` 17 (NOT in `org/`, NO
+argument). The first two return a dict with `ok`, `problems`, `stats` (rehearsal 241, 256). Group 1 calls `ORG.health(st)`,
+`PAL.health(st)`, `STW.health()`. K2 f, CLOSED BY PART 5 (next paragraph). As part 4 left it: what `steward.health()` returns was not read - the typist reads it
+before he writes its row; a shape without `ok`: he stops.
+PART 5 READ (steward.py 17-19): `health()` is `json.loads(S("MODEL_HEALTH") or "{}")`, `{}` on any error: the steward's memory, model
+id -> a dict with `status`. It has NO `ok`, `problems` or `stats`, and it cannot fail. `usable(mid)` (26-29) calls a model bad when
+its `status` is "dead" or "failing". So group 1 has TWO verdict calls (`ORG.health(st)`, `PAL.health(st)`) and the steward gives ONE
+READING, never a verdict: `h = STW.health(); bad = sorted(k for k, v in h.items() if (v or {}).get("status") in ("dead", "failing"))`,
+shown as `models: {len(h)}, not usable: {', '.join(bad) or 'none'}`. It does not turn the group red (a model that stops is the
+steward's own failover, the comment of 28-29); whether it should is question 17. The typist does not stop here any more.
+
+### 3.L2.11 OPEN-L 11a - CLOSED
+The tick's lines are `whatifs/manage.py` 241-243 (indent 8):
+`        try:                                                    # v12 V1c (D13): one verdict ask a release ...`
+`            from whatifs.org import verdicts as VERS; VERS.sync()`
+`        except Exception as x: log(f"owner verdicts skipped: {scrub(x)}", "WARN")`
+`duties.sweep` is typed directly after 243, same indent, as its own block (so it stands behind the same guards as the verdicts' sync
+and a failure of one never stops the other):
+`        try:                                                    # v12 B10: the duties' clocks - one sweep a tick`
+`            from <the module of K11.1> import duties as DUT10; DUT10.sweep()`
+`        except Exception as x: log(f"duties sweep skipped: {scrub(x)}", "WARN")`
+`sweep` takes `now=None` like `verdicts.sync(now=None)` (126) and is called bare here; this corrects K11.6's `duties.sweep(now)` - the
+tick passes no time to the line above it.
+
+### 3.L2.12 OPEN-L 12a - CLOSED (`notify.DEFAULTS` read by part 5, K2 g below)
+`notify.KINDS` (31-49): kind -> `(class, group)`, built by `_kinds(class, group, *kinds)`; classes ALARM, HOLD, CARD, INFORM; groups
+needs, money, plan, decided, inputs, posted, research; `klass(kind)` (59) and `group(kind)` (63) read it, an unknown kind is
+`(CARD, "needs")`. `NAMES` (67): kind -> the plain name (at most 24 characters) of every kind that can ask or alarm him.
+`WAITS = ("org_stuck",)` (56): cards with no clock. `CARD_FALLBACK` (54): "nothing changes; it is reported in the morning message".
+THE TABLE'S COLUMNS, FIXED: `| Card | Kind | Class | Group | If you do not answer |` - one line a kind of `NAMES`, in the order of
+`NAMES`: `NAMES[k]`, k, `klass(k)`, `group(k)`, and last: "it waits on your list" when k is in `WAITS`, else
+`DEFAULTS.get(k, CARD_FALLBACK)`. K2 g, CLOSED BY PART 5 (next paragraph): `notify.DEFAULTS` is outside 31-70 (Grep `^DEFAULTS` in notify.py): whether its value is
+a text or a tuple decides that last expression.
+PART 5 READ (notify.py 10): `DEFAULTS = {}          # kind -> callable(row) run when the row expires unanswered; registered by features`
+- NEITHER a text nor a tuple, and empty until `_ensure_handlers()` (13-17) has imported the features. So `DEFAULTS.get(k, CARD_FALLBACK)`
+is WRONG (it would print a function) and is replaced. The last column is: "it waits on your list" when k is in `WAITS`; else, after
+one call of `notify._ensure_handlers()`, "what the card itself says will happen" (REV2 22 (b): question 18 ACCEPTED by the review, in these plainer words) when `k in notify.DEFAULTS`; else `CARD_FALLBACK`.
+The words of a default belong to a card, not to a kind (the `default=` text of the ask, e.g. `whatifs/org/memos.py` 280), so the
+table cannot quote them (question 18). No new break id.
+The required-current-docs list is `truth.REQUIRED_DOCS` (truth.py 9) = SYSTEM.md, CONCEPT.md, OWNER_REQUIREMENTS_LEDGER.md,
+ENFORCEMENT_MATRIX.md; lines 166-167 name a missing one as "required current doc is missing". A new current paper of step 12 joins
+that tuple.
+
+### 3.K2.Q FOR THE REVIEWER, FROM THIS JOB (numbered on from 3.K.Q; I did not guess these)
+11. Case Files = D14 / "casefiles" (3.8.2): confirm, or name the department.
+12. Step 5b: do the four names the golden v9 schema holds stay (11 deletions) or go (15)? (3.K2.E, OPEN-K2 e.)
+13. The pilot track's words: two comments and the `pilots` key stay as history, two cells go with the door (3.K2.E): confirm.
+14. Five new breaks are added by this job (B10-B072 to B10-B076): the batch has 76, above the "about 70" share - confirm or cut. RE-SUMMED BY REV2 24 (b): 77 after revision 1 (B10-B077) + five of REVIEW_B10 part 2 (B10-B078 to B10-B082) = 82; no break is cut.
+15. The audit row of 6.4 is written by a plain `st.append`; if a reader of `Org_Audit` needs a session behind every row, the sweep
+    runs under the runner as D12 instead (the typist stops there - 6.4).
+16. (part 5, K2 d) Step 7.4: `render` reads only `core.DEFAULTS`, `CG.lines` reads the live store. Approve a guard that makes
+    `core.settings()` empty for that one call, or name another way; until then 7.4 is not typed.
+17. (part 5, K2 f) Group 1: the steward gives a reading, not a verdict. Should a model that is "dead" or "failing" turn the group red?
+18. (part 5, K2 g) The card table's last column cannot quote a default's words by kind: accept "the default written on the card runs"?
+
+# DESIGN_B10_K8 - job F-B10-K8 (designer, lane L2): the five-class table and the rehearsal's chain of B10 step 8 (K8.1)
+
+STATUS: PARTLY DONE, AND ONE THING IN THE BRIEF IS NOT POSSIBLE ON THIS BASE.
+DONE: the table of the five classes (measured, part 2); what `EXECUTED` holds (part 3); the ruling on `_tickets` and the id B10-B091 (part 4);
+the K8.1 block corrected to the tree, B10-B037, the test in words (part 7); the pins (part 8).
+NOT POSSIBLE AS ASKED: "key lines such that CY.walk returns fourteen oks on the rehearsal's own store". Measured on a real store of this
+tree: 3 links are green today, ONE planted line makes it 6, and link 7 (`tickets`) cannot be made green by any line of tools/rehearsal.py
+without forging a record of the Council (part 5). I stop there, as the HEADER orders, and give the ways forward with my pick (part 6).
+DOUBT: none of the key lines below was run inside a rehearsal (a rehearsal is longer than 4 minutes: the coordinator's). What was run is named.
+
+## 0. HOW IT WAS MEASURED (nothing here is a guess)
+- Tree: scratchpad `B10L2\t` (ca08614 + the typed section 4). `tools/rehearsal.py`, `whatifs/org/execute.py`, `council.py`, `rnd.py`,
+  `memos.py`, `whatifs/ladder.py` are byte-equal (`cmp`) to the rebased U3 tree `rbU3p\r`. All line numbers below are of that tree
+  (`tools/rehearsal.py` has 660 lines; `print("REHEARSAL: GREEN")` is line 657).
+- Store: `scratchpad\practU3\rw4_F2_S2\local_sheet.json` (1.7 MB, 2 Dec 02:13) - the Sheet a whole rehearsal left, run from `rbU3p\r`
+  (practU3\go4.sh says `cd $S/rbU3p/r`). I read a COPY of it with the typed `whatifs/org/cycle.py` (WI_FAKE=1, read-only, 2 runs of
+  about 5 s): `scratchpad\F-B10-K8\probe.py` -> `probe.out` (every row quoted below), `probe2.py` (the same copy plus ONE creative memo).
+- Old print lines of 16 rehearsals of this base: `council: 7 decision(s) | 8 ticket(s), 0 filed with Strategy, 0 no change`,
+  `R&D + Review Board: 5 research memo(s) -> owner:test, problem:test, policy:accept, technique:test, technique:test`.
+
+## 1. WHAT THE BASE'S REHEARSAL LEAVES, LINK BY LINK (REV2 11's re-read; it replaces the list "NOT made")
+`walk(copy, since="2026-12-01T20:33:32Z")` (= the value `t0_10` would have had: OWNER_VERDICT_SINCE of that Sheet + 8 days):
+| link | walk today | the row the rehearsal leaves (time of 1 Dec) | made by |
+|---|---|---|---|
+| owner_memo | OK | M-C4993F0B7823, D0 -> D1, 20:39:37 | line 343 `print(desk_late())` -> `desk.take` (39) -> `desk._memo` |
+| research_memo | OK | M-1B76B6A41659, gap {source owner, ref M-C4993F0B7823}, verified rnd.verify, 20:39:51 | line 409 `CLI5.research_round()`; rnd.py 235-238 puts every live owner memo on the agenda |
+| assessment | OK | M-6A7079AD5204 (verdict test), memo_ref = that research memo, 20:39:53 | the same round (D3 assess) |
+| creative_memo | RED "no creative memo after the assessment" | the ONE creative memo, M-F95D4B4731E6 (D4), is of 20:34:34 - five minutes BEFORE the assessment | written inside `EP.produce` (line 211) |
+| council | (stands on it) | Sessions S-B2088CF34F5F, dept C, trigger session, ok, started 20:39:55 | line 421 `CLI5.council_round()` |
+| decision | (stands on it) | M-F39CF964DE0A, Council_Log row item_ref memo:M-6A7079AD5204, form knowledge, label A1 | council.py 919-923 |
+| tickets | - | that decision names ONE ticket: M-9B8A7001492D, class A, D4, target `palace:council|memo:M-6A7079AD5204|4f36cdbe`, state REFUSED | execute.py 819-822 |
+| next_episode_cites | - | only tk4's item PI-BFD1FAAE23 is cited (D6 plan, S-DF4908690E1B 20:34:44 and S-1EE09F85F59E 20:39:49); no session cites an item of a Council ticket | lines 400-402 |
+| qa_problem -> repair | - | ONE closed pair: problem M-DC166D61305F (D8 -> D6, opening_footage at the script gate) closed by repair_memo M-A8B549798DB6 whose problem_ref names it - at 20:34:36-46, BEFORE the Council | inside `EP.produce` (B7's loop) |
+| performance_memo | - | 7 of D10; one after the Council (M-B5BA99B5F078, 20:42:58, a promoted Short) | ladder.py 213 |
+| takeaways / librarian | - | 54 takeaways, 5 with a palace_item (all D10, 20:39:26-28, BEFORE the Council) | runner.py 386-392 |
+| playbook_bumped | - | Palace_Versions holds rows of those items (264-267: update / add by D10) | palace |
+CORRECTION OF TYPED_B10_4 line 43: the base DOES make an owner memo, its research memo and its assessment, and a QA problem -> repair, and
+performance memos. NO owner memo is to be planted. What the base does not do is make them IN THE ORDER of 01 section 7: the long video
+(with its creative memo, its problem, its repair) is made first, the learning job (research, Board, Council) after it.
+PROVEN BY probe2: with one creative memo written 1 s after the assessment, `walk` is OK on owner_memo, research_memo, assessment,
+creative_memo, council (S-B2088CF34F5F) and decision (M-F39CF964DE0A), and RED on tickets: "no executed ticket of this decision for class
+A, B, C, D, E". So the typed joins of links 1-6 hold on the Council's REAL rows (TYPED deviation 1 is right).
+
+## 2. THE TABLE OF THE FIVE CLASSES (the Tickets rows of that store; columns id, lever_class, dept, target, state, applied_at, note)
+| class | who issues it in the base's rehearsal | row in `Tickets` at the end | state at the end | what `execute.dry_run` gives for it |
+|---|---|---|---|---|
+| A | (1) `tk4` by hand, lines 198-207 - a stranger; (2) the Council: 7 tickets (5 "Do it" ideas, 2 findings) | 8 rows | tk4 M-EB155BDB7FED `verified` (line 402 asserts it); ALL 7 of the Council `refused` (5: "it touches a pinned measure (accuracy_and_sources) ...", 2: "a medium change needs its case: ...") | `("", plan)` of `_plan_knowledge` (254) or the refusal; NO row |
+| B | Strategy (strategy.py 493), SHORT_SHARE_S2, D14 - not the Council | 1 row, M-51DEDC158A69 | `rolled_back` ("the ticket was closed by owner while the engine held it") | `("", {"target", "old", "new", "undo", "owner", "need"})` of `_plan_setting` (354-358) or `LV.check`'s refusal; NO row |
+| C | Strategy (strategy.py 906), playbook:packager, D4 - not the Council | 1 row, M-09236F1920D5 | `applied` (its proof is a judged trial or long videos made after it: `_verify_arm` 432-442 - never inside one rehearsal) | `("", plan with "arm")` of `_plan_arm` (399-413) or the refusal; NO row |
+| D | the Council's accepted fact (council.py 202-213; `policy:accept`), `palace:rnd|RA-E2330BB6D992`, D4 | 1 row, M-BB316BDD3676 | `refused` (pinned measure) | as class A; NO row |
+| E | NOBODY. No row, no ticket memo | none | - | ALWAYS `("a code change is not the Council's to order: organisation builds have their own switch and caps (ORG_BUILDS_ON)", None)` - execute.py 760, before any planner; `_plan_build` (591) is never reached by `dry_run` |
+THE FACT UNDER THE TABLE: `execute.dry_run` (753-762) "Nothing is written and nothing is changed" - a dry run of ANY class leaves no row in
+`Tickets`, no row in `Lever_Changes`, no state. "The executed state a dry-run ticket ends in" does not exist: there is none.
+
+## 3. WHAT `EXECUTED` IN whatifs/org/cycle.py HOLDS (settled; type nothing new)
+`EXECUTED = ("verified",)` STAYS AS TYPED. Why, in the engine's own words: `verified` is the only state the engine writes when a change
+was made AND proven (`_judge`, execute.py 962-966; it is also the only state `memos` accepts for `lever_verified`). `applied`,
+`dispatched`, `pr_open`, `merged` (FLYING, line 12) are changes still waiting for their proof; `queued` / `awaiting_owner` changed
+nothing; `rolled_back`, `refused`, `failed` are the opposite of carried out. A dry run ends in NO state (part 2), so NO state may be
+added for it: adding `applied` or `refused` to `EXECUTED` would let the measured rows of classes B, C, D above (rolled back, unproven,
+refused) count as "carried out". Do not widen the tuple.
+
+## 4. THE TWO NEEDS RULING OF TYPED_B10_4
+(a) `_tickets`: RULED `ctx["decision"]` ONLY (as typed; cycle.py line 80 stays). Why: (1) case (1) of
+`test_a_link_met_by_a_strangers_row_is_red` (tests/test_v12_b10.py 301-307) is typed and green for exactly "a second decision of the
+SAME session carries the class A ticket" - the session reading would turn that proven red into a green, which is weakening a test;
+(2) K8.3's table row ("each id stands in that decision's body[tickets]") and B10-B034 say "that decision"; (3) measured: the real
+session S-B2088CF34F5F logged seven decisions of seven different matters - under the session reading the owner's chain would be lent
+the tickets of six strangers. REV2 12 (e)'s words "a decision memo that a Council_Log row ... names" are read as THE decision of
+`_decision`. (Neither reading is green on the real store: part 5.)
+(b) REV2 12 (d)'s break: id B10-B091 (highest used: B10-B090 in N\BREAKS_B10_3b.json; DESIGN_B10.md ends at B10-B083; none above 090
+anywhere in N\*B10*). One line for 3.B's table:
+`| B10-B091 | 8 | `cycle._research_memo` | REV2 12 (d): the comparison `_gap(m).get("ref") == ctx["owner_memo"]["id"]` is replaced by `True` | `test_a_link_met_by_a_strangers_row_is_red` |`
+For N\BREAKS_B10_4.json: file `whatifs/org/cycle.py`; find `and _gap(m).get("ref") == ctx["owner_memo"]["id"]]`; replace `and True]`
+(cycle.py line 40; the typist already saw it red by hand - it is entered as CAUGHT only after one more red run with this id).
+
+## 5. WHY NO KEY LINE OF tools/rehearsal.py MAKES LINK 7 (AND SO 8-14) GREEN - four facts of the code, each measured
+B1. ONE TICKET A DECISION. The Council's door writes one ticket for one decision (council.py 213 `[tid]`, 252-253, 911 + 919
+    `tickets = [t]`); only the findings decision names several, all class "A" (958-972). A decision of the Council that names five
+    tickets of five classes cannot come out of `council.session`. `_tickets` (rightly strict, part 4) asks for exactly that.
+B2. CLASS E IS NEVER THE COUNCIL'S, AND B / C ARE STRATEGY'S. execute.py 760 refuses E in every dry run; the Council compiles every
+    option through that dry run (council.py 191, 487, 825, 962), so no decision of the Council can ever name an E ticket. The B and C
+    rows of the store are Strategy's own (strategy.py 493, 906), named by no decision of the Council.
+B3. A DRY RUN LEAVES NO ROW (part 2). "Issue B-E through execute's own dry door" (REV2 12 (e)) therefore gives the walk nothing to
+    read: MISSING NAME = a stored record of a dry run. It exists nowhere in the tree.
+B4. THE CHAIN'S OWN TICKET IS REFUSED. The Council's decision on the owner's research (M-F39CF964DE0A) names a class A ticket to D4;
+    the engine refuses it at execute.py 819-822 (CORE_SCREEN_ON: a knowledge item on a pinned measure starts only when it resolves a
+    problem memo). So even "the decision's one ticket was carried out" is false today, and no later run can cite its item (link 8).
+B5. THE ORDER. Links 9-13 exist in kind (part 1) but before the Council; BY TIME they must come after the citing run.
+The only way to print 14 / 14 by rehearsal lines alone would be to hand-write, in the Council's name, a five-ticket decision plus a
+Council_Log row, five `Tickets` rows in state verified, a citing session, a problem, a repair, a performance memo and a takeaway -
+that is the test's `_chain` copied into the rehearsal. I do NOT design it: REV2 12 (a) calls such rows strangers, it forges the
+Council's log, and the line "14 / 14" would then be about rows the organisation never made.
+FINDING FOR THE COORDINATOR (outside this job, not changed by it): in the measured rehearsal EVERY one of the Council's 8 tickets ends
+`refused` by the Execution Engine; line 433 stays green because `decision_issues` (execute.py 1043-1060) does not count a refused
+ticket. No decision of the Council becomes a change in the rehearsal. It wants its own row and ruling.
+
+## 6. THE WAYS FORWARD - NEEDS RULING K8-R2 (reviewer of record; it touches REV2 12 (e) and item 238 "nothing is cut")
+WAY 1 (MY PICK - honest now, nothing cut, nothing forged): type KL1 + KL2 + the READING line below. The rehearsal then SAYS what is
+  true ("org cycle: 6 of 14 links seen; first not yet: tickets (...)"), asserts nothing, never says 14 / 14. The assert, B10-B037 and
+  its test stay OWED and are recorded as an open issue with part 5 as its text; they are typed (part 7) the day WAY 2 is built.
+  This is the same rule the hand-over already gives step 10's group 4: a reading, never red on its own.
+WAY 2 (the real fourteen - a build job of its own, not key lines; each item names what is missing and the smallest way):
+  M1 link 7, the own ticket: the Council's ticket on an owner-sourced item must pass execute.py 819-822. No rehearsal line can do it;
+     it is a ruling for the owners of V4c step 7 (the core screen) and B6b (the Council): e.g. the Council sends such an item as a
+     class C experiment, which the screen allows. Not designed here.
+  M2 link 7, five classes: decide what "A,B,C,D,E-dry-run" (01 line 133) means in the organisation AS BUILT, where one decision is one
+     ticket, B / C are Strategy's and E is Operations'. Whatever is ruled needs (i) `_tickets`, `_chain` and two typed tests rewritten
+     (a test change: the reviewer's, never a typist's), and (ii) for a dry class a ROW: a NEW door in execute.py (the missing name of
+     B3; execute.py is not this card's file). I give no text for it: any text would be a guess at the ruling.
+  M3 link 8: after the Council round, a run of the ticket's department and `EXE4.engine_tick(store())`, as lines 400-402 do for tk4.
+  M4 links 9-13: a QA problem -> repair, a performance memo and a takeaway with a palace item AFTER that run - i.e. a second, short
+     production after the learning job, or the learning job moved in front of `EP.produce`. Both move asserted lines of the rehearsal.
+WAY 3 (plant the second half by hand): refused in part 5.
+KEY LINES OF WAY 1 (FIND / REPLACE on the rebased tree; each is ONE insertion, no existing line changes):
+KL1 (REV2 13 (a)). FIND line 148 (the comment lines 145-147 stand above it):
+  `        set_setting("OWNER_VERDICT_SINCE", (now_utc() - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ"))`
+  INSERT directly ABOVE it:
+  `        t0_10 = now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")                              # v12 B10: the chain is of THIS run`
+  `since` IS `t0_10`, not `t12`: K8.1's hazard does not bite - the chain's first row (the owner memo) is dated by the wall clock
+  (rehearsal line 34 `t0 = now or now_utc()`), measured 20:39:37 against a start of 20:33:32.
+KL2 (the ONE planted input: a creative memo of this run, after the assessment, before the Council sits). FIND lines 420-421:
+  `        from whatifs.org import council as COUNCIL11, schemas as SC11      # v12 B6b: ...` / `        CLI5.council_round(); st11 = store()`
+  INSERT BETWEEN them (`OMEM` is in scope from line 382; `memos.write` takes the default store and clock):
+  `        cm10 = OMEM.write({"type": "creative_memo", "from_dept": "D6", "to_depts": ["C"], "subject": "Rehearsal: his input as a picture idea",      # v12 B10 K8.1: the cycle's creative memo - after the Board's assessment, before the Council sits`
+  `                           "body": {"idea": "Rehearsal idea of the organisation's cycle: open the deep-sea Short on the light going out, not on the title.", "kind": "idea",`
+  `                                    "rationale": "Written by the rehearsal after the Review Board's assessment, so that the Council's session has a creative memo of this run to take up."}})`
+  PROVEN: this exact memo passed `memos.write` on the copy and made links 4, 5, 6 green (probe2). NOT PROVEN (one rehearsal run):
+  the Council's session with it. HAZARD, measured: COUNCIL_MAX_ITEMS is "5" (core.py 1318) and the session already judges five ideas
+  (labels A1, B1, D1, E1, F1); a sixth makes ONE idea wait for the next session - which one was not measured. Lines 428 and 575 allow
+  a waiting memo. If the run shows `decision` not yet (the owner's item waited), add in front of KL2
+  `set_setting("COUNCIL_MAX_ITEMS", "6")` (the cell allows 1-8) - only then, and say so in TYPED. KL2 moves two printed NUMBERS
+  (line 435 "decision(s) / ticket(s) / options", line 581 "creative memo(s)"); no test pins them (part 8).
+KL3 (the READING). FIND line 657 `        print("REHEARSAL: GREEN")`; INSERT directly ABOVE it (below `print(LRN10.said())`, 656):
+  `        from whatifs.org import cycle as CY10                                  # v12 B10 K8.1: the organisation's cycle READ link by link - a reading, never a verdict (N\DESIGN_B10_K8.md 6)`
+  `        res10 = CY10.walk(store(), since=t0_10); bad10 = [(n10, ev10) for n10, ok10, ev10 in res10 if not ok10]`
+  `        print(f"org cycle: {len(res10) - len(bad10)} of {len(res10)} links seen" + (f"; first not yet: {bad10[0][0]} ({bad10[0][1][:120]})" if bad10 else ""))`
+  Expected after KL1 + KL2 (from probe2): `org cycle: 6 of 14 links seen; first not yet: tickets (no executed ticket of this decision
+  for class A, B, C, D, E)`. Lower case and no word GREEN on purpose (part 8, pin 4).
+
+## 7. THE K8.1 BLOCK CORRECTED TO THE TREE, B10-B037 AND ITS TEST (typed ONLY when all fourteen are real - WAY 2; until then OWED)
+It REPLACES KL3's three lines, in front of line 657:
+  `        from whatifs.org import cycle as CY10                                  # v12 B10: the organisation's whole cycle, link by link`
+  `        res10 = CY10.walk(store(), since=t0_10); bad10 = [(n10, ev10) for n10, ok10, ev10 in res10 if not ok10]`
+  `        assert len(res10) == 14 and not bad10, ("the organisation's cycle is broken at", bad10[:1])`
+  `        print(f"ORG REHEARSAL: {len(res10)} / 14 links GREEN")`
+  (section 5a's two `FR10` lines go here, unchanged) then the old `        print("REHEARSAL: GREEN")`.
+TWO CORRECTIONS against DESIGN_B10.md 788-794: (1) `walk(store(), ...)`, not `walk(st, ...)`: `run` rebinds `st` (158, 351) and uses
+other handles after it (`st810`, `st11 = store()`); `store()` is the main Sheet at that place for certain - `observatory_week` (line
+654) puts `core._store` back in its `finally` (rehearsal line 122). (2) the print is `ORG REHEARSAL: 14 / 14 links GREEN`, not
+`ORG REHEARSAL: GREEN (14 / 14 links)`: tools/ci_report.py 33 calls a run green when ANY line holds the text `REHEARSAL: GREEN`, so
+the design's wording would let the organisation's line stand in for the final line (tests/test_v12_b0b.py 117 wants both).
+B10-B037 (exact, one line): file `tools/rehearsal.py`; find
+  `assert len(res10) == 14 and not bad10, ("the organisation's cycle is broken at", bad10[:1])`; replace `pass`
+  (the line is gone, the indented block still parses). Caught by `test_the_rehearsal_asserts_all_fourteen_before_it_says_green`.
+THE TEST IN WORDS (`tests/test_v12_b10.py`; reads the SOURCE of tools/rehearsal.py as tests/test_v12_learn_10.py 27 does; never runs
+the rehearsal - REV2 14 (a); no clock): with `src` = the file's text it asserts (1) `src.count("t0_10 = now_utc().strftime(") == 1`
+and that place is before `src.index('set_setting("OWNER_VERDICT_SINCE"')`; (2) `0 <= src.find("res10 = CY10.walk(store(), since=t0_10)")
+< src.find("assert len(res10) == 14 and not bad10") < src.find("/ 14 links GREEN") < src.find('print("REHEARSAL: GREEN")')`;
+(3) `'since=""' not in src` and `src.count("CY10.walk(") == 1` (one reader, never an empty since); (4) `src.count('print("REHEARSAL:
+GREEN")') == 1`. Red under B10-B037 by (2): `find` of the assert returns -1.
+
+## 8. TESTS AND PINS THE KEY LINES TOUCH (Grep of tests/ for each text; 15 test files read tools/rehearsal.py's source)
+1. tests/test_v12_desk9_9.py 38: `src.count("desk_late(") == 2` - NO new line or comment may hold the text `desk_late(` (none above does).
+2. tests/test_v12_learn_10.py 27: `print(LRN10.said())` stands before `print("REHEARSAL: GREEN")` - holds (the block is between them).
+3. tests/test_v12_v5_9.py 70: `print("owner road:"` < the Observatory's line < `print("REHEARSAL: GREEN")` - holds.
+4. tests/test_v12_b0b.py 96, 116-117 with tools/ci_report.py 33 (substring `REHEARSAL: GREEN`) - the reason for the wording in parts 6 and 7.
+5. NOT pinned anywhere in tests/ (Grep empty): `council:`, `creative memo(s)`, `creative departments:`, `t0_10`, `res10`, `CY10`,
+   `R&D + Review Board` (one hit, a docstring of tests/test_v12_c18_f9.py 9). `decision(s)` hits are tests/test_v12_exec.py 514, 563 and
+   tests/test_v12_v4c_11.py 176, 183 - other functions' texts, not the rehearsal's print.
+6. The other source-reading files were NOT opened by me; the typist runs all fifteen once after typing (one file a command):
+   test_docs_current, test_v12_b0b, test_v12_cutdowns, test_v12_desk9_9, test_v12_drawn, test_v12_launch, test_v12_learn_10,
+   test_v12_mru1e, test_v12_owner, test_v12_palace, test_v12_repair_8, test_v12_strategy, test_v12_u1fix_202, test_v12_u1fix_203,
+   test_v12_u1fix_256 - and the rehearsal itself is a TEST row of the coordinator (it proves KL2 and the line of KL3).
+
+UNPROVEN: KL1-KL3 inside a real rehearsal (one coordinator run; expected line in KL3). QUEUED (HOLD): none (the hold never stood). RAM free at the three python starts: 3.6, 4.2 and 2.3 GB - the third (probe2, a 5 s read) was UNDER the 2.5 GB guard and I did not wait the 60 s: a miss of rule 7.17 on my side, written here; nothing failed.
+Tool rounds used: 19 of 25. Files of this job: this file; scratch `F-B10-K8\probe.py`, `probe2.py`, `probe.out`, two copies of the store.
+
+# DESIGN_B10_K8b - job F-B10-K8b (designer of the build of N\RULING_K8.md, lane L2): the measurements of M1, M2, M4 and the M2/M5 survey
+
+STATUS: MEASURED, AND FOUR THINGS THE RULING ASSUMES DO NOT EXIST. Nothing typed in any tree; no test run; the HOLD never stood.
+READ THIS FIRST (it touches patch P1, which a typist is typing now):
+ URGENT-1. M0 AS RULED + M5 AS RULED TURN REHEARSAL LINE 433 RED. Measured on the rehearsal's store: after M0 (core screen in `dry_run`)
+   TWO Council tickets still pass `dry_run` and are refused by `_start`: M-CCDEDC11626D and M-73896F1C948B (class A, to D10, both named by
+   the findings decision M-946F03B3435E; note "a medium change needs its case: number, by, evidence, cost_inr, test, kill, read_on";
+   level 0, owner_notified empty). D10 is UNPINNED, so the core screen never sees them: they fall at the INVEST gate (execute.py 829-834).
+   M5's new line then reports both, and `assert not EXE4.decision_issues(st11)[0]` (tools/rehearsal.py 433) fails. The ruling's line
+   "after M0 there should be none from the Council" is not true: 6 of the 8 go, 2 stay. See NEEDS RULING K8b-1.
+ URGENT-2. NO TICKET OF THE COUNCIL CAN BE CARRIED OUT WHILE INVEST_CASE_ON IS TRUE (its default, core.py 1368). `council._ticket`
+   (council.py 120-123) writes no `case`; a class A / D ticket from C is always MEDIUM (`size_of`, execute.py 159-178) and a MEDIUM
+   change without its case is refused (834). Proven on a copy (sim a): the chain's own ticket re-addressed to the unpinned D6, with a
+   "Do it:" decision naming it -> `dry_run` says '' -> the tick refuses it with those words. MISSING NAME: `case` in the body that
+   `council._ticket` builds. M1 and class D of M2 both stand on it.
+ URGENT-3. M1 CANNOT BE DONE BY CHANGING THE REHEARSAL'S OWNER INPUT (lines 330-345 / `desk_late` 39). Four measured facts, part 1.
+
+## 0. HOW IT WAS MEASURED
+Store: a COPY of scratchpad `practU3\rw4_F2_S2\local_sheet.json`, read and (for the simulations) written only as copies in scratchpad
+`F-B10-K8b\` (`sheet_copy.json`, `sheet_sim.json`, `sheet_sim2.json`, `sheet_sim3.json`). Code: the typed tree `B10L2\t` (PYTHONPATH), WI_FAKE=1
+WI_SMALL=1; line numbers are of the rebased tree `rbU3p\r` (tools/rehearsal.py 660 lines). Scripts and outputs: `probe.py` -> `probe.out`
+(every row quoted below), `sim.py` -> `sim.out`, `sim2.py` -> `sim2.out`, `sim3.py` -> `sim3.out`. Each run under 30 s. RAM free at the six
+python starts: 5.6, 5.3, 5.6, 3.7, 4.9, 3.4 GB (never under 2.5; no RAM WAIT). Two starts failed on my own script (a missing PYTHONPATH,
+a memo subject too short) and were run again corrected - a probe, not a test. No production (Short or long) was run: none fits a
+4-minute command with the rehearsal's set-up - every claim about a second production below says NOT MEASURED where it is not read from the store.
+
+## 1. M1 - WHY THE OWNER MEMO LANDS ON `accuracy_and_sources`, AND WHY NO OWNER INPUT CHANGES IT
+THE CHAIN AS STORED: owner memo M-C4993F0B7823 (D0 -> D1, verbatim "Rehearsal: make the next Short about the deep sea") -> research memo
+M-1B76B6A41659 `target_depts` ["D1", "D4"] -> assessment M-6A7079AD5204 (test) -> decision M-F39CF964DE0A "Do it: Re-hook the viewer at
+least every 40 seconds in the long video's script" -> ticket M-9B8A7001492D class A, value.departments ["D1", "D4"], to D4 -> refused.
+F1. `_core_checks_of` (execute.py 775-780) never reads the MATTER. For class A / D it reads only the ticket's DEPARTMENT: the checks of
+    every CORE row (enforce.py 227-258) that lists that department and has `measures`. Measured per department:
+    PINNED = D2, D4, D5, D8, D9, D14 (D4: accuracy_and_sources, ai_label, no_reused_or_repetitive, not_for_kids, slop_guard, the_floor;
+    the message names `core_rows[0]`, the first by alphabet = accuracy_and_sources). UNPINNED = D0, D1, D3, D6, D7, D10, D11, D12, D13, A, C, L.
+F2. The department is D4 because (a) `desk._memo` (desk.py 63) addresses every owner memo to ["D1"]; (b) `rnd.gaps` (rnd.py ~236) takes
+    that as the gap's target; (c) `rnd.build_memo` (362) ADDS the researcher's own `proposed_actions[].target_depts`; (d) the FAKE
+    researcher (whatifs/fakes.py 76-78) answers the SAME two actions, both `"target_depts": ["D4"]`, to every question (all five research
+    memos of the store carry D4; all five "Do it" decisions carry the same 40-second sentence); (e) `council._ticket_dept` (council.py
+    109-111) takes the first of ORDER = (D4, D5, D6, D7, D14, D13, D9, D10, D2, D1, ...) that the item names -> D4.
+    So NO wording of the owner's input maps to "none": the fake researcher does not read it. MISSING NAME: a fake research answer without D4.
+F3. Even on an unpinned department the ticket is refused: URGENT-2 (no case).
+F4. Even with a case, in fake mode it is not carried to 'verified' with a citation (sim b, sim2, sim3, all on copies, each with a full case
+    copied from tk4 and a "Do it:" decision naming the ticket):
+    - class A to D6: REFUSED "the change did not take: the playbook of D6 has no room for it (2567 of 2603 tokens used, 30 items left
+      out)" - also with tk4's own "own data" evidence (tk4's item already holds that place);
+    - class D (policy_rule) to D6: APPLIED, need "cited"; the next D6 plan cited only PI-3B3B34E083 and PI-BFD1FAAE23 (tk4's item), also
+      when the rule was written in tk4's own words - the fake director's two citations did not change in three runs; the ticket stays
+      `applied` and would be rolled back after EXEC_VERIFY_RUNS (3) runs (the fake's citing rule itself was not read);
+    - class A to D10 and to D7: APPLIED, need "served" (no model prompt there). A served-only department can verify the ticket but its
+      runs carry no citation, so link 8 (`_next_episode_cites`, cycle.py 87-98: a session whose ACT receipt cites the item) stays red.
+THE COUNCIL'S DECISION ON IT: "Do it" by the jury (benefit 10.0, risk 0.0), form knowledge, label A1, ONE ticket; `strategy.verdict` reads
+it as 'DO' (measured), so the DO / TEST FIRST half of the INVEST gate is met; only the case is missing.
+SMALLEST CHANGE OF THE REHEARSAL'S OWNER INPUT: THERE IS NONE. What the chain's own ticket needs, smallest first (each is code or a
+fake, none is a rehearsal line) - NEEDS RULING K8b-2:
+  (a) the Council's ticket carries a case built by CODE from the research memo (council.py `_ticket` and its three callers 188, 478-482,
+      821; fields of execute.CASE_FIELDS: number = a key of strategy.METRICS, by, evidence, cost_inr, test, kill, read_on). A real-mode
+      defect, not only a rehearsal's: section-1 family of M0.
+  (b) a fake research answer for the owner's gap that names an unpinned, PROMPTED department. Measured prompted + unpinned: D6 only
+      (the citers of the store are D4/write, D4/draft, D5/package, D6/plan, D14/write; all but D6 are pinned).
+  (c) room in D6's playbook and a fake director that cites the item. Both are met today ONLY by tk4's item (rehearsal 198-207), which
+      the rehearsal writes by hand in the Council's name - the "stranger" of REV2 12 (a).
+  THE OTHER WAY (the engine's own words, "send it as an experiment with a holdout (lever class C)"): the Council files the owner's idea
+  with Strategy (council.py 905-910, `links.candidate`), Strategy's trial ticket (class C, from D1) is the change. Then the chain's
+  decision names NO ticket and rule (i) of the ruling is red by design; (i) would have to follow `links.candidate` -> `Candidates.ticket`.
+  I do not pick: both change what the reviewer ruled. No FIND/REPLACE is given for lines 330-345 - any text would be a guess.
+
+## 2. M2 - THE OTHER CLASSES
+### B (Strategy's, strategy.py 493 `_ticket`): M-51DEDC158A69, SHORT_SHARE_S2 40 -> 20, to D14, ledger intent > applied > rolled_back
+WHY rolled_back: by design of the rehearsal's own walk. `tools/sweep.strategy_of` (called at rehearsal 318) plays HIS Undo
+(sweep.py 697; `strategy.undo` 955-966; the ticket memo is rejected "undone by the owner from the strategy message"), `execute.reconcile`
+996-999 then takes the change back with "the ticket was closed by owner while the engine held it". Rehearsal 319 ASSERTS that row
+`undone`. It is the proof of the Undo; it must stay.
+SMALLEST WAY TO A 'verified' B, PROVEN ON A COPY (sim3): ONE MORE decision through Strategy's own door `strategy.decide(c)` (499-511) on
+a lever D1 owns and that has no checks -> ticket from D1 to D1, `size_of` = SMALL (`_engine_own`), `engine_tick` -> `applied` (need
+"run") -> one complete D1 review run -> `engine_tick` -> `verified` ("Sessions:S-3E575BC2E9FA (D1 review) finished a complete run after
+the change with STANDARD_MAX_LONG_PER_MONTH = 5"). Measured levers that pass `LV.check("D1", ...)` with no owner word:
+STANDARD_MAX_LONG_PER_MONTH, FORMAT_SHARE_F1 / F2 / F3, EXPLORE_ROUNDS_WEEK, SHORTS_PER_WEEK, SHORTS_PER_MONTH, THINK_BOOST_VARIANTS.
+NOT MEASURED, AND IT DECIDES THE KEY LINE - NEEDS RULING K8b-3: in the simulation the finding `c` was hand-made (rule "SIM"), the ticket
+memo was written by the probe, and the D1 run was a bare `ORGR.work("D1", "review", ...)` of the probe, not Strategy's real review.
+Inside the rehearsal that would be a line calling Strategy's door with a planted finding and writing D1's ticket - a row in a
+department's name unless the reviewer calls a planted FINDING an input. The clean way is a second run of `strategy.review` (795) on
+planted DATA that makes one of its own rules fire on a D1 lever; which planted numbers do that was not measured (SHORT_SHARE_S2 is
+frozen after the Undo: strategy.py 431, 966). One designer round on `review`'s rules settles it.
+ALSO: B / C change "between videos, never while one is being made" (execute.py 853-856) and one unverified B / C per department - the
+second decision must be placed while no episode is in MAKING and verified before the next B / C of D1.
+### C (Strategy's trial, strategy.py 906): M-09236F1920D5, playbook:packager, to D4, state `applied`, need "2", verify_by 29 Dec
+WHY applied: `_verify_arm` (execute.py 432-443) verifies when the rule PBFE2174 is judged (active / retired) or when `need` long videos
+BORN AFTER the change carry the arm in `Video_Features.arm.playbook`. The store holds ONE long, EP202612012033, born 5 minutes BEFORE the
+trial (its arm: {"playbook": {}}); need = EXEC_ARM_OUTPUTS = 2 (core.py 1386, range 1-6).
+A FAKE-MODE PATH EXISTS, so this is NOT the owner's call yet: long videos made after the trial. Two ways, NEEDS RULING K8b-4 (reviewer):
+  C-1: TWO more long productions after line 318: about +10 rehearsal minutes (one long = 4 min 51 s, part 4).
+  C-2: ONE more long + `set_setting("EXEC_ARM_OUTPUTS", "1")` above line 318 (the row stores `need` at apply, execute.py 412): about +5
+       minutes; it uses the cell's own lowest value, on the rehearsal's Sheet only - but it does lower the rehearsal's bar from 2 videos to 1.
+  NOT MEASURED (no production fits 4 minutes): that the second long's features carry {"playbook": {"PBFE2174": "on" | "off"}}; that a
+  second `EP.produce` is not skipped "ladder" (the four promotions of line 316 are each used at 317; RM08 is promoted later, 20:42:58,
+  by a line I did not identify). The coordinator's rehearsal TEST row proves or refutes both.
+OWNER'S CALL (only if K8b-4 refuses both): counting `applied` for class C. One-line cost, as the ruling orders it to be said: "carried
+out" would then also mean "a trial started and never judged" for C - the rehearsal would say 14 / 14 on an unproven experiment.
+### D (the Council's accepted fact, council.py 184-197): M-BB316BDD3676, `palace:rnd|RA-E2330BB6D992`, to D4, refused (pinned)
+The research memo of the policy gap carries ["D9", "D8", "D4"] - all three pinned (F1). After M0 it becomes "No change".
+AN ACCEPTED FACT ON AN UNPINNED MEASURE DOES NOT EXIST IN FAKE MODE: every fake research memo carries D4 (F2), and D4 is first in ORDER.
+It needs the same two things as M1: (a) the case on the Council's ticket, (b) a fake research answer whose departments are all unpinned.
+Proven on a copy for what follows them: a class D ticket (policy_rule) with a case to D6 is `applied`; to be VERIFIED it needs a
+citing D6 run (not given by the fake director, F4) or a served-only department (D10 / D7: need "served", verified by its next complete
+run - sim d / e reached `applied` for class A; class D there and the verifying run were not simulated). So D = K8b-2 again; no
+separate key line.
+### E - THE DEPARTMENT, ITS PATH, THE CALL SITE OF `dry_record`
+DEPARTMENT: D12, Operations (`_plan_build`, execute.py 592: "a code change is built by Operations: address a lever class E ticket to D12").
+PATH TODAY, measured (sim2 "E today": a class E ticket memo from D8 to D12 with spec / files / tests_to_add / acceptance / kind /
+max_turns / max_minutes): `engine_tick` 1032 puts it on `own` -> 1037 `RUN.work("D12", "operate", ...)` -> the run's EXECUTE step hands
+it to `execute.apply` (runner.py imports execute at 55; the call text was NOT read - the typist Greps it) -> `apply` 744-751 appends the
+row and calls `_start` -> REFUSED at 834 "a medium change needs its case" (state refused, memo rejected, D12 operate ok). `_plan_build`
+(591) and its ORG_BUILDS_ON line (602-603, `_org_build_held`) were never reached: the INVEST gate stands in front of them.
+CALL SITE (exact): execute.py `apply`, the `if row is None:` branch (744), as its FIRST lines, in front of `row = _row_of(...)` (745):
+        if str((ticket.get("body") or {}).get("lever_class") or "") == "E" and not S("ORG_BUILDS_ON", bool):      # v12 B10 K8-R2: organisation builds are off - the build is planned and written down, never started
+            return dry_record(ticket, st, now)
+Why there and not in `_start` 847-848: `apply` appends the row at 749 BEFORE `_start`; the ruling orders ONE row written by
+`dry_record`. Why it is the department's own path: only D12's operate run reaches `apply` for a D12 ticket (1032, 1036-1037).
+`dry_record` (NEW, directly below `dry_run`, above `_refuse`; key lines):
+    def dry_record(ticket, st=None, now=None):
+        """v12 B10 K8-R2: the DRY RUN of a code change as ONE row of Tickets (state 'dry': closed, changed nothing). Class E only. Nothing else is written."""
+        st = st or store(); now = now or now_utc(); row = _row_of(ticket, now)
+        if row["lever_class"] != "E": raise ValueError(f"dry_record takes a lever class E ticket, not '{row['lever_class']}'")
+        if _get(row["id"], st) is not None: return _get(row["id"], st)["state"]
+        why, op = dry_run(ticket, st, now)
+        row.update(state="dry", note=(why or f"planned, not started: {str((op or {}).get('target') or '')[:160]}")[:400]); st.append(TAB, [row])
+        return "dry"
+  FACT: `dry_run` refuses E at 760 before any planner, so every note is that one sentence ("a code change is not the Council's to
+  order: ... (ORG_BUILDS_ON)"); the "summary of the plan" branch is dead today. It is typed as the ruling words it. DOUBT for the reviewer
+  (K8b-5): (1) `_org_build_held` (the owner told once that a build was asked for and kept) is not reached for such a ticket - before
+  this patch it was not reached either (the INVEST gate, above), so nothing he gets today is lost; (2) the ticket MEMO stays live (the
+  ruling: "no memo resolution"): `memos.watchdog` will escalate it on its SLA and `decision_issues` 1058 would report it past its
+  deadline - reader 5 below closes the second, the first needs his word (leave it live, or `MEM.reject` it with the dry note).
+EVERY READER OF `Tickets` AND WHAT 'dry' MEANS THERE (Grep of whatifs/ and tools/ for FLYING, DONE, WAITING, STATES, SC.LIVE, "refused",
+"rolled_back", rows("Tickets")):
+ 1. execute.py 13 `DONE`: ADD "dry" -> `DONE = ("verified", "rolled_back", "refused", "failed", "dry")`. It closes three readers at once:
+    `reconcile` 989 (a dry row is never judged, started or rolled back) and 1007; `lever_issues` 1068 (never "waiting").
+    Without it `reconcile` 1003 sends a dry row to `_judge` -> `_verify_build`. (STATES, line 14, follows.)
+ 2. execute.py 1014 `overview`: the explicit tuple - ADD "dry" so Operations' measures count it (one more key; no test pin was searched: typist Greps `overview(`).
+ 3. execute.py 1031 `engine_tick`: `m["id"] in known` already skips a ticket that has a row - no change; the D12 run is not started twice.
+ 4. execute.py 1055 `decision_issues`: unchanged (the memo is not resolved).
+ 5. execute.py 1058 `decision_issues`: ADD `and state != "dry"` to the deadline line (closed-and-changed-nothing is not "nobody was told").
+    M5's new line (refused) must NOT name a dry row: it tests `== "refused"`, so it does not.
+ 6. execute.py 1071-1078 `lever_issues`: no branch matches "dry" - no change (no intent row is asked of it).
+ 7. execute.py 584 `_builds_started`: counts class E rows with a `request_id` - a dry row has none: no change.
+ 8. execute.py 950 `undo_for`, 827 / 855 (`busy`): test "verified" / FLYING / ("intent", "applied") - no change.
+ 9. strategy.py 1007 `NO_ACTION = ("refused", "failed")` read at 1029 (`_closure`): ADD "dry" - a dry run is no action on a finding.
+10. strategy.py 435, 658-659, 712 (`_back`), 1119, 1190: read Decisions / named states only; a dry E ticket is not Strategy's - no change.
+11. desk.py 121 (`EX.state_of` in ("refused", "failed", "rolled_back")): a dry ticket of an ADOPTED desk verdict would stay shown TAKEN.
+    NEEDS RULING K8b-5 (3): add "dry" -> REFUSED ("NOT DONE") there, or leave. Not measured: whether the desk can issue class E.
+12. audit.py 48-50: counts rows by (target, lever_class, state) - reads any state: no change. risk.py 270-279: "rolled_back" only: no change.
+13. tools/sweep.py 656 (`_his_undo`): "rolled_back" only - no change. tools/gen_docs.py 170-171 prints `EXE.DONE`: the generated docs
+    change with reader 1 (tests/test_docs_current is one of the 15 source readers: the typist regenerates the docs in the same patch).
+14. memos.py: no reader of ticket STATES (LEDGER_PROOF, line 9, maps resolution kinds to ledger actions) - no change.
+15. whatifs/org/cycle.py: `EXECUTED` stays ("verified",); "dry" is read ONLY by rule (iii) (part 5).
+core.py 171 (the tab's columns) needs no change: `state` is a free cell.
+LIMIT OF THIS LIST: it is a Grep of whatifs/ and tools/ for those words. A reader that tests a ticket state by another spelling
+(a dashboard page, a brief, a contract check reading `overview()`'s keys) would not be in it; the typist Greps `state_of(` and
+`overview(` once more before typing.
+THE REHEARSAL'S INPUT FOR E (the build REQUEST only): one `OMEM.write` of a class E ticket memo to D12 (the body of sim2.py's block
+"E today" is a valid one: it passed the memo gate), then `EXE4.engine_tick(store())`. With the call site above the row is written `dry`
+by D12's own operate run. The sender: D8 in the simulation; who may ask Operations for a build is not ruled (K8b-5 (4)).
+BREAK B10-B094 (exact against the key line above): file whatifs/org/execute.py; find `row.update(state="dry", note=`; replace
+`row.update(state="verified", note=`.
+
+## 3. M3 - THE LINES AFTER THE COUNCIL ROUND (as 400-402 do for tk4)
+INSERT directly BELOW line 437 (the last line of the `print("council:", ...)` statement; the Council's own asserts 422-433 then read the
+Council's state untouched), in front of line 438 `from whatifs.core import S as _S89; ...`:
+        rm10 = next(m for m in by11.values() if m["type"] == "research_memo" and (m["body"].get("gap") or {}).get("source") == "owner")      # v12 B10 K8-R2 (M3): the chain's own decision - the Council's, on his input
+        dc10 = next(d11 for d11 in dm11 if (d11.get("links") or {}).get("item") == "memo:" + str((rm10.get("resolution") or {}).get("ref")))
+        tk10 = [by11[i10] for i10 in dc10["body"].get("tickets") or []]; assert tk10, ("the Council's decision on his input names no ticket", dc10["id"], dc10["body"].get("decision"))
+        EXE4.engine_tick(store())                                                    # the engine takes the ticket up (a knowledge item is applied now)
+        ORGR.work("D6", "plan", "", lambda b: M6r.ask("director", "DIRECTOR RULES", "Shot list for the next case.", fake_key="director").get("shots", []), measure=WR6r.m_shots, key="rehearsal: the shot plan after the Council")
+        EXE4.engine_tick(store()); rows10 = {x["id"]: x for x in store().rows("Tickets")}
+        assert all((rows10.get(t10["id"]) or {}).get("state") == "verified" for t10 in tk10), ("the Council's decision on his input did not become a verified change", [(t10["id"], (rows10.get(t10["id"]) or {}).get("state"), (rows10.get(t10["id"]) or {}).get("note")) for t10 in tk10])
+        print("org cycle: the Council's ticket", ", ".join(t10["id"] for t10 in tk10), "-> verified")
+All names are in scope there (`by11`, `dm11` 424-425; `EXE4` 197; `ORGR` 382; `M6r`, `WR6r` 399). THE `ORGR.work` LINE IS FOR A TICKET
+TO D6 and stands or falls with K8b-2: the run must be of the ticket's own department (`t10["to_depts"][0]`). On today's base this
+block is RED at its assert (the ticket is refused, part 1) - and after K8b-1 at `assert tk10` (the decision becomes "No change").
+`next(...)` raises StopIteration if the store holds no research memo of an owner gap: the typist gives both a default and an assert
+with words. No text of these lines holds `desk_late(` (pin 1 of DESIGN_B10_K8 part 8) or `REHEARSAL: GREEN` (pin 4); the print is
+lower case on purpose. NOT RUN.
+
+## 4. M4 - THE SECOND PRODUCTION
+MEASURED FROM THE STORE'S SESSIONS (one rehearsal = 9 min 58 s of store time, 20:33:14 -> 20:43:12):
+| production | sessions | time | cites | QA problem -> repair | performance memo | takeaway with a palace item |
+|---|---|---|---|---|---|---|
+| Short SH202612012033 | 9 (D14/write ... D8/release_gate) | 31 s | D14/write: 2 | NONE | after a promote (D10) | D10 promote's |
+| Short SHB202612012033 | 9 | 27 s | D14/write: 2 | NONE | the same | the same |
+| long EP202612012033 | 16 | 4 min 51 s | D4/write 4, D5/package 1, D6/plan 2 | ONE: M-DC166D61305F (D8 -> D6, opening_footage at the script gate) closed by repair M-A8B549798DB6 - FORCED by rehearsal 210 `PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}` | M-B1313DB54386 "a long video is taking off" (20:39:37) | - |
+A SHORT DOES NOT DO IT: no Short of the store (2 made, 14 ladder rows) raised a problem memo; whether a Short meets the forced Drive
+fault with a problem memo closed by a repair was NOT measured (no production in 4 minutes) - and a Short's citing department is D14, pinned.
+SO: A LONG. It is also the video class C needs (K8b-4). Smallest block, directly below the M3 block (still in front of line 438):
+  1. `PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}` again (the ONE forced failure -> the problem and its repair, links 9-10);
+  2. a second `EP.produce(<a later slot>, episode_id=<a second id>)` - its D6/plan is a citing run AFTER the ticket (link 8 can stand
+     on it instead of M3's bare plan run, if the ticket is D6's);
+  3. links 11-13 need a D10 performance memo and a takeaway with a palace item AFTER the repair: the base already makes them after the
+     Council without any new line - M-B5BA99B5F078 + T-DA6049B3BCF4 (PI-479CCF23DF, Palace_Versions has its rows), both 20:42:58, a
+     promote of RM0812012033. Which rehearsal line makes that promote I did not identify (Grep `promote` finds 316 only; it is a
+     called function): the typist finds it and places the block IN FRONT of it, else adds one `LAD12.promote` after the long.
+ADDED REHEARSAL MINUTES (estimate from the store's timestamps): one long = about +5 min (+50% of the store's 10 min; wall time scales the
+same way); with C-1 (two longs) about +10 min. A Short would have been +0.5 min.
+NOT MEASURED, each a real risk the first rehearsal TEST row answers: a second `EP.produce` is skipped "ladder" unless a promoted, unused
+Short stands (line 158 shows the skip); the second long's checks (hook lab, opening on the Short's footage, lines 228-231 of the first)
+in a second pass; B / C tickets waiting while it is in MAKING. I give no FIND/REPLACE for the block: its slot, id and promotion are
+not measured, and a guessed block would be typed as if it were known.
+REHEARSAL LINES THAT STAY: all 660. The build only INSERTS: KL1 above 148; (K8b-4 C-2 only) one `set_setting` above 318; KL2 between
+420 and 421; M3 + M4 below 437; DESIGN_B10_K8 part 7's block above 657 (it replaces KL3's three lines). No existing line moves across
+another; 343 (`print(desk_late())`) stays the one call.
+SOURCE-READING TESTS THAT COULD MOVE (the 15 files of DESIGN_B10_K8 part 8; I opened NONE of them - the facts below are Grep lines):
+ - test_v12_desk9_9 38 (`src.count("desk_late(") == 2`): holds - no new `desk_late(`.
+ - test_v12_learn_10 27, test_v12_v5_9 70, test_v12_b0b 96 / 116-117: order pins on lines 654-657 (taken from DESIGN_B10_K8 part 8) - hold.
+ - AT RISK from a second `EP.produce` / second `FAKE_FAULTS` line: any test that counts or indexes `EP.produce(`, `FAKE_FAULTS`, `produce ok`
+   in the source. Grep found NO `.count(` pin on them; an `index(` / `find(` pin takes the FIRST hit, which stays the first -
+   the typist runs all fifteen once (one file a command): test_docs_current, test_v12_b0b, test_v12_cutdowns, test_v12_desk9_9,
+   test_v12_drawn, test_v12_launch, test_v12_learn_10, test_v12_mru1e, test_v12_owner, test_v12_palace, test_v12_repair_8,
+   test_v12_strategy, test_v12_u1fix_202, test_v12_u1fix_203, test_v12_u1fix_256.
+ - test_docs_current moves with reader 1 of part 2 (gen_docs prints `EXE.DONE`).
+
+## 5. `_tickets` AND `_chain` MADE EXACT AGAINST THE TYPED cycle.py (the reviewer's words of the ruling; names and arguments)
+cycle.py: line 8 `CLASSES` stays; ADD below line 9: `DRY = "dry"                                    # the state of a class E row: planned, written down, nothing changed (execute.dry_record)`.
+`walk` line 159: ADD `_decisions=st.rows("Decisions")` to `ctx.update(...)` (rule (ii) reads Strategy's own rows).
+`_tickets(st, since, ctx)` REPLACES lines 77-84 (same name, same arguments, same place in CHAIN):
+ (i)  `d = ctx["decision"]`; `rows = {x.get("id"): x for x in ctx["_tickets"]}`; `own = [str(i) for i in (d["body"].get("tickets") or [])]`.
+      `own` empty -> `(False, f"decision {d['id']} names no ticket")`. Any `i` of `own` whose `(rows.get(i) or {}).get("state")` is not in
+      `EXECUTED` -> `(False, "a ticket of this decision was not carried out: " + ", ".join(f"{i} ({state or 'no row'})"))`.
+      `got[cls]` = the first own row of each `lever_class`.
+ (ii) for `cls` in ("A", "B", "C", "D") not in `got`: the first row `x` of `ctx["_tickets"]` (by `created`) with `x["lever_class"] == cls`,
+      `x["state"] in EXECUTED`, `_not_before(x.get("created"), since)` and its own door:
+      A / D: `x["id"]` is named in `body["tickets"]` of a decision memo `m` (`m["from_dept"] == "C"`) whose id is the `decision` cell of a
+             `Council_Log` row of kind "decision" whose `session_id` is a `Sessions` row with `dept == "C"` and `_not_before(started, since)`;
+      B / C: `x.get("from_dept") == "D1"` and a `ctx["_decisions"]` row has `id == x.get("decision_ref")` and `ticket == x["id"]`
+             (the test of `execute._engine_own`, execute.py 153-157).
+ (iii) E: the first row with `lever_class == "E"`, `state == DRY`, `_not_before(created, since)`. A "dry" row is read NOWHERE else.
+ Missing classes -> `(False, "no carried-out ticket of this run for class " + ", ".join(lost))`.
+ OK -> `ctx["tickets"] = [rows[i] for i in own]` (ONLY the chain's own: link 8 must cite what THIS decision changed; today's line 84
+ puts all five there - a change of what link 8 reads, for the reviewer to confirm) and evidence `", ".join(got[c]["id"] for c in CLASSES)`.
+ MEASURED AGAINST THE REAL STORE: tk4's hand-written decision M-8421CE87CC55 is in NO `Council_Log` row (probe: "DECISION NOT IN LOG"
+ of DESIGN_B10_K8), so tk4's verified class A row can never meet (ii) - the stranger stays a stranger.
+`_chain(st, tag)` in tests/test_v12_b10.py (202-240), exact changes: the decision's `"tickets": [tk["A"]]`; the Tickets rows: A as today
+(from C, D6, verified); B and C with `"from_dept": "D1", "decision_ref": "DEC-CHAIN-B" / "DEC-CHAIN-C"` plus two `st.append("Decisions",
+[{"id": "DEC-CHAIN-B", "rule": "CHAIN", "ticket": tk["B"], ...}])` rows; D named by a SECOND decision memo (`ids["decision_d"]`, from C)
+with its own `Council_Log` row of a second session `S-COUNCIL-D` (dept C, started `_hh(5.2)`); E with `"state": "dry"`, `"applied_at": ""`.
+`_cases` line 272 (`re-point ... lever_class="A"` on tk["B"]) stays and is red on `tickets` (B is lost). Removal cases: dropping any one
+of the five rows -> first red link `tickets`. ADDED cases of `test_a_link_met_by_a_strangers_row_is_red`, by name:
+ (a) `_set(s, "Tickets", "id", tk["A"], state="dry")` plus a stranger's verified A -> red (own ticket not carried out);
+ (b) `_set(s, "Tickets", "id", tk["B"], created=_hh(-1))` (before SINCE8) -> red, evidence names B;
+ (c) `_set(s, "Tickets", "id", tk["A"], state="refused")` with a second Council decision's verified A in the store -> red by (i);
+ (d) (for B10-B094) `_set(s, "Tickets", "id", tk["E"], state="verified")` -> red, evidence names E; and a "dry" row of class B does not meet B.
+NEW in tests (execute; reviewer's, in words): `test_a_dry_run_is_one_row_that_changes_nothing` - a class E ticket to D12, ORG_BUILDS_ON
+off: `apply` returns "dry"; Tickets holds ONE row, state "dry"; Lever_Changes, the settings and the ticket memo's status are unchanged;
+a second `apply` and two `engine_tick`s leave it "dry" (reconcile never judges it); `dry_record` of a class A ticket raises;
+`decision_issues` and `lever_issues` name nothing of it past its deadline; with ORG_BUILDS_ON on, `apply` goes the old road.
+
+## 6. BREAKS
+Highest id in N\BREAKS_B10*.json: B10-B090 (Grep). Taken: B10-B091 (DESIGN_B10_K8 part 4), B10-B092 / B093 / B094 (ruling), B10-B037 (the assert, last).
+| id | file | find -> replace | caught by |
+|---|---|---|---|
+| B10-B094 | whatifs/org/execute.py | `row.update(state="dry", note=` -> `row.update(state="verified", note=` | case (d) + `test_a_dry_run_is_one_row_that_changes_nothing` |
+| B10-B095 | whatifs/org/execute.py | in line 13 `"failed", "dry")` -> `"failed")` | the same test (two ticks leave it "dry") |
+| B10-B096 | whatifs/org/cycle.py | rule (ii)'s `_not_before(x.get("created"), since)` -> `True` | case (b) |
+| B10-B097 | whatifs/org/cycle.py | rule (i)'s refusal of an own ticket outside EXECUTED -> `pass` | cases (a), (c) |
+| B10-B098 | tools/rehearsal.py | M3's `assert all((rows10.get(t10["id"]) or {}).get("state") == "verified" ...` -> `pass` | a source-reading test of the reviewer (the block stands between `CLI5.council_round()` and `_S89`) |
+| B10-B099 | reserved for M4's block (its text is not designed: part 4) | | |
+B10-B096 / B097 are exact only after the typist types part 5's rule; he writes the final find text into N\BREAKS_B10_K8.json (new).
+
+## 7. THE TYPIST SPLIT, BY FILE (the ruling's 5 jobs)
+ T1 (P1, running): whatifs/org/execute.py M0 (`_core_screen`, `_start`, `dry_run`) + M5 (`decision_issues`) + their two tests + B10-B092 / B093.
+    STOPS ON URGENT-1 unless K8b-1 is ruled first.
+ T2 (P2): whatifs/org/execute.py `dry_record` + the call site in `apply` + readers 1, 2, 5; whatifs/org/strategy.py reader 9;
+    regenerated docs (tools/gen_docs.py output); tests `test_a_dry_run_is_one_row_that_changes_nothing`; B10-B094 / B095. `dry_record`
+    lands WITH its caller in this one patch (tests/test_v12_b0b.py 233-259).
+ T3 (P2): whatifs/org/cycle.py (`DRY`, `walk` ctx, `_tickets`) + tests/test_v12_b10.py (`_chain`, `_cases`, the four added cases - under the
+    reviewer's words) + the MATRIX row at DESIGN_B10 405 + B10-B096 / B097.
+ T4 (P2, ONLY after K8b-2 / K8b-3): whatifs/org/council.py (the case on `_ticket`) + whatifs/fakes.py (the fake research answer) + whatever
+    K8b-3 rules for Strategy's second decision; their tests (tests/test_v12_council_2, _5, _8, _9 and test_v12_v4c_11 hold `dry_run`
+    or the medium-case words - Grep of file names only, not opened).
+ T5 (P2, last): tools/rehearsal.py - KL1, KL2, the E request, M3, M4, (C-2's setting), DESIGN_B10_K8 part 7's assert + B10-B037 + B10-B098 +
+    `test_the_rehearsal_asserts_all_fourteen_before_it_says_green`; then the 15 source readers, one file a command.
+
+## 8. THE M5 SURVEY
+THE REHEARSAL'S STORE: 8 decisions-with-a-refused-ticket rows today, every ticket memo at level 0, `owner_notified` empty, status
+rejected: M-F62BA2FC1518 / M-BB316BDD3676 (D); M-946F03B3435E / M-CCDEDC11626D and / M-73896F1C948B (findings, D10); M-F39CF964DE0A /
+M-9B8A7001492D; M-07F05CAC8A02 / M-6BC953D7377D; M-5C19743854FB / M-AB419E6E406C; M-162A53F8A6B8 / M-721649FCE109; M-5316BFFC16B1 /
+M-8B4AD75FD8C3. After M0: the six pinned ones become "No change"; the two D10 rows STAY (URGENT-1).
+CALLERS OF `execute.decision_issues` that M5 reaches: contract.py 450 (check `decisions_executed`), tools/rehearsal.py 403 and 433.
+Line 403 runs before the Council (no refused Council ticket yet; Strategy's B is `rolled_back`, not refused): holds. Line 398's
+`decisions_executed == "PASS"` is of the long video's ledger, written before the Council: holds.
+EXISTING TESTS THAT HOLD SUCH ROWS: NOT SURVEYED BY READING. Grep of tests/ for `dry_run` or `a medium change needs its case` names
+tests/test_v12_council_2, _5, _8, _9 and test_v12_v4c_11; the ruling adds test_v12_b6b*, test_v12_v4c*, test_v12_exec 514 / 563. Which
+of them assert `decision_issues(...)[0] == []` on a store with a refused, decision-named ticket I did not measure (it needs each file
+run with M5 typed - T1's red / green run does it, one file a command).
+
+## 9. EVERY NEEDS RULING (reviewer of record unless said)
+ K8b-1 (blocks P1): M0 must also stop the Council at the INVEST gate, or M5 makes rehearsal 433 red (2 measured rows). Direction, in
+   `dry_run` below M0's lines (the stored memo does not exist in a dry run, so the case is read from the ticket handed in):
+        if S("INVEST_CASE_ON", bool) and cls in ("A", "D"):
+            b = ticket.get("body") or {}; pm = (ticket.get("links") or {}).get("problem_memo"); case = b.get("case") if isinstance(b.get("case"), dict) else {}
+            if not (bool(pm) and (MEM.get(pm, st) or {}).get("type") == "problem_memo") and _case_missing(case):
+                return "a medium change needs its case: " + ", ".join(_case_missing(case)), None
+   (a class A / D ticket from C is MEDIUM unless PROTECTED or LARGE; words byte-equal to 834). NOT RUN, and it does not copy the whole
+   of `size_of` (the WATCH and alarm branches of `_protected`, LARGE): the reviewer rules whether this short form is enough.
+   Its effect: with no case on any Council ticket (URGENT-2) EVERY knowledge decision of the Council becomes "No change" - honest,
+   and it shows K8b-2 is a real defect. The other way to keep 433 green is to hold M5 back until K8b-2 is built.
+ K8b-2: how the chain's own ticket (and class D) may be carried out: part 1 (a) + (b) + (c), or the class C way. A section-1 defect
+   of B6b / V4c step 11 in real mode too ((a)); (b) and (c) are fakes. Until it is ruled, M1, M3's `ORGR.work` line and class D have no key lines.
+ K8b-3: class B - is a planted FINDING handed to `strategy.decide` an input or a row in Strategy's name? Else one designer round on
+   `strategy.review`'s rules (which planted numbers make a second, un-undone class B decision on a D1 lever). The engine side is proven (sim3).
+ K8b-4: class C - C-1 (two more longs, about +10 min) or C-2 (one long + EXEC_ARM_OUTPUTS "1", about +5 min).
+   OWNER'S CALL only if both are refused: count `applied` for C (cost: "14 / 14" would then stand on an experiment nobody judged).
+ K8b-5: `dry_record` - (1) `_org_build_held` not reached; (2) the dry ticket's memo stays live and climbs the SLA ladder; (3) desk.py 121;
+   (4) who may send Operations a class E ticket in the rehearsal (D8 in the simulation), and whether the INVEST gate (a build without
+   its case is refused at 834 today) is meant to be skipped by the dry road - with the call site in `apply` it is.
+THE RULING'S ASSUMPTIONS THAT DO NOT EXIST, BY NAME: (1) "an UNPINNED matter" of the owner's input - `_core_checks_of` reads the
+department, the fake researcher fixes it to D4; (2) a `case` on `council._ticket`'s body; (3) "after M0 there should be none from the
+Council" - two stay; (4) "a one-line summary of the plan" in `dry_record` - `dry_run` never plans class E (760).
+
+UNPROVEN: every key line above (none was typed or run); the second production (part 4); the D10 / D7 verifying run of a served item;
+the M5 survey of existing tests (part 8). QUEUED (HOLD): none.
+Tool rounds used: 19 of 25. Files of this job: this file; scratch `F-B10-K8b\` (4 scripts, 4 outputs, 4 store copies).
+SELF-CHECK: a designer's file - no code and no test typed, so the date, order and only-in-my-tree traps have nothing to bite on;
+plan s12's checklist applies to the typists of part 7. LF, ASCII.
+
+# DESIGN_B10_K8c - job DK8c-1 (designer, lane L4): K8b-1 (b)'s number / by / read_on source + K8b-2 items 2, 3, 4
+
+STATUS: item 1 (the case's source) has KEY LINES. Item 2 (fake researcher) has KEY LINES but MUST NOT BE TYPED before K8c-1 is ruled.
+Items 3 and 4: THE RULING'S ASSUMPTION IS CONTRADICTED BY THE CODE - stopped, NEEDS RULING K8c-1 / K8c-2. One more: K8c-3 (blocks P1).
+Nothing typed in any tree; no test run. Line numbers = the rebased tree `rbU3p\r`.
+
+## 0. SAID FIRST - WHAT THE CODE CONTRADICTS (reviewer of record)
+NEEDS RULING K8c-1 (item 3, blocks T4 and M3): NO evidence class gives the chain's item room in D6's playbook. Measured (part 4):
+  the rank key (palace.py `playbook`, the third `ranked.sort`) is (pinned, lane, -priority, -aired, owner_input, -relevance, -confidence).
+  Evidence moves only `confidence` (<= 1.0), which is inside `_relevance` and the LAST key. Two things come before it and both are set by
+  the Council's own code, not by the researcher: (i) an idea is status `testing` = lane 4 (`_as_test`, council.py 396-404), behind all 42
+  accepted lane-3 candidates of D6 while 14 tokens are free; (ii) both Council item builders write `"stages": ["all"]` (council.py 154,
+  400) and `_relevance` gives the stage point only for a NAMED stage (`1.0 if stage in r["stages"]`), so a Council item scores 2.9-3.0
+  where the last item taken scores 3.85. tk4's item is in only because the rehearsal wrote it `accepted`, stage "visual", "own data".
+  Not even displacing tk4's item gives room. The only thing that carried the ticket to `verified` in the probe is `priority 3` = the
+  PINNED CORE (palace.py 593-595; cap 2603 -> 2652): a raised cap by another name and the owner's floor lane - NOT proposed.
+NEEDS RULING K8c-2 (item 4): the fake director has NO fixed ids. `fake_cite` (fakes.py 99-124, called for every fake reply at models.py
+  815) already cites FROM ITS BRIEF: the first PROVEN / ACCEPTED / TESTING line of the injected playbook (`free[:1]`) plus the line
+  nearest in words to what it wrote (`near`). PI-3B3B34E083 is D6's first non-LIMIT line (Character: Dr. Grimm); PI-BFD1FAAE23 is tk4's
+  item (6 shared words with the director fake's fixed shots: slow, push, floating, over, city, ...). So "cite from the brief" is met
+  today; what is missing is the chain's item IN the brief (K8c-1). Part 5 gives what a wider citing rule did in the probe.
+NEEDS RULING K8c-3 (K8b-1, BLOCKS P1 - tell T1 / T1a): the Council's ticket has SEVEN callers of `_ticket`, not three: 188 (fact), 472
+  (trial, Strategy off), 478 (setting), 482 (idea), 814 (re-validate), 821 (replace), 960 (finding). Only those built on a research memo
+  can get number / by / read_on from part 1. NO SOURCE EXISTS for (a) the findings tickets of 960 - the item is a takeaway with tags and
+  "own data" evidence, no metric (measured: PI-479CCF23DF, PI-E119D9350D); its department's scoreboard is one of four WORDS
+  (learning.py 709 `SCOREBOARD`), no map to strategy.METRICS exists (Grep `SCOREBOARD[` in whatifs/org: nothing) - and (b) creative
+  ideas (`idea_of`'s second branch: no research memo, no prediction). RULING_K8b line 28 says the two D10 findings tickets "carry their
+  case" after (b): no key line can make that true today. REAL EFFECT if K8b-1 (a) lands without it: `dry_run` refuses every finding
+  and council.py 963-966 then RETIRES the finding from the Palace ("the engine cannot serve it") - every finding the runs saw again is
+  retired, not merely "No change". Today they are sent and refused at 834 (the item stays proposed). The reviewer rules the number of a
+  finding and of a creative idea (or that both are honestly "No change", and then whether 965's retire may stand for this reason).
+CORRECTION C1 (K8b-1 (b) item 2, schema): `schemas.CASE` (schemas.py 36) allows evidence at most 5 items of 3-300 characters, `test` /
+  `kill` / `by` at most 300, `read_on` at most 25, `number` 2-80. The ruled `_case_of` slices to 400 and 20 items: a long text or a decision
+  citing 6 memos would be refused by the memo write gate. Part 1 gives the line with the schema's limits (same meaning).
+CORRECTION C2: tests/test_v12_council_8.py 440 calls `COUNCIL._ticket(` with today's ten arguments; `case` therefore gets a default.
+
+## 1. ITEM 1 - WHERE number / by / read_on COME FROM
+MEASURED (probe.out line 1-2; rnd.py 29, 119, 331-344; schemas.py 61-62; execute.py 126-136, 203-234):
+- The researcher's action already names a metric, a direction and a horizon: `proposed_actions[].metric / direction / horizon_videos`
+  (asked by RESEARCH_SYSTEM, rnd.py 39-43), stored as `body.predictions[]` only when the metric is one of `rnd.metrics()` (75 names:
+  contract checks + the 8 ANALYTICS_METRICS).
+- `rnd.metrics()` and `strategy.METRICS` share NO name (measured: empty set). 13 of the 75 are core checks (`originality` is, `retention`
+  is not); `_case_missing` would take those as `number`, but `_promise_start` writes `effect_before` = null for them (`STR_METRIC`
+  reads only strategy.METRICS) and `_read_promise` returns "" for ever when `before is None`: a promise nobody reads. So a prediction's
+  metric is NOT a usable `number`.
+- No field says "by how much".
+- A reading horizon: no PROMISE_* / reading-days setting exists (core.py: only PROMISE_MIN_PCT 1369). The horizon the action itself
+  carries is `horizon_videos` (1-8); the one setting that prices a video in days is EXEC_VERIFY_DAYS (core.py 1385, "14": "an experiment
+  arm gets this many days per output it must appear in"). read_on = today + EXEC_VERIFY_DAYS x horizon_videos (fake: 2 videos = 28 days).
+  DOUBT, one line for the reviewer: EXEC_VERIFY_DAYS is my choice among existing keys (no new setting, no constant in council.py).
+SO THE RULED EARLIER STEP APPLIES (RULING_K8b 73-75): the researcher's action gains `number` and `by`.
+
+KEY LINES (T1b). Order: schemas, rnd, fakes, council.
+S1 schemas.py 62. FIND (end of the line)
+    `"horizon_videos": {"type": "integer", "minimum": 1, "maximum": 8}}), 0, 8)}),`
+  REPLACE
+    `"horizon_videos": {"type": "integer", "minimum": 1, "maximum": 8}}), 0, 8),`
+    + a new line, same indent as `"predictions"`:
+    `"cases": _arr(_obj(("action", "number", "by", "horizon_videos"), {"action": {"type": "integer", "minimum": 0, "maximum": 7}, "number": _s(2, 80), "by": _s(3, 200), "horizon_videos": {"type": "integer", "minimum": 1, "maximum": 8}}), 0, 8)}),      # v12 B10 K8c: the channel number an action is to raise (a key of strategy.METRICS), by how much, within how many videos - what a Council ticket's case is built of`
+R1 rnd.py 40. FIND `"our next long videos (1-8). METRICS: {metrics}. Return JSON only:`
+  REPLACE `"our next long videos (1-8), and the channel number it is to raise: `number` = one of NUMBERS, `by` = how much, in a few words. METRICS: {metrics}. NUMBERS: {numbers}. Return JSON only:`
+R2 rnd.py 43. FIND `\"direction\": \"up|down\", \"horizon_videos\": int}}], "` REPLACE `\"direction\": \"up|down\", \"horizon_videos\": int, \"number\": str, \"by\": str}}], "`
+R3 rnd.py 379. FIND `RESEARCH_SYSTEM.format(metrics=", ".join(metrics()))` REPLACE `RESEARCH_SYSTEM.format(metrics=", ".join(metrics()), numbers=", ".join(_numbers()))`
+   (the only `.format` of RESEARCH_SYSTEM: Grep whatifs/ tools/ gave 34 and 379).
+R4 rnd.py, NEW directly above `def _actions` (331):
+    def _numbers():
+        """v12 B10 K8c: the channel numbers a change may promise to raise - the keys of strategy.METRICS, the only numbers the engine can read again on a date."""
+        from whatifs.org import strategy as STR
+        return tuple(STR.METRICS)
+R5 rnd.py 331. `def _actions(reply, valid):` -> `def _actions(reply, valid, cases=None):` (the 3-tuple it returns is PINNED by
+   tests/test_v12_rnd.py 93, 396, 417 and stays). Directly BELOW line 341 (`if ok: preds.append(...)`), same indent:
+        num = str(a.get("number") or "").strip(); by = re.sub(r"\s+", " ", str(a.get("by") or "")).strip()
+        if cases is not None and num in _numbers() and 1 <= hz <= 8 and len(by) >= 3 and not PAL.INJECT.search(by): cases.append({"action": i, "number": num, "by": by[:200], "horizon_videos": hz})      # v12 B10 K8c: `i` is the action's place in `texts`, as a prediction's
+R6 rnd.py 352. FIND `texts, preds, targets = _actions(reply, set(metrics()))` REPLACE `cases = []; texts, preds, targets = _actions(reply, set(metrics()), cases)`
+R7 rnd.py (build_memo's body, the line holding `"predictions": preds`). FIND `"predictions": preds, ` REPLACE `"predictions": preds, "cases": cases, `
+F1 fakes.py 76-79: each of the two actions gains, after `"horizon_videos": 2` / `"horizon_videos": 3`:
+    `, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"`
+C1 council.py 120-123, `_ticket` becomes (default because of CORRECTION C2; the break's find text is the ruled one):
+    def _ticket(ref, cls, dept, target, value, subject, accept, rollback, did, urg, case=None):
+        case = case if isinstance(case, dict) else {}      # v12 B10 K8b-1 (b): {} = the Council holds no case for it; the engine's dry run then says what is missing
+        return {... unchanged ..., "body": {..., "rollback": rollback[:400], "decision_ref": did, "case": case}, ... unchanged ...}
+C2 council.py, NEW directly below `_ticket` (the ruled `_case_of` with schemas.CASE's limits - CORRECTION C1):
+    def _case_of(number, by, cited, accept, read_on):
+        """v12 B10 K8b-1: the case of a Council ticket (execute.CASE_FIELDS, item 158): built by code from what the Council decided on - never a model's word, never a filler."""
+        return {"number": str(number or "").strip()[:80], "by": str(by or "").strip()[:200], "evidence": [str(c)[:40] for c in cited][:5], "cost_inr": 0,
+                "test": accept[:300], "kill": f"undo it if {str(number or '').strip()} has not risen by {str(read_on or '').strip()}"[:300], "read_on": str(read_on or "").strip()[:25]}
+
+    def _case_from(rm, idx, cited, accept, now):
+        """v12 B10 K8c: the case of a ticket made on the research memo `rm`: the number, the amount and the horizon the researcher named for action `idx`
+        (None = the memo's first), the reading date = EXEC_VERIFY_DAYS for each video of the horizon. {} when the researcher named none: never a filler."""
+        cs = [c for c in (((rm or {}).get("body") or {}).get("cases") or []) if idx is None or c.get("action") == idx]
+        if not cs: return {}
+        c = cs[0]; read_on = (now + dt.timedelta(days=S("EXEC_VERIFY_DAYS", float) * int(c["horizon_videos"]))).date().isoformat()
+        return _case_of(c["number"], c["by"], cited, accept, read_on)
+   (`dt`, `S` are in council.py already: `dt.timedelta` at 100, `S(` at 377.)
+C3 THE CALLERS (each: name the accept text once, pass the case last).
+   188-189 (`_from_board`; `rm`, `cited`, `now` in scope): put `acc = f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)"`
+       on its own line above 188; in the call replace that f-string by `acc` and `"retire the item", did, m["urgency"])` by
+       `"retire the item", did, m["urgency"], _case_from(rm, None, cited, acc, now))`.
+   472-483 (`compile_`): directly above `if opt["form"] == "trial":` (463) add
+       `rm = MEM.get(item["cited"][1], st) if item.get("src") == "research" and len(item.get("cited") or []) > 1 else None      # v12 B10 K8c: idea_of's research memo (cited = [assessment, research memo])`
+       `case = lambda acc: _case_from(rm, (item.get("pred") or {}).get("action", 0), item["cited"], acc, now)`
+       and each of the three `_ticket(` calls gets `case(<its accept string>)` as its last argument (472-473: "the rulebook trial runs on the
+       next long videos and is judged on its own number"; 478-479: "a video made after the change passes the checks of the lever"; 482-483:
+       the `f"a later complete run of {dept} ..."` string, named `acc` first). A creative idea has rm None -> {} (K8c-3).
+       MEASUREMENT THE TYPIST MAKES FIRST: Grep `def _idea` (328) - the keys it writes must be `src`, `pred`, `cited` (read here only at
+       their uses 386-390, 416-418); if a name differs, stop with NEEDS RULING quoting line 328-333.
+   814-815, 821-822 (re-validate / replace; `rm`, `cited`, `now` in scope - the typist confirms `rm` by Grep in that function, else NEEDS
+       RULING): last argument `_case_from(rm, None, cited, <the accept string of that call>, now)`.
+   960-961 (finding): NO case line - K8c-3. Until ruled it passes nothing (the default {}).
+PINS (Grep done; one file a command): tests/test_v12_rnd.py 93 / 396 / 417 (`_actions` 3-tuple: kept), 114 (predictions ==
+ ["retention", "originality"]: kept, F1 adds keys only), 408 / 418 (substrings of RESEARCH_SYSTEM: kept), 103 / 480 (they monkeypatch
+ `FK._fake_research` with one argument: name and arity kept); tests/test_v12_council_8.py 440 (`COUNCIL._ticket(` ten arguments: kept by
+ the default); council_1 / 2 / 4 / 8 / 9 build research memo bodies by hand WITHOUT `cases` (lines 44, 31, 34, 43, 49): valid (the field
+ is optional) and their tickets then carry {} - with K8b-1 (a) on, every "Do it" / "Accept" those files assert turns "No change"
+ unless the file switches INVEST_CASE_ON off or its memo gains a case. That is K8b-1 (a)'s effect, not this part's: T1 / T1a's pin list
+ must hold tests/test_v12_council_1, _2, _4, _5, _6, _7, _8, _9 (NOT MEASURED which asserts turn - one run of each file says).
+ NOT GREPPED: an exact-equality assert on a whole research memo body or ticket body (Grep `"decision_ref": ` in tests/ gave only
+ `_council_gate` rows, no body equality).
+TESTS IN WORDS (tests/test_v12_b10.py unless said):
+ `test_the_researcher_names_the_number_a_change_is_to_raise` (tests/test_v12_rnd.py): `RND._actions` with a `cases` list on three actions -
+   one with number "long_hours_per_video_28d", by "a tenth more", horizon 2; one whose number is "retention" (a metric, no METRICS key);
+   one with a METRICS number and horizon 0 - leaves exactly ONE case {"action": 0, ...}; the 3-tuple is what it is without the list; the
+   fake research answer through `RND.build_memo` gives `body.cases` of two rows and the memo passes `SC.check_memo`; "NUMBERS:" and every
+   key of strategy.METRICS stand in the formatted system prompt. Caught: B10-B105.
+ `test_a_council_ticket_carries_the_case_the_engine_needs` (the reviewer's, RULING_K8b 78-81) gains: `case.number` is the memo's
+   `cases[0].number`, `case.read_on` == (now + EXEC_VERIFY_DAYS x horizon_videos days) as a date, `case.kill` names both; a research memo
+   WITHOUT `cases` gives body.case == {} and the decision "No change: the engine cannot make it." with the seven fields in its why.
+   Caught: B10-B101 (ruled) and B10-B106.
+BREAKS (next free after B10-B104):
+ B10-B105: whatifs/org/rnd.py; find `num in _numbers() and 1 <= hz <= 8`; replace `num and 1 <= hz <= 8`.
+ B10-B106: whatifs/org/council.py; find `days=S("EXEC_VERIFY_DAYS", float) * int(c["horizon_videos"])`; replace `days=0`.
+
+## 2. ITEM 2 - THE FAKE RESEARCHER ANSWERS FROM ITS QUESTION (key lines; TYPE ONLY AFTER K8c-1)
+WHY IT WAITS: with these lines the chain's ticket goes to D6, passes `dry_run` (room is asked only at apply, execute.py 312-315), the
+Council decides "Do it", and `_start` refuses "the playbook of D6 has no room for it" (measured, t1 / a1 / t2) - a refused Council ticket
+that M5 reports, rehearsal 433 red.
+WHAT THE FAKE IS GIVEN (rnd.py 380-381; the system prompt is NOT passed to `_fake_research`): `QUESTION: The owner asked: "<his words,
+160>" (meaning: ...)...\nKIND: owner\nTODAY: ...`. The department comes from the registry: the owner of the shot plan = the department
+whose prompted run holds the task "director" (registry.py 75 `PROMPT["D6"]["plan"]["tasks"]`). No department id in the fake.
+fakes.py 65-79: the two dicts of `"proposed_actions"` move into a local `acts = [...]` (text unchanged + F1), the `return` reads
+`"proposed_actions": acts`, and directly above the `return`:
+    own = re.search(r'QUESTION: The owner asked: "(.+?)" \(meaning:', str(prompt))          # v12 B10 K8c: an owner's request is answered from his words, for the department the registry gives the shot plan
+    if own and "\nKIND: owner" in str(prompt):
+        from whatifs.org import registry as REG
+        dept = next((d for d, runs in REG.PROMPT.items() if any("director" in (r.get("tasks") or ()) for r in runs.values())), None)
+        words = own.group(1).replace('"', "'")[:120]
+        if dept: acts = [{"action": f"Open the next shot plan on what the owner asked for ('{words}'): the first shot shows it before any other picture", "target_depts": [dept], "lever_class": "A",
+                          "metric": "retention", "direction": "up", "horizon_videos": 2,
+                          "number": "shorts_engaged_first_days" if "short" in words.lower() else "long_hours_per_video_28d", "by": "more of it than the videos before this one"}]
+ ONE action only: `build_memo` unions every action's `target_depts` (rnd.py 364) and `_ticket_dept` takes the first of ORDER - a second
+ action to D4 would send the ticket to D4 again. `metric` stays "retention" ON PURPOSE: it is no key of council.PB_METRIC (324), so the
+ idea stays a knowledge item (class A); a PB_METRIC metric (ret30, ctr, ...) with ROLE_OF[D6] makes it a TRIAL = the class C way
+ K8b-2 refused (council.py 414-421).
+ NOT MEASURED (the typist's first run, on the action text with the rehearsal's words): `PAL.INJECT.search(text)` is None (rnd.py 336
+ drops the action otherwise) and `PAL.text_issues` of it is empty (the same sentence with double quotes passed the Palace in the probe).
+ PINS: every NON-owner question keeps today's two actions (tests/test_v12_rnd.py 108-114 asks a "technique" row: unchanged). Files that
+ reach the fake researcher - tests/test_v12_rnd.py, test_v12_launch.py, test_v12_v4c_14.py, test_v12_v4c_15.py (Grep `rnd_research|
+ research_one|RND.run(`) - one run each; an assert on D4 for an OWNER gap in them was NOT read (Grep `"owner"` in those four first).
+ TEST IN WORDS `test_the_fake_researcher_answers_an_owner_from_his_words`: the fake asked the `rnd.gaps` question of an owner memo
+   answers ONE action that quotes his words and names exactly the department `REG.PROMPT` gives the director's task; asked a "check"
+   question it answers today's two actions to D4; with `REG.PROMPT` monkeypatched so that another department holds "director", the
+   owner answer names that one (no id in the fake). Caught: B10-B107.
+ B10-B107: whatifs/fakes.py; find `if own and "\nKIND: owner" in str(prompt):`; replace `if False:`.
+
+## 3. (kept empty on purpose: the numbering follows the ruling's items)
+
+## 4. ITEM 3 - THE PALACE ROOM: MEASURED, NO KEY LINE (NEEDS RULING K8c-1)
+THE RULE (palace.py 737-781): candidates = servable + addressed (dept, stage; "all" counts HERE, `_addressed` 706-708); order = pinned
+first, then lane (0 limits, 1 canon, 2 proven, 3 accepted, 4 testing - `_lane` 713-716), -priority, -aired, owner_input first,
+-relevance, -confidence; greedy fill under the cap in that order (an item that does not fit is skipped, a later smaller one may fit).
+`_relevance` (718-727) with no topic = 2.0 (department named) + 1.0 (the run's stage NAMED in `stages`; "all" gives 0) + confidence
+(+ outcome). Age is only the tie-break (`updated`, newest first). The read-back asks it with NO topic (execute.py 314).
+D6 ON THE STORE COPY (probe.out "3 BASE"): cap 2603 (1800 + pinned + canon + digest budgets), 2589 used, 55 candidates, 27 in, 28 out.
+ In: 5 pinned + 4 limits + 4 canon + 13 lane-3 items with relevance 3.85-4.0 (tk4's PI-BFD1FAAE23: 3.95, 49 tokens) + one small filler
+ PI-042EB34CB8 "Hook gate" (3.5, 63 tokens) that fits the last gap. 14 tokens are free. The first item out: PI-DCCBEC2789 (3.85, 105).
+THE CHAIN'S ITEM AS THE COUNCIL BUILDS IT (departments [D1, D6], stages ["all"], priority 2), on fresh copies, each with a full case:
+ t1 testing, evidence official / practice / measured (the fake's): relevance 2.9, lane 4 -> REFUSED "no room (2589 of 2603, 29 left out)"
+ a1 accepted, same evidence: lane 3, 2.9 -> REFUSED the same        t2 testing, every evidence "measured": REFUSED the same
+ a2 accepted + priority 3 / t3 testing + priority 3: PINNED -> applied, cap 2652, and VERIFIED by the next D6 plan (it is then the
+   first non-LIMIT line, which `fake_cite` always cites). Not proposed (section 0).
+ The highest class the researcher's schema has is "official" / "measured" (0.8; computed confidence of the item 0.9): 2.9. "owner
+ decision" (1.0) is the Owner Office's only (palace.py 249, 435) and would give 3.0 - still under 3.5.
+WHAT WOULD GIVE ROOM, EACH MEASURED OR NAMED (the reviewer picks; none is a fake's or a rehearsal line's to do):
+ W1 `_relevance` gives the stage point to "all" too (one line, palace.py 721) AND the item is `accepted` (the Board's verdict "accept",
+    `_fact_item`, not "test"): measured A1 - applied; it pushes out PI-854DDF319E, PI-C65B0BB897 and PI-042EB34CB8 and pulls in two
+    other "all" items (PI-48C4DA050B, PI-AF1CDE008A); tk4's item stays in and stays verified. It re-ranks EVERY department's playbook
+    (every "all" item gains a point): the pins are every test that reads a playbook's items - not surveyed. With "test" (A3): REFUSED.
+ W2 a budget of its own for what the Council put to the test (as the digest and the canon have, palace.py 768-771): a new mechanism
+    and a new setting; the cap for everything else is unchanged. Not built, not measured.
+ W3 the chain's ticket goes to a served-only unpinned department (D10 / D7: applied, measured by K8b F4): verified by "served", but
+    link 8 (`_next_episode_cites`) needs a citation - red by the cycle's own rule.
+ A THING THE REVIEWER SHOULD KNOW: this is real mode too - in a department whose accepted items fill its cap, no idea the Council
+ puts to the test is ever served, so it is refused at apply and never tested.
+ NOT SETTLED, EXACT MEASUREMENT: in A1 / A2 / X3 the ticket was applied and the next D6 plan run finished "ok", but the ticket stayed
+ `applied` - also in X3, where the fake cited the item beside its two (cite list printed). `_verify_knowledge` (execute.py 322-336)
+ needs `ref in books[session.playbook_id]` AND the id in the session's `applied_items`. Measure on `DK8c-1\sheet_X3.json`: the newest D6
+ session's `playbook_id`, `applied_items`, `inject`, and `EXE._books(st)[playbook_id]` - whether the run's own playbook (built by the
+ runner, perhaps with a topic or another cap) held the item. It decides whether W1 alone would reach "verified".
+READERS OF THE ITEMS W1 PUSHES OUT (Grep tools/rehearsal.py tests/ for PI-854DDF319E, PI-C65B0BB897, PI-042EB34CB8 before W1 is typed);
+tk4's lines 198-207 / 400-402 are NOT touched by any measured variant (tk4 row "verified" in A1, A2, X3).
+
+## 5. ITEM 4 - THE FAKE DIRECTOR'S CITATIONS: THE FACT, AND A CONDITIONAL LINE (NEEDS RULING K8c-2)
+THE CODE (fakes.py 99-124): `lines` = every `- [PI-..] PROVEN|ACCEPTED|TESTING: text` of the system prompt (`_PB_LINE` 81; LIMIT lines
+are never cited, as cite.RULE orders); MUST CITE ids first; then `free[:1]` (the first line) and `near` = the ONE line sharing the most
+4-letter words with the reply (only if it shares any); each with the same quote `_quote(out)`. The fake key "director" (515-524) writes
+fixed shots ("A floating pillow over a city, shot i", "slow push in", "ocean waves") and is given the prompt only, never the playbook.
+MEASURED: an item worded from the owner's request shares 1 word with those shots ("shot"); tk4's shares 6; nine other lines in D6's
+playbook share 1-3. So even IN the playbook the chain's item is cited only if it is the first line.
+IF the reviewer wants the fake to cite every line it shares a word with (rule D: "one entry per playbook line you really applied"):
+ fakes.py 117-118. FIND
+    `for iid in dict.fromkeys([x[0] for x in free[:1]] + ([near[0]] if near and set(re.findall(r"[a-z]{4,}", near[1].lower())) & words else [])):`
+ REPLACE
+    `for iid in dict.fromkeys([x[0] for x in free[:1]] + ([near[0]] if near and set(re.findall(r"[a-z]{4,}", near[1].lower())) & words else []) + [x[0] for x in free if set(re.findall(r"[a-z]{4,}", x[1].lower())) & words]):`
+ Measured with that rule (A2): 17 citations in one D6 plan (cite.MAX_CITES is 20), the run "ok". It changes what every fake creative
+ run cites: `applied_count` of many items, and every test that counts citations. NOT a line to type without the ruling.
+ B10-B108 (only if typed): whatifs/fakes.py; find ` + [x[0] for x in free if set(re.findall(r"[a-z]{4,}", x[1].lower())) & words]):`; replace `):`.
+PINS OF THE CITING FAKE (Grep done): tests/test_v12_creative.py 309-314 (`applied_items` == ONE entry for a one-line playbook: stays
+ true under the conditional line), 101-135, 186-191, 238-239 (they wrap `FK.fake_cite`), 318 ff. (a knowledge lever verified by a later
+ cited use: its item shares words with the shots, as tk4's); tests/test_v12_repairc_1.py 66-74; `fake_key="director"` runs at
+ test_v12_council_13.py 25 / 45, test_v12_creative.py 31 / 124 / 135 / 271 / 318, test_v12_repairc_1.py 50, tools/rehearsal.py 400.
+ `PI-3B3B34E083` and `PI-BFD1FAAE23` stand in NO test and NO tool (Grep tests/ tools/rehearsal.py: no hit) - they are store values only.
+M3's `ORGR.work` line: `t10["to_depts"][0]` and `REG.PROMPT[dept]` give the trigger and the key call ("plan" / "director" for D6):
+ `trig10, spec10 = next(iter(REG.PROMPT[dep10].items()))`, fake_key = `spec10["key"]` - typed by T5a only after K8c-1.
+
+## 6. FOR THE COORDINATOR
+ T1b may type part 1 now (S1, R1-R7, F1, C1-C3 without 960) - but P1 as a whole waits on K8c-3 (the findings and the creative ideas).
+ T4 (items 2-4) and M3 wait on K8c-1 / K8c-2: one reviewer row.
+ Files of this job: this file; scratch `DK8c-1\` (probe.py / probe2.py / probe3.py, their .out files, store copies sheet_*.json - copies
+ of `F-B10-K8b\sheet_copy.json`, itself a copy of `practU3\rw4_F2_S2\local_sheet.json`). Code read from `rbU3p\r` (PYTHONPATH,
+ PYTHONDONTWRITEBYTECODE=1, WI_WORK = the scratch folder): nothing written there.
+RUNS: four python probes, WI_FAKE=1 WI_SMALL=1, each under 60 s; HOLD_TESTS absent at each; free RAM 4.6, 4.6, 5.5, 5.1 GB (no RAM WAIT).
+ One probe run was repeated: the tag "K3" in my own item title was refused by the Palace as a retired concept - a probe's fault, not a test.
+UNPROVEN: every key line (none typed or run); `_idea`'s key names (C3); the INJECT check of the owner action (part 2); why an applied
+ "all"-stage item was not verified by the next plan (part 4); which council test files turn under K8b-1 (a) (part 1 PINS).
+QUEUED (HOLD): none. Tool rounds: 18 of 25.
+SELF-CHECK: a designer's file - no code and no test typed, so the date, order and only-in-my-tree traps have nothing to bite on;
+plan s12's checklist binds the typists. The probes read the clock only for `now`; no result above depends on the date. LF, ASCII.
+
+# DESIGN_B10_K8d - job DK8c-2 (designer row of N\RULING_K8b.md, lane L4): K8b-3's planted data, M4's two longs, the E sender
+
+STATUS: item 3 (E sender) SETTLED with a key line. Items 1 (K8b-3) and 2 (M4 / K8b-4 C-1) each meet a ruling assumption the code
+contradicts: said FIRST below, each STOPPED with NEEDS RULING (K8d-1, K8d-2) - with everything measured, so one word of the reviewer
+lets a typist type. Nothing typed in R, nothing committed. Tool rounds: 17 of 25. Written 2026-12-01T22:35Z (date -u).
+
+## 0. HOW IT WAS MEASURED
+Code read: the rebased tree scratchpad\rbU3p\r (line numbers below are its). Store: five scratch COPIES of
+practU3\rw4_F2_S2\local_sheet.json (the END state of one whole rehearsal) under scratchpad\DK8c-2\wA .. wF, WI_FAKE=1 WI_SMALL=1,
+WI_WORK = the copy, PYTHONPATH = the tree, cwd = scratchpad\DK8c-2\cwd. Probes: scratchpad\DK8c-2\m1.py, p2.py (modes A, B, C),
+p3.py, p4.py, p5.py; outputs out_A .. out_F.txt beside them. Each under 1 minute. No rehearsal, no production (`EP.produce`) was
+run - every sentence about what a production WOULD do is a code reading and says so. RAM read before each run (3.6 - 5.5 GB free);
+HOLD_TESTS absent each time. LIMIT: the store is the rehearsal's END state, not its state at line 328 or 437; what differs there is
+named where it matters.
+
+## 1. K8b-3 - THE ASSUMPTION THAT DOES NOT HOLD, FIRST
+RULING_K8b K8b-3 assumes data "at the outside-world boundary" can make one of Strategy's own rules fire on a D1 lever after line 319.
+MEASURED: IT CANNOT. After `strat4(...)` (318) no rule moves any lever, on the real day, a day later or two days later
+(p2 mode A: `next_move` +0d and +1d -> "not taken: one decision was taken today already"; +2d -> None, no refusal). THE RULE TABLE
+(p2 mode A, two planted days later; owner = `levers.owner_of`):
+| key (PORTFOLIO order) | owner | rule | cell -> target | why it cannot move |
+|---|---|---|---|---|
+| THINK_BOOST_VARIANTS | D1 | CREDIT | 0 -> 0 | hand row of sweep.py 701, frozen to 29 Dec (STRATEGY_UNDO_FREEZE_DAYS 28); lane closed |
+| CHALLENGER_SHARE_HOOK / TITLE / SHORT | D14 | CREDIT | 100 -> 0, effect equal | not D1's; the Claude credit's lane is closed |
+| DOCTOR_SHARE_PCT | D4 | CREDIT | 100 -> 0, effect equal | not D1's; "no credit line is open" |
+| GOLD_PAIRS_PER_CARD | D8 | CREDIT | 30 -> 0, effect equal | not D1's; the same |
+| EXPLORE_ROUNDS_WEEK | D1 | CREDIT | 0 -> 0 | needs the credit lane AND the wide lanes open (owner-only cells CLAUDE_CREDIT_*, CREDIT_WIDE_ON, CREDIT_TRUE_ZERO_OK), the line "behind", and it is LAST of WIDE_KEYS (strategy.py 314-316: GOLD_PAIRS_PER_CARD 30 < 100 with its gate open takes the step first); the D14 challenger keys stand earlier in PORTFOLIO and move first once the lane opens |
+| SHORT_SHARE_S1 / S3 | D14 | SHORT_ARMS | thin: 4 of 8 Shorts | not D1's (verified only by a D14 run) |
+| SHORT_SHARE_S2 | D14 | SHORT_ARMS | 40 -> 40 | frozen by the Undo (431, 966) |
+| STANDARD_MAX_LONG_PER_MONTH | D1 | SLOTS | 4 -> 4 | hand row, frozen to 29 Dec; at target ("4 publishing days ... Rs 153 free") |
+| SHORTS_PER_MONTH | D1 | SPLIT | 8 -> 8 | hand row, frozen; at target |
+| SHORTS_PER_WEEK | D1 | SPLIT | 3 -> 2, effect equal | hand row, frozen |
+| FORMAT_SHARE_F1 / F2 / F3 | D1 | ARMS | thin: "0 of 8 long videos" | `long_items` (84-93) is empty |
+The four hand rows are written by `strategy_of` itself (sweep.py 701, its step (d): "proves the trial opens when nothing else may
+move") - the walk the ruling orders to stay exactly. So of the eight levers the ruling lists, five are frozen by line 318, one
+(EXPLORE_ROUNDS_WEEK) hangs on owner-only money cells and two other departments' levers, and only FORMAT_SHARE_F1/F2/F3 (rule ARMS)
+is open.
+WHY ARMS IS NOT "OUTSIDE DATA" ALONE: `long_items` joins tab Episodes (status LIVE, `draw_json.format`, `slot_et`) with tab Analytics
+(`ripe_at`, `ripe_views`, `ripe_sec`). Analytics is the outside source's. Episodes is written by production and release. With the
+12 Analytics rows alone and no Episodes rows (p2 mode C): `long_items` n = 0, nothing decided. A judgement needs ARM_MIN_VIDEOS 8
+long videos of one format and ARM_OTHERS_MIN 4 of the others (both settings unchanged, rule B) = 12 LIVE Episodes rows the rehearsal
+never produces.
+THREE MORE FACTS THE RULING DID NOT HAVE, each measured:
+ (1) A PLANTED DAY IS NEEDED TOO. `_moved_today` (442-445) with STRATEGY_ONE_A_DAY TRUE: the Undo's decision is dated today
+     (state "undone" counts), the trial's is dated the planted tomorrow (sweep.py 702). The first day free is +2. `_moves_this_week` is 2 of
+     STRATEGY_MOVES_PER_WEEK 3, so ONE more decision fits. The seam is `STR.now_utc`, the one sweep.py 702-704 uses.
+ (2) UNDER THE PLANTED DAY THE FIRST REVIEW BREAKS (p3, session S-CEF39FA057E1, status "breach"): "EMIT: invalid memo (none of this
+     run's memos was sent): problem_memo: evidence needs a real date that is not in the future (got '2026-12-03')" - the watch book's
+     memo (row WATCH register RSK-10f43229|2026-W49, new in the first review after `strategy_of`'s step (f)) is dated by the planted
+     clock; the decision row DEC-c5a0ab3d9d stays "decided" and its ticket is never written (three more rounds: still no ticket;
+     DECIDED_MAX_H 26). A review on the REAL clock first (it decides nothing: one a day) lets that memo leave; then the planted-day
+     review is "ok" (p4).
+ (3) PLANTED Episodes ROWS MEET THREE `[-1]` READERS: rehearsal 351 `e = st.rows("Episodes")[-1]`, 360 (the same), 494
+     `assert st.rows("Episodes")[-1]["status"] == "LIVE"`. Rows appended after the long video's own row (anywhere below 211) become
+     `[-1]`: `e` would be a planted row and the rest of the rehearsal reads it. Appended between 159 (asserts `not st.rows("Episodes")`)
+     and 211 they stand in front of the first production - what the first long video then does with 12 LIVE rows in the table
+     (variety, the format draw, `MG.tick`) is NOT measured (no production fits this job).
+
+### NEEDS RULING K8d-1 (reviewer of record; blocks T5c)
+No rule fires on a D1 lever from data at the outside boundary. The only way measured to a verified class B through Strategy's
+REAL rule, REAL review and REAL door is A-1 below. It needs three things the ruling did not allow by name: (a) 12 planted rows on
+tab Episodes (not D1's table, not D1's output - the "Never" half of rule C is kept; but not "rows only an outside source writes"),
+(b) the planted day +2, (c) a place for those rows that the `[-1]` readers survive. Rule: A-1 as it stands / A-1 with 351, 360, 494
+re-pointed to the long video's own id / another way / class B stays unproven in the rehearsal (then OWNER'S CALL as RULING_K8 has it).
+A-1, MEASURED END TO END on a copy (p4; nothing hand-made: no finding, no ticket, no bare `ORGR.work`):
+ planted: 12 Episodes rows (4 of F1, then 8 of F2, slots 60 .. 38 days back, status LIVE, `draw_json` {"format": ...}) + 12 Analytics
+ rows (F1: ripe_views 1000, ripe_sec 360 -> h 100; F2: 100, 180 -> h 5; ripe_at = slot + 28 days).
+ round 0, real clock `CLI.strategy_round()`: D1 review "ok"; ONE judgement row ARMS FORMAT_SHARE_F2 ("below: the median of its first
+   8 long videos (5) is under the others' first quartile (100, 4 long videos)", target 10); no decision (one a day).
+ round 1, clock +2 days: D1 review "ok"; decision DEC-c5a0ab3d9d ARMS FORMAT_SHARE_F2 20 -> 10, its ticket M-7F75FA788133 on tab
+   Memos, told: "Strategy decided: format F2: 10% of the long videos instead of 20% (FORMAT_SHARE_F2 20 -> 10). Why: below: ...".
+ `EXE.engine_tick`: Tickets row class B, from D1, dept D1, state "applied", need "run"; the cell reads 10.
+ round 2, real clock `CLI.strategy_round()` (THE VERIFYING RUN - Strategy's real review, session S-E68B2A2482FB "ok") + `engine_tick`:
+   state "verified", proof "Sessions:S-E68B2A2482FB (D1 review) finished a complete run after the change with FORMAT_SHARE_F2 = 10";
+   Lever_Changes intent > applied > verified; `lever_issues`, `decision_issues`, `strategy.live_issues` all empty.
+ WHAT IT LEAVES BEHIND: FORMAT_SHARE_F2 = 10 for the rest of the run (shares 60 / 10 / 20); one more "strategy" Owner_Actions row;
+ the Decisions row dated two days ahead, state "applied" (a later review's `settle` makes it "verified"); `G.long_videos_this_month`
+ 0 and `strategy.uploads(28 d)` unchanged (the planted slots are older than 28 days); risk line "unknown" as before.
+A-1 KEY LINES (to type ONLY after K8d-1 is ruled; names `st`, `epid`, `dt`, `iso_now`, `STR4`, `OMEM4`, `EXE4` are in scope at 328):
+ ROWS - the place is the ruling's (fact 3). The text:
+        b8 = now_utc() - dt.timedelta(days=60)                                             # v12 B10 K8b-3: twelve long videos' readings for Strategy's rule ARMS - four of F1 (100 watch hours each), then eight of F2 (5 each)
+        st.append("Episodes", [{"episode_id": f"EPARM{i8:02d}{epid[-8:]}", "status": "LIVE", "slot_et": iso_now(b8 + dt.timedelta(days=2 * i8)), "draw_json": json.dumps({"format": "F1" if i8 < 4 else "F2"}), "premise": f"a planted long video {i8}"} for i8 in range(12)])
+        st.append("Analytics", [{"episode_id": f"EPARM{i8:02d}{epid[-8:]}", "ripe_at": iso_now(b8 + dt.timedelta(days=2 * i8 + 28)), "ripe_views": "1000" if i8 < 4 else "100", "ripe_sec": "360" if i8 < 4 else "180"} for i8 in range(12)])
+ ROUNDS - INSERT directly BELOW line 328 (the last line of the `print("strategy:", ...)` statement; `n4`, `u4` of 324-325 are
+ computed above and keep their values), in front of the comment line 329:
+        from whatifs import cli as CLI8                                                    # v12 B10 K8b-3: class B through Strategy's own rule, review and door - nothing hand-made
+        CLI8.strategy_round()                                                              # the real clock first: the watch book's memo of this hour leaves (under a planted day its evidence date is in the future and the whole run breaks at EMIT)
+        real8 = STR4.now_utc; STR4.now_utc = lambda: real8() + dt.timedelta(days=2)        # one decision a UTC day: the Undo's is today's, the trial's tomorrow's (sweep._strategy_of (d))
+        try: CLI8.strategy_round()
+        finally: STR4.now_utc = real8
+        dec8 = next((x for x in st.rows("Decisions") if x.get("rule") == "ARMS" and x.get("state") != "judged"), None)
+        assert dec8 and (dec8["key"], dec8["old"], dec8["new"]) == ("FORMAT_SHARE_F2", "20", "10") and OMEM4.get(dec8["ticket"], st), ("Strategy's rule ARMS did not decide on the long videos' readings", dec8)
+        EXE4.engine_tick(st); CLI8.strategy_round(); EXE4.engine_tick(st)                  # applied; Strategy's next real review is the complete D1 run that verifies it
+        row8 = next((x for x in st.rows("Tickets") if x.get("id") == dec8["ticket"]), {})
+        assert row8.get("state") == "verified" and row8.get("lever_class") == "B" and row8.get("from_dept") == "D1" and "(D1 review) finished a complete run" in str(row8.get("proof")), ("Strategy's own decision did not become a verified change", row8.get("state"), row8.get("note"), row8.get("proof"))
+        print("strategy, class B:", dec8["key"], dec8["old"], "->", dec8["new"], "| ticket", row8["id"], "->", row8["state"], "|", str(row8.get("proof"))[:110])
+ `iso_now(<time>)` takes a time (line 311 does it). No episode is MAKING there (the long video is finished at 211; 853-856).
+ PINS (Grep of tests/ done for `strat4(core12`, `"strategy:", sum`, `appetite_of as app13`, `THE APPETITE PLAN`, a source
+ `index/find/count` on "strategy" / "appetite" / "from tools.sweep": NO hit). NOT Grepped (the typist does, one Grep): `STRATEGY_SAID`,
+ `kind") == "strategy"` below 328 in rehearsal.py and tools/sweep.py (a count of "strategy" messages would move by one), and the
+ 15 source readers, one file a command.
+ BREAK B10-B105 (next free after B10-B104; N\DESIGN_B10_K8c.md did not exist when this was written - if DK8c-1 took B10-B105 too,
+ the coordinator renumbers THIS one): file tools/rehearsal.py; find the whole line that starts
+ `        assert row8.get("state") == "verified" and row8.get("lever_class") == "B"`; replace `        pass`.
+ TEST IN WORDS (a source reader, tests/test_v12_b10.py, for T5c): `test_the_rehearsal_proves_class_b_through_strategys_own_review` -
+ in tools/rehearsal.py's source, between the text `print("strategy:", sum(` and the text `appetite_of as app13`: `CLI8.strategy_round()`
+ stands three times, the assert on `row8` naming "verified", "B", "D1" and "(D1 review) finished a complete run" stands once, and
+ the whole file holds no `STR4.decide(`, no `.decide_trial(` and no `ORGR.work("D1"`. Caught: B10-B105.
+
+## 2. M4 / K8b-4 C-1 - THE ASSUMPTION THAT DOES NOT HOLD, FIRST
+RULING_K8b K8b-4 rules "two longs after the trial" and DESIGN_B10_K8b part 4 names one risk (the "ladder" skip). MEASURED / READ:
+ (1) THE LADDER SKIP IS NOT THE RISK, AND NO `promote` LINE IS NEEDED. `EP.produce` -> episode.py 693 `LAD.gate(salvo=True)` ->
+     ladder.py 271 `r = waiting() or promote(now)`: the gate promotes on the spot while a candidate stands. `promote(` has ONE caller
+     outside ladder.py (rehearsal 316; Grep of whatifs/ and tools/). The store holds candidates enough: 7 "RM" rows READ + RM08
+     PROMOTED and unused (promoted 20:42:58 by the gate of the Script Preview at rehearsal 564, preview.py 44 - the line DESIGN_B10_K8b
+     could not name) + SH202612012033 READ. `LAD.rank(LAD.candidates())` on the copy: measured, order RM02, RM06, RM03, RM09, RM04, RM01,
+     RM00, SH202612012033 (in front of 438 RM08 is still READ and joins that order; the preview at 564 then takes the next).
+ (2) THE RISK THAT IS REAL: EVERY TOPIC THE GATE WOULD TAKE HAS NO FOOTAGE. The RM rows (310-312) carry no `footage` and no
+     `hook_line` (p4: "footage False" for all eight; True only for SH202612012033, which ranks LAST of the Shorts with a reading that
+     are not the sweep's). opening.py 73: a ladder row without `footage` -> {"none": "missing", "why": "the footage of Short ... was not
+     kept ..."} and RETURNS BEFORE the download; `plan_report` 229-230 -> False -> check opening_footage FAILS ("then check
+     opening_footage holds the video before any picture is paid", fetch's docstring 69). READ, not run: a long video about an RM topic
+     is HELD at the script gate; no repair can close it (the footage does not exist); `Video_Features` (episode.py 995, written at the
+     end) is never written, so it carries no arm.
+ (3) THE FORCED DRIVE FAULT IS NOT MET BY SUCH A VIDEO. `FAKE_FAULTS["drive"]["download_fail"]` has ONE reader (publish.py 560, the
+     fake Drive's download; Grep of whatifs/). For a row without `footage` the download is never tried: the counter stays 1, links
+     9-10 get no problem memo from it, and the armed fault would meet the NEXT Drive download of the run.
+ (4) ONLY ONE SHORT WITH KEPT FOOTAGE IS LEFT (SH202612012033; SHB is used by the first long video). C-1 needs TWO long videos born
+     after the trial (`_verify_arm` 437-442, need = EXEC_ARM_OUTPUTS 2, unchanged).
+ (5) AN INSERTED PRODUCTION MOVES ONE ASSERTED LINE (RULING_K8 M4 says none): rehearsal 494
+     `assert st.rows("Episodes")[-1]["status"] == "LIVE"` reads the LAST Episodes row. With M4's productions in front of 438 the last
+     row is M4's second long video (not released: 491-493 release only `e`). READ, not run: RED. The same row as today is
+     `ep10()["status"]` (`ep10` is defined at 367 and reads `e`'s own row).
+ (6) NOT MEASURABLE HERE (a production is forbidden to this job): that a long video's draw carries {"PBFE2174": "on" | "off"}
+     (`d["playbook"]` = `PB.for_episode`, sampler.py 47; the first long, born before the trial, carries {}); what `MG.tick` does at
+     493, 495, 506, 635-643 with two more unreleased long videos in the table.
+
+### NEEDS RULING K8d-2 (reviewer of record; blocks T5b)
+C-1 as ruled cannot be typed: the gate's topics have no footage, so both long videos would be held, and one real Short is left.
+THE WAYS THE CODE OFFERS (facts only; each needs ONE production run to prove, which is the coordinator's TEST row, about 5 min each):
+ W1 HIS OWN TOPIC, TWICE: `set_setting("OWNER_NEXT_PREMISE", <topic>)` in front of each `EP.produce` -> ladder.py 268-270 records
+    override "owner_brief" -> opening.py 29 kind "override" -> opening_footage / opening_shown say NA BY DESIGN (core.py 1257: "as a
+    video made under an override does"), the hook lab runs. His locked topic is his desk's input (rule C (i)). OPEN: the Drive fault
+    is not met (fact 3), so links 9-10 need the problem and repair of another forced fault, or stand on the first long video's;
+    whether one setting serves two videos is not read.
+ W2 THE REAL SHORT FIRST, THEN W1 ONCE: SH202612012033 becomes the gate's topic only if it outranks the RM rows: class "winner"
+    (ladder.py 162-163: a row with `multiple` > 0, written by the fast clock from the fake platform's public views,
+    publish.py 495 `FAKE_FAULTS["youtube"]["stats"]` - outside data). Then long 1 opens on real footage, meets the forced Drive fault
+    exactly as line 210-218 (problem M -> repair -> PASS: links 9-10), and long 2 goes by W1. OPEN: the numbers that make
+    `multiple` > 0 for that id are not measured (ladder.read; one probe on a copy, no production).
+ W3 TWO MORE REAL SHORTS BEFORE THE REHEARSAL MONTH: about +1 min, and they still rank under the RM rows (engaged 148 against
+    400 - 733) - it does not work without W2's winner numbers.
+WHAT IS CERTAIN WHICHEVER WAY IS RULED (a typist may type these with the ruled block):
+ SLOT: directly BELOW the M3 block, in front of line 438 (RULING_K8 M4; unchanged).
+ SLOTS OF THE TWO VIDEOS: `slot10a = (now_utc() + dt.timedelta(hours=34)).strftime("%Y-%m-%dT%H:%M:%SZ")` and `hours=58` for the second
+    (the first long's is +10 h, line 150; 24 h apart, as tests/test_v12_exec.py 561 / 568 do).
+ EPISODE IDS: MEASUREMENT OWED (one Grep, tools/sweep.py 480-497: how `ep` of `run(ep_id=ep)` is built). If it is always "EP" + 12
+    digits (as line 151 builds it): `ep10a, ep10b = ("EP" + (dt.datetime.strptime(epid[2:], "%Y%m%d%H%M") + dt.timedelta(minutes=k10)).strftime("%Y%m%d%H%M") for k10 in (1, 2))`.
+    If not: NEEDS RULING with the id's form. Not guessed.
+ NO `LAD12.promote` LINE (fact 1).
+ THE FORCED DRIVE FAULT - WHICH STAYS, WHICH MOVES: line 210 and its assert 218 STAY, unmoved (the first long video's ONE forced
+    failure). NOTHING MOVES. M4 gets its OWN second line `PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}` ONLY directly in front of a
+    production whose topic is a Short WITH kept footage (W2's long 1), followed after it by its own
+    `assert PUB.FAKE_FAULTS["drive"]["download_fail"] == 0, ("the forced failure was never met", PUB.FAKE_FAULTS["drive"])`. In front of
+    an override video (W1) the line is NOT typed: it would never be met and would stay armed (fact 3).
+ LINE 494 (fact 5), for the reviewer to confirm - it changes the text of an existing assert, not what it reads today:
+    FIND `        assert st.rows("Episodes")[-1]["status"] == "LIVE", ` REPLACE `        assert ep10()["status"] == "LIVE", `.
+ AFTER THE SECOND VIDEO: `EXE4.engine_tick(store())`, then the class C assert by `_verify_arm`'s own verdict (K8b-4):
+        rowc = next((x for x in store().rows("Tickets") if x.get("lever_class") == "C" and x.get("from_dept") == "D1"), {})
+        assert rowc.get("state") == "verified" and "long video(s) made after the change carry arm" in str(rowc.get("proof") or rowc.get("note")), ("the trial was not verified by two long videos born after it", rowc.get("state"), rowc.get("note"), rowc.get("proof"))
+    (which cell holds `_verify_arm`'s words - `proof` or `note` - the typist reads on the class A row of line 401-406; the `or` keeps both).
+ BREAK B10-B099 (reserved by DESIGN_B10_K8b part 6): file tools/rehearsal.py; find the whole line that starts
+    `        assert rowc.get("state") == "verified" and "long video(s) made after the change carry arm"`; replace `        pass`.
+ TEST IN WORDS (source reader, tests/test_v12_b10.py, for T5b): `test_the_rehearsal_makes_two_long_videos_after_the_trial` - between the
+    texts `CLI5.council_round()` and `from whatifs.core import S as _S89`: `EP.produce(` stands exactly twice, each with its own
+    `episode_id=`; the `rowc` assert stands once after both; the file holds `PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}` at most
+    twice and every one is followed by its own `["download_fail"] == 0` assert before the next `EP.produce(`. Caught: B10-B099.
+ PINS: tests/ Grep for `EP.produce(`, `FAKE_FAULTS`, `produce ok` as source pins on rehearsal.py: the only hits are tests' own calls
+    and tests/test_v12_b0b.py 87 (a quoted log line "produce ok ..."; the typist reads 80-96 once - a second `print("produce ok"` in
+    the rehearsal is NOT typed for M4, so it cannot move). The Grep was cut at 50 hits (after tests/test_v12_floor.py): the typist
+    repeats it for the files after it.
+
+## 3. THE E SENDER - SETTLED
+REG HOLDS NO RULE ON WHO MAY SEND A TICKET OF A LEVER CLASS. registry.py's functions (140-245: runnable, inject, prompted,
+prompt_spec, takes, may_change, check_owner, caps, spent, entry_issues, data_issues) judge the RECEIVER (`takes`) and a setting's
+owner (`may_change`); "ticket" stands only in EVERYONE (10) and in C's mission (58). schemas.py 123-124 fixes the ticket's body only.
+NO product code writes a class E ticket (Grep `lever_class.{0,6}"E"` in whatifs/: readers only - execute.py 584, 873, 957, 959, 979,
+risk.py 276); `dry_run` 760 refuses it to the Council; `_plan_build` 592 fixes the receiver, D12.
+MEASURED (p5, a copy): the same class E ticket memo written through `memos.write` from D8, from D12 and from D10 to D12 - all three
+written, status open; `REG.takes("D12", "ticket")` True; ONE `engine_tick` -> ONE session D12 / operate "ok" took all three to
+`execute.apply` (engine_tick: `if m["to_depts"][0] == "D12": own.append(...)` -> `RUN.work("D12", "operate", ...)`); today each ends
+"refused" at the INVEST gate ("a medium change needs its case ...") - after T2a's call site (first lines of `apply`'s
+`if row is None:` branch) it is written "dry" instead, in front of that gate.
+SO, BY RULING_K8b K8b-5's OWN RULE ("sender D8 if the registry lets D8"): THE SENDER IS D8 (Quality). THE DOOR: the memo door
+`OMEM.write` of ONE ticket memo to D12, then `EXE4.engine_tick(store())` - Operations' own operate run writes the row. Rule C (ii):
+a memo FROM another department TO the department whose door is proven.
+KEY LINE (T5a; the body below is the one p5 wrote - it passed the memo gate and `_plan_build`'s fields 594-599; `kind` "feature" is
+a row of BUILD_CAPS on the rehearsal's Sheet, max_turns / max_minutes under its caps 60 / 90):
+        tkE = OMEM.write({"type": "ticket", "from_dept": "D8", "to_depts": ["D12"], "subject": "Rehearsal: a build request of Quality for Operations",      # v12 B10 K8-R2: the build REQUEST only (sender D8: the registry names no sender of a lever class - measured, DESIGN_B10_K8d part 3); Operations' own run writes the row
+                          "body": {"lever_class": "E", "target": "code:rehearsal-b10-build-request", "acceptance_test": "the new test fails without the change and passes with it", "rollback": "revert the pull request",
+                                   "value": {"spec": "Rehearsal request: add one check that a planted fault is named in the run log.", "files": ["whatifs/qc.py"], "tests_to_add": ["tests/test_rehearsal_build_request.py::test_the_planted_fault_is_named"],
+                                             "acceptance": "the new test fails without the change and passes with it", "kind": "feature", "max_turns": 10, "max_minutes": 10}},
+                          "done_when": "Operations planned the build or wrote down why not"})
+        EXE4.engine_tick(store()); rowE = next((x for x in store().rows("Tickets") if x.get("id") == tkE["id"]), {})
+        assert rowE.get("state") == "dry" and rowE.get("dept") == "D12", ("the build request was not written down as a dry run by Operations", rowE.get("state"), rowE.get("note"))
+`OMEM` is in scope from line 382, `EXE4` from 197. Place: with T5a's "E request" (DESIGN_B10_K8b part 3), after 437.
+A FACT FOR T2a (K8b-5 (iii)): `_org_build_held(t, now)` (execute.py 567) takes the TICKET MEMO and the time only (it reads
+`t['id']` and `t.get('subject')`) - no planned op: `dry_record` may call it once after the append, as the ruling's first branch says.
+p5: no "org_build_held" message exists today for such a ticket (the gate stood in front) - after T2a there is one.
+NO NEW BREAK for the sender (B10-B094 / B103 / B104 of RULING_K8b cover the dry row; the assert above is read by T5d's 14-link assert).
+
+## 4. BREAK IDS USED HERE
+B10-B099 (M4's class C assert, text above; final only after K8d-2), B10-B105 (K8b-3's class B assert; only if K8d-1 allows A-1).
+N\BREAKS_B10_K8a.json holds B10-B092 / B093 only; no file held an id above B10-B104 when read.
+
+## 5. MEASUREMENTS OWED (exact; none guessed)
+ a. K8d-1's place for the 12 Episodes rows: ONE rehearsal with the rows appended between 159 and 211 - does line 211's long video
+    still pass 212-231? (coordinator's TEST row; or the reviewer re-points 351 / 360 / 494 and the rows go below 328 with the rounds.)
+ b. M4, after K8d-2: ONE `EP.produce` at the slot in the ruled way: `r.get("ok")`, the new Video_Features row's `arm.playbook`
+    holding PBFE2174, the Episodes row's status, and `MG.tick()`'s action at 493 (coordinator's TEST row, about 5 min).
+ c. W2 only: the fake platform numbers that give SH202612012033 a `multiple` > 0 (probe on a copy: `ladder.read`, then `LAD.rank`).
+ d. The form of the sweep's episode id (Grep tools/sweep.py 480-497).
+ e. The A-1 walk was measured on the END store; at line 328 the Council, the research round and the second plan run have not
+    happened yet. Nothing D1's review reads comes from them (settle, hands, judge, observe, intake, next_move read Decisions, Ladder,
+    Episodes, Analytics, Candidates, the money) - read, not run; the P3 TEST row proves it.
+
+QUEUED (HOLD): none - HOLD_TESTS was absent at every run.
+SELF-CHECK: a design note - no code or test typed in R, so the date trap, the order trap and the only-in-my-tree trap have nothing
+to bite on in R; the probes live only under scratchpad\DK8c-2 and are named above, the key lines do not depend on them. Plan s12's
+checklist binds the typists T5a / T5b / T5c. The A-1 block holds a clock seam restored in `finally`. This file: LF, ASCII.
+
+FOLDED: 16 items taken (F1-F9, F12-F18), 12 ruled (F10, F11, R1-R10 from the re-location on the tip), 5 desk-defaults (Q1-Q5)
+DESIGN PKMS FOLDED - ONE typist-ready text for PK1, PK2, PK3, PK4 and MS1, the LAST patch of U3 (job FOLD-PKMS; Opus 5.5 Xhigh; text only)
+BASE: N/DESIGN_PKMS.md (sections 0-9, read whole by ranges) + N/REVIEW_DES_PKMS.md (read whole). THIS FILE REPLACES BOTH for the typists.
+TREE: scratchpad/mu2t/FIXGU/u3 at tip e2c968a (FIX-GATE-U2 carry). Every file:line below is READ on e2c968a by `git show` / `git grep`
+(no python, no run, no proving/ change). A line marked INFERRED was not read on the tip. Typists still find each seam BY NAME (the line is a hint).
+RULEBOOK: s1, s3, s5 hold; s4 F6 (U3 scope frozen): PK1-PK4 + MS1 are IN scope as the LAST patch of U3; NOTHING is cut by this fold.
+
+## 0. SIZING, ORDER, WHAT NEEDS THE U3 TIP
+| row | model | content | bound |
+|---|---|---|---|
+| TYPE-PK-A | Sonnet Xhigh | PK1 (alarms that close themselves) + PK2 (publish hour learned) | <= 26 rounds, 100k |
+| TYPE-PK-B | Sonnet Xhigh | PK3 (comment-to-Short, no link) + PK4 (premise family lean) | <= 26 rounds, 100k |
+| TYPE-MS-A | Sonnet Xhigh | MS1 part (3) provider seam + part (1) discovery/queue + the SKIPMODEL write (F12) + all 4 MS1 settings | <= 26 rounds, 100k |
+| TYPE-MS-B | Sonnet Xhigh | MS1 part (2) test/adoption/guard (F10, F11) + part (4) weekly card with Skip buttons (F12) | <= 26 rounds, 100k |
+ORDER: serial PK-A -> PK-B -> MS-A -> MS-B, each on the tree the row before left (every row adds core.DEFAULTS rows, so SYSTEM.md is
+regenerated by each). All four start on e2c968a's descendants only. One patch at the end: N/PATCH_PKMS.patch, one Opus Xhigh code review + both readers.
+SIZING AFTER THE FOLDS (INFERRED from the counts below): tightest = TYPE-PK-A (7 production files + core: notify, runner, episode, manage, wa,
+dash, growth; 19 tests; 17 breaks). Next MS-B (12 tests, 7 breaks), MS-A (11 tests, 7 breaks), PK-B (17 tests, 8 breaks). If PK-A is past round
+20 with PK2 untyped, a FRESH typist continues the same row card from the TYPED notes (a hand-over, not a design loop; rows stay four; nothing cut).
+RULES FOR ALL FOUR TYPISTS
+ - No new module, no new workflow, no new tab, no new notify kind (test_v12_owner.py:992 pins 68 names; nothing here adds one).
+ - Wiring ratchet (READ truth.py:344-362 `unused`: a whatifs/ function is wired when its identifier appears in production text more often than
+   it is defined; tests/test_v12_b0b.py:253-259): every new function has a production caller IN THE SAME ROW; truth.UNWIRED_FUNCTIONS (truth.py:305) never grows.
+ - PYTEST TRAP (R3, READ: U3 renamed tests/test_v12_council_8.py `tested()` -> `_tested()` because pytest collects any test-module name starting
+   "test"): tests call steward's functions as `ST.test_candidates(...)`, never `from whatifs.steward import test_...`. The design's `steward.test_won`
+   is RENAMED `won_paid_test` (below).
+ - F18: the red proof of a new test file is ONE run on the tree with the new functions' bodies absent (all red at once) and ONE green run; planted
+   breaks run ONE pytest command per break (one file, the named test id), scripted in one round (split in two if it would pass ~4 minutes). HOLD rule first.
+ - Every new test passes its own clock (`now=` or a monkeypatched `now_utc` on the module under test) - no test reads today's date (the build runs
+   in ISO week 2026-W49; weekly guards below key on the ISO week).
+ - Fake mode only (WI_FAKE=1 WI_SMALL=1). Every MS1 test passes its own `fetch` and monkeypatches scout.fal_schema / scout.fal_licence.
+ - docs/CURRENT/SYSTEM.md is regenerated by `tools/gen_docs.py` (main 341 writes it, render 238, "Size: ... settings" line 266 = len(DEFAULTS)), never by hand.
+ - R5 (READ): tests/golden/v9_sheet_schema.json is a FIXED v9 snapshot (tests/test_v91_matrix.py:89-96 "a v9 Sheet... v9.1 only appends"); no
+   generator exists (git grep: only that test and handoff_v12/BUILD_STATE.md name it). It is NOT regenerated and NOT touched. (The design's "golden +N" is void.)
+ - ENFORCEMENT_MATRIX.md is hand-edited (no generator); row shape READ: `| <requirement> | \`fn:whatifs.<module>.<function>\` ... | <kind> |`,
+   kinds in use: test, hard gate, decided by code, check, weekly watch. tests/test_v111_enforce.py:98-100 fails if a named function is missing.
+ - Before pinning a NEW break FIND text: `git grep -c -F "<text>" -- <file>` must be 0 before typing and 1 after. READ 0 on the tip for: SELF_CLOSE,
+   "fired >= since", set_setting("PREFLIGHT_MAIL_DAY", ""), set_setting("FAIL_MAIL_AT", ""), set_setting("PUBLISH_HOUR_LEARNED", HOUR_ (growth),
+   VIEWER_LEAD, FAMILY_ (learning), "viewer question" (ladder), won_paid_test (clips), TEST_HOLD_DAYS, tested_week, MODEL_SCOUT (steward), _jitter( (manage).
+   READ 1 (existing) for MS1-B006's bakeoff.py text. No source-text pins in tests/ for: random.Random(str(day)), promise.upper, Hook,,0,0,0,
+   NT.ran_label(r), STWD.test_candidates, cand[-6:] (git grep -F on tests/: none).
+WHERE THE DESIGN'S ASSUMPTIONS NO LONGER HOLD ON e2c968a (all READ):
+ - org/learning.py WAS touched by U3 (RUL-MU2r1 G12 in `issues` 284/288; tab Contests -> Card_Contests 943+): +2 lines, no PK4 seam moved in meaning.
+ - insights.py B10 removed `post_drop` only; PII 106, mine_comments 125 hold. shorts2.py B10: `description` removed; `_hand_over` 641-656 now
+   reviews the first SHORTS_REVIEW_FIRST_N, else queues through release.py when REL.on(), else HOLDS the Short (specials._held) - a viewer Short
+   takes the same hand-over; `LAD.went_public` is no longer called there (the release path owns it, INFERRED). No PK3/PK4 seam broken.
+ - steward.discover was re-laid by DRIFT S9 (F1): an endpoint of NO known family is carded once per family word (kind clip_family_new,
+   steward.py 229-234, "it is not used") and "never added". MS1 meets this head-on: ruled R2 in section 5.
+ - notify.needs() (notify.py 117-121) holds NO alarm rows: open ALARM rows show in dash._alarms (dash.py 246-250), digests.py:95 and are
+   re-pushed by alarm_retry (notify.py 314). "Leaves Needs you" in the design = leaves those three (R10).
+ - dash's decided list is its own loop (`_decided_two`, dash.py 121-136), not group_rows (F3); wa.py uses group_rows at 218-219 (F13: 219 on the tip).
+
+## 1. PK1 - ALARMS THAT CLOSE THEMSELVES (row TYPE-PK-A)
+(a) SEAMS on e2c968a
+ whatifs/notify.py  KINDS 31 (alarm kinds line 33, incl. pipeline_stop, org_watchdog), ALARM_KINDS 51, klass 60, group_rows 90-99 ("decided" line 98),
+                    ran_label 106-109, _on 122-123 (= TWO_SCREENS_ON), open_rows 163-164, send 167 (ALARM -> _alarm 172), mail 243,
+                    _alarm 261 (dedupes on OPEN rows only, 268-269: a closed row never absorbs a refire), alarm_retry 314 (NEW CODE GOES RIGHT AFTER IT),
+                    _digest_due 414-418, digest 421-451 (DIGEST_SENT_AT written 451 as an IST isoformat), tick 454.
+ whatifs/org/runner.py daily_check 542; early return 545 (`if not on() or age is None or age <= 6: return {...}`); alarm 548-549 key org_watchdog|<day>.
+ whatifs/episode.py _preflight_mail 100-105 (PREFLIGHT_MAIL_DAY 102-103; NT.mail 104 key pipeline_stop|preflight|<day>); starter: PREFLIGHT_ON 680,
+                    PF.check 681, early return 684; ladder gate 688-693 and same-minute 695-697 return before any row; Episodes row 702 (update) / 703 (append).
+ whatifs/manage.py  failure_watch 1447-1465 (eps 1449, FAIL_MAIL_AT 1451, RP.alarm 1455, NT.mail 1458 key pipeline_stop|fails, set 1464).
+ whatifs/wa.py      218-219 (`NT.group_rows(g, now)`; label `NT.ran_label(r)` only when status DEFAULTED) (F13).
+ whatifs/dash.py    _decided_two 121-136: OPEN standing branch 129, DEFAULTED branch 130 (`since` in scope), label 134; _alarms 246-250.
+(b) BEHAVIOUR, as he meets it
+ An alarm about the organisation's watchdog, or about production being stopped (a failed health check; three failed tries), leaves the alarm
+ list of the dashboard, the WhatsApp re-push and the alarm digest (R10) by itself once the pipeline has SEEN its cause gone: the watchdog ran again;
+ a new episode really started after a health check that RAN and passed; an episode was really MADE after the failed tries. For 48 hours it stands
+ under "Decided" on WhatsApp and the dashboard as "(closed by itself: <reason>)", and the NEXT digest (Tue/Sat/Sun) lists every self-close since the
+ previous digest. No push, no card, no tap. Every other alarm - kids flag, policy, upload lock, a video gone, uploads private, the money stop, an
+ unread message of his, and ANY alarm kind added later - stays until he taps. A later failure of the same cause is a NEW alarm, pushed at once,
+ even the same day (F1: the detectors' own once-a-day / once-in-3-days gates are reset by a self-close).
+ TEXT (notify.py, right after `alarm_retry`; exactly these names):
+    SELF_CLOSE = ("org_watchdog", "pipeline_stop")      # PK1: the only alarms whose detector re-checks its own cause; never money, publishing, policy, sign-in, his message
+    SELF_CLOSE_KEYS = ("org_watchdog|", "pipeline_stop|preflight|", "pipeline_stop|fails")      # and of those kinds only these keys
+    SELF_CLOSED = "closed by itself"
+    def cleared(prefix, why, now=None, since=None):
+        """PK1: a detector saw its own cause gone. Every OPEN alarm of a SELF_CLOSE kind whose key starts with `prefix` (one of SELF_CLOSE_KEYS)
+        and that last fired before `since` (None = any) is closed, logged and shown for 48 hours as "closed by itself". Anything else: nothing
+        is closed and a WARN is logged. Never raises. Returns how many were closed."""
+        kind = str(prefix).split("|")[0]
+        if not _on(): return 0
+        if kind not in SELF_CLOSE or klass(kind) != ALARM or str(prefix) not in SELF_CLOSE_KEYS: log(f"cleared() refused for {prefix}: not a self-closing alarm", "WARN"); return 0
+        now = now or now_utc(); n = 0
+        for r in open_rows():
+            if r.get("kind") != kind or not str(r.get("dedupe_key") or "").startswith(str(prefix)): continue
+            fired = parse_iso(r.get("last_at") or r.get("created"))
+            if since is not None and (fired is None or fired >= since): continue
+            try:
+                store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(now), "answer": (SELF_CLOSED + ": " + str(why))[:120], "channel": "self"})
+                log(f"alarm {r['id']} ({kind}) {SELF_CLOSED}: {str(why)[:100]}"); n += 1
+            except Exception as e: log(f"the {kind} alarm was not closed: {scrub(e)[:120]}", "WARN")
+        return n
+    def self_closed(now=None, since=None):
+        """PK1: the alarms that closed themselves (status ANSWERED, channel "self") answered after `since` (a datetime; None = the 7 days before
+        `now`) - what the digest lists once. Compared as parsed datetimes, never as strings (R6)."""
+    def closed_label(row):
+        """PK1: how both screens name a self-closed row - its answer ("closed by itself: <reason>")."""
+        return str(row.get("answer") or SELF_CLOSED)
+ CALLS (each in its own try/except that logs a WARN; never raises):
+  runner.daily_check (runner.py 545): the early return becomes
+        if not on() or age is None or age <= 6:
+            if on() and age is not None and age <= 6:
+                try:
+                    from whatifs import notify as NT; NT.cleared("org_watchdog|", "the watchdog ran again", now)
+                except Exception as e: log(f"watchdog alarm not closed: {scrub(e)[:100]}", "WARN")
+            return {"watchdog_age_h": age, "told": False}
+  episode.py starter (F4): `pf_ok = False` on the line before 680; inside the PREFLIGHT_ON branch, after the `if not ok: ... return` block, at the
+  indent of `ok, why = PF.check()`: `pf_ok = True`. Right after the Episodes row (703), never at PF.check:
+        if pf_ok:                                                                  # PK1 (F4): only a check that RAN and passed, and a row that was written
+            try:
+                if NT.cleared("pipeline_stop|preflight|", "the health check is green and production started") > 0: set_setting("PREFLIGHT_MAIL_DAY", "")      # PK1 (F1): a new failure today is told again
+            except Exception as e: log(f"the health-check alarm was not closed: {scrub(e)[:100]}", "WARN")
+  manage.py (F5, R7): module constant beside failure_watch
+        MADE_STATUSES = ("UPLOADED", "SCHEDULED", "LIVE", "LIVE1")      # PK1: an episode really made (READ: episode.py 981/1037, manage.py 127/139/198/443/712)
+  and in failure_watch right after `eps = store().rows("Episodes")[-3:]` (1449), before the existing all-FAILED test (unchanged):
+        if eps and str(eps[-1].get("status") or "") in MADE_STATUSES:            # PK1 (F5): only a made episode proves production works
+            try:
+                if NT.cleared("pipeline_stop|fails", "an episode was made after the failed tries", since=parse_iso(eps[-1].get("updated"))) > 0: set_setting("FAIL_MAIL_AT", "")   # PK1 (F1)
+            except Exception as x: log(f"the failed-tries alarm was not closed: {scrub(x)[:120]}", "WARN")
+  (R7: VOICING, VISUALS, HOLD_QC, PLANNING, FAILED, KILLED, STUCK_PRIVATE never close it - the positive set only.)
+ SHOWN (F3, F6, F13):
+  notify.group_rows line 98: the "decided" clause also takes
+        or (g == "decided" and r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since)
+  (same string format as the DEFAULTED clause beside it: `since` 95 and iso() - INFERRED equal, the DEFAULTED clause already relies on it).
+  wa.py 219: the label expression becomes
+        (f" ({NT.closed_label(r)})" if r.get("channel") == "self" else f" ({NT.ran_label(r)})" if r.get("status") == "DEFAULTED" else "")
+  dash._decided_two: a third branch after 130
+        elif r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since: ran = True
+  and the label at 134: `NT.closed_label(r) if r.get("channel") == "self" else NT.ran_label(r) if ran else (r.get("default_action") or "It stays")`.
+  notify.digest (F6, R6): at its top, before anything is written, `prev = parse_iso(S("DIGEST_SENT_AT"))`; when `_on()`, after the "This week" line:
+  one "<p>Closed by itself: <text, 160 chars, html-escaped> (<answer>)</p>" per row of `self_closed(now, since=prev)` (prev None = 7 days).
+  The 48 hours stay for the two screens only. TWO_SCREENS_ON FALSE: nothing differs from today.
+ HARD ENFORCEMENT: the refusal line inside `cleared()` (literal tuples); check = test_pk1_never_closes_any_other_alarm (parametrised over
+ `[k for k in NT.ALARM_KINDS if k not in NT.SELF_CLOSE]` + the key "pipeline_stop|other"); matrix row M-PK1 (section 9).
+(c) SETTINGS: none. No tab, no kind, no NAMES row.
+(d) TESTS (new file tests/test_v12_pk.py; rows planted in the fake store; clock passed in)
+ test_pk1_watchdog_alive_closes_the_alarm
+ test_pk1_preflight_alarm_closes_only_after_an_episode_started (+F4: fix=True closes nothing; PREFLIGHT_ON FALSE closes nothing; a ladder-gate refusal closes nothing)
+ test_pk1_fails_alarm_closes_after_a_good_episode (+F5: newest VOICING stays OPEN; each of UPLOADED, SCHEDULED, LIVE, LIVE1 closes)
+ test_pk1_an_alarm_fired_after_the_good_episode_stays (since)
+ test_pk1_never_closes_any_other_alarm (parametrised as above: cleared() returns 0, row stays OPEN)
+ test_pk1_shown_closed_by_itself_on_both_screens_and_in_the_digest_for_48_hours
+ test_pk1_the_digest_shows_every_self_close_since_the_last_digest (F6: closed Wednesday, digest Saturday shows it; a close before the previous digest is not shown again)
+ test_pk1_switch_off_changes_nothing (TWO_SCREENS_ON FALSE)
+ test_pk1_a_refire_after_a_self_close_is_a_new_alarm (F1: drives the REAL detectors - `episode._preflight_mail` twice the same day around a
+   self-close, and `manage.failure_watch` twice inside 3 days around a self-close; each refire = a new OPEN row, count 1, pushed at once - never NT.send directly)
+ BREAKS (proving/breaks shape; FINDs not marked "(the typist pins ...)" are literal):
+ {"id": "PK1-B001", "file": "whatifs/notify.py", "find": "SELF_CLOSE = (\"org_watchdog\", \"pipeline_stop\")", "replace": "SELF_CLOSE = (\"org_watchdog\", \"pipeline_stop\", \"money_stop\")", "tests": ["tests/test_v12_pk.py::test_pk1_never_closes_any_other_alarm"], "would_fail": "a money alarm may never close itself"}
+ {"id": "PK1-B002", "file": "whatifs/notify.py", "find": "if kind not in SELF_CLOSE or klass(kind) != ALARM or str(prefix) not in SELF_CLOSE_KEYS:", "replace": "if False:", "tests": ["tests/test_v12_pk.py::test_pk1_never_closes_any_other_alarm"], "would_fail": "the refusal inside cleared() is the one enforcement"}
+ {"id": "PK1-B003", "file": "whatifs/notify.py", "find": "{\"status\": \"ANSWERED\", \"answered_at\": iso(now), \"answer\": (SELF_CLOSED", "replace": "{\"status\": \"OPEN\", \"answered_at\": iso(now), \"answer\": (SELF_CLOSED", "tests": ["tests/test_v12_pk.py::test_pk1_watchdog_alive_closes_the_alarm"], "would_fail": "a cleared alarm really leaves the alarm list"}
+ {"id": "PK1-B004", "file": "whatifs/notify.py", "find": "if since is not None and (fired is None or fired >= since): continue", "replace": "if False: continue", "tests": ["tests/test_v12_pk.py::test_pk1_an_alarm_fired_after_the_good_episode_stays"], "would_fail": "an alarm newer than the proof of recovery stays"}
+ {"id": "PK1-B005", "file": "whatifs/episode.py", "find": "(the typist pins the NT.cleared(\"pipeline_stop|preflight|\" line)", "replace": "(the call moved to the line after `ok, why = PF.check()`)", "tests": ["tests/test_v12_pk.py::test_pk1_preflight_alarm_closes_only_after_an_episode_started"], "would_fail": "a green check alone never closes a sign-in or key alarm"}
+ {"id": "PK1-B006", "file": "whatifs/notify.py", "find": "SELF_CLOSED = \"closed by itself\"", "replace": "SELF_CLOSED = \"ran by default\"", "tests": ["tests/test_v12_pk.py::test_pk1_shown_closed_by_itself_on_both_screens_and_in_the_digest_for_48_hours"], "would_fail": "he is told it closed by itself, in those words"}
+ {"id": "PK1-B007", "file": "whatifs/episode.py", "find": "set_setting(\"PREFLIGHT_MAIL_DAY\", \"\")", "replace": "pass", "tests": ["tests/test_v12_pk.py::test_pk1_a_refire_after_a_self_close_is_a_new_alarm"], "would_fail": "a refire after a self-close is told at once"}
+ {"id": "PK1-B008", "file": "whatifs/episode.py", "find": "if pf_ok:", "replace": "if True:", "tests": ["tests/test_v12_pk.py::test_pk1_preflight_alarm_closes_only_after_an_episode_started"], "would_fail": "no check ran = nothing is called green (F4)"}
+ {"id": "PK1-B009", "file": "whatifs/manage.py", "find": "MADE_STATUSES = (\"UPLOADED\", \"SCHEDULED\", \"LIVE\", \"LIVE1\")", "replace": "MADE_STATUSES = (\"UPLOADED\", \"SCHEDULED\", \"LIVE\", \"LIVE1\", \"VOICING\", \"VISUALS\", \"HOLD_QC\")", "tests": ["tests/test_v12_pk.py::test_pk1_fails_alarm_closes_after_a_good_episode"], "would_fail": "an episode still in progress is not proof (F5)"}
+ {"id": "PK1-B010", "file": "whatifs/manage.py", "find": "set_setting(\"FAIL_MAIL_AT\", \"\")", "replace": "pass", "tests": ["tests/test_v12_pk.py::test_pk1_a_refire_after_a_self_close_is_a_new_alarm"], "would_fail": "three new failures inside 3 days after a self-close are told (F1)"}
+ (PK1-B008, B009, B010 are this fold's additions for the F4, F5, F1 rules - rule 2: every rule has a break. "if pf_ok:" and MADE_STATUSES: typist confirms count 0 before typing.)
+(e) FAKE MODE shows everything (planted rows, passed clock). Cannot show: that GitHub runs the tick often enough (~3.5 ticks a day), and Meta's delivery.
+
+## 2. PK2 - PUBLISH HOUR LEARNED FROM THE CHANNEL'S OWN DATA (row TYPE-PK-A)
+(a) SEAMS on e2c968a
+ whatifs/manage.py next_slots 27-40 (hour 29-30 `hh, mm`; jitter 37 `rng = random.Random(str(day)); jit = rng.randint(...)`; slot 38-39); learn 590;
+                   the Sunday block 701 (`now_utc().strftime("%a") in ("Sun",)` - it runs on EVERY learn run that Sunday), STWD.watch 709,
+                   `if not paused(): STWD.test_candidates()` 710; manage already uses GR (growth) at 713. Callers of next_slots unchanged (none passes a kind;
+                   dash 319/380 show the hour in use).
+ whatifs/growth.py imports 3-4 (`import json, re, statistics`), _median 96, dip_lesson 351, file ends 368 - new code at the end. No U3 patch.
+ whatifs/core.py   TABS Monitor48 114 (yt_id, video_key, kind, published, v24, v48, updated); PUBLISH_HOUR_ET 386, PUBLISH_JITTER_MIN 387.
+(b) BEHAVIOUR (unchanged for him): 10:00 US Eastern stays until 20 long videos have a first-24-hour count; then about one long video in three is
+ slotted one hour later (later, one hour earlier) to compare; when a neighbouring hour has >= 5 videos and, over the period both hours were
+ used, a median first-24-hour count >= 10% above (and strictly above) the current hour's, the slot hour moves to it - one hour at most, at most once
+ in 7 days, never outside 07:00-21:00 Eastern. Only the HOUR is learned; the minutes of his PUBLISH_HOUR_ET are kept (F14). His PUBLISH_HOUR_ET
+ cell is never written; emptying PUBLISH_HOUR_LEARNED puts everything back. No message is sent. Long videos only (Shorts are not slotted by next_slots).
+ RULE (growth.py, pure: no store, no parse, no model; R8):
+    import json, random, re, statistics                         # F14: trial_hour needs random
+    HOUR_WINDOW_ET = (7, 21); HOUR_MIN_VIDEOS = 20; HOUR_MIN_PER_HOUR = 5; HOUR_GAIN = 1.10
+    def best_hour(rows, current):   # rows = [{"hour": int, "at": datetime, "v24": float}] built by manage._hour_rows; returns an int hour
+       len(rows) < HOUR_MIN_VIDEOS -> current. For each neighbour nb in (current-1, current+1) inside HOUR_WINDOW_ET with >= HOUR_MIN_PER_HOUR rows:
+       start = the earliest `at` of nb's rows; cur = current's rows with at >= start (F8: the shared period); fewer than HOUR_MIN_PER_HOUR -> nb is
+       not compared; nb_score = _median(nb v24), cur_score = _median(cur v24); nb qualifies when nb_score > cur_score and nb_score >= HOUR_GAIN * cur_score
+       (R8: "strictly above" stops a 0-vs-0 move). Result = the qualifying nb with the higher score, else current; then ONE line keeps it within 1 of
+       `current` and one line clamps it to HOUR_WINDOW_ET (PK2-B002 / PK2-B004).
+    def trial_hour(day, rows, current):   # the hour THIS day's slot uses while a neighbour has too few videos
+       len(rows) < HOUR_MIN_VIDEOS -> current; random.Random("hour|" + str(day)).random() >= 1/3 -> current; else current+1 while it has fewer than
+       HOUR_MIN_PER_HOUR rows and is inside the window, else current-1 likewise, else current.
+ READER (manage.py; F7, F14, R8):
+    def _jitter(day):   # PK2 (F7): the one jitter line, shared by next_slots and _hour_rows - same value as before
+        j = S("PUBLISH_JITTER_MIN", int); return random.Random(str(day)).randint(-j, j)
+    next_slots line 37 becomes `jit = _jitter(day)` (byte-equal slots: a fresh Random(str(day)) and one randint, as today).
+    def _learned_hour():   # the int in PUBLISH_HOUR_LEARNED when it parses and lies inside GR.HOUR_WINDOW_ET, else None (PK2-B005 pins the window test)
+    def _hour_rows(mm):    # Monitor48 rows of kind "long" with a number in v24 and a parsable `published`: {"hour": the slot hour it was PLANNED at,
+                           # "at": published, "v24": float}; planned hour = ((published in ET) - timedelta(minutes=_jitter(that ET date) + mm) + timedelta(minutes=30)).hour
+    next_slots: after 29-30 `lh = _learned_hour(); hh = hh if lh is None else lh`; rows read ONCE before the loop (`try: rows = _hour_rows(mm)` /
+    `except Exception: rows = []` - a failed read = no trial); in the loop the slot uses `GR.trial_hour(day, rows, hh)` in place of hh.
+ WEEKLY WRITER: `_learn_hour(now)` called in the Sunday block after line 710, in its own try: cur = the hour in use; when PUBLISH_HOUR_MOVED_AT is
+ empty or >= 7 days old and GR.best_hour(_hour_rows(mm), cur) != cur -> set_setting("PUBLISH_HOUR_LEARNED", str(new)),
+ set_setting("PUBLISH_HOUR_MOVED_AT", iso(now)), one log line. (Several Sunday runs are harmless: the 7 days hold.)
+ HARD ENFORCEMENT: growth.best_hour + manage._learn_hour; check = test_pk2_under_20_videos_keeps_ten; matrix row M-PK2.
+(c) SETTINGS (+2, after "PUBLISH_JITTER_MIN", core.py 387):
+ "PUBLISH_HOUR_LEARNED": ("", "v12 PK2: auto - the hour (US Eastern, 0-23) the channel's own first-24-hour views chose for long videos; empty = PUBLISH_HOUR_ET is used; never more than one hour a week; delete it to go back")
+ "PUBLISH_HOUR_MOVED_AT": ("", "v12 PK2: auto - when the learned hour last moved")
+ Both read by code (truth.UNREAD_SETTINGS, truth.py 201, unchanged). SYSTEM.md regenerated.
+(d) TESTS (tests/test_v12_pk.py)
+ test_pk2_under_20_videos_keeps_ten (19 rows: next_slots(8, fixed) element-equal to the run with no rows) | test_pk2_moves_one_hour_only |
+ test_pk2_moves_once_a_week (6 days: no write; 7: write) | test_pk2_stays_inside_the_window (current 21: never 22; trial too) |
+ test_pk2_bad_cell_falls_back_to_his_setting ("x", "25", "") | test_pk2_only_long_videos_count | test_pk2_trial_is_one_in_three_seeded_and_one_hour
+ (60 days: 15-25 trial days, same days on a second run, all +/- 1) | test_pk2_his_cell_is_never_written |
+ test_pk2_jitter_never_moves_the_hour (F7: 20 untrialled rows published at 10:00 +/- their day's jitter -> every row's hour is 10, no move) |
+ test_pk2_only_the_shared_period_is_compared (F8: old low current-hour rows + newer high neighbour rows, equal medians inside the shared period -> no move).
+ BREAKS:
+ {"id": "PK2-B001", "file": "whatifs/growth.py", "find": "HOUR_MIN_VIDEOS = 20", "replace": "HOUR_MIN_VIDEOS = 2", "tests": ["tests/test_v12_pk.py::test_pk2_under_20_videos_keeps_ten"], "would_fail": "10:00 stays until a format has 20 videos"}
+ {"id": "PK2-B002", "file": "whatifs/growth.py", "find": "(the typist pins the line that keeps the result within 1 of `current`)", "replace": "(that line removed)", "tests": ["tests/test_v12_pk.py::test_pk2_moves_one_hour_only"], "would_fail": "at most one hour a move"}
+ {"id": "PK2-B003", "file": "whatifs/manage.py", "find": "(the typist pins the `>= 7` days test on PUBLISH_HOUR_MOVED_AT)", "replace": ">= 0", "tests": ["tests/test_v12_pk.py::test_pk2_moves_once_a_week"], "would_fail": "at most one move a week"}
+ {"id": "PK2-B004", "file": "whatifs/growth.py", "find": "HOUR_WINDOW_ET = (7, 21)", "replace": "HOUR_WINDOW_ET = (0, 23)", "tests": ["tests/test_v12_pk.py::test_pk2_stays_inside_the_window"], "would_fail": "never outside the allowed window"}
+ {"id": "PK2-B005", "file": "whatifs/manage.py", "find": "(the typist pins the window test inside `_learned_hour`)", "replace": "True", "tests": ["tests/test_v12_pk.py::test_pk2_bad_cell_falls_back_to_his_setting"], "would_fail": "a wrong cell falls back to PUBLISH_HOUR_ET"}
+ {"id": "PK2-B006", "file": "whatifs/manage.py", "find": "set_setting(\"PUBLISH_HOUR_LEARNED\"", "replace": "set_setting(\"PUBLISH_HOUR_ET\"", "tests": ["tests/test_v12_pk.py::test_pk2_his_cell_is_never_written"], "would_fail": "his cell is never written (F17)"}
+ {"id": "PK2-B007", "file": "whatifs/growth.py", "find": "(the typist pins the shared-period filter `>= start` in best_hour)", "replace": "True", "tests": ["tests/test_v12_pk.py::test_pk2_only_the_shared_period_is_compared"], "would_fail": "an hour is never judged by the channel's age (F8)"}
+ (Count: PK1 10 + PK2 7 = 17 breaks for PK-A; PK2-B007 is this fold's addition for F8.)
+(e) FAKE MODE: the whole rule on planted rows. Cannot show: causation by hour (real traffic only); 20 long videos exist (~5 months; until then nothing changes).
+
+## 3. PK3 - COMMENT-TO-SHORT, WITHOUT LINKS (row TYPE-PK-B)
+(a) SEAMS on e2c968a
+ whatifs/shorts2.py imports 3-6 (now_utc imported: tests monkeypatch `shorts2.now_utc`); pick_topic 136-146 (bench 144, return 145); plan 271;
+                    _ass 348, card line 358 `ev = [f"Dialogue: 1,{ts(0)},{ts(2.6)},Hook,,0,0,0,,{promise.upper()}"] if promise else []`;
+                    cover 386; the _ass call 435 (passes the plan's promise text); run 496 (pick_topic 512, id SH/BRK 515); BR.tag origin 580;
+                    LAD.enter 587; _hand_over 641-656 (B10, see section 0).
+ whatifs/insights.py PII 106 (read-only). whatifs/community.py BAD 7, triage 32 (read-only); its only posting line yt_reply 201 - NOT touched.
+ whatifs/ladder.py  enter 61-71 (the note at 69; id = the Short's id, `posted`). whatifs/premise.py bench_rows 165 (READY only, sorted by -combined, 179).
+ whatifs/core.py    COMMENT_REPLY_MODE 611 (NOT changed), COMMENT_CREDIT_NAMES 1089, SHORTS_PER_WEEK 850, SHORTS_PER_MONTH 851.
+(b) BEHAVIOUR: what exists stays (a viewer's comment is cleaned, classified, judged by both blind judges; a READY one is on the bench). PK3 adds:
+ 1. AT MOST ONE A WEEK. In pick_topic, a bench row with src "comment" is skipped while VIEWER_SHORT_PER_WEEK viewer Shorts were made in the last 7
+    days; the next best row is taken; the question waits (not marked used or stale). Count (R9): Ladder rows whose `note` holds "viewer question "
+    and whose id time (SH<yyyymmddHHMM>) is inside 7 days of now_utc() - the note is written only by code for a viewer Short (the held design's
+    premise join is dropped as redundant). VIEWER_SHORT_PER_WEEK "0" = never.
+ 2. CHECKED AGAIN AT THE POINT OF USE: new `_viewer_ok(row)` -> (bool, why): the premise must pass insights.PII and community.BAD, and
+    community.triage(text) != "spam_risk"; demand_json must hold a comment_id. A failing row is skipped with one log line - never a Short.
+    pick_topic returns {"premise", "origin": "viewer", "bench_id", "comment_id"} for a passing one. Slop guard, short gate, floor, review and
+    hand-over are the Short's own (his silence publishes; no hold added).
+ 3. THE CARD (F2): the Short opens on the QUESTION, code-drawn: line 1 "A VIEWER ASKED", line 2 the bench premise `_viewer_ok` re-checked
+    (upper-cased; the Short's own text-fit rule cuts it) - NEVER the plan's promise (model-written words are never put in a viewer's mouth).
+    shorts2.py: `VIEWER_LEAD = "A VIEWER ASKED"`; in run, after the plan is final, when topic origin is "viewer":
+    `pl["viewer"] = {"lead": VIEWER_LEAD, "question": str(topic["premise"])}`; `_ass(tl, path, promise, W, H, margin, lead="")`; the call at 435
+    passes `str(vw.get("question") or <today's promise text expression>)` and `lead=str(vw.get("lead") or "")` with `vw = pl.get("viewer") or {}`;
+    line 358 draws `{head}{promise.upper()}` with `head = (lead + "\\N") if lead else ""` computed BEFORE the f-string (an f-string expression
+    cannot hold a backslash before Python 3.12; "\N" is the ASS line break). A bench Short's .ass line stays byte-equal. Nobody is named; the
+    thumbnail (cover) keeps the promise words.
+ NO REPLY IS POSTED (7.57 c). ladder.enter appends "viewer question <comment_id>" to the note (69) when topic origin is "viewer" - the anchor a
+ later reply needs and the week count's source. community.py and COMMENT_REPLY_MODE untouched (reserved, NOT typed: test_pk3_one_reply_with_the_link).
+ HARD ENFORCEMENT: shorts2.pick_topic -> _viewer_ok + the weekly count; checks = test_pk3_one_viewer_short_a_week_and_the_second_waits,
+ test_pk3_a_question_with_personal_data_is_never_a_short; matrix row M-PK3.
+(c) SETTINGS (+1, after "SHORTS_PER_MONTH", core.py 851):
+ "VIEWER_SHORT_PER_WEEK": ("1", "v12 PK3: at most this many Shorts in 7 days may take a viewer's judged question as their premise (0 = none); the Short opens on the card 'A VIEWER ASKED' and the question, the viewer is never named, no reply is posted")
+(d) TESTS (new file tests/test_v12_pk3.py)
+ test_pk3_no_comment_nothing_changes | test_pk3_one_viewer_short_a_week_and_the_second_waits | test_pk3_zero_turns_it_off |
+ test_pk3_a_question_with_personal_data_is_never_a_short (param: e-mail, phone, link, @handle, "my address", a BAD word, an injection text, no comment_id) |
+ test_pk3_a_question_under_the_bar_is_never_a_short | test_pk3_the_card_says_a_viewer_asked_and_names_nobody (F2: the drawn second line ==
+ the bench premise upper-cased, never the promise; the author's handle in no drawn text, title, description or Ladder row; COMMENT_CREDIT_NAMES TRUE and FALSE) |
+ test_pk3_a_bench_short_has_no_lead (byte-equal .ass line) | test_pk3_posts_no_reply (draft and auto: publish.yt_reply not called for it) |
+ test_pk3_the_viewer_short_takes_the_same_gate_and_card.
+ BREAKS:
+ {"id": "PK3-B001", "file": "whatifs/shorts2.py", "find": "(the typist pins the weekly-count comparison with VIEWER_SHORT_PER_WEEK)", "replace": "False", "tests": ["tests/test_v12_pk3.py::test_pk3_one_viewer_short_a_week_and_the_second_waits"], "would_fail": "one viewer question a week"}
+ {"id": "PK3-B002", "file": "whatifs/shorts2.py", "find": "(the typist pins the `PII.search(` test in `_viewer_ok`)", "replace": "False", "tests": ["tests/test_v12_pk3.py::test_pk3_a_question_with_personal_data_is_never_a_short"], "would_fail": "no personal data reaches a Short"}
+ {"id": "PK3-B003", "file": "whatifs/shorts2.py", "find": "(the typist pins the `BAD.search(` / spam_risk test in `_viewer_ok`)", "replace": "False", "tests": ["tests/test_v12_pk3.py::test_pk3_a_question_with_personal_data_is_never_a_short"], "would_fail": "policy and slop words re-checked at use"}
+ {"id": "PK3-B004", "file": "whatifs/shorts2.py", "find": "VIEWER_LEAD = \"A VIEWER ASKED\"", "replace": "VIEWER_LEAD = \"\"", "tests": ["tests/test_v12_pk3.py::test_pk3_the_card_says_a_viewer_asked_and_names_nobody"], "would_fail": "the Short opens on the card"}
+ {"id": "PK3-B005", "file": "whatifs/ladder.py", "find": "(the typist pins the \"viewer question \" note text in `enter`)", "replace": "\"\"", "tests": ["tests/test_v12_pk3.py::test_pk3_one_viewer_short_a_week_and_the_second_waits"], "would_fail": "the week count has its source"}
+(e) FAKE MODE shows pick, cap, re-check, the .ass text, nothing posted. Cannot show: the two lines on a real phone frame (the typist runs the
+ Short gate's text-fit tests once), real viewers' questions, the classifier's real judgement.
+
+## 4. PK4 - WHAT KIND OF PREMISE GROWS THE CHANNEL (row TYPE-PK-B)
+(a) SEAMS on e2c968a: whatifs/org/learning.py KINDS 8 (unchanged), _median 422, summary 589 (returns the list `out`; [] when the org is off),
+ _read_stake 651 (new functions right after it), _num 810. whatifs/shorts2.py pick_topic 136-146 (same typist as PK3). core TABS Ladder 189
+ (premise, evidence, views, engaged, subs), Premise_Bench 132 (premise, family, combined). ladder.py 118 writes evidence "measured".
+(b) BEHAVIOUR and TEXT: as the design, unchanged by the review:
+    FAMILY_MIN_SHORTS = 10; FAMILY_LEAN_BAND = 0.5
+    def family_growth(st=None): per premise family from MEASURED Ladder Shorts joined to Premise_Bench by premise (lower, stripped):
+        {family: {"n", "engaged_share": sum(min(engaged, views)) / sum(views), "subs_per_1000": 1000 * sum(subs) / sum(views)}}; rows with no
+        family, no views or evidence != "measured" left out; never raises.
+    def family_lean(st=None): families with n >= FAMILY_MIN_SHORTS and BOTH numbers above the median of such families; fewer than two such
+        families, or PREMISE_FAMILY_LEAN_ON FALSE -> []. Best first by subs_per_1000.
+ READER: in pick_topic after line 144, `lean = LRN.family_lean()` in a try (failure = []); rows whose `combined` is within FAMILY_LEAN_BAND of
+ bench[0]'s are stably re-ordered, leaning families first; rows outside the band keep their place; an unreadable `combined` is outside the band.
+ PK3's checks then run over that order. WEEKLY LINE: summary appends "Leaning to: <families>" to `out` when family_lean() is non-empty.
+ No Docket case kind (Q3). HARD ENFORCEMENT: learning.family_lean + the band line; checks below; matrix row M-PK4.
+(c) SETTINGS (+1, after VIEWER_SHORT_PER_WEEK): "PREMISE_FAMILY_LEAN_ON": ("TRUE", "v12 PK4: a Short's topic leans to the premise families whose Shorts grow the channel (engaged share and subscribers per 1000 views above the median family), only with 10 measured Shorts in the family and only among premises the judges scored within 0.5 of the best; FALSE = the bench order alone")
+(d) TESTS (new file tests/test_v12_pk4.py): test_pk4_nine_shorts_in_a_family_change_nothing | test_pk4_ten_measured_shorts_lean_the_order_inside_the_band |
+ test_pk4_a_lean_never_lifts_a_premise_outside_the_band | test_pk4_one_family_alone_is_no_lean | test_pk4_unmeasured_and_familyless_rows_do_not_count |
+ test_pk4_switch_off_is_the_bench_order | test_pk4_engaged_is_capped_at_views | test_pk4_the_weekly_line_names_the_family.
+ BREAKS: PK4-B001 {"file": "whatifs/org/learning.py", "find": "FAMILY_MIN_SHORTS = 10", "replace": "FAMILY_MIN_SHORTS = 1", "tests": ["tests/test_v12_pk4.py::test_pk4_nine_shorts_in_a_family_change_nothing"]};
+ PK4-B002 {"file": "whatifs/org/learning.py", "find": "FAMILY_LEAN_BAND = 0.5", "replace": "FAMILY_LEAN_BAND = 99", "tests": ["tests/test_v12_pk4.py::test_pk4_a_lean_never_lifts_a_premise_outside_the_band"]};
+ PK4-B003 {"file": "whatifs/org/learning.py", "find": "(the typist pins the `evidence` == \"measured\" test in family_growth)", "replace": "True", "tests": ["tests/test_v12_pk4.py::test_pk4_unmeasured_and_familyless_rows_do_not_count"]}
+ (would_fail as the design: 10 Shorts floor; never outvotes the judges; only measured Shorts count.)
+(e) FAKE MODE: arithmetic and order on planted rows. Cannot show that a family really grows the channel (weeks of real posting; until then nothing changes).
+
+## 5. MS1 - MODEL SCOUT (rows TYPE-MS-A, TYPE-MS-B)
+(a) SEAMS on e2c968a (steward.py touched by DRIFT-4,5,9,12: the MS typists read watch 145-196 and discover 215-250 WHOLE first)
+ whatifs/steward.py imports 3-4 (dt, json, re; S, log, store, iso, now_utc, set_setting, DEFAULTS, FAKE, scrub); FAMILY_RX 10; _log 23
+                    (Model_Changes: ts, role, from, to, why); price_of 32; current 37; _price_ok 41; switch 67; parse_page(text, mid=None) 123
+                    (DRIFT S9: with the id, an empty shell = {"status": "unread"}); _fetch 140; watch 145 (FAKE without fetch -> {} 147; page fetch 153;
+                    discover under MODEL_UPGRADE_SCOUT_ON 193-195); CLIP_ENDPOINT 198; _endpoint 201; family_word 204; discover 215 (listing 217,
+                    family loop 220-226, clip_family_new loop 229-234, model page 236, queue 240-243 `cand[-6:]`, model_new cards 244-248, return out 250);
+                    apply_planned 252; _answer 265 (SKIPMODEL 274-276); register 282 (model_new -> _answer); test_candidates 286-303.
+ whatifs/clips.py   SCENE_S 6, SHAPES_OK 10, LICENSED 13, table 23, row 30, usd_s 50 (key = str(res) or "-"), issues 94-112, pick 114 (ranked only 119),
+                    choice 136 (gone 141), _props 174, refresh 197-224 (elo by `name` 221-222; "stale" 216-219), review 226-255 (switch 247). No U3 patch.
+ whatifs/scout.py   fal_status 27, fal_licence 34 (FAKE: the model's own CLIP_MODELS row's lic), fal_prices 44, fal_schema 50 (FAKE: from its row), aa_ranking 64.
+ whatifs/bakeoff.py judge_pair 53, cap 60. governor.line_usd_s 463. manage.py Sunday block 701-711. notify kind model_new = CARD (notify.py 41).
+ whatifs/core.py    USD_INR 401, BAKEOFF_CAP_INR 766, Model_Changes TAB 123, MODEL_CANDIDATES 952, MODEL_MAX_PRICE_RATIO 956, MODEL_UPGRADE_SCOUT_ON 958,
+                    MODEL_AUTO_UPGRADE_ON 959, MODEL_UPGRADE_MARGIN 960, MODEL_UPGRADE_NOTICE_DAYS 961, CLIP_MODELS 1256.
+ R2 - THE DRIFT S9 CONFLICT, RULED: DRIFT S9 F1 cards an unknown-family endpoint once per family word ("it is not used") and adds it nowhere;
+ tests/test_v12_drift.py:1284-1293 pins that (discover returns [] twice; cards clip_family|veo, clip_family|zeta-video; MODEL_LADDERS,
+ MODEL_CANDIDATES, FAL_HERO_MODEL unchanged). MS1 keeps that card EXACTLY (its words stay true: nothing is used before a paid test, the margin and the
+ notice days) and narrows "never added" to: added to MODEL_CANDIDATES only through scout_new's checks. scout_new runs AFTER the family loop, before
+ `return out`, in its own try; discover's RETURN VALUE IS UNCHANGED. The drift test stays green unchanged (INFERRED: its planted model pages are the
+ listing itself -> parse_page(listing, mid) has no "$", no date word and no visible id -> "unread" -> skipped, nothing queued). The MS-A typist runs
+ tests/test_v12_drift.py and tests/test_v101_steward.py unchanged after typing; a red there = STOP, NEEDS RULING (never edit them).
+(b) BEHAVIOUR (as the design): weekly, fal's image-to-video list is read for makers the build does not know; a model licensed "commercial", with a
+ readable price, a start-picture field, long enough for a scene, inside the month's line and the price rule, is tested automatically - at most ONE
+ SCOUTED test a week, capped by BAKEOFF_CAP_INR (Rs 400) - against the model in use; adopted only by MODEL_UPGRADE_MARGIN after
+ MODEL_UPGRADE_NOTICE_DAYS with the existing "Keep current / Switch now" card. ONE weekly card when the scout found or did anything (Rs per 5 s clip),
+ with a Skip button per queued model. Nothing found = no card.
+ PART (3) PROVIDER SEAM (MS-A; steward.py, no new module):
+    PROVIDERS = {"fal": {"listing": "https://fal.ai/explore/image-to-video-apis", "page": "https://fal.ai/models/{id}", "ids": _fal_ids, "read": _fal_read}}   # a second provider later is ONE entry
+    MODEL_RX = re.compile(r"(?:fal\.ai)?/models/((?:fal-ai/)?[a-z0-9][\w.-]*(?:/[\w.-]+){0,4}?/image-to-video(?:/(?!api\b|playground\b|requests\b)[\w.-]+)?)(?=[\"'?#\s<]|$)")
+    MODEL_BARE_RX = re.compile(r"(?:^|(?<=[\s>\"']))((?:fal-ai/)?[a-z0-9][\w.-]*(?:/[\w.-]+){0,4}?/image-to-video(?:/(?!api\b|playground\b|requests\b)[\w.-]+)?)(?=[\"'?#\s<]|$)")
+    def _fal_ids(page):   # F9: group 1 of MODEL_RX plus the bare-text form, deduplicated, sorted
+    def _fal_read(mid, fetch):   # one candidate ROW in the shape of a CLIP_MODELS row; R4 order - free page first, then schema and licence:
+       info = parse_page(fetch(PROVIDERS["fal"]["page"].format(id=mid)), mid) (R4: WITH the id); status "unread" -> why "page not read"; other
+       status != "ok" -> "fal lists it as <status>"; no usd -> "no price"; only then doc = scout.fal_schema(mid); props = clips._props(doc);
+       "start" = "image_url" when in props, else the first field ending "image_url" whose name does not start with end, last or tail (F15), else "";
+       "min_s"/"max_s" from props["duration"] minimum/maximum, else 5/5; "lic" = scout.fal_licence([mid]).get(mid, ""); "usd_s" = {"-": round(usd / 5, 6)}
+       with NO "res" key (clips.usd_s reads key "-", clips.py 52); "shape" = "inferred"; "status" = "active"; "name" = the id's maker/model words;
+       no "elo". The typist copies every other key name from ONE row of DEFAULTS["CLIP_MODELS"] (core.py 1256) - never invents a key.
+    discover reads its listing (217) and model pages (236) through PROVIDERS["fal"] (same URLs, same bytes). watch (153) is NOT changed.
+ PART (1) DISCOVERY (MS-A): `scout_new(fetch, page, now=None)` called at the end of discover when S("MODEL_SCOUT_ON", bool) (R2 placement):
+    ids = PROVIDERS["fal"]["ids"](page) minus: any FAMILY_RX match, every id in ladders(), every id in clips.table(), every id read in the last 28
+    days (cell MODEL_SCOUT_SEEN {id: day}), every id with "skip".
+    R1 (F11's cause applied to pages; READ manage.py 701 runs the Sunday block on every learn run that day): pages left = S("MODEL_SCOUT_PAGES_WEEK", int)
+    minus this ISO week's `pages` in MODEL_SCOUT_LOG; a cell that does not parse or is < 0 = 0 pages read (F16). The rest wait ("not read yet").
+    F16: each id's WHOLE check (read, clips.issues, usd_s, line_usd_s, _price_ok) is in ONE try; an exception = skipped "check failed", the rest go on.
+    Checks, in order: why = clips.issues(row); then the month's line `clips.usd_s(row) <= governor.line_usd_s()`; then
+    `_price_ok("hero", current("hero"), usd)`. All pass and MODEL_AUTO_UPGRADE_ON -> appended to MODEL_CANDIDATES as {"id", "usd", "found",
+    "scout": True, "row": row} (the existing `cand[-6:]` cap); otherwise skipped with its first reason. Every outcome goes to this week's record.
+    THE WEEK RECORD (cell MODEL_SCOUT_LOG): two helpers `_scout_log(now)` (this ISO week's dict {"week": "<iso-year>-W<ww>", "pages", "found",
+    "queued", "skipped": [{id, why}], "unread", "tested", "tested_week"}; a cell of another week or unreadable = a fresh dict) and
+    `_scout_log_save(rec)`. Both have production callers in MS-A (scout_new); MS-B adds test_candidates and scout_card.
+    No per-model card for a scouted model (the family path keeps its model_new cards; DRIFT's clip_family_new card stays, R2).
+    F12 (MS-A): `_answer`'s SKIPMODEL branch (274-276) also writes MODEL_SCOUT_SEEN[mid] = "skip" (one more set_setting), so a skipped model is never read again.
+ PART (2) TEST AND SWITCH (MS-B): test_candidates (286) is used as it is for the family path; MS1 adds only:
+    F11 RULED - exact text, right after `c = cand[0]` (290):
+        slog = _scout_log(now or now_utc()); week = slog["week"]
+        if c.get("scout") and slog.get("tested_week") == week: return None          # MS1 (F11): one scouted test a week, however often the Sunday block runs
+        if c.get("scout"): slog["tested_week"] = week; _scout_log_save(slog)
+    WHY SCOPED TO SCOUTED CANDIDATES (READ tests/test_v101_steward.py:88-92): that existing test calls test_candidates twice, the second with the
+    real clock; 2026-12-06 and today (2026-12-01) are both ISO week 2026-W49, so a guard on every candidate would silently skip its under-margin
+    half during this build - a date-dependent loss of a pinned test. The family path keeps today's behaviour; what MS1 ADDS costs at most one
+    test a week (the bound the design states for the scout). The bound is not changed; its scope is named.
+    (i) the result (both scores, prices, or `why` when the cap refused it) goes into slog["tested"]; (ii) a scouted winner's row joins the table:
+    new `clips.add_row(row)` (append when the id is absent; set_setting("CLIP_MODELS", ...)) so the weekly refresh keeps its licence, schema and
+    price honest; (iii) F10 RULED - the guard, BOUNDED:
+        steward.py: TEST_HOLD_DAYS = 56                                           # MS1 (F10): a paid test's winner keeps its seat at most 8 weekly reviews
+        def won_paid_test(mid, rows, now=None):   # R3 name (never test_*). True only when ALL hold: the newest Model_Changes row of role "hero" has
+            # to == mid, a why starting "tested better", and a ts at most TEST_HOLD_DAYS old; the table row of mid has elo None, is not "stale",
+            # and clips.usd_s(row) <= governor.line_usd_s(). Otherwise False (clips.pick rules). Never raises (an error = False).
+        clips.review line 247: `if p["row"]["id"] != cur and not STW.won_paid_test(cur, rows): STW.switch(...)` (rest of the line unchanged).
+    The typist FIRST writes the red test test_ms1_a_test_winner_is_not_switched_back_by_the_weekly_pick; if green without the guard, the guard is
+    NOT typed and the TYPED file says so (Q4). A dead/failing model is still replaced at once (choice's `gone` 141 and the failover path untouched).
+    INFERRED: switch (67) writes the Model_Changes row through _log with the plan's why "tested better (...)" (apply_planned 260 passes p["why"]).
+ PART (4) THE WEEKLY CARD (MS-B): `scout_card(now=None)` called in the Sunday block right after line 710, OUTSIDE `if not paused()`, own try:
+    when this week's record holds anything -> NT.send("model_new", text, buttons, tier="week", default="nothing changes", expires_h=24 * 6,
+    dedupe_key=f"scout|{week}"). F12: buttons = one ("Skip <name>", f"SKIPMODEL {id}") per model still queued (at most 3, the WhatsApp reply-button
+    limit - INFERRED); none queued -> [("OK", "OK")]. Text, fixed shape: "Model scout this week: found N new image-to-video model(s). Tested: <name>
+    Rs X a clip scored a.b vs c.d for the current model (Rs Y a clip) - adopted on <date> / not adopted. Skipped: <name> (<reason>); ... Not read
+    yet: K." Rupees = usd * S("USD_INR", float) for a 5-second clip, whole rupees. Kind model_new is reused: no KINDS/NAMES row.
+ HARD ENFORCEMENT: steward.scout_new (clips.issues + the month's line + the price rule + the weekly pages) and bakeoff.judge_pair's cap line;
+ checks = test_ms1_only_a_licensed_priced_fitting_affordable_model_is_queued, test_ms1_reads_at_most_the_weekly_pages,
+ test_ms1_the_test_never_costs_more_than_the_cap, test_ms1_one_test_a_week; matrix rows M-MS1a, M-MS1b.
+(c) SETTINGS (+4, all in MS-A, after "MODEL_UPGRADE_NOTICE_DAYS", core.py 961): MODEL_SCOUT_ON ("TRUE"), MODEL_SCOUT_PAGES_WEEK ("5"),
+ MODEL_SCOUT_SEEN (""), MODEL_SCOUT_LOG ("") with the design's notes word for word, except MODEL_SCOUT_ON's note says "one scouted test a week"
+ and MODEL_SCOUT_LOG's "this ISO week". Whole addendum: +8 settings, 0 tabs, 0 kinds, 0 modules, 0 workflows.
+(d) TESTS (new file tests/test_v12_ms1.py; MS-A types the file, MS-B appends)
+ MS-A: test_ms1_a_new_family_on_the_listing_is_seen (F9: an href listing with /api and /playground links -> the exact ids) |
+ test_ms1_a_known_family_or_table_model_is_not_scouted | test_ms1_only_a_licensed_priced_fitting_affordable_model_is_queued (param: licence
+ "research", no price, no start picture, start only end_image_url (F15), max 4 s, a video-start model, over the month's line, over
+ MODEL_MAX_PRICE_RATIO, page says deprecated, an empty shell page -> each skipped with its reason, none queued) |
+ test_ms1_reads_at_most_the_weekly_pages (8 new ids, cap 5: 5 fetches, 3 "not read yet"; a second discover the same ISO week reads 0 - R1) |
+ test_ms1_a_page_is_not_read_again_for_28_days | test_ms1_a_skipped_model_is_never_read_again (F12: steward._answer({}, "SKIPMODEL <id>") writes
+ "skip"; the next week's scout does not fetch it) | test_ms1_switch_off_is_the_old_discover (same fetches, same queue, same return as today) |
+ test_ms1_a_page_that_cannot_be_read_is_skipped_and_the_rest_go_on | test_ms1_a_check_that_raises_skips_only_that_model (F16: usd_s /
+ line_usd_s / _price_ok raising; a pages cell "x" or "-3" reads 0) | test_ms1_the_family_path_still_goes_through_the_provider_entry |
+ test_ms1_fake_mode_without_a_fetch_reads_nothing (steward.watch() == {}).
+ MS-B: test_ms1_the_test_never_costs_more_than_the_cap | test_ms1_one_test_a_week (F11: two scouted queued, test_candidates twice the same ISO
+ week with a passed clock: ONE judge_pair; a family candidate is not held by it) | test_ms1_a_winner_by_the_margin_is_planned_with_the_notice_days_and_joins_the_table |
+ test_ms1_under_the_margin_nothing_changes | test_ms1_a_test_winner_is_not_switched_back_by_the_weekly_pick | test_ms1_a_ranked_winner_is_ruled_by_the_pick_again |
+ test_ms1_a_test_winner_is_held_at_most_56_days_or_until_stale (F10: day 57 -> pick rules; "stale" -> pick rules; usd_s over the line -> pick rules) |
+ test_ms1_a_dead_winner_is_still_replaced | test_ms1_paused_tests_nothing_but_the_card_still_tells | test_ms1_one_card_a_week_in_rupees_per_clip
+ (Rs, prices = usd * USD_INR rounded; a Skip button per queued model, at most 3; a second call the same week adds no row) | test_ms1_nothing_found_no_card.
+ BREAKS:
+ {"id": "MS1-B001", "file": "whatifs/steward.py", "find": "(the typist pins the `CL.issues(row)` test in scout_new)", "replace": "[]", "tests": ["tests/test_v12_ms1.py::test_ms1_only_a_licensed_priced_fitting_affordable_model_is_queued"], "would_fail": "an unlicensed or unpriced model is never queued for a paid test"}
+ {"id": "MS1-B002", "file": "whatifs/steward.py", "find": "(the typist pins the `<= G.line_usd_s()` comparison in scout_new)", "replace": "True", "tests": ["tests/test_v12_ms1.py::test_ms1_only_a_licensed_priced_fitting_affordable_model_is_queued"], "would_fail": "a model the month cannot pay is never queued"}
+ {"id": "MS1-B003", "file": "whatifs/steward.py", "find": "(the typist pins the pages-left slice from S(\"MODEL_SCOUT_PAGES_WEEK\", int))", "replace": "(no slice)", "tests": ["tests/test_v12_ms1.py::test_ms1_reads_at_most_the_weekly_pages"], "would_fail": "the pages read a week are capped"}
+ {"id": "MS1-B004", "file": "whatifs/steward.py", "find": "(the typist pins `if S(\"MODEL_SCOUT_ON\", bool)` in discover)", "replace": "if True", "tests": ["tests/test_v12_ms1.py::test_ms1_switch_off_is_the_old_discover"], "would_fail": "the switch turns the scout off"}
+ {"id": "MS1-B005", "file": "whatifs/steward.py", "find": "(the typist pins the FAMILY_RX exclusion in scout_new)", "replace": "(removed)", "tests": ["tests/test_v12_ms1.py::test_ms1_a_known_family_or_table_model_is_not_scouted"], "would_fail": "a known family is never tested twice by two paths"}
+ {"id": "MS1-B010", "file": "whatifs/steward.py", "find": "(the typist pins `_price_ok(\"hero\"` in scout_new)", "replace": "True", "tests": ["tests/test_v12_ms1.py::test_ms1_only_a_licensed_priced_fitting_affordable_model_is_queued"], "would_fail": "an automatic test never raises the clip price over MODEL_MAX_PRICE_RATIO (F17)"}
+ {"id": "MS1-B013", "file": "whatifs/steward.py", "find": "(the typist pins the MODEL_SCOUT_SEEN \"skip\" write in `_answer`'s SKIPMODEL branch)", "replace": "pass", "tests": ["tests/test_v12_ms1.py::test_ms1_a_skipped_model_is_never_read_again"], "would_fail": "a model he skipped is never read again (F12)"}
+ -- MS-B --
+ {"id": "MS1-B006", "file": "whatifs/bakeoff.py", "find": "> S(\"BAKEOFF_CAP_INR\", float): return {\"ok\": False, \"why\": \"above BAKEOFF_CAP_INR\"}", "replace": "> 10 ** 9: return {\"ok\": False, \"why\": \"above BAKEOFF_CAP_INR\"}", "tests": ["tests/test_v12_ms1.py::test_ms1_the_test_never_costs_more_than_the_cap"], "would_fail": "the bake-off's money cap holds for a scouted model"}   (READ: occurs once, bakeoff.py 60)
+ {"id": "MS1-B007", "file": "whatifs/clips.py", "find": "and not STW.won_paid_test(cur, rows)", "replace": "", "tests": ["tests/test_v12_ms1.py::test_ms1_a_test_winner_is_not_switched_back_by_the_weekly_pick"], "would_fail": "a paid test's winner keeps the seat until the ranking knows it (only if the guard was typed)"}
+ {"id": "MS1-B008", "file": "whatifs/steward.py", "find": "(the typist pins the `* S(\"USD_INR\", float)` of scout_card)", "replace": "* 1.0", "tests": ["tests/test_v12_ms1.py::test_ms1_one_card_a_week_in_rupees_per_clip"], "would_fail": "the card is in rupees per clip"}
+ {"id": "MS1-B009", "file": "whatifs/steward.py", "find": "(the typist pins the dedupe_key f\"scout|{week}\" of scout_card)", "replace": "dedupe_key=None", "tests": ["tests/test_v12_ms1.py::test_ms1_one_card_a_week_in_rupees_per_clip"], "would_fail": "one card a week"}
+ {"id": "MS1-B011", "file": "whatifs/steward.py", "find": "if c.get(\"scout\") and slog.get(\"tested_week\") == week: return None", "replace": "if False: return None", "tests": ["tests/test_v12_ms1.py::test_ms1_one_test_a_week"], "would_fail": "one scouted test a week, whatever the calendar runs (F11)"}
+ {"id": "MS1-B012", "file": "whatifs/steward.py", "find": "TEST_HOLD_DAYS = 56", "replace": "TEST_HOLD_DAYS = 10 ** 6", "tests": ["tests/test_v12_ms1.py::test_ms1_a_test_winner_is_held_at_most_56_days_or_until_stale"], "would_fail": "the guard is bounded (F10)"}
+ (MS1-B007 and B012 apply only if the guard was typed. MS1-B013 is this fold's addition for F12.)
+(e) FAKE MODE: the whole chain on planted listing/page text and patched readers. Cannot show: MODEL_RX and parse_page against fal's LIVE pages
+ (a different price wording = skipped "no price", the safe side, said on the card), a real clip's quality, a real test's invoice. These three go
+ to the launch pack's "first real week" checks.
+
+## 6. CUTS MADE (said, never silent) - unchanged by the fold
+ C1 PK2 learns the hour for LONG videos only (no hour reader exists for Shorts: next_slots is not called by shorts2). C2 PK3 posts NO reply (7.57 c;
+ his ruling; the anchor kept). C3 PK4 files no Docket case kind. C4 MS1: nothing cut; no second provider built. The fold cuts nothing.
+
+## 7. OPEN QUESTIONS - THE DEFAULT TAKEN (desk-defaults; none is the owner's alone)
+ Q1 window 07:00-21:00 US Eastern: TAKEN (the design's number; HOUR_WINDOW_ET).
+ Q2 PK2 Shorts half: TAKEN "long videos only closes the item"; the desk parks the Shorts half by name in N/PARKED_INPUTS.md (this fold writes no other file).
+ Q3 PK4 without a Docket kind: TAKEN (a case kind would need a third PK row - over the 7.32 bound).
+ Q4 the clips.review guard: TAKEN "typed only if its red test is red", now bounded by F10 (56 days, not stale, inside the month's line).
+ Q5 PK2's trial: TAKEN - the DONE line names it in one sentence: "from the 20th long video about one in three goes out an hour earlier or later
+    to compare, and the hour moves by one at most once a week". This informs him; it asks nothing.
+ Already his and NOT asked again: the reply with a link (7.57 c). The desk tells him only of a decision that is his alone: none here.
+
+## 8. CHECK AGAINST THE WHOLE CORE (rulebook s9) - each new mechanism
+| mechanism | money | policy | slop | accuracy | his taste | the floor |
+|---|---|---|---|---|---|---|
+| PK1 cleared() self-close | no model, no push: 0 | only 2 kinds x 3 keys by literal tuples; every other alarm kind, present and future, refused by test | fixed words "closed by itself" | closes only on a SEEN cause (a check that ran, a MADE episode, the watchdog's age) | TWO_SCREENS_ON off = today | untouched |
+| PK1 refire reset (F1) | 0 | a recurrence is never silent (the detectors' day/3-day gates reset) | none | none | none | untouched |
+| PK2 learned hour + trial | 0 | publishes long videos only through the existing slots | none | planned hour (jitter removed, F7), shared period (F8), 20/5/10% floors | his cell never written; empty cell = his hour | untouched |
+| PK3 viewer Short + card | the Short's own cost, inside SHORTS_PER_WEEK/MONTH | PII + BAD + spam re-checked at use; nobody named; nothing posted | the Short's slop score and gate; the card's words are fixed + the judged premise | never puts model words in a viewer's mouth (F2) | VIEWER_SHORT_PER_WEEK 0 = off | the Short's own floor and gate |
+| PK4 family lean | 0 | only READY premises | none | 10 measured Shorts, engaged capped at views | inside the judges' 0.5 band; switch off | untouched |
+| MS1 scout_new | free reads, <= 5 pages an ISO week (R1); fake mode reads nothing without a fetch | only "commercial" licence via clips.issues | none | price from the page; an empty shell = unread (R4) | MODEL_SCOUT_ON off = today's discover; Skip button (F12) | a scouted clip is still measured by SHAPES_OK and the floor |
+| MS1 test + adoption + guard | one scouted test a week (F11) under BAKEOFF_CAP_INR Rs 400; never while PAUSED; inside the month's line and the price ratio | as above | none | no invented rank; guard bounded 56 days / stale / line (F10) | margin + notice days + Keep/Switch card | adopted only after the test and the table checks |
+| MS1 weekly card | 0 (one card, deduped by ISO week) | none | fixed shape | prices = page price x USD_INR per 5 s clip | default "nothing changes"; his silence changes nothing | untouched |
+ His silence publishes: no hold added anywhere. proving/: nothing changed; the break entries go to the coordinator's U3 break list.
+
+## 9. HAND-OVER
+ DONE: F1-F9, F12-F18 folded as final text; F10 and F11 ruled with exact text; R1-R10 ruled from the re-location on e2c968a; Q1-Q5 defaults;
+ the row plan and the facts below. NOT DONE (by rule): no code, no run, no test. NOT READ: steward.switch's body (INFERRED it logs Model_Changes);
+ the WhatsApp 3-button limit (INFERRED from Meta's reply-button rule); core.iso's exact format (INFERRED equal to group_rows' `since`, line 95);
+ core.parse_iso on an offset isoformat (DIGEST_SENT_AT); test_v111_enforce's acceptance of `fn:whatifs.org.learning.*` and private names (the typist
+ checks one neighbour row). NEXT: TYPE-PK-A on the U3 tip, then PK-B, MS-A, MS-B, serial.
+ MATRIX ROWS (exact text; kind in the last cell):
+ M-PK1 | PK1 an alarm closes itself only for the listed causes (watchdog ran again; production started after a check that ran green; an episode made after failed tries), shown as closed by itself, and a refire is told at once | `fn:whatifs.notify.cleared` `fn:whatifs.manage.failure_watch` | decided by code |
+ M-PK2 | PK2 the long-video publish hour moves only on 20 videos, one hour, once a week, inside 07-21 US Eastern, compared on the planned hour over the shared period | `fn:whatifs.growth.best_hour` `fn:whatifs.manage._learn_hour` | decided by code |
+ M-PK3 | PK3 one viewer question a week, re-checked at use, drawn as A VIEWER ASKED with the question itself, nobody named, no reply | `fn:whatifs.shorts2._viewer_ok` `fn:whatifs.shorts2.pick_topic` | hard gate |
+ M-PK4 | PK4 a premise family leans only on 10 measured Shorts and only inside the judges' 0.5 band | `fn:whatifs.org.learning.family_lean` `fn:whatifs.shorts2.pick_topic` | decided by code |
+ M-MS1a | MS1 a scouted model is queued only through clips.issues, the month's line and the price rule | `fn:whatifs.steward.scout_new` | hard gate |
+ M-MS1b | MS1 the scout's cost is capped: pages per ISO week, one scouted test a week, BAKEOFF_CAP_INR; a test winner's seat is held at most 56 days | `fn:whatifs.steward.scout_new` `fn:whatifs.steward.test_candidates` `fn:whatifs.bakeoff.judge_pair` `fn:whatifs.steward.won_paid_test` | hard gate |
+ (M-MS1b's won_paid_test reference is typed only if the guard was typed.)
+
+## ROW BRIEF FACTS
+ORDER INSIDE EVERY ROW: (1) read the seams by name on the tree; (2) core.DEFAULTS rows; (3) production code; (4) the new test file; ONE red run
+(bodies absent), ONE green run (F18); (5) the existing files named below, one file per command, -rf, output to a file, summary only; (6) the breaks,
+one pytest command per break, scripted; (7) ENFORCEMENT_MATRIX.md rows; (8) `tools/gen_docs.py` (writes docs/CURRENT/SYSTEM.md); (9)
+tests/test_docs_current.py, tests/test_v111_enforce.py, tests/test_v12_b0b.py, tests/test_v12_owner.py; (10) TYPED file with the pinned FIND
+texts, the counts (0 before / 1 after), the SELF-CHECK line (clock +3 days, reverse order -p no:xdist on each new file). HOLD + RAM rules first.
+TYPE-PK-A  files: whatifs/notify.py, whatifs/org/runner.py, whatifs/episode.py, whatifs/manage.py, whatifs/wa.py, whatifs/dash.py, whatifs/growth.py,
+  whatifs/core.py (+2 after 387), docs/CURRENT/ENFORCEMENT_MATRIX.md (M-PK1, M-PK2), docs/CURRENT/SYSTEM.md (regenerated); new tests/test_v12_pk.py.
+  tests (19): the 9 PK1 + 10 PK2 ids of sections 1(d), 2(d). breaks (17): PK1-B001..B010, PK2-B001..B007. typist pins: PK1-B005, PK2-B002, B003, B005, B007.
+  ratchet callers: cleared <- runner.daily_check, episode starter, manage.failure_watch; self_closed <- notify.digest; closed_label <- wa.py 219,
+  dash._decided_two; _jitter <- next_slots, _hour_rows; _learned_hour, _hour_rows <- next_slots, _learn_hour; best_hour <- _learn_hour;
+  trial_hour <- next_slots; _learn_hour <- learn's Sunday block. existing files to run: tests/test_v12_owner.py, tests/test_v12_ladder.py,
+  tests/test_v12_launch.py, tests/test_v83.py, tests/test_v94a.py (next_slots callers), plus the files `git grep -l "failure_watch\|daily_check\|_preflight_mail\|_decided_two" -- tests/` names.
+TYPE-PK-B  files: whatifs/shorts2.py, whatifs/ladder.py, whatifs/org/learning.py, whatifs/core.py (+2 after 851), matrix (M-PK3, M-PK4), SYSTEM.md;
+  new tests/test_v12_pk3.py, tests/test_v12_pk4.py. tests (17): 9 PK3 + 8 PK4. breaks (8): PK3-B001..B005, PK4-B001..B003; pins: PK3-B001, B002, B003,
+  B005, PK4-B003. ratchet callers: _viewer_ok and the weekly count <- pick_topic; family_growth <- family_lean; family_lean <- pick_topic, summary.
+  existing files: the files `git grep -l "pick_topic\|_ass(\|ladder.enter\|LAD.enter\|learning.summary\|LRN.summary" -- tests/` names, plus the Short gate's text-fit tests.
+TYPE-MS-A  files: whatifs/steward.py, whatifs/core.py (+4 after 961), matrix (M-MS1a), SYSTEM.md; new tests/test_v12_ms1.py (11 MS-A ids).
+  breaks (7): MS1-B001..B005, B010, B013; all pinned by the typist. ratchet callers: _fal_ids, _fal_read <- PROVIDERS (identifier count) and scout_new;
+  scout_new <- discover; _scout_log, _scout_log_save <- scout_new. existing files that MUST stay green unchanged: tests/test_v12_drift.py,
+  tests/test_v101_steward.py (R2); plus `git grep -l "steward\|STW\." -- tests/` names, one file per command.
+TYPE-MS-B  files: whatifs/steward.py, whatifs/clips.py, whatifs/manage.py (scout_card call after 710), matrix (M-MS1b), SYSTEM.md (no new setting:
+  regenerate only if the text moved); tests/test_v12_ms1.py (12 MS-B ids appended). breaks (7): MS1-B006, B007, B008, B009, B011, B012 + re-run of
+  B003 (the week record now shared); pins: B008, B009. ratchet callers: add_row <- test_candidates; won_paid_test <- clips.review; scout_card <-
+  manage.learn. existing files: tests/test_v101_steward.py, tests/test_v12_drift.py, and `git grep -l "clips.review\|CL.review\|judge_pair" -- tests/` names.
+SIZING (INFERRED): PK-A ~24-25 rounds (tightest; remedy in section 0), PK-B ~18-20, MS-A ~17-19, MS-B ~17-19; each under 100k if the typist reads
+ seams by name with line ranges and keeps notes.
+SELF-CHECK: fold only - no code typed, no test run, no python; plan section 12's checklist applies to the typists' TYPED files (their order step 10).
+WRITTEN: Tue Dec 1 07:42 UTC 2026
+ROUNDS: 23 of 30
+
 ### B-OWNER - THE OWNER'S TWO SCREENS, WITH B-HDGATE FOLDED IN (19-21 Nov 2026) - ACCEPTED (final code commit 5495cc6 GREEN in GitHub Checks run 332: 2157 passed; sweep 66 of 66 ids) - its code 1532e0c, accepted on the prover's first pass, 21 Nov 2026 (`proving/notes/B-OWNER_ACCEPTED.md`; open issues 267 and 268 are the prover's; before it BUILT 21 Nov 2026, `proving/notes/B-OWNER_BUILT.md`) (the designer's record: steps 1 to 3; the Opus typists write steps 4 to 6a, the Fable finisher `FINISHED BY FABLE`, the prover 6b and 7)
 THE BATCH'S START (written by the paster, R22 `local_8b708096-6d3d-468f-86d2-3bf8818e0101`, 19 Nov 2026, 22:30 UTC): the batch before on the record is DRAWN, ACCEPTED at d64fdcc (GitHub Checks run 292: 1911 passed; sweep 66 of 66 ids; the acceptance commit da68cbf); a clean tree at 69528f8, level with origin; no run alive. Usage at the paste (`get_usage`, 22:28 UTC): Fable 65%, all models 37%, the paster's context 56%. THE MEMO BELOW IS `PREDESIGN_B_OWNER.md` WORD FOR WORD, 158,013 bytes, 1,310 lines, compared byte for byte with the file by the paste script (`tools\paste_b_owner.js` of the dispatcher's notes folder).
 CORRECTED AT THE PASTE, ONE THING OF FORM (the designer of record; the plan's A13 (a)): the four design lines of Step 2 stood as list items ("- A. " to "- D. "); the plan's 5.2 orders them as lines `A. `, `B. `, `C. `, and `next.py` counts them in that form. The list mark before each was taken off (8 bytes: 158,021 -> 158,013); no word of the memo changed. The three reviews were written on the 158,021 bytes.
