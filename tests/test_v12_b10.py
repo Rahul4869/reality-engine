@@ -457,6 +457,7 @@ def test_the_real_package_texts_are_clean_beyond_the_named_baseline():
     assert PK.baseline_slack(T) == [], PK.baseline_slack(T)                                                      # the baseline names no hit that is gone
 
 def test_the_unpacked_package_stands_alone(tmp_path):
+    if not os.path.isdir(os.path.join(ROOT, ".git")): pytest.skip("builds the package from a git checkout - the seller's tree only")
     res = PK.build(str(tmp_path / "out")); names = _zip_names(res); assert "requirements.txt" in names
     dst = tmp_path / "unpacked"; zipfile.ZipFile(res["zip"]).extractall(dst)
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}; env.update({"WI_FAKE": "1", "WI_SMALL": "1", "PYTHONDONTWRITEBYTECODE": "1"})
