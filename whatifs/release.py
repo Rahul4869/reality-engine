@@ -1,7 +1,7 @@
 """The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import hashlib, json, os, re, time
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub, channel_text
 
 TAB = "Release_Sheet"
 PLATFORMS = ("youtube", "instagram", "facebook")
@@ -344,7 +344,7 @@ def _linker(opened):
 def _instagram(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB
     opened = []; link = _linker(opened); cap = tx["instagram"]["caption"]; curl = None
-    trial = "SS_PERFORMANCE" if S("IG_TRIAL_REELS_ON", bool) else ""; audio = str(S("IG_AUDIO_NAME") or "").strip()
+    trial = "SS_PERFORMANCE" if S("IG_TRIAL_REELS_ON", bool) else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()
     mid = str((rec or {}).get("native_id") or "")
     if mid: sent = _js((rec or {}).get("sent"), {}); curl = sent.get("cover_url")      # it is up already: a later pass only reads it back, it never posts a second Reel
     else:
@@ -364,9 +364,12 @@ def _instagram(row, path, digest, cov, tx, rec, now):
             _save(row["id"], "instagram", now, native_id=mid, state=OPEN, sha=digest, sent=sent)      # on record at once (see the YouTube sender)
         finally:
             for fid in opened:
-                try:
-                    if f"drive:{fid}" not in (str(row.get("file") or ""), str(row.get("cover") or "")): PUB.drive_private(fid); PUB.drive_delete(fid)      # v12 B10 step 6.2: never the recorded master (fake ids are file names)
-                except Exception: pass
+                try: PUB.drive_private(fid)                                      # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
+                except Exception as e: log(f"release {row['id']}: Drive file {fid} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"])
+                if f"drive:{fid}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
+                try: gone = PUB.drive_delete(fid)
+                except Exception as e: gone = False
+                if gone is False: log(f"release {row['id']}: the Drive copy {fid} was not deleted - it stays on Drive", "WARN", row["id"])
     got = PUB.ig_read(mid)
     want = {"reel": "REELS", "caption": cap, "ai": bool(S("META_AI_LABEL_ON", bool))}
     rc = compare("instagram", {"caption": cap}, got) if got else {"caption": [SENT, "the Reel could not be read back"]}
@@ -389,9 +392,12 @@ def _facebook(row, path, digest, cov, tx, rec, now):
             _save(row["id"], "facebook", now, native_id=fid, state=OPEN, sha=digest)                # on record at once (see the YouTube sender)
         finally:
             for x in opened:
-                try:
-                    if f"drive:{x}" not in (str(row.get("file") or ""), str(row.get("cover") or "")): PUB.drive_private(x); PUB.drive_delete(x)      # v12 B10 step 6.2: never the recorded master (fake ids are file names)
-                except Exception: pass
+                try: PUB.drive_private(x)                                        # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
+                except Exception as e: log(f"release {row['id']}: Drive file {x} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"])
+                if f"drive:{x}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
+                try: gone = PUB.drive_delete(x)
+                except Exception as e: gone = False
+                if gone is False: log(f"release {row['id']}: the Drive copy {x} was not deleted - it stays on Drive", "WARN", row["id"])
     sent = PUB.fb_reel_finish(desc, fid); got = PUB.fb_read(fid)
     rc = compare("facebook", {"description": desc}, got) if got else {"description": [SENT, "the Reel could not be read back"]}
     rc["published"] = [SENT, "the Reel could not be read back"] if not got else [KEPT, "published"] if got.get("published") else [WAITING, "Facebook has not published it yet"]

@@ -299,9 +299,15 @@ def test_a_platform_copy_is_deleted_but_never_the_recorded_master(monkeypatch, t
         def wrap(*a, _real=getattr(PUB, name), **k): k["url_fn"](); return _real(*a, **k)
         monkeypatch.setattr(PUB, name, wrap)
     path, cov = os.path.join(tmp_path, "T62.mp4"), os.path.join(tmp_path, "T62_cover.jpg")
+    seen = {"private": [], "delete": []}                                         # RULING_B10D (5): every file opened for a platform is closed again - the recorded master too
+    for fn, key in (("drive_private", "private"), ("drive_delete", "delete")):
+        def spy(fid, *a, _real=getattr(PUB, fn), _key=key, **k): seen[_key].append(fid); return _real(fid, *a, **k)
+        monkeypatch.setattr(PUB, fn, spy)
     for plat in ("instagram", "facebook"):
+        seen["private"].clear(); seen["delete"].clear()
         REL._SEND[plat](row, path, "digest", cov, tx, None, now)                 # the copies are named like the recorded master and cover
         assert os.path.exists(os.path.join(d, "T62.mp4")) and os.path.exists(os.path.join(d, "T62_cover.jpg")), plat
+        assert "T62.mp4" in seen["private"] and "T62.mp4" not in seen["delete"], (plat, seen)      # the master's public link is closed again; the master itself is never deleted
     for plat in ("instagram", "facebook"): REL._SEND[plat](row, path, "digest", cov, tx, None, now)                      # a second send of the same Short succeeds
     PUB.drive_download("T62.mp4", os.path.join(tmp_path, "again.mp4")); assert open(os.path.join(tmp_path, "again.mp4"), "rb").read() == b"x"
     REL._SEND["instagram"](row, path, "digest", os.path.join(tmp_path, "other_cover.jpg"), tx, None, now)
@@ -1923,3 +1929,38 @@ def test_a_buyers_channel_never_shows_the_sellers_name(tmp_path, monkeypatch):
             assert not [w for w in bad if w in s], ("a frozen canary task holds the seller's channel name or the token", role)
     assert seen and any("other show" in s for s in seen), "no canary task names the buyer's channel"
     assert sums() == before, "the run changed his own seed files"
+
+
+# ------------------------------------------------------------------ RULING_B10D D9-D12 (fix job Db)
+def test_the_room_value_decision_is_filed_under_the_ledger_not_under_a_list_that_no_longer_holds_it():
+    """RULING_B10D D9: his BUILD decision owner.room_value_test stays, but B10 removed its four cells and its tab, so it is no longer 'applied in' truth.py:UNREAD_SETTINGS;
+    the ledger names it as NOT BUILT, OPEN (section F) so that it is neither lost nor shown as built."""
+    seed = json.load(open(os.path.join(ROOT, "whatifs", "org", "seed", "owner.json"), encoding="utf-8"))
+    item = next(i for i in seed["items"] if i["key"] == "owner.room_value_test")
+    assert "whatifs/truth.py:UNREAD_SETTINGS" not in item["applied_in"] and item["applied_in"] == ["docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md"], item["applied_in"]
+    led = open(os.path.join(ROOT, "docs", "CURRENT", "OWNER_REQUIREMENTS_LEDGER.md"), encoding="utf-8").read()
+    f_start, g_start = led.index("## F. WHAT IS DELIBERATELY NOT BUILT"), led.index("## G. OWNER ACTIONS STILL PENDING")
+    row = [l for l in led[f_start:g_start].splitlines() if "owner.room_value_test" in l]
+    assert len(row) == 1 and "NOT BUILT, OPEN" in row[0] and "room value test" in row[0] and "his BUILD decision" in row[0], row
+
+def test_no_viewer_or_writer_text_names_the_sellers_brand(setting):
+    """RULING_B10D (6): 'Reality Engine' is the product's name (truth.py 49) - never a name a buyer's viewer sees or his writer is told."""
+    from whatifs import specials as SP, formats as FMT, craft as CR
+    for m in (SP, FMT, CR): assert "Reality Engine" not in open(m.__file__, encoding="utf-8").read(), m.__name__
+    assert core.DEFAULTS["IG_AUDIO_NAME"][0] == core.CHANNEL_TOKEN
+    setting("CHANNEL_NAME", "Other Show")                                                    # beyond the ruling: the name is put in where the text is USED (the module data keeps the token)
+    assert core.CHANNEL_TOKEN in FMT.SHORT_HOUSE and core.CHANNEL_TOKEN in CR.INTAKE_PROMPT
+    brief = FMT.short_brief(next(iter(FMT.SHORT_BRIEF)))
+    assert "for the channel Other Show:" in brief and core.CHANNEL_TOKEN not in brief, brief[:200]
+    told = []
+    CR.intake_technique({"id": "x1", "title": "t"}, ask_fn=lambda role, system, user, **k: told.append(system) or {}, episode="T")
+    assert told and "head of craft for Other Show, a faceless" in told[0] and core.CHANNEL_TOKEN not in told[0], told
+
+def test_an_empty_channel_name_falls_back_loudly_once(monkeypatch, setting):
+    """RULING_B10D D12 (C-SF F6): an empty CHANNEL_NAME cell is no silent fallback - the shipped default name is used and the owner is told once per process."""
+    monkeypatch.setattr(core, "_CHANNEL_WARNED", [], raising=False); core.flush_log()
+    def warns(): core.flush_log(); return [r for r in core.store().rows("Run_Log") if str(r.get("message", "")).startswith("CHANNEL_NAME is empty")]
+    setting("CHANNEL_NAME", "")
+    assert core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0]     # asked twice
+    w = warns(); assert len(w) == 1 and w[0]["level"] == "WARN" and "tab Settings" in w[0]["message"] and "default name" in w[0]["message"], w
+    setting("CHANNEL_NAME", "Other Show"); assert core.channel_name() == "Other Show" and len(warns()) == 1                         # a name that is set says nothing

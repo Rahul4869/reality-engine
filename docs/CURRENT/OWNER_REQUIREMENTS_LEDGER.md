@@ -91,6 +91,7 @@ from the code), CONCEPT.md (the show). Anything in docs/ARCHIVE is history and i
 - Message-Batches pricing for the v2 writers' room (sync calls; slightly more cost, faster).
 - YouTube Test & Compare / end screens / a Short's related-video link (no API exists).
 - CASE FILE: YOU premise (parked, see B).
+- room value test - his BUILD decision (seed owner.room_value_test) - NOT BUILT, OPEN: B10 removed its four unread cells and tab Room_Value (DESIGN_B10 1618-1620); a later batch builds it.
 
 ## G. OWNER ACTIONS STILL PENDING (babysit these)
 1. Upload: the v12 build lands as ONE pull request (branch v12-organisation -> main) at the end of the build; merge only if Checks are green;

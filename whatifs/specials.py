@@ -386,7 +386,7 @@ def run(kind="special", force=False, publish=True):
                     clip = _portrait_motion(img, os.path.join(wd, f"clip{i}_portrait.mp4"), b["sec"], W, H)
             except Exception as e: log(f"face check skipped: {scrub(e)[:100]}", "WARN", episode)
             clips.append(clip); cards.append(_card_png(b.get("card", ""), b.get("line", ""), os.path.join(wd, f"card{i}.png"), W, H))
-        end = _card_png(c.get("ask") or ASKS["identity"], "Reality Engine on YouTube + Instagram", os.path.join(wd, "end.png"), W, H, end=True)
+        end = _card_png(c.get("ask") or ASKS["identity"], channel_name() + " on YouTube + Instagram", os.path.join(wd, "end.png"), W, H, end=True)
         if kind == "cast_intro":                                   # the designed cover is the first 0.6 s (the first frame viewers see)
             cov = _cover(first_frame, channel_name(), os.path.join(wd, "cover.png"), W, H)
             covclip = os.path.join(wd, "cover.mp4")

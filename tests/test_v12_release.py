@@ -150,7 +150,7 @@ def test_a_short_goes_out_as_three_native_uploads_of_one_master_and_every_row_ha
     yt = _sent(sid, "youtube"); ig = _sent(sid, "instagram"); fb = _sent(sid, "facebook")
     assert yt["snippet"]["title"] == row["title"] and "#shorts" not in (yt["snippet"]["title"] + yt["snippet"]["description"]).lower() and yt["snippet"]["tags"] == ["whatif", "science", "what if"]
     assert yt["status"] == {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "embeddable": True, "license": "youtube", "containsSyntheticMedia": True}
-    assert json.loads(ig["trial_params"]) == {"graduation_strategy": "SS_PERFORMANCE"} and ig["audio_name"] == "Reality Engine" and ig["cover_url"].endswith("cover.jpg") and ig["is_ai_generated"] == "true" and "share_to_feed" not in ig
+    assert json.loads(ig["trial_params"]) == {"graduation_strategy": "SS_PERFORMANCE"} and ig["audio_name"] == core.channel_name() and ig["cover_url"].endswith("cover.jpg") and ig["is_ai_generated"] == "true" and "share_to_feed" not in ig
     assert fb["video_state"] == "PUBLISHED" and fb["is_ai_generated"] == "true" and len({yt["snippet"]["description"], ig["caption"], fb["description"]}) == 3      # never one text for all three
     hook = row["script"].splitlines()[0]; assert ig["caption"].startswith(hook[:20]) and yt["snippet"]["description"].startswith(hook[:20])
     fake = PUB._fake_get("youtube", row["yt_id"]); assert fake["thumbnail"] == "cover.jpg" and fake["playlist"] and _rc(sid, "youtube", "thumbnail")[0] == REL.SENT
@@ -334,7 +334,7 @@ def test_a_reel_that_instagram_refuses_with_its_cover_image_goes_up_on_the_promi
     _short(monkeypatch, setting, "SHREL32"); s = _sent("SHREL32", "instagram"); rec = _recs("SHREL32")["instagram"]
     assert n["instagram"] == 2 and rec["state"] == REL.DONE and int(float(rec["tries"])) == 1 and rec["native_id"] == "FAKE_IG_SHREL32"      # one try: with the cover, then without
     assert "cover_url" not in s and s["thumb_offset"] == str(REL.PROMISE_FRAME_MS) and "promise frame" in _rc("SHREL32", "instagram", "cover")[1] and _led("SHREL32")[0]["status"] == "PASS"
-    assert json.loads(s["trial_params"])["graduation_strategy"] == "SS_PERFORMANCE" and s["audio_name"] == "Reality Engine"      # everything else of the Reel is as it was
+    assert json.loads(s["trial_params"])["graduation_strategy"] == "SS_PERFORMANCE" and s["audio_name"] == core.channel_name()      # everything else of the Reel is as it was
 
 # ------------------------------------------------------------------ 12. a file that does not fit a platform, a platform that is not connected, the switches
 def test_a_file_over_90_seconds_is_not_sent_to_facebook_and_never_cut_and_a_missing_meta_connection_is_no_fault(monkeypatch, setting):

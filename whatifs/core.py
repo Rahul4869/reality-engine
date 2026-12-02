@@ -1256,7 +1256,7 @@ DEFAULTS = {
  "SHORTS_WINNER_MIN_VIEWS": ("10000", "v12 V2c-b: the winner line at the 48-hour mark while the channel has fewer than BREAKOUT_MIN_HISTORY earlier Shorts to compare with (about 1 Short in 5 of a new channel reaches 10,000 views in 30 days)"),
  "RELEASE_SHEET_ON": ("TRUE", "v12 V2c-b2 (Publishing, D9): TRUE = a Short goes out as three native uploads (YouTube Shorts, Instagram Reels, Facebook Reels) from ONE master file, every setting of the release sheet is sent by code and read back from the platform, and check release_sheet judges the receipts [FALSE = one upload through the special reels' path, nothing read back; the check does not apply]"),
  "IG_TRIAL_REELS_ON": ("TRUE", "v12 V2c-b2 (a lever of Publishing, D9): TRUE = a Short goes to Instagram as a Trial Reel - shown to non-followers first and shared with everybody by Instagram itself when it performs well (graduation by performance). Instagram shows no field to read this back: the receipt says 'sent' [FALSE = a normal Reel, also shown in the feed]"),
- "IG_AUDIO_NAME": ("Reality Engine", "v12 V2c-b2: the name a Short's audio gets on Instagram (the series, so that every Reel's audio page carries it; Instagram lets it be named once). Blank = Instagram's own 'Original audio'"),
+ "IG_AUDIO_NAME": ("<<CHANNEL>>", "v12 V2c-b2 (RULING_B10D (6): the channel's own name by default): the name a Short's audio gets on Instagram (the series, so that every Reel's audio page carries it; Instagram lets it be named once). Blank = Instagram's own 'Original audio'"),
  "SHORT_THUMB_ON": ("TRUE", "v12 V2c-b2 (a lever of Publishing, D9): TRUE = a Short gets its own cover - the promise frame, drawn by code from the first picture already paid - as its YouTube thumbnail (set only after YouTube has processed the video) and as its Instagram cover [FALSE = the platforms pick a frame]"),
  "SHORT_THUMB_WAIT_S": ("180", "v12 V2c-b2: how long the upload job waits for YouTube to finish processing a Short before it sets the thumbnail (seconds; a thumbnail set earlier may be accepted and never shown). Past it the row waits and the next tick sets it"),
  "SHORT_HASHTAGS": ("#whatif #science", "v12 V2c-b2: the hashtags under a Short (YouTube and Facebook get the first 3, Instagram the first 5). Hashtags show no measurable link to views; they are kept few and never replace the hook"),
@@ -1556,9 +1556,15 @@ def S(key, cast=str):
     try: return cast(v)
     except Exception: return cast(DEFAULTS[key][0]) if key in DEFAULTS else v
 CHANNEL_TOKEN = "<<CHANNEL>>"
+_CHANNEL_WARNED = []          # RULING_B10D D12: the empty-name warning is given once per process
 def channel_name():
-    """The channel's name from the cell CHANNEL_NAME (the cell's default when the Sheet's value is empty)."""
-    return str(S("CHANNEL_NAME") or "").strip() or DEFAULTS["CHANNEL_NAME"][0]
+    """The channel's name from the cell CHANNEL_NAME (the cell's default when the Sheet's value is empty - said once in the Run_Log, never silent)."""
+    name = str(S("CHANNEL_NAME") or "").strip()
+    if name: return name
+    if not _CHANNEL_WARNED:
+        _CHANNEL_WARNED.append(True)
+        log("CHANNEL_NAME is empty: the shipped default name is used - set your channel's name in tab Settings", "WARN")
+    return DEFAULTS["CHANNEL_NAME"][0]
 def channel_text(text):
     """A prompt kept as module data with CHANNEL_TOKEN where the channel is named: the name is put in when the text is used."""
     return str(text).replace(CHANNEL_TOKEN, channel_name())
