@@ -481,14 +481,20 @@ def _chain(st, tag="c"):
     ids["tk"] = tk
     ids["decision"] = _w(st, 5.5, {"type": "decision_memo", "from_dept": "C", "to_depts": ["D10"], "subject": "Council: the sky wakes at dusk",
                                    "body": {"decision": "DO: let the sky speak once an episode.", "why": "the research held and the board accepted it.", "memos_cited": [ids["assess"]],
-                                            "lever_class": "A", "tickets": [tk[c] for c in "ABCDE"], "owner_approval": False}, "done_when": "every addressed department loaded it"}, "d|" + tag)
+                                            "lever_class": "A", "tickets": [tk["A"]], "owner_approval": False}, "done_when": "every addressed department loaded it"}, "d|" + tag)
+    ids["decision_d"] = _w(st, 5.3, {"type": "decision_memo", "from_dept": "C", "to_depts": ["D10"], "subject": "Council: a fact the engine may state",
+                                     "body": {"decision": "DO: state the accepted fact.", "why": "the board accepted it on the data.", "memos_cited": [ids["assess"]],
+                                              "lever_class": "D", "tickets": [tk["D"]], "owner_approval": False}, "done_when": "every addressed department loaded it"}, "d3|" + tag)
     st.append("Sessions", [{"id": "S-COUNCIL", "dept": "C", "trigger": "session", "status": "ok", "started": _hh(5), "ended": _hh(5.5)},
+                           {"id": "S-COUNCIL-D", "dept": "C", "trigger": "session", "status": "ok", "started": _hh(5.2), "ended": _hh(5.4)},
                            {"id": "S-NEXT", "dept": "D6", "trigger": "plan", "status": "ok", "started": _hh(7), "ended": _hh(7.2),
                             "steps": json.dumps([{"step": "ACT", "citations": [{"id": "chain-item", "where": "the sky wakes at dusk"}], "unverified": []}])},
                            {"id": "S-TAKE", "dept": "D4", "trigger": "draft", "status": "ok", "started": _hh(11), "ended": _hh(11.2)}])
-    st.append("Council_Log", [{"ts": _hh(5.5), "session_id": "S-COUNCIL", "kind": "decision", "item_ref": "memo:" + ids["assess"], "form": "fact", "pick": "A", "decision": ids["decision"]}])
-    st.append("Tickets", [{"id": tk[c], "created": _hh(5.5), "from_dept": "C", "dept": "D6", "lever_class": c, "target": "palace:chain-item" if c == "A" else f"setting:CHAIN_{c}",
-                           "state": "verified", "applied_at": _hh(6)} for c in "ABCDE"])
+    st.append("Council_Log", [{"ts": _hh(5.5), "session_id": "S-COUNCIL", "kind": "decision", "item_ref": "memo:" + ids["assess"], "form": "fact", "pick": "A", "decision": ids["decision"]},
+                              {"ts": _hh(5.3), "session_id": "S-COUNCIL-D", "kind": "decision", "item_ref": "memo:" + ids["creative"], "form": "fact", "pick": "A", "decision": ids["decision_d"]}])
+    st.append("Decisions", [{"id": "DEC-CHAIN-" + c, "ts": _hh(5.5), "rule": "CHAIN", "ticket": tk[c]} for c in "BC"])          # Strategy's own rows: B and C are issued by its engine (execute._engine_own), never by the Council
+    st.append("Tickets", [{"id": tk[c], "created": _hh(5.5), "from_dept": "D1" if c in "BC" else "C", "dept": "D6", "lever_class": c, "target": "palace:chain-item" if c == "A" else f"setting:CHAIN_{c}",
+                           "state": "dry" if c == "E" else "verified", "applied_at": "" if c == "E" else _hh(6), **({"decision_ref": "DEC-CHAIN-" + c} if c in "BC" else {})} for c in "ABCDE"])
     ids["problem"] = _w(st, 8, {"type": "problem_memo", "from_dept": "D8", "to_depts": ["D12"], "subject": "A frame check failed on the chain episode", "evidence": _EV8,
                                 "body": {"what_failed": "a frozen frame at the second minute", "where": "the final cut", "attempt": 1}, "done_when": "QA re-ran the check and it passed"}, "p|" + tag)
     ids["repair"] = _w(st, 9, {"type": "repair_memo", "from_dept": "D12", "to_depts": ["D8"], "subject": "Repair of the frozen frame", "evidence": _EV8,
@@ -525,11 +531,15 @@ def _cases(ids):
             ("assessment", "remove", lambda s: _drop(s, "Memos", "id", ids["assess"])),
             ("assessment", "re-point", lambda s: _body(s, ids["assess"], lambda b: b.update(memo_ref="RM-stranger"))),
             ("creative_memo", "remove", lambda s: _drop(s, "Memos", "id", ids["creative"])),
-            ("council", "remove", lambda s: _drop(s, "Sessions", "id", "S-COUNCIL")),
-            ("council", "re-point", lambda s: _set(s, "Council_Log", "session_id", "S-COUNCIL", session_id="S-STRANGER")),
+            ("council", "remove", lambda s: (_drop(s, "Sessions", "id", "S-COUNCIL"), _drop(s, "Sessions", "id", "S-COUNCIL-D"))),                       # the run holds two Council sessions (D's decision is a second one): none left
+            ("council", "re-point", lambda s: [_set(s, "Council_Log", "session_id", x, session_id="S-STRANGER") for x in ("S-COUNCIL", "S-COUNCIL-D")]),
             ("decision", "remove", lambda s: _drop(s, "Memos", "id", ids["decision"])),
             ("decision", "re-point", lambda s: _set(s, "Council_Log", "session_id", "S-COUNCIL", decision="DM-stranger")),
             ("tickets", "remove", lambda s: _drop(s, "Tickets", "id", tk["E"])),
+            ("tickets", "remove", lambda s: _drop(s, "Tickets", "id", tk["A"])),
+            ("tickets", "remove", lambda s: _drop(s, "Tickets", "id", tk["B"])),
+            ("tickets", "remove", lambda s: _drop(s, "Tickets", "id", tk["C"])),
+            ("tickets", "remove", lambda s: _drop(s, "Tickets", "id", tk["D"])),
             ("tickets", "re-point", lambda s: _set(s, "Tickets", "id", tk["B"], lever_class="A")),
             ("next_episode_cites", "remove", lambda s: _drop(s, "Sessions", "id", "S-NEXT")),
             ("next_episode_cites", "re-point", lambda s: _set(s, "Sessions", "id", "S-NEXT", steps=json.dumps([{"step": "ACT", "citations": [{"id": "other-item", "where": "x"}]}]))),
@@ -565,6 +575,13 @@ def test_a_link_met_by_a_strangers_row_is_red(tmp_path):
                         "done_when": "every addressed department loaded it"}, "d2|c")
     _body(s, ids["decision"], lambda b: b.update(tickets=[tk[c] for c in "BCDE"]))
     s.append("Council_Log", [{"ts": _hh(5.6), "session_id": "S-COUNCIL", "kind": "decision", "item_ref": "memo:other", "decision": other}])
+    r = CY.walk(s, since=SINCE8); assert _first_red(r) == "tickets" and "not carried out" in r[names.index("tickets")][2] and tk["E"] in r[names.index("tickets")][2], r[names.index("tickets")]      # NEEDS RULING (T-B10-T3a): K8 part 5 (i) names the own ticket that was not carried out (E, 'dry'); the old words "class A" cannot be said here - case (1b) keeps them
+    s = _copy(st, tmp_path, "t1b")                                                                              # (1b) the same stranger decision, but no Council session logged it: the chain's own ticket A is named by no logged decision
+    other = _w(s, 5.6, {"type": "decision_memo", "from_dept": "C", "to_depts": ["D10"], "subject": "Council: a different matter",
+                        "body": {"decision": "DO: something else entirely.", "why": "a stranger's reasons for it.", "memos_cited": [ids["assess"]], "lever_class": "A", "tickets": [tk["A"]], "owner_approval": False},
+                        "done_when": "every addressed department loaded it"}, "d2|c")
+    _body(s, ids["decision"], lambda b: b.update(tickets=[tk[c] for c in "BCD"]))
+    s.append("Council_Log", [{"ts": _hh(5.6), "session_id": "S-STRANGER", "kind": "decision", "item_ref": "memo:other", "decision": other}])
     r = CY.walk(s, since=SINCE8); assert _first_red(r) == "tickets" and "class A" in r[names.index("tickets")][2], r[names.index("tickets")]
     s = _copy(st, tmp_path, "t2"); _drop(s, "Memos", "id", ids["assess"])                                      # (2) the assessment of another research memo does not stand in for the chain's own
     _w(s, 3.5, {"type": "assessment_memo", "from_dept": "D3", "to_depts": ["C"], "subject": "Assessment of another matter",
@@ -583,7 +600,7 @@ def test_a_link_met_by_a_strangers_row_is_red(tmp_path):
     assert _first_red(CY.walk(s, since=SINCE8)) == "research_memo"
     s = _copy(st, tmp_path, "t5b"); _body(s, ids["research"], lambda b: b["gap"].update(source="agenda"))
     assert _first_red(CY.walk(s, since=SINCE8)) == "research_memo"
-    s = _copy(st, tmp_path, "t6"); _drop(s, "Sessions", "id", "S-COUNCIL"); _drop(s, "Council_Log", "session_id", "S-COUNCIL")        # (6) REV2 12 (b): only the hand-written pair - a ticket and a decision memo in C's name - and no Council session
+    s = _copy(st, tmp_path, "t6"); _drop(s, "Sessions", "id", "S-COUNCIL"); _drop(s, "Sessions", "id", "S-COUNCIL-D"); _drop(s, "Council_Log", "session_id", "S-COUNCIL"); _drop(s, "Council_Log", "session_id", "S-COUNCIL-D")        # (6) REV2 12 (b): only the hand-written pair - a ticket and a decision memo in C's name - and no Council session
     r = CY.walk(s, since=SINCE8); red = [n for n, ok, _e in r if not ok]
     assert [n for n, ok, _e in r if ok] == names[:4] and {"council", "decision", "tickets"} <= set(red), r
     assert ids["decision"] in {m["id"] for m in MEMO.rows(s)} and all(t["id"] in {m["id"] for m in MEMO.rows(s)} for t in s.d["Tickets"]), "the pair itself must still be in the store"

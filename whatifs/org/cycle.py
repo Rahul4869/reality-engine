@@ -7,7 +7,8 @@ from whatifs.org import memos as MEM, cite as CITE
 
 CLASSES = ("A", "B", "C", "D", "E")            # the five lever classes: a decision of the Council is carried out only when every class has its executed ticket
 EXECUTED = ("verified",)                       # the state of a Tickets row that was carried out and proven
-PALACE = "palace:"                             # a knowledge ticket's target (execute._do_knowledge)
+DRY = "dry"                                    # the state of a class E row: planned, written down, nothing changed (execute.dry_record)
+PALACE = "palace:"                           # a knowledge ticket's target (execute._do_knowledge)
 
 
 def _not_before(ts, *floors):
@@ -74,14 +75,36 @@ def _decision(st, since, ctx):
     ctx["decision"] = d; return True, d["id"]
 
 
+def _council_door(x, ctx, since):
+    """A / D: the ticket's id stands in `body["tickets"]` of a decision memo of C that a `Council_Log` decision row of a Council session (dept C) of this run names."""
+    sat = {str(r.get("decision")) for r in ctx["_log"] if r.get("kind") == "decision" and any(s.get("id") == r.get("session_id") and s.get("dept") == "C" and _not_before(s.get("started"), since) for s in ctx["_sessions"])}
+    return any(m["from_dept"] == "C" and m["id"] in sat and x["id"] in [str(i) for i in ((m.get("body") or {}).get("tickets") or [])] for m in _memos(ctx, "decision_memo"))
+
+
+def _strategy_door(x, ctx):
+    """B / C: Strategy's own row (execute._engine_own): from D1, and a Decisions row it names carries this ticket."""
+    return x.get("from_dept") == "D1" and any(r.get("id") == x.get("decision_ref") and r.get("ticket") == x["id"] for r in ctx["_decisions"])
+
+
 def _tickets(st, since, ctx):
-    got, lost = {}, []
-    for cls in CLASSES:
-        t = next((x for x in ctx["_tickets"] if x.get("lever_class") == cls and x.get("id") in (ctx["decision"]["body"].get("tickets") or []) and x.get("state") in EXECUTED), None)
-        if t is None: lost.append(cls)
-        else: got[cls] = t
-    if lost: return False, "no executed ticket of this decision for class " + ", ".join(lost)
-    ctx["tickets"] = [got[c] for c in CLASSES]; return True, ", ".join(got[c]["id"] for c in CLASSES)
+    """(i) every ticket THIS decision names is carried out; (ii) A-D not named by it: a carried-out ticket of the same run, by its own door; (iii) E: the one 'dry' row of the run."""
+    d = ctx["decision"]; rows = {x.get("id"): x for x in ctx["_tickets"]}; own = [str(i) for i in (d["body"].get("tickets") or [])]
+    if not own: return False, f"decision {d['id']} names no ticket"
+    bad = [f"{i} ({(rows.get(i) or {}).get('state') or 'no row'})" for i in own if (rows.get(i) or {}).get("state") not in EXECUTED]
+    if bad: return False, "a ticket of this decision was not carried out: " + ", ".join(bad)
+    got = {}
+    for i in own:
+        if rows[i].get("lever_class") != "E": got.setdefault(rows[i].get("lever_class"), rows[i])          # E is met only by (iii)
+    for cls in ("A", "B", "C", "D"):
+        if cls in got: continue
+        c = sorted((x for x in ctx["_tickets"] if x.get("lever_class") == cls and x.get("state") in EXECUTED and _not_before(x.get("created"), since)), key=lambda x: str(x.get("created") or ""))
+        x = next((x for x in c if (_council_door(x, ctx, since) if cls in ("A", "D") else _strategy_door(x, ctx))), None)
+        if x is not None: got[cls] = x
+    e = next((x for x in sorted(ctx["_tickets"], key=lambda x: str(x.get("created") or "")) if x.get("lever_class") == "E" and x.get("state") == DRY and _not_before(x.get("created"), since)), None)
+    if e is not None: got.setdefault("E", e)
+    lost = [c for c in CLASSES if c not in got]
+    if lost: return False, "no carried-out ticket of this run for class " + ", ".join(lost)
+    ctx["tickets"] = [rows[i] for i in own]; return True, ", ".join(got[c]["id"] for c in CLASSES)
 
 
 def _next_episode_cites(st, since, ctx):
@@ -156,7 +179,7 @@ def walk(st=None, since=""):
     """[(name, ok, evidence)] - always fourteen, in CHAIN's order. Only reads. `since` is the time the run began (never ""); a link whose earlier link is red is red."""
     if not str(since or "").strip(): return [(n, False, "no since given") for n, _f in CHAIN]
     st = st or store(); res = []; ctx = {}
-    try: ctx.update(_memos=MEM.rows(st), _sessions=st.rows("Sessions"), _log=st.rows("Council_Log"), _tickets=st.rows("Tickets"), _takeaways=st.rows("Takeaways"), _versions=st.rows("Palace_Versions"))
+    try: ctx.update(_memos=MEM.rows(st), _sessions=st.rows("Sessions"), _log=st.rows("Council_Log"), _tickets=st.rows("Tickets"), _takeaways=st.rows("Takeaways"), _decisions=st.rows("Decisions"), _versions=st.rows("Palace_Versions"))
     except Exception as e: return [(n, False, f"the store could not be read: {type(e).__name__}") for n, _f in CHAIN]
     for name, fn in CHAIN:
         if res and not res[-1][1]: res.append((name, False, f"stands on {res[-1][0]}, which is missing")); continue
