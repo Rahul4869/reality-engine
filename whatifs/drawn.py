@@ -257,7 +257,7 @@ def expand(scene):
 
 
 # ---------------------------------------------------------------- v12 B8 step 15: the free-written scene (miss 279) - free in the picture, bound in the content
-FREE_ITEMS_MAX = 10
+FREE_ITEMS_MAX = 16                      # RULING_FREE: every item once - the kit's largest scene is a ladder of five rungs, 1 + 3 x 5
 FREE_KEYS = frozenset(k for t in TEMPLATES.values() for it in expand(t["gold"])["items"] for k in it)      # the item keys the kit itself draws, COMPUTED from the five gold scenes
 _MOVES = ("id", "at", "span", "colour")                  # the only keys a free item may change against its item of the verified scene
 _ID = re.compile(r"^[a-z][a-z0-9_]{0,11}$")
@@ -274,10 +274,52 @@ def _pair(v):
     return isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in v)
 
 
+def _bbox(its):
+    return [min(i["at"][0] for i in its), min(i["at"][1] for i in its), max(i["at"][0] + i["span"][0] for i in its), max(i["at"][1] + i["span"][1] for i in its)]
+
+
+def _over(a, b, e=1e-6): return a[0] < b[2] - e and b[0] < a[2] - e and a[1] < b[3] - e and b[1] < a[3] - e
+
+
+def own_free(free, base):
+    """RULING_FREE: the writer's form with every key that is no place and no colour taken from the verified scene's OWN item of the same id - the writer
+    never writes (and so never mis-copies) a text, a number or a size. A form or an item the kit cannot read comes back as it is: `clean_free` refuses it."""
+    if not isinstance(free, dict) or not isinstance(free.get("items"), list): return free
+    bid = {b["id"]: b for b in base["items"]}
+    def one(it):
+        b = bid.get(it["id"]) if isinstance(it, dict) and isinstance(it.get("id"), str) else None
+        return it if b is None else dict({k: v for k, v in it.items() if k in _MOVES or k not in FREE_KEYS}, **{k: v for k, v in b.items() if k not in _MOVES})
+    return dict(free, title=base["title"], items=[one(it) for it in free["items"]])
+
+
+def _bound(items, steps, base):
+    """"" or the reason (RULING_FREE). In the kit a name and its number, a bar and its name, a cause and its effect are bound by PLACE: a place is content
+    wherever it binds. Called by `clean_free` after its own lines (ids are unique texts, at and span are pairs, every step shows items)."""
+    bid = {b["id"]: b for b in base["items"]}; fid = {it["id"]: it for it in items}
+    if len(items) != len(bid) or set(fid) != set(bid): return "not the items of its verified scene, each once"
+    if any(it.get(k) != bid[it["id"]].get(k) for it in items for k in FREE_KEYS if k not in _MOVES): return "an item that is not its own item of the verified scene"
+    units = [sorted(s["show"]) for s in base["steps"]]; got = [sorted(s["show"]) for s in steps]
+    chain = any(b["kind"] in ("arrow", "dot") for b in base["items"])
+    if (got != units) if chain else (sorted(got) != sorted(units)): return "a step that is not one of its verified scene's"
+    def box(m, u): return _bbox([m[x] for x in u])
+    def rigid(u):
+        d = [(fid[x]["at"][0] - bid[x]["at"][0], fid[x]["at"][1] - bid[x]["at"][1]) for x in u]; c = {(bid[x]["colour"], fid[x]["colour"]) for x in u}
+        return all(abs(p - d[0][0]) <= 1e-6 and abs(q - d[0][1]) <= 1e-6 for p, q in d) and all(abs(p - q) <= 1e-6 for x in u for p, q in zip(fid[x]["span"], bid[x]["span"])) and len(c) == len({p for p, _ in c}) == len({q for _, q in c})
+    for k, u in enumerate(units):
+        if not (len(u) == 1 or (not chain and sum(1 for x in u if bid[x]["text"]) <= 1)) and not rigid(u): return "a name moved away from its own number, bar or arrow"
+        for v in units[:k]:
+            if _over(box(bid, u), box(bid, v)):
+                if not rigid(u + v): return "two parts the verified scene draws on each other moved apart"
+            elif _over(box(fid, u), box(fid, v)): return "two groups of the scene lie on each other"
+    if chain and any(box(fid, units[k])[1] < box(fid, units[k - 1])[3] - 1e-6 for k in range(2, len(units))): return "the order of cause and effect (or of the rungs) is changed"
+    return ""
+
+
 def clean_free(free, base):
     """(free, "") or (None, reason). `free` is the writer's own arrangement of a verified scene; `base` = `expand` of that scene's template form. It may show
     ONLY what base shows - each item's text, value and of as the verified scene has them, no item left out - and may differ from base's item only in
-    id, at, span, colour (every other key of FREE_KEYS must be equal); a size, a time and a pixel are never keys."""
+    id, at, span, colour (every other key of FREE_KEYS must be equal); a size, a time and a pixel are never keys.
+    Every item is its own item of the verified scene, once, and the items one step shows move as one group (`_bound`)."""
     if not isinstance(free, dict) or set(free) != {"title", "items", "steps"}: return None, "not in the scene language: free"
     if free["title"] != base["title"]: return None, "a title the verified scene does not show"
     items, steps = free["items"], free["steps"]
@@ -307,6 +349,8 @@ def clean_free(free, base):
         if not isinstance(c, str) or len(c) > CUE_LEN or not CHARS.match(c) or "://" in c or ".." in c: return None, "not in the scene language: cues"
         seen.update(st["show"])
     if seen != ids: return None, "an item no step shows"
+    bwhy = _bound(items, steps, base)                           # RULING_FREE: every name with its own number, every bar its own length, cause above effect
+    if bwhy: return None, bwhy
     return free, ""
 
 

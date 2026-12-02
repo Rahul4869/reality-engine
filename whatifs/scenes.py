@@ -354,7 +354,7 @@ def ask(ep, wanted):
     """ONE call for the whole video: the writer fills one template card per explaining moment. {unit: its reply} - an exception, a reply that is
     not a dict or a missing unit means no writer's scene for that moment (logged once); never a second call."""
     from whatifs import models as MDL, prompts as PR
-    fl = [w["unit"] for w in wanted if free_arm(ep, w["unit"])][:2] if S("DRAWN_FREE_ON", bool) else []      # B8 step 15: at most two moments a call may carry a free form (a cut reply loses every scene)
+    fl = [w["unit"] for w in wanted if free_arm(ep, w["unit"])][:2] if S("DRAWN_FREE_ON", bool) and S("DRAWN_JUDGE_ON", bool) and S("DRAWN_JUDGE_MAX", int) > 0 else []      # B8 step 15: at most two moments a call may carry a free form (a cut reply loses every scene)
     shapes = json.dumps({t: DRAWN.expand(c["gold"]) for t, c in DRAWN.TEMPLATES.items()}) if fl else ""
     try:
         r = MDL.ask("scene", PR.Packed(PR.fill(PR.SCENE_SYSTEM, cards=json.dumps(DRAWN.TEMPLATES), free=PR.fill(PR.SCENE_FREE, shapes=shapes) if fl else "")),
@@ -484,14 +484,17 @@ def _writers_family_judges():
 def _one(shots, units, ep, i, total, reply, last, used, look=True, turn=True, same=False):
     g = MD.clean_graphic(shots[i].get("graphic")); texts = _three(units, i); wwhy = "the writer gave no scene"
     cands = []
+    fno = {}                                                    # RULING_FREE: why this moment's free form was refused - on its record and in the log, never silent
+    def no_free(w): fno["free_why"] = str(w)[:120]; log(f"drawn scene {i}: the writer's free form is refused ({str(w)[:120]}) - its template scene is tried", "WARN", ep)
     if isinstance(reply, dict):
         sc, wwhy = DRAWN.clean({"v": 1, "template": reply.get("template"), "variant": 0, "slots": reply.get("slots"), "cues": reply.get("cues") if reply.get("cues") is not None else []})
         wwhy = wwhy or verify(sc, g, texts)
         if not wwhy:
             cands.append((sc, "writer"))
             if S("DRAWN_FREE_ON", bool) and free_arm(ep, i) and isinstance(reply.get("free"), dict):      # B8 step 15: the writer's own arrangement of THIS verified scene, tried first
-                fsc, fwhy = DRAWN.clean(dict(sc, free=reply["free"]))
+                fsc, fwhy = DRAWN.clean(dict(sc, free=DRAWN.own_free(reply["free"], DRAWN.expand(sc))))
                 if not fwhy: cands.insert(0, (fsc, "free"))
+                else: no_free(fwhy)
     code, cwhy = DRAWN.from_graphic(g)
     swhy = verify(code, None, texts) if code and S("DRAWN_SCRIPT_CHECK_ON", bool) else ""      # B8 step 16 (ix): the Director's own numbers, words and pairs meet the spoken lines
     if swhy: code = None
@@ -506,15 +509,16 @@ def _one(shots, units, ep, i, total, reply, last, used, look=True, turn=True, sa
         sc = dict(sc, variant=var)
         if by == "free":                                        # B8 step 15: a free form fits the variant it was cleaned at (0); at the variant the loop gives, it is checked again
             vwhy = DRAWN.clean(sc)[1]
-            if vwhy: why = f"free's scene refused: {vwhy}"; continue
+            if vwhy: no_free(vwhy); why = f"free's scene refused: {vwhy}"; continue
         try: L = _lays(sc, units, i, total)
         except DRAWN.Refused as e:
             why = f"{by}'s scene refused: {e}"
+            if by == "free": no_free(e)
             if by not in ("writer", "free"): head = {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": why}
             continue
         if not any(c[0] == sc for c in laid): laid.append((sc, by, L))      # equal scenes once (the code's scene of the writer's own card)
     if not laid:                                                # HEAD's own return for the last candidate tried; nothing was shown to a judge
-        return dict(head or {"by": "", "why": why or cwhy or wwhy}, judge={"n": 0, "looked": False, "pick": "none", "why": ""}, off_script=swhy)
+        return dict(head or {"by": "", "why": why or cwhy or wwhy}, judge={"n": 0, "looked": False, "pick": "none", "why": ""}, off_script=swhy, **fno)
     if not (look and S("DRAWN_JUDGE_ON", bool)): laid = [c for c in laid if c[1] != "free"]      # R1 102: no look, no free scene
     trec = None                                                 # v12 F305: the turned look's record of this moment (None = it was not asked)
     try:
@@ -528,11 +532,11 @@ def _one(shots, units, ep, i, total, reply, last, used, look=True, turn=True, sa
         log(f"drawn scene {i}: the judge could not look ({type(e).__name__}) - no free scene, the order of code", "WARN", ep)
         laid = [c for c in laid if c[1] != "free"]; k, jwhy, looked = (0 if laid else None), LOOK_FAILED, False
     if k is None:                                               # the judge saw no picture that shows the sentence (or only a free scene was left): the still
-        return {"by": "", "why": jwhy or "a free scene is never used without the judge's look", "judge": {"n": len(laid), "looked": looked, "pick": "none", "why": jwhy, **({"turn": trec} if trec is not None else {})}, "off_script": swhy}
+        return {"by": "", "why": jwhy or "a free scene is never used without the judge's look", "judge": {"n": len(laid), "looked": looked, "pick": "none", "why": jwhy, **({"turn": trec} if trec is not None else {})}, "off_script": swhy, **fno}
     sc, by, _ = laid[k]
     rec = {"template": sc["template"], "variant": sc["variant"], "slots": sc["slots"], "cues": sc.get("cues", []), "by": by, "why": "" if by in ("writer", "free") else wwhy}
     if by == "free": rec["free"] = sc["free"]
-    rec["judge"] = {"n": len(laid), "looked": looked, "pick": by or "none", "why": jwhy}; rec["off_script"] = swhy
+    rec["judge"] = {"n": len(laid), "looked": looked, "pick": by or "none", "why": jwhy}; rec["off_script"] = swhy; rec.update(fno)
     if trec is not None: rec["judge"]["turn"] = trec           # v12 F305: {asked, canary, kept, why} (and "none" when the turned look found no picture)
     return rec
 

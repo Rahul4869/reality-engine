@@ -102,7 +102,7 @@ def test_a_free_form_is_refused_for_a_size_a_box_an_id_a_step_or_a_cue_the_kit_c
                  lambda f: _item(f, "bar").update(id="value"), lambda f: f["steps"][1].update(how="wiggle"), lambda f: f["steps"][1].update(cue="a" * 41),
                  lambda f: f["steps"][1].update(show=["nothing"]), lambda f: f["steps"].pop(), lambda f: f["items"].extend([copy.deepcopy(f["items"][2])] * 11)):
         f = _free(); edit(f); assert DRAWN.clean(dict(_scene(), free=f))[0] is None
-    assert DRAWN.FREE_ITEMS_MAX == 10
+    assert DRAWN.FREE_ITEMS_MAX == 16      # RULING_FREE: every item once - the kit's largest scene, a ladder of five rungs, is 1 + 3 x 5 items (MEASURED in the test below)
 
 
 def test_a_stored_free_form_is_checked_again_at_every_clean():
@@ -173,3 +173,131 @@ def test_h_free_is_filed_and_reads_free_against_drawn_without_free(monkeypatch):
     _film_row(8, 99, {})
     LRN.file_seed(now=NOW); case = next(r for r in store().rows("Docket") if r["ref"] == "H-FREE"); r = LRN.READINGS["split"](case, store(), NOW)
     assert (r["n"], r["value"], r["base"]) == (2, 70.0, 40.0)
+
+
+# ---------------------------------------------------------------- RULING_FREE (FX-C): bound by id, moved by group - in the kit a name and its number,
+# a bar and its length, a cause and its effect are bound by PLACE, so a place inside a group is content (CR_MG_C 1, SILENTFAIL_MG_C 1-4)
+ONCE = "not the items of its verified scene, each once"
+OWN = "an item that is not its own item of the verified scene"
+STEP = "a step that is not one of its verified scene's"
+MOVED = "a name moved away from its own number, bar or arrow"
+APART = "two parts the verified scene draws on each other moved apart"
+OVER = "two groups of the scene lie on each other"
+ORDER = "the order of cause and effect (or of the rungs) is changed"
+
+
+def _G(t): return dict(copy.deepcopy(DRAWN.TEMPLATES[t]["gold"]), variant=0)
+
+
+def _F(sc): return json.loads(json.dumps(DRAWN.expand(sc)))
+
+
+def _mv(f, ids, dx, dy):
+    for i in ids: _item(f, i)["at"] = [_item(f, i)["at"][0] + dx, _item(f, i)["at"][1] + dy]
+
+
+def test_a_free_scene_cannot_move_a_number_to_another_name():
+    for t, a, b in (("compare", "name_a", "name_b"), ("part", "val_p", "val_w"), ("ladder", "t0", "t2"), ("flow", "link0", "link2")):      # CR_MG_C's swap_check.py: all four ACCEPTED and laid out at 179ce13
+        f = _F(_G(t)); _item(f, a)["at"], _item(f, b)["at"] = _item(f, b)["at"], _item(f, a)["at"]
+        assert DRAWN.clean(dict(_G(t), free=f)) == (None, MOVED), t
+    f = _F(_G("ladder")); _item(f, "t0")["text"], _item(f, "t2")["text"] = _item(f, "t2")["text"], _item(f, "t0")["text"]      # the places kept, the times swapped
+    assert DRAWN.clean(dict(_G("ladder"), free=f)) == (None, OWN)
+
+
+def test_a_free_scene_keeps_cause_above_effect_and_the_rungs_in_order():
+    f = _F(_G("flow")); _mv(f, ["box1", "link1", "arrow1"], 0, 1.2); _mv(f, ["box2", "link2", "arrow2"], 0, -1.2)      # whole links: the effect drawn above its cause
+    assert DRAWN.clean(dict(_G("flow"), free=f)) == (None, ORDER)
+    f = _F(_G("ladder")); _mv(f, ["t0", "dot0", "x0"], 0, 4); _mv(f, ["t2", "dot2", "x2"], 0, -4)      # whole rungs: the last rung first
+    assert DRAWN.clean(dict(_G("ladder"), free=f)) == (None, ORDER)
+    f = _F(_G("flow")); f["steps"][1], f["steps"][2] = f["steps"][2], f["steps"][1]      # the effect's step before the cause's
+    assert DRAWN.clean(dict(_G("flow"), free=f)) == (None, STEP)
+
+
+def test_a_free_scene_shows_every_item_of_its_scene_once():
+    f = _F(_G("flow")); f["items"] = [x for x in f["items"] if x["id"] != "arrow1"]; f["steps"][2]["show"] = ["box1", "link1"]      # an arrow (a claim: causes) left out
+    assert DRAWN.clean(dict(_G("flow"), free=f)) == (None, ONCE)
+    f = _F(_G("compare")); f["items"].append(dict(_item(f, "val_a"), id="val_c", at=[7, 4.5], span=[5, 0.5])); f["steps"][2]["show"].append("val_c")      # the Moon's number again, by the Sun
+    assert DRAWN.clean(dict(_G("compare"), free=f)) == (None, ONCE)
+
+
+def test_a_free_bar_keeps_its_length_a_ring_its_whole_and_a_legend_its_colours():
+    f = _F(_G("compare")); _item(f, "bar_a")["span"] = [12, 0.6]      # a bar's length is span x value: the Moon's bar drawn longer than the Sun's
+    assert DRAWN.clean(dict(_G("compare"), free=f)) == (None, MOVED)
+    f = _F(_G("compare")); _mv(f, ["val_a"], 0, -0.1); assert DRAWN.clean(dict(_G("compare"), free=f)) == (None, MOVED)      # one number nudged alone
+    f = _F(_G("part")); _item(f, "part")["at"] = [8, 1.25]; assert DRAWN.clean(dict(_G("part"), free=f)) == (None, MOVED)      # the part's ring off the whole's
+    f = _F(_G("part")); _item(f, "name_p")["colour"], _item(f, "name_w")["colour"] = _item(f, "name_w")["colour"], _item(f, "name_p")["colour"]      # the legend: a name's only tie to its ring
+    assert DRAWN.clean(dict(_G("part"), free=f)) == (None, MOVED)
+    f = _F(_G("part")); _mv(f, ["part", "name_p", "val_p"], 0, 0.25)      # the part's whole group moved: its ring no longer on the whole's
+    assert DRAWN.clean(dict(_G("part"), free=f)) == (None, APART)
+
+
+def test_two_groups_of_a_free_scene_never_lie_on_each_other():
+    f = _F(_G("compare")); _mv(f, ["name_b", "bar_b", "val_b"], 0, -1)      # the Sun's whole row pushed into the Moon's: a name stands beside the other number
+    assert DRAWN.clean(dict(_G("compare"), free=f)) == (None, OVER)
+
+
+def test_a_legal_free_arrangement_is_accepted_and_lays_out():
+    def ok(sc, f):
+        sc = dict(sc, free=f); assert DRAWN.clean(sc) == (sc, ""); DRAWN.layout(f, 1920, 1080, 8.0, None, 5.0, 30, 2.0)
+    f = _F(_G("compare")); _mv(f, ["name_a", "bar_a", "val_a"], 0, 2); _mv(f, ["name_b", "bar_b", "val_b"], 0, -2); ok(_G("compare"), f)      # the rows change places
+    f = _F(_G("compare")); _item(f, "badge").update(at=[8, 5], span=[3, 0.9]); f["steps"][1], f["steps"][2] = f["steps"][2], f["steps"][1]
+    _item(f, "bar_a")["colour"], _item(f, "bar_b")["colour"] = "b", "a"; ok(_G("compare"), f)
+    f = _F(_G("ladder")); _mv(f, ["t1", "dot1", "x1"], 0, -0.6); _mv(f, ["t2", "dot2", "x2"], 0, -1.2); ok(_G("ladder"), f)
+    f = _F(_G("flow")); _mv(f, ["box0", "link0"], -1, 0); _mv(f, ["box2", "link2", "arrow2"], 1, 0.5); ok(_G("flow"), f)      # a staircase
+    f = _F(_G("part")); _mv(f, [x["id"] for x in f["items"] if x["id"] != "title"], 0, 0.25); ok(_G("part"), f)
+    f = _F(_G("part"))
+    for i in ("part", "name_p", "val_p"): _item(f, i)["colour"] = "b"
+    ok(_G("part"), f)
+    f = _F(_G("count")); _item(f, "title").update(at=[0, 5], span=[12, 1]); _mv(f, ["value"], 0, -1.5); _item(f, "bar").update(at=[0, 2.2], span=[12, 0.5]); ok(_G("count"), f)
+    sc = _G("ladder"); sc["slots"]["rungs"] = [{"t": f"{k + 1} day", "text": f"Step {k}"} for k in range(5)]; f = _F(sc)
+    assert len(f["items"]) == 16 == DRAWN.FREE_ITEMS_MAX; ok(sc, f)      # the kit's largest scene as its own free form
+    sc = _G("flow"); sc["slots"]["links"] = [f"Thing {k}" for k in range(4)]; sc["cues"] = []; ok(sc, _F(sc))
+
+
+def test_the_kit_fills_what_the_writer_does_not_write():
+    base = DRAWN.expand(_G("compare"))
+    def keep(f, ks): return dict(f, items=[{k: v for k, v in x.items() if k in ks} for x in f["items"]])
+    four = keep(_F(_G("compare")), ("id", "at", "span", "colour")); eight = keep(_F(_G("compare")), ("id", "kind", "at", "span", "colour", "text", "value", "of"))
+    dec = _F(_G("compare")); _item(dec, "bar_a")["value"] = round(_item(dec, "bar_a")["value"], 4)
+    typo = _F(_G("compare")); _item(typo, "val_a")["text"] = _item(typo, "val_b")["text"]
+    for w in (four, eight, dec, typo):
+        assert DRAWN.clean(dict(_G("compare"), free=w))[0] is None      # unfilled, each is refused: the free compare was inert at 179ce13
+        g = DRAWN.own_free(w, base); assert DRAWN.clean(dict(_G("compare"), free=g))[1] == "" and _item(g, "val_a")["text"] == "384,000 km"
+    base = DRAWN.expand(_G("count"))
+    f = _F(_G("count")); _item(f, "bar")["glow"] = 3; assert DRAWN.clean(dict(_G("count"), free=DRAWN.own_free(f, base))) == (None, "not in the scene language: glow")
+    f = _F(_G("count")); _item(f, "bar")["size"] = "value"; g = DRAWN.own_free(f, base); assert "size" not in _item(g, "bar") and DRAWN.clean(dict(_G("count"), free=g))[1] == ""
+    for junk in (None, [], {"items": 3}): assert DRAWN.own_free(junk, base) is junk
+    junk = {"title": 1, "items": [3, {"id": ["x"]}, {"id": "nope"}], "steps": []}; assert DRAWN.clean(dict(_G("count"), free=DRAWN.own_free(junk, base)))[0] is None
+
+
+def test_a_refused_free_form_is_logged_and_kept_on_the_record(setting, monkeypatch):
+    _on(setting); _picks_free(monkeypatch); lines = []; monkeypatch.setattr(SCN, "log", lambda msg, *a, **k: lines.append((msg, a)))
+    bad = _free(); _item(bad, "bar")["glow"] = 3; rec = _go(_reply(bad))
+    assert rec["by"] == "writer" and rec["free_why"] == "not in the scene language: glow"
+    assert [x for x in lines if "free form" in x[0]] == [("drawn scene 1: the writer's free form is refused (not in the scene language: glow) - its template scene is tried", ("WARN", EP))]
+    del lines[:]; rec = _go(_reply(_free())); assert rec["by"] == "free" and "free_why" not in rec and not any("free form" in x[0] for x in lines)
+    rec = _go(_reply(_free()), last={"count": 0}); assert rec["by"] == "writer" and rec["free_why"] and any("free form is refused" in x[0] for x in lines)      # variant 1 (RUL-GJ J3-3): now on record
+
+
+def test_a_refused_free_form_is_on_the_record_of_every_return(setting, monkeypatch):
+    _on(setting); bad = _free(); _item(bad, "bar")["glow"] = 3; glow = "not in the scene language: glow"      # FX-C: RULING_FREE 3.2 (k) on _one's two other returns, and (j)
+    monkeypatch.setattr(SCN, "judge", lambda ep, i, texts, laid: (None, "no picture shows the sentence", True))
+    rec = _go(_reply(bad)); assert rec["by"] == "" and rec["judge"]["pick"] == "none" and rec["judge"]["n"] >= 1 and rec["free_why"] == glow      # the judge saw no picture
+    def refuse(sc, *a): raise DRAWN.Refused("a text over its bound")
+    monkeypatch.setattr(SCN, "_lays", refuse)
+    rec = _go(_reply(bad)); assert rec["judge"]["n"] == 0 and rec["free_why"] == glow      # nothing laid out
+    rec = _go(_reply(_free())); assert rec["judge"]["n"] == 0 and rec["free_why"] == "a text over its bound"      # a clean form its layout refuses (j)
+
+
+def test_no_free_form_is_asked_when_the_judge_cannot_look(setting, monkeypatch):
+    seen = []; monkeypatch.setattr(MDL, "ask", lambda role, system, prompt, **kw: seen.append((str(system), prompt)) or {"scenes": []})
+    wanted = [{"unit": u} for u in (1, 4, 6)]
+    _on(setting); SCN.ask(EP, wanted); s, p = seen[-1]; assert p.endswith(" FREE: [1, 4]") and "THE SAME texts" in s      # the judge on, its cap above 0: asked as before
+    for key, off in (("DRAWN_JUDGE_ON", "FALSE"), ("DRAWN_JUDGE_MAX", "0")):      # no look, no free scene (R1 102): so no form is asked or paid for
+        _on(setting); setting(key, off); SCN.ask(EP, wanted); s, p = seen[-1]; assert "FREE" not in p and "THE SAME texts" not in s, key
+
+
+def test_a_form_of_four_keys_becomes_the_free_scene(setting, monkeypatch):
+    _on(setting); _picks_free(monkeypatch); f = _free()
+    sparse = dict(f, items=[{k: x[k] for k in ("id", "at", "span", "colour")} for x in f["items"]])      # the writer sends places and colours; the kit fills texts, numbers, sizes
+    rec = _go(_reply(sparse)); assert rec["by"] == "free" and rec["free"] == f
