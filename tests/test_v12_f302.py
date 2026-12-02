@@ -104,6 +104,18 @@ def test_his_line_and_a_cut_description_are_judged_on_what_was_sent(monkeypatch)
     assert set(loc) == {"es", "de"}, loc                                                                                  # judged on the 4000 sent, not on the whole description
     for v in loc.values(): assert v["description"].endswith("\n\n" + MK.paragraph(line)) and v["description"].count(MK.paragraph(line)) == 1 and len(v["description"]) <= 4500
 
+def test_the_byte_limit_judges_the_description_that_is_sent(monkeypatch):
+    """F302d (R4 on the final text): his paragraph is put back AFTER sound(), so the 4,900-byte refusal is made again on what is really sent."""
+    line = "Cafe owners would keep it, 3 days a week, and the rest of the town would pay for it with a small tax on every coffee."
+    big ="é" * 2400                                                                                                 # 2,400 letters, 4,800 UTF-8 bytes: under the limit alone
+    assert len(big.encode("utf-8")) == 4800 and len(MK.paragraph(line).encode("utf-8")) > 100
+    assert HR.sound("es", {"title": "Hook", "description": "Hook."}, {"title": "Hook es", "description": big}) == []              # sound alone: 4,800 bytes may go
+    _ask_with(monkeypatch, lambda x: {l: {"title": x["title"] + " " + l, "description": big if l == "es" else "Short."} for l in x["langs"]})
+    assert set(HR.translate("Hook", "Hook.", langs=["es", "de"])) == {"es", "de"}                                        # no paragraph: both sent
+    loc = HR.translate("Hook", "Hook.\n\n" + MK.paragraph(line), langs=["es", "de"])
+    assert set(loc) == {"de"} and loc["de"]["description"].endswith("\n\n" + MK.paragraph(line)), loc                     # his paragraph pushes Spanish over 4,900 bytes: not sent; German goes
+    assert all(len(v["description"].encode("utf-8")) <= HR.DESC_MAX_BYTES for v in loc.values())
+
 def test_the_read_shows_the_translated_titles(tmp_path):
     vid = "FAKE_F302_" + tmp_path.name                                                                                    # one upload of this test alone: the stand-in keeps its files for the whole run
     PUB._fake_put("youtube", vid, sent={"snippet": {"title": "T", "description": "D", "tags": ["a"]}, "status": {"privacyStatus": "public"}})
@@ -247,9 +259,11 @@ def test_a_call_that_raises_is_one_of_the_two_tries(monkeypatch, setting):
 def test_a_send_that_raises_is_one_of_the_two_tries(monkeypatch, setting):
     def boom(vid, loc): raise RuntimeError("the sign-in could not be renewed")
     seen = _localize_is(monkeypatch); monkeypatch.setattr(HR, "apply", boom); _short(monkeypatch, setting, "SHF316"); sid = "SHF316"; vid = _vid(sid)
-    assert _rc(sid, "youtube", "translations")[0] == REL.WAITING and len(seen) == 1 and [r["ok"] for r in _loc_rows(vid)] == ["FALSE"]       # the paid call left its row
+    assert _rc(sid, "youtube", "translations")[0] == REL.WAITING and len(seen) == 1 and [r["ok"] for r in _loc_rows(vid)] == ["DOWN"]       # the paid call left its row; moved by F302d (R1/R2): a send that raised is a try YouTube could not be asked for, not a FALSE
     for k in range(1, 5): REL.short(sid, now=NOW + k * H)
-    assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["FALSE", "FALSE"] and _rc(sid, "youtube", "translations")[0] == REL.SKIPPED    # TG1: never more than the purse
+    assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["DOWN", "DOWN"]       # TG1: never more than the purse
+    assert _rc(sid, "youtube", "translations") == [REL.DRIFT, "YouTube could not be asked after 2 tries: the translation was paid for and not sent"]      # moved by F302d: not SKIPPED - the Short was never answered for
+    ok, why = REL.report(sid); assert not ok and "translations DRIFT" in why                                           # the release sheet is red, and says why
     _drop(sid)
 
 def test_a_row_that_cannot_be_written_is_told_and_waits(monkeypatch, setting):

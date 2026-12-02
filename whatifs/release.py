@@ -273,7 +273,7 @@ _UNWRITTEN = "tab Localizations could not be written: the translation is not jud
 def _translations(vid, row, got, late, now):
     """v12 F302: the receipt of row `translations` - ONE paid call a Short, a second only after a failed first, and YouTube's own answer proves it. The rows of tab
     Localizations with this yt_id are the Short's memory (ok TRUE: accepted by YouTube - what it then shows is the receipt's word, not this row's; REFUSED: YouTube refused, never asked or paid again;
-    DOWN: YouTube could not be asked, the translation was paid for; FALSE: a try that gave nothing, or a call that failed). Every paid call leaves a row (R1): a raise counts as one of the PAID_MAX tries."""
+    DOWN: YouTube could not be asked - the send returned nothing or raised - the translation was paid for; FALSE: a try that gave nothing, or the translation call failed). Every paid call leaves a row (R1): a raise counts as one of the PAID_MAX tries."""
     from whatifs import hours as HR, publish as PUB
     got = got or {}
     if S("SHORT_LOCALIZE_ON", bool):                    # v12 F314 (first acts): a Short that was held out stays held out for good - its row decides, not the count
@@ -309,7 +309,7 @@ def _translations(vid, row, got, late, now):
     sent = [l for l in langs if l in loc]; fell = False
     try: ok = HR.apply(vid, loc)
     except Exception as e: log(f"release: {vid}: sending the translation failed ({scrub(e)[:120]}): it counts as one of the {PAID_MAX} tries", "WARN"); ok = None; fell = True
-    word = "TRUE" if ok else "REFUSED" if ok is False else "FALSE" if fell else "DOWN"      # DOWN: YouTube could not be asked (a PAID try, not a refusal, no member of the streak)
+    word = "TRUE" if ok else "REFUSED" if ok is False else "DOWN"      # DOWN: YouTube could not be asked - the send returned None or RAISED (F302d: a PAID try, not a refusal, no member of the streak, and at the cap DRIFT, never SKIPPED)
     try: store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "" if ok is None else ",".join(sent), "ok": word}])
     except Exception as e: log(f"release: {vid}: tab Localizations could not be written after the paid call ({scrub(e)[:120]})", "WARN"); return [WAITING, _UNWRITTEN]
     if fell: return [WAITING, "the translation could not be sent this pass: tried once more"]

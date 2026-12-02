@@ -163,8 +163,9 @@ def translate(title, description, langs=None):
             cand = {"title": str(v["title"]).strip()[:100], "description": str(v.get("description") or "").strip()[:4500]}
             bad = sound(l, src, cand)                       # BEFORE his line is put back: his line is not in what was sent
             if bad: log(f"translation {l} dropped: {'; '.join(bad)}", "WARN"); continue
-            res[l] = cand
-            if par: res[l]["description"] = res[l]["description"][:4500 - len(par) - 2] + "\n\n" + par
+            final = cand["description"][:4500 - len(par) - 2] + "\n\n" + par if par else cand["description"]      # F302d (R4): the description that is really SENT - his line is back
+            if DESC_MAX_BYTES < len(final.encode("utf-8")): log(f"translation {l} dropped: the description is too long for YouTube once his line is back", "WARN"); continue
+            res[l] = {**cand, "description": final}
     return res
 
 WRITABLE = ("title", "description", "tags", "categoryId", "defaultLanguage", "defaultAudioLanguage")      # v12 F302: the fields of a snippet videos.update accepts back
