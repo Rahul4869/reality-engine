@@ -3,15 +3,16 @@ import pytest
 from whatifs import core, contract as CON, aspects as ASP
 from whatifs.org import rnd as RND, registry as REG
 
-# the 63 show checks known at V5 (62 of the memo's TABLE A + evidence_first, V5 step 12, placed on row A16 by its own design), as TABLE A of the memo places them (a later batch's new check is put on a row by its own design)
+# the show checks known at V5 (62 of the memo's TABLE A + evidence_first, V5 step 12, placed on row A16 by its own design + look_variety and short_variety of step 11, both on A24), as TABLE A of the memo places them (a later batch's new check is put on a row by its own design)
 V5_SHOW_CHECKS = ("idea_evidence", "research", "brain_playbook", "no_retired", "titles", "thumbnails", "one_story", "cold_open", "hook_lab", "short_open",
                   "opening_footage", "opening_shown", "retention", "viewer_floor", "viewer_promise", "promise_paid", "viewer_plain", "viewer_probe", "short_plain",
                   "format_kept", "short_shape", "time_ladder", "emotion_beat", "send_and_awe", "grimm_prototype", "owners_cut", "self_review", "breakout_bar",
                   "viewer_breath", "joke_density", "impact_map", "designed_voices", "makers_line", "music_bed", "short_sound", "slop_guard", "visual_change",
                   "stock_share", "viewer_inside", "camera_path", "camera_shown", "animation", "real_motion", "no_frozen_frames", "living_characters", "aliveness",
                   "moving_share", "short_moving", "drawn_plan", "drawn_shown", "viewer_numbers", "exhibits", "evidence_first", "end_tease", "format_ending", "verdict_line",
-                  "audience_asks", "chapters", "release_sheet", "topic_ladder", "originality", "short_kept", "verdict_style")
-BY_ROW = (4, 1, 2, 5, 2, 2, 3, 9, 3, 2, 2, 4, 2, 9, 0, 3, 4, 0, 2, 0, 1, 0, 0, 3)          # the count by row of 3.A
+                  "audience_asks", "chapters", "release_sheet", "topic_ladder", "originality", "short_kept", "verdict_style",
+                  "look_variety", "short_variety")
+BY_ROW = (4, 1, 2, 5, 2, 2, 3, 9, 3, 2, 2, 4, 2, 9, 0, 3, 4, 0, 2, 0, 1, 0, 0, 5)          # the count by row of 3.A (A16: + evidence_first of step 12; A24: 3 -> 5 with step 11's two)
 
 @pytest.fixture(autouse=True)
 def _map_on():

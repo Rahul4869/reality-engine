@@ -30,7 +30,7 @@ DEPTS = {
     "D6":  {"scoreboard": "share watched", "mission": "stills, animated scenes, living characters, particles, micro-cuts, the render", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/media.py", "whatifs/anim.py", "whatifs/living.py", "whatifs/render.py", "whatifs/shotplan.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/path.py", "whatifs/drawn.py", "whatifs/scenes.py"),
             "levers": ("ANIM_SHOTS", "VISUAL_CHANGE_MAX_S", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "RESTYLE_SHARE_PCT", "CAMERA_MOTION", "OPENING_FIT", "OPENING_ENLARGE_MAX", "MOVING_SHARE_MIN_LONG", "STOCK_SHARE_MAX_PCT", "ACT_MIN_S", "PLACE_CHANGES_PER_MIN_MAX",
-                       "DRAWN_TEXT_MIN_PCT", "SHORT_GRADE_ON"), "takes": ()},      # v12 DRAWN: the drawn scenes' smallest text (the arm's share is D1's: the memo's design question E, D1 wired by V4)      # v12 V2c-b2b: the opening from the Short's footage
+                       "DRAWN_TEXT_MIN_PCT", "SHORT_GRADE_ON", "LOOK_SIMILAR_MAX"), "takes": ()},      # v12 DRAWN: the drawn scenes' smallest text (the arm's share is D1's: the memo's design question E, D1 wired by V4)      # v12 V2c-b2b: the opening from the Short's footage
     "D7":  {"scoreboard": "share watched", "mission": "voices, sound worlds, story events, the music bed, the pause before a punchline", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/voice.py", "whatifs/tts_gemini.py", "whatifs/sound.py"), "levers": ("SOUND_DESIGN_ON", "TTS_ENGINE", "SHORT_SOUND_BY_S", "MAKER_LINE_MAX_WORDS"), "takes": ()},
     "D8":  {"scoreboard": "share watched", "mission": "the Feature Contract, the Impact Map, the enforcement matrix, problem memos, the repair loop; the never-forget core's checks, the slop and variety rules for additions", "cadence": "episode", "cap_inr": None, "inject": "brief",
@@ -133,6 +133,7 @@ CHECK_OWNER = {
     "viewer_floor": "D13",                                                                                                          # v12 V1c: the judged floor
     "makers_line": "D7",                                                                                                            # v12 V1c: the maker's line
     "one_story": "D5",                                                                                                              # v12 V1c: one story (the thumbnail is the picture the film opens on)
+    "look_variety": "D6", "short_variety": "D6",                                                                                  # v12 V5 step 11: a film's pictures against the last ten films of its kind (D6)
     "short_look": "D13", "look_bar": "D13",                                                                                                            # v12 DRAWN-b: the look bar for a Short
     "drawn_plan": "D6", "drawn_shown": "D6",                                                                                        # v12 DRAWN: the drawn scenes on the shot list and on the finished file
 }

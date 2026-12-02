@@ -29,7 +29,7 @@ ASPECTS = [
     {"id": "A21", "name": "the Short and its link", "owner": "D10", "measure": "every long video grows from a Short the promote rule took", "checks": ("topic_ladder",), "advisory": ""},
     {"id": "A22", "name": "upload day and cadence", "owner": "D1", "measure": "the days and the number a month", "checks": (), "advisory": "the days are the owner's own cell (PUBLISH_DAYS); the number a month is Strategy's rule SLOTS, judged on the scoreboard and not by a check"},
     {"id": "A23", "name": "the channel page", "owner": "D9", "measure": "banner, description, sections, the trailer", "checks": (), "advisory": "set by hand at the launch (B10's runbook); nothing reads the page back yet"},
-    {"id": "A24", "name": "variety across uploads", "owner": "D4", "measure": "no script, no Short and no verdict like the last ten", "checks": ("originality", "short_kept", "verdict_style"), "advisory": ""},
+    {"id": "A24", "name": "variety across uploads", "owner": "D4", "measure": "no script, no Short and no verdict like the last ten", "checks": ("originality", "short_kept", "verdict_style", "look_variety", "short_variety"), "advisory": ""},
 ]
 
 # TABLE Q of the V5 memo: the Observatory's sheet - 22 closed questions (kind enum, num or yn); nobody types free text

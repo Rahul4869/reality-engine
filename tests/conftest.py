@@ -33,7 +33,7 @@ OLD_LIVING = {"LIVING_CHARACTERS_ON": "TRUE", "V12DRAWN_FLIPS_DONE": "test", "V1
 OLD_LEARN = {"LEARN_LOOP_ON": "FALSE", "STRATEGY_UNREAD_FAILS": "FALSE", "LIBRARIAN_ON": "FALSE", "COMMENT_FILTER_ON": "FALSE", "TAKEAWAY_SCOREBOARD_ON": "FALSE", "DRAWN_FREE_ON": "FALSE", "DRAWN_JUDGE_ON": "FALSE", "DRAWN_SCRIPT_CHECK_ON": "FALSE"}          # v12 B8: the older tests see HEAD - no case, memo or verdict of the learning loop; its own tests switch it on (tests/test_v12_learn_<n>.py)
 OLD_SCREENS = {"TWO_SCREENS_ON": "FALSE", "HD_GATE_ON": "FALSE"}
 # v12 V5: ... and without the aspect map and the Observatory (each entry is added in the step of the batch that adds its cell). The batch's own tests are tests/test_v12_v5_<n>.py.
-OLD_OBS = {"ASPECT_MAP_ON": "FALSE", "OBS_LAB_ENDS_ON": "FALSE", "EVIDENCE_FIRST_ON": "FALSE"}
+OLD_OBS = {"ASPECT_MAP_ON": "FALSE", "OBS_LAB_ENDS_ON": "FALSE", "EVIDENCE_FIRST_ON": "FALSE", "LOOK_GUARD_ON": "FALSE"}
 OLD_COUNCIL = {"COUNCIL_ON": "FALSE", "PALACE_PLAYBOOK_TOKENS_BY_DEPT": '{"D4": 2400}'}      # v12 B6b: the older tests run without the Council (test_v12_council_*)
 # v12 B7: ... and with the repair loop off (a failure holds at once, as before B7). The batch's own tests are tests/test_v12_repair_<n>.py.
 OLD_REPAIR = {"REPAIR_LOOP_ON": "FALSE"}

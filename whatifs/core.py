@@ -192,6 +192,7 @@ TABS = {
  # verdict is computed again from the counted rows by floor.again wherever it is read (the run, check viewer_floor, the owner's verdicts, the sweep)
  "Floor_Log":       ["ts", "session_id", "episode_id", "sha", "family", "role", "model", "order", "items", "answers", "status", "view", "downs"],
  "Look_Log":        ["ts", "session_id", "episode_id", "sha", "kind", "role", "model", "items", "asked", "names", "answers", "bar", "fix", "status", "view"],
+ "Look_Fingerprints": ["ts", "episode_id", "kind", "sig"],          # v12 V5 step 11 (miss 275): one row per finished film - the hashes of its sampled pictures (whatifs/lookalike.py)
  # v12 V1c (his verdict, whatifs/org/verdicts.py): one row per release (a public Short, a LIVE long video made since OWNER_VERDICT_SINCE) - his one tap is
  # the strongest label: `agree` scores the floor's prediction against it, and a long video he approved is a reference of the floor. Written by
  # verdicts.sync / record, maker._answer / take and HIS OWN HAND (verdict, text, maker_line) - code never rewrites words he typed, never removes a row
@@ -1540,6 +1541,9 @@ DEFAULTS = {
  "OBS_SMALL_SUBS": ("50000", "v12 V5: a channel below this many subscribers is small: its hits are watched first"),
  "OBS_QUOTA_UNITS": ("300", "v12 V5: the most YouTube quota units one run of the Observatory may use (a budget of its own in code: one project, one key)"),
  "OBS_EVERY_DAYS": ("7", "v12 V5: days between two weekly runs of the Observatory"),
+ "LOOK_GUARD_ON": ("TRUE", "v12 V5 (item 49): a finished film whose pictures are mostly near-copies of one earlier film's is held [FALSE = the look is not compared]"),
+ "LOOK_SIMILAR_MAX": ("0.6", "v12 V5: a film is held when more than this share of its sampled pictures are near-copies of ONE of the last ten films of its kind (0.3-0.95)"),
+ "LOOK_HOLD_ON": ("FALSE", "v12 V5: a film over LOOK_SIMILAR_MAX is HELD [FALSE = the share is measured, stored and said in the check's words and nothing is held; set TRUE at the pilot once both kinds of pairs are measured on real films (3.P, P3)]"),
  "OBS_LAB_ENDS_ON": ("TRUE", "v12 V5: the Outlier Lab's daily watching call has ended; its money is the Observatory's [FALSE = the lab watches daily as built]"),
  "SIMILARITY_STRICT_ON": ("TRUE", "v12 V5 (open issue 217): a script whose similarity guard could not read the earlier fingerprints is held [FALSE = it answers 0 as built]"),
  "EVIDENCE_FIRST_ON": ("TRUE", "v12 V5 (launch pack): a trial's two sides each argue on an exhibit, the verdict follows the meter and its deciding point is sourced [FALSE = the plan is not judged for it]"),

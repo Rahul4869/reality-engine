@@ -205,6 +205,25 @@ def p_alive(ctx):
     ev = f"alive {a['alive_share']:.0%} of the time; longest still-looking stretch {longest:.1f} s; first ones {a['dead_stretches'][:3]}"
     return (PASS, ev) if ok else (FAIL, ev)
 
+# ---------------- v12 V5 step 11 (miss 275): a film's pictures against the last ten films of its kind (whatifs/lookalike.py; RUL-J2 names: not the look bar's `_look`)
+def _pictures_alike(ctx, kind, path):
+    """v12 V5 step 11 (D6, owner's item 49): A FILM'S PICTURES ARE NOT THE PICTURES OF ONE EARLIER FILM - the sampled pictures of the finished file are fingerprinted
+    and compared with the last ten films of the same `kind` ("long" or "short"); the film's own fingerprint is stored whatever the answer. Over LOOK_SIMILAR_MAX
+    it is held once LOOK_HOLD_ON is TRUE; before the pairs are measured the share is measured, stored and said. A guard that could not look FAILS the film."""
+    from whatifs.core import FAKE
+    from whatifs import lookalike as LIKE
+    if not S("LOOK_GUARD_ON", bool): return NA, "the look guard is switched off (LOOK_GUARD_ON)"
+    if FAKE: return NA, "fake pictures: the look is judged on real films"
+    try: best, who = LIKE.check(LIKE.signature(path), ctx.get("ep", ""), kind)
+    except Exception as e: return FAIL, f"the look guard did not run ({str(e)[:80]})"
+    if best > S("LOOK_SIMILAR_MAX", float) and S("LOOK_HOLD_ON", bool): return FAIL, f"{best:.0%} of its pictures are near-copies of {who}'s (limit {S('LOOK_SIMILAR_MAX', float):.0%})"
+    if best > S("LOOK_SIMILAR_MAX", float): return PASS, f"MEASURED, NOT HELD: {best:.0%} of its pictures are near-copies of {who}'s (the limit is set from real films first)"
+    return PASS, f"at most {best:.0%} of its pictures resemble one of the last ten ({who or 'none yet'})"
+
+def p_look_variety(ctx):
+    """v12 V5 step 11 (D6): THE LOOK ACROSS UPLOADS FOR A LONG VIDEO - on the finished film (`ctx["master"]`, as `p_alive` reads it) against the last ten long videos."""
+    return _pictures_alike(ctx, "long", str(ctx.get("master") or ""))
+
 # ---------------- v11.1 (K166) hard enforcement of the researched breakout rules
 def p_brain_playbook(ctx):
     d = ctx.get("d") or {}
@@ -941,6 +960,12 @@ def p_short_sound(ctx):
     return PASS, (f"sound from {r['onset_s']:g} s (limit {by:g} s), the first fifth of a second at {r['db_200']:g} dBFS (at least {mn:g}), the first second at {r['db_1000']:g} dBFS; "
                   f"the guide speaks from {v0:g} s" + (f"; the place sounds of {f.get('sound')}" if f.get("sound") else ""))
 
+def p_short_variety(ctx):
+    """v12 V5 step 11 (D6; RUL-J2: not DRAWN-b's `p_short_look`): THE LOOK ACROSS UPLOADS FOR A SHORT - the Short's finished file, as `p_short_moving` reads it,
+    against the last ten Shorts."""
+    f, bad = _short_file(ctx)
+    return bad if bad else _pictures_alike(ctx, "short", str(f["path"]))
+
 # ------------------------------------------------------------------ v12 V2c: the short gate (stage "short": a standalone Short, before any picture is paid)
 def _short(ctx):
     s = ctx.get("short"); return s if isinstance(s, dict) and isinstance(s.get("script"), dict) else None
@@ -1137,6 +1162,7 @@ FEATURES = [
     ("living_characters", "final", p_living,   "a character is drawn or absent: every reaction cutaway shows the approved character, blinking, breathing and talking - and where no art is approved nobody is shown, never a shape"),
     ("breakout_bar",  "final",  p_breakout_bar, "Breakout Score >= BREAKOUT_HARD_BAR (no upload below it)"),
     ("aliveness",     "final",  p_alive,        "no stretch of the video looks like a still photo"),
+    ("look_variety",  "final",  p_look_variety, "the film's pictures are not mostly near-copies of the pictures of one of our last ten long videos (the look across uploads)"),      # v12 V5 step 11 (miss 275)
     ("camera_shown",  "final",  p_camera_shown, "what the render recorded keeps the camera path: every still state of an act showed a picture of its own act, never moved backwards or rolled, and travelled one way (inside the format)"),
     ("drawn_shown",   "final",  p_drawn_shown,  "what the render recorded keeps the drawn scenes honest: a scene recorded drawn was drawn, readable on the finished file, and a scene that could not be drawn or read was shown as its moving still with its reason (drawn by code)"),
     ("opening_shown", "final",  p_opening_shown,"the finished film opens on its Short's footage: the opening clips are the files cut from that Short's archive and the frames of the film match them (the opening)"),
@@ -1156,6 +1182,7 @@ FEATURES = [
     # v12 V2d-b: stage "short_file" = the gate of a Short's FINISHED FILE (whatifs/shorts2.py), after it is made and before it is handed to Publishing; a Short that fails is kept and waits for the owner's tap
     ("short_moving",  "short_file", p_short_moving, "a Short moves in every second: every half second of its finished file changes (the motion ladder)"),
     ("short_sound",   "short_file", p_short_sound, "a Short sounds from its first frame: its place's own sound inside SHORT_SOUND_BY_S seconds at full level, the guide's first word inside SHORT_VOICE_BY_S seconds - measured on the finished file"),
+    ("short_variety", "short_file", p_short_variety, "the Short's pictures are not mostly near-copies of the pictures of one of our last ten Shorts"),      # v12 V5 step 11 (miss 275; RUL-J2: the look bar's row `short_look` stays DRAWN-b's)
     ("short_look",    "short_file", p_short_look, "the look bar for a Short: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the Short's own flattened picture did not; a Short below the bar twice - the second time after its free re-grade - is kept and waits for his tap, never more than LOOK_HOLDS_MAX_RUN Shorts in a row; a call that cannot be calibrated holds nothing"),      # v12 DRAWN-b (L1a)
     # v12 V2c-b2: stage "release" = the release gate of a standalone Short (whatifs/release.py), judged AFTER the uploads from the platforms' own answers; the Short is public by then: nothing is held
     ("release_sheet", "release", p_release_sheet, "every setting of a Short's release sheet that code sets was kept by YouTube, Instagram and Facebook as each platform itself answers (or was repaired once), and each got the one master file (the release sheet)"),

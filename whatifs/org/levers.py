@@ -93,6 +93,7 @@ LEVERS = {
     "OBS_CAP_INR": _n("int", 0, 150, 50, "up", COST, ("research_cadence",)),      # v12 V5 step 5: the Observatory's monthly cap, inside R&D's own (D2)
     "OBS_PAIRS_PER_WEEK": _n("int", 1, 15, 2, "up", COST, ("research_cadence",)),      # v12 V5 step 6: pairs watched a week (D2)
     "OBS_HIT_MULT": _n("float", 3, 20, 2, "down", GATE, ("research_cadence",)),       # v12 V5 step 6: a hit's multiple of its channel's median (D2)
+    "LOOK_SIMILAR_MAX": _n("float", 0.3, 0.95, 0.1, "up", GATE, ("look_variety",)),      # v12 V5 step 11: the share of near-copy pictures a film is held over (D6; raising it needs the owner)
     "OBS_ALPHA": _n("float", 0.01, 0.2, 0.05, "up", GATE, ("research_cadence",)),       # v12 V5 step 7: the margin of a pattern (D2; loosening needs the owner)
 }
 
