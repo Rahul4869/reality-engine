@@ -19,6 +19,11 @@ LEDGER_STUB = ("your own requirements ledger starts here\n"
                "Nothing from the seller's ledger is packed.\n")
 SEED_DIR = "whatifs/org/seed/"
 SEED_SOURCE = "the channel owner's standing requirement"
+HIS_FILE_RE = re.compile(r"OWNER_VERBATIM|handoff 02", re.I)     # an evidence entry whose source names his private file holds his words, whatever its type (REV3 25 (ii), 26 (b))
+BUDGET_KEY = "owner.budget_all_in"
+# REV3 25 (i): the packed summary of BUDGET_KEY is this constant - the tracked summary without its sentence on one month's override figure; the rule of that sentence (a one-month cap) stays, its number goes.
+BUDGET_SUMMARY = ("Rs 5,200 a month TOTAL from December 2026 (his item 379, 29 Nov 2026), everything included: retries, failures, buffers, fallback plans, research and the organisation's own thinking. "
+                  "A one-month cap the owner sets in MONTH_CAP_OVERRIDES replaces this figure for that month only. No new subscriptions.")
 TEXT_EXT = (".py", ".md", ".yml", ".yaml", ".json", ".js", ".mjs", ".html", ".txt", ".toml", ".cfg", ".ini", ".gitignore", ".sh", ".csv")
 
 # THE SECRETS THE WORKFLOWS READ (git grep -o "secrets\.[A-Z0-9_]+" -- .github/workflows) and the known shapes of their values.
@@ -66,16 +71,17 @@ def unlisted(paths):
     return sorted({p.split("/")[0] for p in paths} - listed)
 
 def seed_rewrite(raw: bytes) -> bytes:
-    """A seed file without his sentences: every 'owner decision' evidence entry says its row's own summary (or title) and SEED_SOURCE, and the channel's name is CHANNEL_TOKEN."""
+    """A seed file without his sentences: every evidence entry that is an 'owner decision' or names his private file says its row's own summary (or title) and SEED_SOURCE; the budget row's summary is BUDGET_SUMMARY; the channel's name is CHANNEL_TOKEN."""
     data = json.loads(raw.decode("utf-8")); changed = []
     pat = re.compile("|".join(re.escape(n) for n in TRU.PERSONAL), re.I)           # v12 B10 step 12 (b): the seller's channel name never reaches a buyer's writer; the palace puts the buyer's name in
     def tok(s): t = pat.sub(core.CHANNEL_TOKEN, s); changed.extend([1] if t != s else []); return t
     def walk(x):
         if isinstance(x, dict):
+            if x.get("key") == BUDGET_KEY and x.get("summary") != BUDGET_SUMMARY: x["summary"] = BUDGET_SUMMARY; changed.append(1)       # BEFORE the evidence below: an entry's finding is its row's summary
             ev = x.get("evidence")
             if isinstance(ev, list):
                 for e in ev:
-                    if isinstance(e, dict) and e.get("type") == "owner decision":
+                    if isinstance(e, dict) and (e.get("type") == "owner decision" or HIS_FILE_RE.search(str(e.get("source", "")))):
                         e["finding"] = str(x.get("summary") or x.get("title") or ""); e["source"] = SEED_SOURCE; changed.append(1)
             ap = x.get("applied_in")
             if isinstance(ap, list):                    # a reference to a left-out folder (his build log) names code the buyer's folder does not hold: the palace calls the row invalid

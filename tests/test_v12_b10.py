@@ -471,6 +471,43 @@ def test_the_real_seed_keeps_its_rules_and_loses_his_sentences():
     assert not left, ("a packed seed file still names a left-out folder", left[:3])
     assert len(packed["items"]) == len(kept["items"]) and [r["key"] for r in packed["items"]] == [r["key"] for r in kept["items"]]      # (3) as many rows
     assert sum(len(r.get("evidence", [])) for r in packed["items"]) == sum(len(r.get("evidence", [])) for r in kept["items"])
+    # U3FM (REV3 25 (i), 25 (ii), 26 (b)). The needle is built from two pieces: a packed test file must not itself carry the figure of the one-month override.
+    needle = "5," + "226"
+    assert needle not in raw, "the packed owner.json still holds the one-month override figure"                  # (5) the packed file holds none of it
+    row = [r for r in packed["items"] if r["key"] == PK.BUDGET_KEY]; assert len(row) == 1 and row[0]["summary"] == PK.BUDGET_SUMMARY, row
+    assert [r["key"] for r in packed["items"] if r.get("summary") == PK.BUDGET_SUMMARY] == [PK.BUDGET_KEY]          # ONE summary is replaced, never another row's
+    assert all(e["finding"] == PK.BUDGET_SUMMARY for e in row[0]["evidence"] if e["type"] == "owner decision")      # its owner-decision entry says the replaced summary, not the old one
+    old = [r["summary"] for r in kept["items"] if r["key"] == PK.BUDGET_KEY][0]                                    # the constant is the tracked summary minus that one sentence - the next cap change cannot leave it stale unseen
+    m = re.fullmatch(r"(.*?) \w+ 20\d\d only: .*?\)\. (.*)", old); assert m, ("the tracked summary has no one-month sentence: retire BUDGET_SUMMARY", old)
+    assert PK.BUDGET_SUMMARY.startswith(m.group(1)) and PK.BUDGET_SUMMARY.endswith(m.group(2)) and needle not in PK.BUDGET_SUMMARY and "MONTH_CAP_OVERRIDES" in PK.BUDGET_SUMMARY
+    named = [(p, e["source"]) for p, r in files.items() if p.startswith(PK.SEED_DIR) and p.endswith(".json") for e in _evidence(json.loads(r.decode("utf-8"))) if re.search(r"OWNER_VERBATIM|handoff 02", e.get("source", ""), re.I)]
+    assert not named, ("a packed seed entry still names his private file", named[:3])                              # (6) build.json's three entries that quote him under another type are replaced
+    assert files[PK.LEDGER].decode("utf-8") == PK.LEDGER_STUB                                                                      # (7) the real ledger is the stub, byte for byte (the 26 (b) hits of that file)
+
+def _evidence(x):
+    """Every evidence entry of a seed file, wherever it sits."""
+    if isinstance(x, dict):
+        for e in (x.get("evidence") if isinstance(x.get("evidence"), list) else []):
+            if isinstance(e, dict): yield e
+        for v in x.values(): yield from _evidence(v)
+    elif isinstance(x, list):
+        for v in x: yield from _evidence(v)
+
+def test_the_seed_rewrite_replaces_the_budget_summary_and_every_entry_naming_his_file():
+    needle = "5," + "226"
+    plant = {"items": [{"key": PK.BUDGET_KEY, "title": "Money", "summary": "A sum a month. One month only: " + needle + " (planted).", "evidence": [
+                           {"source": "owner, chat", "type": "owner decision", "finding": "HIS FIRST WORDS"}]},
+                       {"key": "other.row", "title": "T2", "summary": "S2 One month only: " + needle, "evidence": [
+                           {"source": "the owner's verdict (02_OWNER_VERBATIM item 16) and the build's measurements", "type": "build record", "finding": "HIS QUOTED WORDS (owner)"},
+                           {"source": "the owner's verdict (02_OWNER_VERBATIM item 16)", "type": "opinion", "finding": "HIS OTHER WORDS"},
+                           {"source": "a web page", "type": "measured", "finding": "A KEPT FINDING"}]}]}
+    out = json.loads(PK.seed_rewrite(json.dumps(plant).encode("utf-8")).decode("utf-8")); a, b = out["items"]
+    assert a["summary"] == PK.BUDGET_SUMMARY and a["evidence"][0]["finding"] == PK.BUDGET_SUMMARY and a["evidence"][0]["source"] == PK.SEED_SOURCE, a       # the replaced summary, in the row and in its entry
+    assert b["summary"] == "S2 One month only: " + needle, b["summary"]                                           # ONE summary is replaced: another row keeps its own
+    assert [e["finding"] for e in b["evidence"]] == ["S2 One month only: " + needle, "S2 One month only: " + needle, "A KEPT FINDING"], b["evidence"]
+    assert [e["source"] for e in b["evidence"]] == [PK.SEED_SOURCE, PK.SEED_SOURCE, "a web page"] and [e["type"] for e in b["evidence"]] == ["build record", "opinion", "measured"]
+    flat = json.dumps(out); assert "HIS " not in flat and "OWNER_VERBATIM" not in flat and needle not in json.dumps(a), flat    # none of his words, none of his file's name, in the two rows named
+    assert PK.seed_rewrite(b'{"items": []}\n') == b'{"items": []}\n'                                               # a file with nothing to change is returned as it is
 
 def test_the_private_words_are_scanned_and_never_printed(tmp_path, capsys):
     secret_word = "zebra" + "quartz"
