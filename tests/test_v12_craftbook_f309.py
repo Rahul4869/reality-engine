@@ -466,11 +466,20 @@ def test_a_heard_calib_case_moves_no_cell_and_writes_one_memo(monkeypatch):
 def test_the_rehearsal_and_the_sweep_lay_the_cards_seed_on_their_fresh_sheet_before_the_first_produce():
     """FX-RS: the rehearsal (tools/rehearsal.py run) and the sweep's produce mode (tools/sweep.py one) call EP.produce directly on a fresh Sheet, without the production
     job's late daily pass (cli.learning_catch_up -> learning.daily -> craftbook.daily) that lays the craft cards' seed; each lays it with that seed's own call before its
-    first EP.produce, or card_fields holds the long video for the card its hook lab contested (all four rehearsal pairs and the sweeps A, B, C and drawn on U3 b718037)."""
-    import inspect
-    from tools import rehearsal as RH, sweep as SW
-    for fn, seed, first in ((RH.run, "CARDS.seed(store())", "EP.produce(slot, episode_id=epid)"), (SW.one, "CARDS.seed(core.store())", "EP.produce(slot, episode_id=ep)")):
-        src = inspect.getsource(fn)
-        assert src.count(seed) == 1 and src.index(seed) < src.index(first) == src.index("EP.produce("), (fn.__name__, "the seed is not laid before the first EP.produce")
+    first EP.produce, or card_fields holds the long video for the card its hook lab contested (all four rehearsal pairs and the sweeps A, B, C and drawn on U3 b718037).
+    FX-RS2: pinned on real call nodes (ast), so a seed kept only in a comment fails; tools/perf_atmosphere.py episode_minutes is pinned too; where the tool makes its
+    fresh Sheet (`core._store = core.LocalStore(...)`), the seed comes after the last such line before the first EP.produce (a seed on a replaced Sheet is lost)."""
+    import ast, inspect, textwrap
+    from tools import perf_atmosphere as PA, rehearsal as RH, sweep as SW
+    def at(n): return (n.lineno, n.col_offset)
+    for fn, seed, first, fresh in ((RH.run, "CARDS.seed(store())", "EP.produce(slot, episode_id=epid)", False), (SW.one, "CARDS.seed(core.store())", "EP.produce(slot, episode_id=ep)", True),
+                                   (PA.episode_minutes, "CARDS.seed(core.store())", "EP.produce((fz + dt.timedelta(hours=10)).strftime('%Y-%m-%dT%H:%M:%SZ'))", True)):
+        nodes = list(ast.walk(ast.parse(textwrap.dedent(inspect.getsource(fn)))))
+        seeds = sorted(at(n) for n in nodes if isinstance(n, ast.Call) and ast.unparse(n) == seed)
+        prods = sorted((at(n), ast.unparse(n)) for n in nodes if isinstance(n, ast.Call) and ast.unparse(n.func) == "EP.produce")
+        assert len(seeds) == 1 and prods and prods[0][1] == first and seeds[0] < prods[0][0], (fn.__name__, "the seed is not laid before the first EP.produce")
+        stores = [at(n) for n in nodes if isinstance(n, ast.Assign) and [ast.unparse(t) for t in n.targets] == ["core._store"] and isinstance(n.value, ast.Call)
+                  and ast.unparse(n.value.func) == "core.LocalStore" and at(n) < prods[0][0]]
+        assert (stores or not fresh) and max(stores, default=(0, 0)) < seeds[0], (fn.__name__, "the seed is not laid after the last fresh Sheet before the first EP.produce")
     _contest("hook"); assert _check()[0] == CON.FAIL                                    # a fresh Sheet: the hook lab contested, the card has no row
     assert CARDS.seed(store()) == 7 and _check()[0] == CON.PASS                           # the tools' call on that Sheet: the check passes, unchanged
