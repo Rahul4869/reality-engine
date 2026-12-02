@@ -175,6 +175,7 @@ def _changing(frames):
 def fake_watch(prompt, views):
     """For each line 'PAIR n: X or Y' it names X when X's strip changes at least WATCH_MARGIN points more than Y's, Y when the reverse holds, else X - the one
     shown first, which is what 'cannot tell' looks like under two orders."""
+    if str(prompt).startswith("HEARD: "): return json.dumps({"pick": "A", "why": "fake"})      # v12 B8 step 16: the drawn scenes' blind judge (role scene_judge) - the first picture
     ch = {str(v.get("label")): _changing(v.get("frames")) for v in views or []}
     out = {}
     for n, x, y in re.findall(r"(?m)^PAIR (\d+): ([A-Z]) or ([A-Z])\s*$", str(prompt)):

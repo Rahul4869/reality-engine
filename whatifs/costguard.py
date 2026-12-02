@@ -15,7 +15,7 @@ PROTECTED = ("policy_rescue", "owner_chat_cheap")
 PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "challenger", "challenger_base", "depth", "gold", "doctor",
     "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
-    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap
+    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
 UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
 BATCH_JOBS = ("learn", "research", "brief", "money", "trends")      # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
 
@@ -247,6 +247,8 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         n_drawn = 1 if (drawn is True or share >= 100 or not S("DRAWN_EST_BY_ARM_ON", bool)) else (0 if drawn is False else share / 100)
         if n_drawn > 0: L.append(_line("drawn_scenes", "the explaining scenes drawn by code: one writer's call for the video's diagrams", n_drawn,
                                        S("DRAWN_EST_INR", float), "ai_writing", "", None, {"text:scene": 1}))      # the same calls in every form: a ceiling, at most one call
+        if n_drawn > 0 and S("DRAWN_JUDGE_ON", bool): L.append(_line("drawn_judge", "the blind judge of the drawn scenes: one look a judged moment", S("DRAWN_JUDGE_MAX", int) * n_drawn,
+                                                         S("DRAWN_JUDGE_EST_INR", float), "ai_writing", "", None, {"watch:scene_judge": S("DRAWN_JUDGE_MAX", int)}))      # v12 B8 step 16 (R1 117): a video of the arm, every judged moment of the cap (a ceiling); no video named, the share's expected value as drawn_scenes (TYPED_GJ_J4: measured)
     from whatifs.org import cite as CITE, registry as _REG                # v12 B7c (issue 52): the second ask for citations - at most one per judged run
     n_again = len(_REG.CREATIVE_RUNS) if CITE.again_on() else 0           # CR-B7c 6 (RULINGS_U3e 4): each judged run (D4 write, D5 package, D6 plan) may ask once - all are counted
     if n_again > 0: L.append(_line("cite_again", "one more ask for citations after a miss (at most one per judged run)", n_again, S("PRICE_CITE_AGAIN_INR", float), "ai_writing", "call", None, {t: None for t in TEXT}))

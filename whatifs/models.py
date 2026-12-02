@@ -169,6 +169,7 @@ ROUTES = {
     "localize": ("sonnet", "edit"), "special": ("sonnet", "edit"), "occasions_check": ("haiku", "chore"), "policy_rescue": ("sonnet", "edit"), "pilot": ("haiku", "chore"),                    # v10: special reels' concept                                                   # v10 G4: titles/descriptions in other languages
     "owner_chat": ("sonnet", "edit"), "owner_chat_deep": ("opus", "creative"), "owner_chat_cheap": ("haiku", "chore"),
     "jury": ("critic", "judge"), "jury_flash": ("flash", "judge"), "jury_claude": ("sonnet", "judge"), "punchup": ("sonnet", "edit"),      # v11 (K157) room v2      # v9.4b: WhatsApp / dashboard chat
+    "scene_judge": ("board_g", "judge"),      # v12 B8 step 16 (R1 101): the drawn scenes' blind judge - the Board's own Gemini chain (strong, one family, no cheap fall-back; the writer's role "scene" is Claude first)
     "rnd_research": ("sonnet", "edit"), "board_gemini": ("board_g", "judge"), "board_claude": ("board_c", "judge"),       # v12 B5: R&D research with web search; the Review Board's two families
     "optimizer": ("sonnet", "edit"),          # v12 B8 step 14b: the optimizer's ONE reflective rewrite of a card text (learning.optimize)
     "short_writer": ("script", "creative"),          # v12 V2c: a Short is written (and fixed once) by the model that writes the long script
@@ -961,10 +962,16 @@ def ask_sheet(system, prompt, youtube_url, seconds=60):
 def _b64(path):
     with open(path, "rb") as f: return base64.b64encode(f.read()).decode()
 
-def _watch_parts(views, prompt):
-    """What the family that watches and hears is sent: for each view its letter, then its clip inline; the prompt last."""
+def _pic_type(path): return "image/png" if str(path).lower().endswith(".png") else "image/jpeg"      # v12 B8 step 16: the drawn scenes' judge sends PNG pictures
+
+def _watch_parts(views, prompt, caption=None):
+    """What the family that watches and hears is sent: for each view its letter, then its clip inline - a view with no clip (v12 B8 step 16: the drawn scenes'
+    judge) its pictures; the prompt last."""
     out = []
-    for v in views: out += [{"text": f"OPENING {v['label']}:"}, {"inlineData": {"mimeType": "video/mp4", "data": _b64(v["clip"])}}]
+    for v in views:
+        out.append({"text": caption.format(label=v["label"]) if caption else f"OPENING {v['label']}:"})
+        out += ([{"inlineData": {"mimeType": "video/mp4", "data": _b64(v["clip"])}}] if v.get("clip") else
+                [{"inlineData": {"mimeType": _pic_type(f), "data": _b64(f)}} for f in v.get("frames") or []])
     return out + [{"text": prompt}]
 
 def _watch_content(views, prompt, caption=None):
@@ -972,7 +979,7 @@ def _watch_content(views, prompt, caption=None):
     out = []
     for v in views:
         out.append({"type": "text", "text": caption.format(label=v["label"]) if caption else f"OPENING {v['label']} (one picture every 2 seconds, sound off):"})
-        out += [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _b64(f)}} for f in v.get("frames") or []]
+        out += [{"type": "image", "source": {"type": "base64", "media_type": _pic_type(f), "data": _b64(f)}} for f in v.get("frames") or []]
     return out + [{"type": "text", "text": prompt}]
 
 def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90, 240), tight=False, episode=None, caption=None):
@@ -1006,7 +1013,7 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
             s0 = _C.month_spend()
             try:
                 if prov == "c": txt = _claude(r, system, pr, max_tokens, 0.2, False, episode, eff, task=task, content=_watch_content(views, pr, caption), think=think)
-                else: txt = _gemini(r, str(system), pr, max_tokens, 0.2, False, True, episode=episode, parts=_watch_parts(views, pr), think=think)
+                else: txt = _gemini(r, str(system), pr, max_tokens, 0.2, False, True, episode=episode, parts=_watch_parts(views, pr, caption), think=think)
             except Exception as e:
                 last = e
                 if _C.month_spend() == s0:                                                       # (1) unpaid: wait and ask the same attempt again

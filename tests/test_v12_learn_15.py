@@ -48,7 +48,12 @@ def _go(reply, last=None):
 
 
 def _on(setting, pct="100"):
-    setting("DRAWN_FREE_ON", "TRUE"); setting("DRAWN_FREE_SHARE_PCT", pct)
+    setting("DRAWN_FREE_ON", "TRUE"); setting("DRAWN_FREE_SHARE_PCT", pct); setting("DRAWN_JUDGE_ON", "TRUE")      # B8 step 16: a free scene is used only on the judge's look
+
+
+def _picks_free(monkeypatch):
+    """B8 step 16: the blind judge planted to pick the free scene whenever it is shown (its own tests: tests/test_v12_learn_16.py)."""
+    monkeypatch.setattr(SCN, "judge", lambda ep, i, texts, laid: (next((k for k, c in enumerate(laid) if c[1] == "free"), 0), "planted", True))
 
 
 def test_the_five_gold_scenes_pass_as_their_own_free_form():
@@ -108,15 +113,15 @@ def test_a_stored_free_form_is_checked_again_at_every_clean():
     with pytest.raises(DRAWN.Refused): SCN.proof(stored, units, 1, 3.7, 25)
 
 
-def test_a_refused_free_form_leaves_the_template_scene(setting):
-    _on(setting); bad = _free(); _item(bad, "bar")["glow"] = 3
+def test_a_refused_free_form_leaves_the_template_scene(setting, monkeypatch):
+    _on(setting); _picks_free(monkeypatch); bad = _free(); _item(bad, "bar")["glow"] = 3
     rec = _go(_reply(bad)); assert rec["by"] == "writer" and "free" not in rec and rec["variant"] == 0      # the next candidate, as at HEAD
     f = _free(); rec = _go(_reply(f)); assert rec["by"] == "free" and rec["free"] == f and rec["why"] == "" and rec["template"] == "count"
     assert _go(_reply(f), last={"count": 0})["by"] == "writer"      # variant 1: the free form, made for variant 0, is checked again at the variant the scene gets
 
 
-def test_switched_off_no_free_scene_is_tried(setting):
-    _on(setting); setting("DRAWN_FREE_ON", "FALSE"); assert _go(_reply(_free()))["by"] == "writer"
+def test_switched_off_no_free_scene_is_tried(setting, monkeypatch):
+    _on(setting); _picks_free(monkeypatch); setting("DRAWN_FREE_ON", "FALSE"); assert _go(_reply(_free()))["by"] == "writer"
     _on(setting, "0"); assert _go(_reply(_free()))["by"] == "writer"
 
 
@@ -144,7 +149,7 @@ def test_a_cut_scene_reply_still_leaves_the_code_scenes(setting, monkeypatch):
 
 def test_a_free_scene_is_stored_put_back_and_counted(setting, monkeypatch):
     f = _free(); monkeypatch.setattr(SCN, "ask", lambda ep, wanted: {1: dict(_reply(f), unit=1)}); monkeypatch.setattr(SCN, "last_used", lambda: {"count": 1})      # this moment is variant 0
-    _on(setting); setting("DRAWN_ON", "TRUE"); setting("DRAWN_SHARE_PCT", "100"); setting("DRAWN_MIN_S", "1.0")
+    _on(setting); _picks_free(monkeypatch); setting("DRAWN_ON", "TRUE"); setting("DRAWN_SHARE_PCT", "100"); setting("DRAWN_MIN_S", "1.0")
     shots, units, total = _film(); d = {}; out = SCN.place(shots, units, EP, d, total, True)
     assert d["drawn"]["scenes"][0]["by"] == "free" and out[1]["scene"]["free"] == f and SCN.feature(d) == {"drawn": ["count0"], "drawn_free": 1}
     assert SCN.feature(d, shown=set()) == {"drawn": []} and SCN.m_place(out) == {"slots": 1, "drawn_by_writer": 0, "drawn_by_code": 0, "kept_card": 0}

@@ -407,7 +407,36 @@ def _variant(t, ep, i, used, last):
     return (1 - last[t]) if t in last else int(hashlib.sha256(f"{ep}:{i}".encode()).hexdigest(), 16) % 2
 
 
-def _one(shots, units, ep, i, total, reply, last, used):
+LOOK_FAILED = "the judge could not look"                      # B8 step 16: the record's why of a look that was asked and failed (place counts it as a judged moment)
+
+
+def judge(ep, i, texts, laid):
+    """B8 step 16 (P31, P-F): the strong blind judge. `laid` = the candidates that laid out, as (scene, by, L), equal scenes once. Their LAST frames,
+    640 px wide, go as a.png, b.png, c.png in an order no maker steers (a hash of episode, moment and candidate) - no name, no maker, no metadata - with
+    the three lines heard, in ONE look of the role scene_judge. (k or None, why, looked): k = the index into `laid` of the picture picked, None = the
+    judge found none that shows the sentence (the still). Switched off: (0, "", False) and no call. Raises on an answer that is no letter."""
+    if not S("DRAWN_JUDGE_ON", bool): return 0, "", False
+    import os, tempfile, cv2
+    from whatifs import models as MDL, prompts as PR
+    order = sorted(range(len(laid)), key=lambda k: hashlib.sha256(f"{ep}|{i}|{k}".encode()).hexdigest())
+    letters = ["A", "B", "C"][:len(laid)]
+    with tempfile.TemporaryDirectory() as tmp:
+        views = []
+        for n, k in enumerate(order):
+            L = laid[k][2]; fr = DRAWN.frame(L, float(L["dur"]))
+            fr = cv2.resize(fr, (640, max(1, int(round(fr.shape[0] * 640 / fr.shape[1])))), interpolation=cv2.INTER_AREA)
+            p = os.path.join(tmp, letters[n].lower() + ".png"); ok, buf = cv2.imencode(".png", fr)
+            if not ok: raise RuntimeError("a candidate's picture could not be written")
+            buf.tofile(p); views.append({"label": letters[n], "frames": [p]})
+        r = MDL.ask_watch("scene_judge", PR.Packed(PR.SCENE_JUDGE_SYSTEM), "HEARD: " + json.dumps(list(texts)), views, max_tokens=200, episode=ep,
+                          caption="PICTURE {label}:")      # the floor's doorway for pictures (R1 101); the paid-call counter's "watch:scene_judge"
+    ans = str((r or {}).get("pick") or "").strip().upper()
+    if ans == "NONE": return None, "the judge found no picture that shows the sentence", True
+    if ans not in letters: raise ValueError("the judge's answer is no letter of the pictures")
+    return order[letters.index(ans)], str(r.get("why") or "")[:160], True
+
+
+def _one(shots, units, ep, i, total, reply, last, used, look=True):
     g = MD.clean_graphic(shots[i].get("graphic")); texts = _three(units, i); wwhy = "the writer gave no scene"
     cands = []
     if isinstance(reply, dict):
@@ -419,24 +448,40 @@ def _one(shots, units, ep, i, total, reply, last, used):
                 fsc, fwhy = DRAWN.clean(dict(sc, free=reply["free"]))
                 if not fwhy: cands.insert(0, (fsc, "free"))
     code, cwhy = DRAWN.from_graphic(g)
+    swhy = verify(code, None, texts) if code and S("DRAWN_SCRIPT_CHECK_ON", bool) else ""      # B8 step 16 (ix): the Director's own numbers, words and pairs meet the spoken lines
+    if swhy: code = None
     if code: cands.append((code, "code"))
     why = wwhy if not code else ""
-    for k, (sc, by) in enumerate(cands):
+    laid, head = [], None                                       # B8 step 16 (118): every candidate asks its variant; those that lay out are judged together
+    for sc, by in cands:
+        head = None
         var = _variant(sc["template"], ep, i, used, last)
-        if var is None: return {"template": sc["template"], "variant": 0, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": "its composition is used twice already"}
+        if var is None:
+            head = {"template": sc["template"], "variant": 0, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": "its composition is used twice already"}; continue
         sc = dict(sc, variant=var)
         if by == "free":                                        # B8 step 15: a free form fits the variant it was cleaned at (0); at the variant the loop gives, it is checked again
             vwhy = DRAWN.clean(sc)[1]
             if vwhy: why = f"free's scene refused: {vwhy}"; continue
-        try: _lays(sc, units, i, total)
+        try: L = _lays(sc, units, i, total)
         except DRAWN.Refused as e:
             why = f"{by}'s scene refused: {e}"
-            if by in ("writer", "free"): continue
-            return {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": why}
-        rec = {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": by, "why": "" if by in ("writer", "free") else wwhy}
-        if by == "free": rec["free"] = sc["free"]
-        return rec
-    return {"by": "", "why": why or cwhy or wwhy}
+            if by not in ("writer", "free"): head = {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": why}
+            continue
+        if not any(c[0] == sc for c in laid): laid.append((sc, by, L))      # equal scenes once (the code's scene of the writer's own card)
+    if not laid:                                                # HEAD's own return for the last candidate tried; nothing was shown to a judge
+        return dict(head or {"by": "", "why": why or cwhy or wwhy}, judge={"n": 0, "looked": False, "pick": "none", "why": ""}, off_script=swhy)
+    if not (look and S("DRAWN_JUDGE_ON", bool)): laid = [c for c in laid if c[1] != "free"]      # R1 102: no look, no free scene
+    try: k, jwhy, looked = judge(ep, i, texts, laid) if (look and laid) else ((0 if laid else None), "over the video's cap of judged moments" if not look else "", False)
+    except Exception as e:
+        log(f"drawn scene {i}: the judge could not look ({type(e).__name__}) - no free scene, the order of code", "WARN", ep)
+        laid = [c for c in laid if c[1] != "free"]; k, jwhy, looked = (0 if laid else None), LOOK_FAILED, False
+    if k is None:                                               # the judge saw no picture that shows the sentence (or only a free scene was left): the still
+        return {"by": "", "why": jwhy or "a free scene is never used without the judge's look", "judge": {"n": len(laid), "looked": looked, "pick": "none", "why": jwhy}, "off_script": swhy}
+    sc, by, _ = laid[k]
+    rec = {"template": sc["template"], "variant": sc["variant"], "slots": sc["slots"], "cues": sc.get("cues", []), "by": by, "why": "" if by in ("writer", "free") else wwhy}
+    if by == "free": rec["free"] = sc["free"]
+    rec["judge"] = {"n": len(laid), "looked": looked, "pick": by or "none", "why": jwhy}; rec["off_script"] = swhy
+    return rec
 
 
 def _core(x, free=True):
@@ -491,12 +536,14 @@ def place(shots, units, ep, d, total, fresh):
     except Exception as e:
         log(f"drawn scenes: the moments could not be read ({type(e).__name__}) - every number card stays", "WARN", ep); return shots
     replies = ask(ep, wanted) if wanted else {}
-    used = {}
+    used = {}; n_judged = 0
     for i in idx:
         rec = {"unit": i, "template": "", "variant": 0, "slots": {}, "cues": [], "by": "", "why": ""}
-        try: rec.update(_one(shots, units, ep, i, total, replies.get(i), last or {}, used))
+        try: rec.update(_one(shots, units, ep, i, total, replies.get(i), last or {}, used, look=n_judged < S("DRAWN_JUDGE_MAX", int)))
         except Exception as e:
             rec.update(by="", why=f"error: {type(e).__name__}"); log(f"drawn scene {i}: {type(e).__name__} - its number card stays", "WARN", ep)
+        j = rec.get("judge") or {}
+        if j.get("looked") or j.get("why") == LOOK_FAILED: n_judged += 1      # B8 step 16: a moment the judge was asked (a failed look too) - at most DRAWN_JUDGE_MAX looks a video
         if rec["by"]:
             shots[i]["scene"] = {"v": 1, "template": rec["template"], "variant": rec["variant"], "slots": rec["slots"], "cues": rec["cues"], "by": rec["by"]}
             if rec.get("free"): shots[i]["scene"]["free"] = rec["free"]
@@ -609,6 +656,9 @@ def plan_report(shots, units, d, total):
     if not on(): return ("FAIL", f"shot {sc_[0][0]} carries a scene with the drawn scenes switched off") if sc_ else ("N/A", "not applicable: the drawn scenes are switched off")
     if not dr.get("arm"): return ("FAIL", f"shot {sc_[0][0]} carries a scene outside the drawn arm") if sc_ else ("N/A", "not applicable: this video is not in the drawn arm")
     idx = slots(shots, units, total); last = dr.get("last") or {}; seen, first = set(), {}
+    recs = [x for x in dr.get("scenes") or [] if isinstance(x, dict)]
+    for x in recs:                                              # B8 step 16 (R1 102): a free scene is used only on the judge's look
+        if x.get("by") == "free" and not (x.get("judge") or {}).get("looked"): return "FAIL", f"line {x.get('unit')}: a free scene reached the plan without the judge's pick"
     for i, x in sc_:
         if i not in idx: return "FAIL", f"a scene sits on a shot that is not an explaining moment: {i}"
         sc, why = DRAWN.clean(_core(x))
@@ -627,5 +677,7 @@ def plan_report(shots, units, d, total):
     kept = sorted({str(x.get("why") or "no scene") for x in dr.get("scenes") or [] if not x.get("by")})
     comps = ", ".join(f"{x['template']}{x['variant']}" for _, x in sc_) or "none"
     rep = "the last drawn video could not be read" if dr.get("last", {}) is None else "none repeats the last drawn video's"      # F-14: never a variety the plan did not check
+    jl = sum(1 for x in recs if (x.get("judge") or {}).get("looked")); jn = sum(1 for x in recs if (x.get("judge") or {}).get("looked") and x["judge"].get("pick") == "none")
+    tail = f"; judged {jl}, none {jn}, not looked {len(recs) - jl}"      # B8 step 16: the judge's work on this plan
     return "PASS", (f"the drawn arm held: {n} of {m} explaining moments carry a scene ({comps}; {rep}), {m - n} keep the number card"
-                    + (": " + "; ".join(kept) if m - n and kept else ""))[:380]
+                    + (": " + "; ".join(kept) if m - n and kept else ""))[:380 - len(tail)] + tail

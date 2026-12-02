@@ -125,6 +125,10 @@ V12V1C_ADDED = {"watch:floor_gemini": 2, "watch:floor_claude": 2}
 # owner's reference sheets, its flattened twin and the rejected video's; at most two in one production pass (a first fail, then the session after its free
 # fix). Its money is the line "look" of the cost model (calls {"watch:look_claude": 2}, a ceiling). The older tests run with the bar off: tests/conftest.py, OLD_LOOK.
 V12DRAWNB_ADDED = {"watch:look_claude": 2}
+# v12 B8 step 16 (R1 101, 117): the drawn scenes' blind judge looks through the same doorway (models.ask_watch, role scene_judge) - counted here as
+# watch:scene_judge, at most DRAWN_JUDGE_MAX (6) a video of the drawn arm; its money is the line "drawn_judge" of the cost model. The older tests run with it off
+# (tests/conftest.py, OLD_LEARN); its own tests: tests/test_v12_learn_16.py.
+V12B8_JUDGE_ADDED = {"watch:scene_judge": 6}
 
 # v12 V4 (Finance, the boost that ends by itself): while the Claude credit's lane is open and THINK_BOOST_VARIANTS is 2, a Short asks two more scripts of
 # its writers (the blind jury sees five). Counted on a Short with the lane open (tests/test_v12_strategy.py); a long video is unchanged, and with the lane
