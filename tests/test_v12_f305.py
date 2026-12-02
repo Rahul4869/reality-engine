@@ -249,7 +249,7 @@ def test_the_cap_of_turned_looks_holds(setting, monkeypatch):
 
 def test_a_turned_look_that_cannot_look_never_lets_a_free_scene_through(setting, monkeypatch):
     _on(setting); _looks(monkeypatch, _picks(second=RuntimeError("the provider failed"))); rec = _go(_reply())
-    assert rec["by"] == "writer" and rec["judge"]["looked"] is False and rec["judge"]["why"] == SCN.LOOK_FAILED and "turn" not in rec["judge"]
+    assert rec["by"] == "writer" and rec["judge"]["looked"] is False and rec["judge"]["why"] == SCN.LOOK_FAILED and rec["judge"]["turn"]["failed"] is True and rec["judge"]["turn"]["asked"] is False      # RUL-GJ2 J5-3: the failed turned look stays on record as failed, never as an answer
     _looks(monkeypatch, lambda role, names: "Z" if role == "scene_turn" else _letter(names, "free")); rec = _go(_reply())      # an answer that is no letter
     assert rec["by"] == "writer" and rec["judge"]["why"] == SCN.LOOK_FAILED
     _only_free_lays(monkeypatch); _looks(monkeypatch, _picks(second=RuntimeError("the provider failed"))); rec = _go(_reply())
@@ -309,10 +309,10 @@ def test_the_second_look_has_its_line_and_the_month_still_fits(setting):
 
 def test_offline_a_free_scene_survives_both_looks(setting, monkeypatch):
     """Fake mode, no stand-in for either look: B8's fake judge answers A, the fake turned look B - a free scene the first look picked FIRST is kept, so the
-    rehearsal walks the kept road. The writer's reply is planted: B8's offline writer sends no free form (NEEDS RULING, TYPED_GJ_J5)."""
+    rehearsal walks the kept road. No stand-in for the writer either (RUL-GJ2 J5-2): B8's offline writer reads FREE apart and sends its own free form."""
     _on(setting); setting("DRAWN_ON", "TRUE"); setting("DRAWN_MIN_S", "1.0")
     for k in ("DRAWN_SHARE_PCT", "DRAWN_FREE_SHARE_PCT", "DRAWN_TURN_MAX"): setting(k, core.DEFAULTS[k][0])      # the shipped arms and cap
-    monkeypatch.setattr(SCN, "ask", lambda ep, wanted: {w["unit"]: dict(_reply(), unit=w["unit"]) for w in wanted}); monkeypatch.setattr(SCN, "last_used", lambda: {"count": 1})
+    monkeypatch.setattr(SCN, "last_used", lambda: {"count": 1})
     c = PC.watch(monkeypatch); shots, units, total = _film((1, 4)); found, tried = None, 0
     for k in range(600):
         ep = f"EP20311205{k:04d}"
@@ -324,3 +324,34 @@ def test_offline_a_free_scene_survives_both_looks(setting, monkeypatch):
     ep, calls, d = found
     assert calls["watch:scene_turn"] == PC.V12F305_TURN_ADDED["watch:scene_turn"], (ep, calls)      # the measured count of tests/paid_calls.py
     assert SCN.plan_report(SCN.place(shots, units, ep, d, total, False), units, d, total)[0] == "PASS"
+
+
+def test_the_offline_writer_reads_free_apart_and_sends_a_free_form():
+    """RUL-GJ2 J5-2: B8's offline writer read SLOTS greedily, so every call that carried scenes.ask's FREE list raised (JSONDecodeError) and the video lost
+    every writer's scene. It reads FREE apart and sends its own verified scene's free form (one item's colour changed) for the listed moments only."""
+    from whatifs import fakes as FK
+    shots, units, total = _film((1, 4))
+    wanted = [{"unit": i, "before": SCN._three(units, i)[0], "line": SCN._three(units, i)[1], "after": SCN._three(units, i)[2], "seconds": round(SCN._dur(units, i, total), 2),
+               "graphic": MD.clean_graphic(shots[i].get("graphic"))} for i in (1, 4)]      # the prompt shape of scenes.ask
+    plain = json.loads(FK.fake_reply("scene", "SLOTS: " + json.dumps(wanted)))["scenes"]
+    assert [x["unit"] for x in plain] == [1, 4] and not any("free" in x for x in plain)
+    for fl in ([1], [4], [1, 4]):
+        got = json.loads(FK.fake_reply("scene", "SLOTS: " + json.dumps(wanted) + " FREE: " + json.dumps(fl)))["scenes"]      # no raise
+        assert [{k: v for k, v in x.items() if k != "free"} for x in got] == plain, fl          # the same scenes as without FREE
+        assert [x["unit"] for x in got if "free" in x] == fl, fl                                # a free form for the listed moments, none for an unlisted one
+        for x in got:
+            if "free" not in x: continue
+            sc, why = DRAWN.clean({"v": 1, "template": x["template"], "variant": 0, "slots": x["slots"], "cues": x["cues"]}); assert why == "", why
+            assert DRAWN.clean(dict(sc, free=x["free"]))[1] == "" and x["free"] != DRAWN.expand(sc), fl      # a free form clean accepts, not the template's own
+
+
+def test_a_turned_look_that_raises_counts_against_the_cap(setting, monkeypatch):
+    """RUL-GJ2 J5-3: a turned look that raises stays on record as failed (never as the judge's answer) and counts against DRAWN_TURN_MAX."""
+    _on(setting); _place_on(setting, monkeypatch, at=(1, 4)); setting("DRAWN_TURN_MAX", "1")
+    monkeypatch.setattr(SCN, "_variant", lambda t, ep, i, used, last: 0)       # a stand-in: the composition rule would leave no second count scene (T9's set-up)
+    _looks(monkeypatch, _picks(second=RuntimeError("the provider failed"))); c = PC.watch(monkeypatch)
+    shots, units, total = _film((1, 4)); d = {}; SCN.place(shots, units, EP, d, total, True); recs = d["drawn"]["scenes"]
+    assert [r["unit"] for r in recs] == [1, 4] and c["watch:scene_turn"] == 1                           # ONE turned look in the video: the failed one counted
+    t0 = recs[0]["judge"]["turn"]; assert t0["failed"] is True and t0["asked"] is False and t0["kept"] is False and recs[0]["judge"]["why"] == SCN.LOOK_FAILED
+    assert recs[1]["judge"]["why"] == recs[1]["judge"]["turn"]["why"] == "over the video's cap of turned looks"
+    assert not any(r["by"] == "free" for r in recs) and "drawn_turned" not in SCN.feature(d)            # the failed look is no answer of the judge

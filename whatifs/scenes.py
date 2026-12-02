@@ -520,6 +520,7 @@ def _one(shots, units, ep, i, total, reply, last, used, look=True, turn=True, sa
     try:
         k, jwhy, looked = judge(ep, i, texts, laid) if (look and laid) else ((0 if laid else None), (SAME_FAMILY if same else "over the video's cap of judged moments") if not look else "", False)
         if looked and k is not None and laid[k][1] == "free" and S("DRAWN_TURN_ON", bool):
+            trec = {"asked": False, "canary": False, "failed": True, "kept": False, "why": LOOK_FAILED} if turn else None      # RUL-GJ2 J5-3: a turned look that raises stays on record as failed and counts against DRAWN_TURN_MAX
             kept, twhy, trec = turned(ep, i, texts, laid, k, units, total) if turn else (False, "over the video's cap of turned looks", {"asked": False, "canary": False})
             trec = dict(trec, kept=kept, why=str(twhy)[:160])
             if not kept: laid = [c for c in laid if c is not laid[k] and c[1] != "free"]; k = (None if trec.get("none") or not laid else 0); jwhy = twhy
@@ -600,7 +601,7 @@ def place(shots, units, ep, d, total, fresh):
             rec.update(by="", why=f"error: {type(e).__name__}"); log(f"drawn scene {i}: {type(e).__name__} - its number card stays", "WARN", ep)
         j = rec.get("judge") or {}
         if j.get("looked") or j.get("why") == LOOK_FAILED: n_judged += 1      # B8 step 16: a moment the judge was asked (a failed look too) - at most DRAWN_JUDGE_MAX looks a video
-        n_turned += 1 if ((rec.get("judge") or {}).get("turn") or {}).get("asked") else 0      # v12 F305: a turned look asked - at most DRAWN_TURN_MAX a video      # v12 F305: a turned look asked - at most DRAWN_TURN_MAX a video
+        tj = (rec.get("judge") or {}).get("turn") or {}; n_turned += 1 if (tj.get("asked") or tj.get("failed")) else 0      # v12 F305 + RUL-GJ2 J5-3: a turned look asked, or asked and failed - at most DRAWN_TURN_MAX a video      # v12 F305: a turned look asked - at most DRAWN_TURN_MAX a video
         if rec["by"]:
             shots[i]["scene"] = {"v": 1, "template": rec["template"], "variant": rec["variant"], "slots": rec["slots"], "cues": rec["cues"], "by": rec["by"]}
             if rec.get("free"): shots[i]["scene"]["free"] = rec["free"]

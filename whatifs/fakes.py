@@ -545,7 +545,7 @@ def fake_reply(key, prompt):
         return json.dumps({"scores": {k: 8 for k in ["hook_strength", "curiosity_gap", "escalation", "unpredictable_answer", "science_plausible", "pacing_variety",
             "humour_cringe_free", "originality_vs_recent", "policy_safe", "title_thumb_promise_kept", "sounds_human", "psychological_pull"]}, "verdict": "PASS", "fixes": {}})
     if key == "scene":                                             # v12 DRAWN: the drawn scenes' writer - the graphic's own kind and fields, cued on the line's first word;
-        m = re.search(r"SLOTS: (\[.*\])", prompt, re.S); out = []      # a line that says "because" becomes a flow: cause (the words after it), then effect
+        m = re.search(r"SLOTS: (\[.*?\])(?: FREE: (\[.*?\]))?\s*$", prompt, re.S); out = []      # RUL-GJ2 J5-2: B8 step 15's FREE list is read apart (the greedy match raised on every call that carried it)      # a line that says "because" becomes a flow: cause (the words after it), then effect
         def cut34(t):
             t = " ".join(str(t).strip(" .,;").split())
             return t if len(t) <= 34 else t[:t.rfind(" ", 0, 35)] if t.rfind(" ", 0, 35) > 0 else t[:34]
@@ -560,6 +560,13 @@ def fake_reply(key, prompt):
                 out.append({"unit": e.get("unit"), "template": "compare", "slots": {"label": g.get("label", ""), "unit": g.get("unit", ""), "a": g.get("a"), "b": g.get("b")}, "cues": cue})
             else:
                 out.append({"unit": e.get("unit"), "template": "count", "slots": {"label": g.get("label", ""), "from": g.get("from", 0), "to": g.get("to", 100), "unit": g.get("unit", "")}, "cues": cue})
+        from whatifs import drawn as DRAWN
+        for x in out:                                              # RUL-GJ2 J5-2: the offline writer's own free form - its verified scene, one item's colour changed - for every moment listed in FREE
+            if not (m and m.group(2)) or x.get("unit") not in json.loads(m.group(2)): continue
+            sc, why = DRAWN.clean({"v": 1, "template": x["template"], "variant": 0, "slots": x["slots"], "cues": x.get("cues") or []})
+            if why: continue
+            fr = json.loads(json.dumps(DRAWN.expand(sc)))
+            if fr.get("items"): fr["items"][0]["colour"] = next((c for c in DRAWN.PALETTE if c != fr["items"][0].get("colour")), fr["items"][0].get("colour")); x["free"] = fr
         return json.dumps({"scenes": out})
     if key == "director":
         m = re.search(r"There are (\d+) shots", prompt); n = int(m.group(1)) if m else 10

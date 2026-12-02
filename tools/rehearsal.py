@@ -238,7 +238,7 @@ def run(ep_id=None):
         OMEM4.write({"type": "decision_memo", "from_dept": "C", "to_depts": ["D6"], "subject": "Rehearsal decision: one knowledge lever for Visual Production",
                      "body": {"decision": "DO: serve Visual Production the rehearsal technique.", "why": "The rehearsal must prove that a decision becomes a verified change.", "memos_cited": [tk4["id"]],
                               "lever_class": "A", "tickets": [tk4["id"]], "owner_approval": False}})
-        set_setting("DRAWN_ARM_FORCE", epid)                                      # v12 DRAWN (RUL-GJ2 J4-2): the rehearsal's long video is in the drawn arm; the month stays at the shipped share, whose plan pays the hero with the blind judge's line (share 100 does not: measured)
+        set_setting("DRAWN_ARM_FORCE", epid); set_setting("DRAWN_FREE_SHARE_PCT", "100")      # v12 DRAWN (RUL-GJ2 J4-2): the rehearsal's long video is in the drawn arm; the month stays at the shipped share, whose plan pays the hero with the blind judge's line (share 100 does not: measured); every drawn moment tries a free form (B8 step 15 sends at most two a call) - RUL-GJ2 J5-2: the rehearsal walks the free road through both looks
         from whatifs import publish as PUB                                          # v12 B7 step 8: the fake Drive's faults (this file imported no publish before)
         PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}          # v12 B7: ONE forced failure - the Short's archive cannot be fetched the first time
         r = EP.produce(slot, episode_id=epid); print("produce ok", json.dumps(r, default=str)[:400])
