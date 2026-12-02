@@ -50,6 +50,7 @@ def test_the_repair_reads_the_named_factor(monkeypatch, setting):
     assert joke(EN.marker_issues(t)) == []
     monkeypatch.setattr(EN, "JOKE_GAP_FACTOR", 1.0)
     assert joke(EN.marker_issues(t))
+    assert not hasattr(EN, "fix_markers")      # v12 B10 step 5b: the unwired repair is deleted (DESIGN_B10 1625, rule 1 at 2006); marker_issues reads the factor
 
 
 def test_the_short_rule_reads_its_own_setting_and_no_literal_is_left_in_enforce(setting):

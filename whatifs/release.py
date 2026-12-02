@@ -364,7 +364,8 @@ def _instagram(row, path, digest, cov, tx, rec, now):
             _save(row["id"], "instagram", now, native_id=mid, state=OPEN, sha=digest, sent=sent)      # on record at once (see the YouTube sender)
         finally:
             for fid in opened:
-                try: PUB.drive_private(fid)
+                try:
+                    if f"drive:{fid}" not in (str(row.get("file") or ""), str(row.get("cover") or "")): PUB.drive_private(fid); PUB.drive_delete(fid)      # v12 B10 step 6.2: never the recorded master (fake ids are file names)
                 except Exception: pass
     got = PUB.ig_read(mid)
     want = {"reel": "REELS", "caption": cap, "ai": bool(S("META_AI_LABEL_ON", bool))}
@@ -388,7 +389,8 @@ def _facebook(row, path, digest, cov, tx, rec, now):
             _save(row["id"], "facebook", now, native_id=fid, state=OPEN, sha=digest)                # on record at once (see the YouTube sender)
         finally:
             for x in opened:
-                try: PUB.drive_private(x)
+                try:
+                    if f"drive:{x}" not in (str(row.get("file") or ""), str(row.get("cover") or "")): PUB.drive_private(x); PUB.drive_delete(x)      # v12 B10 step 6.2: never the recorded master (fake ids are file names)
                 except Exception: pass
     sent = PUB.fb_reel_finish(desc, fid); got = PUB.fb_read(fid)
     rc = compare("facebook", {"description": desc}, got) if got else {"description": [SENT, "the Reel could not be read back"]}

@@ -264,6 +264,28 @@ def test_a_drive_fault_does_not_stop_the_ladder_reading(monkeypatch, setting):
     assert LAD.read(now) == 1                                                  # the row left its window as before; the failed sweep did not stop the reading
     assert next(r for r in st.rows("Specials") if r["id"] == "SC")["file"] == "drive:SC.mp4"       # and nothing was recorded as deleted
 
+def test_a_platform_copy_is_deleted_but_never_the_recorded_master(monkeypatch, tmp_path):
+    """Step 6.2: the public copy opened for Instagram and Facebook is deleted when its post is made; in fake mode a copy's id IS its file name, so a copy
+    named like the recorded master or cover must not take the master with it (a second send of the same Short must still find it)."""
+    import datetime as dt
+    from whatifs import publish as PUB, release as REL
+    d = PUB._fake_drive(); now = dt.datetime(2026, 12, 1, 12, tzinfo=dt.timezone.utc)
+    for name in ("T62.mp4", "T62_cover.jpg", "other_cover.jpg"): open(os.path.join(tmp_path, name), "wb").write(b"x")
+    for name in ("T62.mp4", "T62_cover.jpg"): shutil.copyfile(os.path.join(tmp_path, name), os.path.join(d, name))        # the kept master and cover, as the Short's record names them
+    row = {"id": "T62", "kind": "short", "file": "drive:T62.mp4", "cover": "drive:T62_cover.jpg"}
+    tx = {"instagram": {"caption": "A caption"}, "facebook": {"description": "A description"}}
+    for name in ("ig_reel", "fb_reel"):                                          # the platform asks for the public link of the file, as it does when its own upload fails
+        def wrap(*a, _real=getattr(PUB, name), **k): k["url_fn"](); return _real(*a, **k)
+        monkeypatch.setattr(PUB, name, wrap)
+    path, cov = os.path.join(tmp_path, "T62.mp4"), os.path.join(tmp_path, "T62_cover.jpg")
+    for plat in ("instagram", "facebook"):
+        REL._SEND[plat](row, path, "digest", cov, tx, None, now)                 # the copies are named like the recorded master and cover
+        assert os.path.exists(os.path.join(d, "T62.mp4")) and os.path.exists(os.path.join(d, "T62_cover.jpg")), plat
+    for plat in ("instagram", "facebook"): REL._SEND[plat](row, path, "digest", cov, tx, None, now)                      # a second send of the same Short succeeds
+    PUB.drive_download("T62.mp4", os.path.join(tmp_path, "again.mp4")); assert open(os.path.join(tmp_path, "again.mp4"), "rb").read() == b"x"
+    REL._SEND["instagram"](row, path, "digest", os.path.join(tmp_path, "other_cover.jpg"), tx, None, now)
+    assert not os.path.exists(os.path.join(d, "other_cover.jpg")) and os.path.exists(os.path.join(d, "T62.mp4"))        # a copy under another name is gone, the master is not
+
 
 # ------------------------------------------------------------------ step 7: the in-run count is whole, the cost table is generated
 def test_the_in_run_guard_counts_every_attempt(setting):
