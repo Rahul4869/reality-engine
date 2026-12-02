@@ -313,6 +313,30 @@ def test_a_platform_copy_is_deleted_but_never_the_recorded_master(monkeypatch, t
     REL._SEND["instagram"](row, path, "digest", os.path.join(tmp_path, "other_cover.jpg"), tx, None, now)
     assert not os.path.exists(os.path.join(d, "other_cover.jpg")) and os.path.exists(os.path.join(d, "T62.mp4"))        # a copy under another name is gone, the master is not
 
+def test_a_platform_copy_drive_will_not_delete_is_a_warn_row_never_quiet(monkeypatch, tmp_path):
+    """RULING_B10E (7): drive_delete answers True / False (RULING_B10D A1); a False for a platform's copy is a WARN row naming the copy (RULING_B10D D11) - True says nothing."""
+    import datetime as dt
+    from whatifs import publish as PUB, release as REL
+    now = dt.datetime(2026, 12, 1, 12, tzinfo=dt.timezone.utc)
+    for name in ("copy_T64.mp4", "T64_cover.jpg"): open(os.path.join(tmp_path, name), "wb").write(b"x")
+    row = {"id": "T64", "kind": "short", "file": "drive:T64.mp4", "cover": "drive:T64_cover.jpg"}          # the copy of the video is NOT named like the master: it may be deleted
+    tx = {"instagram": {"caption": "A caption"}, "facebook": {"description": "A description"}}
+    for name in ("ig_reel", "fb_reel"):                                          # the platform asks for the public link of the file: a Drive copy is opened
+        def wrap(*a, _real=getattr(PUB, name), **k): k["url_fn"](); return _real(*a, **k)
+        monkeypatch.setattr(PUB, name, wrap)
+    path, cov = os.path.join(tmp_path, "copy_T64.mp4"), os.path.join(tmp_path, "T64_cover.jpg")
+    def warns(): core.flush_log(); return [r for r in core.store().rows("Run_Log") if "copy_T64.mp4 was not deleted - it stays on Drive" in str(r.get("message", ""))]
+    n0 = len(warns())
+    for plat in ("instagram", "facebook"):
+        asked = []
+        monkeypatch.setattr(PUB, "drive_delete", lambda fid, *a, _asked=asked, **k: _asked.append(fid) or False)      # Drive refuses the delete
+        REL._SEND[plat](row, path, "digest", cov, tx, None, now)
+        w = warns(); assert "copy_T64.mp4" in asked and len(w) == n0 + 1 and w[-1]["level"] == "WARN", (plat, asked, w)
+        n0 = len(w)
+    monkeypatch.setattr(PUB, "drive_delete", lambda fid, *a, **k: True)                                   # Drive deleted it: no row
+    REL._SEND["instagram"](row, path, "digest", cov, tx, None, now)
+    assert len(warns()) == n0
+
 
 # ------------------------------------------------------------------ step 7: the in-run count is whole, the cost table is generated
 def test_the_in_run_guard_counts_every_attempt(setting):
@@ -476,8 +500,10 @@ def test_a_packed_file_the_scan_cannot_read_is_a_hit_never_zipped_unscanned(tmp_
 def test_the_unpacked_folder_walk_leaves_out_what_the_buyers_own_commands_make(tmp_path):
     dst = tmp_path / "gitless"; shutil.copytree(_repo(tmp_path, None, "gl"), dst, ignore=shutil.ignore_patterns(".git"))            # a buyer's unpacked folder: no .git
     for d, f in (("demo", "long_video.mp4"), ("package_out", "x.zip"), (".venv", "pyvenv.cfg"), (".ruff_cache", "c.json")): (dst / d).mkdir(); (dst / d / f).write_bytes(b"x")
+    (dst / ".coverage").write_bytes(b"x"); (dst / ".coverage.host.1.2").write_bytes(b"x")                      # RULING_B10E (3): coverage.py's data FILES (a --cov run) are his run's, never packed
     files = PK.packed_files(str(dst), strict=False)                                                              # the demo folder, the package folder, the venv and the ruff cache are not "tracked"
     assert "requirements.txt" in files and not [p for p in files if p.split("/")[0] in ("demo", "package_out", ".venv", ".ruff_cache")], sorted(files)
+    assert not [p for p in files if p.split("/")[-1] == ".coverage" or p.split("/")[-1].startswith(".coverage.")], sorted(files)
     (dst / "stray").mkdir(); (dst / "stray" / "a.txt").write_bytes(b"x")
     with pytest.raises(PK.PackageError): PK.packed_files(str(dst), strict=False)                                  # a folder nobody listed still stops the build
 
@@ -1906,11 +1932,12 @@ def test_a_buyers_channel_never_shows_the_sellers_name(tmp_path, monkeypatch):
     finally: MODELS.ASK_TAPS.remove(tap)
     # (iii) every prompt, every row of every tab (Settings and Palace_Items included) and the text files of the two videos
     st = core.store(); bad = names + [core.CHANNEL_TOKEN.lower()]
+    assert [r["key"] for r in st.rows("Settings") if str(r.get("value")) == core.CHANNEL_TOKEN] == ["IG_AUDIO_NAME"], "RULING_B10E (1): the one Settings cell shipped as the bare token is IG_AUDIO_NAME - a template its one reader resolves at the send"
     shown = [(tab, str(v)) for tab in core.TABS for row in st.rows(tab) for v in row.values()]               # (tab, text)
     for d in {os.path.dirname(p) for p in (res.get("work_long"), res.get("work_short")) if p}:
         shown += [("file", open(os.path.join(d, f), encoding="utf-8", errors="replace").read()) for f in os.listdir(d) if f.endswith((".json", ".txt", ".md", ".srt", ".vtt", ".ass"))]
     assert len(told) > 20, len(told)
-    leaks = [(i, w) for i, p in enumerate(told) for w in bad if w in p.lower()] + [(tab, w) for tab, s in shown for w in bad if w in s.lower() and not (tab == "Palace_Items" and w == core.CHANNEL_TOKEN.lower())]
+    leaks = [(i, w) for i, p in enumerate(told) for w in bad if w in p.lower()] + [(tab, w) for tab, s in shown for w in bad if w in s.lower() and not (tab == "Palace_Items" and w == core.CHANNEL_TOKEN.lower()) and not (tab == "Settings" and s == core.CHANNEL_TOKEN)]
     # NEEDS RULING (T-B10-AJ2): a founded palace row KEEPS the token (title/summary of the owner.concept rows): the palace puts the name in when it hands a line to a writer. The name is checked in every row; the token only outside Palace_Items.
     assert not leaks, ("the seller's channel name or the token reached a writer or a viewer-facing text", leaks[:6])
     # (iii-b) RULING_B10C row 5: every Palace_Items row that keeps the token reads, as the palace hands it to a writer, with the buyer's channel name: neither the token nor a name of the seller
@@ -1948,6 +1975,9 @@ def test_no_viewer_or_writer_text_names_the_sellers_brand(setting):
     from whatifs import specials as SP, formats as FMT, craft as CR
     for m in (SP, FMT, CR): assert "Reality Engine" not in open(m.__file__, encoding="utf-8").read(), m.__name__
     assert core.DEFAULTS["IG_AUDIO_NAME"][0] == core.CHANNEL_TOKEN
+    assert sorted(k for k, v in core.DEFAULTS.items() if core.CHANNEL_TOKEN in str(v[0])) == ["IG_AUDIO_NAME"]      # RULING_B10E (1): the one cell shipped as the token
+    reads = [ln for dp, _, fs in os.walk(os.path.dirname(core.__file__)) for f in fs if f.endswith(".py") for ln in open(os.path.join(dp, f), encoding="utf-8").read().splitlines() if 'S("IG_AUDIO_NAME"' in ln]
+    assert len(reads) == 1 and 'channel_text(str(S("IG_AUDIO_NAME")' in reads[0], reads      # its one reader (release.py) puts the buyer's name in at every send
     setting("CHANNEL_NAME", "Other Show")                                                    # beyond the ruling: the name is put in where the text is USED (the module data keeps the token)
     assert core.CHANNEL_TOKEN in FMT.SHORT_HOUSE and core.CHANNEL_TOKEN in CR.INTAKE_PROMPT
     brief = FMT.short_brief(next(iter(FMT.SHORT_BRIEF)))

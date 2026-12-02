@@ -57,7 +57,7 @@ def tracked(root=None, strict=True):
     out = []
     for dp, dn, fn in os.walk(root):
         dn[:] = sorted(d for d in dn if d not in (".git", "__pycache__", ".pytest_cache", "work", "node_modules", ".venv", ".ruff_cache", ".coverage", "demo", "package_out"))
-        out += [os.path.relpath(os.path.join(dp, f), root).replace(os.sep, "/") for f in fn if not f.endswith(".pyc")]
+        out += [os.path.relpath(os.path.join(dp, f), root).replace(os.sep, "/") for f in fn if not f.endswith(".pyc") and not (f == ".coverage" or f.startswith(".coverage."))]      # RULING_B10E (3): coverage.py writes FILES; the skip set above holds folders
     return sorted(out)
 
 def unlisted(paths):
