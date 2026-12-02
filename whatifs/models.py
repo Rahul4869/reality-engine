@@ -170,6 +170,7 @@ ROUTES = {
     "owner_chat": ("sonnet", "edit"), "owner_chat_deep": ("opus", "creative"), "owner_chat_cheap": ("haiku", "chore"),
     "jury": ("critic", "judge"), "jury_flash": ("flash", "judge"), "jury_claude": ("sonnet", "judge"), "punchup": ("sonnet", "edit"),      # v11 (K157) room v2      # v9.4b: WhatsApp / dashboard chat
     "scene_judge": ("board_g", "judge"),      # v12 B8 step 16 (R1 101): the drawn scenes' blind judge - the Board's own Gemini chain (strong, one family, no cheap fall-back; the writer's role "scene" is Claude first)
+    "scene_turn": ("board_g", "judge"),      # v12 F305: the same judge's second look at a free-written scene (another slot, a planted picture beside it) - a role of its own, so its cost line is counted apart
     "rnd_research": ("sonnet", "edit"), "board_gemini": ("board_g", "judge"), "board_claude": ("board_c", "judge"),       # v12 B5: R&D research with web search; the Review Board's two families
     "optimizer": ("sonnet", "edit"),          # v12 B8 step 14b: the optimizer's ONE reflective rewrite of a card text (learning.optimize)
     "short_writer": ("script", "creative"),          # v12 V2c: a Short is written (and fixed once) by the model that writes the long script
@@ -996,7 +997,7 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
     if FAKE:
         from whatifs.fakes import fake_watch, fake_look
         if chain_key in CHAINS and CHAINS[chain_key][0][0] == "c": simulate_claude(CHAINS[chain_key][0][1], system, prompt, max_tokens, False, effort_for(task, ecls), episode)
-        out = fake_look(prompt, views) if str(prompt).startswith("FILMS: ") else fake_watch(prompt, views)
+        out = fake_look(prompt, views) if str(prompt).startswith("FILMS: ") else fake_watch(prompt, views, role)      # v12 F305: the role tells the drawn judge's two looks apart
         p0, r0 = CHAINS[chain_key][0] if chain_key in CHAINS else ("c", _family(chain_key))
         _note_call("claude" if p0 == "c" else "gemini", r0, f"fake-{r0}", 0.0)
         res = parse_json(out)

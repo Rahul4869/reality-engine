@@ -410,15 +410,17 @@ def _variant(t, ep, i, used, last):
 LOOK_FAILED = "the judge could not look"                      # B8 step 16: the record's why of a look that was asked and failed (place counts it as a judged moment)
 
 
-def judge(ep, i, texts, laid):
+def judge(ep, i, texts, laid, turn=None, role="scene_judge"):
     """B8 step 16 (P31, P-F): the strong blind judge. `laid` = the candidates that laid out, as (scene, by, L), equal scenes once. Their LAST frames,
     640 px wide, go as a.png, b.png, c.png in an order no maker steers (a hash of episode, moment and candidate) - no name, no maker, no metadata - with
     the three lines heard, in ONE look of the role scene_judge. (k or None, why, looked): k = the index into `laid` of the picture picked, None = the
-    judge found none that shows the sentence (the still). Switched off: (0, "", False) and no call. Raises on an answer that is no letter."""
+    judge found none that shows the sentence (the still). Switched off: (0, "", False) and no call. Raises on an answer that is no letter.
+    v12 F305: the turned look hands its own order (`turn`: picture order[0] is A) and its own role (scene_turn); each call writes its own folder."""
     if not S("DRAWN_JUDGE_ON", bool): return 0, "", False
     import os, tempfile, cv2
     from whatifs import models as MDL, prompts as PR
     order = sorted(range(len(laid)), key=lambda k: hashlib.sha256(f"{ep}|{i}|{k}".encode()).hexdigest())
+    if turn is not None: order = list(turn)
     letters = ["A", "B", "C"][:len(laid)]
     with tempfile.TemporaryDirectory() as tmp:
         views = []
@@ -428,12 +430,45 @@ def judge(ep, i, texts, laid):
             p = os.path.join(tmp, letters[n].lower() + ".png"); ok, buf = cv2.imencode(".png", fr)
             if not ok: raise RuntimeError("a candidate's picture could not be written")
             buf.tofile(p); views.append({"label": letters[n], "frames": [p]})
-        r = MDL.ask_watch("scene_judge", PR.Packed(PR.SCENE_JUDGE_SYSTEM), "HEARD: " + json.dumps(list(texts)), views, max_tokens=200, episode=ep,
+        r = MDL.ask_watch(role, PR.Packed(PR.SCENE_JUDGE_SYSTEM), "HEARD: " + json.dumps(list(texts)), views, max_tokens=200, episode=ep,
                           caption="PICTURE {label}:")      # the floor's doorway for pictures (R1 101); the paid-call counter's "watch:scene_judge"
     ans = str((r or {}).get("pick") or "").strip().upper()
     if ans == "NONE": return None, "the judge found no picture that shows the sentence", True
     if ans not in letters: raise ValueError("the judge's answer is no letter of the pictures")
     return order[letters.index(ans)], str(r.get("why") or "")[:160], True
+
+
+def _shown(ep, i, n):
+    """v12 F305: the order in which `judge` shows n pictures of moment i - B8's own rule; tests/test_v12_f305.py holds the two equal."""
+    return sorted(range(n), key=lambda j: hashlib.sha256(f"{ep}|{i}|{j}".encode()).hexdigest())
+
+
+def canary(texts, shown, units, i, total):
+    """v12 F305: the planted picture of the turned look - a gold scene of the kit that shares no word and no number with the three lines heard and no template with the pictures shown, laid out on this line: (scene, "canary", L) or None."""
+    heard = " ".join(texts); words = set(_anchors(heard)); nums = _nums(heard); used = {sc.get("template") for sc in shown}
+    for t in sorted(DRAWN.TEMPLATES):
+        g = DRAWN.TEMPLATES[t]["gold"]; strs, ns = [], []; _walk(g["slots"], strs, ns)
+        if t in used or words & set(_anchors(" ".join(strs))) or any(_eq(a, b) for a in ns for b in nums): continue
+        try: return g, "canary", _lays(g, units, i, total)
+        except DRAWN.Refused: continue
+    return None
+
+
+def turned(ep, i, texts, laid, k, units, total):
+    """v12 F305: the second look a free pick must survive - B8's own judge, the free picture in a slot it did not have, the planted picture beside it (first when the free one was first). (kept, why, record)."""
+    can = canary(texts, [c[0] for c in laid], units, i, total)
+    if can is None: return False, "no planted picture fits this line", {"asked": False, "canary": False}
+    p1 = _shown(ep, i, len(laid)).index(k)
+    rest = [c for j, c in enumerate(laid) if j != k and c[1] != "free"][:1]
+    l2 = [laid[k], can] + rest                              # 0 the free pick, 1 the planted picture, 2 the scene that stands if the free one falls
+    order = ([1, 0] if p1 == 0 else [0, 1]) + [2] * len(rest)
+    k2, why, looked = judge(ep, i, texts, l2, turn=order, role="scene_turn")
+    kept = bool(looked) and k2 == 0
+    if kept: return True, why, {"asked": True, "canary": False}
+    if not looked: return False, "the turned look could not look", {"asked": True, "canary": False}
+    if k2 is None: return False, "the turned look found no picture that shows the sentence", {"asked": True, "canary": False, "none": True}
+    if k2 == 1: return False, "the judge picked a picture of another sentence", {"asked": True, "canary": True}
+    return False, "the free scene was not picked again from another slot", {"asked": True, "canary": False}
 
 
 def _one(shots, units, ep, i, total, reply, last, used, look=True):

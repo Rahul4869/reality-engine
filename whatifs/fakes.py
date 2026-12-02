@@ -172,9 +172,10 @@ def _changing(frames):
     if len(g) < 2: return 0.0
     return 100.0 * sum(1 for a, b in zip(g, g[1:]) if float(np.mean(np.abs(b - a))) >= WATCH_CHANGE) / (len(g) - 1)
 
-def fake_watch(prompt, views):
+def fake_watch(prompt, views, role=None):
     """For each line 'PAIR n: X or Y' it names X when X's strip changes at least WATCH_MARGIN points more than Y's, Y when the reverse holds, else X - the one
     shown first, which is what 'cannot tell' looks like under two orders."""
+    if role == "scene_turn": return json.dumps({"pick": "B", "why": "fake"})      # v12 F305: the turned look - the second picture (a free scene the first look picked FIRST is shown second, the planted picture first: offline the free scene is kept)
     if str(prompt).startswith("HEARD: "): return json.dumps({"pick": "A", "why": "fake"})      # v12 B8 step 16: the drawn scenes' blind judge (role scene_judge) - the first picture
     ch = {str(v.get("label")): _changing(v.get("frames")) for v in views or []}
     out = {}
