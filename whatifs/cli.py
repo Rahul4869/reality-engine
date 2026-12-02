@@ -151,7 +151,10 @@ def main():
             from whatifs.voice_lab import main as vl; vl()
         elif cmd == "tick":
             from whatifs.manage import tick
-            a = tick(); print("ACTION", json.dumps(a))
+            from whatifs import core as _core
+            try: a = tick()
+            finally: log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
+            print("ACTION", json.dumps(a))
             open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"action={a['action']}\nslot={a.get('slot','')}\nepisode={a.get('episode','')}\n")
         elif cmd == "produce":
             from whatifs.episode import produce

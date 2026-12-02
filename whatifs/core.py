@@ -268,8 +268,8 @@ class SheetStore:
     API = "https://sheets.googleapis.com/v4/spreadsheets/"
     def __init__(self, sheet_id): self.id = sheet_id
     def _req(self, method, url, **kw):
-        _SHEET_CALLS["n"] += 1; k10 = int(time.time() // 60); _SHEET_CALLS["minute"][k10] = _SHEET_CALLS["minute"].get(k10, 0) + 1      # v12 B10 step 10
         for a in range(5):
+            _SHEET_CALLS["n"] += 1; k10 = int(time.time() // 60); _SHEET_CALLS["minute"][k10] = _SHEET_CALLS["minute"].get(k10, 0) + 1      # v12 B10 step 10: every request the quota counts - a retry is one more
             r = requests.request(method, url, headers=gheaders(), timeout=60, **kw)
             if r.status_code == 429: _SHEET_CALLS["quota"] += 1
             if r.status_code in (429, 500, 503): time.sleep(5 * (a + 1)); continue

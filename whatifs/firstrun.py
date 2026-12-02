@@ -4,12 +4,12 @@
 # A red first run means "stop the pack here, something is to be repaired by hand"; a READING (a row that is never red) says what is or is not there yet.
 # Seven groups; group 7 (the dates) is a reading of tab Duties, never red.
 from __future__ import annotations
+import json
 from whatifs import core
 from whatifs.core import S, store, now_utc, parse_iso, scrub
 
 SHEET_TABS = ("Release_Sheet", "Specials", "Floor_Log", "Owner_Verdicts", "Owner_Actions")      # group 3 (i): the verdicts' tab and the eye sweep's tab (floor.eye_sweep reads Owner_Actions) beside three
 TRAIL = (("Memos", "created"), ("Sessions", "started"), ("Takeaways", "ts"), ("Org_Audit", "ts"))      # group 3 (ii): the tab and its time cell
-ORG_CHECKS = ("dept_contract", "decisions_executed", "lever_verified", "strategy_live", "research_cadence", "takeaways_written")      # group 3 (iii): a reading until the designer names two (REV3 28)
 QUOTA_WORDS = ("Sheets busy after retries", "Sheets 429", "Quota exceeded for quota metric")      # what a Google Sheets quota error says in the Run_Log (core.SheetStore._req; Google's own text)
 LOG_ROWS = 300                                                                                 # "the tick's log rows": the newest rows of Run_Log
 
@@ -32,6 +32,10 @@ def _g1(st, now, out):
 def _g2(st, out):
     have = {r.get("key") for r in st.rows("Settings")}; missing = [k for k in core.DEFAULTS if k not in have]
     out.append(_row(2, "every setting has its row", not missing, "Settings: every cell has its row" if not missing else f"Settings: {len(missing)} cell(s) have no row, the first is {missing[0]} - run `python -m whatifs.cli setup`", "Settings", missing[0] if missing else ""))
+    from whatifs.org import duties as DUT                           # RULING_B10D D6 (B-CR F8): a seed that failed at setup leaves a WARN only - the first run names the duty that has no row
+    with open(DUT.SEED, encoding="utf-8") as f: want = {r["what"] for r in json.load(f)}
+    miss = sorted(want - {r.get("what") for r in st.rows(DUT.TAB)})
+    out.append(_row(2, "the duties are seeded", not miss, "Duties: every duty of the seed has its row" if not miss else f"Duties: {len(miss)} duty(ies) of the seed have no row - run `python -m whatifs.cli setup`", "Duties"))
     try:
         from whatifs import preflight as PF
         two = [r for r in PF.run(need_voice=False) if r[0] == "two screens" and not r[1]]
@@ -61,16 +65,15 @@ def _g3(st, out):
         except Exception as e: n = None; why = f" ({type(e).__name__})"
         else: why = ""
         out.append(_row(3, f"the tick's trail on {tab}", True, f"{tab}: " + (f"{n} rows since the organisation was installed" if n else f"not yet{why}"), tab, col))
-    try: led = st.rows("Feature_Ledger")
-    except Exception: led = []
-    for fid in ORG_CHECKS:                                          # NEEDS RULING (REV3 28): the two organisation checks are not named - the six ids of contract.FEATURES stand as a reading
-        mine = [r for r in led if r.get("feature") == fid]
-        out.append(_row(3, f"the check {fid}", True, f"check {fid}: " + (f"last row {mine[-1].get('status')}" if mine else "no row yet"), "Feature_Ledger", fid))
-    c = core.sheet_calls()
-    if not c["n"]: out.append(_row(3, "the sheet's own count", c["quota"] == 0, "calls: not measured: no real Sheet in this run" if not c["quota"] else f"quota errors {c['quota']}", "", ""))
-    else: out.append(_row(3, "the sheet's own count", c["quota"] == 0, f"calls {c['n']}, busiest minute {c['busiest_minute']}, quota errors {c['quota']}"))
+    try: last = next((str(r.get("message") or "") for r in reversed(st.rows("Run_Log")[-LOG_ROWS:]) if str(r.get("message") or "").startswith("sheet calls: ")), "")
+    except Exception: last = ""                                      # an unreadable Run_Log is named by the row below (RULING_B10D D3), never by a group that could not run
+    try: c = json.loads(last[len("sheet calls: "):]) if last else None
+    except ValueError: c = None
+    if c is None: out.append(_row(3, "the last tick's Sheet count", True, "the last tick's Sheet calls: not in the log yet (no tick has run since this check came in)", "Run_Log", "message"))      # a READING: a new channel has no tick
+    else: out.append(_row(3, "the last tick's Sheet count", int(c.get("quota") or 0) == 0, f"the last tick: calls {c.get('n')}, busiest minute {c.get('busiest_minute')}, quota errors {c.get('quota')}", "Run_Log", "message"))
     try: bad = [r for r in st.rows("Run_Log")[-LOG_ROWS:] if any(w in str(r.get("message") or "") for w in QUOTA_WORDS)]
-    except Exception: bad = []
+    except Exception as e:
+        out.append(_row(3, "no quota error in the log", False, f"Run_Log: cannot be read ({type(e).__name__} {scrub(e)[:100]})", "Run_Log", "message")); return
     out.append(_row(3, "no quota error in the log", not bad, "Run_Log: no Sheets quota error" if not bad else f"Run_Log: a Sheets quota error at {bad[-1].get('ts')} - the tick sent too many calls", "Run_Log", "message"))
 
 def _g4(st, out):
@@ -105,6 +108,9 @@ def _g7(st, now, out):
     rows = DUT.due(now, 14, st)
     for r in rows: out.append(_row(7, "the dates", True, f"due {r['date']}: {r['what']}", "Duties"))
     for ev, r in DUT.waiting(st): out.append(_row(7, "the dates", True, f"waits for: {ev}: {r['what']}", "Duties"))
+    for r in st.rows(DUT.TAB):                                       # RULING_B10D D8 (B-TG F11): a date that is neither a day nor `after:<event>+<n>` is a duty that would go silent - named here, still a reading
+        d = str(r.get("date") or "").strip()
+        if not str(r.get("done") or "").strip() and DUT._day(d) is None and not DUT._AFTER.match(d): out.append(_row(7, "the dates", True, f"a duty whose date cannot be read: {d} - {r.get('what')}", "Duties"))
     if not rows: out.append(_row(7, "the dates", True, "the dates: no duty is due in the next 14 days", "Duties"))
 
 def check(st=None, now=None):

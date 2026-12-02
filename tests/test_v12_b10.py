@@ -847,6 +847,7 @@ def test_firstrun_is_green_after_a_rehearsal_and_names_each_fault(tmp_path, monk
     assert any(r["line"] == "Takeaways: 1 rows since the organisation was installed" for r in rows)
     # fault 1 (group 2): TWO_SCREENS_ON FALSE
     core.set_setting("TWO_SCREENS_ON", "FALSE"); _only_red(FR.check(st, now=N10), 2, "two screens"); core.set_setting("TWO_SCREENS_ON", "TRUE")
+    saved = copy.deepcopy(st.d["Settings"]); _drop(st, "Settings", "key", "PAUSED"); _only_red(FR.check(st, now=N10), 2, "the first is PAUSED"); st.d["Settings"] = saved      # RULING_B10D D7 (B-TG F9): a setting with no row is red
     # fault 2 (group 3): a tab whose header lacks a column of core.TABS; and a tab that cannot be read
     real = core.LocalStore.header
     monkeypatch.setattr(core.LocalStore, "header", lambda self, tab: [c for c in core.TABS[tab] if c != "ts"] if tab == "Floor_Log" else real(self, tab))
@@ -858,6 +859,8 @@ def test_firstrun_is_green_after_a_rehearsal_and_names_each_fault(tmp_path, monk
     monkeypatch.setattr(core.LocalStore, "header", real)
     # fault 3 (group 3): a quota error row in the tick's log
     st.append("Run_Log", [{"ts": SINCE8, "job": "tick", "level": "ERROR", "message": "Sheets busy after retries"}]); _only_red(FR.check(st, now=N10), 3, "a Sheets quota error"); st.d["Run_Log"] = []
+    real_rows = core.LocalStore.rows; monkeypatch.setattr(core.LocalStore, "rows", lambda self, tab: (_ for _ in ()).throw(RuntimeError("quota")) if tab == "Run_Log" else real_rows(self, tab))
+    _only_red(FR.check(st, now=N10), 3, "Run_Log: cannot be read"); monkeypatch.setattr(core.LocalStore, "rows", real_rows)
     # fault 4 (group 5): the first tick has not run
     core.set_setting("OWNER_VERDICT_SINCE", ""); _only_red(FR.check(st, now=N10), 5, "OWNER_VERDICT_SINCE is empty"); core.set_setting("OWNER_VERDICT_SINCE", SINCE8)
     # fault 5 (group 6): an unsafe Characters row, and a cast that cannot be read at all
@@ -883,6 +886,35 @@ def test_firstrun_is_green_after_a_rehearsal_and_names_each_fault(tmp_path, monk
     _drop(st, "Duties", "what", "plant the tomorrow duty")
     bare = _green_store(tmp_path, "bare", chain=False); rows = FR.check(bare, now=N10)
     assert not _reds(rows) and all("not yet" in r["line"] for r in rows if r["group"] == 4), "a channel with no council yet is GREEN; its links print as not yet"
+
+def test_firstrun_names_an_organisation_or_registry_that_is_not_ok(tmp_path, monkeypatch):
+    """RULING_B10D D7 (B-TG F7): group 1 is red when the organisation, the palace or the registry says not ok - or cannot be asked."""
+    from whatifs.org import runner as ORG, registry as REG
+    st = _green_store(tmp_path, "g1")
+    monkeypatch.setattr(ORG, "health", lambda st, now=None: {"ok": False, "problems": ["planted: watchdog late"]})
+    _only_red(FR.check(st, now=N10), 1, "the organisation: NOT ok - planted: watchdog late")
+    monkeypatch.setattr(ORG, "health", lambda st, now=None: (_ for _ in ()).throw(RuntimeError("down")))
+    _only_red(FR.check(st, now=N10), 1, "cannot be asked: RuntimeError")
+    monkeypatch.undo(); monkeypatch.setattr(ORG, "health", lambda st, now=None: {"ok": True, "problems": []}); monkeypatch.setattr(REG, "entry_issues", lambda: ["planted registry issue"])      # ORG.health reads the registry too: stubbed ok, so only the registry's own row is red
+    _only_red(FR.check(st, now=N10), 1, "the registry: planted registry issue")
+
+def test_a_group_that_cannot_run_is_one_red_row(tmp_path, monkeypatch):
+    """RULING_B10D D7 (B-TG F8): a group that crashes gives ONE red row naming it - never a green first run."""
+    from whatifs.org import duties as DUT7
+    st = _green_store(tmp_path, "gx", chain=False)
+    monkeypatch.setattr(DUT7, "due", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("planted")))
+    _only_red(FR.check(st, now=N10), 7, "group 7 could not run: RuntimeError planted")
+
+def test_firstrun_holds_no_reading_that_nothing_judges_and_names_a_duty_the_seed_lacks(tmp_path):
+    """RULING_B10D D5 (M5) and D6 (M6): the six-check reading of Feature_Ledger is gone (it judged nothing); a duty of the seed that has no row is red in group 2."""
+    from whatifs.org import duties as DUT6
+    assert not hasattr(FR, "ORG_CHECKS")
+    st = _green_store(tmp_path, "ds", chain=False)
+    assert not [r for r in FR.check(st, now=N10) if r["what"].startswith("the check ")]
+    with open(DUT6.SEED, encoding="utf-8") as f: first = json.load(f)[0]["what"]
+    saved = copy.deepcopy(st.d["Duties"]); _drop(st, "Duties", "what", first)
+    _only_red(FR.check(st, now=N10), 2, "Duties: 1 duty(ies) of the seed have no row"); st.d["Duties"] = saved
+    assert not _reds(FR.check(st, now=N10))
 
 def test_a_production_before_the_first_tick_syncs_or_holds(tmp_path, monkeypatch):
     from whatifs.org import verdicts as OV
@@ -925,14 +957,42 @@ def _stub_sheet(monkeypatch, answers):
 def test_the_store_counts_its_calls_and_its_quota_errors(monkeypatch):
     sh = _stub_sheet(monkeypatch, [_Resp(429, {"error": "quota"}), _Resp(200, {"values": [["a"]]})])
     assert sh._req("GET", "u") == {"values": [["a"]]}
-    assert core.sheet_calls() == {"n": 1, "quota": 1, "busiest_minute": 1}, core.sheet_calls()
-    row = next(r for r in FR.check(core.store(), now=N10) if r["what"] == "the sheet's own count")
-    assert not row["ok"] and "quota errors 1" in row["line"] and "calls 1" in row["line"], row
+    assert core.sheet_calls() == {"n": 2, "quota": 1, "busiest_minute": 2}, core.sheet_calls()      # RULING_B10D D2: the 429 sent again is a second request
     # SheetStore.header (REV3 27): the row 1 the Sheet holds, short or empty (no test builds a SheetStore on a fake service elsewhere: the stub above is the fake)
     short = core.TABS["Floor_Log"][:-1]
     sh = _stub_sheet(monkeypatch, [_Resp(200, {"values": [short, ["x"]]}), _Resp(200, {})])
     h = sh.header("Floor_Log"); assert h == short and [c for c in core.TABS["Floor_Log"] if c not in h] == [core.TABS["Floor_Log"][-1]]
     assert sh.header("Floor_Log") == []                                                  # an empty tab: no header at all
+
+def test_a_retry_is_one_more_call_on_the_count(monkeypatch):
+    """RULING_B10D D2 (A-CR 2): Google counts every request against the minute's quota - a request sent again after a 429 is counted again."""
+    sh = _stub_sheet(monkeypatch, [_Resp(429, {"error": "quota"}), _Resp(429, {"error": "quota"}), _Resp(200, {"values": [["a"]]})])
+    before = core.sheet_calls()["n"]
+    assert sh._req("GET", "u") == {"values": [["a"]]}
+    assert core.sheet_calls()["n"] - before == 3 and core.sheet_calls()["quota"] == 2, core.sheet_calls()
+
+def test_firstrun_reads_the_last_ticks_sheet_count_from_the_log(tmp_path):
+    """RULING_B10D D4 (B-SF 2): the count firstrun judges is the one the last TICK logged - not the count of the process that asks; a new channel has none yet (a reading)."""
+    st = _green_store(tmp_path, "sc", chain=False); st.d["Run_Log"] = []
+    rowf = lambda: next(r for r in FR.check(st, now=N10) if r["what"] == "the last tick's Sheet count")
+    assert rowf()["ok"] and "not in the log yet" in rowf()["line"], rowf()
+    st.append("Run_Log", [{"ts": SINCE8, "job": "tick", "level": "INFO", "message": 'sheet calls: {"n": 40, "quota": 0, "busiest_minute": 12}'}])
+    assert not _reds(FR.check(st, now=N10)) and "busiest minute 12" in rowf()["line"], rowf()
+    st.append("Run_Log", [{"ts": SINCE8, "job": "tick", "level": "INFO", "message": 'sheet calls: {"n": 90, "quota": 2, "busiest_minute": 60}'}])
+    _only_red(FR.check(st, now=N10), 3, "quota errors 2")
+
+def test_the_tick_command_logs_its_sheet_calls_on_every_way_out(monkeypatch, tmp_path):
+    """RULING_B10D D4: `tick` ends with the one log line firstrun reads - when the tick returns and when it crashes."""
+    from whatifs import cli, manage
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt")); monkeypatch.setenv("WI_CRASH_FILE", str(tmp_path / "job.txt")); monkeypatch.setattr(sys, "argv", ["whatifs.cli", "tick"])
+    counted = lambda: [r["message"] for r in core.store().rows("Run_Log") if str(r.get("message") or "").startswith("sheet calls: {")]
+    core.flush_log(); before = len(counted())
+    monkeypatch.setattr(manage, "tick", lambda: {"action": "none"}); cli.main(); core.flush_log()
+    assert len(counted()) == before + 1 and set(json.loads(counted()[-1][len("sheet calls: "):])) == {"n", "quota", "busiest_minute"}, counted()
+    def boom(): raise RuntimeError("planted tick failure")
+    monkeypatch.setattr(manage, "tick", boom)
+    with pytest.raises(RuntimeError, match="planted"): cli.main()
+    core.flush_log(); assert len(counted()) == before + 2, counted()
 
 # ------------------------------------------------------------------ step 11: a dated duty is a row with a clock (issue 159; MISS B 313)
 from whatifs import notify as NT11
@@ -996,6 +1056,11 @@ def test_a_row_waiting_for_an_event_is_dated_once_and_never_told_before(tmp_path
     assert [r["date"] for r in st.rows("Duties") if r["what"] == "watch the first build"] == [(dt.date(2026, 12, 6) + dt.timedelta(days=int(core.S("EXEC_VERIFY_DAYS")))).isoformat()]
     st.append("Sessions", [{"id": "S3", "dept": "D2", "trigger": "weekly", "started": "2026-12-01T10:00:00Z"}]); DUT.sweep(_d(2026, 12, 21), st)
     assert [r["date"] for r in st.rows("Duties") if r["what"] == "read the first weekly run"] == ["2026-12-27"], "a row is dated once and never moved"
+
+def test_a_duty_whose_date_code_cannot_read_is_named_not_silent(tmp_path):
+    """RULING_B10D D8 (B-TG F11): a row typed '1 Jan 2027' is neither due nor waiting - firstrun group 7 names it (a reading, never red)."""
+    st = _duty_store(tmp_path, "d9", date="1 Jan 2027"); out = []; FR._g7(st, _d(2026, 12, 25), out)
+    assert any("1 Jan 2027" in r["line"] and "cannot be read" in r["line"] and r["ok"] for r in out)
 
 def test_the_seed_is_the_same_for_every_owner_and_is_written_once(tmp_path):
     st = _fresh(tmp_path, "d8"); assert DUT.seed(st, _d(2026, 11, 29)) == 4 and DUT.seed(st, _d(2026, 11, 29)) == 0
