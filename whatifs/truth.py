@@ -6,7 +6,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CURRENT_DIR, ARCHIVE_DIR = "docs/CURRENT", "docs/ARCHIVE"
 ARCHIVE_HEADER = "> HISTORICAL - DO NOT FOLLOW"
 POINTER = "docs/CURRENT/SYSTEM.md"
-REQUIRED_DOCS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENFORCEMENT_MATRIX.md")
+REQUIRED_DOCS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENFORCEMENT_MATRIX.md",
+                "SETUP_GUIDE.md", "FIRST_RUN.md", "DAILY_ROUTINE.md", "MANUAL.md", "BYPRODUCTS.md")      # v12 B10 step 12 (6c): the buyer's five papers are required current docs too
 # v12 B10 step 12: what a buyer's package may not carry. PERSONAL is the channel's public name and handle ONLY (DATA: a buyer's fork scans its own); his own
 # name and any private word are read at build time from a file outside the tree (tools/package.py build(private=...)). The baseline is the counted places that
 # still hold the name: INTERNAL ones (a comment, a docstring, the docs checker's own data, a test that pins the show) - every place that SHOWS the name reads

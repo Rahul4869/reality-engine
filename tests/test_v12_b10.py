@@ -344,6 +344,7 @@ import zipfile
 from tools import package as PK
 
 CURRENT_PAPERS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENFORCEMENT_MATRIX.md", "PLATFORM_FACTS.md")
+NEW_PAPERS = ("SETUP_GUIDE.md", "FIRST_RUN.md", "DAILY_ROUTINE.md", "MANUAL.md", "BYPRODUCTS.md")           # the buyer's five (step 12, part c); LICENSE.txt stands in the root
 FORBIDDEN = ("handoff_v12/", "voice_samples/", "docs/ARCHIVE/", "archive/", "last_error.txt", ".keepalive")
 PLANT_PATH = "see " + "C:" + "\\" + "Users" + "\\" + "x" + "\\" + "notes.txt"
 PLANT_KEY = "token = '" + "sk-ant-" + "A1b2C3d4E5f6G7h8I9j0K1" + "'"
@@ -356,7 +357,7 @@ def _git(root, *a):
     subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", *a], check=True, capture_output=True)
 
 def _repo(tmp_path, extra=None, name="repo"):
-    files = {f"docs/CURRENT/{f}": f"# {f}\n" for f in CURRENT_PAPERS}
+    files = {f"docs/CURRENT/{f}": f"# {f}\n" for f in CURRENT_PAPERS + NEW_PAPERS}; files["LICENSE.txt"] = "licence\n"
     files.update({"whatifs/__init__.py": "X = 1\n", "tools/t.py": "Y = 2\n", "tests/test_t.py": "def test_t(): pass\n", ".github/workflows/w.yml": "name: w\n",
                   "mission_control/m.js": "// a Worker\n", "requirements.txt": "pytest\n", "README.md": "# r\n", "PRIVACY.md": "# p\n", "CLAUDE.md": "# c\n",
                   ".gitignore": "work/\n", "whatifs/org/seed/owner.json": json.dumps({"defaults": {}, "items": PLANT_SEED}),
@@ -381,7 +382,8 @@ def test_the_package_holds_current_truth_only_and_nothing_personal(tmp_path):
     assert not [n for n in names if n.startswith(FORBIDDEN)], [n for n in names if n.startswith(FORBIDDEN)]       # the forbidden folders and files are absent
     assert not [n for n in names if n.startswith("docs/") and not n.startswith("docs/CURRENT/")], names           # a tracked file of docs/ outside CURRENT is not packed
     assert not [n for n in names if n.startswith(".github/") and not n.startswith(".github/workflows/")], names
-    assert all(f"docs/CURRENT/{f}" in names for f in CURRENT_PAPERS) and "requirements.txt" in names and "CLAUDE.md" in names
+    assert all(f"docs/CURRENT/{f}" in names for f in CURRENT_PAPERS + NEW_PAPERS) and "requirements.txt" in names and "CLAUDE.md" in names
+    assert "LICENSE.txt" in names, names                                                                              # the five buyer papers and the licence travel in the zip (step 12 part c)
     assert res["hits"] == [] and not res["dirty"] and re.search(r"reality-engine-[0-9a-f]{7,}\.zip$", res["zip"])      # both scans are empty; a clean tree is not -dirty
     # the ledger is his own paper: the zip holds the stub byte for byte, and the stub itself holds none of his words (asserted on the constant)
     assert _zip_text(res, PK.LEDGER) == PK.LEDGER_STUB and PK.LEDGER_STUB.splitlines()[0] == "your own requirements ledger starts here" and len(PK.LEDGER_STUB.splitlines()) == 5
@@ -1490,7 +1492,7 @@ def test_the_demo_makes_one_long_video_and_one_short_without_any_key(tmp_path):
     assert r.returncode != 0 and not os.path.exists(tmp_path / "refused" / "long_video.mp4"), ("a demo child ran outside fake mode", r.returncode, r.stdout[-300:])
     # the command itself: no WI_FAKE and a (useless) key in the environment - it sets fake mode itself, makes the two videos, prints the two paths and DEMO: GREEN
     out = tmp_path / "demo"; t0 = time.time()
-    r = subprocess.run([sys.executable, "-m", "whatifs.cli", "demo", "--out", str(out)], env={**_env_without("WI_FAKE", "WI_WORK", "WI_SMALL"), "FAL_KEY": "a-key-the-demo-must-drop"},
+    r = subprocess.run([sys.executable, "-m", "whatifs.cli", "demo", "--out", str(out)], env={**_env_without("WI_FAKE", "WI_WORK", "WI_SMALL"), "FAL_KEY": "useless-key"},
                        cwd=ROOT, capture_output=True, text=True, timeout=900)
     lines = r.stdout.strip().splitlines(); took = time.time() - t0
     assert r.returncode == 0 and lines[-1] == "DEMO: GREEN", (r.returncode, "seconds", round(took), lines[-4:], r.stderr[-300:])
@@ -1527,3 +1529,33 @@ def test_setup_asks_for_every_buyer_setting_and_names_a_missing_answer(tmp_path,
     CLI.main(); said_out = capsys.readouterr().out.strip().splitlines()
     assert said_out[-1] == f"SETUP ASK: GREEN ({len(keys)} answers set)", said_out[-3:]
     assert {k: core.S(k) for k in keys} == full and len(core.store().rows("Settings")) > len(keys) and core.channel_name() == "Other Show"
+
+
+# ------------------------------------------------------------------ step 12, part c: the buyer's five papers and LICENSE.txt
+def _read(rel):
+    with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f: return f.read()
+
+def test_the_buyers_papers_and_the_licence_stand_and_hold_what_a_buyer_needs():
+    # (1) the five papers exist, are required current docs, are plain text of a buyer (no word, price, path or key of the seller), and the licence stands in the root
+    for f in NEW_PAPERS:
+        assert f in TRU.REQUIRED_DOCS, f
+        assert len(_read(f"docs/CURRENT/{f}").splitlines()) >= 8, f
+    texts = {f"docs/CURRENT/{f}": _read(f"docs/CURRENT/{f}") for f in NEW_PAPERS}; texts["LICENSE.txt"] = _read("LICENSE.txt")
+    assert PK.personal_hits(texts) == [] and PK.secret_hits(texts) == []
+    assert not [(p, w) for p, t in texts.items() for w in TRU.PERSONAL + ("crore", "item 70", "20k", "₹", "owner said") if w.lower() in t.lower()]
+    assert not [p for p, t in texts.items() if re.search(r"\bRs\.? ?[0-9]", t)], "a price in a buyer's paper"
+    # (2) every one of the five names only what exists (the checker of 6b), the three guides are the checker's own list, each step has its four parts
+    assert [g for g in GC.GUIDES if not os.path.exists(os.path.join(ROOT, g))] == [] and all(GC.check(os.path.join(ROOT, p)) == [] for p in texts if p.endswith(".md"))
+    for g in GC.GUIDES:
+        steps = [ln for ln in _read(g).splitlines() if GC.STEP_RE.match(ln)]
+        assert steps and all(re.match(r"[0-9]+\. (the session|YOUR HAND) \| DO: [^|]+ \| CHECK: [^|]+ \| IF RED: [^|]+$", ln) for ln in steps), g
+    # (3) the licence holds the points the design names: one buyer, own channels, no resale, no warranty, outside services under their terms, no promise of income
+    lic = _read("LICENSE.txt")
+    for need in ("ONE buyer", "own channels", "No resale, no republication", "No warranty", "own terms", "No promise of income"):
+        assert need.lower() in lic.lower(), need
+    # (4) BYPRODUCTS gives the count of the baseline and the command, and says a buyer on another subject replaces the seed and the cast
+    by = _read("docs/CURRENT/BYPRODUCTS.md"); n, k = sum(TRU.PERSONAL_BASELINE.values()), len(TRU.PERSONAL_BASELINE)
+    assert f"{n} hits in {k} files" in by and "truth.PERSONAL_BASELINE" in by and "replaces the seed and the cast" in by, (n, k)
+    # (5) DAILY_ROUTINE points at the generated table and does not copy it
+    day = _read("docs/CURRENT/DAILY_ROUTINE.md"); head = "What each card asks and what silence does"
+    assert head in day and "## 15. " + head in _read("docs/CURRENT/SYSTEM.md") and "| Card | Kind |" not in day and "docs/CURRENT/SYSTEM.md" in day
