@@ -28,7 +28,7 @@ DEPTS = {
     "D5":  {"scoreboard": "views", "mission": "titles, thumbnails, the promise, packaging tests", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/packaging.py", "whatifs/art.py"), "levers": ("PROMISE_BY_SEC",), "takes": ()},
     "D6":  {"scoreboard": "share watched", "mission": "stills, animated scenes, living characters, particles, micro-cuts, the render", "cadence": "episode", "cap_inr": None, "inject": "brief",
-            "wraps": ("whatifs/media.py", "whatifs/anim.py", "whatifs/living.py", "whatifs/render.py", "whatifs/shotplan.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/path.py", "whatifs/drawn.py", "whatifs/scenes.py"),
+            "wraps": ("whatifs/media.py", "whatifs/anim.py", "whatifs/living.py", "whatifs/render.py", "whatifs/shotplan.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/path.py", "whatifs/drawn.py", "whatifs/scenes.py", "whatifs/lookalike.py"),
             "levers": ("ANIM_SHOTS", "VISUAL_CHANGE_MAX_S", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "RESTYLE_SHARE_PCT", "CAMERA_MOTION", "OPENING_FIT", "OPENING_ENLARGE_MAX", "MOVING_SHARE_MIN_LONG", "STOCK_SHARE_MAX_PCT", "ACT_MIN_S", "PLACE_CHANGES_PER_MIN_MAX",
                        "DRAWN_TEXT_MIN_PCT", "SHORT_GRADE_ON", "LOOK_SIMILAR_MAX"), "takes": ()},      # v12 DRAWN: the drawn scenes' smallest text (the arm's share is D1's: the memo's design question E, D1 wired by V4)      # v12 V2c-b2b: the opening from the Short's footage
     "D7":  {"scoreboard": "share watched", "mission": "voices, sound worlds, story events, the music bed, the pause before a punchline", "cadence": "episode", "cap_inr": None, "inject": "brief",

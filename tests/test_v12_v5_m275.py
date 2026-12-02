@@ -161,3 +161,20 @@ def test_the_two_checks_sit_on_the_variety_row_and_are_promises_about_the_show()
     # DRAWN-b's look bar is untouched by the names of this step (RUL-J2): its one-argument `_look`, its Short check and its row stay where they were
     assert list(inspect.signature(CON._look).parameters) == ["ctx"] and list(inspect.signature(CON._pictures_alike).parameters) == ["ctx", "kind", "path"]
     assert ids.count("short_look") == 1 and ids.count("look_bar") == 1 and stage["short_look"] == "short_file" and REG.CHECK_OWNER["short_look"] == "D13" and REG.CHECK_OWNER["look_bar"] == "D13"
+
+
+def test_a_long_film_is_fingerprinted_over_its_whole_length():
+    """RUL-GJ J2-1: at most KEEP pictures, spread evenly over the WHOLE film - never only its first minutes (at 0.5 a second the first 120 are 4 minutes of 8 or 9)."""
+    earlier = _sig(range(1000, 1120))          # an earlier film of 120 pictures
+    film = _sig(list(range(0, 120)) + [1000 + i % 120 for i in range(180)])          # 300 pictures: the first 120 its own, the last 180 the earlier film's
+    assert len(film) == LIKE.KEEP == 120
+    assert film[0] == LIKE.frame_hash(_frame(0)) and film[-1] == LIKE.frame_hash(_frame(1000 + (297 - 120) % 120)) == earlier[57]          # picture (i * 300) // 120 for i in 0..119: the first, and picture 297 = the earlier film's 58th
+    assert LIKE.alike(film, earlier) > 0.5          # 72 of the 120 are the earlier film's (0.0 when only the first 120 were kept)
+    assert LIKE.sig_of([_frame(s) for s in range(120)]) == _sig(range(0, 120)) and LIKE.sig_of([_frame(s) for s in range(7)]) == _sig(range(7))          # a film of KEEP pictures or fewer keeps every one
+
+
+def test_the_look_guard_is_d6s_module_and_protected():
+    """RUL-GJ J2-3: the two checks lookalike.py decides are D6's, so a problem memo reaches the module through D6's wraps; it guards quality (it holds a film with LOOK_HOLD_ON), so a repair never merges it alone."""
+    from tools import repair as RP
+    assert "whatifs/lookalike.py" in REG.DEPTS["D6"]["wraps"] and isinstance(RP.PROTECTED, tuple) and "whatifs/lookalike.py" in RP.PROTECTED
+    assert REG.data_issues() == []

@@ -17,8 +17,10 @@ def frame_hash(g):
     return int("".join("1" if b else "0" for b in (blocks > blocks.mean()).ravel()), 2)
 
 def sig_of(frames):
-    """The hashes of at most KEEP frames."""
-    return [frame_hash(g) for g in list(frames)[:KEEP]]
+    """The hashes of at most KEEP frames, spread evenly over the whole film."""
+    fr = list(frames)
+    if len(fr) > KEEP: fr = [fr[(i * len(fr)) // KEEP] for i in range(KEEP)]      # RUL-GJ J2-1: an even spread over the WHOLE film, never only its first minutes
+    return [frame_hash(g) for g in fr]
 
 def signature(path):
     """The fingerprint of a finished film: one picture every two seconds, 64 pixels wide."""
