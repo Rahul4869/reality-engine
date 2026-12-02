@@ -24,6 +24,13 @@ def _new_sheet(tmp_path, name):
     for k, v in list(OLD_DRAWN.items()) + list(OLD_LIVING.items()) + list(OLD_LOOK.items()): core.set_setting(k, v)              # v12 DRAWN: a new Sheet starts from the shipped defaults - the number cards as they were here
     MG.setup(); core.set_setting("VOICE", "C"); core.set_setting("LADDER_ON", "TRUE")
 
+def _seed_cards():
+    """FX-G2 (as FX-G's _cards_seeded in test_v12_money): the production job runs the late daily pass before the gate (cli.learning_catch_up -> learning.daily -> craftbook.daily),
+    which lays the craft cards' seed (DESIGN_F309 step 1 point 6); a test that calls EP.produce directly on a NEW Sheet (loop on, tab Cards empty) lays it here, or card_fields holds the film
+    for a card its own hook lab contested. Returns the rows laid: 7 on an empty tab."""
+    from whatifs.org import craftbook as CARDS
+    return CARDS.seed(core.store())
+
 def _slot(h): return (core.now_utc() + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 def _ledger(ep): return {x["feature"]: (x["status"], str(x["evidence"])) for x in core.store().rows("Feature_Ledger") if x.get("episode_id") == ep}
@@ -62,7 +69,7 @@ def test_a_long_video_opens_on_its_shorts_footage_and_one_under_an_override_on_i
     assert sum(1 for c, _n in seen["clips"] if c not in {f"clip{i:03d}.mp4" for i in m}) >= 3                                             # the three scenes play too
     assert EP.produce(_slot(34), episode_id=B).get("skipped") == "ladder"                                                                 # one Short, one long video
     # ---- another Sheet without any Short: the owner overrides - that video has no Short and no footage
-    _new_sheet(tmp_path, "sheet_b.json"); assert EP.produce(_slot(10), episode_id=B).get("skipped") == "ladder"
+    _new_sheet(tmp_path, "sheet_b.json"); assert _seed_cards() == 7; assert EP.produce(_slot(10), episode_id=B).get("skipped") == "ladder"      # FX-G2: its daily pass seeds the cards
     o = LAD.override("owner", "make it anyway"); paid.clear(); seen["clips"].clear(); seen["events"].clear()
     r2 = EP.produce(_slot(10), episode_id=B); bcount = dict(paid); assert r2.get("ok"), r2
     led2 = _ledger(B); assert not [k for k, v in led2.items() if v[0] == "FAIL"], led2

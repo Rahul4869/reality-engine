@@ -32,6 +32,7 @@ def run(out: str) -> dict:
     real = V.KokoroBackend; V.KokoroBackend = lambda blend: ToneVoice()
     try:
         MG.setup(); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE")          # no voice pick to wait for; no Short with numbers to wait for (the ladder has its own rehearsal)
+        from whatifs.org import craftbook as CARDS; CARDS.seed()          # FX-G2: the production job's late daily pass lays the craft cards' seed before the gate (DESIGN_F309 step 1 point 6); this call goes to EP.produce directly, on a Sheet of its own
         r = EP.produce((now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ"))
         s = SH.run(force=True, publish=False)
     finally: V.KokoroBackend = real
