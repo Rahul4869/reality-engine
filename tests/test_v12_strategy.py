@@ -25,7 +25,7 @@ def test_with_the_organisation_off_the_promise_line_up_is_judged_not_lost(settin
     p = EP._probe(s0, "EP1", U(GOOD)); assert isinstance(p, dict) and p["status"] == "pass", p                # D13's probe as the plan stage runs it
     assert CON.p_viewer_probe({"probe": p})[0] == CON.PASS                                                  # judged with the organisation off - not N/A
 
-def test_a_dry_ticket_is_no_action_on_its_finding():
+def test_the_closure_reads_a_dry_ticket_as_no_action_on_its_finding():
     """B10D A8 (A-TG 1): a ticket written down while organisation builds are off (state "dry") started nothing, so the finding it cites is still past its cycle
     with no action: the check "act or explain:" names it, exactly as for a refused or a failed ticket (strategy.NO_ACTION, read by strategy._closure)."""
     import datetime as dt
