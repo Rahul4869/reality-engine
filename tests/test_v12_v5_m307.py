@@ -94,3 +94,15 @@ def test_a_verdict_mended_by_a_closing_swing_on_no_exhibit_fails():
     assert SHOW._winner_of(SHOW.meter_total(p["meter_swings"])) == p["verdict"]["winner"] == "vale"          # and the whole meter now agrees with the verdict
     assert SHOW.evidence_issues(p) == ["the verdict says vale and the exhibits' swings say grimm"]          # but the exhibits' own swings do not
     r = CT.p_evidence_first({"d": {"show_plan": p}}); assert r[0] == CT.FAIL and "exhibits' swings say grimm" in r[1]
+
+def test_a_preview_written_before_the_trial_grammar_is_not_applicable(setting):
+    """RULING_GJ J1-2: evidence_first is a trial-grammar check like its siblings (exhibits, time_ladder, prototype, verdict_line): an owner-approved Script Preview
+    written before TRIAL_GRAMMAR_SINCE could not know the grammar, so holding it would overrule his own approval."""
+    import time as T
+    setting("TRIAL_GRAMMAR_SINCE", core.iso())
+    bad = plan([ex("A"), ex("B")], [sw("A", "grimm", 2), sw("witness", "vale", 3)], "grimm")          # fails K1: Vale moves the meter on the witness only
+    assert SHOW.evidence_issues(bad) == [K1]
+    old = {"from_preview": True, "preview_room_ts": T.time() - 86400 * 5, "show_plan": bad}
+    assert CT.p_evidence_first({"d": old}) == (CT.NA, "owner-approved Script Preview written before the trial grammar")
+    new = dict(old, preview_room_ts=T.time() + 60)                                                    # the same plan, the preview written after the cell
+    r = CT.p_evidence_first({"d": new}); assert r[0] == CT.FAIL and K1 in r[1]

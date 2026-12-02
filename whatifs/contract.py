@@ -155,9 +155,10 @@ def p_exhibits(ctx):
 def p_evidence_first(ctx):
     """v12 V5 step 12 (miss 307; launch pack): EVIDENCE FIRST - the cast as methods. In a trial each side moves the meter on an exhibit, the verdict is the side
     the exhibits' own swings favour and the point that decides it stands on an exhibit of a sourced kind with its source (`show.evidence_issues`, code).
-    N/A with EVIDENCE_FIRST_ON or TRIAL_GRAMMAR_ON FALSE and for a film with no trial plan."""
+    N/A with EVIDENCE_FIRST_ON or TRIAL_GRAMMAR_ON FALSE, for a film with no trial plan and for an owner-approved Script Preview written before TRIAL_GRAMMAR_SINCE."""
     if not S("EVIDENCE_FIRST_ON", bool): return NA, "evidence first off"
     if not S("TRIAL_GRAMMAR_ON", bool): return NA, "trial grammar off"
+    if _pre_grammar(ctx): return NA, "owner-approved Script Preview written before the trial grammar"
     plan = (ctx.get("d") or {}).get("show_plan") or {}
     if not plan: return NA, "no trial in this film"
     from whatifs import show as SHOW
