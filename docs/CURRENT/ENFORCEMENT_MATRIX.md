@@ -375,3 +375,4 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
 | A write of translations deletes nothing the video had: every field read is sent back | `fn:whatifs.hours.body_for` | test |
 | A translated title is sent only when code finds its numbers, hashtags and language true | `fn:whatifs.hours.sound` | test |
 | A Short's title and description go out in the first languages and YouTube's own answer proves each | `fn:whatifs.release._translations`, `contract:release_sheet` | check |
+| A BUYER'S PACKED SEED CARRIES NONE OF HIS SENTENCES: EVERY EVIDENCE ENTRY THAT IS AN OWNER DECISION OR NAMES HIS PRIVATE FILE SAYS ITS ROW'S OWN SUMMARY AND ONE STANDING SOURCE, AND THE BUDGET ROW'S SUMMARY IS A CONSTANT WITHOUT THE ONE-MONTH OVERRIDE FIGURE (B10; REV3 25 (i), 25 (ii), 26 (b)) | `fn:tools.package.seed_rewrite` | test |
