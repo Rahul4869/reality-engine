@@ -145,6 +145,7 @@ def run(ep_id=None):
         # v12 V1c: HIS VERDICT AND HIS LINE - the two opening ticks set OWNER_VERDICT_SINCE to now (the day his verdicts are counted from); the Shorts below are
         # made "a week ago", so the day is set eight days back. A verdict row is made only when its ask is sent, one a day: for its day the rehearsal allows
         # nine asks and nine "act now" places (NAMED test settings), so that both Shorts have their rows before a line is typed.
+        t0_10 = now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")                              # v12 B10: the chain is of THIS run
         set_setting("OWNER_VERDICT_SINCE", (now_utc() - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ"))
         set_setting("OWNER_VERDICT_ASK_MAX_PER_DAY", "9"); set_setting("NOTIFY_NOW_MAX_PER_DAY", "9")
         slot = (now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -418,6 +419,9 @@ def run(ep_id=None):
         rc5 = CON5.p_research_cadence({}); set_setting("ORG_SINCE", since5); assert rc5[0] == "PASS", rc5
         print("R&D + Review Board:", len(rm5), "research memo(s) ->", ", ".join(f"{m['body']['kind']}:{m['body']['verdict']}" for m in am5), "| canary rejected by both families |", rc5[1][:120])
         from whatifs.org import council as COUNCIL11, schemas as SC11      # v12 B6b: the learning job's Council round, run for real after the Board; no Strategy round follows (a trial it files is taken in a later round)
+        cm10 = OMEM.write({"type": "creative_memo", "from_dept": "D6", "to_depts": ["C"], "subject": "Rehearsal: his input as a picture idea",      # v12 B10 K8.1: the cycle's creative memo - after the Board's assessment, before the Council sits
+                           "body": {"idea": "Rehearsal idea of the organisation's cycle: open the deep-sea Short on the light going out, not on the title.", "kind": "idea",
+                                    "rationale": "Written by the rehearsal after the Review Board's assessment, so that the Council's session has a creative memo of this run to take up."}})
         CLI5.council_round(); st11 = store()
         cs11 = [s for s in st11.rows("Sessions") if s.get("dept") == "C" and s.get("trigger") == "session"]
         assert cs11 and cs11[-1]["status"] == "ok", ("the Council did not sit a clean session", [(s.get("status"), s.get("error")) for s in cs11])
@@ -654,6 +658,11 @@ def run(ep_id=None):
         print(observatory_week())                      # v12 V5 step 9 point 3: the Observatory's week, last, on a Sheet of its own
         from whatifs.org import learning as LRN10                 # v12 B8 step 10: the rehearsal says what the learning loop learned (read, never assumed)
         print(LRN10.said())
+        from whatifs.org import cycle as CY10                                  # v12 B10 K8.1: the organisation's cycle READ link by link - a reading, never a verdict (N\DESIGN_B10_K8.md 6)
+        res10 = CY10.walk(store(), since=t0_10); bad10 = [(n10, ev10) for n10, ok10, ev10 in res10 if not ok10]
+        print(f"org cycle: {len(res10) - len(bad10)} of {len(res10)} links seen" + (f"; first not yet: {bad10[0][0]} ({bad10[0][1][:120]})" if bad10 else ""))
+        from whatifs import firstrun as FR10; red10 = [r10 for r10 in FR10.check(store()) if not r10["ok"]]
+        assert not red10, ("the first-run check is red on the rehearsal's own store", red10[:1])
         print("REHEARSAL: GREEN")
     finally:
         V.KokoroBackend = real; replay.close()                                      # U1 J 202: a replay's wrap is undone
