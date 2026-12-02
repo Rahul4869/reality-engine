@@ -327,6 +327,20 @@ def run(ep_id=None):
         STRATEGY_SAID[:] = [said4]                                                           # the sweep's rehearsal branch takes these words (a second walk would plant twice)
         print("strategy:", sum(1 for x in st.rows("Ladder") if str(x.get("id", "")).startswith("RM")), "Shorts tested,", len(prom4), "promoted,", n4,
               "decisions (" + dec4["key"] + " " + dec4["old"] + " -> " + dec4["new"] + ", told word for word; the trial),", u4, "undo | scoreboard:", SB4.line()[:200])
+        b8 = now_utc() - dt.timedelta(days=60)                                             # v12 B10 K8b-3: twelve long videos' readings for Strategy's rule ARMS - four of F1 (100 watch hours each), then eight of F2 (5 each); the channel's PAST (RULING_K8c section 0): dates 60 .. 38 days back, ids "EPARM", only the columns production and the analytics intake write
+        st.append("Episodes", [{"episode_id": f"EPARM{i8:02d}{epid[-8:]}", "status": "LIVE", "slot_et": iso_now(b8 + dt.timedelta(days=2 * i8)), "draw_json": json.dumps({"format": "F1" if i8 < 4 else "F2"}), "premise": f"a planted long video {i8}"} for i8 in range(12)])
+        st.append("Analytics", [{"episode_id": f"EPARM{i8:02d}{epid[-8:]}", "ripe_at": iso_now(b8 + dt.timedelta(days=2 * i8 + 28)), "ripe_views": "1000" if i8 < 4 else "100", "ripe_sec": "360" if i8 < 4 else "180"} for i8 in range(12)])
+        from whatifs import cli as CLI8                                                    # v12 B10 K8b-3: class B through Strategy's own rule, review and door - nothing hand-made
+        CLI8.strategy_round()                                                              # the real clock first: the watch book's memo of this hour leaves (under a planted day its evidence date is in the future and the whole run breaks at EMIT)
+        real8 = STR4.now_utc; STR4.now_utc = lambda: real8() + dt.timedelta(days=2)        # one decision a UTC day: the Undo's is today's, the trial's tomorrow's (sweep._strategy_of (d))
+        try: CLI8.strategy_round()
+        finally: STR4.now_utc = real8
+        dec8 = next((x for x in st.rows("Decisions") if x.get("rule") == "ARMS" and x.get("state") != "judged"), None)
+        assert dec8 and (dec8["key"], dec8["old"], dec8["new"]) == ("FORMAT_SHARE_F2", "20", "10") and OMEM4.get(dec8["ticket"], st), ("Strategy's rule ARMS did not decide on the long videos' readings", dec8)
+        EXE4.engine_tick(st); CLI8.strategy_round(); EXE4.engine_tick(st)                  # applied; Strategy's next real review is the complete D1 run that verifies it
+        row8 = next((x for x in st.rows("Tickets") if x.get("id") == dec8["ticket"]), {})
+        assert row8.get("state") == "verified" and row8.get("lever_class") == "B" and row8.get("from_dept") == "D1" and "(D1 review) finished a complete run" in str(row8.get("proof")), ("Strategy's own decision did not become a verified change", row8.get("state"), row8.get("note"), row8.get("proof"))
+        print("strategy, class B:", dec8["key"], dec8["old"], "->", dec8["new"], "| ticket", row8["id"], "->", row8["state"], "|", str(row8.get("proof"))[:110])
         # v12 V4b (step 12 (4)): THE APPETITE PLAN of the long video - frozen before the final gate, its JSON hashing to its sha; a planted hour-48 reading goes through
         # appetite.fire (V4's 48-hour rule) and the fire's act e orders ONE follow-up Short. No Part 2 and no production is added.
         from tools.sweep import appetite_of as app13
@@ -349,7 +363,7 @@ def run(ep_id=None):
         assert probe_dur(r["master"]) >= 20, "runtime floor not enforced"
         imgs = [c for c in st_rows("Cost_Log") if c["item"] == "image"]
         print("rehearsal images logged:", len(imgs))
-        st = store(); e = st.rows("Episodes")[-1]
+        st = store(); e = next(x for x in st.rows("Episodes") if x.get("episode_id") == epid)
         if e["status"] == "AWAITING_APPROVAL":                 # v10.2: the first videos wait for the owner; the rehearsal plays the owner's Approve tap
             from whatifs import contract as CON
             assert any(r.get("kind") == "creative_review" for r in st.rows("Owner_Actions")), "review card missing"
@@ -358,7 +372,7 @@ def run(ep_id=None):
             assert any(r["feature"] == "docs_current" and r["status"] == "PASS" for r in led), "truth hygiene check (docs_current) did not run"
             assert any(r["feature"] == "palace_health" and r["status"] == "PASS" for r in led), "Knowledge Palace check (palace_health) did not run"
             print("contract ledger:", len(led), "checks,", sum(1 for r in led if r["status"] == "PASS"), "pass; review card sent; approving as the owner")
-            CON.approve(e["episode_id"]); e = st.rows("Episodes")[-1]
+            CON.approve(e["episode_id"]); e = next(x for x in st.rows("Episodes") if x.get("episode_id") == epid)
         assert e["status"] == "SCHEDULED", e
         # v12 B-OWNER (step 10; the designer of record's answer to step 10's QUESTION 1): THE LONG VIDEO'S GATE AND HIS WINDOW, walked once in a whole
         # production - its upload wrote its time, nothing moved its time, ONE planted tick of the gate thirty minutes before its slot finds it ready and
@@ -513,11 +527,11 @@ def run(ep_id=None):
         past = (now_utc() - dt.timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
         st.update("Episodes", "episode_id", e["episode_id"], {"slot_et": past})
         a = MG.tick(); assert a["action"] == "release1", a; MG.release(e["episode_id"], "release1")
-        assert st.rows("Episodes")[-1]["status"] == "LIVE", "the long video's release is one step: public -> the channel comment -> LIVE"
+        assert ep10()["status"] == "LIVE","the long video's release is one step: public -> the channel comment -> LIVE"
         a = MG.tick(); assert not str(a.get("action")).startswith("release"), ("nothing else is released for a long video", a)
         # v12 V2c-b2b: THE CUT-DOWNS ARE GONE - no reel file, no reel cover, no reel on the release record, no reel strategy in the draw, no reel upload
         # on the episode's row; the only short videos that went out are the two standalone Shorts, each through Publishing's own run (tab Release_Sheet).
-        rel85 = json.load(open(os.path.join(d74, "release.json"))); e85 = st.rows("Episodes")[-1]; dj85 = json.loads(e85["draw_json"])
+        rel85 = json.load(open(os.path.join(d74, "release.json"))); e85 = ep10(); dj85 = json.loads(e85["draw_json"])
         junk85 = [f for f in os.listdir(d74) if re.match(r"(reel\d|cover\d|r\d_|clean\d)", f)]
         assert not junk85 and "reels" not in rel85 and "reel_style" not in dj85 and "reel_formats" not in dj85 and "reel" not in (dj85.get("strategies") or {}), ("a cut-down reel was planned or made", junk85, sorted(rel85))
         assert not any(str(e85.get(k) or "").strip() for k in ("reel1_yt", "reel2_yt", "reel3_yt", "reel4_yt", "ig1", "fb1")), ("a cut-down reel was uploaded", e85)

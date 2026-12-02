@@ -1334,3 +1334,21 @@ def test_the_rehearsal_makes_the_councils_decision_on_his_input_a_verified_chang
     e = blk[blk.find("tkE = OMEM.write("):]                                    # the class E build request: one memo from D8 to D12, then the engine tick; Operations' own run writes the row
     assert '"from_dept": "D8", "to_depts": ["D12"]' in e and '"lever_class": "E"' in e and 'rowE.get("state") == "dry" and rowE.get("dept") == "D12"' in e
     assert e.find("EXE4.engine_tick(store())") < e.find('rowE.get("state") == "dry"'), "the request is judged after the engine ran"
+
+
+# ------------------------------------------------------------------ T5c: the rehearsal's class B through Strategy's own review (source-reading; the rehearsal itself is never run here)
+def test_the_rehearsal_proves_class_b_through_strategys_own_review():
+    import re
+    blk = _rehearsal_between('print("strategy:", sum(', "appetite_of as app13")
+    src = open(os.path.join(ROOT, "tools", "rehearsal.py"), encoding="utf-8").read()
+    assert blk.count("CLI8.strategy_round()") == 3, "Strategy's real review runs three times: the real clock, the planted day, the verifying run"
+    assert blk.count('assert row8.get("state") == "verified"') == 1
+    a = blk[blk.find('assert row8.get("state") == "verified"'):].split("\n")[0]
+    assert all(w in a for w in ('"B"', '"D1"', "(D1 review) finished a complete run")), a      # verified, class B, from D1, by a complete D1 run after the change
+    assert re.search(r"finally:\s*STR4\.now_utc = real8", blk), "the planted day is restored in a finally"
+    assert blk.count('"EPARM{i8:02d}') == 2 and blk.count("EPARM") == 3 and "days=60" in blk      # twelve planted long videos and twelve readings of the channel's past, ids no production writes
+    assert blk.find('st.append("Episodes"') < blk.find('st.append("Analytics"') < blk.find("CLI8.strategy_round()") < blk.find("real8 = STR4.now_utc") < blk.find("dec8 = next(") < blk.find("EXE4.engine_tick(st)") < blk.find("row8 = next("), "rows first, then the rounds in the ruled order"
+    for bad in ("STR4.decide(", ".decide_trial(", 'ORGR.work("D1"'):
+        assert bad not in src, ("Strategy's decision is made by its own rule, never by hand: " + bad)
+    assert 'st.rows("Episodes")[-1]' not in src, "the long video's own row is read by its id, not as the last row (twelve planted rows stand after it)"
+    assert 'ep10()["status"] == "LIVE"' in src and src.count('next(x for x in st.rows("Episodes") if x.get("episode_id") == epid)') == 2
