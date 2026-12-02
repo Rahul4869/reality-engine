@@ -15,7 +15,7 @@ def _setup(monkeypatch):
     import whatifs.voice as V
     from whatifs import manage as MG, episode as EP
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C")
-    monkeypatch.setattr(EP, "now_utc", lambda: FROZEN)
+    from whatifs.org import verdicts as VER; monkeypatch.setattr(EP, "now_utc", lambda: FROZEN); monkeypatch.setattr(VER, "now_utc", lambda: FROZEN)      # RUL-PR1C: B10's first-tick step in produce sets the verdict day by the same frozen clock as the episode id
     return (FROZEN + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 def test_same_minute_leftovers_never_leak_into_a_new_episode(monkeypatch, tmp_path):

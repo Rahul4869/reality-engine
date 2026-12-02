@@ -132,7 +132,7 @@ def sync(now=None):
     from whatifs import notify as NT, maker as MAKER
     now = now or now_utc(); st = store(); t0 = since()
     if t0 is None:
-        set_setting("OWNER_VERDICT_SINCE", iso(now)); log("owner verdicts: counted from today - no release older than today is ever asked about"); return 0
+        set_setting("OWNER_VERDICT_SINCE", iso(now.replace(second=0, microsecond=0))); log("owner verdicts: counted from today - no release older than today is ever asked about"); return 0
     rows = st.rows(TAB); have = {str(r.get("ref")) for r in rows}
     cands = []
     for r in st.rows("Ladder"):
