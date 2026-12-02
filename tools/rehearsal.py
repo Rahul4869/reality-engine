@@ -439,6 +439,24 @@ def run(ep_id=None):
         print("council:", len(dm11), "decision(s) |", sum(len(d11["body"].get("tickets") or []) for d11 in dm11), "ticket(s),", sum(1 for d11 in dm11 if (d11.get("links") or {}).get("candidate")), "filed with Strategy,",
               sum(1 for d11 in dm11 if d11["body"].get("lever_class") == "none"), "no change | jury:", "+".join(fams11) or "not needed", "| canary", "rejected" if jl11 and COUNCIL11._void_memo(st11) is None else "-",
               "| options", ms11.get("options", 0), "stood", ms11.get("stood", 0), "| Rs", round(sum(float(x.get("cost_inr") or 0) for x in st11.rows("Org_Audit") if x.get("run_id") == sid11 and x.get("budget") == "org"), 2))
+        rm10 = next((m for m in by11.values() if m["type"] == "research_memo" and (m["body"].get("gap") or {}).get("source") == "owner"), None)      # v12 B10 K8-R2 (M3): the chain's own decision - the Council's, on his input
+        assert rm10, ("the store holds no research memo of his input", sorted({m["type"] for m in by11.values()}))
+        dc10 = next((d11 for d11 in dm11 if (d11.get("links") or {}).get("item") == "memo:" + str((rm10.get("resolution") or {}).get("ref"))), None); assert dc10, ("the Council took no decision on his input", rm10["id"], rm10.get("resolution"))
+        tk10 = [by11[i10] for i10 in dc10["body"].get("tickets") or [] if i10 in by11]; assert tk10, ("the Council's decision on his input names no ticket", dc10["id"], dc10["body"].get("decision"))
+        dep10 = tk10[0]["to_depts"][0]; assert dep10 in OREG.PROMPT, ("the ticket is to a department with no creative run to prove it by", dep10, tk10[0]["id"])      # the run is of the ticket's own department, its trigger and key from the registry (REG.PROMPT)
+        trig10, spec10 = next(iter(OREG.PROMPT[dep10].items())); key10 = spec10["key"]
+        EXE4.engine_tick(store())                                                    # the engine takes the ticket up (a knowledge item is applied now)
+        ORGR.work(dep10, trig10, "", lambda b: M6r.ask(key10, key10.upper() + " RULES", "Shot list for the next case.", fake_key=key10).get("shots", []), measure=WR6r.m_shots if key10 == "director" else None, key="rehearsal: the run after the Council")
+        EXE4.engine_tick(store()); rows10 = {x["id"]: x for x in store().rows("Tickets")}
+        assert all((rows10.get(t10["id"]) or {}).get("state") == "verified" for t10 in tk10), ("the Council's decision on his input did not become a verified change", [(t10["id"], (rows10.get(t10["id"]) or {}).get("state"), (rows10.get(t10["id"]) or {}).get("note")) for t10 in tk10])
+        print("org cycle: the Council's ticket", ", ".join(t10["id"] for t10 in tk10), "-> verified")
+        tkE = OMEM.write({"type": "ticket", "from_dept": "D8", "to_depts": ["D12"], "subject": "Rehearsal: a build request of Quality for Operations",      # v12 B10 K8-R2: the build REQUEST only (sender D8: the registry names no sender of a lever class - measured, DESIGN_B10_K8d part 3); Operations' own run writes the row
+                          "body": {"lever_class": "E", "target": "code:rehearsal-b10-build-request", "acceptance_test": "the new test fails without the change and passes with it", "rollback": "revert the pull request",
+                                   "value": {"spec": "Rehearsal request: add one check that a planted fault is named in the run log.", "files": ["whatifs/qc.py"], "tests_to_add": ["tests/test_rehearsal_build_request.py::test_the_planted_fault_is_named"],
+                                             "acceptance": "the new test fails without the change and passes with it", "kind": "feature", "max_turns": 10, "max_minutes": 10}},
+                          "done_when": "Operations planned the build or wrote down why not"})
+        EXE4.engine_tick(store()); rowE = next((x for x in store().rows("Tickets") if x.get("id") == tkE["id"]), {})
+        assert rowE.get("state") == "dry" and rowE.get("dept") == "D12", ("the build request was not written down as a dry run by Operations", rowE.get("state"), rowE.get("note"))
         from whatifs.core import S as _S89; np89 = _S89("NEXT_PREMISE")      # v8.9: the scheduled video leaves its tease for the next episode (v8.9.1: only a saved plan uses it up)
         # v7.4 checks: research brief, the opening line, reviewable cut map. v12 V2c-b2b: this long video is about a promoted Short, so its first line is that
         # Short's own hook and no hook lab ran (the lab's ten lines and their rules are proven by the long video made under an override, tests/test_v12_opening_e2e.py)

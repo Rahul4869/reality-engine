@@ -1311,3 +1311,26 @@ def test_a_dry_run_is_one_row_that_changes_nothing(setting, monkeypatch):
     with pytest.raises(ValueError, match="lever class E"): EXE.dry_record(MEM.get(a["id"]))
     setting("ORG_BUILDS_ON", "TRUE"); t2 = _ticket("E", "D12", "code:pause-check-2", dict(_BUILD), "Add a second sound check")
     EXE.apply(MEM.get(t2["id"])); assert EXE._get(t2["id"], st)["state"] != "dry" and [w for w, _ in sent] == ["claude-build.yml"], "with builds on, apply goes the old road"
+
+
+# ------------------------------------------------------------------ T5a: the rehearsal's M3 block and E request (source-reading; the rehearsal itself is never run here)
+def _rehearsal_between(a, b):
+    src = open(os.path.join(ROOT, "tools", "rehearsal.py"), encoding="utf-8").read()
+    i = src.find(a); assert i >= 0, ("the rehearsal has lost " + a)
+    j = src.find(b, i); assert j > i, (b + " does not stand after " + a)
+    return src[i:j]
+
+
+def test_the_rehearsal_makes_the_councils_decision_on_his_input_a_verified_change():
+    blk = _rehearsal_between("CLI5.council_round()", "_S89")
+    need = ['(m["body"].get("gap") or {}).get("source") == "owner"',            # his input's own research memo, found - never a ticket made by hand
+            'assert tk10, ("the Council\'s decision on his input names no ticket"',
+            'dep10 = tk10[0]["to_depts"][0]', "OREG.PROMPT[dep10]",            # the run is of the ticket's own department, its trigger and key from the registry
+            "ORGR.work(dep10, trig10,", "fake_key=key10",
+            'assert all((rows10.get(t10["id"]) or {}).get("state") == "verified" for t10 in tk10)']
+    assert [n for n in need if n not in blk] == [], [n for n in need if n not in blk]
+    assert blk.count("EXE4.engine_tick(") == 3 and blk.find("ORGR.work(dep10") < blk.find('assert all((rows10.get'), "the ticket is taken up, the run follows, then the engine judges"
+    assert 'ORGR.work("D6"' not in blk and "desk_late(" not in blk and "REHEARSAL: GREEN" not in blk
+    e = blk[blk.find("tkE = OMEM.write("):]                                    # the class E build request: one memo from D8 to D12, then the engine tick; Operations' own run writes the row
+    assert '"from_dept": "D8", "to_depts": ["D12"]' in e and '"lever_class": "E"' in e and 'rowE.get("state") == "dry" and rowE.get("dept") == "D12"' in e
+    assert e.find("EXE4.engine_tick(store())") < e.find('rowE.get("state") == "dry"'), "the request is judged after the engine ran"
