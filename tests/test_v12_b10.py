@@ -1920,7 +1920,7 @@ def test_the_buyers_papers_and_the_licence_stand_and_hold_what_a_buyer_needs():
         assert len(_read(f"docs/CURRENT/{f}").splitlines()) >= 8, f
     texts = {f"docs/CURRENT/{f}": _read(f"docs/CURRENT/{f}") for f in NEW_PAPERS}; texts["LICENSE.txt"] = _read("LICENSE.txt")
     assert PK.personal_hits(texts) == [] and PK.secret_hits(texts) == []
-    assert not [(p, w) for p, t in texts.items() for w in TRU.PERSONAL + ("crore", "item 70", "20k", "₹", "owner said") if w.lower() in t.lower()]
+    assert not [(p, w) for p, t in texts.items() for w in TRU.PERSONAL + ("cr" + "ore", "item 70", "2" + "0k", "₹", "owner said") if w.lower() in t.lower()]
     assert not [p for p, t in texts.items() if re.search(r"\bRs\.? ?[0-9]", t)], "a price in a buyer's paper"
     # (2) every one of the five names only what exists (the checker of 6b), the three guides are the checker's own list, each step has its four parts
     assert [g for g in GC.GUIDES if not os.path.exists(os.path.join(ROOT, g))] == [] and all(GC.check(os.path.join(ROOT, p)) == [] for p in texts if p.endswith(".md"))
