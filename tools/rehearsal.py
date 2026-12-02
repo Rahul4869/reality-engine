@@ -464,6 +464,7 @@ def run(ep_id=None):
         ORGR.work(dep10, trig10, "", lambda b: M6r.ask(key10, key10.upper() + " RULES", "Shot list for the next case.", fake_key=key10).get("shots", []), measure=WR6r.m_shots if key10 == "director" else None, key="rehearsal: the run after the Council")
         EXE4.engine_tick(store()); rows10 = {x["id"]: x for x in store().rows("Tickets")}
         assert all((rows10.get(t10["id"]) or {}).get("state") == "verified" for t10 in tk10), ("the Council's decision on his input did not become a verified change", [(t10["id"], (rows10.get(t10["id"]) or {}).get("state"), (rows10.get(t10["id"]) or {}).get("note")) for t10 in tk10])
+        assert any(str((rows10.get(t10["id"]) or {}).get("target") or "").startswith("palace:") for t10 in tk10), ("cycle link 8: the Council's decision on his input changes no palace item", [(rows10.get(t10["id"]) or {}).get("target") for t10 in tk10])
         print("org cycle: the Council's ticket", ", ".join(t10["id"] for t10 in tk10), "-> verified")
         tkE = OMEM.write({"type": "ticket", "from_dept": "D8", "to_depts": ["D12"], "subject": "Rehearsal: a build request of Quality for Operations",      # v12 B10 K8-R2: the build REQUEST only (sender D8: the registry names no sender of a lever class - measured, DESIGN_B10_K8d part 3); Operations' own run writes the row
                           "body": {"lever_class": "E", "target": "code:rehearsal-b10-build-request", "acceptance_test": "the new test fails without the change and passes with it", "rollback": "revert the pull request",
@@ -473,14 +474,20 @@ def run(ep_id=None):
         EXE4.engine_tick(store()); rowE = next((x for x in store().rows("Tickets") if x.get("id") == tkE["id"]), {})
         assert rowE.get("state") == "dry" and rowE.get("dept") == "D12", ("the build request was not written down as a dry run by Operations", rowE.get("state"), rowE.get("note"))
         # v12 B10 K8d-2 (M4, K8b-4 C-1): TWO LONG VIDEOS BORN AFTER THE TRIAL - `_verify_arm` needs EXEC_ARM_OUTPUTS (2) long videos made after the change that carry
-        # its arm in Video_Features; the class C trial row of Strategy ("verified") is read back below. FALLBACK (RULING_K8c K8d-2; the probe's numbers are in TYPED_B10_T5b):
-        # the winner road does not exist offline - the fast clock's fake views (breakout._views, seeded by the id, at most 3000) never read PUB.FAKE_FAULTS["youtube"]["stats"]
-        # and a Short is a winner at SHORTS_WINNER_MIN_VIEWS (10000) - so BOTH videos go by his own locked topic (rule C (i): his desk's input; no opening footage by design,
-        # as every override video). No Drive fault here: the one forced failure stays at the first long video's real Short (links 9-10) - one armed in front of an override video is never met.
+        # its arm in Video_Features; the class C trial row of Strategy ("verified") is read back below. RULING_B10D (1): the FIRST is about the run's own real Short, ranked first by
+        # its slow clock's reading (class "measured", the reading the first long video's Short got), with links 9-10's ONE forced Drive failure in front of it - met by its opening
+        # footage, repaired by B7's loop AFTER the run of the Council's ticket (cycle link 9's floor). The SECOND goes by his own locked topic (rule C (i)), with no fault.
         slot10a = (now_utc() + dt.timedelta(hours=34)).strftime("%Y-%m-%dT%H:%M:%SZ"); slot10b = (now_utc() + dt.timedelta(hours=58)).strftime("%Y-%m-%dT%H:%M:%SZ")
         ep10a, ep10b = ("EP" + (dt.datetime.strptime(epid[2:], "%Y%m%d%H%M") + dt.timedelta(minutes=k10)).strftime("%Y%m%d%H%M") for k10 in (1, 2))
-        set_setting("OWNER_NEXT_PREMISE", json.dumps({"premise": "What if your shadow could talk back?", "headline": "Your Shadow Talks Back", "brief": {"premise": "What if your shadow could talk back?"}, "brief_id": "OBREHA" + epid[-8:], "set_at": iso_now()}))
+        lad10 = LAD12.rows(); used10 = {x.get("topic") for x in lad10 if x.get("state") in LAD12.TAKEN}      # RULING_B10D (1): the run's own real Short becomes the next topic by its reading
+        sh10 = next((x for x in lad10 if x["id"] in ("SH" + epid[2:], "SHB" + epid[2:]) and x.get("state") == "READ" and x.get("topic") not in used10), None); assert sh10, ("no real Short of this run is left for the first long video after the trial", {x["id"]: x.get("state") for x in lad10})
+        tpl10 = next(x for x in store().rows("Analytics") if x.get("yt_id") == used12[0]["yt_id"]); top10 = max([1000] + [int(float(x.get("engaged") or 0)) for x in LAD12.candidates()])
+        store().append("Analytics", [dict(tpl10, yt_id=sh10["yt_id"], episode_id=sh10["id"], views=str(20 * top10), engaged_views=str(10 * top10), avg_view_pct="99", subs=str(10 * top10), shares=str(10 * top10))])      # the slow clock's reading of that Short, in the form of the first one's
+        PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}                                  # links 9-10 (cycle _qa_problem / _repair): ONE forced failure, met by this video's opening footage, after the run of the Council's ticket
         r10a = EP.produce(slot10a, episode_id=ep10a); assert r10a.get("ok"), ("the first long video after the trial was held or not made - what held it:", r10a.get("problems"), r10a.get("skipped"), r10a.get("why"))
+        assert PUB.FAKE_FAULTS["drive"]["download_fail"] == 0, ("the forced failure of the first long video after the trial was never met", PUB.FAKE_FAULTS.get("drive"))
+        rm10a = OMEM4.find(live=False, type="repair_memo", episode_id=ep10a); assert len(rm10a) == 1 and (OMEM4.get(rm10a[0]["links"]["problem"])["resolution"] or {}).get("kind") == "repair_memo", ("links 9-10: the forced failure of the first long video after the Council was not repaired", rm10a)
+        assert (LAD12.row(sh10["id"]) or {}).get("state") == "USED", ("the first long video after the trial is not about the run's own real Short", sh10["id"], (LAD12.row(sh10["id"]) or {}).get("state"))
         set_setting("OWNER_NEXT_PREMISE", json.dumps({"premise": "What if the moon forgot to rise for one night?", "headline": "The Moon Forgot", "brief": {"premise": "What if the moon forgot to rise for one night?"}, "brief_id": "OBREHB" + epid[-8:], "set_at": iso_now()}))
         r10b = EP.produce(slot10b, episode_id=ep10b); assert r10b.get("ok"), ("the second long video after the trial was held or not made - what held it:", r10b.get("problems"), r10b.get("skipped"), r10b.get("why"))
         EXE4.engine_tick(store())                                                    # the engine reads the trial back: two long videos born after it carry its arm

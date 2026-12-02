@@ -603,6 +603,7 @@ def _cases(ids):
             ("next_episode_cites", "remove", lambda s: _drop(s, "Sessions", "id", "S-NEXT")),
             ("next_episode_cites", "re-point", lambda s: _set(s, "Sessions", "id", "S-NEXT", steps=json.dumps([{"step": "ACT", "citations": [{"id": "other-item", "where": "x"}]}]))),
             ("qa_problem", "remove", lambda s: _drop(s, "Memos", "id", ids["problem"])),
+            ("qa_problem", "re-point", lambda s: _set(s, "Memos", "id", ids["problem"], from_dept="D14")),                                           # RULING_B10D (1): a stranger's problem memo is not Quality's problem
             ("repair", "remove", lambda s: _drop(s, "Memos", "id", ids["repair"])),
             ("repair", "re-point", lambda s: _body(s, ids["repair"], lambda b: b.update(problem_ref="PM-stranger"))),
             ("performance_memo", "remove", lambda s: _drop(s, "Memos", "id", ids["perf"])),
@@ -1470,14 +1471,17 @@ def test_the_rehearsal_proves_class_b_through_strategys_own_review():
 def test_the_rehearsal_makes_two_long_videos_after_the_trial():
     blk = _rehearsal_between("CLI5.council_round()", "from whatifs.core import S as _S89")
     src = open(os.path.join(ROOT, "tools", "rehearsal.py"), encoding="utf-8").read()
-    assert blk.count("EP.produce(") == 2 and blk.count("episode_id=ep10a") == 1 and blk.count("episode_id=ep10b") == 1, "two long videos, each with its own id, are made after the trial"
+    assert blk.count("EP.produce(") == 2 and blk.count("EP.produce(slot10a, episode_id=ep10a)") == 1 and blk.count("episode_id=ep10b") == 1, "two long videos, each with its own id, are made after the trial"
     p1, p2 = blk.find("EP.produce("), blk.rfind("EP.produce(")
-    assert blk.count("OWNER_NEXT_PREMISE") == 2 and blk.find("OWNER_NEXT_PREMISE") < p1 < blk.rfind("OWNER_NEXT_PREMISE") < p2, "his own topic is set in front of each of the two productions"
+    assert blk.count("OWNER_NEXT_PREMISE") == 1 and p1 < blk.find("OWNER_NEXT_PREMISE") < p2, "his own topic is set in front of the second production only - the first is about the run's own real Short (RULING_B10D (1))"
     assert blk.count('assert rowc.get("state") == "verified"') == 1
     a = blk[blk.find('assert rowc.get("state") == "verified"'):].split("\n")[0]
     assert "long video(s) made after the change carry arm" in a, a                                  # the verdict is _verify_arm's own words
     assert p2 < blk.find("EXE4.engine_tick(store())", p2) < blk.find("rowc = next(") < blk.find('assert rowc.get("state") == "verified"'), "the trial is read back after both videos and a tick of the engine"
-    assert 'FAKE_FAULTS["drive"]' not in blk, "no Drive fault in front of a video made under his topic: it is never met and stays armed"
+    assert blk.count('FAKE_FAULTS["drive"]') == 2 and blk.find('PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}') < p1 < blk.find('FAKE_FAULTS["drive"]["download_fail"] == 0') < p2, "ONE Drive fault, armed in front of the first video after the trial and met before the second; none in front of his own topic (RULING_B10D (1))"
+    assert blk.count('rm10a = OMEM4.find(live=False, type="repair_memo", episode_id=ep10a); assert len(rm10a) == 1 and') == 1, "links 9-10: the repair of the first video after the trial is asserted"
+    assert blk.count('("cycle link 8: the Council') == 1, "cycle link 8: the Council's ticket changes a palace item - asserted in the rehearsal"
+    assert blk.count('        assert any(str((rows10.get(t10["id"]) or {}).get("target") or "").startswith("palace:") for t10 in tk10), ("cycle link 8: the Council') == 1, "link 8's palace target is an assert, never switched off"      # B10-B202: the pin holds the assert's own text, so `assert True or ...` is red
     f = 'PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}'; assert 1 <= src.count(f) <= 2
     i = src.find(f)
     while i >= 0:                                                                                    # every forced Drive failure is met and asserted before the next production

@@ -122,7 +122,7 @@ def _next_episode_cites(st, since, ctx):
 
 
 def _qa_problem(st, since, ctx):
-    c = [m for m in _memos(ctx, "problem_memo") if _not_before(m["created"], since, ctx["next_episode_cites"].get("started"))]
+    c = [m for m in _memos(ctx, "problem_memo") if m["from_dept"] == "D8" and _not_before(m["created"], since, ctx["next_episode_cites"].get("started"))]      # RULING_B10D (1): Quality's problem of a gate; a stranger's problem memo is not this link
     m = _first(c, "created")
     if m is None: return False, "no QA problem memo after the next episode"
     ctx["qa_problem"] = m; return True, m["id"]
