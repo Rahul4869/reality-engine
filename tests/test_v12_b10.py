@@ -1581,7 +1581,10 @@ def test_a_buyers_channel_never_shows_the_sellers_name(tmp_path, monkeypatch):
         assert not [w for w in names if w in out.decode("utf-8").lower()], ("a packed seed file still holds the seller's channel name", f)
         if f in ("owner.json", "golden.json"): assert any(w in raw.decode("utf-8").lower() for w in names) and core.CHANNEL_TOKEN in out.decode("utf-8"), f
     assert core.CHANNEL_TOKEN in (packed / "owner.json").read_text(encoding="utf-8")
-    PK.packed_files(strict=False)                                                                  # a whole pack of his tree reads and rewrites nothing of it
+    pk = PK.packed_files(strict=False)                                                             # a whole pack of his tree reads and rewrites nothing of it
+    txt = {p: b for p, b in pk.items() if p.startswith(PK.SEED_DIR) and not p.endswith(".json")}   # RULING_B10C row 6: the packer rewrites only .json - a .txt seed file goes out as it is
+    assert any(p.endswith("everyday.txt") for p in txt), sorted(txt)
+    for p, b in sorted(txt.items()): assert not [w for w in names if w in b.decode("utf-8", errors="replace").lower()], ("a packed non-json seed file holds the seller's channel name", p)
     assert sums() == before, "the packer changed his own seed files"
     monkeypatch.setattr(palace, "SEED_DIR", str(packed)); monkeypatch.setattr(drift, "GOLDEN", str(packed / "golden.json"))
     # (ii) the buyer's Sheet: the cells as shipped, then his channel's name
@@ -1602,6 +1605,12 @@ def test_a_buyers_channel_never_shows_the_sellers_name(tmp_path, monkeypatch):
     leaks = [(i, w) for i, p in enumerate(told) for w in bad if w in p.lower()] + [(tab, w) for tab, s in shown for w in bad if w in s.lower() and not (tab == "Palace_Items" and w == core.CHANNEL_TOKEN.lower())]
     # NEEDS RULING (T-B10-AJ2): a founded palace row KEEPS the token (title/summary of the owner.concept rows): the palace puts the name in when it hands a line to a writer. The name is checked in every row; the token only outside Palace_Items.
     assert not leaks, ("the seller's channel name or the token reached a writer or a viewer-facing text", leaks[:6])
+    # (iii-b) RULING_B10C row 5: every Palace_Items row that keeps the token reads, as the palace hands it to a writer, with the buyer's channel name: neither the token nor a name of the seller
+    now = core.now_utc(); founded = [r for r in palace.rows(core.store()) if core.CHANNEL_TOKEN in (str(r["title"]) + " " + str(r["summary"]))]
+    handed = [(r["id"], core.channel_text(palace._line(r, now)).lower()) for r in founded]
+    assert handed, "no Palace_Items row keeps the token: the stored token the ruling keeps is not there"
+    assert not [(i, w) for i, s in handed for w in bad if w in s], ("a palace line handed to a writer still holds the token or the seller's channel name", [i for i, _ in handed][:6])
+    assert any("other show" in s for _, s in handed), "no founded palace line reads with the buyer's channel name"
     # (iv) the positive control: the buyer's name is in a prompt (the owner.concept line of the palace)
     assert any("other show" in p.lower() for p in told), "the buyer's name was not used anywhere: the test would pass for nothing"
     # (v) the frozen canary tasks of every role: his name nowhere, the buyer's name somewhere

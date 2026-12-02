@@ -33,3 +33,5 @@ python -c "from whatifs import truth; print(truth.PERSONAL_BASELINE)"
 ```
 
 Replace each with your own name when you fork; the checks tell you when one is left.
+
+The Palace_Items tab keeps the word <<CHANNEL>> in the rows the package founded; every writer reads them with your channel's name.
