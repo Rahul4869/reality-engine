@@ -250,6 +250,21 @@ def test_a_batched_call_leaves_a_cost_row_with_its_task_and_its_label(monkeypatc
     assert float(rows["EPB2"]["inr"]) > 0 and _growth() == pytest.approx(float(rows["EPB2"]["inr"]))                     # only the row labelled by the optimizer is growth (the plain "brief" batch row is production's own)
 
 
+def test_an_optimizer_rounds_batched_call_is_on_the_organisations_line(monkeypatch):
+    """MG-3 (RVD_ROUTE MED-1 + LOW-1, after the merge): FX-E2's batch row carries the label (ask_batch role=_cost_role(role)) AND FIX-GJ-ROUTE put
+    "optimizer" in costguard.OVERHEAD: a production task the optimizer asks through the batch path is on the organisation's line; the same task unlabelled stays on Videos."""
+    _batch_net(monkeypatch)
+    assert "optimizer" in CG.OVERHEAD and "packager" not in CG.OVERHEAD
+    before = CG.overhead_month()
+    MDL.ask_batch("packager", "s", "p", want_json=False, force=True, episode="EPB3")
+    with MDL.cost_as("optimizer"): MDL.ask_batch("packager", "s", "p", want_json=False, force=True, episode="EPB4")
+    core.flush_costs()
+    rows = {r["episode_id"]: r for r in store().rows("Cost_Log") if r["episode_id"] in ("EPB3", "EPB4")}
+    assert all(r["basis"] == "measured_batch" for r in rows.values()) and len(rows) == 2, rows                       # both went through the batch path
+    assert rows["EPB3"]["role"] == "packager" and rows["EPB4"]["role"] == "optimizer:packager", {k: r["role"] for k, r in rows.items()}
+    assert float(rows["EPB4"]["inr"]) > 0 and CG.overhead_month() - before == pytest.approx(float(rows["EPB4"]["inr"]), abs=0.011)      # only the optimizer's row joined the organisation's month
+
+
 # ------------------------------------------------------------------ the replay's rupees are on the organisation's daily line (RVD_E LOW-2)
 def test_the_replays_rupees_are_on_the_organisations_daily_line():
     rows = [{"ts": iso(NOW), "episode_id": "E", "item": "claude_sonnet", "provider": "anthropic", "units": 1, "inr": inr, "basis": "measured", "role": role}
