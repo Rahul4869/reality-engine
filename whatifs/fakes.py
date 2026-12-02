@@ -400,7 +400,8 @@ def fake_reply(key, prompt):
     if key == "localize":                                          # v10 G4
         try: d = json.loads(prompt)
         except Exception: d = {"langs": {"es": "Spanish"}, "title": "t", "description": "d"}
-        return json.dumps({l: {"title": f"[{l}] {d.get('title', '')}"[:100], "description": f"[{l}] {d.get('description', '')}"[:4500]} for l in d.get("langs", {})})
+        MARK = {"hi": "हिंदी", "ja": "にほんご", "ar": "عربي"}      # v12 F302: a faked answer in these languages is written in their own script, so `hours.sound` finds it written in that language
+        return json.dumps({l: {"title": re.sub(r" {2,}", " ", f"[{l}] {MARK.get(l, '')} {d.get('title', '')}")[:100], "description": f"[{l}] {d.get('description', '')}"[:4500]} for l in d.get("langs", {})})
     if key == "scout":
         P4 = [("What if every pillow on Earth floated up at noon?", "Every Pillow Just Left Earth"), ("What if your bones turned to glass for a day?", "Your Bones Are Glass Now"),
               ("What if trees screamed when they were hurt?", "The Forest Can Scream"), ("What if Saturn's rings hung over your backyard?", "Saturn's Rings, Overhead")]      # v8.9.1: distinct pitches, so the vetted-tease gate has real choices

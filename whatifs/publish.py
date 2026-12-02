@@ -334,7 +334,7 @@ def yt_read(vid):
         out.update(_fault("youtube", "drift") or {}); out.update(rec.get("fixed") or {})      # a repair made after the upload wins over what the platform dropped
         return out
     try:
-        r = requests.get(YT + f"videos?part=snippet,status,processingDetails,contentDetails,paidProductPlacementDetails&id={vid}", headers=gheaders(), timeout=30).json()
+        r = requests.get(YT + f"videos?part=snippet,status,processingDetails,contentDetails,paidProductPlacementDetails,localizations&id={vid}", headers=gheaders(), timeout=30).json()
         it = (r.get("items") or [None])[0]
         if not it: return {}
         sn, stt = it.get("snippet") or {}, it.get("status") or {}
@@ -343,7 +343,8 @@ def yt_read(vid):
                 "kids": bool(stt.get("selfDeclaredMadeForKids") or stt.get("madeForKids")), "ai": stt.get("containsSyntheticMedia"),
                 "processed": (it.get("processingDetails") or {}).get("processingStatus") == "succeeded",
                 "hd": (it.get("contentDetails") or {}).get("definition") == "hd",
-                "paid": (it.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement")}      # v12 DRIFT S7: None when YouTube leaves it out
+                "paid": (it.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement"),      # v12 DRIFT S7: None when YouTube leaves it out
+                "localizations": {l: (v or {}).get("title") for l, v in (it.get("localizations") or {}).items()}}      # v12 F302: the translated titles YouTube itself shows ({} = none)
     except Exception as e: log(f"read-back of {vid} failed: {e}", "WARN"); return {}
 
 def yt_thumbnail(vid, path):
