@@ -677,6 +677,8 @@ def learn():
     except Exception as x: log(f"v12 DRAWN-b flips skipped: {scrub(x)}", "WARN")
     try: drift_upgrade(st)                                       # v12 DRIFT (review 7 (c)): the drift calls count as growth extras
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
+    try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
+    except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: v12v2cb_upgrade(st)                                     # v12 V2c-b: the Shorts cadence is set in weeks now (3 a week, 12 a month); the old cells are marked
     except Exception as x: log(f"v12 V2c-b move skipped: {scrub(x)}", "WARN")
     try: v12v2cb2_upgrade(st)                                    # v12 V2c-b2: 'made' is a field of a Short's record now; the Shorts an older job made get it once
@@ -975,6 +977,22 @@ def drift_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("DRIFT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("v12 DRIFT: the drift calls now count as growth extras: " + ", ".join(done))
+    return done
+
+# RUL-GJ J12-7 (as DRIFT did): the optimizer's calls (Cost_Log role optimizer) count as growth extras, so governor.extras_allowed sees the money they spent. Moved once, only where
+# the cell still holds the drift default (a value the owner typed is never touched).
+OPT_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift",
+              "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer"),)
+
+def opt_upgrade(st):
+    """ONE time: GROWTH_ITEMS gains optimizer where the cell still holds the drift default. Never runs twice."""
+    if str(S("OPT_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in OPT_FLIPS if have.get(k) == old]
+    for k, old, new in OPT_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("OPT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 B8 14b: the optimizer's calls now count as growth extras: " + ", ".join(done))
     return done
 
 # v12 DRAWN (P19, RR-43): the talking cast stays OFF until DRAWN-b's step B1 shows its 3:4 art at its own shape (today it is stretched to
@@ -1653,6 +1671,8 @@ def setup():
     except Exception as x: log(f"v12 DRAWN-b flips skipped: {scrub(x)}", "WARN")
     try: drift_upgrade(st)                                       # v12 DRIFT (review 7 (c)): the drift calls count as growth extras
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
+    try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
+    except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: v12v2cb_upgrade(st)                                     # v12 V2c-b: the Shorts cadence is set in weeks now (3 a week, 12 a month); the old cells are marked
     except Exception as x: log(f"v12 V2c-b move skipped: {scrub(x)}", "WARN")
     try: v12v2cb2_upgrade(st)                                    # v12 V2c-b2: 'made' is a field of a Short's record now; the Shorts an older job made get it once

@@ -854,6 +854,13 @@ def _owner_taste():
         return taste_brief()
     except Exception: return ""
 
+def _card_text(card):
+    """RUL-GJ J12-3: the live rule text of a contest card (tab Card_Text, the optimizer's one writer) as the packager's prompt carries it: "" while the card has none or OPTIMIZER_ON is off."""
+    try:
+        from whatifs.org import learning as LRN
+        return LRN.card_prompt(card).strip()
+    except Exception as e: log(f"card text of {card} not read: {type(e).__name__}", "WARN"); return ""
+
 def package(room, chapters, draw, episode, opening=None):
     ctx = context(); stg = draw["strategies"]
     excerpt = room["script"].get("script", "")[:3500]
@@ -863,7 +870,7 @@ def package(room, chapters, draw, episode, opening=None):
                thumbdef=ctx["defs"].get(stg["thumb"], ""), spine=_j(room["spine"]), excerpt=excerpt, trends=ctx["trends"][:3000],
                lessons=ctx["lessons_packager"], chapters=_j(chapters), craft=CRAFT["packager"], promise=GR.promise_text(room["spine"].get("promise")),
                runner_up=runner_up),
-               "\n".join(x for x in (PB.text_for("packager", draw.get("playbook")), _pkg_extra(), _owner_taste(), STORY.brief(draw, opening)) if x)), "packager"), "Package now.", episode=episode, fake_key="packager")
+               "\n".join(x for x in (PB.text_for("packager", draw.get("playbook")), _pkg_extra(), _owner_taste(), STORY.brief(draw, opening), _card_text("title")) if x)), "packager"), "Package now.", episode=episode, fake_key="packager")
     pt = str((room["spine"].get("promise") or {}).get("title") or "").strip()       # v8.7: the promise title is always a candidate (it wins only if the Packager's are flawed)
     if isinstance(pkg, dict) and pt and pt.lower() not in [str(t).lower() for t in pkg.get("titles") or []]: pkg["titles"] = list(pkg.get("titles") or []) + [pt]
     return pkg

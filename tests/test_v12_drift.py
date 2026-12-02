@@ -367,7 +367,7 @@ def test_a_canary_above_its_cap_makes_no_paid_call(monkeypatch):
     assert "the last canary" in core.store().rows("Model_Changes")[-1]["why"]
     core.set_setting("GROWTH_ITEMS", MG.DRIFT_FLIPS[0][1]); core.set_setting("DRIFT_FLIPS_DONE", "")                   # the one-time move (review 7 (c))
     assert MG.drift_upgrade(core.store()) == ["GROWTH_ITEMS"] and core.S("GROWTH_ITEMS").split(",")[-1] == "drift" and MG.drift_upgrade(core.store()) == []
-    assert core.DEFAULTS["GROWTH_ITEMS"][0] == MG.DRIFT_FLIPS[0][2]
+    assert core.DEFAULTS["GROWTH_ITEMS"][0] == MG.OPT_FLIPS[0][2] and MG.OPT_FLIPS[0][1] == MG.DRIFT_FLIPS[0][2]      # RUL-GJ J12-7 (moved BY DESIGN, measured): the default also holds optimizer; the optimizer's flip starts where the drift flip ends
 
 
 # ---------------- S5 (step 13): switch, probation, roll-back

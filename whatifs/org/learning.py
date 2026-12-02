@@ -110,7 +110,7 @@ def daily(st=None, now=None):
         rr = reasons(st, now)                                       # B8 step 14 point 6: a repeated blind-judge reason goes to Strategy's door once
         if rr["filed"]: out["reasons"] = len(rr["filed"])
     except Exception as e: log(f"repeated reasons not filed: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
-    if now.weekday() == 0:                                          # B8 step 14b: the optimizer's weekly run (Monday)
+    if not any((parse_iso(r.get("ts")) or now).isocalendar()[:2] == now.isocalendar()[:2] for r in st.rows(OPT_TAB)):      # RUL-GJ J12-5: the first daily run of each ISO week (B8 step 14b: the optimizer's weekly run)
         try:
             if optimize(now, st): out["optimizer"] = 1
         except Exception as e: log(f"optimizer stopped: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
@@ -1268,6 +1268,15 @@ READINGS["note_rate"] = _read_note_rate
 # ------------------------------------------------------------------ step 14b: the optimizer (MISS3 (c)): ONE reflective rewrite of one card's rule text a week, live only through a duel
 OPT_TAB, TEXT_TAB = "Optimizer", "Card_Text"
 OPT_SITES = {}      # card -> {"briefs": fn(n) -> [brief], "write": fn(brief, text, ep) -> draft, "gates": fn(draft) -> [failed gate names], "judge": fn(a, b, ep) -> "first"|"second"|None}; the site that writes a card registers it
+EXAM_OF = {"short": "short_script"}      # RUL-GJ J12-1: the exam of the judge a contest card's duel uses; hook (exam.LEFT_OUT) and title (judged by code) have none - no round
+
+
+def _sites():
+    """RUL-GJ J12-2: the production adapters of the cards that have one (the Short's, shorts2.OPT_SITE). `setdefault`: a site a test (or a later step) registered stays."""
+    try:
+        from whatifs import shorts2 as SH
+        OPT_SITES.setdefault("short", SH.OPT_SITE)
+    except Exception as e: log(f"optimizer: no site of card short: {type(e).__name__}: {scrub(str(e))[:140]}", "WARN")
 
 
 def card_text(card):
@@ -1276,10 +1285,14 @@ def card_text(card):
     return str(rs[-1].get("text") or "") if rs else ""
 
 
+def card_block(t):
+    """The words a writer's prompt carries for a card's rule text `t` ("" for no text) - the same words for a live text and for a text the optimizer's duel tries (RUL-GJ J12-2)."""
+    return f"\nTHE CARD'S RULE FOR THIS TASK (follow it, it was won in a blind duel): {t}\n" if t else ""
+
+
 def card_prompt(card):
     """The text a writer's prompt carries for its card: "" when the optimizer is off or the card has no text."""
-    t = card_text(card) if S("OPTIMIZER_ON", bool) else ""
-    return f"\nTHE CARD'S RULE FOR THIS TASK (follow it, it was won in a blind duel): {t}\n" if t else ""
+    return card_block(card_text(card) if S("OPTIMIZER_ON", bool) else "")
 
 
 def card_set(card, new, why, st=None, now=None):
@@ -1367,10 +1380,12 @@ def optimize(now=None, st=None):
     if not S("OPTIMIZER_ON", bool) or not on(): return []
     from whatifs.org import exam as EX
     from whatifs import governor as GOV
-    st = st or store(); now = now or now_utc(); done = []
+    st = st or store(); now = now or now_utc(); done = []; _sites()
     for card in _opt_order(st, now):
         if len(done) >= S("OPT_CARDS_PER_RUN", int): break
-        if not EX.passes(card, now): _opt_row(st, card, now, "skipped", f"the judge of {card} has not passed its exam: no round"); continue
+        if not EX.passes(EXAM_OF.get(card, ""), now):      # RUL-GJ J12-1: a card whose judge has no exam rests with its reason; a skipped card never takes the week's slot
+            _opt_row(st, card, now, "skipped", f"the judge of {card} has not passed its exam: no round" if card in EXAM_OF
+                     else f"the judge of {card} has no exam ({'exam.LEFT_OUT' if card == 'hook' else 'judged by code'}): no round"); continue
         if rounds_28d(st, card, now) >= S("OPT_ROUNDS_MAX", int): _opt_row(st, card, now, "skipped", f"{card} waits: {S('OPT_ROUNDS_MAX', int)} rounds in 28 days"); continue
         if not GOV.extras_allowed(S("OPT_ROUND_EST_INR", float), "optimizer")[0]: _opt_row(st, card, now, "skipped", "no room in the month for an optimizer round"); continue
         if card not in OPT_SITES: _opt_row(st, card, now, "skipped", f"no writer of {card} has registered its briefs and gates"); continue

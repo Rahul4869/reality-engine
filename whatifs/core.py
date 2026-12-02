@@ -746,7 +746,7 @@ DEFAULTS = {
  "BUDGET_EARMARK_INR": ("200", "v9.4a: the owner's extra ₹200 for consistent faces + the dashboard: production can never use it (Standard and Growth)"),
  "BUDGET_EARMARK_ITEMS": ("faces,thumb_eye,owner_chat,dashboard", "v9.4a: Cost_Log role/item prefixes that count against the earmark"),
  "GROWTH_ALLOWANCE_INR": ("700", "v9.4a: monthly cap for growth extras (Shorts Lab, research, Outlier Lab, Advisor...); they pause first, production is never squeezed"),
- "GROWTH_ITEMS": ("shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift", "v9.4a: Cost_Log role/item prefixes that count as growth extras"),
+ "GROWTH_ITEMS": ("shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer", "v9.4a: Cost_Log role/item prefixes that count as growth extras"),      # RUL-GJ J12-7: + optimizer
  "V94A_FLIPS_ON": ("TRUE", "v9.4a: ONE time, BUDGET_FLOOR_INR / BUDGET_CEILING_INR move to 4700 when they hold 4500 or less"),
  "V94A_FLIPS_DONE": ("", "auto - when the one-time v9.4a cap move ran"),
  # v9.4a (K125): owner messages, no-spam tiers
@@ -1539,6 +1539,7 @@ DEFAULTS = {
  "TEXT_CANARY_PASS_LOOKS": ("5", "v12 DRIFT: in how many of the canary's 6 blind looks the candidate must be named better or the same to pass; it may also lose no task in both orders"),
  "TEXT_CANARY_WATCH_TOKENS": ("32000", "v12 DRIFT: what a provider counts for the two one-minute clips of a watching golden task - a STARTING VALUE (about 263 tokens a second of video as the provider's pages say), replaced by the first real canary's own Cost_Log row"),
  "DRIFT_FLIPS_DONE": ("", "v12 DRIFT: set once GROWTH_ITEMS gained drift (the drift calls count as growth extras) where the cell still held the old default; never runs twice"),
+ "OPT_FLIPS_DONE": ("", "RUL-GJ J12-7: set once GROWTH_ITEMS gained optimizer (the optimizer's calls count as growth extras) where the cell still held the drift default; never runs twice"),
  "ANTH_VERSION": ("2023-06-01", "v12 DRIFT S6: the Claude API version header (models.AH: every Claude call and the key check); moved only by a build"),
  "ANTH_VERSION_NEXT": ("2026-10-21", "v12 DRIFT S6: the next Claude API version - sent for the rest of a job whose call was refused for ANTH_VERSION; the weekly probe cards once when it is served"),
  "ANTH_SEARCH_TOOL_NEXT": ("web_search_20260209", "v12 DRIFT S6: the next Claude web-search tool type - tried once when ANTH_SEARCH_TOOL is refused (no other tool is needed beside it: the provider adds code execution itself)"),

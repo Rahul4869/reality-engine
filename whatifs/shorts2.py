@@ -303,6 +303,39 @@ def write(topic, fmt, hook, ep, hist):
     sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
     return sc
 
+# ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
+def opt_briefs(n):
+    """The `n` newest MADE Shorts in a Short format as briefs {premise, format, hook}, newest first - read off the same Specials rows `history` reads; a row without a premise is left out."""
+    out = []
+    for r in reversed(_rows()):
+        if r.get("format") not in FMT.SHORTS or _unmade(r) or not str(r.get("premise") or "").strip(): continue
+        out.append({"premise": str(r.get("premise")).strip(), "format": r.get("format"), "hook": str(r.get("hook") or "")})
+        if len(out) >= n: break
+    return out
+
+def opt_write(brief, text, ep):
+    """ONE writing of the brief's Short with the card's rule text `text` ("" = none): the Short writer's role and house brief, the brief's premise and format, no list of earlier Shorts."""
+    from whatifs.models import ask
+    from whatifs.org import learning as LRN
+    fmt = brief["format"]
+    out = ask("short_writer", FMT.short_brief(fmt, brief.get("hook") or "", []) + LRN.card_block(text), f"PREMISE: {brief['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n",
+              episode=ep, fake_key="short_script", max_tokens=1500)
+    return dict(out, _fmt=fmt) if isinstance(out, dict) else out
+
+def opt_gates(draft):
+    """The names of the code gates a draft breaks: its shape (`valid`), else the viewer's seat on it (`SEAT.script_issues`: the words before the ':' of each instruction). [] = clean."""
+    bad = valid(draft)
+    if bad: return bad
+    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], history())]
+
+def opt_judge(a, b, ep):
+    """The examined judge's pick of two drafts: the Claude juror of the Shorts jury (exam card short_script, production's own `_jury_ask`): "first" | "second" | None."""
+    from whatifs.org import exam as EX
+    c = EX.CARDS["short_script"]
+    return c["ask"]("\n".join(FMT.short_lines(a)), "\n".join(FMT.short_lines(b)), ep, c["judge"])
+
+OPT_SITE = {"briefs": opt_briefs, "write": opt_write, "gates": opt_gates, "judge": opt_judge}
+
 def m_write(sc):
     w = dict((sc or {}).get("_write") or {}); hk = SEAT.hook(sc)
     return dict(w, words=len(" ".join(FMT.short_lines(sc)).split()), hook_words=len(hk.split()))

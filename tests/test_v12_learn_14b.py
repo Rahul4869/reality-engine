@@ -20,20 +20,21 @@ def K(card, i, win="fable", lose="opus", now=NOW):
     return LRN.contest(card, f"E{i}", win, lose, "jury", "the opening names the stake in its first line", st=store(), now=now)
 
 
-def widen(card, n=8, now=NOW, lose_one=False):
-    """n two-maker contests of `card`, the strong maker winning all (all but one with lose_one)."""
-    for i in range(n): K(card, f"{card}{i}", win="opus" if lose_one and i == 0 else "fable", lose="fable" if lose_one and i == 0 else "opus", now=now)
+def widen(card, n=8, now=NOW, lose_one=False, lose=0):
+    """n two-maker contests of `card`, the strong maker winning all (all but one with lose_one, all but `lose` with lose)."""
+    lose = lose or (1 if lose_one else 0)
+    for i in range(n): K(card, f"{card}{i}", win="opus" if i < lose else "fable", lose="fable" if i < lose else "opus", now=now)
 
 
 class Rig:
     def __init__(self, mp, prefer="new", gates=(), exam=True, money=True):
         self.asks, self.judged = [], []
         mp.setattr(MDL, "ask", lambda role, *a, **k: (self.asks.append(role), {"text": NEWTEXT})[1])
-        mp.setattr(EX, "passes", lambda card, now=None: exam)
+        if exam is not None: mp.setattr(EX, "passes", lambda card, now=None: exam)      # None = the REAL gate (RUL-GJ J12-1: the exam of the card's judge, EXAM_OF)
         mp.setattr(GOV, "extras_allowed", lambda est, kind="extra", ref=None: (money, "ok" if money else "paused: no room"))
         self.site = {"briefs": lambda n: [f"brief{i}" for i in range(n)], "write": lambda b, text, ep: f"{b}|{text}", "gates": lambda d: list(gates), "judge": self._judge}
         self.prefer = prefer
-        for c in ("hook", "title"): mp.setitem(LRN.OPT_SITES, c, self.site)
+        for c in ("hook", "title", "short"): mp.setitem(LRN.OPT_SITES, c, self.site)
 
     def _judge(self, a, b, ep):
         self.judged.append(ep)
@@ -69,7 +70,7 @@ def test_a_rewrite_that_loses_its_duel_is_refused_and_the_old_card_stays(monkeyp
 
 def test_the_optimizer_is_a_line_of_the_cost_model():
     line = [l for l in CG._org_lines() if l["key"] == "optimizer"][0]
-    assert line["n"] == 4.3 and line["unit_inr"] == 60.0 and line["inr"] == 258.0 and line["calls"] == {"text:optimizer": 1}
+    assert line["n"] == 4.3 and line["unit_inr"] == 60.0 and line["inr"] == 258.0 and line["calls"] == {"text:optimizer": 1, "text:short_writer": 12, "text:jury_claude": 12}      # RUL-GJ J12-2: MEASURED on one real-adapter round (the test of the Short's site below)
     core.set_setting("OPT_ROUND_EST_INR", "100"); assert [l for l in CG._org_lines() if l["key"] == "optimizer"][0]["inr"] == 430.0
     core.set_setting("OPTIMIZER_ON", "FALSE"); assert not [l for l in CG._org_lines() if l["key"] == "optimizer"]
     assert MDL.route("optimizer")
@@ -77,12 +78,12 @@ def test_the_optimizer_is_a_line_of_the_cost_model():
 
 def test_no_round_while_the_cards_judge_fails_its_exam(monkeypatch):
     rig = Rig(monkeypatch, exam=False)
-    widen("hook")
+    widen("short")                                                                                      # RUL-GJ J12-1: the Short's judge is the one with an exam (short -> short_script)
     assert [r["state"] for r in LRN.optimize(NOW, store())] == [] and rig.asks == [] and rig.judged == []
-    assert [(r["state"], r["reason"]) for r in _rows()] == [("skipped", "the judge of hook has not passed its exam: no round")]
-    assert "optimizer, hook: the judge of hook has not passed its exam: no round" in LRN.summary(store(), NOW)
+    assert [(r["state"], r["reason"]) for r in _rows()] == [("skipped", "the judge of short has not passed its exam: no round")]
+    assert "optimizer, short: the judge of short has not passed its exam: no round" in LRN.summary(store(), NOW)
     monkeypatch.undo()                                                                                  # the real gate: no exam row of the card -> False, no call
-    assert EX.passes("hook", NOW) is False
+    assert EX.passes("short_script", NOW) is False and EX.passes("hook", NOW) is False
 
 
 def test_a_card_at_its_round_cap_waits(monkeypatch):
@@ -115,3 +116,101 @@ def test_a_card_with_no_fresh_contest_gets_no_round(monkeypatch):
     assert "optimizer, hook: no fresh contest - its gap is not known" in LRN.summary(store(), NOW)
     K("hook", "fresh", now=NOW)                                                                         # one new two-maker row: the card is first in the order again
     assert LRN._opt_order(store(), NOW) == ["hook"] and len(LRN.optimize(NOW, store())) == 1 and rig.asks == ["optimizer"]
+
+
+# ---------------------------------------------------------------- RUL-GJ J12: the optimizer RUNS in production (the exam of a contest card, a real Short adapter, the title site, the ISO week, the growth items)
+def _open_exam(setting, card="short_script"):
+    """What `EX.passes` needs: the CEO and the exam switches on, and the card's newest exam row fresh and passing (the code-planted pairs)."""
+    setting("STRATEGY_ON", "TRUE"); setting("EXAM_ON", "TRUE")
+    core.store().append("Exams", [{"id": f"{card}-x", "card": card, "judge": "jury_claude:sonnet:x", "chain": "", "pairs": 10, "right_both": 10, "right_one": 0, "score_pct": 100,
+                                   "score_code_pct": 100, "by_flaw": "{}", "by_pair": "{}", "cost_inr": 0, "ts": "2026-11-29T06:00:00Z"}])
+
+
+def _made_shorts(n, fmt="S1"):
+    for i in range(n):
+        core.store().append("Specials", [{"ts": f"2026-11-{10 + i:02d}T10:00:00Z", "id": f"SH{i}", "kind": "short", "title": f"T{i}", "format": fmt, "status": "POSTED", "made": f"2026-11-{10 + i:02d}T11:00:00Z",
+                                          "premise": f"What if the sea left for {i + 1} days?", "hook": "you_pov"}])
+
+
+def test_the_short_card_runs_a_real_round_through_the_shorts_site(monkeypatch, setting):
+    from tests.paid_calls import watch
+    from whatifs import shorts2 as SH
+    _open_exam(setting); _made_shorts(6)
+    core.store().append("Specials", [{"ts": "2026-11-30T10:00:00Z", "id": "SHX", "kind": "short", "format": "S1", "status": "POSTED", "made": "2026-11-30T11:00:00Z", "premise": "", "hook": "you_pov"},      # no premise: left out
+                                     {"ts": "2026-11-30T12:00:00Z", "id": "SHY", "kind": "short", "format": "S1", "status": "HELD", "premise": "unmade premise", "hook": "you_pov"}])        # not made: left out
+    assert [b["premise"] for b in SH.opt_briefs(3)] == ["What if the sea left for 6 days?", "What if the sea left for 5 days?", "What if the sea left for 4 days?"] and SH.opt_briefs(1)[0]["format"] == "S1"
+    assert set(SH.opt_briefs(2)[0]) == {"premise", "format", "hook"} and len(SH.opt_briefs(99)) == 6
+    widen("short"); monkeypatch.setattr(LRN, "OPT_SITES", {})                                           # the real adapter registers itself: nothing is planted, and nothing leaks to another test
+    monkeypatch.setattr(GOV, "extras_allowed", lambda est, kind="extra", ref=None: (True, "ok"))
+    assert EX.passes("short_script", NOW) is True and EX.passes("short", NOW) is False                  # the real gate: a contest card is mapped to the exam of its judge
+    c = watch(monkeypatch)
+    got = LRN.optimize(NOW, store())
+    assert len(got) == 1 and got[0]["card"] == "short" and got[0]["state"] in ("adopted", "refused"), got      # never skipped: the writer is registered and the exam is read through EXAM_OF
+    assert [r["state"] for r in _rows()] in (["adopted"], ["refused"]) and LRN.OPT_SITES["short"] is SH.OPT_SITE
+    n = core.S("OPT_BRIEFS", int)
+    line = [l for l in CG._org_lines() if l["key"] == "optimizer"][0]
+    assert dict(c) == line["calls"] == {"text:optimizer": 1, "text:short_writer": 2 * n, "text:jury_claude": 2 * n}, dict(c)      # the cost model's line is what ONE real round buys (measured with tests/paid_calls.watch)
+
+
+def test_the_shorts_site_writes_with_the_text_and_names_the_gates_a_draft_breaks(monkeypatch):
+    from whatifs import shorts2 as SH
+    _made_shorts(2); seen = []
+    monkeypatch.setattr(MDL, "ask", lambda role, system, prompt, **k: (seen.append((role, system, prompt)), {"title": "T", "promise": "P", "beats": [{"line": "a b c", "picture": "x", "role": "r"}]})[1])
+    b = SH.opt_briefs(1)[0]
+    d = SH.opt_write(b, NEWTEXT, "OPT-short-o0"); SH.opt_write(b, "", "OPT-short-n0")
+    assert seen[0][0] == "short_writer" and LRN.card_block(NEWTEXT) in seen[0][1] and LRN.card_block(NEWTEXT) not in seen[1][1] and "LRN" not in seen[1][1]      # the same words for a text under trial as for the live one
+    assert "PREMISE: What if the sea left for 2 days?" in seen[0][2] and 'SHORT FORMAT: S1 "' in seen[0][2] and d["_fmt"] == "S1"
+    assert SH.opt_gates(d) == ["1 beats"]                                                                 # the shape gate names itself; a draft that is no object too
+    assert SH.opt_gates("nope") == ["not an object"]
+    monkeypatch.setattr(SH.SEAT, "script_issues", lambda sc, fmt, last=(): ["THE HOOK: too long. rewrite", "PLAIN WORDS: x"]); monkeypatch.setattr(SH, "valid", lambda sc: [])
+    assert SH.opt_gates(d) == ["THE HOOK", "PLAIN WORDS"]
+
+
+def test_a_card_without_an_exam_is_skipped_and_the_next_card_runs(monkeypatch, setting):
+    rig = Rig(monkeypatch, exam=None); _open_exam(setting)                                              # the REAL EX.passes, a fresh passing short_script exam
+    widen("title"); widen("hook", lose_one=True); widen("short", lose=2)                                # the order: title (1.0), hook (0.875), short (0.75)
+    assert LRN._opt_order(store(), NOW) == ["title", "hook", "short"]
+    got = LRN.optimize(NOW, store())
+    assert [r["card"] for r in got] == ["short"] and rig.asks == ["optimizer"]                          # the two cards without an exam take no round; the week's slot goes to the next card
+    assert [(r["card"], r["state"], r["reason"]) for r in _rows()[:2]] == [("title", "skipped", "the judge of title has no exam (judged by code): no round"),
+                                                                           ("hook", "skipped", "the judge of hook has no exam (exam.LEFT_OUT): no round")]
+    assert _rows()[2]["card"] == "short" and _rows()[2]["state"] == "adopted"
+    assert "optimizer, hook: the judge of hook has no exam (exam.LEFT_OUT): no round" in LRN.summary(store(), NOW)
+
+
+def test_the_packager_reads_the_title_cards_text(monkeypatch):
+    from whatifs import room as ROOM
+    seen = []
+    monkeypatch.setattr(ROOM, "ask", lambda role, system, prompt, **kw: (seen.append((role, str(system))), {"titles": ["What if pillows floated?"], "thumb_prompt": "x", "thumb_text": "UP"})[1])
+    room = {"script": {"script": "## BEAT 1\n[calm] You wake up and your pillow is on the ceiling."}, "spine": {"premise": "every pillow floats", "promise": {}}}
+    def system(): seen.clear(); ROOM.package(room, [("0:00", "Intro")], {"strategies": {"title": "N1_what_if", "thumb": "T1_object_scale"}}, "EPCT1"); return [s for r, s in seen if r == "packager"][0]
+    assert LRN.card_block("x") not in system() and "THE CARD'S RULE" not in system()                   # no text yet: the packager's prompt is as it was
+    LRN.card_set("title", "Name the stake of the video in the title before any background.", "seed", store(), NOW)
+    assert "THE CARD'S RULE FOR THIS TASK (follow it, it was won in a blind duel): Name the stake of the video in the title before any background." in system()
+    core.set_setting("OPTIMIZER_ON", "FALSE"); assert "THE CARD'S RULE" not in system()               # the switch off: absent
+
+
+def test_the_first_daily_run_of_each_iso_week_runs_the_optimizer_once(monkeypatch):
+    calls = []
+    def optimize(now=None, st=None): calls.append(now); LRN._opt_row(st, "hook", now, "skipped", "x"); return []
+    monkeypatch.setattr(LRN, "optimize", optimize)
+    assert NOW.weekday() == 1                                                                            # a Tuesday: the old Monday rule never ran
+    LRN.daily(store(), NOW); assert calls == [NOW]
+    LRN.daily(store(), NOW + dt.timedelta(hours=9)); LRN.daily(store(), NOW + 5 * DAY); assert calls == [NOW]            # the same ISO week (to Sunday 6 Dec): no second run
+    LRN.daily(store(), NOW + 6 * DAY); assert len(calls) == 2                                            # Monday 7 Dec: the next week's first run
+    LRN.daily(store(), NOW + 13 * DAY); assert len(calls) == 3                                           # a week with no Monday run at all (a skipped tick): the next daily run still takes it
+
+
+def test_the_optimizers_money_counts_as_growth_extras_and_the_flip_runs_once():
+    import ast, os
+    from whatifs import governor as G, manage as MG
+    assert core.DEFAULTS["GROWTH_ITEMS"][0] == MG.OPT_FLIPS[0][2] and core.S("GROWTH_ITEMS").split(",")[-2:] == ["drift", "optimizer"]
+    core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "OPT-short-o0", "item": "", "provider": "anthropic", "units": 1, "inr": 7.5, "basis": "measured", "role": "optimizer"}])
+    assert G.month_spend_of(G._prefixes("GROWTH_ITEMS")) == 7.5                                          # the governor's growth allowance sees what the optimizer spent
+    core.set_setting("GROWTH_ITEMS", MG.OPT_FLIPS[0][1]); core.set_setting("OPT_FLIPS_DONE", "")
+    assert MG.opt_upgrade(store()) == ["GROWTH_ITEMS"] and core.S("GROWTH_ITEMS") == MG.OPT_FLIPS[0][2] and MG.opt_upgrade(store()) == []      # once, only on the old default
+    core.set_setting("GROWTH_ITEMS", "shorts_lab,mine"); core.set_setting("OPT_FLIPS_DONE", "")
+    assert MG.opt_upgrade(store()) == [] and core.S("GROWTH_ITEMS") == "shorts_lab,mine" and core.S("OPT_FLIPS_DONE")                       # a value he typed is never touched
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "manage.py"), encoding="utf-8").read()
+    fns = {n.name: ast.get_source_segment(src, n) for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name in ("learn", "setup")}
+    for name, body in fns.items(): assert body.count("try: opt_upgrade(st)") == 1 and body.find("try: drift_upgrade(st)") < body.find("try: opt_upgrade(st)"), name      # learn() and setup() run it, after the drift flip

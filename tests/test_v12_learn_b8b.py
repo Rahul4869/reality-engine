@@ -196,3 +196,34 @@ def test_the_challengers_prompt_holds_no_playbook():
     named = {t for runs in REG.PROMPT.values() for spec in runs.values() for t in spec["tasks"]}
     assert named and "challenger" not in named and "challenger_base" not in named
     assert MDL.route("challenger")[0] == MDL.route("challenger_base")[0] == "fable"
+
+
+# ---------------------------------------------------------------- RUL-GJ J9-2b / J9-3: the title duel wins only the title applied; every run files its row
+def test_the_title_duel_wins_only_the_applied_title(monkeypatch, setting):
+    from whatifs import packaging as PK
+    _lane(monkeypatch, setting)
+    pkg = {"title": "The Moon Fell Today", "thumb_text": "MOON FELL"}; sp = {"premise": "What if the sea left for a day?"}
+    better = "The Sea Left And Nobody Told Us"
+    monkeypatch.setattr(MDL, "ask", lambda role, system, prompt, *a, **k: {"titles": [better]})
+    assert PK.rank_titles([pkg["title"], better])[0] == better                                        # the challenger's title ranks above the live one
+    seen = []; real = LRN.duel
+    monkeypatch.setattr(LRN, "duel", lambda *a, **k: (seen.append((a, k)), real(*a, **k))[1])
+    out = PK.variants(pkg, sp, episode="EPWIN1")
+    assert out[0]["title"] == pkg["title"] and better in [v["title"] for v in out[1:]]               # A is the live pair; the challenger's title came out as B or C
+    (args, kw), = seen; assert args[4][kw["win"]] == pkg["title"], (args[4], kw["win"])               # the contest's own pick is the title APPLIED, never a B / C test title
+    r = _rows("title")[0]; assert (r["maker_win"], r["maker_lose"]) == ("fable", "sonnet") and r["gold"] == "", r      # the challenger's title won the duel but was not applied: counted, no gold
+    seen.clear(); nolive = {"title": "", "thumb_text": "MOON FELL", "titles": [pkg["title"]]}        # nothing live: A is the ranking's first
+    out = PK.variants(nolive, sp, episode="EPWIN2")
+    (args, kw), = seen; assert out[0]["title"] == better and args[4][kw["win"]] == better, (out, args[4], kw["win"])
+
+
+def test_a_run_without_a_challenger_files_a_no_duel_row_on_card_contests_only(monkeypatch):
+    from whatifs import hooks as HK, packaging as PK
+    monkeypatch.setattr(MDL, "challenger", lambda *a, **k: False)                                    # the card was not drawn: no challenger line, no challenger title
+    HK.build_record(_SCRIPT, {"premise": "What if the sea left for a day?"}, "EPNC1", ask_fn=_hook_ask(set()))
+    PK.variants({"title": "The Moon Fell Today", "thumb_text": "MOON FELL"}, {"premise": "What if the sea left for a day?"}, episode="EPNC1")
+    for card, judge in (("hook", "critic"), ("title", "rank_titles")):
+        r = _rows(card); assert len(r) == 1 and r[0]["judge"] == judge and r[0]["maker_win"] == r[0]["maker_lose"] and r[0]["gold"] == "", (card, r)      # the no-duel row: no winner named
+    assert LRN.gap(store(), NOW) == {} and store().rows("Contests") == []                            # out of `gap`; salvo's own tab holds a row only for a drawn challenger (launch 1752)
+    said = LRN.summary(store(), NOW)
+    assert "gap, hook: no duel yet; 1 contest named no winner (a tie, one maker or no judge)" in said and any(s.startswith("gap, title: no duel yet; 1 contest named no winner") for s in said), said

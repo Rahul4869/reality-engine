@@ -57,8 +57,8 @@ def variants(pkg, spine=None, episode=None):
         cands.append((t, pkg.get("thumb_text_c") or pkg.get("thumb_text")))
     n_w = len(cands); chal = _challenger_titles(pkg, spine, episode)
     cands += chal                                                     # v12 V4b step 8b: before the ordering and the validation below
-    duel_of = [c for c in cands if str(c[0] or "").strip()] if chal else []      # v12 B8b step 2 point 3: the candidates as they were MADE (the packager's first, the challenger's after), before any ordering
-    makers = [("w" if i < n_w else "c") for i, c in enumerate(cands) if str(c[0] or "").strip()] if chal else []
+    duel_of = [c for c in cands if str(c[0] or "").strip()]      # v12 B8b step 2 point 3: the candidates as they were MADE (the packager's first, the challenger's after), before any ordering; RUL-GJ J9-3: every run files its row
+    makers = [("w" if i < n_w else "c") for i, c in enumerate(cands) if str(c[0] or "").strip()]
     from whatifs import v91 as V91
     live = bool(str(pkg.get("title") or "").strip())                 # v9.3 (fix): A is the pair already LIVE on YouTube (episode.py uploads pkg["title"]);
     if V91.on("TITLE_SHOCK_ON"):                                      # v9.2: natural English first, then the strongest scroll-stopper; v9.3: only B / C are re-ranked
@@ -75,21 +75,21 @@ def variants(pkg, spine=None, episode=None):
         if not coherent(t, th) and not pin: continue
         seen.add(t.lower()); out.append({"key": "ABC"[len(out)], "title": t, "thumb_text": th})
         if len(out) >= n: break
-    if chal: _title_duel(duel_of, makers, out, episode)
+    _title_duel(duel_of, makers, out, episode)
     return out or [{"key": "A", "title": str(pkg.get("title") or ""), "thumb_text": str(pkg.get("thumb_text") or "")}]
 
 def _title_duel(js, makers, out, episode):
     """v12 B8b step 2 point 3 (CARD TITLE): the duel of the packager's titles and the challenger's. Card TITLE has no jury - its judge is CODE: `rank_titles`' own key
-    (natural first, then the shock score; higher = better, equal keys = a tie, never "the title listed first"). `win` = the title the ordering put first among the
-    ones that came out as variants."""
+    (natural first, then the shock score; higher = better, equal keys = a tie, never "the title listed first"). `win` = the title APPLIED: variant A
+    (RUL-GJ J9-2: the live pair, or the ranking's first when nothing is live) - never a B / C test title. Every run files its row (a run with no challenger = one maker = the no-duel row)."""
     from whatifs import models as M
     from whatifs.core import log, scrub
     try:
         from whatifs.org import learning as LRN
         wk, ck = M.route(M.WRITER_OF["title"])[0], M.route("challenger")[0]; titles = [str(c[0]).strip() for c in js]
         scores = [(not natural_issues(t), shock_score(t)) for t in titles]
-        kept = {o["title"] for o in out}; first = next((t for t in rank_titles(titles) if t in kept), None)
-        LRN.duel("title", episode, [wk if m == "w" else ck for m in makers], {"scores": scores}, titles, win=(titles.index(first) if first else None), judge="rank_titles")
+        first = out[0]["title"] if out else None      # RUL-GJ J9-2: the title APPLIED is variant A (the live pair, or the ranking's first when nothing is live)
+        LRN.duel("title", episode, [wk if m == "w" else ck for m in makers], {"scores": scores}, titles, win=(titles.index(first) if first in titles else None), judge="rank_titles")
     except Exception as e: log(f"title duel not written: {scrub(e)}", "WARN", episode)
 
 def approval_due():
