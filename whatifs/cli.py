@@ -133,7 +133,20 @@ def main():
     except Exception: pass
     try:
         if cmd == "setup":
-            from whatifs.manage import setup; setup()
+            if "--ask" in sys.argv:                                      # v12 B10 step 12 (d): the settings a buyer must give, asked one by one (or --answers <file>); a missing answer is named
+                from whatifs import buyer as BUYER; got = BUYER.run(sys.argv[2:]); print(f"SETUP ASK: GREEN ({len(got)} answers set)")
+            else:
+                from whatifs.manage import setup; setup()
+        elif cmd == "demo":                                              # v12 B10 step 12 (c): one long video and one Short, offline, no key, into demo/ (--out <folder>)
+            from tools import demo as DEMO
+            out = os.path.abspath(DEMO.out_dir(sys.argv[2:]))
+            if os.environ.get("WI_DEMO_CHILD"):                          # the child process: core read WI_FAKE when it was imported, so fake mode is set for the child, never here
+                DEMO.run(out)
+            else:
+                import subprocess
+                DEMO.prepare(out); env = DEMO.child_env(os.environ, out)
+                env["WI_FAKE"] = "1"
+                sys.exit(subprocess.call([sys.executable, "-m", "whatifs.cli", "demo", "--out", out], env=env, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         elif cmd == "voices":
             from whatifs.voice_lab import main as vl; vl()
         elif cmd == "tick":

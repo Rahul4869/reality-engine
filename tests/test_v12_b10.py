@@ -1462,3 +1462,68 @@ def test_the_card_table_has_one_line_a_kind_and_says_what_silence_does(monkeypat
     monkeypatch.undo()
     doc = GD.render(); sec = doc[doc.index("## 15. What each card asks and what silence does"):]
     assert all(f"| {k} | {N.klass(k)} | {N.group(k)} |" in sec for k in N.NAMES) and sec.count("\n| ") == len(N.NAMES) + 1, "a kind of NAMES has no line"
+
+
+# ------------------------------------------------------------------ step 12, part b second half: `cli demo`, `cli setup --ask`, the buyer's-name test (REV2 21 (b))
+import time
+from tools import demo as DM
+from whatifs import buyer as BUY, models as MODELS
+
+def _env_without(*names):
+    """The environment of this run without any provider key / sheet (every secret name the workflows read), WI_DEMO_CHILD and the names given."""
+    from tools.package import SECRET_NAMES
+    return {k: v for k, v in os.environ.items() if k not in SECRET_NAMES and k not in names and k != "WI_DEMO_CHILD"}
+
+def _seconds_of(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path], capture_output=True, text=True, timeout=60)
+    return float(r.stdout.strip() or 0)
+
+def test_the_demo_makes_one_long_video_and_one_short_without_any_key(tmp_path):
+    # the seams: no key and no sheet reach the demo; the folder is named by --out, else demo
+    env = DM.child_env({"FAL_KEY": "k", "SHEET_ID": "s", "ANTHROPIC_KEY": "a", "PATH": "p", "WI_FAKE": "0"}, str(tmp_path))
+    assert not [k for k in env if k in ("FAL_KEY", "SHEET_ID", "ANTHROPIC_KEY")] and env["PATH"] == "p", "a provider variable reached the demo"
+    assert env["WI_SMALL"] == "1" and env["WI_DEMO_CHILD"] == "1" and env["WI_WORK"] == os.path.join(str(tmp_path), "work")
+    assert DM.out_dir([]) == "demo" and DM.out_dir(["--out", "x"]) == "x" and DM.out_dir(["--out"]) == "demo"
+    # the child never starts another child and never runs outside fake mode: no WI_FAKE in its environment = a refusal, no video
+    r = subprocess.run([sys.executable, "-m", "whatifs.cli", "demo", "--out", str(tmp_path / "refused")], env={**_env_without("WI_FAKE"), "WI_DEMO_CHILD": "1"},
+                       cwd=ROOT, capture_output=True, text=True, timeout=200)
+    assert r.returncode != 0 and not os.path.exists(tmp_path / "refused" / "long_video.mp4"), ("a demo child ran outside fake mode", r.returncode, r.stdout[-300:])
+    # the command itself: no WI_FAKE and a (useless) key in the environment - it sets fake mode itself, makes the two videos, prints the two paths and DEMO: GREEN
+    out = tmp_path / "demo"; t0 = time.time()
+    r = subprocess.run([sys.executable, "-m", "whatifs.cli", "demo", "--out", str(out)], env={**_env_without("WI_FAKE", "WI_WORK", "WI_SMALL"), "FAL_KEY": "a-key-the-demo-must-drop"},
+                       cwd=ROOT, capture_output=True, text=True, timeout=900)
+    lines = r.stdout.strip().splitlines(); took = time.time() - t0
+    assert r.returncode == 0 and lines[-1] == "DEMO: GREEN", (r.returncode, "seconds", round(took), lines[-4:], r.stderr[-300:])
+    big, small = out / "long_video.mp4", out / "short.mp4"
+    assert lines[-3] == "long video: " + str(big) and lines[-2] == "short: " + str(small), lines[-4:]
+    assert _seconds_of(str(big)) > 5 and 5 < _seconds_of(str(small)) < 90 and _seconds_of(str(big)) > _seconds_of(str(small)), "the two files are not one long video and one Short"
+    assert sorted(p.name for p in out.iterdir() if p.is_file()) == ["long_video.mp4", "short.mp4"], "the folder holds more than the two videos"
+
+def test_setup_asks_for_every_buyer_setting_and_names_a_missing_answer(tmp_path, monkeypatch, capsys):
+    qs = BUY.questions(); keys = [q["key"] for q in qs]
+    assert keys and len(set(keys)) == len(keys) and all(k in core.DEFAULTS for k in keys), "a question names a cell that is not a key of DEFAULTS"
+    assert "CHANNEL_NAME" in keys and all(q["ask"].strip().endswith("?") and q["example"].strip() for q in qs), "a question without a plain ask or an example"
+    full = {q["key"]: q["example"] for q in qs}; full["CHANNEL_NAME"] = "Other Show"
+    # asked one by one: every question is put, in order, and the answers come back as given
+    asked = []; said = iter(full[k] for k in keys)
+    assert BUY.collect(None, lambda prompt: (asked.append(prompt), next(said))[1]) == full and len(asked) == len(keys) and all(k in a for k, a in zip(keys, asked))
+    # a missing answer is NAMED and nothing is written - no default is put in its place; an empty answer, an unknown key and a closed input are named alike
+    def refused(answers):
+        f = tmp_path / "a.json"; f.write_text(json.dumps(answers), encoding="utf-8")
+        with pytest.raises(SystemExit) as e: BUY.run(["--answers", str(f)])
+        return str(e.value)
+    before = [dict(r) for r in core.store().rows("Settings")]
+    miss = {k: v for k, v in full.items() if k != keys[1]}
+    msg = refused(miss); assert keys[1] in msg and "Nothing was set" in msg and keys[0] not in msg, msg
+    assert core.store().rows("Settings") == before, "a refused setup wrote a setting"
+    assert keys[0] in refused({**full, keys[0]: "  "}) and "ZZ_NOT_A_CELL" in refused({**full, "ZZ_NOT_A_CELL": "x"})
+    def closed(prompt): raise EOFError
+    with pytest.raises(SystemExit) as e: BUY.collect(None, closed)
+    assert all(k in str(e.value) for k in keys)
+    # the command: the answers file, then manage.setup as today, then one set_setting an answer
+    f = tmp_path / "full.json"; f.write_text(json.dumps(full), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["cli", "setup", "--ask", "--answers", str(f)])
+    from whatifs import cli as CLI
+    CLI.main(); said_out = capsys.readouterr().out.strip().splitlines()
+    assert said_out[-1] == f"SETUP ASK: GREEN ({len(keys)} answers set)", said_out[-3:]
+    assert {k: core.S(k) for k in keys} == full and len(core.store().rows("Settings")) > len(keys) and core.channel_name() == "Other Show"
