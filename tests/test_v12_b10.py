@@ -88,7 +88,7 @@ def _sessions(dept, trig): return [r for r in core.store().rows("Sessions") if r
 def test_no_department_is_pending_and_the_research_job_runs_under_the_runner(monkeypatch, capsys):
     from whatifs import cli
     assert REG.entry_issues() == [] and set(REG.ENTRY) | set(REG.PENDING) == set(DEPARTMENTS) and not set(REG.ENTRY) & set(REG.PENDING)
-    # B10 3.1 needs C, L and D0 in ENTRY (B6b, B8, B9 - not on S0): the APPLIER adds here  assert REG.PENDING == {} and set(DEPARTMENTS) <= set(REG.ENTRY)  (N/TYPED_B10.md)
+    assert REG.PENDING == {} and set(DEPARTMENTS) <= set(REG.ENTRY), "every department has a run of its own (B10)"
     monkeypatch.setattr(sys, "argv", ["whatifs.cli", "research"]); cli.main()
     n = int(re.search(r"signals=(\d+)", capsys.readouterr().out).group(1))
     rows = _sessions("D2", "brief"); assert len(rows) == 1 and rows[0]["status"] == "ok", rows             # one R&D run with a trigger of its own

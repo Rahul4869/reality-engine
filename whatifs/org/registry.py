@@ -99,8 +99,8 @@ ENTRY = {
     "D14": (("whatifs/shorts2.py", "write"), ("whatifs/shorts2.py", "make"), ("whatifs/cli.py", "special"), ("whatifs/cli.py", "casefiles")),                                        # v12 V2c: the Shorts Studio writes and makes every standalone Short
     "C":   (("whatifs/cli.py", "session"),),      # v12 B6b: the Council's session, in the learning job's council round
 }
-# Departments with no run of their own yet -> the build batch that wires them. A RATCHET: this list may only shrink (tests/test_v12_org.py).
-PENDING = {}      # v12 B6b: C is wired; v12 B8: L is wired; v12 B9: D0 is wired
+# Departments with no run of their own yet -> the build batch that wires them. The list is empty: a department without a run is a red build (tests/test_v12_org.py).
+PENDING = {}      # v12 B10 (issue 13): empty for good - a department without a run of its own is a red build
 OFF_SWITCH = {"C": "COUNCIL_ON", "L": "LIBRARIAN_ON"}      # v12 B6b, RUL-MU2r2 H3: a wired department whose own switch is off cannot act - the ladder skips it and no money is held for it
 
 # The runs an episode must have finished before each gate (the gate itself is the run in flight).
