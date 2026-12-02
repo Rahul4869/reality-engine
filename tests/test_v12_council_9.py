@@ -47,7 +47,7 @@ def reval(item, findings):
     """The research memo that re-asks the fact (kind "revalidate", palace_ref) and the Board's accepted assessment of it."""
     rb = {"question": f"Is the fact {item['id']} still true as written?", "findings": list(findings), "confidence": 0.7, "proposed_actions": ["Keep the fact as it is written."],
           "expected_impact": "the fact the departments are served stays true", "target_depts": ["D6"], "kind": "revalidate", "evidence_ceiling": 10, "predictions": [],
-          "palace_ref": item["id"]}
+          "palace_ref": item["id"], "cases": [{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2}]}      # v12 B10 K8c: the researcher's number (INVEST gate)
     r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": f"Re-validate {item['id']}", "evidence": EV(), "body": rb,
                    "owner_visible": False, "dedupe_key": f"research|reval|{item['id']}"})
     fams = {"claude": shares("accept"), "gemini": shares("accept")}; min_ev = float(core.S("BOARD_MIN_EVIDENCE", float))

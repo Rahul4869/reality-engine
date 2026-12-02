@@ -1030,3 +1030,77 @@ def test_a_research_memo_without_cases_is_the_honest_no_change():
     assert d["body"]["decision"] == "No change: the engine cannot make it." and d["body"]["tickets"] == []
     assert d["body"]["why"].startswith("a medium change needs its case: ") and all(f in d["body"]["why"] for f in EXE.CASE_FIELDS), d["body"]["why"]
     assert not [m for m in MEM.rows() if m["type"] == "ticket" and m["body"].get("decision_ref") == d["id"]]
+
+
+# ------------------------------------------------------------------ K8c-3 (RULING_K8c): a finding and a creative idea have no research memo - code builds their case; a missing case never retires a finding
+def _k8c_finding(sig, depts):
+    """A finding seen in TAKEAWAY_ACCEPT_RUNS native runs of D6 (as tests/test_v12_council_3.py finding() files one), addressed to `depts`; its Palace row (status proposed)."""
+    from whatifs.org import palace as PAL, runner as RUN
+    tk = {"did": "Wrote the script for EP1 with 900 words and 14 punchlines", "worked": ["punchlines landed every 38 seconds"], "failed": [], "signature": sig,
+          "next_time": "Keep punchlines under 40 seconds apart and open on the viewer.", "measures": {"words": 900, "punchlines": 14}}
+    for i in range(int(core.S("TAKEAWAY_ACCEPT_RUNS", int))):
+        r = RUN.run("D6", "assets", lambda b, tk=tk: (b.take(), RUN.Out({}, takeaways=[tk]))[1], key=f"{sig}|k{i}"); assert r.ok
+    it = next(x for x in PAL.rows() if x["kind"] == "takeaway" and x["title"].startswith(f"D6 assets: {sig}"))
+    core.store().update(PAL.TAB, "id", it["id"], {"departments": json.dumps(list(depts))})
+    return PAL.get(it["id"])
+
+def _k8c_creative(key, idea):
+    from whatifs.org import memos as MEM
+    return MEM.write({"type": "creative_memo", "from_dept": "D5", "to_depts": ["C"], "urgency": "P2", "subject": f"An idea from the packager {key}", "owner_visible": False,
+                      "body": {"idea": idea, "kind": "idea", "rationale": "The owner named objects as a breakout flavour."}, "dedupe_key": f"creative|{key}"})
+
+def _k8c_sits():
+    from whatifs import cli as CLI
+    core.set_setting("COUNCIL_ON", "TRUE"); core.set_setting("ORG_SINCE", core.iso(core.now_utc() - __import__("datetime").timedelta(days=30)))
+    core.set_setting("STRATEGY_ON", "FALSE"); core.set_setting("PLAYBOOK_ON", "TRUE"); core.set_setting("INVEST_CASE_ON", "TRUE")
+    CLI.council_round()
+
+def test_a_finding_and_a_creative_idea_carry_codes_case():
+    import datetime as dt
+    from whatifs.org import execute as EXE, memos as MEM, palace as PAL
+    core.set_setting("INVEST_CASE_ON", "TRUE")
+    f1, f2 = _k8c_finding("pace:long", ["D6"]), _k8c_finding("shorts:cut", ["D6"])      # the second one's title names a Short
+    c1, c2 = _k8c_creative("k1", "Open every case file on a single object the viewer sees first."), _k8c_creative("k2", "Cut a Short that shows the verdict before the trial.")
+    _k8c_sits()
+    assert PAL.get(f1["id"])["status"] == "proposed" and PAL.get(f2["id"])["status"] == "proposed"          # not retired: the Council sent a whole case
+    ts = [m for m in MEM.rows() if m["type"] == "ticket" and m["from_dept"] == "C"]
+    by_target = lambda tg: next(m for m in ts if m["body"]["target"] == tg)
+    tl, tsh = by_target(f"palace:{f1['id']}"), by_target(f"palace:{f2['id']}")
+    days = int(core.S("EXEC_VERIFY_DAYS", float)) * int(core.S("EXEC_ARM_OUTPUTS", int))
+    def check(t, number, cited):
+        case = t["body"]["case"]
+        assert set(EXE.CASE_FIELDS) <= set(case) and EXE._case_missing(case) == [], case                    # all seven fields, none missing
+        assert case["number"] == number and case["evidence"] == cited, case
+        assert case["read_on"] == (core.parse_iso(t["created"]) + dt.timedelta(days=days)).date().isoformat(), (case["read_on"], t["created"])      # EXEC_VERIFY_DAYS x EXEC_ARM_OUTPUTS
+        assert case["number"] in case["kill"] and case["read_on"] in case["kill"] and case["by"] == "more than the videos before it"
+    check(tl, "long_hours_per_video_28d", [f1["id"]]); check(tsh, "shorts_engaged_first_days", [f2["id"]])
+    creative = [m for m in ts if m not in (tl, tsh)]; assert len(creative) == 2, [m["subject"] for m in creative]   # both ideas are put to the test by a ticket of their own
+    for t in creative: check(t, "shorts_engaged_first_days" if "Short" in json.dumps(t["body"]["value"]) else "long_hours_per_video_28d", t["body"]["case"]["evidence"])
+    assert {t["body"]["case"]["evidence"][0] for t in creative} == {c1["id"], c2["id"]}
+    EXE.engine_tick()
+    for t in [tl, tsh] + creative:
+        row = EXE._get(t["id"], core.store()); assert row["state"] != "refused", (t["subject"], row.get("note"))      # past the INVEST gate
+        prm = next((x for x in core.store().rows("Decisions") if x.get("id") == "PRM-" + t["id"]), None)
+        assert prm and prm["state"] == "open" and prm["key"] == t["body"]["case"]["number"], (t["subject"], prm)
+    from whatifs.org import council as COUNCIL
+    now = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)       # a fixed clock: no today's date
+    got = COUNCIL._code_case("A Shorts opener", ["F-1"], "it works", now)
+    assert got["number"] == "shorts_engaged_first_days" and got["evidence"] == ["F-1"] and got["test"] == "it works"
+    assert got["read_on"] == (now + dt.timedelta(days=core.S("EXEC_VERIFY_DAYS", float) * core.S("EXEC_ARM_OUTPUTS", int))).date().isoformat()
+    assert COUNCIL._code_case("A shortage of time", ["F-1"], "x", now)["number"] == "long_hours_per_video_28d" and COUNCIL._code_case(None, [], "x", now)["number"] == "long_hours_per_video_28d"
+
+
+def test_a_finding_without_its_case_is_kept_not_retired(monkeypatch):
+    import json as _j
+    from whatifs.org import execute as EXE, memos as MEM, palace as PAL, council as COUNCIL
+    core.set_setting("CORE_PIN_ON", "TRUE"); core.set_setting("CORE_SCREEN_ON", "TRUE")
+    keep, gone = _k8c_finding("pace:keep", ["D10"]), _k8c_finding("pace:pinned", ["D4"])
+    monkeypatch.setattr(COUNCIL, "_code_case", lambda *a, **k: {})                 # the Council's own defect: it sent no case
+    said = []; monkeypatch.setattr(COUNCIL, "log", lambda m, *a, **k: said.append((str(m), a, k)))
+    _k8c_sits()
+    e = PAL.get(keep["id"]); assert e["status"] == "proposed", e["status"]         # kept: a missing case is the Council's defect, not the item's
+    line = [m for m, a, k in said if keep["id"] in m and "kept, not retired" in m and "a medium change needs its case" in m]; assert line, said
+    assert any(("ERROR" in a or k.get("level") == "ERROR") for m, a, k in said if keep["id"] in m and "kept, not retired" in m), said      # said loudly
+    g = PAL.get(gone["id"]); ev = [x for x in core.store().rows(PAL.VTAB) if x.get("item_id") == gone["id"]]
+    assert g["status"] == "retired" and "the engine cannot serve it" in _j.dumps([g] + ev, default=str), g["status"]      # another refusal (the core screen): still retired
+    assert not [m for m in MEM.rows() if m["type"] == "ticket" and m["body"]["target"] == f"palace:{keep['id']}"]      # and no ticket was sent for the kept one

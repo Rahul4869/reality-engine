@@ -27,7 +27,7 @@ def rm(depts=("D4",), metric="ret30", evidence=None, key="r1", cost=0):
     """A research memo with one prediction and (unless `evidence` is given) dated https evidence."""
     rb = {"question": f"Does the finding {key} hold for the show?", "findings": [f"The measured finding {key} holds for a channel like ours. [example.org]"], "confidence": 0.7,
           "proposed_actions": [RULE + " -> predicts ret30 up"], "expected_impact": "higher 30-second retention", "target_depts": list(depts), "kind": "technique",
-          "evidence_ceiling": 10, "predictions": [{"action": 0, "metric": metric, "direction": "up", "horizon_videos": 2}]}
+          "evidence_ceiling": 10, "predictions": [{"action": 0, "metric": metric, "direction": "up", "horizon_videos": 2}], "cases": [{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2}]}      # v12 B10 K8c
     if cost: rb["cost_inr"] = cost
     return MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": f"Research {key}: a technique question",
                       "evidence": (ev() + [web()]) if evidence is None else evidence, "body": rb, "owner_visible": False, "dedupe_key": f"research|{key}"})

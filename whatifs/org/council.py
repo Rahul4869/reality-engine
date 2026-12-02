@@ -139,6 +139,17 @@ def _case_from(rm, idx, cited, accept, now):
     return _case_of(c["number"], c["by"], cited, accept, read_on)
 
 
+BY_WORDS = "more than the videos before it"      # v12 B10 K8c-3: what execute._read_promise checks - the number moved up (PROMISE_MIN_PCT is a share of kept promises, not a rise)
+
+
+def _code_case(text, cited, accept, now):
+    """v12 B10 K8c-3: the case of a Council ticket no research memo stands behind (a finding the runs saw again, a creative idea) - code's rule, never a filler:
+    the per-video channel number of the format the item speaks of (strategy.METRICS), the least rise the promise reading asks, read after EXEC_ARM_OUTPUTS videos of EXEC_VERIFY_DAYS each."""
+    num = "shorts_engaged_first_days" if re.search(r"\bshorts?\b", str(text or ""), re.I) else "long_hours_per_video_28d"
+    read_on = (now + dt.timedelta(days=S("EXEC_VERIFY_DAYS", float) * S("EXEC_ARM_OUTPUTS", int))).date().isoformat()
+    return _case_of(num, BY_WORDS, cited, accept, read_on)
+
+
 def _decision(ref, subject, decision, why, cls, tickets, cited, links, owner=False):
     return {"type": "decision_memo", "from_dept": "C", "to_depts": _readers(), "subject": ("Council: " + subject)[:140],
             "body": {"decision": decision[:800].ljust(20, "."), "why": why[:800].ljust(20, "."), "memos_cited": [str(c)[:40] for c in cited][:20], "lever_class": cls,
@@ -478,7 +489,7 @@ def compile_(item, opt, did, st, now):
     from whatifs import playbook as PB
     from whatifs.org import levers as LV
     rm = MEM.get(item["cited"][1], st) if item.get("src") == "research" and len(item.get("cited") or []) > 1 else None      # v12 B10 K8c: idea_of's research memo (cited = [assessment, research memo])
-    case = lambda acc: _case_from(rm, (item.get("pred") or {}).get("action", 0), item.get("cited") or [], acc, now)
+    case = lambda acc: (_code_case(item.get("text"), item.get("cited") or [], acc, now) if item.get("src") == "creative" else _case_from(rm, (item.get("pred") or {}).get("action", 0), item.get("cited") or [], acc, now))      # v12 B10 K8c-3: a creative idea has no research memo - code's case
     if opt["form"] == "trial":
         val = {"rule": opt["rule"], "metric": opt["metric"], "source_url": opt["source_url"], "evidence": opt.get("evidence") or "", "why": item["title"][:200]}
         if STR.on():
@@ -980,17 +991,20 @@ def session(brief):
     if acc: did = MEM.id_for(_decision(ref, "findings", "-", "-", "A", [], [r["id"] for r in acc], links), st, now)       # its id first: every ticket names it
     for r in acc[:_max_items()]:
         dept = _ticket_dept(r["departments"])
+        acc_t = f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)"
         t = _ticket(f"finding:{r['id']}", "A", dept, f"palace:{r['id']}", {}, f"Accept a finding seen in {r['version']} runs: {r['title']}",
-                    f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)", "retire the item", did, "P2")
+                    acc_t, "retire the item", did, "P2", _code_case(" ".join([str(r.get("title") or ""), str(r.get("summary") or "")] + [str(x) for x in r.get("topic_tags") or []]), [r["id"]], acc_t, now))
         tid = MEM.id_for(t, st, now); why = EXE.dry_run(dict(t, id=tid), st, now)[0]
-        if why:                                                     # code review 1 finding 10 (RULINGS_U2l): refused = never servable - retired with the reason, never counted for ever
+        if why.startswith(("a medium change needs its case", "a change above its department's cap needs its whole case")):      # v12 B10 K8c-3: a missing case is the Council's own defect, never the item's - the finding is kept, the defect is said loudly
+            log(f"the Council sent the finding {r['id']} without its whole case - kept, not retired: {why[:160]}", "ERROR"); continue
+        if why:                                                    # code review 1 finding 10 (RULINGS_U2l): refused = never servable - retired with the reason, never counted for ever
             meas["findings_refused"] += 1
             try: PAL.transition(r["id"], "retired", "council", f"the engine cannot serve it: {why} (the Council's session {sid})"[:300], st=st, now=now); meas["findings_retired"] += 1
             except PalaceError as e: log(f"the Council could not retire the finding {r['id']}: {scrub(e)[:120]}", "WARN")
             continue
         took.append((r, t, tid))
     if took:
-        d = _decision(ref, f"{len(took)} finding(s) the department runs saw again", f"Accept {len(took)} finding(s) of the department runs, each by its own knowledge ticket.",
+        d = _decision(ref, f"{len(took)} finding(s) the department runs saw again", f"Do it: accept {len(took)} finding(s) of the department runs, each by its own knowledge ticket.",      # v12 B10 K8c-3: the INVEST gate reads the word of C - "Accept" is no verdict (strategy.verdict), "Do it" is
                       f"Code's rule (TAKEAWAY_ACCEPT_RUNS): a class seen in that many runs is accepted; the engine proves it was served or takes it back.",
                       "A", [x[2] for x in took], [x[0]["id"] for x in took], links)
         ms = [d] + [x[1] for x in took]; bad = _checked(ms, now)

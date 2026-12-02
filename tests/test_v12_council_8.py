@@ -40,7 +40,7 @@ def am(kind, want, key="q1", now=None, urg="P1", web=False):
     preds = [{"action": 0, "metric": "ctr", "direction": "up", "horizon_videos": 2}] if kind == "technique" else []
     rb = {"question": f"Does the {kind} finding {key} hold for the show?", "findings": [f"The measured finding {key} holds for a channel like ours. [youtube.com]"], "confidence": 0.7,
           "proposed_actions": ["Use the finding in the next video."], "expected_impact": "higher 30-second retention", "target_depts": ["D4"], "kind": kind, "evidence_ceiling": 10,
-          "predictions": preds}
+          "predictions": preds, "cases": [{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2}]}      # v12 B10 K8c: the researcher's number (INVEST gate)
     r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": f"Research {key}: a {kind} question", "evidence": ev(now) + (WEB if web else []), "body": rb,
                    "owner_visible": False, "dedupe_key": f"research|{key}"}, now=now)
     fams = {"claude": shares(want), "gemini": shares(want)}; min_ev = float(core.S("BOARD_MIN_EVIDENCE", float))
@@ -249,7 +249,7 @@ def _rm_costly(cost=300):
     """tests/test_v12_council_5.py's research memo: one prediction, dated https evidence and a monthly cost."""
     rb = {"question": "Does the finding r1 hold for the show?", "findings": ["The measured finding r1 holds for a channel like ours. [example.org]"], "confidence": 0.7,
           "proposed_actions": ["Open on the question the title asks within the first ten seconds. -> predicts ret30 up"], "expected_impact": "higher 30-second retention",
-          "target_depts": ["D4"], "kind": "technique", "evidence_ceiling": 10, "predictions": [{"action": 0, "metric": "ret30", "direction": "up", "horizon_videos": 2}], "cost_inr": cost}
+          "target_depts": ["D4"], "kind": "technique", "evidence_ceiling": 10, "predictions": [{"action": 0, "metric": "ret30", "direction": "up", "horizon_videos": 2}], "cases": [{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2}], "cost_inr": cost}
     return MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": "Research r1: a technique question", "evidence": ev() + WEB, "body": rb,
                       "owner_visible": False, "dedupe_key": "research|r1"})
 
