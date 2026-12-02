@@ -147,11 +147,11 @@ def _fake_board(prompt):
     return json.dumps({"answers": out})
 
 def _fake_probe(prompt):
-    """v12 V1b: the offline reader of the promise line-up - it names a title only when the opening shares more words with it than with any other."""
+    """v12 V1b: the offline reader of the promise line-up - it names a title only when the opening speaks a larger share of that title's own words than of any other (RULING_B10M)."""
     from whatifs.growth import _stems
     titles = dict(re.findall(r"(?m)^([A-D])\. (.+)$", prompt))
     def pick(op):
-        s = _stems(op); sc = sorted(((len(_stems(t) & s), l) for l, t in titles.items()), reverse=True)
+        s = _stems(op); sc = sorted(((round(len(_stems(t) & s) / max(1, len(_stems(t))), 6), l) for l, t in titles.items()), reverse=True)      # v12 B10 RULING_B10M: the offline reader weighs the SHARE of a title's own words the opening speaks (a reader who hears the title said picks it) - never a raw count a decoy's everyday words can tie; the planted opening shares no word with any title (layman.lineup), so it still gets none
         return sc[0][1] if sc and sc[0][0] > 0 and (len(sc) < 2 or sc[0][0] > sc[1][0]) else "E"
     x = prompt.split("OPENING X:")[-1].split("OPENING Y:")[0]; y = prompt.split("OPENING Y:")[-1]
     return json.dumps({"X": pick(x), "Y": pick(y), "X_says": "Something strange is about to happen to you.", "Y_says": "Something strange is about to happen to you."})

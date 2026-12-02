@@ -517,6 +517,8 @@ def run(ep_id=None):
         assert {ep10a, ep10b} <= fp10 and og10 == {ep10a: "PASS", ep10b: "PASS"}, ("RULING_B10G: the originality guard did not run for a long video after the trial", sorted({ep10a, ep10b} - fp10), og10)
         mp10 = {str(x.get("episode_id") or "") for x in store().rows("Impact_Maps")}; im10 = {x.get("episode_id"): x.get("status") for x in st_rows("Feature_Ledger") if x.get("feature") == "impact_map" and x.get("episode_id") in (ep10a, ep10b)}
         assert {ep10a, ep10b} <= mp10 and im10 == {ep10a: "PASS", ep10b: "PASS"}, ("RULING_B10I: the Impact Map check did not run or did not pass for a long video after the trial", sorted({ep10a, ep10b} - mp10), im10)
+        vp10 = {x.get("episode_id"): x.get("status") for x in st_rows("Feature_Ledger") if x.get("feature") == "viewer_probe" and x.get("episode_id") in (ep10a, ep10b)}
+        assert vp10 == {ep10a: "PASS", ep10b: "PASS"}, ("RULING_B10M: the promise line-up did not run or did not pass for a long video after the trial", vp10)
         jd10 = {x.get("episode_id"): x.get("status") for x in st_rows("Feature_Ledger") if x.get("feature") == "joke_density" and x.get("episode_id") in (ep10a, ep10b)}
         fm10 = {}
         for x10 in store().rows("Episodes"):
