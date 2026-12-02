@@ -17,13 +17,13 @@ def test_the_shipped_months_plan_pays_the_hero_model(setting, drawn):
     assert pk and pk["row"]["id"] == core.DEFAULTS["FAL_HERO_MODEL"][0] and pk["fits"], (line, pk and pk["why"])
     assert line >= CL.usd_s(pk["row"]) and G.split()["fits"], (line, G.split())
 
-@pytest.mark.parametrize("drawn", ["25", "100"])
+@pytest.mark.parametrize("drawn", ["25", "force"])                     # 25 = shipped; force = the rehearsal's set-up (RUL-GJ2 J4-2: its one video forced into the arm, the month at the shipped share)
 def test_the_months_plan_still_pays_the_hero_model_when_the_voice_price_doubles(setting, monkeypatch, drawn):      # RUL-PR1C: tts_gemini.py:39 doubles the voice price on 1 Jan 2027
     import datetime as dt
     from whatifs import tts_gemini as TG
     for k in PINNED:
         if k in core.DEFAULTS: setting(k, core.DEFAULTS[k][0])
-    setting("DRAWN_SHARE_PCT", drawn); monkeypatch.setattr(TG, "now_utc", lambda: dt.datetime(2027, 1, 1, 12, tzinfo=dt.timezone.utc))
+    setting("DRAWN_SHARE_PCT", "25" if drawn == "force" else drawn); setting("DRAWN_ARM_FORCE", "EP209912312359" if drawn == "force" else ""); monkeypatch.setattr(TG, "now_utc", lambda: dt.datetime(2027, 1, 1, 12, tzinfo=dt.timezone.utc))
     assert TG.price_out() == core.S("PRICE_GEM_TTS_OUT_2027", float)
     pk = CL.choice(); line = G.line_usd_s()
     assert pk and pk["row"]["id"] == core.DEFAULTS["FAL_HERO_MODEL"][0] and pk["fits"] and line >= CL.usd_s(pk["row"]), (line, pk and pk["why"])
