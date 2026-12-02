@@ -140,9 +140,9 @@ def line_state(now=None):
 
 def lapse_lines(now=None):
     """v12 V4b step 10 (memo 3.10 THE REPORT): one sentence per OPEN line - what WILL lapse at the measured pace, "Claude credit <until>: Rs U used of Rs A; at this pace
-    Rs L will lapse on that day."; [] while the lane is off. The weekly line (strategy.weekly), the Money tab's field (dash) and the morning message (digests.head) all read THIS."""
+    Rs L will lapse on that day."; [] while the lane is off or CREDIT_BURN_ON is FALSE. The weekly line (strategy.weekly), the Money tab's field (dash) and the morning message (digests.head) all read THIS."""
     return [f"Claude credit {ls['until']}: Rs {ls['spent_inr']:.0f} used of Rs {ls['amount_inr']:.0f}; at this pace Rs {ls['will_lapse_inr']:.0f} will lapse on that day."
-            for ls in (line_state(now) if on() else []) if ls["open"]]
+            for ls in (line_state(now) if on() and S("CREDIT_BURN_ON", bool) else []) if ls["open"]]
 
 _BUSY = [False]
 
@@ -189,7 +189,7 @@ def sweep(now=None):
         if not ls["open"]: continue
         end = dt.datetime.fromisoformat(ls["until"] + "T23:59:59+00:00"); hours = (end - now).total_seconds() / 3600.0
         if not 0 <= hours <= S("CREDIT_SWEEP_H", float): continue
-        for job in ("refill_bench", "preprod"):
+        for job in (("refill_bench", "preprod") if S("CREDIT_BURN_ON", bool) else ()):      # CREDIT_BURN_ON FALSE = V4's watch: V4b's two jobs are not run (V4c's wide round below has its own switch)
             tag = (ls["until"], job)
             if tag in _SWEPT: continue
             forget(); cur = next((x for x in line_state(now) if x["until"] == ls["until"]), ls)

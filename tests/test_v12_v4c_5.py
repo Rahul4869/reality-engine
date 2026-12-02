@@ -95,6 +95,7 @@ def test_the_rule_raises_the_first_open_key_one_step(setting, monkeypatch):
 
 
 def test_the_sweep_adds_no_job(setting, monkeypatch):
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test reads its sweep, its report or its curve
     late = dt.datetime(2026, 12, 31, 10, 0, tzinfo=UTC)
     _open(setting, monkeypatch, now=late); setting("CREDIT_SWEEP_H", "72"); setting("EXPLORE_ROUNDS_WEEK", "7"); _exam_row("premise", 90, "2026-12-30T05:00:00Z")
     from whatifs import preprod as PRE
@@ -125,6 +126,7 @@ def test_a_sweep_day_runs_the_wide_round_once(setting, monkeypatch):
 
 def test_the_sweeps_rupees_are_v4bs_lane(setting, monkeypatch):
     """RULINGS_U3m C2: what V4b's two sweep jobs spent is ONE summary row each; by_lane reads it (no constant 0.0), base keeps the rest; a second sweep adds no row."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test reads its sweep, its report or its curve
     late = dt.datetime(2026, 12, 31, 10, 0, tzinfo=UTC)
     _open(setting, monkeypatch, now=late); setting("CREDIT_SWEEP_H", "72"); setting("CREDIT_WIDE_CALLS_DAY", "0"); _spent(30, "EP1", day="2026-12-30")
     from whatifs import preprod as PRE
@@ -142,6 +144,7 @@ def _plant_lanes():
 
 
 def test_the_weekly_line_says_each_lanes_share(setting, monkeypatch):
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test reads its sweep, its report or its curve
     _open(setting, monkeypatch); _plant_lanes(); setting("EXPLORE_ROUNDS_WEEK", "2")
     ls = [x for x in FIN.line_state(NOW) if x["open"]][0]
     assert ls["by_lane"] == {"base": 500.0, "lanes_v4b": 0.0, "doctor": 100.0, "gold": 50.0, "exam": 20.0, "explore": 30.0}
@@ -272,6 +275,7 @@ def test_a_key_inside_the_credit_raise_never_reaches_the_why_or_the_log(setting,
 def test_a_raise_in_the_challenger_read_alone_shuts_the_three_shares_and_leaves_the_boost(setting, monkeypatch):
     """CR-MU2r TG F3 (G14): only the challenger read raising (FIN.cover, the month's estimate or a card's dryness inside it) -> the three shares read "0" with the cause in the why,
     while THINK_BOOST_VARIANTS keeps its own computed target and why: the inner catch of `_challenger_targets` answers, not the outer one of `_credit_target`."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test reads its sweep, its report or its curve
     _behind(setting, monkeypatch); setting("CHALLENGER_ON", "TRUE"); setting("CHALLENGER_SHARE_HOOK", "20")
     ok = SG._credit_target(NOW)
     monkeypatch.setattr(SG, "_challenger_targets_read", lambda now: (_ for _ in ()).throw(RuntimeError("read broke")))

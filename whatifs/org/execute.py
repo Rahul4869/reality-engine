@@ -914,8 +914,12 @@ def _ask_owner(row, t, op, st, now):
     from whatifs import notify as NT
     p0 = t["urgency"] == "P0"
     text = f"{DEPARTMENTS[row['dept']][0]} wants to change {op['target']} from {op['old'] or 'empty'} to {op['new'] or 'empty'}. Why: {t['subject']}. It needs your OK because {op['owner']}."
-    aid = NT.send("org_lever", text, [("Approve", f"APPROVE {row['id']}"), ("Reject", f"REJECT {row['id']}")], tier="now" if p0 else "week", urgent=p0,
+    rule = S("ASK_RULE_ON", bool)                                      # v12 V4b step 11 (memo 3.0): FALSE = V4's ask, no deadline and no closed-list reading
+    if rule and op["owner"] not in LV.ASK: log(f"execution engine: ask {row['id']} names a reason outside the closed list (levers.ASK): {str(op['owner'])[:80]}", "WARN")      # THE CLOSED LIST: the ask still goes (asking him is the safe side), the fault is loud
+    if rule: aid = NT.send("org_lever", text, [("Approve", f"APPROVE {row['id']}"), ("Reject", f"REJECT {row['id']}")], tier="now" if p0 else "week", urgent=p0,
                   default="it stays as it is", expires_h=S("ORG_ASK_EXPIRES_H", float), dedupe_key=f"org_lever|{row['id']}")      # v12 V4b step 11: EVERY ask has a deadline and a default
+    else: aid = NT.send("org_lever", text, [("Approve", f"APPROVE {row['id']}"), ("Reject", f"REJECT {row['id']}")], tier="now" if p0 else "week", urgent=p0,
+                  default="nothing changes until you answer", dedupe_key=f"org_lever|{row['id']}")      # ASK_RULE_ON FALSE: V4's ask, word for word (a hold: his tap alone closes it)
     if row["state"] != "awaiting_owner":
         _save(st, row, now, state="awaiting_owner", owner_action=str(aid), target=op["target"], old=op["old"], new=op["new"], note=op["owner"][:400])
         _log(st, row, "owner_asked", now, by=row["dept"], note=op["owner"])

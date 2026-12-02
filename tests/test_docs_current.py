@@ -201,6 +201,16 @@ def test_the_readme_tells_a_buyer_how_to_arm_the_salvo():
     assert refs >= 3, refs
 
 
+def test_the_readme_tells_a_buyer_what_the_zero_cell_and_the_two_switches_do():
+    """GJ-J13 (RULINGS_U3l 5: the zero cell's line goes with the burn-down's step): the buyer's section names the zero cell with what must be true before it is set,
+    and the two switches of steps 10 and 11; each name it backticks is a cell of core.DEFAULTS."""
+    from whatifs import core
+    t = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+    for cell in ("CREDIT_TRUE_ZERO_OK", "CREDIT_SWEEP_H", "CREDIT_FLOOR_INR", "CREDIT_BURN_ON", "ASK_RULE_ON"):
+        assert f"`{cell}`" in t and cell in core.DEFAULTS, cell
+    assert "auto-reload is OFF" in t and "purchased Claude balance is 0" in t
+
+
 def test_the_cap_truth_and_the_override_note_name_todays_cap():
     """RUL-MU2s 9 (RD-MU2s TG F3; his item 379): the retired-cap rule's truth and the MONTH_CAP_OVERRIDES note name the cap the code holds - the next cap change cannot leave them stale unseen (how CR-MU2r MED-1 happened)."""
     cap = f"Rs {int(float(core.DEFAULTS['BUDGET_CEILING_INR'][0])):,}"

@@ -342,7 +342,7 @@ def _credit_field(now):
     src = "Cost_Log (provider anthropic) and CLAUDE_CREDIT_LINES"
     return {"daily": CG.lines_daily(now) if S("RING_FENCE_ON", bool) else "", "src": src,
             "lines": [{"until": ls["until"], "amount_inr": ls["amount_inr"], "spent_inr": ls["spent_inr"], "will_lapse_inr": ls["will_lapse_inr"], "behind_inr": ls["behind_inr"],
-                       "state": ls["state"], "src": src} for ls in (FIN.line_state(now) if FIN.on() else []) if ls["open"]]}
+                       "state": ls["state"], "src": src} for ls in (FIN.line_state(now) if FIN.on() and S("CREDIT_BURN_ON", bool) else []) if ls["open"]]}
 
 def unsourced(snap):
     """NEVER A NUMBER WITHOUT ITS SOURCE (P13's lesson): every dict in `learning`, `plan`, `groups` and the new parts of `money` that carries a number

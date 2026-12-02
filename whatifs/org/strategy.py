@@ -215,6 +215,7 @@ CHALLENGER_KEYS = ("CHALLENGER_SHARE_HOOK", "CHALLENGER_SHARE_TITLE", "CHALLENGE
 def _boost_gate(st=None):
     """v12 V4b step 10 (THE VALUE GATE): (n, wins) of the newest 12 BOOSTED Shorts (the write run's own measures in tab Takeaways, D14, `asked` above
     SHORTS_VARIANTS): n of them, and in how many the jury chose one of the boost's extra scripts (`won` >= SHORTS_VARIANTS)."""
+    if not S("CREDIT_BURN_ON", bool): return 0, 0                      # CREDIT_BURN_ON FALSE = V4's rule: no value gate (fewer than 12 rows is no evidence)
     st = st or store(); base = S("SHORTS_VARIANTS", int); rows = []
     for x in st.rows("Takeaways"):
         if x.get("dept") != "D14" or x.get("trigger") != "write": continue
@@ -241,6 +242,8 @@ def _credit_unread(keys, e):
 
 def _challenger_targets(now):
     """The three challenger shares by the curve (`_challenger_targets_read`); FIN.cover, the month's estimate or a card's dryness raising shuts all three (RUL-MU2r1 G14)."""
+    if not S("CREDIT_BURN_ON", bool):                                  # FALSE = V4's rule CREDIT alone: no curve, every share stays at its cell
+        return {k: {"target": str(max(0, int(float(_cell(k) or 0)))), "why": "the burn-down is off (CREDIT_BURN_ON): the share stays", "numbers": {}, "evidence": "ok", "count": ""} for k in CHALLENGER_KEYS}
     try: return _challenger_targets_read(now)
     except Exception as e: return _credit_unread(CHALLENGER_KEYS, e)
 
@@ -271,7 +274,7 @@ def _boost_target(now, c, cell):
     its cost for the rest of the month fits as extra money AND the cover already realised is at least that cost."""
     from whatifs import governor as G
     from whatifs.org import finance as FIN
-    left_days = (dt.date.fromisoformat(c["until"]) - now.date()).days; last = not any(l["until"] > c["until"] for l in FIN.lines(now))
+    left_days = (dt.date.fromisoformat(c["until"]) - now.date()).days; last = not S("CREDIT_BURN_ON", bool) or not any(l["until"] > c["until"] for l in FIN.lines(now))
     if last and left_days < S("CREDIT_TAPER_DAYS", int): return {"THINK_BOOST_VARIANTS": {"target": "0", "why": f"the credit ends in {left_days} days: the boost steps down", "numbers": {"days": left_days}, "evidence": "ok", "count": ""}}
     n, wins = _boost_gate()
     if n >= 12 and wins <= 1: return {"THINK_BOOST_VARIANTS": {"target": "0", "why": f"the jury chose one of the extra scripts {wins} time(s) in the newest {n} boosted Shorts: the boost stops for this line", "numbers": {"boosted": n, "won": wins}, "evidence": "ok", "count": ""}}      # v12 V4b step 10 (THE VALUE GATE)

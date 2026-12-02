@@ -1926,6 +1926,7 @@ def test_two_credit_lines_are_charged_oldest_expiry_first_and_the_day_after_the_
 def test_will_lapse_is_what_the_measured_pace_leaves_over_the_floor_and_the_curve_says_behind_or_ahead_only_beyond_its_band(setting, monkeypatch):
     """V4b step 10 (R15 tests): day 10 of a 30-day line of Rs 19,800 with Rs 990 used and the floor 2970 = 18,810 - 2,970 - 99 x 20 = Rs 13,860; on the first
     day left - floor; the weekly line carries the figure."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs.org import finance as FIN, strategy as ST
     setting("STRATEGY_ON", "TRUE"); setting("USD_INR", "99"); setting("CREDIT_FLOOR_INR", "2970"); setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17")))
     core.store().replace("Cost_Log", [_mr10("2026-11-20", 990.0)]); FIN.forget()
@@ -1945,6 +1946,7 @@ def test_will_lapse_is_what_the_measured_pace_leaves_over_the_floor_and_the_curv
 def test_the_sweep_runs_the_bench_then_pre_production_without_force_inside_the_last_hours_only_stops_at_the_floor_and_never_retries_a_job_that_raised(setting, monkeypatch):
     """V4b step 10 (THE SWEEP): (a) premise.refill_bench(force=True), (b) preprod.run() with no force; only in the line's last CREDIT_SWEEP_H hours; the floor holds
     unless CREDIT_TRUE_ZERO_OK; a job that raised is not tried again."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs.org import finance as FIN
     import whatifs.premise as PRM, whatifs.preprod as PRE
     calls = []
@@ -1984,6 +1986,7 @@ def test_every_owner_reason_of_a_lever_has_exactly_one_class_in_the_closed_ask_l
 
 def test_every_ask_to_him_carries_a_deadline_and_the_default_it_stays_as_it_is_and_the_default_handler_is_registered(monkeypatch, setting):
     """V4b step 11: `_ask_owner` sends expires_h = ORG_ASK_EXPIRES_H (72) and default "it stays as it is"; register() puts `_on_default` in notify.DEFAULTS."""
+    setting("ASK_RULE_ON", "TRUE")      # v12 V4b step 11: conftest's OLD_V4B runs the older tests with the asking rule FALSE; this test is of its deadline
     from whatifs.org import execute as EXE
     from whatifs import notify as NT
     seen = {}
@@ -2008,6 +2011,7 @@ def _boosted10(n, wins):
 def test_a_share_rises_one_key_at_a_time_when_behind_the_curve_falls_when_ahead_and_never_past_his_cap_or_a_dry_card(setting, monkeypatch):
     """V4b step 10 (memo 3.10 THE CURVE, NEVER HIS MONEY): BEHIND -> the FIRST share below its top goes to the top; AHEAD -> the LAST share above 0 has one step
     less; on the curve none moves; the cover plus the challenger's month over CREDIT_COVER_MONTH_MAX_INR, or a dry card, stops a rise; lane closed -> every key 0."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs import models as M
     from whatifs.org import finance as FIN, strategy as ST
     setting("STRATEGY_ON", "TRUE"); setting("USD_INR", "99"); setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17"))); _shares10(setting); T = _at10("2026-11-27")
@@ -2031,6 +2035,7 @@ def test_a_share_rises_one_key_at_a_time_when_behind_the_curve_falls_when_ahead_
 def test_the_boost_stops_for_the_line_when_the_jury_chose_an_extra_script_at_most_once_in_the_newest_12_boosted_shorts_and_the_taper_is_for_the_last_line_only(setting):
     """V4b step 10 (memo 3.10 THE VALUE GATE; THE CURVE's last line): 12 boosted Shorts with at most one extra-script win -> the boost's target is 0; fewer than 12
     is no evidence; two wins keep it; V4's end-of-credit taper counts only on the LAST line."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs.org import finance as FIN, strategy as ST
     setting("STRATEGY_ON", "TRUE"); setting("USD_INR", "99"); setting("THINK_BOOST_VARIANTS", "2"); T = _at10("2026-11-27")
     setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17"))); FIN.forget(); b = lambda: ST._credit_target(T)["THINK_BOOST_VARIANTS"]
@@ -2094,6 +2099,7 @@ def _plant_credit_line(setting):
 def test_the_money_tabs_credit_field_carries_what_will_lapse_per_open_line_with_its_source_beside_the_two_lines_of_the_day(setting):
     """V4b step 10 (memo 3.10 THE REPORT (b); R15 test): `dash._owner_money(two, now)["credit"]` = {daily, src, lines}: `daily` is `costguard.lines_daily` while RING_FENCE_ON,
     `lines` one dict per OPEN line with `will_lapse_inr` and a `src`; nothing with the second screen off or no line set; the unsourced-number walker reads the new field."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs import dash as DSH, costguard as CG
     from whatifs.org import finance as FIN
     now = _plant_credit_line(setting); setting("RING_FENCE_ON", "FALSE")
@@ -2110,6 +2116,7 @@ def test_the_money_tabs_credit_field_carries_what_will_lapse_per_open_line_with_
 def test_the_morning_message_carries_the_will_lapse_line_on_the_weekly_day_and_on_no_other_day(setting):
     """V4b step 10 (memo 3.10 THE REPORT (c); R15 test): `digests.head` has the same sentence as the weekly line on the day Strategy's weekly line is due (cell empty) or went out
     that same morning (IST day); not four days after it; not while no line is set."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs import digests as DG
     from whatifs.org import finance as FIN
     now = _plant_credit_line(setting); said = "Claude credit 2026-12-17: Rs 990 used of Rs 19800; at this pace Rs 13860 will lapse on that day."
@@ -2333,3 +2340,66 @@ def test_the_sweeps_appetite_walk_wants_the_salvo_flagships_row_fired_and_runs_a
     ok, said = SW.appetite_of(core, "EPSW4", True, True); assert not ok and "expected fired" in said, said
     src = open(os.path.join(ROOT, "tools", "sweep.py"), encoding="utf-8").read()
     assert src.index('ok_v, res["salvo"] = salvo_of(core, ep)') < src.index('ok_a, res["appetite"] = appetite_of(core, ep, org, salvo)')
+
+
+# ------------------------------------------------------------------ the two switches of steps 10 and 11 (GJ-J13; DESIGN_V4b 3.0: TRUE shipped, and FALSE = exactly the code V4b is built on)
+def test_the_burn_down_and_the_asking_rule_are_true_as_shipped_and_false_in_the_older_tests():
+    """DESIGN_V4b 3.0: CREDIT_BURN_ON and ASK_RULE_ON are cells of core.DEFAULTS, TRUE; tests/conftest.py's OLD_V4B holds both FALSE, and so does this test's own store."""
+    from tests.conftest import OLD_V4B
+    for k in ("CREDIT_BURN_ON", "ASK_RULE_ON"):
+        assert core.DEFAULTS[k][0] == "TRUE" and OLD_V4B[k] == "FALSE" and core.S(k, bool) is False, k
+
+def test_the_burn_down_switch_lets_the_curve_move_a_share_and_the_value_gate_stop_the_boost_only_while_it_is_true(setting):
+    """CREDIT_BURN_ON TRUE: day 10 of a 30-day line with nothing used is behind -> the first share goes to its top, and 12 boosted Shorts with one extra-script win stop the boost,
+    and V4's taper counts on the LAST line only. FALSE = V4's rule CREDIT alone: every share stays at its cell, the value gate reads no row, the taper counts on the nearest line."""
+    from whatifs.org import finance as FIN, strategy as ST
+    setting("STRATEGY_ON", "TRUE"); setting("USD_INR", "99"); setting("THINK_BOOST_VARIANTS", "2"); _shares10(setting); T = _at10("2026-11-27")
+    setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17"))); core.store().replace("Cost_Log", []); FIN.forget(); _boosted10(12, 1)
+    setting("CREDIT_BURN_ON", "TRUE"); t = ST._credit_target(T)
+    assert t["CHALLENGER_SHARE_HOOK"]["target"] == "100" and t["THINK_BOOST_VARIANTS"]["target"] == "0" and ST._boost_gate() == (12, 1), t
+    setting("CREDIT_BURN_ON", "FALSE"); t = ST._credit_target(T)
+    assert all(t[k]["target"] == "50" and "CREDIT_BURN_ON" in t[k]["why"] for k in ST.CHALLENGER_KEYS), t
+    assert t["THINK_BOOST_VARIANTS"]["target"] != "0" and ST._boost_gate() == (0, 0), t
+    core.store().replace("Takeaways", []); two = _ln10((200, "2026-11-01", "2026-11-30"), (200, "2026-11-15", "2026-12-30")); setting("CLAUDE_CREDIT_LINES", two); FIN.forget()
+    assert ST._credit_target(T)["THINK_BOOST_VARIANTS"]["target"] == "0"                     # FALSE: 3 days left on the nearest line, V4's taper
+    setting("CREDIT_BURN_ON", "TRUE"); assert ST._credit_target(T)["THINK_BOOST_VARIANTS"]["target"] != "0"      # TRUE: a later line exists, the taper waits
+
+def test_the_burn_down_switch_runs_the_sweeps_two_jobs_and_says_will_lapse_to_the_weekly_line_the_money_tab_and_the_morning_message_only_while_it_is_true(setting, monkeypatch):
+    """CREDIT_BURN_ON TRUE: inside a line's last CREDIT_SWEEP_H hours the sweep runs the bench refill then pre-production, and finance.lapse_lines, the weekly line, the Money tab's
+    field and the morning message carry the figure. FALSE (V4's watch): no job runs, no sentence is made, the Money tab's field has no line."""
+    from whatifs import digests as DG, dash as DSH
+    from whatifs.org import finance as FIN, strategy as ST
+    import whatifs.premise as PRM, whatifs.preprod as PRE
+    calls = []
+    monkeypatch.setattr(PRM, "refill_bench", lambda force=False, episode=None: calls.append(("bench", force)))
+    monkeypatch.setattr(PRE, "run", lambda force=False, check_only=False: calls.append(("pre", force)))
+    now = _plant_credit_line(setting)
+    def sweep(on):
+        monkeypatch.setattr(FIN, "_SWEPT", set()); FIN.forget(); del calls[:]; setting("CREDIT_BURN_ON", on); setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-01", "2026-11-29")))
+        return FIN.sweep(now)
+    assert sweep("TRUE") == ["2026-11-29:refill_bench", "2026-11-29:preprod"] and calls == [("bench", True), ("pre", False)], calls
+    assert sweep("FALSE") == [] and calls == []
+    setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17"))); setting("STRATEGY_WEEKLY_AT", ""); FIN.forget()
+    said = "Claude credit 2026-12-17: Rs 990 used of Rs 19800; at this pace Rs 13860 will lapse on that day."
+    setting("CREDIT_BURN_ON", "TRUE")
+    assert FIN.lapse_lines(now) == [said] and said in ST.weekly(now) and said in DG.head("daily", now).splitlines()
+    assert [l["will_lapse_inr"] for l in DSH._owner_money(True, now)["credit"]["lines"]] == [13860.0]
+    setting("CREDIT_BURN_ON", "FALSE"); FIN.forget()
+    assert FIN.lapse_lines(now) == [] and said not in ST.weekly(now) and said not in DG.head("daily", now).splitlines()
+    assert DSH._owner_money(True, now)["credit"]["lines"] == []
+
+def test_the_asking_rule_switch_gives_an_ask_its_deadline_and_default_and_reads_the_closed_list_only_while_it_is_true(setting, monkeypatch):
+    """ASK_RULE_ON TRUE: the ask carries expires_h = ORG_ASK_EXPIRES_H and the default "it stays as it is"; a reason outside levers.ASK is logged WARN and still asked. FALSE = V4's ask:
+    no deadline, the default "nothing changes until you answer", no reading of the list. The default handler stays registered either way (a row sent with a deadline still closes)."""
+    from whatifs.org import execute as EXE, levers as LV
+    from whatifs import notify as NT
+    seen, warns = {}, []
+    monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: (seen.clear(), seen.update(k, kind=kind), "A1")[2])
+    monkeypatch.setattr(EXE, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m)))
+    ask = lambda reason: EXE._ask_owner({"id": "T1", "dept": "D4", "state": "awaiting_owner"}, {"urgency": "P2", "subject": "s"}, {"target": "X", "old": "1", "new": "2", "owner": reason}, None, None)
+    setting("ASK_RULE_ON", "TRUE"); ask(LV.COST)
+    assert seen["kind"] == "org_lever" and seen["expires_h"] == 72.0 and seen["default"] == "it stays as it is" and warns == [], (seen, warns)
+    ask("a reason nobody listed"); assert seen["expires_h"] == 72.0 and [m for l, m in warns if l == "WARN" and "closed list" in m], warns
+    del warns[:]; setting("ASK_RULE_ON", "FALSE"); ask("a reason nobody listed")
+    assert seen["kind"] == "org_lever" and "expires_h" not in seen and seen["default"] == "nothing changes until you answer" and warns == [], (seen, warns)
+    monkeypatch.setattr(NT, "DEFAULTS", {}); EXE.register(); assert NT.DEFAULTS["org_lever"] is EXE._on_default
