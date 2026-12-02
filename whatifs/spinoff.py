@@ -15,12 +15,49 @@ def _assets(v):
         except Exception: return {}
 
 def eligible(now=None):
-    """Past episodes that have an archived master (Drive) and a public video, newest first."""
+    """Past episodes that have an archived master (Drive) and a public video, newest first. FX-D2 (RVD_D 3): public is the house's own test of a public
+    long video (status LIVE, as the Analytics pull reads it) and no platform_flag row of the watch book names it (gone, rejected, limited, his own
+    delete) - the guard FX-D put in month_cases, moved here so the Case Files countdown, the month's compilation and the tick's count read ONE guard."""
+    from whatifs.org import risk as RISK
+    flagged = {str(r.get("new")) for r in RISK._rows(store()) if r.get("key") == "platform_flag"}
     out = []
     for e in store().rows("Episodes"):
         a = _assets(e.get("assets"))
-        if a.get("_master.mp4") and e.get("yt_id"): out.append(dict(e, master_id=a["_master.mp4"]))
+        if a.get("_master.mp4") and e.get("status") in ("LIVE1", "LIVE") and str(e.get("yt_id")) not in flagged and e.get("yt_id"): out.append(dict(e, master_id=a["_master.mp4"]))
     return out[::-1]
+
+def _on_youtube(cases):
+    """FX-D2 (RVD_D 1): YouTube's OWN record of each case, read now BY ID (risk._video_states: one free videos.list per 50 ids; its fake in rehearsal).
+    The watch book reads only the newest RISK_UPLOADS_N uploads, so a case YouTube removed, or one he deleted or made private in Studio after it left
+    them, is still LIVE in the Sheet. Kept only: processed, public, not age-restricted, blocked nowhere. FAIL CLOSED - an id the answer leaves out, or
+    a read that failed, keeps that case OUT: an old video is re-used only on YouTube's word (a new video's own upload never passes here).
+    Returns (kept, [(case, why)])."""
+    from whatifs.org import risk as RISK
+    ids, seen = [str(c.get("yt_id")) for c in cases], {}
+    for k in range(0, len(ids), 50): seen.update(RISK._video_states(ids[k:k + 50]) or {})
+    keep, out = [], []
+    for c in cases:
+        s = seen.get(str(c.get("yt_id")))
+        why = ("YouTube gave no record of it (gone, or the read failed)" if s is None else f"YouTube says {s.get('upload') or 'no upload status'}" if s.get("upload") != "processed"
+               else f"it is {s.get('privacy') or 'of unknown privacy'} on YouTube" if s.get("privacy") != "public" else "YouTube age-restricted it" if s.get("rating") == "ytAgeRestricted"
+               else "YouTube blocks it in some countries" if s.get("blocked") else "")
+        (out.append((c, why)) if why else keep.append(c))
+    return keep, out
+
+def _cases_left(cases):
+    """FX-D2 (RVD_D 2): "" or why a film made of `cases` may not go up now - read again just before its upload (the film takes 30-60 minutes): his
+    take-down tap (HELD_BY_OWNER), a new platform_flag row (both: `eligible`), or YouTube's own record (`_on_youtube`) since the cases were picked."""
+    live = {str(e.get("yt_id")) for e in eligible()}
+    kept = {str(c.get("yt_id")) for c in _on_youtube([c for c in cases if str(c.get("yt_id")) in live])[0]}
+    gone = [str(c.get("title") or c.get("yt_id")) for c in cases if str(c.get("yt_id")) not in kept]
+    return f"a case left the channel while the film was made ({', '.join(gone)})" if gone else ""
+
+def _skip(kind, ep, name, why):
+    """FX-D2 (RVD_D 1): too few cases left on YouTube's word - the month is skipped, never a silent stop: a WARN line and a Specials row (status SKIPPED,
+    no yt_id). The row spends the month (due() and the tick's Case Files check read it), so a read that keeps failing never re-dispatches every tick."""
+    store().append("Specials", [{"ts": iso(), "id": ep, "kind": kind, "title": "", "format": kind, "status": "SKIPPED", "premise": why[:900], "script": "", "yt_id": "", "file": ""}])
+    log(f"{name} {ep} skipped this month: {why}", "WARN", ep)
+    return {"ok": False, "why": why}
 
 def _views(e):
     try: return float(next((r.get("views") for r in store().rows("Analytics") if r.get("yt_id") == e.get("yt_id")), 0) or 0)
@@ -80,10 +117,16 @@ def _dur(p):
 
 def run(force=False, publish=True):
     """Make one Case Files countdown. Returns a record (ok False + why when a gate stops it)."""
-    from whatifs import publish as PUB, governor as G
+    from whatifs import publish as PUB, governor as G, contract as CON
     ep = f"CF{now_utc():%Y%m%d%H%M}"
     n = S("CASEFILES_CASES", int); cases = pick_cases(n)
     if not cases: return {"ok": False, "why": f"needs {n} archived episodes (have {len(eligible())})"}
+    held = CON._channel_lock() if publish else ""                              # FX-D2 (RVD_D 3): the paused Case Files road reads the channel's two locks, as the compilation does -
+    if held:                                                                    # nothing bought for a film that may not go public; the month is given back (the tick asks again when they open)
+        from whatifs.core import set_setting
+        set_setting("CASEFILES_LAST_DISPATCH", ""); log(f"Case Files not made: {held} - the month waits for the uploads to open", "WARN", ep); return {"ok": False, "why": f"not made: {held}"}
+    cases, gone = _on_youtube(cases)                                            # FX-D2 (RVD_D 1, 3): YouTube's own record of each picked case, by id, before any paid call
+    if gone: return _skip("casefiles", ep, "Case Files", f"{len(gone)} of the {n} picked cases are not public on YouTube now (" + "; ".join(f"{c.get('title') or c.get('yt_id')}: {w}" for c, w in gone) + ")")
     est = 6.0 + n * 3.0
     if est > S("SPINOFF_CAP_INR", float): return {"ok": False, "why": "G0 cost"}
     ok, why = G.extras_allowed(est, kind="spinoff")
@@ -127,7 +170,9 @@ def run(force=False, publish=True):
             + "\n\nSource episodes: " + ", ".join(f"https://youtu.be/{c['yt_id']}" for c in cases))
     rec = {"ts": iso(), "id": ep, "kind": "casefiles", "title": plan.get("title", ""), "format": "countdown", "status": "MADE", "premise": plan.get("theme", ""),
            "yt_id": "", "file": ""}
-    if publish:
+    shut = (CON._channel_lock() or _cases_left(cases)) if publish else ""     # FX-D2 (RVD_D 2, 3): read again at the upload - a lock, a pause, his take-down or YouTube's word meanwhile
+    if shut: rec["premise"] = f"checked, not uploaded: {shut}"[:400]; log(f"Case Files {ep} not uploaded: {shut}", "WARN", ep)
+    elif publish:
         try: rec.update(_publish_long(out, plan.get("title", ""), desc, ep))
         except Exception as e: rec["status"] = "FAILED"; log(f"Case Files upload failed: {scrub(e)[:160]}", "WARN", ep)
     store().append("Specials", [rec])
@@ -151,11 +196,10 @@ def month_before(now):
 def month_cases(now=None):
     """v12 F301: last month's cases - archived, public, watched at least once - the most watched FIRST. FX-D (CR_MG_D 1): public is the house's own test
     of a public long video (status LIVE, as the Analytics pull and risk.platform_flag read it), so a case he took down (HELD_BY_OWNER keeps its yt_id
-    and its master) never returns inside a film; nor a video YouTube flagged (any platform_flag row of the watch book: gone, rejected, limited, his own delete)."""
-    from whatifs.org import risk as RISK
+    and its master) never returns inside a film; nor a video YouTube flagged (any platform_flag row of the watch book: gone, rejected, limited, his own delete).
+    FX-D2 (RVD_D 3): that guard now sits in `eligible`, read here; compile_month also reads YouTube's own record of each case by id (`_on_youtube`)."""
     mk = month_before(now or now_utc())
-    flagged = {str(r.get("new")) for r in RISK._rows(store()) if r.get("key") == "platform_flag"}
-    return sorted([e for e in eligible() if e.get("status") in ("LIVE1", "LIVE") and str(e.get("yt_id")) not in flagged and str(e.get("slot_et") or "")[:7] == mk and _views(e) > 0], key=_views, reverse=True)
+    return sorted([e for e in eligible() if str(e.get("slot_et") or "")[:7] == mk and _views(e) > 0], key=_views, reverse=True)
 
 def due(now=None):
     """v12 F301: 'from the second month' is this rule - the film needs LAST month's cases, so the first month has none."""
@@ -248,6 +292,11 @@ def compile_month(force=False, publish=True):
     ep = f"CM{now_utc():%Y%m%d%H%M}"
     cases = month_cases(); n = len(cases)
     if n < S("COMPILATION_CASES_MIN", int): return {"ok": False, "why": f"needs {S('COMPILATION_CASES_MIN', int)} of last month's cases (have {n})"}
+    cases, gone = _on_youtube(cases)                                            # FX-D2 (RVD_D 1): YouTube's own record of each case, by id, now - before anything is downloaded or bought
+    if gone: log(f"Compilation {ep}: {len(gone)} of last month's cases left out, not public on YouTube now: " + "; ".join(f"{c.get('title') or c.get('yt_id')} ({w})" for c, w in gone), "WARN", ep)
+    if len(cases) < S("COMPILATION_CASES_MIN", int):
+        return _skip(COMP_KIND, ep, "Compilation", f"only {len(cases)} of last month's {n} cases are public on YouTube now (needs {S('COMPILATION_CASES_MIN', int)}): no film this month")
+    n = len(cases)
     words = word_plan(n)
     est = CG.total(CG.lines("compilation", seconds=(words["open"] + words["end"] + n * (words["before"] + words["after"])) / S("COMPILATION_WPS", float), cases=n))
     if est > S("SPINOFF_CAP_INR", float): return {"ok": False, "why": "G0 cost"}
@@ -293,6 +342,8 @@ def compile_month(force=False, publish=True):
                 short = sum(len(x.split()) for x in bef + aft) / rate + 0.6 * n < S("COMPILATION_MIN_S", float) * (S("COMPILATION_NEW_MIN", float) + 0.02)
                 if not 1.5 <= rate <= 4.5: log(f"Compilation: the first voiced part ran {rate:.2f} words a second - no guide speaks so (a cut or padded part); COMPILATION_WPS kept at {cell:g}", "WARN", ep)      # FX-D (CR_MG_D 4): a bad part never poisons the cell
                 elif abs(rate - cell) >= 0.05 or short: set_setting("COMPILATION_WPS", f"{rate:.2f}"); log(f"Compilation: the guide speaks {rate:.2f} words a second (the cell said {cell:g}) - COMPILATION_WPS set", "WARN", ep)      # FX-D (SILENTFAIL_MG_D 3): a stop always calibrates
+                if short and not 1.5 <= rate <= 4.5:                            # FX-D2 (RVD_D 4): outside the band the cell is KEPT - the why says so, never "plans at the measured rate"
+                    return {"ok": False, "why": f"the first voiced part ran {rate:.1f} words a second (a cut or padded part): no film this month; the cell is kept"}
                 if short:
                     return {"ok": False, "why": f"the guide speaks {rate:.1f} words a second, not {cell:g}: the commentary cannot fill the film - next month plans at the measured rate"}
         wavs.append((row[0][0], row[1][0])); secs.append((row[0][1], row[1][1]))
@@ -327,6 +378,7 @@ def compile_month(force=False, publish=True):
             + "\n".join(f"{int(a_ // 60):d}:{int(a_ % 60):02d} {lbl}" for a_, lbl in chapters)
             + "\n\nSource episodes: " + ", ".join(f"https://youtu.be/{c['yt_id']}" for c in cases))
     shut = CON._channel_lock() if publish else ""                               # FX-D (CR_MG_D 2): read again at the upload - the film runs 30+ minutes and he may close the uploads or pause meanwhile
+    if publish and not shut: shut = _cases_left(cases)                          # FX-D2 (RVD_D 2): his take-down tap, a new flag or YouTube's word on a case meanwhile - the film is kept, not uploaded
     if shut: rec["premise"] = f"checked, not uploaded: {shut}"[:400]; log(f"Compilation {ep} not uploaded: {shut}", "WARN", ep)
     elif publish:
         try: rec.update(_publish_long(out, title, desc, ep))

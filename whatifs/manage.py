@@ -321,11 +321,11 @@ def tick():
                 if BLD.dispatch("special.yml", {"kind": "short"}): set_setting("SHORTS_LAST_DISPATCH", iso())
         except Exception as x: log(f"Shorts dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K160): the monthly Case Files countdown (once enough episodes are archived)
-            from whatifs import spinoff as SPO
+            from whatifs import spinoff as SPO, contract as CON_CF
             mk = now_utc().strftime("%Y-%m")
             made = any(r.get("kind") == "casefiles" and str(r.get("ts", "")).startswith(mk) for r in store().rows("Specials"))
             if (S("CASEFILES_ON", bool) and not made and now_utc().day >= S("CASEFILES_DAY", int) and len(SPO.eligible()) >= S("CASEFILES_CASES", int)
-                    and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk):
+                    and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk and not CON_CF._channel_lock()):      # FX-D2 (RVD_D 3): the channel's two locks, as the compilation's due()
                 from whatifs import builds as BLD
                 if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
         except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")

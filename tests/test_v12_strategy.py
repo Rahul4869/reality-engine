@@ -1279,11 +1279,11 @@ def test_youtubes_own_answer_is_read_field_by_field_and_a_refused_request_gives_
         def __init__(s, code, js): s.status_code, s._js = code, js
         def json(s): return s._js
     ans = {"items": [{"id": "v2", "status": {"uploadStatus": "rejected", "rejectionReason": "inappropriate"}, "contentDetails": {}},
-                     {"id": "v3", "status": {"uploadStatus": "processed"}, "contentDetails": {"contentRating": {"ytRating": "ytAgeRestricted"}, "regionRestriction": {"blocked": ["DE", "FR"]}}}]}
+                     {"id": "v3", "status": {"uploadStatus": "processed", "privacyStatus": "private"}, "contentDetails": {"contentRating": {"ytRating": "ytAgeRestricted"}, "regionRestriction": {"blocked": ["DE", "FR"]}}}]}
     monkeypatch.setattr(RISK, "FAKE", False); monkeypatch.setattr(PUBX, "gheaders", lambda *a, **k: {}); monkeypatch.setattr(RQ, "get", lambda *a, **k: R(200, ans))
     s = RISK._video_states(["v1", "v2", "v3"])
-    assert s["v2"] == {"upload": "rejected", "reason": "inappropriate", "rating": "", "blocked": []} and "v1" not in s
-    assert (s["v3"]["upload"], s["v3"]["rating"], s["v3"]["blocked"]) == ("processed", "ytAgeRestricted", ["DE", "FR"])
+    assert s["v2"] == {"upload": "rejected", "reason": "inappropriate", "rating": "", "blocked": [], "privacy": None} and "v1" not in s
+    assert (s["v3"]["upload"], s["v3"]["rating"], s["v3"]["blocked"], s["v3"]["privacy"]) == ("processed", "ytAgeRestricted", ["DE", "FR"], "private")      # FX-D2 (RVD_D 1): YouTube's privacy word, read by id
     monkeypatch.setattr(RQ, "get", lambda *a, **k: R(403, {"error": {}})); assert RISK._video_states(["v1"]) is None
 
 def test_a_whole_request_inside_the_gates_is_adopted_and_do_it_anyway_overrides_only_the_money(monkeypatch, setting):

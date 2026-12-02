@@ -386,3 +386,106 @@ def test_a_compilation_or_a_case_files_film_is_no_short_upload(setting):
     assert STR.uploads(NOW)[1] == 3
     setting("RISK_SHORTS_28D_MAX", "2"); f = RISK.upload_mix(NOW)[0]
     assert f["fires"] and f["why"].startswith("3 short uploads in 28 days") and "compilation" not in f["why"] and "casefiles" not in f["why"], f
+
+# ------------------------------------------------------------------ FX-D2: the review of FX-D (RVD_D: 1 MED, 3 LOW)
+def _states(monkeypatch, plant):
+    """FX-D2: YouTube's answer by id, planted on the existing fake (`fakes.video_states`): plant(ids, the fake's answer, read number) -> the answer."""
+    from whatifs import fakes as FK
+    real, reads = FK.video_states, []
+    def fake(ids): reads.append(list(ids)); return plant(list(ids), real(ids), len(reads))
+    monkeypatch.setattr(FK, "video_states", fake)
+    return reads
+
+def _warns(): core.flush_log(); return [x["message"] for x in core.store().rows("Run_Log") if x.get("level") == "WARN"]
+
+def test_a_case_removed_or_made_private_on_youtube_is_read_by_id_and_left_out_of_the_film(setting, monkeypatch, tmp_path):
+    """RVD_D 1 (MED): the watch book reads only the newest 20 uploads - a case YouTube removed, or he deleted or made private in Studio after that, is
+    still LIVE in the Sheet. compile_month reads YouTube's record of EVERY case by id before anything is downloaded or bought: y9 private, y2 missing
+    from the answer (deleted) - both out; the film is written from the four left, most watched first."""
+    _wire(monkeypatch, tmp_path, setting, mins="600")
+    reads = _states(monkeypatch, lambda ids, ans, k: {i: (dict(v, privacy="private") if i == "y9" else v) for i, v in ans.items() if i != "y2"})
+    got, fids, dl = [], [], PUB.drive_download
+    monkeypatch.setattr(PUB, "drive_download", lambda fid, dst: fids.append(fid) or dl(fid, dst))
+    monkeypatch.setattr(SPO, "write_month", lambda cases, texts, words, ep: got.extend(c["yt_id"] for c in cases) or {})
+    core.flush_log(); r = SPO.compile_month()
+    assert got == ["y3", "y1", "y0", "y4"] and [sorted(x) for x in reads] == [["y0", "y1", "y2", "y3", "y4", "y9"]] and r["ok"] is False, (got, reads, r)
+    assert not {"drv2", "drv9", "cap9"} & set(fids), fids
+    w = [x for x in _warns() if "left out, not public on YouTube now" in x]
+    assert len(w) == 1 and "Case 9 (it is private on YouTube)" in w[0] and "Case 2 (YouTube gave no record of it" in w[0], w
+
+def test_an_unread_youtube_record_keeps_every_case_out_and_skips_the_month_with_a_row(setting, monkeypatch):
+    """RVD_D 1 (MED), fail closed: YouTube's record not read (the real reader's None) - no case is re-used on the Sheet's word; too few left, so the
+    month is skipped with a WARN line and a Specials row (SKIPPED, no yt_id) that spends it - never a silent stop, never a re-dispatch every tick."""
+    from tests import paid_calls
+    from whatifs.org import risk as RISK
+    _four(setting)
+    for mod in (core, SPO): monkeypatch.setattr(mod, "now_utc", lambda: NOW)
+    monkeypatch.setattr(RISK, "_video_states", lambda ids: None)
+    monkeypatch.setattr(PUB, "drive_download", lambda *a, **k: pytest.fail("a case was downloaded on the Sheet's word alone"))
+    c = paid_calls.watch(monkeypatch); said = _spy_say(monkeypatch); core.flush_log()
+    why = "only 0 of last month's 4 cases are public on YouTube now (needs 4): no film this month"
+    assert SPO.compile_month(force=True) == {"ok": False, "why": why} and dict(c) == {} and said == []
+    row = core.store().rows("Specials")[-1]; assert (row["kind"], row["status"], row["yt_id"], row["premise"]) == ("compilation", "SKIPPED", "", why), row
+    w = _warns(); assert any(x.endswith("skipped this month: " + why) for x in w) and any("4 of last month's cases left out" in x for x in w), w
+    setting("COMPILATION_LAST_DISPATCH", ""); assert SPO.due(NOW) is False                                                     # the month is spent
+
+def test_youtubes_word_on_each_field_keeps_a_case_out_and_the_upload_re_check_reads_it_again(setting, monkeypatch):
+    """RVD_D 1, 2: every field of YouTube's answer keeps a case out (rejected, unlisted, age-restricted, blocked); the re-check at the upload reads it again."""
+    for i in range(4): _case(i)
+    cases = SPO.eligible(); assert SPO._on_youtube(cases) == (cases, []) and SPO._cases_left(cases) == ""
+    plant = {"y0": {"upload": "rejected"}, "y1": {"privacy": "unlisted"}, "y2": {"rating": "ytAgeRestricted"}, "y3": {"blocked": ["DE"]}}
+    _states(monkeypatch, lambda ids, ans, k: {i: dict(v, **plant[i]) for i, v in ans.items()})
+    kept, out = SPO._on_youtube(cases)
+    assert kept == [] and [(x["yt_id"], w) for x, w in out] == [("y3", "YouTube blocks it in some countries"), ("y2", "YouTube age-restricted it"),
+                                                                 ("y1", "it is unlisted on YouTube"), ("y0", "YouTube says rejected")], out
+    assert SPO._cases_left(cases) == "a case left the channel while the film was made (Case 3, Case 2, Case 1, Case 0)"
+
+def test_his_take_down_while_the_film_is_made_keeps_it_off_youtube(setting, monkeypatch, tmp_path):
+    """RVD_D 2 (LOW): he taps "Take it down" on a case (HELD_BY_OWNER, no lock closes) while the film is rendered - the re-check before the upload
+    finds it: the film is kept (MADE, no yt_id), never uploaded with his case's footage and link."""
+    _wire(monkeypatch, tmp_path, setting)
+    real = CON.run
+    def checks(*a, **k): core.store().update("Episodes", "episode_id", "E9", {"status": "HELD_BY_OWNER"}); return real(*a, **k)
+    monkeypatch.setattr(CON, "run", checks)
+    monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: pytest.fail("a film was uploaded with a case he took down"))
+    r = SPO.compile_month()
+    assert r["status"] == "MADE" and r["yt_id"] == "" and r["premise"] == "checked, not uploaded: a case left the channel while the film was made (Case 9)", r
+    row = core.store().rows("Specials")[-1]; assert row["status"] == "MADE" and row["yt_id"] == ""
+
+def test_the_case_files_road_reads_the_same_public_guard(setting):
+    """RVD_D 3 (LOW): the guard sits in `eligible` - the Case Files countdown (pick_cases), the month's cases and the tick's count read it."""
+    from whatifs.org import risk as RISK
+    _case(0, views=900, status="HELD_BY_OWNER"); _case(1, views=800); _case(2, views=700, status="STUCK_PRIVATE"); _case(3, views=600); _case(4, views=500, status="LIVE1"); _case(5, views=400, status="")
+    core.store().append("Decisions", [RISK._row({"id": "platform_flag"}, {"point": "y3", "kind": "gone", "numbers": {"vid": "y3"}}, "watch", "Case 3 is gone from YouTube", NOW)])
+    assert _ids(SPO.eligible()) == ["E4", "E1"] and sorted(_ids(SPO.pick_cases(2))) == ["E1", "E4"] and SPO.pick_cases(3) == []
+
+def test_closed_uploads_stop_the_case_files_road_before_anything_is_bought(setting, monkeypatch):
+    """RVD_D 3 (LOW): the paused Case Files road reads the channel's two locks as the compilation does - the tick dispatches nothing while they are
+    shut, a forced run buys nothing and gives the month back, and the tick dispatches once they open."""
+    from tests import paid_calls
+    for i in range(5): _case(i, views=100 * (i + 1))
+    setting("CASEFILES_ON", "TRUE"); setting("CASEFILES_DAY", "1"); setting("UPLOAD_LOCK", "on")
+    monkeypatch.setattr(PUB, "drive_download", lambda *a, **k: pytest.fail("a case was downloaded while the uploads were shut"))
+    assert [s for s in _frozen_tick(monkeypatch) if s[1].get("kind") == "casefiles"] == []
+    setting("CASEFILES_LAST_DISPATCH", "2026-12-03T00:00:00Z"); c = paid_calls.watch(monkeypatch)                            # counted from the run on (the tick's own work localizes episodes)
+    assert SPO.run(force=True) == {"ok": False, "why": "not made: uploads are not confirmed open yet"} and core.S("CASEFILES_LAST_DISPATCH") == "" and dict(c) == {}
+    setting("UPLOAD_LOCK", "off")
+    assert [s for s in _frozen_tick(monkeypatch) if s[1].get("kind") == "casefiles"] == [("special.yml", {"kind": "casefiles"})]
+
+def test_a_picked_case_files_case_not_public_on_youtube_skips_the_month_before_any_paid_call(setting, monkeypatch):
+    """RVD_D 1, 3: the Case Files road reads YouTube's record of its picked cases by id before any paid call - one private: the month is skipped with a row."""
+    from tests import paid_calls
+    for i in range(5): _case(i, views=100 * (i + 1))
+    setting("UPLOAD_LOCK", "off"); monkeypatch.setattr(PUB, "drive_download", lambda *a, **k: pytest.fail("a case was downloaded"))
+    _states(monkeypatch, lambda ids, ans, k: {i: (dict(v, privacy="private") if i == "y2" else v) for i, v in ans.items()})
+    c = paid_calls.watch(monkeypatch); core.flush_log()
+    why = "1 of the 5 picked cases are not public on YouTube now (Case 2: it is private on YouTube)"
+    assert SPO.run(force=True) == {"ok": False, "why": why} and dict(c) == {}
+    row = core.store().rows("Specials")[-1]; assert (row["kind"], row["status"], row["yt_id"], row["premise"]) == ("casefiles", "SKIPPED", "", why), row
+    assert any(x.endswith("skipped this month: " + why) for x in _warns())
+
+def test_a_stop_on_a_part_no_guide_could_speak_says_the_cell_is_kept(setting, monkeypatch, tmp_path):
+    """RVD_D 4 (LOW): outside 1.5-4.5 the cell is kept - the returned why (cli prints it) says so, never "next month plans at the measured rate"."""
+    r, said, warns = _bought(monkeypatch, tmp_path, setting, 14.2)
+    assert r == {"ok": False, "why": "the first voiced part ran 14.2 words a second (a cut or padded part): no film this month; the cell is kept"} and len(said) == 1, r
+    assert core.S("COMPILATION_WPS", float) == 3.4

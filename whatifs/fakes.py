@@ -16,8 +16,8 @@ def features():
             {"kind": "subject", "title": "A subject viewers keep asking about", "sources": src, "policy": pol, "filed_by": "stand-in", "how": {}}]
 
 def video_states(ids):
-    """v12 V4 (the watch book): the offline answer of YouTube's videos.list - every id processed, nothing limited."""
-    return {i: {"upload": "processed", "reason": "", "rating": "", "blocked": []} for i in ids}
+    """v12 V4 (the watch book): the offline answer of YouTube's videos.list - every id processed and public (FX-D2: the privacy the compilation reads), nothing limited."""
+    return {i: {"upload": "processed", "reason": "", "rating": "", "blocked": [], "privacy": "public"} for i in ids}
 
 def _lines(n):
     pool = ["[calm] Right now, about eight billion people are doing something ordinary.", "[tension] But at exactly noon, all of them do it at once.",
