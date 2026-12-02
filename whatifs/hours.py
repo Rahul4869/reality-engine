@@ -9,15 +9,20 @@ def _langs(): return [x.strip() for x in str(S("LOCALIZE_LANGS") or "").split(",
 
 def _read(v): return v is not None and str(v).strip() != ""
 
+def _measured(r):
+    """v12 F314 (RULING_U3I D1): a reading the lane counts - a Short with watch time above 0 minutes. A reading of 0 (or none) is no reading for the lane, as for the language line (_shares)."""
+    try: return float(r.get("minutes")) > 0
+    except Exception: return False
+
 def held_out(sid):
     """v12 F314: True when this Short stays in English so the gain of translation is measured against it. The Short's id decides (one in SHORT_LOCALIZE_HOLDOUT, by
-    its sha256) - no person and no clock. The lane ends itself once LANGUAGE_WATCH_MIN held-out Shorts have been READ (tab LanguageWatch), and never holds out more than
+    its sha256) - no person and no clock. The lane ends itself once LANGUAGE_WATCH_MIN held-out Shorts have been MEASURED (tab LanguageWatch, minutes above 0 - the language line counts the same way), and never holds out more than
     twice that many (tab Localizations, ok HOLDOUT). A tab that cannot be read holds nothing back."""
     n = S("SHORT_LOCALIZE_HOLDOUT", int)
     if n <= 0: return False
     cap = S("LANGUAGE_WATCH_MIN", int)
     try:
-        if sum(1 for r in store().rows("LanguageWatch") if str(r.get("arm") or "").strip().lower() == "held out" and _read(r.get("minutes"))) >= cap: return False
+        if sum(1 for r in store().rows("LanguageWatch") if str(r.get("arm") or "").strip().lower() == "held out" and _measured(r)) >= cap: return False
         if sum(1 for r in store().rows("Localizations") if str(r.get("ok") or "").strip().upper() == "HOLDOUT") >= 2 * cap: return False
     except Exception as e: log(f"hours: the held-out lane could not read its tabs ({scrub(e)[:100]}): nothing is held back", "WARN"); return False
     return int(hashlib.sha256(str(sid).encode()).hexdigest(), 16) % n == 0
@@ -31,7 +36,7 @@ def short_langs(sid=None):
 
 SCRIPTS = {"hi": ((0x0900, 0x097F),), "ar": ((0x0600, 0x06FF),), "ja": ((0x3040, 0x30FF), (0x4E00, 0x9FFF))}      # v12 F302: the letters a title in that language is written in (the Unicode blocks; Japanese: kana and kanji)
 DESC_MAX_BYTES = 4900                                                                       # YouTube refuses a description over 5,000 bytes (not characters) with a 400: our own body must never be the cause
-COUNTRIES = {"hi": ("IN",), "es": ("ES", "MX", "AR", "CO", "CL", "PE"), "pt": ("BR", "PT"), "de": ("DE", "AT"), "fr": ("FR",), "id": ("ID",), "ja": ("JP",), "ar": ("SA", "EG", "AE"), "it": ("IT",)}      # v12 F314: only countries where the language is the main one; a mixed country (Switzerland, Belgium, Canada) counts for none
+COUNTRIES = {"hi": ("IN",), "es": ("ES", "MX", "AR", "CO", "CL", "PE", "VE", "EC", "GT", "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA", "UY", "PR"), "pt": ("BR", "PT"), "de": ("DE", "AT"), "fr": ("FR",), "id": ("ID",), "ja": ("JP",), "ar": ("SA", "EG", "AE"), "it": ("IT",)}      # v12 F314: only countries where the language is the main one; a mixed country (Switzerland, Belgium, Canada) counts for none
 WHERE = {"hi": "India", "es": "Spain and Latin America", "pt": "Brazil and Portugal", "de": "Germany and Austria", "fr": "France", "id": "Indonesia", "ja": "Japan", "ar": "Saudi Arabia, Egypt and the UAE", "it": "Italy"}      # the words of the language line for COUNTRIES
 FAKE_COUNTRY = {}                                          # fake mode: {yt_id: {country: minutes}} filled by a test; an id not here (or with {}) gets the stand-in below
 
@@ -50,32 +55,36 @@ def by_country(vid, start, end):
 
 def watch_tick(now=None):
     """v12 F314: once a UTC day, read the watch time by country of the oldest Shorts (LANGUAGE_WATCH_PER_DAY at most) that went through the translation step at least
-    LANGUAGE_WATCH_DAYS days ago and have no row on tab LanguageWatch - translated ones and held-out ones alike. An unripe reading (no rows, or an error) is NEVER written
-    as 0: the Short is asked again tomorrow; one that still shows nothing LANGUAGE_WATCH_GIVE_UP_DAYS after its reading was due gets ONE row with `minutes` "" so it cannot
-    block the queue. Returns the rows written; never raises."""
+    LANGUAGE_WATCH_DAYS + LANGUAGE_WATCH_LAG_DAYS days ago (YouTube Analytics needs about the lag before a day's numbers are whole) and have no row on tab LanguageWatch -
+    translated ones and held-out ones alike - over their first LANGUAGE_WATCH_DAYS days. An unripe reading (no rows, or an error) is NEVER written as 0: the Short is asked
+    again tomorrow; one that still shows nothing LANGUAGE_WATCH_GIVE_UP_DAYS after its reading was due gets ONE row with `minutes` "" so it cannot block the queue, and one
+    whose call has failed for a month more gets ONE such row too. The translated arm's row names the languages that were sent (note "sent: hi,es"). Returns the rows written;
+    never raises."""
     try:
         if not S("LANGUAGE_WATCH_ON", bool): return 0
         now = now or now_utc(); today = now.strftime("%Y-%m-%d"); per = S("LANGUAGE_WATCH_PER_DAY", int)
         if str(S("LANGUAGE_WATCH_DAY") or "") == today or per <= 0: return 0
-        st = store(); days, give_up = S("LANGUAGE_WATCH_DAYS", int), S("LANGUAGE_WATCH_GIVE_UP_DAYS", int)
+        st = store(); days, give_up = S("LANGUAGE_WATCH_DAYS", int), S("LANGUAGE_WATCH_GIVE_UP_DAYS", int); lag = max(0, S("LANGUAGE_WATCH_LAG_DAYS", int))
         shorts = {str(r.get("id")) for r in st.rows("Specials") if str(r.get("kind") or "").strip().lower() == "short"}
         seen = {str(r.get("yt_id")) for r in st.rows("LanguageWatch")}; due = []
         for r in sorted(st.rows("Localizations"), key=lambda x: str(x.get("ts"))):                 # oldest first
             vid, t = str(r.get("yt_id") or "").strip(), parse_iso(r.get("ts"))
             if str(r.get("ok") or "").strip().upper() not in ("TRUE", "HOLDOUT") or str(r.get("episode_id")) not in shorts or not vid or t is None: continue
-            if (now - t) < dt.timedelta(days=days): continue
+            if (now - t) < dt.timedelta(days=days + lag): continue                                 # ripe: the first `days` days are over and Analytics has had `lag` days more
             if vid in seen: continue
             seen.add(vid); due.append((r, vid, t))
             if len(due) >= per: break
         wrote = 0
         for r, vid, t in due:
-            d0 = t.date(); got = by_country(vid, d0.isoformat(), (d0 + dt.timedelta(days=days)).isoformat())
-            if got is None: continue                                                              # an error never writes
-            arm = "held out" if str(r.get("ok") or "").strip().upper() == "HOLDOUT" else "translated"
+            d0 = t.date(); got = by_country(vid, d0.isoformat(), (d0 + dt.timedelta(days=days - 1)).isoformat())      # its first `days` days: d0 .. d0 + days - 1
+            arm = "held out" if str(r.get("ok") or "").strip().upper() == "HOLDOUT" else "translated"; sent = str(r.get("langs") or "").strip()
             def put(minutes, by_lang, note): st.append("LanguageWatch", [{"ts": iso(now), "id": r.get("episode_id"), "yt_id": vid, "arm": arm, "days": days, "minutes": minutes, "by_lang": by_lang, "note": note}]); return 1
-            if got == {} and (now - t) > dt.timedelta(days=days + give_up): wrote += put("", "", "no country data"); continue
+            if got is None:                                                                       # an error never writes - but a call that fails for a month past the give-up age gives ONE row, so the Short frees its slot
+                if (now - t) > dt.timedelta(days=days + lag + give_up + 14): wrote += put("", "", "the reading failed for a month")
+                continue
+            if got == {} and (now - t) > dt.timedelta(days=days + lag + give_up): wrote += put("", "", "no country data"); continue
             if not got: continue
-            wrote += put(round(sum(got.values()), 2), json.dumps({l: round(sum(got.get(c, 0.0) for c in COUNTRIES.get(l, ())), 2) for l in LANG_NAMES}, sort_keys=True), "")
+            wrote += put(round(sum(got.values()), 2), json.dumps({l: round(sum(got.get(c, 0.0) for c in COUNTRIES.get(l, ())), 2) for l in LANG_NAMES}, sort_keys=True), f"sent: {sent}" if arm == "translated" and sent else "")      # the translated arm names the languages that were sent: _shares counts it only for those
         set_setting("LANGUAGE_WATCH_DAY", today)
         line = language_line()
         if line: log(line)
@@ -83,25 +92,32 @@ def watch_tick(now=None):
     except Exception as x:
         log(f"language watch skipped: {scrub(x)}", "WARN"); return 0
 
+def _sent_without(r, lang):
+    """v12 F314: True when this reading's note names the languages that were SENT ("sent: hi,es") and `lang` is not one of them: that Short never carried `lang`, so it is no
+    'translated into lang' Short. A row without such a note (an older row, a held-out one) is never skipped."""
+    n = str(r.get("note") or "").strip()
+    return n.lower().startswith("sent:") and lang not in {x.strip() for x in n[5:].split(",") if x.strip()}
+
 def _shares(rows, lang):
-    """v12 F314: each Short's OWN share of its watch time that came from the countries of `lang` - rows with minutes above 0 only (a Short of 10,000 minutes counts once)."""
+    """v12 F314: each Short's OWN share of its watch time that came from the countries of `lang` - rows with minutes above 0 only (a Short of 10,000 minutes counts once);
+    a translated row whose note names a sent list without `lang` is skipped."""
     out = []
     for r in rows:
         try:
             m = float(r.get("minutes"))
-            if m > 0: out.append(float(json.loads(r.get("by_lang") or "{}").get(lang, 0.0)) / m)
+            if m > 0 and not _sent_without(r, lang): out.append(float(json.loads(r.get("by_lang") or "{}").get(lang, 0.0)) / m)
         except Exception: continue
     return out
 
 def _median_pct(xs): return int(100 * statistics.median(xs) + 0.5) if xs else None
 
-def language_line():
+def language_line(st=None):
     """v12 F314: the honest line about the language lane. It says what it is - a reading BY COUNTRY, since YouTube's API gives none by language - and compares the
     translated Shorts with the held-out ones (the median of each Short's own share, the same weeks) only once each side has LANGUAGE_WATCH_MIN Shorts. '' when no
-    language is switched on or on a failure."""
+    language is switched on or on a failure. `st` = the sheet to read (the caller's own; the shared one when none)."""
     try:
-        langs = short_langs()
-        rows = [r for r in store().rows("LanguageWatch") if _read(r.get("minutes"))]
+        st = st or store(); langs = short_langs()
+        rows = [r for r in st.rows("LanguageWatch") if _read(r.get("minutes"))]
         if not langs: return ""
         if not rows: return "no Short has been read by country yet"
         ho = [r for r in rows if str(r.get("arm") or "").strip().lower() == "held out"]

@@ -619,7 +619,7 @@ def weekly(now=None, st=None):
     out.append("Spin-offs: switched off; they come back only rebuilt.")
     try:                                                                                 # v12 F314: the language lane's honest line, once a Short has been read by country
         from whatifs import hours as HRL
-        if st.rows("LanguageWatch"): out += [w for w in [HRL.language_line()] if w]
+        if st.rows("LanguageWatch"): out += [w for w in [HRL.language_line(st)] if w]
     except Exception as x: log(f"language line skipped: {scrub(x)}", "WARN")
     cw = candidate_words(st)
     if cw: out.append(cw)
