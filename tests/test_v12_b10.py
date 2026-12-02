@@ -2086,6 +2086,34 @@ def test_check_impact_map_holds_a_near_copy_at_its_real_line(setting):
     assert "V9:" not in ev, (st, ev)
 
 
+def test_the_rehearsal_lifts_the_joke_line_only_for_the_two_long_videos_after_the_trial():
+    """RULING_B10K: the offline writer (whatifs/fakes.py _punch_to_rule) counts ONE opening line of SHORT_HOOK_WORDS_MAX words, but a long video about
+    a Short whose hook has no question and no 'you' opens on TWO (the lab's line, then the Short's: hooks.run_hooks), so ep10a of B10S F2/S2 had 6
+    punchlines where its script needed 7 (contract:joke_density, a 'must' only in F2). The rehearsal names JOKE_EVERY_SEC_LONG = 20 for those two
+    only, as SCRIPT_SIMILARITY_MAX (RULING_B10G) and IMPACT_VARIETY_MAX (RULING_B10I), puts the real line back at once and proves the check RAN
+    for both and PASSED where the format holds it."""
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parents[1] / "tools" / "rehearsal.py").read_text(encoding="utf-8")
+    lift, back = 'set_setting("JOKE_EVERY_SEC_LONG", "20")', 'set_setting("JOKE_EVERY_SEC_LONG", jk10)'
+    assert src.count(lift) == 1 and src.count(back) == 1 and src.count('set_setting("JOKE_EVERY_SEC_LONG"') == 2, "the line is lifted once and put back once"
+    assert src.index(lift) < src.index("r10a = EP.produce(") < src.index("r10b = EP.produce(") < src.index(back) < src.index("RULING_B10K: the joke rule did not run")
+
+
+def test_check_joke_density_holds_six_punchlines_that_need_seven_at_its_real_line(setting):
+    """RULING_B10K: the rehearsal's named line never reaches the check itself - at the shipped 15 s a 112-s script (280 words at 150 a minute)
+    with six [PUNCH] lines needs seven and is held, as ep10a of B10S F2/S2 was; only the rehearsal's 20 s lets it through."""
+    from whatifs import contract as CT
+    setting("WPM_ESTIMATE", "150")
+    text = "\n".join(("[PUNCH] " if i in (1, 3, 5, 7, 9, 11) else "") + "[DIRECTOR] " + " ".join(["word"] * 20) for i in range(14))
+    ctx = {"room": {"script": {"script": text}}}
+    setting("JOKE_EVERY_SEC_LONG", "15")
+    st, ev = CT.p_joke_density(ctx)
+    assert st == CT.FAIL and "6 punchlines (need 7)" in ev, (st, ev)
+    setting("JOKE_EVERY_SEC_LONG", "20")
+    st, ev = CT.p_joke_density(ctx)
+    assert st == CT.PASS and "6 punchlines (need 5)" in ev, (st, ev)
+
+
 @pytest.mark.parametrize("real", [
     {"id": "SHB202612020521", "engaged": "1531", "watched": "78.0", "subs": "2", "shares": "10"},       # B10Q F1/S1: the month took it at rank sum 19 (reh_F1_S1.log 104)
     {"id": "SH202612020521", "engaged": "1844", "watched": "73.0", "subs": "1", "shares": "14"}])       # the other real Short of that run (reh_F1_S1.log 93)

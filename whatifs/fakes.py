@@ -79,6 +79,9 @@ def _fake_research(prompt):
         if dept: acts = [{"action": f"Open the next shot plan on what the owner asked for ('{words}'): the first shot shows it before any other picture", "target_depts": [dept], "lever_class": "A",
                           "metric": "retention", "direction": "up", "horizon_videos": 2,
                           "number": "shorts_engaged_first_days" if "short" in words.lower() else "long_hours_per_video_28d", "by": "more of it than the videos before this one"}]
+    if "\nKIND: policy" in str(prompt):          # v12 B10 RULING_B10L (RULING_K8b K8b-2, CLASS D): an accepted policy fact is a rule for the department whose work it binds and that the core does not pin - voice and sound (D7: no CORE row with measures names it, enforce.CORE; not prompted, so its next voice run proves the rule served) - never the hard-coded D4 of the other answers, which the core screen refuses
+        acts = [{"action": "Give every video its own sound world: never the music bed or the sound pattern of the last three videos", "target_depts": ["D7"], "lever_class": "D",
+                 "metric": "originality", "direction": "up", "horizon_videos": 3, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"}]
     return json.dumps({"answer": "Re-hooking more often and opening on the viewer holds attention; repetitive formats risk monetisation.",
                        "findings": [{"text": "Mass-produced or repetitive uploads are not eligible for monetisation; each video must differ in substance.", "sources": [0]},
                                     {"text": "Channels that re-hook about every 40 seconds keep more viewers at 30 seconds than channels that do not.", "sources": [2, 1]},

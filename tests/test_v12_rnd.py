@@ -165,6 +165,19 @@ def test_the_fake_researcher_answers_an_owner_from_his_words(monkeypatch):
     m = RND.ask_one(row, "our playbook text")["memo"]
     assert m is not None and m["body"]["target_depts"] == ["D6"] and len(m["body"]["cases"]) == 1 and not SC.check_memo(dict(m))[1]
 
+def test_the_fake_researchers_policy_answer_names_an_unpinned_unprompted_department():
+    """RULING_B10L (RULING_K8b K8b-2, CLASS D): an accepted policy fact becomes a class D ticket only on a department the core screen does not pin - the fake answers it for D7, whose next voice run proves the rule served; every other kind keeps its D4 answer."""
+    from whatifs import enforce as ENF
+    from whatifs.org import council as CO
+    pol = ('QUESTION: Has YouTube changed its rule on repetitive content?\nKIND: policy\nTODAY: 2026-12-01\nWHAT WE ALREADY KNOW: nothing\n\nSearch, then return the JSON.')
+    acts = json.loads(FK._fake_research(pol))["proposed_actions"]
+    assert len(acts) == 1 and acts[0]["target_depts"] == ["D7"] and acts[0]["lever_class"] == "D" and acts[0]["number"] == "long_hours_per_video_28d" and len(acts[0]["by"]) >= 3
+    assert not P.INJECT.search(acts[0]["action"]) and P.text_issues(acts[0]["action"]) == []
+    assert not any("D7" in r["depts"] and r["measures"] for r in ENF.CORE) and not REG.prompted("D7")      # unpinned (the core screen passes it) and served-only (need "served")
+    assert CO._ticket_dept(["D9", "D8", "D7"]) == "D7"                                                     # the policy gap's own departments (D9, D8) do not take the ticket
+    two = json.loads(FK._fake_research(pol.replace("KIND: policy", "KIND: tool")))["proposed_actions"]
+    assert [a["target_depts"] for a in two] == [["D4"], ["D4"]] and len(two) == 2                       # a tool fact and every other kind keeps today's answer
+
 # ------------------------------------------------------------------ the agenda
 def _gaps_everywhere():
     t = core.iso()
