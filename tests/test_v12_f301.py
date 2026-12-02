@@ -283,7 +283,7 @@ def test_the_cli_runs_the_compilation_kind_with_force(monkeypatch, capsys):
 
 def test_the_show_check_count_and_the_registry_know_the_two_new_checks():
     from whatifs.org import rnd as RND, registry as REG
-    assert RND.SHOW_CHECKS == 72 and all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("compilation_new", "compilation_shape", "compilation_words"))
+    assert RND.SHOW_CHECKS == 73 and all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("compilation_new", "compilation_shape", "compilation_words"))  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)
     assert REG.CHECK_OWNER["compilation_new"] == REG.CHECK_OWNER["compilation_shape"] == REG.CHECK_OWNER["compilation_words"] == "D9"        # RUL-GJ J6-1 / RUL-GJ2 J7-2: D9, whose wraps hold whatifs/spinoff.py
 
 # ------------------------------------------------------------------ FX-D: the independent readers' findings of group D (CR_MG_D, SILENTFAIL_MG_D, TESTGAP_MG_D)
