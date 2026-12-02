@@ -135,7 +135,7 @@ CHECK_OWNER = {
     "one_story": "D5",                                                                                                              # v12 V1c: one story (the thumbnail is the picture the film opens on)
     "look_variety": "D6", "short_variety": "D6",                                                                                  # v12 V5 step 11: a film's pictures against the last ten films of its kind (D6)
     "short_look": "D13", "look_bar": "D13",                                                                                                            # v12 DRAWN-b: the look bar for a Short
-    "compilation_new": "D9", "compilation_shape": "D9",                                                                              # v12 F301: the month's compilation - RUL-GJ J6-1: D9, whose wraps hold whatifs/spinoff.py, the maker of the compilation
+    "compilation_new": "D9", "compilation_shape": "D9", "compilation_words": "D6",                                                                              # v12 F301: the month's compilation - RUL-GJ J6-1: D9, whose wraps hold whatifs/spinoff.py, the maker of the compilation
     "drawn_plan": "D6", "drawn_shown": "D6",                                                                                        # v12 DRAWN: the drawn scenes on the shot list and on the finished file
 }
 

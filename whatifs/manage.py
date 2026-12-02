@@ -329,7 +329,7 @@ def tick():
                 from whatifs import builds as BLD
                 if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
         except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")
-        try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships FALSE
+        try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships TRUE since F301-b (the judges of the new words)
             from whatifs import spinoff as SPO
             if SPO.due():
                 from whatifs import builds as BLD

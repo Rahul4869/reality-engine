@@ -1,5 +1,5 @@
 """v12 F301: the month's compilation - last month's cases with a NEW commentary (30+ minutes, 35%+ new speech), checked by code before upload. No keys, no network.
-Every test of this file switches the feature on with the `setting` fixture: COMPILATION_ON ships FALSE (F301-b: no judge reads its new words yet)."""
+Most tests of this file switch the feature on with the `setting` fixture, so that they do not lean on the shipped default: COMPILATION_ON ships TRUE since F301-b (the judges of the new words, tests/test_v12_f301b.py)."""
 import datetime as dt, json, os, shutil, subprocess, sys
 import pytest
 from whatifs import core, spinoff as SPO, publish as PUB, contract as CON, costguard as CG, governor as G, manage as MG
@@ -32,7 +32,7 @@ def _spy_say(monkeypatch):
 # ------------------------------------------------------------------ step 1, 2: the cells and last month's cases (T1)
 def test_the_eight_cells_are_shipped_off_and_month_cases_are_last_months_watched_cases_strongest_first(setting):
     assert [core.DEFAULTS[k][0] for k in ("COMPILATION_ON", "COMPILATION_DAY", "COMPILATION_CASES_MIN", "COMPILATION_MIN_S", "COMPILATION_NEW_MIN", "COMPILATION_WPS",
-                                          "COMPILATION_DUCK_DB", "COMPILATION_LAST_DISPATCH")] == ["FALSE", "3", "4", "1800", "0.35", "2.4", "-22", ""]
+                                          "COMPILATION_DUCK_DB", "COMPILATION_LAST_DISPATCH")] == ["TRUE", "3", "4", "1800", "0.35", "2.4", "-22", ""]      # F301-b step 9: the switch ships TRUE (it shipped FALSE until the words were judged)
     assert SPO.month_before(dt.datetime(2027, 1, 5, tzinfo=dt.timezone.utc)) == "2026-12" and SPO.month_before(NOW) == "2026-11"      # December, from a January `now`
     _case(0, views=30); _case(1, views=900); _case(2, views=500); _case(3, month="2026-10", views=999); _case(4, views=None); _case(5, month="2026-12", views=70)
     _case(6, views=0)
@@ -53,9 +53,13 @@ def test_due_is_the_second_month_rule_once_a_month_with_enough_cases(setting):
     # the first month after launch has no last month's cases: nothing is due
     assert SPO.due(dt.datetime(2026, 11, 10, tzinfo=dt.timezone.utc)) is False
 
-def test_shipped_settings_make_nothing_due_and_nothing_dispatched(setting, monkeypatch):
-    for i in range(4): _case(i, views=100 * (i + 1))                                                                            # everything else is due; the switch is the shipped FALSE
+def test_shipped_settings_make_the_compilation_due_and_dispatched_once_and_the_switch_off_makes_nothing(setting, monkeypatch):
+    for i in range(4): _case(i, views=100 * (i + 1))                                                                            # everything else is due; the switch is the shipped TRUE (F301-b step 9 flipped it)
     monkeypatch.setattr(SPO, "now_utc", lambda: NOW)
+    assert SPO.due() is True and SPO.due(NOW) is True
+    sent = _frozen_tick(monkeypatch)
+    assert [s for s in sent if s[1].get("kind") == "compilation"] == [("special.yml", {"kind": "compilation"})]
+    setting("COMPILATION_ON", "FALSE"); setting("COMPILATION_LAST_DISPATCH", "")                                                # the FALSE case stays tested, with the fixture
     assert SPO.due() is False and SPO.due(NOW) is False
     assert SPO.compile_month() == {"ok": False, "why": "switched off"}
     sent = _frozen_tick(monkeypatch)
@@ -149,7 +153,7 @@ def test_the_estimate_is_the_two_lines_of_the_cost_table_and_a_month_over_the_ca
     c = paid_calls.watch(monkeypatch); said = _spy_say(monkeypatch)
     words = SPO.word_plan(4); secs = (words["open"] + words["end"] + 4 * (words["before"] + words["after"])) / core.S("COMPILATION_WPS", float)
     lines = CG.lines("compilation", seconds=secs, cases=4)
-    assert [l["key"] for l in lines] == ["compilation_text", "compilation_voice"] and lines[0]["n"] == 1 and lines[0]["calls"] == {"text:punchup": 1} and lines[1]["unit"] == "s" and lines[1]["n"] == secs
+    assert [l["key"] for l in lines] == ["compilation_text", "compilation_voice", "compilation_judge"] and lines[0]["n"] == 1 and lines[0]["calls"] == {"text:punchup": 1} and lines[1]["unit"] == "s" and lines[1]["n"] == secs
     est = CG.total(lines); assert est > 0
     asked = []
     monkeypatch.setattr(G, "extras_allowed", lambda e, kind="extra", ref=None: (asked.append((round(e, 2), kind)) or (False, "the month's extras are used up")))
@@ -210,7 +214,7 @@ def test_a_compilation_is_built_from_five_cases_with_new_commentary_and_posted(s
     assert r["ok"] and r["status"] == "POSTED" and r["new_share"] >= 0.35 and r["minutes"] * 60 >= 1000, r
     row = core.store().rows("Specials")[-1]
     assert row["kind"] == SPO.COMP_KIND and row["format"] == "compilation" and row["status"] == "POSTED" and os.path.exists(r["path"])
-    assert [x["feature"] for x in core.store().rows("Feature_Ledger") if x["stage"] == "compilation" and x["status"] == "PASS"] == ["compilation_new", "compilation_shape"]
+    assert [x["feature"] for x in core.store().rows("Feature_Ledger") if x["stage"] == "compilation" and x["status"] == "PASS"] == ["compilation_new", "compilation_shape", "compilation_words"]
 
 def test_a_guide_faster_than_the_cell_stops_after_its_first_part_and_sets_the_rate(setting, monkeypatch, tmp_path):
     """RUL-GJ J6-4: the shipped cell says 2.4 words a second, the offline guide speaks 3.1 to 3.4 (3.11 on the first part): the plan cannot fill the film. The rate is read on the FIRST voiced part - the rest of the voice is never bought - and the cell is set."""
@@ -244,12 +248,13 @@ def test_a_film_that_fails_its_check_is_held_kept_and_never_uploaded(setting, mo
 # ------------------------------------------------------------------ step 10: the checks, the tick, the cli (T9, T11, T13)
 def test_both_checks_fail_on_a_planted_record_and_pass_on_a_good_one(setting):
     setting("COMPILATION_MIN_S", "800")
-    good = {"parts": _parts(), "file_s": 880.0}
+    ok = {"repeat": [], "facts": [], "floor": [], "looks": 4}                                                                   # F301-b: the third check reads what the judges said
+    good = {"parts": _parts(), "file_s": 880.0, "words": ok}
     res = CON.run("compilation", good, "EPX", write=False)
-    assert res["ok"] and [r["feature"] for r in res["rows"]] == ["compilation_new", "compilation_shape"] and all(r["status"] == "PASS" for r in res["rows"])
-    bad = CON.run("compilation", {"parts": _parts(voiced=False), "file_s": 880.0}, "EPX", write=False)
+    assert res["ok"] and [r["feature"] for r in res["rows"]] == ["compilation_new", "compilation_shape", "compilation_words"] and all(r["status"] == "PASS" for r in res["rows"])
+    bad = CON.run("compilation", {"parts": _parts(voiced=False), "file_s": 880.0, "words": ok}, "EPX", write=False)
     assert not bad["ok"] and [f for f, _ in bad["failed"]] == ["compilation_new"]
-    bad2 = CON.run("compilation", {"parts": _parts(3), "file_s": 660.0}, "EPX", write=False)
+    bad2 = CON.run("compilation", {"parts": _parts(3), "file_s": 660.0, "words": ok}, "EPX", write=False)
     assert not bad2["ok"] and [f for f, _ in bad2["failed"]] == ["compilation_shape"]
     assert CON.run("compilation", {}, "EPX", write=False)["ok"] is False                                                        # no record, no film
 
@@ -270,5 +275,5 @@ def test_the_cli_runs_the_compilation_kind_with_force(monkeypatch, capsys):
 
 def test_the_show_check_count_and_the_registry_know_the_two_new_checks():
     from whatifs.org import rnd as RND, registry as REG
-    assert RND.SHOW_CHECKS == 72 and all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("compilation_new", "compilation_shape"))
-    assert REG.CHECK_OWNER["compilation_new"] == REG.CHECK_OWNER["compilation_shape"] == "D9"        # RUL-GJ J6-1: D9, whose wraps hold whatifs/spinoff.py
+    assert RND.SHOW_CHECKS == 72 and all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("compilation_new", "compilation_shape", "compilation_words"))
+    assert REG.CHECK_OWNER["compilation_new"] == REG.CHECK_OWNER["compilation_shape"] == "D9" and REG.CHECK_OWNER["compilation_words"] == "D6"        # RUL-GJ J6-1: D9, whose wraps hold whatifs/spinoff.py

@@ -1134,6 +1134,13 @@ def p_compilation_shape(ctx):
     if probs: return FAIL, "; ".join(probs)[:380]
     return PASS, f"{float(ctx.get('file_s') or 0) / 60:.1f} min, {len({p['case'] for p in ctx['parts'] if p['kind'] == 'case'})} cases, each framed by a comment before and after it"
 
+def p_compilation_words(ctx):
+    """v12 F301-b (M5): the new words of the compilation were judged - no repeat of an earlier film, no claim judged wrong, every look counted and none put a stand-in first."""
+    from whatifs import spinoff as SPO
+    probs = SPO.words_report(ctx.get("words"))
+    if probs: return FAIL, "; ".join(probs)[:380]
+    return PASS, f"the new words were judged by {len(SPO.COMP_JUDGES) * SPO.COMP_LOOKS} counted looks of two strong models and the fact check found nothing wrong"
+
 FEATURES = [
     ("retention",     "script", p_retention,    "re-hook at least every REHOOK_MAX_GAP_SEC, promise shown early, every opened question answered"),
     ("brain_playbook", "script", p_brain_playbook, "the channel's own proven/retired evidence reached the writer"),
@@ -1226,6 +1233,7 @@ FEATURES = [
     # v12 F301: stage "compilation" = the gate of the month's compilation FILE (whatifs/spinoff.py compile_month), after it is made and before it is uploaded; a film that fails is kept and not uploaded
     ("compilation_new", "compilation", p_compilation_new, "35%+ of the month's compilation is new spoken commentary (COMPILATION_NEW_MIN), measured on its finished file"),
     ("compilation_shape", "compilation", p_compilation_shape, "the month's compilation runs at least COMPILATION_MIN_S seconds, holds at least COMPILATION_CASES_MIN cases, shows none twice and frames each by a comment before and after"),
+    ("compilation_words", "compilation", p_compilation_words, "the month's compilation was judged before its voice was bought: its new words repeat no earlier compilation, no claim is judged wrong, and every look of two strong models put them above the cases' own words and above a fixed frame"),
     # v12 V2d-b: stage "short_file" = the gate of a Short's FINISHED FILE (whatifs/shorts2.py), after it is made and before it is handed to Publishing; a Short that fails is kept and waits for the owner's tap
     ("short_moving",  "short_file", p_short_moving, "a Short moves in every second: every half second of its finished file changes (the motion ladder)"),
     ("short_sound",   "short_file", p_short_sound, "a Short sounds from its first frame: its place's own sound inside SHORT_SOUND_BY_S seconds at full level, the guide's first word inside SHORT_VOICE_BY_S seconds - measured on the finished file"),

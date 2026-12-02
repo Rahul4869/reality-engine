@@ -446,6 +446,12 @@ def fake_reply(key, prompt):
         import re as _re
         letters = sorted(set(_re.findall(r"^\[([A-Z])\]$", prompt, _re.M)))
         return json.dumps({"ranking": list(reversed(letters)) or ["A"], "weakest_point": {l: "make the stakes concrete in the first line" for l in letters[:1]}})
+    if key == "words_floor":                                          # v12 F301-b: the offline judge knows the two stand-ins by their first words and puts the third text first
+        import re as _re
+        from whatifs import spinoff as SPO
+        bl = _re.findall(r"^\[([A-Z])\]\n(.*?)(?=\n\n\[[A-Z]\]\n|\Z)", prompt, _re.M | _re.S)
+        bl = sorted(bl, key=lambda b: 2 if b[1].startswith(SPO.FRAME_Q) else 1 if b[1].startswith(SPO.RECAP_Q) else 0)
+        return json.dumps({"ranking": [l for l, _t in bl], "weakest_point": {}})
     if key == "casefiles":                                            # v11 (K160)
         n = len(re.findall(r'"case":', prompt)) if 're' in globals() else 5
         import re as _re

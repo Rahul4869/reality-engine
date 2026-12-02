@@ -147,13 +147,15 @@ def _org_lines():
     return out
 
 def _compilation_lines(seconds, cases):
-    """v12 F301 (M4): a compilation's money is TWO lines of the one table. `compilation_text`: the commentary's ONE writer's call (the `punchup` route is Sonnet - priced from its list-price cells on a ceiling of
+    """v12 F301 (M4) + F301-b (M7): a compilation's money is THREE lines of the one table - the third, `compilation_judge`, is the judges of the new words (one searched fact check, four blind looks), counted before any paid call. The first two: `compilation_text`: the commentary's ONE writer's call (the `punchup` route is Sonnet - priced from its list-price cells on a ceiling of
     tokens: 3 characters a token over every case's 9,000 characters of captions, 5,000 tokens out = the call's max_tokens). `compilation_voice`: the guide's new words by the second at the price of a long video's voice line
     (`voice_inr`). The voice is written by `tts_gemini.synth`, which the paid-call counter does not see: its `calls` is empty."""
     n = max(1, int(cases or 1)); t_in, t_out = (n * 9000 + 3000) / 3.0, 5000
     txt = (t_in * S("PRICE_SONNET_IN", float) + t_out * S("PRICE_SONNET_OUT", float)) / 1e6 * S("USD_INR", float)
     return [_line("compilation_text", "the month's commentary: one writer's call over every case's captions", 1, txt, "ai_writing", "", None, {"text:punchup": 1}),
-            _line("compilation_voice", "the guide's new commentary, by the second", float(seconds or 0), voice_inr(1.0), "tts", "s", "gemini_tts", None)]
+            _line("compilation_voice", "the guide's new commentary, by the second", float(seconds or 0), voice_inr(1.0), "tts", "s", "gemini_tts", None),
+            _line("compilation_judge", "the judges of the new words: one fact check, four blind looks", 1, S("COMPILATION_JUDGE_EST_INR", float), "ai_writing", "", None, {"text:research": 1, "text:jury": 2,
+                  "text:jury_claude": 2})]
 
 def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
