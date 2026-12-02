@@ -2027,3 +2027,34 @@ def test_check_originality_holds_a_near_copy_at_its_real_line_and_a_guard_that_d
     assert CT.p_similarity({"d": {}}) == (CT.FAIL, "the similarity guard did not run")
     setting("SCRIPT_SIMILARITY_MAX", "1")
     assert CT.p_similarity({"d": {}}) == (CT.FAIL, "the similarity guard did not run")
+
+@pytest.mark.parametrize("real", [
+    {"id": "SHB202612020521", "engaged": "1531", "watched": "78.0", "subs": "2", "shares": "10"},       # B10Q F1/S1: the month took it at rank sum 19 (reh_F1_S1.log 104)
+    {"id": "SH202612020521", "engaged": "1844", "watched": "73.0", "subs": "1", "shares": "14"}])       # the other real Short of that run (reh_F1_S1.log 93)
+def test_the_rehearsal_month_never_takes_the_runs_own_real_short(real):
+    """RULING_B10H (B10Q red at rehearsal 486): the month's twelve planted Shorts read above every real candidate on all four measures the promote rule
+    ranks, so its four promotions (rehearsal 316-319, by ladder.rank itself) never take the run's own real Short; after the month, the slow-clock reading
+    the K8b block plants (rehearsal 487-488) ranks that Short first - the first long video after the trial is about it (RULING_B10D (1))."""
+    import datetime as dt
+    from tools import rehearsal as RH
+    from whatifs import ladder as LAD
+    real = dict(real, topic="the run's own real Short", state="READ", evidence="measured", posted="2026-11-27T05:21:00Z", views="4000", days="3")
+    month = RH.month_shorts("EP202612020521", dt.datetime(2026, 11, 23, 5, 21, tzinfo=dt.timezone.utc), [real])
+    assert len(month) == 12 and len({m["id"] for m in month}) == len({m["topic"] for m in month}) == 12
+    assert all(m["state"] == "READ" and m["evidence"] == "measured" and not m.get("format") for m in month), "a planted Short is not a measured candidate, or carries a format the CEO's arm rules would count"
+    mr = LAD.measures(real)
+    for k in LAD.MEASURES:
+        assert all(LAD.measures(m)[k] > mr[k] for m in month), ("a planted Short of the month reads at or below the run's own real Short", k)
+    pool = [real] + month; taken = []
+    for _ in range(4):
+        klass, order = LAD.rank([r for r in pool if r["id"] not in taken], min_engaged=30)
+        assert klass == "measured"; taken.append(order[0][0]["id"])
+    assert real["id"] not in taken and len(set(taken)) == 4, ("the month took the run's own real Short", taken)
+    left = [r for r in month if r["id"] not in taken]
+    top = max([1000] + [int(float(r["engaged"])) for r in left + [real]])
+    read = dict(real, engaged=str(10 * top), watched="99.0", subs=str(10 * top), shares=str(10 * top))
+    klass, order = LAD.rank(left + [read], min_engaged=30)
+    assert klass == "measured" and order[0][0]["id"] == real["id"], ("after the month the run's own real Short is not ranked first by its reading", order[0][1])
+    src = open(os.path.join(ROOT, "tools", "rehearsal.py"), encoding="utf-8").read()
+    call = 'LAD12.read(t4); st.append("Ladder", month_shorts(epid, b4, LAD12.candidates()))'
+    assert src.count(call) == 1 and src.find(call) < src.find("prom4 = []") and "400 + 37 * i4" not in src, "the rehearsal's month is not planted from the run's own candidates"

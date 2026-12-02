@@ -121,6 +121,22 @@ def observatory_week():
     finally:
         core.flush_log(); core._store, core._settings_cache = keep
 
+def month_shorts(epid, b4, cands):
+    """v12 V4 THE REHEARSAL MONTH's twelve planted Shorts (RULING_B10H). Each reads ABOVE every real candidate of the run on all four measures the promote
+    rule ranks (ladder.MEASURES), so the month's four promotions never take the run's own real Short: the first long video after the trial is made about
+    it (RULING_B10D (1), rehearsal 486). Their numbers come from the candidates' own at run time - the fake readings differ run to run (B10P's month left
+    SH, B10Q's took SHB at rank sum 19) - and stay under 99% watched, the share the K8b block plants for that Short. No format: the CEO's arm rules never count them."""
+    from whatifs.core import iso
+    top = max([1000] + [int(float(x.get("engaged") or 0)) for x in cands])
+    w = min(98.0, max([50.0] + [float(x.get("watched") or 0) for x in cands]))
+    out = []
+    for i4 in range(12):
+        e4 = 2 * top + 37 * i4
+        out.append({"id": f"RM{i4:02d}{epid[-8:]}", "topic": f"rehearsal month topic {i4} {epid}", "title": f"Month topic {i4}", "premise": f"What if month topic {i4}?",
+                    "state": "READ", "evidence": "measured", "posted": iso(b4 + dt.timedelta(hours=6 * i4)), "engaged": str(e4), "views": str(2 * e4),
+                    "watched": str(round(w + (99.0 - w) * (i4 + 1) / 14, 1)), "subs": str(e4 // 5), "shares": str(e4 // 4), "days": "3"})
+    return out
+
 def run(ep_id=None):
     """ep_id = a fixed id for the long episode (the sweep); else the id is the minute. The Shorts' ids are derived from it, so one id reproduces the whole run."""
     assert os.environ.get("WI_FAKE") == "1", "rehearsal needs WI_FAKE=1"
@@ -309,9 +325,7 @@ def run(ep_id=None):
         from whatifs.org import strategy as STR4
         from whatifs import scoreboard as SB4
         t4 = now_utc(); b4 = t4 - dt.timedelta(days=9)
-        st.append("Ladder", [{"id": f"RM{i4:02d}{epid[-8:]}", "topic": f"rehearsal month topic {i4} {epid}", "title": f"Month topic {i4}", "premise": f"What if month topic {i4}?",
-                              "state": "READ", "evidence": "measured", "posted": iso_now(b4 + dt.timedelta(hours=6 * i4)), "engaged": str(400 + 37 * i4), "views": str(1200 + 111 * i4),
-                              "watched": str(round(0.40 + 0.01 * i4, 2)), "subs": str(2 + i4 % 3), "shares": str(3 + i4 % 4), "days": "3"} for i4 in range(12)])
+        LAD12.read(t4); st.append("Ladder", month_shorts(epid, b4, LAD12.candidates()))      # RULING_B10H: the month's twelve read above the run's own real Short on all four measures, so its four promotions never take it (B10Q red at 486: SHB taken at rank sum 19)
         prom4 = []
         for k4 in range(4):
             s4 = t4 + dt.timedelta(days=7 * k4)
