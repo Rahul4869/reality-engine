@@ -218,3 +218,64 @@ def test_every_candidate_asks_its_variant_and_an_empty_list_is_heads_own_return(
     assert seen == [] and rec["by"] == "" and rec["why"] == "its composition is used twice already" and rec["template"] == "count" and rec["judge"]["n"] == 0
     rec = _go(_reply(), used={"count": [0]})                            # variant 1: the free form (made for variant 0) is refused, the writer's scene is judged alone
     assert len(seen) == 1 and len(seen[0]["views"]) == 1 and rec["by"] == "writer" and rec["variant"] == 1 and rec["judge"]["n"] == 1
+
+
+def _picks_free_look(monkeypatch):
+    """RUL-GJ2 J4-1: the judge's doorway planted to pick the free scene whenever it is shown (laid[0], shown at its hash place) - the paid-call counter sees each look."""
+    def look(role, system, prompt, views, **kw):
+        i = LINES.index(json.loads(prompt[len("HEARD: "):])[1])
+        return {"pick": "ABC"[SCN._shown(EP, i, len(views)).index(0)], "why": "planted: the free scene"}
+    monkeypatch.setattr(MDL, "ask_watch", look)
+
+
+def test_a_writer_answered_by_the_judges_family_gets_no_look(setting, monkeypatch):
+    _on(setting); setting("DRAWN_ON", "TRUE"); setting("DRAWN_SHARE_PCT", "100"); setting("DRAWN_MIN_S", "1.0")
+    monkeypatch.setattr(SCN, "ask", lambda ep, wanted: {w["unit"]: dict(_reply(), unit=w["unit"]) for w in wanted}); monkeypatch.setattr(SCN, "last_used", lambda: {"count": 1})
+    _picks_free_look(monkeypatch); c = PC.watch(monkeypatch); shots, units, total = _film((1, 4))
+    monkeypatch.setattr(MDL, "last_call", lambda: {"provider": "gemini", "role": "gem_pro"})      # the writer's call fell to Gemini: the judge's own family
+    d = {}; SCN.place(shots, units, EP, d, total, True); recs = d["drawn"]["scenes"]
+    assert c["watch:scene_judge"] == 0 and not any(r["by"] == "free" for r in recs) and all(r["by"] for r in recs)      # template and code scenes stand under verify
+    laid = [r for r in recs if r["judge"]["n"]]; assert laid and all(r["judge"]["looked"] is False and r["judge"]["why"] == SCN.SAME_FAMILY for r in laid)
+    monkeypatch.setattr(MDL, "last_call", lambda: {"provider": "claude", "role": "sonnet"})      # the writer's planned family: the blind judge looks
+    c.clear(); d = {}; SCN.place(shots, units, EP, d, total, True); recs = d["drawn"]["scenes"]
+    assert c["watch:scene_judge"] >= 1 and any(r["judge"]["looked"] is True for r in recs) and any(r["by"] == "free" for r in recs)
+
+
+def test_the_rehearsal_forces_one_video_into_the_arm_and_the_month_keeps_the_share(setting):
+    pinned = [k for d in (CF.OLD_CLIPS, CF.OLD_MOTION, CF.OLD_INSIDE, CF.OLD_VIEW, CF.OLD_STRATEGY, CF.OLD_DRAWN, CF.OLD_LOOK, CF.OLD_LIVING, CF.OLD_SCREENS, CF.OLD_V4B,
+                                    CF.OLD_V4C, CF.OLD_OBS, CF.OLD_COUNCIL, CF.OLD_REPAIR, CF.OLD_LEARN) for k in d if not k.endswith("_FLIPS_DONE")] + ["FORMAT_FORCE", "LADDER_ON",
+                                    "DEEP_TRIAL_ON", "CREATIVE_REVIEW_FIRST_N", "MONTH_CAP_OVERRIDES"]
+    for k in pinned:
+        if k in core.DEFAULTS: setting(k, core.DEFAULTS[k][0])        # the cells as the code ships them (tests/test_v12_mru1e.py's way)
+    setting("DRAWN_SHARE_PCT", "25"); setting("DRAWN_ARM_FORCE", "")
+    out = [e for e in (f"EP2099123123{n:02d}" for n in range(100)) if not SCN.arm(e)][:2]; assert len(out) == 2
+    judge = lambda L: [(l["n"], l["inr"]) for l in L if l["key"] == "drawn_judge"]
+    before = (judge(CG.lines("long")), G.line_usd_s()); assert before[0] == [(1.5, 15.0)]      # no video named: the share's expected value
+    setting("DRAWN_ARM_FORCE", out[0])
+    assert SCN.arm(out[0]) is True and SCN.arm(out[1]) is False                                  # the one forced video, no other
+    assert (judge(CG.lines("long")), G.line_usd_s()) == before                                   # the month's plan keeps the shipped share
+    assert judge(CG.lines("long", drawn=SCN.arm(out[0]))) == [(6, 60.0)]                         # the forced video's own estimate: every judged moment of the cap
+
+
+def test_a_counter_that_counts_up_from_zero_is_on_script():
+    card = lambda **kw: DRAWN.from_graphic(MD.clean_graphic(dict({"kind": "counter", "label": "Pillows", "from": 0, "to": 8000000000, "unit": ""}, **kw)))[0]
+    for said in ("8 billion pillows rise over every city tonight.",):      # RUL-GJ2 R2-3: the "Eight billion" (number words) leg is struck - verify reads no number spoken in words; joins open issue 259 (iii)
+        texts = ("You wake up.", said, "You watch them go.")
+        assert card()["template"] == "count" and card()["slots"]["from"] == 0
+        assert SCN.verify(card(), None, texts) == "", said                                       # the start at 0 is where the counter counts from
+        assert SCN.verify(card(**{"from": 7000000000}), None, texts).startswith("a number the voice never says: "), said      # a non-zero start is a claim
+        assert SCN.verify(card(to=9000000000), None, texts) != "", said
+
+
+def test_the_family_guard_reads_only_this_videos_writer_call(setting, monkeypatch):
+    """RUL-GJ2 R2-1: the family guard reads THIS video's writer call or nothing - never an older call's record left on the thread."""
+    _on(setting); setting("DRAWN_ON", "TRUE"); setting("DRAWN_SHARE_PCT", "100"); setting("DRAWN_MIN_S", "1.0")
+    monkeypatch.setattr(SCN, "last_used", lambda: {"count": 1}); _picks_free_look(monkeypatch); c = PC.watch(monkeypatch); shots, units, total = _film((1, 4))
+    MDL._note_call("gemini", "gem_pro", "x")                                   # an older call's record of the judge's family left on the thread
+    monkeypatch.setattr(SCN, "ask", lambda ep, wanted: {w["unit"]: dict(_reply(), unit=w["unit"]) for w in wanted})      # a planted writer: no model call
+    d = {}; SCN.place(shots, units, EP, d, total, True); recs = d["drawn"]["scenes"]
+    assert c["watch:scene_judge"] >= 1 and not any(r["judge"]["why"] == SCN.SAME_FAMILY for r in recs)
+    def gem_writer(ep, wanted):                                                 # a writer whose own call was answered by Gemini: J4-1's live behaviour
+        MDL._note_call("gemini", "gem_pro", "x"); return {w["unit"]: dict(_reply(), unit=w["unit"]) for w in wanted}
+    monkeypatch.setattr(SCN, "ask", gem_writer); c.clear(); d = {}; SCN.place(shots, units, EP, d, total, True); recs = d["drawn"]["scenes"]
+    assert c["watch:scene_judge"] == 0 and not any(r["by"] == "free" for r in recs) and all(r["judge"]["why"] == SCN.SAME_FAMILY for r in recs if r["judge"]["n"])

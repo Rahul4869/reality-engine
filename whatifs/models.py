@@ -101,6 +101,10 @@ _CALL = threading.local()
 
 def task_of_call(): return getattr(_CALL, "task", "")
 
+def forget_call():
+    """RUL-GJ2 R2-1: forget this thread's record of the last call - a reader that follows ONE call then reads that call's record, or {}, never an older call's."""
+    _CALL.last = {}
+
 def last_call():
     """v12 (B5): what the most recent text call on this thread REALLY was - provider ('claude' / 'gemini'), the chain role that answered ('sonnet',
     'gem_pro', ...), the model id, the measured USD, and the citations and search results the API itself returned (never the model's own prose).

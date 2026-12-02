@@ -33,6 +33,7 @@ def on(): return S("DRAWN_ON", bool)
 
 def arm(ep):
     """Is this episode in the drawn arm? A hash of its id against DRAWN_SHARE_PCT (a lever): at four videos a month the share is true on average."""
+    if ep and str(ep) == str(S("DRAWN_ARM_FORCE") or ""): return True      # RUL-GJ2 J4-2: the rehearsal's one video; the month is still priced at the share
     return int(hashlib.sha256(str(ep).encode()).hexdigest(), 16) % 100 < S("DRAWN_SHARE_PCT", int)
 
 
@@ -320,7 +321,7 @@ def verify(scene, graphic, texts):
     three = [_scaled(AUD.spoken(x or "")) for x in texts]; low = " ".join(three).lower()
     gs, gn = [], []; _walk({k: v for k, v in g.items() if k != "kind"}, gs, gn)
     known = gn + _nums(low) + [v for x in gs for v in _nums(_scaled(x))]
-    ss, sn = [], []; _walk(s, ss, sn)
+    ss, sn = [], []; _walk({k: v for k, v in s.items() if not (t == "count" and k == "from" and v == 0)}, ss, sn)      # RUL-GJ2 J4-4: a counter's start at 0 is where it counts from, never a number the script claims
     for x in sn + [v for y in ss for v in _nums(_scaled(y))]:
         if not any(_eq(x, k) for k in known): return f"a number the voice never says: {MD._fmt(x, '')}"
     vocab = set(re.findall(r"[a-z]+", low)) | {w for x in gs for w in re.findall(r"[a-z]+", x.lower())}
@@ -408,6 +409,7 @@ def _variant(t, ep, i, used, last):
 
 
 LOOK_FAILED = "the judge could not look"                      # B8 step 16: the record's why of a look that was asked and failed (place counts it as a judged moment)
+SAME_FAMILY = "the writer's call was answered by the judge's own family"      # RUL-GJ2 J4-1 (R1 101, hard rule 9): a family never judges its own writing
 
 
 def judge(ep, i, texts, laid, turn=None, role="scene_judge"):
@@ -471,7 +473,15 @@ def turned(ep, i, texts, laid, k, units, total):
     return False, "the free scene was not picked again from another slot", {"asked": True, "canary": False}
 
 
-def _one(shots, units, ep, i, total, reply, last, used, look=True, turn=True):
+def _writers_family_judges():
+    """RUL-GJ2 J4-1: True when the writer's one call of this video - read on this thread RIGHT AFTER it (models.last_call) - was answered by the family of
+    the blind judge's chain. Then no moment of the video is judged and no free scene is used (R1 102's line)."""
+    from whatifs import models as MDL
+    fam = {"c": "claude", "g": "gemini"}.get(MDL.CHAINS[MDL.route("scene_judge")[0]][0][0], "")
+    return bool(fam) and (MDL.last_call() or {}).get("provider") == fam
+
+
+def _one(shots, units, ep, i, total, reply, last, used, look=True, turn=True, same=False):
     g = MD.clean_graphic(shots[i].get("graphic")); texts = _three(units, i); wwhy = "the writer gave no scene"
     cands = []
     if isinstance(reply, dict):
@@ -508,7 +518,7 @@ def _one(shots, units, ep, i, total, reply, last, used, look=True, turn=True):
     if not (look and S("DRAWN_JUDGE_ON", bool)): laid = [c for c in laid if c[1] != "free"]      # R1 102: no look, no free scene
     trec = None                                                 # v12 F305: the turned look's record of this moment (None = it was not asked)
     try:
-        k, jwhy, looked = judge(ep, i, texts, laid) if (look and laid) else ((0 if laid else None), "over the video's cap of judged moments" if not look else "", False)
+        k, jwhy, looked = judge(ep, i, texts, laid) if (look and laid) else ((0 if laid else None), (SAME_FAMILY if same else "over the video's cap of judged moments") if not look else "", False)
         if looked and k is not None and laid[k][1] == "free" and S("DRAWN_TURN_ON", bool):
             kept, twhy, trec = turned(ep, i, texts, laid, k, units, total) if turn else (False, "over the video's cap of turned looks", {"asked": False, "canary": False})
             trec = dict(trec, kept=kept, why=str(twhy)[:160])
@@ -578,16 +588,19 @@ def place(shots, units, ep, d, total, fresh):
                    "graphic": MD.clean_graphic(shots[i].get("graphic"))} for i in idx]
     except Exception as e:
         log(f"drawn scenes: the moments could not be read ({type(e).__name__}) - every number card stays", "WARN", ep); return shots
-    replies = ask(ep, wanted) if wanted else {}
+    from whatifs import models as MDL
+    MDL.forget_call(); replies = ask(ep, wanted) if wanted else {}      # RUL-GJ2 R2-1: the family guard below reads THIS video's writer call or nothing
+    same = bool(replies) and _writers_family_judges()      # RUL-GJ2 J4-1: read right after the writer's call, before any other call
+    if same: log(f"drawn scenes: {SAME_FAMILY} - no look this video, no free scene (hard rule 9)", "WARN", ep)
     used = {}; n_judged = 0; n_turned = 0
     for i in idx:
         rec = {"unit": i, "template": "", "variant": 0, "slots": {}, "cues": [], "by": "", "why": ""}
-        try: rec.update(_one(shots, units, ep, i, total, replies.get(i), last or {}, used, look=n_judged < S("DRAWN_JUDGE_MAX", int), turn=n_turned < S("DRAWN_TURN_MAX", int)))
+        try: rec.update(_one(shots, units, ep, i, total, replies.get(i), last or {}, used, look=n_judged < S("DRAWN_JUDGE_MAX", int) and not same, turn=n_turned < S("DRAWN_TURN_MAX", int), same=same))
         except Exception as e:
             rec.update(by="", why=f"error: {type(e).__name__}"); log(f"drawn scene {i}: {type(e).__name__} - its number card stays", "WARN", ep)
         j = rec.get("judge") or {}
         if j.get("looked") or j.get("why") == LOOK_FAILED: n_judged += 1      # B8 step 16: a moment the judge was asked (a failed look too) - at most DRAWN_JUDGE_MAX looks a video
-        n_turned += 1 if ((rec.get("judge") or {}).get("turn") or {}).get("asked") else 0      # v12 F305: a turned look asked - at most DRAWN_TURN_MAX a video
+        n_turned += 1 if ((rec.get("judge") or {}).get("turn") or {}).get("asked") else 0      # v12 F305: a turned look asked - at most DRAWN_TURN_MAX a video      # v12 F305: a turned look asked - at most DRAWN_TURN_MAX a video
         if rec["by"]:
             shots[i]["scene"] = {"v": 1, "template": rec["template"], "variant": rec["variant"], "slots": rec["slots"], "cues": rec["cues"], "by": rec["by"]}
             if rec.get("free"): shots[i]["scene"]["free"] = rec["free"]
