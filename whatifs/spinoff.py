@@ -268,6 +268,12 @@ def compile_month(force=False, publish=True):
         row = []
         for k, text in (("b", bef[i]), ("a", aft[i])):
             wav, s = _say(text, FMT.SHORT_VOICE, os.path.join(wd, f"{k}{i}.wav"), ep); row.append((wav, float(s) + 0.3))
+            if i == 0 and k == "b":      # RUL-GJ J6-4: the guide's REAL rate, read on the first part - before the rest of the voice is bought
+                from whatifs.core import set_setting
+                rate, cell = len(text.split()) / max(0.1, float(s)), S("COMPILATION_WPS", float)
+                if abs(rate - cell) >= 0.05: set_setting("COMPILATION_WPS", f"{rate:.2f}"); log(f"Compilation: the guide speaks {rate:.2f} words a second (the cell said {cell:g}) - COMPILATION_WPS set", "WARN", ep)
+                if sum(len(x.split()) for x in bef + aft) / rate + 0.6 * n < S("COMPILATION_MIN_S", float) * (S("COMPILATION_NEW_MIN", float) + 0.02):
+                    return {"ok": False, "why": f"the guide speaks {rate:.1f} words a second, not {cell:g}: the commentary cannot fill the film - next month plans at the measured rate"}
         wavs.append((row[0][0], row[1][0])); secs.append((row[0][1], row[1][1]))
     lay = layout(lengths, [s[0] for s in secs], [s[1] for s in secs])
     if lay is None: return {"ok": False, "why": "the cases cannot fill the film"}

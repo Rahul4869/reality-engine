@@ -867,7 +867,7 @@ DEFAULTS = {
  "COMPILATION_CASES_MIN": ("4", "v12 F301: the fewest of last month's public, watched cases a compilation is made from"),
  "COMPILATION_MIN_S": ("1800", "v12 F301: the film runs at least this many seconds (30 minutes)"),
  "COMPILATION_NEW_MIN": ("0.35", "v12 F301: the share of the finished film that is NEW spoken commentary, at least"),
- "COMPILATION_WPS": ("2.4", "v12 F301: words a second of the guide's voice - for the commentary's word budget only"),
+ "COMPILATION_WPS": ("2.4", "v12 F301: words a second of the guide's voice - for the commentary's word budget only - auto: set to the guide's measured rate by the compilation's first voiced part"),
  "COMPILATION_DUCK_DB": ("-22", "v12 F301: the film's own sound under a comment, in dB"),
  "COMPILATION_LAST_DISPATCH": ("", "auto"),
  "SHORTS_TRACK_ON": ("TRUE", "v11 (K159): standalone Shorts - every topic starts as a Short (v12 V2c-b: SHORTS_PER_WEEK and SHORTS_PER_MONTH set how many)"),

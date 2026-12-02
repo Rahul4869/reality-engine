@@ -19,6 +19,16 @@ def _four(setting):
 
 def _ids(rows): return [r["episode_id"] for r in rows]
 
+def _spy_say(monkeypatch):
+    """RUL-GJ J6-3: the compilation's voice goes through `spinoff._say` (tts_gemini.synth), which the shared paid-call counter does not see - this list does: one entry per voice part bought."""
+    class Said(list):
+        secs = None
+        def rate(self, i=0): return len(self[i].split()) / self.secs[i]                                                          # the guide's words a second on part i, as the voice measured it
+    seen, real = Said(), SPO._say; seen.secs = []
+    def spy(text, *a, **k): r = real(text, *a, **k); seen.append(text); seen.secs.append(float(r[1])); return r
+    monkeypatch.setattr(SPO, "_say", spy)
+    return seen
+
 # ------------------------------------------------------------------ step 1, 2: the cells and last month's cases (T1)
 def test_the_eight_cells_are_shipped_off_and_month_cases_are_last_months_watched_cases_strongest_first(setting):
     assert [core.DEFAULTS[k][0] for k in ("COMPILATION_ON", "COMPILATION_DAY", "COMPILATION_CASES_MIN", "COMPILATION_MIN_S", "COMPILATION_NEW_MIN", "COMPILATION_WPS",
@@ -136,15 +146,15 @@ def test_the_estimate_is_the_two_lines_of_the_cost_table_and_a_month_over_the_ca
     from tests import paid_calls
     _four(setting); monkeypatch.setattr(SPO, "now_utc", lambda: NOW)
     monkeypatch.setattr(PUB, "drive_download", lambda *a, **k: pytest.fail("nothing is downloaded before the money door"))
-    c = paid_calls.watch(monkeypatch)
+    c = paid_calls.watch(monkeypatch); said = _spy_say(monkeypatch)
     words = SPO.word_plan(4); secs = (words["open"] + words["end"] + 4 * (words["before"] + words["after"])) / core.S("COMPILATION_WPS", float)
     lines = CG.lines("compilation", seconds=secs, cases=4)
     assert [l["key"] for l in lines] == ["compilation_text", "compilation_voice"] and lines[0]["n"] == 1 and lines[0]["calls"] == {"text:punchup": 1} and lines[1]["unit"] == "s" and lines[1]["n"] == secs
     est = CG.total(lines); assert est > 0
     asked = []
     monkeypatch.setattr(G, "extras_allowed", lambda e, kind="extra", ref=None: (asked.append((round(e, 2), kind)) or (False, "the month's extras are used up")))
-    assert SPO.compile_month() == {"ok": False, "why": "the month's extras are used up"} and asked == [(round(est, 2), "spinoff")] and dict(c) == {}
-    setting("SPINOFF_CAP_INR", "1"); assert SPO.compile_month() == {"ok": False, "why": "G0 cost"} and len(asked) == 1 and dict(c) == {}
+    assert SPO.compile_month() == {"ok": False, "why": "the month's extras are used up"} and asked == [(round(est, 2), "spinoff")] and dict(c) == {} and said == []
+    setting("SPINOFF_CAP_INR", "1"); assert SPO.compile_month() == {"ok": False, "why": "G0 cost"} and len(asked) == 1 and dict(c) == {} and said == []        # RUL-GJ J6-3: no voice part bought on either early stop
 
 def test_cases_together_shorter_than_the_film_stop_before_any_paid_call(setting, monkeypatch, tmp_path):
     from tests import paid_calls
@@ -152,8 +162,17 @@ def test_cases_together_shorter_than_the_film_stop_before_any_paid_call(setting,
     monkeypatch.setattr(SPO, "WORK", str(tmp_path / "work")); one = _master(tmp_path, 12)
     monkeypatch.setattr(PUB, "drive_download", lambda fid, dst: shutil.copy(one, dst) or dst)
     monkeypatch.setattr(G, "extras_allowed", lambda e, kind="extra", ref=None: (True, ""))
-    c = paid_calls.watch(monkeypatch)
-    assert SPO.compile_month() == {"ok": False, "why": "the cases together are shorter than the film"} and dict(c) == {}
+    c = paid_calls.watch(monkeypatch); said = _spy_say(monkeypatch)
+    assert SPO.compile_month() == {"ok": False, "why": "the cases together are shorter than the film"} and dict(c) == {} and said == []        # RUL-GJ J6-3: no voice part bought
+
+def test_a_plan_the_script_gates_stop_buys_no_voice_part_and_no_film(setting, monkeypatch, tmp_path):
+    """RUL-GJ J6-3: the fourth early stop - the writer's plan fails its gates: the one text call was made, no voice part is bought, nothing is uploaded."""
+    _wire(monkeypatch, tmp_path, setting)
+    said = _spy_say(monkeypatch)
+    monkeypatch.setattr(SPO, "write_month", lambda cases, texts, words, ep: {"question": "no question", "open": "", "before": [], "after": [], "end": ""})
+    monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: pytest.fail("a stopped plan was uploaded"))
+    r = SPO.compile_month()
+    assert r["ok"] is False and "one 'before' and one 'after' per case" in r["why"] and said == []
 
 # ------------------------------------------------------------------ step 7, 8: the cut and the whole film (T7, T8)
 def _master(tmp, dur):
@@ -193,6 +212,27 @@ def test_a_compilation_is_built_from_five_cases_with_new_commentary_and_posted(s
     assert row["kind"] == SPO.COMP_KIND and row["format"] == "compilation" and row["status"] == "POSTED" and os.path.exists(r["path"])
     assert [x["feature"] for x in core.store().rows("Feature_Ledger") if x["stage"] == "compilation" and x["status"] == "PASS"] == ["compilation_new", "compilation_shape"]
 
+def test_a_guide_faster_than_the_cell_stops_after_its_first_part_and_sets_the_rate(setting, monkeypatch, tmp_path):
+    """RUL-GJ J6-4: the shipped cell says 2.4 words a second, the offline guide speaks 3.1 to 3.4 (3.11 on the first part): the plan cannot fill the film. The rate is read on the FIRST voiced part - the rest of the voice is never bought - and the cell is set."""
+    _wire(monkeypatch, tmp_path, setting); setting("COMPILATION_WPS", "2.4")
+    said = _spy_say(monkeypatch)
+    monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: pytest.fail("a film that cannot be filled was uploaded"))
+    r = SPO.compile_month()
+    assert r["ok"] is False and "words a second" in r["why"], r
+    assert len(said) == 1, f"{len(said)} voice parts were bought; the probe stops after the first"
+    cell = core.S("COMPILATION_WPS", float)                                                                                    # MEASURED: the first part (the opening + case 1's 'before') runs 3.11 words a second offline, not the 3.4 of a 77-word line
+    assert abs(cell - said.rate()) <= 0.006 and 2.9 <= cell <= 3.6, (cell, said.rate())
+
+def test_the_next_month_plans_at_the_measured_rate_and_fills_the_film(setting, monkeypatch, tmp_path):
+    """RUL-GJ J6-4: the second run (the cell as the first run left it, the same masters) writes a plan the guide can speak to the film's share, and posts it."""
+    _wire(monkeypatch, tmp_path, setting); setting("COMPILATION_WPS", "2.4")
+    said = _spy_say(monkeypatch)
+    assert SPO.compile_month()["ok"] is False and len(said) == 1
+    cell = core.S("COMPILATION_WPS", float); assert abs(cell - said.rate()) <= 0.006 and 2.9 <= cell <= 3.6, (cell, said.rate())
+    r = SPO.compile_month(force=True)
+    assert r["ok"] and r["status"] == "POSTED" and r["new_share"] >= 0.35, r
+    assert len(said) == 1 + 2 * len(SPO.month_cases())                                                                         # the first run bought one part; the second all of them (two comments per case)
+
 def test_a_film_that_fails_its_check_is_held_kept_and_never_uploaded(setting, monkeypatch, tmp_path):
     _wire(monkeypatch, tmp_path, setting)
     monkeypatch.setattr(SPO, "new_report", lambda parts, file_s: ["planted"])
@@ -231,4 +271,4 @@ def test_the_cli_runs_the_compilation_kind_with_force(monkeypatch, capsys):
 def test_the_show_check_count_and_the_registry_know_the_two_new_checks():
     from whatifs.org import rnd as RND, registry as REG
     assert RND.SHOW_CHECKS == 72 and all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("compilation_new", "compilation_shape"))
-    assert REG.CHECK_OWNER["compilation_new"] == REG.CHECK_OWNER["compilation_shape"] == "D6"
+    assert REG.CHECK_OWNER["compilation_new"] == REG.CHECK_OWNER["compilation_shape"] == "D9"        # RUL-GJ J6-1: D9, whose wraps hold whatifs/spinoff.py
