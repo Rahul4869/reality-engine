@@ -590,7 +590,7 @@ DEFAULTS = {
  # brackets in a note restores v8.10.
  # v9 "Reality on Trial" (stage 1: the Show Plan is requested, validated, repaired and logged; the script / render read it from stage 2)
  "SHOW_MODE": ("auto", "auto = the Showrunner also returns a Show Plan (no extra AI call), validated and logged in Show_Log; off = the Showrunner prompt without a Show Plan"),
- "SHOW_FORMAT": ("trial", "trial = Reality on Trial (charge, exhibits, witness, jury, verdict); wager = reserved for the bet-based variant"),
+ "SHOW_FORMAT": ("trial", "trial = the courtroom format (charge, exhibits, witness, jury, verdict); wager = reserved for the bet-based variant"),
  "CHANNEL_NAME": ("Reality on Trial", "v12 B10: the channel's name as a viewer or the owner sees it - every prompt, title, card, cover, tag and message that names the channel reads this cell; a buyer writes the name of their own channel here"),
  "CHARACTER_INTENSITY_MIN": ("0", "lowest character intensity (0-3) the Show Plan may choose"),
  "CHARACTER_INTENSITY_MAX": ("3", "highest character intensity (0-3) the Show Plan may choose"),

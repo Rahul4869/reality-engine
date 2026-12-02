@@ -3,7 +3,7 @@ from __future__ import annotations
 import json, os, re, subprocess, sys, zipfile
 
 if __package__ in (None, ""): sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from whatifs import truth as TRU
+from whatifs import core, truth as TRU
 
 ROOT = TRU.ROOT
 # WHAT GOES IN: only tracked files (git ls-files) that start with one of these. A folder ends with "/", a file is named whole.
@@ -66,8 +66,10 @@ def unlisted(paths):
     return sorted({p.split("/")[0] for p in paths} - listed)
 
 def seed_rewrite(raw: bytes) -> bytes:
-    """A seed file without his sentences: every 'owner decision' evidence entry says its row's own summary (or title) and SEED_SOURCE."""
+    """A seed file without his sentences: every 'owner decision' evidence entry says its row's own summary (or title) and SEED_SOURCE, and the channel's name is CHANNEL_TOKEN."""
     data = json.loads(raw.decode("utf-8")); changed = []
+    pat = re.compile("|".join(re.escape(n) for n in TRU.PERSONAL), re.I)           # v12 B10 step 12 (b): the seller's channel name never reaches a buyer's writer; the palace puts the buyer's name in
+    def tok(s): t = pat.sub(core.CHANNEL_TOKEN, s); changed.extend([1] if t != s else []); return t
     def walk(x):
         if isinstance(x, dict):
             ev = x.get("evidence")
@@ -79,9 +81,11 @@ def seed_rewrite(raw: bytes) -> bytes:
             if isinstance(ap, list):                    # a reference to a left-out folder (his build log) names code the buyer's folder does not hold: the palace calls the row invalid
                 keep = [a for a in ap if not (_in(str(a).partition(":")[0], NEVER) or _in(str(a).partition(":")[0].rstrip("/") + "/", NEVER))]
                 if len(keep) != len(ap): x["applied_in"] = keep; changed.append(1)
+            for k, v in list(x.items()):
+                if isinstance(v, str): x[k] = tok(v)
             for v in x.values(): walk(v)
         elif isinstance(x, list):
-            for v in x: walk(v)
+            for i, v in enumerate(x): x[i] = tok(v) if isinstance(v, str) else (walk(v) or v)
     walk(data)
     return json.dumps(data, indent=1, ensure_ascii=False).encode("utf-8") + b"\n" if changed else raw
 

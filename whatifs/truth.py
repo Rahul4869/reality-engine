@@ -24,13 +24,11 @@ PERSONAL_BASELINE = {
     "tests/test_v9_show.py": 2,
     "tools/gen_docs.py": 1,
     "whatifs/__init__.py": 1,
-    "whatifs/core.py": 4,
-    "whatifs/org/seed/golden.json": 6,
-    "whatifs/org/seed/owner.json": 5,
+    "whatifs/core.py": 3,
     "whatifs/show.py": 1,
     "whatifs/truth.py": 4,
 }
-PERSONAL_BASELINE_MAX = 37
+PERSONAL_BASELINE_MAX = 25
 # (file, kind) -> (count, reason): a hit of the other scans (e-mail, telephone, path, key shapes) that is named and explained; may only shrink too.
 SCAN_BASELINE = {
     ("tests/test_v12_drawn.py", "phone"): (8, "a count of people (eight thousand million) in a counter graphic of the tests, never a telephone"),

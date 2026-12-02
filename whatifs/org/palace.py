@@ -756,7 +756,7 @@ def playbook(dept, stage=None, topic="", rs=None, record=True, cap=None, now=Non
     ranked.sort(key=lambda r: r["updated"], reverse=True)
     ranked.sort(key=lambda r: (0 if is_pinned(r) else 1, _lane(r), -r["priority"], -aired(r), 0 if r["owner_input"] else 1, -_relevance(r, dept, stage, q, idf), -r["confidence"]))
     head = HEADER.format(dept=dept, name=DEPARTMENTS[dept][0], stage=stage)
-    lines = {r["id"]: _line(r, now) for r in ranked}; cost = {i: est_tokens(l + "\n") for i, l in lines.items()}
+    lines = {r["id"]: core.channel_text(_line(r, now)) for r in ranked}; cost = {i: est_tokens(l + "\n") for i, l in lines.items()}      # v12 B10 step 12 (b): a packed seed names the channel by CHANNEL_TOKEN
     base = est_tokens(head + "\n"); used = [base]; chosen = set()
     def take(pool, budget):
         for r in pool:

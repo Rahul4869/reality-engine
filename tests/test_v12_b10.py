@@ -448,7 +448,7 @@ def test_the_scans_find_each_shape_and_the_baseline_only_shrinks():
         assert len(PK.personal_hits({"other.md": name + "\n"})) == 1                                               # a file outside the baseline: every hit
     finally: TRU.PERSONAL_BASELINE.clear(); TRU.PERSONAL_BASELINE.update(base)
     assert len(TRU.PERSONAL) == 2 and all(isinstance(w, str) and w for w in TRU.PERSONAL)                        # ONLY the channel's name and handle
-    assert sum(TRU.PERSONAL_BASELINE.values()) == TRU.PERSONAL_BASELINE_MAX <= 37                                  # the ceiling: lower it with every place moved, never raise it
+    assert sum(TRU.PERSONAL_BASELINE.values()) == TRU.PERSONAL_BASELINE_MAX <= 25                                  # the ceiling: lower it with every place moved, never raise it
     assert all(isinstance(v, tuple) and v[0] > 0 and v[1] for v in TRU.SCAN_BASELINE.values())                   # each named line carries its reason
 
 def test_the_real_package_texts_are_clean_beyond_the_named_baseline():
@@ -1559,3 +1559,55 @@ def test_the_buyers_papers_and_the_licence_stand_and_hold_what_a_buyer_needs():
     # (5) DAILY_ROUTINE points at the generated table and does not copy it
     day = _read("docs/CURRENT/DAILY_ROUTINE.md"); head = "What each card asks and what silence does"
     assert head in day and "## 15. " + head in _read("docs/CURRENT/SYSTEM.md") and "| Card | Kind |" not in day and "docs/CURRENT/SYSTEM.md" in day
+
+def test_a_buyers_channel_never_shows_the_sellers_name(tmp_path, monkeypatch):
+    """REV2 21 (b) and RULING_B10A J2: CHANNEL_NAME = Other Show, the demo's path on a Sheet with the cells as shipped, on a PACKED seed: no text handed to a writer
+    (the prompts, the palace's lines, the frozen canary tasks) and no row, title, description, caption or message of the run holds the seller's channel name or
+    CHANNEL_TOKEN; the buyer's name DOES reach a prompt (the control: without it the test could pass for nothing). The packer rewrites only the packed copy: his own seed
+    files are byte-equal before and after."""
+    import hashlib
+    from whatifs import drift
+    from whatifs.org import palace
+    seed = palace.SEED_DIR; names = [w.lower() for w in TRU.PERSONAL]
+    def sums(): return {f: hashlib.sha256(open(os.path.join(seed, f), "rb").read()).hexdigest() for f in sorted(os.listdir(seed))}
+    before = sums()
+    # (i) the packed copy of every seed file: no name of PERSONAL in any case, the token where the name was
+    packed = tmp_path / "packed_seed"; packed.mkdir()
+    for f in sorted(os.listdir(seed)):
+        if not f.endswith(".json"): continue
+        raw = open(os.path.join(seed, f), "rb").read(); out = PK.seed_rewrite(raw)
+        (packed / f).write_bytes(out)
+        assert not [w for w in names if w in out.decode("utf-8").lower()], ("a packed seed file still holds the seller's channel name", f)
+        if f in ("owner.json", "golden.json"): assert any(w in raw.decode("utf-8").lower() for w in names) and core.CHANNEL_TOKEN in out.decode("utf-8"), f
+    assert core.CHANNEL_TOKEN in (packed / "owner.json").read_text(encoding="utf-8")
+    PK.packed_files(strict=False)                                                                  # a whole pack of his tree reads and rewrites nothing of it
+    assert sums() == before, "the packer changed his own seed files"
+    monkeypatch.setattr(palace, "SEED_DIR", str(packed)); monkeypatch.setattr(drift, "GOLDEN", str(packed / "golden.json"))
+    # (ii) the buyer's Sheet: the cells as shipped, then his channel's name
+    monkeypatch.setattr(core, "_store", core._store); monkeypatch.setattr(core, "_settings_cache", None)                # put back what the older tests left
+    core._store = core.LocalStore(str(tmp_path / "buyer_sheet.json")); core._store.ensure_tabs(); core._settings_cache = None
+    core.set_setting("CHANNEL_NAME", "Other Show")
+    told = []
+    def tap(task, system, prompt): told.append(str(system) + "\n" + str(prompt)); return system
+    MODELS.ASK_TAPS.append(tap)
+    try: res = DM.run(str(tmp_path / "demo"))
+    finally: MODELS.ASK_TAPS.remove(tap)
+    # (iii) every prompt, every row of every tab (Settings and Palace_Items included) and the text files of the two videos
+    st = core.store(); bad = names + [core.CHANNEL_TOKEN.lower()]
+    shown = [(tab, str(v)) for tab in core.TABS for row in st.rows(tab) for v in row.values()]               # (tab, text)
+    for d in {os.path.dirname(p) for p in (res.get("work_long"), res.get("work_short")) if p}:
+        shown += [("file", open(os.path.join(d, f), encoding="utf-8", errors="replace").read()) for f in os.listdir(d) if f.endswith((".json", ".txt", ".md", ".srt", ".vtt", ".ass"))]
+    assert len(told) > 20, len(told)
+    leaks = [(i, w) for i, p in enumerate(told) for w in bad if w in p.lower()] + [(tab, w) for tab, s in shown for w in bad if w in s.lower() and not (tab == "Palace_Items" and w == core.CHANNEL_TOKEN.lower())]
+    # NEEDS RULING (T-B10-AJ2): a founded palace row KEEPS the token (title/summary of the owner.concept rows): the palace puts the name in when it hands a line to a writer. The name is checked in every row; the token only outside Palace_Items.
+    assert not leaks, ("the seller's channel name or the token reached a writer or a viewer-facing text", leaks[:6])
+    # (iv) the positive control: the buyer's name is in a prompt (the owner.concept line of the palace)
+    assert any("other show" in p.lower() for p in told), "the buyer's name was not used anywhere: the test would pass for nothing"
+    # (v) the frozen canary tasks of every role: his name nowhere, the buyer's name somewhere
+    gold = json.load(open(str(packed / "golden.json"), encoding="utf-8")); seen = []
+    for role in gold:
+        for t in drift.golden(role):
+            s = json.dumps(t, ensure_ascii=False).lower(); seen.append(s)
+            assert not [w for w in bad if w in s], ("a frozen canary task holds the seller's channel name or the token", role)
+    assert seen and any("other show" in s for s in seen), "no canary task names the buyer's channel"
+    assert sums() == before, "the run changed his own seed files"

@@ -2,7 +2,7 @@
 from __future__ import annotations
 import atexit, collections, contextlib, datetime as dt, json, os, re, shutil, tempfile, time
 from whatifs.core import S, set_setting, now_utc, scrub, env, store, iso, log
-from whatifs import notify as NT
+from whatifs import notify as NT, core
 
 # ---------------- the book (v12 DRIFT S1): one row for each of the 48 rows of the drift sweep (N/DRIFT_SWEEP.md, 27 Nov 2026)
 # probe = the name of a function in this module that looks (None until the section that types it); guard = the code that guards the row today
@@ -695,7 +695,7 @@ def golden(role):
     try:
         with open(GOLDEN, encoding="utf-8") as f: g = json.load(f)
     except (OSError, ValueError): return []
-    return [dict(t) for t in ((g.get(role) if isinstance(g, dict) else None) or []) if isinstance(t, dict)]
+    return [{k: (core.channel_text(v) if isinstance(v, str) else v) for k, v in t.items()} for t in ((g.get(role) if isinstance(g, dict) else None) or []) if isinstance(t, dict)]
 
 def _mech_miss(t, txt, lc, mid):
     """What one direct reply misses ("" = nothing): text; JSON that parses WITHOUT haiku_repair; the required keys; a search that returned results
