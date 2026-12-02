@@ -2004,3 +2004,26 @@ def test_an_empty_channel_name_falls_back_loudly_once(monkeypatch, setting):
     assert core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0]     # asked twice
     w = warns(); assert len(w) == 1 and w[0]["level"] == "WARN" and "tab Settings" in w[0]["message"] and "default name" in w[0]["message"], w
     setting("CHANNEL_NAME", "Other Show"); assert core.channel_name() == "Other Show" and len(warns()) == 1                         # a name that is set says nothing
+
+
+def test_the_rehearsal_lifts_the_similarity_line_only_for_the_two_long_videos_after_the_trial():
+    """RULING_B10G: the offline writer has ONE long text, so the long videos after the trial are ~81% like the first (B10P red: contract:originality).
+    The rehearsal names SCRIPT_SIMILARITY_MAX = 1 for those two only (RULING_V4bFS, as tools/sweep.py:342), puts the real line back at once and
+    proves the guard RAN for both (a fingerprint and a PASS of check originality)."""
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parents[1] / "tools" / "rehearsal.py").read_text(encoding="utf-8")
+    lift, back = 'set_setting("SCRIPT_SIMILARITY_MAX", "1")', 'set_setting("SCRIPT_SIMILARITY_MAX", sim10)'
+    assert src.count(lift) == 1 and src.count(back) == 1, "the line is lifted once and put back once"
+    assert src.index(lift) < src.index("r10a = EP.produce(") < src.index("r10b = EP.produce(") < src.index(back) < src.index("RULING_B10G: the originality guard did not run")
+
+
+def test_check_originality_holds_a_near_copy_at_its_real_line_and_a_guard_that_did_not_run(setting):
+    """RULING_B10G: the rehearsal's named line never reaches the check itself - at the shipped line an 81% script is held, and under ANY line a
+    script whose guard never ran is held."""
+    from whatifs import contract as CT
+    setting("SCRIPT_SIMILARITY_MAX", "0.35")
+    assert CT.p_similarity({"d": {"script_similarity": 0.81}}) == (CT.FAIL, "81% similar to an earlier script")
+    assert CT.p_similarity({"d": {"script_similarity": 0.30}})[0] == CT.PASS
+    assert CT.p_similarity({"d": {}}) == (CT.FAIL, "the similarity guard did not run")
+    setting("SCRIPT_SIMILARITY_MAX", "1")
+    assert CT.p_similarity({"d": {}}) == (CT.FAIL, "the similarity guard did not run")
