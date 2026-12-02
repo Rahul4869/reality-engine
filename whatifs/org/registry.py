@@ -121,7 +121,7 @@ CHECK_OWNER = {
     "designed_voices": "D7", "music_bed": "D7", "animation": "D6", "real_motion": "D6", "no_frozen_frames": "D6", "slop_guard": "D6", "impact_map": "D6",
     "visual_change": "D6", "living_characters": "D6", "aliveness": "D6", "promise_paid": "D6", "thumbnails": "D5", "titles": "D5", "chapters": "D5",
     "self_review": "D8", "breakout_bar": "D1", "dept_contract": "D8", "takeaways_written": "D8", "problem_loop_closed": "D8",
-    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "owner_memos_honoured": "D0", "aspect_map": "D2", "council_held": "C", "learning_due": "D10", "palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
+    "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "owner_memos_honoured": "D0", "aspect_map": "D2", "council_held": "C", "learning_due": "D10", "card_fields": "D10","palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
     "viewer_numbers": "D13", "viewer_breath": "D13", "viewer_promise": "D13", "viewer_plain": "D13", "viewer_probe": "D13", "viewer_inside": "D13", "format_kept": "D4", "format_ending": "D4",
     "short_open": "D13", "short_plain": "D13", "short_shape": "D13", "short_kept": "D14", "short_contract": "D8", "topic_ladder": "D10", "release_sheet": "D9",
     "moving_share": "D6", "stock_share": "D6", "short_moving": "D6", "short_sound": "D7",      # v12 V2d-b: the motion ladder, real footage, a Short's first second

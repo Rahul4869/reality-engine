@@ -231,6 +231,9 @@ TABS = {
  # v12 V4b step 8a (memo 3.0, 3.8): ONE row per contest between an arm and the writer's own candidates (card depth; 8b's cards hook, title, short):
  # `n` the candidates the blind jury ranked, `k` those of the arm, `won` TRUE when the arm's won; the readers (salvo.depth_open) close an arm by it
  "Contests":        ["ts", "card", "video_key", "n", "k", "won", "note"],
+ # v12 F-309 (D10, whatifs/org/cards.py): a craft card's four fields and its outside judge, one row a version (the newest serves); the replay of the blind jury on pairs of our own aired texts
+ "Cards":           ["card", "version", "ts", "by", "expert_move", "raw_material", "method", "outside_judge", "judge_kind", "metric", "kind"],
+ "Replays":         ["ts", "card", "case", "a", "b", "a_value", "b_value", "pick", "agree"],
 }
 
 class LocalStore:
@@ -1570,6 +1573,17 @@ DEFAULTS = {
  "DESK_LATE_GRACE_H": ("1", "v12 B9: hours after the promised hour before an input still without an answer is told to him as late"),
  "DESK_BRIEF_WENT": ("", "v12 B9: written by code - the time of the last morning message that really went (WhatsApp took it or the mail went); check owner_memos_honoured reads it"),
  "SHORTS_SERIES_ON": ("FALSE", "v12 B9 (miss 312): his switch for Shorts Series, for the day he is in the Partner Program; FALSE until he taps it; nothing in production reads it yet"),
+ "CARD_FIELD_MIN_WORDS": ("6", "v12 F-309 step 1: a craft card's field (expert's move, raw material, method, outside judge) is no field under this many words; a card that contests without four real fields stops the script (check card_fields) (a starting value: no benchmark exists)"),
+ "CARD_CALIB_VALID_DAYS": ("120", "v12 F-309 step 2: a card's PROXY mark stays lifted this many days after the audience's held case was heard (a starting value: no benchmark exists)"),
+ "CARD_CALIB_ON": ("TRUE", "v12 F-309 step 3: TRUE = the blind jury is replayed on pairs of our own aired texts (a paid jury call, behind the governor); FALSE = no jury call and every card stays PROXY (a starting value)"),
+ "CARD_CALIB_DAY": ("2", "v12 F-309 step 3: at most this many replay pairs in one day, counted from tab Replays (a starting value)"),
+ "CARD_CALIB_PAIRS": ("20", "v12 F-309 step 3: at most this many replay pairs in one case (ties and failed juries count here, not in the case's n) (a starting value)"),
+ "CARD_CALIB_GAP": ("0.1", "v12 F-309 step 3: two aired texts whose audience numbers differ by less than this share of the larger are no pair (a starting value: no benchmark exists)"),
+ "CARD_CALIB_EST_INR": ("3", "v12 F-309 step 3: the estimate of one replay's jury on two short texts, two orders, Rs - an estimate, never a bill (a starting value)"),
+ "CARD_CALIB_ALPHA": ("0.05", "v12 F-309 step 4: the jury must beat the exact coin tail at this level to lift a card's PROXY mark (a starting value)"),
+ "CARD_CALIB_MIN_N": ("12", "v12 F-309 step 4: the least counted pairs a replay case needs; fewer is one extension, then unanswered, never failed (a starting value)"),
+ "CARD_CALIB_DAYS": ("90", "v12 F-309 step 4: the days a replay case runs before it is heard (a starting value)"),
+ "CARD_CALIB_ERROR": ("", "auto - the last card pass's error, empty after a good pass"),
  "HYPE_ASK_ON": ("FALSE", "v12 B9 (miss 312): his switch for asking viewers for Hype, for the day he is in the Partner Program; FALSE until he taps it; nothing in production reads it yet"),
 }
 _settings_cache = None

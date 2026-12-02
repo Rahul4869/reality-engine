@@ -541,6 +541,17 @@ def p_learning_due(ctx):
     return PASS, (f"{s['cases']} case(s): {s['held']} held, {s['failed']} failed, {s['unanswered']} unanswered, {s['open']} open; "
                   f"{s['windows']} window memo(s)" + "".join(f"; {x}" for x in s["named"] + s["notes"]))
 
+def p_card_fields(ctx):
+    """v12 F-309 (D10): every craft card that contested in the last 28 days carries its four fields and an outside judge that is no model (02 item 128).
+    N/A with the loop switched off and with no contest in 28 days; a line fails only on a card's own row (cards.issues)."""
+    from whatifs.org import cards as CARDS, learning as LRN
+    if not LRN.on(): return NA, "the learning loop is switched off (LEARN_LOOP_ON)"
+    cs = CARDS.contesting()
+    if not cs: return NA, "no card contested in the last 28 days"
+    p = CARDS.issues()
+    if p: return FAIL, f"{len(p)} problem(s): " + " | ".join(p[:3])
+    return PASS, f"{len(cs)} card(s), each with four fields and an outside judge that is no model"
+
 def p_viewer_plain(ctx):
     """v12 V1b (the layman test, D13): few expert words - the distinct words a layman would not know, in the whole narration, in the first 30 s and
     piled into one sentence. Counted by code (whatifs/org/layman.py); names and the title's own words are not counted."""
@@ -1122,6 +1133,7 @@ FEATURES = [
     ("aspect_map", "script", p_aspect_map, "every aspect of a release and of the channel is a row with an owner department and a check or a written reason (the aspect map)"),
     ("council_held", "script", p_council_held, "the Council met on schedule with everything that waited for it; every decision is the code's own result on what was judged (the Review Board's verdict, or its own blind two-family jury with a rejected canary), was made in a session on record, cites what it closes and names the tickets that carry it"),
     ("learning_due", "script", p_learning_due, "every claim has its day and is heard on it; every test has a judge; the 48 h / 7 d / 28 d memos are written"),
+    ("card_fields", "script", p_card_fields, "every card that contests carries its four fields and an outside judge that is no model"),
     ("research_cadence", "script", p_research_cadence, "R&D researched on schedule with sources proven by code, and the Review Board judged every research memo in time, blind, across two model families, with a rejected canary and the verdict computed by code"),
     ("viewer_promise", "script", p_viewer_promise, "the video opens on a made picture and the thumbnail's promise is on screen within PROMISE_BY_SEC seconds (the viewer's seat)"),
     ("viewer_breath", "script", p_viewer_breath, "the voice breathes: a real pause at least every BREATH_EVERY_S seconds (the viewer's seat)"),

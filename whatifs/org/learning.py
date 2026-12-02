@@ -96,12 +96,13 @@ def daily(st=None, now=None):
     heard once and its verdict moved. One bad case never stops the others: it is tried again next pass, and parked after LEARN_MOVE_TRIES."""
     if not on(): return {}
     from whatifs.core import set_setting
+    from whatifs.org import cards as CARDS                          # F-309 step 1 point 6: the cards are seeded (and, in section 2, replayed) before the check reads the tab
     st = st or store(); now = now or now_utc()
     out = {}; err = None
-    for name, fn in (("arms", file_arms), ("council", file_council), ("seed", file_seed), ("windows", windows), ("early", early)):      # RUL-MU2fix 14: one bad step never stops the others
+    for name, fn in (("cards", CARDS.daily), ("arms", file_arms), ("council", file_council), ("seed", file_seed), ("windows", windows), ("early", early)):      # RUL-MU2fix 14: one bad step never stops the others
         try:
             r = fn(st, now)
-            if name in ("windows", "early"): out[name] = r
+            if name in ("windows", "early", "cards"): out[name] = r
         except Exception as e:
             log(f"learning: the daily {name} step stopped: {scrub(e)[:140]}", "WARN"); out["errors"] = out.get("errors", 0) + 1; err = err or e
             if name in ("windows", "early"): out[name] = 0
@@ -609,7 +610,8 @@ def summary(st=None, now=None):
     lean = family_lean(st)
     if lean: out.append("Leaning to: " + ", ".join(lean))               # v12 PK4: the premise families whose Shorts grow the channel
     out += _gap_lines(st, now or now_utc())                          # B8 step 14: the gap of each card, said in words
-    return out
+    from whatifs.org import cards as CARDS
+    return out + CARDS.lines(st, now or now_utc())                   # F-309 step 2: the mark (MEASURED / CALIBRATED / PROXY) stands beside every gap line
 
 
 READINGS.update(split=_read_split, pairs=_read_pairs, agree=_read_agree, none=_read_none)
