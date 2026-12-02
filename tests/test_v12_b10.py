@@ -940,3 +940,30 @@ def test_a_refused_ticket_nobody_above_was_told_of_is_a_problem_of_its_decision(
     got = mine(); assert len(got) == 1 and got[0].startswith(f"decision {d['id']} names ticket {tid}, which the engine refused ('it touches a pinned measure") and got[0].endswith("') and nobody above was told"), (got, MEM.get(tid)["level"])
     core.store().update("Memos", "id", tid, {"level": 2, "owner_notified": f"{core.iso()} k8-test"})      # somebody above was told: the owner's card is out
     assert mine() == [] and EXE._get(tid, core.store())["state"] == "refused"
+
+
+# ------------------------------------------------------------------ K8b-1 (a) (RULING_K8b): the Council is refused what the INVEST gate refuses (item 158: a medium change needs its case)
+def _k8b_ticket(case=None, links=None):
+    """A class A ticket dict from C to an unpinned department (D10), as the Council hands one to dry_run: its id is not in the store."""
+    item = dict(_k8_item(), departments=["D10"])
+    b = {"lever_class": "A", "target": "palace:k8b|case", "value": item, "acceptance_test": "a later run of D10 is served the item", "rollback": "retire the item"}
+    if case is not None: b["case"] = case
+    t = {"id": "T-K8B-DRY", "type": "ticket", "from_dept": "C", "to_depts": ["D10"], "subject": "Add a fact to the knowledge store k8b", "body": b,
+         "done_when": "the Execution Engine verified the change or took it back", "dedupe_key": "k8b|case"}
+    if links: t["links"] = links
+    return t
+
+def test_the_council_is_refused_what_the_invest_gate_refuses():
+    from whatifs.org import execute as EXE, memos as MEM
+    core.set_setting("INVEST_CASE_ON", "TRUE")
+    t = _k8b_ticket(); why, plan = EXE.dry_run(t)
+    assert plan is None and why == "a medium change needs its case: " + ", ".join(EXE.CASE_FIELDS), why                  # the seven fields
+    stored = MEM.write({k: v for k, v in dict(t, subject=t["subject"] + " stored", dedupe_key="k8b|stored").items() if k != "id"})
+    assert EXE.apply(MEM.get(stored["id"])) == "refused" and EXE._get(stored["id"], core.store())["note"] == why      # dry_run says exactly what _start writes
+    case = {"number": "shorts_engaged_90d", "by": "10 percent", "evidence": ["Feature_Ledger row 1"], "cost_inr": 0, "test": "a later run of D10 is served the item",
+            "kill": "undo it if the number has not risen", "read_on": core.iso()[:10]}
+    assert EXE._case_missing(case) == []
+    assert EXE.dry_run(_k8b_ticket(case=case))[0] == ""                                                             # a whole case: the gate lets it through
+    pm = _k8_problem_memo(); assert EXE.dry_run(_k8b_ticket(links={"problem_memo": pm}))[0] == ""                       # PROTECTED: it resolves a real problem memo
+    assert EXE.size_of({"id": "T-K8B-DRY", "dept": "D10", "from_dept": "C", "lever_class": "A"}, core.store(), m=_k8b_ticket()) == "MEDIUM"      # m = the memo not stored yet
+    core.set_setting("INVEST_CASE_ON", "FALSE"); assert EXE.dry_run(_k8b_ticket())[0] == ""                                # FALSE = as built

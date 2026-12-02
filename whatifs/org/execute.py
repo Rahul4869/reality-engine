@@ -156,11 +156,12 @@ def _engine_own(t, st):
     ref = str(t.get("decision_ref") or "").strip()
     return bool(ref) and t.get("from_dept") == "D1" and any(r.get("id") == ref and r.get("ticket") == t["id"] and r.get("rule") not in ("WATCH", "PROMISE", "HAND", "RISK") for r in st.rows("Decisions"))
 
-def size_of(t, st=None):
+def size_of(t, st=None, m=None):
     """V4c step 11 (item 158 (2)): the size of a change, decided by code - the ticket's own word for its size is never read. `t` = the engine row of `_rows(st)`.
-    PROTECTED (never gated) > LARGE (the registry already sends it to him) > SMALL (a lever of the sender's own, one step, no cost) > MEDIUM (everything else)."""
+    PROTECTED (never gated) > LARGE (the registry already sends it to him) > SMALL (a lever of the sender's own, one step, no cost) > MEDIUM (everything else).
+    `m` = the ticket memo when it is not stored yet (a dry run)."""
     from whatifs.org import strategy as STR
-    st = st or store(); m = MEM.get(t["id"], st) or {}; body = m.get("body") or {}; cls = t["lever_class"]; target = str(t.get("target") or body.get("target") or "")
+    st = st or store(); m = m if m is not None else (MEM.get(t["id"], st) or {}); body = m.get("body") or {}; cls = t["lever_class"]; target = str(t.get("target") or body.get("target") or "")
     case = body.get("case") if isinstance(body.get("case"), dict) else {}; cost = _money(case.get("cost_inr")); old = t.get("old") or ""; new = t.get("new") or body.get("value")
     if _protected(t, m, st, target, old, new): return "PROTECTED"
     sp = LV.LEVERS.get(target) if cls == "B" else None; cap = (REG.DEPTS.get(t["dept"]) or {}).get("cap_inr")
@@ -180,6 +181,13 @@ def _over_cap(row, case):
     """RUL-V4c2K R2: the case states a cost above the executing department's cap_inr - the LARGE change no class plan sends to him by itself."""
     cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr")
     return cap is not None and _money((case or {}).get("cost_inr")) > cap
+
+def _invest_screen(row, case, st, m=None):
+    """v12 B10 K8b-1: the case half of V4c step 11 (item 158) as ONE function, asked by `_start` and by `dry_run` alike: (size, the refusal or '')."""
+    size = size_of(row, st, m=m); missing = _case_missing(case); over = size == "LARGE" and _over_cap(row, case)
+    if over and missing: return size, "a change above its department's cap needs its whole case: " + ", ".join(missing)
+    if size == "MEDIUM" and missing: return size, "a medium change needs its case: " + ", ".join(missing)
+    return size, ""
 
 def _decision_of(tid, st):
     """The newest decision memo of C that cites the ticket (in memos_cited or tickets), or None."""
@@ -761,6 +769,10 @@ def dry_run(ticket, st=None, now=None):
     if S("CORE_SCREEN_ON", bool):
         msg = _core_screen(row, ticket)[1]
         if msg: return msg, None                       # v12 B10 K8-R2: the Council is refused what the engine would refuse
+    if S("INVEST_CASE_ON", bool):                      # v12 B10 K8b-1: the Council is refused what the INVEST gate would refuse (the ticket is not stored yet: its body is read)
+        b = ticket.get("body") or {}; case = b.get("case") if isinstance(b.get("case"), dict) else {}
+        msg = _invest_screen(row, case, st, m=ticket)[1]
+        if msg: return msg, None
     try: return "", _CLASS[cls][0](ticket, row, st, now)
     except (Refused, PalaceError, MemoError) as e: return str(e), None
 
@@ -835,10 +847,8 @@ def _start(row, t, st, now, episode=""):
             if busy: return _wait(row, t, f"waits until change {busy['change_id']} ({busy['target']}) of {row['dept']} is verified: the department line allows one unverified change a department", st, now)
     if S("INVEST_CASE_ON", bool):                      # V4c step 11 (item 158 (1)-(4)): the size is code's; a medium change carries its case and starts on C's word (RUL-U3af 1: one parser, STR.verdict)
         from whatifs.org import strategy as STR
-        size = size_of(row, st); case = _case(row, st); missing = _case_missing(case)
-        over = size == "LARGE" and _over_cap(row, case)      # RUL-V4c2K R2: a cost above the department's cap passes the whole medium gate, then goes to him
-        if over and missing: return _refuse(row, t, "a change above its department's cap needs its whole case: " + ", ".join(missing), st, now)
-        if size == "MEDIUM" and missing: return _refuse(row, t, "a medium change needs its case: " + ", ".join(missing), st, now)
+        case = _case(row, st); size, msg = _invest_screen(row, case, st); over = size == "LARGE" and _over_cap(row, case)      # RUL-V4c2K R2: a cost above the department's cap passes the whole medium gate, then goes to him
+        if msg: return _refuse(row, t, msg, st, now)
         if size == "MEDIUM" or over:
             dm = _decision_of(row["id"], st); verdict = STR.verdict((dm or {}).get("body")); acc = STR.promise(row["dept"], now, st)
             if dm is None: return _wait(row, t, "a medium change starts only when a decision of C that says DO or TEST FIRST cites it: none does yet", st, now)      # RUL-V4c2J R4: undecided waits - before the promise gate, so C can still say TEST FIRST
