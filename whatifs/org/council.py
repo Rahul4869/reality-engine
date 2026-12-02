@@ -221,7 +221,7 @@ def _from_board(m, by, sid, st, now):
             if why:
                 cls = "none"; d = _decision(ref, subj, "No change: the engine cannot make it.", why, "none", [], cited, dict(links, refused=why[:300])); memos = [d]
             else:
-                d = _decision(ref, subj, f"Accept the fact into the Palace by a lever {cls} ticket to {dept}: {it['title']}", m["body"]["rationale"], cls, [tid], cited, links); memos = [d, t]
+                d = _decision(ref, subj, f"Do it: accept the fact into the Palace by a lever {cls} ticket to {dept}: {it['title']}", m["body"]["rationale"], cls, [tid], cited, links); memos = [d, t]      # v12 B10 K8e: the INVEST gate reads C's word through strategy.verdict - every decision that sends a ticket opens "Do it"
         did = MEM.id_for(d, st, now)
         r = {"act": ("resolved", "decision_memo", did), "memos": memos,
              "row": {"ts": iso(now), "session_id": sid, "kind": "decision", "item_ref": ref, "form": "fact" if v == "accept" else "none", "pick": cls, "decision": did}}
@@ -489,7 +489,7 @@ def compile_(item, opt, did, st, now):
     from whatifs import playbook as PB
     from whatifs.org import levers as LV
     rm = MEM.get(item["cited"][1], st) if item.get("src") == "research" and len(item.get("cited") or []) > 1 else None      # v12 B10 K8c: idea_of's research memo (cited = [assessment, research memo])
-    case = lambda acc: (_code_case(item.get("text"), item.get("cited") or [], acc, now) if item.get("src") == "creative" else _case_from(rm, (item.get("pred") or {}).get("action", 0), item.get("cited") or [], acc, now))      # v12 B10 K8c-3: a creative idea has no research memo - code's case
+    case = lambda acc: (_case_from(rm, (item.get("pred") or {}).get("action", 0), item.get("cited") or [], acc, now) if item.get("src") == "research" else _code_case(item.get("text"), item.get("cited") or [item["ref"][:40]], acc, now))      # v12 B10 K8c-3 / K8e: only a research idea has a research memo behind it - every other source (creative, his verdict, the arm book, a repair) gets code's case, citing its own record
     if opt["form"] == "trial":
         val = {"rule": opt["rule"], "metric": opt["metric"], "source_url": opt["source_url"], "evidence": opt.get("evidence") or "", "why": item["title"][:200]}
         if STR.on():
@@ -846,7 +846,7 @@ def _facts(fs, labels, bl, fam_ans, fams, sid, st, now, res, mb, mr, orders, pic
                 t = _ticket(ref, cls, dept, f"palace:{item['id']}", {"revalidate": True, "note": f"confirmed by assessment {am['id']}: {n} dated source(s), the newest {date}"}, subj,
                             "a later complete run of the department is served the item with its new review date", "the review date returns to what it was", did, am["urgency"],
                             _case_from(rm, None, cited, "a later complete run of the department is served the item with its new review date", now))
-                decision = f"Re-validate the fact by a lever A ticket to {dept}: {item['title']}"
+                decision = f"Do it: re-validate the fact by a lever A ticket to {dept}: {item['title']}"
             else:
                 it = _fact_item(rm, am, now, old=item)
                 value = dict(it, supersedes=item["id"])
@@ -854,7 +854,7 @@ def _facts(fs, labels, bl, fam_ans, fams, sid, st, now, res, mb, mr, orders, pic
                 acc = f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)"
                 t = _ticket(ref, cls, dept, f"palace:{it['key']}", value, subj, acc,
                             "retire the item", did, am["urgency"], _case_from(rm, None, cited, acc, now))
-                decision = f"Replace the fact by a lever {cls} ticket to {dept}: {it['title']}"
+                decision = f"Do it: replace the fact by a lever {cls} ticket to {dept}: {it['title']}"
             why = f"Both families, in every order, read the findings as {r} ({n} dated source(s), the newest {date})."
             refused = _gate_refuses(t, now) or EXE.dry_run(dict(t, id=MEM.id_for(t, st, now)), st, now)[0]
             if refused: cls = "none"; decision = "No change: the engine cannot make it."; why = refused; links["refused"] = refused[:300]

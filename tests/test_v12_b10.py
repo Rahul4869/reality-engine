@@ -1104,3 +1104,31 @@ def test_a_finding_without_its_case_is_kept_not_retired(monkeypatch):
     g = PAL.get(gone["id"]); ev = [x for x in core.store().rows(PAL.VTAB) if x.get("item_id") == gone["id"]]
     assert g["status"] == "retired" and "the engine cannot serve it" in _j.dumps([g] + ev, default=str), g["status"]      # another refusal (the core screen): still retired
     assert not [m for m in MEM.rows() if m["type"] == "ticket" and m["body"]["target"] == f"palace:{keep['id']}"]      # and no ticket was sent for the kept one
+
+
+# ------------------------------------------------------------------ K8e (RULING_K8e 4): only a research idea has a research memo behind it - every other source gets code's case
+def test_an_idea_no_research_memo_stands_behind_carries_codes_case():
+    import datetime as dt
+    from whatifs.org import execute as EXE, memos as MEM, council as COUNCIL
+    core.set_setting("INVEST_CASE_ON", "TRUE"); now = core.now_utc()
+    did = MEM.write({"type": "decision_memo", "from_dept": "C", "to_depts": ["D4"], "subject": "TEST: the Council's decision behind the ticket",
+                     "body": {"decision": "Do it: try the idea as a test.", "why": "TEST: the set-up of a stored decision.", "memos_cited": ["M-ABC123"],
+                              "lever_class": "A", "tickets": [], "owner_approval": False}})["id"]
+    row = [{"source": "Owner_Verdicts:V-9", "date": core.iso()[:10], "type": "own data"}]
+    item = COUNCIL._idea("verdict:V-9", "verdict", "Not good: 'a title'", "The opening of this video lost me before the first ten seconds were over, and the middle dragged.",
+                         ["D4", "D5", "D6"], "P1", None, "", row, None, "", 0, [])
+    t, cand, why = COUNCIL.compile_(item, COUNCIL._as_test(item, item["text"], now), did, core.store(), now)
+    assert t is not None and why == "", why                                                                  # his line became a ticket the engine can read
+    case = t["body"]["case"]
+    assert set(EXE.CASE_FIELDS) <= set(case) and EXE._case_missing(case) == [], case                          # all seven fields, none missing
+    assert case["evidence"] == ["verdict:V-9"] and case["number"] == "long_hours_per_video_28d", case        # its own record; the per-video number of a long film
+    # a research idea whose memo has NO cases row: rule (a) is unchanged - the honest "No change", never code's number in the researcher's place
+    rb = {"question": "Does the finding k8e hold for the show?", "findings": ["The measured finding k8e holds for a channel like ours. [example.org]"], "confidence": 0.7,
+          "proposed_actions": ["Open on the question the title asks within the first ten seconds."], "expected_impact": "higher 30-second retention", "target_depts": ["D4"],
+          "kind": "technique", "evidence_ceiling": 10, "predictions": [{"action": 0, "metric": "ret30", "direction": "up", "horizon_videos": 2}]}
+    r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": "Research k8e: a technique question", "owner_visible": False, "dedupe_key": "research|k8e", "body": rb,
+                   "evidence": [{"source": "Feature_Ledger row", "date": core.iso()[:10], "type": "own data", "finding": "the check failed with a 74 second gap"}]})
+    a = {"id": "M-A" + r["id"][2:], "type": "assessment_memo", "urgency": "P2", "body": {"memo_ref": r["id"], "verdict": "test"}}
+    ri = COUNCIL.idea_of(a, {r["id"]: r}); assert ri["src"] == "research"
+    t2, cand2, why2 = COUNCIL.compile_(ri, COUNCIL._as_test(ri, ri["text"], now), did, core.store(), now)
+    assert (t2, cand2) == (None, None) and why2.startswith("a medium change needs its case"), (t2, why2)
