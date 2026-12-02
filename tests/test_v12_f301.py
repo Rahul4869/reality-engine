@@ -276,4 +276,4 @@ def test_the_cli_runs_the_compilation_kind_with_force(monkeypatch, capsys):
 def test_the_show_check_count_and_the_registry_know_the_two_new_checks():
     from whatifs.org import rnd as RND, registry as REG
     assert RND.SHOW_CHECKS == 72 and all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("compilation_new", "compilation_shape", "compilation_words"))
-    assert REG.CHECK_OWNER["compilation_new"] == REG.CHECK_OWNER["compilation_shape"] == "D9" and REG.CHECK_OWNER["compilation_words"] == "D6"        # RUL-GJ J6-1: D9, whose wraps hold whatifs/spinoff.py
+    assert REG.CHECK_OWNER["compilation_new"] == REG.CHECK_OWNER["compilation_shape"] == REG.CHECK_OWNER["compilation_words"] == "D9"        # RUL-GJ J6-1 / RUL-GJ2 J7-2: D9, whose wraps hold whatifs/spinoff.py
