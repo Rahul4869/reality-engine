@@ -74,9 +74,9 @@ def _fake_research(prompt):
                        "sources": srcs, "confidence": 0.8, "expected_impact": "more viewers still watching at 30 seconds in the next long video",
                        "cost_inr": 0,
                        "proposed_actions": [{"action": "Re-hook the viewer at least every 40 seconds in the long video's script", "target_depts": ["D4"], "lever_class": "C",
-                                             "metric": "retention", "direction": "up", "horizon_videos": 2},
+                                             "metric": "retention", "direction": "up", "horizon_videos": 2, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"},
                                             {"action": "Make every video's cold open differ in setting and stakes from the last three", "target_depts": ["D4"], "lever_class": "D",
-                                             "metric": "originality", "direction": "up", "horizon_videos": 3}]})
+                                             "metric": "originality", "direction": "up", "horizon_videos": 3, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"}]})
 
 _PB_LINE = re.compile(r"^- \[(PI-[0-9A-F]{10})\] (PROVEN|ACCEPTED|TESTING): (.*)$", re.M)
 

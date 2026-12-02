@@ -113,6 +113,25 @@ def test_a_research_memo_carries_only_verified_evidence_and_passes_the_memo_gate
     assert all(e["finding"].startswith("quote: ") for e in m["evidence"]) and not SC.check_memo(dict(m))[1] and m["owner_visible"] is False
     assert [p["metric"] for p in m["body"]["predictions"]] == ["retention", "originality"]
 
+def test_the_researcher_names_the_number_a_change_is_to_raise(monkeypatch):
+    from whatifs.org import strategy as STR
+    ok = {"action": "Re-hook at least every 40 seconds", "metric": "retention", "direction": "up", "horizon_videos": 2, "number": "long_hours_per_video_28d", "by": "a tenth more"}
+    metric_not_a_number = {"action": "Make the cold open differ every time", "metric": "retention", "direction": "up", "horizon_videos": 2, "number": "retention", "by": "a tenth more"}
+    no_horizon = {"action": "Open on the verdict, then the trial", "metric": "retention", "direction": "up", "horizon_videos": 0, "number": "long_hours_per_video_28d", "by": "a tenth more"}
+    cases = []
+    texts, preds, tg = RND._actions({"proposed_actions": [ok, metric_not_a_number, no_horizon]}, set(RND.metrics()), cases)
+    assert cases == [{"action": 0, "number": "long_hours_per_video_28d", "by": "a tenth more", "horizon_videos": 2}] and len(texts) == 3
+    assert RND._actions({"proposed_actions": [ok, metric_not_a_number, no_horizon]}, set(RND.metrics())) == (texts, preds, tg) and len(preds) == 2
+    assert RND._numbers() == tuple(STR.METRICS)
+    row = {"id": "RA-N", "question": "What re-hook rhythm holds viewers in long explainers?", "kind": "technique", "urgency": "P1", "target_depts": '["D4"]', "source": "check", "ref": "retention"}
+    systems = []; orig = M.ask
+    def spy(role, system, *a, **k): systems.append(system); return orig(role, system, *a, **k)
+    monkeypatch.setattr(M, "ask", spy)
+    res = RND.ask_one(row, "our playbook text"); m = res["memo"]
+    assert m is not None and [c["action"] for c in m["body"]["cases"]] == [0, 1] and not SC.check_memo(dict(m))[1]
+    assert all(c["number"] in STR.METRICS and c["by"] and 1 <= c["horizon_videos"] <= 8 for c in m["body"]["cases"])
+    assert "NUMBERS:" in systems[0] and all(k in systems[0] for k in STR.METRICS)
+
 # ------------------------------------------------------------------ the agenda
 def _gaps_everywhere():
     t = core.iso()

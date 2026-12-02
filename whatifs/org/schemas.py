@@ -59,7 +59,8 @@ TYPES = {
                       "kind": {"type": "string", "enum": list(RESEARCH_KINDS)}, "gap": _obj(("source", "ref"), {"source": _s(2, 40), "ref": _s(1, 200)}),
                       "evidence_ceiling": _SCORE, "palace_ref": _s(0, 60), "sources_dropped": {"type": "object"}, "how": {"type": "object"}, "count": {"type": "object"},
                       "predictions": _arr(_obj(("action", "metric", "direction", "horizon_videos"), {"action": {"type": "integer", "minimum": 0, "maximum": 7}, "metric": _s(2, 40),
-                                                "direction": {"type": "string", "enum": ["up", "down"]}, "horizon_videos": {"type": "integer", "minimum": 1, "maximum": 8}}), 0, 8)}),
+                                                "direction": {"type": "string", "enum": ["up", "down"]}, "horizon_videos": {"type": "integer", "minimum": 1, "maximum": 8}}), 0, 8),
+                      "cases": _arr(_obj(("action", "number", "by", "horizon_videos"), {"action": {"type": "integer", "minimum": 0, "maximum": 7}, "number": _s(2, 80), "by": _s(3, 200), "horizon_videos": {"type": "integer", "minimum": 1, "maximum": 8}}), 0, 8)}),      # v12 B10 K8c: the channel number an action is to raise (a key of strategy.METRICS), by how much, within how many videos - what a Council ticket's case is built of
     },
     "assessment_memo": {
         "from": ("D3",), "to": ("C",), "mode": "ask", "urgency": "P1", "ack_h": 168, "resolve_h": 168,
