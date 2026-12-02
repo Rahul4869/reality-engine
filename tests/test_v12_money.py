@@ -94,7 +94,7 @@ def test_a_row_that_cannot_be_the_hero_says_why(market):
     assert "failing or retired" in CL.issues(CL.row(HEY), dead={HEY})[0] and CL.pick(_rows(), 0.07, dead={HEY})["row"]["id"] == H3
 
 def test_the_line_is_what_the_months_plan_can_pay_for_a_second_of_hero_clip(market, setting):
-    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.045 < line < 0.047 and G.month_room_inr() == 5200 - 100 - 200 - 420, line          # his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps
+    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.047 < line < 0.049 and G.month_room_inr() == 5350 - 100 - 200 - 420, line          # his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps; his item 395, cap 5350 (RULING_PR1C RED A): line measured 0.048387, room 5350 - 720 = 4630
     setting("FAL_HERO_MODEL", H3); assert G.line_usd_s() == pytest.approx(line)                                    # it does not depend on the PRICE of the model in use
     setting("SHORTS_PER_MONTH", "20"); more = G.line_usd_s(); assert more < line
     setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "900"); assert G.line_usd_s() < line
