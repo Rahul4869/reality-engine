@@ -287,7 +287,7 @@ def test_rejected_or_switched_off_preview_is_not_used(setting):
 # ---------------------------------------------------------------- 9. budget
 def test_cap_is_4000_and_estimates_include_tts_and_thinking(setting):
     _legacy_budget(setting)
-    assert core.DEFAULTS["BUDGET_CEILING_INR"][0] == "5200" and core.DEFAULTS["BUDGET_FLOOR_INR"][0] == "5200"      # v10: the owner's ₹5,000 (incl. ₹300 specials); his item 379: cap 5200
+    assert core.DEFAULTS["BUDGET_CEILING_INR"][0] == "5350" and core.DEFAULTS["BUDGET_FLOOR_INR"][0] == "5350"      # v10: the owner's ₹5,000 (incl. ₹300 specials); his item 379: cap 5200; his item 395 (RULING_PR1C RED A): cap 5350
     assert not any("3,500" in v[1] and "was" not in v[1] for v in core.DEFAULTS.values())
     from whatifs import costguard as CG                                              # v12 V2d: the voice, the thinking, the room's extra calls and the Palace are LINES of the one cost model
     L = {l["key"]: l["inr"] for l in CG.lines("long")}; voice = CG.voice_inr(core.S("RUNTIME_MAX_SEC", float))

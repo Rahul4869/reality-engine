@@ -104,3 +104,35 @@ def line(now=None):
             + ("" if str(r.get("date") or "") == now.date().isoformat() else
                (f" (the numbers of {r.get('date')}: today's reading comes with the daily learning job)" if str(r.get("date") or "") == (now.date() - dt.timedelta(days=1)).isoformat()
                 else f" (the numbers of {r.get('date')}: today's could not be read)")))      # RUL-MU2fix 28 + CR-MU2fix 4: he judges what he sees - yesterday's number is never shown as today's, and the brief normally leaves before the day's job
+
+def met(r, bar):
+    """v12 B9 (step 8b): one Scoreboard row meets the Partner Program's bar - its subscribers AND (its long watch hours OR its Shorts views). A row with
+    no subscriber reading is never "met": a failed read is not a finding. The 3 uploads in 90 days are not in a row (the card says Studio is the proof)."""
+    subs = _num(r.get("subs"), int); hours = _num(r.get("hours"), float) or 0.0; shorts = _num(r.get("shorts_90"), int) or 0
+    return subs is not None and subs >= int(bar["subs"]) and (hours >= int(bar["hours"]) or shorts >= int(bar["shorts"]))
+
+def apply_now(now=None):
+    """v12 B9 (step 8b, C4 "apply the same day the bar is met"): the day our newest reading meets the bar OF THAT DAY, ONE card to apply (kind ypp_tier,
+    one per bar: again only when a later, higher bar is met - never for the same bar met again after a fall, RULINGS_U3n 1); else None. Called every day by the daily learning job right after `keep`."""
+    rows = _rows() if on() else []
+    if not rows: return None
+    r = rows[-1]; today = bars(now)
+    if not met(r, today): return None
+    subs, hours, shorts = _num(r.get("subs"), int), _num(r.get("hours"), float) or 0.0, _num(r.get("shorts_90"), int) or 0
+    road = (f"{hours:,.1f} of {int(today['hours']):,} long watch hours in 12 months" if hours >= int(today["hours"])
+            else f"{shorts:,} of {int(today['shorts']):,} Shorts views in 90 days")
+    text = (f"The Partner Program's bar is reached by our reading of {r['date']}: {subs:,} of {int(today['subs']):,} subscribers and {road}. "
+            "YouTube also asks for 3 public uploads in the last 90 days - this card does not count them. "
+            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card.")
+    from whatifs import notify as NT
+    key = f"ypp_bar:{today['subs']}:{today['hours']}:{today['shorts']}"
+    old = next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == key), None)      # FIX-B9a (CR-B9 item 5): the bar is told ONCE, open or closed - with TWO_SCREENS_ON off too (notify's once-rule runs only while it is on)
+    if old: return old["id"]
+    return NT.send("ypp_tier", text, tier="now", urgent=True, dedupe_key=key)
+
+def can_tell():
+    """v12 B9 (step 8b): the Scoreboard can look - STRATEGY_ON and its newest row has a subscriber reading; then its daily rule (apply_now) is the ONE
+    teller of the bar of the day, and ypp.check's 500-tier card stays silent only while that bar is the tier itself (RULINGS_U3d 7). Otherwise ypp.check's
+    card exactly as before: never a day on which nobody tells him."""
+    if not on(): return False
+    rows = _rows(); return bool(rows) and _num(rows[-1].get("subs"), int) is not None

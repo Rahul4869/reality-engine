@@ -17,6 +17,7 @@ jobs:
       group: produce            # shares the lock with normal production: never two renders at once
       cancel-in-progress: false
     env:
+      WI_CRASH_FILE: last_error.txt
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
       G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
@@ -44,9 +45,13 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+        with:
+          extra: espeak-ng fonts-dejavu-core
       - name: Tools
         run: |
-          sudo apt-get update -y -qq && sudo apt-get install -y -qq ffmpeg espeak-ng fonts-dejavu-core > /dev/null
           mkdir -p fonts
           curl -sfL -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || true
           curl -sfL -o fonts/Inter-Bold.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || true

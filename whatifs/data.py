@@ -28,12 +28,6 @@ BANNED = [("earth stopped spinning","overused"),("earth stops spinning","overuse
  ("dinosaurs never","overused"),("sun exploded","overused"),("earth stopped for","overused"),
  ("cure for","policy: medical"),("you should take","policy: advice"),("election","policy: politics"),("president","policy: real person"),("terror","policy: real events")]
 
-def ptype_for(text):
-    t = text.lower()
-    if any(k in t for k in ["moon","sun","saturn","neutron","space","orbit","black hole","antimatter","magnetic field","ozone"]): return "cosmic"
-    if any(k in t for k in ["skin","blood","bones","lungs","stomach","nerve","heart","teeth","body","tears","eyelash","hair","sneez","yawn","hiccup","burp","snore","blink"]): return "body"
-    return "collective"
-
 STRATEGIES = {
  "story": {"S1_escalation": "Ordinary moment, then each beat raises scale or stakes; end on the biggest consequence and one human-sized image.",
   "S2_climax_first": "Open on the climax (6-12 s), freeze, ask 'how did we get here?', rewind to the ordinary start, build back, replay the climax with new meaning, then a twist.",

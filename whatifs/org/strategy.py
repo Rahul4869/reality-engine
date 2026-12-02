@@ -153,11 +153,13 @@ def judge(now=None, st=None):
     risk_row(now, st); return n
 
 # ------------------------------------------------------------------ THE RISK LINE (rule SPLIT reads it)
+LONG_SPECIALS = ("compilation", "casefiles")      # FX-D (CR_MG_D 5): the Specials kinds that are long videos (the month's compilation, the Case Files countdown) - never a short upload
+
 def uploads(now=None, days=28, st=None):
-    """(long, short) uploads in the last `days`: long = Episodes LIVE with a slot in the window; short = EVERY Specials row with a yt_id made in it."""
+    """(long, short) uploads in the last `days`: long = Episodes LIVE with a slot in the window; short = every Specials row with a yt_id made in it, but a long one (LONG_SPECIALS)."""
     st = st or store(); now = now or now_utc(); lo = now - dt.timedelta(days=days)
     lg = sum(1 for e in st.rows("Episodes") if e.get("status") == "LIVE" and parse_iso(e.get("slot_et")) and lo <= parse_iso(e["slot_et"]) <= now)
-    sh = sum(1 for r in st.rows("Specials") if r.get("yt_id") and parse_iso(r.get("made") or r.get("ts")) and lo <= parse_iso(r.get("made") or r.get("ts")) <= now)
+    sh = sum(1 for r in st.rows("Specials") if r.get("yt_id") and r.get("kind") not in LONG_SPECIALS and parse_iso(r.get("made") or r.get("ts")) and lo <= parse_iso(r.get("made") or r.get("ts")) <= now)
     return lg, sh
 
 def risk_line(now=None, st=None):
@@ -215,6 +217,7 @@ CHALLENGER_KEYS = ("CHALLENGER_SHARE_HOOK", "CHALLENGER_SHARE_TITLE", "CHALLENGE
 def _boost_gate(st=None):
     """v12 V4b step 10 (THE VALUE GATE): (n, wins) of the newest 12 BOOSTED Shorts (the write run's own measures in tab Takeaways, D14, `asked` above
     SHORTS_VARIANTS): n of them, and in how many the jury chose one of the boost's extra scripts (`won` >= SHORTS_VARIANTS)."""
+    if not S("CREDIT_BURN_ON", bool): return 0, 0                      # CREDIT_BURN_ON FALSE = V4's rule: no value gate (fewer than 12 rows is no evidence)
     st = st or store(); base = S("SHORTS_VARIANTS", int); rows = []
     for x in st.rows("Takeaways"):
         if x.get("dept") != "D14" or x.get("trigger") != "write": continue
@@ -241,7 +244,10 @@ def _credit_unread(keys, e):
 
 def _challenger_targets(now):
     """The three challenger shares by the curve (`_challenger_targets_read`); FIN.cover, the month's estimate or a card's dryness raising shuts all three (RUL-MU2r1 G14)."""
-    try: return _challenger_targets_read(now)
+    try:
+        if not S("CREDIT_BURN_ON", bool):                              # FALSE = V4's rule CREDIT alone: no curve, every share stays at its cell (FX-A, CR_MG_A F3: a cell that is no number is caught by the same inner catch as with TRUE - the three shares shut, the boost and the wide keys keep their own targets)
+            return {k: {"target": str(max(0, int(float(_cell(k) or 0)))), "why": "the burn-down is off (CREDIT_BURN_ON): the share stays", "numbers": {}, "evidence": "ok", "count": ""} for k in CHALLENGER_KEYS}
+        return _challenger_targets_read(now)
     except Exception as e: return _credit_unread(CHALLENGER_KEYS, e)
 
 def _challenger_targets_read(now):
@@ -271,7 +277,7 @@ def _boost_target(now, c, cell):
     its cost for the rest of the month fits as extra money AND the cover already realised is at least that cost."""
     from whatifs import governor as G
     from whatifs.org import finance as FIN
-    left_days = (dt.date.fromisoformat(c["until"]) - now.date()).days; last = not any(l["until"] > c["until"] for l in FIN.lines(now))
+    left_days = (dt.date.fromisoformat(c["until"]) - now.date()).days; last = not S("CREDIT_BURN_ON", bool) or not any(l["until"] > c["until"] for l in FIN.lines(now))
     if last and left_days < S("CREDIT_TAPER_DAYS", int): return {"THINK_BOOST_VARIANTS": {"target": "0", "why": f"the credit ends in {left_days} days: the boost steps down", "numbers": {"days": left_days}, "evidence": "ok", "count": ""}}
     n, wins = _boost_gate()
     if n >= 12 and wins <= 1: return {"THINK_BOOST_VARIANTS": {"target": "0", "why": f"the jury chose one of the extra scripts {wins} time(s) in the newest {n} boosted Shorts: the boost stops for this line", "numbers": {"boosted": n, "won": wins}, "evidence": "ok", "count": ""}}      # v12 V4b step 10 (THE VALUE GATE)
@@ -617,6 +623,10 @@ def weekly(now=None, st=None):
             if ls.get("bought"): out.append(f"It bought: {ls['bought']}.")
             if FIN.wide_why(now): out.append(f"The wide lanes are closed ({FIN.wide_why(now)}): about Rs {ls['will_lapse_inr']:.0f} of this line will lapse.")
     out.append("Spin-offs: switched off; they come back only rebuilt.")
+    try:                                                                                 # v12 F314: the language lane's honest line, once a Short has been read by country
+        from whatifs import hours as HRL
+        if st.rows("LanguageWatch"): out += [w for w in [HRL.language_line(st)] if w]
+    except Exception as x: log(f"language line skipped: {scrub(x)}", "WARN")
     cw = candidate_words(st)
     if cw: out.append(cw)
     rows = _rows(st); wk = [r for r in rows if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and r["state"] not in ("hand", "watch", "judged") and (parse_iso(r.get("ts")) or now) > now - dt.timedelta(days=7)]
@@ -709,6 +719,7 @@ def settle(now=None, st=None):
                 if m.get("dedupe_key") == f"strategy_stuck|{r['key']}":
                     try: MEM.resolve(m["id"], "D1", "repair_verified", f"Decisions:{r['id']}", "a move on that key was verified", st, now)
                     except Exception as e: log(f"strategy: the stuck memo was not closed: {scrub(e)[:120]}", "WARN")
+        elif state == "refused" and EX.SLOTS_FULL in str(note): _back(st, r, "void", note, now)      # RUL-GJ2 J11-1: refused for room only - judged nothing, not a try of the key
         elif state in ("refused", "failed", "rolled_back"): _back(st, r, "rolled_back" if state == "rolled_back" else "refused", note, now)
         elif state == "applied":
             if r["state"] != "applied": _save(st, r, state="applied")
@@ -828,12 +839,15 @@ TRIAL_ROLES = {"showrunner": "D4", "writer": "D4", "packager": "D4", "director":
 
 POLICY_HOSTS = ("support.google.com", "www.youtube.com", "blog.youtube")       # audit V4 F11: YouTube's own pages - a reading of any other page is no policy reading
 
+POLICY_PAGES = ("https://support.google.com/youtube/", "https://www.youtube.com/howyoutubeworks/", "https://blog.youtube/")      # YouTube's own pages ABOUT its rules - never a watch page, a channel or a search (RULINGS_U2d 1's three, kept here so the door and the Council read ONE list)
+
 def policy_read(p):
     """A candidate's policy reading (item 65, item 146): {url, date, sentence} - WHICH page of YouTube's own was read, WHEN, and the sentence relied on - or None."""
     import datetime as _dt, re as _re
     if not isinstance(p, dict): return None
     url, day, sent = (str(p.get(k) or "").strip() for k in ("url", "date", "sentence"))
     m = _re.match(r"https://([^/?#]+)", url)
+    if not url.startswith(POLICY_PAGES): return None
     try: _dt.date.fromisoformat(day)
     except Exception: return None
     if not m or m.group(1).lower() not in POLICY_HOSTS or len(day) != 10 or not (20 <= len(sent) <= 400): return None
@@ -884,7 +898,14 @@ def trial_move(now=None, st=None):
     if any(r.get("state") == "trial" for r in cs): return None
     lim = now - dt.timedelta(days=S("TRIAL_GAP_DAYS", float))
     if any(r.get("rule") == "TRIAL" and (parse_iso(r.get("ts")) or now) > lim for r in _rows(st)): return None
-    return next((r for r in sorted(cs, key=lambda r: str(r.get("ts") or "")) if r.get("state") == "filed" and r.get("kind") == "machine"), None)
+    full = _slots_full()      # RUL-GJ2 J11-1: a rulebook arm waits in the queue while every trial slot is in use - never sent to be refused for room
+    return next((r for r in sorted(cs, key=lambda r: str(r.get("ts") or "")) if r.get("state") == "filed" and r.get("kind") == "machine"
+                 and not (full and str(_js(r.get("how"), {}).get("target") or "").startswith("playbook:"))), None)
+
+def _slots_full():
+    """RUL-GJ2 J11-1: every rulebook trial slot is in use - the executor's own count (playbook rows of status trial against PB.MAX_TRIALS)."""
+    from whatifs import playbook as PB
+    return sum(1 for r in PB.rows() if r.get("status") == "trial") >= PB.MAX_TRIALS
 
 def decide_trial(cand, now=None, st=None):
     """The candidate becomes a decision: class C - a ticket from D1 to D4 (the rulebook's role names no department); class B - its lever, through the
@@ -913,10 +934,12 @@ def decide_trial(cand, now=None, st=None):
     st.append(TAB, [row]); st.update(CAND, "id", cand["id"], {"state": "trial", "ticket": row["ticket"]}); return row, memo
 
 def _follow(r, st, state, note=""):
-    """A TRIAL row's candidate follows its ticket: dropped (refused, failed, rolled back) or running since its date (verified)."""
+    """A TRIAL row's candidate follows its ticket: dropped (refused, failed, rolled back), filed again (refused for room only - RUL-GJ2) or running since its date (verified)."""
     if r.get("rule") != "TRIAL": return
     cid = _js(r.get("numbers"), {}).get("candidate")
     if not cid: return
+    from whatifs.org import execute as EX
+    if state == "void" and EX.SLOTS_FULL in str(note): st.update(CAND, "id", cid, {"state": "filed", "ticket": ""}); return      # RUL-GJ2 J11-1: back in the queue, the same row (a type is filed once)
     st.update(CAND, "id", cid, {"state": (f"running since {iso()[:10]}" if state == "verified" else f"dropped: {note}")[:200]})
 
 def candidate_words(st=None):
@@ -1004,7 +1027,7 @@ REASON_MIN = 20
 CLOSE_WORDS = ("LATER", "NO")                                                   # a decision memo of C that opens with one of these is a written reason (step 11), any other verb is an action
 VERDICTS = ("TEST FIRST", "LATER", "DO", "NO")                                  # C's words on a decision memo (step 11); one parser for step 10 and step 11
 DO_NOT = ("DO NOT", "DON'T", "DON\u2019T", "DONT", "DO NOTHING")               # RUL-V4c2K R3: C's "do not" is C's NO, never DO
-NO_ACTION = ("refused", "failed")                                               # RUL-V4c2K R4: a ticket refused or failed changed nothing: it is no action on its finding (item 151 (6))
+NO_ACTION = ("refused", "failed", "dry")                                      # RUL-V4c2K R4: a ticket refused or failed changed nothing: it is no action on its finding (item 151 (6)); K8b-5 reader 9: a dry run (organisation builds off) wrote it down and started nothing
 ROUND_CLOSES_NOT = ("act or explain:", "a change without a cost line:")        # live issues the CEO's round cannot close: cli.strategy_catch_up ignores them (RUL-U3af 4)
 
 def verdict(body):

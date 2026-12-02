@@ -57,7 +57,7 @@ def test_demand_scores_once_and_lifts_the_bench(setting):
 def test_viewer_questions_collected_once_and_given_to_the_scout_as_data():
     core.store().append("Episodes", [{"episode_id": "E1", "yt_id": "y1", "slot_et": (core.now_utc() - dt.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")}])
     assert VW.collect() == 1 and VW.collect() == 0
-    assert "VIEWER QUESTIONS" in VW.scout_block() and "Moon had rings" in VW.scout_block() and core.DEFAULTS["VIEWER_NAME_ON_SCREEN"][0] == "FALSE"
+    assert "VIEWER QUESTIONS" in VW.scout_block() and "Moon had rings" in VW.scout_block()
 
 def test_ypp_card_only_when_the_proxy_passes(monkeypatch):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)

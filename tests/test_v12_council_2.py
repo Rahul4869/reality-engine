@@ -12,6 +12,7 @@ except ImportError: COUNCIL = None          # red on the step's base: every test
 
 @pytest.fixture(autouse=True)
 def _council_sits():
+    core.set_setting("INVEST_CASE_ON", "TRUE")      # v12 B10 K8e: the Council is tested at real mode's value (core.py INVEST_CASE_ON TRUE)
     core.set_setting("COUNCIL_ON", "TRUE"); yield
 
 def st(): return core.store()
@@ -28,7 +29,7 @@ def am(kind, want, key="q1"):
     preds = [{"action": 0, "metric": "ctr", "direction": "up", "horizon_videos": 2}] if kind == "technique" else []
     rb = {"question": f"Does the {kind} finding {key} hold for the show?", "findings": [f"The measured finding {key} holds for a channel like ours. [youtube.com]"], "confidence": 0.7,
           "proposed_actions": ["Use the finding in the next video."], "expected_impact": "higher 30-second retention", "target_depts": ["D4"], "kind": kind, "evidence_ceiling": 10,
-          "predictions": preds}
+          "predictions": preds, "cases": [{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2}]}      # v12 B10 K8c: the researcher's number (INVEST gate)
     r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": f"Research {key}: a {kind} question", "evidence": ev(), "body": rb,
                    "owner_visible": False, "dedupe_key": f"research|{key}"})
     fams = {"claude": shares(want), "gemini": shares(want)}; min_ev = float(core.S("BOARD_MIN_EVIDENCE", float))
@@ -48,9 +49,15 @@ ITEM = {"kind": "tool_fact", "title": "Shorts may carry one pinned comment", "su
 def item(**k): return dict(ITEM, evidence=ev(), **k)
 def ticket(cls="A", target="palace:fact|pinned", value=None, dept="D4", tid="M-TEST01", key="t1"):
     return {"id": tid, "type": "ticket", "from_dept": "C", "to_depts": [dept], "subject": "A ticket of the test", "done_when": "the Execution Engine verified the change or took it back",
-            "body": {"lever_class": cls, "target": target, "value": item() if value is None else value, "acceptance_test": "a later run of D4 is served the item", "rollback": "retire the item"},
+            "body": {"lever_class": cls, "target": target, "value": item() if value is None else value, "acceptance_test": "a later run of D4 is served the item", "rollback": "retire the item",
+                     "case": COUNCIL._code_case("A ticket of the test", ["M-ABC123"], "a later run of D4 is served the item", core.now_utc())},      # v12 B10 K8e: code's own case (the INVEST gate is on)
             "dedupe_key": f"test|{key}"}
 def written(t): return MEM.write({k: v for k, v in t.items() if k != "id"})
+def decided(t):
+    """v12 B10 K8e: the Council's decision that cites the written ticket - in real mode the session always writes it (council.py), and the INVEST gate reads its word (execute._start)."""
+    return MEM.write({"type": "decision_memo", "from_dept": "C", "to_depts": t["to_depts"], "subject": "TEST: the Council's decision that cites the ticket",
+                      "body": {"decision": "Do it: the change of the test.", "why": "TEST: the Council's word the INVEST gate reads (execute._start).", "memos_cited": ["M-ABC123"],
+                               "lever_class": t["body"]["lever_class"], "tickets": [t["id"]], "owner_approval": False}})
 TABS = ("Tickets", "Lever_Changes", PAL.TAB)
 
 
@@ -61,14 +68,15 @@ def test_a_dry_run_changes_nothing_and_says_what_apply_would():
     assert {x: st().rows(x) for x in TABS} == before
     why, plan = EXE.dry_run(ticket(target="b4-push-in")); assert plan is None and why == "the target of a knowledge or rule lever is 'palace:<item key or id>'"
     why, plan = EXE.dry_run(ticket(cls="E", target="whatifs/episode.py")); assert plan is None and "not the Council's to order" in why
-    assert EXE.apply(written(t)) == "applied"                                   # one planner for both
+    w = written(t); decided(w)                                                  # v12 B10 K8e: the apply of a medium change starts on C's word
+    assert EXE.apply(w) == "applied"                                   # one planner for both
 
 
 def test_an_idea_enters_the_palace_as_a_test_never_as_accepted():
     for word, want in (("test", "testing"), ("", "accepted")):
         val = item(title=f"Idea {word or 'plain'}: one pinned comment", summary=f"A Short may carry one pinned comment ({word or 'plain'}) that links the long video.",
                    **({"as": word} if word else {}))
-        w = written(ticket(target=f"palace:idea|{word}", value=val, key=f"idea{word}"))
+        w = written(ticket(target=f"palace:idea|{word}", value=val, key=f"idea{word}")); decided(w)
         assert EXE.apply(w) == "applied"
         it = PAL.get(PAL.item_id(f"idea|{word}")); assert it["status"] == want and "as" not in it
         if want == "testing": assert it["summary"] in json.dumps(PAL.playbook("D4", record=False), default=str)
@@ -82,7 +90,7 @@ def test_a_case_that_aired_is_never_changed_by_lever():
         why, plan = EXE.dry_run(t)
         if refused:
             assert plan is None and "never changed by lever" in why
-            assert EXE.apply(written(t)) == "refused"
+            w = written(t); decided(w); assert EXE.apply(w) == "refused"
         else: assert why == "" and plan
 
 

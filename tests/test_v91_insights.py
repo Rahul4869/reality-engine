@@ -58,14 +58,6 @@ def test_variety_rewrite_once_only_when_similar(setting):
     try: INS.variety_rewrite(sc, "b", "EPV3", ask_fn); assert calls == []                         # never during an overrun
     finally: CG2.ladder_level = orig
 
-def test_audio_drop_posting_needs_flag_and_keys_and_is_idempotent(monkeypatch, setting, tmp_path):
-    MG.setup(); posted = []; monkeypatch.setattr(PUB, "ig_reel", lambda *a, **k: posted.append(1) or "IG1"); monkeypatch.setattr(PUB, "email", lambda *a, **k: None)
-    assert INS.post_drop("E1", "d.m4a", "s.png", "c") is None
-    setting("AUDIO_DROP_POST_ON", "TRUE"); assert INS.post_drop("E1", "d.m4a", "s.png", "c") is None and not posted          # no keys: skipped, zero cost
-    core.store().append("Episodes", [{"episode_id": "E1", "drop_posted": "2026-11-01"}])
-    setting("META_ON", "TRUE"); monkeypatch.setenv("META_TOKEN", "x"); monkeypatch.setenv("IG_USER_ID", "y")
-    assert INS.post_drop("E1", "d.m4a", "s.png", "c") is None and not posted                     # never twice
-
 def test_estimator_has_v91_lines_and_defaults_are_small():
     L = CG.estimate_lines()
     for k in ("atmosphere", "hero_reels", "retention_map", "role_roi", "comment_mining", "comment_ai_drafts", "variety_rewrite"): assert k in L

@@ -15,7 +15,7 @@ def _setup(monkeypatch):
     import whatifs.voice as V
     from whatifs import manage as MG, episode as EP
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C")
-    monkeypatch.setattr(EP, "now_utc", lambda: FROZEN)
+    from whatifs.org import verdicts as VER; monkeypatch.setattr(EP, "now_utc", lambda: FROZEN); monkeypatch.setattr(VER, "now_utc", lambda: FROZEN)      # RUL-PR1C: B10's first-tick step in produce sets the verdict day by the same frozen clock as the episode id
     return (FROZEN + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 def test_same_minute_leftovers_never_leak_into_a_new_episode(monkeypatch, tmp_path):
@@ -27,6 +27,8 @@ def test_same_minute_leftovers_never_leak_into_a_new_episode(monkeypatch, tmp_pa
     core.set_setting("LADDER_ON", "FALSE")                # v12 V2c-b: and, like every older test, makes its long video without the ladder (tests/conftest.py set this on the first Sheet only)
     from tests.conftest import OLD_DRAWN, OLD_LIVING, OLD_LOOK
     for k_, v_ in list(OLD_DRAWN.items()) + list(OLD_LIVING.items()) + list(OLD_LOOK.items()): core.set_setting(k_, v_)          # v12 DRAWN: ... and with the number cards as they were
+    from whatifs.org import craftbook as CARDS      # FX-G2 (as FX-G in test_v12_money): the fresh Sheet has the loop on and EP.produce, called directly, skips the late daily pass the production job runs before the gate - lay its seed
+    assert CARDS.seed(core.store()) == 7, "the craft cards' seed (DESIGN_F309 step 1 point 6) is laid as learning.daily lays it, so card_fields finds the hook card's four fields"
     real = EP._assets; boom = {"n": 0}
     def flaky(*a, **k):
         boom["n"] += 1

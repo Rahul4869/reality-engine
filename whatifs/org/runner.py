@@ -149,6 +149,10 @@ if _ask_tap not in M.ASK_TAPS: M.ASK_TAPS.append(_ask_tap)
 if _reply_tap not in M.REPLY_TAPS: M.REPLY_TAPS.append(_reply_tap)
 if _cost_tap not in core.COST_TAPS: core.COST_TAPS.append(_cost_tap)
 
+def run_cost():
+    """v12 B10 (issue 44): the rupees of EVERY cost row written since the run in flight began - each billed attempt, failed or not; 0.0 outside a run."""
+    return float(_ACTIVE[-1].cost) if _ACTIVE else 0.0
+
 # ------------------------------------------------------------------ takeaways built from what the run measured
 def _history(st, dept, trigger, n=HISTORY):
     out = []
@@ -542,7 +546,12 @@ def audit(st=None, now=None):
 def daily_check(st=None, now=None):
     """Once a day (learning job): is the SLA watchdog alive? If it has not finished a pass for 6 hours the owner is told once, at once."""
     now = now or now_utc(); age = MEM.watchdog_age_h(now)
-    if not on() or age is None or age <= 6: return {"watchdog_age_h": age, "told": False}
+    if not on() or age is None or age <= 6:
+        if on() and age is not None and age <= 6:                                    # PK1: the watchdog ran again - its own alarm closes itself
+            try:
+                from whatifs import notify as NT; NT.cleared("org_watchdog|", "the watchdog ran again", now)
+            except Exception as e: log(f"watchdog alarm not closed: {scrub(e)[:100]}", "WARN")
+        return {"watchdog_age_h": age, "told": False}
     try:
         from whatifs import notify as NT
         NT.send("org_watchdog", f"The organisation's deadline watchdog has not run for {age:.0f} hours. Memo deadlines are not being enforced until the tick job works again.",

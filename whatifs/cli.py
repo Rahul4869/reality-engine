@@ -133,12 +133,28 @@ def main():
     except Exception: pass
     try:
         if cmd == "setup":
-            from whatifs.manage import setup; setup()
+            if "--ask" in sys.argv:                                      # v12 B10 step 12 (d): the settings a buyer must give, asked one by one (or --answers <file>); a missing answer is named
+                from whatifs import buyer as BUYER; got = BUYER.run(sys.argv[2:]); print(f"SETUP ASK: GREEN ({len(got)} answers set)")
+            else:
+                from whatifs.manage import setup; setup()
+        elif cmd == "demo":                                              # v12 B10 step 12 (c): one long video and one Short, offline, no key, into demo/ (--out <folder>)
+            from tools import demo as DEMO
+            out = os.path.abspath(DEMO.out_dir(sys.argv[2:]))
+            if os.environ.get("WI_DEMO_CHILD"):                          # the child process: core read WI_FAKE when it was imported, so fake mode is set for the child, never here
+                DEMO.run(out)
+            else:
+                import subprocess
+                DEMO.prepare(out); env = DEMO.child_env(os.environ, out)
+                env["WI_FAKE"] = "1"
+                sys.exit(subprocess.call([sys.executable, "-m", "whatifs.cli", "demo", "--out", out], env=env, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         elif cmd == "voices":
             from whatifs.voice_lab import main as vl; vl()
         elif cmd == "tick":
             from whatifs.manage import tick
-            a = tick(); print("ACTION", json.dumps(a))
+            from whatifs import core as _core
+            try: a = tick()
+            finally: log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
+            print("ACTION", json.dumps(a))
             open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"action={a['action']}\nslot={a.get('slot','')}\nepisode={a.get('episode','')}\n")
         elif cmd == "produce":
             from whatifs.episode import produce
@@ -151,7 +167,7 @@ def main():
         elif cmd == "release1":                                         # the long video's release step (v12 V2c-b2b: one step - no cut-down reels follow)
             from whatifs.manage import release; release(sys.argv[2], cmd)
         elif cmd == "trends":
-            from whatifs.manage import trend_scout; trend_scout()
+            from whatifs.manage import trend_scout, m_trends; from whatifs.org import runner as ORG10; ORG10.work("D2", "trends", "", lambda b: trend_scout(), measure=m_trends)
         elif cmd == "learn":
             from whatifs.manage import learn, money_check
             from whatifs.org import runner as ORG, wraps as WR          # v12: the daily learning job is the Growth & Learning department's run
@@ -159,8 +175,10 @@ def main():
             ORG.work("D10", "daily", "", lambda b: learn(), measure=WR.m_learn); strategy_round(); librarian_round(); ORG.daily_check(); money_check()      # v12 V4: then the CEO's round
         elif cmd == "brief":
             from whatifs.manage import monthly_brief; monthly_brief()
-        elif cmd == "research":
-            from whatifs.research import main as rs; rs()
+        elif cmd == "research":                                          # v12 B10 (issue 44): the hand-started topic brief is an R&D run like every other
+            from whatifs import research as RS92
+            from whatifs.org import runner as ORG
+            ORG.work("D2", "brief", "", lambda b: RS92.main(), measure=RS92.m_brief)
         elif cmd == "cutmap":
             if len(sys.argv) < 3: raise SystemExit("usage: python -m whatifs.cli cutmap <episode folder>")
             from whatifs.cutmap import main as cm; cm(sys.argv[2])
@@ -219,9 +237,13 @@ def main():
             from whatifs.models import discover_models; print(discover_models())
         elif cmd == "rehearsal":
             from tools.rehearsal import run; run()
-        elif cmd == "pilot":                                             # v10: a pilot Short (--if-due = only on PILOT_DAYS)
-            from whatifs import pilots as PIL
-            print("not due" if ("--if-due" in sys.argv and not PIL.due()) else PIL.run())
+        elif cmd == "firstrun":                                          # v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214)
+            from whatifs import firstrun as FR
+            rows = FR.check()
+            for r in rows: print(f"{'ok ' if r['ok'] else 'RED'} {r['line']}")
+            red = [r for r in rows if not r["ok"]]
+            if red: print(f"FIRST RUN: RED - {red[0]['line']}"); sys.exit(1)
+            print(f"FIRST RUN: GREEN ({len(rows)} / {len(rows)})")
         elif cmd == "bakeoff":                                           # v10: the one-time model bake-off
             from whatifs import bakeoff as BKO; print(BKO.run(force="--force" in sys.argv))
         elif cmd == "special":                                           # v10: a special reel (--kind cast_intro|special; --if-due = only on SPECIALS_DAYS)
@@ -229,12 +251,16 @@ def main():
             kind = sys.argv[sys.argv.index("--kind") + 1] if "--kind" in sys.argv else "special"
             if kind == "casefiles":                                      # v11 (K160): the monthly Case Files countdown
                 from whatifs import spinoff as SPO
-                print(json.dumps({k: v for k, v in SPO.run(force="--force" in sys.argv).items() if k != "path"}, default=str)); return
+                from whatifs.org import runner as ORG10; out10 = {}
+                ORG10.work("D14", "casefiles", "", lambda b: (out10.update(SPO.run(force="--force" in sys.argv) or {}), out10)[1], measure=SP.m_reel); print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); return
+            if kind == "compilation":                                    # v12 F301: the month's compilation (last month's cases + a new commentary); --force passes the switch and the money door
+                from whatifs import spinoff as SPO
+                out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
                 print(json.dumps({k: v for k, v in SH2.run(force="--force" in sys.argv).items() if k != "path"}, default=str)); return
             if "--if-due" in sys.argv and not SP.due(): print("not due")
-            else: print(SP.run(kind=kind, force=kind == "cast_intro"))
+            else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(res10[-1])
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)
             import os as _os
             from whatifs.wa import handle_inbound; from whatifs.dash import drain; drain(); print(handle_inbound(_os.environ.get("WA_PAYLOAD", "{}")))   # CH-1: the kept ones first, oldest first
@@ -267,8 +293,10 @@ def main():
             raise SystemExit(f"unknown command {cmd}")
     except Exception as e:
         log(f"{cmd} crashed: {e}\n{traceback.format_exc()[-2500:]}", "ERROR")
-        from whatifs.core import scrub
-        open("last_error.txt", "w").write(scrub(traceback.format_exc()))
+        from whatifs.core import scrub, crash_file
+        try:                                                             # v12 B10 (issues 110, 266): the record leaves the tree, and writing it can never hide the first error
+            with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub(traceback.format_exc()))
+        except Exception as w: log(f"crash record not written: {scrub(w)[:120]}", "WARN")
         flush_log(); raise
     try:
         from whatifs.core import flush_costs; flush_costs()

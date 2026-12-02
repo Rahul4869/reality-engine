@@ -22,7 +22,7 @@ def _uploads(st, n):
     return sorted(out, key=lambda x: x[2])[-n:]
 
 def _video_states(ids):
-    """{id: {upload, reason, rating, blocked}} from ONE free videos.list (part status,contentDetails); None when the request fails (never a flag)."""
+    """{id: {upload, reason, rating, blocked, privacy}} from ONE free videos.list (part status,contentDetails); None when the request fails (never a flag)."""
     if not ids: return {}
     if FAKE:
         from whatifs import fakes as FK
@@ -36,7 +36,8 @@ def _video_states(ids):
         for it in (r.json() or {}).get("items") or []:
             stt, cd = it.get("status") or {}, it.get("contentDetails") or {}
             out[it["id"]] = {"upload": stt.get("uploadStatus"), "reason": stt.get("rejectionReason") or stt.get("failureReason") or "",
-                             "rating": (cd.get("contentRating") or {}).get("ytRating") or "", "blocked": (cd.get("regionRestriction") or {}).get("blocked") or []}
+                             "rating": (cd.get("contentRating") or {}).get("ytRating") or "", "blocked": (cd.get("regionRestriction") or {}).get("blocked") or [],
+                             "privacy": stt.get("privacyStatus")}                  # FX-D2 (RVD_D 1): public / unlisted / private - the compilation re-uses only a public case
         return out
     except Exception as e:
         log(f"watch book: YouTube's record of our uploads was not read ({scrub(e)[:120]}) - no flag from a failed read", "WARN"); return None
@@ -110,7 +111,7 @@ def upload_mix(now=None, st=None):
     kinds = {}
     for r in st.rows("Specials"):
         t = parse_iso(r.get("made") or r.get("ts"))
-        if r.get("yt_id") and t and lo <= t <= now: kinds[r.get("kind") or "?"] = kinds.get(r.get("kind") or "?", 0) + 1
+        if r.get("yt_id") and r.get("kind") not in STR.LONG_SPECIALS and t and lo <= t <= now: kinds[r.get("kind") or "?"] = kinds.get(r.get("kind") or "?", 0) + 1
     wk = f"{now.isocalendar()[0]}-W{now.isocalendar()[1]:02d}"
     return [{"fires": sh > S("RISK_SHORTS_28D_MAX", int), "point": wk, "kind": "upload_mix",
              "why": f"{sh} short uploads in 28 days (more than {S('RISK_SHORTS_28D_MAX', int)}): " + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items())),

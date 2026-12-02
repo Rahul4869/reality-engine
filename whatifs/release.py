@@ -1,7 +1,7 @@
 """The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import hashlib, json, os, re, time
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub, channel_text
 
 TAB = "Release_Sheet"
 PLATFORMS = ("youtube", "instagram", "facebook")
@@ -19,6 +19,9 @@ FINAL = (DONE, FLAWED, FAILED, SKIPPED, OFF)
 YT_SHORT_MAX_S = 180                    # YouTube files an upright or square upload of at most three minutes as a Short (Help 15424877; no API field says so)
 PROMISE_FRAME_MS = 1000                 # the frame Instagram takes as the cover when no cover image could be handed over: the promise picture with its words
 POLL_S = 15                             # how often the upload job asks YouTube whether processing has finished
+_RAISED = {}                            # v12 F302e (RULING_U3J J1): vid -> the scrubbed words (80 chars) of the last model call that RAISED in this process; the tab has no column for them
+PAID_MAX = 2                            # v12 F302: the paid translation calls one Short may cost in its whole life (an answer that may not be sent, or a call YouTube could not take, counts as one)
+REFUSED_STOP = 2                        # v12 F302: when YouTube refused the newest two translations, none is paid for until SHORT_LOCALIZE_RETRY_DAYS have passed (BREAKOUT 747: a channel without the advanced features)
 
 # THE SHEET. who: 'code' = set by code at every upload and judged by check release_sheet; 'hand' = only the owner's hand in the platform's own app can
 # set it, per video; 'once' = a channel switch he sets once; 'later' = a batch that is not built yet. proof: 'read' = a field of the platform's own
@@ -33,12 +36,13 @@ SHEET = (
     ("youtube", "language", "code", "read", "English, title and audio"),
     ("youtube", "kids", "code", "read", "not made for kids"),
     ("youtube", "ai", "code", "read", "the altered-content field, true to what the video is (AI_LABEL_DEFAULT)"),
+    ("youtube", "paid", "code", "read", "paid placement declared: no - set by the upload (PAID_DECLARE_ON, YT_PAID_PLACEMENT), proven by the read-back"),
     ("youtube", "privacy", "code", "read", "public, set by us and read back: at once while HD_GATE_ON is off (the shipped value); with it on, private until YouTube shows it in HD (at most HD_SHORT_CAP_MIN minutes and the wait for the pipeline's next tick), then public"),      # v12 B-OWNER (PART 9, R22 (5), R22 (11): true of both states)
     ("youtube", "thumbnail", "code", "sent", "the Short's own cover, set only after YouTube has processed the video (SHORT_THUMB_ON)"),
     ("youtube", "playlist", "code", "sent", "the playlist of its Short format"),
     ("youtube", "link", "hand", "", "the link from the Short to its long video (YouTube Studio; the one-minute release card, batch V3)"),
     ("youtube", "switches", "once", "", "phone verification (custom thumbnails need it), comments on, remixing on (the pilot sitting, batch V3)"),
-    ("youtube", "translations", "later", "", "translated title and description (a paid call per Short; batch V3)"),
+    ("youtube", "translations", "code", "read", "the title and description in the first SHORT_LOCALIZE_MAX languages of LOCALIZE_LANGS (SHORT_LOCALIZE_ON; one paid model call per Short, at most two)"),
     ("instagram", "file", "code", "file", "the master file, byte for byte"),
     ("instagram", "fit", "code", "file", "3 seconds to 15 minutes, 23 to 60 frames a second, at most 1,920 pixels wide"),
     ("instagram", "reel", "code", "read", "a Reel (media_product_type REELS)"),
@@ -155,7 +159,8 @@ def want_youtube(tx):
     b = PUB.yt_body(tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], ai_label=S("AI_LABEL_DEFAULT", bool))
     sn, stt = b["snippet"], b["status"]
     return b, {"title": sn["title"], "description": sn["description"], "tags": sn["tags"], "category": sn["categoryId"], "language": sn["defaultLanguage"],
-               "kids": False, "ai": stt["containsSyntheticMedia"], "privacy": stt["privacyStatus"]}
+               "kids": False, "ai": stt["containsSyntheticMedia"], "privacy": stt["privacyStatus"],
+               **({"paid": b["paidProductPlacementDetails"]["hasPaidProductPlacement"]} if "paidProductPlacementDetails" in b else {})}      # v12 DRIFT S7
 
 def compare(platform, want, got):
     """Receipts for the rows a platform's own answer can prove: {row: [state, detail]}. KEPT = the platform shows what was wanted; DRIFT = it shows
@@ -217,7 +222,9 @@ def _fetch(ref, path):
 def master(row, path=None):
     """The Short's master file on this machine - the file `shorts2.make` wrote, or the copy kept in Drive - and ONLY that file: its SHA-256 must be
     the one on the Short's record. Anything else is refused before a platform sees it."""
-    sid = row["id"]; p = path if (path and os.path.exists(path)) else _fetch(row.get("file") or "", os.path.join(WORK, sid, f"{sid}.mp4"))
+    sid = row["id"]; ref = str(row.get("file") or ""); here = bool(path and os.path.exists(path))
+    if not here and ref.startswith("deleted:"): raise RuntimeError(f"the master of {sid} left Drive on {ref[len('deleted:'):]}: this Short cannot be sent again")
+    p = path if here else _fetch(ref, os.path.join(WORK, sid, f"{sid}.mp4"))
     have, want = sha(p), str(row.get("sha") or "")
     if not want or have != want: raise RuntimeError(f"the file at hand is not the master of {sid} (its hash is {have[:12]}, the record says {want[:12] or 'nothing'})")
     return p, have
@@ -230,13 +237,103 @@ def cover(row, path=None):
     try: return _fetch(row["cover"], os.path.join(WORK, row["id"], "cover.jpg"))
     except Exception as e: log(f"the cover of {row['id']} could not be fetched ({scrub(e)[:80]})", "WARN", row["id"]); return ""
 
+def _paid_receipt(vid, rc, was=""):
+    """v12 DRIFT S7 step 20: the paid-placement row is KEPT only on a read-back that shows the declared value; anything else gets ONE yt_set_paid
+    and a second read - still not shown = DRIFT (the sheet's drift road: never called verified on a field YouTube did not show back).
+    ONE repair a video for its whole life: a stored FIXED or DRIFT is never set again (RULINGS_U2m 6)."""
+    from whatifs import publish as PUB
+    if "paid" not in rc:
+        if S("YT_PAID_PLACEMENT", bool): return rc                                 # RUL-FAB-U3P 1: a sponsored video's missing row is never written OFF (OFF counts as good, GOOD above)
+        if not S("PAID_DECLARE_ON", bool): rc["paid"] = [OFF, "PAID_DECLARE_ON is FALSE"]
+        return rc
+    if rc["paid"][0] == KEPT: return rc
+    if was in (FIXED, DRIFT):                                                  # RULINGS_U2m 6: repaired once already - never a second videos.update (50 units)
+        rc["paid"] = [DRIFT, "YouTube does not show the paid-placement field as declared; it was repaired once already, nothing more is sent"]; return rc
+    want = S("YT_PAID_PLACEMENT", bool); fixed = PUB.yt_set_paid(vid, want) and PUB.yt_read(vid).get("paid") is want
+    rc["paid"] = ([FIXED, "YouTube did not show the paid-placement field as declared; set again and read back"] if fixed
+                  else [DRIFT, "YouTube does not show the paid-placement field as declared and the repair did not hold"])
+    return rc
+
 # ------------------------------------------------------------------ one platform at a time
-def _extras_youtube(vid, rc, row, cov, got, first, now):
+def _named(ls):
+    from whatifs.hours import LANG_NAMES
+    return ", ".join(sorted(LANG_NAMES.get(l, l) for l in ls))
+
+def _ok(r): return str(r.get("ok") or "").strip().upper()
+
+def _shown(sent, langs, got, late):
+    """v12 F302 (receipt 3): the languages sent, as YouTube itself shows them: KEPT (naming the languages of the Short's list that were NOT sent), or DRIFT naming the languages YouTube shows no title in.
+    An upload that cannot be read back is WAITING (DRIFT only once the Short is late): a read that failed once must not close the record as flawed."""
+    if not got: return [DRIFT, "the upload could not be read back to show the translations"] if late else [WAITING, "the upload could not be read back: the translations are not judged yet"]
+    miss = [l for l in sent if not str((got.get("localizations") or {}).get(l) or "").strip()]
+    left = [l for l in langs if l not in sent]
+    return [KEPT, _named(sent) + (f" (not sent: {_named(left)})" if left else "")] if not miss else [DRIFT, "YouTube shows no title in " + _named(miss)]
+
+_UNWRITTEN = "tab Localizations could not be written: the translation is not judged yet"
+
+def _translations(vid, row, got, late, now):
+    """v12 F302: the receipt of row `translations` - ONE paid call a Short, a second only after a failed first, and YouTube's own answer proves it. The rows of tab
+    Localizations with this yt_id are the Short's memory (ok TRUE: accepted by YouTube - what it then shows is the receipt's word, not this row's; REFUSED: YouTube refused, never asked or paid again;
+    DOWN: YouTube could not be asked - the send returned nothing or raised - the translation was paid for; FALSE: a try that gave nothing; ERROR: the translation call RAISED - a try like FALSE, told as what it is, and at the cap DRIFT, never SKIPPED; a raise of the monthly budget cap is no try and leaves no row). Every paid call leaves a row (R1): a raise counts as one of the PAID_MAX tries."""
+    from whatifs import hours as HR, publish as PUB
+    got = got or {}; prior = None
+    if S("SHORT_LOCALIZE_ON", bool):                    # v12 F314 (first acts; RULING_U3I C1, C2): only a Short with NO row of its yt_id yet can be held out - one that has any row (paid, tried, refused, held out) never is - and none is held out while no language is set
+        n = S("SHORT_LOCALIZE_HOLDOUT", int)
+        text = [OFF, f"held out: {f'one Short in {n}' if n > 0 else 'a Short in the lane'} stays in English so the gain of translation can be measured (SHORT_LOCALIZE_HOLDOUT)"]
+        try: prior = [r for r in store().rows("Localizations") if r.get("yt_id") == vid]
+        except Exception as e: log(f"release: {vid}: tab Localizations could not be read ({scrub(e)[:100]}): nothing is paid for this pass", "WARN"); return [WAITING, "tab Localizations could not be read: nothing is paid for until it can"]
+        if any(_ok(r) == "HOLDOUT" for r in prior): return text
+        if prior == [] and HR.short_langs() and HR.held_out(row["id"]): store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "", "ok": "HOLDOUT"}]); return text
+    langs = HR.short_langs(row["id"]) or (HR.short_langs() if prior is not None else [])      # a Short that passed the held_out ask above is not held out: it gets the languages whatever a second ask says (RULING_U3J J2); a Short with a row keeps them too
+    if not langs: return [OFF, "SHORT_LOCALIZE_ON is FALSE, or no language is set: the Short stays in English"]
+    try: rows = store().rows("Localizations")
+    except Exception as e: log(f"release: {vid}: tab Localizations could not be read ({scrub(e)[:100]}): nothing is paid for this pass", "WARN"); return [WAITING, "tab Localizations could not be read: nothing is paid for until it can"]
+    mine = [r for r in rows if r.get("yt_id") == vid]
+    done = next((r for r in mine if _ok(r) == "TRUE"), None)
+    if done: return _shown([x for x in str(done.get("langs") or "").split(",") if x], langs, got, late)
+    if any(_ok(r) == "REFUSED" for r in mine): return [REFUSED, "YouTube refused the translated title and description"]
+    if len(mine) >= PAID_MAX:
+        if any(_ok(r) == "DOWN" for r in mine): return [DRIFT, f"YouTube could not be asked after {PAID_MAX} tries: the translation was paid for; whether it went out is not known"]      # R2: a Short YouTube never answered for is not "off"; J6: the words say what is known
+        bad = [r for r in mine if _ok(r) == "ERROR"]
+        if bad: return [DRIFT, f"the translation call failed {len(bad)} time{'' if len(bad) == 1 else 's'} ({_RAISED.get(vid) or 'the reason is in the log'}): the Short stays in English"]      # J1: a call that never answered is not "no translation that keeps the numbers"
+        return [SKIPPED, f"no translation that keeps the numbers and the hashtags after {PAID_MAX} tries: the Short stays in English"]
+    newest = sorted((r for r in rows if _ok(r) in ("TRUE", "REFUSED")), key=lambda r: str(r.get("ts") or ""))[-REFUSED_STOP:]
+    if len(newest) == REFUSED_STOP and all(_ok(r) == "REFUSED" for r in newest):
+        t = parse_iso(newest[-1].get("ts"))
+        if t and (now - t).days < S("SHORT_LOCALIZE_RETRY_DAYS", int): return [OFF, f"YouTube refused the last {REFUSED_STOP} translations: no translation was paid for this Short; it stays in English"]      # R4: no promise of a retry that never comes
+    if not str(got.get("title") or "").strip():
+        return [DRIFT, f"the upload could not be read back in {S('RELEASE_SETTLE_H')} hours: the translations were never tried"] if late else [WAITING, "the upload could not be read back: nothing to translate yet"]      # R3: an upload never read is DRIFT, as _shown says it
+    err = None
+    try: loc = HR.translate(str(got["title"]), str(got.get("description") or ""), langs)
+    except Exception as e:
+        if str(e).startswith("monthly budget cap reached"):      # J1: the cap stopped the call before it was made - nothing was paid, so it is no try and no row
+            log(f"release: {vid}: the monthly budget cap is reached ({scrub(e)[:100]}): nothing was paid for this pass", "WARN")
+            return [WAITING, "the monthly budget cap is reached: nothing is paid for until it lifts"]
+        err = scrub(e)[:80]; _RAISED[vid] = err; loc = {}
+        log(f"release: {vid}: the translation call failed ({scrub(e)[:120]}): it counts as one of the {PAID_MAX} tries", "WARN")
+    if not loc:
+        try: store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "", "ok": "ERROR" if err else "FALSE"}])
+        except Exception as e: log(f"release: {vid}: tab Localizations could not be written after the paid call ({scrub(e)[:120]})", "WARN"); return [WAITING, _UNWRITTEN]
+        return [WAITING, "the model gave no translation that may be sent: tried once more"]
+    sent = [l for l in langs if l in loc]; fell = False
+    try: ok = HR.apply(vid, loc)
+    except Exception as e: log(f"release: {vid}: sending the translation failed ({scrub(e)[:120]}): it counts as one of the {PAID_MAX} tries", "WARN"); ok = None; fell = True
+    word = "TRUE" if ok else "REFUSED" if ok is False else "DOWN"      # DOWN: YouTube could not be asked - the send returned None or RAISED (F302d: a PAID try, not a refusal, no member of the streak, and at the cap DRIFT, never SKIPPED)
+    try: store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "" if ok is None else ",".join(sent), "ok": word}])
+    except Exception as e: log(f"release: {vid}: tab Localizations could not be written after the paid call ({scrub(e)[:120]})", "WARN"); return [WAITING, _UNWRITTEN]
+    if fell: return [WAITING, "the translation could not be sent this pass: tried once more"]
+    if ok is None: return [WAITING, "YouTube could not be asked: tried once more"]
+    if ok is False: return [REFUSED, "YouTube refused the translated title and description"]
+    return _shown(sent, langs, PUB.yt_read(vid), late)
+
+def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     """The rows of YouTube that are calls of their own: the AI field repaired once, the thumbnail (only after processing), the playlist."""
     from whatifs import publish as PUB, formats as FMT
     if rc.get("ai", [""])[0] == DRIFT and got.get("ai") is False:                # YouTube dropped the label: set it again, once, and read it back
         fixed = PUB.yt_set_label(vid, True) and PUB.yt_read(vid).get("ai") is True
         rc["ai"] = [FIXED, "YouTube had dropped the AI field; set again and read back"] if fixed else [DRIFT, "YouTube shows no AI field and the repair did not hold"]
+    rc = _paid_receipt(vid, rc, was_paid)
+    t0 = parse_iso(row.get("made")); late = t0 and (now - t0).total_seconds() > S("RELEASE_SETTLE_H", float) * 3600 and not first      # v12 F302: lifted above the thumbnail and the translations
     if rc.get("thumbnail", [""])[0] not in (SENT, OFF, REFUSED):
         if not cov: rc["thumbnail"] = [OFF, "no cover (SHORT_THUMB_ON is FALSE, or none was kept): YouTube picks a frame"]
         else:
@@ -246,12 +343,14 @@ def _extras_youtube(vid, rc, row, cov, got, first, now):
             if got.get("processed"):
                 rc["thumbnail"] = [SENT, "set after processing had succeeded"] if PUB.yt_thumbnail(vid, cov) else [REFUSED, "YouTube refused the thumbnail (custom thumbnails need a phone-verified channel)"]
             else:
-                t0 = parse_iso(row.get("made")); late = t0 and (now - t0).total_seconds() > S("RELEASE_SETTLE_H", float) * 3600 and not first
                 rc["thumbnail"] = ([REFUSED, f"YouTube had not finished processing after {S('RELEASE_SETTLE_H')} hours: the thumbnail was never set"] if late
                                    else [WAITING, "YouTube is still processing the video: a thumbnail set now might be accepted and never shown"])
     if rc.get("playlist", [""])[0] != SENT:
         name = FMT.short_name(str(row.get("format") or "")) or "Shorts"
         rc["playlist"] = [SENT, f"'{name}'"] if PUB.yt_playlist(vid, name) else [REFUSED, f"the Short could not be added to the playlist '{name}'"]
+    if rc.get("translations", [""])[0] not in (KEPT, OFF, SKIPPED, REFUSED):      # v12 F302: the Short's words in its first languages; a Short whose last word was kept, off, skipped or refused is never asked again
+        try: rc["translations"] = _translations(vid, row, got, late, now)
+        except Exception as e: log(f"release: {vid}: the translation failed this pass ({scrub(e)[:120]})", "WARN"); rc["translations"] = [WAITING, "the translation could not be done this pass: tried again at the next"]
     return rc
 
 def _gate_receipt(state, m, note):
@@ -296,12 +395,12 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now)      # CI-1: its record says the gate took it, its row is missing
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
-    got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {})
+    got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
     rc.update(compare("youtube", want, got) if got else {k: [SENT, "the upload could not be read back"] for k in want})
     if gated is False and got.get("privacy") == "private":                          # asked public, came back private: the lock - the detector alerts and production pauses (a gated Short: hdgate.go_public reads it; unread: not judged)
         from whatifs import launch as LA; LA.lock_detected(vid, ["a Short came back private (asked public)"])
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["short"] = [KEPT, "upright, at most 180 s"]
-    rc = _extras_youtube(vid, rc, row, cov, got, first, now)
+    rc = _extras_youtube(vid, rc, row, cov, got, first, now, was_paid)
     if gated:                                                                       # R17 (1): the gate is the door's LAST act - the thumbnail and the playlist go first
         try: state, m, note = HG.finish(vid, S("HD_SHORT_WAIT_S", float) if first and not FAKE else 0, now)
         except HG.Unread as e: gated = None; log(f"release: {vid}: {e} - the HD gate could not finish it: its privacy is not judged this pass", "WARN")
@@ -322,7 +421,7 @@ def _linker(opened):
 def _instagram(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB
     opened = []; link = _linker(opened); cap = tx["instagram"]["caption"]; curl = None
-    trial = "SS_PERFORMANCE" if S("IG_TRIAL_REELS_ON", bool) else ""; audio = str(S("IG_AUDIO_NAME") or "").strip()
+    trial = "SS_PERFORMANCE" if S("IG_TRIAL_REELS_ON", bool) else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()
     mid = str((rec or {}).get("native_id") or "")
     if mid: sent = _js((rec or {}).get("sent"), {}); curl = sent.get("cover_url")      # it is up already: a later pass only reads it back, it never posts a second Reel
     else:
@@ -342,8 +441,12 @@ def _instagram(row, path, digest, cov, tx, rec, now):
             _save(row["id"], "instagram", now, native_id=mid, state=OPEN, sha=digest, sent=sent)      # on record at once (see the YouTube sender)
         finally:
             for fid in opened:
-                try: PUB.drive_private(fid)
-                except Exception: pass
+                try: PUB.drive_private(fid)                                      # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
+                except Exception as e: log(f"release {row['id']}: Drive file {fid} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"])
+                if f"drive:{fid}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
+                try: gone = PUB.drive_delete(fid)
+                except Exception as e: gone = False
+                if gone is False: log(f"release {row['id']}: the Drive copy {fid} was not deleted - it stays on Drive", "WARN", row["id"])
     got = PUB.ig_read(mid)
     want = {"reel": "REELS", "caption": cap, "ai": bool(S("META_AI_LABEL_ON", bool))}
     rc = compare("instagram", {"caption": cap}, got) if got else {"caption": [SENT, "the Reel could not be read back"]}
@@ -366,8 +469,12 @@ def _facebook(row, path, digest, cov, tx, rec, now):
             _save(row["id"], "facebook", now, native_id=fid, state=OPEN, sha=digest)                # on record at once (see the YouTube sender)
         finally:
             for x in opened:
-                try: PUB.drive_private(x)
-                except Exception: pass
+                try: PUB.drive_private(x)                                        # every file opened for the platform is closed again - the recorded master too (RULING_B10D (5))
+                except Exception as e: log(f"release {row['id']}: Drive file {x} could not be made private again - it may still be shared: {type(e).__name__} {scrub(e)[:160]}", "ERROR", row["id"])
+                if f"drive:{x}" in (str(row.get("file") or ""), str(row.get("cover") or "")): continue      # v12 B10 step 6.2: never delete the recorded master (fake ids are file names)
+                try: gone = PUB.drive_delete(x)
+                except Exception as e: gone = False
+                if gone is False: log(f"release {row['id']}: the Drive copy {x} was not deleted - it stays on Drive", "WARN", row["id"])
     sent = PUB.fb_reel_finish(desc, fid); got = PUB.fb_read(fid)
     rc = compare("facebook", {"description": desc}, got) if got else {"description": [SENT, "the Reel could not be read back"]}
     rc["published"] = [SENT, "the Reel could not be read back"] if not got else [KEPT, "published"] if got.get("published") else [WAITING, "Facebook has not published it yet"]
@@ -400,6 +507,8 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
               note="; ".join(f"{k}: {v[1]}" for k, v in rc.items() if v[0] in BAD + (WAITING,))[:300])
         return stt
     except Exception as e:
+        if type(e).__name__ == "QuotaHeld":      # v12 DRIFT S7 step 22: YouTube's quota is used up - the try is not counted; settle tries again on a later tick, after the reset
+            _save(sid, platform, now, state=RETRY, tries=tries, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
         tries += 1; stt = FAILED if tries >= max(1, S("RELEASE_TRIES_MAX", int)) else RETRY
         _save(sid, platform, now, state=stt, tries=tries, note=f"try {tries}: {scrub(e)[:200]}")
         log(f"release of {sid} to {NAMES[platform]} failed (try {tries}): {scrub(e)[:160]}", "WARN", sid); return stt

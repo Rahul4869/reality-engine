@@ -47,9 +47,10 @@ def test_the_repair_reads_the_named_factor(monkeypatch, setting):
     setting("JOKE_EVERY_SEC_LONG", "15"); setting("WPM_ESTIMATE", "150")
     t = _script(50)                                                            # a 20 s gap: inside 2.2 x 15, outside 1.0 x 15
     joke = lambda issues: [i for i in issues if "[PUNCH]" in i]
-    assert joke(EN.marker_issues(t)) == [] and joke(EN.fix_markers({"script": t}, "", "EPJG1")[1]) == []
+    assert joke(EN.marker_issues(t)) == []
     monkeypatch.setattr(EN, "JOKE_GAP_FACTOR", 1.0)
-    assert joke(EN.marker_issues(t)) and joke(EN.fix_markers({"script": t}, "", "EPJG2")[1])
+    assert joke(EN.marker_issues(t))
+    assert not hasattr(EN, "fix_markers")      # v12 B10 step 5b: the unwired repair is deleted (DESIGN_B10 1625, rule 1 at 2006); marker_issues reads the factor
 
 
 def test_the_short_rule_reads_its_own_setting_and_no_literal_is_left_in_enforce(setting):
@@ -57,4 +58,4 @@ def test_the_short_rule_reads_its_own_setting_and_no_literal_is_left_in_enforce(
     assert EN.joke_gap_max("short") == EN.JOKE_GAP_FACTOR * 7 and EN.joke_gap_max("long") == EN.joke_gap_max() == EN.JOKE_GAP_FACTOR * 15
     src = inspect.getsource(EN)
     code = "\n".join(l.split("#")[0] for l in src.splitlines() if not l.strip().startswith(('"', "'")))
-    assert "2.2 *" not in code and code.count("joke_gap_max(fmt)") == 2
+    assert "2.2 *" not in code and code.count("joke_gap_max(fmt)") == 1

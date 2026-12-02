@@ -10,7 +10,7 @@ LIBRARY = {
     "personal_stake": "Would YOU last 90 seconds? Comment your time.",
     "expert_flex": "Spot the one wrong number in Grimm's speech.",
     "share_trigger": "Send this to the friend who'd panic first.",
-    "subscribe_identity": "Jury duty is every Tuesday and Saturday. Take your seat.",
+    "subscribe_identity": "Jury duty continues. Take your seat.",
 }
 
 def pick_emotion(episode):

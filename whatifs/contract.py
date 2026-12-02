@@ -152,6 +152,20 @@ def p_exhibits(ctx):
     if len(sourced) < 2: return FAIL, f"only {len(sourced)} exhibit(s) name a source year ({len(lines)} exhibits, {len(sourced)} with a source year)"
     return PASS, f"{len(lines)} exhibits, {len(sourced)} with a source year"
 
+def p_evidence_first(ctx):
+    """v12 V5 step 12 (miss 307; launch pack): EVIDENCE FIRST - the cast as methods. In a trial each side moves the meter on an exhibit, the verdict is the side
+    the exhibits' own swings favour and the point that decides it stands on an exhibit of a sourced kind with its source (`show.evidence_issues`, code).
+    N/A with EVIDENCE_FIRST_ON or TRIAL_GRAMMAR_ON FALSE, for a film with no trial plan and for an owner-approved Script Preview written before TRIAL_GRAMMAR_SINCE."""
+    if not S("EVIDENCE_FIRST_ON", bool): return NA, "evidence first off"
+    if not S("TRIAL_GRAMMAR_ON", bool): return NA, "trial grammar off"
+    if _pre_grammar(ctx): return NA, "owner-approved Script Preview written before the trial grammar"
+    plan = (ctx.get("d") or {}).get("show_plan") or {}
+    if not plan: return NA, "no trial in this film"
+    from whatifs import show as SHOW
+    p = SHOW.evidence_issues(plan)
+    if p: return FAIL, f"{len(p)} problem(s): " + " | ".join(p[:3])
+    return PASS, "both sides argue on an exhibit, the verdict follows the meter, the deciding exhibit is sourced"
+
 def p_prototype(ctx):
     if not S("TRIAL_GRAMMAR_ON", bool): return NA, "trial grammar off"
     if _pre_grammar(ctx): return NA, "owner-approved Script Preview written before the trial grammar"
@@ -191,6 +205,25 @@ def p_alive(ctx):
     ok = a["alive_share"] >= S("ALIVE_MIN_SHARE", float) and longest <= S("ALIVE_MAX_DEAD_S", float)
     ev = f"alive {a['alive_share']:.0%} of the time; longest still-looking stretch {longest:.1f} s; first ones {a['dead_stretches'][:3]}"
     return (PASS, ev) if ok else (FAIL, ev)
+
+# ---------------- v12 V5 step 11 (miss 275): a film's pictures against the last ten films of its kind (whatifs/lookalike.py; RUL-J2 names: not the look bar's `_look`)
+def _pictures_alike(ctx, kind, path):
+    """v12 V5 step 11 (D6, owner's item 49): A FILM'S PICTURES ARE NOT THE PICTURES OF ONE EARLIER FILM - the sampled pictures of the finished file are fingerprinted
+    and compared with the last ten films of the same `kind` ("long" or "short"); the film's own fingerprint is stored whatever the answer. Over LOOK_SIMILAR_MAX
+    it is held once LOOK_HOLD_ON is TRUE; before the pairs are measured the share is measured, stored and said. A guard that could not look FAILS the film."""
+    from whatifs.core import FAKE
+    from whatifs import lookalike as LIKE
+    if not S("LOOK_GUARD_ON", bool): return NA, "the look guard is switched off (LOOK_GUARD_ON)"
+    if FAKE: return NA, "fake pictures: the look is judged on real films"
+    try: best, who = LIKE.check(LIKE.signature(path), ctx.get("ep", ""), kind)
+    except Exception as e: return FAIL, f"the look guard did not run ({str(e)[:80]})"
+    if best > S("LOOK_SIMILAR_MAX", float) and S("LOOK_HOLD_ON", bool): return FAIL, f"{best:.0%} of its pictures are near-copies of {who}'s (limit {S('LOOK_SIMILAR_MAX', float):.0%})"
+    if best > S("LOOK_SIMILAR_MAX", float): return PASS, f"MEASURED, NOT HELD: {best:.0%} of its pictures are near-copies of {who}'s (the limit is set from real films first)"
+    return PASS, f"at most {best:.0%} of its pictures resemble one of the last ten ({who or 'none yet'})"
+
+def p_look_variety(ctx):
+    """v12 V5 step 11 (D6): THE LOOK ACROSS UPLOADS FOR A LONG VIDEO - on the finished film (`ctx["master"]`, as `p_alive` reads it) against the last ten long videos."""
+    return _pictures_alike(ctx, "long", str(ctx.get("master") or ""))
 
 # ---------------- v11.1 (K166) hard enforcement of the researched breakout rules
 def p_brain_playbook(ctx):
@@ -508,6 +541,36 @@ def p_learning_due(ctx):
     if p: return FAIL, f"{len(p)} problem(s): " + " | ".join(p[:3])
     return PASS, (f"{s['cases']} case(s): {s['held']} held, {s['failed']} failed, {s['unanswered']} unanswered, {s['open']} open; "
                   f"{s['windows']} window memo(s)" + "".join(f"; {x}" for x in s["named"] + s["notes"]))
+
+def p_card_fields(ctx):
+    """v12 F-309 (D10): every craft card that contested in the last 28 days carries its four fields and an outside judge that is no model (02 item 128).
+    N/A with the loop switched off and with no contest in 28 days; a line fails only on a card's own row (cards.issues)."""
+    from whatifs.org import craftbook as CARDS, learning as LRN
+    if not LRN.on(): return NA, "the learning loop is switched off (LEARN_LOOP_ON)"
+    cs = CARDS.contesting()
+    if not cs: return NA, "no card contested in the last 28 days"
+    p = CARDS.issues()
+    if p: return FAIL, f"{len(p)} problem(s): " + " | ".join(p[:3])
+    return PASS, f"{len(cs)} card(s), each with four fields and an outside judge that is no model"
+
+def p_doctor_learned(ctx):
+    """v12 B8b step 6 (D10): every doctor-note type whose rule is running AND that code can count was measured on this script. It asks "did our own measure run",
+    never what a viewer gets, and NEVER fails on a count of findings (a new measure has no proven limit; step 7 judges it). N/A with the notes switched off, with no
+    type due, and for a script the room did not write (room2.write is the one writer of `room_v2`)."""
+    from whatifs.org import learning as LRN
+    if not S("DOCTOR_NOTES_ON", bool): return NA, "the doctor's notes are switched off (DOCTOR_NOTES_ON)"
+    due = [t for t in LRN.NOTE_MEASURES if LRN.graduated(t)]
+    if not due: return NA, "no doctor-note type is running as a rule yet: no learned measure is due"
+    d = ctx.get("d") or {}
+    if "room_v2" not in d: return NA, "the room did not write this script: no learned measure could run"
+    rec = d.get("doctor_learned") or {}
+    if rec.get("on") is False: return NA, "the doctor's notes were switched off when the room wrote this script: no learned measure could run"      # FX-E (MG-E CR 1)
+    at = str(rec.get("at") or "9999")                                           # FX-E (MG-E CR 1): a trial that started running on or after the day of the write could not run on it; no day on record = every due type counts
+    missing = [t for t in due if t not in rec.get("types", []) and LRN.running_since(t) < at]
+    if missing: return FAIL, "a learned measure did not run: " + ", ".join(missing)
+    ran = [t for t in due if t in rec.get("types", [])]
+    if not ran: return NA, "the learned measure(s) started running after this script was written: " + ", ".join(due)
+    return PASS, "learned measure(s) ran: " + ", ".join(f"{t} ({rec.get('found', {}).get(t, 0)} finding(s))" for t in ran)
 
 def p_viewer_plain(ctx):
     """v12 V1b (the layman test, D13): few expert words - the distinct words a layman would not know, in the whole narration, in the first 30 s and
@@ -882,7 +945,7 @@ def p_makers_line(ctx):
     from whatifs import maker as MAKER
     if not MAKER.on(): return NA, "the maker's line is switched off (MAKER_LINE_ON / OWNER_VERDICT_ON)"
     if "maker" not in ctx: return NA, "planned before the maker's line existed"
-    ok, why = MAKER.report(ctx.get("units") or [], ctx.get("description") or "", ctx.get("maker"), ctx.get("maker_used") or "", ctx.get("maker_states") or [], ep=ctx.get("ep"))
+    ok, why = MAKER.report(ctx.get("units") or [], ctx.get("description") or "", ctx.get("maker"), ctx.get("maker_used") or "", ctx.get("maker_states") or [], ep=ctx.get("ep"), no=ctx.get("maker_no"), told=ctx.get("maker_told") or "")
     return (PASS if ok else FAIL), why[:380]
 
 # ------------------------------------------------------------------ v12 V2d-b: the gate of a Short's FINISHED FILE (stage "short_file": after it is made, before it is handed to Publishing)
@@ -927,6 +990,12 @@ def p_short_sound(ctx):
     if p: return FAIL, "; ".join(p)[:380]
     return PASS, (f"sound from {r['onset_s']:g} s (limit {by:g} s), the first fifth of a second at {r['db_200']:g} dBFS (at least {mn:g}), the first second at {r['db_1000']:g} dBFS; "
                   f"the guide speaks from {v0:g} s" + (f"; the place sounds of {f.get('sound')}" if f.get("sound") else ""))
+
+def p_short_variety(ctx):
+    """v12 V5 step 11 (D6; RUL-J2: not DRAWN-b's `p_short_look`): THE LOOK ACROSS UPLOADS FOR A SHORT - the Short's finished file, as `p_short_moving` reads it,
+    against the last ten Shorts."""
+    f, bad = _short_file(ctx)
+    return bad if bad else _pictures_alike(ctx, "short", str(f["path"]))
 
 # ------------------------------------------------------------------ v12 V2c: the short gate (stage "short": a standalone Short, before any picture is paid)
 def _short(ctx):
@@ -1035,6 +1104,13 @@ def p_release_sheet(ctx):
 
 def p_decisions_executed(ctx): return _exec_gate("decisions")
 def p_lever_verified(ctx): return _exec_gate("levers")
+def p_owner_memos_honoured(ctx):
+    """v12 B9 (step 3; 03 line 131): every input of his kept word for word, answered with its reason by the hour he was told or told late with the reason,
+    his 'do it anyway' ticketed - recomputed from the tabs (desk.issues)."""
+    from whatifs.org import desk as DESK
+    if not DESK.clock_on(): return NA, "the desk's clock is switched off (" + (", ".join(c for c in ("STRATEGY_ON", "DESK_CLOCK_ON", "TWO_SCREENS_ON") if not S(c, bool)) or "DESK_CLOCK_ON") + ")"      # FIX-B9a: names the cell that is off (CR-B9 items 4, 13)
+    p = DESK.issues()
+    return (FAIL, "; ".join(p[:3])[:380]) if p else (PASS, DESK.summary()[:380])
 def p_dept_contract(ctx): return _org_gate(ctx, "script")
 def p_takeaways_written(ctx): return _org_gate(ctx, "final")
 
@@ -1047,6 +1123,28 @@ def p_problem_loop_closed(ctx):
     if not RP.repaired(ctx.get("ep")): return NA, "no repair on this video: the loop had nothing to prove"          # code review 1 of B7 finding 9 (RULINGS_U3d 4)
     return PASS, RP.summary(ctx.get("ep"))[:380]
 
+# ------------------------------------------------------------------ v12 F301: the compilation gate (stage "compilation": the finished file of the month's compilation, before any upload)
+def p_compilation_new(ctx):
+    """v12 F301 (M3): at least COMPILATION_NEW_MIN of the finished film is NEW spoken commentary, measured on the record of its parts against the file's own length."""
+    from whatifs import spinoff as SPO
+    probs = SPO.new_report(ctx.get("parts") or [], float(ctx.get("file_s") or 0))
+    if probs: return FAIL, "; ".join(probs)[:380]
+    return PASS, f"new commentary is at least {S('COMPILATION_NEW_MIN', float):.0%} of a {float(ctx.get('file_s') or 0) / 60:.1f} min film"
+
+def p_compilation_shape(ctx):
+    """v12 F301 (M3): the compilation runs COMPILATION_MIN_S seconds, holds at least COMPILATION_CASES_MIN cases, shows none twice and frames each by a comment before and after."""
+    from whatifs import spinoff as SPO
+    probs = SPO.shape_report(ctx.get("parts") or [], float(ctx.get("file_s") or 0))
+    if probs: return FAIL, "; ".join(probs)[:380]
+    return PASS, f"{float(ctx.get('file_s') or 0) / 60:.1f} min, {len({p['case'] for p in ctx['parts'] if p['kind'] == 'case'})} cases, each framed by a comment before and after it"
+
+def p_compilation_words(ctx):
+    """v12 F301-b (M5): the new words of the compilation were judged - no repeat of an earlier film, no claim judged wrong, every look counted and none put a stand-in first."""
+    from whatifs import spinoff as SPO
+    probs = SPO.words_report(ctx.get("words"))
+    if probs: return FAIL, "; ".join(probs)[:380]
+    return PASS, f"the new words were judged by {len(SPO.COMP_JUDGES) * SPO.COMP_LOOKS} counted looks of two strong models and the fact check found nothing wrong"
+
 FEATURES = [
     ("retention",     "script", p_retention,    "re-hook at least every REHOOK_MAX_GAP_SEC, promise shown early, every opened question answered"),
     ("brain_playbook", "script", p_brain_playbook, "the channel's own proven/retired evidence reached the writer"),
@@ -1055,12 +1153,15 @@ FEATURES = [
     ("palace_health", "script", p_palace_health, "Knowledge Palace fit to feed departments: evidenced items tied to real code, nothing retired or expired served, playbooks inside their caps"),
     ("dept_contract", "script", p_dept_contract, "every department that worked on the script ran under the department contract: memos and playbook loaded, work done, memos sent, takeaway written, tickets executed, run reported"),
     ("decisions_executed", "script", p_decisions_executed, "nothing the organisation decided stays text: every decision has tickets, every ticket is executed with proof, refused with a reason or escalated"),
+    ("owner_memos_honoured", "script", p_owner_memos_honoured, "every input of his is kept word for word, answered with its reason by the hour he was told or told late with the reason, and his 'do it anyway' has its ticket"),
     ("problem_loop_closed", "final", p_problem_loop_closed, "every repair is on the record and proven by the gate's own row or refused, never claimed; nothing is repaired by itself more often than its row of the book allows"),
     ("lever_verified", "script", p_lever_verified, "every change made by ticket is written down before and after, verified by later evidence or rolled back; none sits past its window"),
     ("strategy_live", "script", p_strategy_live, "the CEO is alive: Strategy reviewed within STRATEGY_STALE_H hours and every decision became a ticket the engine executes (no decision stays text)"),
     ("aspect_map", "script", p_aspect_map, "every aspect of a release and of the channel is a row with an owner department and a check or a written reason (the aspect map)"),
     ("council_held", "script", p_council_held, "the Council met on schedule with everything that waited for it; every decision is the code's own result on what was judged (the Review Board's verdict, or its own blind two-family jury with a rejected canary), was made in a session on record, cites what it closes and names the tickets that carry it"),
     ("learning_due", "script", p_learning_due, "every claim has its day and is heard on it; every test has a judge; the 48 h / 7 d / 28 d memos are written"),
+    ("card_fields", "script", p_card_fields, "every card that contests carries its four fields and an outside judge that is no model"),
+    ("doctor_learned", "script", p_doctor_learned, "every doctor-note type whose rule is running and that code can count was measured on this script; it never fails on a count of findings"),
     ("research_cadence", "script", p_research_cadence, "R&D researched on schedule with sources proven by code, and the Review Board judged every research memo in time, blind, across two model families, with a rejected canary and the verdict computed by code"),
     ("viewer_promise", "script", p_viewer_promise, "the video opens on a made picture and the thumbnail's promise is on screen within PROMISE_BY_SEC seconds (the viewer's seat)"),
     ("viewer_breath", "script", p_viewer_breath, "the voice breathes: a real pause at least every BREATH_EVERY_S seconds (the viewer's seat)"),
@@ -1097,6 +1198,7 @@ FEATURES = [
     ("research",      "script", p_research,     "the writers' room used the research brief"),
     ("time_ladder",   "script", p_time_ladder,  "the case is examined on the time ladder (ticking clock)"),
     ("exhibits",      "script", p_exhibits,     "science claims entered as Exhibits with real sources"),
+    ("evidence_first", "script", p_evidence_first, "evidence first: each side moves the meter on an exhibit, the verdict follows the meter, and the deciding point stands on an exhibit with a real source"),
     ("grimm_prototype", "script", p_prototype,  "Grimm's failed Prototype demonstration (mad-scientist beat)"),
     ("verdict_line",  "script", p_verdict_line, "Nana's verdict opens with 'Here's what's true'"),
     ("designed_voices", "final", p_voices,      "every character speaks in its designed voice"),
@@ -1115,6 +1217,7 @@ FEATURES = [
     ("living_characters", "final", p_living,   "a character is drawn or absent: every reaction cutaway shows the approved character, blinking, breathing and talking - and where no art is approved nobody is shown, never a shape"),
     ("breakout_bar",  "final",  p_breakout_bar, "Breakout Score >= BREAKOUT_HARD_BAR (no upload below it)"),
     ("aliveness",     "final",  p_alive,        "no stretch of the video looks like a still photo"),
+    ("look_variety",  "final",  p_look_variety, "the film's pictures are not mostly near-copies of the pictures of one of our last ten long videos (the look across uploads)"),      # v12 V5 step 11 (miss 275)
     ("camera_shown",  "final",  p_camera_shown, "what the render recorded keeps the camera path: every still state of an act showed a picture of its own act, never moved backwards or rolled, and travelled one way (inside the format)"),
     ("drawn_shown",   "final",  p_drawn_shown,  "what the render recorded keeps the drawn scenes honest: a scene recorded drawn was drawn, readable on the finished file, and a scene that could not be drawn or read was shown as its moving still with its reason (drawn by code)"),
     ("opening_shown", "final",  p_opening_shown,"the finished film opens on its Short's footage: the opening clips are the files cut from that Short's archive and the frames of the film match them (the opening)"),
@@ -1131,9 +1234,14 @@ FEATURES = [
     ("short_kept",    "short",  p_short_kept,   "a Short is what its Short format says and is not like the last ten Shorts (Short formats as data)"),
     ("short_contract", "short", p_short_contract, "every department that worked on a Short (the Shorts Studio, Sound, Audience) ran under the department contract before the short gate"),
     ("short_psyche", "short", p_short_psyche, "every Short carries its drives: one tag of psyche.DRIVES for the premise, the title, the hook and each line, the lead never the house constant - checked before anything is made"),          # v12 V4b step 7 (memo 3.7 (b), DQ 4)
+    # v12 F301: stage "compilation" = the gate of the month's compilation FILE (whatifs/spinoff.py compile_month), after it is made and before it is uploaded; a film that fails is kept and not uploaded
+    ("compilation_new", "compilation", p_compilation_new, "35%+ of the month's compilation is new spoken commentary (COMPILATION_NEW_MIN), measured on its finished file"),
+    ("compilation_shape", "compilation", p_compilation_shape, "the month's compilation runs at least COMPILATION_MIN_S seconds, holds at least COMPILATION_CASES_MIN cases, shows none twice and frames each by a comment before and after"),
+    ("compilation_words", "compilation", p_compilation_words, "the month's compilation was judged before its voice was bought: its new words repeat no earlier compilation, no claim is judged wrong, and every look of two strong models put them above the cases' own words and above a fixed frame"),
     # v12 V2d-b: stage "short_file" = the gate of a Short's FINISHED FILE (whatifs/shorts2.py), after it is made and before it is handed to Publishing; a Short that fails is kept and waits for the owner's tap
     ("short_moving",  "short_file", p_short_moving, "a Short moves in every second: every half second of its finished file changes (the motion ladder)"),
     ("short_sound",   "short_file", p_short_sound, "a Short sounds from its first frame: its place's own sound inside SHORT_SOUND_BY_S seconds at full level, the guide's first word inside SHORT_VOICE_BY_S seconds - measured on the finished file"),
+    ("short_variety", "short_file", p_short_variety, "the Short's pictures are not mostly near-copies of the pictures of one of our last ten Shorts"),      # v12 V5 step 11 (miss 275; RUL-J2: the look bar's row `short_look` stays DRAWN-b's)
     ("short_look",    "short_file", p_short_look, "the look bar for a Short: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the Short's own flattened picture did not; a Short below the bar twice - the second time after its free re-grade - is kept and waits for his tap, never more than LOOK_HOLDS_MAX_RUN Shorts in a row; a call that cannot be calibrated holds nothing"),      # v12 DRAWN-b (L1a)
     # v12 V2c-b2: stage "release" = the release gate of a standalone Short (whatifs/release.py), judged AFTER the uploads from the platforms' own answers; the Short is public by then: nothing is held
     ("release_sheet", "release", p_release_sheet, "every setting of a Short's release sheet that code sets was kept by YouTube, Instagram and Facebook as each platform itself answers (or was repaired once), and each got the one master file (the release sheet)"),

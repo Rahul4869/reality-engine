@@ -69,8 +69,14 @@ def due(sid, now=None):
     if any(str(r.get("id")) == str(sid) or str(r.get("episode")) == str(sid) for r in _rows()): return False
     return open_gate(now)
 
+class Edits(list):
+    """FX-E (MG-E SF 4): the edits of one reply; `readable` False = the reply held no edits list (another shape, a broken fragment) - the doctor could not be read, never a clean script."""
+    readable = True
+
+
 def read(script, playbook="", ep=""):
     """ONE call, role "doctor", a credit-only id: {"edits": [{line, old, new, why, drive}]} - a line's words only."""
+    from whatifs.org.learning import NOTE_TYPES
     from whatifs import models as M
     pb = str(playbook or "")
     if not pb:
@@ -80,12 +86,24 @@ def read(script, playbook="", ep=""):
         except Exception: pb = ""
     n = S("DOCTOR_EDITS_MAX", int)
     system = (f"You are the script doctor. Read the finished script once and offer at most {n} edits. An edit may only REPLACE the words of ONE line: never add a number, "
-              "a source or a name the script does not hold, never lengthen a line by more than a quarter, never touch the first two spoken lines. Return JSON only: "
-              '{"edits": [{"line": <n>, "old": "<the line exactly>", "new": "<the line>", "why": "<one reason>", "drive": "<the viewer feeling it serves>"}]}\n\nPLAYBOOK:\n' + pb[:6000])
+              "a source or a name the script does not hold, never lengthen a line by more than a quarter, never touch the first two spoken lines. "
+              "Name each edit's TYPE, the one name of the list that says what it mends: logic_hole (the logic does not hold), slow_beat (a beat that drags), unpaid_setup "
+              "(a question opened and never answered), unsourced_claim (a claim with no source); \"other\" when none fits. Return JSON only: "
+              '{"edits": [{"line": <n>, "old": "<the line exactly>", "new": "<the line>", "why": "<one reason>", "type": "<' + "|".join(NOTE_TYPES + ("other",)) + '>", "drive": "<the viewer feeling it serves>"}]}\n\nPLAYBOOK:\n' + pb[:6000])
     body = "\n".join(f"{i + 1}: {l}" for i, l in enumerate(str(script).split("\n")))
     out = M.ask("doctor", system, "SCRIPT (numbered lines):\n" + body[:60000], episode=ep, fake_key="doctor", max_tokens=3000, temperature=0.3)
     ed = out.get("edits") if isinstance(out, dict) else None
-    return [e for e in (ed or []) if isinstance(e, dict)]
+    got = Edits(e for e in (ed or []) if isinstance(e, dict)); got.readable = isinstance(ed, list)
+    return got
+
+def _notes(ep, edits):
+    """v12 B8b step 4: ONE call after the doctor's reply - also when it holds no edit (a doctored script with no note is counted) - inside its own fail-open guard:
+    a log that fails never stops a script. The note is the edit's `why`; its type is the edit's `type` (a type the list does not hold is stored "other")."""
+    try:
+        from whatifs.org import learning as LRN
+        from whatifs import models as M
+        LRN.notes(str(ep), [{"type": e.get("type"), "note": e.get("why"), "beat": e.get("line")} for e in edits], M.route("doctor")[0])
+    except Exception as e: log(f"script doctor: its notes were not logged ({scrub(e)[:120]})", "WARN")
 
 def apply(script, edits):
     """-> (new script, taken, refused as [(line, reason)]): at most DOCTOR_EDITS_MAX; refused when `old` is not the line exactly, K1, a line grown over DOCTOR_GROW_MAX_PCT, or one of the first two spoken lines."""
@@ -139,6 +157,8 @@ def run(script, ep="", playbook="", now=None):
             offered, taken, refused, won, out, err = 0, [], [], False, script, ""
             try:
                 edits = read(script, playbook, ids[0]); offered = len(edits)
+                if getattr(edits, "readable", True): _notes(ep, edits)      # FX-E (MG-E SF 4): an unreadable reply files no "none" row (it would push the note-rate exam toward a false "held")
+                else: log(f"doctor: the reply for {ep} held no edits list - not counted as a clean script", "WARN", ep)
                 new, taken, refused = apply(script, edits)
                 if taken:
                     won, _why = judge(script, new, (ids[1], ids[2]))

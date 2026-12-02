@@ -37,7 +37,7 @@ from the code), CONCEPT.md (the show). Anything in docs/ARCHIVE is history and i
 
 ## C. MONEY (decided)
 - November 2026: Rs 4,000 approved for the rest of the month on top of ~Rs 1,226 spent -> cap 2026-11 = Rs 5,226 (MONTH_CAP_OVERRIDES, written once).
-- From 1 Dec 2026: Rs 5,000/month all-in. No new subscriptions. Stack: Claude API, Gemini (text/image/designed TTS), fal (the hero clip model is
+- From 1 Dec 2026: Rs 5,000/month all-in; Rs 5,200 by his item 379; Rs 5,350 by his item 395 (2 Dec 2026). No new subscriptions. Stack: Claude API, Gemini (text/image/designed TTS), fal (the hero clip model is
   picked by value from the table `CLIP_MODELS` and bought by the second - batch V2d-a, section H; stills brought to life by a model of the same table, licensed for commercial use - batch V2d-b; FLUX stills), ffmpeg, GitHub Actions, Google Sheet + Drive,
   Cloudflare Worker, WhatsApp, Meta.
 - Breakout fund: last month's unspent carries over, capped Rs 1,000, ONLY for breakout follow-ups (ids starting BRK). Owner-approved.
@@ -91,6 +91,7 @@ from the code), CONCEPT.md (the show). Anything in docs/ARCHIVE is history and i
 - Message-Batches pricing for the v2 writers' room (sync calls; slightly more cost, faster).
 - YouTube Test & Compare / end screens / a Short's related-video link (no API exists).
 - CASE FILE: YOU premise (parked, see B).
+- room value test - his BUILD decision (seed owner.room_value_test) - NOT BUILT, OPEN: B10 removed its four unread cells and tab Room_Value (DESIGN_B10 1618-1620); a later batch builds it.
 
 ## G. OWNER ACTIONS STILL PENDING (babysit these)
 1. Upload: the v12 build lands as ONE pull request (branch v12-organisation -> main) at the end of the build; merge only if Checks are green;
@@ -165,7 +166,7 @@ enforcement or it does not exist). A designer reads the items themselves; this i
    never copied). A pattern enters as ONE trial at a time with a prediction, judged by our own viewers' eligible numbers: no chasing of every trend. His
    observation of the channel "ConChaser" is one case for it, not a benchmark. TO BUILD: V5.
 7. **THE API CREDITS ARE A BONUS LAYER WITH AN END DATE, NEVER THE FLOOR** (items 38, 56, 57: "the channel video quality should not fall down suddenly because
-   of no API credits"; "no visible drop in quality after credits expiry"). The base - every gate, every format, the cadence, the look - runs on Rs 5,000 a
+   of no API credits"; "no visible drop in quality after credits expiry"). The base - every gate, every format, the cadence, the look - runs on the cap (BUDGET_CEILING_INR) a
    month without any credit. What credits pay for (the pipeline's own text calls: more drafts, more blind judgements, more scenes drawn by code) are levers
    with a start and an end date in the cost model that step down on record. Every gate judges a credit-paid output and an everyday one by the SAME bar: the
    end of the credits may cost volume or variety of drafts, never a weaker video on air. Credits are spent first on what lasts - winners that teach the

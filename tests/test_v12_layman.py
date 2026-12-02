@@ -95,6 +95,37 @@ def test_a_void_line_up_is_reported_by_the_department_and_closed_by_the_next_val
     ses = [s for s in st.rows("Sessions") if s["dept"] == "D13" and s["trigger"] == "probe"]
     assert len(ses) == 2 and all(s["status"] == "ok" and RUN.verify(s) == [] for s in ses)
 
+def test_the_offline_line_up_reader_weighs_the_share_of_a_titles_own_words():
+    """RULING_B10M: the offline reader picks the title the opening SAYS (the share of its own words), so a decoy that shares more everyday words cannot take it; the planted opening still gets no title."""
+    import json
+    from whatifs import fakes as FK
+    op = ("You find out what happens to you. YOU wake up. Your pillow floats. What If Every Pillow Floated Away? "
+          "Right now, you and about eight billion people are doing something ordinary.")
+    p = ("TITLES:\nA. Right Now Eight Billion People Find Something Ordinary In A Locked Lighthouse Basement Archive\nB. What If Every Pillow Floated Away?\n"
+         "C. The Last Keeper Of The Northern Glacier\nD. A Harbour Town Under Glass\nE. I cannot tell from these words alone\n\n"
+         "OPENING X:\n" + op + "\n\nOPENING Y:\nThe tide tables of a harbour town were printed wrong for a decade.")
+    out = json.loads(FK._fake_probe(p))
+    assert out["X"] == "B" and out["Y"] != "B"
+
+def test_the_offline_line_up_reader_breaks_an_equal_share_by_the_title_the_opening_says_first():
+    """RULING_B10N: the opening says two titles in full - ours in its hook, a decoy in the call-back to the last case at the end of the first 30 s
+    (F1/S1 ep10a, F3/S1 ep10b of the rehearsal) - so the offline reader takes the title the opening finished saying first, wherever the line-up puts
+    it (no seed decides it); an opening that never says our title still gets the decoy it says, and the planted opening gets no title."""
+    ours, rain = "What If Every Pillow Floated Away At Once?", "What If Rain Fell Upward For One Hour?"
+    op = ("Your shadow just changed its mind. YOU wake up. Your pillow floats. What If Every Pillow Floated Away? Right now, you and about eight billion "
+          "people are doing something ordinary. But at exactly noon, all of you do it at once. That adds up to a number nobody has ever written down for "
+          "you. And somewhere, you still reply 'k' to a long text classic. The first ten seconds look harmless to you. Remember the last case: if rain "
+          "fell upward for an hour.")
+    never = "Your shadow just changed its mind. YOU wake up. Remember the last case: if rain fell upward for an hour. The first ten seconds look harmless to you."
+    assert len(_stems(ours) & _stems(op)) == len(_stems(ours)) == len(_stems(rain) & _stems(op)) == len(_stems(rain)) == 4      # the tie, as measured
+    for pos in range(4):
+        ts = ["What If Fire Burned Cold?", rain, "What If Your Shadow Arrived One Second Late?"]; ts.insert(pos, ours)
+        lu = {"options": dict(zip(LAY.LETTERS, ts)), "foreign": LAY.FOREIGN[0], "real_first": True}
+        out = json.loads(FK._fake_probe(LAY._prompt(lu, op)))
+        assert out["X"] == LAY.LETTERS[pos] and out["Y"] == LAY.NONE, (pos, out)
+        out = json.loads(FK._fake_probe(LAY._prompt(lu, never)))
+        assert out["X"] == LAY.LETTERS[ts.index(rain)] and out["Y"] == LAY.NONE, (pos, out)            # it can still fail: took it for another video
+
 # ------------------------------------------------------------------ wiring
 def test_the_layman_test_is_wired_and_its_levers_are_ruled():
     assert ("whatifs/episode.py", "probe") in REG.ENTRY["D13"] and ("D13", "probe") in REG.EPISODE_RUNS["script"] and ("D13", "probe") in REG.EPISODE_RUNS["final"]

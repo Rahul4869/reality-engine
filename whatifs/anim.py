@@ -130,8 +130,8 @@ def gemini_image(prompt, refs, path, ep, aspect="16:9"):
         Image.new("RGB", (1280, 720) if aspect == "16:9" else (720, 1280), (40, 30, 60)).save(path)
         cost("image_ref", "google", 1, 0.0, ep); return path          # v12 V2d: offline, what WOULD be paid is on record without a rupee (costguard.reconcile)
     import requests
-    from whatifs.models import model
-    mid = model("gem_image")
+    from whatifs.models import model, FORCED
+    mid = getattr(FORCED, "ids", {}).get("gem_image") or model("gem_image")          # v12 DRIFT step 16: a mechanical test forces the candidate
     if not mid: raise RuntimeError("no Google image model discovered")
     parts = [{"inline_data": {"mime_type": "image/png", "data": base64.b64encode(open(p, "rb").read()).decode()}} for p in refs[:4]] + [{"text": prompt}]
     r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")},

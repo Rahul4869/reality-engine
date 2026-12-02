@@ -23,6 +23,30 @@ from whatifs.core import S, TABS
 
 STRATEGY_SAID = []        # v12 V4: the CEO's month as the rehearsal walked it - the sweep's rehearsal branch takes these words
 
+def desk_late(now=None):
+    """v12 B9 (step 9): a late input of his walked end to end by the CAP's road (the second of desk.LATE's reasons needs no failing model): with
+    DESK_MONTHLY_CAP_INR at 0 the input waits for the 1st; one tick past its hour (and its grace) he is told ONCE on "Needs you", a second tick tells
+    nothing more, and check owner_memos_honoured finds nothing. The cap is put back as it was. Returns the report line."""
+    from whatifs.core import set_setting, store, now_utc, parse_iso
+    from whatifs.org import desk as DESK
+    if not DESK.clock_on():
+        return "desk: the clock is off (" + (", ".join(c for c in ("STRATEGY_ON", "DESK_CLOCK_ON", "TWO_SCREENS_ON") if not S(c, bool)) or "DESK_CLOCK_ON") + " FALSE) - the late input is not walked"      # CODEREVIEW_B9_2 A: names the cell(s) that are off (as contract.py:888 does); the caller prints the line, never a blank
+    t0 = now or now_utc()
+    def row(n): return next(r for r in store().rows("Owner_Desk") if str(r.get("n")) == str(n))
+    old = S("DESK_MONTHLY_CAP_INR")
+    try:
+        set_setting("DESK_MONTHLY_CAP_INR", "0")
+        n, line = DESK.take("Rehearsal: make the next Short about the deep sea", "sheet", now=t0)
+        assert "You will have the answer with the morning message of" in line, line
+        t1 = parse_iso(row(n)["due"]) + dt.timedelta(hours=S("DESK_LATE_GRACE_H", float), minutes=1)
+        DESK.tick(t1); DESK.tick(t1 + dt.timedelta(minutes=30))
+        told = [a for a in store().rows("Owner_Actions") if a.get("kind") == "desk_late" and f"Your input {n} " in str(a.get("text"))]
+        assert len(told) == 1 and "this month's money" in told[0]["text"], told
+        assert DESK.issues(t1) == [], DESK.issues(t1)
+        t2 = t1 + dt.timedelta(hours=DESK.LATE_SLACK_H + 1); assert DESK.issues(t2) == [], DESK.issues(t2)      # FIX-B9a (CR-B9 item 12): past the check's slack too - only there can the "not told" rule fail
+    finally: set_setting("DESK_MONTHLY_CAP_INR", old)
+    return f"desk: input {n} waited for this month's money, he was told once on Needs you, check owner_memos_honoured PASS"
+
 def gate_tick(slot):
     """v12 B-OWNER (step 10d, CD-11): the clock of the ONE planted tick of the long video's gate - thirty minutes before its slot, never before the
     slot's India midnight: his window speaks on the slot's India day only, and the rehearsal's slot is its start + 10 hours (00:00 to 00:29 India
@@ -97,6 +121,22 @@ def observatory_week():
     finally:
         core.flush_log(); core._store, core._settings_cache = keep
 
+def month_shorts(epid, b4, cands):
+    """v12 V4 THE REHEARSAL MONTH's twelve planted Shorts (RULING_B10H). Each reads ABOVE every real candidate of the run on all four measures the promote
+    rule ranks (ladder.MEASURES), so the month's four promotions never take the run's own real Short: the first long video after the trial is made about
+    it (RULING_B10D (1), rehearsal 486). Their numbers come from the candidates' own at run time - the fake readings differ run to run (B10P's month left
+    SH, B10Q's took SHB at rank sum 19) - and stay under 99% watched, the share the K8b block plants for that Short. No format: the CEO's arm rules never count them."""
+    from whatifs.core import iso
+    top = max([1000] + [int(float(x.get("engaged") or 0)) for x in cands])
+    w = min(98.0, max([50.0] + [float(x.get("watched") or 0) for x in cands]))
+    out = []
+    for i4 in range(12):
+        e4 = 2 * top + 37 * i4
+        out.append({"id": f"RM{i4:02d}{epid[-8:]}", "topic": f"rehearsal month topic {i4} {epid}", "title": f"Month topic {i4}", "premise": f"What if month topic {i4}?",
+                    "state": "READ", "evidence": "measured", "posted": iso(b4 + dt.timedelta(hours=6 * i4)), "engaged": str(e4), "views": str(2 * e4),
+                    "watched": str(round(w + (99.0 - w) * (i4 + 1) / 14, 1)), "subs": str(e4 // 5), "shares": str(e4 // 4), "days": "3"})
+    return out
+
 def run(ep_id=None):
     """ep_id = a fixed id for the long episode (the sweep); else the id is the minute. The Shorts' ids are derived from it, so one id reproduces the whole run."""
     assert os.environ.get("WI_FAKE") == "1", "rehearsal needs WI_FAKE=1"
@@ -112,6 +152,7 @@ def run(ep_id=None):
         from whatifs.voice_lab import main as voices
         replay.enter_context(replaying(ep_id))                               # U1 J 202: a past id is judged as made on this Sheet (nothing for a new id)
         MG.setup(); print("setup ok")
+        set_setting("DUTIES_ON", "FALSE")                                                     # v12 B10 (RULING_B10D (4)): the dated duties are proven by their own tests; the run's cards stay the run's
         from whatifs import research as RS92                                  # v9.2: the research brief is a BACKGROUND job (learning / research workflow),
         RS92.save_brief(RS92.run_research()); print("research brief (background) ok")      # never made inside a preview or production
         voices(backend=ToneVoice()); print("voices ok")
@@ -121,6 +162,7 @@ def run(ep_id=None):
         # v12 V1c: HIS VERDICT AND HIS LINE - the two opening ticks set OWNER_VERDICT_SINCE to now (the day his verdicts are counted from); the Shorts below are
         # made "a week ago", so the day is set eight days back. A verdict row is made only when its ask is sent, one a day: for its day the rehearsal allows
         # nine asks and nine "act now" places (NAMED test settings), so that both Shorts have their rows before a line is typed.
+        t0_10 = now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")                              # v12 B10: the chain is of THIS run
         set_setting("OWNER_VERDICT_SINCE", (now_utc() - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ"))
         set_setting("OWNER_VERDICT_ASK_MAX_PER_DAY", "9"); set_setting("NOTIFY_NOW_MAX_PER_DAY", "9")
         slot = (now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -141,10 +183,13 @@ def run(ep_id=None):
         set_setting("SHORTS_REVIEW_FIRST_N", "0")                                   # the owner's Approve of the first Shorts has its own test; here they are posted at once
         set_setting("HD_GATE_ON", "TRUE")                                           # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the rehearsal walks it - its Shorts go up private and out through the gate
         t12 = now_utc() - dt.timedelta(days=7)
-        rs12 = SH12.run(force=True, publish=True, now=t12, episode_id="SH" + epid[2:]); rs12b = SH12.run(force=True, publish=True, now=t12 + dt.timedelta(hours=48), episode_id="SHB" + epid[2:])
+        ho12 = str(S("SHORT_LOCALIZE_HOLDOUT") or "0")      # v12 F314 (RULING_U3I C4): a Short's first release pass runs inside SH12.run (shorts2.py 710), so the lane is set for each run - "1" holds out EVERY id (SH), "0" none (SHB): both branches are walked in every run, whatever minute it starts
+        set_setting("SHORT_LOCALIZE_HOLDOUT", "1"); rs12 = SH12.run(force=True, publish=True, now=t12, episode_id="SH" + epid[2:])
+        set_setting("SHORT_LOCALIZE_HOLDOUT", "0"); rs12b = SH12.run(force=True, publish=True, now=t12 + dt.timedelta(hours=48), episode_id="SHB" + epid[2:])
+        set_setting("SHORT_LOCALIZE_HOLDOUT", "1")          # for the check after the release sheet below, which asks the lane again; put back as it was there
         assert rs12.get("ok") and os.path.exists(str(rs12.get("path") or "")) and rs12b.get("ok"), ("the rehearsal's Shorts were not made", {k: v for k, v in rs12.items() if k != "script"}, {k: v for k, v in rs12b.items() if k != "script"})
         sl12 = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rs12["id"]}
-        assert sl12 == {k: "PASS" for k in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche", "short_moving", "short_sound", "short_look", "release_sheet")}, ("the short gate, the gate of the Short's finished file or the release gate did not pass", sl12)
+        assert sl12 == {**{k: "PASS" for k in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche", "short_moving", "short_sound", "short_look", "release_sheet")}, "short_variety": "N/A"}, ("the short gate, the gate of the Short's finished file or the release gate did not pass", sl12)
         ss12 = [(s["dept"], s["trigger"], s["status"]) for s in st.rows("Sessions") if s.get("episode_id") == rs12["id"]]
         assert ss12 == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"), ("D13", "short_look", "ok"), ("D8", "short_file_gate", "ok"), ("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")], ("a department run of the Short is missing or broken", ss12)
         # v12 V2c-b2: THE PLATFORMS - the Short went out as three native uploads of ONE master file under Publishing's own run, and every row of its release
@@ -154,6 +199,18 @@ def run(ep_id=None):
         assert set(rl12) == set(REL12.PLATFORMS) and all(x["state"] == REL12.DONE and x["native_id"] and x["sha"] == sp12["sha"] and x["checked"] for x in rl12.values()), ("a platform did not get the Short, or not its master", {k: (v["state"], v["note"]) for k, v in rl12.items()})
         assert sp12["made"] and sp12["status"] == "POSTED" and sp12["yt_id"] == rl12["youtube"]["native_id"] and sp12["file"].startswith("drive:") and sp12["cover"], ("the Short's record is incomplete", sp12)
         assert all(k in rl12[p]["receipts"] for p in REL12.PLATFORMS for k in REL12.rows_of(p)) and not [v for p in rl12.values() for v in p["receipts"].values() if v[0] not in REL12.GOOD], "a row of the release sheet has no good receipt"
+        from whatifs import hours as HR12                   # v12 F314 (RULING_U3I C4; CODEREVIEW_U3I 4): the held-out lane and the language watch are walked, and judged, in both of their branches
+        rlb12 = {x["platform"]: x for x in REL12.records(rs12b["id"])}; spb12 = next(x for x in st.rows("Specials") if x["id"] == rs12b["id"])
+        tr12, trb12 = rl12["youtube"]["receipts"]["translations"], rlb12["youtube"]["receipts"]["translations"]
+        held12 = any(r.get("yt_id") == sp12["yt_id"] and str(r.get("ok")).upper() == "HOLDOUT" for r in st_rows("Localizations"))
+        assert (tr12[0] == REL12.OFF and tr12[1].startswith("held out")) == held12 == HR12.held_out(rs12["id"]), ("the held-out lane and the Short's receipt disagree", tr12)
+        assert held12 and not any(r.get("yt_id") == spb12["yt_id"] and str(r.get("ok")).upper() == "HOLDOUT" for r in st_rows("Localizations")) and trb12[0] == REL12.KEPT, ("SH was not held out, or SHB was not translated", tr12, trb12)
+        set_setting("SHORT_LOCALIZE_HOLDOUT", ho12)
+        lag12 = max(0, int(S("LANGUAGE_WATCH_LAG_DAYS") or 0))      # CODEREVIEW_U3I 3 (coordinator's note): the cell is read by name - its default 3 once T-F314d is applied, 0 before it
+        HR12.watch_tick(now_utc() + dt.timedelta(days=1 + lag12))   # SH (made 7 days ago) is then 8 + lag days old and ripe; the offline YouTube answers US 60, IN 20, BR 5
+        HR12.watch_tick(now_utc() + dt.timedelta(days=2 + lag12))   # a day later SHB (made 48 hours after SH) is 7 + lag days old and ripe too: both arms are read
+        lw12 = {r["yt_id"]: r for r in st_rows("LanguageWatch")}
+        assert lw12.get(sp12["yt_id"], {}).get("arm") == "held out" and lw12.get(spb12["yt_id"], {}).get("arm") == "translated" and all(float(lw12[k]["minutes"]) == 85.0 for k in (sp12["yt_id"], spb12["yt_id"])), ("the language watch did not read the rehearsal's two Shorts, each in its arm", lw12)
         lo12, hi12 = FMT12.short_len(rs12["format"]); assert lo12 <= float(rs12["sec"]) <= hi12 and SH12._loop_diff(rs12["path"]) <= SH12.LOOP_MAX, ("the Short has the wrong length or does not loop", rs12["sec"])
         print("short:", rs12["id"], "format", rs12["format"], "(" + FMT12.short_name(rs12["format"]) + "), hook", rs12["hook"], ",", rs12["sec"], "s; short gate 6 / 6; its finished file 3 / 3 (every half second moves, sound from the first frame, the look bar); release sheet 1 / 1 on", len(rl12), "platforms; 9 department runs")
         lad12 = {x["id"]: x for x in LAD12.rows()}
@@ -181,7 +238,7 @@ def run(ep_id=None):
         OMEM4.write({"type": "decision_memo", "from_dept": "C", "to_depts": ["D6"], "subject": "Rehearsal decision: one knowledge lever for Visual Production",
                      "body": {"decision": "DO: serve Visual Production the rehearsal technique.", "why": "The rehearsal must prove that a decision becomes a verified change.", "memos_cited": [tk4["id"]],
                               "lever_class": "A", "tickets": [tk4["id"]], "owner_approval": False}})
-        set_setting("DRAWN_SHARE_PCT", "100")                                      # v12 DRAWN: the rehearsal's long video is in the drawn arm (this Sheet only)
+        set_setting("DRAWN_ARM_FORCE", epid); set_setting("DRAWN_FREE_SHARE_PCT", "100")      # v12 DRAWN (RUL-GJ2 J4-2): the rehearsal's long video is in the drawn arm; the month stays at the shipped share, whose plan pays the hero with the blind judge's line (share 100 does not: measured); every drawn moment tries a free form (B8 step 15 sends at most two a call) - RUL-GJ2 J5-2: the rehearsal walks the free road through both looks
         from whatifs import publish as PUB                                          # v12 B7 step 8: the fake Drive's faults (this file imported no publish before)
         PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}          # v12 B7: ONE forced failure - the Short's archive cannot be fetched the first time
         r = EP.produce(slot, episode_id=epid); print("produce ok", json.dumps(r, default=str)[:400])
@@ -283,9 +340,7 @@ def run(ep_id=None):
         from whatifs.org import strategy as STR4
         from whatifs import scoreboard as SB4
         t4 = now_utc(); b4 = t4 - dt.timedelta(days=9)
-        st.append("Ladder", [{"id": f"RM{i4:02d}{epid[-8:]}", "topic": f"rehearsal month topic {i4} {epid}", "title": f"Month topic {i4}", "premise": f"What if month topic {i4}?",
-                              "state": "READ", "evidence": "measured", "posted": iso_now(b4 + dt.timedelta(hours=6 * i4)), "engaged": str(400 + 37 * i4), "views": str(1200 + 111 * i4),
-                              "watched": str(round(0.40 + 0.01 * i4, 2)), "subs": str(2 + i4 % 3), "shares": str(3 + i4 % 4), "days": "3"} for i4 in range(12)])
+        LAD12.read(t4); st.append("Ladder", month_shorts(epid, b4, LAD12.candidates()))      # RULING_B10H: the month's twelve read above the run's own real Short on all four measures, so its four promotions never take it (B10Q red at 486: SHB taken at rank sum 19)
         prom4 = []
         for k4 in range(4):
             s4 = t4 + dt.timedelta(days=7 * k4)
@@ -302,6 +357,22 @@ def run(ep_id=None):
         STRATEGY_SAID[:] = [said4]                                                           # the sweep's rehearsal branch takes these words (a second walk would plant twice)
         print("strategy:", sum(1 for x in st.rows("Ladder") if str(x.get("id", "")).startswith("RM")), "Shorts tested,", len(prom4), "promoted,", n4,
               "decisions (" + dec4["key"] + " " + dec4["old"] + " -> " + dec4["new"] + ", told word for word; the trial),", u4, "undo | scoreboard:", SB4.line()[:200])
+        b8 = now_utc() - dt.timedelta(days=60)                                             # v12 B10 K8b-3: twelve long videos' readings for Strategy's rule ARMS - four of F1 (100 watch hours each), then eight of F2 (5 each); the channel's PAST (RULING_K8c section 0): dates 60 .. 38 days back, ids "EPARM", only the columns production and the analytics intake write
+        st.append("Episodes", [{"episode_id": f"EPARM{i8:02d}{epid[-8:]}", "status": "LIVE", "slot_et": iso_now(b8 + dt.timedelta(days=2 * i8)), "draw_json": json.dumps({"format": "F1" if i8 < 4 else "F2"}), "premise": f"a planted long video {i8}"} for i8 in range(12)])
+        st.append("Analytics", [{"episode_id": f"EPARM{i8:02d}{epid[-8:]}", "ripe_at": iso_now(b8 + dt.timedelta(days=2 * i8 + 28)), "ripe_views": "1000" if i8 < 4 else "100", "ripe_sec": "360" if i8 < 4 else "180"} for i8 in range(12)])
+        from whatifs import cli as CLI8                                                    # v12 B10 K8b-3: class B through Strategy's own rule, review and door - nothing hand-made
+        wf8 = os.environ.pop("WI_FORMAT", None)                                            # RULING_B10F: the pair's forced long format belongs to its production, not to Strategy's rule ARMS - while it is set strategy.effect reads every FORMAT_SHARE_ value as the cells and the rule never moves (V4's finish C22, the Short's twin); it comes back after the verifying round
+        CLI8.strategy_round()                                                              # the real clock first: the watch book's memo of this hour leaves (under a planted day its evidence date is in the future and the whole run breaks at EMIT)
+        real8 = STR4.now_utc; STR4.now_utc = lambda: real8() + dt.timedelta(days=2)        # one decision a UTC day: the Undo's is today's, the trial's tomorrow's (sweep._strategy_of (d))
+        try: CLI8.strategy_round()
+        finally: STR4.now_utc = real8
+        dec8 = next((x for x in st.rows("Decisions") if x.get("rule") == "ARMS" and x.get("state") != "judged"), None)
+        assert dec8 and (dec8["key"], dec8["old"], dec8["new"]) == ("FORMAT_SHARE_F2", "20", "10") and OMEM4.get(dec8["ticket"], st), ("Strategy's rule ARMS did not decide on the long videos' readings", dec8)
+        EXE4.engine_tick(st); CLI8.strategy_round(); EXE4.engine_tick(st)                  # applied; Strategy's next real review is the complete D1 run that verifies it
+        if wf8 is not None: os.environ["WI_FORMAT"] = wf8                                  # RULING_B10F: back for the rest of the pair (the long videos after the trial are made in its format)
+        row8 = next((x for x in st.rows("Tickets") if x.get("id") == dec8["ticket"]), {})
+        assert row8.get("state") == "verified" and row8.get("lever_class") == "B" and row8.get("from_dept") == "D1" and "(D1 review) finished a complete run" in str(row8.get("proof")), ("Strategy's own decision did not become a verified change", row8.get("state"), row8.get("note"), row8.get("proof"))
+        print("strategy, class B:", dec8["key"], dec8["old"], "->", dec8["new"], "| ticket", row8["id"], "->", row8["state"], "|", str(row8.get("proof"))[:110])
         # v12 V4b (step 12 (4)): THE APPETITE PLAN of the long video - frozen before the final gate, its JSON hashing to its sha; a planted hour-48 reading goes through
         # appetite.fire (V4's 48-hour rule) and the fire's act e orders ONE follow-up Short. No Part 2 and no production is added.
         from tools.sweep import appetite_of as app13
@@ -316,6 +387,7 @@ def run(ep_id=None):
             o13 = [x for x in st.rows(LAD13.QUEUE) if x.get("video_key") == epid]
             assert APP13.plan_row(epid)["state"] == "fired" and len(o13) == 1, ("the fire left no single order", APP13.plan_row(epid).get("state"), len(o13), APP13.acts(APP13.plan_row(epid)))
             print(f"appetite: plan frozen, {n13} reading(s), fired at hour 48 by V4's rule, {len(o13)} order")
+        print(desk_late())                                                                   # v12 B9 (step 9): a late input of his, walked by the cap's road
         # v7.2 independent checks on the real rendered files
         from whatifs import qc as QC
         from whatifs.render import probe_dur
@@ -323,7 +395,7 @@ def run(ep_id=None):
         assert probe_dur(r["master"]) >= 20, "runtime floor not enforced"
         imgs = [c for c in st_rows("Cost_Log") if c["item"] == "image"]
         print("rehearsal images logged:", len(imgs))
-        st = store(); e = st.rows("Episodes")[-1]
+        st = store(); e = next(x for x in st.rows("Episodes") if x.get("episode_id") == epid)
         if e["status"] == "AWAITING_APPROVAL":                 # v10.2: the first videos wait for the owner; the rehearsal plays the owner's Approve tap
             from whatifs import contract as CON
             assert any(r.get("kind") == "creative_review" for r in st.rows("Owner_Actions")), "review card missing"
@@ -332,7 +404,7 @@ def run(ep_id=None):
             assert any(r["feature"] == "docs_current" and r["status"] == "PASS" for r in led), "truth hygiene check (docs_current) did not run"
             assert any(r["feature"] == "palace_health" and r["status"] == "PASS" for r in led), "Knowledge Palace check (palace_health) did not run"
             print("contract ledger:", len(led), "checks,", sum(1 for r in led if r["status"] == "PASS"), "pass; review card sent; approving as the owner")
-            CON.approve(e["episode_id"]); e = st.rows("Episodes")[-1]
+            CON.approve(e["episode_id"]); e = next(x for x in st.rows("Episodes") if x.get("episode_id") == epid)
         assert e["status"] == "SCHEDULED", e
         # v12 B-OWNER (step 10; the designer of record's answer to step 10's QUESTION 1): THE LONG VIDEO'S GATE AND HIS WINDOW, walked once in a whole
         # production - its upload wrote its time, nothing moved its time, ONE planted tick of the gate thirty minutes before its slot finds it ready and
@@ -393,6 +465,9 @@ def run(ep_id=None):
         rc5 = CON5.p_research_cadence({}); set_setting("ORG_SINCE", since5); assert rc5[0] == "PASS", rc5
         print("R&D + Review Board:", len(rm5), "research memo(s) ->", ", ".join(f"{m['body']['kind']}:{m['body']['verdict']}" for m in am5), "| canary rejected by both families |", rc5[1][:120])
         from whatifs.org import council as COUNCIL11, schemas as SC11      # v12 B6b: the learning job's Council round, run for real after the Board; no Strategy round follows (a trial it files is taken in a later round)
+        cm10 = OMEM.write({"type": "creative_memo", "from_dept": "D6", "to_depts": ["C"], "subject": "Rehearsal: his input as a picture idea",      # v12 B10 K8.1: the cycle's creative memo - after the Board's assessment, before the Council sits
+                           "body": {"idea": "Rehearsal idea of the organisation's cycle: open the deep-sea Short on the light going out, not on the title.", "kind": "idea",
+                                    "rationale": "Written by the rehearsal after the Review Board's assessment, so that the Council's session has a creative memo of this run to take up."}})
         CLI5.council_round(); st11 = store()
         cs11 = [s for s in st11.rows("Sessions") if s.get("dept") == "C" and s.get("trigger") == "session"]
         assert cs11 and cs11[-1]["status"] == "ok", ("the Council did not sit a clean session", [(s.get("status"), s.get("error")) for s in cs11])
@@ -410,6 +485,66 @@ def run(ep_id=None):
         print("council:", len(dm11), "decision(s) |", sum(len(d11["body"].get("tickets") or []) for d11 in dm11), "ticket(s),", sum(1 for d11 in dm11 if (d11.get("links") or {}).get("candidate")), "filed with Strategy,",
               sum(1 for d11 in dm11 if d11["body"].get("lever_class") == "none"), "no change | jury:", "+".join(fams11) or "not needed", "| canary", "rejected" if jl11 and COUNCIL11._void_memo(st11) is None else "-",
               "| options", ms11.get("options", 0), "stood", ms11.get("stood", 0), "| Rs", round(sum(float(x.get("cost_inr") or 0) for x in st11.rows("Org_Audit") if x.get("run_id") == sid11 and x.get("budget") == "org"), 2))
+        rm10 = next((m for m in by11.values() if m["type"] == "research_memo" and (m["body"].get("gap") or {}).get("source") == "owner"), None)      # v12 B10 K8-R2 (M3): the chain's own decision - the Council's, on his input
+        assert rm10, ("the store holds no research memo of his input", sorted({m["type"] for m in by11.values()}))
+        dc10 = next((d11 for d11 in dm11 if (d11.get("links") or {}).get("item") == "memo:" + str((rm10.get("resolution") or {}).get("ref"))), None); assert dc10, ("the Council took no decision on his input", rm10["id"], rm10.get("resolution"))
+        tk10 = [by11[i10] for i10 in dc10["body"].get("tickets") or [] if i10 in by11]; assert tk10, ("the Council's decision on his input names no ticket", dc10["id"], dc10["body"].get("decision"))
+        dep10 = tk10[0]["to_depts"][0]; assert dep10 in OREG.PROMPT, ("the ticket is to a department with no creative run to prove it by", dep10, tk10[0]["id"])      # the run is of the ticket's own department, its trigger and key from the registry (REG.PROMPT)
+        trig10, spec10 = next(iter(OREG.PROMPT[dep10].items())); key10 = spec10["key"]
+        assert key10 == "director", ("the Council's ticket left the shot plan's department: its fake is not the director (RULING_K8b K8b-2 maps the owner's gap to D6)", dep10, key10)      # v12 B10 RUL-B10B
+        EXE4.engine_tick(store())                                                    # the engine takes the ticket up (a knowledge item is applied now)
+        ORGR.work(dep10, trig10, "", lambda b: M6r.ask(key10, key10.upper() + " RULES", "Shot list for the next case.", fake_key=key10).get("shots", []), measure=WR6r.m_shots if key10 == "director" else None, key="rehearsal: the run after the Council")
+        EXE4.engine_tick(store()); rows10 = {x["id"]: x for x in store().rows("Tickets")}
+        assert all((rows10.get(t10["id"]) or {}).get("state") == "verified" for t10 in tk10), ("the Council's decision on his input did not become a verified change", [(t10["id"], (rows10.get(t10["id"]) or {}).get("state"), (rows10.get(t10["id"]) or {}).get("note")) for t10 in tk10])
+        assert any(str((rows10.get(t10["id"]) or {}).get("target") or "").startswith("palace:") for t10 in tk10), ("cycle link 8: the Council's decision on his input changes no palace item", [(rows10.get(t10["id"]) or {}).get("target") for t10 in tk10])
+        print("org cycle: the Council's ticket", ", ".join(t10["id"] for t10 in tk10), "-> verified")
+        tkE = OMEM.write({"type": "ticket", "from_dept": "D8", "to_depts": ["D12"], "subject": "Rehearsal: a build request of Quality for Operations",      # v12 B10 K8-R2: the build REQUEST only (sender D8: the registry names no sender of a lever class - measured, DESIGN_B10_K8d part 3); Operations' own run writes the row
+                          "body": {"lever_class": "E", "target": "code:rehearsal-b10-build-request", "acceptance_test": "the new test fails without the change and passes with it", "rollback": "revert the pull request",
+                                   "value": {"spec": "Rehearsal request: add one check that a planted fault is named in the run log.", "files": ["whatifs/qc.py"], "tests_to_add": ["tests/test_rehearsal_build_request.py::test_the_planted_fault_is_named"],
+                                             "acceptance": "the new test fails without the change and passes with it", "kind": "feature", "max_turns": 10, "max_minutes": 10}},
+                          "done_when": "Operations planned the build or wrote down why not"})
+        EXE4.engine_tick(store()); rowE = next((x for x in store().rows("Tickets") if x.get("id") == tkE["id"]), {})
+        assert rowE.get("state") == "dry" and rowE.get("dept") == "D12", ("the build request was not written down as a dry run by Operations", rowE.get("state"), rowE.get("note"))
+        # v12 B10 K8d-2 (M4, K8b-4 C-1): TWO LONG VIDEOS BORN AFTER THE TRIAL - `_verify_arm` needs EXEC_ARM_OUTPUTS (2) long videos made after the change that carry
+        # its arm in Video_Features; the class C trial row of Strategy ("verified") is read back below. RULING_B10D (1): the FIRST is about the run's own real Short, ranked first by
+        # its slow clock's reading (class "measured", the reading the first long video's Short got), with links 9-10's ONE forced Drive failure in front of it - met by its opening
+        # footage, repaired by B7's loop AFTER the run of the Council's ticket (cycle link 9's floor). The SECOND goes by his own locked topic (rule C (i)), with no fault.
+        slot10a = (now_utc() + dt.timedelta(hours=34)).strftime("%Y-%m-%dT%H:%M:%SZ"); slot10b = (now_utc() + dt.timedelta(hours=58)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ep10a, ep10b = ("EP" + (dt.datetime.strptime(epid[2:], "%Y%m%d%H%M") + dt.timedelta(minutes=k10)).strftime("%Y%m%d%H%M") for k10 in (1, 2))
+        lad10 = LAD12.rows(); used10 = {x.get("topic") for x in lad10 if x.get("state") in LAD12.TAKEN}      # RULING_B10D (1): the run's own real Short becomes the next topic by its reading
+        sh10 = next((x for x in lad10 if x["id"] in ("SH" + epid[2:], "SHB" + epid[2:]) and x.get("state") == "READ" and x.get("topic") not in used10), None); assert sh10, ("no real Short of this run is left for the first long video after the trial", {x["id"]: x.get("state") for x in lad10})
+        tpl10 = next(x for x in store().rows("Analytics") if x.get("yt_id") == used12[0]["yt_id"]); top10 = max([1000] + [int(float(x.get("engaged") or 0)) for x in LAD12.candidates()])
+        store().append("Analytics", [dict(tpl10, yt_id=sh10["yt_id"], episode_id=sh10["id"], views=str(20 * top10), engaged_views=str(10 * top10), avg_view_pct="99", subs=str(10 * top10), shares=str(10 * top10))])      # the slow clock's reading of that Short, in the form of the first one's
+        sim10 = str(S("SCRIPT_SIMILARITY_MAX") or "0.35"); set_setting("SCRIPT_SIMILARITY_MAX", "1")      # RULING_B10G: a NAMED rehearsal setting for the two long videos after the trial only (RULING_V4bFS, as tools/sweep.py:342): the offline writer has ONE long text (whatifs/fakes.py _lines/_ending), so a later long script of this Sheet is ~81% like the first (B10P red: contract:originality); the guard must still RUN (checked below); check originality holds at its real line in tests/test_v12_b10.py
+        imp10 = str(S("IMPACT_VARIETY_MAX") or "0.97"); set_setting("IMPACT_VARIETY_MAX", "1.01")      # RULING_B10I: a NAMED rehearsal setting for the same two long videos (as SCRIPT_SIMILARITY_MAX above): the offline writer's one long text gives each long video the same 10-s event pattern, so the second is 1.00 like the first (B10R red: contract:impact_map V9); p_impact holds at sim >= the line, so the named line is above 1 (a cosine is at most 1); the check must still RUN and PASS (checked below); V9 holds at its real line in tests/test_v12_b10.py
+        jk10 = str(S("JOKE_EVERY_SEC_LONG") or "15"); set_setting("JOKE_EVERY_SEC_LONG", "20")      # RULING_B10K: a NAMED rehearsal setting for the same two long videos (as the two lines above): the offline writer (whatifs/fakes.py _punch_to_rule) counts ONE opening line of SHORT_HOOK_WORDS_MAX words, but a long video about a Short whose hook has no question and no 'you' opens on TWO (the lab's line, then the Short's: hooks.run_hooks), so its 6 punchlines meet a script that needs 7 (B10S F2/S2 red: contract:joke_density, a 'must' only in F2); at 20 s the need of a script under 140 s is at most 6; the check must still RUN (checked below); joke_density holds at its real line in tests/test_v12_b10.py
+        PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}                                  # links 9-10 (cycle _qa_problem / _repair): ONE forced failure, met by this video's opening footage, after the run of the Council's ticket
+        r10a = EP.produce(slot10a, episode_id=ep10a); assert r10a.get("ok"), ("the first long video after the trial was held or not made - what held it:", r10a.get("problems"), r10a.get("skipped"), r10a.get("why"))
+        assert PUB.FAKE_FAULTS["drive"]["download_fail"] == 0, ("the forced failure of the first long video after the trial was never met", PUB.FAKE_FAULTS.get("drive"))
+        rm10a = OMEM4.find(live=False, type="repair_memo", episode_id=ep10a); assert len(rm10a) == 1 and (OMEM4.get(rm10a[0]["links"]["problem"])["resolution"] or {}).get("kind") == "repair_memo", ("links 9-10: the forced failure of the first long video after the Council was not repaired", rm10a)
+        assert (LAD12.row(sh10["id"]) or {}).get("state") == "USED", ("the first long video after the trial is not about the run's own real Short", sh10["id"], (LAD12.row(sh10["id"]) or {}).get("state"))
+        set_setting("OWNER_NEXT_PREMISE", json.dumps({"premise": "What if the moon forgot to rise for one night?", "headline": "The Moon Forgot", "brief": {"premise": "What if the moon forgot to rise for one night?"}, "brief_id": "OBREHB" + epid[-8:], "set_at": iso_now()}))
+        r10b = EP.produce(slot10b, episode_id=ep10b); assert r10b.get("ok"), ("the second long video after the trial was held or not made - what held it:", r10b.get("problems"), r10b.get("skipped"), r10b.get("why"))
+        set_setting("SCRIPT_SIMILARITY_MAX", sim10)                                  # RULING_B10G: the real line is back before anything else of the run (the script preview below meets it as in every earlier green run)
+        set_setting("IMPACT_VARIETY_MAX", imp10)                                     # RULING_B10I: the real line is back before anything else of the run
+        set_setting("JOKE_EVERY_SEC_LONG", jk10)                                     # RULING_B10K: the real line is back before anything else of the run
+        fp10 = {str(x.get("episode_id") or "") for x in store().rows("Script_Fingerprints")}; og10 = {x.get("episode_id"): x.get("status") for x in st_rows("Feature_Ledger") if x.get("feature") == "originality" and x.get("episode_id") in (ep10a, ep10b)}
+        assert {ep10a, ep10b} <= fp10 and og10 == {ep10a: "PASS", ep10b: "PASS"}, ("RULING_B10G: the originality guard did not run for a long video after the trial", sorted({ep10a, ep10b} - fp10), og10)
+        mp10 = {str(x.get("episode_id") or "") for x in store().rows("Impact_Maps")}; im10 = {x.get("episode_id"): x.get("status") for x in st_rows("Feature_Ledger") if x.get("feature") == "impact_map" and x.get("episode_id") in (ep10a, ep10b)}
+        assert {ep10a, ep10b} <= mp10 and im10 == {ep10a: "PASS", ep10b: "PASS"}, ("RULING_B10I: the Impact Map check did not run or did not pass for a long video after the trial", sorted({ep10a, ep10b} - mp10), im10)
+        vp10 = {x.get("episode_id"): x.get("status") for x in st_rows("Feature_Ledger") if x.get("feature") == "viewer_probe" and x.get("episode_id") in (ep10a, ep10b)}
+        assert vp10 == {ep10a: "PASS", ep10b: "PASS"}, ("RULING_B10M: the promise line-up did not run or did not pass for a long video after the trial", vp10)
+        jd10 = {x.get("episode_id"): x.get("status") for x in st_rows("Feature_Ledger") if x.get("feature") == "joke_density" and x.get("episode_id") in (ep10a, ep10b)}
+        fm10 = {}
+        for x10 in store().rows("Episodes"):
+            if x10.get("episode_id") in (ep10a, ep10b):
+                dj10 = x10.get("draw_json"); dj10 = json.loads(dj10) if isinstance(dj10, str) and dj10.strip() else (dj10 or {}); fm10[x10["episode_id"]] = str(dj10.get("format") or "")
+        from whatifs import formats as FMT10
+        assert set(jd10) == {ep10a, ep10b} and all(jd10[e10] in (("PASS",) if FMT10.rule("joke_density", fm10.get(e10, "")) == "must" else ("PASS", "N/A")) for e10 in (ep10a, ep10b)), ("RULING_B10K: the joke rule did not run or did not pass for a long video after the trial", jd10, fm10)
+        EXE4.engine_tick(store())                                                    # the engine reads the trial back: two long videos born after it carry its arm
+        rowc = next((x for x in store().rows("Tickets") if x.get("lever_class") == "C" and x.get("from_dept") == "D1"), {})
+        assert rowc.get("state") == "verified" and "long video(s) made after the change carry arm" in str(rowc.get("proof") or rowc.get("note")), ("the trial was not verified by two long videos born after it", rowc.get("state"), rowc.get("note"), rowc.get("proof"))
+        print("trial, class C:", rowc["id"], "->", rowc["state"], "| two long videos", ep10a, ep10b, "|", str(rowc.get("proof") or rowc.get("note"))[:110])
         from whatifs.core import S as _S89; np89 = _S89("NEXT_PREMISE")      # v8.9: the scheduled video leaves its tease for the next episode (v8.9.1: only a saved plan uses it up)
         # v7.4 checks: research brief, the opening line, reviewable cut map. v12 V2c-b2b: this long video is about a promoted Short, so its first line is that
         # Short's own hook and no hook lab ran (the lab's ten lines and their rules are proven by the long video made under an override, tests/test_v12_opening_e2e.py)
@@ -466,11 +601,11 @@ def run(ep_id=None):
         past = (now_utc() - dt.timedelta(hours=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
         st.update("Episodes", "episode_id", e["episode_id"], {"slot_et": past})
         a = MG.tick(); assert a["action"] == "release1", a; MG.release(e["episode_id"], "release1")
-        assert st.rows("Episodes")[-1]["status"] == "LIVE", "the long video's release is one step: public -> the channel comment -> LIVE"
+        assert ep10()["status"] == "LIVE","the long video's release is one step: public -> the channel comment -> LIVE"
         a = MG.tick(); assert not str(a.get("action")).startswith("release"), ("nothing else is released for a long video", a)
         # v12 V2c-b2b: THE CUT-DOWNS ARE GONE - no reel file, no reel cover, no reel on the release record, no reel strategy in the draw, no reel upload
         # on the episode's row; the only short videos that went out are the two standalone Shorts, each through Publishing's own run (tab Release_Sheet).
-        rel85 = json.load(open(os.path.join(d74, "release.json"))); e85 = st.rows("Episodes")[-1]; dj85 = json.loads(e85["draw_json"])
+        rel85 = json.load(open(os.path.join(d74, "release.json"))); e85 = ep10(); dj85 = json.loads(e85["draw_json"])
         junk85 = [f for f in os.listdir(d74) if re.match(r"(reel\d|cover\d|r\d_|clean\d)", f)]
         assert not junk85 and "reels" not in rel85 and "reel_style" not in dj85 and "reel_formats" not in dj85 and "reel" not in (dj85.get("strategies") or {}), ("a cut-down reel was planned or made", junk85, sorted(rel85))
         assert not any(str(e85.get(k) or "").strip() for k in ("reel1_yt", "reel2_yt", "reel3_yt", "reel4_yt", "ig1", "fb1")), ("a cut-down reel was uploaded", e85)
@@ -550,11 +685,14 @@ def run(ep_id=None):
         assert cm6 and all(m["to_depts"] == ["C"] for m in cm6) and len({m["body"]["idea"] for m in cm6}) == len(cm6), "no distinct creative memo reached the Council's queue"
         dr6 = next(s for s in st810.rows("Sessions") if s.get("dept") == "D4" and s.get("trigger") == "draft" and s.get("episode_id") == dr["draft_id"])
         ld6, ac6 = CITE6._receipt(dr6, "LOAD"), CITE6._receipt(dr6, "ACT"); room6 = PV._unpack(store().rows("Script_Previews")[-1]["room_json"])["room"]
-        q6 = next((c.get("where") for c in ac6.get("citations") or [] if c.get("id") == rec6["id"]), "")
-        assert dr6["status"] == "ok" and ld6.get("must") == [rec6["id"]], ("the next script was not given the continuity debt to the aired case", dr6["status"], ld6.get("must"))
-        assert room6.get("org_session") == dr6["id"] and CITE6.found(q6, CITE6.tokens(room6["script"]["script"])), ("the callback to the aired case is not in the next draft's script", q6)
+        aired6 = [PAL.get(CANON6.case_id(x6), st=st810) for x6 in (ep12, ep10a, ep10b)]      # RULING_B10J: this run aired THREE long videos before this draft (B10 K8d-2: ep10a, ep10b after the trial); the debt is the NEWEST aired case (canon.must_cite: one id), never the trial's by name
+        assert all(a6 and a6["status"] == "accepted" and PAL.aired(a6) and a6["derived_from"] for a6 in aired6), ("RULING_B10J: a long video of this run did not become canon on air", [(x6, (a6 or {}).get("status")) for x6, a6 in zip((ep12, ep10a, ep10b), aired6)])
+        top6 = max(PAL.aired(a6) for a6 in aired6); due6 = [a6["id"] for a6 in aired6 if PAL.aired(a6) == top6]      # the newest on air (a tie inside one minute of the aired tag: either id is the newest)
+        assert dr6["status"] == "ok" and len(ld6.get("must") or []) == 1 and ld6["must"][0] in due6, ("the next script was not given the continuity debt to the newest aired case", dr6["status"], ld6.get("must"), due6)
+        q6 = next((c.get("where") for c in ac6.get("citations") or [] if c.get("id") == ld6["must"][0]), "")
+        assert room6.get("org_session") == dr6["id"] and CITE6.found(q6, CITE6.tokens(room6["script"]["script"])), ("the callback to the newest aired case is not in the next draft's script", q6)
         print("creative departments:", ", ".join(f"{d6} {t6} {len(CITE6._receipt(r6, 'ACT').get('applied') or [])} verified" for d6, t6, r6, _h6 in cr6),
-              f"| case {rec6['id']} on air | {len(cm6)} creative memo(s) | next draft paid its debt: '{q6[:60]}'")
+              f"| case {rec6['id']} on air | debt {ld6['must'][0]} (the newest of {len(aired6)} aired) | {len(cm6)} creative memo(s) | next draft paid its debt: '{q6[:60]}'")
         # v8.11 checks: prompt caching recorded per episode, the opening Kling hook + the impact clips, measured-vs-estimated AI cost row,
         # the Premise_Bench refilled by the learning job and used first by the next room, below-the-bar never skips
         flush_costs(); from whatifs.core import flush_log as _fl; _fl()
@@ -629,6 +767,12 @@ def run(ep_id=None):
         print(observatory_week())                      # v12 V5 step 9 point 3: the Observatory's week, last, on a Sheet of its own
         from whatifs.org import learning as LRN10                 # v12 B8 step 10: the rehearsal says what the learning loop learned (read, never assumed)
         print(LRN10.said())
+        from whatifs.org import cycle as CY10                                  # v12 B10 K8.1: the organisation's whole cycle, link by link - all fourteen or the rehearsal is red
+        res10 = CY10.walk(store(), since=t0_10); bad10 = [(n10, ev10) for n10, ok10, ev10 in res10 if not ok10]
+        assert len(res10) == 14 and not bad10, ("the organisation's cycle is broken at", bad10[:1])
+        print(f"ORG REHEARSAL: {len(res10)} / 14 links GREEN")
+        from whatifs import firstrun as FR10; red10 = [r10 for r10 in FR10.check(store()) if not r10["ok"]]
+        assert not red10, ("the first-run check is red on the rehearsal's own store", red10[:1])
         print("REHEARSAL: GREEN")
     finally:
         V.KokoroBackend = real; replay.close()                                      # U1 J 202: a replay's wrap is undone

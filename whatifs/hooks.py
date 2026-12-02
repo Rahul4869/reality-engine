@@ -86,6 +86,10 @@ def _generate(script, spine, n, avoid, ask_fn, episode, stake=False, role="hooks
     from whatifs import prompts as P
     av = ("Do not repeat or rephrase these rejected lines: " + json.dumps(avoid)) if avoid else ""
     if stake: av = (av + " " if av else "") + "Each line holds a question to the viewer or the word 'you'."      # v12 V4b step 1b: the one refill asks for the stake
+    try:
+        from whatifs.org import learning as LRN
+        av += LRN.card_prompt("hook")      # v12 B8 step 14b: the card's rule text, "" while it has none (learning.card_text is its only reader)
+    except Exception as e: __import__("whatifs.core", fromlist=["log"]).log(f"hook card text not read: {type(e).__name__}", "WARN", episode)
     out = ask_fn(role, P.fill(P.HOOKS, n=n, script=_script_text(script)[:24000], spine=json.dumps(spine or {}, ensure_ascii=False)[:2500], avoid=av),
                  "Write the opening lines now.", episode=episode, fake_key=fake_key, temperature=0.9, max_tokens=3000)
     res = []
@@ -123,15 +127,17 @@ def build_record(script, spine=None, episode="", ask_fn=None, behind=None):
         from whatifs.models import ask as ask_fn
     premise = (spine or {}).get("premise", "")
     kept, rejected, seen = [], [], set()
-    def take(batch):
+    from whatifs import models as M
+    wk, ck = M.route(M.WRITER_OF["hook"])[0], M.route("challenger")[0]      # v12 B8b step 2 point 3: the writer's chain key and the challenger's; each candidate carries its maker from where it is MADE (never shown to a judge)
+    def take(batch, maker=None):
         for c in batch:
             key = re.sub(r"\W+", " ", c["line"].lower()).strip()
             if key in seen: continue
-            seen.add(key); c["issues"] = validate_line(c["line"], _script_text(script)); c["words"] = count_words(c["line"])
+            seen.add(key); c["maker"] = maker or wk; c["issues"] = validate_line(c["line"], _script_text(script)); c["words"] = count_words(c["line"])
             hard = [i for i in c["issues"] if i.startswith(("too_long", "empty", "greeting", "hype", "ad_unsafe"))]
             (rejected if hard else kept).append(c)
     take(_generate(script, spine, WANT, [behind] if behind else [], ask_fn, episode))      # the Fable re-audit of C25 (R2-F1): never an echo of the line that follows
-    chal = _challenger_lines(script, spine, ask_fn, episode); take(chal)      # v12 V4b step 8b: before its own validation of the rest and the blind judging; the family stays here, never in a prompt
+    chal = _challenger_lines(script, spine, ask_fn, episode); take(chal, ck)      # v12 V4b step 8b: before its own validation of the rest and the blind judging; the family stays here, never in a prompt
     chal_keys = {re.sub(r"\W+", " ", c["line"].lower()).strip() for c in chal}
     need = S("HOOK_STAKE_ON", bool) and not any(stake(c["line"]) for c in kept)      # v12 V4b step 1b (P-A): no kept line holds a question or a 'you'
     if len(kept) < WANT or need:        # one refill for the shortfall - or for the stake (never a second refill, never a second judge call)
@@ -176,6 +182,16 @@ def build_record(script, spine=None, episode="", ask_fn=None, behind=None):
         notes.append("The top-scored line holds no question and no 'you': the first three seconds' rule would hold the film. The best line that holds one leads.")
     if S("HOOK_STAKE_ON", bool) and not chosen and not behind:
         notes.append("No candidate that passed every check holds a question or a 'you': the film waits at its script gate, before any picture.")
+    # v12 B8b step 2 point 3: the duel of the two makers - on `kept` as it was judged, in that order; a heuristic run files the no-duel row
+    # RUL-GJ J9-3: every run files its row; one maker = the no-duel row
+    try:
+        from whatifs.org import learning as LRN
+        if scored_by == "judge":
+            js = [c for c in kept if "not_scored" not in c["issues"]]
+            LRN.duel("hook", episode, [c["maker"] for c in js], {"scores": [c["total"] for c in js]}, [c["line"] for c in js],
+                     win=next((i for i, c in enumerate(js) if c is chosen), None), judge="critic")
+        else: LRN.duel("hook", episode, [], {}, [], judge="heuristic")
+    except Exception as e: log(f"hook duel not written: {scrub(e)}", "WARN", episode)
     if chal_keys and chosen:                 # v12 V4b step 8b: ONE Contests row - the family of each candidate stays in `note`, never in a judge's prompt
         try:
             from whatifs.org import salvo as SAL

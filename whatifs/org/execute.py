@@ -10,7 +10,7 @@ from whatifs.org.schemas import MemoError
 TAB, LOG, AUDIT = "Tickets", "Lever_Changes", "Org_Audit"
 WAITING = ("queued", "awaiting_owner")                                   # nothing has been changed yet
 FLYING = ("intent", "applied", "dispatched", "pr_open", "merged")        # a change is under way or waits for its proof
-DONE = ("verified", "rolled_back", "refused", "failed")
+DONE = ("verified", "rolled_back", "refused", "failed", "dry")      # v12 B10 K8b-5 reader 1: "dry" = a class E ticket written down and not started (organisation builds off): closed, changed nothing
 STATES = WAITING + FLYING + DONE
 CLASSES = {"A": "knowledge", "B": "setting", "C": "experiment", "D": "prompt rule", "E": "code"}
 RULE_KINDS = ("style_rule", "policy_rule")                               # what lever class D may carry (the department's rulebook)
@@ -156,11 +156,12 @@ def _engine_own(t, st):
     ref = str(t.get("decision_ref") or "").strip()
     return bool(ref) and t.get("from_dept") == "D1" and any(r.get("id") == ref and r.get("ticket") == t["id"] and r.get("rule") not in ("WATCH", "PROMISE", "HAND", "RISK") for r in st.rows("Decisions"))
 
-def size_of(t, st=None):
+def size_of(t, st=None, m=None):
     """V4c step 11 (item 158 (2)): the size of a change, decided by code - the ticket's own word for its size is never read. `t` = the engine row of `_rows(st)`.
-    PROTECTED (never gated) > LARGE (the registry already sends it to him) > SMALL (a lever of the sender's own, one step, no cost) > MEDIUM (everything else)."""
+    PROTECTED (never gated) > LARGE (the registry already sends it to him) > SMALL (a lever of the sender's own, one step, no cost) > MEDIUM (everything else).
+    `m` = the ticket memo when it is not stored yet (a dry run)."""
     from whatifs.org import strategy as STR
-    st = st or store(); m = MEM.get(t["id"], st) or {}; body = m.get("body") or {}; cls = t["lever_class"]; target = str(t.get("target") or body.get("target") or "")
+    st = st or store(); m = m if m is not None else (MEM.get(t["id"], st) or {}); body = m.get("body") or {}; cls = t["lever_class"]; target = str(t.get("target") or body.get("target") or "")
     case = body.get("case") if isinstance(body.get("case"), dict) else {}; cost = _money(case.get("cost_inr")); old = t.get("old") or ""; new = t.get("new") or body.get("value")
     if _protected(t, m, st, target, old, new): return "PROTECTED"
     sp = LV.LEVERS.get(target) if cls == "B" else None; cap = (REG.DEPTS.get(t["dept"]) or {}).get("cap_inr")
@@ -180,6 +181,15 @@ def _over_cap(row, case):
     """RUL-V4c2K R2: the case states a cost above the executing department's cap_inr - the LARGE change no class plan sends to him by itself."""
     cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr")
     return cap is not None and _money((case or {}).get("cost_inr")) > cap
+
+CASE_REFUSALS = ("a medium change needs its case", "a change above its department's cap needs its whole case")      # v12 B10 (RULING_B10D A4): the words of the INVEST gate's two refusals - the Council's kept branch asks this tuple, never its own copy
+
+def _invest_screen(row, case, st, m=None):
+    """v12 B10 K8b-1: the case half of V4c step 11 (item 158) as ONE function, asked by `_start` and by `dry_run` alike: (size, the refusal or '')."""
+    size = size_of(row, st, m=m); missing = _case_missing(case); over = size == "LARGE" and _over_cap(row, case)
+    if over and missing: return size, CASE_REFUSALS[1] + ": " + ", ".join(missing)
+    if size == "MEDIUM" and missing: return size, CASE_REFUSALS[0] + ": " + ", ".join(missing)
+    return size, ""
 
 def _decision_of(tid, st):
     """The newest decision memo of C that cites the ticket (in memos_cited or tickets), or None."""
@@ -354,8 +364,10 @@ def _undo_knowledge(row, st, now):
 def _plan_setting(t, row, st, now):
     key = str(t["body"].get("target") or "").strip(); c = LV.check(row["dept"], key, t["body"].get("value"))
     if c["why"]: raise Refused(c["why"])
-    return {"target": key, "old": c["old"], "new": c["new"], "undo": [{"op": "set", "key": key, "value": c["old"]}], "owner": c["owner"],
-            "need": ",".join(LV.LEVERS[key]["checks"]) or "run"}
+    op = {"target": key, "old": c["old"], "new": c["new"], "undo": [{"op": "set", "key": key, "value": c["old"]}], "owner": c["owner"],
+          "need": ",".join(LV.LEVERS[key]["checks"]) or "run"}
+    if c["owner"] and LV.LEVERS[key]["owner"] == "always": op["ask"] = "always"      # FX-A (TESTGAP_MG_A F1): an "always" lever asks with its OWN why sentence (levers._owner_reason), which is no key of levers.ASK - its class is the list's "always" (locked_words); every other reason of a lever IS a key
+    return op
 
 def _cell(key): return str(core.settings(refresh=True).get(key, "")).strip()
 
@@ -396,6 +408,7 @@ def _undo_setting(row, st, now):
     return ("done", f"{key} is back at '{row['old']}'") if LV.same(key, back, row["old"]) else ("failed", f"{key} could not be set back to '{row['old']}': it reads '{back}'")
 
 # ------------------------------------------------------------------ lever class C (experiment): a trial in the research rulebook (coin flip per video)
+SLOTS_FULL = "trial slots are in use"      # RUL-GJ2 J11-1: the words of a refusal for room only - strategy files the candidate again
 def _plan_arm(t, row, st, now):
     if str(t["body"].get("target") or "").strip() == "MODEL_ROUTES": return _plan_route(t, row, st, now)      # RULING_R5: a ladder change is an arm with a holdout
     from whatifs import playbook as PB
@@ -404,10 +417,10 @@ def _plan_arm(t, row, st, now):
     if not m or m.group(1) not in PB.DEPTS: raise Refused("the target of an experiment lever is 'playbook:<" + " | ".join(PB.DEPTS) + ">'")
     if not S("PLAYBOOK_ON", bool): raise Refused("the rulebook trials are switched off (PLAYBOOK_ON): an arm could never be assigned to a video")
     v = t["body"].get("value") if isinstance(t["body"].get("value"), dict) else {}; have = PB.rows()
-    ok, bad = PB.vet([{"rule": v.get("rule"), "department": m.group(1), "metric": v.get("metric"), "source_url": v.get("source_url"), "evidence": v.get("evidence"), "why": v.get("why") or t["subject"]}], have, iso(now), counted=LRN.counted_sources(v, st))
+    ok, bad = PB.vet([{"rule": v.get("rule"), "department": m.group(1), "metric": v.get("metric"), "source_url": v.get("source_url"), "evidence": v.get("evidence"), "why": v.get("why") or t["subject"]}], have, iso(now), own=tuple(LRN.NOTE_RULES.values()), counted=LRN.counted_sources(v, st))
     if not ok: raise Refused(f"the rulebook refuses the arm: {bad[0][1] if bad else 'it is not a rule'}")
     trials = [r for r in have if r.get("status") == "trial"]
-    if len(trials) >= PB.MAX_TRIALS: raise Refused(f"all {PB.MAX_TRIALS} trial slots are in use ({', '.join(str(r.get('rule_id')) for r in trials)}): an arm that cannot start cannot be verified")
+    if len(trials) >= PB.MAX_TRIALS: raise Refused(f"all {PB.MAX_TRIALS} {SLOTS_FULL} ({', '.join(str(r.get('rule_id')) for r in trials)}): an arm that cannot start cannot be verified")
     arm = dict(ok[0], status="trial", note=f"ticket {t['id']}: {ok[0].get('note', '')}"[:200])
     return {"target": f"playbook:{m.group(1)}", "old": "", "new": arm["rule_id"], "undo": [{"op": "retire_rule", "rule_id": arm["rule_id"]}], "arm": arm, "need": str(_int("EXEC_ARM_OUTPUTS", 1, 6))}
 
@@ -742,6 +755,8 @@ def apply(ticket, brief=None, st=None, now=None):
     a ticket that is waiting for a free moment is tried again; a ticket whose change is under way belongs to the tick pass. Returns the state."""
     st = st or store(); now = now or now_utc(); row = _get(ticket["id"], st)
     if row is None:
+        if str((ticket.get("body") or {}).get("lever_class") or "") == "E" and not S("ORG_BUILDS_ON", bool):      # v12 B10 K8-R2: organisation builds are off - the build is planned and written down, never started
+            return dry_record(ticket, st, now)
         row = _row_of(ticket, now, brief)
         if not row["decision_ref"] and row["dept"]:      # RULINGS_U3ae R1 (V4c step 9 item 5): a ticket of the department the line's live memo asks is a change the line asked for
             from whatifs.org import risk as RISK
@@ -758,8 +773,26 @@ def dry_run(ticket, st=None, now=None):
     row = _row_of(ticket, now); cls = row["lever_class"]
     if cls not in _CLASS: return f"unknown lever class '{cls}'", None
     if cls == "E": return "a code change is not the Council's to order: organisation builds have their own switch and caps (ORG_BUILDS_ON)", None
+    if S("CORE_SCREEN_ON", bool):
+        msg = _core_screen(row, ticket)[1]
+        if msg: return msg, None                       # v12 B10 K8-R2: the Council is refused what the engine would refuse
+    if S("INVEST_CASE_ON", bool):                      # v12 B10 K8b-1: the Council is refused what the INVEST gate would refuse (the ticket is not stored yet: its body is read)
+        b = ticket.get("body") or {}; case = b.get("case") if isinstance(b.get("case"), dict) else {}
+        msg = _invest_screen(row, case, st, m=ticket)[1]
+        if msg: return msg, None
     try: return "", _CLASS[cls][0](ticket, row, st, now)
     except (Refused, PalaceError, MemoError) as e: return str(e), None
+
+def dry_record(ticket, st=None, now=None):
+    """v12 B10 K8-R2: the DRY RUN of a code change as ONE row of Tickets (state 'dry': closed, changed nothing). Class E only. It does not call `dry_run` (that refuses E in the
+    Council's words); the ticket's memo is closed with the dry words, and the owner is told once that the build was asked for and kept (`_org_build_held`). Nothing else is written."""
+    st = st or store(); now = now or now_utc(); row = _row_of(ticket, now)
+    if row["lever_class"] != "E": raise ValueError(f"dry_record takes a lever class E ticket, not '{row['lever_class']}'")
+    if _get(row["id"], st) is not None: return _get(row["id"], st)["state"]
+    row.update(state="dry", note=("a code change, written down and not started: organisation builds are off (ORG_BUILDS_ON) - " + str(ticket.get("subject") or "")[:200])[:400]); st.append(TAB, [row])
+    _memo_move(MEM.reject, row["id"], "D12", "a dry run: written down, nothing changed - organisation builds are off (ORG_BUILDS_ON)", st, now)
+    _org_build_held(ticket, now)
+    return "dry"
 
 def _refuse(row, t, why, st, now, by=None):
     _save(st, row, now, state="refused", note=str(why)[:400]); _log(st, row, "refused", now, by=by or row["dept"], note=why); _audit(st, row, "refused", why, now)
@@ -778,6 +811,16 @@ def _core_checks_of(row, t):
     key = str(t["body"].get("target") or "").strip()
     if row["lever_class"] == "B" and key in LV.LEVERS: return tuple(LV.LEVERS[key]["checks"])
     return tuple(sorted({c for r in ENF.CORE if row["dept"] in r["depts"] and r["measures"] for c in r["checks"]}))
+
+def _core_screen(row, t):
+    """v12 B10 K8-R2: the core screen of V4c step 7 item 4 as ONE function, asked by `_start` and by `dry_run` alike: (core_rows, the refusal or '')."""
+    from whatifs import enforce as ENF
+    own = _core_checks_of(row, t); core_rows = sorted({r["id"] for r in ENF.CORE if set(r["checks"]) & set(own)})      # RULINGS_V4c2 R8: EVERY row
+    pm = (t.get("links") or {}).get("problem_memo"); resolves = bool(pm) and (MEM.get(pm) or {}).get("type") == "problem_memo"      # RULINGS_U3m C6
+    if not (core_rows and row["lever_class"] in ("A", "B", "D") and not resolves): return core_rows, ""      # until step 11's size_of is typed: a ticket that names a REAL problem memo is the protected one
+    msg = f"it touches a pinned measure ({core_rows[0]}): send it as an experiment with a holdout (lever class C)"
+    if row["lever_class"] == "A": msg += " - a knowledge item cannot be an experiment: it starts when it resolves a problem memo"      # RULINGS_U3m C7
+    return core_rows, msg
 
 _FIN_REF = re.compile(r"^(?:HUNT-(?P<card>.+)-(?P<hm>\d{6})|VALUE-(?P<cell>.+)-(?P<vm>\d{6}))$")
 
@@ -813,14 +856,8 @@ def _start(row, t, st, now, episode=""):
     cls = row["lever_class"]
     if cls not in _CLASS: return _refuse(row, t, f"unknown lever class '{cls}'", st, now)
     if S("CORE_SCREEN_ON", bool):                      # V4c step 7 item 4: a decision lists the pinned rows it touches; a change on a pinned measure must be an experiment
-        from whatifs import enforce as ENF
-        own = _core_checks_of(row, t); core_rows = sorted({r["id"] for r in ENF.CORE if set(r["checks"]) & set(own)})      # RULINGS_V4c2 R8: EVERY row
-        _save(st, row, now, core_rows=core_rows)
-        pm = (t.get("links") or {}).get("problem_memo"); resolves = bool(pm) and (MEM.get(pm) or {}).get("type") == "problem_memo"      # RULINGS_U3m C6
-        if core_rows and cls in ("A", "B", "D") and not resolves:      # until step 11's size_of is typed: a ticket that names a REAL problem memo is the protected one
-            msg = f"it touches a pinned measure ({core_rows[0]}): send it as an experiment with a holdout (lever class C)"
-            if cls == "A": msg += " - a knowledge item cannot be an experiment: it starts when it resolves a problem memo"      # RULINGS_U3m C7
-            return _refuse(row, t, msg, st, now)
+        core_rows, msg = _core_screen(row, t); _save(st, row, now, core_rows=core_rows)
+        if msg: return _refuse(row, t, msg, st, now)
     if row.get("decision_ref"):                        # V4c step 9 (item 139): a change the department line asked for - ONE unverified change a department
         from whatifs.org import risk as RISK
         if RISK.is_dept_line_ref(row["decision_ref"], st):
@@ -828,10 +865,8 @@ def _start(row, t, st, now, episode=""):
             if busy: return _wait(row, t, f"waits until change {busy['change_id']} ({busy['target']}) of {row['dept']} is verified: the department line allows one unverified change a department", st, now)
     if S("INVEST_CASE_ON", bool):                      # V4c step 11 (item 158 (1)-(4)): the size is code's; a medium change carries its case and starts on C's word (RUL-U3af 1: one parser, STR.verdict)
         from whatifs.org import strategy as STR
-        size = size_of(row, st); case = _case(row, st); missing = _case_missing(case)
-        over = size == "LARGE" and _over_cap(row, case)      # RUL-V4c2K R2: a cost above the department's cap passes the whole medium gate, then goes to him
-        if over and missing: return _refuse(row, t, "a change above its department's cap needs its whole case: " + ", ".join(missing), st, now)
-        if size == "MEDIUM" and missing: return _refuse(row, t, "a medium change needs its case: " + ", ".join(missing), st, now)
+        case = _case(row, st); size, msg = _invest_screen(row, case, st); over = size == "LARGE" and _over_cap(row, case)      # RUL-V4c2K R2: a cost above the department's cap passes the whole medium gate, then goes to him
+        if msg: return _refuse(row, t, msg, st, now)
         if size == "MEDIUM" or over:
             dm = _decision_of(row["id"], st); verdict = STR.verdict((dm or {}).get("body")); acc = STR.promise(row["dept"], now, st)
             if dm is None: return _wait(row, t, "a medium change starts only when a decision of C that says DO or TEST FIRST cites it: none does yet", st, now)      # RUL-V4c2J R4: undecided waits - before the promise gate, so C can still say TEST FIRST
@@ -846,10 +881,12 @@ def _start(row, t, st, now, episode=""):
     plan, do, present, _v, undo = _CLASS[cls]
     try: op = plan(t, row, st, now)
     except (Refused, PalaceError, MemoError) as e: return _refuse(row, t, str(e), st, now)
-    if not op.get("owner"): op["owner"] = _council_gate(row, st)
+    if not op.get("owner"):
+        op["owner"] = _council_gate(row, st)
+        if "own limit" in op["owner"]: op["ask"] = LV.COST      # FX-A + FX-A2 (CR_MG_A F1, RVD_A 1): only the Council's cost sentence is a cost ask (council._owner_gate "... above the Council's own limit"; the fallback of _council_gate "... above its own limit"); a record that cannot be read and any other sentence stay untagged = still asked, still a loud closed-list WARN
     if op.get("owner") and not row["approved"]: return _ask_owner(row, t, op, st, now)
     if not row["approved"] and S("INVEST_CASE_ON", bool) and _over_cap(row, _case(row, st)) and size_of(row, st) == "LARGE":      # RUL-V4c2K R2: LARGE = what the registry sends to him
-        cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr"); return _ask_owner(row, t, dict(op, owner=f"its case states a cost of Rs {_money(_case(row, st).get('cost_inr')):,.0f}, above the cap of Rs {cap:,.0f} of {row['dept']}"), st, now)
+        cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr"); return _ask_owner(row, t, dict(op, ask=LV.COST, owner=f"its case states a cost of Rs {_money(_case(row, st).get('cost_inr')):,.0f}, above the cap of Rs {cap:,.0f} of {row['dept']}"), st, now)
     if cls in ("B", "C"):
         if episode or not idle(st, now): return _wait(row, t, "a setting or an experiment changes between videos, never while one is being made", st, now)
         busy = next((r for r in _rows(st) if r["dept"] == row["dept"] and r["lever_class"] in ("B", "C") and r["state"] in ("intent", "applied") and r["id"] != row["id"]), None)
@@ -882,8 +919,12 @@ def _ask_owner(row, t, op, st, now):
     from whatifs import notify as NT
     p0 = t["urgency"] == "P0"
     text = f"{DEPARTMENTS[row['dept']][0]} wants to change {op['target']} from {op['old'] or 'empty'} to {op['new'] or 'empty'}. Why: {t['subject']}. It needs your OK because {op['owner']}."
-    aid = NT.send("org_lever", text, [("Approve", f"APPROVE {row['id']}"), ("Reject", f"REJECT {row['id']}")], tier="now" if p0 else "week", urgent=p0,
+    rule = S("ASK_RULE_ON", bool)                                      # v12 V4b step 11 (memo 3.0): FALSE = V4's ask, no deadline and no closed-list reading
+    if rule and op.get("ask", op["owner"]) not in LV.ASK: log(f"execution engine: ask {row['id']} names a reason outside the closed list (levers.ASK): {str(op['owner'])[:80]}", "WARN")      # THE CLOSED LIST: the ask still goes (asking him is the safe side), the fault is loud
+    if rule: aid = NT.send("org_lever", text, [("Approve", f"APPROVE {row['id']}"), ("Reject", f"REJECT {row['id']}")], tier="now" if p0 else "week", urgent=p0,
                   default="it stays as it is", expires_h=S("ORG_ASK_EXPIRES_H", float), dedupe_key=f"org_lever|{row['id']}")      # v12 V4b step 11: EVERY ask has a deadline and a default
+    else: aid = NT.send("org_lever", text, [("Approve", f"APPROVE {row['id']}"), ("Reject", f"REJECT {row['id']}")], tier="now" if p0 else "week", urgent=p0,
+                  default="nothing changes until you answer", dedupe_key=f"org_lever|{row['id']}")      # ASK_RULE_ON FALSE: V4's ask, word for word (a hold: his tap alone closes it)
     if row["state"] != "awaiting_owner":
         _save(st, row, now, state="awaiting_owner", owner_action=str(aid), target=op["target"], old=op["old"], new=op["new"], note=op["owner"][:400])
         _log(st, row, "owner_asked", now, by=row["dept"], note=op["owner"])
@@ -1011,7 +1052,7 @@ def reconcile(st=None, now=None):
 def overview(st=None):
     """Counts of the engine's tickets by state (the measures of an Operations run and the evidence line of the two checks)."""
     rows = _rows(st or store()); out = {"tickets": len(rows)}
-    for s in ("verified", "rolled_back", "refused", "failed"): out[s] = sum(1 for r in rows if r["state"] == s)
+    for s in ("verified", "rolled_back", "refused", "failed", "dry"): out[s] = sum(1 for r in rows if r["state"] == s)
     out["waiting"] = sum(1 for r in rows if r["state"] in WAITING); out["in_verification"] = sum(1 for r in rows if r["state"] in FLYING)
     return out
 
@@ -1050,13 +1091,18 @@ def decision_issues(st=None, now=None):
         if d["body"].get("lever_class") not in (None, "", "none") and not ids and (parse_iso(d["created"]) or now) + grace < now:
             p.append(f"decision {d['id']} ('{d['subject'][:60]}') changes something (lever class {d['body'].get('lever_class')}) and has no ticket: it is text only")
         p += [f"decision {d['id']} names ticket {i}, which does not exist" for i in ids if i not in by or by[i]["type"] != "ticket"]
+        for i in ids:      # v12 B10 K8-R2 (M5): 01 line 127 - a ticket the engine refused is a decision's change that never happened; somebody above must have been told
+            r, t = tk.get(i), by.get(i)
+            if r and r["state"] == "refused" and t and t["type"] == "ticket" and (t["level"] < 2 or not t["owner_notified"]): p.append(f"decision {d['id']} names ticket {i}, which the engine refused ('{str(r['note'])[:80]}') and nobody above was told")
     for t in tickets:
         state = (tk.get(t["id"]) or {}).get("state", ""); kind = (t["resolution"] or {}).get("kind")
         if t["status"] == "resolved" and kind in ("lever_verified", "rolled_back") and state != {"lever_verified": "verified", "rolled_back": "rolled_back"}[kind]:
             p.append(f"ticket {t['id']} is closed as {kind} but the engine holds it as '{state or 'unknown'}'")
         owner_has_it = state == "awaiting_owner" and bool(t["owner_notified"])     # his card is out (_ask_owner): the ticket is with him at any level (code review 1 of B6b, finding 4)
-        if t["status"] in SC.LIVE and (parse_iso(t["sla_due"]) or now) + grace < now and (t["level"] < 2 or not t["owner_notified"]) and not owner_has_it:
+        if t["status"] in SC.LIVE and (parse_iso(t["sla_due"]) or now) + grace < now and (t["level"] < 2 or not t["owner_notified"]) and not owner_has_it and state != "dry":      # K8b-5 reader 5: a dry ticket is closed and changed nothing - not "nobody was told"
             p.append(f"ticket {t['id']} ('{t['subject'][:60]}') is past its deadline and nobody above was told (level {t['level']})")
+    told = " ".join(str(a.get("text") or "") for a in st.rows("Owner_Actions") if a.get("kind") == "org_build_held")      # v12 B10 (RULING_B10D A5): `dry` is closed and counts as finished, so only his card tells him the build was asked for and kept
+    p += [f"ticket {i}: a code change held while organisation builds are off, and the owner was never told" for i, r in tk.items() if r["state"] == "dry" and i not in told]
     live = sum(1 for t in tickets if t["status"] in SC.LIVE)
     return p, {"decisions": len(decs), "tickets": len(tickets), "live": live, "with_owner": sum(1 for t in tickets if t["status"] in SC.LIVE and t["level"] >= 2)}
 

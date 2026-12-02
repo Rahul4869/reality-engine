@@ -594,7 +594,7 @@ def test_check_cliffhanger_holds_a_false_cliff_an_owed_flagship_and_a_part2_that
         s, ev = CON.p_cliffhanger(p2(opens)); assert s == CON.FAIL and "cliff note" in ev, ev
     finally: SAL.use(None)
     assert {f[0]: f[1] for f in CON.FEATURES}["cliffhanger"] == "script" and REG.CHECK_OWNER["cliffhanger"] == "D4"
-    assert "cliffhanger" not in RND.ORG_CHECKS and "cliffhanger" in RND.metrics() and RND.SHOW_CHECKS == 67          # a promise about the show (RB-U1-c: re-counted on the U1 stack - 62 + 2 of DRAWN-b + 3 of V4b)
+    assert "cliffhanger" not in RND.ORG_CHECKS and "cliffhanger" in RND.metrics() and RND.SHOW_CHECKS == 73          # a promise about the show (RB-U1-c: re-counted on the U1 stack - 62 + 2 of DRAWN-b + 3 of V4b)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)
 
 def test_three_wrong_shape_sequel_replies_fail_owed_at_the_script_gate_and_no_picture_is_paid(monkeypatch, setting):
     """3b (R15 TO CORRECT 13; R23 change 3 (a)): the flagship's sequel reply of the wrong shape three times leaves no Part 2 written down - check
@@ -1866,6 +1866,26 @@ def test_batch_due_gives_half_price_only_when_nobody_waits_and_every_overhead_ca
     assert MDL.LAST_BATCH["why"] == "somebody waits: job tick" and MDL.LAST_BATCH["due"] is False
 
 
+def test_the_canary_judge_is_asked_direct_and_never_waits_on_the_batch_door(monkeypatch, setting):
+    """RUL-FAB-U3P 2 (READERS_U3G_tg F1): drift_judge_c is an OVERHEAD route, so by its class batch_due answers 'nobody waits: half price' in a
+    nobody-waits job (the Board's class; the Gemini judge never) - but a canary is seven looks one after another whose one row is written after the
+    last, inside a job capped at 30 minutes: drift.looks asks its own judge _direct. A judge the caller hands in is called as it is."""
+    from whatifs import models as MDL, drift as DR
+    from whatifs.org import finance as FIN
+    setting("RING_FENCE_ON", "TRUE"); monkeypatch.setattr(FIN, "lane", lambda now=None: None); monkeypatch.setattr(FIN, "cover", lambda now=None: 0.0)
+    monkeypatch.setitem(core.JOB, "name", "trends")
+    assert MDL.batch_due("drift_judge_c", False, _NOW9) == MDL.batch_due("board_claude", False, _NOW9) == (True, "nobody waits: half price") and MDL.batch_due("drift_judge_g", False, _NOW9) == (False, "not a Claude chain")
+    monkeypatch.setattr(DR, "golden", lambda role: [{"task": "t1", "system": "s", "prompt": "p"}])
+    seen = []; real = MDL.ask
+    monkeypatch.setattr(MDL, "ask", lambda *a, **k: (seen.append((a[0], k.get("_direct"))), real(*a, **k))[1])
+    MDL.LAST_BATCH.update(task="", due=False, why="")
+    cur, cand = [{"task": "t1", "text": '{"a": 1}'}], [{"task": "t1", "text": '{"a": 2}'}]
+    rows = DR.looks("gem_pro", cur, cand)
+    assert seen == [("drift_judge_c", True)] * 3 and MDL.LAST_BATCH["task"] == "" and [r["kind"] for r in rows] == ["look", "look", "planted"], (seen, MDL.LAST_BATCH, rows)      # two looks + the planted one, each direct: the batch door is never asked
+    handed = []; DR.looks("gem_pro", cur, cand, lambda task, system, prompt, **k: (handed.append(k.get("_direct")), {"better": "B"})[1])
+    assert handed == [None] * 3 and len(seen) == 3                                                          # a judge the caller hands in is not wrapped
+
+
 def test_the_daily_brief_carries_the_two_money_lines_while_the_ring_fence_is_on(monkeypatch, setting):
     """V4b step 9 (memo 3.9, BOTH LINES DAILY): V4's brief (strategy.brief) ends with one line 'Videos Rs X; the organisation Rs A of Rs B.' with RING_FENCE_ON;
     without it the brief is the base's."""
@@ -1906,6 +1926,7 @@ def test_two_credit_lines_are_charged_oldest_expiry_first_and_the_day_after_the_
 def test_will_lapse_is_what_the_measured_pace_leaves_over_the_floor_and_the_curve_says_behind_or_ahead_only_beyond_its_band(setting, monkeypatch):
     """V4b step 10 (R15 tests): day 10 of a 30-day line of Rs 19,800 with Rs 990 used and the floor 2970 = 18,810 - 2,970 - 99 x 20 = Rs 13,860; on the first
     day left - floor; the weekly line carries the figure."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs.org import finance as FIN, strategy as ST
     setting("STRATEGY_ON", "TRUE"); setting("USD_INR", "99"); setting("CREDIT_FLOOR_INR", "2970"); setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17")))
     core.store().replace("Cost_Log", [_mr10("2026-11-20", 990.0)]); FIN.forget()
@@ -1925,6 +1946,7 @@ def test_will_lapse_is_what_the_measured_pace_leaves_over_the_floor_and_the_curv
 def test_the_sweep_runs_the_bench_then_pre_production_without_force_inside_the_last_hours_only_stops_at_the_floor_and_never_retries_a_job_that_raised(setting, monkeypatch):
     """V4b step 10 (THE SWEEP): (a) premise.refill_bench(force=True), (b) preprod.run() with no force; only in the line's last CREDIT_SWEEP_H hours; the floor holds
     unless CREDIT_TRUE_ZERO_OK; a job that raised is not tried again."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs.org import finance as FIN
     import whatifs.premise as PRM, whatifs.preprod as PRE
     calls = []
@@ -1964,6 +1986,7 @@ def test_every_owner_reason_of_a_lever_has_exactly_one_class_in_the_closed_ask_l
 
 def test_every_ask_to_him_carries_a_deadline_and_the_default_it_stays_as_it_is_and_the_default_handler_is_registered(monkeypatch, setting):
     """V4b step 11: `_ask_owner` sends expires_h = ORG_ASK_EXPIRES_H (72) and default "it stays as it is"; register() puts `_on_default` in notify.DEFAULTS."""
+    setting("ASK_RULE_ON", "TRUE")      # v12 V4b step 11: conftest's OLD_V4B runs the older tests with the asking rule FALSE; this test is of its deadline
     from whatifs.org import execute as EXE
     from whatifs import notify as NT
     seen = {}
@@ -1988,6 +2011,7 @@ def _boosted10(n, wins):
 def test_a_share_rises_one_key_at_a_time_when_behind_the_curve_falls_when_ahead_and_never_past_his_cap_or_a_dry_card(setting, monkeypatch):
     """V4b step 10 (memo 3.10 THE CURVE, NEVER HIS MONEY): BEHIND -> the FIRST share below its top goes to the top; AHEAD -> the LAST share above 0 has one step
     less; on the curve none moves; the cover plus the challenger's month over CREDIT_COVER_MONTH_MAX_INR, or a dry card, stops a rise; lane closed -> every key 0."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs import models as M
     from whatifs.org import finance as FIN, strategy as ST
     setting("STRATEGY_ON", "TRUE"); setting("USD_INR", "99"); setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17"))); _shares10(setting); T = _at10("2026-11-27")
@@ -2011,6 +2035,7 @@ def test_a_share_rises_one_key_at_a_time_when_behind_the_curve_falls_when_ahead_
 def test_the_boost_stops_for_the_line_when_the_jury_chose_an_extra_script_at_most_once_in_the_newest_12_boosted_shorts_and_the_taper_is_for_the_last_line_only(setting):
     """V4b step 10 (memo 3.10 THE VALUE GATE; THE CURVE's last line): 12 boosted Shorts with at most one extra-script win -> the boost's target is 0; fewer than 12
     is no evidence; two wins keep it; V4's end-of-credit taper counts only on the LAST line."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs.org import finance as FIN, strategy as ST
     setting("STRATEGY_ON", "TRUE"); setting("USD_INR", "99"); setting("THINK_BOOST_VARIANTS", "2"); T = _at10("2026-11-27")
     setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17"))); FIN.forget(); b = lambda: ST._credit_target(T)["THINK_BOOST_VARIANTS"]
@@ -2074,6 +2099,7 @@ def _plant_credit_line(setting):
 def test_the_money_tabs_credit_field_carries_what_will_lapse_per_open_line_with_its_source_beside_the_two_lines_of_the_day(setting):
     """V4b step 10 (memo 3.10 THE REPORT (b); R15 test): `dash._owner_money(two, now)["credit"]` = {daily, src, lines}: `daily` is `costguard.lines_daily` while RING_FENCE_ON,
     `lines` one dict per OPEN line with `will_lapse_inr` and a `src`; nothing with the second screen off or no line set; the unsourced-number walker reads the new field."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs import dash as DSH, costguard as CG
     from whatifs.org import finance as FIN
     now = _plant_credit_line(setting); setting("RING_FENCE_ON", "FALSE")
@@ -2090,6 +2116,7 @@ def test_the_money_tabs_credit_field_carries_what_will_lapse_per_open_line_with_
 def test_the_morning_message_carries_the_will_lapse_line_on_the_weekly_day_and_on_no_other_day(setting):
     """V4b step 10 (memo 3.10 THE REPORT (c); R15 test): `digests.head` has the same sentence as the weekly line on the day Strategy's weekly line is due (cell empty) or went out
     that same morning (IST day); not four days after it; not while no line is set."""
+    setting("CREDIT_BURN_ON", "TRUE")      # v12 V4b step 10: conftest's OLD_V4B runs the older tests with the burn-down FALSE; this test is of the burn-down
     from whatifs import digests as DG
     from whatifs.org import finance as FIN
     now = _plant_credit_line(setting); said = "Claude credit 2026-12-17: Rs 990 used of Rs 19800; at this pace Rs 13860 will lapse on that day."
@@ -2313,3 +2340,185 @@ def test_the_sweeps_appetite_walk_wants_the_salvo_flagships_row_fired_and_runs_a
     ok, said = SW.appetite_of(core, "EPSW4", True, True); assert not ok and "expected fired" in said, said
     src = open(os.path.join(ROOT, "tools", "sweep.py"), encoding="utf-8").read()
     assert src.index('ok_v, res["salvo"] = salvo_of(core, ep)') < src.index('ok_a, res["appetite"] = appetite_of(core, ep, org, salvo)')
+
+
+# ------------------------------------------------------------------ the two switches of steps 10 and 11 (GJ-J13; DESIGN_V4b 3.0: TRUE shipped, and FALSE = exactly the code V4b is built on)
+def test_the_burn_down_and_the_asking_rule_are_true_as_shipped_and_false_in_the_older_tests():
+    """DESIGN_V4b 3.0: CREDIT_BURN_ON and ASK_RULE_ON are cells of core.DEFAULTS, TRUE; tests/conftest.py's OLD_V4B holds both FALSE, and so does this test's own store."""
+    from tests.conftest import OLD_V4B
+    for k in ("CREDIT_BURN_ON", "ASK_RULE_ON"):
+        assert core.DEFAULTS[k][0] == "TRUE" and OLD_V4B[k] == "FALSE" and core.S(k, bool) is False, k
+
+def test_the_burn_down_switch_lets_the_curve_move_a_share_and_the_value_gate_stop_the_boost_only_while_it_is_true(setting):
+    """CREDIT_BURN_ON TRUE: day 10 of a 30-day line with nothing used is behind -> the first share goes to its top, and 12 boosted Shorts with one extra-script win stop the boost,
+    and V4's taper counts on the LAST line only. FALSE = V4's rule CREDIT alone: every share stays at its cell, the value gate reads no row, the taper counts on the nearest line."""
+    from whatifs.org import finance as FIN, strategy as ST
+    setting("STRATEGY_ON", "TRUE"); setting("USD_INR", "99"); setting("THINK_BOOST_VARIANTS", "2"); _shares10(setting); T = _at10("2026-11-27")
+    setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17"))); core.store().replace("Cost_Log", []); FIN.forget(); _boosted10(12, 1)
+    setting("CREDIT_BURN_ON", "TRUE"); t = ST._credit_target(T)
+    assert t["CHALLENGER_SHARE_HOOK"]["target"] == "100" and t["THINK_BOOST_VARIANTS"]["target"] == "0" and ST._boost_gate() == (12, 1), t
+    setting("CREDIT_BURN_ON", "FALSE"); t = ST._credit_target(T)
+    assert all(t[k]["target"] == "50" and "CREDIT_BURN_ON" in t[k]["why"] for k in ST.CHALLENGER_KEYS), t
+    assert t["THINK_BOOST_VARIANTS"]["target"] != "0" and ST._boost_gate() == (0, 0), t
+    core.store().replace("Takeaways", []); two = _ln10((200, "2026-11-01", "2026-11-30"), (200, "2026-11-15", "2026-12-30")); setting("CLAUDE_CREDIT_LINES", two); FIN.forget()
+    assert ST._credit_target(T)["THINK_BOOST_VARIANTS"]["target"] == "0"                     # FALSE: 3 days left on the nearest line, V4's taper
+    setting("CREDIT_BURN_ON", "TRUE"); assert ST._credit_target(T)["THINK_BOOST_VARIANTS"]["target"] != "0"      # TRUE: a later line exists, the taper waits
+
+def test_the_burn_down_switch_runs_the_sweeps_two_jobs_and_says_will_lapse_to_the_weekly_line_the_money_tab_and_the_morning_message_only_while_it_is_true(setting, monkeypatch):
+    """CREDIT_BURN_ON TRUE: inside a line's last CREDIT_SWEEP_H hours the sweep runs the bench refill then pre-production, and finance.lapse_lines, the weekly line, the Money tab's
+    field and the morning message carry the figure. FALSE (V4's watch): no job runs, no sentence is made, the Money tab's field has no line."""
+    from whatifs import digests as DG, dash as DSH
+    from whatifs.org import finance as FIN, strategy as ST
+    import whatifs.premise as PRM, whatifs.preprod as PRE
+    calls = []
+    monkeypatch.setattr(PRM, "refill_bench", lambda force=False, episode=None: calls.append(("bench", force)))
+    monkeypatch.setattr(PRE, "run", lambda force=False, check_only=False: calls.append(("pre", force)))
+    now = _plant_credit_line(setting)
+    def sweep(on):
+        monkeypatch.setattr(FIN, "_SWEPT", set()); FIN.forget(); del calls[:]; setting("CREDIT_BURN_ON", on); setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-01", "2026-11-29")))
+        return FIN.sweep(now)
+    assert sweep("TRUE") == ["2026-11-29:refill_bench", "2026-11-29:preprod"] and calls == [("bench", True), ("pre", False)], calls
+    assert sweep("FALSE") == [] and calls == []
+    setting("CLAUDE_CREDIT_LINES", _ln10((200, "2026-11-17", "2026-12-17"))); setting("STRATEGY_WEEKLY_AT", ""); FIN.forget()
+    said = "Claude credit 2026-12-17: Rs 990 used of Rs 19800; at this pace Rs 13860 will lapse on that day."
+    setting("CREDIT_BURN_ON", "TRUE")
+    assert FIN.lapse_lines(now) == [said] and said in ST.weekly(now) and said in DG.head("daily", now).splitlines()
+    assert [l["will_lapse_inr"] for l in DSH._owner_money(True, now)["credit"]["lines"]] == [13860.0]
+    setting("CREDIT_BURN_ON", "FALSE"); FIN.forget()
+    assert FIN.lapse_lines(now) == [] and said not in ST.weekly(now) and said not in DG.head("daily", now).splitlines()
+    assert DSH._owner_money(True, now)["credit"]["lines"] == []
+
+def test_the_asking_rule_switch_gives_an_ask_its_deadline_and_default_and_reads_the_closed_list_only_while_it_is_true(setting, monkeypatch):
+    """ASK_RULE_ON TRUE: the ask carries expires_h = ORG_ASK_EXPIRES_H and the default "it stays as it is"; a reason outside levers.ASK is logged WARN and still asked. FALSE = V4's ask:
+    no deadline, the default "nothing changes until you answer", no reading of the list. The default handler stays registered either way (a row sent with a deadline still closes)."""
+    from whatifs.org import execute as EXE, levers as LV
+    from whatifs import notify as NT
+    seen, warns = {}, []
+    monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: (seen.clear(), seen.update(k, kind=kind), "A1")[2])
+    monkeypatch.setattr(EXE, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m)))
+    ask = lambda reason: EXE._ask_owner({"id": "T1", "dept": "D4", "state": "awaiting_owner"}, {"urgency": "P2", "subject": "s"}, {"target": "X", "old": "1", "new": "2", "owner": reason}, None, None)
+    setting("ASK_RULE_ON", "TRUE"); ask(LV.COST)
+    assert seen["kind"] == "org_lever" and seen["expires_h"] == 72.0 and seen["default"] == "it stays as it is" and warns == [], (seen, warns)
+    ask("a reason nobody listed"); assert seen["expires_h"] == 72.0 and [m for l, m in warns if l == "WARN" and "closed list" in m], warns
+    del warns[:]; setting("ASK_RULE_ON", "FALSE"); ask("a reason nobody listed")
+    assert seen["kind"] == "org_lever" and "expires_h" not in seen and seen["default"] == "nothing changes until you answer" and warns == [], (seen, warns)
+    monkeypatch.setattr(NT, "DEFAULTS", {}); EXE.register(); assert NT.DEFAULTS["org_lever"] is EXE._on_default
+
+def test_the_over_cap_ask_is_a_cost_ask_so_the_closed_list_warns_of_nothing_and_an_off_list_sentence_still_warns(monkeypatch, setting):
+    """RULING_GJ J13-3: the tree's over-cap ask (execute.py, INVEST_CASE_ON) builds a sentence with rupees in it, which IS the list's COST category (levers.ASK[LV.COST] = "above_cap"):
+    it is tagged `ask=LV.COST`, so with ASK_RULE_ON TRUE it logs no closed-list WARN and is sent with its deadline; a sentence outside the list still WARNs and is still asked."""
+    from tests import test_v12_v4c_11 as V
+    from whatifs import notify as NT, governor as G
+    from whatifs.org import execute as EXE, levers as LV, strategy as STR
+    for k in ("INVEST_CASE_ON", "ACT_OR_EXPLAIN_ON", "STRATEGY_ON", "ORG_ON", "PALACE_ON", "EXEC_ON"): setting(k, "TRUE")           # the settings of test_v12_v4c_11's own autouse fixture
+    setting("ORG_SINCE", V.iso(V.NOW - V.dt.timedelta(days=30))); setting("SHORTS_PER_MONTH", "12"); setting("BOARD_MIN_EVIDENCE", "5"); setting("ASK_RULE_ON", "TRUE")
+    monkeypatch.setitem(STR.METRICS, "shorts_engaged_90d", lambda now=None: 100.0)
+    monkeypatch.setattr(G, "month_fit", lambda nl, ns, extra_inr=0.0, now=None: {"need_inr": 1000.0 + 100.0 * nl + 50.0 * ns})
+    st = core.store()
+    t = V.ticket(cls="B", target="BOARD_MIN_EVIDENCE", value=6, frm="D3", to="D3", case=dict(V.CASE, cost_inr=500), subject="a whole case above the cap of D3, for the closed list")
+    assert EXE.apply(t, None, st, V.NOW) == "queued"; V.decide(t, "DO")
+    sent, warns = [], []
+    monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: (sent.append(dict(k, kind=kind, text=text)), "A1")[1])
+    monkeypatch.setattr(EXE, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m)))
+    assert EXE.apply(t, None, st, V.NOW) == "awaiting_owner"
+    assert len(sent) == 1 and sent[0]["kind"] == "org_lever" and sent[0]["expires_h"] == 72.0 and sent[0]["default"] == "it stays as it is", sent
+    assert "a cost of Rs 500, above the cap of Rs 120 of D3" in sent[0]["text"] and not [m for l, m in warns if "closed list" in m], (sent, warns)      # the money ask is on the list: no WARN
+    row = V.row_of(t, st); EXE._ask_owner(row, {"urgency": "P2", "subject": "s"}, {"target": "X", "old": "1", "new": "2", "owner": f"a cost of Rs 500, above a cap nobody tagged"}, st, V.NOW)
+    assert len(sent) == 2 and sent[1]["expires_h"] == 72.0 and [m for l, m in warns if l == "WARN" and "closed list" in m], (sent, warns)      # an untagged sentence still WARNs, and is still asked
+
+
+# ---------------------------------------------------------------- FX-A (readers' findings of group A): the closed list's second and third call sites - an "always" lever's ask, the Council's money ask
+def _fx_capture(monkeypatch):
+    """The asks `_ask_owner` sends and the lines it logs (execute.log), so a test reads the closed-list WARN and the deadline."""
+    from whatifs import notify as NT
+    from whatifs.org import execute as EXE
+    sent, warns = [], []
+    monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: (sent.append(dict(k, kind=kind, text=text)), "A1")[1])
+    monkeypatch.setattr(EXE, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m)))
+    return sent, warns
+
+def test_an_always_levers_real_ask_is_on_the_closed_list_so_it_logs_no_closed_list_warn_and_an_off_list_sentence_still_does(monkeypatch, setting):
+    """TESTGAP_MG_A F1 (the J13-3 defect at a third call site): a lever whose owner is "always" asks with its OWN `why` sentence (levers._owner_reason), and four of them
+    (WA_ON, DASH_ON, CONTRACT_OFF, ORG_SLA_HOURS) have a sentence that is no key of levers.ASK. `_plan_setting` tags the ask "always" (the list's locked_words class), so with
+    ASK_RULE_ON TRUE every real ask of every "always" lever is sent with its deadline and no WARN; the earlier test mapped the key "always" by hand and never saw the runtime
+    sentence. An ask outside the list (a cell that is no number, so the direction cannot be judged) still WARNs."""
+    from whatifs.org import execute as EXE, levers as LV
+    setting("ASK_RULE_ON", "TRUE"); sent, warns = _fx_capture(monkeypatch)
+    flip = lambda k: "FALSE" if str(core.settings().get(k, core.DEFAULTS[k][0])).upper() == "TRUE" else "TRUE"
+    moves = {"WA_ON": flip("WA_ON"), "DASH_ON": flip("DASH_ON"), "PUBLISH_DAYS": "sun, sat", "VIDEOS_PER_MONTH_EST": 5, "CONTRACT_OFF": "retention", "ORG_SLA_HOURS": {"ticket": [12, 36]}}
+    assert set(moves) == {k for k, sp in LV.LEVERS.items() if sp.get("owner") == "always"}, "a new always-lever needs its move here"
+    for k, v in moves.items():
+        d = LV.owner_of(k); t = {"urgency": "P2", "subject": "s", "body": {"target": k, "value": v}}; op = EXE._plan_setting(t, {"dept": d}, None, None)
+        assert op["owner"] == LV.LEVERS[k]["why"] and op["ask"] == "always" and LV.ASK[op["ask"]] == "locked_words", (k, op)
+        EXE._ask_owner({"id": "T-" + k, "dept": d, "state": "awaiting_owner"}, t, op, None, None)
+    assert len(sent) == 6 and all(s["kind"] == "org_lever" and s["expires_h"] == 72.0 and s["default"] == "it stays as it is" for s in sent), sent
+    assert not [m for l, m in warns if "closed list" in m], warns
+    EXE._ask_owner({"id": "T-X", "dept": "D4", "state": "awaiting_owner"}, {"urgency": "P2", "subject": "s"}, {"target": "X", "old": "1", "new": "2", "owner": "a reason nobody listed"}, None, None)
+    assert len(sent) == 7 and [m for l, m in warns if l == "WARN" and "closed list" in m], warns
+    t = {"urgency": "P2", "subject": "s", "body": {"target": "ANIM_SHOTS", "value": 5}}; setting("ANIM_SHOTS", "four")
+    op = EXE._plan_setting(t, {"dept": "D6"}, None, None); assert "not a number" in op["owner"] and "ask" not in op      # the one off-list reason of a lever stays loud
+    EXE._ask_owner({"id": "T-Y", "dept": "D6", "state": "awaiting_owner"}, t, op, None, None); assert len([1 for l, m in warns if "closed list" in m]) == 2, warns
+
+def test_a_contract_off_ticket_goes_to_him_through_apply_with_no_closed_list_warn(monkeypatch, setting):
+    """TESTGAP_MG_A F1 (the run through EXE.apply): a D8 ticket CONTRACT_OFF -> "retention" is a lawful ask; it waits for his tap with its deadline and the closed list WARNs of nothing."""
+    from tests import test_v12_v4c_11 as V
+    from whatifs import governor as G
+    from whatifs.org import execute as EXE, strategy as STR
+    for k in ("INVEST_CASE_ON", "ACT_OR_EXPLAIN_ON", "STRATEGY_ON", "ORG_ON", "PALACE_ON", "EXEC_ON"): setting(k, "TRUE")           # the settings of test_v12_v4c_11's own autouse fixture
+    setting("ORG_SINCE", V.iso(V.NOW - V.dt.timedelta(days=30))); setting("ASK_RULE_ON", "TRUE"); sent, warns = _fx_capture(monkeypatch)
+    st = core.store(); t = V.ticket(cls="B", target="CONTRACT_OFF", value="retention", frm="D8", to="D8", subject="switch the retention check off for the test of the closed list")
+    assert EXE.apply(t, None, st, V.NOW) == "awaiting_owner"
+    assert len(sent) == 1 and sent[0]["expires_h"] == 72.0 and "it switches a promised check off" in sent[0]["text"], sent
+    assert not [m for l, m in warns if "closed list" in m], warns
+
+def test_the_councils_money_ask_is_a_cost_ask_so_the_closed_list_warns_of_nothing_and_an_unreadable_decision_still_does(monkeypatch, setting):
+    """CR_MG_A F1 + SILENTFAIL_MG_A 2 (RULING_GJ J13-3 at its second call site): a decision of the Council above COUNCIL_OWNER_COST_INR reaches `_start`, `_council_gate` returns the
+    cost sentence of council._owner_gate ("it would cost about Rs N a month, above the Council's own limit"), and the ask is tagged `ask=LV.COST` - with ASK_RULE_ON TRUE it is
+    sent with its deadline and logs no closed-list WARN; a ticket whose decision cannot be read waits for him as before and its ask WARNs (a loud fault, not a cost)."""
+    from tests import test_v12_council_8 as C8
+    from whatifs.org import execute as EXE, levers as LV
+    for k in ("INVEST_CASE_ON", "COUNCIL_ON"): setting(k, "TRUE")           # the settings of test_v12_council_8's own autouse fixture
+    setting("ORG_SINCE", core.iso(C8.NOW() - 30 * C8.D)); setting("STRATEGY_ON", "FALSE"); setting("ASK_RULE_ON", "TRUE")
+    C8.cm("idea", "c1", cost=400); C8.round_()
+    d = C8.decisions()[0]; assert d["body"]["owner_approval"] is True and len(d["body"]["tickets"]) == 1; tid = d["body"]["tickets"][0]
+    sent, warns = _fx_capture(monkeypatch); EXE.engine_tick()
+    assert EXE._get(tid, C8.st())["state"] == "awaiting_owner" and len(sent) == 1, sent
+    assert sent[0]["expires_h"] == 72.0 and sent[0]["default"] == "it stays as it is" and "above the Council's own limit" in sent[0]["text"], sent
+    assert not [m for l, m in warns if "closed list" in m], warns
+    tk = C8.COUNCIL._ticket("idea:x2", "B", "D4", "JOKE_EVERY_SEC_LONG", 10, "Change JOKE_EVERY_SEC_LONG for the next videos", "the next video passes its check with the new value",
+                            "put the earlier value back", "M-NOWHERE001", "P2")
+    t = C8.MEM.write(dict(tk, body=dict(tk["body"], case=C8.COUNCIL._code_case("Change JOKE_EVERY_SEC_LONG for the next videos", ["M-ABC123"], "the next video passes its check with the new value", core.now_utc()))))
+    C8.MEM.write({"type": "decision_memo", "from_dept": "C", "to_depts": t["to_depts"], "subject": "TEST: the Council's decision that cites the ticket",
+                  "body": {"decision": "Do it: the change of the test.", "why": "TEST: the Council's word the INVEST gate reads (execute._start).", "memos_cited": ["M-ABC123"],
+                           "lever_class": t["body"]["lever_class"], "tickets": [t["id"]], "owner_approval": False}})
+    assert EXE.apply(C8.MEM.get(t["id"]), now=C8.NOW()) == "awaiting_owner" and len(sent) == 2
+    assert [m for l, m in warns if l == "WARN" and "closed list" in m and "cannot be read" in m], warns
+
+def test_a_sentence_of_the_council_that_is_no_cost_sentence_is_still_asked_and_still_warns_of_the_closed_list(monkeypatch, setting):
+    """RVD_A 1 (FX-A2): only the Council's cost sentence ("... above the Council's own limit") is a cost ask. A decision memo of the Council with owner_approval TRUE whose
+    links.owner_why is a sentence nobody listed (a reworded gate, a hand-edited memo) still sends him the ask (the safe side) AND logs the loud closed-list WARN."""
+    from tests import test_v12_council_8 as C8
+    from whatifs.org import execute as EXE
+    for k in ("INVEST_CASE_ON", "COUNCIL_ON"): setting(k, "TRUE")           # the settings of test_v12_council_8's own autouse fixture
+    setting("ORG_SINCE", core.iso(C8.NOW() - 30 * C8.D)); setting("STRATEGY_ON", "FALSE"); setting("ASK_RULE_ON", "TRUE")
+    C8.cm("idea", "c1", cost=400); C8.round_()
+    d = C8.decisions()[0]; assert d["body"]["owner_approval"] is True and len(d["body"]["tickets"]) == 1; tid = d["body"]["tickets"][0]
+    C8.put_links(d["id"], owner_why="a reason nobody listed"); assert C8.MEM.get(d["id"])["links"]["owner_why"] == "a reason nobody listed"
+    sent, warns = _fx_capture(monkeypatch); EXE.engine_tick()
+    assert EXE._get(tid, C8.st())["state"] == "awaiting_owner" and len(sent) == 1 and "a reason nobody listed" in sent[0]["text"], sent
+    assert [m for l, m in warns if l == "WARN" and "closed list" in m and "a reason nobody listed" in m], warns
+
+def test_a_costly_trial_strategy_starts_is_a_cost_ask_too_with_no_closed_list_warn(monkeypatch, setting):
+    """CR_MG_A F1 (the trial's road): the sentence rides in the candidate's how.owner (council.py `o = dict(o, owner=owner)`) and `_council_gate` returns it; it is the same cost ask."""
+    from tests import test_v12_council_8 as C8
+    from whatifs.org import execute as EXE, strategy as STR
+    for k in ("INVEST_CASE_ON", "COUNCIL_ON", "PLAYBOOK_ON", "STRATEGY_ON"): setting(k, "TRUE")
+    setting("ORG_SINCE", core.iso(C8.NOW() - 30 * C8.D)); setting("ASK_RULE_ON", "TRUE"); now = C8.NOW(); C8.policy_item(url=C8.URL)
+    r = C8._rm_costly(); it = C8.COUNCIL.idea_of({"id": "M-A" + r["id"][2:], "type": "assessment_memo", "urgency": "P2", "body": {"memo_ref": r["id"], "verdict": "test"}}, {r["id"]: r})
+    opt = dict(C8.COUNCIL.plain(it, now), owner="it would cost about Rs 300 a month, above the Council's own limit")
+    _t, cand, why = C8.COUNCIL.compile_(it, opt, "M-TESTDEC01", C8.st(), now); assert why == "" and cand["policy"]
+    assert STR.file(cand, now)["state"] == "filed"
+    c = STR.trial_move(now); _row, memo = STR.decide_trial(c, now); t = C8.MEM.write(memo); sent, warns = _fx_capture(monkeypatch)
+    assert EXE.apply(C8.MEM.get(t["id"]), now=now) == "awaiting_owner"
+    assert len(sent) == 1 and sent[0]["expires_h"] == 72.0 and "above the Council's own limit" in sent[0]["text"], sent
+    assert not [m for l, m in warns if "closed list" in m], warns

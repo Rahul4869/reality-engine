@@ -64,9 +64,11 @@ def enter(rec, topic=None, footage="", hook_line=""):
     st = store(); sid = str((rec or {}).get("id") or "")
     if not sid or any(r.get("id") == sid for r in st.rows(TAB)): return False
     parent = row(str((topic or {}).get("follow_of") or "")); yt = str(rec.get("yt_id") or "")
+    note = (f"follow-up of {parent['id']}" if parent else "") + ("" if footage else ("; " if parent else "") + "footage not kept")
+    if (topic or {}).get("origin") == "viewer": note += ("; " if note else "") + f"viewer question {topic.get('comment_id') or ''}"      # v12 PK3: the anchor a later reply needs and the source of shorts2._viewer_week
     st.append(TAB, [{"id": sid, "topic": (parent or {}).get("topic") or sid, "premise": str(rec.get("premise") or ""), "title": str(rec.get("title") or "")[:120],
                      "format": rec.get("format", ""), "hook": rec.get("hook", ""), "yt_id": yt, "posted": (rec.get("ts") or iso()) if yt else "", "state": "POSTED" if yt else "MADE",
-                     "footage": footage, "by": "D14", "note": (f"follow-up of {parent['id']}" if parent else "") + ("" if footage else ("; " if parent else "") + "footage not kept"),
+                     "footage": footage, "by": "D14", "note": note,
                      "hook_line": str(hook_line or "")}])
     return True
 
@@ -86,9 +88,35 @@ def _drop_footage(r):
         from whatifs import publish as PUB; PUB.drive_delete(fid)
     except Exception as e: log(f"kept footage {fid} not deleted: {scrub(e)[:80]}", "WARN")
 
+def drop_masters(now=None, st=None, limit=10):
+    """v12 B10 (issue 114): the Drive does not fill. A Short's master and cover leave Drive only when ALL hold: the id is the one RECORDED on
+    the Short's own row (never a search by name, never a file this pipeline did not make); every record of the Short on the release sheet is
+    DONE - sent, read back, matched - and YouTube's is among them; the Short went PUBLIC (`posted` on its ladder row) more than SHORT_MASTER_KEEP_DAYS days ago ("0" = keep
+    everything). At most `limit` Shorts a call. Returns the ids of the Shorts whose files were deleted."""
+    from whatifs import publish as PUB, release as REL
+    keep = S("SHORT_MASTER_KEEP_DAYS", int)
+    if keep <= 0: return []
+    now = now or now_utc(); st = st or store(); gone, recs = [], {}
+    for r in st.rows("Release_Sheet"): recs.setdefault(r.get("id"), {})[r.get("platform")] = r.get("state")
+    for r in st.rows("Specials"):
+        if len(gone) >= limit: break
+        refs = [str(r.get(k) or "") for k in ("file", "cover")]; states = recs.get(r.get("id")) or {}
+        if r.get("kind") != "short" or not r.get("yt_id") or not any(x.startswith("drive:") for x in refs): continue
+        if states.get("youtube") != REL.DONE or any(v != REL.DONE for v in states.values()): continue
+        t0 = parse_iso((row(r["id"]) or {}).get("posted"))            # the PUBLIC time - the cell `went_public` writes - never `made`
+        if not t0: continue                                           # no public time on its ladder row: it never went public - kept
+        if (now - t0).days <= keep: continue
+        res = [PUB.drive_delete(x[len("drive:"):]) for x in refs if x.startswith("drive:")]
+        if any(v is False for v in res):          # v12 B10 (issue 114): Drive refused or did not answer - the row keeps its recorded ids and is tried again at the next reading; never called gone
+            log(f"Short {r['id']}: Drive did not delete its master or cover - its row keeps the ids; tried again at the next reading", "WARN"); continue
+        st.update("Specials", "id", r["id"], {"file": f"deleted:{iso(now)[:10]}", "cover": ""}); gone.append(r["id"])      # the row says when its master left
+        st.append("Org_Audit", [{"ts": iso(now), "kind": "housekeeping", "run_id": "", "dept": "D12", "trigger": "drop_masters", "episode_id": r["id"], "outcome": "deleted", "note": f"master and cover left Drive: public on every platform, read back; made {r.get('made')}"}])
+        log(f"Short {r['id']}: its master and cover left Drive (public on every platform, read back, made {r.get('made')})", episode=r["id"])
+    return gone
+
 # ------------------------------------------------------------------ the reading: both clocks written onto the record
 def read(now=None):
-    """Write what is known about every Short that can still be promoted onto its row. No API call is made here: the SLOW clock's numbers (engaged
+    """Write what is known about every Short that can still be promoted onto its row. No API call reads a number here (the one Drive call is drop_masters' delete, none at SHORT_MASTER_KEEP_DAYS 0): the SLOW clock's numbers (engaged
     views, share watched, subscribers, shares - 48 to 72 hours late) were read by the learning job (`brain.ingest_shorts`, tab Analytics) and the
     FAST clock's public views at the 24-hour and 48-hour mark by the tick's monitor (tab Monitor48). A reading counts as 'measured' only when it
     covers the Short's first LADDER_READ_DAYS processed days; a Short past LADDER_WINDOW_DAYS is passed over and its kept footage deleted.
@@ -124,6 +152,8 @@ def read(now=None):
                 if ev or _n(r.get("multiple")) > 0: upd["state"] = "READ"
         changed = {k: v for k, v in upd.items() if str(r0.get(k, "") if r0.get(k) is not None else "") != str(v)}
         if changed: st.update(TAB, "id", r0["id"], dict(changed, read_at=iso(now))); n += 1
+    try: drop_masters(now, st)
+    except Exception as e: log(f"Short masters not swept ({type(e).__name__}): {scrub(e)[:120]} - the Drive is not being cleared until this is fixed", "ERROR")      # a Drive fault may not stop the ladder's reading - never a quiet WARN (RULING_B10D)
     return n
 
 # ------------------------------------------------------------------ the promote rule (pure code)

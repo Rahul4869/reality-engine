@@ -142,23 +142,28 @@ def _features(st, changes, pages, rows, now):
 
 def run(fetch=None):
     """Returns the list of changed URLs. fetch(url)->text can be injected (tests). Switch off: one card a changed page (as built). FEATURE_WATCH_ON: no card; the pages' new
-    sentences are classed by one call a week and every result is a row of tab Features."""
+    sentences are classed by one call a week and every result is a row of tab Features. v12 DRIFT S9: the probe of book row W1 (drift.probe_watch)
+    calls it; a page unread twice in a row sends one watch_blind card."""
     if not S("FACTS_WATCH_ON", bool) or (FAKE and fetch is None): return []
     fetch = fetch or _fetch
     feat = S("FEATURE_WATCH_ON", bool); now = now_utc()
     try: state = json.loads(S("FACTS_WATCH_STATE") or "{}")
     except Exception: state = {}
-    changed, changes, pages = [], [], {}
+    changed, changes, pages, blind = [], [], {}, []
     if feat: st = store(); rows = {r.get("url"): r for r in st.rows(PAGES)}; _seed(st, now)
     urls = [u.strip() for u in str(S("FACTS_WATCH_URLS") or "").split(",") if u.strip()]
     if feat: urls += [u.strip() for u in str(S("FEATURE_WATCH_URLS") or "").split(",") if u.strip() and u.strip() not in urls]
     for url in urls:
         try: txt = fetch(url)
-        except Exception as e: log(f"facts watch: {url} not read ({str(e)[:80]})", "WARN"); continue
+        except Exception as e:
+            log(f"facts watch: {url} not read ({str(e)[:80]})", "WARN")
+            state.setdefault(url, {})["blind"] = int(state.get(url, {}).get("blind") or 0) + 1       # v12 DRIFT S9: an unread page is counted, never skipped silently
+            if state[url]["blind"] == 2: blind.append(url)      # RULINGS_U3g 5: ONE card a blind run - his silence (the default) decides; a good read starts a new run
+            continue
         h = hashlib.sha256(txt.encode("utf-8", "ignore")).hexdigest()[:20]
         old = state.get(url, {})
         if old.get("hash") and old["hash"] != h: changed.append(url)
-        state[url] = {"hash": h, "checked": now_utc().strftime("%Y-%m-%d")}
+        state[url] = {"hash": h, "checked": now_utc().strftime("%Y-%m-%d"), "blind": 0}          # a good read sets the count back to 0
         if feat:
             sents = _sentences(txt); sents = sents[:MAX_SENTENCES]
             old_hashes = {x for x in str((rows.get(url) or {}).get("hashes") or "").split(",") if x}
@@ -167,12 +172,17 @@ def run(fetch=None):
             if fresh: changes.append({"url": url, "sentences": fresh})
             else: _store_page(st, url, sents, rows, now)
     set_setting("FACTS_WATCH_STATE", json.dumps(state))
+    done = None
     if feat:
-        done = _features(st, changes, pages, rows, now)
-        log(f"facts watch: {len(state)} page(s) checked, {len(done)} changed and classed"); return done
-    if changed:
+        done = _features(st, changes, pages, rows, now); changed = []      # v12 DRIFT S9 on FEATURE_WATCH_ON: no card for a changed page (its new sentences are classed), but a page unread twice still sends its one watch_blind card below
+        log(f"facts watch: {len(state)} page(s) checked, {len(done)} changed and classed")
+    if changed or blind:
         from whatifs import notify as NT
+        for url in blind:                  # v12 DRIFT S9 (sweep W1): ONE card a page a blind run - the second unread look in a row (RULINGS_U3g 5)
+            NT.send("watch_blind", f"A watched page could not be read twice: it may have moved: <a href='{url}'>{url}</a>.", [("Discuss", "DISCUSS facts")], tier="week",
+                    default="it is tried again next week", expires_h=24 * 7, dedupe_key=f"facts_blind|{url}|{now_utc():%G-W%V}")
         for url in changed:
             NT.send("platform_change", f"A platform page changed: <a href='{url}'>{url}</a>. Ask the build chat (or the dashboard chat) to read it and say whether anything must change.",
                     [("Discuss", "DISCUSS facts"), ("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=f"facts|{url}|{now_utc():%G-W%V}")
+    if done is not None: return done      # FEATURE_WATCH_ON: the classed pages (the watch_blind cards, if any, went above)
     log(f"facts watch: {len(state)} page(s) checked, {len(changed)} changed"); return changed

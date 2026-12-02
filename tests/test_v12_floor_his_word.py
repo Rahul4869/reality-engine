@@ -76,7 +76,7 @@ def test_a_long_video_about_a_promoted_short_ends_on_his_line_and_pays_nothing_f
     assert [t for t, p in prompts if STORY.BRIEF.format(words=words) in p]                                            # the packager was told the scene
     assert not [i for i, s in enumerate(g) if not s.get("short") and (s.get("promise") or words in str(s.get("prompt") or ""))]      # drawn once: no shot outside the footage is re-aimed at it
     # ---- the same film on a Sheet without his line
-    E2E._new_sheet(tmp_path, "sheet_noline.json"); shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True); go(); paid.clear(); gate.clear()
+    E2E._new_sheet(tmp_path, "sheet_noline.json"); assert E2E._seed_cards() == 7; shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True); go(); paid.clear(); gate.clear()
     r2 = EP.produce(E2E._slot(10), episode_id=ep); b = dict(paid); assert r2.get("ok"), r2
     led2 = {x["feature"]: (x["status"], str(x["evidence"])) for x in core.store().rows("Feature_Ledger") if x.get("episode_id") == ep}
     assert calls == [] and led2["makers_line"] == (CON.PASS, "he gave no line for this topic: none is spoken, none is written"), led2.get("makers_line")      # (V1c finish, C10)

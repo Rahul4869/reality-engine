@@ -9,7 +9,7 @@ OUT = os.path.join(ROOT, "docs", "CURRENT", "SYSTEM.md")
 # The settings a build or setup chat must know (group -> keys). Value and note are read from core.DEFAULTS, never typed here.
 KEY_SETTINGS = [
     ("Money", ["BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_GUARD_PCT", "BREAKOUT_FUND_CAP_INR", "BUDGET_MODE", "STANDARD_MAX_LONG_PER_MONTH"]),
-    ("Schedule and formats", ["PUBLISH_DAYS", "SHORTS_TRACK_ON", "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "LADDER_ON", "LADDER_WINDOW_DAYS", "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CASEFILES_ON", "DEEP_TRIAL_ON", "PREPROD_ON", "PAUSED"]),
+    ("Schedule and formats", ["PUBLISH_DAYS", "SHORTS_TRACK_ON", "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "LADDER_ON", "LADDER_WINDOW_DAYS", "SHORT_MASTER_KEEP_DAYS", "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CASEFILES_ON", "DEEP_TRIAL_ON", "PREPROD_ON", "PAUSED"]),
     ("Writers' room and show", ["ROOM_MODE", "ROOM_V2_DRAFTS", "SHOW_MODE", "CONSTITUTION", "BRAIN_ON", "BRAIN_HOLDOUT"]),
     ("Pictures, motion, voice", ["ART_STYLE", "FAL_HERO_MODEL", "FAL_STILL_MODEL", "ANIM_SHOTS", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "LIFE_LAYER_ON", "TTS_ENGINE"]),
     ("Quality gates", ["CONTRACT_ON", "CONTRACT_OFF", "BREAKOUT_HARD_BAR", "REHOOK_MAX_GAP_SEC", "JOKE_EVERY_SEC_LONG", "VISUAL_CHANGE_MAX_S", "PROMISE_BY_SEC", "IDEA_MIN_MULTIPLE"]),
@@ -235,6 +235,18 @@ def _jobs():
         rows.append((f, name, ", ".join(crons) or "-", ", ".join(trig) or "-", ", ".join(cmds) or "-"))
     return rows
 
+def _cards(A):
+    """v12 B10 step 12 (g): what each card asks and what silence does - one line a kind of `notify.NAMES`, built only from the register's own tables (`KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`). The buttons' labels are data of each card and are not listed (a second table of them could drift)."""
+    from whatifs import notify as N
+    N._ensure_handlers()
+    answered = {k for k, f in N.DEFAULTS.items() if str(getattr(f, "__module__", "")).startswith("whatifs.")}      # a default a test left in the dict (its function lives in tests/) is not a feature's, so the table never moves with the run's order
+    A("## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)")
+    A("| Card | Kind | Class | Group | If you do not answer |")
+    A("|---|---|---|---|---|")
+    for k, name in N.NAMES.items():
+        silence = "it waits on your list" if k in N.WAITS else ("what the card itself says will happen" if k in answered else N.CARD_FALLBACK)
+        A(f"| {_cell(name)} | {k} | {N.klass(k)} | {N.group(k)} | {silence} |")
+
 def render():
     """The full text of docs/CURRENT/SYSTEM.md. Deterministic: the same code always gives the same text (no dates, no environment)."""
     from whatifs import core, contract as CON
@@ -292,7 +304,7 @@ def render():
       f"{len(TRU.UNWIRED_FUNCTIONS)} functions are not (built but never wired); both lists may only shrink and a new one fails the same three guards:")
     for k, what in list(TRU.UNUSED_TABS.items()) + list(TRU.UNWIRED_FUNCTIONS.items()): A(f"  - `{k}`: {what}.")
     A(f"- A short video reaches a platform only through Publishing's own run (`whatifs/release.py`: one master file, three native uploads, a receipt for every row). "
-      f"{len(TRU.OLD_DOORS)} older doors still exist, each off by default; the list may only shrink and a new door fails the same three guards:")
+      + (f"{len(TRU.OLD_DOORS)} older doors still exist, each off by default; the list may only shrink and a new door fails the same three guards:" if TRU.OLD_DOORS else "No older door is left."))
     for k, what in TRU.OLD_DOORS.items(): A(f"  - `{k}`: {what}.")
     A("")
     A("## 5. Contract checks (`whatifs/contract.py` FEATURES)")
@@ -327,13 +339,54 @@ def render():
     _org(A)
     _exec(A)
     _council(A)
+    old14 = core._settings_cache; core._settings_cache = {k: v[0] for k, v in D.items()}   # v12 B10: the table is computed from the SHIPPED cells, whatever the Sheet holds
+    try:
+        from whatifs import costguard as CG, governor as G
+        A(""); A("## 14. What a video and a month cost (computed by `whatifs/costguard.py` from the shipped price cells; the live Sheet wins)")
+        for kind, fmt in (("long", None), ("ladder", None), ("short", "S1"), ("short", "S2"), ("short", "S3")):
+            T14 = CG.lines(kind, fmt=fmt)
+            A(f"### {kind}{' ' + fmt if fmt else ''}"); A("| line | count | price (Rs) | Rs |"); A("|---|---|---|---|")
+            for l in T14: A(f"| {_cell(l['what'])} | {(str(l['n']) + ' ' + str(l['unit'])).strip()} | {l['unit_inr']} | {l['inr']} |")
+            A(f"| one video | | | {CG.total(T14)} |")
+        long14 = max(CG.total(CG.lines("long")), CG.total(CG.lines("ladder")))
+        n_long, n_short = int(val("VIDEOS_PER_MONTH_EST")), round(int(val("SHORTS_PER_WEEK")) * 52 / 12); one_short = round(G.short_inr(), 2)
+        obs14, org14 = CG.total(CG.lines("observatory")), CG.total(CG.lines("org"))   # v12 B10 (ruling 3b NR4): the month is what the money really spends - the Observatory and the organisation's own questions are in it
+        month14 = round(n_long * long14 + n_short * G.short_inr() + float(val("WA_MONTHLY_CAP_INR")) + float(val("COMMENT_AGENT_EST_INR")) + obs14 + org14, 2)
+        A("### the month at the shipped settings"); A("| line | count | price (Rs) | Rs |"); A("|---|---|---|---|")
+        A(f"| long videos | {n_long} | {long14} | {round(n_long * long14, 2)} |")
+        A(f"| Shorts (the formats' shares as the month's plan counts them) | {n_short} | {one_short} | {round(n_short * G.short_inr(), 2)} |")
+        A(f"| WhatsApp (the most a month can cost; {val('WA_SERVICE_FREE_PER_MONTH')} service messages are free) | | | {val('WA_MONTHLY_CAP_INR')} |")
+        A(f"| the comment agent | | | {val('COMMENT_AGENT_EST_INR')} |")
+        A(f"| the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | {obs14} |")
+        A(f"| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | {org14} |")
+        A(f"| one month | | | {month14} |"); A(f"| the ceiling (`BUDGET_CEILING_INR`) | | | {val('BUDGET_CEILING_INR')} |")
+    finally: core._settings_cache = old14
+    A(""); _cards(A)
     return "\n".join(L)
+
+MATRIX = os.path.join(os.path.dirname(OUT), "ENFORCEMENT_MATRIX.md")
+# v12 B10 step 9: the rules that must have a row in the matrix besides every check of the contract (01 section 7; redesign 11.9). One literal each: a name that is not a check of the contract is a red test, never a row.
+SECTION_7 = ("palace_injected", "palace_cited", "canon_in_brief", "takeaways_written", "owner_memos_honoured", "research_cadence", "council_held", "decisions_executed",
+             "problem_loop_closed", "lever_verified", "palace_health", "docs_current")
+REDESIGN_11_9 = ("short_open", "short_plain", "short_shape", "short_kept", "moving_share", "real_motion", "no_frozen_frames", "living_characters", "stock_share", "release_sheet", "makers_line")
+
+def matrix_gaps(path=None):
+    """The checks no matrix row names: every id of the contract's FEATURES (sorted), then every name of SECTION_7 and REDESIGN_11_9 not named. A check is named only by `contract:<id>` inside backticks
+    on a row (a line that starts with '| ' and holds a backtick - the meta-test's own filter), never by a bare word in a row's prose. A matrix it cannot read RAISES."""
+    from whatifs import contract as CON
+    with open(path or MATRIX, encoding="utf-8") as f: text = f.read()
+    rows = [l for l in text.splitlines() if l.startswith("| ") and "`" in l]
+    named = {ref.split(":", 1)[1] for l in rows for ref in re.findall(r"`([^`]+)`", l) if ref.startswith("contract:")}
+    gaps = sorted({f for f, *_ in CON.FEATURES} - named)
+    return gaps + [n for n in SECTION_7 + REDESIGN_11_9 if n not in named and n not in gaps]
 
 def drift():
     """'' when the committed SYSTEM.md equals the code; otherwise a one-line reason."""
     if not os.path.exists(OUT): return "docs/CURRENT/SYSTEM.md is missing: run python tools/gen_docs.py"
     have = open(OUT, encoding="utf-8").read().replace("\r\n", "\n"); want = render()
-    if have == want: return ""
+    if have == want:
+        gaps = matrix_gaps()
+        return "" if not gaps else "docs/CURRENT/ENFORCEMENT_MATRIX.md has no row for: " + ", ".join(gaps[:8]) + (f" (and {len(gaps) - 8} more)" if len(gaps) > 8 else "")
     a, b = have.splitlines(), want.splitlines()
     i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
     return f"docs/CURRENT/SYSTEM.md differs from the code at line {i + 1} (run python tools/gen_docs.py): code says '{(b[i] if i < len(b) else '<end>')[:110]}'"

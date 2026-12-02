@@ -637,7 +637,7 @@ def test_the_floorkit_workflow_road_reads_the_event_file_and_logs_no_link(floor_
     (the public Actions log's last_error.txt), in no printed line and in no Run_Log row; the kit is unchanged."""
     import sys
     from whatifs import cli
-    monkeypatch.chdir(tmp_path)                                                                   # the crash handler writes last_error.txt into the current folder - NEVER the repo's
+    monkeypatch.chdir(tmp_path); monkeypatch.setenv("WI_CRASH_FILE", str(tmp_path / "last_error.txt"))   # v12 B10: the crash record lies where WI_CRASH_FILE says (the uploading jobs set it) - NEVER in the repo
     ev = tmp_path / "event.json"; ev.write_text(json.dumps({"inputs": {"link": media["film"]["clip"], "yt": ""}}), encoding="utf-8")
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(ev)); monkeypatch.setattr(sys, "argv", ["cli", "floorkit"])
     cli.main()
@@ -1362,7 +1362,7 @@ def test_his_paragraph_closes_the_description_and_is_never_translated(line_on, m
     seen = []
     def ask(task, system, prompt, **k):
         x = json.loads(prompt); seen.append(x["description"])
-        return {l: {"title": "T " + l, "description": " ".join(w[::-1] for w in x["description"].split())} for l in x["langs"]}         # a free translation: every word rewritten
+        return {l: {"title": x["title"] + " " + l + (" हिंदी" if l == "hi" else ""), "description": " ".join(w[::-1] for w in x["description"].split())} for l in x["langs"]}         # a free translation: every word rewritten; v12 F302 (ruling B, PLANNED MOVE of the stand-in only): its title keeps the source's numbers and is its own, so `hours.sound` lets it through
     monkeypatch.setattr(M_, "ask", ask)
     loc = HR.translate("Your Phone Weighs 400 Kilos", d)
     assert len(loc) == 6 and "The maker's answer" not in seen[0] and line not in seen[0]                                                  # the model never sees his line

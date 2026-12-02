@@ -56,7 +56,7 @@ def test_the_model_reads_the_new_sentences_only(monkeypatch):
 
 def test_the_sentence_hashes_sit_on_their_tab_never_in_the_state_cell(monkeypatch):
     pages = baseline([U1]); state = json.loads(core.S("FACTS_WATCH_STATE"))
-    assert set(state[U1]) == {"hash", "checked"}                                      # K1: the one hash a page, as built
+    assert set(state[U1]) == {"hash", "checked", "blind"} and state[U1]["blind"] == 0      # K1: the one hash a page, as built; re-pinned (RUL-U3A): v12 DRIFT S9 (facts_watch.py:166) keeps the unread-look count beside it - 0 after a good read
     row = page(U1)[0]; hs = row["hashes"].split(",")
     assert hs == [FW._h8(s) for s in FW._sentences(OLD)] and all(re.fullmatch(r"[0-9a-f]{8}", h) for h in hs)
     assert "Alpha one" not in json.dumps(row) and "Alpha one" not in core.S("FACTS_WATCH_STATE") and len(page(U1)) == 1

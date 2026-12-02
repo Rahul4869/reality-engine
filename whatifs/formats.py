@@ -1,7 +1,7 @@
 """Formats: the show's formats as data - which one an episode is, what it tells the writers, and which devices it requires, allows or leaves out (the three-tier contract). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import hashlib, json, os, re
-from whatifs.core import S, store
+from whatifs.core import S, store, channel_text
 
 # TIER 3 of the contract: the show's DEVICES. A format says for each one "must" (hard, holds the video), "advisory" (judged and reported, never holds) or
 # "never" (not part of the format, not judged). Every other check is tier 1 (policy, accuracy, safety, money, technical quality, the organisation's
@@ -307,7 +307,7 @@ SHORTS = {
            "beats": ("idea", "why", "scale", "return"), "ending": "return"},
 }
 SHORT_VOICE = "DIRECTOR"                                   # one guide speaks to "you"; nobody is on screen
-SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel Reality Engine: one law of nature is different and it happens to "
+SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel <<CHANNEL>>: one law of nature is different and it happens to "
                "the VIEWER. He is swiping a feed and does not know what comes next: the first sentence and the first picture are everything.\n"
                "RULES. ONE voice, the guide, speaking to 'you' in the present tense. The FIRST sentence is the hook: at most {hook} words, short enough to be said inside "
                "{by:g} seconds, and it says the impossible thing the first picture shows. ONE idea; at most {nums} number in the whole Short; everyday words only - no expert "
@@ -383,6 +383,7 @@ def short_brief(key, hook="", avoid=()):
     lo, hi = short_len(key); wps = max(60.0, S("WPM_ESTIMATE", float)) / 60.0
     house = SHORT_HOUSE.format(hook=S("SHORT_HOOK_WORDS_MAX", int), by=S("SHORT_HOOK_BY_S", float), nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
                                wlo=int(lo * wps * 0.9), whi=int(hi * wps * 0.85), tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
+    house = channel_text(house)                                       # RULING_B10D (6): the channel's own name goes in where the house rules are used
     arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook, '')}." if hook else ""
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")

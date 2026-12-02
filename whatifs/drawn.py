@@ -111,7 +111,7 @@ def clean(scene):
     and a time are never slots; any other key anywhere is refused."""
     if not isinstance(scene, dict): return None, "not in the scene language: not an object"
     for k in scene:
-        if k not in ("v", "template", "variant", "slots", "cues"): return None, f"not in the scene language: {k}"
+        if k not in ("v", "template", "variant", "slots", "cues", "free"): return None, f"not in the scene language: {k}"
     for k in ("v", "template", "variant", "slots"):
         if k not in scene: return None, f"a missing slot: {k}"
     if type(scene["v"]) is not int or scene["v"] != 1: return None, "not in the scene language: v"
@@ -127,6 +127,10 @@ def clean(scene):
     if not isinstance(cues, list) or len(cues) > CUES_MAX: return None, "not in the scene language: cues"
     for c in cues:
         if not isinstance(c, str) or len(c) > CUE_LEN or not CHARS.match(c) or "://" in c or ".." in c: return None, "not in the scene language: cues"
+    if "free" in scene:                                         # v12 B8 step 15: a stored free form is re-checked against its own template scene at EVERY clean
+        base = {k: v for k, v in scene.items() if k != "free"}
+        fr, why = clean_free(scene["free"], expand(base))
+        if why: return None, why
     return scene, ""
 
 
@@ -182,7 +186,8 @@ def _pct_text(p): return f"{p:.0f}%" if p >= 10 else f"{p:.1f}%" if p >= 0.1 els
 def expand(scene):
     """The FREE FORM of a clean scene - the only thing the renderer draws: {"title", "items": [{id, kind, at, span, colour, text, value, of, ...}],
     "steps": [{show, how, cue}]}. Grid cells are (column, row) of GRID inside the safe area; a colour is a key of PALETTE, a size a key of TYPE,
-    a time a key of DUR. The ratio badge and the percentage are COMPUTED here, never slots."""
+    a time a key of DUR. The ratio badge and the percentage are COMPUTED here, never slots. A scene that carries its checked free form (B8 step 15) IS that form."""
+    if scene.get("free"): return scene["free"]
     t, v, s = scene["template"], scene["variant"], scene["slots"]
     cues = list(scene.get("cues") or [])
     def cue(k): return cues[k] if k < len(cues) else ""
@@ -249,6 +254,118 @@ def expand(scene):
         steps += [{"show": ["whole", "name_w", "val_w"], "how": "draw", "cue": w["name"]}, {"show": ["part", "name_p", "val_p"], "how": "grow", "cue": p["name"]},
                   {"show": ["pct"], "how": "pop", "cue": ""}]
     return {"title": s["label"], "items": items, "steps": steps}
+
+
+# ---------------------------------------------------------------- v12 B8 step 15: the free-written scene (miss 279) - free in the picture, bound in the content
+FREE_ITEMS_MAX = 16                      # RULING_FREE: every item once - the kit's largest scene is a ladder of five rungs, 1 + 3 x 5
+FREE_KEYS = frozenset(k for t in TEMPLATES.values() for it in expand(t["gold"])["items"] for k in it)      # the item keys the kit itself draws, COMPUTED from the five gold scenes
+_MOVES = ("id", "at", "span", "colour")                  # the only keys a free item may change against its item of the verified scene
+_ID = re.compile(r"^[a-z][a-z0-9_]{0,11}$")
+
+
+def _same(a, b):
+    """Equal within 1e-9 (as scenes._eq); two Nones are equal; a bool or a text is no number."""
+    if a is None or b is None: return a is None and b is None
+    if isinstance(a, bool) or isinstance(b, bool) or not isinstance(a, (int, float)) or not isinstance(b, (int, float)): return False
+    return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
+
+
+def _pair(v):
+    return isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in v)
+
+
+def _bbox(its):
+    return [min(i["at"][0] for i in its), min(i["at"][1] for i in its), max(i["at"][0] + i["span"][0] for i in its), max(i["at"][1] + i["span"][1] for i in its)]
+
+
+def _over(a, b, e=1e-6): return a[0] < b[2] - e and b[0] < a[2] - e and a[1] < b[3] - e and b[1] < a[3] - e
+
+
+def _gap(a, b): return max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3], 0.0)      # the room between two boxes (0 when they touch or overlap)
+
+
+def own_free(free, base):
+    """RULING_FREE: the writer's form with every key that is no place and no colour taken from the verified scene's OWN item of the same id - the writer
+    never writes (and so never mis-copies) a text, a number or a size. A form or an item the kit cannot read comes back as it is: `clean_free` refuses it."""
+    if not isinstance(free, dict) or not isinstance(free.get("items"), list): return free
+    bid = {b["id"]: b for b in base["items"]}
+    def one(it):
+        b = bid.get(it["id"]) if isinstance(it, dict) and isinstance(it.get("id"), str) else None
+        return it if b is None else dict({k: v for k, v in it.items() if k in _MOVES or k not in FREE_KEYS}, **{k: v for k, v in b.items() if k not in _MOVES})
+    return dict(free, title=base["title"], items=[one(it) for it in free["items"]])
+
+
+def _bound(items, steps, base):
+    """"" or the reason (RULING_FREE). In the kit a name and its number, a bar and its name, a cause and its effect are bound by PLACE: a place is content
+    wherever it binds. Called by `clean_free` after its own lines (ids are unique texts, at and span are pairs, every step shows items)."""
+    bid = {b["id"]: b for b in base["items"]}; fid = {it["id"]: it for it in items}
+    if len(items) != len(bid) or set(fid) != set(bid): return "not the items of its verified scene, each once"
+    if any(it.get(k) != bid[it["id"]].get(k) for it in items for k in FREE_KEYS if k not in _MOVES): return "an item that is not its own item of the verified scene"
+    if any(it["colour"] == "panel" != bid[it["id"]]["colour"] for it in items): return "an item coloured as the scrim behind the scene"      # FX-C2 (RVD_C 4): the ground's colour hides a bar or an arrow
+    pos = {it["id"]: n for n, it in enumerate(items)}; ink = ("label", "value")      # FX-C2 (RVD_C 1): the list IS the draw order (`layer`: shapes in list order, then texts in list order)
+    if any(pos[a["id"]] > pos[b["id"]] for j, a in enumerate(base["items"]) for b in base["items"][j + 1:] if (a["kind"] in ink) == (b["kind"] in ink) and _over(_bbox([a]), _bbox([b]))):
+        return "an item the verified scene draws over another is drawn under it"      # the part's ring under the whole's: a full ring beside its share
+    units = [sorted(s["show"]) for s in base["steps"]]; got = [sorted(s["show"]) for s in steps]
+    chain = any(b["kind"] in ("arrow", "dot") for b in base["items"])
+    if (got != units) if chain else (sorted(got) != sorted(units)): return "a step that is not one of its verified scene's"
+    def box(m, u): return _bbox([m[x] for x in u])
+    def rigid(u):
+        d = [(fid[x]["at"][0] - bid[x]["at"][0], fid[x]["at"][1] - bid[x]["at"][1]) for x in u]; c = {(bid[x]["colour"], fid[x]["colour"]) for x in u}
+        return all(abs(p - d[0][0]) <= 1e-6 and abs(q - d[0][1]) <= 1e-6 for p, q in d) and all(abs(p - q) <= 1e-6 for x in u for p, q in zip(fid[x]["span"], bid[x]["span"])) and len(c) == len({p for p, _ in c}) == len({q for _, q in c})
+    inner = max([_gap(_bbox([bid[x]]), _bbox([bid[y]])) for u in units for j, x in enumerate(u) for y in u[j + 1:]] or [0.0])      # FX-C2 (RVD_C 2): the widest room the kit leaves inside a group
+    for k, u in enumerate(units):
+        if not (len(u) == 1 or (not chain and sum(1 for x in u if bid[x]["text"]) <= 1)) and not rigid(u): return "a name moved away from its own number, bar or arrow"
+        for v in units[:k]:
+            if _over(box(bid, u), box(bid, v)):
+                if not rigid(u + v): return "two parts the verified scene draws on each other moved apart"
+            elif _over(box(fid, u), box(fid, v)): return "two groups of the scene lie on each other"
+    if chain and any(box(fid, units[k])[1] < box(fid, units[k - 1])[3] - 1e-6 for k in range(2, len(units))): return "the order of cause and effect (or of the rungs) is changed"
+    multi = [u for u in units if len(u) > 1]                    # two groups of several items keep the kit's own gap between them, or the room inside a group if smaller (a lone item stays free: the kit sets the title against the first group)
+    if any(_gap(box(fid, u), box(fid, v)) < min(_gap(box(bid, u), box(bid, v)), inner) - 1e-6 for k, u in enumerate(multi) for v in multi[:k]): return "two groups of the scene stand too near to tell apart"
+    if chain:                                                    # FX-C2 (RVD_C 3): a lone item (the title) stands above the first link or rung or below the last, never between a cause and its effect
+        ch = [box(fid, u) for u in units if len(u) > 1]; top, bot = min(b[1] for b in ch), max(b[3] for b in ch)
+        if any(len(u) == 1 and not (box(fid, u)[3] <= top + 1e-6 or box(fid, u)[1] >= bot - 1e-6) for u in units): return "a lone item stands between a cause and its effect (or between two rungs)"
+    return ""
+
+
+def clean_free(free, base):
+    """(free, "") or (None, reason). `free` is the writer's own arrangement of a verified scene; `base` = `expand` of that scene's template form. It may show
+    ONLY what base shows - each item's text, value and of as the verified scene has them, no item left out - and may differ from base's item only in
+    id, at, span, colour (every other key of FREE_KEYS must be equal); a size, a time and a pixel are never keys.
+    Every item is its own item of the verified scene, once, and the items one step shows move as one group (`_bound`); items that lie on each other keep the
+    kit's draw order, no item takes the scrim's colour, two groups keep room to be told apart and a chain's title stands outside its links (FX-C2)."""
+    if not isinstance(free, dict) or set(free) != {"title", "items", "steps"}: return None, "not in the scene language: free"
+    if free["title"] != base["title"]: return None, "a title the verified scene does not show"
+    items, steps = free["items"], free["steps"]
+    if not isinstance(items, list) or not isinstance(steps, list) or not 1 <= len(items) <= FREE_ITEMS_MAX: return None, "not in the scene language: free items"
+    content = [(b["text"], b["value"], b["of"]) for b in base["items"]]; ids, shown = set(), []
+    for it in items:
+        if not isinstance(it, dict): return None, "not in the scene language: an item"
+        for k in it:
+            if k not in FREE_KEYS: return None, f"not in the scene language: {k}"
+        for k in ("id", "kind", "at", "span", "colour", "text", "value", "of"):
+            if k not in it: return None, f"a missing slot: {k}"
+        if not any(it["text"] == t and _same(it["value"], v) and _same(it["of"], o) for t, v, o in content): return None, "an item the verified scene does not show"
+        if not any(all(it.get(k) == b.get(k) for k in FREE_KEYS if k not in _MOVES) for b in base["items"]): return None, "an item that differs from the verified scene's in more than its place and colour"
+        if it["kind"] not in KINDS or it["colour"] not in PALETTE: return None, "not in the scene language: kind or colour"
+        if not (_pair(it["at"]) and _pair(it["span"])) or min(it["at"]) < 0 or min(it["span"]) <= 0: return None, "not in the scene language: at or span"
+        if it["at"][0] + it["span"][0] > GRID[0] + 1e-9 or it["at"][1] + it["span"][1] > GRID[1] + 1e-9: return None, "an item outside the grid"
+        if not isinstance(it["id"], str) or not _ID.match(it["id"]) or it["id"] in ids: return None, "not in the scene language: id"
+        ids.add(it["id"]); shown.append((it["text"], it["value"], it["of"]))
+    if any(c not in shown for c in content if c[1] is not None): return None, "a number of the verified scene is left out"
+    if len(steps) > len(items): return None, "more steps than items"
+    seen = set()
+    for st in steps:
+        if not isinstance(st, dict) or set(st) != {"show", "how", "cue"}: return None, "not in the scene language: a step"
+        if not isinstance(st["show"], list) or not st["show"] or any(not isinstance(x, str) or x not in ids for x in st["show"]): return None, "a step shows an id that is no item"
+        if st["how"] not in HOWS: return None, "not in the scene language: how"
+        c = st["cue"]
+        if not isinstance(c, str) or len(c) > CUE_LEN or not CHARS.match(c) or "://" in c or ".." in c: return None, "not in the scene language: cues"
+        seen.update(st["show"])
+    if seen != ids: return None, "an item no step shows"
+    bwhy = _bound(items, steps, base)                           # RULING_FREE: every name with its own number, every bar its own length, cause above effect
+    if bwhy: return None, bwhy
+    return free, ""
 
 
 # ---------------------------------------------------------------- the layout and its timing (pure; measured before a frame exists)

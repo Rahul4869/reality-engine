@@ -5,6 +5,10 @@ from whatifs.core import S, store, iso, now_utc, parse_iso
 
 DEMO_NOTE = "DEMO DATA - a preview of the design, not your channel's numbers"
 
+def _switch_kinds():
+    from whatifs.drift import SWITCH_KINDS          # v12 DRIFT (review change 6): the Model_Changes kinds that are switches
+    return SWITCH_KINDS
+
 def _f(v, d=None):
     try: return float(v)
     except (TypeError, ValueError): return d
@@ -89,6 +93,21 @@ def recommendations(n=3):
     if not nxt: out["empty"] = "The idea bench is filling: the scout adds scored premises before each slot."
     return out
 
+def _board(n=2):
+    """v12 B9 (step 7b, issue 43): the newest `n` Review Board assessments (D3) whose verdict the code re-computes from their own checklist (the research
+    check's own test, rnd.py); `what` = the subject of the research memo it assessed. Any failure = a WARN and [] (the view never falls with the Board)."""
+    try:
+        from whatifs.org import memos as MEM, board as BRD
+        ms = MEM.find(live=False); subj = {m["id"]: m["subject"] for m in ms}; out = []
+        for m in sorted(ms, key=lambda m: (m["created"], m["id"]), reverse=True):
+            if len(out) >= n: break
+            if m["type"] == "assessment_memo" and m["from_dept"] == "D3" and not BRD.assessment_issues(m):
+                out.append(dict(m, what=subj.get(str(m["body"].get("memo_ref") or "")) or m["subject"]))
+        return out
+    except Exception as e:
+        from whatifs.core import log
+        log(f"owner view: the Review Board's verdicts were not read ({type(e).__name__})", "WARN"); return []
+
 def observations(n=6):
     obs = []
     for r in _rows("Data_Rules")[-3:]:
@@ -96,8 +115,11 @@ def observations(n=6):
     for r in _rows("Slop_Scores")[-2:]:
         s = _f(r.get("slop"), 0)
         if s >= S("SLOP_WARN", float): obs.append({"text": f"{r.get('episode_id')}: originality score {s:.0f}/100 is above the warning line.", "kind": "observed", "src": "Slop Guard", "date": _date(r.get("ts"))})
-    for r in _rows("Model_Changes")[-2:]:
+    for r in [x for x in _rows("Model_Changes") if str(x.get("kind") or "") in _switch_kinds()][-2:]:      # v12 DRIFT: never a candidate / canary row
         obs.append({"text": f"Model change ({r.get('role')}): {r.get('from')} -> {r.get('to')}: {r.get('why')}", "kind": "observed", "src": "Model Steward", "date": _date(r.get("ts"))})
+    for m in _board():                                                       # v12 B9 (step 7b, issue 43): a verdict exactly as the code computed it
+        obs.append({"text": f"Review Board: {m['body'].get('verdict')} - {m['what']}", "kind": "observed",
+                    "src": "Review Board (the verdict is computed by code from its judges' answers)", "date": _date(m.get("created"))})
     nums = numbers()
     vids = nums.get("videos") or []
     if len(vids) >= 2:

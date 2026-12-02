@@ -37,7 +37,7 @@ def test_the_gap_is_the_strong_makers_share():
     for i in range(7, 10): K("hook", i, win="opus", lose="fable")
     K("title", 20, win="fable", lose="fable")
     assert LRN.gap(store(), NOW) == {"hook": {"n": 10, "share": 0.7}}
-    assert "gap, hook: the strong maker wins 7 of 10" in LRN.summary(store(), NOW)
+    assert "gap, hook: fable wins 7 of 10 duels against opus" in LRN.summary(store(), NOW)      # B8b step 1 point 4: the chain keys as the rows hold them (moved from "the strong maker wins 7 of 10")
     assert LRN.gap(store(), NOW + 40 * DAY) == {}                  # a contest older than 28 days is no longer the gap
 
 
@@ -83,7 +83,7 @@ def test_a_reason_is_a_candidate_only_after_three(monkeypatch):
 def test_no_two_maker_contest_is_said_not_counted():
     K("hook", 1, win="fable", lose="fable")
     said = LRN.summary(store(), NOW)
-    assert "no contest between two makers yet" in said and not [s for s in said if "strong maker wins" in s]
+    assert "no contest between two makers yet" in said and not [s for s in said if " duels against " in s]      # B8b: the pin "strong maker wins" moved with the line's new words
     assert not any("contest" in s for s in LRN.summary(store(), NOW) if False)
 
 

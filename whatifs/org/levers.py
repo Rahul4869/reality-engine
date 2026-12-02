@@ -76,6 +76,7 @@ LEVERS = {
     "DRAWN_TEXT_MIN_PCT": _n("float", 4.0, 8.0, 0.5, "down", "the smallest text of a drawn scene, in percent of the frame's height", ("drawn_plan",)),
     "STOCK_SHARE_MAX_PCT": _n("int", 0, 20, 5, "up", GATE, ("stock_share",)), "SHORT_SOUND_BY_S": _n("float", 0.05, 0.5, 0.1, "up", GATE, ("short_sound",)),   # real footage stays an anchor; a Short sounds from its first frame (Sound)
     "REEL1_DELAY_MIN": _n("int", 0, 120, 30), "NEXT_LINK_ON": _b(),
+    "SHORT_LOCALIZE_ON": _b(checks=("release_sheet",)),      # v12 F302: one more row of a Short's release sheet (a model call, at most two a Short; it weakens no gate)
     "IG_TRIAL_REELS_ON": _b(checks=("release_sheet",)), "SHORT_THUMB_ON": _b(checks=("release_sheet",)),      # v12 V2c-b2: two rows of a Short's release sheet (reach trials: neither costs money nor weakens a gate)
     "DEEP_TRIAL_ON": _b("on", "it turns one of the month's long videos into a 20-minute trial"), "CASEFILES_ON": _b("on", "it publishes a long video no gate has judged"),      # v12 V4: paused spin-offs (D1)
     "BRAIN_ON": _b("off", "the channel stops learning from its own videos"), "BRAIN_HOLDOUT": _n("float", 0.05, 0.5, 0.1),
@@ -92,6 +93,7 @@ LEVERS = {
     "OBS_CAP_INR": _n("int", 0, 150, 50, "up", COST, ("research_cadence",)),      # v12 V5 step 5: the Observatory's monthly cap, inside R&D's own (D2)
     "OBS_PAIRS_PER_WEEK": _n("int", 1, 15, 2, "up", COST, ("research_cadence",)),      # v12 V5 step 6: pairs watched a week (D2)
     "OBS_HIT_MULT": _n("float", 3, 20, 2, "down", GATE, ("research_cadence",)),       # v12 V5 step 6: a hit's multiple of its channel's median (D2)
+    "LOOK_SIMILAR_MAX": _n("float", 0.3, 0.95, 0.1, "up", GATE, ("look_variety",)),      # v12 V5 step 11: the share of near-copy pictures a film is held over (D6; raising it needs the owner)
     "OBS_ALPHA": _n("float", 0.01, 0.2, 0.05, "up", GATE, ("research_cadence",)),       # v12 V5 step 7: the margin of a pattern (D2; loosening needs the owner)
 }
 

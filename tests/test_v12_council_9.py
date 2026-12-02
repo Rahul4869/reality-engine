@@ -15,6 +15,7 @@ def NOW(): return core.now_utc()
 
 @pytest.fixture(autouse=True)
 def _council_sits():
+    core.set_setting("INVEST_CASE_ON", "TRUE")      # v12 B10 K8e: the Council is tested at real mode's value (core.py INVEST_CASE_ON TRUE)
     core.set_setting("COUNCIL_ON", "TRUE"); core.set_setting("ORG_SINCE", core.iso(NOW() - 30 * D)); core.set_setting("STRATEGY_ON", "FALSE")
     fact(400, kind="policy_rule", depts=("all",), key="policy|seat")      # the Council LOADs only with knowledge it is served (tests/test_v12_council_8.py POLICY)
     yield
@@ -47,7 +48,7 @@ def reval(item, findings):
     """The research memo that re-asks the fact (kind "revalidate", palace_ref) and the Board's accepted assessment of it."""
     rb = {"question": f"Is the fact {item['id']} still true as written?", "findings": list(findings), "confidence": 0.7, "proposed_actions": ["Keep the fact as it is written."],
           "expected_impact": "the fact the departments are served stays true", "target_depts": ["D6"], "kind": "revalidate", "evidence_ceiling": 10, "predictions": [],
-          "palace_ref": item["id"]}
+          "palace_ref": item["id"]}      # RULING_B10D A7: no "cases" entry - a "still true" memo names no number, so code's own case (council._code_case, RUL-B10B) is what passes the INVEST gate
     r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": f"Re-validate {item['id']}", "evidence": EV(), "body": rb,
                    "owner_visible": False, "dedupe_key": f"research|reval|{item['id']}"})
     fams = {"claude": shares("accept"), "gemini": shares("accept")}; min_ev = float(core.S("BOARD_MIN_EVIDENCE", float))
@@ -137,10 +138,10 @@ def test_the_reading_is_pure():
 
 def test_his_own_words_are_never_re_dated_or_replaced_by_lever():
     it = fact(5, owner=True); r, a = reval(it, [STILL])
-    t1 = COUNCIL._ticket(f"memo:{a['id']}", "A", "D6", f"palace:{it['id']}", {"revalidate": True, "note": "confirmed by a test of its own"}, "s", "a", "r", "M-TEST1", "P1")
+    t1 = COUNCIL._ticket(f"memo:{a['id']}", "A", "D6", f"palace:{it['id']}", {"revalidate": True, "note": "confirmed by a test of its own"}, "s", "a", "r", "M-TEST1", "P1", case=COUNCIL._code_case("s", ["M-ABC123"], "a", NOW()))      # v12 B10 K8e: code's own case (the INVEST gate is on)
     w1, _op = EXE.dry_run(dict(t1, id="T-TEST1")); assert w1 and "Owner Office" in w1
     nit = COUNCIL._fact_item(r, a, NOW(), old=it)
-    t2 = COUNCIL._ticket(f"memo:{a['id']}", "A", "D6", f"palace:{nit['key']}", dict(nit, supersedes=it["id"]), "s", "a", "r", "M-TEST2", "P1")
+    t2 = COUNCIL._ticket(f"memo:{a['id']}", "A", "D6", f"palace:{nit['key']}", dict(nit, supersedes=it["id"]), "s", "a", "r", "M-TEST2", "P1", case=COUNCIL._code_case("s", ["M-ABC123"], "a", NOW()))      # v12 B10 K8e: code's own case
     w2, _op = EXE.dry_run(dict(t2, id="T-TEST2")); assert w2 and "Owner Office" in w2
     round_()
     (d,) = decisions(it["id"]); assert d["body"]["lever_class"] == "none" and d["body"]["tickets"] == [] and issues(d) == []
@@ -244,3 +245,31 @@ def test_oversized_replacement_ticket_of_a_changed_fact_is_refused_once_not_a_cr
     it = fact(5); _r, a = reval(it, [CHANGED]); round_()
     (d,) = decisions(it["id"]); assert d["body"]["lever_class"] == "none" and d["body"]["tickets"] == [] and f"over {COUNCIL.SC.BODY_MAX} characters" in d["links"]["refused"]
     assert [r["status"] for r in st().rows("Sessions") if r.get("dept") == "C" and r.get("trigger") == "session"] == ["ok"]
+
+
+# ------------------------------------------------------------------ B10D A11 / A12 (A-TG 4, 5): which number and which case a Council ticket carries
+def test_a_code_case_names_the_number_of_the_format_the_item_speaks_of():
+    n = dt.datetime(2026, 12, 1, 12, tzinfo=dt.timezone.utc)
+    assert COUNCIL._code_case("Pin one comment under every Short", ["M-1"], "acc", n)["number"] == "shorts_engaged_first_days"      # a Short: its own per-video number
+    assert COUNCIL._code_case("shortstop jokes in the long video", ["M-1"], "acc", n)["number"] == "long_hours_per_video_28d"      # "shortstop" is no Short
+
+def test_a_research_ticket_takes_the_case_of_the_action_its_prediction_names():
+    """compile_ reads the case of the prediction's own action: here action 1 (3 videos, a Shorts number) is the predicted one, action 0 (2 videos) is not."""
+    now = NOW()
+    did = MEM.write({"type": "decision_memo", "from_dept": "C", "to_depts": ["D4"], "subject": "TEST: the Council's decision behind the ticket",
+                     "body": {"decision": "Do it: try the idea as a test.", "why": "TEST: the set-up of a stored decision.", "memos_cited": ["M-ABC123"],
+                              "lever_class": "A", "tickets": [], "owner_approval": False}})["id"]
+    cs = [{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2},
+          {"action": 1, "number": "shorts_engaged_first_days", "by": "more engaged views in the first days of a Short", "horizon_videos": 3}]
+    rb = {"question": "Does the finding a12 hold for the show?", "findings": ["The measured finding a12 holds for a channel like ours. [example.org]"], "confidence": 0.7,
+          "proposed_actions": ["Open on the question the title asks within the first ten seconds.", "Pin one comment under every Short in its first hour."],
+          "expected_impact": "higher 30-second retention", "target_depts": ["D4"], "kind": "technique", "evidence_ceiling": 10, "cases": cs,
+          "predictions": [{"action": 1, "metric": "ret30", "direction": "up", "horizon_videos": 3}]}
+    r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": "Research a12: a technique question", "owner_visible": False, "dedupe_key": "research|a12", "body": rb,
+                   "evidence": [{"source": "Feature_Ledger row", "date": core.iso()[:10], "type": "own data", "finding": "the check failed with a 74 second gap"}]})
+    a = {"id": "M-A" + r["id"][2:], "type": "assessment_memo", "urgency": "P2", "body": {"memo_ref": r["id"], "verdict": "test"}}
+    ri = COUNCIL.idea_of(a, {r["id"]: r}); assert ri["src"] == "research" and ri["pred"]["action"] == 1
+    t, _cand, why = COUNCIL.compile_(ri, COUNCIL._as_test(ri, ri["text"], now), did, st(), now); assert t is not None and why == "", why
+    case = t["body"]["case"]
+    assert case["number"] == "shorts_engaged_first_days" and case["by"] == cs[1]["by"], case                    # action 1's number and amount, not action 0's
+    assert case["read_on"] == (now + dt.timedelta(days=3 * core.S("EXEC_VERIFY_DAYS", float))).date().isoformat(), case      # three videos, not two

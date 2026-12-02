@@ -9,7 +9,7 @@ from whatifs.org import DEPARTMENTS, STAGES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SEED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed")
-NOT_FOUNDING = ("hypotheses.json",)      # v12 B8 step 6: the register of hypotheses (learning.py SEED) lives in this folder; it is no founding item
+NOT_FOUNDING = ("hypotheses.json", "duties.json", "buyer.json")      # v12 B8 step 6: the register of hypotheses (learning.py SEED) lives in this folder; it is no founding item - nor is the seed of tab Duties (v12 B10 step 11), nor buyer.json, the questions of `cli setup --ask` (v12 B10 step 12 (d))
 TAB, VTAB, PTAB = "Palace_Items", "Palace_Versions", "Palace_Playbooks"
 
 KINDS = ("takeaway", "technique", "strategy", "plan", "world_canon", "style_rule", "policy_rule", "tool_fact", "audience_insight", "failure_lesson", "owner_preference")
@@ -129,6 +129,10 @@ def limits_share():
 def canon_tokens():
     """v12 B6a: the canon's own budget (the cast, then the newest aired cases), spent ON TOP of the department's cap."""
     return int(max(100, min(2000, S("PALACE_CANON_TOKENS", float) or 700)))
+
+def test_tokens():
+    """v12 B10 K8c-1: the tokens of a playbook kept for what the Council put to the test (COUNCIL_TEST_TOKENS; 0 - 2000)."""
+    return max(0, min(2000, S("COUNCIL_TEST_TOKENS", int)))
 
 def aired(r):
     """When a case record went on air (its 'aired-YYYYMMDDHHMM' tag, written by whatifs/org/canon.py), as a sortable number; 0 = never / not a case."""
@@ -752,7 +756,7 @@ def playbook(dept, stage=None, topic="", rs=None, record=True, cap=None, now=Non
     ranked.sort(key=lambda r: r["updated"], reverse=True)
     ranked.sort(key=lambda r: (0 if is_pinned(r) else 1, _lane(r), -r["priority"], -aired(r), 0 if r["owner_input"] else 1, -_relevance(r, dept, stage, q, idf), -r["confidence"]))
     head = HEADER.format(dept=dept, name=DEPARTMENTS[dept][0], stage=stage)
-    lines = {r["id"]: _line(r, now) for r in ranked}; cost = {i: est_tokens(l + "\n") for i, l in lines.items()}
+    lines = {r["id"]: core.channel_text(_line(r, now)) for r in ranked}; cost = {i: est_tokens(l + "\n") for i, l in lines.items()}      # v12 B10 step 12 (b): a packed seed names the channel by CHANNEL_TOKEN
     base = est_tokens(head + "\n"); used = [base]; chosen = set()
     def take(pool, budget):
         for r in pool:
@@ -765,7 +769,10 @@ def playbook(dept, stage=None, topic="", rs=None, record=True, cap=None, now=Non
     take(lim, min(cap, base + int(cap * limits_share())) + pinned_tokens)
     if dig: u1 = used[0]; take(dig, u1 + S("LIBRARIAN_DIGEST_TOKENS", int)); cap += used[0] - u1      # it pushes no limit out
     u0 = used[0]; take(canon, u0 + canon_tokens()); extra = used[0] - u0    # v12 B6a: the cast, then the newest aired cases, on their own budget
-    cap += extra; cap += pinned_tokens; take(rest, cap); take(lim, cap)
+    cap += extra; cap += pinned_tokens
+    tst = [r for r in rest if _lane(r) == 4 and "council-test" in r["topic_tags"]]      # v12 B10 K8c-1: what the Council put to the test rides on its own budget (as the digest and the canon do) - the cap of everything else is unchanged
+    if tst: u2 = used[0]; take(tst, u2 + test_tokens()); cap += used[0] - u2
+    take(rest, cap); take(lim, cap)
     picked = [r for r in ranked if r["id"] in chosen]
     out = {"playbook_id": "", "dept": dept, "stage": stage, "topic": str(topic or "")[:120], "text": "", "items": [], "refs": [], "tokens": 0, "cap": cap,
            "palace_hash": palace_hash(rs), "considered": len(cands), "left_out": len(cands) - len(picked),

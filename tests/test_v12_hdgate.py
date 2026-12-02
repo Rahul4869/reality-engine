@@ -287,7 +287,7 @@ def test_a_row_that_cannot_be_written_after_the_upload_never_uploads_the_short_t
 
 def test_a_row_the_gate_cannot_write_is_told_and_never_raises(monkeypatch, gate_on):
     """v12 B-OWNER CI-1 (R1-185): `enter`'s append failing twice (the second after `ensure_tabs`) raises nothing: ONE WARN line, the `hd_blocked` alarm
-    keyed `hdrow|<vid>` with the Studio link, False. So `yt_upload` - the call of every gated door (release 268, specials 404, spinoff 140, pilots 67) -
+    keyed `hdrow|<vid>` with the Studio link, False. So `yt_upload` - the call of every gated door (release 268, spinoff 140; the special and the pilot doors are gone - v12 B10) -
     returns the new id and the door keeps it: never a second upload."""
     _quiet(monkeypatch); seen = []; monkeypatch.setattr(HG, "log", lambda msg, level="INFO", *a, **k: seen.append((level, str(msg))))
     st = core.store(); real = st.append
@@ -333,29 +333,6 @@ def _row_fails_twice(monkeypatch):
     return failed, sent
 
 def _told(vid): return [r["kind"] for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"hdrow|{vid}"]
-
-def test_a_special_whose_hd_row_cannot_be_written_keeps_its_id(monkeypatch, setting, gate_on):
-    """CI-1, the door at specials.py 404 (`_publish`): the row failing after the upload raised out of `yt_upload` into 404's `except` - the special
-    kept NO id ("MADE (not posted)") and the next post uploaded it again; the first copy stayed private with no row. Now the id is kept: POSTED,
-    exactly one upload, private, and he is told (`hdrow|<id>`)."""
-    from whatifs import specials as SP
-    _quiet(monkeypatch); setting("UPLOAD_LOCK", "off"); setting("META_ON", "FALSE"); failed, sent = _row_fails_twice(monkeypatch)
-    res = SP._publish("x/SPHD40.mp4", "What if the Moon left tonight?", "SPHD40")
-    assert res.get("yt_id") == "FAKE_SPHD40.mp4" and res["status"] == "POSTED", f"the special lost its YouTube id: {res}"
-    assert sent == ["FAKE_SPHD40.mp4"] and len(failed) == 2 and HG.row(res["yt_id"]) is None and _sent_privacy(res["yt_id"]) == "private"
-    assert _told(res["yt_id"]) == ["hd_blocked"]
-
-def test_a_pilot_whose_hd_row_cannot_be_written_records_its_id(monkeypatch, setting, gate_on):
-    """CI-1, the door at pilots.py 67 (`run(publish=True)`): the raise was caught there and the Pilots row recorded yt "" - a video private for ever,
-    with no row and no word, and its views never measured. Now the Pilots row keeps the id: exactly one upload, private, and he is told."""
-    from whatifs import pilots as PL
-    monkeypatch.setenv("WI_SMALL", "1"); _quiet(monkeypatch); setting("UPLOAD_LOCK", "off"); setting("PILOTS_ON", "TRUE")
-    core.store().append("Premise_Bench", [{"bench_id": "B0", "added": core.iso(), "status": "READY", "premise": "What if your bed floated", "headline": "Bed", "combined": "8"}])
-    failed, sent = _row_fails_twice(monkeypatch)
-    r = PL.run(publish=True); assert r["ok"], r
-    row = next(x for x in core.store().rows("Pilots") if x["id"] == r["id"])
-    assert row["yt_id"] and row["yt_id"] == r["yt_id"] == f"FAKE_{r['id']}.mp4", f"the pilot's row lost its YouTube id: {row}"
-    assert sent == [row["yt_id"]] and len(failed) == 2 and HG.row(row["yt_id"]) is None and _told(row["yt_id"]) == ["hd_blocked"]
 
 def test_a_case_files_upload_whose_hd_row_cannot_be_written_returns_its_id(monkeypatch, gate_on):
     """CI-1, the door at spinoff.py 140 (`_publish_long`): the raise went up to `run`, which recorded FAILED with no id - the video private, no row,

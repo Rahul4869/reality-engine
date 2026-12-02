@@ -179,9 +179,12 @@ def test_14_the_walk_his_locked_art_talks_at_its_own_shape_and_a_default_lock_sh
         MG.setup(); core.set_setting("VOICE", "C"); core.set_setting("LADDER_ON", "FALSE"); core.set_setting("FORMAT_FORCE", "F2")      # RULINGS_U3h 4: the shipped Sheet + the two cells without which no long film of the cast is made (conftest 41-42)
         setting("LIVING_CHARACTERS_ON", "TRUE"); setting("LIVING_HIS_LOCK_ONLY", "TRUE")
         _lock("VALE", art, mark); LV.USED.clear()
+        from whatifs.org import craftbook as CARDS                                          # FX-G2 (as FX-G in test_v12_money): EP.produce called directly skips the late daily pass the production job runs before the gate
+        assert CARDS.seed(core.store()) == 7, "the craft cards' seed (DESIGN_F309 step 1 point 6) is laid as learning.daily lays it, so card_fields finds the hook card's four fields"
         try:
             r = EP.produce(slot); assert r["ok"], r
-            led = {x["feature"]: (x["status"], x["evidence"]) for x in core.store().rows("Feature_Ledger") if x["feature"] == "living_characters"}
+            led = {x["feature"]: (x["status"], x["evidence"]) for x in core.store().rows("Feature_Ledger") if x["feature"] in ("living_characters", "card_fields")}
+            assert led["card_fields"][0] == "PASS" and "each with four fields" in str(led["card_fields"][1]), led["card_fields"]      # the gate LOOKED at the hook lab's contest (never N/A, never thinned)
             return led["living_characters"], [dict(x) for x in LV.USED]
         finally: shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True)
 

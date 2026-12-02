@@ -17,7 +17,8 @@ def test_checks_job_has_room():
     assert 240 <= job["timeout-minutes"] < 360, job["timeout-minutes"]
 
 # ------------------------------------------------------------------ step 1: THE REGISTER (PART 1) - one table of every kind of message to him
-VARIABLE_KINDS = {"whatifs/contract.py": ("creative_review", "floor_eye"), "whatifs/org/verdicts.py": ("maker_line", "owner_verdict")}      # the two calls that pass the kind as a variable
+VARIABLE_KINDS = {"whatifs/contract.py": ("creative_review", "floor_eye"), "whatifs/org/verdicts.py": ("maker_line", "owner_verdict"),
+                  "whatifs/drift.py": ()}      # the three calls that pass the kind as a variable; drift.alarm sends its book row's kind - none before the section that gives a row its probe (tests/test_v12_drift.py checks each is in KINDS)
 ALARMS = ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "money_stop", "pipeline_stop", "org_watchdog", "input_unread")      # item 180: a FIXED list; U1b finding 4 adds input_unread on purpose
 HOLDS = {"contract_hold": "(a) a check of the video failed", "floor_hold": "(a) the first-time viewer floor held the film",
          "look_hold": "(a) a quality hold: the look bar held a long video after its free fix",
@@ -226,13 +227,6 @@ def _r6(mp, setting):
 def _r7(mp, setting):
     from whatifs import costguard as CG, publish as PUB
     mp.setattr(PUB, "yt_status_full", lambda vid: {"madeForKids": True}); assert CG.kids_check("vidROW7", "EPROW7") is True
-def _r11(mp, setting):
-    import subprocess
-    from whatifs import insights as IN, publish as PUB
-    setting("AUDIO_DROP_POST_ON", "TRUE"); mp.setenv("META_TOKEN", "planted"); mp.setenv("IG_USER_ID", "planted")
-    core.store().append("Episodes", [{"episode_id": "EPROW11", "status": "LIVE", "notes": ""}])
-    mp.setattr(subprocess, "run", lambda *a, **k: None); mp.setattr(PUB, "ig_reel", lambda *a, **k: {"id": "igROW11"})
-    assert IN.post_drop("EPROW11", "drop.wav", "still.png", "caption")
 def _r12(mp, setting):
     from whatifs import launch as LA
     LA.lock_detected("vidROW12", ["planted: came back private"])
@@ -316,7 +310,6 @@ ROAD = [
     (8, "episode.py _preflight_mail", "pipeline_stop", "Production paused: a health check failed", "row", "pipeline_stop|preflight|{utc_day}", {}, _r8),
     (9, "episode.py _finish", "scheduled", "Video scheduled", "row", "scheduled|{ep}", {"level": "info"}, _r9),
     (10, "episode.py _hold", "contract_hold", "Video held: the final check failed", "copy", None, {}, _r10),
-    (11, "insights.py post_drop", "audio_drop", "First audio drop posted on Instagram", "row", None, {}, _r11),
     (12, "launch.py lock_detected", "uploads_private", "URGENT: YouTube is keeping uploads private again", "row", "uploads_private", {}, _r12),
     (13, "manage.py _give_up_stuck", "uploads_private", "A video is stuck on Private", "row", "uploads_private|EPROW13", {}, _r13),
     (14, "manage.py audit_nudge", "api_audit", "Reminder: send the YouTube API audit form", "row", "api_audit", {"buttons": [["Done", "OK"]]}, _r14),
@@ -353,7 +346,7 @@ ROAD = [
      {"text": VOICE_TEXT, "buttons": [["Noted", "NOTED"]], "default_action": "voice A is used"}, _r38),
     (39, "tools/repair.py _tell_owner", "repair_waiting", "A code repair is waiting for you", "row", None, {}, _r39),
 ]
-assert sorted(r[0] for r in ROAD) == [n for n in range(1, 40)], "PART 2's table: 39 rows (row 40, the one-time Google key, is the named exception)"
+assert sorted(r[0] for r in ROAD) == [n for n in range(1, 40) if n != 11], "PART 2's table: 38 rows (row 11, the Instagram audio drop, went with B10 issue 136; row 40, the one-time Google key, is the named exception)"
 
 @pytest.mark.parametrize("site", ROAD, ids=[f"row{r[0]}" for r in ROAD])
 def test_every_row_of_the_table(site, monkeypatch, setting):
@@ -996,7 +989,7 @@ def test_every_decision_has_a_plain_name():
     name of its own within WhatsApp's 24 characters - never the code's word ("Floor eye", "Hd blocked", "Ypp tier"); a kind outside the table keeps
     its own word with spaces."""
     asked = [k for k, (c, _g) in NT.KINDS.items() if c in (NT.ALARM, NT.HOLD, NT.CARD)]
-    assert len(asked) == 53 and "input_unread" in asked and set(NT.NAMES) == set(asked), sorted(set(asked) ^ set(NT.NAMES))      # U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)
+    assert len(asked) == 69 and "input_unread" in asked and set(NT.NAMES) == set(asked), sorted(set(asked) ^ set(NT.NAMES))      # U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)
     for k in asked:
         n = NT.name(k); assert n == NT.NAMES[k] and 3 < len(n) <= 24 and "_" not in n and n[0].isupper(), (k, n)
     assert NT.name("floor_eye") == "Watch before it posts" and NT.name("hd_blocked") == "Video kept private" and NT.name("ypp_tier") == "Apply for monetisation"

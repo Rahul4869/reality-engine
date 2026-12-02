@@ -95,7 +95,7 @@ def test_the_screen_is_a_line_of_the_cost_model(monkeypatch):
     P.transition(good, "accepted", "council", "the council accepts it after the review")
     line = CG.lines("org")[0]
     assert line["n"] == 1 and line["inr"] == round(core.S("CORE_SCREEN_EST_INR", float), 2)
-    core.set_setting("CORE_SCREEN_ON", "FALSE"); assert CG.lines("org") == []
+    core.set_setting("CORE_SCREEN_ON", "FALSE"); assert [l["key"] for l in CG.lines("org")] == ["optimizer", "card_replay"]      # MG-3 MEASURED: the screen's line is gone; the org lines left are GJ-J12 fc96ee1 (optimizer) and FX-E b9ff106 (card_replay)
 
 def test_the_offline_board_screens_clean_in_fake_mode():
     """A rehearsal runs in fake mode: the Board's offline answer is "no pinned rule weakened", so a clean item is served and no item waits for a Board that is only a fake."""

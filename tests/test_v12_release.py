@@ -49,9 +49,9 @@ def test_the_release_sheet_is_data_and_names_who_sets_each_row_and_how_it_is_pro
     for plat, row, who, proof, what in REL.SHEET:
         assert who in ("code", "hand", "once", "later") and len(what) > 15, (plat, row)
         assert (proof in ("read", "sent", "file")) == (who == "code"), (plat, row)          # a row code sets says how it is proven; a row it cannot set claims no proof
-    assert REL.rows_of("youtube") == ["file", "short", "title", "description", "tags", "category", "language", "kids", "ai", "privacy", "thumbnail", "playlist"]
+    assert REL.rows_of("youtube") == ["file", "short", "title", "description", "tags", "category", "language", "kids", "ai", "paid", "privacy", "thumbnail", "playlist", "translations"]
     assert REL.rows_of("instagram") == ["file", "fit", "reel", "caption", "ai", "cover", "audio", "trial"] and REL.rows_of("facebook") == ["file", "fit", "description", "ai", "published"]
-    assert REL.not_ours() == {"hand": 1, "once": 1, "later": 1} and REL.rows_of("youtube", "hand") == ["link"]      # the link from a Short to its long video is his hand's (V3)
+    assert REL.not_ours() == {"hand": 1, "once": 1} and REL.rows_of("youtube", "hand") == ["link"]      # the link from a Short to its long video is his hand's (V3)
     sent_only = {(r[0], r[1]) for r in REL.SHEET if r[3] == "sent"}
     assert {("instagram", "trial"), ("instagram", "audio")} <= sent_only                   # Instagram shows no field for either: never called "verified"
 
@@ -59,7 +59,8 @@ def test_the_release_sheet_is_data_and_names_who_sets_each_row_and_how_it_is_pro
 def test_the_youtube_body_is_built_without_a_network_call_and_the_upload_sends_exactly_it(monkeypatch, tmp_path):
     b = PUB.yt_body("A <title>  with   spaces", "Line one.\n#whatif", ["what if", "what if", "science"], ai_label=True)
     assert b == {"snippet": {"title": "A title with spaces", "description": "Line one.\n#whatif", "tags": ["what if", "science"], "categoryId": "28", "defaultLanguage": "en", "defaultAudioLanguage": "en"},
-                 "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "embeddable": True, "license": "youtube", "containsSyntheticMedia": True}}
+                 "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "embeddable": True, "license": "youtube", "containsSyntheticMedia": True},
+                 "paidProductPlacementDetails": {"hasPaidProductPlacement": False}}      # v12 DRIFT S7 step 20
     s = PUB.yt_body("t", "d", [], publish_at="2026-12-20T10:00:00Z", ai_label=False)["status"]
     assert s["privacyStatus"] == "private" and s["publishAt"] == "2026-12-20T10:00:00Z" and s["containsSyntheticMedia"] is False      # scheduled = private until its time
     assert PUB.yt_body("t", "d", [], privacy="unlisted")["status"]["privacyStatus"] == "unlisted" and "publishAt" not in PUB.yt_body("t", "d", [])["status"]
@@ -149,13 +150,13 @@ def test_a_short_goes_out_as_three_native_uploads_of_one_master_and_every_row_ha
     yt = _sent(sid, "youtube"); ig = _sent(sid, "instagram"); fb = _sent(sid, "facebook")
     assert yt["snippet"]["title"] == row["title"] and "#shorts" not in (yt["snippet"]["title"] + yt["snippet"]["description"]).lower() and yt["snippet"]["tags"] == ["whatif", "science", "what if"]
     assert yt["status"] == {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "embeddable": True, "license": "youtube", "containsSyntheticMedia": True}
-    assert json.loads(ig["trial_params"]) == {"graduation_strategy": "SS_PERFORMANCE"} and ig["audio_name"] == "Reality Engine" and ig["cover_url"].endswith("cover.jpg") and ig["is_ai_generated"] == "true" and "share_to_feed" not in ig
+    assert json.loads(ig["trial_params"]) == {"graduation_strategy": "SS_PERFORMANCE"} and ig["audio_name"] == core.channel_name() and ig["cover_url"].endswith("cover.jpg") and ig["is_ai_generated"] == "true" and "share_to_feed" not in ig
     assert fb["video_state"] == "PUBLISHED" and fb["is_ai_generated"] == "true" and len({yt["snippet"]["description"], ig["caption"], fb["description"]}) == 3      # never one text for all three
     hook = row["script"].splitlines()[0]; assert ig["caption"].startswith(hook[:20]) and yt["snippet"]["description"].startswith(hook[:20])
     fake = PUB._fake_get("youtube", row["yt_id"]); assert fake["thumbnail"] == "cover.jpg" and fake["playlist"] and _rc(sid, "youtube", "thumbnail")[0] == REL.SENT
     assert _rc(sid, "instagram", "trial")[0] == REL.SENT and _rc(sid, "instagram", "audio")[0] == REL.SENT and "no field to read it back" in _rc(sid, "instagram", "trial")[1]
     assert _runs(sid) == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"), ("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")]
-    led = _led(sid); assert [(x["feature"], x["status"]) for x in led] == [("release_sheet", "PASS")] and "YouTube Shorts: 10 kept, 2 sent without a read-back" in led[0]["evidence"] and "3 rows are not the machine's to set" in led[0]["evidence"]
+    led = _led(sid); assert [(x["feature"], x["status"]) for x in led] == [("release_sheet", "PASS")] and "YouTube Shorts: 12 kept, 2 sent without a read-back" in led[0]["evidence"] and "2 rows are not the machine's to set" in led[0]["evidence"]
     lr = LAD.row(sid); assert lr["state"] == "POSTED" and lr["yt_id"] == row["yt_id"] and lr["posted"] == core.iso(NOW)
     monkeypatch.setattr(M, "ask", lambda *a, **k: paid.append("text")); monkeypatch.setattr(MD, "still", lambda *a, **k: paid.append("image")); monkeypatch.setattr(MD, "animate", lambda *a, **k: paid.append("clip"))
     before = len(core.store().rows("Cost_Log")); REL.short(sid, now=NOW + H); assert REL.settle(NOW + H) == []
@@ -288,13 +289,12 @@ def test_an_approved_short_goes_out_through_publishings_run_under_its_own_words(
     assert d.startswith(row["script"].splitlines()[0][:20]) and _runs(sid)[-2:] == [("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")] and _led(sid)[0]["status"] == "PASS"
     assert SP.approve("SHNOPE") == "SHNOPE not found"
 
-def test_with_the_release_sheet_switched_off_the_old_single_path_runs_and_the_check_does_not_apply(monkeypatch, setting):
-    setting("RELEASE_SHEET_ON", "FALSE"); seen = []
-    real = SP._publish; monkeypatch.setattr(SP, "_publish", lambda path, title, ep, desc=None: (seen.append(desc), real(path, title, ep, desc=desc))[1])
-    r = _short(monkeypatch, setting, "SHREL18"); assert r["status"] == "POSTED" and SH._made(_row("SHREL18")) and not REL.records("SHREL18") and not _led("SHREL18")
-    assert REL.settle(NOW + H) == [] and CON.p_release_sheet({"release": {"id": "SHREL18"}})[0] == CON.NA and LAD.row("SHREL18")["state"] == "POSTED"
+def test_with_the_release_sheet_switched_off_a_short_is_made_and_held_and_the_check_does_not_apply(monkeypatch, setting):
+    setting("RELEASE_SHEET_ON", "FALSE")      # v12 B10: the older single path is deleted; behind the switch a Short is made, kept and HELD - code posts nothing
+    r = _short(monkeypatch, setting, "SHREL18"); assert r["status"] == "HELD" and SH._made(_row("SHREL18")) and not REL.records("SHREL18") and not _led("SHREL18")
+    assert REL.settle(NOW + H) == [] and CON.p_release_sheet({"release": {"id": "SHREL18"}})[0] == CON.NA and (LAD.row("SHREL18") or {}).get("state") != "POSTED"
     setting("SHORTS_REVIEW_FIRST_N", "9"); _bench("What if rain fell upward?"); r2 = SH.run(force=True, now=NOW + 48 * H, episode_id="SHREL19"); assert r2["status"] == "AWAITING_APPROVAL"
-    assert SP.approve("SHREL19").startswith("posted") and seen[-1] and "subscribe" not in seen[-1].lower() and seen[-1].startswith(_row("SHREL19")["script"].splitlines()[0][:20])      # even the old path now posts an approved Short under its own words
+    said = SP.approve("SHREL19"); assert said == "Short SHREL19 is made and kept. Code posts no short: post it by hand, or leave it." and not said.startswith("posted")      # an approved Short with the sheet off gets the held sentence
 
 def test_an_approved_short_waits_when_uploads_are_closed_and_the_real_tick_sends_it(monkeypatch, setting):
     """The hook in the tick is proven by running the real tick job, not by reading its name."""
@@ -334,7 +334,7 @@ def test_a_reel_that_instagram_refuses_with_its_cover_image_goes_up_on_the_promi
     _short(monkeypatch, setting, "SHREL32"); s = _sent("SHREL32", "instagram"); rec = _recs("SHREL32")["instagram"]
     assert n["instagram"] == 2 and rec["state"] == REL.DONE and int(float(rec["tries"])) == 1 and rec["native_id"] == "FAKE_IG_SHREL32"      # one try: with the cover, then without
     assert "cover_url" not in s and s["thumb_offset"] == str(REL.PROMISE_FRAME_MS) and "promise frame" in _rc("SHREL32", "instagram", "cover")[1] and _led("SHREL32")[0]["status"] == "PASS"
-    assert json.loads(s["trial_params"])["graduation_strategy"] == "SS_PERFORMANCE" and s["audio_name"] == "Reality Engine"      # everything else of the Reel is as it was
+    assert json.loads(s["trial_params"])["graduation_strategy"] == "SS_PERFORMANCE" and s["audio_name"] == core.channel_name()      # everything else of the Reel is as it was
 
 # ------------------------------------------------------------------ 12. a file that does not fit a platform, a platform that is not connected, the switches
 def test_a_file_over_90_seconds_is_not_sent_to_facebook_and_never_cut_and_a_missing_meta_connection_is_no_fault(monkeypatch, setting):
@@ -433,7 +433,7 @@ def test_the_release_is_wired_into_the_contract_the_registry_the_levers_and_the_
     from whatifs.org import registry as REG, levers as LV, rnd as RND
     import tools.repair as REP
     stage = {f[0]: f[1] for f in CON.FEATURES}; assert stage["release_sheet"] == "release" and REG.check_owner("release_sheet") == "D9"
-    assert "release_sheet" not in RND.ORG_CHECKS and "release_sheet" in RND.metrics() and RND.SHOW_CHECKS == 67     # RB-U1-c: 62 + 2 (DRAWN-b: short_look, look_bar) + 3 (V4b: cliffhanger, psyche_tags, short_psyche) = 67 on the U1 stack. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V1c step 4: + one_story; step 3: + makers_line; step 1: + viewer_floor (a pin moved BY DESIGN). a promise about the show: researchable (49: the two checks of the cut-down reels left in V2c-b2b2)
+    assert "release_sheet" not in RND.ORG_CHECKS and "release_sheet" in RND.metrics() and RND.SHOW_CHECKS == 73     # RB-U1-c: 62 + 2 (DRAWN-b: short_look, look_bar) + 3 (V4b: cliffhanger, psyche_tags, short_psyche) = 67 on the U1 stack. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V1c step 4: + one_story; step 3: + makers_line; step 1: + viewer_floor (a pin moved BY DESIGN). a promise about the show: researchable (49: the two checks of the cut-down reels left in V2c-b2b2)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)
     assert ("whatifs/release.py", "short_publish") in REG.ENTRY["D9"] and ("whatifs/release.py", "release_gate") in REG.ENTRY["D8"] and REG.entry_issues() == [] and REG.data_issues() == []
     assert REG.EPISODE_RUNS["release"] == (("D9", "short_publish"),) and REG.GATE_RUNS["release"] == ("D8", "release_gate") and "whatifs/release.py" in REG.DEPTS["D9"]["wraps"]
     for k in ("IG_TRIAL_REELS_ON", "SHORT_THUMB_ON"):
@@ -441,5 +441,18 @@ def test_the_release_is_wired_into_the_contract_the_registry_the_levers_and_the_
     assert "whatifs/release.py" in REP.PROTECTED and core.TABS["Release_Sheet"][:6] == ["ts", "id", "platform", "kind", "native_id", "state"] and core.TABS["Specials"][-5:] == ["made", "sha", "cover", "checks", "line_map"]
     for k in ("RELEASE_SHEET_ON", "IG_TRIAL_REELS_ON", "IG_AUDIO_NAME", "SHORT_THUMB_ON", "SHORT_THUMB_WAIT_S", "SHORT_HASHTAGS", "RELEASE_TRIES_MAX", "RELEASE_SETTLE_H"): assert k in core.DEFAULTS, k
     src = open(MG.__file__, encoding="utf-8").read(); assert "RELW.settle()" in src                     # the tick finishes what waits
-    sh = open(SH.__file__, encoding="utf-8").read(); assert "SP._publish(out, sc[\"title\"], ep, desc=description(sc))" in sh and sh.count("SP._publish(") == 1      # the old path only behind the switch
+    sh = open(SH.__file__, encoding="utf-8").read(); assert "SP._publish(" not in sh and "SP._held(ep, what=" in sh      # v12 B10 (REV1 6): no older door - behind the switch a Short is made and HELD
     assert "REL.approved(sid)" in open(SP.__file__, encoding="utf-8").read()
+
+# ------------------------------------------------------------------ v12 DRIFT S7 step 22 (T-DR-8): a quota-held upload waits for YouTube's day without spending a try
+def test_a_youtube_upload_held_by_the_quota_waits_without_counting_a_try_and_goes_out_after_the_reset(monkeypatch, setting):
+    from whatifs import drift as DR
+    held = {"on": True}; monkeypatch.setattr(DR, "yt_exceeded", lambda bucket, now=None: held["on"] and bucket == "upload")
+    r = _short(monkeypatch, setting, "SHREL90"); sid = "SHREL90"; yt = _recs(sid)["youtube"]
+    assert r["ok"] and yt["state"] == REL.RETRY and int(float(yt.get("tries") or 0)) == 0 and "waiting" in str(yt.get("note")), yt
+    for k in range(1, 5):                                                                    # more ticks than RELEASE_TRIES_MAX (3): a held quota never FAILS the Short
+        REL.settle(NOW + k * H); yt = _recs(sid)["youtube"]
+        assert yt["state"] == REL.RETRY and int(float(yt.get("tries") or 0)) == 0, (k, yt)
+    assert not _led(sid) and not _row(sid)["yt_id"]                                          # nothing judged, nothing up, while YouTube's day is spent
+    held["on"] = False; assert REL.settle(NOW + 5 * H) == [sid]                              # YouTube's day starts again: the same Short goes out
+    assert _recs(sid)["youtube"]["state"] == REL.DONE and _row(sid)["status"] == "POSTED" and _row(sid)["yt_id"]

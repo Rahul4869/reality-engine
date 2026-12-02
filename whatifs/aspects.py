@@ -21,7 +21,7 @@ ASPECTS = [
     {"id": "A13", "name": "camera", "owner": "D6", "measure": "the camera's path as planned and as shown", "checks": ("camera_path", "camera_shown"), "advisory": ""},
     {"id": "A14", "name": "animation", "owner": "D6", "measure": "motion that is real, alive, and drawn where it explains", "checks": ("animation", "real_motion", "no_frozen_frames", "living_characters", "aliveness", "moving_share", "short_moving", "drawn_plan", "drawn_shown"), "advisory": ""},
     {"id": "A15", "name": "captions", "owner": "D6", "measure": "the words burned into the picture", "checks": (), "advisory": "no check reads the words burned into the picture yet; the Observatory's sheet counts them in others' videos (traits t07, t35, t36)"},
-    {"id": "A16", "name": "numbers", "owner": "D13", "measure": "numbers a viewer can hold and claims with a source", "checks": ("viewer_numbers", "exhibits"), "advisory": ""},
+    {"id": "A16", "name": "numbers", "owner": "D13", "measure": "numbers a viewer can hold and claims with a source", "checks": ("viewer_numbers", "exhibits", "evidence_first"), "advisory": ""},
     {"id": "A17", "name": "the ending and the pull to the next video", "owner": "D4", "measure": "the format's ending, the verdict line, the tease and the asks", "checks": ("end_tease", "format_ending", "verdict_line", "audience_asks"), "advisory": ""},
     {"id": "A18", "name": "length", "owner": "D1", "measure": "the seconds of the finished film", "checks": (), "advisory": "the length is set by the format and RUNTIME_MAX_SEC; whether it is the right length only our own viewers' numbers say (D10), no check judges it"},
     {"id": "A19", "name": "description and chapters", "owner": "D5", "measure": "chapters and every field of the release sheet that code sets", "checks": ("chapters", "release_sheet"), "advisory": ""},
@@ -29,7 +29,7 @@ ASPECTS = [
     {"id": "A21", "name": "the Short and its link", "owner": "D10", "measure": "every long video grows from a Short the promote rule took", "checks": ("topic_ladder",), "advisory": ""},
     {"id": "A22", "name": "upload day and cadence", "owner": "D1", "measure": "the days and the number a month", "checks": (), "advisory": "the days are the owner's own cell (PUBLISH_DAYS); the number a month is Strategy's rule SLOTS, judged on the scoreboard and not by a check"},
     {"id": "A23", "name": "the channel page", "owner": "D9", "measure": "banner, description, sections, the trailer", "checks": (), "advisory": "set by hand at the launch (B10's runbook); nothing reads the page back yet"},
-    {"id": "A24", "name": "variety across uploads", "owner": "D4", "measure": "no script, no Short and no verdict like the last ten", "checks": ("originality", "short_kept", "verdict_style"), "advisory": ""},
+    {"id": "A24", "name": "variety across uploads", "owner": "D4", "measure": "no script, no Short and no verdict like the last ten", "checks": ("originality", "short_kept", "verdict_style", "look_variety", "short_variety"), "advisory": ""},
 ]
 
 # TABLE Q of the V5 memo: the Observatory's sheet - 22 closed questions (kind enum, num or yn); nobody types free text

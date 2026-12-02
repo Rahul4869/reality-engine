@@ -8,8 +8,12 @@ def _views_for(query):
     import requests
     from whatifs.publish import YT, gheaders
     after = (now_utc() - dt.timedelta(days=S("DEMAND_LOOKBACK_DAYS", int))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    from whatifs import drift as DR
+    if not DR.yt_allowed("search"): raise RuntimeError("YouTube quota kept for the day's upload (YT_QUOTA_RESERVE)")      # v12 DRIFT S7 step 22: as a missing key - the caller logs it and stops
+    DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
     r = requests.get(YT + "search", params={"part": "snippet", "q": query, "type": "video", "order": "viewCount", "publishedAfter": after,
                                             "maxResults": 10, "relevanceLanguage": "en", "safeSearch": "strict"}, headers=gheaders(), timeout=30).json()
+    DR.yt_seen(r, "search")
     ids = [i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId")]
     if not ids: return []
     v = requests.get(YT + "videos", params={"part": "statistics", "id": ",".join(ids)}, headers=gheaders(), timeout=30).json()

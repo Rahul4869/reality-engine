@@ -4,8 +4,10 @@ import base64, datetime as dt, json, re, statistics
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_setting, scrub, FAKE
 
 MODE_IDS = {"lean": "runway", "runway": "runway", "standard": "standard", "growth": "growth"}
-SETTINGS_MAP = {"shorts_per_week": ("SHORTS_PER_WEEK", "week"),   # v12 V2c-b: standalone Shorts a week, 1 to 5 (the owner's own tap) "localizations": ("LOCALIZATIONS_ON", "bool"), "affiliate_block": ("AFFILIATE_ON", "bool"),
-                "native_test_reminder": ("NATIVE_TEST_REMINDER_ON", "bool"), "visual_lab": ("VISUAL_LAB_ON", "bool"), "facts_watch": ("FACTS_WATCH_ON", "bool")}
+SETTINGS_MAP = {"shorts_per_week": ("SHORTS_PER_WEEK", "week"), "localizations": ("LOCALIZATIONS_ON", "bool"), "affiliate_block": ("AFFILIATE_ON", "bool"),   # v12 V2c-b: standalone Shorts a week, 1 to 5 (the owner's own tap); v12 B9 (issue 102): the two entries the comment had swallowed
+                "native_test_reminder": ("NATIVE_TEST_REMINDER_ON", "bool"), "visual_lab": ("VISUAL_LAB_ON", "bool"), "facts_watch": ("FACTS_WATCH_ON", "bool"),
+                "shorts_series": ("SHORTS_SERIES_ON", "bool"), "hype_ask": ("HYPE_ASK_ON", "bool")}      # v12 B9 (step 8, miss 312): his two Partner Program switches - a tap is kept; nothing in production reads them yet
+LATER = ("native_test_reminder",)      # v12 B9 (RULINGS_U3b 1): the entries of SETTINGS_MAP whose cell is not in core.DEFAULTS yet - a tap answers "that switch arrives with a later release"; a name leaves this list the day its cell arrives (the list only shrinks)
 
 # ------------------------------------------------------------------ snapshot
 def _f(v, d=0.0):
@@ -126,36 +128,55 @@ def _decided_two(now=None):
         k = r.get("kind")
         if r.get("status") in ("OPEN", "QUEUED") and k in NT.STANDING_KINDS and NT.group(k) == "decided": ran = False
         elif r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since: ran = True
+        elif r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since: ran = True      # PK1: closed by itself, 48 hours
         else: continue
         btns = [] if ran else json.loads(r.get("buttons") or "[]"); txt = _text(r)
         out.append({"id": r["id"], "kind": "decided", "title": txt[:90], "why": txt[:400],
-                    "default_label": NT.ran_label(r) if ran else (r.get("default_action") or "It stays"),
+                    "default_label": NT.closed_label(r) if r.get("channel") == "self" else NT.ran_label(r) if ran else (r.get("default_action") or "It stays"),
                     "default_at": (r.get("answered_at") or "") if ran else "", "window_h": 0, "links": _links(r),
                     "verbs": {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}})
     return out
 
 STAY_MIN = 3      # v12 V4 (P13): a median of his own needs three Shorts read
+TREND_N, TREND_BAND = 3, 0.05      # U3Q-260 (J11 F3): a tile's trend = the mean of its newest three readings against the three before; within 5% = steady
+def _trend(v):
+    """U3Q-260 (J11 F3): "up", "down" or "flat" from one tile's readings in the order first read (newest last); "" (no trend said) under 2 x TREND_N."""
+    if len(v) < 2 * TREND_N: return ""
+    new, old = sum(v[-TREND_N:]) / TREND_N, sum(v[-2 * TREND_N:-TREND_N]) / TREND_N
+    return "flat" if abs(new - old) <= TREND_BAND * abs(old) else ("up" if new > old else "down")
+
 def _progress():
     rows = store().rows("Analytics")
     views = sum(_f(r.get("views")) for r in rows)
     hours = sum(_f(r.get("views")) * _f(r.get("avg_view_sec")) for r in rows) / 3600
-    def avg(k, scale=1.0):
-        v = [_f(r.get(k), None) for r in rows if r.get(k) not in (None, "")]
-        v = [x for x in v if x is not None]
-        return round(sum(v) / len(v) * scale, 2) if v else 0
+    seen = [r for r in rows if _f(r.get("views")) > 0]
+    def tile(key, unit, label):
+        v = [_f(r.get(key), None) for r in rows if r.get(key) not in (None, "")]
+        v = [x for x in v if x is not None]                                              # U3Q-261 (J11 F4): nothing read is said, never shown as 0
+        return ({"v": round(sum(v) / len(v), 2), "unit": unit, "good": "higher is better"} if v else {"v": "-", "unit": "", "good": "no reading yet"}) | {"label": label, "trend": _trend(v)}
     subs = sum(_f(r.get("subs")) for r in rows)
-    stay = [100.0 * _f(r.get("engaged_views")) / _f(r.get("views")) for r in rows
-            if str(r.get("days") or "").strip() and _f(r.get("views")) > 0 and str(r.get("engaged_views") or "").strip()]      # v12 V4 (P13): the Shorts' own readings (brain.ingest_shorts), in the order first read
+    shorts = [r for r in rows if str(r.get("days") or "").strip() and _f(r.get("views")) > 0 and str(r.get("engaged_views") or "").strip()]      # v12 V4 (P13): the Shorts' own readings (brain.ingest_shorts), in the order first read
+    stay = [100.0 * _f(r.get("engaged_views")) / _f(r.get("views")) for r in shorts]
     from whatifs import scoreboard as SBD
     bar = SBD.bars(); bar_src = "72851" if str(bar.get("until") or "") else "12843009"                                     # the Partner Program's bar of today (YPP_BARS) and its page
-    k = {"ctr": {"v": avg("ctr"), "unit": "%", "label": "Click-through", "good": "higher is better", "trend": "flat"},
-         "rel30": {"v": avg("ret30"), "unit": "", "label": "30-s hold", "good": "higher is better", "trend": "flat"},
-         "apv": {"v": avg("avg_view_pct"), "unit": "%", "label": "Average % watched", "good": "higher is better", "trend": "flat"},
-         "stay": ({"v": round(stay[-1]), "unit": "%", "good": f"your own median: {round(statistics.median(stay))}% over {len(stay)} Shorts"} if len(stay) >= STAY_MIN
-                  else {"v": "-", "unit": "", "good": f"not enough Shorts yet ({len(stay)} of {STAY_MIN} read)"}) | {"label": "Shorts: engaged views per view (a proxy)", "trend": "flat"},
-         "subs1k": {"v": round(subs / views * 1000, 2) if views else 0, "unit": "", "label": "Subs per 1,000 views", "good": "rising is the goal", "trend": "flat"},
-         "hours_week": {"v": round(hours, 1), "unit": " h", "label": "Watch hours (all videos)", "good": f"the bar: {int(bar['hours']):,} h of long videos in 12 months and {int(bar['subs']):,} subscribers (YouTube Help {bar_src})", "trend": "flat"}}
-    return {"subs": int(subs), "watch_hours": round(hours), "shorts_views_90d": int(sum(_f(r.get("shorts_views")) for r in rows)),
+    sb = SBD._rows()[-1] if SBD.can_tell() else None                                   # v12 B9 (step 8b): the row the card and the weekly head quote
+    k = {"ctr": tile("ctr", "%", "Click-through"),
+         "rel30": tile("ret30", "", "30-s hold"),
+         "apv": tile("avg_view_pct", "%", "Average % watched"),
+         "stay": ({"v": round(100.0 * sum(_f(r.get("engaged_views")) for r in shorts) / sum(_f(r.get("views")) for r in shorts)), "unit": "%",       # U3Q-258 (J11 F1): every Short's engaged views over every Short's views, not the last row
+                   "good": f"your own median: {round(statistics.median(stay))}% over {len(stay)} Shorts"} if len(stay) >= STAY_MIN
+                  else {"v": "-", "unit": "", "good": f"not enough Shorts yet ({len(stay)} of {STAY_MIN} read)"}) | {"label": "Shorts: engaged views per view (a proxy)", "trend": _trend(stay)},
+         "subs1k": ({"v": round(subs / views * 1000, 2), "unit": "", "good": "rising is the goal"} if views else {"v": "-", "unit": "", "good": "no reading yet"})
+                   | {"label": "Subs per 1,000 views", "trend": _trend([1000.0 * _f(r.get("subs")) / _f(r.get("views")) for r in seen])},
+         "hours_week": {"v": round(hours, 1), "unit": " h", "label": "Watch hours (all videos)", "good": f"the bar: {int(bar['hours']):,} h of long videos in 12 months and {int(bar['subs']):,} subscribers (YouTube Help {bar_src})",
+                        "trend": _trend([_f(r.get("views")) * _f(r.get("avg_view_sec")) / 3600 for r in seen])}}
+    top = {"subs": int(subs), "watch_hours": round(hours), "shorts_views_90d": int(sum(_f(r.get("shorts_views")) for r in rows))}
+    if sb:
+        h, sh = SBD._num(sb.get("hours"), float), SBD._num(sb.get("shorts_90"), int)      # FIX-B9a (CR-B9 item 10): a blank reading keeps the Analytics value - never a false zero on his page
+        top = {"subs": SBD._num(sb.get("subs"), int), "watch_hours": round(h) if h is not None else top["watch_hours"], "shorts_views_90d": sh if sh is not None else top["shorts_views_90d"]}
+        if h is not None: k["hours_week"] = k["hours_week"] | {"v": round(h, 1), "label": "Watch hours (long videos, 12 months - the Scoreboard's reading)"}
+        else: top["watch_hours_note"] = "Analytics, all videos - the Scoreboard's reading was blank"      # READERS_B9_sf 3: the meter says where its number came from
+    return top | {
             "old_bar_deadline": "2027-01-31", "series_14d": [], "kpis": k}
 
 def _cover():
@@ -204,6 +225,13 @@ def _health():
     try: out["expiring"] = list(CT.expiring() or [])
     except Exception as e: out["expiry_read"] = False; log(f"dashboard health: the renewal dates could not be read ({type(e).__name__})", "WARN")
     out["note"] = HEALTH_NOTE[out["read"]]
+    out["wa_refused"] = ""                                                # U3Q-319 (R1-109, CR-4-2): a template Meta refused in the last 48 hours is said here
+    try:
+        since = (now_utc() - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ref = [r for r in store().rows("WA_Outbox") if r.get("status") == "refused_template" and str(r.get("ts") or "") >= since]
+        if ref: out["wa_refused"] = (f"WhatsApp: Meta refused the message template {len(ref)} time{'s' if len(ref) != 1 else ''} in 48 hours, the last at "
+                                     f"{str(ref[-1].get('ts'))[:16].replace('T', ' ')} UTC. Outside the 24-hour window WhatsApp is silent - the e-mail and this dashboard carry every alarm.")
+    except Exception as e: log(f"dashboard health: the WhatsApp outbox could not be read ({type(e).__name__})", "WARN")
     return out
 
 def _lab():
@@ -237,7 +265,17 @@ def _inputs(two):
     from whatifs.org import desk as DESK
     rows = sorted(store().rows(DESK.DESK), key=lambda r: int(_f(r.get("n"))), reverse=True)[:20]
     return [{"n": int(_f(r.get("n"))), "at": r.get("ts") or "", "text": str(r.get("verbatim") or ""), "verdict": DESK.SHOWN.get(r.get("verdict"), r.get("verdict") or ""),
-             "answer": DESK._said(r) if r.get("how") else "", "channel": r.get("channel") or "sheet"} for r in rows]
+             "answer": DESK._said(r) if r.get("how") else "", "channel": r.get("channel") or "sheet", **({"clock": DESK.clock(r)} if DESK.clock_on() else {})} for r in rows]
+
+def _desk(two):
+    """v12 B9 (step 7): the desk's one line and the memos' one line for the head of "Your inputs" (a memo at his level is "at your level", never "late")."""
+    from whatifs.org import desk as DESK, memos as MEM
+    if not two or not DESK.clock_on(): return {"line": "", "memos": ""}      # CODEREVIEW_B9_3 (test_v94b): the page reads S.desk.memos - the state carries it, empty when off (the page then shows "Kept word for word" and no memo line, as with {})
+    s = MEM.stats(); return {"line": DESK.summary(), "memos": f"The organisation's memos: {s['live']} open, {s['overdue']} past their own clock, {s['with_owner']} at your level"}
+
+def _program(two):
+    """v12 B9 (step 8, miss 312): his two Partner Program switches as the cells hold them (the page's switch rows); FALSE until he taps them."""
+    return {"shorts_series": S("SHORTS_SERIES_ON", bool), "hype_ask": S("HYPE_ASK_ON", bool)} if two else {}
 
 def _section(fn, *a):
     """One part of the learning or the plan; a part that fails says so and never stops the snapshot."""
@@ -304,7 +342,7 @@ def _credit_field(now):
     src = "Cost_Log (provider anthropic) and CLAUDE_CREDIT_LINES"
     return {"daily": CG.lines_daily(now) if S("RING_FENCE_ON", bool) else "", "src": src,
             "lines": [{"until": ls["until"], "amount_inr": ls["amount_inr"], "spent_inr": ls["spent_inr"], "will_lapse_inr": ls["will_lapse_inr"], "behind_inr": ls["behind_inr"],
-                       "state": ls["state"], "src": src} for ls in (FIN.line_state(now) if FIN.on() else []) if ls["open"]]}
+                       "state": ls["state"], "src": src} for ls in (FIN.line_state(now) if FIN.on() and S("CREDIT_BURN_ON", bool) else []) if ls["open"]]}
 
 def unsourced(snap):
     """NEVER A NUMBER WITHOUT ITS SOURCE (P13's lesson): every dict in `learning`, `plan`, `groups` and the new parts of `money` that carries a number
@@ -360,7 +398,7 @@ def build_snapshot():
                          "localizations": bool(S("LOCALIZATIONS_ON", bool)) if "LOCALIZATIONS_ON" in __import__("whatifs.core", fromlist=["DEFAULTS"]).DEFAULTS else False,
                          "visual_lab": bool(S("VISUAL_LAB_ON", bool)), "facts_watch": bool(S("FACTS_WATCH_ON", bool))},
             "acks": acks, "whatsapp": str(S("WA_BOT_NUMBER") or ""),
-            "alarms": _alarms(on), "groups": _groups(on), "inputs": _inputs(on), "learning": _learning(on, learned), "plan": _plan(on)}      # v12 B-OWNER (PART 6)
+            "alarms": _alarms(on), "groups": _groups(on), "inputs": _inputs(on), "learning": _learning(on, learned), "plan": _plan(on), "desk": _desk(on), "program": _program(on)}      # v12 B-OWNER (PART 6)
     if not on: return snap
     bad = unsourced(snap)
     if bad:                                                                                  # a number without its source never reaches the page
@@ -381,10 +419,26 @@ def publish():
             rp = requests.put(base + "app_html", headers={"Authorization": f"Bearer {tok}", "Content-Type": "text/html"}, data=html.encode(), timeout=30)
             if rp.status_code < 300: set_setting("DASH_APP_HASH", h)
     snap = build_snapshot()
-    r = requests.put(f"https://api.cloudflare.com/client/v4/accounts/{acc}/storage/kv/namespaces/{ns}/values/snapshot",
-                     headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}, data=json.dumps(snap, ensure_ascii=False).encode(), timeout=30)
-    if r.status_code >= 300: log(f"dashboard snapshot not written ({r.status_code})", "WARN"); return False
+    return _put_snapshot(_CFKV(acc, ns, tok), snap)
+
+def _put_snapshot(kv, snap):
+    """The ONE writer of the dashboard's snapshot (KV key `snapshot`): `publish` and the alarm that needs no Google (`alarm_on_top`, v12 DRIFT S8
+    step 23) both write through it. True when Cloudflare took it."""
+    code = kv.put("snapshot", json.dumps(snap, ensure_ascii=False).encode(), "application/json")
+    if code >= 300: log(f"dashboard snapshot not written ({code})", "WARN"); return False
     return True
+
+def alarm_on_top(row, kv=None):
+    """v12 DRIFT S8 step 23: the dashboard half of notify.out_of_band - the LAST snapshot in KV re-published through `_put_snapshot` with `row` (the
+    shape of `_alarms`) on top of its alarm list. It reads no Setting and no Sheet (the alarm is that they are gone); the next good snapshot is
+    built from the Sheet and clears the row by itself. False when KV is not set up or holds no snapshot."""
+    kv = kv if kv is not None else _kv()
+    if kv is None: return False
+    try: snap = json.loads(kv.get("snapshot") or "")
+    except ValueError: return False
+    if not isinstance(snap, dict): return False
+    snap["alarms"] = [row] + [a for a in (snap.get("alarms") or []) if isinstance(a, dict) and a.get("id") != row.get("id")]
+    return _put_snapshot(kv, snap)
 
 # ------------------------------------------------------------------ taps
 def decrypt(payload, key_b64=None):
@@ -449,7 +503,7 @@ def route(verb):
     if head == "SET" and len(parts) == 3 and parts[1] in SETTINGS_MAP:
         key, kind = SETTINGS_MAP[parts[1]]
         from whatifs.core import DEFAULTS
-        if key not in DEFAULTS: return False, "that switch arrives with a later release"
+        if parts[1] in LATER or key not in DEFAULTS: return False, "that switch arrives with a later release"
         val = parts[2]
         if kind == "bool": val = "TRUE" if val.lower() in ("true", "1", "yes", "on") else "FALSE"
         else:
@@ -487,13 +541,17 @@ def handle_action(payload_json):
     return ok
 
 class _CFKV:
-    """CE-1b: the inbox keys of Cloudflare KV, listed, read and deleted with the token `publish` writes with (CF_KV_TOKEN)."""
+    """CE-1b: the inbox keys of Cloudflare KV, listed, read and deleted with the token `publish` writes with (CF_KV_TOKEN); v12 DRIFT S8: `put`
+    is the write `publish` and `alarm_on_top` share (it returns the status code)."""
     def __init__(s, acc, ns, tok): s.base, s.h = f"https://api.cloudflare.com/client/v4/accounts/{acc}/storage/kv/namespaces/{ns}", {"Authorization": f"Bearer {tok}"}
     def keys(s, prefix):
         import requests; r = requests.get(s.base + "/keys", params={"prefix": prefix, "limit": 1000}, headers=s.h, timeout=30); r.raise_for_status()
         return [k["name"] for k in r.json().get("result", [])]
     def get(s, key):
         import requests; from urllib.parse import quote; r = requests.get(s.base + "/values/" + quote(key, safe=""), headers=s.h, timeout=30); return r.text if r.status_code == 200 else None
+    def put(s, key, data, ctype="text/plain"):
+        import requests; from urllib.parse import quote
+        return requests.put(s.base + "/values/" + quote(key, safe=""), headers=dict(s.h, **{"Content-Type": ctype}), data=data, timeout=30).status_code
     def delete(s, key):
         import requests; from urllib.parse import quote; requests.delete(s.base + "/values/" + quote(key, safe=""), headers=s.h, timeout=30)
 

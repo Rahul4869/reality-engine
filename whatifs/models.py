@@ -9,18 +9,24 @@ CLAUDE_FAMILIES = ("opus", "sonnet", "haiku", "fable")
 GEM = "https://generativelanguage.googleapis.com/v1beta/"
 class Truncated(Exception):
     """The model stopped because it ran out of output room: the reply is cut and unusable as JSON. The caller retries ONCE with more room instead of re-asking blindly."""
-def AH(): return {"x-api-key": env("ANTHROPIC_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json"}
+_VERSION_NEXT = [False]          # v12 DRIFT S6 step 17: the API refused ANTH_VERSION in this job - ANTH_VERSION_NEXT is sent for the rest of it
+def AH(): return {"x-api-key": env("ANTHROPIC_KEY"), "anthropic-version": (_VERSION_NEXT[0] and S("ANTH_VERSION_NEXT")) or S("ANTH_VERSION") or "2023-06-01", "content-type": "application/json"}      # v12 DRIFT S6: the header is typed in ONE place
 
 def _vernum(s):
     return tuple(float(n) for n in re.findall(r"\d+(?:\.\d+)?", s)[:3]) or (0,)
 
-def discover_models(write=True) -> dict:
+def discover_models(write=True, dead=()) -> dict:
     """Ask both providers which models exist today. Newest Opus, Sonnet, Gemini Pro and Flash are chosen.
-    v7.3: runs weekly (Trend Scout) and after any 'model not found' error. A role that can't be found keeps its previous model."""
+    v7.3: runs weekly (Trend Scout) and after any 'model not found' error. A role that can't be found keeps its previous model.
+    v12 DRIFT (S2): with DRIFT_ON the providers' own fields decide (drift.discover, every page read) and a CHANGED model is only a candidate
+    (drift.propose: a card and a Model_Changes row) - tab Models keeps the old id; dead = the roles whose model answered 'not found'."""
     global _models
-    chosen = {}
+    from whatifs import drift as DR
+    chosen, found = {}, None
     if FAKE:
         chosen = {"gem_image": "fake-image", "opus": "fake-opus", "sonnet": "fake-sonnet", "haiku": "fake-haiku", "fable": "fake-fable", "gem_pro": "fake-pro", "gem_flash": "fake-flash", "gem_tts": "fake-tts"}
+    elif DR.on():                                                   # v12 DRIFT S2: the lists to their last page, the providers' own fields
+        found = DR.discover(dead=dead); chosen = dict(found["chosen"])
     else:
         try:
             r = requests.get(ANTH + "models?limit=100", headers=AH(), timeout=30); r.raise_for_status()
@@ -40,11 +46,15 @@ def discover_models(write=True) -> dict:
             img = [m for m in ms if "image" in m and "flash" in m and "lite" not in m]                 # v10.2 (K152): reference-image start frames
             img.sort(key=_vernum, reverse=True); chosen["gem_image"] = img[0] if img else None
             from whatifs.tts_gemini import pick_tts                 # v8.10: the TTS model is discovered live like every other model (K11)
-            chosen["gem_tts"] = pick_tts([m["name"].split("/")[-1] for m in r.json().get("models", [])])
+            names = [m["name"].split("/")[-1] for m in r.json().get("models", [])]
+            chosen["gem_tts"] = pick_tts(names) or pick_tts(names, allow_preview=True)      # DRIFT off: a preview only when no final one is listed (as before)
         except Exception as e: log(f"Gemini model list failed: {e}", "WARN")
     if write:
         try: old = {r["role"]: r for r in store().rows("Models") if r.get("model")}
         except Exception: old = {}
+        for k, v in list(chosen.items()):                           # v12 DRIFT S2: no model is switched silently - a changed one is a candidate
+            if not v: continue
+            if old.get(k) and old[k]["model"] != v and DR.on(): chosen[k] = v if DR.propose(k, old[k]["model"], v, found) == "switched" else old[k]["model"]      # step 14: the emergency's priced switch stands
         rows = [{"role": k, "provider": "anthropic" if k in CLAUDE_FAMILIES else "google", "model": v, "chosen_at": iso()} for k, v in chosen.items() if v]
         rows += [r for k, r in old.items() if not chosen.get(k)]
         if rows: store().replace("Models", rows)
@@ -53,9 +63,9 @@ def discover_models(write=True) -> dict:
     return chosen
 
 _models = None
-def _refresh_models():
+def _refresh_models(role=None):
     global _models
-    try: _models = None; discover_models(); log("model list refreshed after a 'not found' error", "WARN")
+    try: _models = None; discover_models(dead=(role,) if role else ()); log("model list refreshed after a 'not found' error", "WARN")
     except Exception as e: log(f"model refresh failed: {e}", "WARN")
 _rediscovered = [False]
 def model(role):
@@ -90,6 +100,10 @@ TIGHT_NOTE = ("\n\nIMPORTANT (retry after a reply was cut off): keep your privat
 _CALL = threading.local()
 
 def task_of_call(): return getattr(_CALL, "task", "")
+
+def forget_call():
+    """RUL-GJ2 R2-1: forget this thread's record of the last call - a reader that follows ONE call then reads that call's record, or {}, never an older call's."""
+    _CALL.last = {}
 
 def last_call():
     """v12 (B5): what the most recent text call on this thread REALLY was - provider ('claude' / 'gemini'), the chain role that answered ('sonnet',
@@ -129,6 +143,7 @@ _NO_SAMPLING = set()              # models that rejected temperature once: not s
 _NO_EFFORT = set()                # v8.11: models that rejected output_config.effort once (an older model): sent without it from then on
 _NO_PREWARM = set()               # v8.11: models that rejected a zero-output warm-up: the first job of a fan-out runs serially instead
 _PER_MSG_OFF = [False]            # v8.11: per-message effort (beta) rejected once in this job
+_SEARCH_NEXT = [False]            # v12 DRIFT S6 step 18: ANTH_SEARCH_TOOL was refused and ANTH_SEARCH_TOOL_NEXT answered in this job - the job keeps it
 _NO_CACHE = set()                 # v9: models that rejected a cache_control block once: sent uncached from then on (caching never fails a call)
 EFFORT_RUN = {}                   # v9: per-episode effort override for the A/B test {episode: {task: level}}
 
@@ -158,8 +173,14 @@ ROUTES = {
     "localize": ("sonnet", "edit"), "special": ("sonnet", "edit"), "occasions_check": ("haiku", "chore"), "policy_rescue": ("sonnet", "edit"), "pilot": ("haiku", "chore"),                    # v10: special reels' concept                                                   # v10 G4: titles/descriptions in other languages
     "owner_chat": ("sonnet", "edit"), "owner_chat_deep": ("opus", "creative"), "owner_chat_cheap": ("haiku", "chore"),
     "jury": ("critic", "judge"), "jury_flash": ("flash", "judge"), "jury_claude": ("sonnet", "judge"), "punchup": ("sonnet", "edit"),      # v11 (K157) room v2      # v9.4b: WhatsApp / dashboard chat
+    "scene_judge": ("board_g", "judge"),      # v12 B8 step 16 (R1 101): the drawn scenes' blind judge - the Board's own Gemini chain (strong, one family, no cheap fall-back; the writer's role "scene" is Claude first)
+    "scene_turn": ("board_g", "judge"),      # v12 F305: the same judge's second look at a free-written scene (another slot, a planted picture beside it) - a role of its own, so its cost line is counted apart
     "rnd_research": ("sonnet", "edit"), "board_gemini": ("board_g", "judge"), "board_claude": ("board_c", "judge"),       # v12 B5: R&D research with web search; the Review Board's two families
+    "optimizer": ("sonnet", "edit"),          # v12 B8 step 14b: the optimizer's ONE reflective rewrite of a card text (learning.optimize)
     "short_writer": ("script", "creative"),          # v12 V2c: a Short is written (and fixed once) by the model that writes the long script
+    "drift_price": ("sonnet", "edit"),          # v12 DRIFT S3: a candidate's price read from the provider's own page (one search call; the class of rnd_research)
+    "drift_probe": ("sonnet", "edit"),          # v12 DRIFT S4 (review 7 (b)): the weekly probe's one call (the chain and class of rnd_research)
+    "drift_judge_g": ("board_g", "judge"), "drift_judge_c": ("board_c", "judge"),      # v12 DRIFT S4: the canary's blind judge of the OTHER family (the Board's one-family chains; the class of board_gemini)
     "probe_gemini": ("flash", "judge"), "probe_claude": ("haiku", "chore"),          # v12 V1b: the promise line-up's two cheap readers (the right answer is known to code: no taste call)
     "floor_gemini": ("board_g", "judge"), "floor_claude": ("board_c", "judge"),      # v12 V1c: the judged floor's two first-time viewers - the Board's own chains (strong, one family each)
     "look_claude": ("board_c", "judge"),                                                      # v12 DRAWN-b: the look bar's one strong judge (D13) - the Board's own Claude chain
@@ -213,6 +234,8 @@ def challenger_share(card, now=None):
         from whatifs.core import scrub
         log(f"models: the challenger share of {card} was not read, so it is 0: {scrub(e)[:120]}", "WARN"); return 0.0
 
+WRITER_OF = {"hook": "hooks", "title": "packager", "short": "short_writer"}      # v12 B8b step 2 point 1: card -> the task whose chain writes the card's other candidates (RULINGS_U3j 2: first30 and pacing are not typed)
+
 BASE_CARDS = ("hook", "title", "short")      # v12 V4b step 8b-M1: a CLOSED list - the cheap cards ("a few short words") may have a base challenger; a long passage never
 
 def _lane_open(now=None):
@@ -230,6 +253,8 @@ def challenger_role(now=None):
 def challenger(card, key, now=None):
     """v12 V4b step 8b (memo 3.8 B5, THE SWITCH): True when sha1(key) % 100 < the card's share (CHALLENGER_ON, the lane open, taper, dry). With the lane CLOSED
     (8b-M1): the base share of a cheap card, CHALLENGER_BASE_<CARD> (0 = none)."""
+    if card not in WRITER_OF: return False      # v12 B8b step 2 point 1: a card with no named writer gets no challenger - no gap could be read from it (the door every new card comes through)
+    if route("challenger")[0] == route(WRITER_OF[card])[0]: return False      # B8b step 2 point 2: the same maker twice reads no gap; covers the base branch too (the same route) - the credit or the base pays for nothing
     h = int(hashlib.sha1(str(key).encode("utf-8")).hexdigest(), 16) % 100
     if not _lane_open(now): return bool(S("CHALLENGER_ON", bool) and card in BASE_CARDS and h < S(f"CHALLENGER_BASE_{card.upper()}", int))      # MISS3 8b-M1 (RULINGS_U3f 1a): B8b's WRITER_OF guard becomes this function's first line
     share = challenger_share(card, now)
@@ -255,22 +280,34 @@ def effort_for(task, cls):
 def _family(role):
     return role if role in CLAUDE_FAMILIES else "sonnet"
 
-def prices(fam):
-    """USD per million (input, output) and the cache multipliers (read, 5-min write, 1-h write) for a Claude family, all from Settings (K91)."""
+def _family_prices(fam):
+    """USD per million (input, output) and the cache multipliers (read, 5-min write, 1-h write) for a Claude family, all from Settings (K91):
+    the cells typed for the model each family ran on when they were written."""
     F = fam.upper()
     return {"in": S(f"PRICE_{F}_IN", float), "out": S(f"PRICE_{F}_OUT", float), "read": S(f"PRICE_{F}_CACHE_READ", float),
             "w5": S(f"PRICE_{F}_CACHE_W5", float), "w1h": S(f"PRICE_{F}_CACHE_W1H", float)}
 
-def claude_usd(fam, u):
-    """Measured cost of one Claude reply from its usage block. Cache writes are split into 5-min and 1-h parts when the API reports the split;
+def prices(fam, mid=None):
+    """USD per million (input, output) and the cache multipliers of ONE Claude model (v12 DRIFT S3, sweep G3a): its id's row of MODEL_PRICES, else
+    the family cells only for the model they were typed for, else the dearest row known and one card - never "", never a paid reply thrown away.
+    mid None = the family's current model; DRIFT_ON FALSE = the family cells for every id, as before."""
+    from whatifs import drift as DR
+    if not DR.on(): return _family_prices(fam)
+    role, mid = fam, mid or model(fam)
+    p = DR.price_row(role, mid) or DR.dearest_row(role, mid)
+    return p
+
+def claude_usd(fam, u, mid=None):
+    """Measured cost of one Claude reply from its usage block, at the price row of the model that answered (mid; None = the family's current model).
+    Cache writes are split into 5-min and 1-h parts when the API reports the split;
     otherwise the whole write is charged at the dearer 1-h rate when a 1-h breakpoint was sent (never under-counted)."""
-    p = prices(fam); cc = u.get("cache_creation") or {}
+    p = prices(fam, mid); cc = u.get("cache_creation") or {}
     w_all = int(u.get("cache_creation_input_tokens", 0) or 0)
     w1 = int(cc.get("ephemeral_1h_input_tokens", 0) or 0); w5 = int(cc.get("ephemeral_5m_input_tokens", 0) or 0)
     if w_all and not (w1 or w5): w1, w5 = (w_all, 0) if u.get("_sent_1h") else (0, w_all)
     rd = int(u.get("cache_read_input_tokens", 0) or 0); inp = int(u.get("input_tokens", 0) or 0); out = int(u.get("output_tokens", 0) or 0)
     usd = (inp * p["in"] + w5 * p["in"] * p["w5"] + w1 * p["in"] * p["w1h"] + rd * p["in"] * p["read"] + out * p["out"]) / 1e6
-    usd += (u.get("server_tool_use") or {}).get("web_search_requests", 0) * 0.01
+    usd += (u.get("server_tool_use") or {}).get("web_search_requests", 0) * S("ANTH_SEARCH_USD", float)
     saved = (rd * p["in"] * (1 - p["read"]) - w5 * p["in"] * (p["w5"] - 1) - w1 * p["in"] * (p["w1h"] - 1)) / 1e6
     return usd, saved, {"in": inp, "read": rd, "w5": w5, "w1h": w1, "out": out}
 
@@ -440,6 +477,22 @@ def write_ai_summary(episode):
         log(f"AI cost summary skipped: {str(e)[:160]}", "WARN", episode); return None
 
 _CUR = threading.local()
+COST_AS = threading.local()
+
+
+class cost_as:
+    """FX-E (MG-E CR 2 / SF 1 / TG 1, CR 3 / SF 6): inside this block every `ask` writes its Cost_Log role as "<name>:<task>" (the task itself when it IS `name`), so
+    governor.month_spend_of (a role or item prefix of GROWTH_ITEMS) sees the WHOLE spend of a growth extra whose calls run on production's routes (the optimizer's
+    writes and judge calls, the craft cards' replay jury). The route, its chain, its caps (`_CALL.task`), its fakes and its batch rule stay the task's own."""
+    def __init__(self, name): self.name = str(name or "")
+    def __enter__(self): self.was = getattr(COST_AS, "name", ""); COST_AS.name = self.name; return self
+    def __exit__(self, *exc): COST_AS.name = self.was; return False
+
+
+def _cost_role(task):
+    tag = getattr(COST_AS, "name", ""); task = str(task)
+    return f"{tag}:{task}" if tag and task != tag else task
+FORCED = threading.local()          # v12 DRIFT S4 (step 10): .ids = {role: model id} of a shadow test (drift.forced) - the ONLY way a role answers with another model
 CACHE = CacheManager()
 try:
     from whatifs import core as _core
@@ -453,9 +506,12 @@ def _claude_body(role, system, prompt, max_tokens, temperature, search, effort, 
     """The request body and the cache info. Thinking is never set (the 5.5 models think adaptively by default), so the thinking configuration is
     identical across every call that shares a prefix; effort is part of the signature (it is rendered into the prompt). v12 V1c: `content` = the user
     message's blocks (pictures and text) in place of the prompt string; `think` = the thinking room of this call in place of the role's cap."""
-    mid = model(role)
+    mid = getattr(FORCED, "ids", {}).get(role) or model(role)
     if not mid: raise RuntimeError(f"no {role} model")
     eff = "" if mid in _NO_EFFORT else effort
+    if eff and S("DRIFT_ON", bool):
+        from whatifs import drift as DR
+        if DR.supports(mid, "effort", eff) is False: eff = ""          # v12 DRIFT S6 step 19: the model's own list entry says it does not take this level
     room = min(OUT_CEILING, int(max_tokens) + (think_cap(task_of_call(), eff) if think is None else int(think)))          # v9.2: a per-role thinking cap (Settings), never more on a retry
     sysf, info = (str(system), {"bps": 0, "ttl": [], "hash": "", "prefix_tokens": 0, "sent_1h": False}) if mid in _NO_CACHE else CACHE.blocks(system, mid, _sig(mid, eff, search), int(max_tokens), fanout)
     body = {"model": mid, "max_tokens": 0 if prewarm else room, "system": sysf, "messages": [{"role": "user", "content": content if content is not None else prompt}]}
@@ -466,7 +522,7 @@ def _claude_body(role, system, prompt, max_tokens, temperature, search, effort, 
             body["messages"] = [{"role": "system", "content": [], "output_config": {"effort": eff}}] + body["messages"]
             headers = dict(headers, **{"anthropic-beta": "mid-conversation-output-config-2026-07-01"}); info["per_msg"] = True
         else: body["output_config"] = {"effort": eff}
-    if search: body["tools"] = [{"type": S("ANTH_SEARCH_TOOL") or "web_search_20250305", "name": "web_search", "max_uses": 4}]
+    if search: body["tools"] = [{"type": (_SEARCH_NEXT[0] and S("ANTH_SEARCH_TOOL_NEXT")) or S("ANTH_SEARCH_TOOL") or "web_search_20250305", "name": "web_search", "max_uses": 4}]
     return body, headers, info, room, mid, eff
 
 def _post(body, headers):
@@ -480,37 +536,50 @@ def _strip_effort(body, headers):
     body["messages"] = [m for m in body["messages"] if m.get("role") != "system"]
     headers.pop("anthropic-beta", None)
 
+def _reply_text(j):
+    """The text of one Claude reply (thinking and tool blocks are skipped): _claude's own reader, also the drift search probe's (DRIFT S6 step 18)."""
+    return "".join(b.get("text", "") for b in (j.get("content") or []) if isinstance(b, dict) and b.get("type") == "text")
+
 def _claude(role, system, prompt, max_tokens, temperature, search, episode, effort="", fanout=False, task="", content=None, think=None):
     body, headers, info, room, mid, eff = _claude_body(role, system, prompt, max_tokens, temperature, search, effort, fanout, content=content, think=think)
     started = time.time()
     def post(): return _post(body, headers)
     _t0 = time.time()
     r = post()
+    from whatifs import drift as DR
+    if r.status_code == 400 and "anthropic-version" in r.text and not _VERSION_NEXT[0]:
+        if DR.on() and S("ANTH_VERSION_NEXT"): _VERSION_NEXT[0] = True; headers.update(AH()); DR.version_refused(r.text, episode); r = post()      # v12 DRIFT S6 step 17: ONE retry, the next version for the rest of the job
     if r.status_code == 400 and info.get("per_msg") and re.search(r"output_config|beta|per-turn|Extra inputs", r.text, re.I):
         _PER_MSG_OFF[0] = True; log("per-message effort was rejected - top-level effort is used for the rest of this job", "WARN", episode)
-        _strip_effort(body, headers); body["output_config"] = {"effort": eff}; info.pop("per_msg", None); r = post()
+        _strip_effort(body, headers); body["output_config"] = {"effort": eff}; info.pop("per_msg", None); DR.fell_back("per_msg_effort", mid, episode); r = post()
     if r.status_code == 400 and info.get("bps") and re.search(r"cache_control|ttl|cache", r.text, re.I):
         _NO_CACHE.add(mid); body["system"] = str(system); info = {"bps": 0, "ttl": [], "hash": "", "prefix_tokens": 0, "sent_1h": False}       # v9 hardening
-        log(f"{mid} rejected cache_control - sent uncached for the rest of this job", "WARN", episode); r = post()
+        log(f"{mid} rejected cache_control - sent uncached for the rest of this job", "WARN", episode); DR.fell_back("cache", mid, episode); r = post()
     if r.status_code == 400 and eff and re.search(r"effort|output_config", r.text, re.I):
-        _NO_EFFORT.add(mid); _strip_effort(body, headers); r = post()                  # a model without effort support: its default level
+        _NO_EFFORT.add(mid); _strip_effort(body, headers); DR.fell_back("effort", mid, episode); r = post()                  # a model without effort support: its default level
     if r.status_code == 400 and "temperature" in body and re.search(r"temperature|top_p|top_k|sampling", r.text, re.I):
-        _NO_SAMPLING.add(mid); body.pop("temperature"); r = post()          # Opus 5.5 / Sonnet 5.5 refuse temperature
+        _NO_SAMPLING.add(mid); body.pop("temperature"); DR.fell_back("sampling", mid, episode); r = post()          # Opus 5.5 / Sonnet 5.5 refuse temperature
     if r.status_code == 400 and body["max_tokens"] != max_tokens and "max_tokens" in r.text:
-        body["max_tokens"] = room = int(max_tokens); r = post()            # an older model with a smaller output limit: the caller's own size
+        body["max_tokens"] = room = int(max_tokens); DR.fell_back("max_tokens", mid, episode); r = post()            # an older model with a smaller output limit: the caller's own size
+    tried_next = not DR.on() or not S("ANTH_SEARCH_TOOL_NEXT") or (body.get("tools") or [{}])[0].get("type") == S("ANTH_SEARCH_TOOL_NEXT")
+    if r.status_code == 400 and search and "tool" in r.text.lower() and not tried_next:
+        body["tools"][0]["type"] = S("ANTH_SEARCH_TOOL_NEXT"); r = post()                  # v12 DRIFT S6 step 18 (1): the next type, ONCE
+        if r.status_code == 200: _SEARCH_NEXT[0] = True; DR.fell_back("search_tool", mid, episode)       # accepted: the job keeps it; told once per model
     if r.status_code == 400 and search and "tool" in r.text.lower():
         log("Claude web-search tool version rejected - answering without search (update ANTH_SEARCH_TOOL)", "WARN", episode)
+        if DR.on(): note = "web search refused: answers carry no sources"; note_degraded(note); DR.alarm_kind("search_lost", note, episode)      # (2) refused again: told, never silent
         body.pop("tools", None); r = post()
     txt, content = "", []; fam = _family(role); usd_all = 0.0; blocks = []
     for hop in range(4):                                                   # a long web search can pause the turn: it is continued, at most 3 times
         if r.status_code != 200: raise RuntimeError(f"Claude {r.status_code}: {r.text[:300]}")
         j = r.json(); u = dict(j.get("usage", {}) or {}); u["_sent_1h"] = info.get("sent_1h")
-        usd, saved, toks = claude_usd(fam, u); usd_all += usd; blocks += [b for b in (j.get("content") or []) if isinstance(b, dict)]   # output_tokens includes the thinking
+        mid = _served(role, mid, j.get("model"))                          # v12 DRIFT S5 step 15: a re-routed reply is costed and noted as the model that served it
+        usd, saved, toks = claude_usd(fam, u, mid); usd_all += usd; blocks += [b for b in (j.get("content") or []) if isinstance(b, dict)]   # output_tokens includes the thinking
         cost(f"claude_{role}", "anthropic", u.get("output_tokens", 0), usd, episode, role=getattr(_CUR, "task", ""),
              model=mid, in_tok=toks["in"], cache_read_tok=toks["read"], cache_write_tok=toks["w5"] + toks["w1h"], out_tok=toks["out"], basis="measured",
              ms=int((time.time() - _t0) * 1000))                                   # v11: latency (incl. any retry above) for the cost/latency log
         CACHE.record(episode, mid, toks, usd, saved, info)
-        txt += "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")      # thinking blocks are skipped
+        txt += _reply_text(j)      # thinking blocks are skipped
         stop = j.get("stop_reason")
         if stop != "pause_turn" or hop == 3: break
         content += j.get("content", [])
@@ -538,7 +607,7 @@ def prewarm(role, system, prompt, max_tokens, search, effort, episode=None):
         if r.status_code != 200:
             _NO_PREWARM.add(mid); log(f"cache warm-up refused ({r.status_code}) - the first call runs alone instead", "WARN", episode); return False
         u = dict(r.json().get("usage", {}) or {}); u["_sent_1h"] = info.get("sent_1h")
-        usd, saved, toks = claude_usd(_family(role), u)
+        usd, saved, toks = claude_usd(_family(role), u, mid)
         cost(f"claude_{role}", "anthropic", 0, usd, episode, model=mid, in_tok=toks["in"], cache_read_tok=toks["read"],
              cache_write_tok=toks["w5"] + toks["w1h"], out_tok=0, basis="measured")
         CACHE.record(episode, mid, toks, usd, saved, info); CACHE.note(info, _sig(mid, eff, search), started, time.time() - started)
@@ -555,15 +624,15 @@ def simulate_claude(role, system, prompt, max_tokens, search, effort, episode=No
         started = time.time(); r = _post(body, headers)
         if r.status_code != 200: log(f"fake cache server refused the request: {r.text[:200]}", "WARN", episode); return r
         u = dict(r.json().get("usage", {}) or {}); u["_sent_1h"] = info.get("sent_1h")
-        usd, saved, toks = claude_usd(_family(role), u)
+        usd, saved, toks = claude_usd(_family(role), u, mid)
         CACHE.record(episode, mid, toks, usd, saved, info); CACHE.note(info, _sig(mid, eff, search), started, 0.0)
         return r
     except Exception as e:
         log(f"cache simulation skipped: {e}", "WARN", episode); return None
 
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
-    mid = model(role) or model("gem_flash")
-    answered = role if model(role) else "gem_flash"                # v12 B5: the role that REALLY answers (a missing Pro model falls to Flash here): last_call() must never call a cheap model strong
+    mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")
+    answered = role if getattr(FORCED, "ids", {}).get(role) or model(role) else "gem_flash"                # v12 B5: the role that REALLY answers (a missing Pro model falls to Flash here): last_call() must never call a cheap model strong
     vparts = []
     if video:                                                      # v10 (Outlier Lab): a public YouTube URL, clipped to its first seconds (fileData + videoMetadata)
         vparts = [{"fileData": {"fileUri": video[0]}, "videoMetadata": {"startOffset": "0s", "endOffset": f"{int(video[1])}s"}}]
@@ -578,9 +647,11 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
     if r.status_code != 200: raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
     j = r.json(); c = (j.get("candidates") or [{}])[0]; usd = 0.0
+    mid = _served(answered, mid, j.get("modelVersion"))                   # v12 DRIFT S5 step 15: Gemini names the model that served in modelVersion
     try:    # v8.1: Gemini calls were not in Cost_Log, so the "hard cap" under-counted. Logged from the usage numbers Google returns.
         u = j.get("usageMetadata") or {}; pro = "pro" in str(mid).lower()
-        pin, pout = (S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)) if pro else (S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float))
+        from whatifs import drift as DR; gr = DR.price_row(answered, mid) if DR.on() else None      # v12 DRIFT S3: the id's own MODEL_PRICES row first
+        pin, pout = (gr["in"], gr["out"]) if gr and "in" in gr and "out" in gr else (S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)) if pro else (S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float))
         out_tok = int(u.get("candidatesTokenCount", 0) or 0) + int(u.get("thoughtsTokenCount", 0) or 0); in_tok = int(u.get("promptTokenCount", 0) or 0)
         usd = (in_tok * pin + out_tok * pout) / 1e6
         cost("gemini_" + ("pro" if pro else "flash"), "google", out_tok, usd, episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=in_tok, out_tok=out_tok, basis="measured", ms=_ms)
@@ -731,11 +802,27 @@ def starts_on_claude(chain):
     ch = CHAINS.get(chain) if isinstance(chain, str) else chain
     return bool(ch) and ch[0][0] == "c"
 
+def _served(role, mid, got):
+    """v12 DRIFT S5 step 15: the id a 200 reply is costed and noted with - drift.served (the served id when the provider re-routed, else mid);
+    DRIFT_ON FALSE = mid, as before. Its own fault logs WARN and keeps mid: a paid reply is never thrown away."""
+    try:
+        from whatifs import drift as DR
+        return DR.served(role, mid, got) if DR.on() else mid
+    except Exception as x:
+        log(f"drift served check for {role} failed: {type(x).__name__}", "WARN"); return mid
+
+def _drift_report(r, e=None):
+    """v12 DRIFT S5 step 14: each answer / failure of a chain role reaches drift's probation count; a fault in that count never fails the call."""
+    try:
+        from whatifs import drift as DR
+        return DR.report_success(r) if e is None else DR.report_failure(r, e)
+    except Exception as x: log(f"drift report for {r} failed: {type(x).__name__}", "WARN")
+
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
     wide = _wide_door(episode)                                                 # v12 V4c (step 2): a credit-only call is refused here, before the fake branch, unless its lanes are open
-    task = role; chain_key, ecls = route(role); _CUR.task = str(task); _CALL.task = str(task)          # v9.1: Cost_Log 'role'; v9.2: per-role caps
+    task = role; chain_key, ecls = route(role); _CUR.task = _cost_role(task); _CALL.task = str(task)          # v9.1: Cost_Log 'role'; v9.2: per-role caps
     _ring_fence(task)                                                      # v12 V4b step 9: the door, before anything is routed or faked
     _due = False if _direct else _note_batch(task, search)                 # v12 V4b step 9 (P-7): decided here so a test can read LAST_BATCH
     if ASK_TAPS: system = _tap(task, system, prompt)
@@ -779,11 +866,12 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                         if res is None: raise
                 else: res = txt
                 if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic"): note_degraded(f"{task} answered by backup model {r}")
+                _drift_report(r)
                 return _rtap(task, res) if (REPLY_TAPS and want_json) else res
             except Declined as e:
                 last = e; log(f"{task} via {r}: {e} - trying the next model", "WARN", episode); break
             except Truncated as e:
-                last = e
+                last = e; _drift_report(r, e)
                 if not S("TRUNC_RETRY_LOWER_EFFORT", bool):             # v8.x behaviour (only when the owner switches v9.2 off)
                     log(f"{task} via {r}: {e} - retrying once with more room", "WARN", episode); mt = min(32000, int(mt * 1.7)); continue
                 if attempt == 1: break                                   # v9.2: ONE retry per model, then the next model; never a bigger limit
@@ -791,13 +879,13 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 log(f"{task} via {r}: {e} - retrying ONCE at lower effort ({eff or 'default'} -> {lower}) with the same limit and a tighter instruction", "WARN", episode)
                 eff = lower; prompt = str(prompt) + TIGHT_NOTE; continue
             except ValueError as e:                            # not valid JSON: at most 3 such failures per call across the whole chain (each one is paid)
-                last = e; parse_fails += 1; log(f"{task} via {r} failed: {e}", "WARN", episode)
+                last = e; parse_fails += 1; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 if parse_fails >= 3: raise RuntimeError(f"all models failed for {task}: {last}")
                 time.sleep(3 + 5 * attempt)
             except Exception as e:
-                last = e; log(f"{task} via {r} failed: {e}", "WARN", episode); time.sleep(3 + 5 * attempt)
+                last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode); time.sleep(3 + 5 * attempt)
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
-                    refreshed = True; _refresh_models()
+                    refreshed = True; _refresh_models(r)
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
     raise RuntimeError(f"all models failed for {task}: {last}")
 
@@ -836,8 +924,8 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         if item.get("type") != "succeeded": raise RuntimeError(f"batch result {item.get('type')}")
         j = item["message"]; u = dict(j.get("usage") or {}); u["_sent_1h"] = info.get("sent_1h")
         usd, saved, toks = claude_usd(fam, u); usd *= S("PRICE_BATCH_DISCOUNT", float)
-        cost(f"claude_{fam}", "anthropic", u.get("output_tokens", 0), usd, episode, model=mid, in_tok=toks["in"], cache_read_tok=toks["read"],
-             cache_write_tok=toks["w5"] + toks["w1h"], out_tok=toks["out"], basis="measured_batch")
+        cost(f"claude_{fam}", "anthropic", u.get("output_tokens", 0), usd, episode, role=_cost_role(role), model=mid, in_tok=toks["in"], cache_read_tok=toks["read"],
+             cache_write_tok=toks["w5"] + toks["w1h"], out_tok=toks["out"], basis="measured_batch")          # FX-E2 (RVD_E MED, RVD_ROUTE MED-1): the batch row carries the task (and a cost_as label) like every direct row: the growth allowance and the organisation's line see it
         CACHE.record(episode, mid, toks, usd, saved, info)
         txt = "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")
         if j.get("stop_reason") in ("max_tokens", "refusal"): raise RuntimeError(f"batch stop {j.get('stop_reason')}")
@@ -894,10 +982,16 @@ def ask_sheet(system, prompt, youtube_url, seconds=60):
 def _b64(path):
     with open(path, "rb") as f: return base64.b64encode(f.read()).decode()
 
-def _watch_parts(views, prompt):
-    """What the family that watches and hears is sent: for each view its letter, then its clip inline; the prompt last."""
+def _pic_type(path): return "image/png" if str(path).lower().endswith(".png") else "image/jpeg"      # v12 B8 step 16: the drawn scenes' judge sends PNG pictures
+
+def _watch_parts(views, prompt, caption=None):
+    """What the family that watches and hears is sent: for each view its letter, then its clip inline - a view with no clip (v12 B8 step 16: the drawn scenes'
+    judge) its pictures; the prompt last."""
     out = []
-    for v in views: out += [{"text": f"OPENING {v['label']}:"}, {"inlineData": {"mimeType": "video/mp4", "data": _b64(v["clip"])}}]
+    for v in views:
+        out.append({"text": caption.format(label=v["label"]) if caption else f"OPENING {v['label']}:"})
+        out += ([{"inlineData": {"mimeType": "video/mp4", "data": _b64(v["clip"])}}] if v.get("clip") else
+                [{"inlineData": {"mimeType": _pic_type(f), "data": _b64(f)}} for f in v.get("frames") or []])
     return out + [{"text": prompt}]
 
 def _watch_content(views, prompt, caption=None):
@@ -905,7 +999,7 @@ def _watch_content(views, prompt, caption=None):
     out = []
     for v in views:
         out.append({"type": "text", "text": caption.format(label=v["label"]) if caption else f"OPENING {v['label']} (one picture every 2 seconds, sound off):"})
-        out += [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _b64(f)}} for f in v.get("frames") or []]
+        out += [{"type": "image", "source": {"type": "base64", "media_type": _pic_type(f), "data": _b64(f)}} for f in v.get("frames") or []]
     return out + [{"type": "text", "text": prompt}]
 
 def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90, 240), tight=False, episode=None, caption=None):
@@ -922,7 +1016,7 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
     if FAKE:
         from whatifs.fakes import fake_watch, fake_look
         if chain_key in CHAINS and CHAINS[chain_key][0][0] == "c": simulate_claude(CHAINS[chain_key][0][1], system, prompt, max_tokens, False, effort_for(task, ecls), episode)
-        out = fake_look(prompt, views) if str(prompt).startswith("FILMS: ") else fake_watch(prompt, views)
+        out = fake_look(prompt, views) if str(prompt).startswith("FILMS: ") else fake_watch(prompt, views, role)      # v12 F305: the role tells the drawn judge's two looks apart
         p0, r0 = CHAINS[chain_key][0] if chain_key in CHAINS else ("c", _family(chain_key))
         _note_call("claude" if p0 == "c" else "gemini", r0, f"fake-{r0}", 0.0)
         res = parse_json(out)
@@ -939,7 +1033,7 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
             s0 = _C.month_spend()
             try:
                 if prov == "c": txt = _claude(r, system, pr, max_tokens, 0.2, False, episode, eff, task=task, content=_watch_content(views, pr, caption), think=think)
-                else: txt = _gemini(r, str(system), pr, max_tokens, 0.2, False, True, episode=episode, parts=_watch_parts(views, pr), think=think)
+                else: txt = _gemini(r, str(system), pr, max_tokens, 0.2, False, True, episode=episode, parts=_watch_parts(views, pr, caption), think=think)
             except Exception as e:
                 last = e
                 if _C.month_spend() == s0:                                                       # (1) unpaid: wait and ask the same attempt again

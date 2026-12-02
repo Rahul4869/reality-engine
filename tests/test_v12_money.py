@@ -94,7 +94,7 @@ def test_a_row_that_cannot_be_the_hero_says_why(market):
     assert "failing or retired" in CL.issues(CL.row(HEY), dead={HEY})[0] and CL.pick(_rows(), 0.07, dead={HEY})["row"]["id"] == H3
 
 def test_the_line_is_what_the_months_plan_can_pay_for_a_second_of_hero_clip(market, setting):
-    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.045 < line < 0.047 and G.month_room_inr() == 5200 - 100 - 200 - 420, line          # his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps
+    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.047 < line < 0.049 and G.month_room_inr() == 5350 - 100 - 200 - 420, line          # his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps; his item 395, cap 5350 (RULING_PR1C RED A): line measured 0.048387, room 5350 - 720 = 4630
     setting("FAL_HERO_MODEL", H3); assert G.line_usd_s() == pytest.approx(line)                                    # it does not depend on the PRICE of the model in use
     setting("SHORTS_PER_MONTH", "20"); more = G.line_usd_s(); assert more < line
     setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "900"); assert G.line_usd_s() < line
@@ -275,7 +275,7 @@ def test_start_pictures_stills_and_the_voice_are_counted_at_what_is_really_paid(
 
 def test_a_short_has_lines_of_its_own(market, setting):
     for fmt, secs_, pics in (("S1", 28, 4), ("S2", 36, 4), ("S3", 28, 1)):          # the middle of the band, every beat a paid clip of whole seconds (the loop's saving is not counted: upward only)
-        L = {l["key"]: l for l in CG.lines("short", fmt=fmt)}; assert list(L) == ["hero_clips", "pictures", "writing", "voice"]
+        L = {l["key"]: l for l in CG.lines("short", fmt=fmt)}; assert list(L) == ["hero_clips", "pictures", "writing", "voice", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line)
         assert (L["hero_clips"]["n"], L["hero_clips"]["unit"], L["hero_clips"]["item"], L["pictures"]["n"]) == (secs_, "s", "hero_clip", pics), (fmt, L["hero_clips"])
         assert L["writing"]["inr"] == core.S("REPLAN_SHORT_INR", float) and L["writing"]["calls"] == {"text:short_writer": core.S("SHORTS_VARIANTS", int) + 1}
         lo, hi = FMT.short_len(fmt); assert L["voice"]["inr"] == pytest.approx(2 * T.est_inr((lo + hi) / 2), abs=0.01) and L["voice"]["calls"] == {"voice_job": 1}
@@ -387,10 +387,17 @@ def test_whole_shorts_pay_exactly_the_seconds_their_plan_said(market, setting, m
         assert float(row["est_inr"]) <= SH.est_inr(fmt) + 0.05 and mk["paid_s"] >= float(r["sec"]) - 6.6, (fmt, row["est_inr"], SH.est_inr(fmt))      # the estimate said before the script covers what the plan bought
         shutil.rmtree(os.path.join(core.WORK, r["id"]), ignore_errors=True); monkeypatch.undo(); q2(monkeypatch)          # nothing is left behind for a later test (one process, one work folder on GitHub)
 
+def _cards_seeded():
+    """FX-G: what the production job does before the gate and EP.produce, called directly here, does not - cli's `produce` runs the late daily pass
+    first (cli.learning_catch_up -> learning.daily -> craftbook.daily), which lays the craft cards' seed (DESIGN_F309 step 1 point 6: "so the seed
+    is in the tab before card_fields reads it"). The gate's card_fields then finds the four fields of a card the production's own hook lab contests."""
+    from whatifs.org import craftbook as CARDS
+    return CARDS.seed(core.store())
+
 def test_whole_long_videos_the_counter_and_the_lines_agree_call_by_call(market, setting, monkeypatch, tmp_path):
     from tools.sweep import climb, money_of
     from tests import test_v12_opening_e2e as E2E
-    E2E._start(monkeypatch, setting); A, B, sid = OWN_IDS
+    E2E._start(monkeypatch, setting); A, B, sid = OWN_IDS; _cards_seeded()
     assert climb(core, A) is True; c = watch(monkeypatch); r = EP.produce(E2E._slot(10), episode_id=A); a = dict(c); assert r.get("ok"), r
     L = CG.lines("ladder"); assert _covered(a, L) == [], (_covered(a, L), a)
     assert (a["clip_kling"], a["image_ref"], a["image_premium"], a["voice_job"], a.get("text:hooks", 0)) == (3, 3, 2, 1, 0), a
@@ -398,8 +405,9 @@ def test_whole_long_videos_the_counter_and_the_lines_agree_call_by_call(market, 
     assert j["paid"]["image"] <= j["lines"]["image"] and j["paid"].get("living_clip", 0) <= j["lines"]["living_clip"]
     assert (j["paid"]["image_ref"], j["lines"]["image_ref"], j["paid"]["image_premium"], j["lines"]["image_premium"]) == (3, 3, 2, 2), j          # the start pictures and the key art are on the record too
     ok, words = money_of(core, [A, sid]); assert ok and f"{A} (ladder): 15 of 15" in words and f"{sid} (short" in words, words
-    E2E._new_sheet(tmp_path, "sheet_b.json"); LAD.override("owner", "make it anyway"); c.clear()                # another Sheet: a long video under an override opens on its own pictures
+    E2E._new_sheet(tmp_path, "sheet_b.json"); LAD.override("owner", "make it anyway"); assert _cards_seeded() == 7; c.clear()      # another Sheet: a long video under an override opens on its own pictures; its daily pass seeds the cards
     r2 = EP.produce(E2E._slot(10), episode_id=B); b = dict(c); assert r2.get("ok"), r2
+    st, ev = E2E._ledger(B)["card_fields"]; assert st == "PASS" and "each with four fields" in ev, (st, ev)      # FX-G: the gate looked at the hook lab's own contest and found its four fields (never N/A, never thinned)
     L2 = CG.lines("long"); assert _covered(b, L2) == [], (_covered(b, L2), b)
     assert (b["clip_kling"], b["image_ref"], b["image_premium"], b["voice_job"]) == (4, 4, 2, 1) and b.get("text:hooks", 0) >= 1, b
     j2, row2 = _summary(B); assert j2["unlisted"] == [] and j2["over"] == [] and j2["paid"]["hero_clip"] == 20 == j2["lines"]["hero_clip"] and row2["role"].startswith("long: ")

@@ -99,10 +99,10 @@ def test_specials_days_and_off_switch(setting):
     setting("SPECIALS_ON", "FALSE"); assert SP.run(kind="special", publish=False)["ok"] is False
 
 def test_cap_is_5000_with_both_earmarks_out_of_production(setting):
-    assert core.DEFAULTS["BUDGET_CEILING_INR"][0] == "5200" and G.cap_inr() == 5200      # his item 379: cap 5200 (was 5000)
-    assert G.production_room_inr() == pytest.approx(5200 - core.S("BUDGET_MAINT_RESERVE_INR", float) - 200 - G.org_left_inr())      # v12 V2c-b2b2: the special reels are paused by default - their Rs 300 is production money
+    assert core.DEFAULTS["BUDGET_CEILING_INR"][0] == "5350" and G.cap_inr() == 5350      # his item 379: cap 5200 (was 5000); 5350 by RULING_PR1C RED A
+    assert G.production_room_inr() == pytest.approx(5350 - core.S("BUDGET_MAINT_RESERVE_INR", float) - 200 - G.org_left_inr())      # v12 V2c-b2b2: the special reels are paused by default - their Rs 300 is production money
     setting("SPECIALS_ON", "TRUE")                                                                                              # switched on, they have their earmark again
-    assert G.production_room_inr() == pytest.approx(5200 - core.S("BUDGET_MAINT_RESERVE_INR", float) - 200 - 300 - G.org_left_inr())      # v12 B5: the organisation's thinking caps
+    assert G.production_room_inr() == pytest.approx(5350 - core.S("BUDGET_MAINT_RESERVE_INR", float) - 200 - 300 - G.org_left_inr())      # v12 B5: the organisation's thinking caps
     st = core.store(); st.append("Settings", [{"key": "BUDGET_FLOOR_INR", "value": "4700", "note": ""}, {"key": "BUDGET_CEILING_INR", "value": "6000", "note": ""}])
     core._settings_cache = None
     assert MG.v10_upgrade(st) == ["BUDGET_FLOOR_INR"] and MG.v10_upgrade(st) == []
@@ -110,7 +110,7 @@ def test_cap_is_5000_with_both_earmarks_out_of_production(setting):
 def test_special_workflow():
     import yaml
     wf = yaml.safe_load(open(".github/workflows/special.yml")); job = wf["jobs"]["special"]
-    assert job["concurrency"]["group"] == "special" and any("--if-due" in str(s.get("run", "")) for s in job["steps"])
+    assert job["concurrency"]["group"] == "special-${{ inputs.kind == 'compilation' && 'compilation' || 'reel' }}" and any("--if-due" in str(s.get("run", "")) for s in job["steps"])      # FX-D (CR_MG_D 7): the compilation's own queue; every reel run shares one (a test changed BY DESIGN)
 
 # ---------------- Character Love Engine (formats, canon, asks, learning)
 def _special_rows(rows):
@@ -138,7 +138,7 @@ def test_backstory_uses_a_canon_fact_and_the_right_ask(monkeypatch):
 def test_festive_cast_intro(setting):
     setting("CAST_INTRO_FESTIVE", "Diwali")
     c = SP.concept("cast_intro"); assert "Happy Diwali from the court" in c["beats"][-1]["line"] and c["beats"][-1]["world"] == "case"      # v10.2: voiced, set-driven
-    setting("CAST_INTRO_FESTIVE", ""); assert "reality goes on trial" in SP.concept("cast_intro")["beats"][-1]["line"]
+    setting("CAST_INTRO_FESTIVE", ""); assert SP.concept("cast_intro")["beats"][-1]["line"] == "Reality goes on trial. You are the jury."      # re-pinned (RUL-U3A): v12 B10 (DESIGN_B10 5.5) deleted the retired schedule "Every Tuesday and Saturday, " - the sentence opens the line now; no greeting without a festival
 
 def test_record_views_after_7_days(monkeypatch):
     old = (core.now_utc() - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ")

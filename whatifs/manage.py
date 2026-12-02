@@ -24,18 +24,57 @@ def paused():
     if pu and pu > now_utc(): return True
     return False
 
+def _jitter(day):
+    """PK2 (F7): the one jitter line, shared by next_slots and _hour_rows - the same value as before."""
+    j = S("PUBLISH_JITTER_MIN", int); return random.Random(str(day)).randint(-j, j)
+
+def _learned_hour():
+    """PK2: the int in PUBLISH_HOUR_LEARNED when it parses and lies inside GR.HOUR_WINDOW_ET, else None (his PUBLISH_HOUR_ET is then used)."""
+    try: h = int(str(S("PUBLISH_HOUR_LEARNED") or "").strip())
+    except Exception: return None
+    return h if GR.HOUR_WINDOW_ET[0] <= h <= GR.HOUR_WINDOW_ET[1] else None
+
+def _hour_rows(mm):
+    """PK2: Monitor48 rows of kind "long" with a number in v24 and a parsable `published`: the hour each was PLANNED at (the jitter taken out, F7), when it
+    went out and its first-24-hour count - what growth.best_hour and growth.trial_hour read."""
+    out = []
+    for r in store().rows("Monitor48"):
+        if str(r.get("kind") or "").strip().lower() != "long": continue
+        v, pub = GR._num(r.get("v24")), parse_iso(r.get("published"))
+        if v is None or pub is None: continue
+        et = pub.astimezone(ET); planned = et - dt.timedelta(minutes=_jitter(et.date()) + mm) + dt.timedelta(minutes=30)
+        out.append({"hour": planned.hour, "at": pub, "v24": v})
+    return out
+
+def _learn_hour(now=None):
+    """PK2 (weekly, the Sunday block of learn): the long-video hour moves one hour at most, at most once in 7 days, only on the channel's own first-24-hour
+    counts (growth.best_hour). Writes PUBLISH_HOUR_LEARNED and PUBLISH_HOUR_MOVED_AT - never his PUBLISH_HOUR_ET. Returns the hour in use."""
+    now = now or now_utc()
+    try: hh, mm = [int(x) for x in (S("PUBLISH_HOUR_ET").strip() + ":0").split(":")[:2]]
+    except Exception: hh, mm = 10, 0
+    lh = _learned_hour(); cur = hh if lh is None else lh; moved = parse_iso(S("PUBLISH_HOUR_MOVED_AT"))
+    if moved is None or (now - moved).total_seconds() >= 7 * 86400:
+        new = GR.best_hour(_hour_rows(mm), cur)
+        if new != cur:
+            set_setting("PUBLISH_HOUR_LEARNED", str(new)); set_setting("PUBLISH_HOUR_MOVED_AT", iso(now))
+            log(f"publish hour learned: {cur}:00 -> {new}:00 US Eastern (the channel's own first-24-hour counts)"); return new
+    return cur
+
 def next_slots(n=3, after=None):
     after = after or now_utc()
     try: hh, mm = [int(x) for x in (S("PUBLISH_HOUR_ET").strip() + ":0").split(":")[:2]]   # '10:00' or '10:00:00' (Sheets time)
     except Exception: hh, mm = 10, 0
+    lh = _learned_hour(); hh = hh if lh is None else lh      # PK2: the hour the channel's own data chose (empty/bad cell = his PUBLISH_HOUR_ET)
+    try: rows = _hour_rows(mm)                                # PK2: read once; a failed read = no trial
+    except Exception: rows = []
     from whatifs.governor import publish_days                       # v9.4a: Runway mode publishes on RUNWAY_PUBLISH_DAYS
     days = [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]
     out, d0 = [], after.astimezone(ET).date()
     for k in range(0, 21):
         day = d0 + dt.timedelta(days=k)
         if day.weekday() not in days: continue
-        rng = random.Random(str(day)); jit = rng.randint(-S("PUBLISH_JITTER_MIN", int), S("PUBLISH_JITTER_MIN", int))
-        t = dt.datetime(day.year, day.month, day.day, hh, mm, tzinfo=ET) + dt.timedelta(minutes=jit)
+        jit = _jitter(day)
+        t = dt.datetime(day.year, day.month, day.day, GR.trial_hour(day, rows, hh), mm, tzinfo=ET) + dt.timedelta(minutes=jit)      # PK2: about one long video in three tries a neighbouring hour
         t = t.replace(minute=(t.minute // 5) * 5, second=0)
         if t.astimezone(dt.timezone.utc) > after: out.append(t.astimezone(dt.timezone.utc))
         if len(out) >= n: break
@@ -209,24 +248,28 @@ def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
     JOB["name"] = "tick"
     kill_check()
+    if S("TWO_SCREENS_ON", bool):
+        try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
+            cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
+            if late and paused():                                      # 45 minutes: past the weekly job's 30-minute timeout nothing alive tells him. U3Q-320 (R1-119 (2)): EVERY tick
+                NT.send("policy", "The channel is paused: YouTube changed a rule, and the weekly check could not finish its report. Nothing is posted until the pause ends or you tap Resume now.",
+                        [("Resume now", "RESUME")], tier="now", urgent=True, default="stays paused until the date in Settings", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
+            elif late:                                                 # U3Q-320: cut between the mark and guardian's pause - marked, unpaused: told as it stands, his tap pauses
+                NT.send("policy", "YouTube changed a rule, and the weekly check could not finish its report. The channel is not paused now: posts go on. Tap Pause 7 days to hold them.",
+                        [("Pause 7 days", "PAUSE")], tier="now", urgent=True, default="posts go on", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
+            if late: set_setting("GUARDIAN_SEEN", "|".join(x for x in cell if not x.startswith("untold@")))
+        except Exception as x: log(f"the policy pause's telling skipped: {scrub(x)}", "WARN")
     if paused():
         n = hold_scheduled("paused")
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
             try:                                                       # and the "Needs you" list, an alarm WhatsApp did not take, the dashboard; no default runs
-                from whatifs.org import desk as DESK; DESK.tick()      # (nothing is decided in a pause: the cards' defaults run at the first tick after it)
+                from whatifs.org import desk as DESK; DESK.run()      # (nothing is decided in a pause: the cards' defaults run at the first tick after it)
             except Exception as x: log(f"owner's desk skipped: {scrub(x)}", "WARN")
             try:
                 from whatifs import digests as DGS; DGS.tick()
             except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
             try: NT.alarm_retry()
             except Exception as x: log(f"alarm retry skipped: {scrub(x)}", "WARN")
-            try:                                                       # FINISHED BY FABLE (CA3-19, R1-113): the weekly check paused the channel and was cut before it told him
-                cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
-                if late:                                               # 45 minutes: past the weekly job's 30-minute timeout nothing alive tells him
-                    NT.send("policy", "The channel is paused: YouTube changed a rule, and the weekly check could not finish its report. Nothing is posted until the pause ends or you tap Resume now.",
-                            [("Resume now", "RESUME")], tier="now", urgent=True, default="stays paused until the date in Settings", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
-                    set_setting("GUARDIAN_SEEN", "|".join(x for x in cell if not x.startswith("untold@")))
-            except Exception as x: log(f"the policy pause's telling skipped: {scrub(x)}", "WARN")
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
@@ -252,8 +295,14 @@ def tick():
         try:                                                    # v12 V1c (D13): one verdict ask a release - his tap is the label the judged floor is scored against
             from whatifs.org import verdicts as VERS; VERS.sync()
         except Exception as x: log(f"owner verdicts skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 B10 (step 11): the duties' clocks - one sweep a tick
+            from whatifs.org import duties as DUT10; DUT10.sweep()
+        except Exception as x:
+            log(f"duties sweep skipped: {scrub(x)}", "WARN")
+            try: from whatifs import notify as NT10; NT10.send("watch_blind", f"The dated-duties step could not run: {scrub(x)[:200]}. Your dated duties are not told until it runs.", tier="week", dedupe_key=f"watch_blind|duties|{now_utc().date()}")      # RULING_B10D B10: he is told once a day, never only a WARN
+            except Exception as y: log(f"duties blind card skipped: {scrub(y)}", "WARN")
         try:                                                    # v12 V4 (the owner's desk, until B9): his typed ideas are answered by the next brief
-            from whatifs.org import desk as DESK; DESK.tick()
+            from whatifs.org import desk as DESK; DESK.run()
         except Exception as x: log(f"owner's desk skipped: {scrub(x)}", "WARN")
         try:                                                    # v12 V1c (D13): a film the judged floor could not judge whose card expired - a default that failed is tried again
             from whatifs.org import floor as FLR; FLR.eye_sweep()
@@ -272,14 +321,20 @@ def tick():
                 if BLD.dispatch("special.yml", {"kind": "short"}): set_setting("SHORTS_LAST_DISPATCH", iso())
         except Exception as x: log(f"Shorts dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K160): the monthly Case Files countdown (once enough episodes are archived)
-            from whatifs import spinoff as SPO
+            from whatifs import spinoff as SPO, contract as CON_CF
             mk = now_utc().strftime("%Y-%m")
             made = any(r.get("kind") == "casefiles" and str(r.get("ts", "")).startswith(mk) for r in store().rows("Specials"))
             if (S("CASEFILES_ON", bool) and not made and now_utc().day >= S("CASEFILES_DAY", int) and len(SPO.eligible()) >= S("CASEFILES_CASES", int)
-                    and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk):
+                    and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk and not CON_CF._channel_lock()):      # FX-D2 (RVD_D 3): the channel's two locks, as the compilation's due()
                 from whatifs import builds as BLD
                 if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
         except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships TRUE since F301-b (the judges of the new words)
+            from whatifs import spinoff as SPO
+            if SPO.due():
+                from whatifs import builds as BLD
+                if BLD.dispatch("special.yml", {"kind": "compilation"}): set_setting("COMPILATION_LAST_DISPATCH", iso())
+        except Exception as x: log(f"Compilation dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
             from whatifs import breakout as BRKM; BRKM.monitor()
         except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")
@@ -322,6 +377,10 @@ def tick():
         from whatifs import hours as HR, orchestra as OR
         if OR.heavy_allowed(what="localizations"): HR.tick()
     except Exception as x: log(f"localizations skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12 F314: the language lane's reading - each Short's watch time by country, seven days on (once a UTC day, five Shorts at most)
+        from whatifs import hours as HRW
+        HRW.watch_tick()
+    except Exception as x: log(f"language reading skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()
@@ -468,18 +527,31 @@ def pr_ready():
     except Exception as x: log(f"change-ready email failed: {scrub(x)}", "WARN"); return None
 
 # ---------------- trend scout (weekly) ----------------
+def m_trends(rep):
+    """v12 B10 (RULINGS_U3c 6) - what D2's run 'trends' reports about its own output, in RULINGS_U3b 2's form: of the four parts its caller reads
+    (lines 484-488), how many came back as a list (an empty list is an answer) and how many did not. Never the count of trends: that is the world's."""
+    rep = rep if isinstance(rep, dict) else {}; got = sum(1 for k in ("exploding", "rules_for_room", "rising_angles", "platform_changes") if isinstance(rep.get(k), list))
+    return {"parts_missing": 4 - got, "parts_read_pct": round(25.0 * got, 1)}
+
 def trend_scout():
     JOB["name"] = "trends"
     api = []
     try:   # weekly model refresh (K11: model names discovered live, never typed)
         m = discover_models(); set_setting("MODELS_REFRESHED_AT", iso()); log(f"models refreshed: {m}")
     except Exception as e: log(f"weekly model refresh failed: {e}", "WARN")
+    from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's weekly looks, OUTSIDE the Sunday test and after the model refresh (a Monday it misses is looked at by money_check's catch-up, RULINGS_U3n 2)
+    try: DR.run("weekly")
+    except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("weekly", e)
     if not FAKE:
         try:
             after = (now_utc() - dt.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            from whatifs import drift as DR
             for q in ["what if", "what would happen if", "science explained", "space facts"]:
+                if not DR.yt_allowed("search"): break      # v12 DRIFT S7 step 22: a research read is skipped, never an upload
+                DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
                 r = requests.get("https://www.googleapis.com/youtube/v3/search", headers=gheaders(), params={"part": "snippet", "q": q, "type": "video",
                                  "order": "viewCount", "publishedAfter": after, "maxResults": 10, "relevanceLanguage": "en", "regionCode": "US"}, timeout=30).json()
+                DR.yt_seen(r, "search")
                 ids = ",".join(i["id"]["videoId"] for i in r.get("items", []))
                 if ids:
                     v = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics,contentDetails", "id": ids}, timeout=30).json()
@@ -577,8 +649,6 @@ def learn():
     _top_up(st)                                                 # v8.7: new strategies (rhythm, sound) and the playbook seed reach older Sheets by themselves
     try: v810_upgrade(st)
     except Exception as x: log(f"v8.10 top-up skipped: {scrub(x)}", "WARN")
-    try: v93_upgrade(st)                                         # v9.3: one-time default flips (owner values never touched)
-    except Exception as x: log(f"v9.3 default flips skipped: {scrub(x)}", "WARN")
     try: v931_upgrade(st)                                        # v9.3.1
     except Exception as x: log(f"v9.3.1 default flips skipped: {scrub(x)}", "WARN")
     try: v94a_upgrade(st)                                        # v9.4a: the ₹4,700 cap
@@ -605,6 +675,12 @@ def learn():
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
     except Exception as x: log(f"v12 DRAWN-b flips skipped: {scrub(x)}", "WARN")
+    try: drift_upgrade(st)                                       # v12 DRIFT (review 7 (c)): the drift calls count as growth extras
+    except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
+    try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
+    except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
+    try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
+    except Exception as x: log(f"v12 F309 replay flip skipped: {scrub(x)}", "WARN")
     try: v12v2cb_upgrade(st)                                     # v12 V2c-b: the Shorts cadence is set in weeks now (3 a week, 12 a month); the old cells are marked
     except Exception as x: log(f"v12 V2c-b move skipped: {scrub(x)}", "WARN")
     try: v12v2cb2_upgrade(st)                                    # v12 V2c-b2: 'made' is a field of a Short's record now; the Shorts an older job made get it once
@@ -659,7 +735,7 @@ def learn():
         from whatifs import show as SHOW
         SHOW.seed_characters(st)
     except Exception as x: log(f"character bible top-up skipped: {scrub(x)}", "WARN")
-    try: pkg_rescue()
+    try: from whatifs.org import runner as ORG10; ORG10.work("D5", "rescue", "", lambda b: pkg_rescue(), measure=m_rescue)      # v12 B10 (issue 13): the rescue is Packaging's run
     except Exception as x: log(f"packaging check skipped: {scrub(x)}", "WARN")
     try:                                                        # v10 (K141/K142): daily pilot measurements and the Outlier Lab (never near a release)
         from whatifs import brain as BRN; BRN.daily()           # v11 (K155): Shorts outcomes, both technique libraries, forecast scoring
@@ -668,7 +744,7 @@ def learn():
         PLT.measure()                                          # v12 B5: the Outlier Lab and the search-demand scores run in R&D's daily run (whatifs/org/rnd.py)
     except Exception as x: log(f"pilots / Outlier Lab skipped: {scrub(x)}", "WARN")
     try:                                                        # v12 V4 (the scoreboard, D10): one row a day of the Partner Program's own numbers
-        from whatifs import scoreboard as SB; SB.keep()
+        from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()
     except Exception as x: log(f"scoreboard reading skipped: {scrub(x)}", "WARN")
     try:                                                        # v12: Knowledge Palace upkeep, then mirrors of the learning core (just updated above) and the show records
         from whatifs.org import palace as PAL; PAL.daily(st)
@@ -679,10 +755,12 @@ def learn():
     try:                                                        # v12 V4c step 13 (item 151 (5)): the monthly independent audit (department A), in the daily learning job where nobody waits
         from whatifs.org import runner as ORG, audit as AUD; ORG.run("A", "audit", AUD.work, budget="org")
     except Exception as x: log(f"audit skipped: {scrub(x)}", "WARN")
+    wk = None                                                   # CR-PKMS SF1: None = no Sunday block in this run
     try:                                                        # v9.4a: weekly platform change-log watch + Visual Lab ideas (₹0), never near a release
-        from whatifs import orchestra as OR, facts_watch as FW, visual_lab as VL
+        from whatifs import orchestra as OR, visual_lab as VL      # v12 DRIFT S9: facts_watch.run is the probe of book row W1 (drift.run("weekly"), any day heavy_allowed says yes)
         if OR.heavy_allowed(what="weekly watch") and now_utc().strftime("%a") in ("Sun",):
-            FW.run(); VL.register(); VL.suggest()
+            wk = False                                                   # CR-PKMS SF1: the Sunday block began; True once its free steps were reached
+            VL.register(); VL.suggest()
             from whatifs import specials as SPX; SPX.record_views()       # v10: specials' 7-day engaged views feed the format weights
             from whatifs import shortslab as SL; SL.link_pack()            # v10 (G2): the weekly winners-only link card
             from whatifs import occasions as OCC; OCC.refresh_lunar_dates()  # v10 (K136): early December, next year's festival dates
@@ -691,7 +769,17 @@ def learn():
             from whatifs import viewers as VWR, ypp as YPPW; VWR.collect(); YPPW.check()   # v10.1 (K147/K148): viewer questions + the 500-tier watch
             from whatifs import steward as STWD; STWD.watch()                            # v10.1 (K150): retirements and newer models (free)
             if not paused(): STWD.test_candidates()                                      # the automatic test costs money: never while PAUSED
+            try: STWD.scout_card(now_utc())                                              # MS1: the week's ONE scout card - free, so also while PAUSED (its own try)
+            except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")
+            try: _learn_hour(now_utc())                                                  # PK2: the weekly hour writer (one hour, once in 7 days)
+            except Exception as x: log(f"publish hour not learned: {scrub(x)[:120]}", "WARN")
+            wk = True
     except Exception as x: log(f"weekly watch skipped: {scrub(x)}", "WARN")
+    if wk is False:                                                 # CR-PKMS SF1: an earlier weekly step raised - the free scout card and the hour learner still run, each in its own try
+        try: from whatifs import steward as STWD; STWD.scout_card(now_utc())
+        except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")
+        try: _learn_hour(now_utc())
+        except Exception as x: log(f"publish hour not learned: {scrub(x)[:120]}", "WARN")
     eps = [e for e in st.rows("Episodes") if e.get("status") in ("LIVE1", "LIVE") and e.get("yt_id")]
     old = st.rows("Analytics"); done = {a["episode_id"] for a in old}
     hist = [a for a in old if str(a.get("data_note") or "ok") == "ok" and GR._num(a.get("views")) is not None]
@@ -769,21 +857,6 @@ def v810_upgrade(st):
             try: st.update("Settings", "key", k, {"note": DEFAULTS[k][1]})
             except Exception: pass
 
-V93_FLIPS = (("HERO_STILL_REELS_ON", "FALSE", "TRUE"), ("HERO_STILL_SHORTS_ON", "FALSE", "TRUE"))
-
-def v93_upgrade(st):
-    """v9.3 (Setup + daily learning): ONCE, switch the listed Settings cells from their OLD default to the new one, ONLY where the cell still holds the
-    old default (a value the owner set is never touched). Recorded in V93_FLIPS_DONE so it never runs twice; V93_FLIPS_ON = FALSE skips it. Returns the keys changed."""
-    if not S("V93_FLIPS_ON", bool) or str(S("V93_FLIPS_DONE") or "").strip(): return []
-    have = {r.get("key"): str(r.get("value", "")).strip().upper() for r in st.rows("Settings")}
-    done = []
-    for k, old, new in V93_FLIPS:
-        if k in have and have[k] == old.upper():
-            set_setting(k, new); done.append(k)
-    set_setting("V93_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
-    if done: log(f"v9.3 default flips applied once: {', '.join(done)}")
-    return done
-
 V931_FLIPS = (("THUMB_APPROVAL_FIRST_N", "8", "9999"), ("PKG_ROTATE_ON", "TRUE", "FALSE"), ("PKG_RESCUE_HOURS", "36", "72"))      # decision 5 (2026-11-07)
 
 def v94a_upgrade(st):
@@ -811,7 +884,7 @@ def v931_upgrade(st):
 
 V101_FLIPS = (("FAL_HERO_MODEL", "fal-ai/kling-video/v2.1/standard/image-to-video", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"),
               ("PRICE_KLING_USD", "0.25", "0.35"), ("STILL_W", "1632", "1872"), ("STILL_H", "918", "1056"),
-              ("SHORTS_WEEKLY_CAP", "14", "10"), ("HERO_STILL_SHORTS_ON", "TRUE", "FALSE"))
+              ("SHORTS_WEEKLY_CAP", "14", "10"))      # v12 B10: the HERO_STILL_SHORTS_ON pair went with the hero-still reel
 
 def v101_upgrade(st):
     """v10.1: ONE time, cells still at the old default move to the verified 8 Nov 2026 values (owner-set values never touched)."""
@@ -890,6 +963,56 @@ def v12v2c_upgrade(st):
     if done: log("v12 V2c: a Short no longer waits for the character masters (it shows no character): " + ", ".join(done))
     return done
 
+# v12 DRIFT (review 7 (c)): the drift calls (Cost_Log roles drift_*) count as growth extras, so governor.extras_allowed sees them. Moved once, only where
+# the cell still holds the old default (a value the owner typed is never touched).
+DRIFT_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement",
+                "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift"),
+               ("FACTS_WATCH_URLS", "https://developers.google.com/youtube/v3/revision_history,https://developers.google.com/youtube/analytics/revision_history,https://support.google.com/youtube/answer/72851,https://docs.claude.com/en/release-notes/api,https://ai.google.dev/gemini-api/docs/changelog,https://developers.cloudflare.com/workers/platform/limits/",
+                "https://developers.google.com/youtube/v3/revision_history,https://developers.google.com/youtube/analytics/revision_history,https://support.google.com/youtube/answer/72851,https://docs.claude.com/en/release-notes/api,https://ai.google.dev/gemini-api/docs/changelog,https://developers.cloudflare.com/workers/platform/limits/,https://platform.claude.com/docs/en/about-claude/model-deprecations,https://ai.google.dev/gemini-api/docs/deprecations,https://developers.facebook.com/documentation/development/graph-api/changelog,https://fal.ai/docs/changelog"))      # S9 (rule 6): four pages join the watch - a written cell that still holds the old default gets them
+
+def drift_upgrade(st):
+    """ONE time: GROWTH_ITEMS gains drift where the cell still holds the old default. Never runs twice."""
+    if str(S("DRIFT_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in DRIFT_FLIPS if have.get(k) == old]
+    for k, old, new in DRIFT_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("DRIFT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 DRIFT: the drift calls now count as growth extras: " + ", ".join(done))
+    return done
+
+# RUL-GJ J12-7 (as DRIFT did): the optimizer's calls (Cost_Log role optimizer) count as growth extras, so governor.extras_allowed sees the money they spent. Moved once, only where
+# the cell still holds the drift default (a value the owner typed is never touched).
+OPT_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift",
+              "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"),)      # FX-E: a store that never ran this flip goes straight to today's default
+
+# FX-E2 (RVD_E LOW-3): the craft cards' replay (Cost_Log role card_replay:<judge>) counts as growth extras too. A store that ALREADY ran the optimizer flip holds the drift,optimizer
+# default and has OPT_FLIPS_DONE stamped, so the replay's move has its OWN stamp (REPLAY_FLIPS_DONE), the same body, and never touches a value he typed.
+REPLAY_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer",
+                 "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"),)
+
+def replay_upgrade(st):
+    """ONE time: GROWTH_ITEMS gains card_replay where the cell still holds the drift,optimizer default. Never runs twice."""
+    if str(S("REPLAY_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in REPLAY_FLIPS if have.get(k) == old]
+    for k, old, new in REPLAY_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("REPLAY_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 F309: the card replay's calls now count as growth extras: " + ", ".join(done))
+    return done
+
+def opt_upgrade(st):
+    """ONE time: GROWTH_ITEMS gains optimizer where the cell still holds the drift default. Never runs twice."""
+    if str(S("OPT_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in OPT_FLIPS if have.get(k) == old]
+    for k, old, new in OPT_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("OPT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 B8 14b: the optimizer's calls now count as growth extras: " + ", ".join(done))
+    return done
+
 # v12 DRAWN (P19, RR-43): the talking cast stays OFF until DRAWN-b's step B1 shows its 3:4 art at its own shape (today it is stretched to
 # 16:9). Moved once, only where the cell still holds the old default (a value the owner typed is never touched).
 V12DRAWN_FLIPS = (("LIVING_CHARACTERS_ON", "TRUE", "FALSE"),)
@@ -961,13 +1084,12 @@ def v12v2cb2_upgrade(st):
     return done
 
 V12V2CB2B_RETIRED = ("REELS_PER_VIDEO", "REEL_STYLE", "REEL1_SHORTS_ON", "REEL2_DELAY_MIN", "REEL3_DELAY_MIN", "REEL4_DELAY_MIN", "KINETIC_CAPTIONS_ON", "TRIAL_SHORTS_SAFE_ON")
-V12V2CB2B_PAUSED = (("PILOTS_ON", "every topic is tested by its own standalone Short now (the ladder)"),
-                    ("SPECIALS_ON", "the redesign of 11 Nov 2026 pauses what is not the core until a long video of the new code reaches 1,000 views; their Rs 300 is production money meanwhile"))
+V12V2CB2B_PAUSED = (("SPECIALS_ON", "the redesign of 11 Nov 2026 pauses what is not the core until a long video of the new code reaches 1,000 views; their Rs 300 is production money meanwhile"),)
 
 def v12v2cb2b_upgrade(st):
     """ONE time on a live Sheet: (1) the rows of the cells that only the cut-down reels read are marked RETIRED in their notes (the value is left as
-    the owner last saw it); (2) the pilot Shorts and the special reels are PAUSED - their switch is set to FALSE where it still holds the old default
-    TRUE, with the reason in its note. He can switch either back on; a cell he had already set to FALSE is left alone. Never runs twice. Returns what
+    the owner last saw it); (2) the special reels are PAUSED (v12 B10 deleted the pilot Shorts) - their switch SPECIALS_ON is set to FALSE where it still holds the old default
+    TRUE, with the reason in its note. He can switch it back on; a cell he had already set to FALSE is left alone. Never runs twice. Returns what
     it changed."""
     if str(S("V12V2CB2B_MOVE_DONE") or "").strip(): return []
     have = {r.get("key"): r for r in st.rows("Settings")}; done = []
@@ -978,7 +1100,7 @@ def v12v2cb2b_upgrade(st):
         if k in have and str(have[k].get("value", "")).strip().upper() == "TRUE":
             st.update("Settings", "key", k, {"value": "FALSE", "note": f"PAUSED by the v12 V2c-b2b move (it was TRUE): {why}. TRUE switches it back on - through the old upload, nothing read back"}); done.append(k)
     set_setting("V12V2CB2B_MOVE_DONE", iso() + " " + (",".join(done) or "none"))
-    if done: log("v12 V2c-b2b: a long video makes no cut-down reels any more; the pilot Shorts and the special reels are paused; marked on the Sheet: " + ", ".join(done))
+    if done: log("v12 V2c-b2b: a long video makes no cut-down reels any more; the special reels are paused; marked on the Sheet: " + ", ".join(done))
     return done
 
 V12V2D_FLIPS = (("LLM_EST_INR", "176", "170"),)          # the cut-downs' planning call is gone: the writing allowance loses it
@@ -1207,6 +1329,17 @@ def _pkg(e):
     try: return json.loads(e.get("pkg_check") or "{}") if not isinstance(e.get("pkg_check"), dict) else e["pkg_check"]
     except Exception: return {}
 
+def m_rescue(done):
+    """v12 B10 (RULINGS_U3c 6) - what D5's run 'rescue' reports about its own output, in RULINGS_U3b 2's form: of the checks this run recorded and
+    the videos still owed one after it (live, at or past PKG_RESCUE_HOURS, no pkg_check yet: a view count it could not read), the share done, and
+    how many still wait. Never the number checked: that follows the publishing calendar, not the rescue's work. Switched off, nothing is owed."""
+    if not S("PKG_RESCUE_ON", bool): return {"left_unchecked": 0, "checked_pct": 100.0}
+    ans, now, hrs, left = (len(done) if isinstance(done, (list, tuple)) else 0), now_utc(), S("PKG_RESCUE_HOURS", float), 0
+    for e in store().rows("Episodes"):
+        t = parse_iso(e.get("slot_et")) if e.get("status") in ("LIVE1", "LIVE") and e.get("yt_id") and not str(e.get("pkg_check") or "").strip() else None
+        if t and (now - t).total_seconds() / 3600 >= hrs: left += 1
+    return {"left_unchecked": left, "checked_pct": round(100.0 * ans / (ans + left), 1) if ans + left else 100.0}
+
 def pkg_rescue(now=None):
     """v8.5 packaging rescue (daily, from the learning job). Once per video, at about PKG_RESCUE_HOURS old, its view PACE (views per hour since the slot) is compared
     with the median pace of earlier videos measured the same way. Clearly behind (below PKG_RESCUE_RATIO) = the title and thumbnail are swapped ONCE to the
@@ -1414,9 +1547,15 @@ def _evolve():
                 st.update_where("Strategies", {"dimension": dim, "name": worst}, {"status": "ACTIVE"}); log(f"evolve failed, kept {worst}: {e}", "WARN")
 
 # ---------------- money ----------------
+MADE_STATUSES = ("UPLOADED", "SCHEDULED", "LIVE", "LIVE1")      # PK1: an episode really made (READ: episode.py 981/1037, manage.py 127/139/198/443/712)
+
 def failure_watch():
     """One email if 3 episodes in a row failed (repair bot may be capped). Never more than once per 3 days."""
     eps = store().rows("Episodes")[-3:]
+    if eps and str(eps[-1].get("status") or "") in MADE_STATUSES:            # PK1 (F5): only a made episode proves production works
+        try:
+            if NT.cleared("pipeline_stop|fails", "an episode was made after the failed tries", since=parse_iso(eps[-1].get("updated"))) > 0: set_setting("FAIL_MAIL_AT", "")   # PK1 (F1)
+        except Exception as x: log(f"the failed-tries alarm was not closed: {scrub(x)[:120]}", "WARN")
     if len(eps) == 3 and all(e.get("status") == "FAILED" for e in eps):
         last = parse_iso(S("FAIL_MAIL_AT")) if "FAIL_MAIL_AT" in settings_keys() else None
         if not last or now_utc() - last > dt.timedelta(days=3):
@@ -1439,6 +1578,12 @@ def settings_keys():
 def money_check():
     JOB["name"] = "money"; msgs = []; advised = S("RECHARGE_ADVICE_ON", bool) and str(S("ADVICE_MONTH") or "") == now_utc().strftime("%Y-%m")      # v12 V4c step 15 (CR-H15 R-A): the reminder stops only once this month's advice was told
     failure_watch()
+    from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's daily looks (the store first); a run that fails is "blind", never "ok"
+    try: DR.run("daily")
+    except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("daily", e)
+    try:                                                         # v12 RULINGS_U3n 2: the weekly book's catch-up - a Monday the trends job missed or waited on is looked at the first day its look is 8 days old; never twice, never with the book off
+        if DR.weekly_overdue(): DR.run("weekly")
+    except Exception as e: log(f"drift weekly catch-up skipped: {scrub(e)[:120]}", "WARN")
     try:                                                         # v9: 70 % / 90 % spend warnings and the weekly estimate-vs-measured email
         from whatifs import costguard as CG
         CG.spend_monitor(); CG.weekly_deviation_mail()
@@ -1506,6 +1651,9 @@ def setup():
     new_s = [r for r in strategy_rows() if r["name"] not in have_s]
     if new_s: st.append("Strategies", new_s)
     PB.ensure_seed(st)                                         # v8.7: the research-graded playbook starts with its seed rules
+    try:                                                       # v12 B10 (step 11): the duties true for every owner (a price that changes on a day, a re-read every 90 days)
+        from whatifs.org import duties as DUT10; DUT10.seed(st)
+    except Exception as x: log(f"duties seed skipped: {scrub(x)}", "WARN")
     from whatifs import show as SHOW
     SHOW.seed_characters(st)                                   # v9: the character bible (idempotent)
     try:                                                       # v9.2: an empty bench is filled here once (normal calls), so the first preview does not wait
@@ -1513,8 +1661,6 @@ def setup():
         if S("SETUP_FILLS_BENCH", bool) and S("PREMISE_BENCH_ON", bool) and not PR.bench_rows(): PR.refill_bench(force=True)
     except Exception as x: log(f"first bench fill skipped: {scrub(x)}", "WARN")
     v810_upgrade(st)                                           # v8.10: Cast placeholders (owner overwrites), settings notes with the ₹4,000 cap
-    try: v93_upgrade(st)                                       # v9.3: one-time default flips (owner values never touched)
-    except Exception as x: log(f"v9.3 default flips skipped: {scrub(x)}", "WARN")
     try: v931_upgrade(st)                                      # v9.3.1
     except Exception as x: log(f"v9.3.1 default flips skipped: {scrub(x)}", "WARN")
     try: v94a_upgrade(st)                                      # v9.4a: the ₹4,700 cap
@@ -1541,6 +1687,12 @@ def setup():
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
     except Exception as x: log(f"v12 DRAWN-b flips skipped: {scrub(x)}", "WARN")
+    try: drift_upgrade(st)                                       # v12 DRIFT (review 7 (c)): the drift calls count as growth extras
+    except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
+    try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
+    except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
+    try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
+    except Exception as x: log(f"v12 F309 replay flip skipped: {scrub(x)}", "WARN")
     try: v12v2cb_upgrade(st)                                     # v12 V2c-b: the Shorts cadence is set in weeks now (3 a week, 12 a month); the old cells are marked
     except Exception as x: log(f"v12 V2c-b move skipped: {scrub(x)}", "WARN")
     try: v12v2cb2_upgrade(st)                                    # v12 V2c-b2: 'made' is a field of a Short's record now; the Shorts an older job made get it once
@@ -1570,7 +1722,7 @@ def setup():
             status("youtube_phone_verified", lv in ("allowed", "eligible"), lv or "unknown - verify at youtube.com/verify")
         except Exception as e: status("youtube_connected", False, str(e)[:300])
         try:
-            r = requests.get("https://api.anthropic.com/v1/models", headers={"x-api-key": env("ANTHROPIC_KEY"), "anthropic-version": "2023-06-01"}, timeout=20)
+            from whatifs.models import AH; r = requests.get("https://api.anthropic.com/v1/models", headers=AH(), timeout=20)      # v12 DRIFT S6 step 17: the header is typed in ONE place
             status("anthropic_key", r.status_code == 200, r.status_code)
         except Exception as e: status("anthropic_key", False, str(e))
         try:

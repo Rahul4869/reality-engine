@@ -1,6 +1,6 @@
 """Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. See docs/CURRENT/SYSTEM.md."""
 import json, re, random
-from whatifs.core import SMALL
+from whatifs.core import SMALL, channel_name
 
 def features():
     """v12 V4 (the arm book's stand-in until the Observatory, V5): one machine candidate whose `how` is a rulebook trial playbook.vet accepts, one hand
@@ -16,8 +16,8 @@ def features():
             {"kind": "subject", "title": "A subject viewers keep asking about", "sources": src, "policy": pol, "filed_by": "stand-in", "how": {}}]
 
 def video_states(ids):
-    """v12 V4 (the watch book): the offline answer of YouTube's videos.list - every id processed, nothing limited."""
-    return {i: {"upload": "processed", "reason": "", "rating": "", "blocked": []} for i in ids}
+    """v12 V4 (the watch book): the offline answer of YouTube's videos.list - every id processed and public (FX-D2: the privacy the compilation reads), nothing limited."""
+    return {i: {"upload": "processed", "reason": "", "rating": "", "blocked": [], "privacy": "public"} for i in ids}
 
 def _lines(n):
     pool = ["[calm] Right now, about eight billion people are doing something ordinary.", "[tension] But at exactly noon, all of them do it at once.",
@@ -67,16 +67,27 @@ def _fake_research(prompt):
     srcs = [{"url": u, "title": t, "date": _ago(d), "type": "official"} for u, t, d, _q in FAKE_SOURCES]
     srcs += [{"url": "https://made-up-study.invalid/views", "title": "A study nobody can find", "date": _ago(30), "type": "measured"},
              {"url": FAKE_SOURCES[2][0], "title": "same page, no date", "date": "", "type": "practice"}]
+    acts = [{"action": "Re-hook the viewer at least every 40 seconds in the long video's script", "target_depts": ["D4"], "lever_class": "C",
+             "metric": "retention", "direction": "up", "horizon_videos": 2, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"},
+            {"action": "Make every video's cold open differ in setting and stakes from the last three", "target_depts": ["D4"], "lever_class": "D",
+             "metric": "originality", "direction": "up", "horizon_videos": 3, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"}]
+    own = re.search(r'QUESTION: The owner asked: "(.+?)" \(meaning:', str(prompt))          # v12 B10 K8c: an owner's request is answered from his words, for the department the registry gives the shot plan
+    if own and "\nKIND: owner" in str(prompt):
+        from whatifs.org import registry as REG
+        dept = next((d for d, runs in REG.PROMPT.items() if any("director" in (r.get("tasks") or ()) for r in runs.values())), None)
+        words = own.group(1).replace('"', "'")[:120]
+        if dept: acts = [{"action": f"Open the next shot plan on what the owner asked for ('{words}'): the first shot shows it before any other picture", "target_depts": [dept], "lever_class": "A",
+                          "metric": "retention", "direction": "up", "horizon_videos": 2,
+                          "number": "shorts_engaged_first_days" if "short" in words.lower() else "long_hours_per_video_28d", "by": "more of it than the videos before this one"}]
+    if "\nKIND: policy" in str(prompt):          # v12 B10 RULING_B10L (RULING_K8b K8b-2, CLASS D): an accepted policy fact is a rule for the department whose work it binds and that the core does not pin - voice and sound (D7: no CORE row with measures names it, enforce.CORE; not prompted, so its next voice run proves the rule served) - never the hard-coded D4 of the other answers, which the core screen refuses
+        acts = [{"action": "Give every video its own sound world: never the music bed or the sound pattern of the last three videos", "target_depts": ["D7"], "lever_class": "D",
+                 "metric": "originality", "direction": "up", "horizon_videos": 3, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"}]
     return json.dumps({"answer": "Re-hooking more often and opening on the viewer holds attention; repetitive formats risk monetisation.",
                        "findings": [{"text": "Mass-produced or repetitive uploads are not eligible for monetisation; each video must differ in substance.", "sources": [0]},
                                     {"text": "Channels that re-hook about every 40 seconds keep more viewers at 30 seconds than channels that do not.", "sources": [2, 1]},
                                     {"text": "A secret study proves that courtroom shows triple their views overnight.", "sources": [3]}],
                        "sources": srcs, "confidence": 0.8, "expected_impact": "more viewers still watching at 30 seconds in the next long video",
-                       "cost_inr": 0,
-                       "proposed_actions": [{"action": "Re-hook the viewer at least every 40 seconds in the long video's script", "target_depts": ["D4"], "lever_class": "C",
-                                             "metric": "retention", "direction": "up", "horizon_videos": 2},
-                                            {"action": "Make every video's cold open differ in setting and stakes from the last three", "target_depts": ["D4"], "lever_class": "D",
-                                             "metric": "originality", "direction": "up", "horizon_videos": 3}]})
+                       "cost_inr": 0, "proposed_actions": acts})
 
 _PB_LINE = re.compile(r"^- \[(PI-[0-9A-F]{10})\] (PROVEN|ACCEPTED|TESTING): (.*)$", re.M)
 
@@ -110,12 +121,15 @@ def fake_cite(res, system):
         parts = out["script"].split("\n"); k = max(1, len(parts) // 2)
         while k < len(parts) and parts[k].startswith(("## BEAT", "[pause")): k += 1
         parts.insert(k, "[DIRECTOR] [calm] " + line); out["script"] = "\n".join(parts); cites.append({"id": iid, "where": line})
+    tst = next((t for _i, st_, t in lines if st_ == "TESTING" and "first shot" in t.lower()), None)          # v12 B10 K8c (F-D1): told by its brief that the first shot is on trial, the director tries it - as a model told "the first shot shows it" does
+    if tst and isinstance(out.get("shots"), list) and out["shots"] and isinstance(out["shots"][0], dict):
+        out["shots"] = [dict(out["shots"][0], prompt=tst[:160])] + list(out["shots"][1:])
     q = _quote(out)
     if q:
         free = [(i, t) for i, _st, t in lines if i not in must]
         words = set(re.findall(r"[a-z]{4,}", json.dumps(out).lower()))
         near = max(free, key=lambda x: len(set(re.findall(r"[a-z]{4,}", x[1].lower())) & words), default=None)      # the line closest to what it wrote
-        for iid in dict.fromkeys([x[0] for x in free[:1]] + ([near[0]] if near and set(re.findall(r"[a-z]{4,}", near[1].lower())) & words else [])):
+        for iid in dict.fromkeys([x[0] for x in free[:1]] + ([near[0]] if near and set(re.findall(r"[a-z]{4,}", near[1].lower())) & words else []) + [x[0] for x in free if len(x[1]) >= 20 and x[1][:40].lower() in str(out).lower()]):          # v12 B10 K8c (F-D2): a line whose first 40 characters stand in the reply as written is a line it applied
             cites.append({"id": iid, "where": q})
     if cites: out["applied_items"] = cites
     if "PROPOSAL (optional" in s:
@@ -133,12 +147,14 @@ def _fake_board(prompt):
     return json.dumps({"answers": out})
 
 def _fake_probe(prompt):
-    """v12 V1b: the offline reader of the promise line-up - it names a title only when the opening shares more words with it than with any other."""
-    from whatifs.growth import _stems
+    """v12 V1b: the offline reader of the promise line-up - it names a title only when the opening speaks a larger share of that title's own words than of any other (RULING_B10M); on an equal share, the title whose words the opening finished saying first (RULING_B10N)."""
+    from whatifs.growth import _stems, _STOP
     titles = dict(re.findall(r"(?m)^([A-D])\. (.+)$", prompt))
     def pick(op):
-        s = _stems(op); sc = sorted(((len(_stems(t) & s), l) for l, t in titles.items()), reverse=True)
-        return sc[0][1] if sc and sc[0][0] > 0 and (len(sc) < 2 or sc[0][0] > sc[1][0]) else "E"
+        s = _stems(op); sc = sorted(((round(len(_stems(t) & s) / max(1, len(_stems(t))), 6), l) for l, t in titles.items()), reverse=True)      # v12 B10 RULING_B10M: the offline reader weighs the SHARE of a title's own words the opening speaks (a reader who hears the title said picks it) - never a raw count a decoy's everyday words can tie; the planted opening shares no word with any title (layman.lineup), so it still gets none
+        seq = [w[:5] for w in re.findall(r"[a-z]{4,}", op.lower()) if w not in _STOP]      # v12 B10 RULING_B10N: the opening's own words (as _stems reads them) in the order a reader hears them
+        top = sorted((max([seq.index(x) for x in _stems(titles[l]) & s] or [len(seq)]), l) for v, l in sc if v == sc[0][0])      # RULING_B10N: the titles of the top share, each with the word at which the opening has said all of it - on an equal share a reader takes the title the opening finished saying FIRST (its subject is in the hook; a call-back to the last case comes later: F3/S1 ep10b, F1/S1 ep10a), never the letter, so no seed decides it
+        return top[0][1] if sc and sc[0][0] > 0 and (len(top) < 2 or top[0][0] < top[1][0]) else "E"
     x = prompt.split("OPENING X:")[-1].split("OPENING Y:")[0]; y = prompt.split("OPENING Y:")[-1]
     return json.dumps({"X": pick(x), "Y": pick(y), "X_says": "Something strange is about to happen to you.", "Y_says": "Something strange is about to happen to you."})
 
@@ -156,9 +172,11 @@ def _changing(frames):
     if len(g) < 2: return 0.0
     return 100.0 * sum(1 for a, b in zip(g, g[1:]) if float(np.mean(np.abs(b - a))) >= WATCH_CHANGE) / (len(g) - 1)
 
-def fake_watch(prompt, views):
+def fake_watch(prompt, views, role=None):
     """For each line 'PAIR n: X or Y' it names X when X's strip changes at least WATCH_MARGIN points more than Y's, Y when the reverse holds, else X - the one
     shown first, which is what 'cannot tell' looks like under two orders."""
+    if role == "scene_turn": return json.dumps({"pick": "B", "why": "fake"})      # v12 F305: the turned look - the second picture (a free scene the first look picked FIRST is shown second, the planted picture first: offline the free scene is kept)
+    if str(prompt).startswith("HEARD: "): return json.dumps({"pick": "A", "why": "fake"})      # v12 B8 step 16: the drawn scenes' blind judge (role scene_judge) - the first picture
     ch = {str(v.get("label")): _changing(v.get("frames")) for v in views or []}
     out = {}
     for n, x, y in re.findall(r"(?m)^PAIR (\d+): ([A-Z]) or ([A-Z])\s*$", str(prompt)):
@@ -254,6 +272,14 @@ def _keep_given_asks(body, prompt):
     for p, entry in sorted(plan, key=lambda x: -x[0]):                         # from the end, so earlier places stay valid (as cta.ensure inserts)
         lines[spoken[p] + 1:spoken[p] + 1] = entry; spoken = _CTA._spoken_index(lines)
     return lines
+
+def _keep_given_tease(body, prompt):
+    """RUL-PR1B: a writer asked to rewrite a NARRATION keeps the next-episode tease that code put last (room.ensure_tease's own line, `[DIRECTOR] [callback] ...`),
+    so _punch_to_rule measures it and room.py puts nothing back after the last measured fix (EP202612021313: the tease put back unmeasured made 105.6 s, need 7, have 6)."""
+    if "NARRATION:\n" not in str(prompt): return body
+    given = [l.strip() for l in str(prompt).split("NARRATION:\n", 1)[1].split("\nRewrite the full narration", 1)[0].split("\n") if l.strip()]
+    if not given or not given[-1].startswith("[DIRECTOR] [callback] ") or any(l.strip() == given[-1] for l in body): return body
+    return list(body) + [given[-1]]
 
 def _punch_to_rule(body):
     """v12 V1c repair (red round 2): the stand-in's [PUNCH] lines follow the joke rule's own measures (enforce.joke_need, enforce.biggest_gap_lines, the
@@ -380,11 +406,12 @@ def fake_reply(key, prompt):
         return json.dumps({"title": "Grimm objects to Monday", "beats": [{"who": "GRIMM", "sec": 3, "motion": "he slams a calendar", "card": "OBJECTION", "line": "Monday is guilty"},
                            {"who": "VALE", "sec": 3, "motion": "he checks the evidence", "card": "OBSERVE", "line": "the record shows coffee"},
                            {"who": "ROSA", "sec": 3, "motion": "she sips tea", "card": "OVERRULED", "line": "Tea first."},
-                           {"who": "SET", "sec": 3.5, "motion": "doors open", "card": "REALITY ON TRIAL", "line": "Court opens Tuesday"}]})
+                           {"who": "SET", "sec": 3.5, "motion": "doors open", "card": channel_name().upper(), "line": "Court opens Tuesday"}]})
     if key == "localize":                                          # v10 G4
         try: d = json.loads(prompt)
         except Exception: d = {"langs": {"es": "Spanish"}, "title": "t", "description": "d"}
-        return json.dumps({l: {"title": f"[{l}] {d.get('title', '')}"[:100], "description": f"[{l}] {d.get('description', '')}"[:4500]} for l in d.get("langs", {})})
+        MARK = {"hi": "हिंदी", "ja": "にほんご", "ar": "عربي"}      # v12 F302: a faked answer in these languages is written in their own script, so `hours.sound` finds it written in that language
+        return json.dumps({l: {"title": re.sub(r" {2,}", " ", f"[{l}] {MARK.get(l, '')} {d.get('title', '')}")[:100], "description": f"[{l}] {d.get('description', '')}"[:4500]} for l in d.get("langs", {})})
     if key == "scout":
         P4 = [("What if every pillow on Earth floated up at noon?", "Every Pillow Just Left Earth"), ("What if your bones turned to glass for a day?", "Your Bones Are Glass Now"),
               ("What if trees screamed when they were hurt?", "The Forest Can Scream"), ("What if Saturn's rings hung over your backyard?", "Saturn's Rings, Overhead")]      # v8.9.1: distinct pitches, so the vetted-tease gate has real choices
@@ -414,13 +441,19 @@ def fake_reply(key, prompt):
     if key == "doctor":                                               # v12 V4c step 4: the script doctor - one edit of the fourth numbered line (words only, nothing new)
         import re as _re
         nl = _re.findall(r"^(\d+): (.+)$", prompt, _re.M)
-        return json.dumps({"edits": ([{"line": int(nl[3][0]), "old": nl[3][1], "new": nl[3][1].rstrip(".") + ", truly.", "why": "a plainer ending", "drive": "clarity"}] if len(nl) > 3 else [])})
+        return json.dumps({"edits": ([{"line": int(nl[3][0]), "old": nl[3][1], "new": nl[3][1].rstrip(".") + ", truly.", "why": "a plainer ending", "type": "slow_beat", "drive": "clarity"}] if len(nl) > 3 else [])})
     if key == "gold":                                                 # v12 V4c step 3: a gold pair's twin - the same text with one small change (the test set's writer)
         return prompt.split("TEXT:\n", 1)[-1].rstrip() + " Whatever."
     if key == "jury":                                                 # v11 (K157): a blind ranking, the reverse of the order shown (exercises position handling)
         import re as _re
         letters = sorted(set(_re.findall(r"^\[([A-Z])\]$", prompt, _re.M)))
         return json.dumps({"ranking": list(reversed(letters)) or ["A"], "weakest_point": {l: "make the stakes concrete in the first line" for l in letters[:1]}})
+    if key == "words_floor":                                          # v12 F301-b: the offline judge knows the two stand-ins by their first words and puts the third text first
+        import re as _re
+        from whatifs import spinoff as SPO
+        bl = _re.findall(r"^\[([A-Z])\]\n(.*?)(?=\n\n\[[A-Z]\]\n|\Z)", prompt, _re.M | _re.S)
+        bl = sorted(bl, key=lambda b: 2 if b[1].startswith(SPO.FRAME_Q) else 1 if b[1].startswith(SPO.RECAP_Q) else 0)
+        return json.dumps({"ranking": [l for l, _t in bl], "weakest_point": {}})
     if key == "casefiles":                                            # v11 (K160)
         n = len(re.findall(r'"case":', prompt)) if 're' in globals() else 5
         import re as _re
@@ -431,6 +464,22 @@ def fake_reply(key, prompt):
                                        for i in range(n)],
                            "verdicts": [["Guilty, with sprinkles.", "Acquitted. Reluctantly.", "Mistrial. Grimm ate the evidence.", "Guilty of being correct.", "Case reopened."][i % 5] for i in range(n)],
                            "vote": "Which verdict was wrong? You are the jury. Vote in the pinned comment."})
+    if key == "compilation":                                          # v12 F301: the month's new words - one 'before' and one 'after' per case, as many words as the prompt's WORDS line asks, no digit
+        import re as _re
+        n = len(_re.findall(r'"case":', prompt)) or 4
+        m = _re.search(r"WORDS: before (\d+), after (\d+)", prompt)
+        wb, wa = (int(m.group(1)), int(m.group(2))) if m else (180, 180)
+        ords = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth")
+
+        def fill(seed, k):
+            w = seed.split()
+            return " ".join((w * (k // len(w) + 1))[:max(k, 1)])
+        bef = [fill(f"Before the {ords[i % 12]} case, watch what the guide keeps back from you, because it is easy to miss. ", wb) for i in range(n)]
+        aft = [fill(("The next case shows what it means for the question. " if i < n - 1 else "That is the last case, and it closes the question. ") + f"That was the {ords[i % 12]} case, and it matters because the answer is never where you first look. ", wa) for i in range(n)]
+        opening = fill("Have you ever wondered how a handful of strange cases answer one question together? Stay with the guide and watch each case with fresh eyes. ", 90)
+        ending = fill("That is the month, and you have seen every case. Keep the question in mind and watch again with the answer in your pocket. ", 110)
+        return json.dumps({"question": "What do these cases tell you about how the world really works?", "title": "What This Month's Cases Tell You About the World",
+                           "open": opening, "before": bef, "after": aft, "end": ending})
     if key in ("short_script", "short_fix"): return _fake_short(prompt)          # v12 V2c: a standalone Short in its Short format (the fix returns a clean one)
     if key == "punchup":
         import re as _re
@@ -488,7 +537,7 @@ def fake_reply(key, prompt):
                 tags_ = " ".join(m for m in moved if m.startswith("[")); text_ = " ".join(m for m in moved if not m.startswith("["))
                 body[k2] = (tags_ + " " if tags_ else "") + body[k2] + (" " + text_ if text_ else "")
         if _FMT.rule("joke_density") == "must":          # v12 V1c repair (red round 2): in a format whose joke rule holds the video, the narration the gate measures is the stand-in's
-            body = _punch_to_rule(_keep_given_asks(body, prompt))
+            body = _punch_to_rule(_keep_given_tease(_keep_given_asks(body, prompt), prompt))
         return json.dumps({"title_working": "Pillows", "script": "\n".join(body), "facts": [{"claim": "c", "reasoning": "r"}]})
     if key == "critic" and "MEASURED CHECKS" in prompt:          # v10.2: the 6-point creative self-review (contract)
         return json.dumps({"hook": 8, "clarity": 8, "humour": 7, "visual_variety": 7, "audio": 8, "accuracy": 8, "notes": "Fake review: tighten the cold open; more Grimm."})
@@ -496,7 +545,7 @@ def fake_reply(key, prompt):
         return json.dumps({"scores": {k: 8 for k in ["hook_strength", "curiosity_gap", "escalation", "unpredictable_answer", "science_plausible", "pacing_variety",
             "humour_cringe_free", "originality_vs_recent", "policy_safe", "title_thumb_promise_kept", "sounds_human", "psychological_pull"]}, "verdict": "PASS", "fixes": {}})
     if key == "scene":                                             # v12 DRAWN: the drawn scenes' writer - the graphic's own kind and fields, cued on the line's first word;
-        m = re.search(r"SLOTS: (\[.*\])", prompt, re.S); out = []      # a line that says "because" becomes a flow: cause (the words after it), then effect
+        m = re.search(r"SLOTS: (\[.*?\])(?: FREE: (\[.*?\]))?\s*$", prompt, re.S); out = []      # RUL-GJ2 J5-2: B8 step 15's FREE list is read apart (the greedy match raised on every call that carried it)      # a line that says "because" becomes a flow: cause (the words after it), then effect
         def cut34(t):
             t = " ".join(str(t).strip(" .,;").split())
             return t if len(t) <= 34 else t[:t.rfind(" ", 0, 35)] if t.rfind(" ", 0, 35) > 0 else t[:34]
@@ -511,6 +560,13 @@ def fake_reply(key, prompt):
                 out.append({"unit": e.get("unit"), "template": "compare", "slots": {"label": g.get("label", ""), "unit": g.get("unit", ""), "a": g.get("a"), "b": g.get("b")}, "cues": cue})
             else:
                 out.append({"unit": e.get("unit"), "template": "count", "slots": {"label": g.get("label", ""), "from": g.get("from", 0), "to": g.get("to", 100), "unit": g.get("unit", "")}, "cues": cue})
+        from whatifs import drawn as DRAWN
+        for x in out:                                              # RUL-GJ2 J5-2: the offline writer's own free form - its verified scene, one item's colour changed - for every moment listed in FREE
+            if not (m and m.group(2)) or x.get("unit") not in json.loads(m.group(2)): continue
+            sc, why = DRAWN.clean({"v": 1, "template": x["template"], "variant": 0, "slots": x["slots"], "cues": x.get("cues") or []})
+            if why: continue
+            fr = json.loads(json.dumps(DRAWN.expand(sc)))
+            if fr.get("items"): fr["items"][0]["colour"] = next((c for c in DRAWN.PALETTE if c != fr["items"][0].get("colour")), fr["items"][0].get("colour")); x["free"] = fr
         return json.dumps({"scenes": out})
     if key == "director":
         m = re.search(r"There are (\d+) shots", prompt); n = int(m.group(1)) if m else 10
@@ -552,6 +608,7 @@ def fake_reply(key, prompt):
         return json.dumps({"premise": lead, "title": "curiosity_gap", "thumb": "awe_scale", "hook": "curiosity_gap", "beats": {n: free[i % len(free)] for i, n in enumerate(ns)}, "lead": lead})
     if key == "challenger_hook":                                    # v12 V4b step 8b: three more opening lines (none the writer's)
         return json.dumps({"candidates": [{"line": a, "type": b, "basis": "script"} for a, b in (("Three lines nobody wrote down yet.", "curiosity_gap"), ("You would have missed the first clue.", "you_stakes"), ("The tide leaves before anyone looks.", "concrete_stakes"))]})
+    if key == "optimizer": return json.dumps({"text": "Open on the stake in the first line, in plain words a stranger follows, before any background; never explain what the video will show."})      # v12 B8 step 14b
     if key == "challenger_title": return json.dumps({"titles": ["The Day The Sea Never Came Back", "What One Harbour Log Hid For Years"]})
     if key == "challenger_line": return json.dumps({"line": "Nobody noticed the clock had stopped."})
     if key == "depth":                                             # v12 V4b (step 8a): the depth pass - four answers and an addendum under 180 words
@@ -712,3 +769,21 @@ class FakeAnthropic:
         return _Resp(200, {"content": content, "stop_reason": "max_tokens" if body.get("max_tokens") == 0 else "end_turn", "usage": usage})
 
 FAKE_ANTHROPIC = FakeAnthropic()
+
+
+# ---------------- v12 DRIFT S10 step 29: the drift book's fake world. In fake mode no probe looks at an outside host (its reader answers "fake mode: no live look"): the
+# rehearsal walks `drift.run` offline with these canned replies, and a test plants a fault to make a row "changed" or "blind" (the style of publish.FAKE_FAULTS).
+FAKE_DRIFT = {      # book row id -> its canned reply
+    "V1": ("ok", "fake: the Claude API version is served"), "V3": ("ok", "fake: the search tool is served"), "V8": ("ok", "fake: the Facebook Graph version is served"),
+    "V9": ("ok", "fake: the WhatsApp Graph version is served"), "K2": ("ok", "fake: every key is dated"), "K3": ("ok", "fake: the Page key is dated"),
+}
+FAKE_DRIFT_FAULTS = {}      # {book row id: "changed" | "blind"} - a test plants one; it answers instead of the probe, whatever the probe said
+
+def drift_answer(rid, status, note):
+    """drift.run's fake hook -> (status, note): a planted fault first; else a "blind" whose note says only that no live look was possible, or that no key is set in a fake store, gets the row's canned reply. Live mode: untouched."""
+    from whatifs.core import FAKE
+    if not FAKE: return status, note
+    fault = FAKE_DRIFT_FAULTS.get(rid)
+    if fault in ("changed", "blind"): return fault, f"fake: a planted {fault} look"
+    if status == "blind" and rid in FAKE_DRIFT and any(w in str(note) for w in ("no live look", "no key of")): return FAKE_DRIFT[rid]
+    return status, note

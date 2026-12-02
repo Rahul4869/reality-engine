@@ -6,7 +6,37 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CURRENT_DIR, ARCHIVE_DIR = "docs/CURRENT", "docs/ARCHIVE"
 ARCHIVE_HEADER = "> HISTORICAL - DO NOT FOLLOW"
 POINTER = "docs/CURRENT/SYSTEM.md"
-REQUIRED_DOCS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENFORCEMENT_MATRIX.md")
+REQUIRED_DOCS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENFORCEMENT_MATRIX.md",
+                "SETUP_GUIDE.md", "FIRST_RUN.md", "DAILY_ROUTINE.md", "MANUAL.md", "BYPRODUCTS.md")      # v12 B10 step 12 (6c): the buyer's five papers are required current docs too
+# v12 B10 step 12: what a buyer's package may not carry. PERSONAL is the channel's public name and handle ONLY (DATA: a buyer's fork scans its own); his own
+# name and any private word are read at build time from a file outside the tree (tools/package.py build(private=...)). The baseline is the counted places that
+# still hold the name: INTERNAL ones (a comment, a docstring, the docs checker's own data, a test that pins the show) - every place that SHOWS the name reads
+# the cell CHANNEL_NAME. It may only shrink: an entry above the real count fails, and so does a sum above the ceiling.
+PERSONAL = ("Reality on Trial", "RealityOnTrial")
+PERSONAL_BASELINE = {
+    "CLAUDE.md": 1,
+    "docs/CURRENT/CONCEPT.md": 1,
+    "docs/CURRENT/SYSTEM.md": 5,
+    "tests/test_docs_current.py": 1,
+    "tests/test_v12_formats.py": 2,
+    "tests/test_v12_release.py": 2,
+    "tests/test_v9_render.py": 1,
+    "tests/test_v9_show.py": 2,
+    "tools/gen_docs.py": 1,
+    "whatifs/__init__.py": 1,
+    "whatifs/core.py": 3,
+    "whatifs/show.py": 1,
+    "whatifs/truth.py": 4,
+}
+PERSONAL_BASELINE_MAX = 25
+# (file, kind) -> (count, reason): a hit of the other scans (e-mail, telephone, path, key shapes) that is named and explained; may only shrink too.
+SCAN_BASELINE = {
+    ("tests/test_v12_drawn.py", "phone"): (8, "a count of people (eight thousand million) in a counter graphic of the tests, never a telephone"),
+    ("tests/test_v12_u1fix_219.py", "phone"): (1, "a count of people (eight thousand million) in a counter graphic of a test, never a telephone"),
+    ("whatifs/drawn.py", "phone"): (1, "a count of people (eight thousand million) in the drawn graphic's golden example, never a telephone"),
+    ("whatifs/fakes.py", "phone"): (1, "a count of people (eight thousand million) in the fake writer's graphic, never a telephone"),
+    ("tests/test_v91_insights.py", "email"): (1, "an e-mail-shaped test string (a placeholder at a fake domain), never an address"),
+}
 CLAUDE_MD_MAX_LINES = 200          # Anthropic's own target for a CLAUDE.md file; a longer file is followed less reliably
 I = re.I
 
@@ -18,7 +48,7 @@ RETIRED = [
     {"id": "brand_what_ifs", "pattern": r"\bWhat[ -]Ifs\b|\bWhatIfs\b", "flags": 0, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the brand is Reality Engine and the show is Reality on Trial"},
     {"id": "old_month_cap", "pattern": r"(?:₹|\bRs\.?|\bINR)\s?4,?[07]00\b", "flags": 0, "unless": r"top-up|approved|rest of (the month|November)", "scopes": ("docs", "prompts"),
-     "truth": "the cap is Rs 5,200 a month all-in (his item 379, 29 Nov 2026; November 2026 only: Rs 5,226)"},
+     "truth": "the cap is Rs 5,350 a month all-in (his item 395, 2 Dec 2026; November 2026 only: Rs 5,226)"},
     {"id": "kling_v3_path", "pattern": r"kling-video/v3/standard", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists"},
     {"id": "kling_25_hero", "pattern": r"Kling 2\.5 Turbo|kling-video/v2\.5-turbo", "flags": I, "unless": r"ladder|fallback|candidate|bake-?off", "scopes": ("docs",),
@@ -32,7 +62,7 @@ RETIRED = [
     {"id": "case_file_you", "pattern": r"CASE FILE:? YOU", "flags": I, "unless": r"parked|not adopted|not current|R&D proposal", "scopes": ("docs", "prompts"),
      "truth": "the concept is Reality on Trial; CASE FILE: YOU is parked and may return only as an R&D proposal that wins in the Council"},
     {"id": "master_build_plans", "pattern": r"MASTER_BUILD|\bv9_2\b", "flags": 0, "unless": None, "scopes": ("docs", "prompts"),
-     "truth": "the plan is the v12 Organisation build (handoff_v12/BUILD_STATE.md)"},
+     "truth": "the plan is the v12 Organisation build (BUILD_STATE.md of the build folder)"},
     {"id": "history_pointer", "pattern": r"KERNEL\.md|CHANGES\.md|DECISIONS\.md|PROMPT_LAPTOP_CHANGE|OWNER_LAPTOP_CHANGES", "flags": 0, "unless": r"ARCHIVE|HISTORICAL|history", "scopes": ("docs", "prompts"),
      "truth": "the only docs to follow are in docs/CURRENT (start at docs/CURRENT/SYSTEM.md)"},
     {"id": "kernel_rule_number", "pattern": r"\bK\d{1,3}[a-z]?\b", "flags": 0, "unless": None, "scopes": ("docs",),
@@ -85,6 +115,7 @@ def doc_files(root=None):
         if os.path.exists(p): out.append(p)
     mc = os.path.join(root, "mission_control")
     if os.path.isdir(mc): out += [os.path.join(mc, f) for f in sorted(os.listdir(mc)) if f.endswith(".md")]
+    if os.path.isdir(mc): out += [os.path.join(mc, f) for f in sorted(os.listdir(mc)) if f.endswith(".js")]       # v12 B10 step 12: the Worker's own comments name docs too
     return out
 
 def code_files(root=None):
@@ -200,15 +231,11 @@ def live_prompt_issues():
 NOT_ACTIVE = "NOT ACTIVE"
 UNREAD_SETTINGS = {
     "CACHE_ALIGN_EFFORT": "each call keeps the effort its task is routed with; two efforts on one cached prefix cost one extra cache write, logged on every run",
-    "ROOM_VALUE_ON": "the blind test of the writers' room against a single prompt was never built; tab Room_Value stays empty. Owner, 10 Nov 2026: build it (with the learning loop)",
-    "ROOM_VALUE_EVERY": "belongs to the room value test, which was never built",
-    "ROOM_MIN_WINRATE": "belongs to the room value test, which was never built",
-    "RUNTIME_HARD_MAX_SEC": "the ceiling the code enforces is RUNTIME_MAX_SEC (sampler and governor)",
-    "PKG_VARIANT_C_IMAGE": "the third packaging pair never gets an image of its own",
-    "VIEWER_NAME_ON_SCREEN": "no code puts a viewer's name on screen, so FALSE is what happens; TRUE would change nothing",
-    "PREMISE_BENCH_MAIL_MONTH": "no code writes or reads this bookkeeping cell",
+    "RUNTIME_HARD_MAX_SEC": "the ceiling the code enforces is RUNTIME_MAX_SEC (sampler and governor)",      # kept: a buyer's v9 Sheet (test_v91_matrix 91-92)
+    "PKG_VARIANT_C_IMAGE": "the third packaging pair never gets an image of its own",      # kept: a buyer's v9 Sheet (test_v91_matrix 91-92)
+    "PREMISE_BENCH_MAIL_MONTH": "no code writes or reads this bookkeeping cell",      # kept: a buyer's v9 Sheet (test_v91_matrix 91-92)
 }
-UNREAD_SETTINGS_MAX = 8          # ratchet: lower it with every cell that is wired or retired, never raise it
+UNREAD_SETTINGS_MAX = 4          # ratchet: lower it with every cell that is wired or retired, never raise it
 _WORD = re.compile(r"\b[A-Z][A-Z0-9_]{2,}\b")
 _WILD = "[A-Z0-9_]+"
 OTHER_READERS = ("mission_control", ".github/workflows")          # the dashboard Worker and the workflows may name a cell too
@@ -299,19 +326,12 @@ def settings_issues(root=None):
 # a test). Each entry says what is TRUE today or which batch wires it. Both lists may only shrink; a NEW unused tab or uncalled function fails
 # Plan Guard, the tests and check docs_current. A function reached only by a built name (getattr with a string) belongs on the list with that reason.
 UNUSED_TABS = {
-    "Repairs": "no code writes or reads it: the repair robot counts its repairs from the pull requests on GitHub",
-    "Room_Value": "the room value test was never built (see UNREAD_SETTINGS)",
+    "Repairs": "no code writes or reads it: the repair robot counts its repairs from the pull requests on GitHub",      # kept: a buyer's v9 Sheet (test_v91_matrix 91-92)
 }
 UNWIRED_FUNCTIONS = {
     "whatifs/models.py:aligned_effort": "never called (see UNREAD_SETTINGS, CACHE_ALIGN_EFFORT)",
-    "whatifs/enforce.py:fix_markers": "never called",
-    "whatifs/enforce.py:fix_retention": "never called: the writers' room runs its own retention fix",
-    "whatifs/prompts.py:episode_pack": "never called",
-    "whatifs/publish.py:meta_bio": "never called (a stub)",
-    "whatifs/data.py:ptype_for": "never called",
-    "whatifs/shotplan.py:prompt_variety": "a measure that only a test uses",
 }
-UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 2, 7          # ratchets: lower them with every entry that is wired or removed, never raise them
+UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 1, 1          # ratchets: lower them with every entry that is wired or removed, never raise them
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _LISTS = {"whatifs/core.py": ("DEFAULTS", "TABS"), "whatifs/truth.py": ("UNREAD_SETTINGS", "UNUSED_TABS", "UNWIRED_FUNCTIONS", "OLD_DOORS")}      # tables that LIST names: being listed is not being used
 
@@ -378,13 +398,8 @@ def wiring_issues(root=None):
 # its upload through whatifs/release.py or by removing the track; a NEW door fails Plan Guard, the tests and check docs_current.
 DOOR_HOME = ("whatifs/release.py", "whatifs/publish.py")          # Publishing's run, and the platform calls it is built from
 DOOR_CALLS = ("ig_reel", "fb_reel")                                # a Reel on Instagram / on Facebook; and yt_upload(..., short=True): a YouTube Short
-OLD_DOORS = {
-    "whatifs/specials.py:_publish": "the special reels and the hand-started cast intro (SPECIALS_ON is FALSE: paused), and a standalone Short only when RELEASE_SHEET_ON is FALSE: one text for every platform, an ask, nothing read back",
-    "whatifs/pilots.py:run": "the pilot Shorts (PILOTS_ON is FALSE: paused - every topic is tested by its own standalone Short): four stills, an ask, YouTube only, nothing read back",
-    "whatifs/herostill.py:make_for_episode": "the hero-still reel as a YouTube Short (HERO_STILL_SHORTS_ON is FALSE): one still with a camera move, nothing read back",
-    "whatifs/insights.py:post_drop": "the audio drop as an Instagram Reel (AUDIO_DROP_POST_ON is FALSE): nothing read back",
-}
-OLD_DOORS_MAX = 4          # ratchet: lower it with every door that is rebuilt on whatifs/release.py or removed, never raise it
+OLD_DOORS = {}                     # v12 B10 (issues 136, 137, 160): three doors are deleted and a special is made and HELD - none is left
+OLD_DOORS_MAX = 0          # ratchet: lower it with every door that is rebuilt on whatifs/release.py or removed, never raise it
 
 def short_doors(root=None):
     """Every function of whatifs/ outside Publishing's own run that uploads an upright video: it calls `ig_reel` or `fb_reel`, or `yt_upload` with
@@ -420,11 +435,29 @@ def door_issues(root=None):
     if len(OLD_DOORS) > OLD_DOORS_MAX: out.append(f"whatifs/truth.py: OLD_DOORS grew to {len(OLD_DOORS)} (limit {OLD_DOORS_MAX}): the list may only shrink")
     return out
 
+FFMPEG_ACTION = "./.github/actions/ffmpeg"
+FFMPEG_BOUNDS = ("timeout 420", "timeout 600", "archive.ubuntu.com", "ffmpeg -version > /dev/null 2>&1 && ffprobe -version", "::error title=$p could not be installed")
+def workflow_issues(root=None):
+    """v12 B10 (issue 94): no workflow installs a package on its own - ffmpeg comes through the one bounded action, and the action keeps its bounds."""
+    base = root or ROOT; wf = os.path.join(base, ".github", "workflows"); out = []; named = False
+    if not os.path.isdir(wf): return out
+    for f in sorted(x for x in os.listdir(wf) if x.endswith((".yml", ".yaml"))):
+        t = _read(os.path.join(wf, f))
+        if re.search(r"apt-get .*install", t): out.append(f".github/workflows/{f}: installs a package on its own - use {FFMPEG_ACTION}")
+        if "ffmpeg" in t and f"uses: {FFMPEG_ACTION}" not in t: out.append(f".github/workflows/{f}: names ffmpeg but does not use {FFMPEG_ACTION}")
+        named = named or "ffmpeg" in t
+    a = os.path.join(base, ".github", "actions", "ffmpeg", "action.yml")
+    if not named and not os.path.exists(a): return out                 # no workflow needs ffmpeg (a mini repository of the truth tests): no action to keep
+    t = _read(a) if os.path.exists(a) else ""
+    out += [f".github/actions/ffmpeg/action.yml: the bounded install lost '{need}'" for need in FFMPEG_BOUNDS if need not in t]
+    if not re.search(r"ffmpeg could not be installed[^\n]*\n\s*exit 1", t): out.append(".github/actions/ffmpeg/action.yml: a failed install no longer stops the job")
+    return out
+
 def issues(root=None, runtime=False):
     """Everything that would make a new chat (or a model prompt) act on a retired concept. Empty list = one current truth."""
     root = root or ROOT
     out = [f"{f['file']}:{f['line']}: retired '{f['rule']}' ({f['text']}) -> {f['truth']}" for f in scan(root)]
-    if ("layout", root) not in _CACHE: _CACHE[("layout", root)] = docstring_issues(root) + layout_issues(root) + settings_issues(root) + wiring_issues(root) + door_issues(root)
+    if ("layout", root) not in _CACHE: _CACHE[("layout", root)] = docstring_issues(root) + layout_issues(root) + settings_issues(root) + wiring_issues(root) + door_issues(root) + workflow_issues(root)
     out += _CACHE[("layout", root)]
     if runtime: out += live_prompt_issues()
     return out

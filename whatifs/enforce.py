@@ -86,25 +86,6 @@ def joke_gap_max(fmt="long"):
     and marker_issues) read it - the repair never repairs to an older rule."""
     return JOKE_GAP_FACTOR * S("JOKE_EVERY_SEC_LONG" if fmt == "long" else "JOKE_EVERY_SEC_SHORT", float)
 
-def fix_markers(script, wbrief, episode, fmt="long"):
-    """ONE targeted rewrite when punchline density or the [SEND]/[AWE] markers fall short (before the contract checks them)."""
-    from whatifs import formats as FMT
-    if FMT.rule("joke_density") != "must" and FMT.rule("send_and_awe") != "must": return script, []      # v12 V2a: optional devices are never forced by a rewrite
-    text = script.get("script", ""); need = joke_need(text, fmt); have = len(punch_lines(text))
-    miss = []
-    if have < need or biggest_gap_lines(text) > joke_gap_max(fmt):
-        miss.append(f"add punchlines so there are at least {need} [PUNCH] lines, never more than {int(2 * S('JOKE_EVERY_SEC_LONG', float))} s apart "
-                    f"(now {have}; biggest gap {biggest_gap_lines(text):.0f} s)")
-    if not SEND_RE.search(text): miss.append("mark one [SEND] moment")
-    if not AWE_RE.search(text): miss.append("mark the [AWE] reveal (not in the last 20%)")
-    if not miss: return script, []
-    from whatifs.models import ask
-    rev = ask("rewrite", wbrief, "MARKER FIX (keep every other line, label, tag and fact exactly; only add or sharpen lines): " + "; ".join(miss) +
-              "\nNARRATION:\n" + text + "\nRewrite the full narration.", episode=episode, fake_key="writer", max_tokens=16000)
-    if str(rev.get("script", "")).strip(): script = rev
-    log(f"enforce: marker fix ({'; '.join(miss)[:160]})", episode=episode)
-    return script, miss
-
 # ---------------------------------------------------------------- final-stage validators (Impact Map V1/V3/V4/V6/V8/V9/V10)
 def v1_hook(units):
     """A question or a 'you' stake is spoken within the first IMPACT_HOOK_SEC seconds."""
@@ -166,19 +147,6 @@ def v10_flash(path):
 def record_map(episode, sig, extra):
     try: store().append("Impact_Maps", [{"ts": iso(), "episode_id": episode, "signature": json.dumps(sig), "summary": json.dumps(extra)[:4000]}])
     except Exception as e: log(f"impact map not recorded: {scrub(e)}", "WARN", episode)
-
-def fix_retention(script, wbrief, spine, episode):
-    """ONE targeted rewrite after the last rewrite when the retention rules still fail (promise in the first 45 s, open on YOU, no lore before 20 s,
-    a re-hook at least every REHOOK_MAX_GAP_SEC, every opened question answered). The contract then checks (hard)."""
-    from whatifs import growth as GR
-    r = GR.retention_issues(script.get("script", ""), spine.get("promise"), S("WPM_ESTIMATE", float), script.get("loops"))
-    if not r.get("issues"): return script, []
-    from whatifs.models import ask
-    rev = ask("rewrite", wbrief, "RETENTION FIX (mandatory; keep every label, tag, [PUNCH]/[SEND]/[AWE] marker and fact): " + " | ".join(r["issues"]) +
-              "\nNARRATION:\n" + script.get("script", "") + "\nRewrite the full narration.", episode=episode, fake_key="writer", max_tokens=16000)
-    if str(rev.get("script", "")).strip(): script = rev
-    log(f"enforce: retention fix ({len(r['issues'])} issue(s))", episode=episode)
-    return script, r["issues"]
 
 def marker_issues(text, fmt="long", reserve_s=0.0):
     """reserve_s (U1 J 201 (c)): seconds of narration code will still put before the opening after this measure (hooks.reserve_s) - the joke rule's

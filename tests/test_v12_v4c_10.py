@@ -55,6 +55,12 @@ def test_a_finding_with_neither_action_nor_reason_fails_its_check():
     p = issues(st); assert len(p) == 1 and "W3" in p[0] and "W1" not in p[0] and "W2" not in p[0]
     core.set_setting("ACT_OR_EXPLAIN_ON", "FALSE"); assert issues(st) == []                  # the switch
 
+def test_a_finding_whose_only_ticket_is_dry_still_gives_act_or_explain():      # RULING_B10D A8 (A-TG 1): a dry run wrote the change down and started nothing
+    st = core.store(); watch(st, "W1"); ticket(st, "T1", state="dry", ref="W1")
+    p = issues(st); assert len(p) == 1 and "W1" in p[0], p
+    ticket(st, "T2", state="queued", ref="W1")                                                 # a real ticket after the dry one closes it
+    assert issues(st) == [], issues(st)
+
 def test_a_finding_not_yet_past_its_cycle_is_no_issue():
     st = core.store(); watch(st, "W1", age_d=3)
     assert issues(st) == [] and [f["id"] for f in STR.findings(NOW, st)] == ["W1"]

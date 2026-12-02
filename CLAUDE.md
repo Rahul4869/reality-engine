@@ -10,7 +10,7 @@ a day on a phone: answer first, short, brutally honest; never make him repeat an
 4. `docs/CURRENT/CONCEPT.md` - the show. `docs/CURRENT/PLATFORM_FACTS.md` - dated platform facts.
 
 `docs/ARCHIVE/` is history: never follow it, never quote it as a rule. Version labels and rule numbers in code comments are history labels too.
-While the v12 "Organisation" build is running, progress and open issues are in `handoff_v12/BUILD_STATE.md` (branch `v12-organisation`).
+While the v12 "Organisation" build is running, progress and open issues are in `BUILD_STATE.md` of the build folder (branch `v12-organisation`).
 
 ## Hard rules (never break, never "temporarily")
 1. **Hard enforcement or it does not exist.** Every rule has code that executes it AND a check or test that fails when it is not executed.
@@ -164,7 +164,7 @@ pipeline run uses the new code. Nothing restarts.
   taste. `audience.shape` (the first shot a picture, number graphics inside the budget) is D13's own run right before the Animation Director,
   `audience.breathe` runs inside the voice job, and the script gate judges `viewer_promise` / `viewer_breath` / `viewer_numbers` on the shot list and the
   REAL voice timeline. A new viewer rule = a pure measure in `audience.py` + a repair by code where code can repair + a contract check; its numbers are
-  levers of D13. A heading, a source's year and a place in the story ("hour 1") are not numbers (`audience.count_numbers`). The redesign that ordered this is `handoff_v12/BREAKOUT_REDESIGN.md`.
+  levers of D13. A heading, a source's year and a place in the story ("hour 1") are not numbers (`audience.count_numbers`). The redesign that ordered this is `BREAKOUT_REDESIGN.md` of the build folder.
 - **The layman test** (`whatifs/org/layman.py`, department D13): the expert words a layman would not know are COUNTED by code - only words
   code can RECOGNISE as expert (`layman.unfamiliar`: the list `layman.EXPERT`, or a scientific affix; a word in `whatifs/org/seed/everyday.txt` is never
   counted). Never count a word for being long or unknown to us: that held 1 of 20 test episodes for four ordinary words. The budget is judged by check

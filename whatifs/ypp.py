@@ -32,7 +32,12 @@ def check(now=None):
     if p is None: log("the scoreboard was not read today: YouTube refused the request", "WARN"); return None      # v12 B8 (MISS 204)
     set_setting("YPP_PROGRESS", json.dumps(p))
     ok = p["subs"] >= 500 and p["uploads_90d"] >= 3 and (p["hours"] >= 3000 or p["shorts_views_90d"] >= 3_000_000)
+    from whatifs import scoreboard as SB
+    silent = False
     if ok:
+        try: bar = SB.bars(now); silent = bool(SB.can_tell() and int(bar["subs"]) <= 500 and SB.met(SB._rows()[-1], bar))      # READERS_B9_sf 1+2: silent ONLY while the Scoreboard's own newest row meets that bar (apply_now tells it); a bar or a row that cannot be read tells him here
+        except Exception as e: log(f"ypp: the Scoreboard's bar could not be read, the 500-tier card is sent: {scrub(e)[:100]}", "WARN")
+    if ok and not silent:          # v12 B9 (step 8b) + RULINGS_U3d 7: one teller PER BAR - the Scoreboard's apply_now tells only the bar of the day; the 500 tier is ypp.check's unless that bar IS the tier and its row meets it
         from whatifs import notify as NT
         NT.send("ypp_tier", f"You may now qualify for YouTube's 500-subscriber tier ({p['subs']} subs, ~{p['hours']:.0f} long-form hours). Open Studio > Earn: if it says eligible, apply. This unlocks Hype, Shopping affiliate and memberships.",
                 tier="now", urgent=True, dedupe_key="ypp_tier_500")

@@ -33,7 +33,13 @@ def on(): return S("DRAWN_ON", bool)
 
 def arm(ep):
     """Is this episode in the drawn arm? A hash of its id against DRAWN_SHARE_PCT (a lever): at four videos a month the share is true on average."""
+    if ep and str(ep) == str(S("DRAWN_ARM_FORCE") or ""): return True      # RUL-GJ2 J4-2: the rehearsal's one video; the month is still priced at the share
     return int(hashlib.sha256(str(ep).encode()).hexdigest(), 16) % 100 < S("DRAWN_SHARE_PCT", int)
+
+
+def free_arm(ep, i):
+    """Is a free arrangement tried on this moment? A hash of the episode's id and the moment against DRAWN_FREE_SHARE_PCT: an experiment arm (v12 B8 step 15)."""
+    return int(hashlib.sha256(f"{ep}|{i}|free".encode()).hexdigest(), 16) % 100 < S("DRAWN_FREE_SHARE_PCT", int)
 
 
 def opts(): return {"text_min": S("DRAWN_TEXT_MIN_PCT", float), "words_max": S("DRAWN_WORDS_MAX", int), "hold_max": S("DRAWN_HOLD_MAX_S", float)}
@@ -315,7 +321,7 @@ def verify(scene, graphic, texts):
     three = [_scaled(AUD.spoken(x or "")) for x in texts]; low = " ".join(three).lower()
     gs, gn = [], []; _walk({k: v for k, v in g.items() if k != "kind"}, gs, gn)
     known = gn + _nums(low) + [v for x in gs for v in _nums(_scaled(x))]
-    ss, sn = [], []; _walk(s, ss, sn)
+    ss, sn = [], []; _walk({k: v for k, v in s.items() if not (t == "count" and k == "from" and v == 0)}, ss, sn)      # RUL-GJ2 J4-4: a counter's start at 0 is where it counts from, never a number the script claims
     for x in sn + [v for y in ss for v in _nums(_scaled(y))]:
         if not any(_eq(x, k) for k in known): return f"a number the voice never says: {MD._fmt(x, '')}"
     vocab = set(re.findall(r"[a-z]+", low)) | {w for x in gs for w in re.findall(r"[a-z]+", x.lower())}
@@ -348,8 +354,11 @@ def ask(ep, wanted):
     """ONE call for the whole video: the writer fills one template card per explaining moment. {unit: its reply} - an exception, a reply that is
     not a dict or a missing unit means no writer's scene for that moment (logged once); never a second call."""
     from whatifs import models as MDL, prompts as PR
+    fl = [w["unit"] for w in wanted if free_arm(ep, w["unit"])][:2] if S("DRAWN_FREE_ON", bool) and S("DRAWN_JUDGE_ON", bool) and S("DRAWN_JUDGE_MAX", int) > 0 else []      # B8 step 15: at most two moments a call may carry a free form (a cut reply loses every scene)
+    shapes = json.dumps({t: DRAWN.expand(c["gold"]) for t, c in DRAWN.TEMPLATES.items()}) if fl else ""
     try:
-        r = MDL.ask("scene", PR.Packed(PR.fill(PR.SCENE_SYSTEM, cards=json.dumps(DRAWN.TEMPLATES))), "SLOTS: " + json.dumps(wanted), want_json=True, max_tokens=2000,
+        r = MDL.ask("scene", PR.Packed(PR.fill(PR.SCENE_SYSTEM, cards=json.dumps(DRAWN.TEMPLATES), free=PR.fill(PR.SCENE_FREE, shapes=shapes) if fl else "")),
+                    "SLOTS: " + json.dumps(wanted) + (" FREE: " + json.dumps(fl) if fl else ""), want_json=True, max_tokens=2000,
                     temperature=0.4, episode=ep, fake_key="scene")
     except Exception as e:
         log(f"drawn scenes: the writer's call failed ({type(e).__name__}) - the code draws the moments from the Director's graphics", "WARN", ep); return {}
@@ -399,37 +408,155 @@ def _variant(t, ep, i, used, last):
     return (1 - last[t]) if t in last else int(hashlib.sha256(f"{ep}:{i}".encode()).hexdigest(), 16) % 2
 
 
-def _one(shots, units, ep, i, total, reply, last, used):
+LOOK_FAILED = "the judge could not look"                      # B8 step 16: the record's why of a look that was asked and failed (place counts it as a judged moment)
+SAME_FAMILY = "the writer's call was answered by the judge's own family"      # RUL-GJ2 J4-1 (R1 101, hard rule 9): a family never judges its own writing
+
+
+def judge(ep, i, texts, laid, turn=None, role="scene_judge"):
+    """B8 step 16 (P31, P-F): the strong blind judge. `laid` = the candidates that laid out, as (scene, by, L), equal scenes once. Their LAST frames,
+    640 px wide, go as a.png, b.png, c.png in an order no maker steers (a hash of episode, moment and candidate) - no name, no maker, no metadata - with
+    the three lines heard, in ONE look of the role scene_judge. (k or None, why, looked): k = the index into `laid` of the picture picked, None = the
+    judge found none that shows the sentence (the still). Switched off: (0, "", False) and no call. Raises on an answer that is no letter.
+    v12 F305: the turned look hands its own order (`turn`: picture order[0] is A) and its own role (scene_turn); each call writes its own folder."""
+    if not S("DRAWN_JUDGE_ON", bool): return 0, "", False
+    import os, tempfile, cv2
+    from whatifs import models as MDL, prompts as PR
+    order = sorted(range(len(laid)), key=lambda k: hashlib.sha256(f"{ep}|{i}|{k}".encode()).hexdigest())
+    if turn is not None: order = list(turn)
+    letters = ["A", "B", "C"][:len(laid)]
+    with tempfile.TemporaryDirectory() as tmp:
+        views = []
+        for n, k in enumerate(order):
+            L = laid[k][2]; fr = DRAWN.frame(L, float(L["dur"]))
+            fr = cv2.resize(fr, (640, max(1, int(round(fr.shape[0] * 640 / fr.shape[1])))), interpolation=cv2.INTER_AREA)
+            p = os.path.join(tmp, letters[n].lower() + ".png"); ok, buf = cv2.imencode(".png", fr)
+            if not ok: raise RuntimeError("a candidate's picture could not be written")
+            buf.tofile(p); views.append({"label": letters[n], "frames": [p]})
+        r = MDL.ask_watch(role, PR.Packed(PR.SCENE_JUDGE_SYSTEM), "HEARD: " + json.dumps(list(texts)), views, max_tokens=200, episode=ep,
+                          caption="PICTURE {label}:")      # the floor's doorway for pictures (R1 101); the paid-call counter's "watch:scene_judge"
+    ans = str((r or {}).get("pick") or "").strip().upper()
+    if ans == "NONE": return None, "the judge found no picture that shows the sentence", True
+    if ans not in letters: raise ValueError("the judge's answer is no letter of the pictures")
+    return order[letters.index(ans)], str(r.get("why") or "")[:160], True
+
+
+def _shown(ep, i, n):
+    """v12 F305: the order in which `judge` shows n pictures of moment i - B8's own rule; tests/test_v12_f305.py holds the two equal."""
+    return sorted(range(n), key=lambda j: hashlib.sha256(f"{ep}|{i}|{j}".encode()).hexdigest())
+
+
+def canary(texts, shown, units, i, total):
+    """v12 F305: the planted picture of the turned look - a gold scene of the kit that shares no word and no number with the three lines heard and no template with the pictures shown, laid out on this line: (scene, "canary", L) or None."""
+    heard = " ".join(texts); words = set(_anchors(heard)); nums = _nums(heard); used = {sc.get("template") for sc in shown}
+    for t in sorted(DRAWN.TEMPLATES):
+        g = DRAWN.TEMPLATES[t]["gold"]; strs, ns = [], []; _walk(g["slots"], strs, ns)
+        if t in used or words & set(_anchors(" ".join(strs))) or any(_eq(a, b) for a in ns for b in nums): continue
+        try: return g, "canary", _lays(g, units, i, total)
+        except DRAWN.Refused: continue
+    return None
+
+
+def turned(ep, i, texts, laid, k, units, total):
+    """v12 F305: the second look a free pick must survive - B8's own judge, the free picture in a slot it did not have, the planted picture beside it (first when the free one was first). (kept, why, record)."""
+    can = canary(texts, [c[0] for c in laid], units, i, total)
+    if can is None: return False, "no planted picture fits this line", {"asked": False, "canary": False}
+    p1 = _shown(ep, i, len(laid)).index(k)
+    rest = [c for j, c in enumerate(laid) if j != k and c[1] != "free"][:1]
+    l2 = [laid[k], can] + rest                              # 0 the free pick, 1 the planted picture, 2 the scene that stands if the free one falls
+    order = ([1, 0] if p1 == 0 else [0, 1]) + [2] * len(rest)
+    k2, why, looked = judge(ep, i, texts, l2, turn=order, role="scene_turn")
+    kept = bool(looked) and k2 == 0
+    if kept: return True, why, {"asked": True, "canary": False}
+    if not looked: return False, "the turned look could not look", {"asked": True, "canary": False}
+    if k2 is None: return False, "the turned look found no picture that shows the sentence", {"asked": True, "canary": False, "none": True}
+    if k2 == 1: return False, "the judge picked a picture of another sentence", {"asked": True, "canary": True}
+    return False, "the free scene was not picked again from another slot", {"asked": True, "canary": False}
+
+
+def _writers_family_judges():
+    """RUL-GJ2 J4-1: True when the writer's one call of this video - read on this thread RIGHT AFTER it (models.last_call) - was answered by the family of
+    the blind judge's chain. Then no moment of the video is judged and no free scene is used (R1 102's line)."""
+    from whatifs import models as MDL
+    fam = {"c": "claude", "g": "gemini"}.get(MDL.CHAINS[MDL.route("scene_judge")[0]][0][0], "")
+    return bool(fam) and (MDL.last_call() or {}).get("provider") == fam
+
+
+def _one(shots, units, ep, i, total, reply, last, used, look=True, turn=True, same=False):
     g = MD.clean_graphic(shots[i].get("graphic")); texts = _three(units, i); wwhy = "the writer gave no scene"
     cands = []
+    fno = {}                                                    # RULING_FREE: why this moment's free form was refused - on its record and in the log, never silent
+    def no_free(w): fno["free_why"] = str(w)[:120]; log(f"drawn scene {i}: the writer's free form is refused ({str(w)[:120]}) - its template scene is tried", "WARN", ep)
     if isinstance(reply, dict):
         sc, wwhy = DRAWN.clean({"v": 1, "template": reply.get("template"), "variant": 0, "slots": reply.get("slots"), "cues": reply.get("cues") if reply.get("cues") is not None else []})
         wwhy = wwhy or verify(sc, g, texts)
-        if not wwhy: cands.append((sc, "writer"))
+        if not wwhy:
+            cands.append((sc, "writer"))
+            if S("DRAWN_FREE_ON", bool) and free_arm(ep, i) and isinstance(reply.get("free"), dict):      # B8 step 15: the writer's own arrangement of THIS verified scene, tried first
+                fsc, fwhy = DRAWN.clean(dict(sc, free=DRAWN.own_free(reply["free"], DRAWN.expand(sc))))
+                if not fwhy: cands.insert(0, (fsc, "free"))
+                else: no_free(fwhy)
     code, cwhy = DRAWN.from_graphic(g)
+    swhy = verify(code, None, texts) if code and S("DRAWN_SCRIPT_CHECK_ON", bool) else ""      # B8 step 16 (ix): the Director's own numbers, words and pairs meet the spoken lines
+    if swhy: code = None
     if code: cands.append((code, "code"))
     why = wwhy if not code else ""
-    for k, (sc, by) in enumerate(cands):
+    laid, head = [], None                                       # B8 step 16 (118): every candidate asks its variant; those that lay out are judged together
+    for sc, by in cands:
+        head = None
         var = _variant(sc["template"], ep, i, used, last)
-        if var is None: return {"template": sc["template"], "variant": 0, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": "its composition is used twice already"}
+        if var is None:
+            head = {"template": sc["template"], "variant": 0, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": "its composition is used twice already"}; continue
         sc = dict(sc, variant=var)
-        try: _lays(sc, units, i, total)
+        if by == "free":                                        # B8 step 15: a free form fits the variant it was cleaned at (0); at the variant the loop gives, it is checked again
+            vwhy = DRAWN.clean(sc)[1]
+            if vwhy: no_free(vwhy); why = f"free's scene refused: {vwhy}"; continue
+        try: L = _lays(sc, units, i, total)
         except DRAWN.Refused as e:
             why = f"{by}'s scene refused: {e}"
-            if by == "writer": continue
-            return {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": why}
-        return {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": by, "why": "" if by == "writer" else wwhy}
-    return {"by": "", "why": why or cwhy or wwhy}
+            if by == "free": no_free(e)
+            if by not in ("writer", "free"): head = {"template": sc["template"], "variant": var, "slots": sc["slots"], "cues": sc.get("cues", []), "by": "", "why": why}
+            continue
+        if not any(c[0] == sc for c in laid): laid.append((sc, by, L))      # equal scenes once (the code's scene of the writer's own card)
+    if not laid:                                                # HEAD's own return for the last candidate tried; nothing was shown to a judge
+        return dict(head or {"by": "", "why": why or cwhy or wwhy}, judge={"n": 0, "looked": False, "pick": "none", "why": ""}, off_script=swhy, **fno)
+    if not (look and S("DRAWN_JUDGE_ON", bool)): laid = [c for c in laid if c[1] != "free"]      # R1 102: no look, no free scene
+    trec = None                                                 # v12 F305: the turned look's record of this moment (None = it was not asked)
+    try:
+        k, jwhy, looked = judge(ep, i, texts, laid) if (look and laid) else ((0 if laid else None), (SAME_FAMILY if same else "over the video's cap of judged moments") if not look else "", False)
+        if looked and k is not None and laid[k][1] == "free" and S("DRAWN_TURN_ON", bool):
+            trec = {"asked": False, "canary": False, "failed": True, "kept": False, "why": LOOK_FAILED} if turn else None      # RUL-GJ2 J5-3: a turned look that raises stays on record as failed and counts against DRAWN_TURN_MAX
+            kept, twhy, trec = turned(ep, i, texts, laid, k, units, total) if turn else (False, "over the video's cap of turned looks", {"asked": False, "canary": False})
+            trec = dict(trec, kept=kept, why=str(twhy)[:160])
+            if not kept: laid = [c for c in laid if c is not laid[k] and c[1] != "free"]; k = (None if trec.get("none") or not laid else 0); jwhy = twhy
+    except Exception as e:
+        log(f"drawn scene {i}: the judge could not look ({type(e).__name__}) - no free scene, the order of code", "WARN", ep)
+        laid = [c for c in laid if c[1] != "free"]; k, jwhy, looked = (0 if laid else None), LOOK_FAILED, False
+    if k is None:                                               # the judge saw no picture that shows the sentence (or only a free scene was left): the still
+        return {"by": "", "why": jwhy or "a free scene is never used without the judge's look", "judge": {"n": len(laid), "looked": looked, "pick": "none", "why": jwhy, **({"turn": trec} if trec is not None else {})}, "off_script": swhy, **fno}
+    sc, by, _ = laid[k]
+    rec = {"template": sc["template"], "variant": sc["variant"], "slots": sc["slots"], "cues": sc.get("cues", []), "by": by, "why": "" if by in ("writer", "free") else wwhy}
+    if by == "free": rec["free"] = sc["free"]
+    rec["judge"] = {"n": len(laid), "looked": looked, "pick": by or "none", "why": jwhy}; rec["off_script"] = swhy; rec.update(fno)
+    if trec is not None: rec["judge"]["turn"] = trec           # v12 F305: {asked, canary, kept, why} (and "none" when the turned look found no picture)
+    return rec
+
+
+def _core(x, free=True):
+    """A stored scene's own keys for `clean`; its free form only when it carries one - never trusted, re-checked at every clean (B8 step 15)."""
+    return {k: x.get(k) for k in ("v", "template", "variant", "slots", "cues", "free") if k != "free" or (free and "free" in x)}
 
 
 def _put_back(shots, units, ep, d, total):
     idx = set(slots(shots, units, total))
     for rec in d["drawn"].get("scenes") or []:
         if not rec.get("by"): continue
+        if rec.get("by") == "free" and S("DRAWN_TURN_ON", bool) and not ((rec.get("judge") or {}).get("turn") or {}).get("kept"): rec.update(by="", why="a free scene not picked twice is not put back"); continue
         i = rec.get("unit"); ok = False
         try:
             if i in idx:
-                sc, why = DRAWN.clean({"v": 1, "template": rec.get("template"), "variant": rec.get("variant"), "slots": rec.get("slots"), "cues": rec.get("cues") or []})
+                back = {"v": 1, "template": rec.get("template"), "variant": rec.get("variant"), "slots": rec.get("slots"), "cues": rec.get("cues") or []}
+                if rec.get("by") == "free": back["free"] = rec.get("free")
+                sc, why = DRAWN.clean(back)
                 if not why and not verify(sc, MD.clean_graphic(shots[i].get("graphic")), _three(units, i)):
                     _lays(sc, units, i, total); ok = True
         except Exception as e: log(f"drawn scene {i}: {type(e).__name__} after a resume - its number card stays", "WARN", ep)
@@ -466,15 +593,22 @@ def place(shots, units, ep, d, total, fresh):
                    "graphic": MD.clean_graphic(shots[i].get("graphic"))} for i in idx]
     except Exception as e:
         log(f"drawn scenes: the moments could not be read ({type(e).__name__}) - every number card stays", "WARN", ep); return shots
-    replies = ask(ep, wanted) if wanted else {}
-    used = {}
+    from whatifs import models as MDL
+    MDL.forget_call(); replies = ask(ep, wanted) if wanted else {}      # RUL-GJ2 R2-1: the family guard below reads THIS video's writer call or nothing
+    same = bool(replies) and _writers_family_judges()      # RUL-GJ2 J4-1: read right after the writer's call, before any other call
+    if same: log(f"drawn scenes: {SAME_FAMILY} - no look this video, no free scene (hard rule 9)", "WARN", ep)
+    used = {}; n_judged = 0; n_turned = 0
     for i in idx:
         rec = {"unit": i, "template": "", "variant": 0, "slots": {}, "cues": [], "by": "", "why": ""}
-        try: rec.update(_one(shots, units, ep, i, total, replies.get(i), last or {}, used))
+        try: rec.update(_one(shots, units, ep, i, total, replies.get(i), last or {}, used, look=n_judged < S("DRAWN_JUDGE_MAX", int) and not same, turn=n_turned < S("DRAWN_TURN_MAX", int), same=same))
         except Exception as e:
             rec.update(by="", why=f"error: {type(e).__name__}"); log(f"drawn scene {i}: {type(e).__name__} - its number card stays", "WARN", ep)
+        j = rec.get("judge") or {}
+        if j.get("looked") or j.get("why") == LOOK_FAILED: n_judged += 1      # B8 step 16: a moment the judge was asked (a failed look too) - at most DRAWN_JUDGE_MAX looks a video
+        tj = (rec.get("judge") or {}).get("turn") or {}; n_turned += 1 if (tj.get("asked") or tj.get("failed")) else 0      # v12 F305 + RUL-GJ2 J5-3: a turned look asked, or asked and failed - at most DRAWN_TURN_MAX a video      # v12 F305: a turned look asked - at most DRAWN_TURN_MAX a video
         if rec["by"]:
             shots[i]["scene"] = {"v": 1, "template": rec["template"], "variant": rec["variant"], "slots": rec["slots"], "cues": rec["cues"], "by": rec["by"]}
+            if rec.get("free"): shots[i]["scene"]["free"] = rec["free"]
             used.setdefault(rec["template"], []).append(rec["variant"])
         d["drawn"]["scenes"].append(rec)
     return shots
@@ -484,7 +618,12 @@ def feature(d, shown=None):
     """The arm in the learning core's features: {"drawn": ["count0", ...]} for a video in the arm with the switch on, else {}."""
     dr = (d or {}).get("drawn") or {}
     if not (on() and dr.get("arm")): return {}
-    return {"drawn": [f"{x['template']}{x['variant']}" for x in dr.get("scenes") or [] if x.get("by") and (shown is None or x.get("unit") in shown)]}
+    out = {"drawn": [f"{x['template']}{x['variant']}" for x in dr.get("scenes") or [] if x.get("by") and (shown is None or x.get("unit") in shown)]}
+    n = sum(1 for x in dr.get("scenes") or [] if x.get("by") == "free" and (shown is None or x.get("unit") in shown))
+    if n > 0: out["drawn_free"] = n                             # B8 step 15: the shown scenes the writer arranged freely (read by H-FREE)
+    t = [y for y in (((x.get("judge") or {}).get("turn") or {}) for x in dr.get("scenes") or []) if y.get("asked")]
+    if t: out["drawn_turned"] = len(t); out["drawn_turn_lost"] = sum(1 for y in t if not y.get("kept"))      # v12 F305: the judge's own measure (lost / turned), over ALL moments - it measures the judge, not the film
+    return out
 
 
 def m_place(shots):
@@ -492,8 +631,8 @@ def m_place(shots):
     try:
         sh = list(shots or []); sc = [s.get("scene") for s in sh if isinstance(s, dict) and isinstance(s.get("scene"), dict)]
         n = sum(1 for k, s in enumerate(sh) if k >= 1 and isinstance(s, dict) and s.get("type") == "graphic")
-        w = sum(1 for x in sc if x.get("by") == "writer"); c = sum(1 for x in sc if x.get("by") == "code")
-        return {"slots": n, "drawn_by_writer": w, "drawn_by_code": c, "kept_card": max(0, n - w - c)}
+        w = sum(1 for x in sc if x.get("by") == "writer"); c = sum(1 for x in sc if x.get("by") == "code"); f = sum(1 for x in sc if x.get("by") == "free")
+        return {"slots": n, "drawn_by_writer": w, "drawn_by_code": c, "kept_card": max(0, n - w - c - f)}
     except Exception: return {"slots": 0, "drawn_by_writer": 0, "drawn_by_code": 0, "kept_card": 0}
 
 
@@ -501,7 +640,7 @@ def m_place(shots):
 def proof(scene, units, i, dur, fps):
     """THE layout of the render (the only one: at the work size, on the line the render cuts) and drawn.proof on it: the report plus "L"."""
     from whatifs import render as RN
-    sc, why = DRAWN.clean({k: scene.get(k) for k in ("v", "template", "variant", "slots", "cues")})
+    sc, why = DRAWN.clean(_core(scene))
     if why: raise DRAWN.Refused(why)
     free = DRAWN.expand(sc); o = opts()
     L = DRAWN.layout(free, *RN.work_size(), float(dur), _cues(free, units[i], float(dur)), **o)
@@ -581,9 +720,13 @@ def plan_report(shots, units, d, total):
     if not on(): return ("FAIL", f"shot {sc_[0][0]} carries a scene with the drawn scenes switched off") if sc_ else ("N/A", "not applicable: the drawn scenes are switched off")
     if not dr.get("arm"): return ("FAIL", f"shot {sc_[0][0]} carries a scene outside the drawn arm") if sc_ else ("N/A", "not applicable: this video is not in the drawn arm")
     idx = slots(shots, units, total); last = dr.get("last") or {}; seen, first = set(), {}
+    recs = [x for x in dr.get("scenes") or [] if isinstance(x, dict)]
+    for x in recs:                                              # B8 step 16 (R1 102): a free scene is used only on the judge's look
+        if x.get("by") == "free" and not (x.get("judge") or {}).get("looked"): return "FAIL", f"line {x.get('unit')}: a free scene reached the plan without the judge's pick"
+        if x.get("by") == "free" and S("DRAWN_TURN_ON", bool) and not ((x.get("judge") or {}).get("turn") or {}).get("kept"): return "FAIL", f"line {x.get('unit')}: a free scene reached the plan without being picked twice"      # v12 F305 step 7
     for i, x in sc_:
         if i not in idx: return "FAIL", f"a scene sits on a shot that is not an explaining moment: {i}"
-        sc, why = DRAWN.clean({k: x.get(k) for k in ("v", "template", "variant", "slots", "cues")})
+        sc, why = DRAWN.clean(_core(x))
         why = why or verify(sc, MD.clean_graphic(shots[i].get("graphic")), _three(units, i))
         if why: return "FAIL", f"scene {i}: {why}"
         try: _lays(sc, units, i, total)
@@ -599,5 +742,9 @@ def plan_report(shots, units, d, total):
     kept = sorted({str(x.get("why") or "no scene") for x in dr.get("scenes") or [] if not x.get("by")})
     comps = ", ".join(f"{x['template']}{x['variant']}" for _, x in sc_) or "none"
     rep = "the last drawn video could not be read" if dr.get("last", {}) is None else "none repeats the last drawn video's"      # F-14: never a variety the plan did not check
+    jl = sum(1 for x in recs if (x.get("judge") or {}).get("looked")); jn = sum(1 for x in recs if (x.get("judge") or {}).get("looked") and x["judge"].get("pick") == "none")
+    tail = f"; judged {jl}, none {jn}, not looked {len(recs) - jl}"      # B8 step 16: the judge's work on this plan
+    tt = [((x.get("judge") or {}).get("turn") or {}) for x in recs]; tt = [y for y in tt if y.get("asked")]
+    if S("DRAWN_TURN_ON", bool): tail += f". Turned {len(tt)}, lost {sum(1 for y in tt if not y.get('kept'))}"      # v12 F305 step 7: a second sentence (B8's whole sentence is pinned - TYPED_GJ_J5)
     return "PASS", (f"the drawn arm held: {n} of {m} explaining moments carry a scene ({comps}; {rep}), {m - n} keep the number card"
-                    + (": " + "; ".join(kept) if m - n and kept else ""))[:380]
+                    + (": " + "; ".join(kept) if m - n and kept else ""))[:380 - len(tail)] + tail

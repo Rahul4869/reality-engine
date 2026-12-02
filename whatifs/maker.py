@@ -126,9 +126,10 @@ def register():
     NT.register("maker_line", on_answer=_answer)
 
 # ------------------------------------------------------------------ taken once, on record; into the voice; the mark
-def take(d, ep, clean):
-    """TAKEN ONCE, ON RECORD: the newest line of the draw's topic, if usable - its row's `line_used` = {ep, line} (written by code, never by him).
-    An override has no Short: None."""
+UNUSED = "Your line for '{t}' was not used in this video: {why}. Your words stay in tab Owner_Verdicts, row {ref}; change them there and the next video of this topic takes them."
+
+def _newest(d):
+    """v12 B9: the newest line he gave for the draw's topic - (its row, the line with single spaces) or None (no ladder row, an override, no line)."""
     from whatifs import ladder as LAD
     from whatifs.org import verdicts as VER
     lr = LAD.row(str((d or {}).get("ladder") or ""))
@@ -137,8 +138,44 @@ def take(d, ep, clean):
     rows = [r for r in store().rows(VER.TAB) if topic and str(r.get("topic") or "") == topic and str(r.get("maker_line") or "").strip()]
     if not rows: return None
     r = sorted(rows, key=lambda x: str(x.get("line_seen") or ""), reverse=True)[0]
-    line = " ".join(str(r["maker_line"]).split()); ok, why = usable(line)
-    if not ok: log(f"maker's line of {r['ref']} not taken: {why}", "WARN", ep); return None
+    return r, " ".join(str(r["maker_line"]).split())
+
+def _unused(r, line, why):
+    """v12 B9 (MISS B 195) - a line `take` could not use is told ONCE per line as he wrote it (key `unused|<sha>` on the row's `told`); not again
+    when he was told at typing (`refused|<sha>`)."""
+    from whatifs.org import verdicts as VER
+    if not S("DESK_CLOCK_ON", bool): return None                 # off: HEAD's take (the cell alone - STRATEGY_ON off never silences his line)
+    s = _sha(line)
+    if f"refused|{s}" in VER._js_list(r.get("told")): return None
+    try: return VER.note(r["ref"], f"unused|{s}", "maker_line", UNUSED.format(t=r.get("title") or r["ref"], why=why, ref=r["ref"]))
+    except Exception as e: log(f"maker's line of {r['ref']}: the notice was not written: {scrub(e)[:120]}", "WARN"); return None
+
+def refusal(d):
+    """v12 B9 - what `take` just refused, for the plan: {ref, why, sha}; None when he gave no line, the line is usable, or the clock is off.
+    PURE reading."""
+    got = _newest(d)
+    if not S("DESK_CLOCK_ON", bool) or not got: return None
+    r, line = got; ok, why = usable(line)
+    return None if ok else {"ref": str(r["ref"]), "why": why, "sha": _sha(line)}
+
+def retell(no):
+    """v12 B9 (REVIEW change 4 b) - the gate's one repair: a notice `take` could not write is written now, under the SAME key (never twice);
+    None when the cell is off, when there is no refusal, or when he was already told."""
+    from whatifs.org import verdicts as VER
+    if not S("DESK_CLOCK_ON", bool) or not no: return None
+    r = VER._row(no["ref"]); told = VER._js_list((r or {}).get("told"))
+    if not r or f"unused|{no['sha']}" in told or f"refused|{no['sha']}" in told: return None
+    try: return VER.note(r["ref"], f"unused|{no['sha']}", "maker_line", UNUSED.format(t=r.get("title") or r["ref"], why=no["why"], ref=r["ref"]))
+    except Exception as e: log(f"maker's line of {no['ref']}: the notice was not written at the gate: {scrub(e)[:120]}", "WARN"); return None
+
+def take(d, ep, clean):
+    """TAKEN ONCE, ON RECORD: the newest line of the draw's topic, if usable - its row's `line_used` = {ep, line} (written by code, never by him).
+    An override has no Short: None."""
+    from whatifs.org import verdicts as VER
+    got = _newest(d)
+    if not got: return None
+    r, line = got; ok, why = usable(line)
+    if not ok: log(f"maker's line of {r['ref']} not taken: {why}", "WARN", ep); _unused(r, line, why); return None
     store().update(VER.TAB, "ref", r["ref"], {"line_used": json.dumps({"ep": ep, "line": line}, ensure_ascii=False)})
     log(f"maker's line taken from {r['ref']}: the film ends on it", episode=ep)
     return {"line": line, "ref": str(r["ref"]), "at": iso(), "lead": lead(clean)}
@@ -187,12 +224,15 @@ def _lead_ok(x):
     q = x[len(head):len(x) - len(tail)]
     return q.endswith("?") and not any(c in q for c in "[]{}<>:")
 
-def report(units, description, mk, used, states, ep=None):
+def report(units, description, mk, used, states, ep=None, no=None, told=""):
     """(ok, why) for check makers_line - it compares TEXT (the unit texts the voice's own parser makes), never word tokens."""
     texts = [str((u or {}).get("text") or "") for u in units or []]; desc = str(description or "")
     if not mk:
         if any(_ends(texts, E(x)) for x in leads()): return False, "the film speaks a maker's lead-in and no line of his is on record"
         if "The maker's answer: \"" in desc: return False, "the description carries a maker's answer and no line of his is on record"
+        if no:
+            if f"unused|{no['sha']}" not in told and f"refused|{no['sha']}" not in told: return False, "a line of his could not be used and he was not told"
+            return True, f"his line was not usable ({no['why']}); he was told"
         return True, "he gave no line for this topic: none is spoken, none is written"
     try: u_ = json.loads(used) if isinstance(used, str) and used.strip() else (used if isinstance(used, dict) else {})
     except Exception: u_ = {}

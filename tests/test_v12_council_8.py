@@ -18,6 +18,7 @@ def NOW(): return core.now_utc()
 
 @pytest.fixture(autouse=True)
 def _council_sits():
+    core.set_setting("INVEST_CASE_ON", "TRUE")      # v12 B10 K8e: the Council is tested at real mode's value (core.py INVEST_CASE_ON TRUE)
     core.set_setting("COUNCIL_ON", "TRUE"); core.set_setting("ORG_SINCE", core.iso(NOW() - 30 * D)); yield
 
 def st(): return core.store()
@@ -40,7 +41,7 @@ def am(kind, want, key="q1", now=None, urg="P1", web=False):
     preds = [{"action": 0, "metric": "ctr", "direction": "up", "horizon_videos": 2}] if kind == "technique" else []
     rb = {"question": f"Does the {kind} finding {key} hold for the show?", "findings": [f"The measured finding {key} holds for a channel like ours. [youtube.com]"], "confidence": 0.7,
           "proposed_actions": ["Use the finding in the next video."], "expected_impact": "higher 30-second retention", "target_depts": ["D4"], "kind": kind, "evidence_ceiling": 10,
-          "predictions": preds}
+          "predictions": preds, "cases": [{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2}]}      # v12 B10 K8c: the researcher's number (INVEST gate)
     r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": f"Research {key}: a {kind} question", "evidence": ev(now) + (WEB if web else []), "body": rb,
                    "owner_visible": False, "dedupe_key": f"research|{key}"}, now=now)
     fams = {"claude": shares(want), "gemini": shares(want)}; min_ev = float(core.S("BOARD_MIN_EVIDENCE", float))
@@ -249,7 +250,7 @@ def _rm_costly(cost=300):
     """tests/test_v12_council_5.py's research memo: one prediction, dated https evidence and a monthly cost."""
     rb = {"question": "Does the finding r1 hold for the show?", "findings": ["The measured finding r1 holds for a channel like ours. [example.org]"], "confidence": 0.7,
           "proposed_actions": ["Open on the question the title asks within the first ten seconds. -> predicts ret30 up"], "expected_impact": "higher 30-second retention",
-          "target_depts": ["D4"], "kind": "technique", "evidence_ceiling": 10, "predictions": [{"action": 0, "metric": "ret30", "direction": "up", "horizon_videos": 2}], "cost_inr": cost}
+          "target_depts": ["D4"], "kind": "technique", "evidence_ceiling": 10, "predictions": [{"action": 0, "metric": "ret30", "direction": "up", "horizon_videos": 2}], "cases": [{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2}], "cost_inr": cost}
     return MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": "Research r1: a technique question", "evidence": ev() + WEB, "body": rb,
                       "owner_visible": False, "dedupe_key": "research|r1"})
 
@@ -437,8 +438,12 @@ def test_an_idea_nothing_can_make_is_a_no_change(monkeypatch):
 def test_a_ticket_whose_decision_cannot_be_read_waits_for_him():
     """Code review 1 X2 (RULINGS_U2l, re-ruled by RULINGS_U3d 1): a ticket that names a decision nobody can read - no stored memo and no row of Strategy's
     Decisions tab - cannot show it is under the Council's limit: it waits for his OK."""
-    t = MEM.write(COUNCIL._ticket("idea:x2", "B", "D4", "JOKE_EVERY_SEC_LONG", 10, "Change JOKE_EVERY_SEC_LONG for the next videos", "the next video passes its check with the new value",
-                                  "put the earlier value back", "M-NOWHERE001", "P2"))
+    tk = COUNCIL._ticket("idea:x2", "B", "D4", "JOKE_EVERY_SEC_LONG", 10, "Change JOKE_EVERY_SEC_LONG for the next videos", "the next video passes its check with the new value",
+                                  "put the earlier value back", "M-NOWHERE001", "P2")
+    t = MEM.write(dict(tk, body=dict(tk["body"], case=COUNCIL._code_case("Change JOKE_EVERY_SEC_LONG for the next videos", ["M-ABC123"], "the next video passes its check with the new value", core.now_utc()))))      # v12 B10 K8e: code's own case (the INVEST gate is on); the decision_ref stays unreadable - the test proves X2
+    MEM.write({"type": "decision_memo", "from_dept": "C", "to_depts": t["to_depts"], "subject": "TEST: the Council's decision that cites the ticket",
+               "body": {"decision": "Do it: the change of the test.", "why": "TEST: the Council's word the INVEST gate reads (execute._start).", "memos_cited": ["M-ABC123"],
+                        "lever_class": t["body"]["lever_class"], "tickets": [t["id"]], "owner_approval": False}})      # the INVEST block passes on the citing DO; _council_gate then sends it to him
     assert "cannot be read" in EXE._council_gate({"id": t["id"], "decision_ref": "M-NOWHERE001"}, st())
     assert EXE.apply(MEM.get(t["id"]), now=NOW()) == "awaiting_owner"
 

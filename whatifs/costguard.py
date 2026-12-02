@@ -10,14 +10,15 @@ TEXT = ("text:", "vision", "batch")          # what the writing lines stand for 
 # v12 V4b step 9 (memo 3.9; D11): THREE LISTS BY `models.ROUTES` KEY - every key is in exactly one (a test fails on one in none or in two).
 # OVERHEAD = the organisation's own thinking; PROTECTED = never refused, never batched (the policy watch, his cheap chat answer); PRODUCTION = every other key, written out.      # RUL-MU2r1 G6: the Council's four routes (two drafters, two jury) are overhead, capped by C's Rs 150, never UNCAPPED
 OVERHEAD = ("strategy", "brief", "technique_intake", "rnd_research", "board_gemini", "board_claude", "owner_chat", "owner_chat_deep", "council_draft_gemini", "council_draft_claude", "council_gemini", "council_claude",
-    "occasions_check", "owner_desk", "premortem", "auditor", "features")
+    "occasions_check", "owner_desk", "premortem", "auditor", "features", "drift_price", "drift_probe", "drift_judge_g", "drift_judge_c", "optimizer")      # RUL-U3A: v12 DRIFT S3/S4's four routes (the classes of rnd_research and the Board); each capped by its own cell - the judges by TEXT_CANARY_CAP_INR / TEXT_CANARY_MONTH_INR (canary_allowed), drift_probe by DRIFT_PROBE_CAP_INR, drift_price by the extras allowance (governor.extras_allowed; its rows also count in the canary month) - so none is UNCAPPED; FIX-GJ-ROUTE (RUL-GJ J12-7): the optimizer (B8 step 14b) is the organisation's weekly learning - episode None, a line of _org_lines (never a video's estimate) - capped like drift_price by the growth allowance (governor.extras_allowed before each round; GROWTH_ITEMS ends ",optimizer"), so OVERHEAD and never UNCAPPED
 PROTECTED = ("policy_rescue", "owner_chat_cheap")
 PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "challenger", "challenger_base", "depth", "gold", "doctor",
     "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
-    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap
+    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
 UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
-BATCH_JOBS = ("learn", "research", "brief", "money", "trends")      # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
+OVERHEAD_LABELS = ("card_replay",)      # FX-E2 (RVD_E LOW-2): the models.cost_as labels that are no ROUTES key and are the organisation's own money: a row "card_replay:<judge>" is the replay's, on the organisation's daily line (where _org_lines plans it)
+BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
 
 def _month_rows(now=None):
     from whatifs.core import store, now_utc
@@ -31,7 +32,7 @@ def _inr(r):
 def overhead_month(now=None):
     """ONE METER, EACH RUPEE ONCE: this month's Cost_Log rows (basis not summary) of an OVERHEAD role, plus B-OWNER's message rows (item whatsapp). Nothing of
     registry.spent is added: the capped departments' runs ARE those rows."""
-    return round(sum(_inr(r) for r in _month_rows(now) if str(r.get("role") or "") in OVERHEAD or str(r.get("item") or "") == "whatsapp"), 2)
+    return round(sum(_inr(r) for r in _month_rows(now) if str(r.get("role") or "").split(":", 1)[0] in OVERHEAD + OVERHEAD_LABELS or str(r.get("item") or "") == "whatsapp"), 2)
 
 def uncapped_month(now=None):
     """This month's Cost_Log rows of the roles in UNCAPPED, the overhead roles with no cap of their own (the door's meter)."""
@@ -140,11 +141,30 @@ def _org_lines():
         out.append(_line("premortem", "the monthly pre-mortem: why the channel failed, given facts only", RK.readings_this_month(), S("PREMORTEM_EST_INR", float), "ai_writing", "", None, {"text:premortem": 1}))
     if S("AUDITOR_ON", bool):                                                   # V4c step 13: a void audit is paid, so the line counts every call the month may make
         out.append(_line("auditor", "the monthly independent audit: facts only, a model that is not the CEO's", S("AUDIT_TRIES_MONTH", int), S("AUDIT_EST_INR", float), "ai_writing", "", None, {"text:auditor": 1}))
+    if S("OPTIMIZER_ON", bool):                                                 # B8 step 14b: OPT_CARDS_PER_RUN rounds x 4.3 weekly runs a month, each OPT_ROUND_EST_INR (one reflection, 12 short writes, 12 judge calls)
+        out.append(_line("optimizer", "the optimizer: one reflective rewrite of a card text and its blind duel (a weekly run)", round(S("OPT_CARDS_PER_RUN", int) * 4.3, 2), S("OPT_ROUND_EST_INR", float), "ai_writing", "", None,
+                         {"text:optimizer": 1, "text:short_writer": 2 * S("OPT_BRIEFS", int), "text:jury_claude": 2 * S("OPT_BRIEFS", int)}))      # RUL-GJ J12-2: what ONE round of the Short's real adapter buys (measured: tests/paid_calls.watch)
+    if S("CARD_CALIB_ON", bool):                                                # FX-E (MG-E CR 3 / SF 6 / TG 2; DESIGN_F309 TO VERIFY (e) outcome 1): len(TEXT_OF) cards x CARD_CALIB_PAIRS pairs a case, a case every CARD_CALIB_DAYS days; ONE pair = the blind jury (room2.JURY), both orders
+        from whatifs import room2 as R2
+        from whatifs.org import craftbook as CB
+        out.append(_line("card_replay", "the craft cards' replay: the blind jury ranks two of our own aired texts, both orders", round(len(CB.TEXT_OF) * S("CARD_CALIB_PAIRS", int) * 30 / max(1, S("CARD_CALIB_DAYS", int)), 2),
+                         S("CARD_CALIB_EST_INR", float), "ai_writing", "", None, {"text:" + r: 2 for r, _ in R2.JURY}))
     if S("FEATURE_WATCH_ON", bool):                                             # V4c step 16: one call every FEATURES_EVERY_D days, inside R&D's cap (in place of one research question)
         out.append(_line("features", "the feature watch: one call classes what changed on the platform pages", max(1, round(30 / max(1, S("FEATURES_EVERY_D", int)))), S("FEATURES_EST_INR", float), "ai_writing", "", None, {"text:features": 1}))
     return out
 
-def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None):
+def _compilation_lines(seconds, cases):
+    """v12 F301 (M4) + F301-b (M7): a compilation's money is THREE lines of the one table - the third, `compilation_judge`, is the judges of the new words (one searched fact check, four blind looks), counted before any paid call. The first two: `compilation_text`: the commentary's ONE writer's call (the `punchup` route is Sonnet - priced from its list-price cells on a ceiling of
+    tokens: 3 characters a token over every case's 9,000 characters of captions, 5,000 tokens out = the call's max_tokens). `compilation_voice`: the guide's new words by the second at the price of a long video's voice line
+    (`voice_inr`). The voice is written by `tts_gemini.synth`, which the paid-call counter does not see: its `calls` is empty."""
+    n = max(1, int(cases or 1)); t_in, t_out = (n * 9000 + 3000) / 3.0, 5000
+    txt = (t_in * S("PRICE_SONNET_IN", float) + t_out * S("PRICE_SONNET_OUT", float)) / 1e6 * S("USD_INR", float)
+    return [_line("compilation_text", "the month's commentary: one writer's call over every case's captions", 1, txt, "ai_writing", "", None, {"text:punchup": 1}),
+            _line("compilation_voice", "the guide's new commentary, by the second", float(seconds or 0), voice_inr(1.0), "tts", "s", "gemini_tts", None),
+            _line("compilation_judge", "the judges of the new words: one fact check, four blind looks", 1, S("COMPILATION_JUDGE_EST_INR", float), "ai_writing", "", None, {"text:research": 1, "text:jury": 2,
+                  "text:jury_claude": 2})]
+
+def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
     cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
     long video that opens on its own pictures: an override, or the ladder off), 'ladder' (a long video about a promoted Short: its opening is that
@@ -153,6 +173,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
+    if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
     if kind == "observatory":                                                 # v12 V5 step 9: THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE - each hit, its sibling, one video a week twice
@@ -174,6 +195,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
                 _line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics}),
                 _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, S("REPLAN_SHORT_INR", float), "ai_writing", "", None, {"text:short_writer": n_var + 1}),
                 _line("voice", "the guide's voice, by the second", 1, voice_inr(sec), "tts", "", "gemini_tts", {"voice_job": 1})] +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short")
+        from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
+        from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
+        if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)
@@ -229,6 +253,10 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         n_drawn = 1 if (drawn is True or share >= 100 or not S("DRAWN_EST_BY_ARM_ON", bool)) else (0 if drawn is False else share / 100)
         if n_drawn > 0: L.append(_line("drawn_scenes", "the explaining scenes drawn by code: one writer's call for the video's diagrams", n_drawn,
                                        S("DRAWN_EST_INR", float), "ai_writing", "", None, {"text:scene": 1}))      # the same calls in every form: a ceiling, at most one call
+        if n_drawn > 0 and S("DRAWN_JUDGE_ON", bool): L.append(_line("drawn_judge", "the blind judge of the drawn scenes: one look a judged moment", S("DRAWN_JUDGE_MAX", int) * n_drawn,
+                                                         S("DRAWN_JUDGE_EST_INR", float), "ai_writing", "", None, {"watch:scene_judge": S("DRAWN_JUDGE_MAX", int)}))      # v12 B8 step 16 (R1 117): a video of the arm, every judged moment of the cap (a ceiling); no video named, the share's expected value as drawn_scenes (TYPED_GJ_J4: measured)
+        if n_drawn > 0 and S("DRAWN_JUDGE_ON", bool) and S("DRAWN_FREE_ON", bool) and S("DRAWN_TURN_ON", bool): L.append(_line("drawn_turn", "the blind judge's second look at a free-written scene: another slot, a planted picture beside it", S("DRAWN_TURN_MAX", int) * n_drawn,
+                                                         S("DRAWN_JUDGE_EST_INR", float), "ai_writing", "", None, {"watch:scene_turn": S("DRAWN_TURN_MAX", int)}))      # v12 F305 step 9: the same look of the same chain, so B8's price cell; counted as drawn_judge is (TYPED_GJ_J5)
     from whatifs.org import cite as CITE, registry as _REG                # v12 B7c (issue 52): the second ask for citations - at most one per judged run
     n_again = len(_REG.CREATIVE_RUNS) if CITE.again_on() else 0           # CR-B7c 6 (RULINGS_U3e 4): each judged run (D4 write, D5 package, D6 plan) may ask once - all are counted
     if n_again > 0: L.append(_line("cite_again", "one more ask for citations after a miss (at most one per judged run)", n_again, S("PRICE_CITE_AGAIN_INR", float), "ai_writing", "call", None, {t: None for t in TEXT}))

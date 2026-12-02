@@ -646,7 +646,7 @@ def test_the_camera_path_is_wired_owners_levers_protected_and_classified():
     a, p = LV.LEVERS["ACT_MIN_S"], LV.LEVERS["PLACE_CHANGES_PER_MIN_MAX"]
     assert REG.may_change("D6", "ACT_MIN_S") and REG.may_change("D6", "PLACE_CHANGES_PER_MIN_MAX")
     assert (a["lo"], a["hi"], a["step"], a["checks"]) == (6, 30, 2, ("camera_path",)) and (p["lo"], p["hi"], p["step"], p["owner"], p["checks"]) == (0.5, 3, 0.25, "up", ("camera_path",))
-    assert all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("camera_path", "camera_shown")) and RND.SHOW_CHECKS == 67          # RB-U1-c: 62 + 2 (DRAWN-b: short_look, look_bar) + 3 (V4b: cliffhanger, psyche_tags, short_psyche) = 67 on the U1 stack. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V1c step 1: + viewer_floor; step 3: + makers_line; step 4: + one_story (pins moved BY DESIGN)
+    assert all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("camera_path", "camera_shown")) and RND.SHOW_CHECKS == 73          # RB-U1-c: 62 + 2 (DRAWN-b: short_look, look_bar) + 3 (V4b: cliffhanger, psyche_tags, short_psyche) = 67 on the U1 stack. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V1c step 1: + viewer_floor; step 3: + makers_line; step 4: + one_story (pins moved BY DESIGN)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)
     assert (core.DEFAULTS["CAMERA_PATH_ON"][0], core.DEFAULTS["ACT_MIN_S"][0], core.DEFAULTS["PLACE_CHANGES_PER_MIN_MAX"][0]) == ("TRUE", "12", "1.5")
 
 def test_the_render_draws_a_path_still_from_the_pool_in_its_direction_never_pull_or_roll(camera, setting):
@@ -1269,5 +1269,6 @@ def test_a_whole_trial_without_the_ladder_says_it_ends_on_a_tease_and_its_script
     assert led["format_ending"] == (CON.NA, "format F2 is a trial: its own devices judge its ending; it ends on a tease"), led["format_ending"]
     script = json.load(open(os.path.join(core.WORK, ep, "plan.json")))["room"]["script"]["script"]
     assert led["end_tease"][0] == "PASS" and "next simulation" in script.lower(), (led.get("end_tease"), script[-300:])      # ... and its script holds its tease
+    assert script.lower().count("next simulation") == 1, script[-300:]      # RULING_PR1D: ONCE (code put its own tease back a second time: 106.0 s, 6 punchlines needing 7)
     assert r.get("ok"), r
     shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True)

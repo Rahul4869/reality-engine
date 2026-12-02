@@ -1,7 +1,7 @@
 # CONCEPT - Reality Engine: one law of nature is different, and it happens to you
 
 > Rewritten in batch V2c-a (11 Nov 2026). The owner re-opened the concept on 11 Nov 2026 after watching the first live video (free hand, `02_OWNER_VERBATIM.md`
-> item 17); the decisions are in `handoff_v12/BREAKOUT_REDESIGN.md`. This page says what the CODE makes today. No real video has been made by this code yet.
+> item 17); the decisions are in `BREAKOUT_REDESIGN.md` of the build folder. This page says what the CODE makes today. No real video has been made by this code yet.
 
 Brand: **Reality Engine**. The promise is the owner's own: it happens to YOU - first person, inside the scene, your body. Lane: science and education.
 `tests/test_docs_current.py` checks that every name of the trial below exists in the code (`whatifs/show.py` and the prompts), so this page cannot drift from the show.

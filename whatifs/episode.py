@@ -131,7 +131,7 @@ def _stage_plan(ep, out, eps_left, slot_iso):
     took = PV.take_approved(ep) if not fix_mode() and not d.get("salvo") else None          # v8.10: an approved Script Preview is used as written (not paid for twice) - v12 V4b: never for a salvo draw (the pair is written inside production; a stray draft keeps its status)
     if took:
         sd, room = took
-        for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec", "format", "ladder"):
+        for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec", "format", "ladder", "room_v2", "doctor_learned"):
             if k in sd: d[k] = sd[k]
         d["from_preview"] = True; d["preview_room_ts"] = sd.get("_t_last")      # v10.2: when the approved draft was written
     log(f"draw: {json.dumps(d)} | spend plan: {plan['reason']}")
@@ -162,6 +162,7 @@ def _stage_plan(ep, out, eps_left, slot_iso):
     clean, beat_marks, beats = _strip_beats(script)
     from whatifs import maker as MAKER                      # v12 V1c (D7): his own last words for this topic - taken once, on record; into the VOICE, never into the script
     mk = MAKER.take(d, ep, clean) if MAKER.on() and (d.get("salvo") or {}).get("role") != "flagship" else None          # v12 V4b (step 3b, R15): a flagship carries no maker's line (it would be heard after its cliff); his line waits, unused
+    mk_no = MAKER.refusal(d) if MAKER.on() and not mk else None      # v12 B9 (MISS B 195): the reason a line of his was not taken travels with the plan
     voiced, vbeats = MAKER.attach(clean, beats, mk)
     hook = RX.ensure_units if FE.mode() != "classic" else None
     vkw = dict(style=d["strategies"]["voice"] or "slow_burn", seed=ep, speaker_blends=speaker_blends(d.get("guest"), d.get("cast")), unit_hook=hook)
@@ -208,6 +209,7 @@ def _stage_plan(ep, out, eps_left, slot_iso):
     S0 = {"ep": ep, "slot": slot_iso, "d": d, "plan": plan, "room": room, "hook_rec": hook_rec, "shots": shots, "pkg": pkg, "chs": chs, "opening": opn,
           "vo": {"wav": os.path.basename(vo.wav_path), "timeline": os.path.basename(vo.timeline_path), "duration": vo.duration, "voiceprint": vo.voiceprint, "style": vo.style}}
     S0["maker"] = mk                           # v12 V1c: his line as taken (None = none) - the key is always there (check makers_line: a plan without it was made before the line existed)
+    S0["maker_no"] = mk_no
     S0["probe"] = _probe(S0, ep, units)        # v12 V1b (D13): the promise line-up, saved with the plan so that a resume never pays it twice
     return S0
 
@@ -675,11 +677,21 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if LA.lock_state() == "on" and not fix:
             log("upload lock is on: not starting (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
     except Exception as e: log(f"upload check skipped: {e}", "WARN")
+    pf_ok = False                                                              # PK1 (F4): True only when a health check RAN and passed
+    if not fix and S("OWNER_VERDICT_ON", bool) and not str(S("OWNER_VERDICT_SINCE") or "").strip():      # v12 B10 (issue 212): the first tick comes first
+        from whatifs.org import verdicts as OV10
+        try: OV10.sync()
+        except Exception as e: log(f"the first tick's step could not run: {e}", "WARN")
+        if OV10.since() is None:
+            try: NT.send("watch_blind", "No video was made: the first tick's step could not set OWNER_VERDICT_SINCE - run `python -m whatifs.cli tick` once.", tier="week", dedupe_key=f"watch_blind|first_tick|{now_utc().date()}")      # RULING_B10D B11: he is told once a day, never only a WARN
+            except Exception as e2: log(f"first-tick blind card skipped: {e2}", "WARN")
+            log("the first tick has not run yet: not producing (nothing spent)", "WARN"); return {"ok": False, "skipped": "first_tick"}
     if not fix and S("PREFLIGHT_ON", bool):
         ok, why = PF.check()
         if not ok:
             log(f"pre-flight failed: {why} - not starting (nothing spent)", "ERROR"); _preflight_mail(why)
             return {"ok": False, "skipped": "preflight", "why": why}
+        pf_ok = True
     prev = None
     if fix: prev = next((e for e in st.rows("Episodes") if e["episode_id"] == episode_id), None)
     elif episode_id is None: prev = _resumable(slot_iso)
@@ -699,6 +711,10 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
     except Exception as e: log(f"spend refresh skipped: {scrub(e)}", "WARN")
     if prev: st.update("Episodes", "episode_id", ep, {"status": "PLANNING", "slot_et": slot_iso, "notes": CK.set_attempts(prev.get("notes"), CK.attempts(prev) + 1), "updated": iso()})
     else: st.append("Episodes", [{"episode_id": ep, "slot_et": slot_iso, "status": "PLANNING", "notes": "attempts=1", "updated": iso()}])
+    if pf_ok:                                                                  # PK1 (F4): only a check that RAN and passed, and a row that was written
+        try:
+            if NT.cleared("pipeline_stop|preflight|", "the health check is green and production started") > 0: set_setting("PREFLIGHT_MAIL_DAY", "")      # PK1 (F1): a new failure today is told again
+        except Exception as e: log(f"the health-check alarm was not closed: {scrub(e)[:100]}", "WARN")
     try:
         stage = CK.restore(ep, out) if prev else None
         if fix and not stage: raise RuntimeError("no saved checkpoint for this held video (checkpoints are kept in your Drive; they may have been deleted)")
@@ -936,6 +952,9 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     if "maker" in S_: cctx["maker"] = mk_
     from whatifs.org import verdicts as VER_
     cctx["maker_used"] = str((VER_._row(mk_["ref"]) or {}).get("line_used") or "") if mk_ else ""
+    no_ = S_.get("maker_no") if not mk_ else None
+    if no_: MAKER.retell(no_)      # v12 B9: the gate's one repair - a notice that was not written at take is written now (same key: never twice)
+    cctx["maker_no"] = no_; cctx["maker_told"] = str((VER_._row(no_["ref"]) or {}).get("told") or "") if no_ else ""
     k_ = MAKER.k(mk_); cctx["maker_states"] = [(m_["i"], m_.get("type"), m_.get("src")) for m_ in sm_ if k_ and m_["i"] >= len(units) - k_]
     cctx["look"] = lk_                                           # v12 DRAWN-b (L3, R16 change 16): BEFORE the measured checks - pre["failed"] then holds look_bar, so no jury is paid for a film the look holds
     from whatifs.org import appetite as APP_                     # v12 V4b step 6a (memo 3.6): THE PLAN, BEFORE THE FINAL GATE - written once; check appetite_plan reads it
@@ -996,9 +1015,6 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                 dp = SFX.audio_drop(master, units, out, ep)
                 if dp:
                     PUB.drive_upload(dp, os.path.basename(dp)); log(f"audio drop filed: {os.path.basename(dp)}", episode=ep)
-                    from whatifs import insights as INS                           # v9.1: optional Instagram Reel of the drop (flag + Meta keys)
-                    st0 = next((p_ for p_ in (files.get("img") or {}).values() if isinstance(p_, str)), None)
-                    if st0: INS.post_drop(ep, dp, st0, str(title)[:200])
             except Exception as e: log(f"audio drop skipped: {e}", "WARN", ep)
         if SHOW.leads_on() and S("PROVENANCE_ON", bool):          # v9: provenance record (every format: v12 V2a) for policy appeals (no personal data)
             try:
@@ -1010,11 +1026,6 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                         "craft_notebook": (_CR.notebook() or "")[:3000], "ai_label": True}
                 pp = os.path.join(out, f"{ep}_provenance.json"); json.dump(prov, open(pp, "w"), default=str, indent=1); PUB.drive_upload(pp, os.path.basename(pp))
             except Exception as e: log(f"provenance record skipped: {e}", "WARN", ep)
-        try:                                                     # v9.1: one hero-still reel per episode (flag off by default; reuses stills + the voiced line)
-            from whatifs import herostill as HS
-            HS.make_for_episode(ep, out, [p_ for p_ in (files.get("img") or {}).values() if isinstance(p_, str)], master, units, str(pkg.get("thumb_text") or title)[:40],
-                                slot_iso=slot_iso, long_id=vid, title=title)      # v9.3: scheduled after the long video and linked to it
-        except Exception as e: log(f"hero-still reel skipped: {e}", "WARN", ep)
         if SHOW.leads_on():                                      # v9: 3 packaging pairs (owner pick + rotation) + the Experiments row - in EVERY format (v12 V2a); the Season row and the Case Files slides are the trial's
             try:
                 from whatifs import packaging as PK, community as CM

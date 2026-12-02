@@ -17,8 +17,8 @@ jobs:
   special:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    concurrency:
-      group: special
+    concurrency:                                  # FX-D (CR_MG_D 7): the month's compilation has its own queue - a newer pending reel run never cancels its one dispatch of the month
+      group: special-${{ inputs.kind == 'compilation' && 'compilation' || 'reel' }}
       cancel-in-progress: false
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
@@ -47,9 +47,13 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+        with:
+          extra: espeak-ng fonts-dejavu-core
       - name: "Tools (same as the render job in pipeline.yml - brand fonts and fallback voices, v10.1)"
         run: |
-          sudo apt-get update -y -qq && sudo apt-get install -y -qq ffmpeg espeak-ng fonts-dejavu-core > /dev/null
           mkdir -p fonts
           curl -sfL -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || true
           curl -sfL -o fonts/Inter-Bold.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || true

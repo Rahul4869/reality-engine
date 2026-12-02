@@ -25,6 +25,26 @@ def test_with_the_organisation_off_the_promise_line_up_is_judged_not_lost(settin
     p = EP._probe(s0, "EP1", U(GOOD)); assert isinstance(p, dict) and p["status"] == "pass", p                # D13's probe as the plan stage runs it
     assert CON.p_viewer_probe({"probe": p})[0] == CON.PASS                                                  # judged with the organisation off - not N/A
 
+def test_the_closure_reads_a_dry_ticket_as_no_action_on_its_finding():
+    """B10D A8 (A-TG 1): a ticket written down while organisation builds are off (state "dry") started nothing, so the finding it cites is still past its cycle
+    with no action: the check "act or explain:" names it, exactly as for a refused or a failed ticket (strategy.NO_ACTION, read by strategy._closure)."""
+    import datetime as dt
+    from whatifs.org import strategy as STR
+    assert "dry" in STR.NO_ACTION and "refused" in STR.NO_ACTION and "failed" in STR.NO_ACTION                  # the table itself
+    now = dt.datetime(2026, 11, 18, 12, 0, tzinfo=dt.timezone.utc)                                              # a fixed past Wednesday (no clock)
+    for k in ("ACT_OR_EXPLAIN_ON", "STRATEGY_ON", "ORG_ON", "PALACE_ON", "EXEC_ON"): core.set_setting(k, "TRUE")
+    core.set_setting("ORG_SINCE", core.iso(now - dt.timedelta(days=30)))
+    st = core.store(); full = lambda tab, **kw: dict({c: "" for c in core.TABS[tab]}, **kw)
+    st.append("Decisions", [full("Decisions", id="W1", ts=core.iso(now - dt.timedelta(days=8)), rule="WATCH", key="repetition", new="W1", why="a finding", state="watch")])
+    st.append("Tickets", [full("Tickets", id="T1", created=core.iso(now - dt.timedelta(days=1)), updated=core.iso(now - dt.timedelta(days=1)), dept="D1", from_dept="C",
+                               target="SHORTS_PER_MONTH", old="20", new="24", state="dry", decision_ref="W1")])
+    issues = lambda: [p for p in STR.live_issues(st, now)[0] if p.startswith("act or explain")]
+    for state in ("dry", "refused", "failed"):                                                                   # none of the three is an action on its finding
+        st.update("Tickets", "id", "T1", {"state": state}); p = issues()
+        assert len(p) == 1 and "W1" in p[0] and "1 finding(s)" in p[0], (state, p)
+    st.update("Tickets", "id", "T1", {"state": "verified"}); assert issues() == []                              # a ticket that went on is the action
+
+
 # ------------------------------------------------------------------ step 1: the scoreboard (whatifs/scoreboard.py, tab Scoreboard)
 import datetime as dt
 from whatifs import scoreboard as SB, digests as DG, notify as NT, owner_view as OV, governor as G, truth as TRU
@@ -124,7 +144,7 @@ def test_no_dashboard_tile_shows_a_number_without_its_source_and_the_shorts_tile
                                        "engaged_views": str(e), "days": "3", "data_note": "ok (short)"} for i, e in enumerate((600, 500, 700))])
     core.store().append("Analytics", [{"episode_id": "EPLONG1", "yt_id": "lng1", "views": "5000", "engaged_views": "100", "avg_view_sec": "200"}])   # a long video: not a Short
     k = DSH._progress()["kpis"]
-    assert (k["stay"]["v"], k["stay"]["unit"], k["stay"]["good"]) == (70, "%", "your own median: 60% over 3 Shorts"), k["stay"]
+    assert (k["stay"]["v"], k["stay"]["unit"], k["stay"]["good"]) == (60, "%", "your own median: 60% over 3 Shorts"), k["stay"]      # U3Q-258 (J11 F1): all three Shorts (1800 / 3000), not the last row's 70
     assert unsourced(k) == []
 
 def test_one_bad_cell_never_stops_the_morning_brief(setting):
@@ -254,7 +274,7 @@ def test_one_boost_ends_by_itself_on_the_windows_last_day(monkeypatch, setting):
     assert L["boost_variants"]["inr"] == 2 * core.S("SHORT_VARIANT_EST_INR", float) and L["boost_variants"]["calls"] == {"text:short_writer": 2}
     setting("CLAUDE_CREDIT_UNTIL", day(now - dt.timedelta(days=1))); FIN.forget()                      # the day after UNTIL: the cell still says 2
     asked.clear(); SH.write({"premise": MOON}, "S1", "you_pov", "SHT2", []); assert asked.count("short_script") == 3
-    assert [l["key"] for l in CG.lines("short", fmt="S1")] == ["hero_clips", "pictures", "writing", "voice"]
+    assert [l["key"] for l in CG.lines("short", fmt="S1")] == ["hero_clips", "pictures", "writing", "voice", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line)
     setting("CLAUDE_CREDIT_UNTIL", day(now + dt.timedelta(days=5))); setting("STRATEGY_ON", "FALSE")
     asked.clear(); SH.write({"premise": MOON}, "S1", "you_pov", "SHT3", []); assert asked.count("short_script") == 3
 
@@ -706,7 +726,7 @@ def test_the_effect_gate_runs_its_own_arithmetic_for_a_long_share_the_boost_and_
 def test_what_stays_his_is_a_list_no_lever_moves_without_his_tap_and_d1_is_wired():
     for k in STR.OWNER_ONLY: assert k in core.DEFAULTS and (LV.owner_of(k) == "" or LV.LEVERS[k]["owner"] == "always"), k
     assert LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["lo"] == 4 and LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["hi"] == 8 and LV.LEVERS["STANDARD_MAX_LONG_PER_MONTH"]["owner"] == ""
-    assert ("whatifs/cli.py", "review") in REG.ENTRY["D1"] and REG.PENDING == {"D0": "B9"} and REG.DEPTS["D1"]["cadence"] == "daily"
+    assert ("whatifs/cli.py", "review") in REG.ENTRY["D1"] and REG.PENDING == {} and REG.DEPTS["D1"]["cadence"] == "daily"
     assert "whatifs/org/strategy.py" in REG.DEPTS["D1"]["wraps"] and REG.entry_issues() == [] and LV.issues() == [] and NTF.INFORM_KINDS == ("strategy", "desk")
     assert "def link(" in open(os.path.join(ROOT, "whatifs", "notify.py"), encoding="utf-8").read() and "def _link(" not in open(os.path.join(ROOT, "whatifs", "notify.py"), encoding="utf-8").read()
 
@@ -880,7 +900,7 @@ def test_the_replanner_steps_aside_and_the_spin_offs_are_paused_once(setting):
 def test_the_lever_table_is_strategys_where_the_plan_is(setting):
     for k in ("SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "MOVING_SHARE_LONG", "DEEP_TRIAL_ON", "CASEFILES_ON", "THINK_BOOST_VARIANTS", "STANDARD_MAX_LONG_PER_MONTH"): assert LV.owner_of(k) == "D1", k
     assert (LV.LEVERS["SHORTS_PER_WEEK"]["lo"], LV.LEVERS["SHORTS_PER_WEEK"]["hi"], LV.LEVERS["SHORTS_PER_MONTH"]["lo"], LV.LEVERS["SHORTS_PER_MONTH"]["hi"]) == (2, 4, 8, 16)
-    assert LV.LEVERS["DEEP_TRIAL_ON"]["owner"] == "on" and LV.LEVERS["CASEFILES_ON"]["owner"] == "on" and len(LV.LEVERS) == 124 and LV.issues() == []      # RB-U2-V4c: re-counted on the U1 stack with V4c, 102 + 17 = 119 (V4c adds EXPLORE_ROUNDS_WEEK step 5, DOCTOR_SHARE_PCT step 4, GOLD_PAIRS_PER_CARD + EXAM_PASS_PCT step 3, the five DRIFT_BAND step 8, DEPT_LINE_N + DEPT_LINE_HIST_MIN + DEPT_LINE_BAND_PCT step 9, PROMISE_MIN_PCT step 11, AUDIT_EVERY_M + FEATURES_EVERY_D + EXAM_EVERY_D step 14, BUILD_CAPS step 17; a pin moved BY DESIGN)      # RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c steps 14 and 17: 112 -> 116 (step 17: + BUILD_CAPS, D11; step 14: + AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, D11; a pin moved BY DESIGN)      # v12 V4c step 3: 99 -> 101 (+ GOLD_PAIRS_PER_CARD, EXAM_PASS_PCT; a pin moved BY DESIGN). v12 V4b step 8b: 96 -> 99 (+ CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1; a pin moved BY DESIGN). v12 V4b step 1: + SHORT_TELLS_MAX (a pin moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c step 8: 96 -> 101, the five DRIFT_BAND levers of D8 (a pin moved BY DESIGN)      # v12 V4c M1: 99 + 11 = 110 (step 3: 2, step 4: 1, step 8: 5, step 9: 3; the sum of both chains' levers)      # RB-MU2-a: V5 merged onto V4c, 119 (V4c) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 124 (a pin moved BY DESIGN)      # RB-V5 (rebase onto U1 8291a6c): 102 (U1) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 107. RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)
+    assert LV.LEVERS["DEEP_TRIAL_ON"]["owner"] == "on" and LV.LEVERS["CASEFILES_ON"]["owner"] == "on" and len(LV.LEVERS) == 126 and LV.issues() == []      # RB-U2-V4c: re-counted on the U1 stack with V4c, 102 + 17 = 119 (V4c adds EXPLORE_ROUNDS_WEEK step 5, DOCTOR_SHARE_PCT step 4, GOLD_PAIRS_PER_CARD + EXAM_PASS_PCT step 3, the five DRIFT_BAND step 8, DEPT_LINE_N + DEPT_LINE_HIST_MIN + DEPT_LINE_BAND_PCT step 9, PROMISE_MIN_PCT step 11, AUDIT_EVERY_M + FEATURES_EVERY_D + EXAM_EVERY_D step 14, BUILD_CAPS step 17; a pin moved BY DESIGN)      # RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c steps 14 and 17: 112 -> 116 (step 17: + BUILD_CAPS, D11; step 14: + AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, D11; a pin moved BY DESIGN)      # v12 V4c step 3: 99 -> 101 (+ GOLD_PAIRS_PER_CARD, EXAM_PASS_PCT; a pin moved BY DESIGN). v12 V4b step 8b: 96 -> 99 (+ CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1; a pin moved BY DESIGN). v12 V4b step 1: + SHORT_TELLS_MAX (a pin moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c step 8: 96 -> 101, the five DRIFT_BAND levers of D8 (a pin moved BY DESIGN)      # v12 V4c M1: 99 + 11 = 110 (step 3: 2, step 4: 1, step 8: 5, step 9: 3; the sum of both chains' levers)      # RB-MU2-a: V5 merged onto V4c, 119 (V4c) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 124 (a pin moved BY DESIGN)      # RB-V5 (rebase onto U1 8291a6c): 102 (U1) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 107. RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 F302: 124 -> 125 (+ SHORT_LOCALIZE_ON, D9; a pin moved BY DESIGN)      # v12 V5 step 11: + LOOK_SIMILAR_MAX, 125 -> 126 (a pin moved BY DESIGN)
     assert [r["id"] for r in STR.RULES] == ["CREDIT", "SHORT_ARMS", "SLOTS", "SPLIT", "ARMS", "TRIAL"]
     for k in ("SHORT_ARM_MIN", "ARM_MIN_VIDEOS", "RISK_MIN_VIEWS", "STRATEGY_WINDOW_END", "CREDIT_TAPER_DAYS"): assert k in core.DEFAULTS and k not in LV.LEVERS, k
     setting("STRATEGY_ON", "TRUE"); from whatifs import dash as DS
@@ -1240,7 +1260,7 @@ def test_every_card_v4_sends_names_its_default_and_a_deadline_unless_the_memo_ke
             assert "default=" in c or is_taken or kind == "idea", (rel, kind)
             assert ("expires_h=" in c) == (kind not in OPEN_BY_DESIGN), (rel, kind)            # CA5-8 (R1-128): a row the memo keeps open names no expiry, nor may one be added
     assert taken == 1 and ideas == 1, (taken, ideas)                                   # an exception that no send uses any more fails here: the rule cannot rot (CA5-8: ONE idea send)
-    assert sorted(set(seen)) == ["dept_line", "desk", "drift", "idea", "risk_gone", "risk_lock", "strategy"], seen      # RULINGS_U3ag A1: V4c steps 8 and 9 add two INFORM lines, each with its default and deadline
+    assert sorted(set(seen)) == ["dept_line", "desk", "desk_late", "drift", "idea", "risk_gone", "risk_lock", "strategy"], seen      # RULINGS_U3ag A1: V4c steps 8 and 9 add two INFORM lines, each with its default and deadline; v12 B9 step 2: + desk_late (the late notice, a list row with its expiry)
 
 def test_the_second_point_takes_a_format_still_below_to_0(setting):
     """V4's finish C19 (test-gap reader): no test reached a format's second judgement point."""
@@ -1259,11 +1279,11 @@ def test_youtubes_own_answer_is_read_field_by_field_and_a_refused_request_gives_
         def __init__(s, code, js): s.status_code, s._js = code, js
         def json(s): return s._js
     ans = {"items": [{"id": "v2", "status": {"uploadStatus": "rejected", "rejectionReason": "inappropriate"}, "contentDetails": {}},
-                     {"id": "v3", "status": {"uploadStatus": "processed"}, "contentDetails": {"contentRating": {"ytRating": "ytAgeRestricted"}, "regionRestriction": {"blocked": ["DE", "FR"]}}}]}
+                     {"id": "v3", "status": {"uploadStatus": "processed", "privacyStatus": "private"}, "contentDetails": {"contentRating": {"ytRating": "ytAgeRestricted"}, "regionRestriction": {"blocked": ["DE", "FR"]}}}]}
     monkeypatch.setattr(RISK, "FAKE", False); monkeypatch.setattr(PUBX, "gheaders", lambda *a, **k: {}); monkeypatch.setattr(RQ, "get", lambda *a, **k: R(200, ans))
     s = RISK._video_states(["v1", "v2", "v3"])
-    assert s["v2"] == {"upload": "rejected", "reason": "inappropriate", "rating": "", "blocked": []} and "v1" not in s
-    assert (s["v3"]["upload"], s["v3"]["rating"], s["v3"]["blocked"]) == ("processed", "ytAgeRestricted", ["DE", "FR"])
+    assert s["v2"] == {"upload": "rejected", "reason": "inappropriate", "rating": "", "blocked": [], "privacy": None} and "v1" not in s
+    assert (s["v3"]["upload"], s["v3"]["rating"], s["v3"]["blocked"], s["v3"]["privacy"]) == ("processed", "ytAgeRestricted", ["DE", "FR"], "private")      # FX-D2 (RVD_D 1): YouTube's privacy word, read by id
     monkeypatch.setattr(RQ, "get", lambda *a, **k: R(403, {"error": {}})); assert RISK._video_states(["v1"]) is None
 
 def test_a_whole_request_inside_the_gates_is_adopted_and_do_it_anyway_overrides_only_the_money(monkeypatch, setting):

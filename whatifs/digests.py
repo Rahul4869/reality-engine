@@ -69,6 +69,9 @@ def _send_old(kind="daily", demo=False, now=None):
         try:
             from whatifs.org import strategy as STR; STR.briefed(now)
         except Exception as e: log(f"the brief's rows were not stamped: {scrub(e)[:120]}", "WARN")
+        try:                                                                      # FIX-B9a (CR-B9 item 9): the time it went is kept in its own try - a failed write never skips the stamp above
+            from whatifs.org import desk as DK9; DK9.went(now)
+        except Exception as e: log(f"the brief's time was not kept: {scrub(e)[:120]}", "WARN")
     if kind == "daily": set_setting("DIGEST_DAILY_SENT", now.astimezone(IST).date().isoformat())
     else: set_setting("DIGEST_WEEKLY_SENT", f"{now.astimezone(IST).isocalendar()[0]}-W{now.astimezone(IST).isocalendar()[1]:02d}")
     log(f"{kind} brief sent ({sent})"); return {"kind": kind, "via": sent, "chars": len(text), "chart": bool(chart)}
@@ -103,7 +106,10 @@ def head(kind="daily", now=None):
     try:
         from whatifs.org import desk as DK; ans = len(DK.lines(now))
     except Exception as e: ans = 0; log(f"the morning head's answers were not counted: {scrub(e)[:120]}", "WARN")
-    if ans: lines.append(f"Answers to your inputs: {ans}")
+    try: dl = DK.brief_line(now)
+    except Exception as e: dl = ""; log(f"the morning head's desk line was not built: {scrub(e)[:120]}", "WARN")
+    tail = dl or (f"Answers to your inputs: {ans}" if ans else "")
+    if tail: return NT.whole("\n".join(lines[:7]), 700 - len(tail) - 1) + "\n" + tail      # CODEREVIEW_B9_2 C: the desk's slot is reserved - the cut never takes his answers
     return NT.whole("\n".join(lines[:8]), 700)
 
 def whole(now=None):
@@ -128,6 +134,9 @@ def _send_new(kind="daily", now=None):
         try:
             from whatifs.org import strategy as STR; STR.briefed(now)
         except Exception as e: log(f"the message's rows were not stamped: {scrub(e)[:120]}", "WARN")
+        try:                                                                      # FIX-B9a (CR-B9 item 9): the time it went is kept in its own try - a failed write never skips the stamp above
+            from whatifs.org import desk as DK9; DK9.went(now)
+        except Exception as e: log(f"the message's time was not kept: {scrub(e)[:120]}", "WARN")
     loc = now.astimezone(IST); set_setting("DIGEST_DAILY_SENT", loc.date().isoformat())
     if kind == "weekly": set_setting("DIGEST_WEEKLY_SENT", f"{loc.isocalendar()[0]}-W{loc.isocalendar()[1]:02d}")
     sent = "whatsapp" if took else ("email" if mailed else "none")

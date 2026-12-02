@@ -9,7 +9,7 @@ JSON_BEFORE = (' {"applies_when": "comma keywords from topics | formats", "statu
 
 def test_the_intake_prompt_says_there_is_more_than_one_format_and_names_no_cast_member():
     p = CR.INTAKE_PROMPT
-    assert p.startswith('You are the head of craft for Reality Engine, a faceless first-person science "what if" channel. It makes its films in more than one format:')
+    assert p.startswith('You are the head of craft for <<CHANNEL>>, a faceless first-person science "what if" channel. It makes its films in more than one format:')
     assert "one of them\nis a courtroom trial with a recurring cast and a verdict, the others have no cast and no verdict." in p
     names = [c["name"] for c in SH.characters()]                                          # read from the bible the canon mirrors, never typed
     assert len(names) >= 3 and not [n for n in names if n.lower() in p.lower()], names
