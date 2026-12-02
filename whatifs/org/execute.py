@@ -414,7 +414,7 @@ def _plan_arm(t, row, st, now):
     if not m or m.group(1) not in PB.DEPTS: raise Refused("the target of an experiment lever is 'playbook:<" + " | ".join(PB.DEPTS) + ">'")
     if not S("PLAYBOOK_ON", bool): raise Refused("the rulebook trials are switched off (PLAYBOOK_ON): an arm could never be assigned to a video")
     v = t["body"].get("value") if isinstance(t["body"].get("value"), dict) else {}; have = PB.rows()
-    ok, bad = PB.vet([{"rule": v.get("rule"), "department": m.group(1), "metric": v.get("metric"), "source_url": v.get("source_url"), "evidence": v.get("evidence"), "why": v.get("why") or t["subject"]}], have, iso(now), counted=LRN.counted_sources(v, st))
+    ok, bad = PB.vet([{"rule": v.get("rule"), "department": m.group(1), "metric": v.get("metric"), "source_url": v.get("source_url"), "evidence": v.get("evidence"), "why": v.get("why") or t["subject"]}], have, iso(now), own=tuple(LRN.NOTE_RULES.values()), counted=LRN.counted_sources(v, st))
     if not ok: raise Refused(f"the rulebook refuses the arm: {bad[0][1] if bad else 'it is not a rule'}")
     trials = [r for r in have if r.get("status") == "trial"]
     if len(trials) >= PB.MAX_TRIALS: raise Refused(f"all {PB.MAX_TRIALS} trial slots are in use ({', '.join(str(r.get('rule_id')) for r in trials)}): an arm that cannot start cannot be verified")

@@ -835,12 +835,15 @@ TRIAL_ROLES = {"showrunner": "D4", "writer": "D4", "packager": "D4", "director":
 
 POLICY_HOSTS = ("support.google.com", "www.youtube.com", "blog.youtube")       # audit V4 F11: YouTube's own pages - a reading of any other page is no policy reading
 
+POLICY_PAGES = ("https://support.google.com/youtube/", "https://www.youtube.com/howyoutubeworks/", "https://blog.youtube/")      # YouTube's own pages ABOUT its rules - never a watch page, a channel or a search (RULINGS_U2d 1's three, kept here so the door and the Council read ONE list)
+
 def policy_read(p):
     """A candidate's policy reading (item 65, item 146): {url, date, sentence} - WHICH page of YouTube's own was read, WHEN, and the sentence relied on - or None."""
     import datetime as _dt, re as _re
     if not isinstance(p, dict): return None
     url, day, sent = (str(p.get(k) or "").strip() for k in ("url", "date", "sentence"))
     m = _re.match(r"https://([^/?#]+)", url)
+    if not url.startswith(POLICY_PAGES): return None
     try: _dt.date.fromisoformat(day)
     except Exception: return None
     if not m or m.group(1).lower() not in POLICY_HOSTS or len(day) != 10 or not (20 <= len(sent) <= 400): return None

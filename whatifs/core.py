@@ -1485,6 +1485,7 @@ DEFAULTS = {
  "DOCTOR_NOTES_MAX": ("12", "v12 B8b step 4: the most notes of one doctored script that are logged (a starting value: no benchmark exists; B8b's own docket re-reads it)"),
  "DOCTOR_SELF_MAX": ("4", "v12 B8b step 6: the most findings of the learned measures that join the writer's ONE revision of a script (a starting value: no benchmark exists; B8b's own docket re-reads it)"),
  "DOCTOR_NOTE_DAYS": ("28", "v12 B8b step 7 (step 5's count too): the days a doctor note is counted over - the window before a rule's day is this long (a starting value: no benchmark exists)"),
+ "DOCTOR_NOTE_MIN": ("3", "v12 B8b step 5: a doctor note type is filed as a rule candidate only when the doctor named it on at least this many different scripts within DOCTOR_NOTE_DAYS (five notes on one script count once; a starting value: no benchmark exists)"),
  "DOCTOR_NOTE_MIN_N": ("6", "v12 B8b step 7: a doctor note's case is judged only with at least this many doctored scripts before the rule and since it (a starting value: no benchmark exists)"),
  "DOCTOR_NOTE_DROP": ("0.15", "v12 B8b step 7: the share of doctored scripts with a note of the type must fall by this much (or by half where it started under twice this) for the rule to count as doing the doctor's work (a starting value: no benchmark exists)"),
  "EXPLORE_ROUNDS_WEEK": ("0", "v12 V4c (step 2; its lever is step 5's): the explore rounds a week on the credit; 0 = none"),

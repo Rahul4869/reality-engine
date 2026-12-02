@@ -114,6 +114,10 @@ def daily(st=None, now=None):
         try:
             if optimize(now, st): out["optimizer"] = 1
         except Exception as e: log(f"optimizer stopped: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+    try:
+        nr = note_rules(st, now)                                    # B8b step 5: a doctor note type that repeats goes to Strategy's door once; a running rule gets its exam
+        if nr["filed"]: out["notes"] = len(nr["filed"])
+    except Exception as e: log(f"doctor note rules not filed: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     rows = st.rows(TAB)
     for case in due(st, now) + [c for c in rows if c.get("verdict") and not c.get("moved")]:
         try:
@@ -615,6 +619,7 @@ def summary(st=None, now=None):
     if lean: out.append("Leaning to: " + ", ".join(lean))               # v12 PK4: the premise families whose Shorts grow the channel
     out += _gap_lines(st, now or now_utc())                          # B8 step 14: the gap of each card, said in words
     if S("OPTIMIZER_ON", bool): out += _opt_lines(st, now or now_utc())      # B8 step 14b: the optimizer's rounds and the cards resting
+    out += _note_lines(st, now or now_utc())                         # B8b step 5: a doctor note type that waits for a policy reading; the "other" count
     from whatifs.org import craftbook as CARDS
     return out + CARDS.lines(st, now or now_utc())                   # F-309 step 2: the mark (MEASURED / CALIBRATED / PROXY) stands beside every gap line
 
@@ -1382,4 +1387,65 @@ def _opt_lines(st, now):
         if r["card"] in seen or (parse_iso(r["ts"]) or now) < now - dt.timedelta(days=7): continue
         seen.add(r["card"])
         out.append(f"optimizer, {r['card']}: " + (f"round {r['round']} {r['state']} - {r['reason']}" if r["state"] != "skipped" else str(r["reason"])))
+    return out
+
+
+# ------------------------------------------------------------------ B8b step 5: a type that repeats is filed once, at Strategy's one door, with the policy reading B6b uses
+NOTE_RULES = {          # the rule's words, a CLOSED dict typed here: no model writes a rule (playbook.vet's `own` reads exactly these values)
+    "logic_hole": "Every step of the argument follows from the one before it; a jump the viewer must take on trust is closed or cut.",
+    "slow_beat": "Every beat adds a new fact, a turn or a higher stake; a beat that repeats what the viewer already knows is cut.",
+    "unpaid_setup": "Every question or set-up the script opens is paid off before the end.",
+    "unsourced_claim": "Every claim of fact names where it comes from, or is cut."}
+
+
+def _note_state(st, now):
+    """(ready [(type, scripts, first_day, pol)], waiting [type], scripts {type: how many}) over the last DOCTOR_NOTE_DAYS days; reads only. A type is counted over
+    DIFFERENT scripts (five notes on one script are one script); "other" and "none" are never a rule; a type with a Candidates row is neither ready nor waiting."""
+    from whatifs.org import strategy as STR, council as CNL
+    lo = now - dt.timedelta(days=S("DOCTOR_NOTE_DAYS", int)); eps, first_day = {}, {}
+    for r in st.rows(NOTES_TAB):
+        ts = parse_iso(r["ts"])
+        if ts is None or ts < lo: continue
+        eps.setdefault(r["type"], set()).add(r["episode_id"])
+        k = (r["type"], r["episode_id"]); first_day[k] = min(first_day.get(k, str(r["ts"])[:10]), str(r["ts"])[:10])
+    have = {str(c.get("title")) for c in st.rows(STR.CAND) if c.get("kind") == "machine"}
+    ready, waiting = [], []
+    for t, e in sorted(eps.items()):
+        if t in ("other", "none"): continue
+        if len(e) < S("DOCTOR_NOTE_MIN", int): continue
+        if f"doctor note: {t}" in have: continue
+        pol = CNL.policy_of({"evidence": []}, st, now)
+        if pol is None: waiting.append(t); continue
+        ready.append((t, e, {ep: first_day[(t, ep)] for ep in e}, pol))
+    return ready, waiting, {t: len(e) for t, e in eps.items()}
+
+
+def note_rules(st=None, now=None):
+    """B8b step 5, run in the learning job beside `reasons`: a note type the doctor named on DOCTOR_NOTE_MIN different scripts of the last DOCTOR_NOTE_DAYS days is
+    filed ONCE through strategy.file (the one writer of tab Candidates) as a rulebook trial of the writer - the Council's and Strategy's to judge, never a rule by itself
+    (item 124). With no policy reading in the Palace nothing is written (a refused row would bar the type for ever) and the next run tries again. A type whose rule is
+    running gets its exam (step 7): one case, filed once. Returns {"filed", "waiting", "exam"} (type lists)."""
+    from whatifs.org import strategy as STR
+    st = st or store(); now = now or now_utc(); ready, waiting, _ = _note_state(st, now); filed, exam = [], []
+    for t, e, first_day, pol in ready:
+        before = {r["id"] for r in st.rows(STR.CAND)}
+        row = STR.file({"kind": "machine", "title": f"doctor note: {t}", "how": {"lever_class": "C", "target": "playbook:writer", "metric": "long_hours_per_video_28d",
+                        "value": {"rule": NOTE_RULES[t], "metric": "hold", "source_url": f"sheet:Doctor_Notes/{sorted(e)[0]}",
+                        "evidence": f"the script doctor named it on {len(e)} scripts in {S('DOCTOR_NOTE_DAYS', int)} days"}},
+                        "sources": [{"url": f"sheet:Doctor_Notes/{ep}", "date": first_day[ep]} for ep in sorted(e)[:8]], "policy": pol, "filed_by": "D10"}, now, st)
+        if row["id"] not in before: filed.append(t)
+    for t in NOTE_RULES:
+        if not graduated(t, st): continue
+        n = len(st.rows(TAB))
+        file("question", f"note:{t}", f"doctor note {t} falls once its rule runs", "note_rate", "down", "note_rate", S("DOCTOR_NOTE_MIN_N", int), now + dt.timedelta(days=28), st, now)
+        if len(st.rows(TAB)) > n: exam.append(t)
+    return {"filed": filed, "waiting": waiting, "exam": exam}
+
+
+def _note_lines(st, now):
+    """The weekly report's lines of step 5: a type that waits for a policy reading (the count of scripts said), and the notes of a type the list cannot name."""
+    if not st.rows(NOTES_TAB): return []
+    _, waiting, n = _note_state(st, now)
+    out = [f"doctor note {t}: on {n[t]} scripts, not filed - no reading of a YouTube policy page stands in the Palace" for t in waiting]
+    if n.get("other"): out.append(f"doctor notes of a type the list cannot name: on {n['other']} scripts of the last {S('DOCTOR_NOTE_DAYS', int)} days")
     return out

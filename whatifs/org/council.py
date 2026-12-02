@@ -348,7 +348,7 @@ def held_issues(st=None, now=None):
 
 # ------------------------------------------------------------------ STEP 5: THE OPTIONS OF AN IDEA; STRATEGY'S SEAT (called from step 8)
 ROLE_OF = {"D4": "writer", "D5": "packager", "D6": "director"}      # the rulebook's roles a single department answers for (playbook.DEPTS; the showrunner is nobody's alone)
-POLICY_PAGES = ("https://support.google.com/youtube/", "https://www.youtube.com/howyoutubeworks/", "https://blog.youtube/")      # RULINGS_U2d 1: YouTube's own pages ABOUT its rules - never a watch page, a channel or a search (strategy.POLICY_HOSTS takes the whole host)
+POLICY_PAGES = STR.POLICY_PAGES      # RULINGS_U2d 1 (the one list now lives at the arm book's door, DESIGN_B8b step 8): YouTube's own pages ABOUT its rules - never a watch page, a channel or a search
 PB_METRIC = {"ctr": "pack", "views": "pack", "ret30": "open", "avg_view_pct": "hold", "avg_view_sec": "hold", "likes": "hold", "shares": "hold", "subs": "hold"}      # a prediction's metric (rnd.ANALYTICS_METRICS) -> the rulebook's own (playbook.METRICS); a contract check's id has none
 FORM_CLASS = {"knowledge": "A", "canon": "A", "rule": "D", "setting": "B", "trial": "C"}
 
