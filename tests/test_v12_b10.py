@@ -2041,6 +2041,35 @@ def test_the_rehearsal_lifts_the_impact_variety_line_only_for_the_two_long_video
     assert src.index(lift) < src.index("r10a = EP.produce(") < src.index("r10b = EP.produce(") < src.index(back) < src.index("RULING_B10I: the Impact Map check did not run")
 
 
+def test_the_rehearsal_owes_the_next_draft_the_newest_aired_case_not_the_trials():
+    """RULING_B10J: B10 K8d-2 airs two long videos (ep10a, ep10b) after the trial episode ep12, so the next draft's continuity debt is the NEWEST aired case
+    (canon.must_cite: ONE id) - the B6a assert that named ep12's case was red on B10R F2/S2 (['PI-AE24E88B35'] = ep10b's case). The rehearsal derives the
+    newest from the three cases of its run itself, asserts exactly that one id, and checks the callback of THAT id."""
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parents[1] / "tools" / "rehearsal.py").read_text(encoding="utf-8")
+    assert 'ld6.get("must") == [rec6["id"]]' not in src, "the debt is pinned to the trial's case by name"
+    new, cite = 'len(ld6.get("must") or []) == 1 and ld6["must"][0] in due6', 'if c.get("id") == ld6["must"][0]), "")'
+    assert src.count("for x6 in (ep12, ep10a, ep10b)") == 1 and src.count(new) == 1 and src.count(cite) == 1, "the debt is not derived from the three aired cases"
+    assert src.index("r10b = EP.produce(") < src.index("for x6 in (ep12, ep10a, ep10b)") < src.index(new) < src.index(cite) < src.index("the callback to the newest aired case is not in the next draft's script")
+
+
+def test_the_continuity_debt_is_the_newest_aired_case_of_two(setting):
+    """RULING_B10J: with two cases on air the writer's debt is ONE id, the one that went on air LAST (canon.must_cite / newest_case) - the rule the
+    rehearsal now asserts; a newest case left out of the playbook gives no debt, never the older one instead."""
+    import datetime as dt
+    from whatifs.org import canon as CANON, palace as PAL
+    setting("CANON_CALLBACK_ON", "TRUE")
+    st = core.store(); t1 = core.now_utc() - dt.timedelta(hours=2); t2 = t1 + dt.timedelta(minutes=30)
+    room = lambda p: {"spine": {"premise": p, "headline": p[:40]}, "script": {"script": "[DIRECTOR] " + p}}
+    a = CANON.record("EP202601010101", room("What if every pillow floated away at night?"), st=st, now=t1)
+    b = CANON.record("EP202601010102", room("What if the moon forgot to rise for one night?"), st=st, now=t1)
+    assert a and b and a != b
+    assert CANON.on_air("EP202601010101", "VIDA", st=st, now=t1) and CANON.on_air("EP202601010102", "VIDB", st=st, now=t2)
+    rs = PAL.rows(st)
+    assert CANON.newest_case(rs)["id"] == b and CANON.must_cite("D4", [a, b], rs) == [b]
+    assert CANON.must_cite("D4", [a], rs) == []
+
+
 def test_check_impact_map_holds_a_near_copy_at_its_real_line(setting):
     """RULING_B10I: the rehearsal's named line never reaches the check itself - at the shipped 0.97 a video whose 10-s event pattern is a copy
     of a recent episode's is held (V9); only a line above every cosine lets it through."""

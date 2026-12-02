@@ -659,11 +659,14 @@ def run(ep_id=None):
         assert cm6 and all(m["to_depts"] == ["C"] for m in cm6) and len({m["body"]["idea"] for m in cm6}) == len(cm6), "no distinct creative memo reached the Council's queue"
         dr6 = next(s for s in st810.rows("Sessions") if s.get("dept") == "D4" and s.get("trigger") == "draft" and s.get("episode_id") == dr["draft_id"])
         ld6, ac6 = CITE6._receipt(dr6, "LOAD"), CITE6._receipt(dr6, "ACT"); room6 = PV._unpack(store().rows("Script_Previews")[-1]["room_json"])["room"]
-        q6 = next((c.get("where") for c in ac6.get("citations") or [] if c.get("id") == rec6["id"]), "")
-        assert dr6["status"] == "ok" and ld6.get("must") == [rec6["id"]], ("the next script was not given the continuity debt to the aired case", dr6["status"], ld6.get("must"))
-        assert room6.get("org_session") == dr6["id"] and CITE6.found(q6, CITE6.tokens(room6["script"]["script"])), ("the callback to the aired case is not in the next draft's script", q6)
+        aired6 = [PAL.get(CANON6.case_id(x6), st=st810) for x6 in (ep12, ep10a, ep10b)]      # RULING_B10J: this run aired THREE long videos before this draft (B10 K8d-2: ep10a, ep10b after the trial); the debt is the NEWEST aired case (canon.must_cite: one id), never the trial's by name
+        assert all(a6 and a6["status"] == "accepted" and PAL.aired(a6) and a6["derived_from"] for a6 in aired6), ("RULING_B10J: a long video of this run did not become canon on air", [(x6, (a6 or {}).get("status")) for x6, a6 in zip((ep12, ep10a, ep10b), aired6)])
+        top6 = max(PAL.aired(a6) for a6 in aired6); due6 = [a6["id"] for a6 in aired6 if PAL.aired(a6) == top6]      # the newest on air (a tie inside one minute of the aired tag: either id is the newest)
+        assert dr6["status"] == "ok" and len(ld6.get("must") or []) == 1 and ld6["must"][0] in due6, ("the next script was not given the continuity debt to the newest aired case", dr6["status"], ld6.get("must"), due6)
+        q6 = next((c.get("where") for c in ac6.get("citations") or [] if c.get("id") == ld6["must"][0]), "")
+        assert room6.get("org_session") == dr6["id"] and CITE6.found(q6, CITE6.tokens(room6["script"]["script"])), ("the callback to the newest aired case is not in the next draft's script", q6)
         print("creative departments:", ", ".join(f"{d6} {t6} {len(CITE6._receipt(r6, 'ACT').get('applied') or [])} verified" for d6, t6, r6, _h6 in cr6),
-              f"| case {rec6['id']} on air | {len(cm6)} creative memo(s) | next draft paid its debt: '{q6[:60]}'")
+              f"| case {rec6['id']} on air | debt {ld6['must'][0]} (the newest of {len(aired6)} aired) | {len(cm6)} creative memo(s) | next draft paid its debt: '{q6[:60]}'")
         # v8.11 checks: prompt caching recorded per episode, the opening Kling hook + the impact clips, measured-vs-estimated AI cost row,
         # the Premise_Bench refilled by the learning job and used first by the next room, below-the-bar never skips
         flush_costs(); from whatifs.core import flush_log as _fl; _fl()
