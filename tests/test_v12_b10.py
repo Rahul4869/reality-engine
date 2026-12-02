@@ -1196,3 +1196,29 @@ def test_a_fact_review_without_research_cases_carries_codes_case():
     EXE.engine_tick(); assert PAL.get(chg["id"])["status"] == "superseded", PAL.get(chg["id"])["status"]
     # (3) confirmed WITH the researcher's row: rule (a) is unchanged - his number, never code's
     t = ticket(decision(kept)); assert t["body"]["case"]["number"] == row["number"] and t["body"]["case"]["by"] == row["by"], t["body"]["case"]
+
+
+# ------------------------------------------------------------------ K8c-1 (W2): what the Council put to the test has a budget of its own
+def test_what_the_council_put_to_the_test_has_room_of_its_own(setting):
+    from whatifs.org import palace as P
+    def text(word):
+        return (f"{word} " * 80)[:300].strip() + " " + f"the {word} rule applies to the shot plan of every case before it is drawn"          # 300-400 characters: one item costs about a hundred tokens
+    def add(title, status, **k):
+        it = {"key": "k8c1|" + title, "kind": "technique", "title": title, "summary": text(title.split()[0].lower())[:P.SUMMARY_MAX], "departments": ["D4"], "stages": ["writing"],
+              "evidence": [{"source": "a dated study", "date": "2026-06-01", "type": "measured"}]}
+        it.update(k); return P.add(it, "council", status)
+    acc = [add(f"Alpha{n} accepted opening rule", "accepted") for n in range(3)]
+    full = P.playbook("D4", record=False)
+    assert full["left_out"] == 0 and full["tokens"] >= P.MIN_CAP and set(full["items"]) == {a["id"] for a in acc}, full
+    cap = full["tokens"]                                                                                     # the accepted items fill their cap exactly
+    before = P.playbook("D4", record=False, cap=cap); assert before["items"] == full["items"] and before["cap"] == cap and before["tokens"] == cap
+    tested = add("Zulu tested by the council", "testing", topic_tags=["council-test", "idea"], stages=["all"], priority=2)
+    other = add("Yankee testing with no tag", "testing", topic_tags=["idea"], stages=["all"], priority=2)
+    mine = P.est_tokens(f"- [{tested['id']}] TESTING: {tested['summary']}\n")
+    assert 0 < mine <= int(P.test_tokens()) and tested["id"] != other["id"], (mine, P.test_tokens())
+    out = P.playbook("D4", record=False, cap=cap)
+    assert tested["id"] in out["items"] and other["id"] not in out["items"], out["items"]
+    assert [i for i in out["items"] if i != tested["id"]] == before["items"], "an accepted item left or moved"
+    assert out["cap"] == before["cap"] + mine and out["tokens"] == before["tokens"] + mine and out["left_out"] == before["left_out"] + 1, (out["cap"], before["cap"], mine)
+    setting("COUNCIL_TEST_TOKENS", "0"); off = P.playbook("D4", record=False, cap=cap)
+    assert off["text"] == before["text"] and off["playbook_id"] == before["playbook_id"] and off["cap"] == before["cap"] and tested["id"] not in off["items"], "with no test room the playbook is today's"

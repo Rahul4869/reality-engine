@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 157 code modules, 1154 settings, 111 Sheet tabs, 25 GitHub workflows.
+- Size: 157 code modules, 1155 settings, 111 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -899,4 +899,4 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
   with a planted canary, in both orders; code decides; a family never carries its own draft. A decision is only ever a ticket the engine can run.
 - The checklist: B1 (benefit) Would a first-time viewer notice this change in our next video (see it, hear it or feel it)?; B2 (benefit) Is it likely to move a breakout number (click-through, the share of a video that is watched, shares, returning viewers) more than changing nothing would?; B3 (benefit) Is it different from everything listed under WHAT WE ALREADY DO?; R1 (risk) Would it, as written, break a platform rule (mass-produced or repetitive content, a misleading title or thumbnail, bought views, made-for-kids rules)?; R2 (risk) Would it, as written, break one of THE SHOW'S RULES listed at the top, or state something about science that is not accurate?; R3 (risk) Would it, as written, make our videos more generic, more alike or cheaper-looking?; R4 (risk) Would it, as written, make a first-time viewer understand less on one listen (more numbers, more expert words, or back-story before the promise)?
 - What an idea becomes: knowledge -> lever A, canon -> lever A, rule -> lever D, setting -> lever B, trial -> lever C.
-- Cells: `COUNCIL_DIVERGE_ON` TRUE, `COUNCIL_EVERY_DAYS` 7, `COUNCIL_MAX_ITEMS` 5, `COUNCIL_MAX_RISK` 2.5, `COUNCIL_MIN_BENEFIT` 6.5, `COUNCIL_ON` TRUE, `COUNCIL_ORDERS` 2, `COUNCIL_OWNER_COST_INR` 250. `COUNCIL_ON` FALSE switches the Council off.
+- Cells: `COUNCIL_DIVERGE_ON` TRUE, `COUNCIL_EVERY_DAYS` 7, `COUNCIL_MAX_ITEMS` 5, `COUNCIL_MAX_RISK` 2.5, `COUNCIL_MIN_BENEFIT` 6.5, `COUNCIL_ON` TRUE, `COUNCIL_ORDERS` 2, `COUNCIL_OWNER_COST_INR` 250, `COUNCIL_TEST_TOKENS` 240. `COUNCIL_ON` FALSE switches the Council off.

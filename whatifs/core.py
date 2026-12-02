@@ -921,6 +921,7 @@ DEFAULTS = {
  "COMMENT_BRIGADE_N": ("5", "v12 B8 step 13 rule 5: a comment with this many near copies (80% of its words) by other authors inside COMMENT_BRIGADE_MIN minutes is quarantined with them"),
  "COMMENT_BRIGADE_MIN": ("60", "v12 B8 step 13 rule 5: the minutes of the brigade guard's window (a starting value)"),
  "LIBRARIAN_DIGEST_TOKENS": ("120", "v12 B8: the room of the Librarian's digest in a playbook, on its own budget (a starting value: no benchmark exists; B8's own docket re-reads it)"),
+ "COUNCIL_TEST_TOKENS": ("240", "v12 B10 K8c-1: tokens of every playbook kept for the ideas the Council put to the test, beside the cap of everything else - two items of the longest line (0-2000; 0 = none)"),
  "TAKEAWAY_SCOREBOARD_ON": ("TRUE", "v12 B8: a run's takeaway names the scoreboard number it worked for, or why none; FALSE = not asked"),
  "TAKEAWAY_SCOREBOARD_FROM": ("2026-11-30", "v12 B8: takeaways older than this day are not judged on it"),
  "PERF_MEMOS_DAY": ("6", "v12 B8: at most this many single-video performance memos a day; the rest are counted in the day's digest (a starting value: no benchmark exists; B8's own docket re-reads it)"),

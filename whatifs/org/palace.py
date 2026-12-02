@@ -130,6 +130,10 @@ def canon_tokens():
     """v12 B6a: the canon's own budget (the cast, then the newest aired cases), spent ON TOP of the department's cap."""
     return int(max(100, min(2000, S("PALACE_CANON_TOKENS", float) or 700)))
 
+def test_tokens():
+    """v12 B10 K8c-1: the tokens of a playbook kept for what the Council put to the test (COUNCIL_TEST_TOKENS; 0 - 2000)."""
+    return max(0, min(2000, S("COUNCIL_TEST_TOKENS", int)))
+
 def aired(r):
     """When a case record went on air (its 'aired-YYYYMMDDHHMM' tag, written by whatifs/org/canon.py), as a sortable number; 0 = never / not a case."""
     for t in r.get("topic_tags") or []:
@@ -765,7 +769,10 @@ def playbook(dept, stage=None, topic="", rs=None, record=True, cap=None, now=Non
     take(lim, min(cap, base + int(cap * limits_share())) + pinned_tokens)
     if dig: u1 = used[0]; take(dig, u1 + S("LIBRARIAN_DIGEST_TOKENS", int)); cap += used[0] - u1      # it pushes no limit out
     u0 = used[0]; take(canon, u0 + canon_tokens()); extra = used[0] - u0    # v12 B6a: the cast, then the newest aired cases, on their own budget
-    cap += extra; cap += pinned_tokens; take(rest, cap); take(lim, cap)
+    cap += extra; cap += pinned_tokens
+    tst = [r for r in rest if _lane(r) == 4 and "council-test" in r["topic_tags"]]      # v12 B10 K8c-1: what the Council put to the test rides on its own budget (as the digest and the canon do) - the cap of everything else is unchanged
+    if tst: u2 = used[0]; take(tst, u2 + test_tokens()); cap += used[0] - u2
+    take(rest, cap); take(lim, cap)
     picked = [r for r in ranked if r["id"] in chosen]
     out = {"playbook_id": "", "dept": dept, "stage": stage, "topic": str(topic or "")[:120], "text": "", "items": [], "refs": [], "tokens": 0, "cap": cap,
            "palace_hash": palace_hash(rs), "considered": len(cands), "left_out": len(cands) - len(picked),
