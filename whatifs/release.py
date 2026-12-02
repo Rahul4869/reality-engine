@@ -268,9 +268,12 @@ def _shown(sent, langs, got, late):
     left = [l for l in langs if l not in sent]
     return [KEPT, _named(sent) + (f" (not sent: {_named(left)})" if left else "")] if not miss else [DRIFT, "YouTube shows no title in " + _named(miss)]
 
+_UNWRITTEN = "tab Localizations could not be written: the translation is not judged yet"
+
 def _translations(vid, row, got, late, now):
     """v12 F302: the receipt of row `translations` - ONE paid call a Short, a second only after a failed first, and YouTube's own answer proves it. The rows of tab
-    Localizations with this yt_id are the Short's memory (ok TRUE: sent and shown; REFUSED: YouTube refused, never asked or paid again; FALSE: a try that gave nothing)."""
+    Localizations with this yt_id are the Short's memory (ok TRUE: accepted by YouTube - what it then shows is the receipt's word, not this row's; REFUSED: YouTube refused, never asked or paid again;
+    DOWN: YouTube could not be asked, the translation was paid for; FALSE: a try that gave nothing, or a call that failed). Every paid call leaves a row (R1): a raise counts as one of the PAID_MAX tries."""
     from whatifs import hours as HR, publish as PUB
     langs = HR.short_langs(row["id"]); got = got or {}
     if not langs: return [OFF, "SHORT_LOCALIZE_ON is FALSE, or no language is set: the Short stays in English"]
@@ -280,19 +283,28 @@ def _translations(vid, row, got, late, now):
     done = next((r for r in mine if _ok(r) == "TRUE"), None)
     if done: return _shown([x for x in str(done.get("langs") or "").split(",") if x], langs, got, late)
     if any(_ok(r) == "REFUSED" for r in mine): return [REFUSED, "YouTube refused the translated title and description"]
-    if len(mine) >= PAID_MAX: return [SKIPPED, f"no translation that keeps the numbers and the hashtags after {PAID_MAX} tries: the Short stays in English"]
+    if len(mine) >= PAID_MAX:
+        if any(_ok(r) == "DOWN" for r in mine): return [DRIFT, f"YouTube could not be asked after {PAID_MAX} tries: the translation was paid for and not sent"]      # R2: a Short YouTube never answered for is not "off"
+        return [SKIPPED, f"no translation that keeps the numbers and the hashtags after {PAID_MAX} tries: the Short stays in English"]
     newest = sorted((r for r in rows if _ok(r) in ("TRUE", "REFUSED")), key=lambda r: str(r.get("ts") or ""))[-REFUSED_STOP:]
     if len(newest) == REFUSED_STOP and all(_ok(r) == "REFUSED" for r in newest):
         t = parse_iso(newest[-1].get("ts"))
-        if t and (now - t).days < S("SHORT_LOCALIZE_RETRY_DAYS", int): return [OFF, f"YouTube refused the last {REFUSED_STOP} translations: not paid for again for {S('SHORT_LOCALIZE_RETRY_DAYS', int)} days"]
+        if t and (now - t).days < S("SHORT_LOCALIZE_RETRY_DAYS", int): return [OFF, f"YouTube refused the last {REFUSED_STOP} translations: no translation was paid for this Short; it stays in English"]      # R4: no promise of a retry that never comes
     if not str(got.get("title") or "").strip():
-        return [SKIPPED, f"the upload could not be read back in {S('RELEASE_SETTLE_H')} hours: the Short stays in English"] if late else [WAITING, "the upload could not be read back: nothing to translate yet"]
-    loc = HR.translate(str(got["title"]), str(got.get("description") or ""), langs)
+        return [DRIFT, f"the upload could not be read back in {S('RELEASE_SETTLE_H')} hours: the translations were never tried"] if late else [WAITING, "the upload could not be read back: nothing to translate yet"]      # R3: an upload never read is DRIFT, as _shown says it
+    try: loc = HR.translate(str(got["title"]), str(got.get("description") or ""), langs)
+    except Exception as e: log(f"release: {vid}: the translation call failed ({scrub(e)[:120]}): it counts as one of the {PAID_MAX} tries", "WARN"); loc = {}
     if not loc:
-        store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "", "ok": "FALSE"}])
+        try: store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "", "ok": "FALSE"}])
+        except Exception as e: log(f"release: {vid}: tab Localizations could not be written after the paid call ({scrub(e)[:120]})", "WARN"); return [WAITING, _UNWRITTEN]
         return [WAITING, "the model gave no translation that may be sent: tried once more"]
-    ok = HR.apply(vid, loc); sent = [l for l in langs if l in loc]
-    store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "" if ok is None else ",".join(sent), "ok": "TRUE" if ok else "REFUSED" if ok is False else "FALSE"}])
+    sent = [l for l in langs if l in loc]; fell = False
+    try: ok = HR.apply(vid, loc)
+    except Exception as e: log(f"release: {vid}: sending the translation failed ({scrub(e)[:120]}): it counts as one of the {PAID_MAX} tries", "WARN"); ok = None; fell = True
+    word = "TRUE" if ok else "REFUSED" if ok is False else "FALSE" if fell else "DOWN"      # DOWN: YouTube could not be asked (a PAID try, not a refusal, no member of the streak)
+    try: store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "" if ok is None else ",".join(sent), "ok": word}])
+    except Exception as e: log(f"release: {vid}: tab Localizations could not be written after the paid call ({scrub(e)[:120]})", "WARN"); return [WAITING, _UNWRITTEN]
+    if fell: return [WAITING, "the translation could not be sent this pass: tried once more"]
     if ok is None: return [WAITING, "YouTube could not be asked: tried once more"]
     if ok is False: return [REFUSED, "YouTube refused the translated title and description"]
     return _shown(sent, langs, PUB.yt_read(vid), late)

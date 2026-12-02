@@ -13,7 +13,8 @@ def short_langs(sid=None):
     if not S("SHORT_LOCALIZE_ON", bool): return []
     return _langs()[:max(0, S("SHORT_LOCALIZE_MAX", int))]
 
-SCRIPTS = {"hi": (0x0900, 0x097F), "ar": (0x0600, 0x06FF), "ja": (0x3040, 0x30FF)}      # v12 F302: the letters a title in that language is written in (the Unicode block)
+SCRIPTS = {"hi": ((0x0900, 0x097F),), "ar": ((0x0600, 0x06FF),), "ja": ((0x3040, 0x30FF), (0x4E00, 0x9FFF))}      # v12 F302: the letters a title in that language is written in (the Unicode blocks; Japanese: kana and kanji)
+DESC_MAX_BYTES = 4900                                                                       # YouTube refuses a description over 5,000 bytes (not characters) with a 400: our own body must never be the cause
 _LINK = r"https?://\S+|www\.\S+"
 
 def _numbers(t): return sorted(re.sub(r"[.,\s]", "", x) for x in re.findall(r"\d+(?:[.,]\d+)*", str(t or "")))        # 400,000 and 400.000 are the same number
@@ -27,9 +28,11 @@ def sound(lang, src, out):
     if _numbers(src.get("title")) != _numbers(title): why.append("the title's numbers changed")
     if set(re.findall(r"#\w+", d_out)) != set(re.findall(r"#\w+", d_src)): why.append("the hashtags changed")
     if _links(title + "\n" + d_out) - _links(str(src.get("title") or "") + "\n" + d_src): why.append("a link was added")
+    if _links(str(src.get("title") or "") + "\n" + d_src) - _links(title + "\n" + d_out): why.append("a link was lost")
+    if len(d_out.encode("utf-8")) > DESC_MAX_BYTES: why.append("the description is too long for YouTube")
     if lang in SCRIPTS:
-        lo, hi = SCRIPTS[lang]                                  # 3 letters of the block, not half the title: a true Hindi title keeps English words such as "DNA"
-        if sum(1 for c in title if lo <= ord(c) <= hi) < 3: why.append(f"the title is not written in {LANG_NAMES.get(lang, lang)}")
+        # 3 letters of the block, not half the title: a true Hindi title keeps English words such as "DNA"
+        if sum(1 for c in title if any(lo <= ord(c) <= hi for lo, hi in SCRIPTS[lang])) < 3: why.append(f"the title is not written in {LANG_NAMES.get(lang, lang)}")
     elif title.strip().casefold() == str(src.get("title") or "").strip().casefold(): why.append("the title is the English one")
     return why
 
@@ -114,6 +117,7 @@ def tick():
             if it: title, desc = it[0]["snippet"]["title"], it[0]["snippet"].get("description", "")
         loc = translate(title, desc)
         ok = apply(e["yt_id"], loc)
+        if ok is None: log(f"localizations not set for {e.get('episode_id')}: YouTube could not be asked - no row, tried again at the next run", "WARN"); return None      # v12 F302 (R5): as before F302 - a network error leaves no row
         st.append("Localizations", [{"ts": iso(), "episode_id": e.get("episode_id"), "yt_id": e["yt_id"], "langs": ",".join(sorted(loc)), "ok": "TRUE" if ok else "FALSE"}])
         log(f"localizations {'set' if ok else 'not set'} for {e.get('episode_id')} ({len(loc)} languages)"); return ok
     except Exception as x:

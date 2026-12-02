@@ -500,12 +500,14 @@ def test_the_seed_rewrite_replaces_the_budget_summary_and_every_entry_naming_his
                        {"key": "other.row", "title": "T2", "summary": "S2 One month only: " + needle, "evidence": [
                            {"source": "the owner's verdict (02_OWNER_VERBATIM item 16) and the build's measurements", "type": "build record", "finding": "HIS QUOTED WORDS (owner)"},
                            {"source": "the owner's verdict (02_OWNER_VERBATIM item 16)", "type": "opinion", "finding": "HIS OTHER WORDS"},
-                           {"source": "a web page", "type": "measured", "finding": "A KEPT FINDING"}]}]}
+                           {"source": "a web page", "type": "measured", "finding": "A KEPT FINDING"},
+                           {"source": "Handoff 02, item 9", "type": "measured", "finding": "HIS NINTH ITEM"},                 # TG10: the second alternative of HIS_FILE_RE
+                           {"source": "owner_verbatim, item 9", "type": "measured", "finding": "HIS LOWER CASE FILE"}]}]}
     out = json.loads(PK.seed_rewrite(json.dumps(plant).encode("utf-8")).decode("utf-8")); a, b = out["items"]
     assert a["summary"] == PK.BUDGET_SUMMARY and a["evidence"][0]["finding"] == PK.BUDGET_SUMMARY and a["evidence"][0]["source"] == PK.SEED_SOURCE, a       # the replaced summary, in the row and in its entry
     assert b["summary"] == "S2 One month only: " + needle, b["summary"]                                           # ONE summary is replaced: another row keeps its own
-    assert [e["finding"] for e in b["evidence"]] == ["S2 One month only: " + needle, "S2 One month only: " + needle, "A KEPT FINDING"], b["evidence"]
-    assert [e["source"] for e in b["evidence"]] == [PK.SEED_SOURCE, PK.SEED_SOURCE, "a web page"] and [e["type"] for e in b["evidence"]] == ["build record", "opinion", "measured"]
+    assert [e["finding"] for e in b["evidence"]] == ["S2 One month only: " + needle, "S2 One month only: " + needle, "A KEPT FINDING", "S2 One month only: " + needle, "S2 One month only: " + needle], b["evidence"]
+    assert [e["source"] for e in b["evidence"]] == [PK.SEED_SOURCE, PK.SEED_SOURCE, "a web page", PK.SEED_SOURCE, PK.SEED_SOURCE] and [e["type"] for e in b["evidence"]] == ["build record", "opinion", "measured", "measured", "measured"]
     flat = json.dumps(out); assert "HIS " not in flat and "OWNER_VERBATIM" not in flat and needle not in json.dumps(a), flat    # none of his words, none of his file's name, in the two rows named
     assert PK.seed_rewrite(b'{"items": []}\n') == b'{"items": []}\n'                                               # a file with nothing to change is returned as it is
 

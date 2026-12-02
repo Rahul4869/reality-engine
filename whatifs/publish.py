@@ -344,7 +344,7 @@ def yt_read(vid):
                 "processed": (it.get("processingDetails") or {}).get("processingStatus") == "succeeded",
                 "hd": (it.get("contentDetails") or {}).get("definition") == "hd",
                 "paid": (it.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement"),      # v12 DRIFT S7: None when YouTube leaves it out
-                "localizations": {l: (v or {}).get("title") for l, v in (it.get("localizations") or {}).items()}}      # v12 F302: the translated titles YouTube itself shows ({} = none)
+                "localizations": {l: v.get("title") for l, v in (it.get("localizations") or {}).items() if isinstance(v, dict)}}      # v12 F302: the translated titles YouTube itself shows ({} = none)
     except Exception as e: log(f"read-back of {vid} failed: {e}", "WARN"); return {}
 
 def yt_thumbnail(vid, path):

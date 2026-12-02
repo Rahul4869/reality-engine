@@ -81,7 +81,17 @@ def test_a_translation_that_is_not_one_is_never_sent(monkeypatch):
         assert HR.sound(l, src, {"title": own, "description": DESC}) == [] and HR.sound(l, src, {"title": TITLE, "description": DESC}) == [f"the title is not written in {HR.LANG_NAMES[l]}"]
     assert HR.sound("hi", src, {"title": "DNA का रहस्य 400,000", "description": DESC}) == []        # a true Hindi title keeps its English word
     assert HR.sound("es", src, {"title": good["title"], "description": DESC.replace("https://example.org/phone", "https://example.org/phone.")}) == []   # the same link with a full stop after it is the same link
-    assert HR.sound("es", src, {"title": "x", "description": DESC.replace("https://example.org/phone", "www.other.example/a")}) == ["the title's numbers changed", "a link was added"]
+    assert HR.sound("es", src, {"title": "x", "description": DESC.replace("https://example.org/phone", "www.other.example/a")}) == ["the title's numbers changed", "a link was added", "a link was lost"]      # moved by R6: the link of the source is gone too
+
+def test_a_lost_link_a_long_body_and_a_kanji_title(monkeypatch):
+    src = {"title": TITLE, "description": DESC}; de = "Dein Handy wiegt 400.000 Kilo"
+    assert HR.sound("es", src, {"title": de, "description": DESC.replace("https://example.org/phone", "")}) == ["a link was lost"]                    # R6: the model dropped a link
+    room = 4900 - len(DESC.encode("utf-8")) - 1
+    assert HR.sound("es", src, {"title": de, "description": DESC + " " + "x" * room}) == [] and len((DESC + " " + "x" * room).encode("utf-8")) == 4900      # exactly 4,900 bytes may go
+    assert HR.sound("es", src, {"title": de, "description": DESC + " " + "x" * (room + 1)}) == ["the description is too long for YouTube"]                  # R4: one byte more is refused
+    assert HR.sound("hi", src, {"title": "DNA का रहस्य 400,000", "description": DESC + "\n" + "\u0939" * 1700}) == ["the description is too long for YouTube"]      # BYTES, not characters: 1,700 Hindi letters are 5,100 bytes
+    assert HR.sound("ja", src, {"title": "月面探査 400,000", "description": DESC}) == []                                                                  # R7 (TG12): a title led by kanji, no kana, is Japanese
+    assert HR.sound("ja", src, {"title": "Phone 400,000", "description": DESC}) == ["the title is not written in Japanese"]
 
 def test_his_line_and_a_cut_description_are_judged_on_what_was_sent(monkeypatch):
     line = "Cafe owners would keep it, 3 days a week."
@@ -115,9 +125,11 @@ def test_the_real_read_asks_for_the_translations(monkeypatch):
     monkeypatch.setattr(requests, "get", lambda url, **k: asked.append(url) or Rep())
     got = PUB.yt_read("V7")
     assert "localizations" in asked[0].split("part=")[1].split("&")[0].split(",") and "processingDetails" in asked[0]
-    assert got["localizations"] == {"es": "Titulo", "de": None} and got["audio_language"] == "en" and got["title"] == "T"
+    assert got["localizations"] == {"es": "Titulo"} and got["audio_language"] == "en" and got["title"] == "T"      # moved by R8: a value that is not an object (None here) is skipped
     monkeypatch.setattr(requests, "get", lambda url, **k: type("R", (), {"json": lambda s: {"items": [{"snippet": {"title": "T"}}]}})())
     assert PUB.yt_read("V7")["localizations"] == {}                                                                         # none shown: none, never missing
+    monkeypatch.setattr(requests, "get", lambda url, **k: type("R", (), {"json": lambda s: {"items": [{"snippet": {"title": "T"}, "localizations": {"fr": "oops", "ja": ["x"], "es": {"title": "Titulo"}}}]}})())
+    got = PUB.yt_read("V7"); assert got["localizations"] == {"es": "Titulo"} and got["title"] == "T"                       # R8: one odd value never loses the whole read
 
 # ------------------------------------------------------------------ steps 4-5: the release row, its receipt, its purse (a Short's own release, offline)
 import os, datetime as dt
@@ -183,6 +195,7 @@ def test_two_refusals_stop_the_paying(monkeypatch, setting):
     assert _rc("SHF307", "youtube", "translations")[0] == REL.OFF and len(seen) == 2                                    # the third pays nothing
     vid, row = _vid("SHF307"), _row("SHF307"); got = PUB.yt_read(vid)
     assert REL._translations(vid, row, got, False, t2 + dt.timedelta(days=6))[0] == REL.OFF and len(seen) == 2          # six days after the newest refusal: still stopped
+    assert _rc("SHF307", "youtube", "translations")[1] == "YouTube refused the last 2 translations: no translation was paid for this Short; it stays in English"      # R4: no promise of a retry
     PUB.FAKE_FAULTS.clear(); assert REL._translations(vid, row, got, False, t2 + dt.timedelta(days=8))[0] == REL.KEPT and len(seen) == 3      # eight days: it pays again
     for sid in ("SHF305", "SHF306", "SHF307"): _drop(sid)
 
@@ -192,8 +205,10 @@ def test_a_lost_translation_is_drift(monkeypatch, setting):
         out = dict(real(v))
         if out: out["localizations"] = {l: t for l, t in (out.get("localizations") or {}).items() if l != "hi"}      # YouTube shows every language but Hindi
         return out
-    monkeypatch.setattr(PUB, "yt_read", read); _short(monkeypatch, setting, "SHF308"); sid = "SHF308"
+    seen = _localize_is(monkeypatch); monkeypatch.setattr(PUB, "yt_read", read); _short(monkeypatch, setting, "SHF308"); sid = "SHF308"
     rc = _rc(sid, "youtube", "translations"); assert rc[0] == REL.DRIFT and rc[1] == "YouTube shows no title in Hindi"
+    vid = _vid(sid); REL.short(sid, now=NOW + H); assert len(seen) == 1 and len(_loc_rows(vid)) == 1 and _rc(sid, "youtube", "translations")[0] == REL.DRIFT      # TG2: the TRUE row is the memory: no second payment
+    assert REL._translations(vid, _row(sid), PUB.yt_read(vid), False, NOW + H) == [REL.DRIFT, "YouTube shows no title in Hindi"] and len(seen) == 1 and len(_loc_rows(vid)) == 1      # the receipt asked again from the tab alone (a closed record is not passed again, so the pass alone proves nothing)
     ok, why = REL.report(sid); assert not ok and "translations DRIFT" in why
     _drop(sid)
 
@@ -201,8 +216,10 @@ def test_a_failure_is_not_a_refusal(monkeypatch, setting):
     PUB.FAKE_FAULTS["youtube"] = {"localize_down": True}; seen = _localize_is(monkeypatch); _short(monkeypatch, setting, "SHF309"); sid = "SHF309"; vid = _vid(sid)
     assert _rc(sid, "youtube", "translations") == [REL.WAITING, "YouTube could not be asked: tried once more"] and len(seen) == 1
     REL.short(sid, now=NOW + H); assert _rc(sid, "youtube", "translations")[0] == REL.WAITING and len(seen) == 2
-    REL.short(sid, now=NOW + 2 * H); assert _rc(sid, "youtube", "translations")[0] == REL.SKIPPED and len(seen) == 2    # the purse of two ends it
-    assert [r["ok"] for r in _loc_rows(vid)] == ["FALSE", "FALSE"]                                                     # no REFUSED row
+    REL.short(sid, now=NOW + 2 * H); rc = _rc(sid, "youtube", "translations"); assert len(seen) == 2                    # the purse of two ends it
+    assert rc == [REL.DRIFT, "YouTube could not be asked after 2 tries: the translation was paid for and not sent"]      # moved by R2: a Short YouTube never answered for is not "off"
+    assert [r["ok"] for r in _loc_rows(vid)] == ["DOWN", "DOWN"]                                                       # no REFUSED row, no FALSE row
+    ok, why = REL.report(sid); assert not ok and "translations DRIFT" in why                                           # the release sheet is red, and says why
     PUB.FAKE_FAULTS.clear(); _short(monkeypatch, setting, "SHF310", now=NOW + 48 * H, premise="What if the Moon left tonight, take 7?")
     assert _rc("SHF310", "youtube", "translations")[0] == REL.KEPT                                                      # the weekly stop was not tripped
     for sid in ("SHF309", "SHF310"): _drop(sid)
@@ -211,8 +228,85 @@ def test_the_translation_has_its_line(monkeypatch, setting):
     from whatifs import hours as HR_
     keys = lambda: [l["key"] for l in CG.lines("short", fmt="S1")]
     L = next(l for l in CG.lines("short", fmt="S1") if l["key"] == "short_localize")
-    assert L["calls"] == {"text:localize": 1} and L["inr"] == core.S("SHORT_LOCALIZE_EST_INR", float) == 2.0 and L["stage"] == "ai_writing"
+    assert L["calls"] == {"text:localize": REL.PAID_MAX} and L["n"] == REL.PAID_MAX == 2 and L["inr"] == REL.PAID_MAX * core.S("SHORT_LOCALIZE_EST_INR", float) == 4.0 and L["stage"] == "ai_writing"      # moved by R10: a ceiling of the paid tries
+    monkeypatch.setattr(REL, "PAID_MAX", 3); L3 = next(l for l in CG.lines("short", fmt="S1") if l["key"] == "short_localize"); assert L3["n"] == 3 and L3["calls"] == {"text:localize": 3}; monkeypatch.setattr(REL, "PAID_MAX", 2)      # the line follows the purse, never a figure of its own
     setting("SHORT_LOCALIZE_MAX", "0"); assert "short_localize" not in keys(); setting("SHORT_LOCALIZE_MAX", "3")        # no language: no line
+    setting("SHORT_LOCALIZE_MAX", "-1"); assert HR_.short_langs() == [] and "short_localize" not in keys(); setting("SHORT_LOCALIZE_MAX", "3")      # TG11: a negative cell is no language, never "all but the last"
     setting("SHORT_LOCALIZE_ON", "FALSE"); assert "short_localize" not in keys()                                       # switched off: the line is gone
     monkeypatch.setattr(HR_, "short_langs", lambda sid=None: ["es"]); assert "short_localize" not in keys()           # the line obeys its own switch, whatever the languages say
     setting("SHORT_LOCALIZE_ON", "TRUE"); assert "short_localize" in keys()
+
+# ------------------------------------------------------------------ the fix row F302c (RULING_U3H R1-R10)
+def test_a_call_that_raises_is_one_of_the_two_tries(monkeypatch, setting):
+    def boom(x): raise RuntimeError("all models failed for localize")
+    seen = _localize_is(monkeypatch, boom); _short(monkeypatch, setting, "SHF311"); sid = "SHF311"; vid = _vid(sid)
+    for k in range(1, 5): REL.short(sid, now=NOW + k * H)                                                                # five passes in all
+    assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["FALSE", "FALSE"] and _rc(sid, "youtube", "translations")[0] == REL.SKIPPED
+    _drop(sid)
+
+def test_a_send_that_raises_is_one_of_the_two_tries(monkeypatch, setting):
+    def boom(vid, loc): raise RuntimeError("the sign-in could not be renewed")
+    seen = _localize_is(monkeypatch); monkeypatch.setattr(HR, "apply", boom); _short(monkeypatch, setting, "SHF316"); sid = "SHF316"; vid = _vid(sid)
+    assert _rc(sid, "youtube", "translations")[0] == REL.WAITING and len(seen) == 1 and [r["ok"] for r in _loc_rows(vid)] == ["FALSE"]       # the paid call left its row
+    for k in range(1, 5): REL.short(sid, now=NOW + k * H)
+    assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["FALSE", "FALSE"] and _rc(sid, "youtube", "translations")[0] == REL.SKIPPED    # TG1: never more than the purse
+    _drop(sid)
+
+def test_a_row_that_cannot_be_written_is_told_and_waits(monkeypatch, setting):
+    seen = _localize_is(monkeypatch); real = REL.store; row = {"id": "SHF317"}; got = {"title": TITLE, "description": DESC}
+    class Down:
+        def rows(s, tab): return real().rows(tab)
+        def append(s, tab, rows): raise OSError("sheet down")
+    monkeypatch.setattr(REL, "store", lambda: Down())
+    rc = REL._translations("V_F302_ROW", row, got, False, NOW); assert rc == [REL.WAITING, REL._UNWRITTEN] and len(seen) == 1          # R1: the paid call, the row that failed: said, never silent
+    monkeypatch.setattr(HR, "translate", lambda *a, **k: {}); rc = REL._translations("V_F302_ROW2", row, got, False, NOW); assert rc == [REL.WAITING, REL._UNWRITTEN]
+
+def test_a_failed_translation_keeps_the_other_rows(monkeypatch, setting):
+    def boom(*a, **k): raise RuntimeError("the model is down")
+    monkeypatch.setattr(HR, "translate", boom); _short(monkeypatch, setting, "SHF318"); sid = "SHF318"        # TG8: a raise in the translation never costs the Short's other rows
+    assert _rc(sid, "youtube", "translations")[0] == REL.WAITING and _rc(sid, "youtube", "playlist")[0] == REL.SENT and _rc(sid, "youtube", "thumbnail")[0] in (REL.SENT, REL.OFF)
+    real = HR.short_langs; monkeypatch.setattr(HR, "short_langs", lambda sid=None: boom() if sid else real(sid)); _short(monkeypatch, setting, "SHF319", premise="What if the Moon left tonight, take 5?")
+    assert _rc("SHF319", "youtube", "translations")[1].startswith("the translation could not be done") and _rc("SHF319", "youtube", "playlist")[0] == REL.SENT      # the net under the whole row
+    for x in ("SHF318", "SHF319"): _drop(x)
+
+def test_kept_names_the_languages_not_sent(monkeypatch, setting):
+    hi = "\u0939\u093f\u0902\u0926\u0940 "
+    seen = _localize_is(monkeypatch, lambda x: {l: {"title": f"[{l}] {hi if l == 'hi' else ''}{x['title']}", "description": x["description"]} for l in x["langs"] if l != "pt"})
+    _short(monkeypatch, setting, "SHF312"); sid = "SHF312"
+    assert _rc(sid, "youtube", "translations") == [REL.KEPT, "Hindi, Spanish (not sent: Portuguese (Brazil))"] and len(seen) == 1
+    _drop(sid)
+
+def test_a_dropped_language_is_named_not_drift(monkeypatch, setting):
+    seen = _localize_is(monkeypatch, lambda x: {l: {"title": f"[{l}] {x['title']}", "description": x["description"]} for l in x["langs"]})       # Hindi in Latin letters: sound drops it
+    _short(monkeypatch, setting, "SHF320"); sid = "SHF320"; vid = _vid(sid)
+    assert _rc(sid, "youtube", "translations") == [REL.KEPT, "Portuguese (Brazil), Spanish (not sent: Hindi)"] and [(r["ok"], r["langs"]) for r in _loc_rows(vid)] == [("TRUE", "es,pt")]
+    _drop(sid)
+
+def test_an_unread_purse_or_upload_pays_nothing(monkeypatch, setting):
+    seen = _localize_is(monkeypatch); real = REL.store
+    monkeypatch.setattr(REL, "store", lambda: type("S", (), {"rows": lambda s, tab: (_ for _ in ()).throw(OSError("tab down"))})())
+    rc = REL._translations("V9", {"id": "SHF313"}, {"title": TITLE, "description": DESC}, False, NOW); assert rc[0] == REL.WAITING and "could not be read" in rc[1] and not seen
+    monkeypatch.setattr(REL, "store", real)
+    assert REL._translations("V9", {"id": "SHF313"}, {}, False, NOW)[0] == REL.WAITING and not seen                      # R3: not late, not read: waits
+    rc = REL._translations("V9", {"id": "SHF313"}, {}, True, NOW); assert rc[0] == REL.DRIFT and "never tried" in rc[1] and not seen and not _loc_rows("V9")      # late and never read: DRIFT, no call, no row
+    assert REL._shown(["es"], ["es", "pt"], {}, False)[0] == REL.WAITING and REL._shown(["es"], ["es", "pt"], {}, True)[0] == REL.DRIFT
+
+def test_a_failed_read_after_the_write_waits(monkeypatch, setting):
+    seen = _localize_is(monkeypatch); monkeypatch.setattr(PUB, "yt_read", lambda v: {})
+    rc = REL._translations("V_F302_TG5", {"id": "SHF314"}, {"title": TITLE, "description": DESC}, False, NOW)
+    assert rc[0] == REL.WAITING and len(seen) == 1 and [r["ok"] for r in _loc_rows("V_F302_TG5")] == ["TRUE"]               # TG5: written, not yet read back: waits
+    assert REL._translations("V_F302_TG5", {"id": "SHF314"}, {}, True, NOW + H)[0] == REL.DRIFT and len(seen) == 1         # late: DRIFT, and no second payment
+
+def test_an_accepted_translation_resets_the_stop(monkeypatch, setting):
+    for k, ok in ((3, "REFUSED"), (2, "TRUE"), (1, "REFUSED")):
+        core.store().append("Localizations", [{"ts": core.iso(NOW - dt.timedelta(days=k)), "episode_id": f"X{k}", "yt_id": f"OTHER{k}", "langs": "es", "ok": ok}])
+    seen = _localize_is(monkeypatch); _short(monkeypatch, setting, "SHF315"); sid = "SHF315"                               # TG7: refused, accepted, refused: the stop needs the newest TWO refused
+    assert _rc(sid, "youtube", "translations")[0] == REL.KEPT and len(seen) == 1
+    _drop(sid)
+
+def test_tick_tries_a_long_video_again_after_could_not_be_asked(setting):
+    st = core.store(); st.append("Episodes", [{"episode_id": "E9", "yt_id": "vTG9", "slot_et": "2099-01-01T15:00:00Z", "status": "SCHEDULED", "title": "A"}])
+    PUB.FAKE_FAULTS["youtube"] = {"localize_down": True}
+    assert HR.tick() is None and not [r for r in st.rows("Localizations") if r.get("yt_id") == "vTG9"]                    # R5 (TG9): YouTube could not be asked: no row
+    PUB.FAKE_FAULTS.clear()
+    assert HR.tick() is True and [r["ok"] for r in st.rows("Localizations") if r.get("yt_id") == "vTG9"] == ["TRUE"]       # the next tick asks again
