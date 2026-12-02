@@ -439,7 +439,7 @@ def fake_reply(key, prompt):
     if key == "doctor":                                               # v12 V4c step 4: the script doctor - one edit of the fourth numbered line (words only, nothing new)
         import re as _re
         nl = _re.findall(r"^(\d+): (.+)$", prompt, _re.M)
-        return json.dumps({"edits": ([{"line": int(nl[3][0]), "old": nl[3][1], "new": nl[3][1].rstrip(".") + ", truly.", "why": "a plainer ending", "drive": "clarity"}] if len(nl) > 3 else [])})
+        return json.dumps({"edits": ([{"line": int(nl[3][0]), "old": nl[3][1], "new": nl[3][1].rstrip(".") + ", truly.", "why": "a plainer ending", "type": "slow_beat", "drive": "clarity"}] if len(nl) > 3 else [])})
     if key == "gold":                                                 # v12 V4c step 3: a gold pair's twin - the same text with one small change (the test set's writer)
         return prompt.split("TEXT:\n", 1)[-1].rstrip() + " Whatever."
     if key == "jury":                                                 # v11 (K157): a blind ranking, the reverse of the order shown (exercises position handling)

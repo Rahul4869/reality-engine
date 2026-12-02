@@ -71,6 +71,7 @@ def due(sid, now=None):
 
 def read(script, playbook="", ep=""):
     """ONE call, role "doctor", a credit-only id: {"edits": [{line, old, new, why, drive}]} - a line's words only."""
+    from whatifs.org.learning import NOTE_TYPES
     from whatifs import models as M
     pb = str(playbook or "")
     if not pb:
@@ -80,8 +81,10 @@ def read(script, playbook="", ep=""):
         except Exception: pb = ""
     n = S("DOCTOR_EDITS_MAX", int)
     system = (f"You are the script doctor. Read the finished script once and offer at most {n} edits. An edit may only REPLACE the words of ONE line: never add a number, "
-              "a source or a name the script does not hold, never lengthen a line by more than a quarter, never touch the first two spoken lines. Return JSON only: "
-              '{"edits": [{"line": <n>, "old": "<the line exactly>", "new": "<the line>", "why": "<one reason>", "drive": "<the viewer feeling it serves>"}]}\n\nPLAYBOOK:\n' + pb[:6000])
+              "a source or a name the script does not hold, never lengthen a line by more than a quarter, never touch the first two spoken lines. "
+              "Name each edit's TYPE, the one name of the list that says what it mends: logic_hole (the logic does not hold), slow_beat (a beat that drags), unpaid_setup "
+              "(a question opened and never answered), unsourced_claim (a claim with no source); \"other\" when none fits. Return JSON only: "
+              '{"edits": [{"line": <n>, "old": "<the line exactly>", "new": "<the line>", "why": "<one reason>", "type": "<' + "|".join(NOTE_TYPES + ("other",)) + '>", "drive": "<the viewer feeling it serves>"}]}\n\nPLAYBOOK:\n' + pb[:6000])
     body = "\n".join(f"{i + 1}: {l}" for i, l in enumerate(str(script).split("\n")))
     out = M.ask("doctor", system, "SCRIPT (numbered lines):\n" + body[:60000], episode=ep, fake_key="doctor", max_tokens=3000, temperature=0.3)
     ed = out.get("edits") if isinstance(out, dict) else None

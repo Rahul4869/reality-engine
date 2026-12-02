@@ -68,6 +68,39 @@ def test_the_doctors_site_logs_each_note_and_a_clean_script(setting, monkeypatch
     assert DOC.run(SC + "\nA third line.", "EPD3", now=DOC_NOW) and len(store().rows("Doctor")) == 3
 
 
+# FIX-GJ-J10 (RULING_GJ J10-2): the doctor's reply carries a `type`; without it every real note is "other", no type graduates, and steps 6-7 never fire
+def test_the_doctor_is_asked_for_a_type_of_the_closed_list(monkeypatch):
+    """The ask names every NOTE_TYPES word and "other": in the sentence that says what each mends, and as the `type` of the JSON shape asked for."""
+    seen = []
+    monkeypatch.setattr(M, "ask", lambda role, system, prompt, *a, **k: seen.append((role, str(system))) or {"edits": []})
+    assert DOC.read(SC, playbook="p", ep="EP-TYPE") == [] and [r for r, _ in seen] == ["doctor"]
+    head, shape = seen[0][1].split("PLAYBOOK:")[0].split("Return JSON only:")
+    assert "Name each edit's TYPE" in head and '"other" when none fits' in head and all(t in head for t in LRN.NOTE_TYPES), head
+    assert '"type": "<' + "|".join(LRN.NOTE_TYPES + ("other",)) + '>"' in shape, shape
+
+
+def test_a_real_shaped_reply_stores_its_type(setting, monkeypatch):
+    """The real site and the real read with the fake doctor's reply (no type planted by the test): the Doctor_Notes row is "slow_beat", not "other"."""
+    _open_doctor(setting, monkeypatch)
+    monkeypatch.setattr(DOC, "_pair", lambda a, b, ep: "first" if "truly" in a else "second")
+    DOC.run(SC, "EPT1", now=DOC_NOW)
+    rs = [r for r in _rows() if r["episode_id"] == "EPT1"]
+    assert [(r["type"], r["note"], r["beat"]) for r in rs] == [("slow_beat", "a plainer ending", "4")], rs
+
+
+def test_three_doctored_scripts_from_fake_replies_give_graduated_its_type(setting, monkeypatch):
+    """The chain from fake replies alone: three doctored scripts log the typed note; the type the rows hold is a type whose rule the rulebook can run
+    (`graduated`) and that step 6 measures. (note_rules, job J11, files the trial from these rows; here the trial's Candidates row is planted.)"""
+    _open_doctor(setting, monkeypatch)
+    monkeypatch.setattr(DOC, "_pair", lambda a, b, ep: "first" if "truly" in a else "second")
+    for i in range(3): DOC.run(SC + f"\nLine number {i} ends it.", f"EPC{i}", now=DOC_NOW)
+    types = [r["type"] for r in _rows()]
+    t = types[0]; assert len(types) == 3 and types == [t] * 3 and t in LRN.NOTE_TYPES and t in LRN.NOTE_MEASURES, types
+    assert not LRN.graduated(t) and LRN.self_notes(TEXT, {}, loops=LOOPS) == {}
+    _grad(t)
+    assert LRN.graduated(t) and list(LRN.self_notes(TEXT, {}, loops=LOOPS)) == [t]
+
+
 # ------------------------------------------------------------------ step 6: the code measure that catches it without the doctor; check doctor_learned
 LOOPS = [{"open": "who took the key", "closed_in_beat": ""}]
 TEXT = "## BEAT 1\nYou stand in the dark hall and the lamp goes out.\n## BEAT 2\nSomeone took the key and nobody says who."
