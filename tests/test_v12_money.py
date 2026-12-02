@@ -275,7 +275,7 @@ def test_start_pictures_stills_and_the_voice_are_counted_at_what_is_really_paid(
 
 def test_a_short_has_lines_of_its_own(market, setting):
     for fmt, secs_, pics in (("S1", 28, 4), ("S2", 36, 4), ("S3", 28, 1)):          # the middle of the band, every beat a paid clip of whole seconds (the loop's saving is not counted: upward only)
-        L = {l["key"]: l for l in CG.lines("short", fmt=fmt)}; assert list(L) == ["hero_clips", "pictures", "writing", "voice"]
+        L = {l["key"]: l for l in CG.lines("short", fmt=fmt)}; assert list(L) == ["hero_clips", "pictures", "writing", "voice", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line)
         assert (L["hero_clips"]["n"], L["hero_clips"]["unit"], L["hero_clips"]["item"], L["pictures"]["n"]) == (secs_, "s", "hero_clip", pics), (fmt, L["hero_clips"])
         assert L["writing"]["inr"] == core.S("REPLAN_SHORT_INR", float) and L["writing"]["calls"] == {"text:short_writer": core.S("SHORTS_VARIANTS", int) + 1}
         lo, hi = FMT.short_len(fmt); assert L["voice"]["inr"] == pytest.approx(2 * T.est_inr((lo + hi) / 2), abs=0.01) and L["voice"]["calls"] == {"voice_job": 1}

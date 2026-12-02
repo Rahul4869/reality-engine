@@ -19,6 +19,8 @@ FINAL = (DONE, FLAWED, FAILED, SKIPPED, OFF)
 YT_SHORT_MAX_S = 180                    # YouTube files an upright or square upload of at most three minutes as a Short (Help 15424877; no API field says so)
 PROMISE_FRAME_MS = 1000                 # the frame Instagram takes as the cover when no cover image could be handed over: the promise picture with its words
 POLL_S = 15                             # how often the upload job asks YouTube whether processing has finished
+PAID_MAX = 2                            # v12 F302: the paid translation calls one Short may cost in its whole life (an answer that may not be sent, or a call YouTube could not take, counts as one)
+REFUSED_STOP = 2                        # v12 F302: when YouTube refused the newest two translations, none is paid for until SHORT_LOCALIZE_RETRY_DAYS have passed (BREAKOUT 747: a channel without the advanced features)
 
 # THE SHEET. who: 'code' = set by code at every upload and judged by check release_sheet; 'hand' = only the owner's hand in the platform's own app can
 # set it, per video; 'once' = a channel switch he sets once; 'later' = a batch that is not built yet. proof: 'read' = a field of the platform's own
@@ -39,7 +41,7 @@ SHEET = (
     ("youtube", "playlist", "code", "sent", "the playlist of its Short format"),
     ("youtube", "link", "hand", "", "the link from the Short to its long video (YouTube Studio; the one-minute release card, batch V3)"),
     ("youtube", "switches", "once", "", "phone verification (custom thumbnails need it), comments on, remixing on (the pilot sitting, batch V3)"),
-    ("youtube", "translations", "later", "", "translated title and description (a paid call per Short; batch V3)"),
+    ("youtube", "translations", "code", "read", "the title and description in the first SHORT_LOCALIZE_MAX languages of LOCALIZE_LANGS (SHORT_LOCALIZE_ON; one paid model call per Short, at most two)"),
     ("instagram", "file", "code", "file", "the master file, byte for byte"),
     ("instagram", "fit", "code", "file", "3 seconds to 15 minutes, 23 to 60 frames a second, at most 1,920 pixels wide"),
     ("instagram", "reel", "code", "read", "a Reel (media_product_type REELS)"),
@@ -252,6 +254,49 @@ def _paid_receipt(vid, rc, was=""):
     return rc
 
 # ------------------------------------------------------------------ one platform at a time
+def _named(ls):
+    from whatifs.hours import LANG_NAMES
+    return ", ".join(sorted(LANG_NAMES.get(l, l) for l in ls))
+
+def _ok(r): return str(r.get("ok") or "").strip().upper()
+
+def _shown(sent, langs, got, late):
+    """v12 F302 (receipt 3): the languages sent, as YouTube itself shows them: KEPT (naming the languages of the Short's list that were NOT sent), or DRIFT naming the languages YouTube shows no title in.
+    An upload that cannot be read back is WAITING (DRIFT only once the Short is late): a read that failed once must not close the record as flawed."""
+    if not got: return [DRIFT, "the upload could not be read back to show the translations"] if late else [WAITING, "the upload could not be read back: the translations are not judged yet"]
+    miss = [l for l in sent if not str((got.get("localizations") or {}).get(l) or "").strip()]
+    left = [l for l in langs if l not in sent]
+    return [KEPT, _named(sent) + (f" (not sent: {_named(left)})" if left else "")] if not miss else [DRIFT, "YouTube shows no title in " + _named(miss)]
+
+def _translations(vid, row, got, late, now):
+    """v12 F302: the receipt of row `translations` - ONE paid call a Short, a second only after a failed first, and YouTube's own answer proves it. The rows of tab
+    Localizations with this yt_id are the Short's memory (ok TRUE: sent and shown; REFUSED: YouTube refused, never asked or paid again; FALSE: a try that gave nothing)."""
+    from whatifs import hours as HR, publish as PUB
+    langs = HR.short_langs(row["id"]); got = got or {}
+    if not langs: return [OFF, "SHORT_LOCALIZE_ON is FALSE, or no language is set: the Short stays in English"]
+    try: rows = store().rows("Localizations")
+    except Exception as e: log(f"release: {vid}: tab Localizations could not be read ({scrub(e)[:100]}): nothing is paid for this pass", "WARN"); return [WAITING, "tab Localizations could not be read: nothing is paid for until it can"]
+    mine = [r for r in rows if r.get("yt_id") == vid]
+    done = next((r for r in mine if _ok(r) == "TRUE"), None)
+    if done: return _shown([x for x in str(done.get("langs") or "").split(",") if x], langs, got, late)
+    if any(_ok(r) == "REFUSED" for r in mine): return [REFUSED, "YouTube refused the translated title and description"]
+    if len(mine) >= PAID_MAX: return [SKIPPED, f"no translation that keeps the numbers and the hashtags after {PAID_MAX} tries: the Short stays in English"]
+    newest = sorted((r for r in rows if _ok(r) in ("TRUE", "REFUSED")), key=lambda r: str(r.get("ts") or ""))[-REFUSED_STOP:]
+    if len(newest) == REFUSED_STOP and all(_ok(r) == "REFUSED" for r in newest):
+        t = parse_iso(newest[-1].get("ts"))
+        if t and (now - t).days < S("SHORT_LOCALIZE_RETRY_DAYS", int): return [OFF, f"YouTube refused the last {REFUSED_STOP} translations: not paid for again for {S('SHORT_LOCALIZE_RETRY_DAYS', int)} days"]
+    if not str(got.get("title") or "").strip():
+        return [SKIPPED, f"the upload could not be read back in {S('RELEASE_SETTLE_H')} hours: the Short stays in English"] if late else [WAITING, "the upload could not be read back: nothing to translate yet"]
+    loc = HR.translate(str(got["title"]), str(got.get("description") or ""), langs)
+    if not loc:
+        store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "", "ok": "FALSE"}])
+        return [WAITING, "the model gave no translation that may be sent: tried once more"]
+    ok = HR.apply(vid, loc); sent = [l for l in langs if l in loc]
+    store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "" if ok is None else ",".join(sent), "ok": "TRUE" if ok else "REFUSED" if ok is False else "FALSE"}])
+    if ok is None: return [WAITING, "YouTube could not be asked: tried once more"]
+    if ok is False: return [REFUSED, "YouTube refused the translated title and description"]
+    return _shown(sent, langs, PUB.yt_read(vid), late)
+
 def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     """The rows of YouTube that are calls of their own: the AI field repaired once, the thumbnail (only after processing), the playlist."""
     from whatifs import publish as PUB, formats as FMT
@@ -259,6 +304,7 @@ def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
         fixed = PUB.yt_set_label(vid, True) and PUB.yt_read(vid).get("ai") is True
         rc["ai"] = [FIXED, "YouTube had dropped the AI field; set again and read back"] if fixed else [DRIFT, "YouTube shows no AI field and the repair did not hold"]
     rc = _paid_receipt(vid, rc, was_paid)
+    t0 = parse_iso(row.get("made")); late = t0 and (now - t0).total_seconds() > S("RELEASE_SETTLE_H", float) * 3600 and not first      # v12 F302: lifted above the thumbnail and the translations
     if rc.get("thumbnail", [""])[0] not in (SENT, OFF, REFUSED):
         if not cov: rc["thumbnail"] = [OFF, "no cover (SHORT_THUMB_ON is FALSE, or none was kept): YouTube picks a frame"]
         else:
@@ -268,12 +314,14 @@ def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
             if got.get("processed"):
                 rc["thumbnail"] = [SENT, "set after processing had succeeded"] if PUB.yt_thumbnail(vid, cov) else [REFUSED, "YouTube refused the thumbnail (custom thumbnails need a phone-verified channel)"]
             else:
-                t0 = parse_iso(row.get("made")); late = t0 and (now - t0).total_seconds() > S("RELEASE_SETTLE_H", float) * 3600 and not first
                 rc["thumbnail"] = ([REFUSED, f"YouTube had not finished processing after {S('RELEASE_SETTLE_H')} hours: the thumbnail was never set"] if late
                                    else [WAITING, "YouTube is still processing the video: a thumbnail set now might be accepted and never shown"])
     if rc.get("playlist", [""])[0] != SENT:
         name = FMT.short_name(str(row.get("format") or "")) or "Shorts"
         rc["playlist"] = [SENT, f"'{name}'"] if PUB.yt_playlist(vid, name) else [REFUSED, f"the Short could not be added to the playlist '{name}'"]
+    if rc.get("translations", [""])[0] not in (KEPT, OFF, SKIPPED, REFUSED):      # v12 F302: the Short's words in its first languages; a Short whose last word was kept, off, skipped or refused is never asked again
+        try: rc["translations"] = _translations(vid, row, got, late, now)
+        except Exception as e: log(f"release: {vid}: the translation failed this pass ({scrub(e)[:120]})", "WARN"); rc["translations"] = [WAITING, "the translation could not be done this pass: tried again at the next"]
     return rc
 
 def _gate_receipt(state, m, note):

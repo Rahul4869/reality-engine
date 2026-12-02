@@ -372,3 +372,6 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
 | SETUP ASKS FOR EVERY SETTING A BUYER MUST GIVE AND NAMES A MISSING ANSWER - NOTHING IS GUESSED AND NO DEFAULT TAKES ITS PLACE (B10; 01 section 12) | `fn:whatifs.buyer.collect` | test |
 | THE BUYER'S PACKAGE HOLDS ITS FIVE PAPERS AND A LICENCE: THE DOCS CHECKER REQUIRES THE FIVE AS CURRENT DOCS, THE GUIDE CHECKER READS THEM, AND THE LICENCE NAMES ONE BUYER, NO RESALE, NO WARRANTY AND NO PROMISE OF INCOME (B10; 01 section 12; OPUS_BUILD_PLAN 12.11) | `fn:whatifs.truth.layout_issues` | test |
 | A BUYER'S CHANNEL NEVER SHOWS THE SELLER'S CHANNEL NAME IN A TEXT A WRITER IS TOLD OR A VIEWER SEES: THE PACKER SWAPS THE NAME IN THE PACKED SEED FOR THE TOKEN AND THE TWO READERS PUT THE BUYER'S NAME IN; THE DEMO'S PATH RUN WITH THE CELL CHANGED (B10; REV2 21 (b); RULING_B10A J2) | `fn:tools.package.seed_rewrite` | test |
+| A write of translations deletes nothing the video had: every field read is sent back | `fn:whatifs.hours.body_for` | test |
+| A translated title is sent only when code finds its numbers, hashtags and language true | `fn:whatifs.hours.sound` | test |
+| A Short's title and description go out in the first languages and YouTube's own answer proves each | `fn:whatifs.release._translations`, `contract:release_sheet` | check |

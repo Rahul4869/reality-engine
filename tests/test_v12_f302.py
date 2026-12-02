@@ -118,3 +118,101 @@ def test_the_real_read_asks_for_the_translations(monkeypatch):
     assert got["localizations"] == {"es": "Titulo", "de": None} and got["audio_language"] == "en" and got["title"] == "T"
     monkeypatch.setattr(requests, "get", lambda url, **k: type("R", (), {"json": lambda s: {"items": [{"snippet": {"title": "T"}}]}})())
     assert PUB.yt_read("V7")["localizations"] == {}                                                                         # none shown: none, never missing
+
+# ------------------------------------------------------------------ steps 4-5: the release row, its receipt, its purse (a Short's own release, offline)
+import os, datetime as dt
+from whatifs import release as REL, costguard as CG, core
+from tests.test_v12_release import _short, _recs, _rc, _row, NOW, H
+
+def _localize_is(monkeypatch, answer=None):
+    """Every call of the route `localize` is counted (prompts in the list returned); `answer` None = the stand-in answers, else its value (or its function of the prompt)."""
+    seen = []; real = M_.ask
+    def ask(*a, **k):
+        if (a[0] if a else k.get("task")) != "localize": return real(*a, **k)
+        seen.append(json.loads(a[2] if len(a) > 2 else k["prompt"]))
+        return real(*a, **k) if answer is None else answer(seen[-1]) if callable(answer) else answer
+    monkeypatch.setattr(M_, "ask", ask); return seen
+
+def _loc_rows(vid=None): return [r for r in core.store().rows("Localizations") if vid is None or r.get("yt_id") == vid]
+def _vid(sid): return _recs(sid)["youtube"]["native_id"]
+def _drop(sid):
+    try: os.remove(os.path.join(PUB._fake_drive(), sid + ".mp4"))
+    except OSError: pass
+
+def test_translations_is_a_row_code_sets_and_reads_back():
+    assert REL.rows_of("youtube")[-1] == "translations" and "translations" not in REL.rows_of("youtube", "later")
+    r = next(x for x in REL.SHEET if x[:2] == ("youtube", "translations"))
+    assert r[2:4] == ("code", "read") and "SHORT_LOCALIZE_ON" in r[4] and REL.not_ours() == {"hand": 1, "once": 1}
+
+def test_a_short_goes_out_translated_and_youtube_shows_it(monkeypatch, setting):
+    seen = _localize_is(monkeypatch); _short(monkeypatch, setting, "SHF301"); sid = "SHF301"; vid = _vid(sid)
+    assert _rc(sid, "youtube", "translations") == [REL.KEPT, "Hindi, Portuguese (Brazil), Spanish"] and len(seen) == 1       # the first 3 of the 6 languages, one call
+    assert [(r["ok"], r["langs"], r["episode_id"]) for r in _loc_rows(vid)] == [("TRUE", "es,pt,hi", sid)]
+    shown = PUB.yt_read(vid)["localizations"]; assert set(shown) == {"es", "pt", "hi"} and all(shown.values())
+    ok, why = REL.report(sid); assert ok, why
+    _drop(sid)
+
+def test_switched_off_it_costs_nothing(monkeypatch, setting):
+    setting("SHORT_LOCALIZE_ON", "FALSE"); seen = _localize_is(monkeypatch); _short(monkeypatch, setting, "SHF302"); sid = "SHF302"
+    assert _rc(sid, "youtube", "translations")[0] == REL.OFF and not seen and not _loc_rows() and "localizations" not in PUB.yt_read(_vid(sid))
+    ok, why = REL.report(sid); assert ok, why
+    _drop(sid)
+
+def test_a_refusal_is_told_and_never_called_kept(monkeypatch, setting):
+    PUB.FAKE_FAULTS["youtube"] = {"localize": True}; seen = _localize_is(monkeypatch); _short(monkeypatch, setting, "SHF303"); sid = "SHF303"; vid = _vid(sid)
+    assert _rc(sid, "youtube", "translations")[0] == REL.REFUSED and [r["ok"] for r in _loc_rows(vid)] == ["REFUSED"] and len(seen) == 1
+    ok, why = REL.report(sid); assert not ok and "translations" in why
+    REL.short(sid, now=NOW + H); assert len(seen) == 1                                                                  # a second pass makes no model call
+    assert REL._translations(vid, _row(sid), PUB.yt_read(vid), False, NOW + H)[0] == REL.REFUSED and len(seen) == 1      # nor does the receipt, asked again from the tab alone
+    _drop(sid)
+
+def test_a_short_is_paid_for_twice_at_most(monkeypatch, setting):
+    seen = _localize_is(monkeypatch, {}); _short(monkeypatch, setting, "SHF304"); sid = "SHF304"; vid = _vid(sid)
+    assert _rc(sid, "youtube", "translations")[0] == REL.WAITING and len(seen) == 1
+    for k in range(1, 5): REL.short(sid, now=NOW + k * H)                                                               # five passes in all
+    assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["FALSE", "FALSE"]
+    assert _rc(sid, "youtube", "translations")[0] == REL.SKIPPED and "2 tries" in _rc(sid, "youtube", "translations")[1]
+    ok, why = REL.report(sid); assert ok, why
+    _drop(sid)
+
+def test_two_refusals_stop_the_paying(monkeypatch, setting):
+    PUB.FAKE_FAULTS["youtube"] = {"localize": True}; seen = _localize_is(monkeypatch)
+    for k, sid in enumerate(("SHF305", "SHF306")): _short(monkeypatch, setting, sid, now=NOW + 48 * k * H, premise=f"What if the Moon left tonight, take {k}?")
+    assert len(seen) == 2 and [r["ok"] for r in _loc_rows()] == ["REFUSED", "REFUSED"]
+    t2 = NOW + 48 * H; _short(monkeypatch, setting, "SHF307", now=t2 + 48 * H, premise="What if the Moon left tonight, take 9?")
+    assert _rc("SHF307", "youtube", "translations")[0] == REL.OFF and len(seen) == 2                                    # the third pays nothing
+    vid, row = _vid("SHF307"), _row("SHF307"); got = PUB.yt_read(vid)
+    assert REL._translations(vid, row, got, False, t2 + dt.timedelta(days=6))[0] == REL.OFF and len(seen) == 2          # six days after the newest refusal: still stopped
+    PUB.FAKE_FAULTS.clear(); assert REL._translations(vid, row, got, False, t2 + dt.timedelta(days=8))[0] == REL.KEPT and len(seen) == 3      # eight days: it pays again
+    for sid in ("SHF305", "SHF306", "SHF307"): _drop(sid)
+
+def test_a_lost_translation_is_drift(monkeypatch, setting):
+    real = PUB.yt_read
+    def read(v):
+        out = dict(real(v))
+        if out: out["localizations"] = {l: t for l, t in (out.get("localizations") or {}).items() if l != "hi"}      # YouTube shows every language but Hindi
+        return out
+    monkeypatch.setattr(PUB, "yt_read", read); _short(monkeypatch, setting, "SHF308"); sid = "SHF308"
+    rc = _rc(sid, "youtube", "translations"); assert rc[0] == REL.DRIFT and rc[1] == "YouTube shows no title in Hindi"
+    ok, why = REL.report(sid); assert not ok and "translations DRIFT" in why
+    _drop(sid)
+
+def test_a_failure_is_not_a_refusal(monkeypatch, setting):
+    PUB.FAKE_FAULTS["youtube"] = {"localize_down": True}; seen = _localize_is(monkeypatch); _short(monkeypatch, setting, "SHF309"); sid = "SHF309"; vid = _vid(sid)
+    assert _rc(sid, "youtube", "translations") == [REL.WAITING, "YouTube could not be asked: tried once more"] and len(seen) == 1
+    REL.short(sid, now=NOW + H); assert _rc(sid, "youtube", "translations")[0] == REL.WAITING and len(seen) == 2
+    REL.short(sid, now=NOW + 2 * H); assert _rc(sid, "youtube", "translations")[0] == REL.SKIPPED and len(seen) == 2    # the purse of two ends it
+    assert [r["ok"] for r in _loc_rows(vid)] == ["FALSE", "FALSE"]                                                     # no REFUSED row
+    PUB.FAKE_FAULTS.clear(); _short(monkeypatch, setting, "SHF310", now=NOW + 48 * H, premise="What if the Moon left tonight, take 7?")
+    assert _rc("SHF310", "youtube", "translations")[0] == REL.KEPT                                                      # the weekly stop was not tripped
+    for sid in ("SHF309", "SHF310"): _drop(sid)
+
+def test_the_translation_has_its_line(monkeypatch, setting):
+    from whatifs import hours as HR_
+    keys = lambda: [l["key"] for l in CG.lines("short", fmt="S1")]
+    L = next(l for l in CG.lines("short", fmt="S1") if l["key"] == "short_localize")
+    assert L["calls"] == {"text:localize": 1} and L["inr"] == core.S("SHORT_LOCALIZE_EST_INR", float) == 2.0 and L["stage"] == "ai_writing"
+    setting("SHORT_LOCALIZE_MAX", "0"); assert "short_localize" not in keys(); setting("SHORT_LOCALIZE_MAX", "3")        # no language: no line
+    setting("SHORT_LOCALIZE_ON", "FALSE"); assert "short_localize" not in keys()                                       # switched off: the line is gone
+    monkeypatch.setattr(HR_, "short_langs", lambda sid=None: ["es"]); assert "short_localize" not in keys()           # the line obeys its own switch, whatever the languages say
+    setting("SHORT_LOCALIZE_ON", "TRUE"); assert "short_localize" in keys()

@@ -7,6 +7,12 @@ LANG_NAMES = {"es": "Spanish", "pt": "Portuguese (Brazil)", "hi": "Hindi", "de":
 
 def _langs(): return [x.strip() for x in str(S("LOCALIZE_LANGS") or "").split(",") if x.strip() in LANG_NAMES]
 
+def short_langs(sid=None):
+    """v12 F302: the languages a Short's title and description go out in - the first SHORT_LOCALIZE_MAX of LOCALIZE_LANGS, none when SHORT_LOCALIZE_ON is FALSE.
+    `sid` is unused until F314 (the held-out Shorts)."""
+    if not S("SHORT_LOCALIZE_ON", bool): return []
+    return _langs()[:max(0, S("SHORT_LOCALIZE_MAX", int))]
+
 SCRIPTS = {"hi": (0x0900, 0x097F), "ar": (0x0600, 0x06FF), "ja": (0x3040, 0x30FF)}      # v12 F302: the letters a title in that language is written in (the Unicode block)
 _LINK = r"https?://\S+|www\.\S+"
 
