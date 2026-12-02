@@ -758,6 +758,9 @@ def dry_run(ticket, st=None, now=None):
     row = _row_of(ticket, now); cls = row["lever_class"]
     if cls not in _CLASS: return f"unknown lever class '{cls}'", None
     if cls == "E": return "a code change is not the Council's to order: organisation builds have their own switch and caps (ORG_BUILDS_ON)", None
+    if S("CORE_SCREEN_ON", bool):
+        msg = _core_screen(row, ticket)[1]
+        if msg: return msg, None                       # v12 B10 K8-R2: the Council is refused what the engine would refuse
     try: return "", _CLASS[cls][0](ticket, row, st, now)
     except (Refused, PalaceError, MemoError) as e: return str(e), None
 
@@ -778,6 +781,16 @@ def _core_checks_of(row, t):
     key = str(t["body"].get("target") or "").strip()
     if row["lever_class"] == "B" and key in LV.LEVERS: return tuple(LV.LEVERS[key]["checks"])
     return tuple(sorted({c for r in ENF.CORE if row["dept"] in r["depts"] and r["measures"] for c in r["checks"]}))
+
+def _core_screen(row, t):
+    """v12 B10 K8-R2: the core screen of V4c step 7 item 4 as ONE function, asked by `_start` and by `dry_run` alike: (core_rows, the refusal or '')."""
+    from whatifs import enforce as ENF
+    own = _core_checks_of(row, t); core_rows = sorted({r["id"] for r in ENF.CORE if set(r["checks"]) & set(own)})      # RULINGS_V4c2 R8: EVERY row
+    pm = (t.get("links") or {}).get("problem_memo"); resolves = bool(pm) and (MEM.get(pm) or {}).get("type") == "problem_memo"      # RULINGS_U3m C6
+    if not (core_rows and row["lever_class"] in ("A", "B", "D") and not resolves): return core_rows, ""      # until step 11's size_of is typed: a ticket that names a REAL problem memo is the protected one
+    msg = f"it touches a pinned measure ({core_rows[0]}): send it as an experiment with a holdout (lever class C)"
+    if row["lever_class"] == "A": msg += " - a knowledge item cannot be an experiment: it starts when it resolves a problem memo"      # RULINGS_U3m C7
+    return core_rows, msg
 
 _FIN_REF = re.compile(r"^(?:HUNT-(?P<card>.+)-(?P<hm>\d{6})|VALUE-(?P<cell>.+)-(?P<vm>\d{6}))$")
 
@@ -813,14 +826,8 @@ def _start(row, t, st, now, episode=""):
     cls = row["lever_class"]
     if cls not in _CLASS: return _refuse(row, t, f"unknown lever class '{cls}'", st, now)
     if S("CORE_SCREEN_ON", bool):                      # V4c step 7 item 4: a decision lists the pinned rows it touches; a change on a pinned measure must be an experiment
-        from whatifs import enforce as ENF
-        own = _core_checks_of(row, t); core_rows = sorted({r["id"] for r in ENF.CORE if set(r["checks"]) & set(own)})      # RULINGS_V4c2 R8: EVERY row
-        _save(st, row, now, core_rows=core_rows)
-        pm = (t.get("links") or {}).get("problem_memo"); resolves = bool(pm) and (MEM.get(pm) or {}).get("type") == "problem_memo"      # RULINGS_U3m C6
-        if core_rows and cls in ("A", "B", "D") and not resolves:      # until step 11's size_of is typed: a ticket that names a REAL problem memo is the protected one
-            msg = f"it touches a pinned measure ({core_rows[0]}): send it as an experiment with a holdout (lever class C)"
-            if cls == "A": msg += " - a knowledge item cannot be an experiment: it starts when it resolves a problem memo"      # RULINGS_U3m C7
-            return _refuse(row, t, msg, st, now)
+        core_rows, msg = _core_screen(row, t); _save(st, row, now, core_rows=core_rows)
+        if msg: return _refuse(row, t, msg, st, now)
     if row.get("decision_ref"):                        # V4c step 9 (item 139): a change the department line asked for - ONE unverified change a department
         from whatifs.org import risk as RISK
         if RISK.is_dept_line_ref(row["decision_ref"], st):
@@ -1050,6 +1057,9 @@ def decision_issues(st=None, now=None):
         if d["body"].get("lever_class") not in (None, "", "none") and not ids and (parse_iso(d["created"]) or now) + grace < now:
             p.append(f"decision {d['id']} ('{d['subject'][:60]}') changes something (lever class {d['body'].get('lever_class')}) and has no ticket: it is text only")
         p += [f"decision {d['id']} names ticket {i}, which does not exist" for i in ids if i not in by or by[i]["type"] != "ticket"]
+        for i in ids:      # v12 B10 K8-R2 (M5): 01 line 127 - a ticket the engine refused is a decision's change that never happened; somebody above must have been told
+            r, t = tk.get(i), by.get(i)
+            if r and r["state"] == "refused" and t and t["type"] == "ticket" and (t["level"] < 2 or not t["owner_notified"]): p.append(f"decision {d['id']} names ticket {i}, which the engine refused ('{str(r['note'])[:80]}') and nobody above was told")
     for t in tickets:
         state = (tk.get(t["id"]) or {}).get("state", ""); kind = (t["resolution"] or {}).get("kind")
         if t["status"] == "resolved" and kind in ("lever_verified", "rolled_back") and state != {"lever_verified": "verified", "rolled_back": "rolled_back"}[kind]:

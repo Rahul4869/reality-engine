@@ -873,3 +873,70 @@ def test_the_seed_is_the_same_for_every_owner_and_is_written_once(tmp_path):
     assert not any(re.search(r"10 Jan|1 Feb|2027-01-10|2027-02-01", json.dumps(r)) for r in st.rows("Duties")), "no date of his own is in the seed (MISS B 313: the launch session reads each from its page)"
     import whatifs.manage as MG
     assert "DUT10.sweep()" in inspect.getsource(MG.tick) and "DUT10.seed(st)" in inspect.getsource(MG.setup), "the tick sweeps and setup seeds"
+
+
+# ------------------------------------------------------------------ K8 patch P1 (RULING_K8 M0, M5): the Council is refused what the engine refuses; a refused ticket nobody was told of is a problem
+def _k8_item(): return {"kind": "tool_fact", "title": "Shorts may carry one pinned comment", "summary": "A Short may carry one pinned comment that links the long video.",
+                        "departments": ["D4"], "stages": ["all"], "topic_tags": ["research", "tool"], "priority": 2,
+                        "evidence": [{"source": "Feature_Ledger row", "date": core.iso()[:10], "type": "own data", "finding": "the check failed with a 74 second gap"}]}
+
+def _k8_ticket(tag, links=None):
+    from whatifs.org import memos as MEM
+    m = {"type": "ticket", "from_dept": "C", "to_depts": ["D4"], "subject": f"Add a fact to the knowledge store {tag}",
+         "body": {"lever_class": "A", "target": f"palace:k8|{tag}", "value": _k8_item(), "acceptance_test": "a later run of D4 is served the item", "rollback": "retire the item"},
+         "done_when": "the Execution Engine verified the change or took it back", "dedupe_key": f"k8|{tag}"}
+    if links: m["links"] = links
+    return MEM.write(m)
+
+def _k8_problem_memo():
+    from whatifs.org import memos as MEM
+    return MEM.write({"type": "problem_memo", "from_dept": "D1", "to_depts": ["D4"], "owner_visible": False, "subject": "Risk: the last scripts are converging",
+                      "body": {"what_failed": "the last scripts are converging", "where": "Decisions:x", "attempt": 1, "error_class": "repetition_trend"},
+                      "evidence": [{"source": "Decisions:x", "date": core.iso()[:10], "type": "own data", "finding": "the last scripts are converging"}],
+                      "dedupe_key": "risk|repetition", "done_when": "the watch's next reading of repetition no longer fires"})["id"]
+
+def _k8_council_sits():
+    """A Council session whose one item is a research memo the Board accepted as a tool fact (as tests/test_v12_council_2.py am() writes it)."""
+    from whatifs import cli as CLI
+    from whatifs.org import memos as MEM, board as BRD
+    core.set_setting("COUNCIL_ON", "TRUE")
+    shares = {q: (0.0 if d == "risk" else 1.0) for q, d, _t in BRD.QUESTIONS}; fams = {"claude": shares, "gemini": shares}; min_ev = float(core.S("BOARD_MIN_EVIDENCE", float))
+    ev = [{"source": "Feature_Ledger row", "date": core.iso()[:10], "type": "own data", "finding": "the check failed with a 74 second gap"}]
+    rb = {"question": "Does the tool finding k8 hold for the show?", "findings": ["The measured finding k8 holds for a channel like ours. [youtube.com]"], "confidence": 0.7,
+          "proposed_actions": ["Use the finding in the next video."], "expected_impact": "higher 30-second retention", "target_depts": ["D4"], "kind": "tool", "evidence_ceiling": 10, "predictions": []}
+    r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": "Research k8: a tool question", "evidence": ev, "body": rb, "owner_visible": False, "dedupe_key": "research|k8"})
+    v, sc = BRD.verdict(fams, 10, 0.0, "tool", 0, "", min_ev); assert v == "accept"
+    MEM.write({"type": "assessment_memo", "from_dept": "D3", "to_depts": ["C"], "subject": f"Assessment ({v}): {r['subject']}"[:140],
+               "body": {"memo_ref": r["id"], "scores": sc, "verdict": v, "jury": ["claude:opus", "gemini:gem_pro"], "rationale": "ACCEPT by code on the test's own checklist shares.",
+                        "checklist": {"families": fams, "min_evidence": min_ev, "orders": 2}, "canary": "rejected by claude, gemini (memo B)", "kind": "tool",
+                        "evidence_ceiling": 10, "author_family": "", "predictions": 0, "cost_inr": 0.0},
+               "evidence": ev, "links": {"research": r["id"], "session": "S-BOARD"}, "owner_visible": False, "dedupe_key": f"assess|{r['id']}"})
+    CLI.council_round()
+    return [m for m in MEM.rows() if m["type"] == "decision_memo" and m["from_dept"] == "C"]
+
+def test_the_council_is_refused_what_the_engine_refuses():
+    from whatifs.org import execute as EXE, memos as MEM
+    core.set_setting("CORE_PIN_ON", "TRUE"); core.set_setting("CORE_SCREEN_ON", "TRUE")
+    t = _k8_ticket("bare"); why, plan = EXE.dry_run(MEM.get(t["id"]))
+    assert plan is None and why.startswith("it touches a pinned measure (") and why.endswith(" - a knowledge item cannot be an experiment: it starts when it resolves a problem memo"), why
+    assert EXE.apply(MEM.get(t["id"])) == "refused" and EXE._get(t["id"], core.store())["note"] == why      # dry_run says exactly what _start writes
+    pm = _k8_problem_memo(); ok = _k8_ticket("linked", links={"problem_memo": pm})
+    assert EXE.dry_run(MEM.get(ok["id"]))[0] == ""                                                           # a real problem memo: the same ticket passes the screen
+    core.set_setting("CORE_SCREEN_ON", "FALSE"); assert EXE.dry_run(MEM.get(t["id"]))[0] == ""             # FALSE = as built
+    core.set_setting("CORE_SCREEN_ON", "TRUE")
+    ds = _k8_council_sits(); assert len(ds) == 1, ds; d = ds[0]
+    assert d["body"]["decision"] == "No change: the engine cannot make it." and d["body"]["lever_class"] == "none" and d["body"]["tickets"] == []
+    assert d["links"]["refused"] == why[:300] and d["body"]["why"].startswith(why[:300])                    # the Council logs the engine's own words, byte for byte
+    assert not [m for m in MEM.rows() if m["type"] == "ticket" and m["body"].get("decision_ref") == d["id"]]      # and names no ticket
+
+def test_a_refused_ticket_nobody_above_was_told_of_is_a_problem_of_its_decision():
+    import datetime as dt
+    from whatifs.org import execute as EXE, memos as MEM, council as COUNCIL
+    core.set_setting("CORE_PIN_ON", "TRUE"); core.set_setting("CORE_SCREEN_ON", "TRUE")
+    t = _k8_ticket("m5"); tid = t["id"]
+    d = MEM.write(COUNCIL._decision(f"memo:{tid}", "A fact the Council meant to add", "Add the fact by a lever A ticket to D4", "the Board accepted it", "A", [tid], [tid], {"basis": "test"}))
+    assert EXE.apply(MEM.get(tid)) == "refused"
+    mine = lambda: [x for x in EXE.decision_issues()[0] if tid in x]
+    got = mine(); assert len(got) == 1 and got[0].startswith(f"decision {d['id']} names ticket {tid}, which the engine refused ('it touches a pinned measure") and got[0].endswith("') and nobody above was told"), (got, MEM.get(tid)["level"])
+    core.store().update("Memos", "id", tid, {"level": 2, "owner_notified": f"{core.iso()} k8-test"})      # somebody above was told: the owner's card is out
+    assert mine() == [] and EXE._get(tid, core.store())["state"] == "refused"
