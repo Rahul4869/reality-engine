@@ -19,12 +19,13 @@ def similarity(a, b):
     return sum(1 for x, y in zip(a, b) if x == y) / len(a)
 
 def check(script_text, episode=""):
-    """Returns (max_similarity, most_similar_episode). Stores the signature. Raises when the tab of earlier fingerprints cannot be read (v12 V5, open issue 217): a guard that could not look never answers 0."""
+    """Returns (max_similarity, most_similar_episode). Stores the signature. Raises when the tab of earlier fingerprints cannot be read (v12 V5, open issue 217): a guard that could not look never answers 0. A likeness it HAS found stands even when writing its own row or the owner's card fails (FX-B)."""
     rows = store().rows("Script_Fingerprints") if S("SIMILARITY_STRICT_ON", bool) else None      # v12 V5 step 10 (miss 194): read BEFORE the try - an unread tab raises; SIMILARITY_STRICT_ON FALSE = read inside it as built
+    best, who = 0.0, ""          # FX-B: set BEFORE the try, so a write that fails after a near copy was found cannot throw the likeness away
     try:
         sig = signature(script_text)
         if not sig: return 0.0, ""
-        best, who = 0.0, ""; rows = store().rows("Script_Fingerprints") if rows is None else rows
+        rows = store().rows("Script_Fingerprints") if rows is None else rows
         mine = [r for r in rows if episode and str(r.get("episode_id") or "") == str(episode)]
         for r in [r for r in rows if not (episode and str(r.get("episode_id") or "") == str(episode))][-10:]:      # v12 B6a: never compared with its OWN earlier draft
             try: other = [int(x) for x in str(r.get("sig") or "").split(",") if x]
@@ -42,4 +43,5 @@ def check(script_text, episode=""):
                     tier="now", dedupe_key=f"similar|{episode}")
         return best, who
     except Exception as e:
-        log(f"similarity check skipped: {str(e)[:120]}", "WARN", episode); return 0.0, ""
+        log(f"similarity check skipped: {str(e)[:120]}", "WARN", episode)
+        return (best, who) if S("SIMILARITY_STRICT_ON", bool) else (0.0, "")          # FX-B: strict = a near copy that WAS found stands when its own write or card fails; FALSE = answers 0 as built

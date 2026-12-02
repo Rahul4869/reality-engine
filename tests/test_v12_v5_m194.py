@@ -58,3 +58,47 @@ def test_the_real_store_raises_on_a_failed_read_and_answers_empty_for_a_tab_read
     monkeypatch.setattr(core.requests, "request", lambda *a, **k: Resp(200, ""))
     assert core.store().rows("Script_Fingerprints") == []
     assert SIM.check(TEXT, "E1") == (0.0, "")                       # read and empty: passes
+
+
+def _write_fails(monkeypatch, method):
+    """The tab of earlier fingerprints READS fine; writing the film's own fingerprint (`append`, or `update` for a re-scripted episode) raises (the Sheet is busy)."""
+    st = core.store(); real = getattr(st, method)
+    def write(tab, *a, **k):
+        if tab == "Script_Fingerprints": raise RuntimeError("Sheets busy after retries")
+        return real(tab, *a, **k)
+    monkeypatch.setattr(st, method, write)
+
+def test_a_near_copy_that_was_found_is_never_answered_as_zero_when_the_write_after_it_fails(monkeypatch, setting):
+    """FX-B (readers' finding MG-B-CR 1, SILENTFAIL 1, TESTGAP 1; GAP_U3 row 194 closed whole): step 10 moved only the READ out of the `try`; the fingerprint write and the
+    owner card after a near copy was found were still inside it, so a failing write threw away the likeness the loop had just computed and the copy passed originality."""
+    near = TEXT + " one new line at the end"
+    assert SIM.check(TEXT, "E1") == (0.0, "")
+    _write_fails(monkeypatch, "append")
+    s, who = SIM.check(near, "E2")                                    # the read worked, E2 is 90 % like E1, then the append of E2's own row fails
+    assert who == "E1" and s > 0.5, (s, who)                         # the near copy stands: strict mode never answers 0 after it HAS looked
+    monkeypatch.undo(); monkeypatch.setattr(NT, "send", lambda *a, **k: "x")
+    assert SIM.check(near, "E2")[1] == "E1"                          # (the row of E2 is stored now, so the next case is a RE-script of E2)
+    _write_fails(monkeypatch, "update")
+    s, who = SIM.check(near + " and another", "E2")                  # a re-scripted episode replaces its row: the `update` fails
+    assert who == "E1" and s > 0.5, (s, who)
+
+def test_a_near_copy_found_stands_when_the_owner_card_fails(monkeypatch):
+    assert SIM.check(TEXT, "E1") == (0.0, "")
+    def boom(*a, **k): raise RuntimeError("Sheets 503: Owner_Actions")
+    monkeypatch.setattr(NT, "send", boom)                              # the card of a near copy is written through the same Sheet
+    s, who = SIM.check(TEXT + " one new line at the end", "E2")
+    assert who == "E1" and s > 0.5, (s, who)
+
+def test_a_draw_whose_script_is_a_near_copy_is_held_when_the_fingerprint_write_fails(monkeypatch):
+    first = DRAW("EPM194C", "collective"); ROOM.run_room(first, "EPM194C")                 # the first film's script is fingerprinted
+    assert first["script_similarity"] == 0.0
+    _write_fails(monkeypatch, "append")
+    d = DRAW("EPM194D", "collective"); ROOM.run_room(d, "EPM194D")                         # the same fake script again, and the write of its own row fails
+    assert d.get("script_similarity", 0) > core.S("SCRIPT_SIMILARITY_MAX", float), d.get("script_similarity")
+    assert CT.p_similarity({"d": d})[0] == CT.FAIL                                         # held at the script gate by check originality, as a read tab with the write working would
+
+def test_with_the_switch_off_a_failing_write_still_answers_zero_as_built(monkeypatch, setting):
+    setting("SIMILARITY_STRICT_ON", "FALSE")
+    assert SIM.check(TEXT, "E1") == (0.0, "")
+    _write_fails(monkeypatch, "append")
+    assert SIM.check(TEXT + " one new line at the end", "E2") == (0.0, "")                 # FALSE = as built

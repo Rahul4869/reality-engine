@@ -106,3 +106,22 @@ def test_a_preview_written_before_the_trial_grammar_is_not_applicable(setting):
     assert CT.p_evidence_first({"d": old}) == (CT.NA, "owner-approved Script Preview written before the trial grammar")
     new = dict(old, preview_room_ts=T.time() + 60)                                                    # the same plan, the preview written after the cell
     r = CT.p_evidence_first({"d": new}); assert r[0] == CT.FAIL and K1 in r[1]
+
+
+def test_the_deciding_exhibit_is_the_one_named_by_the_largest_swing_toward_the_winner():
+    """FX-B (MG-B-TG 2): DESIGN_V5 'dec = the exhibit named by the largest swing of `on` toward `win` (the last on a tie)'. Every older plan had ONE swing toward the
+    winner (or a tie), so a `dec` that took the last swing, or the smallest, passed every test; in these plans the winner has three swings and the order is varied."""
+    a_recon = ex("A", "RECON", ""); b = ex("B"); c = ex("C")
+    for swings in ([sw("A", "vale", 3), sw("B", "vale", 1), sw("C", "grimm", 1)],          # the unsourced reconstruction carries the verdict (3 against 1): it must fail, whether it comes first
+                   [sw("B", "vale", 1), sw("A", "vale", 3), sw("C", "grimm", 1)],          # or second
+                   [sw("B", "vale", 1), sw("C", "grimm", 1), sw("A", "vale", 3)]):         # or last
+        assert SHOW.evidence_issues(plan([a_recon, b, c], swings, "vale")) == [K3], swings
+    for swings in ([sw("A", "vale", 1), sw("B", "vale", 3), sw("C", "grimm", 1)],          # the sourced exhibit carries it (3 against 1): clean, wherever the small reconstruction swing stands
+                   [sw("B", "vale", 3), sw("A", "vale", 1), sw("C", "grimm", 1)],
+                   [sw("C", "grimm", 1), sw("B", "vale", 3), sw("A", "vale", 1)]):
+        assert SHOW.evidence_issues(plan([a_recon, b, c], swings, "vale")) == [], swings
+
+def test_the_owner_of_evidence_first_is_d4_the_writers():
+    """FX-B (MG-B-TG 6): DESIGN_V5 step 12 names D4; `check_owner` answers D8 for a check it does not know, so a moved or lost key sent the problem memo to the wrong department."""
+    from whatifs.org import registry as REG
+    assert REG.CHECK_OWNER["evidence_first"] == "D4" and REG.check_owner("evidence_first") == "D4"

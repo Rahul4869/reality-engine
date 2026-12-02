@@ -178,3 +178,61 @@ def test_the_look_guard_is_d6s_module_and_protected():
     from tools import repair as RP
     assert "whatifs/lookalike.py" in REG.DEPTS["D6"]["wraps"] and isinstance(RP.PROTECTED, tuple) and "whatifs/lookalike.py" in RP.PROTECTED
     assert REG.data_issues() == []
+
+
+# ---- FX-B (the independent readers' findings on group B: MG-B-CR, MG-B-SF, MG-B-TG)
+def _put(ep, kind, sig):
+    core.store().append("Look_Fingerprints", [{"ts": "t", "episode_id": ep, "kind": kind, "sig": ",".join(format(x, "x") for x in sig)}])
+
+def test_a_film_that_gives_no_picture_is_held_and_never_wipes_its_own_fingerprint(monkeypatch):
+    """MG-B-CR 2 / SILENTFAIL 2 / TESTGAP 5: ffmpeg that decodes nothing gives an EMPTY array (breakout._frames never checks its return code); an empty fingerprint was
+    answered 'at most 0% (none yet)' and replaced the film's earlier good row. A guard that could not look holds the film (K3) whatever LOOK_HOLD_ON says. Also pins
+    the design's values of the sample: one picture every two seconds, 64 pixels wide."""
+    monkeypatch.setattr(core, "FAKE", False)
+    calls = []
+    def frames(path, fps=0, width=0): calls.append((path, fps, width)); return np.zeros((0, 36, 64), np.uint8)
+    monkeypatch.setattr(LIKE.BRK, "_frames", frames)
+    assert core.S("LOOK_HOLD_ON", bool) is False
+    assert CON._pictures_alike({"ep": LONG_ON_A}, "long", "a.mp4") == (CON.FAIL, "the look guard did not run (no picture could be read from the film)")
+    assert calls == [("a.mp4", 0.5, 64)] and _rows() == []          # nothing stored: an empty row would drop the film out of every later comparison
+    good = np.stack([_frame(s)[:36] for s in range(3)]); monkeypatch.setattr(LIKE.BRK, "_frames", lambda p, fps=0, width=0: good)
+    assert CON._pictures_alike({"ep": LONG_ON_A}, "long", "a.mp4")[0] == CON.PASS and len(_rows()) == 1 and _rows()[0]["sig"]          # the film's good row
+    keep = _rows()[0]["sig"]; monkeypatch.setattr(LIKE.BRK, "_frames", frames)
+    assert CON._pictures_alike({"ep": LONG_ON_A}, "long", "a.mp4")[0] == CON.FAIL          # the same film made again, and now unreadable
+    assert [r["sig"] for r in _rows()] == [keep]          # its earlier good row stands
+    with pytest.raises(ValueError, match="no picture could be read"): LIKE.check([], LONG_ON_B, "long")          # the check itself says so
+
+def test_a_sheet_that_predates_the_tab_gets_it_once(monkeypatch):
+    """MG-B-CR 3: the final gate of a film reached a Sheet without tab Look_Fingerprints (only learn/setup create it) and held a finished film; the house pattern of
+    the palace and the memos is: read, on a failure create the tabs once and read again - a second failed read still raises."""
+    monkeypatch.setattr(core, "FAKE", False); monkeypatch.setattr(LIKE, "signature", lambda path: _sig(range(5)))
+    st = core.store(); real_rows, real_ensure, made = st.rows, st.ensure_tabs, []
+    def rows(tab):
+        if tab == "Look_Fingerprints" and not made: raise RuntimeError("Sheets 400: Unable to parse range: Look_Fingerprints")
+        return real_rows(tab)
+    def ensure(): made.append(1); return real_ensure()
+    monkeypatch.setattr(st, "rows", rows); monkeypatch.setattr(st, "ensure_tabs", ensure)
+    assert CON._pictures_alike({"ep": LONG_ON_A}, "long", "a.mp4") == (CON.PASS, "at most 0% of its pictures resemble one of the last ten (none yet)")
+    assert made == [1] and [r["episode_id"] for r in _rows()] == [LONG_ON_A]          # the tabs were made once, and the film's row is written
+    made.clear(); n = []
+    def never(tab): n.append(tab); raise RuntimeError("Sheets 500: down")
+    monkeypatch.setattr(st, "rows", never)
+    s, why = CON._pictures_alike({"ep": LONG_ON_B}, "long", "a.mp4")
+    assert s == CON.FAIL and why == "the look guard did not run (Sheets 500: down)" and made == [1] and n == ["Look_Fingerprints"] * 2          # read, create once, read again, raise
+
+def test_only_the_last_ten_films_of_the_kind_are_compared():
+    """MG-B-TG 3: K2 and the matrix row say ONE of our last ten films of its kind - too wide holds a film against a video from months ago, too narrow lets a copy of the
+    film before last through, and a window cut BEFORE the kind filter would compare a long film with one or two long films when Shorts are daily."""
+    longs = [_sig(range(k * 100, k * 100 + 30)) for k in range(11)]
+    for k in range(11): _put(f"L{k:02d}", "long", longs[k]); _put(f"S{k:02d}", "short", _sig(range(5000 + k * 100, 5000 + k * 100 + 30)))          # a Short after every long film
+    assert LIKE.check(longs[1], "Y", "long") == (1.0, "L01")          # L01 is the oldest of the last ten long films (L01..L10): inside
+    assert LIKE.check(longs[0], "X", "long") == (0.0, "")          # L00 is the eleventh back: outside (and Y, stored now, has L01's pictures)
+    assert LIKE.check(longs[1], "Z", "long") == (1.0, "Y")          # L01 itself is out of the window now; Y holds its pictures and is found
+    assert [r["kind"] for r in _rows()].count("long") == 14
+
+def test_a_row_whose_fingerprint_cannot_be_read_is_skipped_for_good(monkeypatch):
+    """MG-B-TG 4 (RUL-GJ J2-2): `check` raises BEFORE its own append, so a bad row left in the last ten would hold every later film of its kind at its final gate."""
+    core.store().append("Look_Fingerprints", [{"ts": "t", "episode_id": "EPBAD", "kind": "long", "sig": "zz,qq"}])
+    _real(monkeypatch, {"a.mp4": _sig(range(0, 20))})
+    assert CON._pictures_alike({"ep": LONG_ON_A}, "long", "a.mp4") == (CON.PASS, "at most 0% of its pictures resemble one of the last ten (none yet)")
+    assert [r["episode_id"] for r in _rows()] == ["EPBAD", LONG_ON_A]          # the film's own row is written all the same

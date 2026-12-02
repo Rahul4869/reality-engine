@@ -32,9 +32,13 @@ def alike(a, b):
 
 def check(sig, episode, kind, st=None):
     """(best, who): the highest `alike` of this film with any one of the last ten films of the same kind (never itself), and whose it is. The film's own
-    row is then written or replaced. It catches nothing: an unreadable tab raises."""
+    row is then written or replaced. It catches nothing: an unreadable tab raises, and so does a film with no picture to fingerprint (FX-B: an empty fingerprint
+    is a guard that could not look - it must not answer 0 and must not replace the film's earlier row)."""
+    if not sig: raise ValueError("no picture could be read from the film")          # FX-B (MG-B-CR 2, SILENTFAIL 2, TESTGAP 5): ffmpeg gave no frames (_frames never checks its return code)
     st = st or store()
-    rows = [r for r in st.rows("Look_Fingerprints") if r.get("kind") == kind and str(r.get("episode_id") or "") != str(episode)][-10:]
+    try: raw = st.rows("Look_Fingerprints")
+    except Exception: st.ensure_tabs(); raw = st.rows("Look_Fingerprints")          # FX-B (MG-B-CR 3): a Sheet that predates the tab gets it once (as palace.rows); a second failed read raises
+    rows = [r for r in raw if r.get("kind") == kind and str(r.get("episode_id") or "") != str(episode)][-10:]
     best, who = 0.0, ""
     for r in rows:
         try: other = [int(x, 16) for x in str(r.get("sig") or "").split(",") if x]
