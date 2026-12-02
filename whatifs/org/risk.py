@@ -110,7 +110,7 @@ def upload_mix(now=None, st=None):
     kinds = {}
     for r in st.rows("Specials"):
         t = parse_iso(r.get("made") or r.get("ts"))
-        if r.get("yt_id") and t and lo <= t <= now: kinds[r.get("kind") or "?"] = kinds.get(r.get("kind") or "?", 0) + 1
+        if r.get("yt_id") and r.get("kind") not in STR.LONG_SPECIALS and t and lo <= t <= now: kinds[r.get("kind") or "?"] = kinds.get(r.get("kind") or "?", 0) + 1
     wk = f"{now.isocalendar()[0]}-W{now.isocalendar()[1]:02d}"
     return [{"fires": sh > S("RISK_SHORTS_28D_MAX", int), "point": wk, "kind": "upload_mix",
              "why": f"{sh} short uploads in 28 days (more than {S('RISK_SHORTS_28D_MAX', int)}): " + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items())),

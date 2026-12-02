@@ -79,7 +79,7 @@ def test_words_floor_offline_counts_four_looks_each_second_look_reversed_and_the
     rows = [r for r in core.store().rows("Jury_Log") if r["stage"] == "compilation"]
     assert len(rows) == 4 and {r["judge"] for r in rows} == {"gemini", "claude"} and all(json.loads(r["ranking"])[0] == 0 and sorted(json.loads(r["ranking"])) == [0, 1, 2] for r in rows)
     assert [int(r["order"]) for r in rows] == [0, 1, 0, 1] and all(r["episode_id"] == "CMB4" and int(r["n"]) == 3 for r in rows)
-    assert [s[0] for s in seen] == ["jury", "jury", "jury_claude", "jury_claude"] and all(s[2] == {"fake_key": "words_floor"} for s in seen)
+    assert [s[0] for s in seen] == ["jury", "jury", "jury_claude", "jury_claude"] and all(s[2] == {"fake_key": "words_floor", "strict": True} for s in seen)      # FX-D (SILENTFAIL_MG_D 4): strict - an answer naming no letter is no look
     assert seen[1][1] == seen[0][1][::-1] and seen[3][1] == seen[2][1][::-1] and seen[0][1] == seen[2][1]
     assert sorted(seen[0][1]) == sorted([SPO.as_text(plan), SPO.as_text(SPO.recap_plan(cases, texts, words)), SPO.as_text(SPO.frame_plan(cases))])
 
@@ -186,6 +186,33 @@ def test_the_judges_line_matches_the_calls_one_month_makes_and_a_no_from_the_mon
 # ------------------------------------------------------------------ B10: the shipped default (step 9)
 def test_the_switch_ships_true_and_off_makes_nothing_due(setting, monkeypatch):
     for i in range(4): F1._case(i, views=100 * (i + 1))
+    setting("UPLOAD_LOCK", "off")                                                                                                  # FX-D (CR_MG_D 2): the upload check proved the uploads open
     assert core.DEFAULTS["COMPILATION_ON"][0] == "TRUE" and core.DEFAULTS["COMPILATION_JUDGE_EST_INR"][0] == "20"
     assert SPO.due(F1.NOW) is True                                                                                                 # shipped Settings, everything else due
     setting("COMPILATION_ON", "FALSE"); assert SPO.due(F1.NOW) is False
+
+# ------------------------------------------------------------------ FX-D: the independent readers' findings of group D (SILENTFAIL_MG_D, TESTGAP_MG_D)
+def test_a_judge_answer_that_names_no_letter_is_no_look(monkeypatch):
+    """SILENTFAIL_MG_D 4: {"ranking": []} or letters in brackets judged nothing - padded into the order shown it would count as 'new words first'."""
+    cases, texts = _cases(4); words = SPO.word_plan(4); plan = SPO.write_month(cases, texts, words, "CMB12")
+    for bad in ({"ranking": [], "weakest_point": {}}, {"ranking": ["[A]", "Commentary B", "(C)"], "weakest_point": {}}):
+        with monkeypatch.context() as mp:
+            _plant_reply(mp, bad)
+            probs, looks = SPO.words_floor(plan, cases, texts, words, "CMB12")
+        assert looks == 0 and len(probs) == 4 and all("no answer (the judge named no letter)" in p for p in probs), (bad, probs, looks)
+
+def test_a_fact_check_refusal_buys_no_voice_and_asks_no_floor(setting, monkeypatch, tmp_path):
+    """TESTGAP_MG_D LOW-5: DESIGN_F301b step 8 - a refused film costs the judges' calls and the writer's, never the voice; the floor is not asked of refused words."""
+    F1._wire(monkeypatch, tmp_path, setting); _no_voice(monkeypatch)
+    monkeypatch.setattr(SPO, "words_facts", lambda *a, **k: ["judged wrong: planted"])
+    monkeypatch.setattr(SPO, "words_floor", lambda *a, **k: pytest.fail("the floor was asked of words the fact check refused"))
+    r = SPO.compile_month()
+    assert r["ok"] is False and r["why"] == "the judges refused the new words" and r["words"]["facts"] == ["judged wrong: planted"] and r["words"]["looks"] == 0, r
+    rows = [x for x in core.store().rows("Specials") if x["kind"] == SPO.COMP_KIND]
+    assert len(rows) == 1 and rows[0]["status"] == "HELD" and "judged wrong: planted" in rows[0]["premise"] and rows[0]["yt_id"] == ""
+
+def test_the_fact_check_on_the_new_words_is_a_searched_call(monkeypatch):
+    """TESTGAP_MG_D LOW-6: the claims of a PUBLIC film are checked with search, never from the model's memory alone."""
+    cases, texts = _cases(4); plan = _plan("s"); seen = []; real = M.ask
+    monkeypatch.setattr(M, "ask", lambda *a, **k: seen.append(k) or real(*a, **k))
+    assert SPO.words_facts(plan, cases, texts, "CMB3s") == [] and len(seen) == 1 and seen[0].get("search") is True and seen[0].get("fake_key") == "factcheck", seen

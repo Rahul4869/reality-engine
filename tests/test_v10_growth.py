@@ -110,7 +110,7 @@ def test_cap_is_5000_with_both_earmarks_out_of_production(setting):
 def test_special_workflow():
     import yaml
     wf = yaml.safe_load(open(".github/workflows/special.yml")); job = wf["jobs"]["special"]
-    assert job["concurrency"]["group"] == "special" and any("--if-due" in str(s.get("run", "")) for s in job["steps"])
+    assert job["concurrency"]["group"] == "special-${{ inputs.kind == 'compilation' && 'compilation' || 'reel' }}" and any("--if-due" in str(s.get("run", "")) for s in job["steps"])      # FX-D (CR_MG_D 7): the compilation's own queue; every reel run shares one (a test changed BY DESIGN)
 
 # ---------------- Character Love Engine (formats, canon, asks, learning)
 def _special_rows(rows):

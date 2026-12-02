@@ -153,11 +153,13 @@ def judge(now=None, st=None):
     risk_row(now, st); return n
 
 # ------------------------------------------------------------------ THE RISK LINE (rule SPLIT reads it)
+LONG_SPECIALS = ("compilation", "casefiles")      # FX-D (CR_MG_D 5): the Specials kinds that are long videos (the month's compilation, the Case Files countdown) - never a short upload
+
 def uploads(now=None, days=28, st=None):
-    """(long, short) uploads in the last `days`: long = Episodes LIVE with a slot in the window; short = EVERY Specials row with a yt_id made in it."""
+    """(long, short) uploads in the last `days`: long = Episodes LIVE with a slot in the window; short = every Specials row with a yt_id made in it, but a long one (LONG_SPECIALS)."""
     st = st or store(); now = now or now_utc(); lo = now - dt.timedelta(days=days)
     lg = sum(1 for e in st.rows("Episodes") if e.get("status") == "LIVE" and parse_iso(e.get("slot_et")) and lo <= parse_iso(e["slot_et"]) <= now)
-    sh = sum(1 for r in st.rows("Specials") if r.get("yt_id") and parse_iso(r.get("made") or r.get("ts")) and lo <= parse_iso(r.get("made") or r.get("ts")) <= now)
+    sh = sum(1 for r in st.rows("Specials") if r.get("yt_id") and r.get("kind") not in LONG_SPECIALS and parse_iso(r.get("made") or r.get("ts")) and lo <= parse_iso(r.get("made") or r.get("ts")) <= now)
     return lg, sh
 
 def risk_line(now=None, st=None):

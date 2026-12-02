@@ -1,20 +1,21 @@
 """v12 F301: the month's compilation - last month's cases with a NEW commentary (30+ minutes, 35%+ new speech), checked by code before upload. No keys, no network.
 Most tests of this file switch the feature on with the `setting` fixture, so that they do not lean on the shipped default: COMPILATION_ON ships TRUE since F301-b (the judges of the new words, tests/test_v12_f301b.py)."""
-import datetime as dt, json, os, shutil, subprocess, sys
+import datetime as dt, json, os, re, shutil, subprocess, sys
 import pytest
 from whatifs import core, spinoff as SPO, publish as PUB, contract as CON, costguard as CG, governor as G, manage as MG
 
 NOW = dt.datetime(2026, 12, 10, 12, 0, 0, tzinfo=dt.timezone.utc)
+MEASURED_TEXT_INR = 7.52          # FX-D (TESTGAP_MG_D MED-3): compilation_text at the shipped cells for 4 cases, MEASURED on the clone: (13,000 x 2 + 5,000 x 10) / 1e6 x 99
 SRT = "1\n00:00:01,000 --> 00:00:03,000\nThe first line.\n\n2\n00:00:03,500 --> 00:00:05,000\nThe second line.\n"
 
-def _case(i, month="2026-11", views=100, assets=True):
+def _case(i, month="2026-11", views=100, assets=True, status="LIVE"):
     st = core.store()
-    st.append("Episodes", [{"episode_id": f"E{i}", "slot_et": f"{month}-{10 + i:02d}T20:00:00", "yt_id": f"y{i}", "title": f"Case {i}", "premise": f"What if {i}?",
+    st.append("Episodes", [{"episode_id": f"E{i}", "slot_et": f"{month}-{10 + i:02d}T20:00:00", "yt_id": f"y{i}", "title": f"Case {i}", "premise": f"What if {i}?", "status": status,
                             "assets": json.dumps({"_master.mp4": f"drv{i}"} if assets else {})}])
     if views is not None: st.append("Analytics", [{"yt_id": f"y{i}", "views": views, "engaged_views": 5}])
 
 def _four(setting):
-    setting("COMPILATION_ON", "TRUE")
+    setting("COMPILATION_ON", "TRUE"); setting("UPLOAD_LOCK", "off")                                                          # FX-D (CR_MG_D 2): the upload check proved the uploads open - the channel's locks are read on this road too
     for i in range(4): _case(i, views=100 * (i + 1))
 
 def _ids(rows): return [r["episode_id"] for r in rows]
@@ -55,6 +56,7 @@ def test_due_is_the_second_month_rule_once_a_month_with_enough_cases(setting):
 
 def test_shipped_settings_make_the_compilation_due_and_dispatched_once_and_the_switch_off_makes_nothing(setting, monkeypatch):
     for i in range(4): _case(i, views=100 * (i + 1))                                                                            # everything else is due; the switch is the shipped TRUE (F301-b step 9 flipped it)
+    setting("UPLOAD_LOCK", "off")                                                                                               # FX-D (CR_MG_D 2): the upload check proved the uploads open (the shipped "unknown" keeps every public road shut)
     monkeypatch.setattr(SPO, "now_utc", lambda: NOW)
     assert SPO.due() is True and SPO.due(NOW) is True
     sent = _frozen_tick(monkeypatch)
@@ -155,6 +157,8 @@ def test_the_estimate_is_the_two_lines_of_the_cost_table_and_a_month_over_the_ca
     lines = CG.lines("compilation", seconds=secs, cases=4)
     assert [l["key"] for l in lines] == ["compilation_text", "compilation_voice", "compilation_judge"] and lines[0]["n"] == 1 and lines[0]["calls"] == {"text:punchup": 1} and lines[1]["unit"] == "s" and lines[1]["n"] == secs
     est = CG.total(lines); assert est > 0
+    assert lines[0]["inr"] == pytest.approx(MEASURED_TEXT_INR, abs=0.01)                                                        # FX-D (TESTGAP_MG_D MED-3): the writer's line at the shipped prices, MEASURED: (13,000 tokens in x PRICE_SONNET_IN + 5,000 out x PRICE_SONNET_OUT) / 1e6 x USD_INR
+    assert lines[1]["unit_inr"] == pytest.approx(CG.voice_inr(1.0), abs=1e-4) and lines[1]["unit_inr"] > 0 and lines[1]["item"] == "gemini_tts" and lines[1]["inr"] == pytest.approx(secs * CG.voice_inr(1.0), abs=0.01)      # the voice by the second at a long video's voice price
     asked = []
     monkeypatch.setattr(G, "extras_allowed", lambda e, kind="extra", ref=None: (asked.append((round(e, 2), kind)) or (False, "the month's extras are used up")))
     assert SPO.compile_month() == {"ok": False, "why": "the month's extras are used up"} and asked == [(round(est, 2), "spinoff")] and dict(c) == {} and said == []
@@ -193,13 +197,17 @@ def test_a_comment_cut_carries_its_voice_over_the_films_own_sound(tmp_path):
     assert os.path.exists(out) and 3.5 < SPO._dur(out) < 4.6
     probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", out], capture_output=True, text=True).stdout.split()
     assert sorted(probe) == ["audio", "video"]
+    def band(f):                                                                                                                # FX-D (TESTGAP_MG_D MED-2): the loudness of one tone in the cut - the film's own sound is 440 Hz, the voice 880 Hz
+        e = subprocess.run(["ffmpeg", "-v", "info", "-i", out, "-af", f"bandpass=f={f}:width_type=h:w=60,volumedetect", "-f", "null", "-"], capture_output=True, text=True, timeout=120).stderr
+        return float(re.search(r"mean_volume: (-?[\d.]+) dB", e).group(1))
+    assert band(880) > band(440) + 10, (band(880), band(440))                                                                   # the voice is in the cut, and the film's own sound is ducked under it
 
 def _wire(monkeypatch, tmp_path, setting, mins="1000"):
     _four(setting); _case(4, views=50)
     monkeypatch.setattr(SPO, "now_utc", lambda: NOW)
     monkeypatch.setattr(SPO, "WORK", str(tmp_path / "work"))                                                                    # the frozen clock gives every test the same record id: each test its own folder
     one = _master(tmp_path, 240); srt = tmp_path / "cap.srt"; srt.write_text(SRT, encoding="utf-8")
-    core.store().append("Episodes", [{"episode_id": "E9", "slot_et": "2026-11-28T20:00:00", "yt_id": "y9", "title": "Case 9", "premise": "What if 9?",
+    core.store().append("Episodes", [{"episode_id": "E9", "slot_et": "2026-11-28T20:00:00", "yt_id": "y9", "title": "Case 9", "premise": "What if 9?", "status": "LIVE",
                                       "assets": json.dumps({"_master.mp4": "drv9", "_captions.srt": "cap9"})}]); core.store().append("Analytics", [{"yt_id": "y9", "views": 700, "engaged_views": 5}])
     monkeypatch.setattr(PUB, "drive_download", lambda fid, dst: shutil.copy(str(srt) if fid.startswith("cap") else one, dst) or dst)
     monkeypatch.setattr(G, "extras_allowed", lambda e, kind="extra", ref=None: (True, ""))
@@ -277,3 +285,104 @@ def test_the_show_check_count_and_the_registry_know_the_two_new_checks():
     from whatifs.org import rnd as RND, registry as REG
     assert RND.SHOW_CHECKS == 72 and all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("compilation_new", "compilation_shape", "compilation_words"))
     assert REG.CHECK_OWNER["compilation_new"] == REG.CHECK_OWNER["compilation_shape"] == REG.CHECK_OWNER["compilation_words"] == "D9"        # RUL-GJ J6-1 / RUL-GJ2 J7-2: D9, whose wraps hold whatifs/spinoff.py
+
+# ------------------------------------------------------------------ FX-D: the independent readers' findings of group D (CR_MG_D, SILENTFAIL_MG_D, TESTGAP_MG_D)
+def test_a_case_he_took_down_or_youtube_flagged_never_returns_in_a_film(setting):
+    """CR_MG_D 1: his take-down (HELD_BY_OWNER) keeps the yt_id, the master and the views - it is not public; nor a video the watch book holds a platform_flag row for."""
+    from whatifs.org import risk as RISK
+    _case(0, views=900, status="HELD_BY_OWNER"); _case(1, views=800); _case(2, views=700, status="STUCK_PRIVATE"); _case(3, views=600); _case(4, views=500, status="LIVE1")
+    core.store().append("Decisions", [RISK._row({"id": "platform_flag"}, {"point": "y3", "kind": "gone", "numbers": {"vid": "y3"}}, "watch", "Case 3 is gone from YouTube", NOW)])
+    assert _ids(SPO.month_cases(NOW)) == ["E1", "E4"]
+
+def test_closed_uploads_or_a_pause_make_nothing_due_and_buy_nothing(setting, monkeypatch):
+    """CR_MG_D 2 (RUL-U1g 4): the channel's two locks - one function, every road: nothing is due, nothing is downloaded or bought, and the month is given back to the tick."""
+    from tests import paid_calls
+    _four(setting); monkeypatch.setattr(SPO, "now_utc", lambda: NOW)
+    monkeypatch.setattr(PUB, "drive_download", lambda *a, **k: pytest.fail("a case was downloaded while the uploads were shut"))
+    c = paid_calls.watch(monkeypatch); said = _spy_say(monkeypatch)
+    assert SPO.due(NOW) is True
+    for cell, shut, open_ in (("UPLOAD_LOCK", "on", "off"), ("PAUSED", "TRUE", "FALSE")):
+        setting(cell, shut); assert SPO.due(NOW) is False, cell
+        setting("COMPILATION_LAST_DISPATCH", "2026-12-03T00:00:00Z")
+        r = SPO.compile_month(force=True)                                                                                       # force passes the switch and the money door, never his locks
+        assert r["ok"] is False and r["why"].startswith("not made: ") and core.S("COMPILATION_LAST_DISPATCH") == "" and dict(c) == {} and said == [], (cell, r)
+        setting(cell, open_)
+    assert SPO.due(NOW) is True
+
+def test_uploads_shut_while_the_film_is_made_keep_it_off_youtube(setting, monkeypatch, tmp_path):
+    """CR_MG_D 2: the locks are read again at the upload - the film is checked and kept, never uploaded."""
+    _wire(monkeypatch, tmp_path, setting)
+    asks = []
+    monkeypatch.setattr(CON, "_channel_lock", lambda: (asks.append(1), "" if len(asks) == 1 else "the pipeline is paused")[1])
+    monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: pytest.fail("a film was uploaded while the pipeline was paused"))
+    r = SPO.compile_month()
+    assert len(asks) == 2 and r["status"] == "MADE" and r["yt_id"] == "" and r["premise"] == "checked, not uploaded: the pipeline is paused", r
+    row = core.store().rows("Specials")[-1]; assert row["status"] == "MADE" and row["yt_id"] == ""
+
+def _bought(monkeypatch, tmp_path, setting, rate, thin=True):
+    """The voice part of compile_month alone: gates and judges planted to pass, a guide that speaks `rate` words a second (no file is written).
+    thin: every 'before' and 'after' cut to 60% (a writer that undershoots) - the first-part probe then stops."""
+    _wire(monkeypatch, tmp_path, setting)
+    real = SPO.write_month
+    def cut(*a, **k):
+        p = real(*a, **k)
+        return dict(p, before=[" ".join(x.split()[:len(x.split()) * 6 // 10]) for x in p["before"]], after=[" ".join(x.split()[:len(x.split()) * 6 // 10]) for x in p["after"]]) if thin else p
+    monkeypatch.setattr(SPO, "write_month", cut); monkeypatch.setattr(SPO, "script_issues", lambda *a, **k: [])
+    monkeypatch.setattr(SPO, "words_facts", lambda *a, **k: []); monkeypatch.setattr(SPO, "words_floor", lambda *a, **k: ([], 4))
+    monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: pytest.fail("uploaded"))
+    said = []
+    monkeypatch.setattr(SPO, "_say", lambda text, who, path, ep: (said.append(text), (path, len(text.split()) / rate))[1])
+    core.flush_log(); r = SPO.compile_month(); core.flush_log()
+    return r, said, [x["message"] for x in core.store().rows("Run_Log") if x.get("level") == "WARN"]
+
+def test_a_first_part_no_guide_could_speak_never_poisons_the_rate_cell(setting, monkeypatch, tmp_path):
+    """CR_MG_D 4: a first part cut short (14.2 words a second) stops the run, and the cell keeps its value - next month's plan is not ten thousand words."""
+    r, said, warns = _bought(monkeypatch, tmp_path, setting, 14.2)
+    assert r["ok"] is False and "words a second" in r["why"] and len(said) == 1, r
+    assert core.S("COMPILATION_WPS", float) == 3.4 and any("no guide speaks so" in w for w in warns), warns
+
+def test_a_stop_after_the_first_part_always_sets_the_measured_rate_and_says_so(setting, monkeypatch, tmp_path):
+    """SILENTFAIL_MG_D 3: the guide speaks 3.44 words a second, 0.04 off the cell - the probe stops the film, so the cell takes the measured rate and a WARN line says it."""
+    r, said, warns = _bought(monkeypatch, tmp_path, setting, 3.44)
+    assert r["ok"] is False and "words a second" in r["why"] and len(said) == 1, r
+    assert core.S("COMPILATION_WPS", float) == 3.44 and any("COMPILATION_WPS set" in w for w in warns), warns
+
+def test_cases_that_cannot_fill_the_film_after_the_voice_is_bought_say_so(setting, monkeypatch, tmp_path):
+    """SILENTFAIL_MG_D 2: the whole voice is bought, the layout finds no film - a WARN line with the numbers, never a silent ok False."""
+    monkeypatch.setattr(SPO, "layout", lambda *a, **k: None)
+    r, said, warns = _bought(monkeypatch, tmp_path, setting, 3.4, thin=False)
+    assert r["ok"] is False and r["why"].startswith("the cases cannot fill the film (") and len(said) == 2 * len(SPO.month_cases()), r
+    assert any("stopped after its voice was bought: the cases cannot fill the film (" in w for w in warns), warns
+
+def test_the_cli_compilation_run_writes_its_log_lines_to_the_sheet(monkeypatch, capsys):
+    """SILENTFAIL_MG_D 1: the compilation's `return` skips main's own flush - its Run_Log lines (and the last cost rows) are flushed first."""
+    from whatifs import cli
+    core.flush_log()
+    monkeypatch.setattr(SPO, "compile_month", lambda force=False, publish=True: core.log("planted: the judges refused the new words", "WARN") or {"ok": False, "why": "planted"})
+    monkeypatch.setattr(sys, "argv", ["whatifs.cli", "special", "--kind", "compilation"]); cli.main()
+    assert any(x["message"] == "planted: the judges refused the new words" for x in core.store().rows("Run_Log"))
+
+def test_three_cases_stop_compile_month_before_any_paid_call(setting, monkeypatch):
+    """TESTGAP_MG_D LOW-4: compile_month's own count of cases (the tick's `due` and the run read the Sheet at different times; --force does not pass it)."""
+    from tests import paid_calls
+    setting("COMPILATION_ON", "TRUE"); setting("UPLOAD_LOCK", "off")
+    for i in range(3): _case(i, views=100)
+    monkeypatch.setattr(SPO, "now_utc", lambda: NOW)
+    c = paid_calls.watch(monkeypatch); said = _spy_say(monkeypatch)
+    assert SPO.compile_month(force=True) == {"ok": False, "why": "needs 4 of last month's cases (have 3)"} and dict(c) == {} and said == []
+
+def test_force_passes_the_switch_and_stops_at_the_g0_cap(setting, monkeypatch):
+    """TESTGAP_MG_D LOW-7: 'switched off unless force' - force passes the switch (and the money door), never the G0 cap."""
+    from tests import paid_calls
+    _four(setting); setting("COMPILATION_ON", "FALSE"); setting("SPINOFF_CAP_INR", "1"); monkeypatch.setattr(SPO, "now_utc", lambda: NOW)
+    c = paid_calls.watch(monkeypatch)
+    assert SPO.compile_month() == {"ok": False, "why": "switched off"} and SPO.compile_month(force=True) == {"ok": False, "why": "G0 cost"} and dict(c) == {}
+
+def test_a_compilation_or_a_case_files_film_is_no_short_upload(setting):
+    """CR_MG_D 5: the risk line's short count leaves out the long Specials (the month's compilation, the Case Files countdown)."""
+    from whatifs.org import strategy as STR, risk as RISK
+    core.store().append("Specials", [{"ts": "2026-12-05T10:00:00Z", "id": f"S{i}", "kind": "short", "yt_id": f"s{i}"} for i in range(3)]
+                        + [{"ts": "2026-12-04T10:00:00Z", "id": "CM1", "kind": "compilation", "yt_id": "c1"}, {"ts": "2026-12-04T11:00:00Z", "id": "CF1", "kind": "casefiles", "yt_id": "c2"}])
+    assert STR.uploads(NOW)[1] == 3
+    setting("RISK_SHORTS_28D_MAX", "2"); f = RISK.upload_mix(NOW)[0]
+    assert f["fires"] and f["why"].startswith("3 short uploads in 28 days") and "compilation" not in f["why"] and "casefiles" not in f["why"], f

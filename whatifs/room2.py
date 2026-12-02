@@ -19,14 +19,16 @@ def _rubric(kind):
     from whatifs import formats as FMT
     return FMT.rubric(kind) or (DRAFT_RUBRIC if kind == "drafts" else JOKE_RUBRIC)
 
-def _jury_ask(role, rubric, items, context, episode, fake_key="jury"):
-    """One judge, one order -> ranking of letters (best first)."""
+def _jury_ask(role, rubric, items, context, episode, fake_key="jury", strict=False):
+    """One judge, one order -> ranking of letters (best first). strict (FX-D, SILENTFAIL_MG_D 4: the compilation's words floor): an answer that names
+    no letter raises - it judged nothing, so it is never padded into the order shown."""
     from whatifs.models import ask
     labels = LETTERS[:len(items)]
     body = "\n\n".join(f"[{l}]\n{t}" for l, t in zip(labels, items))
     sysmsg = rubric + ' Return JSON only: {"ranking": ["<letter>", ...] (every letter once, best first), "weakest_point": {"<letter>": "<one concrete fix>"}}'
     out = ask(role, sysmsg, (f"CONTEXT: {context}\n\n" if context else "") + body, episode=episode, fake_key=fake_key, max_tokens=1200, temperature=0.2)
     rk = [x for x in (out.get("ranking") or []) if x in labels]
+    if strict and not rk: raise ValueError("the judge named no letter")
     rk += [l for l in labels if l not in rk]                                   # a judge that skipped a letter ranks it last
     return rk, out.get("weakest_point") or {}
 

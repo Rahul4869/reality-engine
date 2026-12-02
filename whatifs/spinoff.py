@@ -149,15 +149,21 @@ def month_before(now):
     return f"{y:04d}-{m:02d}"
 
 def month_cases(now=None):
-    """v12 F301: last month's cases - archived, public, watched at least once - the most watched FIRST."""
+    """v12 F301: last month's cases - archived, public, watched at least once - the most watched FIRST. FX-D (CR_MG_D 1): public is the house's own test
+    of a public long video (status LIVE, as the Analytics pull and risk.platform_flag read it), so a case he took down (HELD_BY_OWNER keeps its yt_id
+    and its master) never returns inside a film; nor a video YouTube flagged (any platform_flag row of the watch book: gone, rejected, limited, his own delete)."""
+    from whatifs.org import risk as RISK
     mk = month_before(now or now_utc())
-    return sorted([e for e in eligible() if str(e.get("slot_et") or "")[:7] == mk and _views(e) > 0], key=_views, reverse=True)
+    flagged = {str(r.get("new")) for r in RISK._rows(store()) if r.get("key") == "platform_flag"}
+    return sorted([e for e in eligible() if e.get("status") in ("LIVE1", "LIVE") and str(e.get("yt_id")) not in flagged and str(e.get("slot_et") or "")[:7] == mk and _views(e) > 0], key=_views, reverse=True)
 
 def due(now=None):
     """v12 F301: 'from the second month' is this rule - the film needs LAST month's cases, so the first month has none."""
     now = now or now_utc(); mk = now.strftime("%Y-%m")
     if not S("COMPILATION_ON", bool) or now.day < S("COMPILATION_DAY", int): return False
     if str(S("COMPILATION_LAST_DISPATCH") or "")[:7] == mk: return False
+    from whatifs import contract as CON
+    if CON._channel_lock(): return False                                        # FX-D (CR_MG_D 2, RUL-U1g 4): the channel's two locks stop this road too - the month waits, the tick asks again when the uploads are open
     if any(r.get("kind") == COMP_KIND and str(r.get("ts", "")).startswith(mk) for r in store().rows("Specials")): return False
     return len(month_cases(now)) >= S("COMPILATION_CASES_MIN", int)
 
@@ -235,6 +241,10 @@ def compile_month(force=False, publish=True):
     """v12 F301: make the month's compilation - last month's cases with a NEW commentary, 30+ minutes, checked by code before upload. Returns a record (ok False + why when a gate stops it)."""
     from whatifs import publish as PUB, governor as G, contract as CON, costguard as CG, formats as FMT
     if not S("COMPILATION_ON", bool) and not force: return {"ok": False, "why": "switched off"}
+    shut = CON._channel_lock() if publish else ""                               # FX-D (CR_MG_D 2, RUL-U1g 4): the uploads closed (risk.lock, the upload check) or the pipeline paused -
+    if shut:                                                                    # nothing is bought for a film that may not go public; the month is given back to the tick (it asks again when they open)
+        from whatifs.core import set_setting
+        set_setting("COMPILATION_LAST_DISPATCH", ""); log(f"Compilation not made: {shut} - the month waits for the uploads to open", "WARN"); return {"ok": False, "why": f"not made: {shut}"}
     ep = f"CM{now_utc():%Y%m%d%H%M}"
     cases = month_cases(); n = len(cases)
     if n < S("COMPILATION_CASES_MIN", int): return {"ok": False, "why": f"needs {S('COMPILATION_CASES_MIN', int)} of last month's cases (have {n})"}
@@ -280,12 +290,16 @@ def compile_month(force=False, publish=True):
             if i == 0 and k == "b":      # RUL-GJ J6-4: the guide's REAL rate, read on the first part - before the rest of the voice is bought
                 from whatifs.core import set_setting
                 rate, cell = len(text.split()) / max(0.1, float(s)), S("COMPILATION_WPS", float)
-                if abs(rate - cell) >= 0.05: set_setting("COMPILATION_WPS", f"{rate:.2f}"); log(f"Compilation: the guide speaks {rate:.2f} words a second (the cell said {cell:g}) - COMPILATION_WPS set", "WARN", ep)
-                if sum(len(x.split()) for x in bef + aft) / rate + 0.6 * n < S("COMPILATION_MIN_S", float) * (S("COMPILATION_NEW_MIN", float) + 0.02):
+                short = sum(len(x.split()) for x in bef + aft) / rate + 0.6 * n < S("COMPILATION_MIN_S", float) * (S("COMPILATION_NEW_MIN", float) + 0.02)
+                if not 1.5 <= rate <= 4.5: log(f"Compilation: the first voiced part ran {rate:.2f} words a second - no guide speaks so (a cut or padded part); COMPILATION_WPS kept at {cell:g}", "WARN", ep)      # FX-D (CR_MG_D 4): a bad part never poisons the cell
+                elif abs(rate - cell) >= 0.05 or short: set_setting("COMPILATION_WPS", f"{rate:.2f}"); log(f"Compilation: the guide speaks {rate:.2f} words a second (the cell said {cell:g}) - COMPILATION_WPS set", "WARN", ep)      # FX-D (SILENTFAIL_MG_D 3): a stop always calibrates
+                if short:
                     return {"ok": False, "why": f"the guide speaks {rate:.1f} words a second, not {cell:g}: the commentary cannot fill the film - next month plans at the measured rate"}
         wavs.append((row[0][0], row[1][0])); secs.append((row[0][1], row[1][1]))
     lay = layout(lengths, [s[0] for s in secs], [s[1] for s in secs])
-    if lay is None: return {"ok": False, "why": "the cases cannot fill the film"}
+    if lay is None:                                                             # FX-D (SILENTFAIL_MG_D 2): the voice is bought and the month is used up - the stop is said, with its numbers
+        why = f"the cases cannot fill the film ({sum(x + y for x, y in secs):.0f} s of new speech bought, {sum(lengths):.0f} s of cases, the film needs {S('COMPILATION_MIN_S', float):.0f} s)"
+        log(f"Compilation {ep} stopped after its voice was bought: {why}", "WARN", ep); return {"ok": False, "why": why}
     W, H = (1920, 1080) if not os.environ.get("WI_SMALL") else (640, 360)
     parts, files, chapters, t = [], [], [], 0.0
     def cut(p, i, kind, voiced):
@@ -312,7 +326,9 @@ def compile_month(force=False, publish=True):
     desc = (f"{plan.get('question', '')}\n\nEvery case here has a NEW commentary.\n\nChapters:\n"
             + "\n".join(f"{int(a_ // 60):d}:{int(a_ % 60):02d} {lbl}" for a_, lbl in chapters)
             + "\n\nSource episodes: " + ", ".join(f"https://youtu.be/{c['yt_id']}" for c in cases))
-    if publish:
+    shut = CON._channel_lock() if publish else ""                               # FX-D (CR_MG_D 2): read again at the upload - the film runs 30+ minutes and he may close the uploads or pause meanwhile
+    if shut: rec["premise"] = f"checked, not uploaded: {shut}"[:400]; log(f"Compilation {ep} not uploaded: {shut}", "WARN", ep)
+    elif publish:
         try: rec.update(_publish_long(out, title, desc, ep))
         except Exception as e: rec["status"] = "FAILED"; log(f"Compilation upload failed: {scrub(e)[:160]}", "WARN", ep)
     store().append("Specials", [rec])
@@ -393,7 +409,7 @@ def words_floor(plan, cases, texts, words, ep):
     for role, fam in COMP_JUDGES:
         for o in range(COMP_LOOKS):
             idx = base if o % 2 == 0 else base[::-1]
-            try: rk, _wp = R2._jury_ask(role, COMP_RUBRIC, [items[i] for i in idx], ctx, ep, fake_key="words_floor")
+            try: rk, _wp = R2._jury_ask(role, COMP_RUBRIC, [items[i] for i in idx], ctx, ep, fake_key="words_floor", strict=True)
             except Exception as e: probs.append(f"{fam} look {o}: no answer ({scrub(e)[:80]})"); continue
             bad = _counted(fam)
             if bad: probs.append(f"{fam} look {o}: {bad}"); continue
