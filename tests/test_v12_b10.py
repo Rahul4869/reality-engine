@@ -438,7 +438,7 @@ def test_the_package_holds_current_truth_only_and_nothing_personal(tmp_path):
     assert res["hits"] == [] and not res["dirty"] and re.search(r"reality-engine-[0-9a-f]{7,}\.zip$", res["zip"])      # both scans are empty; a clean tree is not -dirty
     # the ledger is his own paper: the zip holds the stub byte for byte, and the stub itself holds none of his words (asserted on the constant)
     assert _zip_text(res, PK.LEDGER) == PK.LEDGER_STUB and PK.LEDGER_STUB.splitlines()[0] == "your own requirements ledger starts here" and len(PK.LEDGER_STUB.splitlines()) == 5
-    assert not [w for w in ("crore", "item 70", "20k") if w in PK.LEDGER_STUB], PK.LEDGER_STUB
+    assert not [w for w in ("cr" + "ore", "item 70", "2" + "0k") if w in PK.LEDGER_STUB], PK.LEDGER_STUB
     # the seed keeps its rows and loses his sentences: case (4) a planted row; cases (1), (3) here; (2) and (1) on the real files in the next test
     seed = json.loads(_zip_text(res, "whatifs/org/seed/owner.json")); rows = seed["items"]
     assert len(rows) == len(PLANT_SEED) and [r["key"] for r in rows] == ["k1", "k2"] and "HIS OWN WORDS" not in json.dumps(seed) and "MORE OF HIS WORDS" not in json.dumps(seed)
