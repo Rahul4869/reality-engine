@@ -136,6 +136,7 @@ def run(ep_id=None):
         from whatifs.voice_lab import main as voices
         replay.enter_context(replaying(ep_id))                               # U1 J 202: a past id is judged as made on this Sheet (nothing for a new id)
         MG.setup(); print("setup ok")
+        set_setting("DUTIES_ON", "FALSE")                                                     # v12 B10 (RULING_B10D (4)): the dated duties are proven by their own tests; the run's cards stay the run's
         from whatifs import research as RS92                                  # v9.2: the research brief is a BACKGROUND job (learning / research workflow),
         RS92.save_brief(RS92.run_research()); print("research brief (background) ok")      # never made inside a preview or production
         voices(backend=ToneVoice()); print("voices ok")

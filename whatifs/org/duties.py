@@ -23,7 +23,7 @@ def _day(s):
 def _cells(row): return [c.strip() for c in str(row.get("cells") or "").split(",") if c.strip()]
 def _val(c):
     try: return str(S(c))
-    except Exception: return ""
+    except Exception: return None
 def _snapshot(cells): return json.dumps({c: _val(c) for c in cells}, sort_keys=True)
 def _key(kind, row): return f"{kind}|{row['date']}|{row['what']}"
 
@@ -45,7 +45,8 @@ def seed(st=None, now=None):
     """Adds the provider-wide rows of seed/duties.json that tab Duties does not hold yet (by their `what`; a row closed and re-dated by `every` counts as held).
     `after:setup+N` is dated here, the day it is seeded. Returns how many rows were added."""
     st = st or store(); today = _utc(now).date(); have = {r.get("what") for r in st.rows(TAB)}; add = []
-    for r in json.load(open(SEED, encoding="utf-8")):
+    with open(SEED, encoding="utf-8") as f: seed_rows = json.load(f)
+    for r in seed_rows:
         if r["what"] in have: continue
         d = str(r.get("date") or ""); m = _AFTER.match(d)
         if m and m.group(1) == "setup" and _plus(m.group(2)) is not None: d = (today + dt.timedelta(days=_plus(m.group(2)))).isoformat()
@@ -113,7 +114,8 @@ def sweep(now=None, st=None):
         cells, d = _cells(r), _day(r["date"])
         try: was = json.loads(r.get("was") or "{}")
         except ValueError: was = {}
-        if cells and was and all(_val(c) != was.get(c) for c in cells):
+        cur = {c: _val(c) for c in cells}                               # a cell that cannot be read never closes a duty (RULING_B10D)
+        if cells and was and None not in cur.values() and all(was.get(c) not in (None, "") for c in cells) and all(cur[c] != was.get(c) for c in cells):
             _close(st, r["date"], r["what"], now, "by code: the cells changed"); continue
         if d < today and not str(r.get("late") or "").strip():
             NT.send("duty", _text(r, True), buttons=[("Done", "DONE")], tier="now", default="stays on your list until you tap Done", urgent=True, dedupe_key=_key("duty_late", r)); sent += 1

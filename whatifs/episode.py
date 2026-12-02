@@ -683,6 +683,8 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         try: OV10.sync()
         except Exception as e: log(f"the first tick's step could not run: {e}", "WARN")
         if OV10.since() is None:
+            try: NT.send("watch_blind", "No video was made: the first tick's step could not set OWNER_VERDICT_SINCE - run `python -m whatifs.cli tick` once.", tier="week", dedupe_key=f"watch_blind|first_tick|{now_utc().date()}")      # RULING_B10D B11: he is told once a day, never only a WARN
+            except Exception as e2: log(f"first-tick blind card skipped: {e2}", "WARN")
             log("the first tick has not run yet: not producing (nothing spent)", "WARN"); return {"ok": False, "skipped": "first_tick"}
     if not fix and S("PREFLIGHT_ON", bool):
         ok, why = PF.check()

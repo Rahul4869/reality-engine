@@ -611,7 +611,8 @@ def _cases(ids):
             ("takeaways", "re-point", lambda s: _set(s, "Takeaways", "id", "TK-1", session_id="S-NOPE")),
             ("librarian", "remove", lambda s: _set(s, "Takeaways", "id", "TK-1", palace_item="")),
             ("playbook_bumped", "remove", lambda s: _drop(s, "Palace_Versions", "item_id", "chain-item")),
-            ("playbook_bumped", "re-point", lambda s: _set(s, "Palace_Versions", "item_id", "chain-item", item_id="other-item"))]
+            ("playbook_bumped", "re-point", lambda s: _set(s, "Palace_Versions", "item_id", "chain-item", item_id="other-item")),
+            ("next_episode_cites", "no applied_at", lambda s: _set(s, "Tickets", "id", tk["A"], applied_at=""))]            # RULING_B10D B6 (CODEREVIEW_B10M_B F5): a floor that is not a time is never ok - the palace ticket was never applied
 
 def test_the_cycle_names_exactly_the_missing_link(tmp_path):
     st = _fresh(tmp_path, "base"); ids = _chain(st)
@@ -649,6 +650,12 @@ def test_a_link_met_by_a_strangers_row_is_red(tmp_path):
                          "scores": {k: 7 for k in ("evidence", "novelty", "impact", "feasibility", "cost", "risk")}}}, "a2|c")
     assert _first_red(CY.walk(s, since=SINCE8)) == "assessment"
     s = _copy(st, tmp_path, "t3"); _set(s, "Palace_Versions", "item_id", "chain-item", item_id="stranger-item")    # (3) a version of some other item is not the chain's version
+    assert _first_red(CY.walk(s, since=SINCE8)) == "playbook_bumped"
+    s = _copy(st, tmp_path, "t3b"); _set(s, "Palace_Versions", "item_id", "chain-item", ts=_hh(-1))                       # (3b) a version of the chain's item from before the run is not this run's (RULING_B10D (3); CODEREVIEW_B10M_B F3)
+    assert _first_red(CY.walk(s, since=SINCE8)) == "playbook_bumped"
+    s = _copy(st, tmp_path, "t3c"); _set(s, "Palace_Versions", "item_id", "chain-item", ts=_hh(-24))                      # (3c) a palace version older than the takeaway is not the bump (READER_RD-B10M-B-TG F4, verbatim)
+    assert _first_red(CY.walk(s, since=SINCE8)) == "playbook_bumped"
+    s = _copy(st, tmp_path, "t3d"); _set(s, "Palace_Versions", "item_id", "chain-item", ts=_hh(5))                        # (3d) inside the run but before the takeaway that named the item (11.5 h): the floor is the takeaway, not only `since`
     assert _first_red(CY.walk(s, since=SINCE8)) == "playbook_bumped"
     s = _copy(st, tmp_path, "t4"); _set(s, "Sessions", "id", "S-NEXT", steps=json.dumps([{"step": "ACT", "citations": [{"id": "stranger-item", "where": "x"}]}]))      # (4) a session that cites another item
     assert _first_red(CY.walk(s, since=SINCE8)) == "next_episode_cites"
@@ -822,6 +829,7 @@ def test_a_production_before_the_first_tick_syncs_or_holds(tmp_path, monkeypatch
     core.set_setting("OWNER_VERDICT_SINCE", ""); seen.clear(); monkeypatch.setattr(OV, "sync", lambda now=None: 0)      # hold case: the sync leaves the cell empty
     r = EP10.produce("2026-11-01T10:00:00Z")
     assert r == {"ok": False, "skipped": "first_tick"} and seen == [], "the production went on before the first tick"
+    assert any(str(a.get("dedupe_key") or "").startswith("watch_blind|first_tick|") for a in core.store().rows("Owner_Actions")), "the first-tick hold tells him, not only a WARN (RULING_B10D B11; READER_RD-B10M-B-SF 8)"
     core.set_setting("OWNER_VERDICT_ON", "FALSE")                                       # the verdicts' own switch off: there is no first-three count to protect
     r = EP10.produce("2026-11-01T10:00:00Z"); assert r.get("skipped") == "preflight" and seen == [1]
 
@@ -933,6 +941,23 @@ def test_the_seed_is_the_same_for_every_owner_and_is_written_once(tmp_path):
     assert not any(re.search(r"10 Jan|1 Feb|2027-01-10|2027-02-01", json.dumps(r)) for r in st.rows("Duties")), "no date of his own is in the seed (MISS B 313: the launch session reads each from its page)"
     import whatifs.manage as MG
     assert "DUT10.sweep()" in inspect.getsource(MG.tick) and "DUT10.seed(st)" in inspect.getsource(MG.setup), "the tick sweeps and setup seeds"
+    assert "json.load(open(" not in inspect.getsource(DUT.seed), "the seed file is read through a with-block and closed (RULING_B10D B7; CODEREVIEW_B10M_B F7)"
+    assert "watch_blind|duties|" in inspect.getsource(MG.tick), "a duties step that cannot run is told to him once a day, never only a WARN (RULING_B10D B10; READER_RD-B10M-B-SF 6)"
+
+def test_duties_are_off_in_a_test_unless_it_sets_them():
+    assert core.S("DUTIES_ON", bool) is False, "tests/conftest.py gives every test DUTIES_ON FALSE: the dated seed duty (2027-01-01) never makes another test depend on today's date (RULING_B10D (4)); a duties test sets TRUE itself"
+
+def test_a_cell_that_cannot_be_read_never_closes_a_duty(tmp_path, monkeypatch):
+    real = DUT.S                                                                                            # RULING_B10D B8 (READER_RD-B10M-B-SF 3): an unreadable cell is "unknown", never "changed"
+    def blind(k, *a, **kw):
+        if k in CELLS11.split(","): raise RuntimeError("the cell cannot be read")
+        return real(k, *a, **kw)
+    st = _duty_store(tmp_path, "d11"); DUT.sweep(_d(2026, 12, 25), st); assert json.loads(_duty(st)["was"]), "the duty was told with a snapshot of its cells"
+    monkeypatch.setattr(DUT, "S", blind)                                                                    # the sweep of the day after cannot read either cell: it must not read that as "both changed"
+    assert DUT.sweep(_d(2027, 1, 2), st) == 1 and not _duty(st)["done"], "an unreadable cell never closes a duty (it is told late, as any open duty)"
+    monkeypatch.setattr(DUT, "S", real); st3 = _duty_store(tmp_path, "d12"); monkeypatch.setattr(DUT, "S", blind); DUT.sweep(_d(2026, 12, 25), st3)         # told while its cells cannot be read: `was` holds nothing to compare with
+    monkeypatch.setattr(DUT, "S", real); core.set_setting("PRICE_GEM_FLASH_IN", "0.9"); core.set_setting("PRICE_GEM_FLASH_OUT", "4.5")
+    assert DUT.sweep(_d(2027, 1, 2), st3) == 1 and not _duty(st3)["done"], "a snapshot that could not be read is no baseline: both cells changed after it still do not close the duty by code"
 
 
 # ------------------------------------------------------------------ K8 patch P1 (RULING_K8 M0, M5): the Council is refused what the engine refuses; a refused ticket nobody was told of is a problem

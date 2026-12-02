@@ -114,7 +114,7 @@ def _next_episode_cites(st, since, ctx):
         if not tgt.startswith(PALACE): continue
         seen = True; iid = tgt.split(":", 1)[1]
         for s in ctx["_sessions"]:
-            if not _not_before(s.get("started"), since, t.get("applied_at")): continue
+            if not _not_before(s.get("started"), since, t.get("applied_at") or "not applied"): continue      # a floor that is not a time is never ok
             act = CITE._receipt(s, "ACT"); bad = set(act.get("unverified") or [])
             cites = [c for c in (act.get("citations") or []) if isinstance(c, dict) and c.get("id") not in bad]
             if any(c.get("id") == iid for c in cites): ctx["next_episode_cites"] = s; return True, s["id"]
@@ -165,7 +165,7 @@ def _librarian(st, since, ctx):
 
 def _playbook_bumped(st, since, ctx):
     item = str(ctx["librarian"].get("palace_item") or "").strip()
-    v = next((r for r in ctx["_versions"] if str(r.get("item_id")) == item), None)
+    v = next((r for r in ctx["_versions"] if str(r.get("item_id")) == item and _not_before(r.get("ts"), since, ctx["librarian"].get("ts"))), None)      # of this run, not before the takeaway (RULING_B10D (3))
     if v is None: return False, f"the Palace's versions hold no change of {item}"
     ctx["playbook_bumped"] = v; return True, str(v.get("version"))
 
