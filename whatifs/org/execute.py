@@ -182,11 +182,13 @@ def _over_cap(row, case):
     cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr")
     return cap is not None and _money((case or {}).get("cost_inr")) > cap
 
+CASE_REFUSALS = ("a medium change needs its case", "a change above its department's cap needs its whole case")      # v12 B10 (RULING_B10D A4): the words of the INVEST gate's two refusals - the Council's kept branch asks this tuple, never its own copy
+
 def _invest_screen(row, case, st, m=None):
     """v12 B10 K8b-1: the case half of V4c step 11 (item 158) as ONE function, asked by `_start` and by `dry_run` alike: (size, the refusal or '')."""
     size = size_of(row, st, m=m); missing = _case_missing(case); over = size == "LARGE" and _over_cap(row, case)
-    if over and missing: return size, "a change above its department's cap needs its whole case: " + ", ".join(missing)
-    if size == "MEDIUM" and missing: return size, "a medium change needs its case: " + ", ".join(missing)
+    if over and missing: return size, CASE_REFUSALS[1] + ": " + ", ".join(missing)
+    if size == "MEDIUM" and missing: return size, CASE_REFUSALS[0] + ": " + ", ".join(missing)
     return size, ""
 
 def _decision_of(tid, st):
@@ -1090,6 +1092,8 @@ def decision_issues(st=None, now=None):
         owner_has_it = state == "awaiting_owner" and bool(t["owner_notified"])     # his card is out (_ask_owner): the ticket is with him at any level (code review 1 of B6b, finding 4)
         if t["status"] in SC.LIVE and (parse_iso(t["sla_due"]) or now) + grace < now and (t["level"] < 2 or not t["owner_notified"]) and not owner_has_it and state != "dry":      # K8b-5 reader 5: a dry ticket is closed and changed nothing - not "nobody was told"
             p.append(f"ticket {t['id']} ('{t['subject'][:60]}') is past its deadline and nobody above was told (level {t['level']})")
+    told = " ".join(str(a.get("text") or "") for a in st.rows("Owner_Actions") if a.get("kind") == "org_build_held")      # v12 B10 (RULING_B10D A5): `dry` is closed and counts as finished, so only his card tells him the build was asked for and kept
+    p += [f"ticket {i}: a code change held while organisation builds are off, and the owner was never told" for i, r in tk.items() if r["state"] == "dry" and i not in told]
     live = sum(1 for t in tickets if t["status"] in SC.LIVE)
     return p, {"decisions": len(decs), "tickets": len(tickets), "live": live, "with_owner": sum(1 for t in tickets if t["status"] in SC.LIVE and t["level"] >= 2)}
 

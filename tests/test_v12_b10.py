@@ -237,6 +237,16 @@ def test_a_shorts_master_is_deleted_only_when_recorded_public_and_old(monkeypatc
     assert LAD.drop_masters(now, st) == [] and gone == ["SC.mp4", "SC_cover.jpg"]                              # a second call deletes nothing twice
     setting("SHORT_MASTER_KEEP_DAYS", "0"); st.update("Specials", "id", "SD", {"file": "drive:SD.mp4"})
     assert LAD.drop_masters(now, st) == [] and len(gone) == 2                  # back to "0": the Short that would go is kept
+    setting("SHORT_MASTER_KEEP_DAYS", "90"); monkeypatch.setattr(PUB, "drive_delete", lambda fid: False)      # RULING_B10D A1: Drive refused - never called gone
+    assert LAD.drop_masters(now, st) == [], "a refused Drive delete was called gone"
+    assert next(r for r in st.rows("Specials") if r["id"] == "SD")["file"] == "drive:SD.mp4", "the row lost its recorded id although Drive kept the file"
+    assert not [r for r in st.rows("Org_Audit") if r.get("trigger") == "drop_masters" and r.get("episode_id") == "SD" and r.get("outcome") == "deleted"]
+    monkeypatch.setattr(PUB, "drive_delete", lambda fid: True)
+    assert LAD.drop_masters(now, st) == ["SD"]                                  # tried again at the next reading: now it is gone
+
+def test_a_fake_drive_delete_says_gone_for_a_missing_file():
+    from whatifs import publish as PUB
+    assert PUB.drive_delete("no-such-file-b10d") is True
 
 def test_a_swept_master_is_refused_in_plain_words(monkeypatch):
     from whatifs import publish as PUB, release as REL
@@ -263,6 +273,17 @@ def test_a_drive_fault_does_not_stop_the_ladder_reading(monkeypatch, setting):
     monkeypatch.setattr(PUB, "drive_delete", boom)
     assert LAD.read(now) == 1                                                  # the row left its window as before; the failed sweep did not stop the reading
     assert next(r for r in st.rows("Specials") if r["id"] == "SC")["file"] == "drive:SC.mp4"       # and nothing was recorded as deleted
+
+def test_a_failed_master_sweep_is_an_error_row_in_the_run_log_never_a_quiet_warning(monkeypatch):
+    """RULING_B10D A3 (A-SF 2): the Drive is not being cleared - the owner's Run_Log must say ERROR with the kind of fault, not a WARN he never reads."""
+    import datetime as dt
+    from whatifs import ladder as LAD
+    now = dt.datetime(2026, 12, 1, 12, tzinfo=dt.timezone.utc)
+    def boom(*a, **k): raise RuntimeError("planted")
+    monkeypatch.setattr(LAD, "drop_masters", boom)
+    LAD.read(now); core.flush_log()
+    rows = [r for r in core.store().rows("Run_Log") if "Short masters not swept" in str(r.get("message")) and "planted" in str(r.get("message"))]      # the log buffer outlives a test: only this test's own fault
+    assert len(rows) == 1 and rows[0]["level"] == "ERROR" and "Short masters not swept (RuntimeError)" in rows[0]["message"], rows
 
 def test_a_platform_copy_is_deleted_but_never_the_recorded_master(monkeypatch, tmp_path):
     """Step 6.2: the public copy opened for Instagram and Facebook is deleted when its post is made; in fake mode a copy's id IS its file name, so a copy
@@ -1008,6 +1029,19 @@ def test_the_council_is_refused_what_the_invest_gate_refuses():
     core.set_setting("INVEST_CASE_ON", "FALSE"); assert EXE.dry_run(_k8b_ticket())[0] == ""                                # FALSE = as built
 
 
+def test_the_two_case_refusals_are_one_constant_the_council_tests_against():
+    """RULING_B10D A4 (A-SF 3): the words the INVEST gate refuses with are ONE tuple, built into both sentences, and the Council's kept-branch asks that tuple - never its own copy of the words."""
+    from whatifs.org import execute as EXE, council as COUNCIL
+    st = core.store(); core.set_setting("BOARD_MIN_EVIDENCE", "5"); assert len(EXE.CASE_REFUSALS) == 2
+    row = {"id": "T-K8B-DRY", "dept": "D10", "from_dept": "C", "lever_class": "A"}
+    size, why = EXE._invest_screen(row, None, st, m=_k8b_ticket())                                              # a medium change with no case
+    assert size == "MEDIUM" and why.startswith(EXE.CASE_REFUSALS[0] + ": ") and why.startswith(EXE.CASE_REFUSALS), (size, why)
+    big = {"id": "T-K8B-BIG", "type": "ticket", "from_dept": "D3", "to_depts": ["D3"], "body": {"lever_class": "B", "target": "BOARD_MIN_EVIDENCE", "value": 6, "case": {"cost_inr": 500}}}
+    row2 = {"id": "T-K8B-BIG", "dept": "D3", "from_dept": "D3", "lever_class": "B", "target": "BOARD_MIN_EVIDENCE", "old": "5", "new": 6}
+    size2, why2 = EXE._invest_screen(row2, big["body"]["case"], st, m=big)                                        # a change above D3's cap with a part of a case
+    assert size2 == "LARGE" and why2.startswith(EXE.CASE_REFUSALS[1] + ": ") and why2.startswith(EXE.CASE_REFUSALS), (size2, why2)
+    assert "EXE.CASE_REFUSALS" in inspect.getsource(COUNCIL), "the Council's kept branch has its own copy of the refusal words"
+
 # ------------------------------------------------------------------ K8b-1 (b) + K8c (RULING_K8b, RULING_K8c): a Council ticket made on a research memo carries the case the engine needs
 def _k8c_idea_sits(cases, tag):
     """A Council session whose one item is a technique research memo (with the researcher's `cases`) the Board gave "test" (as tests/test_v12_council_8.py am() writes it): the jury says Do it."""
@@ -1069,6 +1103,15 @@ def test_a_research_memo_without_cases_is_the_honest_no_change():
     assert d["body"]["why"].startswith("a medium change needs its case: ") and all(f in d["body"]["why"] for f in EXE.CASE_FIELDS), d["body"]["why"]
     assert not [m for m in MEM.rows() if m["type"] == "ticket" and m["body"].get("decision_ref") == d["id"]]
 
+
+def test_an_action_whose_number_is_not_a_channel_number_is_said_in_the_run_log():
+    """RULING_B10D A6 (A-SF 5): a researcher's number that is no key of strategy.METRICS leaves the action out of `cases` - and says so (a WARN), never silently."""
+    from whatifs.org import rnd as RND
+    bad = {"action": "Make the cold open differ every time", "metric": "retention", "direction": "up", "horizon_videos": 2, "number": "retention", "by": "a tenth more"}
+    cases = []; RND._actions({"proposed_actions": [bad]}, set(RND.metrics()), cases); core.flush_log()
+    assert cases == [], cases
+    rows = [r for r in core.store().rows("Run_Log") if "names no readable channel number ('retention'" in str(r.get("message"))]
+    assert len(rows) == 1 and rows[0]["level"] == "WARN" and "its Council ticket will carry no case" in rows[0]["message"], rows
 
 # ------------------------------------------------------------------ K8c-3 (RULING_K8c): a finding and a creative idea have no research memo - code builds their case; a missing case never retires a finding
 def _k8c_finding(sig, depts):
@@ -1270,6 +1313,16 @@ def _dry_row(tid, ref, state="dry", note="a code change, written down and not st
     core.store().append("Tickets", [r])                                                                        # the plain text "dry" is the state execute.dry_record writes
 
 
+def test_a_held_build_the_owner_was_never_told_of_is_named_by_the_decision_check():
+    """RULING_B10D A5 (A-SF 4): a "dry" ticket is closed and counted finished, so only the owner's card tells him a build was asked for and kept - no card, a named problem."""
+    from whatifs import notify as NT
+    from whatifs.org import execute as EXE
+    st = core.store(); _dry_row("T-drytold", ""); words = "held while organisation builds are off, and the owner was never told"
+    mine = lambda: [x for x in EXE.decision_issues(st)[0] if "T-drytold" in x]
+    assert len(mine()) == 1 and words in mine()[0], mine()                                                     # a dry row and no Owner_Actions row of its kind
+    NT.send("org_build_held", "The organisation asked for a code change: a sound check. The request is kept on ticket T-drytold.", (), tier="week", default="nothing is built", expires_h=72, dedupe_key="org_build|T-drytold")
+    assert mine() == [], mine()                                                                                # the card went out: not named
+
 def test_a_dry_row_is_no_action_on_a_finding():
     """K8b-5 reader 9 (RULING_K8b): a dry run wrote the change down and started nothing, so the finding it cites still has no action; a real ticket still closes it."""
     from whatifs.org import strategy as STR
@@ -1278,6 +1331,11 @@ def test_a_dry_row_is_no_action_on_a_finding():
     assert STR._closure("W-k8b9", st) == ("", ""), "a dry row was taken for an action on its finding"
     _dry_row("TK-real1", "W-k8b9", state="queued")
     assert STR._closure("W-k8b9", st) == ("TK-real1", ""), "a real ticket after the dry one must still close the finding"
+
+def test_a_dry_ticket_is_no_action_on_its_finding():
+    """RULING_B10D A8 (A-TG 1): the three states that changed nothing are named in strategy.NO_ACTION; the behavioural twin is tests/test_v12_v4c_10.py (a finding whose only ticket is dry still gives "act or explain:")."""
+    from whatifs.org import strategy as STR
+    assert {"refused", "failed", "dry"} <= set(STR.NO_ACTION), STR.NO_ACTION
 
 
 def _desk_adopted(n, ticket):

@@ -106,8 +106,9 @@ def drop_masters(now=None, st=None, limit=10):
         t0 = parse_iso((row(r["id"]) or {}).get("posted"))            # the PUBLIC time - the cell `went_public` writes - never `made`
         if not t0: continue                                           # no public time on its ladder row: it never went public - kept
         if (now - t0).days <= keep: continue
-        for x in refs:
-            if x.startswith("drive:"): PUB.drive_delete(x[len("drive:"):])
+        res = [PUB.drive_delete(x[len("drive:"):]) for x in refs if x.startswith("drive:")]
+        if any(v is False for v in res):          # v12 B10 (issue 114): Drive refused or did not answer - the row keeps its recorded ids and is tried again at the next reading; never called gone
+            log(f"Short {r['id']}: Drive did not delete its master or cover - its row keeps the ids; tried again at the next reading", "WARN"); continue
         st.update("Specials", "id", r["id"], {"file": f"deleted:{iso(now)[:10]}", "cover": ""}); gone.append(r["id"])      # the row says when its master left
         st.append("Org_Audit", [{"ts": iso(now), "kind": "housekeeping", "run_id": "", "dept": "D12", "trigger": "drop_masters", "episode_id": r["id"], "outcome": "deleted", "note": f"master and cover left Drive: public on every platform, read back; made {r.get('made')}"}])
         log(f"Short {r['id']}: its master and cover left Drive (public on every platform, read back, made {r.get('made')})", episode=r["id"])
@@ -115,7 +116,7 @@ def drop_masters(now=None, st=None, limit=10):
 
 # ------------------------------------------------------------------ the reading: both clocks written onto the record
 def read(now=None):
-    """Write what is known about every Short that can still be promoted onto its row. No API call is made here: the SLOW clock's numbers (engaged
+    """Write what is known about every Short that can still be promoted onto its row. No API call reads a number here (the one Drive call is drop_masters' delete, none at SHORT_MASTER_KEEP_DAYS 0): the SLOW clock's numbers (engaged
     views, share watched, subscribers, shares - 48 to 72 hours late) were read by the learning job (`brain.ingest_shorts`, tab Analytics) and the
     FAST clock's public views at the 24-hour and 48-hour mark by the tick's monitor (tab Monitor48). A reading counts as 'measured' only when it
     covers the Short's first LADDER_READ_DAYS processed days; a Short past LADDER_WINDOW_DAYS is passed over and its kept footage deleted.
@@ -152,7 +153,7 @@ def read(now=None):
         changed = {k: v for k, v in upd.items() if str(r0.get(k, "") if r0.get(k) is not None else "") != str(v)}
         if changed: st.update(TAB, "id", r0["id"], dict(changed, read_at=iso(now))); n += 1
     try: drop_masters(now, st)
-    except Exception as e: log(f"Short masters not swept: {scrub(e)[:120]}", "WARN")      # a Drive fault may not stop the ladder's reading
+    except Exception as e: log(f"Short masters not swept ({type(e).__name__}): {scrub(e)[:120]} - the Drive is not being cleared until this is fixed", "ERROR")      # a Drive fault may not stop the ladder's reading - never a quiet WARN (RULING_B10D)
     return n
 
 # ------------------------------------------------------------------ the promote rule (pure code)

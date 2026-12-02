@@ -346,6 +346,7 @@ def _actions(reply, valid, cases=None):
         if ok: preds.append({"action": i, "metric": metric, "direction": dirn, "horizon_videos": hz})
         num = str(a.get("number") or "").strip(); by = re.sub(r"\s+", " ", str(a.get("by") or "")).strip()
         if cases is not None and num in _numbers() and 1 <= hz <= 8 and len(by) >= 3 and not PAL.INJECT.search(by): cases.append({"action": i, "number": num, "by": by[:200], "horizon_videos": hz})      # v12 B10 K8c: `i` is the action's place in `texts`, as a prediction's
+        elif cases is not None and (num or by): log(f"research: action {i} names no readable channel number ('{num[:40]}' / '{by[:40]}') - its Council ticket will carry no case", "WARN")      # RULING_B10D A6: a number or an amount that was thrown away is said, never silent
         texts.append((text[:300] + (f" -> predicts {metric} {dirn} within {hz} video(s)" if ok else " -> no measurable prediction"))[:400])
         td = a.get("target_depts"); targets += [d for d in (td if isinstance(td, (list, tuple)) else [td]) if isinstance(d, str) and d in DEPARTMENTS]
     return texts, preds, targets

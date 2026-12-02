@@ -995,7 +995,7 @@ def session(brief):
         t = _ticket(f"finding:{r['id']}", "A", dept, f"palace:{r['id']}", {}, f"Accept a finding seen in {r['version']} runs: {r['title']}",
                     acc_t, "retire the item", did, "P2", _code_case(" ".join([str(r.get("title") or ""), str(r.get("summary") or "")] + [str(x) for x in r.get("topic_tags") or []]), [r["id"]], acc_t, now))
         tid = MEM.id_for(t, st, now); why = EXE.dry_run(dict(t, id=tid), st, now)[0]
-        if why.startswith(("a medium change needs its case", "a change above its department's cap needs its whole case")):      # v12 B10 K8c-3: a missing case is the Council's own defect, never the item's - the finding is kept, the defect is said loudly
+        if why.startswith(EXE.CASE_REFUSALS):      # v12 B10 K8c-3: a missing case is the Council's own defect, never the item's - the finding is kept, the defect is said loudly
             log(f"the Council sent the finding {r['id']} without its whole case - kept, not retired: {why[:160]}", "ERROR"); continue
         if why:                                                    # code review 1 finding 10 (RULINGS_U2l): refused = never servable - retired with the reason, never counted for ever
             meas["findings_refused"] += 1

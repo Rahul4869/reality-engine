@@ -568,12 +568,15 @@ def drive_download(fid, path):
     return path
 
 def drive_delete(fid):
+    """Delete one Drive file by id. True = it is gone (deleted now, or already absent: 404 / no fake file); False = Drive refused or did not answer. Never raises (older callers ignore the result)."""
     if FAKE:
         try: os.remove(os.path.join(_fake_drive(), str(fid)))
-        except OSError: pass
-        return
-    try: requests.delete(f"https://www.googleapis.com/drive/v3/files/{fid}", headers=gdrive_headers(), timeout=30)
-    except Exception: pass
+        except FileNotFoundError: pass
+        except OSError: return False
+        return True
+    try: r = requests.delete(f"https://www.googleapis.com/drive/v3/files/{fid}", headers=gdrive_headers(), timeout=30)
+    except Exception: return False
+    return r.status_code < 300 or r.status_code == 404
 
 def drive_private(fid):
     if FAKE: return
