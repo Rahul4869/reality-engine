@@ -338,12 +338,15 @@ def render():
             A(f"| one video | | | {CG.total(T14)} |")
         long14 = max(CG.total(CG.lines("long")), CG.total(CG.lines("ladder")))
         n_long, n_short = int(val("VIDEOS_PER_MONTH_EST")), round(int(val("SHORTS_PER_WEEK")) * 52 / 12); one_short = round(G.short_inr(), 2)
-        month14 = round(n_long * long14 + n_short * G.short_inr() + float(val("WA_MONTHLY_CAP_INR")) + float(val("COMMENT_AGENT_EST_INR")), 2)
+        obs14, org14 = CG.total(CG.lines("observatory")), CG.total(CG.lines("org"))   # v12 B10 (ruling 3b NR4): the month is what the money really spends - the Observatory and the organisation's own questions are in it
+        month14 = round(n_long * long14 + n_short * G.short_inr() + float(val("WA_MONTHLY_CAP_INR")) + float(val("COMMENT_AGENT_EST_INR")) + obs14 + org14, 2)
         A("### the month at the shipped settings"); A("| line | count | price (Rs) | Rs |"); A("|---|---|---|---|")
         A(f"| long videos | {n_long} | {long14} | {round(n_long * long14, 2)} |")
         A(f"| Shorts (the formats' shares as the month's plan counts them) | {n_short} | {one_short} | {round(n_short * G.short_inr(), 2)} |")
         A(f"| WhatsApp (the most a month can cost; {val('WA_SERVICE_FREE_PER_MONTH')} service messages are free) | | | {val('WA_MONTHLY_CAP_INR')} |")
         A(f"| the comment agent | | | {val('COMMENT_AGENT_EST_INR')} |")
+        A(f"| the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | {obs14} |")
+        A(f"| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | {org14} |")
         A(f"| one month | | | {month14} |"); A(f"| the ceiling (`BUDGET_CEILING_INR`) | | | {val('BUDGET_CEILING_INR')} |")
     finally: core._settings_cache = old14
     return "\n".join(L)

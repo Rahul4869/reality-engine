@@ -308,17 +308,30 @@ def _shipped_month():
     D = core.DEFAULTS; val = lambda k: str(D[k][0]); old = core._settings_cache; core._settings_cache = {k: v[0] for k, v in D.items()}
     try:
         long10 = max(CG.total(CG.lines("long")), CG.total(CG.lines("ladder"))); shorts10 = round(int(val("SHORTS_PER_WEEK")) * 52 / 12)
-        month10 = round(int(val("VIDEOS_PER_MONTH_EST")) * long10 + shorts10 * G.short_inr() + float(val("WA_MONTHLY_CAP_INR")) + float(val("COMMENT_AGENT_EST_INR")), 2)
-        return [l["what"] for l in CG.lines("long")], shorts10, month10
+        obs10, org10 = CG.total(CG.lines("observatory")), CG.total(CG.lines("org"))     # ruling 3b NR4: what the money really spends in a month
+        month10 = round(int(val("VIDEOS_PER_MONTH_EST")) * long10 + shorts10 * G.short_inr() + float(val("WA_MONTHLY_CAP_INR")) + float(val("COMMENT_AGENT_EST_INR")) + obs10 + org10, 2)
+        return [l["what"] for l in CG.lines("long")], shorts10, month10, obs10, org10
     finally: core._settings_cache = old
 
 def test_the_cost_table_names_every_line_and_the_shipped_month_fits():
     from tools import gen_docs as GEN
-    doc = GEN.render(); sec = doc[doc.index("## 14. What a video and a month cost"):]; whats, shorts10, month10 = _shipped_month(); D = core.DEFAULTS
+    doc = GEN.render(); sec = doc[doc.index("## 14. What a video and a month cost"):]; whats, shorts10, month10, obs10, org10 = _shipped_month(); D = core.DEFAULTS
     assert whats and all(GEN._cell(w) in sec for w in whats), [w for w in whats if GEN._cell(w) not in sec]       # (a) every line of one long video
     assert "WhatsApp" in sec and f"| | | {D['WA_MONTHLY_CAP_INR'][0]} |" in sec                                      # (b) WhatsApp's line
     assert f"| one month | | | {month10} |" in sec and re.search(rf"\| Shorts [^|]*\| {shorts10} \|", sec), (month10, shorts10)      # (c) the sum, and the Shorts' row with its count
     assert month10 <= float(D["BUDGET_CEILING_INR"][0]) and f"| the ceiling (`BUDGET_CEILING_INR`) | | | {D['BUDGET_CEILING_INR'][0]} |" in sec, month10
+    assert f"(THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | {obs10} |" in sec and f"never part of a video's estimate) | | | {org10} |" in sec and obs10 > 0 and org10 > 0, (obs10, org10)   # NR4: both are rows of the month
+    NOT_A_VIDEO_LINE = {        # NR5 (REV1 9 d): the `_EST_INR` cells no line of costguard.py prices - each with its written reason (the first clause of the cell's own note); an eighth, or one priced later, is red
+        "PREMISE_BENCH_EST_INR": "allowance for one bench refill (generation + both judges)",
+        "PALACE_PROMPT_EST_INR": "v12 B6a: allowance per long video for the Palace playbook inside the creative prompts and the citations",
+        "CORE_PIN_EST_INR": "v12 V4c step 6: allowance per long video for serving the pinned core inside the creative prompts",
+        "RESEARCH_EST_INR": "rupees one research question is assumed to cost before any is measured",
+        "DOCTOR_EST_INR": "v12 V4c (step 2; step 4's): the allowance for one doctor reading of a long video's script",
+        "GOLD_PAIR_EST_INR": "v12 V4c (step 2; step 3's): the allowance for one gold pair (the lane's line of the cost model)",
+        "EXAM_CALL_EST_INR": "v12 V4c (step 2; step 3's): the allowance for one exam call (the lane's line of the cost model)"}
+    from whatifs import costguard as CG
+    unpriced = sorted(k for k in D if k.endswith("_EST_INR") and k not in inspect.getsource(CG))
+    assert unpriced == sorted(NOT_A_VIDEO_LINE) and all(NOT_A_VIDEO_LINE.values()), (unpriced, sorted(NOT_A_VIDEO_LINE))
 
 def test_the_cost_table_does_not_move_with_the_sheet():
     from tools import gen_docs as GEN
