@@ -89,6 +89,10 @@ def write(spine, wbrief, d, episode):
     fixes = list(dict.fromkeys(info.get("notes", {}).get(win, [])))[:4]
     if S("RETENTION_GATE_ON", bool):
         fixes += GR.retention_issues(script.get("script", ""), spine.get("promise"), S("WPM_ESTIMATE", float), script.get("loops"))["issues"][:4]
+    from whatifs.org import learning as LRN                                    # v12 B8b step 6: a doctor-note type whose rule is running is measured on EVERY script the room writes
+    mine = LRN.self_notes(script.get("script", ""), spine, loops=script.get("loops"))
+    fixes += [x for v in mine.values() for x in v if x not in fixes][:S("DOCTOR_SELF_MAX", int)]          # the ONE revision that exists, below: no new call
+    d["doctor_learned"] = {"types": sorted(mine), "found": {t: len(v) for t, v in mine.items()}}
     if fixes:                                                                  # ONE revision against a concrete checklist (research: one pass, specific)
         rev = ask("rewrite", wbrief, "REVISION CHECKLIST (apply every item; keep every label, tag, '## BEAT' line and fact): "
                   + " ".join(f"({k + 1}) {x}" for k, x in enumerate(fixes)) + "\nNARRATION:\n" + script.get("script", "") + "\nRewrite the full narration.",

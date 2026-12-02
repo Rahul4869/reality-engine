@@ -180,6 +180,7 @@ TABS = {
  "Gold":            ["id", "card", "flaw", "good", "bad", "source_ref", "planted_by", "created", "state"],      # v12 V4c step 3 (org/exam.py ONLY): a gold pair = a text that passed (good) and its twin with one planted flaw (bad); state live | dropped | refused
  "Exams":           ["id", "card", "judge", "chain", "pairs", "right_both", "right_one", "score_pct", "score_code_pct", "by_flaw", "by_pair", "cost_inr", "ts"],      # v12 V4c step 3: one row a run of a card's judge over its live pairs
  "Doctor":          ["id", "episode", "line", "edits_offered", "edits_taken", "refused", "won", "cost_inr", "ts"],      # v12 V4c step 4 (doctor.py ONLY): one row a script the doctor read (line = the credit line's `until`)
+ "Doctor_Notes":    ["id", "ts", "episode_id", "type", "beat", "note", "maker"],      # v12 B8b step 4 (learning.notes ONLY): one row a note of a doctored script, its type from learning.NOTE_TYPES; a script with no note is one row of type "none"
  "Board_Log":       ["ts", "session_id", "memo_ref", "label", "canary", "judge", "family", "role", "model", "order", "answers", "verdict"],
  "Council_Log":     ["ts", "session_id", "kind", "item_ref", "label", "form", "author", "canary", "judge", "family", "role", "model", "order", "answers", "pick", "decision"],      # v12 B6b: kind "decision" (one row an item a session) or "judge" (one row a judge call an option)
  # v12 V2c-b (the ladder, whatifs/ladder.py): one row per Short = one step of a topic toward its long video; an override is a row too
@@ -1470,6 +1471,12 @@ DEFAULTS = {
  "DOCTOR_GROW_MAX_PCT": ("25", "v12 V4c (step 4): an edit is refused when its line grows by more than this share; 0 = no line may grow"),
  "DOCTOR_WINDOW": ("8", "v12 V4c (step 4): how many of the newest Doctor rows of the present credit line the value gate looks at"),
  "DOCTOR_MIN_WINS": ("3", "v12 V4c (step 4): the wins the doctor needs in a full window or its lane closes for the rest of the line; 0 = it never closes itself"),
+ "DOCTOR_NOTES_ON": ("TRUE", "v12 B8b step 4 (LAUNCH_SPRINT 43): TRUE = every note of the script doctor is logged with a type from a closed list (tab Doctor_Notes) and a graduated type is measured on every script the room writes (step 6); FALSE = nothing is logged and the check doctor_learned is N/A (a starting value: TRUE, the whole feature on)"),
+ "DOCTOR_NOTES_MAX": ("12", "v12 B8b step 4: the most notes of one doctored script that are logged (a starting value: no benchmark exists; B8b's own docket re-reads it)"),
+ "DOCTOR_SELF_MAX": ("4", "v12 B8b step 6: the most findings of the learned measures that join the writer's ONE revision of a script (a starting value: no benchmark exists; B8b's own docket re-reads it)"),
+ "DOCTOR_NOTE_DAYS": ("28", "v12 B8b step 7 (step 5's count too): the days a doctor note is counted over - the window before a rule's day is this long (a starting value: no benchmark exists)"),
+ "DOCTOR_NOTE_MIN_N": ("6", "v12 B8b step 7: a doctor note's case is judged only with at least this many doctored scripts before the rule and since it (a starting value: no benchmark exists)"),
+ "DOCTOR_NOTE_DROP": ("0.15", "v12 B8b step 7: the share of doctored scripts with a note of the type must fall by this much (or by half where it started under twice this) for the rule to count as doing the doctor's work (a starting value: no benchmark exists)"),
  "EXPLORE_ROUNDS_WEEK": ("0", "v12 V4c (step 2; its lever is step 5's): the explore rounds a week on the credit; 0 = none"),
  "EXPLORE_WINDOW": ("8", "v12 V4c (step 5): the long videos made after the first premise exploration put on the bench that must exist before its second gate reads them; fewer = the gate stays open"),
  "EXPLORE_MIN_USED": ("2", "v12 V4c (step 5): of the newest EXPLORE_WINDOW such videos, the least that must have been made from a premise exploration made, or exploration closes (its key's target is 0); 0 = the gate never closes"),

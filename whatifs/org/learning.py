@@ -587,7 +587,7 @@ def _read_none(case, st, now):
 
 def _move_hypothesis(case, st, now):
     """MOVERS["hypothesis"] and ["question"]: the verdict reaches Strategy (D1 reports a failed one) and the row's own department."""
-    tell(case, ["D1"] + [d for d in [_hyp(case).get("tell")] if d] + (["D11"] if str(case["ref"]).startswith("grad:") else []), st, now)
+    tell(case, ["D1"] + [d for d in [_hyp(case).get("tell")] if d] + (["D11"] if str(case["ref"]).startswith("grad:") else []) + (["D10"] if str(case["ref"]).startswith("note:") else []), st, now)
 
 
 def summary(st=None, now=None):
@@ -1176,3 +1176,80 @@ def _gap_lines(st, now):
     out += [f"a repeated reason on {c} waits: no reading of a YouTube policy page stands in the Palace" for c in waiting]
     out += [f"a repeated reason on {c} is too short to be a rule" for c in short]
     return out
+
+
+# ------------------------------------------------------------------ B8b steps 4, 6, 7: the doctor's notes become rules and checks (LAUNCH_SPRINT 43-44, 57-58, 92)
+NOTES_TAB = "Doctor_Notes"
+NOTE_TYPES = ("logic_hole", "slow_beat", "unpaid_setup", "unsourced_claim")          # the four LAUNCH_SPRINT 44 names; "other" and "none" are stored, never a type of this list
+METRICS["note_rate"] = "share of doctored scripts with a note of the type"
+
+
+def notes(ep, items, maker, st=None, now=None):
+    """B8b step 4: log every note of ONE doctored script, each with a type of NOTE_TYPES (any other type a model made up is stored "other"); a doctored script with
+    no note is ONE row of type "none", so the rate of step 7 counts it. `note` is DATA, served to no prompt; `maker` is the doctor's chain key. One row a script
+    and place: a retried call logs nothing twice. Returns the number of rows written."""
+    if not S("DOCTOR_NOTES_ON", bool): return 0
+    st = st or store(); now = now or now_utc(); clean = not items
+    if not items: items = [{"type": "none", "note": ""}]
+    have = {r["id"] for r in st.rows(NOTES_TAB)}; out = []
+    for k, it in enumerate(list(items)[:S("DOCTOR_NOTES_MAX", int)]):
+        it = it if isinstance(it, dict) else {"note": it}
+        typ = "none" if clean else (it.get("type") if it.get("type") in NOTE_TYPES else "other")
+        nid = "DN" + hashlib.md5(f"{ep}|{k}".encode()).hexdigest()[:8].upper()
+        if nid in have: continue
+        out.append({"id": nid, "ts": iso(now), "episode_id": str(ep), "type": typ, "beat": str(it.get("beat", ""))[:40],
+                    "note": scrub(str(it.get("note", "")))[:200], "maker": str(maker)[:60]})
+    if out: st.append(NOTES_TAB, out)
+    return len(out)
+
+
+def graduated(t, st=None):
+    """A note type whose rule is running as the rulebook's trial: its Candidates row (kind "machine", title "doctor note: <t>") has state "running since ...".
+    Steps 6 and 7 ask only this. (Typed with step 6 because step 6 asks it; DESIGN_B8b step 5 point 4 word for word.)"""
+    from whatifs.org import strategy as STR
+    st = st or store()
+    row = next((r for r in st.rows(STR.CAND) if r.get("kind") == "machine" and r.get("title") == f"doctor note: {t}"), None)
+    return bool(row) and str(row.get("state") or "").startswith("running since")
+
+
+def _measure(prefix):
+    """A thin filter of growth.retention_issues: the issues of ONE kind (TO VERIFY (g): "holding:" names a slow stretch, "payoff:" a loop opened and never closed)."""
+    def fn(script, spine, loops=None):
+        from whatifs import growth as GR
+        return [x for x in GR.retention_issues(script, (spine or {}).get("promise"), S("WPM_ESTIMATE", float), loops)["issues"] if x.startswith(prefix)]
+    return fn
+
+
+# only what code can COUNT gets a measure; "logic_hole" is a card rule by design and "unsourced_claim" has no pure function of the script in the tree (TO VERIFY (h))
+NOTE_MEASURES = {"slow_beat": _measure("holding:"), "unpaid_setup": _measure("payoff:")}
+
+
+def self_notes(script, spine, st=None, loops=None):
+    """B8b step 6: {type: [finding texts]} for every type whose rule is running and that code can count. A type whose trial does not run measures nothing."""
+    if not S("DOCTOR_NOTES_ON", bool): return {}
+    st = st or store(); out = {}
+    for t, fn in NOTE_MEASURES.items():
+        if not graduated(t, st): continue
+        out[t] = fn(script, spine, loops)
+    return out
+
+
+def _read_note_rate(case, st, now):
+    """READINGS["note_rate"] (B8b step 7): the share of doctored scripts with a note of the type, SINCE the rule's day against the DOCTOR_NOTE_DAYS days BEFORE it.
+    A doctored script is a distinct episode_id of ANY row of the window ("none" rows too). Too few scripts before = no "before" to fall from: not measured."""
+    t = str(case["ref"])[len("note:"):]; rows = st.rows(NOTES_TAB)
+    lo = iso(parse_iso(case["filed"]) - dt.timedelta(days=S("DOCTOR_NOTE_DAYS", int)))
+    since = [r for r in rows if str(r["ts"]) >= case["filed"]]
+    before = [r for r in rows if lo <= str(r["ts"]) < case["filed"]]
+    def doctored(rs): return {str(r["episode_id"]) for r in rs}
+    def hit(rs): return {str(r["episode_id"]) for r in rs if r["type"] == t}
+    def share(rs): return len(hit(rs)) / len(doctored(rs)) if doctored(rs) else 0.0
+    if len(doctored(before)) < S("DOCTOR_NOTE_MIN_N", int):
+        return {"n": 0, "value": None, "base": None, "why": f"doctor note {t}: only {len(doctored(before))} doctored script(s) before the rule - no \"before\" to fall from"}
+    if not doctored(since):
+        return {"n": 0, "value": None, "base": None, "why": f"doctor note {t}: no doctored script since the rule (the doctor did not run) - not measured"}
+    return {"n": len(doctored(since)), "value": share(since), "why": f"doctor note {t}: {len(hit(before))} of {len(doctored(before))} scripts before, {len(hit(since))} of {len(doctored(since))} since",
+            "base": share(before) - min(S("DOCTOR_NOTE_DROP", float), share(before) / 2)}
+
+
+READINGS["note_rate"] = _read_note_rate

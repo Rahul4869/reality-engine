@@ -552,6 +552,21 @@ def p_card_fields(ctx):
     if p: return FAIL, f"{len(p)} problem(s): " + " | ".join(p[:3])
     return PASS, f"{len(cs)} card(s), each with four fields and an outside judge that is no model"
 
+def p_doctor_learned(ctx):
+    """v12 B8b step 6 (D10): every doctor-note type whose rule is running AND that code can count was measured on this script. It asks "did our own measure run",
+    never what a viewer gets, and NEVER fails on a count of findings (a new measure has no proven limit; step 7 judges it). N/A with the notes switched off, with no
+    type due, and for a script the room did not write (room2.write is the one writer of `room_v2`)."""
+    from whatifs.org import learning as LRN
+    if not S("DOCTOR_NOTES_ON", bool): return NA, "the doctor's notes are switched off (DOCTOR_NOTES_ON)"
+    due = [t for t in LRN.NOTE_MEASURES if LRN.graduated(t)]
+    if not due: return NA, "no doctor-note type is running as a rule yet: no learned measure is due"
+    d = ctx.get("d") or {}
+    if "room_v2" not in d: return NA, "the room did not write this script: no learned measure could run"
+    rec = d.get("doctor_learned") or {}
+    missing = [t for t in due if t not in rec.get("types", [])]
+    if missing: return FAIL, "a learned measure did not run: " + ", ".join(missing)
+    return PASS, "learned measure(s) ran: " + ", ".join(f"{t} ({rec.get('found', {}).get(t, 0)} finding(s))" for t in due)
+
 def p_viewer_plain(ctx):
     """v12 V1b (the layman test, D13): few expert words - the distinct words a layman would not know, in the whole narration, in the first 30 s and
     piled into one sentence. Counted by code (whatifs/org/layman.py); names and the title's own words are not counted."""
@@ -1134,6 +1149,7 @@ FEATURES = [
     ("council_held", "script", p_council_held, "the Council met on schedule with everything that waited for it; every decision is the code's own result on what was judged (the Review Board's verdict, or its own blind two-family jury with a rejected canary), was made in a session on record, cites what it closes and names the tickets that carry it"),
     ("learning_due", "script", p_learning_due, "every claim has its day and is heard on it; every test has a judge; the 48 h / 7 d / 28 d memos are written"),
     ("card_fields", "script", p_card_fields, "every card that contests carries its four fields and an outside judge that is no model"),
+    ("doctor_learned", "script", p_doctor_learned, "every doctor-note type whose rule is running and that code can count was measured on this script; it never fails on a count of findings"),
     ("research_cadence", "script", p_research_cadence, "R&D researched on schedule with sources proven by code, and the Review Board judged every research memo in time, blind, across two model families, with a rejected canary and the verdict computed by code"),
     ("viewer_promise", "script", p_viewer_promise, "the video opens on a made picture and the thumbnail's promise is on screen within PROMISE_BY_SEC seconds (the viewer's seat)"),
     ("viewer_breath", "script", p_viewer_breath, "the voice breathes: a real pause at least every BREATH_EVERY_S seconds (the viewer's seat)"),

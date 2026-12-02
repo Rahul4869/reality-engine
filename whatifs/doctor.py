@@ -87,6 +87,15 @@ def read(script, playbook="", ep=""):
     ed = out.get("edits") if isinstance(out, dict) else None
     return [e for e in (ed or []) if isinstance(e, dict)]
 
+def _notes(ep, edits):
+    """v12 B8b step 4: ONE call after the doctor's reply - also when it holds no edit (a doctored script with no note is counted) - inside its own fail-open guard:
+    a log that fails never stops a script. The note is the edit's `why`; its type is the edit's `type` (a type the list does not hold is stored "other")."""
+    try:
+        from whatifs.org import learning as LRN
+        from whatifs import models as M
+        LRN.notes(str(ep), [{"type": e.get("type"), "note": e.get("why"), "beat": e.get("line")} for e in edits], M.route("doctor")[0])
+    except Exception as e: log(f"script doctor: its notes were not logged ({scrub(e)[:120]})", "WARN")
+
 def apply(script, edits):
     """-> (new script, taken, refused as [(line, reason)]): at most DOCTOR_EDITS_MAX; refused when `old` is not the line exactly, K1, a line grown over DOCTOR_GROW_MAX_PCT, or one of the first two spoken lines."""
     lines = str(script).split("\n"); protect = set(_spoken(lines)[:2]); taken, refused = [], []
@@ -139,6 +148,7 @@ def run(script, ep="", playbook="", now=None):
             offered, taken, refused, won, out, err = 0, [], [], False, script, ""
             try:
                 edits = read(script, playbook, ids[0]); offered = len(edits)
+                _notes(ep, edits)
                 new, taken, refused = apply(script, edits)
                 if taken:
                     won, _why = judge(script, new, (ids[1], ids[2]))
