@@ -394,3 +394,33 @@ def test_a_live_sheet_is_moved_once(setting):
     assert json.loads(core.S("REPLAN_PENDING")) == [{"rung": 2, "key": "SHORTS_PER_WEEK", "to": "4"}] and json.loads(core.S("REPLAN_ORIGINALS")) == {"ANIM_SHOTS": "4"}
     st.update("Settings", "key", "SHORTS_PER_DAY", {"note": "typed by hand"}); assert MG.v12v2cb_upgrade(st) == [] and core.S("V12V2CB_FLIPS_DONE")      # never twice
     assert open(MG.__file__, encoding="utf-8").read().count("try: v12v2cb_upgrade(st)") == 2      # both setup paths call it
+
+
+# ------------------------------------------------------------------ B10D A10 (A-TG 3): drop_masters keeps a master while any platform record is open, and deletes at most `limit` a call
+def _drive_short(st, sid, now, states=None, posted=100):
+    """A Short whose master and cover are recorded on Drive: public `posted` days ago, made 200 days ago, with its records on the release sheet."""
+    from whatifs import release as REL
+    st.append("Specials", [{"id": sid, "kind": "short", "yt_id": "yt" + sid, "made": core.iso(now - dt.timedelta(days=200)), "file": f"drive:{sid}.mp4", "cover": f"drive:{sid}_cover.jpg"}])
+    st.append("Ladder", [{"id": sid, "yt_id": "yt" + sid, "state": "POSTED", "posted": core.iso(now - dt.timedelta(days=posted))}])
+    for plat, state in (states or {"youtube": REL.DONE, "instagram": REL.DONE}).items(): st.append("Release_Sheet", [{"id": sid, "platform": plat, "kind": "short", "state": state}])
+
+def test_a_master_stays_while_any_platform_record_is_not_done(monkeypatch, setting):
+    from whatifs import release as REL
+    now = dt.datetime(2026, 12, 1, 12, tzinfo=UTC); st = core.store(); gone = []
+    monkeypatch.setattr(PUB, "drive_delete", lambda fid: gone.append(fid) or True); setting("SHORT_MASTER_KEEP_DAYS", "90")
+    _drive_short(st, "SX", now, {"youtube": REL.DONE, "instagram": REL.OPEN})                                  # YouTube DONE, Instagram not: public 100 days ago, old enough
+    assert LAD.drop_masters(now, st) == [] and gone == [], gone                                                  # nothing leaves while another platform has not sent it
+    _drive_short(st, "SY", now)                                                                                  # the control: DONE on both, the same age
+    assert LAD.drop_masters(now, st) == ["SY"] and gone == ["SY.mp4", "SY_cover.jpg"], gone
+
+def test_drop_masters_deletes_at_most_ten_a_call(monkeypatch, setting):
+    now = dt.datetime(2026, 12, 1, 12, tzinfo=UTC); st = core.store(); gone = []
+    monkeypatch.setattr(PUB, "drive_delete", lambda fid: gone.append(fid) or True); setting("SHORT_MASTER_KEEP_DAYS", "90")
+    ids = [f"S{i:02d}" for i in range(12)]
+    for sid in ids: _drive_short(st, sid, now)                                                                   # twelve Shorts, all eligible
+    first = LAD.drop_masters(now, st); assert len(first) == 10 and len(gone) == 20, (first, gone)                 # the cap of one call
+    assert LAD.drop_masters(now, st) == [i for i in ids if i not in first] and len(gone) == 24                    # the next call takes the other two
+    assert LAD.drop_masters(now, st) == [] and len(gone) == 24
+    again = [f"T{i}" for i in range(5)]
+    for sid in again: _drive_short(st, sid, now)
+    assert len(LAD.drop_masters(now, st, limit=3)) == 3                                                          # the caller's own limit holds too

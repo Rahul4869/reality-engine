@@ -25,6 +25,26 @@ def test_with_the_organisation_off_the_promise_line_up_is_judged_not_lost(settin
     p = EP._probe(s0, "EP1", U(GOOD)); assert isinstance(p, dict) and p["status"] == "pass", p                # D13's probe as the plan stage runs it
     assert CON.p_viewer_probe({"probe": p})[0] == CON.PASS                                                  # judged with the organisation off - not N/A
 
+def test_a_dry_ticket_is_no_action_on_its_finding():
+    """B10D A8 (A-TG 1): a ticket written down while organisation builds are off (state "dry") started nothing, so the finding it cites is still past its cycle
+    with no action: the check "act or explain:" names it, exactly as for a refused or a failed ticket (strategy.NO_ACTION, read by strategy._closure)."""
+    import datetime as dt
+    from whatifs.org import strategy as STR
+    assert "dry" in STR.NO_ACTION and "refused" in STR.NO_ACTION and "failed" in STR.NO_ACTION                  # the table itself
+    now = dt.datetime(2026, 11, 18, 12, 0, tzinfo=dt.timezone.utc)                                              # a fixed past Wednesday (no clock)
+    for k in ("ACT_OR_EXPLAIN_ON", "STRATEGY_ON", "ORG_ON", "PALACE_ON", "EXEC_ON"): core.set_setting(k, "TRUE")
+    core.set_setting("ORG_SINCE", core.iso(now - dt.timedelta(days=30)))
+    st = core.store(); full = lambda tab, **kw: dict({c: "" for c in core.TABS[tab]}, **kw)
+    st.append("Decisions", [full("Decisions", id="W1", ts=core.iso(now - dt.timedelta(days=8)), rule="WATCH", key="repetition", new="W1", why="a finding", state="watch")])
+    st.append("Tickets", [full("Tickets", id="T1", created=core.iso(now - dt.timedelta(days=1)), updated=core.iso(now - dt.timedelta(days=1)), dept="D1", from_dept="C",
+                               target="SHORTS_PER_MONTH", old="20", new="24", state="dry", decision_ref="W1")])
+    issues = lambda: [p for p in STR.live_issues(st, now)[0] if p.startswith("act or explain")]
+    for state in ("dry", "refused", "failed"):                                                                   # none of the three is an action on its finding
+        st.update("Tickets", "id", "T1", {"state": state}); p = issues()
+        assert len(p) == 1 and "W1" in p[0] and "1 finding(s)" in p[0], (state, p)
+    st.update("Tickets", "id", "T1", {"state": "verified"}); assert issues() == []                              # a ticket that went on is the action
+
+
 # ------------------------------------------------------------------ step 1: the scoreboard (whatifs/scoreboard.py, tab Scoreboard)
 import datetime as dt
 from whatifs import scoreboard as SB, digests as DG, notify as NT, owner_view as OV, governor as G, truth as TRU

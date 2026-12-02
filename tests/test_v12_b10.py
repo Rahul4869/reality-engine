@@ -1095,6 +1095,21 @@ def test_a_council_ticket_carries_the_case_the_engine_needs():
     assert COUNCIL._ticket("r", "A", "D10", "palace:x", {}, "s", "a", "b", "d", "P2")["body"]["case"] == {}   # no case given: {} (the default)
 
 
+def test_a_council_session_tells_its_drafters_and_its_jury_the_channels_own_name():
+    """B10D A13 (A-TG 6), the Council's half: the system prompt of every drafter (council_draft_*) and every juror (council_*) of one session holds the channel's name
+    from the cell and never the literal token (a spy at the one doorway: fake mode never reads a system prompt)."""
+    from whatifs import models as MODELS
+    core.set_setting("CHANNEL_NAME", "Other Show"); seen = []
+    def tap(task, system, prompt): seen.append((str(task), str(system))); return system
+    MODELS.ASK_TAPS.append(tap)
+    try: _k8c_idea_sits([{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2}], "a13")
+    finally: MODELS.ASK_TAPS.remove(tap)
+    council = [(t, s) for t, s in seen if t.startswith("council_")]
+    assert {t for t, _s in council} >= {"council_draft_gemini", "council_draft_claude", "council_gemini", "council_claude"}, [t for t, _s in seen]      # drafters and jurors of both families
+    bad = [t for t, s in council if core.CHANNEL_TOKEN in s or "Other Show" not in s]
+    assert not bad, bad
+
+
 def test_a_research_memo_without_cases_is_the_honest_no_change():
     from whatifs.org import execute as EXE, memos as MEM
     core.set_setting("INVEST_CASE_ON", "TRUE")

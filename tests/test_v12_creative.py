@@ -331,6 +331,18 @@ def test_the_fake_director_tries_the_first_shot_its_brief_puts_to_the_test():
     pr = FK.fake_cite(dict(res), "KNOWLEDGE PALACE\n" + calm + "\n" + proven + "\n" + wide + "\n" + CITE.RULE)
     assert pr["shots"] == res["shots"] and ids(pr) == ["PI-0000000001", "PI-0000000003"]                       # only a line on trial is tried
 
+def test_the_fake_researchers_owner_action_is_the_line_the_fake_director_tries():
+    """B10D A15 (A-TG 8): the chain owner request -> fake researcher -> TESTING line -> fake director. Each half has its own test with its own literal text; this one hands
+    the researcher's real action to the director as the line on trial, so a reworded half breaks here and not silently in the rehearsal."""
+    own = ('QUESTION: The owner asked: "the sea at night" (meaning: open on the sea at night). What is the strongest evidence-backed way to deliver it in our show, '
+           'and what could go wrong?\nKIND: owner\nTODAY: 2026-12-01\nWHAT WE ALREADY KNOW: nothing\n\nSearch, then return the JSON.')
+    action = json.loads(FK._fake_research(own))["proposed_actions"][0]["action"]
+    res = json.loads(FK.fake_reply("director", "There are 3 shots\n0: a line"))
+    system = "KNOWLEDGE PALACE\n- [PI-0123456789] TESTING: " + action + "\n" + CITE.RULE
+    out = FK.fake_cite(dict(res), system)
+    assert out["shots"][0]["prompt"] == action[:160] and out["shots"][0]["prompt"] != res["shots"][0]["prompt"], (action, out["shots"][0])      # tried: the first shot is the line
+    assert out["shots"][1:] == res["shots"][1:] and "PI-0123456789" in [c["id"] for c in out["applied_items"]]
+
 def test_a_knowledge_lever_for_a_creative_department_is_verified_only_by_a_later_cited_use():
     from whatifs.org import execute as EXE
     director = lambda b: M.ask("director", "DIRECTOR RULES", "Shot list.", fake_key="director").get("shots", [])
