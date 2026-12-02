@@ -281,6 +281,9 @@ def _bbox(its):
 def _over(a, b, e=1e-6): return a[0] < b[2] - e and b[0] < a[2] - e and a[1] < b[3] - e and b[1] < a[3] - e
 
 
+def _gap(a, b): return max(a[0] - b[2], b[0] - a[2], a[1] - b[3], b[1] - a[3], 0.0)      # the room between two boxes (0 when they touch or overlap)
+
+
 def own_free(free, base):
     """RULING_FREE: the writer's form with every key that is no place and no colour taken from the verified scene's OWN item of the same id - the writer
     never writes (and so never mis-copies) a text, a number or a size. A form or an item the kit cannot read comes back as it is: `clean_free` refuses it."""
@@ -298,6 +301,10 @@ def _bound(items, steps, base):
     bid = {b["id"]: b for b in base["items"]}; fid = {it["id"]: it for it in items}
     if len(items) != len(bid) or set(fid) != set(bid): return "not the items of its verified scene, each once"
     if any(it.get(k) != bid[it["id"]].get(k) for it in items for k in FREE_KEYS if k not in _MOVES): return "an item that is not its own item of the verified scene"
+    if any(it["colour"] == "panel" != bid[it["id"]]["colour"] for it in items): return "an item coloured as the scrim behind the scene"      # FX-C2 (RVD_C 4): the ground's colour hides a bar or an arrow
+    pos = {it["id"]: n for n, it in enumerate(items)}; ink = ("label", "value")      # FX-C2 (RVD_C 1): the list IS the draw order (`layer`: shapes in list order, then texts in list order)
+    if any(pos[a["id"]] > pos[b["id"]] for j, a in enumerate(base["items"]) for b in base["items"][j + 1:] if (a["kind"] in ink) == (b["kind"] in ink) and _over(_bbox([a]), _bbox([b]))):
+        return "an item the verified scene draws over another is drawn under it"      # the part's ring under the whole's: a full ring beside its share
     units = [sorted(s["show"]) for s in base["steps"]]; got = [sorted(s["show"]) for s in steps]
     chain = any(b["kind"] in ("arrow", "dot") for b in base["items"])
     if (got != units) if chain else (sorted(got) != sorted(units)): return "a step that is not one of its verified scene's"
@@ -305,6 +312,7 @@ def _bound(items, steps, base):
     def rigid(u):
         d = [(fid[x]["at"][0] - bid[x]["at"][0], fid[x]["at"][1] - bid[x]["at"][1]) for x in u]; c = {(bid[x]["colour"], fid[x]["colour"]) for x in u}
         return all(abs(p - d[0][0]) <= 1e-6 and abs(q - d[0][1]) <= 1e-6 for p, q in d) and all(abs(p - q) <= 1e-6 for x in u for p, q in zip(fid[x]["span"], bid[x]["span"])) and len(c) == len({p for p, _ in c}) == len({q for _, q in c})
+    inner = max([_gap(_bbox([bid[x]]), _bbox([bid[y]])) for u in units for j, x in enumerate(u) for y in u[j + 1:]] or [0.0])      # FX-C2 (RVD_C 2): the widest room the kit leaves inside a group
     for k, u in enumerate(units):
         if not (len(u) == 1 or (not chain and sum(1 for x in u if bid[x]["text"]) <= 1)) and not rigid(u): return "a name moved away from its own number, bar or arrow"
         for v in units[:k]:
@@ -312,6 +320,11 @@ def _bound(items, steps, base):
                 if not rigid(u + v): return "two parts the verified scene draws on each other moved apart"
             elif _over(box(fid, u), box(fid, v)): return "two groups of the scene lie on each other"
     if chain and any(box(fid, units[k])[1] < box(fid, units[k - 1])[3] - 1e-6 for k in range(2, len(units))): return "the order of cause and effect (or of the rungs) is changed"
+    multi = [u for u in units if len(u) > 1]                    # two groups of several items keep the kit's own gap between them, or the room inside a group if smaller (a lone item stays free: the kit sets the title against the first group)
+    if any(_gap(box(fid, u), box(fid, v)) < min(_gap(box(bid, u), box(bid, v)), inner) - 1e-6 for k, u in enumerate(multi) for v in multi[:k]): return "two groups of the scene stand too near to tell apart"
+    if chain:                                                    # FX-C2 (RVD_C 3): a lone item (the title) stands above the first link or rung or below the last, never between a cause and its effect
+        ch = [box(fid, u) for u in units if len(u) > 1]; top, bot = min(b[1] for b in ch), max(b[3] for b in ch)
+        if any(len(u) == 1 and not (box(fid, u)[3] <= top + 1e-6 or box(fid, u)[1] >= bot - 1e-6) for u in units): return "a lone item stands between a cause and its effect (or between two rungs)"
     return ""
 
 
@@ -319,7 +332,8 @@ def clean_free(free, base):
     """(free, "") or (None, reason). `free` is the writer's own arrangement of a verified scene; `base` = `expand` of that scene's template form. It may show
     ONLY what base shows - each item's text, value and of as the verified scene has them, no item left out - and may differ from base's item only in
     id, at, span, colour (every other key of FREE_KEYS must be equal); a size, a time and a pixel are never keys.
-    Every item is its own item of the verified scene, once, and the items one step shows move as one group (`_bound`)."""
+    Every item is its own item of the verified scene, once, and the items one step shows move as one group (`_bound`); items that lie on each other keep the
+    kit's draw order, no item takes the scrim's colour, two groups keep room to be told apart and a chain's title stands outside its links (FX-C2)."""
     if not isinstance(free, dict) or set(free) != {"title", "items", "steps"}: return None, "not in the scene language: free"
     if free["title"] != base["title"]: return None, "a title the verified scene does not show"
     items, steps = free["items"], free["steps"]

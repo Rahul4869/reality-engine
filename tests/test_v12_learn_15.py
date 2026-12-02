@@ -301,3 +301,52 @@ def test_a_form_of_four_keys_becomes_the_free_scene(setting, monkeypatch):
     _on(setting); _picks_free(monkeypatch); f = _free()
     sparse = dict(f, items=[{k: x[k] for k in ("id", "at", "span", "colour")} for x in f["items"]])      # the writer sends places and colours; the kit fills texts, numbers, sizes
     rec = _go(_reply(sparse)); assert rec["by"] == "free" and rec["free"] == f
+
+
+# ---------------------------------------------------------------- FX-C2 (RVD_C): what a free scene draws over, hides or crowds stays as the kit draws it
+ZORDER = "an item the verified scene draws over another is drawn under it"
+PANEL = "an item coloured as the scrim behind the scene"
+NEAR = "two groups of the scene stand too near to tell apart"
+TITLE = "a lone item stands between a cause and its effect (or between two rungs)"
+
+
+def _ring_a(L):
+    """RVD_C's probe: pixels of the part's own colour (`a`, BGR) in the rings' box of the scene's last frame."""
+    fr = DRAWN.frame(L, float(L["dur"]) - 0.01).astype(int); x0, y0, x1, y1 = [int(v) for v in next(p for p in L["items"] if p["id"] == "whole")["box"]]
+    sub = fr[y0:y1, x0:x1]; return int(((sub[..., 0] > 225) & (sub[..., 2] < 150)).sum())
+
+
+def test_a_free_scene_keeps_the_kits_drawing_order_where_items_lie_on_each_other():
+    def lay(f): return DRAWN.layout(f, 1920, 1080, 8.0, None, 5.0, 30, 2.0)
+    kit = _F(_G("part")); assert DRAWN.clean(dict(_G("part"), free=kit))[1] == "" and _ring_a(lay(kit)) > 5000      # the kit's order: the part's ring drawn on the whole's
+    f = _F(_G("part")); f["items"].sort(key=lambda x: {"title": 0, "part": 1, "whole": 2}.get(x["id"], 3))      # RVD_C HIGH: the part's ring listed before the whole's
+    assert _ring_a(lay(f)) == 0      # laid out unchecked, the whole ring covers it: a full ring beside "21%"
+    assert DRAWN.clean(dict(_G("part"), free=f)) == (None, ZORDER)
+    g = DRAWN.own_free(dict(f, items=[{k: x[k] for k in ("id", "at", "span", "colour")} for x in f["items"]]), DRAWN.expand(_G("part")))      # the writer's four keys: own_free keeps its order
+    assert DRAWN.clean(dict(_G("part"), free=g)) == (None, ZORDER)
+    order = ["pct", "title", "whole", "name_w", "val_w", "part", "name_p", "val_p"]      # legal: a text before the rings (texts are drawn after shapes), the groups one by one
+    f = _F(_G("part")); f["items"].sort(key=lambda x: order.index(x["id"])); _mv(f, [x["id"] for x in f["items"] if x["id"] != "title"], 0, 0.25)
+    sc = dict(_G("part"), free=f); assert DRAWN.clean(sc) == (sc, "") and _ring_a(lay(f)) > 5000
+
+
+def test_a_free_scene_never_draws_an_item_in_the_scrims_colour():
+    f = _F(_G("flow")); _item(f, "arrow1")["colour"] = _item(f, "arrow2")["colour"] = "panel"      # RVD_C LOW 4: the arrows (a claim: causes) in the colour of the ground behind them
+    assert DRAWN.clean(dict(_G("flow"), free=f)) == (None, PANEL)
+    f = _F(_G("compare")); _item(f, "bar_a")["colour"] = "panel"; assert DRAWN.clean(dict(_G("compare"), free=f)) == (None, PANEL)      # the Moon's bar gone
+    f = _F(_G("compare")); _item(f, "bar_a")["colour"] = "dim"; sc = dict(_G("compare"), free=f); assert DRAWN.clean(sc) == (sc, "")      # every other colour stays free
+
+
+def test_two_groups_of_a_free_scene_keep_room_to_tell_them_apart():
+    f = _F(_G("compare")); _mv(f, ["name_b", "bar_b", "val_b"], 0, -0.6)      # RVD_C LOW 2: the rows touch - the Sun's name as near the Moon's bar as the Moon's own name
+    assert DRAWN.clean(dict(_G("compare"), free=f)) == (None, NEAR)
+    f = _F(_G("compare")); _mv(f, ["name_b", "bar_b", "val_b"], 0, -0.35)      # nearer than the kit's 0.6, but as far as the widest gap inside a row (0.25): legal
+    sc = dict(_G("compare"), free=f); assert DRAWN.clean(sc) == (sc, ""); DRAWN.layout(f, 1920, 1080, 8.0, None, 5.0, 30, 2.0)
+
+
+def test_a_free_title_never_stands_between_a_cause_and_its_effect():
+    f = _F(_G("flow")); _mv(f, ["box1", "link1", "arrow1", "box2", "link2", "arrow2"], 0, 1.2); _item(f, "title").update(at=[0, 1.9], span=[12, 1.0])      # RVD_C LOW 3
+    assert DRAWN.clean(dict(_G("flow"), free=f)) == (None, TITLE)      # the cause, the title, then an arrow that leaves the title
+    f = _F(_G("ladder")); _mv(f, ["t0", "dot0", "x0"], 0, -1.1); _item(f, "title").update(at=[0, 1.2], span=[12, 1.0])      # the title between the first two rungs
+    assert DRAWN.clean(dict(_G("ladder"), free=f)) == (None, TITLE)
+    f = _F(_G("flow")); _item(f, "title").update(at=[0, 5], span=[12, 1.0])      # legal: the title under the last effect
+    sc = dict(_G("flow"), free=f); assert DRAWN.clean(sc) == (sc, ""); DRAWN.layout(f, 1920, 1080, 8.0, None, 5.0, 30, 2.0)
