@@ -25,7 +25,7 @@ def run(out: str) -> dict:
     """Make ONE long video and ONE Short (the paths the rehearsal walks, on a Sheet of their own in fake mode), copy them to `out`, print their two paths and
     `DEMO: GREEN` - or `DEMO: RED - <why>` and exit 1. Returns {long, short} (the copies) and {work_long, work_short} (the files in the work folder)."""
     from whatifs.core import FAKE, set_setting, now_utc
-    assert FAKE, "the demo runs in fake mode only"
+    if not FAKE: print("DEMO: RED - the demo runs in fake mode only"); raise SystemExit(1)
     from tools.rehearsal import ToneVoice
     import whatifs.voice as V
     from whatifs import manage as MG, episode as EP, shorts2 as SH

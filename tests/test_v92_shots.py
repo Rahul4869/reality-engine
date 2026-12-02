@@ -35,6 +35,11 @@ def test_scene_aware_anchors_whole_words_and_variety():
     a = [s["pov"]["anchor"] for s in shots]
     assert all(x != y for x, y in zip(a, a[1:])) and all(s["pov"]["lens"] != t["pov"]["lens"] for s, t in zip(shots, shots[1:]))
     assert "helmet" not in shots[5]["pov"]["anchor"] and shots[5]["pov"]["scene"] == "kitchen"
+    out = IM.apply([{"type": "still", "prompt": u["text"]} for u in us], us, {}, {"kling": 0}, "EPA")           # the picture prompts vary: no anchor and no opening is more than 35% of them
+    pics = [s for s in out if s.get("type") in ("still", "living", "kling")]
+    from collections import Counter
+    top = lambda xs: Counter(xs).most_common(1)[0][1] / len(xs)
+    assert pics and top([str((s.get("pov") or {}).get("anchor") or "") for s in pics]) <= 0.35 and top([str(s.get("prompt") or "")[:60] for s in pics]) <= 0.35
 
 def _approved_cast():
     """v12 V2d-b: a character is drawn or absent - a cutaway is planned only for a character with approved (LOCKED) art."""

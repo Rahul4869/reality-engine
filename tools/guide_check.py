@@ -39,7 +39,8 @@ def _constants(root):
                 try:
                     with open(os.path.join(dp, name), encoding="utf-8") as f: tree = ast.parse(f.read())
                 except (OSError, SyntaxError, ValueError): continue
-                out += [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+                docs = {id(b.body[0].value) for b in ast.walk(tree) if isinstance(b, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and b.body and isinstance(b.body[0], ast.Expr) and isinstance(b.body[0].value, ast.Constant)}
+                out += [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs]
     return out
 
 def _paths(root):
@@ -88,9 +89,9 @@ def check(path, root=None):
     root = root or ROOT
     K = _known(root)
     with open(path, encoding="utf-8") as f: lines = f.read().split("\n")
-    faults, name, fenced = [], os.path.basename(path), False
+    faults, name, fenced, opened = [], os.path.basename(path), False, 0
     for n, line in enumerate(lines, 1):
-        if line.lstrip().startswith("```"): fenced = not fenced; continue
+        if line.lstrip().startswith("```"): fenced = not fenced; opened = n if fenced else 0; continue
         if fenced: continue
         where = f"{name}:{n}: "
         if STEP_RE.match(line) and "CHECK:" not in line: faults.append(where + "a step line without CHECK:")            # (1)
@@ -99,11 +100,12 @@ def check(path, root=None):
             if why: faults.append(where + why)
         for q in _quoted(line):                                                                                          # (3)
             if not any(q in c for c in K["consts"]): faults.append(where + f"the line \"{q}\" is printed by no code of whatifs/ or tools/")
+    if fenced: faults.append(f"{name}:{opened}: an unclosed ``` fence: nothing after line {opened} is checked")
     return faults
 
 def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv) or [os.path.join(ROOT, g) for g in GUIDES if os.path.exists(os.path.join(ROOT, g))]
-    faults = [x for p in argv for x in check(p)]
+    argv = list(sys.argv[1:] if argv is None else argv) or [os.path.join(ROOT, g) for g in GUIDES]
+    faults = [f"{p}: the guide is missing" for p in argv if not os.path.exists(p)] + [x for p in argv if os.path.exists(p) for x in check(p)]
     for x in faults: print(x)
     print(f"GUIDE CHECK: {'RED' if faults else 'GREEN'} ({len(faults)} faults, {len(argv)} papers)")
     return 1 if faults else 0

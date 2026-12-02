@@ -56,7 +56,7 @@ def tracked(root=None, strict=True):
     if strict: raise PackageError(f"{root} is not a git checkout: the package is built from git, never from the working folder")
     out = []
     for dp, dn, fn in os.walk(root):
-        dn[:] = sorted(d for d in dn if d not in (".git", "__pycache__", ".pytest_cache", "work", "node_modules"))
+        dn[:] = sorted(d for d in dn if d not in (".git", "__pycache__", ".pytest_cache", "work", "node_modules", ".venv", ".ruff_cache", ".coverage", "demo", "package_out"))
         out += [os.path.relpath(os.path.join(dp, f), root).replace(os.sep, "/") for f in fn if not f.endswith(".pyc")]
     return sorted(out)
 
@@ -180,6 +180,8 @@ def _dirty(root, paths):
 def build(out, private=None, root=None):
     """Write reality-engine-<short sha>[-dirty].zip into `out` and scan what it holds. -> {zip, hits, dirty, private, files}; never raises on a hit."""
     root = root or ROOT; files = packed_files(root)
+    words = private_words(private)
+    if private and not words: raise PackageError(f"{private} holds no word (only blank or # lines): the private scan would look at nothing")
     try: sha = _git(root, "rev-parse", "--short", "HEAD").decode().strip()
     except PackageError: sha = "nohead"
     dirty = _dirty(root, files); os.makedirs(out, exist_ok=True)
@@ -188,13 +190,17 @@ def build(out, private=None, root=None):
         for p in sorted(files):
             zi = zipfile.ZipInfo(p, date_time=(1980, 1, 1, 0, 0, 0)); zi.compress_type = zipfile.ZIP_DEFLATED; zi.external_attr = 0o644 << 16
             z.writestr(zi, files[p])
-    words = private_words(private); texts = texts_of(files)
-    hits = personal_hits(texts, words) + secret_hits(texts)
+    texts = texts_of(files)
+    hits_unscanned = [f"{p}: not scanned (binary or a kind outside TEXT_EXT): add its kind or leave it out" for p in sorted(set(files) - set(texts))]
+    hits = personal_hits(texts, words) + secret_hits(texts) + hits_unscanned
     return {"zip": path, "hits": hits, "dirty": dirty, "private": len(words) if private else None, "files": len(files)}
 
 def main(argv=None, root=None):
     a = list(sys.argv[1:] if argv is None else argv); priv = None
-    if "--private" in a: i = a.index("--private"); priv = a[i + 1]; del a[i:i + 2]
+    if "--private" in a:
+        i = a.index("--private")
+        if i + 1 >= len(a): print("PACKAGE: RED - --private needs the path of the private words file"); return 1
+        priv = a[i + 1]; del a[i:i + 2]
     out = a[0] if a else os.path.join(root or ROOT, "package_out")
     try: r = build(out, priv, root)
     except PackageError as e: print("PACKAGE: RED -", e); return 1

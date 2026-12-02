@@ -453,6 +453,28 @@ def test_the_private_words_are_scanned_and_never_printed(tmp_path, capsys):
     last = capsys.readouterr().out.strip().splitlines()[-1]; assert last == "private words scanned: 1", last
     assert PK.main([str(tmp_path / "o3")], root=root) == 0 and capsys.readouterr().out.strip().splitlines()[-1] == "private words NOT scanned"
 
+def test_a_private_option_without_its_file_or_with_a_file_of_no_word_is_red_never_green(tmp_path, capsys):
+    root = _repo(tmp_path, {"whatifs/w.py": "X = 1\n"}, "pv")
+    assert PK.main([str(tmp_path / "p1"), "--private"], root=root) == 1                                           # the option is the last word: a named refusal, no traceback
+    out = capsys.readouterr().out; assert "PACKAGE: RED - --private needs" in out, out
+    empty = tmp_path / "empty.txt"; empty.write_bytes(b"\n   \n# only a comment\n")
+    assert PK.main([str(tmp_path / "p2"), "--private", str(empty)], root=root) == 1                                # a file of no word looks at nothing: red, never "scanned: 0"
+    out = capsys.readouterr().out; assert "PACKAGE: RED" in out and "holds no word" in out and "private words scanned: 0" not in out and not os.path.exists(tmp_path / "p2"), out
+
+def test_a_packed_file_the_scan_cannot_read_is_a_hit_never_zipped_unscanned(tmp_path, capsys):
+    root = _repo(tmp_path, {"tools/k.jsonl": PLANT_KEY + "\n", "tools/bin.py": "a\0b\n"}, "ext")                        # a kind outside TEXT_EXT, and a NUL byte
+    r = PK.build(str(tmp_path / "o6"), root=root)
+    assert any(h.startswith("tools/k.jsonl: not scanned") for h in r["hits"]) and any(h.startswith("tools/bin.py: not scanned") for h in r["hits"]), r["hits"]
+    assert PK.main([str(tmp_path / "o7")], root=root) == 1 and "PACKAGE: RED" in capsys.readouterr().out
+
+def test_the_unpacked_folder_walk_leaves_out_what_the_buyers_own_commands_make(tmp_path):
+    dst = tmp_path / "gitless"; shutil.copytree(_repo(tmp_path, None, "gl"), dst, ignore=shutil.ignore_patterns(".git"))            # a buyer's unpacked folder: no .git
+    for d, f in (("demo", "long_video.mp4"), ("package_out", "x.zip"), (".venv", "pyvenv.cfg"), (".ruff_cache", "c.json")): (dst / d).mkdir(); (dst / d / f).write_bytes(b"x")
+    files = PK.packed_files(str(dst), strict=False)                                                              # the demo folder, the package folder, the venv and the ruff cache are not "tracked"
+    assert "requirements.txt" in files and not [p for p in files if p.split("/")[0] in ("demo", "package_out", ".venv", ".ruff_cache")], sorted(files)
+    (dst / "stray").mkdir(); (dst / "stray" / "a.txt").write_bytes(b"x")
+    with pytest.raises(PK.PackageError): PK.packed_files(str(dst), strict=False)                                  # a folder nobody listed still stops the build
+
 def test_the_scans_find_each_shape_and_the_baseline_only_shrinks():
     T = {"a.py": "x = 1\n", "b.md": "mail " + "me" + "@" + "evil.test" + " or call +91" + "98765" + "43210\n" + "ok " + "me" + "@" + "example.com" + "\n"}
     got = PK.personal_hits(T); assert [h.split(":")[0:2] for h in got] == [["b.md", "1"], ["b.md", "1"]] and {h.split(": ")[1].split(" ")[0] for h in got} == {"email", "phone"}, got
@@ -488,7 +510,7 @@ def test_the_unpacked_package_stands_alone(tmp_path):
     r = run("-c", "from tools import gen_docs; print(repr(gen_docs.drift()))"); assert r.returncode == 0 and r.stdout.strip() == "''", (r.stdout + r.stderr)[-600:]
     r = run("-m", "pytest", "--collect-only", "-q", "-p", "no:xdist", "-p", "no:cacheprovider"); assert r.returncode == 0, (r.stdout + r.stderr)[-600:]
 
-def test_the_channel_name_is_one_cell_and_the_shown_places_read_it(setting):
+def test_the_channel_name_is_one_cell_and_the_shown_places_read_it(setting, monkeypatch):
     from whatifs import show as SHW, specials as SP
     assert core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and core.channel_text("a " + core.CHANNEL_TOKEN + " b") == "a " + core.channel_name() + " b"
     setting("CHANNEL_NAME", "Other Show"); assert core.channel_name() == "Other Show"
@@ -496,6 +518,8 @@ def test_the_channel_name_is_one_cell_and_the_shown_places_read_it(setting):
     assert "SHOW FORMAT 'OTHER SHOW'" in SHW.prompt_block()
     c = SP.concept("cast_intro"); assert c["title"] == "Meet the court: Other Show" and c["beats"][-1]["card"] == "OTHER SHOW"
     assert core.CHANNEL_TOKEN not in json.dumps(c) and core.CHANNEL_TOKEN in json.dumps(SP.CAST_INTRO)               # the data keeps the token, the use puts the name in
+    monkeypatch.setattr("whatifs.models.ask", lambda *a, **k: None)                                                  # the writer gives nothing: the special falls back to the cast intro
+    c2 = SP.concept("special"); assert c2["format"] == "cast_intro" and c2["title"] == "Meet the court: Other Show" and core.CHANNEL_TOKEN not in json.dumps(c2) and any(b.get("card") == "OTHER SHOW" for b in c2["beats"]), c2
     setting("CHANNEL_NAME", "  "); assert core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0]                    # an empty cell falls back to its default, never to a blank name
 
 def test_the_docs_scan_reads_the_comments_of_the_worker_file(tmp_path):
@@ -1599,8 +1623,24 @@ def test_the_guides_name_only_what_exists_and_every_step_has_its_check(tmp_path,
         assert len(out) == 1 and word in out[0] and out[0].startswith(f"b{i}.md:2: "), (word, out)
     assert GC.main([_guide(tmp_path, _GOOD_GUIDE)]) == 0 and "GUIDE CHECK: GREEN" in capsys.readouterr().out
     assert GC.main([_guide(tmp_path, "# g\n" + "".join(bad), "all.md")]) == 1 and "GUIDE CHECK: RED (6 faults" in capsys.readouterr().out
+    out = GC.check(_guide(tmp_path, "# g\n```\n1. the session | DO: x | IF RED: y\n", "open.md"))                       # an unclosed fence switches every check below it off: that is itself a fault
+    assert len(out) == 1 and out[0].startswith("open.md:2: ") and "unclosed" in out[0], out
     for g in GC.GUIDES:                                                                                   # the three guides of the package, once they are typed (6c)
         if os.path.exists(os.path.join(ROOT, g)): assert GC.check(os.path.join(ROOT, g)) == [], g
+
+def test_a_line_only_a_docstring_holds_is_not_a_printed_line(tmp_path):
+    root = tmp_path / "r"; (root / "whatifs").mkdir(parents=True); (root / "tools").mkdir()
+    (root / "whatifs" / "cli.py").write_text("def main():\n    cmd = 'x'\n    return cmd == 'x'\n", encoding="utf-8", newline="\n")
+    (root / "whatifs" / "m.py").write_text('"""Prints ROCKET: GREEN when it left."""\n\ndef go():\n    """Also says ROCKET: GREEN."""\n    print("ROCKET: LEFT")\n', encoding="utf-8", newline="\n")
+    line = "1. the session | DO: run `cli x` | CHECK: the last line -> {q} | IF RED: ask\n"
+    doc = GC.check(_guide(tmp_path, "# g\n" + line.format(q="ROCKET: GREEN"), "doc.md"), root=str(root))
+    assert len(doc) == 1 and "ROCKET: GREEN" in doc[0] and "printed by no code" in doc[0], doc                       # only a docstring holds it: a fault
+    assert GC.check(_guide(tmp_path, "# g\n" + line.format(q="ROCKET: LEFT"), "print.md"), root=str(root)) == []     # a print holds it: no fault
+
+def test_a_guide_check_with_no_argument_names_each_missing_guide_never_green(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(GC, "ROOT", str(tmp_path)); assert GC.main([]) == 1
+    out = capsys.readouterr().out; assert out.count("the guide is missing") == len(GC.GUIDES) and "GUIDE CHECK: RED" in out, out
+    assert GC.main([str(tmp_path / "nosuch.md")]) == 1 and "nosuch.md: the guide is missing" in capsys.readouterr().out         # a paper named and not there
 
 def test_the_card_table_has_one_line_a_kind_and_says_what_silence_does(monkeypatch):
     from whatifs import notify as N
@@ -1634,6 +1674,22 @@ def _env_without(*names):
 def _seconds_of(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path], capture_output=True, text=True, timeout=60)
     return float(r.stdout.strip() or 0)
+
+def test_the_demo_refuses_a_run_outside_fake_mode_in_a_way_python_O_cannot_remove(tmp_path, monkeypatch, capsys):
+    assert "assert FAKE" not in open(DM.__file__, encoding="utf-8").read()                                         # an assert is removed by python -O: the refusal is a plain exit
+    monkeypatch.setattr(core, "FAKE", False)
+    with pytest.raises(SystemExit) as e: DM.run(str(tmp_path / "o"))
+    assert e.value.code == 1 and "DEMO: RED - the demo runs in fake mode only" in capsys.readouterr().out and not (tmp_path / "o").exists()
+
+def test_the_demo_says_red_and_copies_nothing_when_a_video_was_not_made(tmp_path, monkeypatch, capsys):
+    from whatifs import manage as MG, episode as EP, shorts2 as SH
+    stale = tmp_path / "stale.mp4"; stale.write_bytes(b"x" * 10)
+    monkeypatch.setattr(MG, "setup", lambda: None)
+    monkeypatch.setattr(EP, "produce", lambda slot: {"ok": False, "problems": ["contract:joke_density"], "master": str(stale)})
+    monkeypatch.setattr(SH, "run", lambda **k: {"ok": True, "path": str(stale)})
+    with pytest.raises(SystemExit) as e: DM.run(str(tmp_path / "out"))
+    assert e.value.code == 1 and capsys.readouterr().out.strip().splitlines()[-1].startswith("DEMO: RED - the long video was not made: ")
+    assert not (tmp_path / "out" / "long_video.mp4").exists()
 
 def test_the_demo_makes_one_long_video_and_one_short_without_any_key(tmp_path):
     # the seams: no key and no sheet reach the demo; the folder is named by --out, else demo
@@ -1686,9 +1742,30 @@ def test_setup_asks_for_every_buyer_setting_and_names_a_missing_answer(tmp_path,
     assert {k: core.S(k) for k in keys} == full and len(core.store().rows("Settings")) > len(keys) and core.channel_name() == "Other Show"
 
 
+def test_the_showrunner_chat_names_the_buyers_channel(setting):
+    from whatifs import owner_brief as OB
+    setting("CHANNEL_NAME", "Other Show"); told = []
+    def tap(task, system, prompt): told.append((task, str(system))); return system
+    MODELS.ASK_TAPS.append(tap)
+    try: OB._discuss({"idea": "the Moon had rings", "turns": []}, "make it stronger")
+    finally: MODELS.ASK_TAPS.remove(tap)
+    s = [x for t, x in told if t == "owner_chat_deep"]
+    assert s and "'Other Show'" in s[0] and core.CHANNEL_TOKEN not in s[0], s[:1]
+
+def test_an_answers_file_that_is_not_an_object_stops_the_setup_naming_the_file(tmp_path):
+    f = tmp_path / "l.json"; f.write_text("[1]", encoding="utf-8")
+    with pytest.raises(SystemExit) as e: BUY.collect(str(f))
+    assert str(f) in str(e.value) and "JSON object" in str(e.value), str(e.value)
+
+
 # ------------------------------------------------------------------ step 12, part c: the buyer's five papers and LICENSE.txt
 def _read(rel):
     with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f: return f.read()
+
+def test_the_demo_and_the_package_folders_are_ignored_by_git():
+    ign = _read(".gitignore").splitlines(); assert "demo/" in ign and "package_out/" in ign, ign                    # a buyer's unpacked folder has no git to ask: the file itself says so
+    if os.path.isdir(os.path.join(ROOT, ".git")):                                                                  # the seller's tree: git itself says so
+        for p in ("demo/x.json", "package_out/x.zip"): assert subprocess.run(["git", "check-ignore", "-q", p], cwd=ROOT).returncode == 0, p
 
 def test_the_buyers_papers_and_the_licence_stand_and_hold_what_a_buyer_needs():
     # (1) the five papers exist, are required current docs, are plain text of a buyer (no word, price, path or key of the seller), and the licence stands in the root
@@ -1711,9 +1788,15 @@ def test_the_buyers_papers_and_the_licence_stand_and_hold_what_a_buyer_needs():
     # (4) BYPRODUCTS gives the count of the baseline and the command, and says a buyer on another subject replaces the seed and the cast
     by = _read("docs/CURRENT/BYPRODUCTS.md"); n, k = sum(TRU.PERSONAL_BASELINE.values()), len(TRU.PERSONAL_BASELINE)
     assert f"{n} hits in {k} files" in by and "truth.PERSONAL_BASELINE" in by and "replaces the seed and the cast" in by, (n, k)
+    assert "Palace_Items" in by and core.CHANNEL_TOKEN in by, "BYPRODUCTS lost the stored-token line (RULING_B10C row 5)"
     # (5) DAILY_ROUTINE points at the generated table and does not copy it
     day = _read("docs/CURRENT/DAILY_ROUTINE.md"); head = "What each card asks and what silence does"
     assert head in day and "## 15. " + head in _read("docs/CURRENT/SYSTEM.md") and "| Card | Kind |" not in day and "docs/CURRENT/SYSTEM.md" in day
+    # (6) the setup guide says what the code does: the morning message goes to the cell OPERATOR_EMAIL, and the number of questions is the number buyer.json holds
+    setup = _read("docs/CURRENT/SETUP_GUIDE.md")
+    assert "goes to `OWNER_EMAIL`" not in _read("docs/CURRENT/SETUP_GUIDE.md"), "the guide sends the morning message to the seller's secret; the code sends it to the cell OPERATOR_EMAIL"
+    assert "answer its " + "one two three four five six".split()[len(BUY.questions()) - 1] + " questions" in setup, "the guide's number of questions is not buyer.json's"
+
 
 def test_a_buyers_channel_never_shows_the_sellers_name(tmp_path, monkeypatch):
     """REV2 21 (b) and RULING_B10A J2: CHANNEL_NAME = Other Show, the demo's path on a Sheet with the cells as shipped, on a PACKED seed: no text handed to a writer
