@@ -1547,6 +1547,7 @@ DEFAULTS = {
  "TEXT_CANARY_WATCH_TOKENS": ("32000", "v12 DRIFT: what a provider counts for the two one-minute clips of a watching golden task - a STARTING VALUE (about 263 tokens a second of video as the provider's pages say), replaced by the first real canary's own Cost_Log row"),
  "DRIFT_FLIPS_DONE": ("", "v12 DRIFT: set once GROWTH_ITEMS gained drift (the drift calls count as growth extras) where the cell still held the old default; never runs twice"),
  "OPT_FLIPS_DONE": ("", "RUL-GJ J12-7: set once GROWTH_ITEMS gained optimizer (the optimizer's calls count as growth extras) where the cell still held the drift default; never runs twice"),
+ "REPLAY_FLIPS_DONE": ("", "FX-E2 (RVD_E LOW-3): set once GROWTH_ITEMS gained card_replay (the craft cards' replay calls count as growth extras) where the cell still held the drift,optimizer default; never runs twice"),
  "ANTH_VERSION": ("2023-06-01", "v12 DRIFT S6: the Claude API version header (models.AH: every Claude call and the key check); moved only by a build"),
  "ANTH_VERSION_NEXT": ("2026-10-21", "v12 DRIFT S6: the next Claude API version - sent for the rest of a job whose call was refused for ANTH_VERSION; the weekly probe cards once when it is served"),
  "ANTH_SEARCH_TOOL_NEXT": ("web_search_20260209", "v12 DRIFT S6: the next Claude web-search tool type - tried once when ANTH_SEARCH_TOOL is refused (no other tool is needed beside it: the provider adds code execution itself)"),

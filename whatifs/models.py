@@ -924,8 +924,8 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         if item.get("type") != "succeeded": raise RuntimeError(f"batch result {item.get('type')}")
         j = item["message"]; u = dict(j.get("usage") or {}); u["_sent_1h"] = info.get("sent_1h")
         usd, saved, toks = claude_usd(fam, u); usd *= S("PRICE_BATCH_DISCOUNT", float)
-        cost(f"claude_{fam}", "anthropic", u.get("output_tokens", 0), usd, episode, model=mid, in_tok=toks["in"], cache_read_tok=toks["read"],
-             cache_write_tok=toks["w5"] + toks["w1h"], out_tok=toks["out"], basis="measured_batch")
+        cost(f"claude_{fam}", "anthropic", u.get("output_tokens", 0), usd, episode, role=_cost_role(role), model=mid, in_tok=toks["in"], cache_read_tok=toks["read"],
+             cache_write_tok=toks["w5"] + toks["w1h"], out_tok=toks["out"], basis="measured_batch")          # FX-E2 (RVD_E MED, RVD_ROUTE MED-1): the batch row carries the task (and a cost_as label) like every direct row: the growth allowance and the organisation's line see it
         CACHE.record(episode, mid, toks, usd, saved, info)
         txt = "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")
         if j.get("stop_reason") in ("max_tokens", "refusal"): raise RuntimeError(f"batch stop {j.get('stop_reason')}")

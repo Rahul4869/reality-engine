@@ -17,7 +17,8 @@ PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
     "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
 UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
-BATCH_JOBS = ("learn", "research", "brief", "money", "trends")      # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
+OVERHEAD_LABELS = ("card_replay",)      # FX-E2 (RVD_E LOW-2): the models.cost_as labels that are no ROUTES key and are the organisation's own money: a row "card_replay:<judge>" is the replay's, on the organisation's daily line (where _org_lines plans it)
+BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
 
 def _month_rows(now=None):
     from whatifs.core import store, now_utc
@@ -31,7 +32,7 @@ def _inr(r):
 def overhead_month(now=None):
     """ONE METER, EACH RUPEE ONCE: this month's Cost_Log rows (basis not summary) of an OVERHEAD role, plus B-OWNER's message rows (item whatsapp). Nothing of
     registry.spent is added: the capped departments' runs ARE those rows."""
-    return round(sum(_inr(r) for r in _month_rows(now) if str(r.get("role") or "") in OVERHEAD or str(r.get("item") or "") == "whatsapp"), 2)
+    return round(sum(_inr(r) for r in _month_rows(now) if str(r.get("role") or "").split(":", 1)[0] in OVERHEAD + OVERHEAD_LABELS or str(r.get("item") or "") == "whatsapp"), 2)
 
 def uncapped_month(now=None):
     """This month's Cost_Log rows of the roles in UNCAPPED, the overhead roles with no cap of their own (the door's meter)."""

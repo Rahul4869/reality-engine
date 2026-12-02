@@ -679,6 +679,8 @@ def learn():
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
+    try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
+    except Exception as x: log(f"v12 F309 replay flip skipped: {scrub(x)}", "WARN")
     try: v12v2cb_upgrade(st)                                     # v12 V2c-b: the Shorts cadence is set in weeks now (3 a week, 12 a month); the old cells are marked
     except Exception as x: log(f"v12 V2c-b move skipped: {scrub(x)}", "WARN")
     try: v12v2cb2_upgrade(st)                                    # v12 V2c-b2: 'made' is a field of a Short's record now; the Shorts an older job made get it once
@@ -982,9 +984,23 @@ def drift_upgrade(st):
 # RUL-GJ J12-7 (as DRIFT did): the optimizer's calls (Cost_Log role optimizer) count as growth extras, so governor.extras_allowed sees the money they spent. Moved once, only where
 # the cell still holds the drift default (a value the owner typed is never touched).
 OPT_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift",
-              "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"),
-             ("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer",
-              "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"))      # FX-E (MG-E CR 3 / SF 6): the replay's calls (Cost_Log role card_replay:<judge>) count as growth extras too
+              "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"),)      # FX-E: a store that never ran this flip goes straight to today's default
+
+# FX-E2 (RVD_E LOW-3): the craft cards' replay (Cost_Log role card_replay:<judge>) counts as growth extras too. A store that ALREADY ran the optimizer flip holds the drift,optimizer
+# default and has OPT_FLIPS_DONE stamped, so the replay's move has its OWN stamp (REPLAY_FLIPS_DONE), the same body, and never touches a value he typed.
+REPLAY_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer",
+                 "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"),)
+
+def replay_upgrade(st):
+    """ONE time: GROWTH_ITEMS gains card_replay where the cell still holds the drift,optimizer default. Never runs twice."""
+    if str(S("REPLAY_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in REPLAY_FLIPS if have.get(k) == old]
+    for k, old, new in REPLAY_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("REPLAY_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 F309: the card replay's calls now count as growth extras: " + ", ".join(done))
+    return done
 
 def opt_upgrade(st):
     """ONE time: GROWTH_ITEMS gains optimizer where the cell still holds the drift default. Never runs twice."""
@@ -1675,6 +1691,8 @@ def setup():
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
+    try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
+    except Exception as x: log(f"v12 F309 replay flip skipped: {scrub(x)}", "WARN")
     try: v12v2cb_upgrade(st)                                     # v12 V2c-b: the Shorts cadence is set in weeks now (3 a week, 12 a month); the old cells are marked
     except Exception as x: log(f"v12 V2c-b move skipped: {scrub(x)}", "WARN")
     try: v12v2cb2_upgrade(st)                                    # v12 V2c-b2: 'made' is a field of a Short's record now; the Shorts an older job made get it once

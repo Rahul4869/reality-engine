@@ -189,3 +189,88 @@ def test_a_short_challengers_line_the_seat_refused_never_wins_its_duel(monkeypat
     monkeypatch.setattr(SEAT, "script_issues", lambda sc, fmt, hist: [])
     out = SH._first_line_contest(sc, "S1", [], {"premise": "What if the sea left?"}, "EPSG2")
     assert out["beats"][0]["line"] == "Nobody noticed the clock stopped." and duels[-1] == ("EPSG2", 1)          # applied: it wins
+
+
+# ------------------------------------------------------------------ the hook site wins only with the line it CHOSE (TG 5, the hook half)
+def test_a_challengers_line_the_lab_did_not_choose_never_wins_the_hook_duel(monkeypatch, setting):
+    import json
+    from whatifs import hooks as HK
+    from tests.test_v12_learn_b8b import _lane, _hook_ask, _SCRIPT
+    _lane(monkeypatch, setting); setting("HOOK_STAKE_ON", "TRUE"); chal = set(); duels = []
+    mine = "Did the sea really leave for a day?"
+    monkeypatch.setattr(HK, "stake", lambda line: line == mine)                                          # only the writer's one line holds a stake: the lab must choose it
+    monkeypatch.setattr(LRN, "duel", lambda card, ep, sides, info, texts, win=None, judge="": duels.append((sides, info["scores"], texts, win)))
+    base = _hook_ask(chal, lambda out: out["candidates"][0].update(line=mine))
+    def ask(role, system, prompt, *a, **k):
+        out = base(role, system, prompt, *a, **k)
+        if role == "critic":
+            lines = {c["id"]: c["line"] for c in json.loads(prompt.split("CANDIDATES (JSON): ", 1)[1])}
+            for s in out["scores"]:
+                if lines[s["id"]] in chal: s.update(clarity=10.0, relevance=10.0, curiosity=10.0)         # the challenger's lines top the judge (the code caps their promise: they stay invalid)
+        return out
+    rec = HK.build_record(_SCRIPT, {"premise": "What if the sea left for a day?"}, "EPHW1", ask_fn=ask)
+    assert len(duels) == 1 and rec["scored_by"] == "judge" and rec["chosen_id"], (duels, rec["notes"])
+    sides, scores, texts, win = duels[0]
+    assert texts[scores.index(max(scores))] in chal and max(scores) > scores[texts.index(mine)]           # the top of the judge's list is a challenger's line ...
+    assert win is not None and texts[win] == mine and [c["line"] for c in rec["candidates"] if c["id"] == rec["chosen_id"]] == [mine]      # ... but the duel's win is the line the lab CHOSE
+
+
+# ------------------------------------------------------------------ the batch path's cost row carries the task and the label (RVD_E MED / RVD_ROUTE MED-1)
+def _batch_net(monkeypatch):
+    """A fake Message Batches API: create -> status ended -> one succeeded result. No network: models.requests is replaced; sleeping is a no-op."""
+    import json, time, types
+    from whatifs import governor as G
+    seen = []
+    class Rsp:
+        def __init__(self, js=None, text=""): self.status_code, self._js, self.text = 200, js, text
+        def json(self): return self._js
+        def raise_for_status(self): pass
+    msg = {"content": [{"type": "text", "text": "a reflection"}], "stop_reason": "end_turn", "usage": {"input_tokens": 1000, "output_tokens": 500}}
+    class Net:
+        def post(self, url, headers=None, json=None, timeout=None): seen.append(("post", url)); return Rsp({"id": "b1"})
+        def get(self, url, headers=None, timeout=None):
+            seen.append(("get", url))
+            if url.endswith("/b1"): return Rsp({"processing_status": "ended", "results_url": "https://results.example/out"})
+            return Rsp(text=__import__("json").dumps({"result": {"type": "succeeded", "message": msg}}))
+    monkeypatch.setattr(MDL, "FAKE", False); monkeypatch.setattr(MDL, "requests", Net()); monkeypatch.setattr(time, "sleep", lambda s: None)
+    monkeypatch.setattr(MDL, "env", lambda k, *a, **kw: "test-key")
+    monkeypatch.setattr(MDL, "model", lambda role, *a, **k: "claude-test-1")
+    monkeypatch.setattr(G, "claude_allowed", lambda *a, **k: True); monkeypatch.setattr(G, "monthly_cap_reached", lambda *a, **k: False); monkeypatch.setattr(G, "opus_allowed", lambda *a, **k: True)
+    return seen
+
+
+def test_a_batched_call_leaves_a_cost_row_with_its_task_and_its_label(monkeypatch):
+    seen = _batch_net(monkeypatch)
+    out = MDL.ask_batch("brief", "s", "p", want_json=False, force=True, episode="EPB1")
+    with MDL.cost_as("optimizer"): MDL.ask_batch("brief", "s", "p", want_json=False, force=True, episode="EPB2")
+    core.flush_costs()
+    rows = {r["episode_id"]: r for r in store().rows("Cost_Log") if r["episode_id"] in ("EPB1", "EPB2")}
+    assert out == "a reflection" and [k for k, _ in seen].count("post") == 2 and all(r["basis"] == "measured_batch" for r in rows.values()), (seen, rows)      # the batch path ran, twice, never the direct call
+    assert rows["EPB1"]["role"] == "brief" and rows["EPB2"]["role"] == "optimizer:brief", {k: r["role"] for k, r in rows.items()}
+    assert float(rows["EPB2"]["inr"]) > 0 and _growth() == pytest.approx(float(rows["EPB2"]["inr"]))                     # only the row labelled by the optimizer is growth (the plain "brief" batch row is production's own)
+
+
+# ------------------------------------------------------------------ the replay's rupees are on the organisation's daily line (RVD_E LOW-2)
+def test_the_replays_rupees_are_on_the_organisations_daily_line():
+    rows = [{"ts": iso(NOW), "episode_id": "E", "item": "claude_sonnet", "provider": "anthropic", "units": 1, "inr": inr, "basis": "measured", "role": role}
+            for role, inr in (("card_replay:jury", 4.0), ("card_replay:jury_claude", 6.0), ("jury", 100.0), ("strategy", 20.0))]
+    store().append("Cost_Log", rows)
+    assert CG.overhead_month(NOW) == 30.0                                                                  # the replay's 10 and the strategy's 20; a production jury row stays on Videos
+    assert CG.lines_daily(NOW).startswith("Videos Rs 100; the organisation Rs 30 of"), CG.lines_daily(NOW)
+
+
+# ------------------------------------------------------------------ the replay's growth flip has its own stamp (RVD_E LOW-3)
+def test_the_replays_growth_flip_has_its_own_stamp_and_never_touches_a_typed_value():
+    import ast
+    from whatifs import manage as MG
+    old, new = MG.REPLAY_FLIPS[0][1], MG.REPLAY_FLIPS[0][2]
+    assert new == core.DEFAULTS["GROWTH_ITEMS"][0] and old == new.replace(",card_replay", "") and "REPLAY_FLIPS_DONE" in core.DEFAULTS
+    core.set_setting("GROWTH_ITEMS", old); core.set_setting("OPT_FLIPS_DONE", "2026-11-01T00:00:00Z GROWTH_ITEMS"); core.set_setting("REPLAY_FLIPS_DONE", "")      # a store that ran the optimizer flip long ago
+    assert MG.opt_upgrade(store()) == [] and core.S("GROWTH_ITEMS") == old                                # that stamp keeps its word
+    assert MG.replay_upgrade(store()) == ["GROWTH_ITEMS"] and core.S("GROWTH_ITEMS") == new and core.S("REPLAY_FLIPS_DONE")      # the replay's own stamp is set ...
+    core.set_setting("GROWTH_ITEMS", old); assert MG.replay_upgrade(store()) == [] and core.S("GROWTH_ITEMS") == old      # ... and it never runs twice: the old default is left as it is
+    core.set_setting("GROWTH_ITEMS", "shorts_lab,mine"); core.set_setting("REPLAY_FLIPS_DONE", "")
+    assert MG.replay_upgrade(store()) == [] and core.S("GROWTH_ITEMS") == "shorts_lab,mine" and core.S("REPLAY_FLIPS_DONE")                  # a value he typed is never touched
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "manage.py"), encoding="utf-8").read()
+    fns = {n.name: ast.get_source_segment(src, n) for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name in ("learn", "setup")}
+    for name, body in fns.items(): assert body.count("try: replay_upgrade(st)") == 1 and body.find("try: opt_upgrade(st)") < body.find("try: replay_upgrade(st)"), name      # learn() and setup() run it, after the optimizer flip
