@@ -882,7 +882,7 @@ def _start(row, t, st, now, episode=""):
     if not op.get("owner"): op["owner"] = _council_gate(row, st)
     if op.get("owner") and not row["approved"]: return _ask_owner(row, t, op, st, now)
     if not row["approved"] and S("INVEST_CASE_ON", bool) and _over_cap(row, _case(row, st)) and size_of(row, st) == "LARGE":      # RUL-V4c2K R2: LARGE = what the registry sends to him
-        cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr"); return _ask_owner(row, t, dict(op, owner=f"its case states a cost of Rs {_money(_case(row, st).get('cost_inr')):,.0f}, above the cap of Rs {cap:,.0f} of {row['dept']}"), st, now)
+        cap = (REG.DEPTS.get(row["dept"]) or {}).get("cap_inr"); return _ask_owner(row, t, dict(op, ask=LV.COST, owner=f"its case states a cost of Rs {_money(_case(row, st).get('cost_inr')):,.0f}, above the cap of Rs {cap:,.0f} of {row['dept']}"), st, now)
     if cls in ("B", "C"):
         if episode or not idle(st, now): return _wait(row, t, "a setting or an experiment changes between videos, never while one is being made", st, now)
         busy = next((r for r in _rows(st) if r["dept"] == row["dept"] and r["lever_class"] in ("B", "C") and r["state"] in ("intent", "applied") and r["id"] != row["id"]), None)
@@ -916,7 +916,7 @@ def _ask_owner(row, t, op, st, now):
     p0 = t["urgency"] == "P0"
     text = f"{DEPARTMENTS[row['dept']][0]} wants to change {op['target']} from {op['old'] or 'empty'} to {op['new'] or 'empty'}. Why: {t['subject']}. It needs your OK because {op['owner']}."
     rule = S("ASK_RULE_ON", bool)                                      # v12 V4b step 11 (memo 3.0): FALSE = V4's ask, no deadline and no closed-list reading
-    if rule and op["owner"] not in LV.ASK: log(f"execution engine: ask {row['id']} names a reason outside the closed list (levers.ASK): {str(op['owner'])[:80]}", "WARN")      # THE CLOSED LIST: the ask still goes (asking him is the safe side), the fault is loud
+    if rule and op.get("ask", op["owner"]) not in LV.ASK: log(f"execution engine: ask {row['id']} names a reason outside the closed list (levers.ASK): {str(op['owner'])[:80]}", "WARN")      # THE CLOSED LIST: the ask still goes (asking him is the safe side), the fault is loud
     if rule: aid = NT.send("org_lever", text, [("Approve", f"APPROVE {row['id']}"), ("Reject", f"REJECT {row['id']}")], tier="now" if p0 else "week", urgent=p0,
                   default="it stays as it is", expires_h=S("ORG_ASK_EXPIRES_H", float), dedupe_key=f"org_lever|{row['id']}")      # v12 V4b step 11: EVERY ask has a deadline and a default
     else: aid = NT.send("org_lever", text, [("Approve", f"APPROVE {row['id']}"), ("Reject", f"REJECT {row['id']}")], tier="now" if p0 else "week", urgent=p0,

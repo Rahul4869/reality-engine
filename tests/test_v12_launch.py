@@ -2403,3 +2403,25 @@ def test_the_asking_rule_switch_gives_an_ask_its_deadline_and_default_and_reads_
     del warns[:]; setting("ASK_RULE_ON", "FALSE"); ask("a reason nobody listed")
     assert seen["kind"] == "org_lever" and "expires_h" not in seen and seen["default"] == "nothing changes until you answer" and warns == [], (seen, warns)
     monkeypatch.setattr(NT, "DEFAULTS", {}); EXE.register(); assert NT.DEFAULTS["org_lever"] is EXE._on_default
+
+def test_the_over_cap_ask_is_a_cost_ask_so_the_closed_list_warns_of_nothing_and_an_off_list_sentence_still_warns(monkeypatch, setting):
+    """RULING_GJ J13-3: the tree's over-cap ask (execute.py, INVEST_CASE_ON) builds a sentence with rupees in it, which IS the list's COST category (levers.ASK[LV.COST] = "above_cap"):
+    it is tagged `ask=LV.COST`, so with ASK_RULE_ON TRUE it logs no closed-list WARN and is sent with its deadline; a sentence outside the list still WARNs and is still asked."""
+    from tests import test_v12_v4c_11 as V
+    from whatifs import notify as NT, governor as G
+    from whatifs.org import execute as EXE, levers as LV, strategy as STR
+    for k in ("INVEST_CASE_ON", "ACT_OR_EXPLAIN_ON", "STRATEGY_ON", "ORG_ON", "PALACE_ON", "EXEC_ON"): setting(k, "TRUE")           # the settings of test_v12_v4c_11's own autouse fixture
+    setting("ORG_SINCE", V.iso(V.NOW - V.dt.timedelta(days=30))); setting("SHORTS_PER_MONTH", "12"); setting("BOARD_MIN_EVIDENCE", "5"); setting("ASK_RULE_ON", "TRUE")
+    monkeypatch.setitem(STR.METRICS, "shorts_engaged_90d", lambda now=None: 100.0)
+    monkeypatch.setattr(G, "month_fit", lambda nl, ns, extra_inr=0.0, now=None: {"need_inr": 1000.0 + 100.0 * nl + 50.0 * ns})
+    st = core.store()
+    t = V.ticket(cls="B", target="BOARD_MIN_EVIDENCE", value=6, frm="D3", to="D3", case=dict(V.CASE, cost_inr=500), subject="a whole case above the cap of D3, for the closed list")
+    assert EXE.apply(t, None, st, V.NOW) == "queued"; V.decide(t, "DO")
+    sent, warns = [], []
+    monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: (sent.append(dict(k, kind=kind, text=text)), "A1")[1])
+    monkeypatch.setattr(EXE, "log", lambda m, lvl="INFO", *a, **k: warns.append((lvl, m)))
+    assert EXE.apply(t, None, st, V.NOW) == "awaiting_owner"
+    assert len(sent) == 1 and sent[0]["kind"] == "org_lever" and sent[0]["expires_h"] == 72.0 and sent[0]["default"] == "it stays as it is", sent
+    assert "a cost of Rs 500, above the cap of Rs 120 of D3" in sent[0]["text"] and not [m for l, m in warns if "closed list" in m], (sent, warns)      # the money ask is on the list: no WARN
+    row = V.row_of(t, st); EXE._ask_owner(row, {"urgency": "P2", "subject": "s"}, {"target": "X", "old": "1", "new": "2", "owner": f"a cost of Rs 500, above a cap nobody tagged"}, st, V.NOW)
+    assert len(sent) == 2 and sent[1]["expires_h"] == 72.0 and [m for l, m in warns if l == "WARN" and "closed list" in m], (sent, warns)      # an untagged sentence still WARNs, and is still asked
