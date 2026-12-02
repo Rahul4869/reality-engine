@@ -18,6 +18,7 @@ def NOW(): return core.now_utc()
 
 @pytest.fixture(autouse=True)
 def _council_sits():
+    core.set_setting("INVEST_CASE_ON", "TRUE")      # v12 B10 K8e: the Council is tested at real mode's value (core.py INVEST_CASE_ON TRUE)
     core.set_setting("COUNCIL_ON", "TRUE"); core.set_setting("ORG_SINCE", core.iso(NOW() - 30 * D)); yield
 
 def st(): return core.store()
@@ -437,8 +438,12 @@ def test_an_idea_nothing_can_make_is_a_no_change(monkeypatch):
 def test_a_ticket_whose_decision_cannot_be_read_waits_for_him():
     """Code review 1 X2 (RULINGS_U2l, re-ruled by RULINGS_U3d 1): a ticket that names a decision nobody can read - no stored memo and no row of Strategy's
     Decisions tab - cannot show it is under the Council's limit: it waits for his OK."""
-    t = MEM.write(COUNCIL._ticket("idea:x2", "B", "D4", "JOKE_EVERY_SEC_LONG", 10, "Change JOKE_EVERY_SEC_LONG for the next videos", "the next video passes its check with the new value",
-                                  "put the earlier value back", "M-NOWHERE001", "P2"))
+    tk = COUNCIL._ticket("idea:x2", "B", "D4", "JOKE_EVERY_SEC_LONG", 10, "Change JOKE_EVERY_SEC_LONG for the next videos", "the next video passes its check with the new value",
+                                  "put the earlier value back", "M-NOWHERE001", "P2")
+    t = MEM.write(dict(tk, body=dict(tk["body"], case=COUNCIL._code_case("Change JOKE_EVERY_SEC_LONG for the next videos", ["M-ABC123"], "the next video passes its check with the new value", core.now_utc()))))      # v12 B10 K8e: code's own case (the INVEST gate is on); the decision_ref stays unreadable - the test proves X2
+    MEM.write({"type": "decision_memo", "from_dept": "C", "to_depts": t["to_depts"], "subject": "TEST: the Council's decision that cites the ticket",
+               "body": {"decision": "Do it: the change of the test.", "why": "TEST: the Council's word the INVEST gate reads (execute._start).", "memos_cited": ["M-ABC123"],
+                        "lever_class": t["body"]["lever_class"], "tickets": [t["id"]], "owner_approval": False}})      # the INVEST block passes on the citing DO; _council_gate then sends it to him
     assert "cannot be read" in EXE._council_gate({"id": t["id"], "decision_ref": "M-NOWHERE001"}, st())
     assert EXE.apply(MEM.get(t["id"]), now=NOW()) == "awaiting_owner"
 

@@ -15,6 +15,7 @@ def NOW(): return core.now_utc()
 
 @pytest.fixture(autouse=True)
 def _council_sits():
+    core.set_setting("INVEST_CASE_ON", "TRUE")      # v12 B10 K8e: the Council is tested at real mode's value (core.py INVEST_CASE_ON TRUE)
     core.set_setting("COUNCIL_ON", "TRUE"); core.set_setting("ORG_SINCE", core.iso(NOW() - 30 * D)); core.set_setting("STRATEGY_ON", "FALSE")
     fact(400, kind="policy_rule", depts=("all",), key="policy|seat")      # the Council LOADs only with knowledge it is served (tests/test_v12_council_8.py POLICY)
     yield
@@ -137,10 +138,10 @@ def test_the_reading_is_pure():
 
 def test_his_own_words_are_never_re_dated_or_replaced_by_lever():
     it = fact(5, owner=True); r, a = reval(it, [STILL])
-    t1 = COUNCIL._ticket(f"memo:{a['id']}", "A", "D6", f"palace:{it['id']}", {"revalidate": True, "note": "confirmed by a test of its own"}, "s", "a", "r", "M-TEST1", "P1")
+    t1 = COUNCIL._ticket(f"memo:{a['id']}", "A", "D6", f"palace:{it['id']}", {"revalidate": True, "note": "confirmed by a test of its own"}, "s", "a", "r", "M-TEST1", "P1", case=COUNCIL._code_case("s", ["M-ABC123"], "a", NOW()))      # v12 B10 K8e: code's own case (the INVEST gate is on)
     w1, _op = EXE.dry_run(dict(t1, id="T-TEST1")); assert w1 and "Owner Office" in w1
     nit = COUNCIL._fact_item(r, a, NOW(), old=it)
-    t2 = COUNCIL._ticket(f"memo:{a['id']}", "A", "D6", f"palace:{nit['key']}", dict(nit, supersedes=it["id"]), "s", "a", "r", "M-TEST2", "P1")
+    t2 = COUNCIL._ticket(f"memo:{a['id']}", "A", "D6", f"palace:{nit['key']}", dict(nit, supersedes=it["id"]), "s", "a", "r", "M-TEST2", "P1", case=COUNCIL._code_case("s", ["M-ABC123"], "a", NOW()))      # v12 B10 K8e: code's own case
     w2, _op = EXE.dry_run(dict(t2, id="T-TEST2")); assert w2 and "Owner Office" in w2
     round_()
     (d,) = decisions(it["id"]); assert d["body"]["lever_class"] == "none" and d["body"]["tickets"] == [] and issues(d) == []

@@ -14,6 +14,7 @@ def NOW(): return core.now_utc()
 
 @pytest.fixture(autouse=True)
 def _council_sits():
+    core.set_setting("INVEST_CASE_ON", "TRUE")      # v12 B10 K8e: the Council is tested at real mode's value (core.py INVEST_CASE_ON TRUE)
     core.set_setting("COUNCIL_ON", "TRUE"); core.set_setting("ORG_SINCE", core.iso(NOW() - 30 * D)); yield
 
 def st(): return core.store()

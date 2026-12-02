@@ -15,6 +15,7 @@ def NOW(): return core.now_utc()
 
 @pytest.fixture(autouse=True)
 def _council_sits():
+    core.set_setting("INVEST_CASE_ON", "TRUE")      # v12 B10 K8e: the Council is tested at real mode's value (core.py INVEST_CASE_ON TRUE)
     core.set_setting("COUNCIL_ON", "TRUE"); core.set_setting("ORG_SINCE", core.iso(NOW() - 30 * D)); core.set_setting("OWNER_VERDICT_ON", "TRUE")
     PAL.add({"kind": "policy_rule", "key": "policy|seat", "title": "YouTube's rule on inauthentic content", "summary": "YouTube demonetises mass-produced, repetitive content.",
              "departments": ["all"], "stages": ["all"], "topic_tags": ["policy", "youtube"], "priority": 2,
