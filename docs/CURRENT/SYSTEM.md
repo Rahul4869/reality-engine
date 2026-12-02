@@ -735,7 +735,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 - A ticket is ONE change: lever class, target, value. The engine compiles it into a typed operation with a registered way to verify and to undo it,
   or refuses it with the reason. The ticket's free text (`acceptance_test`, `rollback`) is for people; code never executes it.
 - States (tab `Tickets`, one row per ticket): queued, awaiting_owner (nothing changed yet) -> intent, applied, dispatched, pr_open, merged (a change is under way or waits for its
-  proof) -> verified, rolled_back, refused, failed. Tab `Lever_Changes` is the ledger: one appended row per event - `intent` BEFORE the change, `applied` with the
+  proof) -> verified, rolled_back, refused, failed, dry. Tab `Lever_Changes` is the ledger: one appended row per event - `intent` BEFORE the change, `applied` with the
   read-back after it, then `verified` with the proof or `rolled_back` with what was restored. A row is never edited.
 - A change is verified only by rows another component wrote AFTER it: a later department run, the check rows of a video made after it, the features
   of later videos, GitHub's own check runs. The engine's read-back is necessary, never enough.

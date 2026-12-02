@@ -10,7 +10,7 @@ from whatifs.org.schemas import MemoError
 TAB, LOG, AUDIT = "Tickets", "Lever_Changes", "Org_Audit"
 WAITING = ("queued", "awaiting_owner")                                   # nothing has been changed yet
 FLYING = ("intent", "applied", "dispatched", "pr_open", "merged")        # a change is under way or waits for its proof
-DONE = ("verified", "rolled_back", "refused", "failed")
+DONE = ("verified", "rolled_back", "refused", "failed", "dry")      # v12 B10 K8b-5 reader 1: "dry" = a class E ticket written down and not started (organisation builds off): closed, changed nothing
 STATES = WAITING + FLYING + DONE
 CLASSES = {"A": "knowledge", "B": "setting", "C": "experiment", "D": "prompt rule", "E": "code"}
 RULE_KINDS = ("style_rule", "policy_rule")                               # what lever class D may carry (the department's rulebook)
@@ -750,6 +750,8 @@ def apply(ticket, brief=None, st=None, now=None):
     a ticket that is waiting for a free moment is tried again; a ticket whose change is under way belongs to the tick pass. Returns the state."""
     st = st or store(); now = now or now_utc(); row = _get(ticket["id"], st)
     if row is None:
+        if str((ticket.get("body") or {}).get("lever_class") or "") == "E" and not S("ORG_BUILDS_ON", bool):      # v12 B10 K8-R2: organisation builds are off - the build is planned and written down, never started
+            return dry_record(ticket, st, now)
         row = _row_of(ticket, now, brief)
         if not row["decision_ref"] and row["dept"]:      # RULINGS_U3ae R1 (V4c step 9 item 5): a ticket of the department the line's live memo asks is a change the line asked for
             from whatifs.org import risk as RISK
@@ -775,6 +777,17 @@ def dry_run(ticket, st=None, now=None):
         if msg: return msg, None
     try: return "", _CLASS[cls][0](ticket, row, st, now)
     except (Refused, PalaceError, MemoError) as e: return str(e), None
+
+def dry_record(ticket, st=None, now=None):
+    """v12 B10 K8-R2: the DRY RUN of a code change as ONE row of Tickets (state 'dry': closed, changed nothing). Class E only. It does not call `dry_run` (that refuses E in the
+    Council's words); the ticket's memo is closed with the dry words, and the owner is told once that the build was asked for and kept (`_org_build_held`). Nothing else is written."""
+    st = st or store(); now = now or now_utc(); row = _row_of(ticket, now)
+    if row["lever_class"] != "E": raise ValueError(f"dry_record takes a lever class E ticket, not '{row['lever_class']}'")
+    if _get(row["id"], st) is not None: return _get(row["id"], st)["state"]
+    row.update(state="dry", note=("a code change, written down and not started: organisation builds are off (ORG_BUILDS_ON) - " + str(ticket.get("subject") or "")[:200])[:400]); st.append(TAB, [row])
+    _memo_move(MEM.reject, row["id"], "D12", "a dry run: written down, nothing changed - organisation builds are off (ORG_BUILDS_ON)", st, now)
+    _org_build_held(ticket, now)
+    return "dry"
 
 def _refuse(row, t, why, st, now, by=None):
     _save(st, row, now, state="refused", note=str(why)[:400]); _log(st, row, "refused", now, by=by or row["dept"], note=why); _audit(st, row, "refused", why, now)
@@ -1028,7 +1041,7 @@ def reconcile(st=None, now=None):
 def overview(st=None):
     """Counts of the engine's tickets by state (the measures of an Operations run and the evidence line of the two checks)."""
     rows = _rows(st or store()); out = {"tickets": len(rows)}
-    for s in ("verified", "rolled_back", "refused", "failed"): out[s] = sum(1 for r in rows if r["state"] == s)
+    for s in ("verified", "rolled_back", "refused", "failed", "dry"): out[s] = sum(1 for r in rows if r["state"] == s)
     out["waiting"] = sum(1 for r in rows if r["state"] in WAITING); out["in_verification"] = sum(1 for r in rows if r["state"] in FLYING)
     return out
 
@@ -1075,7 +1088,7 @@ def decision_issues(st=None, now=None):
         if t["status"] == "resolved" and kind in ("lever_verified", "rolled_back") and state != {"lever_verified": "verified", "rolled_back": "rolled_back"}[kind]:
             p.append(f"ticket {t['id']} is closed as {kind} but the engine holds it as '{state or 'unknown'}'")
         owner_has_it = state == "awaiting_owner" and bool(t["owner_notified"])     # his card is out (_ask_owner): the ticket is with him at any level (code review 1 of B6b, finding 4)
-        if t["status"] in SC.LIVE and (parse_iso(t["sla_due"]) or now) + grace < now and (t["level"] < 2 or not t["owner_notified"]) and not owner_has_it:
+        if t["status"] in SC.LIVE and (parse_iso(t["sla_due"]) or now) + grace < now and (t["level"] < 2 or not t["owner_notified"]) and not owner_has_it and state != "dry":      # K8b-5 reader 5: a dry ticket is closed and changed nothing - not "nobody was told"
             p.append(f"ticket {t['id']} ('{t['subject'][:60]}') is past its deadline and nobody above was told (level {t['level']})")
     live = sum(1 for t in tickets if t["status"] in SC.LIVE)
     return p, {"decisions": len(decs), "tickets": len(tickets), "live": live, "with_owner": sum(1 for t in tickets if t["status"] in SC.LIVE and t["level"] >= 2)}

@@ -1261,3 +1261,50 @@ def test_the_desk_shows_a_dry_ticket_as_not_done_never_taken(setting):
     now = core.now_utc(); b = DK.lines(now)
     assert len([l for l in b if l.startswith('Your input 921 ("have the engine change the code"): NOT DONE')]) == 1, b
     assert DK.briefed(now) >= 1 and not [l for l in DK.lines(now) if l.startswith("Your input 921")]           # told once
+
+
+# ------------------------------------------------------------------ K8-R2 / K8b-5 (T2a): the dry run of a code change is ONE row of Tickets and changes nothing
+_BUILD = {"spec": "Add a check that measures the silence before each punchline and fails the final gate when it is under the bar.", "files": ["whatifs/contract.py"],
+          "tests_to_add": ["a test that fails when the pause before a punchline is missing"], "acceptance": "the new check is in the matrix and green"}
+
+
+def _ticket(cls, to, target, value, subject):
+    from whatifs.org import memos as MEM
+    return MEM.write({"type": "ticket", "from_dept": "C", "to_depts": [to], "subject": subject,
+                      "body": {"lever_class": cls, "target": target, "value": value, "acceptance_test": "the next video passes its check with the new value", "rollback": "put the earlier value back"},
+                      "done_when": "the change is verified by later evidence or rolled back"})
+
+
+def test_a_dry_run_is_one_row_that_changes_nothing(setting, monkeypatch):
+    import datetime as dt
+    from whatifs import builds as BLD
+    from whatifs.org import memos as MEM, execute as EXE
+    sent = []
+    monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": sent.append((wf, dict(inputs))) or True)
+    monkeypatch.setattr(BLD, "pr_state", lambda n: {"checks": "pending", "merged": False, "head": "h1", "state": "open", "merge_sha": ""})
+    setting("ORG_BUILDS_ON", "FALSE"); setting("BUILDS_ON", "TRUE"); st = core.store()
+    other = _ticket("B", "D4", "JOKE_EVERY_SEC_LONG", 10, "Change JOKE_EVERY_SEC_LONG for the next videos")        # another memo, untouched by the dry run
+    t = _ticket("E", "D12", "code:pause-check", dict(_BUILD), "Add a sound check for the pause before a punchline")
+    other_before = dict(MEM.get(other["id"])); cells = dict(core.settings(refresh=True)); ids = {m["id"] for m in MEM.rows(st)}
+    ledger = lambda: list(st.rows("Lever_Changes")); owner = lambda: [a for a in st.rows("Owner_Actions") if a["kind"] == "org_build_held"]
+    assert EXE.apply(MEM.get(t["id"])) == "dry"
+    rows = list(st.rows("Tickets")); mine = [r for r in rows if r["id"] == t["id"]]
+    assert len(rows) == 1 and len(mine) == 1 and mine[0]["state"] == "dry" and mine[0]["lever_class"] == "E" and mine[0]["request_id"] == "" and mine[0]["change_id"] == "", rows
+    assert "written down and not started" in mine[0]["note"] and "ORG_BUILDS_ON" in mine[0]["note"] and "Add a sound check" in mine[0]["note"], mine[0]["note"]
+    assert ledger() == [] and not sent and not [m for m in MEM.rows(st) if m["type"] == "build_request"], "a dry run changed or started something"
+    assert dict(core.settings(refresh=True)) == cells, "a dry run changed a setting"
+    closed = MEM.get(t["id"])
+    assert closed["status"] == "rejected" and "a dry run" in closed["resolution"]["note"], "the ticket memo is closed"              # a live memo would climb the SLA ladder to him
+    assert dict(MEM.get(other["id"])) == other_before and {m["id"] for m in MEM.rows(st)} == ids, "another memo changed"
+    held = owner(); assert len(held) == 1 and t["id"] in held[0]["text"], held                                                    # the owner is told once that a build was asked for and kept
+    assert EXE.apply(MEM.get(t["id"])) == "dry"
+    for _ in range(2): EXE.engine_tick(st)
+    assert [r["state"] for r in st.rows("Tickets") if r["id"] == t["id"]] == ["dry"], list(st.rows("Tickets"))                  # the tick took up the OTHER ticket (its own road): the dry one is still alone in its state
+    assert [r for r in ledger() if r["ticket_id"] == t["id"]] == [] and len(owner()) == 1 and not sent, "a second apply or a tick did something"
+    late = core.now_utc() + dt.timedelta(days=60)
+    assert not [p for p in EXE.decision_issues(st, late)[0] + EXE.lever_issues(st, late)[0] if t["id"] in p], "a dry ticket is named past its deadline"
+    assert EXE.overview(st)["dry"] == 1 and "dry" in EXE.DONE and "dry" in EXE.STATES
+    a = _ticket("A", "D4", "palace:rule", "a rule", "A knowledge change")
+    with pytest.raises(ValueError, match="lever class E"): EXE.dry_record(MEM.get(a["id"]))
+    setting("ORG_BUILDS_ON", "TRUE"); t2 = _ticket("E", "D12", "code:pause-check-2", dict(_BUILD), "Add a second sound check")
+    EXE.apply(MEM.get(t2["id"])); assert EXE._get(t2["id"], st)["state"] != "dry" and [w for w, _ in sent] == ["claude-build.yml"], "with builds on, apply goes the old road"
