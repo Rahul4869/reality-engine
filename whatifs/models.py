@@ -227,6 +227,8 @@ def challenger_share(card, now=None):
         from whatifs.core import scrub
         log(f"models: the challenger share of {card} was not read, so it is 0: {scrub(e)[:120]}", "WARN"); return 0.0
 
+WRITER_OF = {"hook": "hooks", "title": "packager", "short": "short_writer"}      # v12 B8b step 2 point 1: card -> the task whose chain writes the card's other candidates (RULINGS_U3j 2: first30 and pacing are not typed)
+
 BASE_CARDS = ("hook", "title", "short")      # v12 V4b step 8b-M1: a CLOSED list - the cheap cards ("a few short words") may have a base challenger; a long passage never
 
 def _lane_open(now=None):
@@ -244,6 +246,8 @@ def challenger_role(now=None):
 def challenger(card, key, now=None):
     """v12 V4b step 8b (memo 3.8 B5, THE SWITCH): True when sha1(key) % 100 < the card's share (CHALLENGER_ON, the lane open, taper, dry). With the lane CLOSED
     (8b-M1): the base share of a cheap card, CHALLENGER_BASE_<CARD> (0 = none)."""
+    if card not in WRITER_OF: return False      # v12 B8b step 2 point 1: a card with no named writer gets no challenger - no gap could be read from it (the door every new card comes through)
+    if route("challenger")[0] == route(WRITER_OF[card])[0]: return False      # B8b step 2 point 2: the same maker twice reads no gap; covers the base branch too (the same route) - the credit or the base pays for nothing
     h = int(hashlib.sha1(str(key).encode("utf-8")).hexdigest(), 16) % 100
     if not _lane_open(now): return bool(S("CHALLENGER_ON", bool) and card in BASE_CARDS and h < S(f"CHALLENGER_BASE_{card.upper()}", int))      # MISS3 8b-M1 (RULINGS_U3f 1a): B8b's WRITER_OF guard becomes this function's first line
     share = challenger_share(card, now)

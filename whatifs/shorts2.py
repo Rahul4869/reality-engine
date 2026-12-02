@@ -248,7 +248,7 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
                     f"PREMISE: {topic.get('premise', '')}\nTHE SHORT'S LINES:\n" + "\n".join(lines), episode=ep, fake_key="challenger_line", max_tokens=300, temperature=0.9)
         new = str((out or {}).get("line") or "").strip() if isinstance(out, dict) else ""
         if not new or new == lines[0]: return sc
-        win, _ = R2.jury([lines[0], new], "Which first sentence would make you stop scrolling? Judge only that.", "", ep, "short_line")
+        win, info = R2.jury([lines[0], new], "Which first sentence would make you stop scrolling? Judge only that.", "", ep, "short_line")
     except Exception as e: log(f"short first line challenger skipped: {scrub(e)}", "WARN", ep); return sc
     took = False
     if win == 1:
@@ -256,6 +256,10 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
         if not SEAT.script_issues(ch, fmt, hist): sc, took = ch, True
     try: SAL.contest("short", ep, 2, 1, took, "family: " + ("challenger" if took else "writer") + " won")
     except Exception as e: log(f"short contest not written: {scrub(e)}", "WARN", ep)
+    try:                                   # v12 B8b step 2 point 3 (CARD SHORT): the duel of the two chains; `win` = the jury's index when ITS line was applied (the writer's stays when it won; the challenger's only when `took`)
+        from whatifs.org import learning as LRN
+        LRN.duel("short", ep, [M.route(M.WRITER_OF["short"])[0], M.route("challenger")[0]], info, [lines[0], new], win=(win if win == 0 or took else None), judge="jury")
+    except Exception as e: log(f"short duel not written: {scrub(e)}", "WARN", ep)
     return sc
 
 def write(topic, fmt, hook, ep, hist):

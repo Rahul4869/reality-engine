@@ -997,7 +997,37 @@ def _two(st, card=None):
     return sorted(rs, key=lambda r: str(r.get("ts") or ""))
 
 
-def contest(card, ep, maker_win, maker_lose, judge, reason, text="", st=None, now=None):
+def _seat(sides, m, key):
+    """v12 B8b step 1 (REV1 5): the ONE candidate of maker `m` that stands in the duel - DRAWN by code from the contest's own key, never the maker's best-ranked and
+    never the first listed (a list's order carries meaning in the sites: the lines a maker lists first are a shape, not a draw)."""
+    ix = [i for i, s in enumerate(sides) if s == m]
+    return ix[int(hashlib.sha1(f"{key}|{m}".encode("utf-8")).hexdigest(), 16) % len(ix)]
+
+
+def pair(sides, scores, key=""):
+    """v12 B8b step 1: (winner index, loser index) of a duel of two makers, or None. `sides[i]` is the CHAIN KEY that made candidate i (a key of models.ROUTES, never
+    a model's name); `scores[i]` the blind judge's score of it. One maker, three makers or a broken score list is no duel; a tie names nobody (a jury that failed
+    scores all 0: a tie)."""
+    makers = list(dict.fromkeys(sides))
+    if len(makers) != 2 or len(scores) != len(sides): return None
+    a, b = (_seat(sides, m, key) for m in makers)
+    if scores[a] == scores[b]: return None
+    return (a, b) if scores[a] > scores[b] else (b, a)
+
+
+def duel(card, ep, sides, info, texts, win=None, judge="jury", extra=None, st=None, now=None):
+    """v12 B8b step 1: ONE contest of a card, counted as a duel only when `pair` names a winner. `win` is the index of the line the contest itself CHOSE: the
+    duel's winner is the strong maker's drawn SEAT, which may have ranked ninth of thirteen, so `_gold` is given the line only when that seat IS the chosen one.
+    A contest without a duel stays on record (one maker, a tie, no judge); `gap` leaves it out."""
+    if not S("LEARN_LOOP_ON", bool): return None
+    info = info or {}
+    p = pair(sides, info.get("scores") or [], key=f"{ep}|{card}")
+    if p is None: return contest(card, ep, "", "", judge, "", extra=extra, st=st, now=now)
+    return contest(card, ep, sides[p[0]], sides[p[1]], judge, " ".join((info.get("notes") or {}).get(p[1], [])),
+                   text=texts[p[0]] if win is not None and p[0] == win else "", extra=extra, st=st, now=now)
+
+
+def contest(card, ep, maker_win, maker_lose, judge, reason, text="", st=None, now=None, extra=None):
     """Log ONE blind contest (D14's write calls it once a Short; card = the format id). `reason` is DATA, served to no prompt by this step. maker_win and
     maker_lose are CHAIN KEYS of models.ROUTES, never a model's name. A card's first two-maker contest files its graduation case; a two-maker win of the
     strong maker becomes a gold example. One row a card and episode: a retried write logs nothing twice."""
@@ -1008,6 +1038,8 @@ def contest(card, ep, maker_win, maker_lose, judge, reason, text="", st=None, no
     first = not _two(st, card)
     row = {"id": cid, "ts": iso(now), "card": card, "episode_id": str(ep), "maker_win": str(maker_win), "maker_lose": str(maker_lose), "judge": str(judge)[:60],
            "reason": scrub(str(reason))[:200], "gold": ""}
+    from whatifs.core import TABS
+    row.update({k: v for k, v in (extra or {}).items() if k in TABS[CONTESTS] and k not in row})      # v12 B8b step 1 point 3: a site's own column rides on the SAME row and can never overwrite a maker
     st.append(CONTESTS, [row])
     if row["maker_win"] == row["maker_lose"]: return row
     if first:
@@ -1128,8 +1160,18 @@ def _gap_lines(st, now):
     """The weekly report's lines of step 14: each card's gap, or - when contests exist but none between two makers - that none is counted; a repeated reason that waits."""
     out = []
     if st.rows(CONTESTS):
-        g = gap(st, now)
-        out += [f"gap, {c}: the strong maker wins {round(v['share'] * v['n'])} of {v['n']}" for c, v in sorted(g.items())] or ["no contest between two makers yet"]
+        g = gap(st, now); strong = S("GAP_STRONG_MAKER"); free = {}; vs = {}; code = set()      # v12 B8b step 1 point 4: the chain keys as the rows hold them; the contests with no duel beside the counted
+        for r in st.rows(CONTESTS):
+            t = parse_iso(r["ts"])
+            if t is None or now - t > dt.timedelta(days=28): continue
+            if str(r.get("judge") or "") == "rank_titles": code.add(r["card"])
+            if r["maker_win"] == r["maker_lose"]: free[r["card"]] = free.get(r["card"], 0) + 1
+            else: vs.setdefault(r["card"], set()).add(r["maker_lose"] if r["maker_win"] == strong else r["maker_win"])
+        if not g: out.append("no contest between two makers yet")
+        for c in sorted(set(g) | set(free)):
+            z = free.get(c, 0)
+            head = (f"{strong} wins {round(g[c]['share'] * g[c]['n'])} of {g[c]['n']} duels against {', '.join(sorted(vs[c]))}" if c in g else "no duel yet")
+            out.append(f"gap, {c}: {head}" + (f"; {z} contest{'s' if z != 1 else ''} named no winner (a tie, one maker or no judge)" if z else "") + ("; judged by code, not by a jury" if c in code else ""))
     _, waiting, short = _reason_state(st, now)
     out += [f"a repeated reason on {c} waits: no reading of a YouTube policy page stands in the Palace" for c in waiting]
     out += [f"a repeated reason on {c} is too short to be a rule" for c in short]
