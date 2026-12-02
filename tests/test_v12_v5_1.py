@@ -53,8 +53,8 @@ def test_a_check_on_two_rows_fails(monkeypatch):
     assert s == CON.FAIL and "check 'thumbnails' sits on 2 rows: one row each" in why, why
 
 def test_every_show_check_known_at_v5_is_on_exactly_one_row():
-    assert len(V5_SHOW_CHECKS) == len(set(V5_SHOW_CHECKS)) == 63 and ASP.placed() == set(V5_SHOW_CHECKS)
-    assert tuple(len(a["checks"]) for a in ASP.ASPECTS) == BY_ROW and sum(BY_ROW) == 63          # each on exactly one row
+    assert len(V5_SHOW_CHECKS) == len(set(V5_SHOW_CHECKS)) == 65 and ASP.placed() == set(V5_SHOW_CHECKS)
+    assert tuple(len(a["checks"]) for a in ASP.ASPECTS) == BY_ROW and sum(BY_ROW) == 65          # each on exactly one row (MG-2 measured on the merged tree: 62 + J1 evidence_first + J2 look_variety, short_variety)
     show = {f[0] for f in CON.FEATURES} - set(RND.ORG_CHECKS); assert set(V5_SHOW_CHECKS) <= show
     assert ASP.unplaced() == tuple(f[0] for f in CON.FEATURES if f[0] in show - set(V5_SHOW_CHECKS))
 

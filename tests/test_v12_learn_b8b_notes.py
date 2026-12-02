@@ -143,7 +143,7 @@ def test_doctor_learned_is_na_with_nothing_due_or_the_notes_off(setting):
 def test_doctor_learned_is_the_organisations_check():
     assert "doctor_learned" in RND.ORG_CHECKS and "doctor_learned" not in RND.metrics()                         # a code fault of ours, never a research topic
     stage = {f[0]: f[1] for f in CON.FEATURES}; assert stage["doctor_learned"] == "script" and REG.CHECK_OWNER["doctor_learned"] == "D10"
-    assert RND.SHOW_CHECKS == 67 and len(stage) - len(RND.ORG_CHECKS) == RND.SHOW_CHECKS                      # the measured value (the memo's 62 is the older count)
+    assert RND.SHOW_CHECKS == 72 and len(stage) - len(RND.ORG_CHECKS) == RND.SHOW_CHECKS                      # the measured value (the memo's 62 is the older count)
 
 
 # ------------------------------------------------------------------ step 7: the doctor's notes are the exam of the rule they made
