@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 166 code modules, 1217 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 166 code modules, 1218 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -1010,8 +1010,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
-| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 360.0 |
-| one month | | | 4847.81 |
+| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 399.99 |
+| one month | | | 4887.8 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 5350 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
