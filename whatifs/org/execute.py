@@ -406,6 +406,7 @@ def _undo_setting(row, st, now):
     return ("done", f"{key} is back at '{row['old']}'") if LV.same(key, back, row["old"]) else ("failed", f"{key} could not be set back to '{row['old']}': it reads '{back}'")
 
 # ------------------------------------------------------------------ lever class C (experiment): a trial in the research rulebook (coin flip per video)
+SLOTS_FULL = "trial slots are in use"      # RUL-GJ2 J11-1: the words of a refusal for room only - strategy files the candidate again
 def _plan_arm(t, row, st, now):
     if str(t["body"].get("target") or "").strip() == "MODEL_ROUTES": return _plan_route(t, row, st, now)      # RULING_R5: a ladder change is an arm with a holdout
     from whatifs import playbook as PB
@@ -417,7 +418,7 @@ def _plan_arm(t, row, st, now):
     ok, bad = PB.vet([{"rule": v.get("rule"), "department": m.group(1), "metric": v.get("metric"), "source_url": v.get("source_url"), "evidence": v.get("evidence"), "why": v.get("why") or t["subject"]}], have, iso(now), own=tuple(LRN.NOTE_RULES.values()), counted=LRN.counted_sources(v, st))
     if not ok: raise Refused(f"the rulebook refuses the arm: {bad[0][1] if bad else 'it is not a rule'}")
     trials = [r for r in have if r.get("status") == "trial"]
-    if len(trials) >= PB.MAX_TRIALS: raise Refused(f"all {PB.MAX_TRIALS} trial slots are in use ({', '.join(str(r.get('rule_id')) for r in trials)}): an arm that cannot start cannot be verified")
+    if len(trials) >= PB.MAX_TRIALS: raise Refused(f"all {PB.MAX_TRIALS} {SLOTS_FULL} ({', '.join(str(r.get('rule_id')) for r in trials)}): an arm that cannot start cannot be verified")
     arm = dict(ok[0], status="trial", note=f"ticket {t['id']}: {ok[0].get('note', '')}"[:200])
     return {"target": f"playbook:{m.group(1)}", "old": "", "new": arm["rule_id"], "undo": [{"op": "retire_rule", "rule_id": arm["rule_id"]}], "arm": arm, "need": str(_int("EXEC_ARM_OUTPUTS", 1, 6))}
 

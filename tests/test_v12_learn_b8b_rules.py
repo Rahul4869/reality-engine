@@ -148,3 +148,45 @@ def test_a_watch_page_a_channel_or_a_search_is_no_policy_reading():
         assert _filed_with(u, 100 + n)["state"] == "filed", u
     from whatifs.org import council as CNL
     assert CNL.POLICY_PAGES is STR.POLICY_PAGES                                               # never two lists
+
+
+# ------------------------------------------------------------------ RUL-GJ2 J11-1: a refusal for room is a wait, not a verdict on the rule
+def _slots(n):
+    """The first n rows of the rulebook stand as trials, the rest of the first three do not."""
+    for i, r in enumerate(PB.rows()[:3]): store().update("Playbook", "rule_id", r["rule_id"], {"status": "trial" if i < n else "active"})
+
+
+def test_a_rule_refused_only_for_full_trial_slots_waits_and_is_filed_again():
+    """RUL-GJ2 J11-1: (1) with every trial slot in use Strategy's door does not send a rulebook arm - it waits in the queue - while a candidate that is no
+    rulebook arm is still taken; (2) a slot taken between the decision and the executor: the executor refuses for room, the decision is void, the SAME
+    candidate is filed again (ticket cleared), no stuck memo, and once a slot is free and the gap has passed the door takes it again; (3) a refusal for any
+    other reason still drops the candidate."""
+    from whatifs.org import memos as MEMO, execute as EX
+    core.set_setting("STRATEGY_ON", "TRUE"); core.set_setting("PLAYBOOK_ON", "TRUE"); PB.ensure_seed()
+    policy_item(); three(); LRN.note_rules(store(), NOW)
+    doc = cands()[0]; assert doc["state"] == "filed" and doc["kind"] == "machine" and json.loads(doc["how"])["target"].startswith("playbook:")
+    # (1) three slots in use: the doctor rule waits, a candidate that is no rulebook arm is taken, a free slot lifts the wait
+    _slots(3); assert STR.trial_move(NOW + DAY) is None
+    store().append("Candidates", [{"id": "C-B", "ts": iso(NOW + DAY), "kind": "machine", "title": "a lever", "how": json.dumps({"lever_class": "B", "target": "SHORT_SHARE_S2", "value": "0.5"}),
+                                   "sources": "[]", "policy": "{}", "filed_by": "test", "state": "filed", "ticket": "", "note": ""}])
+    assert STR.trial_move(NOW + DAY)["id"] == "C-B"
+    store().update("Candidates", "id", "C-B", {"state": "parked: taken out of this test"})
+    _slots(2); assert STR.trial_move(NOW + DAY)["id"] == doc["id"]
+    # (2) the race: decided with two slots used, a third trial stands before the executor runs
+    row, memo = STR.decide_trial(STR.trial_move(NOW + DAY), NOW + DAY); MEMO.write(memo)
+    _slots(3); EX.apply(MEMO.get(row["ticket"]), now=NOW + DAY)
+    t = EX._get(row["ticket"], store()); assert t["state"] == "refused" and EX.SLOTS_FULL in t["note"], t
+    STR.settle(NOW + DAY + 2 * dt.timedelta(hours=1))
+    d = next(x for x in store().rows(STR.TAB) if x["id"] == row["id"]); assert d["state"] == "void", d
+    c = next(x for x in cands() if x["id"] == doc["id"]); assert c["state"] == "filed" and c["ticket"] == "", c
+    assert not [m for m in MEMO.find(store(), type="problem_memo", from_dept="D1") if str(m.get("dedupe_key")).startswith("strategy_stuck")]
+    _slots(2); assert STR.trial_move(NOW + 30 * DAY)["id"] == doc["id"]
+    # (3) a refusal for another reason (the rulebook refuses the arm: no source link) still drops the candidate
+    other = STR.file({"kind": "machine", "title": "A rule with no source", "sources": [{"url": "sheet:Doctor_Notes/E1", "date": "2026-11-20"}], "policy": READING, "filed_by": "test",
+                      "how": {"lever_class": "C", "target": "playbook:writer", "value": {"rule": "Open every story on the stake before any background is given.", "metric": "hold"}}}, NOW)
+    row3, memo3 = STR.decide_trial(other, NOW + 31 * DAY); MEMO.write(memo3)
+    EX.apply(MEMO.get(row3["ticket"]), now=NOW + 31 * DAY)
+    t3 = EX._get(row3["ticket"], store()); assert t3["state"] == "refused" and EX.SLOTS_FULL not in t3["note"], t3
+    STR.settle(NOW + 31 * DAY + dt.timedelta(hours=2))
+    d3 = next(x for x in store().rows(STR.TAB) if x["id"] == row3["id"]); assert d3["state"] == "refused", d3
+    c3 = next(x for x in cands() if x["id"] == other["id"]); assert c3["state"].startswith("dropped: the rulebook refuses the arm"), c3

@@ -716,6 +716,7 @@ def settle(now=None, st=None):
                 if m.get("dedupe_key") == f"strategy_stuck|{r['key']}":
                     try: MEM.resolve(m["id"], "D1", "repair_verified", f"Decisions:{r['id']}", "a move on that key was verified", st, now)
                     except Exception as e: log(f"strategy: the stuck memo was not closed: {scrub(e)[:120]}", "WARN")
+        elif state == "refused" and EX.SLOTS_FULL in str(note): _back(st, r, "void", note, now)      # RUL-GJ2 J11-1: refused for room only - judged nothing, not a try of the key
         elif state in ("refused", "failed", "rolled_back"): _back(st, r, "rolled_back" if state == "rolled_back" else "refused", note, now)
         elif state == "applied":
             if r["state"] != "applied": _save(st, r, state="applied")
@@ -894,7 +895,14 @@ def trial_move(now=None, st=None):
     if any(r.get("state") == "trial" for r in cs): return None
     lim = now - dt.timedelta(days=S("TRIAL_GAP_DAYS", float))
     if any(r.get("rule") == "TRIAL" and (parse_iso(r.get("ts")) or now) > lim for r in _rows(st)): return None
-    return next((r for r in sorted(cs, key=lambda r: str(r.get("ts") or "")) if r.get("state") == "filed" and r.get("kind") == "machine"), None)
+    full = _slots_full()      # RUL-GJ2 J11-1: a rulebook arm waits in the queue while every trial slot is in use - never sent to be refused for room
+    return next((r for r in sorted(cs, key=lambda r: str(r.get("ts") or "")) if r.get("state") == "filed" and r.get("kind") == "machine"
+                 and not (full and str(_js(r.get("how"), {}).get("target") or "").startswith("playbook:"))), None)
+
+def _slots_full():
+    """RUL-GJ2 J11-1: every rulebook trial slot is in use - the executor's own count (playbook rows of status trial against PB.MAX_TRIALS)."""
+    from whatifs import playbook as PB
+    return sum(1 for r in PB.rows() if r.get("status") == "trial") >= PB.MAX_TRIALS
 
 def decide_trial(cand, now=None, st=None):
     """The candidate becomes a decision: class C - a ticket from D1 to D4 (the rulebook's role names no department); class B - its lever, through the
@@ -923,10 +931,12 @@ def decide_trial(cand, now=None, st=None):
     st.append(TAB, [row]); st.update(CAND, "id", cand["id"], {"state": "trial", "ticket": row["ticket"]}); return row, memo
 
 def _follow(r, st, state, note=""):
-    """A TRIAL row's candidate follows its ticket: dropped (refused, failed, rolled back) or running since its date (verified)."""
+    """A TRIAL row's candidate follows its ticket: dropped (refused, failed, rolled back), filed again (refused for room only - RUL-GJ2) or running since its date (verified)."""
     if r.get("rule") != "TRIAL": return
     cid = _js(r.get("numbers"), {}).get("candidate")
     if not cid: return
+    from whatifs.org import execute as EX
+    if state == "void" and EX.SLOTS_FULL in str(note): st.update(CAND, "id", cid, {"state": "filed", "ticket": ""}); return      # RUL-GJ2 J11-1: back in the queue, the same row (a type is filed once)
     st.update(CAND, "id", cid, {"state": (f"running since {iso()[:10]}" if state == "verified" else f"dropped: {note}")[:200]})
 
 def candidate_words(st=None):
