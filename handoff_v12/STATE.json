@@ -49,10 +49,18 @@
    "github_run": 337,
    "on": "2026-11-29T05:47:21Z",
    "verdict": "U1_5fe8cb2_1.json"
+  },
+  {
+   "batch": "U2",
+   "final_code_commit": "f62771987f596ec0bead1f982a5da52f008eb79b",
+   "github_run": 349,
+   "on": "2026-12-02T09:35:30Z",
+   "verdict": "U2_f627719_1.json"
   }
  ],
  "audit_queue": [
-  "U1"
+  "U1",
+  "U2"
  ],
  "audited": [
   {
@@ -675,6 +683,15 @@
    "from": "BUILT",
    "to": "PROVING",
    "why": ""
+  },
+  {
+   "at": "2026-12-02T09:35:30Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "f627719",
+   "from": "PROVING",
+   "to": "ACCEPTED",
+   "why": ""
   }
  ],
  "order": [
@@ -689,8 +706,8 @@
   "U3",
   "V3"
  ],
- "phase": "PROVING",
+ "phase": "ACCEPTED",
  "red_notes": [],
  "red_rounds": 0,
- "updated": "2026-12-02T04:03:49Z"
+ "updated": "2026-12-02T09:35:30Z"
 }
