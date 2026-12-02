@@ -705,9 +705,10 @@ def run(ep_id=None):
         print(observatory_week())                      # v12 V5 step 9 point 3: the Observatory's week, last, on a Sheet of its own
         from whatifs.org import learning as LRN10                 # v12 B8 step 10: the rehearsal says what the learning loop learned (read, never assumed)
         print(LRN10.said())
-        from whatifs.org import cycle as CY10                                  # v12 B10 K8.1: the organisation's cycle READ link by link - a reading, never a verdict (N\DESIGN_B10_K8.md 6)
+        from whatifs.org import cycle as CY10                                  # v12 B10 K8.1: the organisation's whole cycle, link by link - all fourteen or the rehearsal is red
         res10 = CY10.walk(store(), since=t0_10); bad10 = [(n10, ev10) for n10, ok10, ev10 in res10 if not ok10]
-        print(f"org cycle: {len(res10) - len(bad10)} of {len(res10)} links seen" + (f"; first not yet: {bad10[0][0]} ({bad10[0][1][:120]})" if bad10 else ""))
+        assert len(res10) == 14 and not bad10, ("the organisation's cycle is broken at", bad10[:1])
+        print(f"ORG REHEARSAL: {len(res10)} / 14 links GREEN")
         from whatifs import firstrun as FR10; red10 = [r10 for r10 in FR10.check(store()) if not r10["ok"]]
         assert not red10, ("the first-run check is red on the rehearsal's own store", red10[:1])
         print("REHEARSAL: GREEN")

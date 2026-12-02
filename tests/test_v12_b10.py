@@ -1372,3 +1372,11 @@ def test_the_rehearsal_makes_two_long_videos_after_the_trial():
         q1 = src.find("EP.produce(", i); chk = src.find('["download_fail"] == 0', q1); q2 = src.find("EP.produce(", q1 + 1)
         assert q1 > i and chk > q1 and (q2 < 0 or chk < q2), "a forced Drive failure is not asserted met before the next production"
         i = src.find(f, i + 1)
+
+
+def test_the_rehearsal_asserts_all_fourteen_before_it_says_green():
+    src = open(os.path.join(ROOT, "tools", "rehearsal.py"), encoding="utf-8").read()                # the SOURCE is read; the rehearsal is never run here
+    assert src.count("t0_10 = now_utc().strftime(") == 1 and 0 <= src.find("t0_10 = now_utc().strftime(") < src.index('set_setting("OWNER_VERDICT_SINCE"'), "the chain's start is taken once, before the verdict day is set"
+    assert 0 <= src.find("res10 = CY10.walk(store(), since=t0_10)") < src.find("assert len(res10) == 14 and not bad10") < src.find("/ 14 links GREEN") < src.find('print("REHEARSAL: GREEN")'), "the fourteen links are read, asserted and counted before the last line"
+    assert 'since=""' not in src and src.count("CY10.walk(") == 1, "one reader of the cycle, never an empty since"
+    assert src.count('print("REHEARSAL: GREEN")') == 1, "one last line"
