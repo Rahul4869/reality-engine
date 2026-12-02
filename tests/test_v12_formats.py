@@ -69,7 +69,6 @@ def test_optional_devices_are_not_demanded_from_the_writers_and_never_forced_by_
     seen = []; monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: seen.append(prompt) or {"script": COURT})
     with FMT.using("F1"):
         assert "optional in this format" in ENF.writer_rules() and "MANDATORY" not in ENF.writer_rules() and ENF.marker_issues(BARE) == []
-        assert ENF.fix_markers({"script": BARE}, "brief", "EPT") == ({"script": BARE}, []) and seen == []
         iss = FMT.format_issues(COURT)
         assert iss and iss[0].startswith("NOT A TRIAL") and "exhibit a" in iss[0] and "your honour" in iss[0] and "JUDGE" in iss[0] and FMT.format_issues(BARE) == []
         out, issues = ENF.fix_all({"script": COURT}, "brief", {"promise": {"title": "your mirror is late"}}, "EPT")

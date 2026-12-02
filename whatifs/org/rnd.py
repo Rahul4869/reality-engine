@@ -418,6 +418,7 @@ def deep(brief):
     """D2 weekly: the owner's questions first (P0, asked even past the cap), then the top RESEARCH_PER_WEEK open questions by priority while the R&D
     budget left covers the estimate. Every answer goes through verify(); each surviving answer is a research memo to the Review Board."""
     from whatifs.org.runner import Out
+    from whatifs.org import runner as RUN
     pb = brief.take(); st = store(); now = now_utc()
     refresh(st, now)
     rows = sorted([r for r in st.rows(TAB) if r.get("status") == "open"], key=lambda r: (_URG.get(r.get("urgency"), 1), -float(r.get("priority") or 0), r.get("ts") or ""))
@@ -426,8 +427,9 @@ def deep(brief):
     cap = float(REG.caps().get("D2") or 0); spent = REG.spent("D2", st, now); est = _cost_estimate(st)
     memos, stat, inr, why = [], Counter(), 0.0, []
     for r in pick:
-        if r.get("urgency") != "P0" and spent + inr + est > cap:
-            stat["waiting_for_budget"] += 1; st.update(TAB, "id", r["id"], {"note": f"waits: R&D budget left Rs {max(0.0, cap - spent - inr):.0f} < Rs {est:.0f} a question", "updated": iso(now)}); continue
+        used = max(inr, RUN.run_cost())                               # v12 B10 (issue 44): every billed attempt of this run counts, not the last call of each question
+        if r.get("urgency") != "P0" and spent + used + est > cap:
+            stat["waiting_for_budget"] += 1; st.update(TAB, "id", r["id"], {"note": f"waits: R&D budget left Rs {max(0.0, cap - spent - used):.0f} < Rs {est:.0f} a question", "updated": iso(now)}); continue
         st.update(TAB, "id", r["id"], {"status": "asked", "asked_at": iso(now), "updated": iso(now)})
         res = ask_one(r, pb["text"], now); inr += res["inr"]; stat[res["status"]] += 1
         st.update(TAB, "id", r["id"], {"status": res["status"], "cost_inr": res["inr"], "note": res["note"], "updated": iso(now),

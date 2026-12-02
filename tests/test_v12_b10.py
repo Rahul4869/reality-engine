@@ -184,3 +184,121 @@ def test_no_older_door_is_left(monkeypatch, setting):
     bad = sorted(os.path.relpath(os.path.join(d, f), ROOT) for d, _, fs in os.walk(os.path.join(ROOT, "whatifs")) for f in fs if f.endswith(".py")
                  and any(w in open(os.path.join(d, f), encoding="utf-8").read() for w in ("Tuesday and Saturday", "Comment YES")))
     assert bad == [], bad                                                                                 # no viewer hears the retired schedule
+
+
+# ------------------------------------------------------------------ step 5b: the three lists end empty of what nobody will ever wire
+def test_the_three_lists_hold_only_what_another_batch_owns():
+    v9 = "a buyer's v9 Sheet (test_v91_matrix 91-92)"
+    theirs = {"CACHE_ALIGN_EFFORT", "whatifs/models.py:aligned_effort", "whatifs/show.py:bible_issues"}                  # another batch's name stays with its reason
+    kept = {"RUNTIME_HARD_MAX_SEC", "PKG_VARIANT_C_IMAGE", "PREMISE_BENCH_MAIL_MONTH", "Repairs"}                       # a v9 Sheet still names them (test_v91_matrix 91-92)
+    listed = {**TRU.UNREAD_SETTINGS, **TRU.UNUSED_TABS, **TRU.UNWIRED_FUNCTIONS}
+    assert set(listed) <= theirs | kept, sorted(set(listed) - theirs - kept)
+    src = inspect.getsource(TRU).splitlines()                                                                          # the reason stands beside the name on its list (not in the text SYSTEM.md prints)
+    assert set(TRU.UNREAD_SETTINGS) | set(TRU.UNUSED_TABS) >= kept and all(any(f'"{k}":' in l and v9 in l for l in src) for k in kept), kept
+    assert len(TRU.UNREAD_SETTINGS) <= TRU.UNREAD_SETTINGS_MAX <= 4 and len(TRU.UNUSED_TABS) <= TRU.UNUSED_TABS_MAX <= 1 and len(TRU.UNWIRED_FUNCTIONS) <= TRU.UNWIRED_FUNCTIONS_MAX <= 1
+    TRU.reset(); assert TRU.settings_issues() == [] and TRU.wiring_issues() == []
+    assert not {"VIEWER_NAME_ON_SCREEN", "ROOM_VALUE_ON", "ROOM_VALUE_EVERY", "ROOM_MIN_WINRATE"} & set(core.DEFAULTS) and "Room_Value" not in core.TABS
+
+
+# ------------------------------------------------------------------ step 6: a Short's master leaves the Drive when its work is done
+def _short6(st, sid, now, *, made=200, posted=100, states=None, recorded=True, kind="short"):
+    """One Short: its two files in the fake Drive, its row on Specials, its ladder row (public `posted` days ago, or never) and its records on the release sheet."""
+    import datetime as dt
+    from whatifs import publish as PUB, release as REL
+    for name in (f"{sid}.mp4", f"{sid}_cover.jpg"): open(os.path.join(PUB._fake_drive(), name), "wb").write(b"x")
+    st.append("Specials", [{"id": sid, "kind": kind, "yt_id": f"yt{sid}", "made": core.iso(now - dt.timedelta(days=made)),
+                            "file": f"drive:{sid}.mp4" if recorded else "", "cover": f"drive:{sid}_cover.jpg" if recorded else ""}])
+    st.append("Ladder", [{"id": sid, "yt_id": f"yt{sid}", "state": "POSTED", "posted": core.iso(now - dt.timedelta(days=posted)) if posted is not None else ""}])
+    for plat, state in (states or {"youtube": REL.DONE, "instagram": REL.DONE}).items():
+        st.append("Release_Sheet", [{"id": sid, "platform": plat, "kind": "short", "state": state}])
+
+def _six(st, now):
+    from whatifs import release as REL
+    _short6(st, "SA", now, posted=None)                                          # DONE everywhere, made 200 days ago, never went public: kept
+    _short6(st, "SB", now, posted=10)                                            # made 200 days ago, public for 10: kept
+    _short6(st, "SC", now, posted=100)                                           # public 100 days ago, DONE on every record: the one that goes
+    _short6(st, "SD", now, posted=100, recorded=False)                           # old, but no file is recorded on its row: the pipeline did not make it, never touched
+    _short6(st, "SE", now, posted=100, states={"youtube": REL.DONE, "instagram": REL.OPEN})      # one record still open: kept
+    _short6(st, "SF", now, posted=100, states={"instagram": REL.DONE})           # no YouTube record: kept
+    _short6(st, "SG", now, posted=100, kind="special")                           # not a Short: kept
+
+def test_a_shorts_master_is_deleted_only_when_recorded_public_and_old(monkeypatch, setting):
+    import datetime as dt
+    from whatifs import ladder as LAD, publish as PUB
+    now = dt.datetime(2026, 12, 1, 12, tzinfo=dt.timezone.utc); st = core.store(); _six(st, now)
+    gone = []; monkeypatch.setattr(PUB, "drive_delete", lambda fid: gone.append(fid))
+    assert core.DEFAULTS["SHORT_MASTER_KEEP_DAYS"][0] == "0"
+    assert LAD.drop_masters(now, st) == [] and gone == []                       # as shipped nothing leaves his Drive
+    before = [dict(r) for r in st.rows("Specials")]
+    setting("SHORT_MASTER_KEEP_DAYS", "90")
+    assert LAD.drop_masters(now, st) == ["SC"] and gone == ["SC.mp4", "SC_cover.jpg"], gone
+    row = next(r for r in st.rows("Specials") if r["id"] == "SC"); assert row["file"] == "deleted:2026-12-01" and row["cover"] == "", row
+    assert [r for r in st.rows("Specials") if r["id"] != "SC"] == [r for r in before if r["id"] != "SC"]       # no other row changed
+    assert LAD.drop_masters(now, st) == [] and gone == ["SC.mp4", "SC_cover.jpg"]                              # a second call deletes nothing twice
+    setting("SHORT_MASTER_KEEP_DAYS", "0"); st.update("Specials", "id", "SD", {"file": "drive:SD.mp4"})
+    assert LAD.drop_masters(now, st) == [] and len(gone) == 2                  # back to "0": the Short that would go is kept
+
+def test_a_swept_master_is_refused_in_plain_words(monkeypatch):
+    from whatifs import publish as PUB, release as REL
+    def never(*a, **k): raise AssertionError("a swept master was fetched")
+    monkeypatch.setattr(PUB, "drive_download", never)
+    with pytest.raises(RuntimeError) as e: REL.master({"id": "SX", "file": "deleted:2026-11-27", "sha": "abc"})
+    assert "left Drive on 2026-11-27" in str(e.value) and "SX" in str(e.value)
+
+def test_a_dropped_master_leaves_an_audit_row(setting):
+    import datetime as dt
+    from whatifs import ladder as LAD, publish as PUB
+    now = dt.datetime(2026, 12, 1, 12, tzinfo=dt.timezone.utc); st = core.store(); _six(st, now); setting("SHORT_MASTER_KEEP_DAYS", "90")
+    assert LAD.drop_masters(now, st) == ["SC"]
+    rows = [r for r in st.rows("Org_Audit") if r.get("kind") == "housekeeping"]
+    assert len(rows) == 1 and rows[0]["episode_id"] == "SC" and rows[0]["outcome"] == "deleted" and rows[0]["dept"] == "D12", rows        # the kept ones have none
+    d = PUB._fake_drive(); assert not os.path.exists(os.path.join(d, "SC.mp4")) and not os.path.exists(os.path.join(d, "SC_cover.jpg"))
+    assert all(os.path.exists(os.path.join(d, f"{s}.mp4")) for s in ("SA", "SB", "SD", "SE", "SF", "SG"))                              # the files of the kept ones are still there
+
+def test_a_drive_fault_does_not_stop_the_ladder_reading(monkeypatch, setting):
+    import datetime as dt
+    from whatifs import ladder as LAD, publish as PUB
+    now = dt.datetime(2026, 12, 1, 12, tzinfo=dt.timezone.utc); st = core.store(); _short6(st, "SC", now, posted=100); setting("SHORT_MASTER_KEEP_DAYS", "90")
+    def boom(fid): raise RuntimeError("drive")
+    monkeypatch.setattr(PUB, "drive_delete", boom)
+    assert LAD.read(now) == 1                                                  # the row left its window as before; the failed sweep did not stop the reading
+    assert next(r for r in st.rows("Specials") if r["id"] == "SC")["file"] == "drive:SC.mp4"       # and nothing was recorded as deleted
+
+
+# ------------------------------------------------------------------ step 7: the in-run count is whole, the cost table is generated
+def test_the_in_run_guard_counts_every_attempt(setting):
+    from tests.test_v12_rnd import _gaps_everywhere
+    from whatifs.org import rnd as RND
+    assert ORG.run_cost() == 0.0                                                # outside a run nothing is counted
+    _gaps_everywhere(); setting("RESEARCH_PER_WEEK", "1"); st = core.store()
+    st.append("Org_Audit", [{"ts": core.iso(), "kind": "run", "dept": "D2", "budget": "org", "cost_inr": 270}])      # cap 300: 270 + one question (15) fits, 270 + 30 + 15 does not
+    seen = []
+    def fn(brief):
+        for _ in range(3): ORG._cost_tap(10.0, "anthropic", "text:rnd")           # one question answered on its third attempt: three billed calls
+        seen.append(ORG.run_cost()); return RND.deep(brief)
+    r = ORG.run("D2", "weekly", fn, budget="org", urgency="P1")
+    waits = [x for x in st.rows(RND.TAB) if "waits: R&D budget left Rs 0 < Rs 15" in str(x.get("note"))]
+    assert r.ok and seen == [30.0] and len(waits) == 1 and ORG.run_cost() == 0.0, (seen, [x.get("note") for x in st.rows(RND.TAB)])
+
+def _shipped_month():
+    """The month the generated table must show, computed again here from the SHIPPED cells (the guard of render, typed a second time on purpose)."""
+    from whatifs import costguard as CG, governor as G
+    D = core.DEFAULTS; val = lambda k: str(D[k][0]); old = core._settings_cache; core._settings_cache = {k: v[0] for k, v in D.items()}
+    try:
+        long10 = max(CG.total(CG.lines("long")), CG.total(CG.lines("ladder"))); shorts10 = round(int(val("SHORTS_PER_WEEK")) * 52 / 12)
+        month10 = round(int(val("VIDEOS_PER_MONTH_EST")) * long10 + shorts10 * G.short_inr() + float(val("WA_MONTHLY_CAP_INR")) + float(val("COMMENT_AGENT_EST_INR")), 2)
+        return [l["what"] for l in CG.lines("long")], shorts10, month10
+    finally: core._settings_cache = old
+
+def test_the_cost_table_names_every_line_and_the_shipped_month_fits():
+    from tools import gen_docs as GEN
+    doc = GEN.render(); sec = doc[doc.index("## 14. What a video and a month cost"):]; whats, shorts10, month10 = _shipped_month(); D = core.DEFAULTS
+    assert whats and all(GEN._cell(w) in sec for w in whats), [w for w in whats if GEN._cell(w) not in sec]       # (a) every line of one long video
+    assert "WhatsApp" in sec and f"| | | {D['WA_MONTHLY_CAP_INR'][0]} |" in sec                                      # (b) WhatsApp's line
+    assert f"| one month | | | {month10} |" in sec and re.search(rf"\| Shorts [^|]*\| {shorts10} \|", sec), (month10, shorts10)      # (c) the sum, and the Shorts' row with its count
+    assert month10 <= float(D["BUDGET_CEILING_INR"][0]) and f"| the ceiling (`BUDGET_CEILING_INR`) | | | {D['BUDGET_CEILING_INR'][0]} |" in sec, month10
+
+def test_the_cost_table_does_not_move_with_the_sheet():
+    from tools import gen_docs as GEN
+    t0 = GEN.render(); core.set_setting("USD_INR", "999")
+    assert GEN.render() == t0 and core.S("USD_INR") == "999"                  # the table reads the shipped cells; the guard put the live cells back

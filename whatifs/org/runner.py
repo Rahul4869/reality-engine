@@ -149,6 +149,10 @@ if _ask_tap not in M.ASK_TAPS: M.ASK_TAPS.append(_ask_tap)
 if _reply_tap not in M.REPLY_TAPS: M.REPLY_TAPS.append(_reply_tap)
 if _cost_tap not in core.COST_TAPS: core.COST_TAPS.append(_cost_tap)
 
+def run_cost():
+    """v12 B10 (issue 44): the rupees of EVERY cost row written since the run in flight began - each billed attempt, failed or not; 0.0 outside a run."""
+    return float(_ACTIVE[-1].cost) if _ACTIVE else 0.0
+
 # ------------------------------------------------------------------ takeaways built from what the run measured
 def _history(st, dept, trigger, n=HISTORY):
     out = []

@@ -88,6 +88,31 @@ def _drop_footage(r):
         from whatifs import publish as PUB; PUB.drive_delete(fid)
     except Exception as e: log(f"kept footage {fid} not deleted: {scrub(e)[:80]}", "WARN")
 
+def drop_masters(now=None, st=None, limit=10):
+    """v12 B10 (issue 114): the Drive does not fill. A Short's master and cover leave Drive only when ALL hold: the id is the one RECORDED on
+    the Short's own row (never a search by name, never a file this pipeline did not make); every record of the Short on the release sheet is
+    DONE - sent, read back, matched - and YouTube's is among them; the Short went PUBLIC (`posted` on its ladder row) more than SHORT_MASTER_KEEP_DAYS days ago ("0" = keep
+    everything). At most `limit` Shorts a call. Returns the ids of the Shorts whose files were deleted."""
+    from whatifs import publish as PUB, release as REL
+    keep = S("SHORT_MASTER_KEEP_DAYS", int)
+    if keep <= 0: return []
+    now = now or now_utc(); st = st or store(); gone, recs = [], {}
+    for r in st.rows("Release_Sheet"): recs.setdefault(r.get("id"), {})[r.get("platform")] = r.get("state")
+    for r in st.rows("Specials"):
+        if len(gone) >= limit: break
+        refs = [str(r.get(k) or "") for k in ("file", "cover")]; states = recs.get(r.get("id")) or {}
+        if r.get("kind") != "short" or not r.get("yt_id") or not any(x.startswith("drive:") for x in refs): continue
+        if states.get("youtube") != REL.DONE or any(v != REL.DONE for v in states.values()): continue
+        t0 = parse_iso((row(r["id"]) or {}).get("posted"))            # the PUBLIC time - the cell `went_public` writes - never `made`
+        if not t0: continue                                           # no public time on its ladder row: it never went public - kept
+        if (now - t0).days <= keep: continue
+        for x in refs:
+            if x.startswith("drive:"): PUB.drive_delete(x[len("drive:"):])
+        st.update("Specials", "id", r["id"], {"file": f"deleted:{iso(now)[:10]}", "cover": ""}); gone.append(r["id"])      # the row says when its master left
+        st.append("Org_Audit", [{"ts": iso(now), "kind": "housekeeping", "run_id": "", "dept": "D12", "trigger": "drop_masters", "episode_id": r["id"], "outcome": "deleted", "note": f"master and cover left Drive: public on every platform, read back; made {r.get('made')}"}])
+        log(f"Short {r['id']}: its master and cover left Drive (public on every platform, read back, made {r.get('made')})", episode=r["id"])
+    return gone
+
 # ------------------------------------------------------------------ the reading: both clocks written onto the record
 def read(now=None):
     """Write what is known about every Short that can still be promoted onto its row. No API call is made here: the SLOW clock's numbers (engaged
@@ -126,6 +151,8 @@ def read(now=None):
                 if ev or _n(r.get("multiple")) > 0: upd["state"] = "READ"
         changed = {k: v for k, v in upd.items() if str(r0.get(k, "") if r0.get(k) is not None else "") != str(v)}
         if changed: st.update(TAB, "id", r0["id"], dict(changed, read_at=iso(now))); n += 1
+    try: drop_masters(now, st)
+    except Exception as e: log(f"Short masters not swept: {scrub(e)[:120]}", "WARN")      # a Drive fault may not stop the ladder's reading
     return n
 
 # ------------------------------------------------------------------ the promote rule (pure code)

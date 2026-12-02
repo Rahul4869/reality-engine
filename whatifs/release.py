@@ -219,7 +219,9 @@ def _fetch(ref, path):
 def master(row, path=None):
     """The Short's master file on this machine - the file `shorts2.make` wrote, or the copy kept in Drive - and ONLY that file: its SHA-256 must be
     the one on the Short's record. Anything else is refused before a platform sees it."""
-    sid = row["id"]; p = path if (path and os.path.exists(path)) else _fetch(row.get("file") or "", os.path.join(WORK, sid, f"{sid}.mp4"))
+    sid = row["id"]; ref = str(row.get("file") or ""); here = bool(path and os.path.exists(path))
+    if not here and ref.startswith("deleted:"): raise RuntimeError(f"the master of {sid} left Drive on {ref[len('deleted:'):]}: this Short cannot be sent again")
+    p = path if here else _fetch(ref, os.path.join(WORK, sid, f"{sid}.mp4"))
     have, want = sha(p), str(row.get("sha") or "")
     if not want or have != want: raise RuntimeError(f"the file at hand is not the master of {sid} (its hash is {have[:12]}, the record says {want[:12] or 'nothing'})")
     return p, have

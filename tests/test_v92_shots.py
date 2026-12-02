@@ -35,8 +35,6 @@ def test_scene_aware_anchors_whole_words_and_variety():
     a = [s["pov"]["anchor"] for s in shots]
     assert all(x != y for x, y in zip(a, a[1:])) and all(s["pov"]["lens"] != t["pov"]["lens"] for s, t in zip(shots, shots[1:]))
     assert "helmet" not in shots[5]["pov"]["anchor"] and shots[5]["pov"]["scene"] == "kitchen"
-    out = IM.apply([{"type": "still", "prompt": u["text"]} for u in us], us, {}, {"kling": 0}, "EPA")
-    v = SP.prompt_variety(out); assert v["top_anchor_share"] <= 0.35 and v["top_opening_share"] <= 0.35, v
 
 def _approved_cast():
     """v12 V2d-b: a character is drawn or absent - a cutaway is planned only for a character with approved (LOCKED) art."""

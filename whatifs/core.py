@@ -105,7 +105,6 @@ TABS = {
  "Bakeoff":         ["ts", "models", "card"],                               # v10 (K143)
  "Script_Fingerprints": ["ts", "episode_id", "sig"],                     # v10.1 (K145)
  "Owner_Briefs":    ["ts", "id", "target", "premise", "brief_json", "scores_json", "demand", "status", "episode_id", "outcome_json"],   # v10.3 (K154)
- "Room_Value":      ["ts", "episode_id", "winner", "margin", "room_score", "solo_score", "judge_notes", "solo_cost_inr"],               # v10.3 (K155)
  "Impact_Maps":     ["ts", "episode_id", "signature", "summary"],                     # v11.1 (K166): event-type signature per episode (V9 variety)
  "Tool_Scout":      ["ts", "endpoint_id", "name", "category", "unit_price", "unit", "aa_elo", "note"],   # v11 (K165)
  "Reach":           ["key", "date", "video_id", "impressions", "ctr", "updated"],   # v11 (K162): Reporting API channel_reach_basic_a1
@@ -781,9 +780,6 @@ DEFAULTS = {
  "WA_BRIEF": ("", "auto - the open owner-brief conversation"), "OWNER_NEXT_PREMISE": ("", "auto - the locked owner premise for the next long video"),
  "OWNER_SPECIAL_TOPIC": ("", "auto - the locked owner topic for the next special reel"), "OWNER_BRIEF_ACTIVE": ("", "auto - the brief the room is following now"),
  "OWNER_TASTE_PROVEN": ("", "auto - owner picks measured at or above the channel median (scout calibration)"),
- "ROOM_VALUE_ON": ("TRUE", "NOT ACTIVE (no code reads this cell): this test was never built and tab Room_Value stays empty. Was meant as: blind test of the writers' room script against a single-prompt script for the same premise, judged blind by a model of another family; win rate on the dashboard"),
- "ROOM_VALUE_EVERY": ("1", "NOT ACTIVE (no code reads this cell): belongs to the room value test (ROOM_VALUE_ON), which was never built. Was meant as: test every Nth long video (about Rs 15 each)"),
- "ROOM_MIN_WINRATE": ("0.6", "NOT ACTIVE (no code reads this cell): belongs to the room value test (ROOM_VALUE_ON), which was never built. Was meant as: below this win rate over 6+ tests the Advisor proposes cutting room roles"),
  "DIGEST_WA_ON": ("TRUE", "v10.3: daily + weekly WhatsApp briefs (numbers, observations, strategy, cited hot topics, what to post, risks, one chart)"),
  "DIGEST_DAILY_HOUR_IST": ("9", "v10.3: the morning brief goes out at or after this hour (IST)"),
  "DIGEST_WEEKLY_DAY": ("Sun", "v10.3: the weekly brief day"),
@@ -979,7 +975,6 @@ DEFAULTS = {
  "DEMAND_WEIGHT": ("0.6", "v10.1: added to the bench score per 1.0 of demand"),
  "DEMAND_LOOKBACK_DAYS": ("730", "v10.1: only videos from this many days count"),
  "VIEWER_QUESTIONS_ON": ("TRUE", "v10.1 (K147): 'what if' questions from comments become premise data for the scout"),
- "VIEWER_NAME_ON_SCREEN": ("FALSE", "NOT ACTIVE (no code reads this cell): no code puts a viewer's name on screen, so FALSE is what happens and TRUE would change nothing (consent best practice: keep it that way)"),
  "YPP_WATCH_ON": ("TRUE", "v10.1 (K148): weekly proxy of the 500-subscriber YPP tier; one card when Studio may show 'eligible'"),
  "YPP_PROGRESS": ("", "auto - the latest proxy (JSON) for the dashboard"),
  "NEWSLETTER_URL": ("", "v10.1: optional https link to the free 'Case Files' newsletter, added to every long description"),
@@ -1242,6 +1237,7 @@ DEFAULTS = {
  "SHORT_SIMILAR_MAX": ("0.4", "v12 V2c: a Short that shares this share of its three-word phrases with one of the last ten Shorts is 'alike' and is held (YouTube: templated storylines with minimal variation lose monetisation)"),
  "LADDER_ON": ("TRUE", "v12 V2c-b (the ladder, D10): TRUE = every topic starts as a Short; a long video is made only about a topic the promote rule took from the Shorts of the last LADDER_WINDOW_DAYS days, or with your recorded override (check topic_ladder) [FALSE = long videos take their topics from the premise bench as before; Shorts are still measured]"),
  "LADDER_WINDOW_DAYS": ("30", "v12 V2c-b (a lever of Growth and Learning, D10): a Short can be promoted to a long video for this many days after it went public; then its topic is passed over and its kept footage is deleted"),
+ "SHORT_MASTER_KEEP_DAYS": ("0", "v12 B10 (issue 114): 0 = keep everything (as shipped). Set a number of days, for example 90: a Short's master and cover then leave your Drive that many days after the Short went public on every platform and was read back - only files this pipeline made, by their recorded id. They do not go to Drive's bin: this cannot be undone."),
  "LADDER_READ_DAYS": ("3", "v12 V2c-b: the promote rule compares Shorts over their first this-many processed days (3 = the first 48 to 72 hours); YouTube delivers those numbers 48 to 72 hours later"),
  "LADDER_MIN_ENGAGED": ("30", "v12 V2c-b (a lever of D10): a Short with fewer engaged views than this in its first days is ranked after every Short above it, and its promotion says 'thin evidence'"),
  "FOLLOWUP_WITHIN_H": ("48", "v12 V2c-b (a lever of the Shorts Studio, D14): a winner's follow-up Short must be made within this many hours of the order; later the Shorts Studio gets a problem memo that climbs to the owner"),

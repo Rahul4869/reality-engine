@@ -200,15 +200,11 @@ def live_prompt_issues():
 NOT_ACTIVE = "NOT ACTIVE"
 UNREAD_SETTINGS = {
     "CACHE_ALIGN_EFFORT": "each call keeps the effort its task is routed with; two efforts on one cached prefix cost one extra cache write, logged on every run",
-    "ROOM_VALUE_ON": "the blind test of the writers' room against a single prompt was never built; tab Room_Value stays empty. Owner, 10 Nov 2026: build it (with the learning loop)",
-    "ROOM_VALUE_EVERY": "belongs to the room value test, which was never built",
-    "ROOM_MIN_WINRATE": "belongs to the room value test, which was never built",
-    "RUNTIME_HARD_MAX_SEC": "the ceiling the code enforces is RUNTIME_MAX_SEC (sampler and governor)",
-    "PKG_VARIANT_C_IMAGE": "the third packaging pair never gets an image of its own",
-    "VIEWER_NAME_ON_SCREEN": "no code puts a viewer's name on screen, so FALSE is what happens; TRUE would change nothing",
-    "PREMISE_BENCH_MAIL_MONTH": "no code writes or reads this bookkeeping cell",
+    "RUNTIME_HARD_MAX_SEC": "the ceiling the code enforces is RUNTIME_MAX_SEC (sampler and governor)",      # kept: a buyer's v9 Sheet (test_v91_matrix 91-92)
+    "PKG_VARIANT_C_IMAGE": "the third packaging pair never gets an image of its own",      # kept: a buyer's v9 Sheet (test_v91_matrix 91-92)
+    "PREMISE_BENCH_MAIL_MONTH": "no code writes or reads this bookkeeping cell",      # kept: a buyer's v9 Sheet (test_v91_matrix 91-92)
 }
-UNREAD_SETTINGS_MAX = 8          # ratchet: lower it with every cell that is wired or retired, never raise it
+UNREAD_SETTINGS_MAX = 4          # ratchet: lower it with every cell that is wired or retired, never raise it
 _WORD = re.compile(r"\b[A-Z][A-Z0-9_]{2,}\b")
 _WILD = "[A-Z0-9_]+"
 OTHER_READERS = ("mission_control", ".github/workflows")          # the dashboard Worker and the workflows may name a cell too
@@ -299,19 +295,12 @@ def settings_issues(root=None):
 # a test). Each entry says what is TRUE today or which batch wires it. Both lists may only shrink; a NEW unused tab or uncalled function fails
 # Plan Guard, the tests and check docs_current. A function reached only by a built name (getattr with a string) belongs on the list with that reason.
 UNUSED_TABS = {
-    "Repairs": "no code writes or reads it: the repair robot counts its repairs from the pull requests on GitHub",
-    "Room_Value": "the room value test was never built (see UNREAD_SETTINGS)",
+    "Repairs": "no code writes or reads it: the repair robot counts its repairs from the pull requests on GitHub",      # kept: a buyer's v9 Sheet (test_v91_matrix 91-92)
 }
 UNWIRED_FUNCTIONS = {
     "whatifs/models.py:aligned_effort": "never called (see UNREAD_SETTINGS, CACHE_ALIGN_EFFORT)",
-    "whatifs/enforce.py:fix_markers": "never called",
-    "whatifs/enforce.py:fix_retention": "never called: the writers' room runs its own retention fix",
-    "whatifs/prompts.py:episode_pack": "never called",
-    "whatifs/publish.py:meta_bio": "never called (a stub)",
-    "whatifs/data.py:ptype_for": "never called",
-    "whatifs/shotplan.py:prompt_variety": "a measure that only a test uses",
 }
-UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 2, 7          # ratchets: lower them with every entry that is wired or removed, never raise them
+UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 1, 1          # ratchets: lower them with every entry that is wired or removed, never raise them
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _LISTS = {"whatifs/core.py": ("DEFAULTS", "TABS"), "whatifs/truth.py": ("UNREAD_SETTINGS", "UNUSED_TABS", "UNWIRED_FUNCTIONS", "OLD_DOORS")}      # tables that LIST names: being listed is not being used
 

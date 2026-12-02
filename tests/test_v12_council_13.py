@@ -47,7 +47,7 @@ def test_a_hand_edit_of_the_bible_holds_the_script():
     assert any("the D4 run that wrote the script is not recorded" in x for x in res2["problems"]) and any("child characters are not allowed" in x for x in bible_lines(res2)), res2
 
 def test_the_bible_check_left_the_unwired_list():
-    assert "whatifs/show.py:bible_issues" not in T.UNWIRED_FUNCTIONS and T.UNWIRED_FUNCTIONS_MAX == 7
+    assert "whatifs/show.py:bible_issues" not in T.UNWIRED_FUNCTIONS and T.UNWIRED_FUNCTIONS_MAX == 1
     assert T.wiring_issues() == []
 
 def test_his_rewrite_tap_buys_nothing_while_the_bible_is_unsafe(monkeypatch):

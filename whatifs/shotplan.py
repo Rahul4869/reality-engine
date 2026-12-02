@@ -76,15 +76,6 @@ def pov_sentence(typ, pv):
     return POV_PHRASES[int(pv.get("phrase") or 0) % len(POV_PHRASES)].format(anchor=pv.get("anchor") or DEFAULT_ANCHORS[0], lens=pv.get("lens") or LENSES[1],
                                                                              angle=pv.get("angle") or ANGLES[0])
 
-def prompt_variety(shots):
-    """{'pictures', 'top_anchor_share', 'top_opening_share'}: how often the most common anchor / the most common first 60 characters repeat."""
-    pics = [s for s in shots if s.get("type") in ("still", "living", "kling")]
-    if not pics: return {"pictures": 0, "top_anchor_share": 0.0, "top_opening_share": 0.0}
-    from collections import Counter
-    a = Counter(str((s.get("pov") or {}).get("anchor") or "") for s in pics).most_common(1)[0][1] / len(pics)
-    o = Counter(str(s.get("prompt") or "")[:60] for s in pics).most_common(1)[0][1] / len(pics)
-    return {"pictures": len(pics), "top_anchor_share": round(a, 3), "top_opening_share": round(o, 3)}
-
 # ---------------------------------------------------------------- Kling on the stakes
 def _tags(u): return [str(x).upper() for x in (u.get("show") or [])]
 

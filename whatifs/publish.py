@@ -734,10 +734,6 @@ def _fb_wait(vid, tries=60):
         time.sleep(10)
     log("FB reel still processing after 10 min - continuing", "WARN"); return False
 
-def meta_bio(text):
-    """Bio link isn't API-editable on Instagram; we keep a pinned YouTube link in captions instead."""
-    return False
-
 # ---------------- email (Gmail API, from your own account) ----------------
 def email(subject, html, kind="essential"):
     """kind='essential' always goes out; kind='info' only when EMAIL_LEVEL = all."""

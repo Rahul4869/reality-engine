@@ -9,7 +9,7 @@ OUT = os.path.join(ROOT, "docs", "CURRENT", "SYSTEM.md")
 # The settings a build or setup chat must know (group -> keys). Value and note are read from core.DEFAULTS, never typed here.
 KEY_SETTINGS = [
     ("Money", ["BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_GUARD_PCT", "BREAKOUT_FUND_CAP_INR", "BUDGET_MODE", "STANDARD_MAX_LONG_PER_MONTH"]),
-    ("Schedule and formats", ["PUBLISH_DAYS", "SHORTS_TRACK_ON", "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "LADDER_ON", "LADDER_WINDOW_DAYS", "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CASEFILES_ON", "DEEP_TRIAL_ON", "PREPROD_ON", "PAUSED"]),
+    ("Schedule and formats", ["PUBLISH_DAYS", "SHORTS_TRACK_ON", "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "LADDER_ON", "LADDER_WINDOW_DAYS", "SHORT_MASTER_KEEP_DAYS", "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CASEFILES_ON", "DEEP_TRIAL_ON", "PREPROD_ON", "PAUSED"]),
     ("Writers' room and show", ["ROOM_MODE", "ROOM_V2_DRAFTS", "SHOW_MODE", "CONSTITUTION", "BRAIN_ON", "BRAIN_HOLDOUT"]),
     ("Pictures, motion, voice", ["ART_STYLE", "FAL_HERO_MODEL", "FAL_STILL_MODEL", "ANIM_SHOTS", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "LIFE_LAYER_ON", "TTS_ENGINE"]),
     ("Quality gates", ["CONTRACT_ON", "CONTRACT_OFF", "BREAKOUT_HARD_BAR", "REHOOK_MAX_GAP_SEC", "JOKE_EVERY_SEC_LONG", "VISUAL_CHANGE_MAX_S", "PROMISE_BY_SEC", "IDEA_MIN_MULTIPLE"]),
@@ -327,6 +327,25 @@ def render():
     _org(A)
     _exec(A)
     _council(A)
+    old14 = core._settings_cache; core._settings_cache = {k: v[0] for k, v in D.items()}   # v12 B10: the table is computed from the SHIPPED cells, whatever the Sheet holds
+    try:
+        from whatifs import costguard as CG, governor as G
+        A(""); A("## 14. What a video and a month cost (computed by `whatifs/costguard.py` from the shipped price cells; the live Sheet wins)")
+        for kind, fmt in (("long", None), ("ladder", None), ("short", "S1"), ("short", "S2"), ("short", "S3")):
+            T14 = CG.lines(kind, fmt=fmt)
+            A(f"### {kind}{' ' + fmt if fmt else ''}"); A("| line | count | price (Rs) | Rs |"); A("|---|---|---|---|")
+            for l in T14: A(f"| {_cell(l['what'])} | {(str(l['n']) + ' ' + str(l['unit'])).strip()} | {l['unit_inr']} | {l['inr']} |")
+            A(f"| one video | | | {CG.total(T14)} |")
+        long14 = max(CG.total(CG.lines("long")), CG.total(CG.lines("ladder")))
+        n_long, n_short = int(val("VIDEOS_PER_MONTH_EST")), round(int(val("SHORTS_PER_WEEK")) * 52 / 12); one_short = round(G.short_inr(), 2)
+        month14 = round(n_long * long14 + n_short * G.short_inr() + float(val("WA_MONTHLY_CAP_INR")) + float(val("COMMENT_AGENT_EST_INR")), 2)
+        A("### the month at the shipped settings"); A("| line | count | price (Rs) | Rs |"); A("|---|---|---|---|")
+        A(f"| long videos | {n_long} | {long14} | {round(n_long * long14, 2)} |")
+        A(f"| Shorts (the formats' shares as the month's plan counts them) | {n_short} | {one_short} | {round(n_short * G.short_inr(), 2)} |")
+        A(f"| WhatsApp (the most a month can cost; {val('WA_SERVICE_FREE_PER_MONTH')} service messages are free) | | | {val('WA_MONTHLY_CAP_INR')} |")
+        A(f"| the comment agent | | | {val('COMMENT_AGENT_EST_INR')} |")
+        A(f"| one month | | | {month14} |"); A(f"| the ceiling (`BUDGET_CEILING_INR`) | | | {val('BUDGET_CEILING_INR')} |")
+    finally: core._settings_cache = old14
     return "\n".join(L)
 
 def drift():
