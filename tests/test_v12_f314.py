@@ -161,3 +161,76 @@ def test_by_country_asks_analytics_for_one_video_and_reads_its_countries(monkeyp
     assert p["ids"] == "channel==MINE" and p["startDate"] == "2026-12-08" and p["endDate"] == "2026-12-15" and p["sort"] == "-estimatedMinutesWatched" and p["maxResults"] == 50
     assert HR.by_country("YV1", "2026-12-08", "2026-12-15") == {}                                        # no rows: {} (not yet - never a 0)
     assert HR.by_country("YV1", "2026-12-08", "2026-12-15") is None and HR.by_country("YV1", "2026-12-08", "2026-12-15") is None   # an error body and a failed call: None
+
+# ---- RULING_U3I C1-C3 (row T-F314c): the hold-out decision beside F302's memory of a Short; no language, no hold-out; the unreadable tab ----
+from tests.test_v12_f302 import TITLE, DESC
+
+def _held_id(tag, held=True): return next(i for i in (f"{tag}{k:02d}" for k in range(40)) if _by_hash(i) == held)      # an id the lane holds out (or not), by the rule written once more above
+_NO_LANG = [REL.OFF, "SHORT_LOCALIZE_ON is FALSE, or no language is set: the Short stays in English"]
+
+def test_a_short_with_a_row_is_never_labelled_held_out(monkeypatch, setting):
+    setting("SHORT_LOCALIZE_HOLDOUT", "4"); setting("LANGUAGE_WATCH_MIN", "10"); hid = _held_id("SHF3C1"); assert HR.held_out(hid)                  # an id the open lane would hold out
+    seen = _localize_is(monkeypatch); got = {"title": TITLE, "description": DESC}; vid = "V_F314C_1"
+    _plant("Localizations", [_loc(hid, vid, 0)])                                                                                   # it was translated and paid for on an earlier pass (TRUE)
+    rc = REL._translations(vid, {"id": hid}, got, False, NOW)
+    assert rc[0] == REL.DRIFT and rc[1].startswith("YouTube shows no title in") and not seen and [r["ok"] for r in _loc_rows(vid)] == ["TRUE"]   # its own word (a read-back that shows nothing): never "held out", no row, no model call
+    setting("SHORT_LOCALIZE_HOLDOUT", "1"); kid = "SHF3C1K"; vid2 = "V_F314C_1B"; assert HR.held_out(kid)                               # "1" holds out every id
+    _plant("Localizations", [{"ts": core.iso(NOW), "episode_id": kid, "yt_id": vid2, "langs": "", "ok": "DOWN"}])                  # a paid translation YouTube could never be asked for
+    monkeypatch.setattr(PUB, "yt_read", lambda v: {}); rc = REL._translations(vid2, {"id": kid}, got, False, NOW + H)
+    assert rc[0] == REL.WAITING and len(seen) == 1 and [r["ok"] for r in _loc_rows(vid2)] == ["DOWN", "TRUE"]                      # it is tried again with the languages of its row, never relabelled
+    fresh = REL._translations("V_F314C_1C", {"id": "SHF3C1N"}, got, False, NOW)                                                    # a Short with no row yet IS still held out
+    assert fresh[0] == REL.OFF and fresh[1].startswith("held out: one Short in 1") and [r["ok"] for r in _loc_rows("V_F314C_1C")] == ["HOLDOUT"] and len(seen) == 1
+
+def test_a_failed_first_read_pays_nothing_and_labels_nothing(monkeypatch, setting):
+    setting("SHORT_LOCALIZE_HOLDOUT", "4"); setting("LANGUAGE_WATCH_MIN", "10"); hid = _held_id("SHF3C2"); seen = _localize_is(monkeypatch); got = {"title": TITLE, "description": DESC}; vid = "V_F314C_2"
+    _plant("Localizations", [{"ts": core.iso(NOW), "episode_id": hid, "yt_id": vid, "langs": "", "ok": "HOLDOUT"}])                 # held out on an earlier pass ...
+    _plant("LanguageWatch", _lw("R", 10)); assert not HR.held_out(hid)                                                            # ... and the lane has ended since: held_out says False now
+    real = REL.store; reads = []
+    class _Once:                                                                                                                   # the FIRST read of tab Localizations fails, every later one works
+        def __getattr__(s, k): return getattr(real(), k)
+        def rows(s, tab):
+            reads.append(tab)
+            if tab == "Localizations" and reads.count("Localizations") == 1: raise OSError("tab down")
+            return real().rows(tab)
+    monkeypatch.setattr(REL, "store", lambda: _Once())
+    assert REL._translations(vid, {"id": hid}, got, False, NOW) == [REL.WAITING, "tab Localizations could not be read: nothing is paid for until it can"] and not seen    # SF F2: nothing is paid for on a failed read
+    rc = REL._translations(vid, {"id": hid}, got, False, NOW + H)                                                                  # the next pass reads the tab: its HOLDOUT row decides
+    assert rc[0] == REL.OFF and rc[1].startswith("held out") and not seen and [r["ok"] for r in _loc_rows(vid)] == ["HOLDOUT"]
+
+def test_no_language_writes_no_holdout_row(monkeypatch, setting):
+    setting("SHORT_LOCALIZE_HOLDOUT", "4"); hid = _held_id("SHF3C3"); seen = _localize_is(monkeypatch); got = {"title": TITLE, "description": DESC}
+    setting("SHORT_LOCALIZE_MAX", "0"); assert HR.held_out(hid) and HR.short_langs() == []                                          # the lane holds the id, but no language is set
+    _short(monkeypatch, setting, hid); vid = _vid(hid)
+    assert _rc(hid, "youtube", "translations") == _NO_LANG and not _loc_rows(vid) and not seen                                      # TG3: the "no language" word, as before, and no row for the hard end to count
+    setting("SHORT_LOCALIZE_MAX", "3"); setting("LOCALIZE_LANGS", "")
+    assert REL._translations("V_F314C_3B", {"id": hid}, got, False, NOW) == _NO_LANG and not _loc_rows("V_F314C_3B") and not seen   # LOCALIZE_LANGS empty: the same
+    setting("LOCALIZE_LANGS", core.DEFAULTS["LOCALIZE_LANGS"][0])
+    rc = REL._translations("V_F314C_3C", {"id": hid}, got, False, NOW); assert rc[0] == REL.OFF and rc[1].startswith("held out") and [r["ok"] for r in _loc_rows("V_F314C_3C")] == ["HOLDOUT"] and not seen   # languages back: held out again
+    _drop(hid)
+
+def test_switch_off_writes_no_holdout_row(monkeypatch, setting):
+    setting("SHORT_LOCALIZE_HOLDOUT", "4"); hid = _held_id("SHF3C4"); assert HR.held_out(hid)                                       # the lane's own count would hold this id out
+    setting("SHORT_LOCALIZE_ON", "FALSE"); seen = _localize_is(monkeypatch)
+    assert REL._translations("V_F314C_4", {"id": hid}, {"title": TITLE, "description": DESC}, False, NOW) == _NO_LANG and not _loc_rows("V_F314C_4") and not seen   # TG2: translation switched off: the old word, no row
+
+def test_lane_off_keeps_a_held_out_short_held_out(monkeypatch, setting):
+    setting("SHORT_LOCALIZE_HOLDOUT", "4"); hid = _held_id("SHF3C5"); seen = _localize_is(monkeypatch); got = {"title": TITLE, "description": DESC}; vid = "V_F314C_5"
+    rc = REL._translations(vid, {"id": hid}, got, False, NOW); assert rc[0] == REL.OFF and rc[1].startswith("held out: one Short in 4 stays in English")
+    setting("SHORT_LOCALIZE_HOLDOUT", "0"); assert not HR.held_out(hid)                                                            # the lane is switched off after the Short was held out
+    rc = REL._translations(vid, {"id": hid}, got, False, NOW + H)
+    assert rc[0] == REL.OFF and rc[1].startswith("held out: a Short in the lane stays in English") and not seen and [r["ok"] for r in _loc_rows(vid)] == ["HOLDOUT"]   # TG9: still held out, in its own words; the control Short is never paid for
+
+def test_a_holdout_row_that_cannot_be_written_waits_and_pays_nothing(monkeypatch, setting):
+    setting("SHORT_LOCALIZE_HOLDOUT", "4"); hid = _held_id("SHF3C6"); seen = _localize_is(monkeypatch); real = REL.store
+    class _NoLoc:                                                                                                                  # a write to tab Localizations fails; every other tab works
+        def __getattr__(s, k): return getattr(real(), k)
+        def append(s, tab, rows, *a, **k):
+            if tab == "Localizations": raise OSError("sheet down")
+            return real().append(tab, rows, *a, **k)
+    monkeypatch.setattr(REL, "store", lambda: _NoLoc())
+    _short(monkeypatch, setting, hid); monkeypatch.setattr(REL, "store", real); vid = _vid(hid)
+    rc = _rc(hid, "youtube", "translations"); assert rc[0] == REL.WAITING and rc[1].startswith("the translation could not be done this pass") and not seen and not _loc_rows(vid)   # TG5: nothing paid, no row, the Short's other rows kept
+    assert _rc(hid, "youtube", "playlist")[0] == REL.SENT
+    REL.short(hid, now=NOW + H); rc = _rc(hid, "youtube", "translations")                                                          # the next pass writes the row it could not write
+    assert rc[0] == REL.OFF and rc[1].startswith("held out") and [r["ok"] for r in _loc_rows(vid)] == ["HOLDOUT"] and not seen
+    _drop(hid)

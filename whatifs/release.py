@@ -275,15 +275,15 @@ def _translations(vid, row, got, late, now):
     Localizations with this yt_id are the Short's memory (ok TRUE: accepted by YouTube - what it then shows is the receipt's word, not this row's; REFUSED: YouTube refused, never asked or paid again;
     DOWN: YouTube could not be asked, the translation was paid for; FALSE: a try that gave nothing, or a call that failed). Every paid call leaves a row (R1): a raise counts as one of the PAID_MAX tries."""
     from whatifs import hours as HR, publish as PUB
-    got = got or {}
-    if S("SHORT_LOCALIZE_ON", bool):                    # v12 F314 (first acts): a Short that was held out stays held out for good - its row decides, not the count
+    got = got or {}; prior = None
+    if S("SHORT_LOCALIZE_ON", bool):                    # v12 F314 (first acts; RULING_U3I C1, C2): only a Short with NO row of its yt_id yet can be held out - one that has any row (paid, tried, refused, held out) never is - and none is held out while no language is set
         n = S("SHORT_LOCALIZE_HOLDOUT", int)
         text = [OFF, f"held out: {f'one Short in {n}' if n > 0 else 'a Short in the lane'} stays in English so the gain of translation can be measured (SHORT_LOCALIZE_HOLDOUT)"]
-        try: had = any(r.get("yt_id") == vid and _ok(r) == "HOLDOUT" for r in store().rows("Localizations"))
-        except Exception: had = False                   # the read below says WAITING if the tab really cannot be read
-        if had: return text
-        if HR.held_out(row["id"]): store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "", "ok": "HOLDOUT"}]); return text
-    langs = HR.short_langs(row["id"])
+        try: prior = [r for r in store().rows("Localizations") if r.get("yt_id") == vid]
+        except Exception as e: log(f"release: {vid}: tab Localizations could not be read ({scrub(e)[:100]}): nothing is paid for this pass", "WARN"); return [WAITING, "tab Localizations could not be read: nothing is paid for until it can"]
+        if any(_ok(r) == "HOLDOUT" for r in prior): return text
+        if prior == [] and HR.short_langs() and HR.held_out(row["id"]): store().append("Localizations", [{"ts": iso(now), "episode_id": row["id"], "yt_id": vid, "langs": "", "ok": "HOLDOUT"}]); return text
+    langs = HR.short_langs(row["id"]) or (HR.short_langs() if prior else [])      # a Short with a row keeps its languages whatever held_out says now
     if not langs: return [OFF, "SHORT_LOCALIZE_ON is FALSE, or no language is set: the Short stays in English"]
     try: rows = store().rows("Localizations")
     except Exception as e: log(f"release: {vid}: tab Localizations could not be read ({scrub(e)[:100]}): nothing is paid for this pass", "WARN"); return [WAITING, "tab Localizations could not be read: nothing is paid for until it can"]
