@@ -1,7 +1,7 @@
 """The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, os, re, subprocess
-from whatifs.core import S, log, store, iso, now_utc, FAKE, WORK, scrub
+from whatifs.core import S, log, store, iso, now_utc, FAKE, WORK, scrub, channel_name
 
 def _assets(v):
     """The Episodes 'assets' cell as a dict, whether the store hands back a dict, JSON text or a Python-style dict string (audit fix)."""
@@ -137,5 +137,5 @@ def run(force=False, publish=True):
 def _publish_long(path, title, desc, ep):
     from whatifs import publish as PUB
     if FAKE: return {"status": "POSTED", "yt_id": "fake" + ep}
-    vid = PUB.yt_upload(path, title, desc, ["Reality on Trial", "science", "what if", "countdown"], publish_at=None, ai_label=True)      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
+    vid = PUB.yt_upload(path, title, desc, [channel_name(), "science", "what if", "countdown"], publish_at=None, ai_label=True)      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
     return {"status": "POSTED", "yt_id": vid}

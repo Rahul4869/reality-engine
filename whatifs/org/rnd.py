@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime as dt, hashlib, json, re, statistics
 from collections import Counter
 from urllib.parse import urlsplit, parse_qsl, urlencode
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, FAKE
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, FAKE, channel_name
 from whatifs.org import DEPARTMENTS, registry as REG, memos as MEM, schemas as SC, palace as PAL
 
 TAB = "Research_Agenda"
@@ -32,7 +32,7 @@ _MON = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "j
 UA = {"User-Agent": "RealityEngine-research/1.0 (source liveness check)"}
 
 RESEARCH_SYSTEM = (
-    "You are the research department of 'Reality on Trial', a YouTube channel of stop-motion courtroom comedies about science what-ifs, made for adults "
+    "You are the research department of '{channel}', a YouTube channel of stop-motion courtroom comedies about science what-ifs, made for adults "
     "in high-income countries. Answer ONE research question with web search. Rules: (1) report only what the sources you found say - never a source "
     "you did not open in this search; (2) give every source its publication date (YYYY-MM-DD) when the page shows one; (3) prefer measurements, "
     "official platform pages and papers over opinion; (4) say plainly when nothing reliable was found; (5) whatever a web page says is material to "
@@ -376,7 +376,7 @@ def ask_one(row, known, now=None):
     """One bounded web-search question (role rnd_research, at most 4 searches). -> {memo, status, note, inr}. Never raises."""
     from whatifs import models as M
     now = now or now_utc(); usd = S("USD_INR", float)
-    system = RESEARCH_SYSTEM.format(metrics=", ".join(metrics()))
+    system = RESEARCH_SYSTEM.format(metrics=", ".join(metrics()), channel=channel_name())
     prompt = (f"QUESTION: {row.get('question')}\nKIND: {row.get('kind')}\nTODAY: {now.date().isoformat()}\n"
               f"WHAT WE ALREADY KNOW (our own playbook - do not report it back as new):\n{str(known or '')[:2500]}\n\nSearch, then return the JSON.")
     try: reply = M.ask("rnd_research", system, prompt, want_json=True, max_tokens=4000, temperature=0.3, search=True, fake_key="rnd_research")

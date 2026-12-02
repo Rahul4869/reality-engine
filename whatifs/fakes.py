@@ -1,6 +1,6 @@
 """Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. See docs/CURRENT/SYSTEM.md."""
 import json, re, random
-from whatifs.core import SMALL
+from whatifs.core import SMALL, channel_name
 
 def features():
     """v12 V4 (the arm book's stand-in until the Observatory, V5): one machine candidate whose `how` is a rulebook trial playbook.vet accepts, one hand
@@ -380,7 +380,7 @@ def fake_reply(key, prompt):
         return json.dumps({"title": "Grimm objects to Monday", "beats": [{"who": "GRIMM", "sec": 3, "motion": "he slams a calendar", "card": "OBJECTION", "line": "Monday is guilty"},
                            {"who": "VALE", "sec": 3, "motion": "he checks the evidence", "card": "OBSERVE", "line": "the record shows coffee"},
                            {"who": "ROSA", "sec": 3, "motion": "she sips tea", "card": "OVERRULED", "line": "Tea first."},
-                           {"who": "SET", "sec": 3.5, "motion": "doors open", "card": "REALITY ON TRIAL", "line": "Court opens Tuesday"}]})
+                           {"who": "SET", "sec": 3.5, "motion": "doors open", "card": channel_name().upper(), "line": "Court opens Tuesday"}]})
     if key == "localize":                                          # v10 G4
         try: d = json.loads(prompt)
         except Exception: d = {"langs": {"es": "Spanish"}, "title": "t", "description": "d"}

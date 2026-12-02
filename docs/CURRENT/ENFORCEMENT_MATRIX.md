@@ -328,6 +328,7 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
 | NO CELL, TAB OR FUNCTION IS SHIPPED THAT NOTHING READS: THE THREE LISTS HOLD ONLY WHAT ANOTHER BATCH OWNS (B10; issue 25) | `fn:whatifs.truth.wiring_issues` | hard gate |
 | THE DRIVE DOES NOT FILL: A SHORT'S MASTER IS DELETED ONLY WHEN IT IS THE RECORDED FILE, EVERY RECORD IS DONE, THE SHORT WENT PUBLIC AND THE DAYS ARE OVER (B10; issue 114) | `fn:whatifs.ladder.drop_masters` | soft rule (a cell) |
 | INSIDE A RUN EVERY BILLED ATTEMPT COUNTS, AND THE MONTH'S COST TABLE IS GENERATED FROM THE ONE COST MODEL (B10; issue 44) | `fn:whatifs.org.runner.run_cost` | hard gate |
+| THE PACKAGE IS BUILT BY ONE COMMAND, HOLDS CURRENT TRUTH ONLY AND NOTHING PERSONAL BEYOND THE COUNTED PLACES THAT STILL HOLD THE CHANNEL'S NAME (`truth.PERSONAL_BASELINE`, which may only shrink), AND ITS GUIDES NAME ONLY WHAT EXISTS, EACH STEP WITH ITS CHECK (B10; 01 section 12; items 70, 71) | `fn:tools.package.personal_hits` | test |
 | An outside check that could not look says so and alarms; it never passes | `fn:whatifs.drift.run` | weekly + daily watch |
 | The drift book runs inside the daily and the weekly job | `fn:whatifs.drift.run` | wired call |
 | Every outside address the code calls is a row of the drift book | `fn:whatifs.drift.hosts` | build-time ratchet |

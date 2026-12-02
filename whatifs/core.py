@@ -582,6 +582,7 @@ DEFAULTS = {
  # v9 "Reality on Trial" (stage 1: the Show Plan is requested, validated, repaired and logged; the script / render read it from stage 2)
  "SHOW_MODE": ("auto", "auto = the Showrunner also returns a Show Plan (no extra AI call), validated and logged in Show_Log; off = the Showrunner prompt without a Show Plan"),
  "SHOW_FORMAT": ("trial", "trial = Reality on Trial (charge, exhibits, witness, jury, verdict); wager = reserved for the bet-based variant"),
+ "CHANNEL_NAME": ("Reality on Trial", "v12 B10: the channel's name as a viewer or the owner sees it - every prompt, title, card, cover, tag and message that names the channel reads this cell; a buyer writes the name of their own channel here"),
  "CHARACTER_INTENSITY_MIN": ("0", "lowest character intensity (0-3) the Show Plan may choose"),
  "CHARACTER_INTENSITY_MAX": ("3", "highest character intensity (0-3) the Show Plan may choose"),
  # v9 cost controls (stage 3a): AI side only, never visuals
@@ -1543,6 +1544,13 @@ def S(key, cast=str):
     if cast is bool: return str(v).strip().upper() in ("TRUE", "YES", "1", "ON")
     try: return cast(v)
     except Exception: return cast(DEFAULTS[key][0]) if key in DEFAULTS else v
+CHANNEL_TOKEN = "<<CHANNEL>>"
+def channel_name():
+    """The channel's name from the cell CHANNEL_NAME (the cell's default when the Sheet's value is empty)."""
+    return str(S("CHANNEL_NAME") or "").strip() or DEFAULTS["CHANNEL_NAME"][0]
+def channel_text(text):
+    """A prompt kept as module data with CHANNEL_TOKEN where the channel is named: the name is put in when the text is used."""
+    return str(text).replace(CHANNEL_TOKEN, channel_name())
 def set_setting(key, value):
     st = store(); global _settings_cache
     if not st.update("Settings", "key", key, {"value": value}):

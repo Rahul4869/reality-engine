@@ -302,3 +302,146 @@ def test_the_cost_table_does_not_move_with_the_sheet():
     from tools import gen_docs as GEN
     t0 = GEN.render(); core.set_setting("USD_INR", "999")
     assert GEN.render() == t0 and core.S("USD_INR") == "999"                  # the table reads the shipped cells; the guard put the live cells back
+
+
+# ------------------------------------------------------------------ step 12, part a: the package, the two scans, the cell CHANNEL_NAME, the truth lists, the .js scan
+import zipfile
+from tools import package as PK
+
+CURRENT_PAPERS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENFORCEMENT_MATRIX.md", "PLATFORM_FACTS.md")
+FORBIDDEN = ("handoff_v12/", "voice_samples/", "docs/ARCHIVE/", "archive/", "last_error.txt", ".keepalive")
+PLANT_PATH = "see " + "C:" + "\\" + "Users" + "\\" + "x" + "\\" + "notes.txt"
+PLANT_KEY = "token = '" + "sk-ant-" + "A1b2C3d4E5f6G7h8I9j0K1" + "'"
+PLANT_SEED = [{"key": "k1", "kind": "x", "title": "T1", "summary": "S1", "applied_in": ["handoff_v12/BUILD_STATE.md", "whatifs/truth.py:scan"], "evidence": [
+    {"source": "owner, chat", "date": "2026-11-09", "type": "owner decision", "finding": "HIS OWN WORDS"},
+    {"source": "web", "date": "2026-11-10", "type": "measurement", "finding": "F2"}]}, {"key": "k2", "title": "T2", "evidence": [
+    {"source": "owner, chat", "date": "2026-11-09", "type": "owner decision", "finding": "MORE OF HIS WORDS"}]}]
+
+def _git(root, *a):
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", *a], check=True, capture_output=True)
+
+def _repo(tmp_path, extra=None, name="repo"):
+    files = {f"docs/CURRENT/{f}": f"# {f}\n" for f in CURRENT_PAPERS}
+    files.update({"whatifs/__init__.py": "X = 1\n", "tools/t.py": "Y = 2\n", "tests/test_t.py": "def test_t(): pass\n", ".github/workflows/w.yml": "name: w\n",
+                  "mission_control/m.js": "// a Worker\n", "requirements.txt": "pytest\n", "README.md": "# r\n", "PRIVACY.md": "# p\n", "CLAUDE.md": "# c\n",
+                  ".gitignore": "work/\n", "whatifs/org/seed/owner.json": json.dumps({"defaults": {}, "items": PLANT_SEED}),
+                  "handoff_v12/BUILD_STATE.md": "history\n", "voice_samples/a.txt": "v\n", "docs/ARCHIVE/old.md": "old\n", "archive/a.md": "a\n",
+                  "last_error.txt": "boom\n", ".keepalive": "k\n", "docs/other.md": "not current\n", ".github/other.yml": "name: o\n"})
+    files["docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md"] = "# ledger\nthe owner's own price and his own words\n"
+    files.update(extra or {})
+    root = tmp_path / name; root.mkdir()
+    for rel, txt in files.items():
+        p = root / rel; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(txt.encode("utf-8"))
+    _git(root, "init", "-q"); _git(root, "config", "core.autocrlf", "false"); _git(root, "add", "-A"); _git(root, "commit", "-q", "-m", "base")
+    return str(root)
+
+def _zip_names(res):
+    with zipfile.ZipFile(res["zip"]) as z: return sorted(z.namelist())
+
+def _zip_text(res, name):
+    with zipfile.ZipFile(res["zip"]) as z: return z.read(name).decode("utf-8")
+
+def test_the_package_holds_current_truth_only_and_nothing_personal(tmp_path):
+    root = _repo(tmp_path); res = PK.build(str(tmp_path / "out"), root=root); names = _zip_names(res)
+    assert not [n for n in names if n.startswith(FORBIDDEN)], [n for n in names if n.startswith(FORBIDDEN)]       # the forbidden folders and files are absent
+    assert not [n for n in names if n.startswith("docs/") and not n.startswith("docs/CURRENT/")], names           # a tracked file of docs/ outside CURRENT is not packed
+    assert not [n for n in names if n.startswith(".github/") and not n.startswith(".github/workflows/")], names
+    assert all(f"docs/CURRENT/{f}" in names for f in CURRENT_PAPERS) and "requirements.txt" in names and "CLAUDE.md" in names
+    assert res["hits"] == [] and not res["dirty"] and re.search(r"reality-engine-[0-9a-f]{7,}\.zip$", res["zip"])      # both scans are empty; a clean tree is not -dirty
+    # the ledger is his own paper: the zip holds the stub byte for byte, and the stub itself holds none of his words (asserted on the constant)
+    assert _zip_text(res, PK.LEDGER) == PK.LEDGER_STUB and PK.LEDGER_STUB.splitlines()[0] == "your own requirements ledger starts here" and len(PK.LEDGER_STUB.splitlines()) == 5
+    assert not [w for w in ("crore", "item 70", "20k") if w in PK.LEDGER_STUB], PK.LEDGER_STUB
+    # the seed keeps its rows and loses his sentences: case (4) a planted row; cases (1), (3) here; (2) and (1) on the real files in the next test
+    seed = json.loads(_zip_text(res, "whatifs/org/seed/owner.json")); rows = seed["items"]
+    assert len(rows) == len(PLANT_SEED) and [r["key"] for r in rows] == ["k1", "k2"] and "HIS OWN WORDS" not in json.dumps(seed) and "MORE OF HIS WORDS" not in json.dumps(seed)
+    assert rows[0]["evidence"][0]["finding"] == "S1" and rows[1]["evidence"][0]["finding"] == "T2"                  # the row's summary, else its title
+    assert all(e["source"] == PK.SEED_SOURCE for r in rows for e in r["evidence"] if e["type"] == "owner decision")
+    assert rows[0]["evidence"][1] == PLANT_SEED[0]["evidence"][1] and len(rows[0]["evidence"]) == 2                  # nothing else of a row changes
+    assert rows[0]["applied_in"] == ["whatifs/truth.py:scan"]                                                        # a reference into a left-out folder goes: the palace would call the row invalid
+    # a planted path of a personal machine, a planted key-shaped string and a planted file under docs/ARCHIVE are each named
+    bad = _repo(tmp_path, {"whatifs/p.py": PLANT_PATH + "\n", "tools/k.py": PLANT_KEY + "\n", "docs/ARCHIVE/x.md": "planted\n"}, "bad")
+    r2 = PK.build(str(tmp_path / "out2"), root=bad)
+    assert any(h.startswith("whatifs/p.py:1: path") for h in r2["hits"]), r2["hits"]
+    assert any(h.startswith("tools/k.py:1: key") for h in r2["hits"]), r2["hits"]
+    assert not [n for n in _zip_names(r2) if n.startswith("docs/ARCHIVE")], _zip_names(r2)                          # the archive is named by the folder rule, never packed
+    # an uncommitted change in a packed path is -dirty; a tracked top-level entry in neither list stops the build and is named
+    with open(os.path.join(root, "tools", "t.py"), "a", encoding="utf-8", newline="\n") as f: f.write("Z = 3\n")
+    r3 = PK.build(str(tmp_path / "out3"), root=root); assert r3["dirty"] and r3["zip"].endswith("-dirty.zip"), r3["zip"]
+    with pytest.raises(PK.PackageError, match="stray"): PK.build(str(tmp_path / "out4"), root=_repo(tmp_path, {"stray/x.txt": "s\n"}, "stray"))
+    with pytest.raises(PK.PackageError, match="not a git checkout"): PK.build(str(tmp_path / "out5"), root=str(tmp_path / "out3"))
+
+def test_the_real_seed_keeps_its_rules_and_loses_his_sentences():
+    files = PK.packed_files(strict=False)
+    for p, raw in files.items():
+        if not (p.startswith(PK.SEED_DIR) and p.endswith(".json")): continue
+        txt = json.dumps(json.loads(raw.decode("utf-8")))
+        for e in re.findall(r'\{[^{}]*"type": "owner decision"[^{}]*\}', txt): assert PK.SEED_SOURCE in e, (p, e[:100])        # (1) every owner decision names the constant
+    packed = json.loads(files["whatifs/org/seed/owner.json"].decode("utf-8")); kept = json.load(open(os.path.join(ROOT, "whatifs", "org", "seed", "owner.json"), encoding="utf-8"))
+    raw = files["whatifs/org/seed/owner.json"].decode("utf-8")
+    assert "build chat" not in raw and "handoff 02" not in raw                                                    # (2) the file named by the break
+    left = [a for p, r in files.items() if p.startswith(PK.SEED_DIR) and p.endswith(".json") for a in re.findall(r'"([^"]+)"', r.decode("utf-8")) if a.startswith(PK.NEVER) or a + "/" in PK.NEVER]
+    assert not left, ("a packed seed file still names a left-out folder", left[:3])
+    assert len(packed["items"]) == len(kept["items"]) and [r["key"] for r in packed["items"]] == [r["key"] for r in kept["items"]]      # (3) as many rows
+    assert sum(len(r.get("evidence", [])) for r in packed["items"]) == sum(len(r.get("evidence", [])) for r in kept["items"])
+
+def test_the_private_words_are_scanned_and_never_printed(tmp_path, capsys):
+    secret_word = "zebra" + "quartz"
+    root = _repo(tmp_path, {"whatifs/w.py": "# written by " + secret_word + "\n"})
+    priv = tmp_path / "private.txt"; priv.write_bytes(("# one word a line\n" + secret_word + "\n").encode("utf-8"))
+    res = PK.build(str(tmp_path / "o1"), private=str(priv), root=root)
+    assert res["private"] == 1 and any(h.startswith("whatifs/w.py:1: private word #1") for h in res["hits"]), res["hits"]
+    assert not [h for h in res["hits"] if secret_word in h]                                                      # a hit names the place, never the word
+    assert PK.main([str(tmp_path / "o2"), "--private", str(priv)], root=root) == 1                                   # a hit: the command ends red
+    last = capsys.readouterr().out.strip().splitlines()[-1]; assert last == "private words scanned: 1", last
+    assert PK.main([str(tmp_path / "o3")], root=root) == 0 and capsys.readouterr().out.strip().splitlines()[-1] == "private words NOT scanned"
+
+def test_the_scans_find_each_shape_and_the_baseline_only_shrinks():
+    T = {"a.py": "x = 1\n", "b.md": "mail " + "me" + "@" + "evil.test" + " or call +91" + "98765" + "43210\n" + "ok " + "me" + "@" + "example.com" + "\n"}
+    got = PK.personal_hits(T); assert [h.split(":")[0:2] for h in got] == [["b.md", "1"], ["b.md", "1"]] and {h.split(": ")[1].split(" ")[0] for h in got} == {"email", "phone"}, got
+    assert PK.secret_hits({"c.py": "k = '" + "AIza" + "x" * 30 + "'\nSHEET_ID = '" + "1" * 30 + "'\nSHEET_ID: ${{ secrets.SHEET_ID }}\n",
+                           "d.md": "https://docs.google.com/spreadsheets/d/" + "a" * 30 + "/edit\n" + "UC" + "a" * 22 + "\n"}).__len__() == 4
+    name = TRU.PERSONAL[0]                                            # the baseline is a ceiling per file: more hits than named are returned, fewer are stale
+    f = "docs/x.md"; base = dict(TRU.PERSONAL_BASELINE)
+    def slack(T): return [s for s in PK.baseline_slack(T) if s.startswith(f + ":")]                              # the other entries are stale in a one-file text: only this file's
+    try:
+        TRU.PERSONAL_BASELINE[f] = 2
+        assert PK.personal_hits({f: name + "\n" + name.upper() + "\n"}) == [] and slack({f: name + "\n" + name + "\n"}) == []
+        assert len(PK.personal_hits({f: (name + "\n") * 3})) == 1                                                  # a third hit is beyond the baseline
+        assert len(slack({f: name + "\n"})) == 1                                                                   # one hit only: the entry is stale
+        assert len(PK.personal_hits({"other.md": name + "\n"})) == 1                                               # a file outside the baseline: every hit
+    finally: TRU.PERSONAL_BASELINE.clear(); TRU.PERSONAL_BASELINE.update(base)
+    assert len(TRU.PERSONAL) == 2 and all(isinstance(w, str) and w for w in TRU.PERSONAL)                        # ONLY the channel's name and handle
+    assert sum(TRU.PERSONAL_BASELINE.values()) == TRU.PERSONAL_BASELINE_MAX <= 37                                  # the ceiling: lower it with every place moved, never raise it
+    assert all(isinstance(v, tuple) and v[0] > 0 and v[1] for v in TRU.SCAN_BASELINE.values())                   # each named line carries its reason
+
+def test_the_real_package_texts_are_clean_beyond_the_named_baseline():
+    T = PK.texts_of(PK.packed_files(strict=False))
+    assert PK.personal_hits(T) == [] and PK.secret_hits(T) == [], (PK.personal_hits(T) + PK.secret_hits(T))[:5]
+    assert PK.baseline_slack(T) == [], PK.baseline_slack(T)                                                      # the baseline names no hit that is gone
+
+def test_the_unpacked_package_stands_alone(tmp_path):
+    res = PK.build(str(tmp_path / "out")); names = _zip_names(res); assert "requirements.txt" in names
+    dst = tmp_path / "unpacked"; zipfile.ZipFile(res["zip"]).extractall(dst)
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}; env.update({"WI_FAKE": "1", "WI_SMALL": "1", "PYTHONDONTWRITEBYTECODE": "1"})
+    def run(*a, t=200): return subprocess.run([sys.executable, *a], cwd=str(dst), env=env, capture_output=True, text=True, timeout=t)
+    r = run("-c", "import whatifs.cli, tools.gen_docs, tools.package"); assert r.returncode == 0, r.stderr[-400:]
+    r = run("-c", "from whatifs import truth; print(truth.issues())"); assert r.returncode == 0 and r.stdout.strip() == "[]", (r.stdout + r.stderr)[-600:]
+    r = run("-c", "from tools import gen_docs; print(repr(gen_docs.drift()))"); assert r.returncode == 0 and r.stdout.strip() == "''", (r.stdout + r.stderr)[-600:]
+    r = run("-m", "pytest", "--collect-only", "-q", "-p", "no:xdist", "-p", "no:cacheprovider"); assert r.returncode == 0, (r.stdout + r.stderr)[-600:]
+
+def test_the_channel_name_is_one_cell_and_the_shown_places_read_it(setting):
+    from whatifs import show as SHW, specials as SP
+    assert core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and core.channel_text("a " + core.CHANNEL_TOKEN + " b") == "a " + core.channel_name() + " b"
+    setting("CHANNEL_NAME", "Other Show"); assert core.channel_name() == "Other Show"
+    assert core.channel_text("of '" + core.CHANNEL_TOKEN + "'") == "of 'Other Show'"
+    assert "SHOW FORMAT 'OTHER SHOW'" in SHW.prompt_block()
+    c = SP.concept("cast_intro"); assert c["title"] == "Meet the court: Other Show" and c["beats"][-1]["card"] == "OTHER SHOW"
+    assert core.CHANNEL_TOKEN not in json.dumps(c) and core.CHANNEL_TOKEN in json.dumps(SP.CAST_INTRO)               # the data keeps the token, the use puts the name in
+    setting("CHANNEL_NAME", "  "); assert core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0]                    # an empty cell falls back to its default, never to a blank name
+
+def test_the_docs_scan_reads_the_comments_of_the_worker_file(tmp_path):
+    root = str(tmp_path / "r"); os.makedirs(os.path.join(root, "mission_control")); os.makedirs(os.path.join(root, "docs", "CURRENT"))
+    with open(os.path.join(root, "mission_control", "w.js"), "w", encoding="utf-8", newline="\n") as f: f.write("/* Fixes (build chat, recorded in CHANGES.md): one */\nconst a = 1;\n")
+    TRU.reset(); found = [f for f in TRU.scan(root) if f["file"].startswith("mission_control/")]; TRU.reset()
+    assert [(f["file"], f["rule"]) for f in found] == [("mission_control/w.js", "history_pointer")], found
+    assert os.path.join(ROOT, "mission_control", "worker.js") in TRU.doc_files(ROOT)                               # the real Worker file is read; it is clean (the test of the tree)

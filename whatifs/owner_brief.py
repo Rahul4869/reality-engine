@@ -1,9 +1,9 @@
 """Owner Brief: the owner proposes a topic on WhatsApp, the Showrunner refines it with him, and 'lock' makes it the forced premise. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, re, statistics
-from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, FAKE
+from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, FAKE, channel_text
 
-COACH = ("You are the Showrunner of 'Reality on Trial' (a courtroom science show: Inspector Vale, Dr. Grimm, Nana Rosa, the Archivist; trial grammar: "
+COACH = ("You are the Showrunner of '<<CHANNEL>>' (a courtroom science show: Inspector Vale, Dr. Grimm, Nana Rosa, the Archivist; trial grammar: "
          "cold open with stakes, time ladder, sourced exhibits, Grimm's failed Prototype, Vale's twist, 'Here's what's true'). The OWNER proposes a "
          "topic. Work WITH him to make it the strongest possible episode: be honest (say plainly if it is weak or already overdone and why), improve "
          "the premise wording, propose an angle, 3 cold-open hooks and 3 titles, list what it must include and avoid, score it 0-10 on curiosity, "
@@ -33,7 +33,7 @@ def card(s):
 def _discuss(s, text):
     from whatifs.models import ask
     turns = "\n".join(f"{t['who']}: {t['text']}" for t in (s.get("turns") or [])[-10:])
-    r = ask("owner_chat_deep", COACH, f"CURRENT BRIEF: {json.dumps(s.get('brief') or {'premise': s.get('idea')}, ensure_ascii=False)}\nCONVERSATION:\n{turns}\nOWNER: {text}",
+    r = ask("owner_chat_deep", channel_text(COACH), f"CURRENT BRIEF: {json.dumps(s.get('brief') or {'premise': s.get('idea')}, ensure_ascii=False)}\nCONVERSATION:\n{turns}\nOWNER: {text}",
             want_json=True, max_tokens=1500, fake_key="owner_brief")
     r = r if isinstance(r, dict) else {}
     if FAKE and not r.get("brief"):

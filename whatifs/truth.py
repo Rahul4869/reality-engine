@@ -7,6 +7,37 @@ CURRENT_DIR, ARCHIVE_DIR = "docs/CURRENT", "docs/ARCHIVE"
 ARCHIVE_HEADER = "> HISTORICAL - DO NOT FOLLOW"
 POINTER = "docs/CURRENT/SYSTEM.md"
 REQUIRED_DOCS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENFORCEMENT_MATRIX.md")
+# v12 B10 step 12: what a buyer's package may not carry. PERSONAL is the channel's public name and handle ONLY (DATA: a buyer's fork scans its own); his own
+# name and any private word are read at build time from a file outside the tree (tools/package.py build(private=...)). The baseline is the counted places that
+# still hold the name: INTERNAL ones (a comment, a docstring, the docs checker's own data, a test that pins the show) - every place that SHOWS the name reads
+# the cell CHANNEL_NAME. It may only shrink: an entry above the real count fails, and so does a sum above the ceiling.
+PERSONAL = ("Reality on Trial", "RealityOnTrial")
+PERSONAL_BASELINE = {
+    "CLAUDE.md": 1,
+    "docs/CURRENT/CONCEPT.md": 1,
+    "docs/CURRENT/SYSTEM.md": 5,
+    "tests/test_docs_current.py": 1,
+    "tests/test_v12_formats.py": 2,
+    "tests/test_v12_release.py": 2,
+    "tests/test_v9_render.py": 1,
+    "tests/test_v9_show.py": 2,
+    "tools/gen_docs.py": 1,
+    "whatifs/__init__.py": 1,
+    "whatifs/core.py": 4,
+    "whatifs/org/seed/golden.json": 6,
+    "whatifs/org/seed/owner.json": 5,
+    "whatifs/show.py": 1,
+    "whatifs/truth.py": 4,
+}
+PERSONAL_BASELINE_MAX = 37
+# (file, kind) -> (count, reason): a hit of the other scans (e-mail, telephone, path, key shapes) that is named and explained; may only shrink too.
+SCAN_BASELINE = {
+    ("tests/test_v12_drawn.py", "phone"): (8, "a count of people (eight thousand million) in a counter graphic of the tests, never a telephone"),
+    ("tests/test_v12_u1fix_219.py", "phone"): (1, "a count of people (eight thousand million) in a counter graphic of a test, never a telephone"),
+    ("whatifs/drawn.py", "phone"): (1, "a count of people (eight thousand million) in the drawn graphic's golden example, never a telephone"),
+    ("whatifs/fakes.py", "phone"): (1, "a count of people (eight thousand million) in the fake writer's graphic, never a telephone"),
+    ("tests/test_v91_insights.py", "email"): (1, "an e-mail-shaped test string (a placeholder at a fake domain), never an address"),
+}
 CLAUDE_MD_MAX_LINES = 200          # Anthropic's own target for a CLAUDE.md file; a longer file is followed less reliably
 I = re.I
 
@@ -32,7 +63,7 @@ RETIRED = [
     {"id": "case_file_you", "pattern": r"CASE FILE:? YOU", "flags": I, "unless": r"parked|not adopted|not current|R&D proposal", "scopes": ("docs", "prompts"),
      "truth": "the concept is Reality on Trial; CASE FILE: YOU is parked and may return only as an R&D proposal that wins in the Council"},
     {"id": "master_build_plans", "pattern": r"MASTER_BUILD|\bv9_2\b", "flags": 0, "unless": None, "scopes": ("docs", "prompts"),
-     "truth": "the plan is the v12 Organisation build (handoff_v12/BUILD_STATE.md)"},
+     "truth": "the plan is the v12 Organisation build (BUILD_STATE.md of the build folder)"},
     {"id": "history_pointer", "pattern": r"KERNEL\.md|CHANGES\.md|DECISIONS\.md|PROMPT_LAPTOP_CHANGE|OWNER_LAPTOP_CHANGES", "flags": 0, "unless": r"ARCHIVE|HISTORICAL|history", "scopes": ("docs", "prompts"),
      "truth": "the only docs to follow are in docs/CURRENT (start at docs/CURRENT/SYSTEM.md)"},
     {"id": "kernel_rule_number", "pattern": r"\bK\d{1,3}[a-z]?\b", "flags": 0, "unless": None, "scopes": ("docs",),
@@ -85,6 +116,7 @@ def doc_files(root=None):
         if os.path.exists(p): out.append(p)
     mc = os.path.join(root, "mission_control")
     if os.path.isdir(mc): out += [os.path.join(mc, f) for f in sorted(os.listdir(mc)) if f.endswith(".md")]
+    if os.path.isdir(mc): out += [os.path.join(mc, f) for f in sorted(os.listdir(mc)) if f.endswith(".js")]       # v12 B10 step 12: the Worker's own comments name docs too
     return out
 
 def code_files(root=None):

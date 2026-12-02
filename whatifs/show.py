@@ -1,7 +1,7 @@
 """Reality on Trial as code: the Show Plan contract with its validator, the character bible, the script-tag contract and the IP-similarity guard. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, re
-from whatifs.core import S, log, store, iso
+from whatifs.core import S, log, store, iso, channel_name
 
 # ---------------------------------------------------------------- the cast (core only; cameos later). Speakers map onto the existing two-voice pipeline.
 CHARACTERS = [
@@ -180,7 +180,7 @@ def prompt_block(hist=None):
     hist = hist if hist is not None else history()
     lo, hi = _irange()
     allowed = [t for t in WITNESS_TWISTS if t not in recent_twists(5, hist)]
-    return ("SHOW FORMAT 'REALITY ON TRIAL' (" + str(S("SHOW_FORMAT") or "trial") + "): the impossible scenario is the DEFENDANT. Inspector Vale (the expert) defends it with evidence; "
+    return ("SHOW FORMAT '" + channel_name().upper() + "' (" + str(S("SHOW_FORMAT") or "trial") + "): the impossible scenario is the DEFENDANT. Inspector Vale (the expert) defends it with evidence; "
             "Dr. Grimm (theatrical villain skeptic, never cruel, no gore) prosecutes; Nana Rosa judges; the viewers are the Jury. The science question is fully "
             "resolved in this video and Vale stays accurate. No child characters, no real people, no existing characters.\n"
             f"Add a key \"show_plan\" to your JSON: {{\"charge\":\"<=20 words\",\"defendant\":\"\",\"intensity\":{lo}-{hi},"
@@ -388,7 +388,7 @@ def writer_brief(plan):
     """The writer's trial brief: the plan, the cast (labels, voices on the page, tics), the structure and the tag rules. Wording rules only; no new role."""
     cast = "; ".join(f"[{c.get('speaker')}] = {c.get('name')} ({c.get('role')}): {c.get('philosophy')} Rhythm: {c.get('rhythm')}. Tics: {c.get('tics')}. "
                      f"Words: {c.get('vocabulary')}. Recurring bit: {c.get('recurring_bit')}. When wrong: {c.get('when_wrong')}." for c in characters())
-    return ("REALITY ON TRIAL - write this episode as a trial (the impossible scenario is the defendant). CAST: " + cast + "\n"
+    return (channel_name().upper() + " - write this episode as a trial (the impossible scenario is the defendant). CAST: " + cast + "\n"
             + (COLD_OPEN_YOU if S("COLD_OPEN_YOU_ON", bool) else "") +
             "STRUCTURE: cold-open reconstruction (found footage, the viewer inside the scene) -> THE CHARGE (Nana Rosa reads it, <= 8 s) -> one beat per EXHIBIT "
             "in plan order, each with Dr. Grimm's objection (<= 10 s) -> the SURPRISE WITNESS ([WITNESS], the plan's twist) -> JURY prompts -> the VERDICT "

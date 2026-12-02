@@ -25,8 +25,8 @@
  *   SESSION_KEY       random 32+ characters (signs the login cookie)
  * Binding: KV namespace bound as RE_KV.
  *
- * Nothing here logs message text, verbs, PINs or secrets (K32). Everything sent to GitHub is AES-GCM encrypted.
- * Fixes 2026-11-07 (build chat, recorded in CHANGES.md): (1) 401 {setup:true} before the first PIN exists; (2) PIN hashing at
+ * Nothing here logs message text, verbs, PINs or secrets. Everything sent to GitHub is AES-GCM encrypted.
+ * Fixes 2026-11-07 (build chat): (1) 401 {setup:true} before the first PIN exists; (2) PIN hashing at
  * PIN_ITERATIONS = 30,000 (PBKDF2 at 100,000 measured ~13 ms CPU elsewhere vs the free plan's 10 ms limit -> Error 1102 risk; the
  * runtime also refuses >100,000). Iterations are stored in each hash, so they can be raised later without breaking old PINs.
  * The build chat must run the tests in MISSION_CONTROL_BUILD_AND_DEPLOY.md before the owner deploys this.
@@ -267,7 +267,7 @@ export default {
       if (req.method === "POST") return waInbound(req, env);
       return new Response("", { status: 405 });
     }
-    const pub = url.pathname.match(/^\/pub\/([a-f0-9]{32})\.jpg$/);      // v10.1: short-lived public JPEGs for Instagram carousels (unguessable keys, 1-day TTL set by the pipeline)
+    const pub = url.pathname.match(/^\/pub\/([a-f0-9]{32})\.jpg$/);      // short-lived public JPEGs for Instagram carousels (unguessable keys, 1-day TTL set by the pipeline)
     if (pub && req.method === "GET") {
       const img = await env.RE_KV.get("pub:" + pub[1], { type: "arrayBuffer" });
       return img ? new Response(img, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } })

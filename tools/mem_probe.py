@@ -7,7 +7,7 @@
 import argparse, json, os, subprocess, sys, time
 
 BUDGET_MB = 10000              # THE RULE: the run's whole tree at its peak ...
-FLOOR_MB = 1500                # ... and the memory left to the machine at its lowest (6 GB of the 16 stay for Windows, Defender, OneDrive and the app)
+FLOOR_MB = 1500                # ... and the memory left to the machine at its lowest (6 GB of the 16 stay for Windows, Defender and the app)
 SAMPLE_S = 2.0
 HERE = os.path.dirname(os.path.abspath(__file__))
 NOTES = os.path.join(os.path.dirname(os.path.dirname(HERE)), "NOTES")      # the handoff folder's notes, beside the repo

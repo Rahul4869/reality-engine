@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hashlib, json, os, subprocess
 import numpy as np
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, SMALL
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, SMALL, channel_name, CHANNEL_TOKEN
 
 LOOK_SUFFIX = "cinematic, dramatic rim light, shallow depth of field, rich film colour, vertical 9:16 framing, no text"
 CAST_INTRO = [        # v10.2 (owner 2026-11-09: witty, set-driven, voiced): one comic beat per character in their own world, then the doors
@@ -12,7 +12,7 @@ CAST_INTRO = [        # v10.2 (owner 2026-11-09: witty, set-driven, voiced): one
      "line": "Three facts. One flaw. The flaw is usually Grimm."},
     {"who": "ROSA", "world": "court", "sec": 4.5, "card": "NANA ROSA", "style": "deadpan, unimpressed, warm underneath",
      "line": "Sit down, Doctor. Tea first. Then the universe."},
-    {"who": "ARCHIVIST", "world": "case", "sec": 4.0, "card": "REALITY ON TRIAL", "style": "formal, warm, a hint of mischief",
+    {"who": "ARCHIVIST", "world": "case", "sec": 4.0, "card": CHANNEL_TOKEN, "style": "formal, warm, a hint of mischief",
      "line": "Reality goes on trial. You are the jury."},
 ]
 # ---------------------------------------------------------------- the Character Love Engine (owner 2026-11-08)
@@ -271,13 +271,17 @@ def _occasion_concept(key):
     name, _r, brief = OCCASIONS[key]
     return {"format": "occasion", "occasion": key, "name": name, "brief": brief, "ask": FAMILY_ASK}
 
+def _intro_beats():
+    """The cast intro's beats with the channel's name (the cell CHANNEL_NAME) on the card that carries it."""
+    return [dict(b, card=channel_name().upper()) if b.get("card") == CHANNEL_TOKEN else dict(b) for b in CAST_INTRO]
+
 def concept(kind, fmt=None, occasion=None, topical=""):
     if kind == "cast_intro":
-        beats = [dict(b) for b in CAST_INTRO]
+        beats = _intro_beats()
         fest = str(S("CAST_INTRO_FESTIVE") or "").strip()
         if fest:                                                   # e.g. "Diwali": the courtroom glows with lamps and the court greets the viewers
             beats[-1]["line"] = f"Happy {fest} from the court. Reality goes on trial. You are the jury."
-        return {"title": "Meet the court: Reality on Trial", "beats": beats, "format": "cast_intro", "ask": ASKS["identity"]}
+        return {"title": "Meet the court: " + channel_name(), "beats": beats, "format": "cast_intro", "ask": ASKS["identity"]}
     from whatifs.models import ask
     try:                                                         # v10.3 (K154): the owner's locked reel topic comes first
         ot = json.loads(S("OWNER_SPECIAL_TOPIC") or "{}")
@@ -303,10 +307,10 @@ def concept(kind, fmt=None, occasion=None, topical=""):
     out = ask("special", sysm, json.dumps({"format": fmt, "brief": brief, **extra, "avoid_titles": sorted(t for t in used if t)}, ensure_ascii=False),
               want_json=True, max_tokens=1500, fake_key="special")
     beats = [b for b in (out or {}).get("beats", []) if isinstance(b, dict) and b.get("who") in ("VALE", "GRIMM", "ROSA", "SET")][:4] if isinstance(out, dict) else []
-    if len(beats) < 3: return {"title": "Meet the court: Reality on Trial", "beats": [dict(b) for b in CAST_INTRO], "format": "cast_intro", "ask": ASKS["identity"]}
+    if len(beats) < 3: return {"title": "Meet the court: " + channel_name(), "beats": _intro_beats(), "format": "cast_intro", "ask": ASKS["identity"]}
     for b in beats: b["sec"] = float(min(3.5, max(2.5, float(b.get("sec") or 3))))
     ask_line = occ["ask"] if occ else ASKS[FORMAT_ASK.get(fmt, "identity")]
-    return {"title": str(out.get("title") or "Reality on Trial")[:80], "beats": beats, "format": fmt if not occ else f"occasion:{occasion}", "ask": ask_line}
+    return {"title": str(out.get("title") or channel_name())[:80], "beats": beats, "format": fmt if not occ else f"occasion:{occasion}", "ask": ask_line}
 
 def record_views(now=None):
     """Learning job: engaged views of each special at 7 days (public views as the fallback), for the format weights. Never raises."""
@@ -384,7 +388,7 @@ def run(kind="special", force=False, publish=True):
             clips.append(clip); cards.append(_card_png(b.get("card", ""), b.get("line", ""), os.path.join(wd, f"card{i}.png"), W, H))
         end = _card_png(c.get("ask") or ASKS["identity"], "Reality Engine on YouTube + Instagram", os.path.join(wd, "end.png"), W, H, end=True)
         if kind == "cast_intro":                                   # the designed cover is the first 0.6 s (the first frame viewers see)
-            cov = _cover(first_frame, "Reality on Trial", os.path.join(wd, "cover.png"), W, H)
+            cov = _cover(first_frame, channel_name(), os.path.join(wd, "cover.png"), W, H)
             covclip = os.path.join(wd, "cover.mp4")
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-t", "0.6", "-i", cov, "-vf", f"scale={W}:{H},fps=30,format=yuv420p", "-c:v", "libx264", covclip], check=True, timeout=120)
             blank = _card_png("", "", os.path.join(wd, "blank.png"), W, H)
