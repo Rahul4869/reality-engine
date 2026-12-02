@@ -95,7 +95,7 @@ def test_organisation_builds_stay_off_until_he_switches_them_on(sent):
     assert core.DEFAULTS["ORG_BUILDS_ON"][0] == "FALSE" and "ORG_BUILDS_ON" in STR.OWNER_ONLY and core.DEFAULTS["BUILD_CAPS_ON"][0] == "TRUE" and PHRASE in core.DEFAULTS["ORG_BUILDS_ON"][1]
     core.set_setting("ORG_BUILDS_ON", "FALSE"); t = start("Add a pause check while builds are off", **LIMITS); n = trow(t["id"])
     held = [a for a in st().rows("Owner_Actions") if a["kind"] == "org_build_held"]
-    assert n["state"] == "refused" and PHRASE in n["note"] and not sent and len(held) == 1 and PHRASE in held[0]["text"], n
+    assert n["state"] == "dry" and "organisation builds are off (ORG_BUILDS_ON)" in n["note"] and not sent and len(held) == 1 and PHRASE in held[0]["text"], n      # v12 B10 K8b-5 (RUL-B10B)
     for path in ("whatifs/org/execute.py", "whatifs/org/strategy.py", "whatifs/core.py"):
         assert "B-ORG" not in open(os.path.join(ROOT, path), encoding="utf-8").read(), path
     assert LV.check("D11", "BUILD_CAPS", core.DEFAULTS["BUILD_CAPS"][0])["why"] == ""

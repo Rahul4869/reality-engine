@@ -1222,7 +1222,9 @@ def test_what_the_council_put_to_the_test_has_room_of_its_own(setting):
     assert out["cap"] == before["cap"] + mine and out["tokens"] == before["tokens"] + mine and out["left_out"] == before["left_out"] + 1, (out["cap"], before["cap"], mine)
     setting("COUNCIL_TEST_TOKENS", "0"); off = P.playbook("D4", record=False, cap=cap)
     assert off["text"] == before["text"] and off["playbook_id"] == before["playbook_id"] and off["cap"] == before["cap"] and tested["id"] not in off["items"], "with no test room the playbook is today's"
-
+    setting("COUNCIL_TEST_TOKENS", "5000"); assert P.test_tokens() == 2000, P.test_tokens()                    # RUL-B10B item 10: the clamp is the only code that makes 0..2000 true
+    setting("COUNCIL_TEST_TOKENS", "-1"); assert P.test_tokens() == 0, P.test_tokens()
+    setting("COUNCIL_TEST_TOKENS", "240")                                                                      # the default back
 
 # ------------------------------------------------------------------ K8b-5 (T2b): the readers of a 'dry' ticket (strategy reader 9, desk.py 121)
 def _dry_row(tid, ref, state="dry", note="a code change, written down and not started: organisation builds are off (ORG_BUILDS_ON) - make it faster"):
@@ -1255,6 +1257,7 @@ def test_the_desk_shows_a_dry_ticket_as_not_done_never_taken(setting):
     DK._next_steps(core.store(), core.now_utc())
     rows = {str(r["n"]): r for r in core.store().rows("Owner_Desk")}
     assert rows["921"]["verdict"] == "REFUSED" and rows["921"]["briefed"] == "" and "written down and not started" in rows["921"]["how"], rows["921"]
+    assert rows["921"]["how"].startswith("a code change, written down and not started") and "refused" not in rows["921"]["how"], rows["921"]      # RUL-B10B item 6: his words, not the engine refused it
     assert rows["922"]["verdict"] == "ADOPTED", "a ticket the engine has no row for stays as it was"
     shown = {str(i["n"]): i["verdict"] for i in DA._inputs(True)}
     assert shown["921"] == "NOT DONE" and shown["921"] != "TAKEN", shown

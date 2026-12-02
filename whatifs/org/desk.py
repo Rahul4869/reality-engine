@@ -122,7 +122,7 @@ def _next_steps(st, now):
             v = "ROLLED_BACK" if es[0] == "rolled_back" else "REFUSED"
             if es[0] == "failed": v = "FAILED"                                              # U1b 208: "failed" is not "refused" - the change may stand (no read-back, no undo)
             how = {"ROLLED_BACK": f"the engine took it back: {es[1]}",
-                   "FAILED": f"the engine could not finish it and could not put it back, so the setting may stand changed; it has gone to repair: {es[1]}"}.get(v, f"the engine refused it: {es[1]}")[:300]
+                   "FAILED": f"the engine could not finish it and could not put it back, so the setting may stand changed; it has gone to repair: {es[1]}"}.get(v, es[1] if es[0] == "dry" else f"the engine refused it: {es[1]}")[:300]      # v12 B10 RUL-B10B: a dry run was never refused - he reads its own words
             st.update(DESK, "n", r["n"], {"verdict": v, "how": how, "briefed": ""}); continue
         rec = recognise(r.get("verbatim")); t = MEM.get(r["ticket"], st)
         if not rec or t is None or t["status"] != "resolved" or (t.get("resolution") or {}).get("kind") != "lever_verified": continue
