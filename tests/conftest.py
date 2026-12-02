@@ -39,7 +39,7 @@ OLD_COUNCIL = {"COUNCIL_ON": "FALSE", "PALACE_PLAYBOOK_TOKENS_BY_DEPT": '{"D4": 
 OLD_REPAIR = {"REPAIR_LOOP_ON": "FALSE"}
 OLD_DESK9 = {"DESK_CLOCK_ON": "FALSE"}      # v12 B9: the older tests run with the desk's clock off (HEAD's acknowledgement, no due, no late row, the check N/A) - the clock has its own tests (tests/test_v12_desk9_*.py)
 OLD_DRIFT = {"DRIFT_ON": "FALSE", "YT_QUOTA_ON": "FALSE"}      # v12 DRIFT: the older tests run without the drift book (the reason: they pin the behaviour before it); tests/test_v12_drift.py turns it on
-OLD_F314 = {"SHORT_LOCALIZE_HOLDOUT": "0"}      # v12 F314: the older tests translate every Short they run (no Short is held out by its id); the lane has its own tests (tests/test_v12_f314.py)
+OLD_F314 = {"SHORT_LOCALIZE_HOLDOUT": "0", "LANGUAGE_WATCH_ON": "FALSE"}      # v12 F314: the older tests translate every Short they run (no Short is held out by its id) and their ticks read no Short by country; the lane has its own tests (tests/test_v12_f314.py)
 
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):

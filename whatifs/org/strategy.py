@@ -617,6 +617,10 @@ def weekly(now=None, st=None):
             if ls.get("bought"): out.append(f"It bought: {ls['bought']}.")
             if FIN.wide_why(now): out.append(f"The wide lanes are closed ({FIN.wide_why(now)}): about Rs {ls['will_lapse_inr']:.0f} of this line will lapse.")
     out.append("Spin-offs: switched off; they come back only rebuilt.")
+    try:                                                                                 # v12 F314: the language lane's honest line, once a Short has been read by country
+        from whatifs import hours as HRL
+        if st.rows("LanguageWatch"): out += [w for w in [HRL.language_line()] if w]
+    except Exception as x: log(f"language line skipped: {scrub(x)}", "WARN")
     cw = candidate_words(st)
     if cw: out.append(cw)
     rows = _rows(st); wk = [r for r in rows if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and r["state"] not in ("hand", "watch", "judged") and (parse_iso(r.get("ts")) or now) > now - dt.timedelta(days=7)]

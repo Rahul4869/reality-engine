@@ -1,7 +1,7 @@
 """Hours engine: more watch hours without new videos (localised titles and descriptions, and related helpers). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, json, re
-from whatifs.core import S, log, store, iso, FAKE, scrub
+import datetime as dt, hashlib, json, re, statistics
+from whatifs.core import S, log, store, iso, FAKE, scrub, now_utc, parse_iso, set_setting
 
 LANG_NAMES = {"es": "Spanish", "pt": "Portuguese (Brazil)", "hi": "Hindi", "de": "German", "fr": "French", "id": "Indonesian", "ja": "Japanese", "ar": "Arabic", "it": "Italian"}
 
@@ -29,7 +29,95 @@ def short_langs(sid=None):
     if sid and held_out(sid): return []
     return _langs()[:max(0, S("SHORT_LOCALIZE_MAX", int))]
 
-SCRIPTS = {"hi": (0x0900, 0x097F), "ar": (0x0600, 0x06FF), "ja": (0x3040, 0x30FF)}      # v12 F302: the letters a title in that language is written in (the Unicode block)
+COUNTRIES = {"hi": ("IN",), "es": ("ES", "MX", "AR", "CO", "CL", "PE"), "pt": ("BR", "PT"), "de": ("DE", "AT"), "fr": ("FR",), "id": ("ID",), "ja": ("JP",), "ar": ("SA", "EG", "AE"), "it": ("IT",)}      # v12 F314: only countries where the language is the main one; a mixed country (Switzerland, Belgium, Canada) counts for none
+WHERE = {"hi": "India", "es": "Spain and Latin America", "pt": "Brazil and Portugal", "de": "Germany and Austria", "fr": "France", "id": "Indonesia", "ja": "Japan", "ar": "Saudi Arabia, Egypt and the UAE", "it": "Italy"}      # the words of the language line for COUNTRIES
+FAKE_COUNTRY = {}                                          # fake mode: {yt_id: {country: minutes}} filled by a test; an id not here (or with {}) gets the stand-in below
+
+def by_country(vid, start, end):
+    """v12 F314: the watch time of one video by country, start..end (YYYY-MM-DD): {country: minutes}. {} = YouTube shows no rows (yet); None = the call failed (one WARN).
+    YouTube Analytics has no language dimension - country is the nearest reading code can take (Analytics v2 reports, `dimensions=country`)."""
+    if FAKE: return dict(FAKE_COUNTRY.get(vid) or {"US": 60.0, "IN": 20.0, "BR": 5.0})
+    try:
+        import requests
+        from whatifs.publish import gheaders
+        p = {"ids": "channel==MINE", "startDate": start, "endDate": end, "metrics": "estimatedMinutesWatched", "dimensions": "country", "filters": f"video=={vid}", "sort": "-estimatedMinutesWatched", "maxResults": 50}
+        a = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json()
+        if a.get("error"): raise RuntimeError(str((a.get("error") or {}).get("message") or a.get("error"))[:100])
+        return {str(r[0]): float(r[1]) for r in (a.get("rows") or []) if r and len(r) > 1 and r[1] is not None}
+    except Exception as e: log(f"hours: the watch time by country of {vid} could not be read ({scrub(e)[:100]})", "WARN"); return None
+
+def watch_tick(now=None):
+    """v12 F314: once a UTC day, read the watch time by country of the oldest Shorts (LANGUAGE_WATCH_PER_DAY at most) that went through the translation step at least
+    LANGUAGE_WATCH_DAYS days ago and have no row on tab LanguageWatch - translated ones and held-out ones alike. An unripe reading (no rows, or an error) is NEVER written
+    as 0: the Short is asked again tomorrow; one that still shows nothing LANGUAGE_WATCH_GIVE_UP_DAYS after its reading was due gets ONE row with `minutes` "" so it cannot
+    block the queue. Returns the rows written; never raises."""
+    try:
+        if not S("LANGUAGE_WATCH_ON", bool): return 0
+        now = now or now_utc(); today = now.strftime("%Y-%m-%d"); per = S("LANGUAGE_WATCH_PER_DAY", int)
+        if str(S("LANGUAGE_WATCH_DAY") or "") == today or per <= 0: return 0
+        st = store(); days, give_up = S("LANGUAGE_WATCH_DAYS", int), S("LANGUAGE_WATCH_GIVE_UP_DAYS", int)
+        shorts = {str(r.get("id")) for r in st.rows("Specials") if str(r.get("kind") or "").strip().lower() == "short"}
+        seen = {str(r.get("yt_id")) for r in st.rows("LanguageWatch")}; due = []
+        for r in sorted(st.rows("Localizations"), key=lambda x: str(x.get("ts"))):                 # oldest first
+            vid, t = str(r.get("yt_id") or "").strip(), parse_iso(r.get("ts"))
+            if str(r.get("ok") or "").strip().upper() not in ("TRUE", "HOLDOUT") or str(r.get("episode_id")) not in shorts or not vid or t is None: continue
+            if (now - t) < dt.timedelta(days=days): continue
+            if vid in seen: continue
+            seen.add(vid); due.append((r, vid, t))
+            if len(due) >= per: break
+        wrote = 0
+        for r, vid, t in due:
+            d0 = t.date(); got = by_country(vid, d0.isoformat(), (d0 + dt.timedelta(days=days)).isoformat())
+            if got is None: continue                                                              # an error never writes
+            arm = "held out" if str(r.get("ok") or "").strip().upper() == "HOLDOUT" else "translated"
+            def put(minutes, by_lang, note): st.append("LanguageWatch", [{"ts": iso(now), "id": r.get("episode_id"), "yt_id": vid, "arm": arm, "days": days, "minutes": minutes, "by_lang": by_lang, "note": note}]); return 1
+            if got == {} and (now - t) > dt.timedelta(days=days + give_up): wrote += put("", "", "no country data"); continue
+            if not got: continue
+            wrote += put(round(sum(got.values()), 2), json.dumps({l: round(sum(got.get(c, 0.0) for c in COUNTRIES.get(l, ())), 2) for l in LANG_NAMES}, sort_keys=True), "")
+        set_setting("LANGUAGE_WATCH_DAY", today)
+        line = language_line()
+        if line: log(line)
+        return wrote
+    except Exception as x:
+        log(f"language watch skipped: {scrub(x)}", "WARN"); return 0
+
+def _shares(rows, lang):
+    """v12 F314: each Short's OWN share of its watch time that came from the countries of `lang` - rows with minutes above 0 only (a Short of 10,000 minutes counts once)."""
+    out = []
+    for r in rows:
+        try:
+            m = float(r.get("minutes"))
+            if m > 0: out.append(float(json.loads(r.get("by_lang") or "{}").get(lang, 0.0)) / m)
+        except Exception: continue
+    return out
+
+def _median_pct(xs): return int(100 * statistics.median(xs) + 0.5) if xs else None
+
+def language_line():
+    """v12 F314: the honest line about the language lane. It says what it is - a reading BY COUNTRY, since YouTube's API gives none by language - and compares the
+    translated Shorts with the held-out ones (the median of each Short's own share, the same weeks) only once each side has LANGUAGE_WATCH_MIN Shorts. '' when no
+    language is switched on or on a failure."""
+    try:
+        langs = short_langs()
+        rows = [r for r in store().rows("LanguageWatch") if _read(r.get("minutes"))]
+        if not langs: return ""
+        if not rows: return "no Short has been read by country yet"
+        ho = [r for r in rows if str(r.get("arm") or "").strip().lower() == "held out"]
+        last = max((t for t in (parse_iso(r.get("ts")) for r in ho) if t), default=None)           # the newest held-out reading: the translated side counts only the same weeks
+        tr = [r for r in rows if str(r.get("arm") or "").strip().lower() == "translated" and (last is None or (parse_iso(r.get("ts")) or last) <= last)]
+        need, parts = S("LANGUAGE_WATCH_MIN", int), []
+        for lang in langs:
+            a, b = _shares(tr, lang), _shares(ho, lang); pa, pb = _median_pct(a), _median_pct(b); n, m = len(a), len(b); head = f"{LANG_NAMES[lang].split(' (')[0]} ({WHERE.get(lang, lang)}): "
+            if min(n, m) < S("LANGUAGE_WATCH_MIN", int):
+                parts.append(head + (f"a median {pa}% of a Short's watch time" if pa is not None else "no watch time yet") + f" on {n} translated Shorts; {m} of {need} untranslated Shorts read - too few to compare")
+            else:
+                parts.append(head + (f"a median {pa}% of a Short's watch time on {n} translated Shorts" if pa is not None else f"no watch time yet on {n} translated Shorts")
+                             + " against " + (f"{pb}% on {m} untranslated ones" if pb is not None else f"no watch time yet on {m} untranslated ones") + " of the same weeks")
+        return ". ".join(parts) + " - read by country: YouTube's API gives no reading by language"
+    except Exception as x:
+        log(f"hours: the language line could not be written ({scrub(x)[:100]})", "WARN"); return ""
+
+SCRIPTS ={"hi": (0x0900, 0x097F), "ar": (0x0600, 0x06FF), "ja": (0x3040, 0x30FF)}      # v12 F302: the letters a title in that language is written in (the Unicode block)
 _LINK = r"https?://\S+|www\.\S+"
 
 def _numbers(t): return sorted(re.sub(r"[.,\s]", "", x) for x in re.findall(r"\d+(?:[.,]\d+)*", str(t or "")))        # 400,000 and 400.000 are the same number
