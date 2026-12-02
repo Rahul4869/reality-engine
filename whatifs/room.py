@@ -564,6 +564,8 @@ def ensure_tease(script, tease, episode):
     text = script.get("script", ""); tail = " ".join(text.strip().splitlines()[-3:]).lower()
     key = {w for w in re.findall(r"[a-z]{5,}", (tease.get("headline", "") + " " + tease.get("premise", "")).lower())}
     if key and len(key & set(re.findall(r"[a-z]{5,}", tail))) >= max(1, len(key) // 3): return script
+    said = lambda s: " ".join(re.sub(r"\[[^\]]*\]", " ", str(s)).split()).lower()      # RUL-PR1D: its OWN line among the last three is the tease too - the key
+    if said(tease["line"]) and said(tease["line"]) in said(tail): return script        # test alone missed a headline without the premise's long words (said twice)
     log("next-episode tease added by code as the last line", episode=episode)
     return dict(script, script=text.rstrip() + "\n[DIRECTOR] [callback] " + tease["line"])
 

@@ -1889,6 +1889,22 @@ def test_the_offline_writer_keeps_the_tease_it_is_given_and_measures_it_in_f2(se
         assert len(EN.punch_lines(t)) >= EN.joke_need(t), (len(EN.punch_lines(t)), EN.joke_need(t))
         assert EN.biggest_gap_lines(t) <= EN.joke_gap_max(), (EN.biggest_gap_lines(t), EN.joke_gap_max())
 
+def test_code_says_the_next_episode_tease_once_even_when_its_headline_has_no_long_word(setting):
+    """RULING_PR1D (tests/test_v12_inside.py, the whole F2 trial without the ladder, EP209909120900): room.ensure_tease knew the tease only by the 5-letter
+    words of its headline and premise - 'Next simulation: You Can Hear The Wi-Fi Now' has none of 'could', 'every', 'signal' - so after the last measured fix
+    code put its OWN line back a second time: the video said its tease twice and 6 punchlines needing 6 became 6 needing 7 (106.0 s). Said once, kept once."""
+    from whatifs import room as RM
+    setting("NEXT_TEASE_ON", "TRUE")
+    t = {"premise": "What if you could hear every Wi-Fi signal?", "headline": "You Can Hear The Wi-Fi Now", "line": "Next simulation: You Can Hear The Wi-Fi Now"}
+    line = "[DIRECTOR] [callback] Next simulation: You Can Hear The Wi-Fi Now"
+    s1 = RM.ensure_tease({"script": "## BEAT 1\n[DIRECTOR] Hello there."}, t, "EP")
+    assert s1["script"].split("\n")[-1] == line, s1                                       # missing: code still appends it (the rule is not thinned)
+    assert RM.ensure_tease(s1, t, "EP") == s1, "code put its own tease back a second time"
+    s2 = {"script": s1["script"] + "\n[JUDGE] [calm] Mm. Court is adjourned."}             # the writer's sign-off after it: still among the last three lines
+    assert RM.ensure_tease(s2, t, "EP") == s2
+    s3 = {"script": "## BEAT 1\n" + line + "\n[DIRECTOR] One.\n[DIRECTOR] Two.\n[DIRECTOR] Three."}     # said too early: not among the last three, so appended
+    assert RM.ensure_tease(s3, t, "EP")["script"].split("\n")[-1] == line
+
 def test_setup_asks_for_every_buyer_setting_and_names_a_missing_answer(tmp_path, monkeypatch, capsys):
     qs = BUY.questions(); keys = [q["key"] for q in qs]
     assert keys and len(set(keys)) == len(keys) and all(k in core.DEFAULTS for k in keys), "a question names a cell that is not a key of DEFAULTS"

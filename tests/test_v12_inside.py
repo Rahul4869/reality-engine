@@ -1269,5 +1269,6 @@ def test_a_whole_trial_without_the_ladder_says_it_ends_on_a_tease_and_its_script
     assert led["format_ending"] == (CON.NA, "format F2 is a trial: its own devices judge its ending; it ends on a tease"), led["format_ending"]
     script = json.load(open(os.path.join(core.WORK, ep, "plan.json")))["room"]["script"]["script"]
     assert led["end_tease"][0] == "PASS" and "next simulation" in script.lower(), (led.get("end_tease"), script[-300:])      # ... and its script holds its tease
+    assert script.lower().count("next simulation") == 1, script[-300:]      # RULING_PR1D: ONCE (code put its own tease back a second time: 106.0 s, 6 punchlines needing 7)
     assert r.get("ok"), r
     shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True)
