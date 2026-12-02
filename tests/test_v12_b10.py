@@ -1664,6 +1664,16 @@ def test_the_rehearsal_proves_class_b_through_strategys_own_review():
     assert 'ep10()["status"] == "LIVE"' in src and src.count('next(x for x in st.rows("Episodes") if x.get("episode_id") == epid)') == 2
 
 
+# ------------------------------------------------------------------ RULING_B10F: the pair's forced long format is cleared for Strategy's rule ARMS (source-reading; the rehearsal itself is never run here)
+def test_the_rehearsal_clears_the_pairs_forced_long_format_for_rule_arms():
+    """RULING_B10F (the rehearsal TEST row's red at tools/rehearsal.py:340 on f86ae5d): every pair runs with WI_FORMAT set, and strategy.effect then reads
+    every FORMAT_SHARE_ value as the cells - at_target holds and rule ARMS never moves. The block clears it for its three rounds and puts it back (V4's finish C22)."""
+    blk = _rehearsal_between('print("strategy:", sum(', "appetite_of as app13")
+    pop, back = blk.find('wf8 = os.environ.pop("WI_FORMAT", None)'), blk.find('if wf8 is not None: os.environ["WI_FORMAT"] = wf8')
+    assert -1 < pop < blk.find("CLI8.strategy_round()"), "WI_FORMAT is cleared before Strategy's first round of the block"
+    assert blk.rfind("CLI8.strategy_round()") < back < blk.find("row8 = next("), "WI_FORMAT is put back after the verifying round, for the rest of the pair"
+
+
 # ------------------------------------------------------------------ T5b: the rehearsal's two long videos after the trial (source-reading; the rehearsal itself is never run here)
 def test_the_rehearsal_makes_two_long_videos_after_the_trial():
     blk = _rehearsal_between("CLI5.council_round()", "from whatifs.core import S as _S89")

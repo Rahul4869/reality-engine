@@ -332,6 +332,7 @@ def run(ep_id=None):
         st.append("Episodes", [{"episode_id": f"EPARM{i8:02d}{epid[-8:]}", "status": "LIVE", "slot_et": iso_now(b8 + dt.timedelta(days=2 * i8)), "draw_json": json.dumps({"format": "F1" if i8 < 4 else "F2"}), "premise": f"a planted long video {i8}"} for i8 in range(12)])
         st.append("Analytics", [{"episode_id": f"EPARM{i8:02d}{epid[-8:]}", "ripe_at": iso_now(b8 + dt.timedelta(days=2 * i8 + 28)), "ripe_views": "1000" if i8 < 4 else "100", "ripe_sec": "360" if i8 < 4 else "180"} for i8 in range(12)])
         from whatifs import cli as CLI8                                                    # v12 B10 K8b-3: class B through Strategy's own rule, review and door - nothing hand-made
+        wf8 = os.environ.pop("WI_FORMAT", None)                                            # RULING_B10F: the pair's forced long format belongs to its production, not to Strategy's rule ARMS - while it is set strategy.effect reads every FORMAT_SHARE_ value as the cells and the rule never moves (V4's finish C22, the Short's twin); it comes back after the verifying round
         CLI8.strategy_round()                                                              # the real clock first: the watch book's memo of this hour leaves (under a planted day its evidence date is in the future and the whole run breaks at EMIT)
         real8 = STR4.now_utc; STR4.now_utc = lambda: real8() + dt.timedelta(days=2)        # one decision a UTC day: the Undo's is today's, the trial's tomorrow's (sweep._strategy_of (d))
         try: CLI8.strategy_round()
@@ -339,6 +340,7 @@ def run(ep_id=None):
         dec8 = next((x for x in st.rows("Decisions") if x.get("rule") == "ARMS" and x.get("state") != "judged"), None)
         assert dec8 and (dec8["key"], dec8["old"], dec8["new"]) == ("FORMAT_SHARE_F2", "20", "10") and OMEM4.get(dec8["ticket"], st), ("Strategy's rule ARMS did not decide on the long videos' readings", dec8)
         EXE4.engine_tick(st); CLI8.strategy_round(); EXE4.engine_tick(st)                  # applied; Strategy's next real review is the complete D1 run that verifies it
+        if wf8 is not None: os.environ["WI_FORMAT"] = wf8                                  # RULING_B10F: back for the rest of the pair (the long videos after the trial are made in its format)
         row8 = next((x for x in st.rows("Tickets") if x.get("id") == dec8["ticket"]), {})
         assert row8.get("state") == "verified" and row8.get("lever_class") == "B" and row8.get("from_dept") == "D1" and "(D1 review) finished a complete run" in str(row8.get("proof")), ("Strategy's own decision did not become a verified change", row8.get("state"), row8.get("note"), row8.get("proof"))
         print("strategy, class B:", dec8["key"], dec8["old"], "->", dec8["new"], "| ticket", row8["id"], "->", row8["state"], "|", str(row8.get("proof"))[:110])
