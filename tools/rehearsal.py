@@ -471,6 +471,21 @@ def run(ep_id=None):
                           "done_when": "Operations planned the build or wrote down why not"})
         EXE4.engine_tick(store()); rowE = next((x for x in store().rows("Tickets") if x.get("id") == tkE["id"]), {})
         assert rowE.get("state") == "dry" and rowE.get("dept") == "D12", ("the build request was not written down as a dry run by Operations", rowE.get("state"), rowE.get("note"))
+        # v12 B10 K8d-2 (M4, K8b-4 C-1): TWO LONG VIDEOS BORN AFTER THE TRIAL - `_verify_arm` needs EXEC_ARM_OUTPUTS (2) long videos made after the change that carry
+        # its arm in Video_Features; the class C trial row of Strategy ("verified") is read back below. FALLBACK (RULING_K8c K8d-2; the probe's numbers are in TYPED_B10_T5b):
+        # the winner road does not exist offline - the fast clock's fake views (breakout._views, seeded by the id, at most 3000) never read PUB.FAKE_FAULTS["youtube"]["stats"]
+        # and a Short is a winner at SHORTS_WINNER_MIN_VIEWS (10000) - so BOTH videos go by his own locked topic (rule C (i): his desk's input; no opening footage by design,
+        # as every override video). No Drive fault here: the one forced failure stays at the first long video's real Short (links 9-10) - one armed in front of an override video is never met.
+        slot10a = (now_utc() + dt.timedelta(hours=34)).strftime("%Y-%m-%dT%H:%M:%SZ"); slot10b = (now_utc() + dt.timedelta(hours=58)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ep10a, ep10b = ("EP" + (dt.datetime.strptime(epid[2:], "%Y%m%d%H%M") + dt.timedelta(minutes=k10)).strftime("%Y%m%d%H%M") for k10 in (1, 2))
+        set_setting("OWNER_NEXT_PREMISE", json.dumps({"premise": "What if your shadow could talk back?", "headline": "Your Shadow Talks Back", "brief": {"premise": "What if your shadow could talk back?"}, "brief_id": "OBREHA" + epid[-8:], "set_at": iso_now()}))
+        r10a = EP.produce(slot10a, episode_id=ep10a); assert r10a.get("ok"), ("the first long video after the trial was held or not made - what held it:", r10a.get("problems"), r10a.get("skipped"), r10a.get("why"))
+        set_setting("OWNER_NEXT_PREMISE", json.dumps({"premise": "What if the moon forgot to rise for one night?", "headline": "The Moon Forgot", "brief": {"premise": "What if the moon forgot to rise for one night?"}, "brief_id": "OBREHB" + epid[-8:], "set_at": iso_now()}))
+        r10b = EP.produce(slot10b, episode_id=ep10b); assert r10b.get("ok"), ("the second long video after the trial was held or not made - what held it:", r10b.get("problems"), r10b.get("skipped"), r10b.get("why"))
+        EXE4.engine_tick(store())                                                    # the engine reads the trial back: two long videos born after it carry its arm
+        rowc = next((x for x in store().rows("Tickets") if x.get("lever_class") == "C" and x.get("from_dept") == "D1"), {})
+        assert rowc.get("state") == "verified" and "long video(s) made after the change carry arm" in str(rowc.get("proof") or rowc.get("note")), ("the trial was not verified by two long videos born after it", rowc.get("state"), rowc.get("note"), rowc.get("proof"))
+        print("trial, class C:", rowc["id"], "->", rowc["state"], "| two long videos", ep10a, ep10b, "|", str(rowc.get("proof") or rowc.get("note"))[:110])
         from whatifs.core import S as _S89; np89 = _S89("NEXT_PREMISE")      # v8.9: the scheduled video leaves its tease for the next episode (v8.9.1: only a saved plan uses it up)
         # v7.4 checks: research brief, the opening line, reviewable cut map. v12 V2c-b2b: this long video is about a promoted Short, so its first line is that
         # Short's own hook and no hook lab ran (the lab's ten lines and their rules are proven by the long video made under an override, tests/test_v12_opening_e2e.py)

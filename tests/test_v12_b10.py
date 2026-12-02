@@ -1329,7 +1329,7 @@ def test_the_rehearsal_makes_the_councils_decision_on_his_input_a_verified_chang
             "ORGR.work(dep10, trig10,", "fake_key=key10",
             'assert all((rows10.get(t10["id"]) or {}).get("state") == "verified" for t10 in tk10)']
     assert [n for n in need if n not in blk] == [], [n for n in need if n not in blk]
-    assert blk.count("EXE4.engine_tick(") == 3 and blk.find("ORGR.work(dep10") < blk.find('assert all((rows10.get'), "the ticket is taken up, the run follows, then the engine judges"
+    assert blk.count("EXE4.engine_tick(") == 4 and blk.find("ORGR.work(dep10") < blk.find('assert all((rows10.get'), "the ticket is taken up, the run follows, then the engine judges"
     assert 'ORGR.work("D6"' not in blk and "desk_late(" not in blk and "REHEARSAL: GREEN" not in blk
     e = blk[blk.find("tkE = OMEM.write("):]                                    # the class E build request: one memo from D8 to D12, then the engine tick; Operations' own run writes the row
     assert '"from_dept": "D8", "to_depts": ["D12"]' in e and '"lever_class": "E"' in e and 'rowE.get("state") == "dry" and rowE.get("dept") == "D12"' in e
@@ -1352,3 +1352,23 @@ def test_the_rehearsal_proves_class_b_through_strategys_own_review():
         assert bad not in src, ("Strategy's decision is made by its own rule, never by hand: " + bad)
     assert 'st.rows("Episodes")[-1]' not in src, "the long video's own row is read by its id, not as the last row (twelve planted rows stand after it)"
     assert 'ep10()["status"] == "LIVE"' in src and src.count('next(x for x in st.rows("Episodes") if x.get("episode_id") == epid)') == 2
+
+
+# ------------------------------------------------------------------ T5b: the rehearsal's two long videos after the trial (source-reading; the rehearsal itself is never run here)
+def test_the_rehearsal_makes_two_long_videos_after_the_trial():
+    blk = _rehearsal_between("CLI5.council_round()", "from whatifs.core import S as _S89")
+    src = open(os.path.join(ROOT, "tools", "rehearsal.py"), encoding="utf-8").read()
+    assert blk.count("EP.produce(") == 2 and blk.count("episode_id=ep10a") == 1 and blk.count("episode_id=ep10b") == 1, "two long videos, each with its own id, are made after the trial"
+    p1, p2 = blk.find("EP.produce("), blk.rfind("EP.produce(")
+    assert blk.count("OWNER_NEXT_PREMISE") == 2 and blk.find("OWNER_NEXT_PREMISE") < p1 < blk.rfind("OWNER_NEXT_PREMISE") < p2, "his own topic is set in front of each of the two productions"
+    assert blk.count('assert rowc.get("state") == "verified"') == 1
+    a = blk[blk.find('assert rowc.get("state") == "verified"'):].split("\n")[0]
+    assert "long video(s) made after the change carry arm" in a, a                                  # the verdict is _verify_arm's own words
+    assert p2 < blk.find("EXE4.engine_tick(store())", p2) < blk.find("rowc = next(") < blk.find('assert rowc.get("state") == "verified"'), "the trial is read back after both videos and a tick of the engine"
+    assert 'FAKE_FAULTS["drive"]' not in blk, "no Drive fault in front of a video made under his topic: it is never met and stays armed"
+    f = 'PUB.FAKE_FAULTS["drive"] = {"download_fail": 1}'; assert 1 <= src.count(f) <= 2
+    i = src.find(f)
+    while i >= 0:                                                                                    # every forced Drive failure is met and asserted before the next production
+        q1 = src.find("EP.produce(", i); chk = src.find('["download_fail"] == 0', q1); q2 = src.find("EP.produce(", q1 + 1)
+        assert q1 > i and chk > q1 and (q2 < 0 or chk < q2), "a forced Drive failure is not asserted met before the next production"
+        i = src.find(f, i + 1)
