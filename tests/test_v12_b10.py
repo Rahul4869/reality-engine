@@ -604,6 +604,33 @@ def test_a_link_met_by_a_strangers_row_is_red(tmp_path):
     r = CY.walk(s, since=SINCE8); red = [n for n, ok, _e in r if not ok]
     assert [n for n, ok, _e in r if ok] == names[:4] and {"council", "decision", "tickets"} <= set(red), r
     assert ids["decision"] in {m["id"] for m in MEMO.rows(s)} and all(t["id"] in {m["id"] for m in MEMO.rows(s)} for t in s.d["Tickets"]), "the pair itself must still be in the store"
+    def tk_ev(s): r = CY.walk(s, since=SINCE8); return _first_red(r), r[names.index("tickets")]
+    s = _copy(st, tmp_path, "ta"); _stranger_a(s, ids); _set(s, "Tickets", "id", tk["A"], state="dry")        # (a) K8b part 5 (a): the chain decision's own class A ticket is only "dry" - a stranger's verified A, carried by a real Council decision, does not stand in for it
+    red, row = tk_ev(s); assert red == "tickets" and not row[1] and "not carried out" in row[2] and f"{tk['A']} (dry)" in row[2], row
+    s = _copy(st, tmp_path, "ta2"); _body(s, ids["decision"], lambda b: b.update(tickets=[tk[c] for c in "BCD"])); _set(s, "Tickets", "id", tk["A"], state="dry")        # (a2) the decision names no A of its own: a "dry" row of class A does not meet A
+    red, row = tk_ev(s); assert red == "tickets" and row[2].startswith("no carried-out ticket of this run") and row[2].endswith("class A"), row
+    s = _copy(st, tmp_path, "tb"); _set(s, "Tickets", "id", tk["B"], created=_hh(-1))                          # (b) a class B row created before `since` is not this run's B
+    red, row = tk_ev(s); assert red == "tickets" and row[2].startswith("no carried-out ticket of this run") and row[2].endswith("class B"), row
+    s = _copy(st, tmp_path, "tc0"); _stranger_a(s, ids); _body(s, ids["decision"], lambda b: b.update(tickets=[tk[c] for c in "BCD"])); _set(s, "Tickets", "id", tk["A"], state="refused")      # (c) first: the stranger's A DOES meet rule (ii) when the decision names no A of its own ...
+    assert tk_ev(s)[1][1], "the stranger's verified A, carried by a real Council decision, must meet rule (ii) for this case to mean anything"
+    s = _copy(st, tmp_path, "tc"); _stranger_a(s, ids); _set(s, "Tickets", "id", tk["A"], state="refused")      # ... and the decision's OWN ticket in "refused" is red all the same (rule (i))
+    red, row = tk_ev(s); assert red == "tickets" and not row[1] and f"{tk['A']} (refused)" in row[2], row
+    s = _copy(st, tmp_path, "td"); _set(s, "Tickets", "id", tk["E"], state="verified")                         # (d) K8b part 5 (d): a class E row that was really "verified" is no dry run - E is met only by a "dry" row
+    red, row = tk_ev(s); assert red == "tickets" and row[2].startswith("no carried-out ticket of this run") and row[2].endswith("class E"), row
+    s = _copy(st, tmp_path, "td2"); _set(s, "Tickets", "id", tk["B"], state="dry")                             # (d) and a "dry" row of class B does not meet B
+    red, row = tk_ev(s); assert red == "tickets" and row[2].startswith("no carried-out ticket of this run") and row[2].endswith("class B"), row
+    s = _copy(st, tmp_path, "td3"); _set(s, "Tickets", "id", tk["E"], created=_hh(-1))                         # (d) a "dry" E row created before `since` is not this run's E
+    red, row = tk_ev(s); assert red == "tickets" and row[2].startswith("no carried-out ticket of this run") and row[2].endswith("class E"), row
+
+def _stranger_a(s, ids, tag="x"):
+    """A second Council decision of the real session S-COUNCIL-D carries a verified class A ticket of its own (a stranger to the chain decision): it meets rule (ii) for A."""
+    sid = "TK-STRANGER-" + tag
+    other = _w(s, 5.6, {"type": "decision_memo", "from_dept": "C", "to_depts": ["D10"], "subject": "Council: a stranger's matter " + tag,
+                        "body": {"decision": "DO: a different change.", "why": "a stranger's reasons for it.", "memos_cited": [ids["assess"]], "lever_class": "A", "tickets": [sid], "owner_approval": False},
+                        "done_when": "every addressed department loaded it"}, "ds|" + tag)
+    s.append("Council_Log", [{"ts": _hh(5.6), "session_id": "S-COUNCIL-D", "kind": "decision", "item_ref": "memo:" + ids["creative"], "form": "fact", "pick": "A", "decision": other}])
+    s.append("Tickets", [{"id": sid, "created": _hh(5.6), "from_dept": "C", "dept": "D6", "lever_class": "A", "target": "palace:stranger-item", "state": "verified", "applied_at": _hh(6)}])
+    return sid
 
 def test_walk_writes_nothing(tmp_path):
     st = _fresh(tmp_path, "base"); _chain(st); before = copy.deepcopy(st.d); cells = copy.deepcopy(core.settings())
