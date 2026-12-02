@@ -461,3 +461,16 @@ def test_a_heard_calib_case_moves_no_cell_and_writes_one_memo(monkeypatch):
     row = LRN.hear(_open("hook"), store(), T0 + 91 * DAY); LRN.MOVERS[row["kind"]](row, store(), T0 + 91 * DAY)
     assert row["verdict"] == "held" and dict(core.settings(refresh=True)) == before and len(store().rows("Docket")) == rows_before
     assert len(wrote) == 1 and wrote[0]["type"] == "performance_memo" and wrote[0]["to_depts"] == ["D1"]
+
+
+def test_the_rehearsal_and_the_sweep_lay_the_cards_seed_on_their_fresh_sheet_before_the_first_produce():
+    """FX-RS: the rehearsal (tools/rehearsal.py run) and the sweep's produce mode (tools/sweep.py one) call EP.produce directly on a fresh Sheet, without the production
+    job's late daily pass (cli.learning_catch_up -> learning.daily -> craftbook.daily) that lays the craft cards' seed; each lays it with that seed's own call before its
+    first EP.produce, or card_fields holds the long video for the card its hook lab contested (all four rehearsal pairs and the sweeps A, B, C and drawn on U3 b718037)."""
+    import inspect
+    from tools import rehearsal as RH, sweep as SW
+    for fn, seed, first in ((RH.run, "CARDS.seed(store())", "EP.produce(slot, episode_id=epid)"), (SW.one, "CARDS.seed(core.store())", "EP.produce(slot, episode_id=ep)")):
+        src = inspect.getsource(fn)
+        assert src.count(seed) == 1 and src.index(seed) < src.index(first) == src.index("EP.produce("), (fn.__name__, "the seed is not laid before the first EP.produce")
+    _contest("hook"); assert _check()[0] == CON.FAIL                                    # a fresh Sheet: the hook lab contested, the card has no row
+    assert CARDS.seed(store()) == 7 and _check()[0] == CON.PASS                           # the tools' call on that Sheet: the check passes, unchanged

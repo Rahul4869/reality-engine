@@ -11,6 +11,7 @@ def episode_minutes(flag):
     core._store = core.LocalStore(tempfile.mkdtemp() + "/s.json"); core._store.ensure_tabs(); MG.setup(); core.set_setting("VOICE", "C")
     core.set_setting("ATMOSPHERE_ON", flag)
     fz = dt.datetime(2026, 11, 4, 3, 15, 7, tzinfo=dt.timezone.utc); EP.now_utc = lambda: fz
+    from whatifs.org import craftbook as CARDS; CARDS.seed(core.store())     # FX-RS (as FX-G2 in tools/demo.py): the craft cards' seed the production job's daily pass lays; this tool goes to EP.produce directly, on a fresh Sheet
     t0 = time.time(); r = EP.produce((fz + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")); total = time.time() - t0
     e = core.store().rows("Episodes")[-1]
     return {"ok": r.get("ok"), "render_min": float(e.get("render_min") or 0), "produce_min": round(total / 60, 2), "atmos": json.loads(e.get("atmos_json") or "{}")}

@@ -538,6 +538,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
                 from whatifs.org import salvo as SAL12; res["salvo_armed"] = SAL12.arm()
             slot = (core.now_utc() + dt.timedelta(hours=slot_h)).strftime("%Y-%m-%dT%H:%M:%SZ")
             if climb(core, ep): res["ladder"] = "climbed"                          # v12 V2c-b: every topic starts as a Short - the long video of this id is about its promoted Short
+            from whatifs.org import craftbook as CARDS; CARDS.seed(core.store())    # FX-RS (as FX-G2 in tools/demo.py): the production job's late daily pass lays the craft cards' seed before the gate (DESIGN_F309 step 1 point 6); the sweep goes to EP.produce directly, on its fresh Sheet (Part 2 of the salvo walk is on the same Sheet)
             r = EP.produce(slot, episode_id=ep)
             res["problems"] = [str(p) for p in (r.get("problems") or [])]
             if r.get("ok") and r.get("episode") == ep and os.path.exists(str(r.get("master") or "")): res["outcome"] = "ok"
