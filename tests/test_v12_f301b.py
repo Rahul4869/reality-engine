@@ -1,7 +1,7 @@
 """v12 F301-b: the judges of the compilation's new words stand before the voice. No keys, no network.
 The rule of every plant here: `spinoff._counted` reads the thread's last REAL call (`models.last_call()`); a test plants the reply (`fakes.fake_reply`), wraps the real function,
 or plants `models.last_call` itself - it never plants `M.ask` whole."""
-import json
+import contextlib, json
 import pytest
 from whatifs import core, spinoff as SPO, contract as CON, costguard as CG, governor as G, models as M, room2 as R2, fakes as FK
 from tests import test_v12_f301 as F1
@@ -50,21 +50,30 @@ def _plant_reply(monkeypatch, reply):
         return reply if isinstance(reply, str) else json.dumps(reply)
     monkeypatch.setattr(FK, "fake_reply", fake)
 
-def test_words_facts_refuses_a_claim_judged_wrong_an_unreachable_checker_and_a_cheap_answer(monkeypatch):
+@contextlib.contextmanager
+def _patched():
+    """A patch undone at the end of its block, as `monkeypatch.context()` did: the proof's serial runner (`shim/minitest.py`) gives `monkeypatch`
+    no `context` (tests/test_v12_floor.py), so a fresh pytest.MonkeyPatch is undone by hand - never `monkeypatch.undo()`, which would also undo the
+    patches of the test's own fixtures."""
+    mp = pytest.MonkeyPatch()
+    try: yield mp
+    finally: mp.undo()
+
+def test_words_facts_refuses_a_claim_judged_wrong_an_unreachable_checker_and_a_cheap_answer():
     cases, texts = _cases(4); plan = _plan("f")
     assert SPO.words_facts(plan, cases, texts, "CMB3") == []                                                                      # the offline reply: one "weak" issue - nothing wrong; M.last_call() is gemini:gem_pro
     call = M.last_call(); assert (call["provider"], call["role"]) == ("gemini", "gem_pro")
-    with monkeypatch.context() as mp:
+    with _patched() as mp:
         _plant_reply(mp, {"checked": 1, "issues": [{"claim": "the sky is green", "severity": "WRONG", "problem": "x"}, {"claim": "fine", "severity": "weak"}, "junk"]})
         assert SPO.words_facts(plan, cases, texts, "CMB3") == ["judged wrong: the sky is green"]
-    with monkeypatch.context() as mp:
+    with _patched() as mp:
         _plant_reply(mp, RuntimeError("the checker is down"))
         r = SPO.words_facts(plan, cases, texts, "CMB3"); assert len(r) == 1 and r[0].startswith("the fact check could not be asked (") and "the checker is down" in r[0]
     for bad in ({"checked": 1, "issues": "none"}, [{"claim": "x", "severity": "wrong"}]):
-        with monkeypatch.context() as mp:
+        with _patched() as mp:
             _plant_reply(mp, bad)
             assert SPO.words_facts(plan, cases, texts, "CMB3") == ["the fact check gave no list of issues"], bad
-    with monkeypatch.context() as mp:
+    with _patched() as mp:
         mp.setattr(M, "last_call", lambda: {"provider": "gemini", "role": "gem_flash"})                                            # a cheap model answered
         r = SPO.words_facts(plan, cases, texts, "CMB3"); assert len(r) == 1 and r[0] == "the fact check was answered by gemini:gem_flash - not counted", r
 
@@ -93,22 +102,22 @@ def test_a_position_judge_is_refused_for_three_different_ids(monkeypatch):
         assert looks == 4 and any("read better than the new words" in p for p in probs), (ep, probs, looks)                       # every look is still a real, counted offline call
 
 # ------------------------------------------------------------------ B6: a look that is not counted is a refusal (step 6)
-def test_a_look_that_raised_or_was_answered_by_the_wrong_model_is_not_counted(monkeypatch):
+def test_a_look_that_raised_or_was_answered_by_the_wrong_model_is_not_counted():
     cases, texts = _cases(4); words = SPO.word_plan(4); plan = SPO.write_month(cases, texts, words, "CMB6")
     real = R2._jury_ask; n = []
     def one_raises(*a, **k):
         n.append(1)
         if len(n) == 2: raise RuntimeError("the judge was not reached")
         return real(*a, **k)
-    with monkeypatch.context() as mp:
+    with _patched() as mp:
         mp.setattr(R2, "_jury_ask", one_raises)
         probs, looks = SPO.words_floor(plan, cases, texts, words, "CMB6")
     assert looks == 3 and len(probs) == 1 and "look 1: no answer (" in probs[0] and "the judge was not reached" in probs[0], (probs, looks)
-    with monkeypatch.context() as mp:
+    with _patched() as mp:
         mp.setattr(M, "last_call", lambda: {"provider": "claude", "role": "sonnet"})                                                # Sonnet answered on the Gemini seat
         probs, looks = SPO.words_floor(plan, cases, texts, words, "CMB6")
     assert looks == 2 and len(probs) == 2 and all(p.startswith("gemini look ") and p.endswith("answered by claude:sonnet - not counted") for p in probs), probs
-    with monkeypatch.context() as mp:
+    with _patched() as mp:
         mp.setattr(M, "last_call", lambda: {"provider": "gemini", "role": "gem_flash"})                                             # a cheap model answered on both seats
         probs, looks = SPO.words_floor(plan, cases, texts, words, "CMB6")
     assert looks == 0 and len(probs) == 4 and all("answered by gemini:gem_flash - not counted" in p for p in probs), probs
@@ -192,11 +201,11 @@ def test_the_switch_ships_true_and_off_makes_nothing_due(setting, monkeypatch):
     setting("COMPILATION_ON", "FALSE"); assert SPO.due(F1.NOW) is False
 
 # ------------------------------------------------------------------ FX-D: the independent readers' findings of group D (SILENTFAIL_MG_D, TESTGAP_MG_D)
-def test_a_judge_answer_that_names_no_letter_is_no_look(monkeypatch):
+def test_a_judge_answer_that_names_no_letter_is_no_look():
     """SILENTFAIL_MG_D 4: {"ranking": []} or letters in brackets judged nothing - padded into the order shown it would count as 'new words first'."""
     cases, texts = _cases(4); words = SPO.word_plan(4); plan = SPO.write_month(cases, texts, words, "CMB12")
     for bad in ({"ranking": [], "weakest_point": {}}, {"ranking": ["[A]", "Commentary B", "(C)"], "weakest_point": {}}):
-        with monkeypatch.context() as mp:
+        with _patched() as mp:
             _plant_reply(mp, bad)
             probs, looks = SPO.words_floor(plan, cases, texts, words, "CMB12")
         assert looks == 0 and len(probs) == 4 and all("no answer (the judge named no letter)" in p for p in probs), (bad, probs, looks)

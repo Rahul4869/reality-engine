@@ -7,7 +7,7 @@ from whatifs import core, drawn as DRAWN, scenes as SCN, media as MD, models as 
 from whatifs.core import store, iso
 from whatifs.org import learning as LRN
 
-G_COUNT = {"kind": "counter", "label": "Pillows airborne", "from": 0, "to": 8000000000, "unit": ""}
+G_COUNT = {"kind": "counter", "label": "Pillows airborne", "from": 0, "to": 8_000_000_000, "unit": ""}
 LINES = ["You wake up and the pillows are gone.", "Eight billion pillows rise over every city tonight.", "You watch them go.", "Then the sky fills up.",
          "Eight billion pillows rise again over the sea.", "You hold on.", "Eight billion pillows rise one last time.", "The end."]
 EP = "EP203112010001"
@@ -76,7 +76,7 @@ def test_a_free_scene_shows_only_its_verified_scenes_texts():
 
 
 def test_a_free_scene_cannot_show_another_number():
-    f = _free(); _item(f, "value")["value"] = 9000000000.0
+    f = _free(); _item(f, "value")["value"] = 9_000_000_000.0
     assert DRAWN.clean(dict(_scene(), free=f)) == (None, NOT_SHOWN)
 
 

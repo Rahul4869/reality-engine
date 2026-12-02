@@ -10,7 +10,7 @@ import pytest
 from whatifs import core, drawn as DRAWN, scenes as SCN, media as MD, models as MDL, costguard as CG, governor as G, clips as CL
 from tests import conftest as CF, paid_calls as PC
 
-G_COUNT = {"kind": "counter", "label": "Pillows airborne", "from": 0, "to": 8000000000, "unit": ""}
+G_COUNT = {"kind": "counter", "label": "Pillows airborne", "from": 0, "to": 8_000_000_000, "unit": ""}
 LINES = ["You wake up and the pillows are gone.", "Eight billion pillows rise over every city tonight.", "You watch them go.", "Then the sky fills up.",
          "Eight billion pillows rise again over the sea.", "You hold on.", "Eight billion pillows rise one last time.", "The end."]
 EP = "EP203112010001"
@@ -258,13 +258,13 @@ def test_the_rehearsal_forces_one_video_into_the_arm_and_the_month_keeps_the_sha
 
 
 def test_a_counter_that_counts_up_from_zero_is_on_script():
-    card = lambda **kw: DRAWN.from_graphic(MD.clean_graphic(dict({"kind": "counter", "label": "Pillows", "from": 0, "to": 8000000000, "unit": ""}, **kw)))[0]
+    card = lambda **kw: DRAWN.from_graphic(MD.clean_graphic(dict({"kind": "counter", "label": "Pillows", "from": 0, "to": 8_000_000_000, "unit": ""}, **kw)))[0]
     for said in ("8 billion pillows rise over every city tonight.",):      # RUL-GJ2 R2-3: the "Eight billion" (number words) leg is struck - verify reads no number spoken in words; joins open issue 259 (iii)
         texts = ("You wake up.", said, "You watch them go.")
         assert card()["template"] == "count" and card()["slots"]["from"] == 0
         assert SCN.verify(card(), None, texts) == "", said                                       # the start at 0 is where the counter counts from
-        assert SCN.verify(card(**{"from": 7000000000}), None, texts).startswith("a number the voice never says: "), said      # a non-zero start is a claim
-        assert SCN.verify(card(to=9000000000), None, texts) != "", said
+        assert SCN.verify(card(**{"from": 7_000_000_000}), None, texts).startswith("a number the voice never says: "), said      # a non-zero start is a claim
+        assert SCN.verify(card(to=9_000_000_000), None, texts) != "", said
 
 
 def test_the_family_guard_reads_only_this_videos_writer_call(setting, monkeypatch):
