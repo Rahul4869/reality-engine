@@ -140,6 +140,8 @@ def _org_lines():
         out.append(_line("premortem", "the monthly pre-mortem: why the channel failed, given facts only", RK.readings_this_month(), S("PREMORTEM_EST_INR", float), "ai_writing", "", None, {"text:premortem": 1}))
     if S("AUDITOR_ON", bool):                                                   # V4c step 13: a void audit is paid, so the line counts every call the month may make
         out.append(_line("auditor", "the monthly independent audit: facts only, a model that is not the CEO's", S("AUDIT_TRIES_MONTH", int), S("AUDIT_EST_INR", float), "ai_writing", "", None, {"text:auditor": 1}))
+    if S("OPTIMIZER_ON", bool):                                                 # B8 step 14b: OPT_CARDS_PER_RUN rounds x 4.3 weekly runs a month, each OPT_ROUND_EST_INR (one reflection, 12 short writes, 12 judge calls)
+        out.append(_line("optimizer", "the optimizer: one reflective rewrite of a card text and its blind duel (a weekly run)", round(S("OPT_CARDS_PER_RUN", int) * 4.3, 2), S("OPT_ROUND_EST_INR", float), "ai_writing", "", None, {"text:optimizer": 1}))
     if S("FEATURE_WATCH_ON", bool):                                             # V4c step 16: one call every FEATURES_EVERY_D days, inside R&D's cap (in place of one research question)
         out.append(_line("features", "the feature watch: one call classes what changed on the platform pages", max(1, round(30 / max(1, S("FEATURES_EVERY_D", int)))), S("FEATURES_EST_INR", float), "ai_writing", "", None, {"text:features": 1}))
     return out

@@ -593,6 +593,7 @@ def fake_reply(key, prompt):
         return json.dumps({"premise": lead, "title": "curiosity_gap", "thumb": "awe_scale", "hook": "curiosity_gap", "beats": {n: free[i % len(free)] for i, n in enumerate(ns)}, "lead": lead})
     if key == "challenger_hook":                                    # v12 V4b step 8b: three more opening lines (none the writer's)
         return json.dumps({"candidates": [{"line": a, "type": b, "basis": "script"} for a, b in (("Three lines nobody wrote down yet.", "curiosity_gap"), ("You would have missed the first clue.", "you_stakes"), ("The tide leaves before anyone looks.", "concrete_stakes"))]})
+    if key == "optimizer": return json.dumps({"text": "Open on the stake in the first line, in plain words a stranger follows, before any background; never explain what the video will show."})      # v12 B8 step 14b
     if key == "challenger_title": return json.dumps({"titles": ["The Day The Sea Never Came Back", "What One Harbour Log Hid For Years"]})
     if key == "challenger_line": return json.dumps({"line": "Nobody noticed the clock had stopped."})
     if key == "depth":                                             # v12 V4b (step 8a): the depth pass - four answers and an addendum under 180 words

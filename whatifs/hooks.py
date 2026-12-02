@@ -86,6 +86,10 @@ def _generate(script, spine, n, avoid, ask_fn, episode, stake=False, role="hooks
     from whatifs import prompts as P
     av = ("Do not repeat or rephrase these rejected lines: " + json.dumps(avoid)) if avoid else ""
     if stake: av = (av + " " if av else "") + "Each line holds a question to the viewer or the word 'you'."      # v12 V4b step 1b: the one refill asks for the stake
+    try:
+        from whatifs.org import learning as LRN
+        av += LRN.card_prompt("hook")      # v12 B8 step 14b: the card's rule text, "" while it has none (learning.card_text is its only reader)
+    except Exception as e: __import__("whatifs.core", fromlist=["log"]).log(f"hook card text not read: {type(e).__name__}", "WARN", episode)
     out = ask_fn(role, P.fill(P.HOOKS, n=n, script=_script_text(script)[:24000], spine=json.dumps(spine or {}, ensure_ascii=False)[:2500], avoid=av),
                  "Write the opening lines now.", episode=episode, fake_key=fake_key, temperature=0.9, max_tokens=3000)
     res = []

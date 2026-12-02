@@ -213,6 +213,8 @@ TABS = {
  # v12 V4 (the arm book, strategy.file - the ONE writer): one row per candidate a filer brings (machine, hand, subject, name) with dated sources and the
  # monetisation policy read first; rule TRIAL opens ONE at a time as a decision. Text from outside is DATA: it never reaches a prompt
  "Card_Contests":       ["id", "ts", "card", "episode_id", "maker_win", "maker_lose", "judge", "reason", "gold"],      # v12 B8 step 14 (miss 311): every blind contest - one row; a gap is counted only between two makers (learning.contest, learning.gap)
+ "Optimizer":      ["id", "ts", "card", "round", "old_hash", "new_hash", "wins_new", "wins_old", "state", "reason", "cost_inr"],      # v12 B8 step 14b (MISS3 (c); org/learning.py optimize ONLY): one row a round of the optimizer - adopted | refused | skipped, with its reason
+ "Card_Text":      ["card", "version", "text", "state", "ts"],      # v12 B8 step 14b: the rule text of a contest card (hook, title, short); learning.card_set is its ONE writer, learning.card_text its reader; state live | old
  "Candidates":      ["id", "ts", "kind", "title", "how", "sources", "policy", "filed_by", "state", "ticket", "note"],
  # v12 V4 (the owner's desk, whatifs/org/desk.py, until B9): HE types an idea into Owner_Input (one column); THE MACHINE writes Owner_Desk - the input word
  # for word, the verdict by code (ADOPTED only for a request code recognises, else PARKED), its memo and ticket, and `briefed` once a brief carried the answer
@@ -927,6 +929,13 @@ DEFAULTS = {
  "GAP_GRAD_DAY": ("2026-12-27", "v12 B8 step 14 (LAUNCH_SPRINT 61): the earliest day a card's graduation case is judged; it is filed at the card's first two-maker contest, due the later of this day and 14 days on"),
  "GOLD_PER_CARD": ("3", "v12 B8 step 14: at most this many gold examples of one card stand on test at a time (a starting value)"),
  "GOLD_REASON_MIN": ("3", "v12 B8 step 14: a blind judge's reason given this many times on one card is filed ONCE as a rulebook trial for the Council to judge (a starting value)"),
+ "OPTIMIZER_ON": ("TRUE", "v12 B8 step 14b (MISS3 (c)): TRUE = once a week ONE contest card whose strong-maker gap is wide gets one reflective rewrite of its rule text, live only if it ties or beats the old text in a fixed duel judged by an examined judge (inert until a gap is measured and an exam passed)"),
+ "OPT_ROUNDS_MAX": ("2", "v12 B8 step 14b: the most optimizer rounds one card gets in 28 days (a lever of D10, 1 to 4; a starting value)"),
+ "OPT_BRIEFS": ("6", "v12 B8 step 14b: the newest briefs of the card the old and the new text each write once in a duel (a lever of D10, 4 to 10; a starting value)"),
+ "OPT_CARDS_PER_RUN": ("1", "v12 B8 step 14b: the cards the optimizer takes in one weekly run, widest gap first (a lever of D10, 1 to 2)"),
+ "OPT_GAP_FRESH_DAYS": ("56", "v12 B8 step 14b: a card whose newest two-maker contest is older than this many days gets no round until a new contest exists (a lever of D10, 28 to 112; a starting value)"),
+ "OPT_TEXT_MAX": ("1200", "v12 B8 step 14b: the longest rewrite of a card text, in characters (the shortest is 40)"),
+ "OPT_ROUND_EST_INR": ("60", "v12 B8 step 14b: the estimate of one optimizer round (one reflection, 12 short writes, 12 judge calls) - a line of the cost model (a starting value)"),
  "COMMENT_FILTER_ON": ("TRUE", "v12 B8 step 13 (miss 311): TRUE = code sifts every comment before learning or a model sees it (spam, a link, under COMMENT_MIN_WORDS words, generic, the same text under several authors, off the subject, a burst); a dropped comment keeps its row, its reply and its digest line, its reason in column sift; FALSE = HEAD"),
  "COMMENT_MIN_WORDS": ("4", "v12 B8 step 13: a comment with fewer words that hold a letter never enters learning (a starting value)"),
  "COMMENT_POINT_AUTHORS": ("5", "v12 B8 step 13 rule 4: a comment point counts only when at least this many different viewers say it (a lever; a starting value)"),
