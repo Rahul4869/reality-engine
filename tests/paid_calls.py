@@ -129,6 +129,10 @@ V12DRAWNB_ADDED = {"watch:look_claude": 2}
 # watch:scene_judge, at most DRAWN_JUDGE_MAX (6) a video of the drawn arm; its money is the line "drawn_judge" of the cost model. The older tests run with it off
 # (tests/conftest.py, OLD_LEARN); its own tests: tests/test_v12_learn_16.py.
 V12B8_JUDGE_ADDED = {"watch:scene_judge": 6}
+# v12 F305: the same judge's second look at a free-written scene (role scene_turn, the same doorway) - counted here as watch:scene_turn, at most
+# DRAWN_TURN_MAX (2) a video of the drawn arm; its money is the line "drawn_turn" of the cost model. MEASURED on the offline production of
+# tests/test_v12_f305.py (test_offline_a_free_scene_survives_both_looks): 1 (TYPED_GJ_J5). The older tests run with it off (tests/conftest.py, OLD_TURN).
+V12F305_TURN_ADDED = {"watch:scene_turn": 1}
 
 # v12 V4 (Finance, the boost that ends by itself): while the Claude credit's lane is open and THINK_BOOST_VARIANTS is 2, a Short asks two more scripts of
 # its writers (the blind jury sees five). Counted on a Short with the lane open (tests/test_v12_strategy.py); a long video is unchanged, and with the lane

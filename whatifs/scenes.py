@@ -471,7 +471,7 @@ def turned(ep, i, texts, laid, k, units, total):
     return False, "the free scene was not picked again from another slot", {"asked": True, "canary": False}
 
 
-def _one(shots, units, ep, i, total, reply, last, used, look=True):
+def _one(shots, units, ep, i, total, reply, last, used, look=True, turn=True):
     g = MD.clean_graphic(shots[i].get("graphic")); texts = _three(units, i); wwhy = "the writer gave no scene"
     cands = []
     if isinstance(reply, dict):
@@ -506,16 +506,23 @@ def _one(shots, units, ep, i, total, reply, last, used, look=True):
     if not laid:                                                # HEAD's own return for the last candidate tried; nothing was shown to a judge
         return dict(head or {"by": "", "why": why or cwhy or wwhy}, judge={"n": 0, "looked": False, "pick": "none", "why": ""}, off_script=swhy)
     if not (look and S("DRAWN_JUDGE_ON", bool)): laid = [c for c in laid if c[1] != "free"]      # R1 102: no look, no free scene
-    try: k, jwhy, looked = judge(ep, i, texts, laid) if (look and laid) else ((0 if laid else None), "over the video's cap of judged moments" if not look else "", False)
+    trec = None                                                 # v12 F305: the turned look's record of this moment (None = it was not asked)
+    try:
+        k, jwhy, looked = judge(ep, i, texts, laid) if (look and laid) else ((0 if laid else None), "over the video's cap of judged moments" if not look else "", False)
+        if looked and k is not None and laid[k][1] == "free" and S("DRAWN_TURN_ON", bool):
+            kept, twhy, trec = turned(ep, i, texts, laid, k, units, total) if turn else (False, "over the video's cap of turned looks", {"asked": False, "canary": False})
+            trec = dict(trec, kept=kept, why=str(twhy)[:160])
+            if not kept: laid = [c for c in laid if c is not laid[k] and c[1] != "free"]; k = (None if trec.get("none") or not laid else 0); jwhy = twhy
     except Exception as e:
         log(f"drawn scene {i}: the judge could not look ({type(e).__name__}) - no free scene, the order of code", "WARN", ep)
         laid = [c for c in laid if c[1] != "free"]; k, jwhy, looked = (0 if laid else None), LOOK_FAILED, False
     if k is None:                                               # the judge saw no picture that shows the sentence (or only a free scene was left): the still
-        return {"by": "", "why": jwhy or "a free scene is never used without the judge's look", "judge": {"n": len(laid), "looked": looked, "pick": "none", "why": jwhy}, "off_script": swhy}
+        return {"by": "", "why": jwhy or "a free scene is never used without the judge's look", "judge": {"n": len(laid), "looked": looked, "pick": "none", "why": jwhy, **({"turn": trec} if trec is not None else {})}, "off_script": swhy}
     sc, by, _ = laid[k]
     rec = {"template": sc["template"], "variant": sc["variant"], "slots": sc["slots"], "cues": sc.get("cues", []), "by": by, "why": "" if by in ("writer", "free") else wwhy}
     if by == "free": rec["free"] = sc["free"]
     rec["judge"] = {"n": len(laid), "looked": looked, "pick": by or "none", "why": jwhy}; rec["off_script"] = swhy
+    if trec is not None: rec["judge"]["turn"] = trec           # v12 F305: {asked, canary, kept, why} (and "none" when the turned look found no picture)
     return rec
 
 
@@ -528,6 +535,7 @@ def _put_back(shots, units, ep, d, total):
     idx = set(slots(shots, units, total))
     for rec in d["drawn"].get("scenes") or []:
         if not rec.get("by"): continue
+        if rec.get("by") == "free" and S("DRAWN_TURN_ON", bool) and not ((rec.get("judge") or {}).get("turn") or {}).get("kept"): rec.update(by="", why="a free scene not picked twice is not put back"); continue
         i = rec.get("unit"); ok = False
         try:
             if i in idx:
@@ -571,14 +579,15 @@ def place(shots, units, ep, d, total, fresh):
     except Exception as e:
         log(f"drawn scenes: the moments could not be read ({type(e).__name__}) - every number card stays", "WARN", ep); return shots
     replies = ask(ep, wanted) if wanted else {}
-    used = {}; n_judged = 0
+    used = {}; n_judged = 0; n_turned = 0
     for i in idx:
         rec = {"unit": i, "template": "", "variant": 0, "slots": {}, "cues": [], "by": "", "why": ""}
-        try: rec.update(_one(shots, units, ep, i, total, replies.get(i), last or {}, used, look=n_judged < S("DRAWN_JUDGE_MAX", int)))
+        try: rec.update(_one(shots, units, ep, i, total, replies.get(i), last or {}, used, look=n_judged < S("DRAWN_JUDGE_MAX", int), turn=n_turned < S("DRAWN_TURN_MAX", int)))
         except Exception as e:
             rec.update(by="", why=f"error: {type(e).__name__}"); log(f"drawn scene {i}: {type(e).__name__} - its number card stays", "WARN", ep)
         j = rec.get("judge") or {}
         if j.get("looked") or j.get("why") == LOOK_FAILED: n_judged += 1      # B8 step 16: a moment the judge was asked (a failed look too) - at most DRAWN_JUDGE_MAX looks a video
+        n_turned += 1 if ((rec.get("judge") or {}).get("turn") or {}).get("asked") else 0      # v12 F305: a turned look asked - at most DRAWN_TURN_MAX a video
         if rec["by"]:
             shots[i]["scene"] = {"v": 1, "template": rec["template"], "variant": rec["variant"], "slots": rec["slots"], "cues": rec["cues"], "by": rec["by"]}
             if rec.get("free"): shots[i]["scene"]["free"] = rec["free"]
@@ -594,6 +603,8 @@ def feature(d, shown=None):
     out = {"drawn": [f"{x['template']}{x['variant']}" for x in dr.get("scenes") or [] if x.get("by") and (shown is None or x.get("unit") in shown)]}
     n = sum(1 for x in dr.get("scenes") or [] if x.get("by") == "free" and (shown is None or x.get("unit") in shown))
     if n > 0: out["drawn_free"] = n                             # B8 step 15: the shown scenes the writer arranged freely (read by H-FREE)
+    t = [y for y in (((x.get("judge") or {}).get("turn") or {}) for x in dr.get("scenes") or []) if y.get("asked")]
+    if t: out["drawn_turned"] = len(t); out["drawn_turn_lost"] = sum(1 for y in t if not y.get("kept"))      # v12 F305: the judge's own measure (lost / turned), over ALL moments - it measures the judge, not the film
     return out
 
 
@@ -694,6 +705,7 @@ def plan_report(shots, units, d, total):
     recs = [x for x in dr.get("scenes") or [] if isinstance(x, dict)]
     for x in recs:                                              # B8 step 16 (R1 102): a free scene is used only on the judge's look
         if x.get("by") == "free" and not (x.get("judge") or {}).get("looked"): return "FAIL", f"line {x.get('unit')}: a free scene reached the plan without the judge's pick"
+        if x.get("by") == "free" and S("DRAWN_TURN_ON", bool) and not ((x.get("judge") or {}).get("turn") or {}).get("kept"): return "FAIL", f"line {x.get('unit')}: a free scene reached the plan without being picked twice"      # v12 F305 step 7
     for i, x in sc_:
         if i not in idx: return "FAIL", f"a scene sits on a shot that is not an explaining moment: {i}"
         sc, why = DRAWN.clean(_core(x))
@@ -714,5 +726,7 @@ def plan_report(shots, units, d, total):
     rep = "the last drawn video could not be read" if dr.get("last", {}) is None else "none repeats the last drawn video's"      # F-14: never a variety the plan did not check
     jl = sum(1 for x in recs if (x.get("judge") or {}).get("looked")); jn = sum(1 for x in recs if (x.get("judge") or {}).get("looked") and x["judge"].get("pick") == "none")
     tail = f"; judged {jl}, none {jn}, not looked {len(recs) - jl}"      # B8 step 16: the judge's work on this plan
+    tt = [((x.get("judge") or {}).get("turn") or {}) for x in recs]; tt = [y for y in tt if y.get("asked")]
+    if S("DRAWN_TURN_ON", bool): tail += f". Turned {len(tt)}, lost {sum(1 for y in tt if not y.get('kept'))}"      # v12 F305 step 7: a second sentence (B8's whole sentence is pinned - TYPED_GJ_J5)
     return "PASS", (f"the drawn arm held: {n} of {m} explaining moments carry a scene ({comps}; {rep}), {m - n} keep the number card"
                     + (": " + "; ".join(kept) if m - n and kept else ""))[:380 - len(tail)] + tail

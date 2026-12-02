@@ -9,7 +9,7 @@ import pytest
 from whatifs import core, drawn as DRAWN, scenes as SCN, media as MD, models as MDL, costguard as CG, governor as G, clips as CL
 from tests import conftest as CF, paid_calls as PC
 
-G_COUNT = {"kind": "counter", "label": "Pillows airborne", "from": 0, "to": 8000000000, "unit": ""}
+G_COUNT = {"kind": "counter", "label": "Pillows airborne", "from": 0, "to": 8 * 10 ** 9, "unit": ""}      # written as a product: a packed text never carries a run of ten digits
 LINES = ["You wake up and the pillows are gone.", "Eight billion pillows rise over every city tonight.", "You watch them go.", "Then the sky fills up.",
          "Eight billion pillows rise again over the sea.", "You hold on.", "Eight billion pillows rise one last time.", "The end."]
 EP = "EP203112050001"
@@ -173,3 +173,154 @@ def test_the_turned_look_names_no_maker(setting, monkeypatch):
     t = seen[-1]; assert t["role"] == "scene_turn" and sorted(t["names"]) == ["A", "B", "C"] and sorted(t["names"].values()) == ["canary", "free", "writer"]
     assert not [w for w in MAKERS if w in t["prompt"].lower()] and t["prompt"] == "HEARD: " + json.dumps(list(texts))
     assert sorted(t["files"]) == ["a.png", "b.png", "c.png"]
+
+
+# ---------------------------------------------------------------- SECTION 2: steps 6-10
+
+def _go(reply, ep=EP):
+    shots, units, total = _film()
+    return SCN._one(shots, units, ep, 1, total, reply, {"count": 1}, {})      # last = count 1 -> this moment is variant 0
+
+
+def _only_free_lays(monkeypatch):
+    """A stand-in: the template scene (writer's and code's) is refused on this line, the free form and the planted picture lay out."""
+    real = SCN._lays
+    def lays(sc, *a):
+        if sc.get("template") == "count" and "free" not in sc: raise DRAWN.Refused("refused by the test")
+        return real(sc, *a)
+    monkeypatch.setattr(SCN, "_lays", lays)
+
+
+def _place_on(setting, monkeypatch, at=(1,)):
+    setting("DRAWN_ON", "TRUE"); setting("DRAWN_SHARE_PCT", "100"); setting("DRAWN_MIN_S", "1.0")
+    monkeypatch.setattr(SCN, "ask", lambda ep, wanted: {w["unit"]: dict(_reply(), unit=w["unit"]) for w in wanted if w["unit"] in at})
+    monkeypatch.setattr(SCN, "last_used", lambda: {"count": 1})
+
+
+def test_none_in_the_turned_look_is_the_still(setting, monkeypatch):
+    _on(setting); seen = _looks(monkeypatch, _picks(second="NONE")); rec = _go(_reply())
+    assert [s["role"] for s in seen] == ["scene_judge", "scene_turn"] and sorted(seen[1]["names"].values()) == ["canary", "free", "writer"]      # a template scene was laid out
+    assert rec["by"] == "" and rec["why"] == "the turned look found no picture that shows the sentence" and rec["judge"]["pick"] == "none"
+    assert rec["judge"]["turn"] == {"asked": True, "canary": False, "none": True, "kept": False, "why": "the turned look found no picture that shows the sentence"}
+
+
+def test_a_lost_free_scene_leaves_the_template_scene(setting, monkeypatch):
+    _on(setting); seen = _looks(monkeypatch, _picks(second="canary")); rec = _go(_reply())
+    assert rec["by"] == "writer" and "free" not in rec and rec["judge"]["pick"] == "writer" and rec["judge"]["looked"] is True
+    assert rec["judge"]["turn"] == {"asked": True, "canary": True, "kept": False, "why": "the judge picked a picture of another sentence"} and rec["judge"]["why"] == rec["judge"]["turn"]["why"]
+    _only_free_lays(monkeypatch); seen.clear(); rec = _go(_reply())               # no other scene laid out: the still
+    assert [s["role"] for s in seen] == ["scene_judge", "scene_turn"] and sorted(seen[1]["names"].values()) == ["canary", "free"]
+    assert rec["by"] == "" and rec["why"] == "the judge picked a picture of another sentence" and rec["judge"]["turn"]["kept"] is False
+
+
+def test_a_lost_look_leaves_no_other_free_scene(setting, monkeypatch):
+    """REV1 2. B8's `_one` gives a moment ONE free candidate (reply["free"] is one form) - so a stand-in hands the judge a second one: the test guards
+    the day a moment gets two (TYPED_GJ_J5)."""
+    _on(setting); seen = _looks(monkeypatch, _picks(second="canary")); shots, units, total = _film()
+    f2 = _free(); next(it for it in f2["items"] if it["id"] == "bar")["at"] = [1, 3.5]
+    fsc2, why = DRAWN.clean(dict(_scene(0), free=f2)); assert not why, why
+    extra = (fsc2, "free", SCN._lays(fsc2, units, 1, total)); inner = SCN.judge
+    def two(ep, i, texts, laid, **kw):
+        if kw.get("role", "scene_judge") == "scene_judge" and not any(c is extra for c in laid): laid.insert(1, extra)      # the second free candidate stands before the template scene
+        return inner(ep, i, texts, laid, **kw)
+    monkeypatch.setattr(SCN, "judge", two)
+    rec = _go(_reply())
+    assert sorted(seen[0]["names"].values()) == ["free", "free", "writer"] and rec["by"] == "writer" and "free" not in rec
+    _only_free_lays(monkeypatch); rec = _go(_reply())
+    assert sorted(seen[-2]["names"].values()) == ["free", "free"] and rec["by"] == "" and rec["judge"]["turn"]["canary"] is True
+
+
+def test_switched_off_no_turned_look_is_asked(setting, monkeypatch):
+    _on(setting, turn="FALSE"); seen = _looks(monkeypatch, _picks()); rec = _go(_reply())
+    assert [s["role"] for s in seen] == ["scene_judge"] and rec["by"] == "free" and "turn" not in rec["judge"]      # B8's one look decides
+
+
+def test_the_cap_of_turned_looks_holds(setting, monkeypatch):
+    _on(setting); _place_on(setting, monkeypatch, at=(1, 4, 6)); setting("DRAWN_TURN_MAX", "2")
+    monkeypatch.setattr(SCN, "_variant", lambda t, ep, i, used, last: 0)       # a stand-in: the composition rule (a template twice a video) would leave no third count scene
+    _looks(monkeypatch, _picks()); c = PC.watch(monkeypatch)                    # the paid-call counter of the cost model
+    shots, units, total = _film((1, 4, 6)); d = {}; SCN.place(shots, units, EP, d, total, True); recs = d["drawn"]["scenes"]
+    assert [r["unit"] for r in recs] == [1, 4, 6] and c["watch:scene_judge"] == 3 and c["watch:scene_turn"] == 2
+    assert [r["by"] for r in recs] == ["free", "free", "writer"] and [r["judge"]["turn"]["asked"] for r in recs] == [True, True, False]
+    assert recs[2]["judge"]["why"] == recs[2]["judge"]["turn"]["why"] == "over the video's cap of turned looks"
+    setting("DRAWN_TURN_MAX", "0"); c.clear(); d = {}; SCN.place(shots, units, EP, d, total, True)
+    assert c["watch:scene_turn"] == 0 and [r["by"] for r in d["drawn"]["scenes"]] == ["writer"] * 3
+
+
+def test_a_turned_look_that_cannot_look_never_lets_a_free_scene_through(setting, monkeypatch):
+    _on(setting); _looks(monkeypatch, _picks(second=RuntimeError("the provider failed"))); rec = _go(_reply())
+    assert rec["by"] == "writer" and rec["judge"]["looked"] is False and rec["judge"]["why"] == SCN.LOOK_FAILED and "turn" not in rec["judge"]
+    _looks(monkeypatch, lambda role, names: "Z" if role == "scene_turn" else _letter(names, "free")); rec = _go(_reply())      # an answer that is no letter
+    assert rec["by"] == "writer" and rec["judge"]["why"] == SCN.LOOK_FAILED
+    _only_free_lays(monkeypatch); _looks(monkeypatch, _picks(second=RuntimeError("the provider failed"))); rec = _go(_reply())
+    assert rec["by"] == "" and rec["judge"]["why"] == SCN.LOOK_FAILED
+
+
+def test_a_free_scene_without_the_second_pick_fails_drawn_plan(setting, monkeypatch):
+    _on(setting); _place_on(setting, monkeypatch); _looks(monkeypatch, _picks())
+    shots, units, total = _film(); d = {}; out = SCN.place(shots, units, EP, d, total, True); rec = d["drawn"]["scenes"][0]
+    assert rec["by"] == "free" and rec["judge"]["turn"]["kept"] is True
+    st, why = SCN.plan_report(out, units, d, total)
+    assert st == "PASS" and why.endswith("; judged 1, none 0, not looked 0. Turned 1, lost 0"), why      # turn.kept True: not that problem
+    del rec["judge"]["turn"]
+    assert SCN.plan_report(out, units, d, total) == ("FAIL", "line 1: a free scene reached the plan without being picked twice")
+    setting("DRAWN_TURN_ON", "FALSE"); st, why = SCN.plan_report(out, units, d, total)
+    assert st == "PASS" and why.endswith("; judged 1, none 0, not looked 0"), why      # switched off: not that problem, B8's sentence as it was
+
+
+def test_a_free_scene_from_before_the_switch_is_not_put_back(setting, monkeypatch):
+    _on(setting, turn="FALSE"); _place_on(setting, monkeypatch); _looks(monkeypatch, _picks())
+    shots, units, total = _film(); d = {}; out = SCN.place(shots, units, EP, d, total, True); rec = d["drawn"]["scenes"][0]
+    assert rec["by"] == "free" and "turn" not in rec["judge"] and out[1]["scene"]["by"] == "free"      # planned with the switch off
+    setting("DRAWN_TURN_ON", "TRUE"); back = SCN.place(shots, units, EP, d, total, False)      # a resume with it on
+    assert "scene" not in back[1] and rec["by"] == "" and rec["why"] == "a free scene not picked twice is not put back"
+    assert SCN.plan_report(back, units, d, total)[0] != "FAIL", SCN.plan_report(back, units, d, total)
+
+
+def test_the_feature_counts_turned_and_lost(setting):
+    setting("DRAWN_ON", "TRUE"); _on(setting); base = {"template": "count", "variant": 0}
+    d = {"drawn": {"arm": True, "scenes": [dict(base, unit=1, by="free", judge={"looked": True, "turn": {"asked": True, "kept": True}}),
+                                           dict(base, unit=4, by="writer", judge={"looked": True, "turn": {"asked": True, "kept": False}}),
+                                           dict(base, unit=6, by="writer", judge={"looked": True, "turn": {"asked": False, "kept": False}})]}}
+    f = SCN.feature(d); assert (f["drawn_turned"], f["drawn_turn_lost"], f["drawn_free"]) == (2, 1, 1), f
+    f = SCN.feature(d, shown={1}); assert (f["drawn_turned"], f["drawn_turn_lost"]) == (2, 1), f      # over ALL moments: it measures the judge, not the film
+    for x in d["drawn"]["scenes"]: x["judge"].pop("turn")
+    assert not {"drawn_turned", "drawn_turn_lost"} & set(SCN.feature(d))
+
+
+def test_the_second_look_has_its_line_and_the_month_still_fits(setting):
+    pinned = [k for d in (CF.OLD_CLIPS, CF.OLD_MOTION, CF.OLD_INSIDE, CF.OLD_VIEW, CF.OLD_STRATEGY, CF.OLD_DRAWN, CF.OLD_LOOK, CF.OLD_LIVING, CF.OLD_SCREENS, CF.OLD_V4B,
+                                    CF.OLD_V4C, CF.OLD_OBS, CF.OLD_COUNCIL, CF.OLD_REPAIR, CF.OLD_LEARN, CF.OLD_TURN) for k in d if not k.endswith("_FLIPS_DONE")] + [
+                                    "FORMAT_FORCE", "LADDER_ON", "DEEP_TRIAL_ON", "CREATIVE_REVIEW_FIRST_N", "MONTH_CAP_OVERRIDES"]
+    for k in pinned:
+        if k in core.DEFAULTS: setting(k, core.DEFAULTS[k][0])        # the cells as the code ships them (tests/test_v12_mru1e.py's way)
+    assert core.S("DRAWN_TURN_ON", bool) and core.S("DRAWN_FREE_ON", bool) and core.S("DRAWN_JUDGE_ON", bool) and core.S("DRAWN_TURN_MAX", int) == 2
+    assert core.S("DRAWN_JUDGE_EST_INR", float) == 10                # NO new price cell: the same look of the same chain
+    setting("DRAWN_SHARE_PCT", "25")                                  # shipped: the month's plan counts the share's expected value, as drawn_judge does
+    ln = [l for l in CG.lines("long") if l["key"] == "drawn_turn"]
+    assert len(ln) == 1 and (ln[0]["n"], ln[0]["unit_inr"], ln[0]["inr"], ln[0]["stage"]) == (0.5, 10.0, 5.0, "ai_writing") and ln[0]["calls"] == {"watch:scene_turn": 2}
+    pk = CL.choice(); assert pk and pk["fits"] and G.line_usd_s() >= CL.usd_s(pk["row"]) and G.split()["fits"], G.split()      # the month still fits with the line on
+    for L in (CG.lines("long", drawn=True), (setting("DRAWN_SHARE_PCT", "100"), CG.lines("long"))[1]):      # a video of the arm: the cap's looks, a ceiling (Rs 20)
+        assert [(l["n"], l["inr"], l["calls"]) for l in L if l["key"] == "drawn_turn"] == [(2, 20.0, {"watch:scene_turn": 2})]
+    for k in ("DRAWN_JUDGE_ON", "DRAWN_FREE_ON", "DRAWN_TURN_ON"):
+        setting(k, "FALSE"); assert not [l for l in CG.lines("long") if l["key"] == "drawn_turn"], k; setting(k, "TRUE")
+    setting("DRAWN_SHARE_PCT", "25"); assert not [l for l in CG.lines("long", drawn=False) if l["key"] == "drawn_turn"]      # outside the arm: no look, no line
+
+
+def test_offline_a_free_scene_survives_both_looks(setting, monkeypatch):
+    """Fake mode, no stand-in for either look: B8's fake judge answers A, the fake turned look B - a free scene the first look picked FIRST is kept, so the
+    rehearsal walks the kept road. The writer's reply is planted: B8's offline writer sends no free form (NEEDS RULING, TYPED_GJ_J5)."""
+    _on(setting); setting("DRAWN_ON", "TRUE"); setting("DRAWN_MIN_S", "1.0")
+    for k in ("DRAWN_SHARE_PCT", "DRAWN_FREE_SHARE_PCT", "DRAWN_TURN_MAX"): setting(k, core.DEFAULTS[k][0])      # the shipped arms and cap
+    monkeypatch.setattr(SCN, "ask", lambda ep, wanted: {w["unit"]: dict(_reply(), unit=w["unit"]) for w in wanted}); monkeypatch.setattr(SCN, "last_used", lambda: {"count": 1})
+    c = PC.watch(monkeypatch); shots, units, total = _film((1, 4)); found, tried = None, 0
+    for k in range(600):
+        ep = f"EP20311205{k:04d}"
+        if not (SCN.arm(ep) and any(SCN.free_arm(ep, i) for i in (1, 4))): continue      # in both arms
+        c.clear(); d = {}; SCN.place(shots, units, ep, d, total, True); tried += 1
+        assert c["watch:scene_turn"] <= core.S("DRAWN_TURN_MAX", int)
+        if any(r["by"] == "free" and r["judge"]["turn"]["kept"] for r in d["drawn"]["scenes"]): found = (ep, dict(c), d); break
+    assert found, tried
+    ep, calls, d = found
+    assert calls["watch:scene_turn"] == PC.V12F305_TURN_ADDED["watch:scene_turn"], (ep, calls)      # the measured count of tests/paid_calls.py
+    assert SCN.plan_report(SCN.place(shots, units, ep, d, total, False), units, d, total)[0] == "PASS"

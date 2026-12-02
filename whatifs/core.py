@@ -1459,6 +1459,8 @@ DEFAULTS = {
  "DRAWN_JUDGE_MAX": ("6", "v12 B8: at most this many drawn moments a video are judged; past it no free scene is used"),
  "DRAWN_JUDGE_EST_INR": ("10", "v12 B8: the estimate of one look of the blind judge of the drawn scenes (a ceiling until `costguard.reconcile` has one paid call)"),
  "DRAWN_SCRIPT_CHECK_ON": ("TRUE", "v12 B8: the Director's own graphic is checked against the spoken lines before the code draws a scene from it"),
+ "DRAWN_TURN_ON": ("TRUE", "v12 F305: a free-written drawn scene is used only when the blind judge picks it a second time from another slot with a planted picture of another sentence beside it; FALSE = the judge's one look decides"),
+ "DRAWN_TURN_MAX": ("2", "v12 F305: at most this many second looks a video; past it no free scene is used (B8 asks the writer for at most two free scenes a video)"),
  "DRAWN_SHARE_PCT": ("25", "v12 DRAWN: the share of long videos whose number cards are drawn scenes - an experiment arm, drawn by a hash of the episode's id (so at four videos a month the share is true only on average); a lever (0-50)"),
  "DRAWN_MIN_S": ("2.4", "v12 DRAWN: an explaining moment's line must last at least this many seconds to carry a drawn scene (a starting value)"),
  "DRAWN_TEXT_MIN_PCT": ("5.0", "v12 DRAWN: the smallest text of a drawn scene, in percent of the frame's height (about 11 points on a phone held upright; no platform gives a minimum: a starting value and a lever, 4-8)"),
