@@ -1416,3 +1416,49 @@ def test_the_rehearsal_asserts_all_fourteen_before_it_says_green():
     assert 0 <= src.find("res10 = CY10.walk(store(), since=t0_10)") < src.find("assert len(res10) == 14 and not bad10") < src.find("/ 14 links GREEN") < src.find('print("REHEARSAL: GREEN")'), "the fourteen links are read, asserted and counted before the last line"
     assert 'since=""' not in src and src.count("CY10.walk(") == 1, "one reader of the cycle, never an empty since"
     assert src.count('print("REHEARSAL: GREEN")') == 1, "one last line"
+
+
+# ------------------------------------------------------------------ step 12 (6b first half): the guide checker and the table of what each card asks
+from tools import guide_check as GC
+
+def _guide(tmp_path, text, name="g.md"):
+    p = tmp_path / name; p.write_text(text, encoding="utf-8", newline="\n"); return str(p)
+
+_GOOD_GUIDE = ("# a guide\n"
+               "1. the session | DO: run `cli rehearsal`, read `whatifs/cli.py` | CHECK: the last line -> REHEARSAL: GREEN (the count follows) | IF RED: read the first red line\n"
+               "2. YOUR HAND | DO: set `ROOM_MODE` and keep `ANTHROPIC_KEY` secret | CHECK: tab `Settings`, cell `ROOM_MODE` shows 2 or `GREEN` at https://example.com/a/b | IF RED: ask\n"
+               "```\n1. a step in a fence with no check and `cli nosuchcmd` -> NEVER PRINTED\n```\n")
+
+def test_the_guides_name_only_what_exists_and_every_step_has_its_check(tmp_path, capsys):
+    assert GC.check(_guide(tmp_path, _GOOD_GUIDE)) == []
+    bad = {"1. the session | DO: run `cli rehearsal` | IF RED: stop\n": "without CHECK:",                                          # (1) a step without its check
+           "2. the session | DO: set `ROOM_MODEE` | CHECK: see it | IF RED: ask\n": "ROOM_MODEE",                             # (2) a renamed cell
+           "3. the session | DO: run `cli nosuchcmd` | CHECK: see it | IF RED: ask\n": "cli nosuchcmd",                       # a command cli.main does not have
+           "4. the session | DO: read `whatifs/nosuch.py` | CHECK: see it | IF RED: ask\n": "whatifs/nosuch.py",              # a path nobody tracks
+           "5. YOUR HAND | DO: open tab `Nosuchtab` | CHECK: see it | IF RED: ask\n": "Nosuchtab",                              # a tab TABS does not hold
+           "6. the session | DO: run `cli rehearsal` | CHECK: the last line -> THE ROCKET LEFT (x) | IF RED: ask\n": "THE ROCKET LEFT"}   # (3) a line the code never prints
+    for i, (line, word) in enumerate(bad.items()):
+        out = GC.check(_guide(tmp_path, "# g\n" + line, f"b{i}.md"))
+        assert len(out) == 1 and word in out[0] and out[0].startswith(f"b{i}.md:2: "), (word, out)
+    assert GC.main([_guide(tmp_path, _GOOD_GUIDE)]) == 0 and "GUIDE CHECK: GREEN" in capsys.readouterr().out
+    assert GC.main([_guide(tmp_path, "# g\n" + "".join(bad), "all.md")]) == 1 and "GUIDE CHECK: RED (6 faults" in capsys.readouterr().out
+    for g in GC.GUIDES:                                                                                   # the three guides of the package, once they are typed (6c)
+        if os.path.exists(os.path.join(ROOT, g)): assert GC.check(os.path.join(ROOT, g)) == [], g
+
+def test_the_card_table_has_one_line_a_kind_and_says_what_silence_does(monkeypatch):
+    from whatifs import notify as N
+    monkeypatch.setattr(N, "NAMES", {"org_stuck": "Stuck", "zz_asks": "Asks", "zz_none": "Silent", "zz_stale": "Stale"})
+    for k in ("zz_asks", "zz_none", "zz_stale"): monkeypatch.setitem(N.KINDS, k, (N.CARD, "plan"))
+    monkeypatch.setitem(N.DEFAULTS, "zz_stale", lambda row: None)                                         # left in the dict by an earlier run: no feature registers it
+    def _silence(row): return None
+    _silence.__module__ = "whatifs.zz"                                                                        # a feature's function, as the table reads it
+    monkeypatch.setattr(N, "_ensure_handlers", lambda: monkeypatch.setitem(N.DEFAULTS, "zz_asks", _silence))
+    rows = []; GD._cards(rows.append)
+    assert rows[0].startswith("## 15. What each card asks and what silence does") and rows[1] == "| Card | Kind | Class | Group | If you do not answer |", rows[:2]
+    assert rows[3:] == ["| Stuck | org_stuck | card | needs | it waits on your list |",
+                        "| Asks | zz_asks | card | plan | what the card itself says will happen |",
+                        f"| Silent | zz_none | card | plan | {N.CARD_FALLBACK} |",
+                        f"| Stale | zz_stale | card | plan | {N.CARD_FALLBACK} |"], rows[3:]
+    monkeypatch.undo()
+    doc = GD.render(); sec = doc[doc.index("## 15. What each card asks and what silence does"):]
+    assert all(f"| {k} | {N.klass(k)} | {N.group(k)} |" in sec for k in N.NAMES) and sec.count("\n| ") == len(N.NAMES) + 1, "a kind of NAMES has no line"

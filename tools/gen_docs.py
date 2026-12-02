@@ -235,6 +235,18 @@ def _jobs():
         rows.append((f, name, ", ".join(crons) or "-", ", ".join(trig) or "-", ", ".join(cmds) or "-"))
     return rows
 
+def _cards(A):
+    """v12 B10 step 12 (g): what each card asks and what silence does - one line a kind of `notify.NAMES`, built only from the register's own tables (`KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`). The buttons' labels are data of each card and are not listed (a second table of them could drift)."""
+    from whatifs import notify as N
+    N._ensure_handlers()
+    answered = {k for k, f in N.DEFAULTS.items() if str(getattr(f, "__module__", "")).startswith("whatifs.")}      # a default a test left in the dict (its function lives in tests/) is not a feature's, so the table never moves with the run's order
+    A("## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)")
+    A("| Card | Kind | Class | Group | If you do not answer |")
+    A("|---|---|---|---|---|")
+    for k, name in N.NAMES.items():
+        silence = "it waits on your list" if k in N.WAITS else ("what the card itself says will happen" if k in answered else N.CARD_FALLBACK)
+        A(f"| {_cell(name)} | {k} | {N.klass(k)} | {N.group(k)} | {silence} |")
+
 def render():
     """The full text of docs/CURRENT/SYSTEM.md. Deterministic: the same code always gives the same text (no dates, no environment)."""
     from whatifs import core, contract as CON
@@ -349,6 +361,7 @@ def render():
         A(f"| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | {org14} |")
         A(f"| one month | | | {month14} |"); A(f"| the ceiling (`BUDGET_CEILING_INR`) | | | {val('BUDGET_CEILING_INR')} |")
     finally: core._settings_cache = old14
+    A(""); _cards(A)
     return "\n".join(L)
 
 MATRIX = os.path.join(os.path.dirname(OUT), "ENFORCEMENT_MATRIX.md")
