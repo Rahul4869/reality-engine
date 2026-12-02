@@ -2028,6 +2028,35 @@ def test_check_originality_holds_a_near_copy_at_its_real_line_and_a_guard_that_d
     setting("SCRIPT_SIMILARITY_MAX", "1")
     assert CT.p_similarity({"d": {}}) == (CT.FAIL, "the similarity guard did not run")
 
+
+def test_the_rehearsal_lifts_the_impact_variety_line_only_for_the_two_long_videos_after_the_trial():
+    """RULING_B10I: the offline writer has ONE long text, so a long video after the trial has the same 10-s event pattern as the one before it
+    (B10R red: contract:impact_map 'V9: 1.00 similar to a recent episode (max 0.97)'). The rehearsal names IMPACT_VARIETY_MAX = 1.01 for those
+    two only (p_impact holds at sim >= the line and a cosine reaches 1.0, so the named line sits ABOVE 1), as SCRIPT_SIMILARITY_MAX (RULING_B10G),
+    puts the real line back at once and proves the check RAN and PASSED for both (an Impact_Maps row and a PASS of check impact_map)."""
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parents[1] / "tools" / "rehearsal.py").read_text(encoding="utf-8")
+    lift, back = 'set_setting("IMPACT_VARIETY_MAX", "1.01")', 'set_setting("IMPACT_VARIETY_MAX", imp10)'
+    assert src.count(lift) == 1 and src.count(back) == 1 and src.count('set_setting("IMPACT_VARIETY_MAX"') == 2, "the line is lifted once and put back once"
+    assert src.index(lift) < src.index("r10a = EP.produce(") < src.index("r10b = EP.produce(") < src.index(back) < src.index("RULING_B10I: the Impact Map check did not run")
+
+
+def test_check_impact_map_holds_a_near_copy_at_its_real_line(setting):
+    """RULING_B10I: the rehearsal's named line never reaches the check itself - at the shipped 0.97 a video whose 10-s event pattern is a copy
+    of a recent episode's is held (V9); only a line above every cosine lets it through."""
+    from whatifs import contract as CT, enforce as EN
+    units = [{"start": 0.3, "end": 2.0, "text": "Would you open the door?", "speaker": "DIRECTOR", "punch": True},
+             {"start": 12.0, "end": 14.0, "text": "Exhibit one: the door.", "speaker": "SKEPTIC"},
+             {"start": 21.0, "end": 23.0, "text": "It opens.", "speaker": "DIRECTOR", "punch": True}]
+    core.store().append("Impact_Maps", [{"ts": core.iso(), "episode_id": "EPOLD", "signature": json.dumps(EN.signature(units, 23.0)), "summary": "{}"}])
+    setting("IMPACT_VARIETY_MAX", "0.97")
+    st, ev = CT.p_impact({"units": [dict(u) for u in units], "shots": [], "ep": "EPNEW"})
+    assert st == CT.FAIL and "V9: 1.00 similar to a recent episode (max 0.97)" in ev, (st, ev)
+    setting("IMPACT_VARIETY_MAX", "1.01")
+    st, ev = CT.p_impact({"units": [dict(u) for u in units], "shots": [], "ep": "EPNEW"})
+    assert "V9:" not in ev, (st, ev)
+
+
 @pytest.mark.parametrize("real", [
     {"id": "SHB202612020521", "engaged": "1531", "watched": "78.0", "subs": "2", "shares": "10"},       # B10Q F1/S1: the month took it at rank sum 19 (reh_F1_S1.log 104)
     {"id": "SH202612020521", "engaged": "1844", "watched": "73.0", "subs": "1", "shares": "14"}])       # the other real Short of that run (reh_F1_S1.log 93)
