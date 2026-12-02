@@ -96,7 +96,7 @@ def daily(st=None, now=None):
     heard once and its verdict moved. One bad case never stops the others: it is tried again next pass, and parked after LEARN_MOVE_TRIES."""
     if not on(): return {}
     from whatifs.core import set_setting
-    from whatifs.org import cards as CARDS                          # F-309 step 1 point 6: the cards are seeded (and, in section 2, replayed) before the check reads the tab
+    from whatifs.org import craftbook as CARDS                          # F-309 step 1 point 6: the cards are seeded (and, in section 2, replayed) before the check reads the tab
     st = st or store(); now = now or now_utc()
     out = {}; err = None
     for name, fn in (("cards", CARDS.daily), ("arms", file_arms), ("council", file_council), ("seed", file_seed), ("windows", windows), ("early", early)):      # RUL-MU2fix 14: one bad step never stops the others
@@ -615,7 +615,7 @@ def summary(st=None, now=None):
     if lean: out.append("Leaning to: " + ", ".join(lean))               # v12 PK4: the premise families whose Shorts grow the channel
     out += _gap_lines(st, now or now_utc())                          # B8 step 14: the gap of each card, said in words
     if S("OPTIMIZER_ON", bool): out += _opt_lines(st, now or now_utc())      # B8 step 14b: the optimizer's rounds and the cards resting
-    from whatifs.org import cards as CARDS
+    from whatifs.org import craftbook as CARDS
     return out + CARDS.lines(st, now or now_utc())                   # F-309 step 2: the mark (MEASURED / CALIBRATED / PROXY) stands beside every gap line
 
 

@@ -234,7 +234,7 @@ TABS = {
  # v12 V4b step 8a (memo 3.0, 3.8): ONE row per contest between an arm and the writer's own candidates (card depth; 8b's cards hook, title, short):
  # `n` the candidates the blind jury ranked, `k` those of the arm, `won` TRUE when the arm's won; the readers (salvo.depth_open) close an arm by it
  "Contests":        ["ts", "card", "video_key", "n", "k", "won", "note"],
- # v12 F-309 (D10, whatifs/org/cards.py): a craft card's four fields and its outside judge, one row a version (the newest serves); the replay of the blind jury on pairs of our own aired texts
+ # v12 F-309 (D10, whatifs/org/craftbook.py): a craft card's four fields and its outside judge, one row a version (the newest serves); the replay of the blind jury on pairs of our own aired texts
  "Cards":           ["card", "version", "ts", "by", "expert_move", "raw_material", "method", "outside_judge", "judge_kind", "metric", "kind"],
  "Replays":         ["ts", "card", "case", "a", "b", "a_value", "b_value", "pick", "agree"],
 }

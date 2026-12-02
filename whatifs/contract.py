@@ -544,7 +544,7 @@ def p_learning_due(ctx):
 def p_card_fields(ctx):
     """v12 F-309 (D10): every craft card that contested in the last 28 days carries its four fields and an outside judge that is no model (02 item 128).
     N/A with the loop switched off and with no contest in 28 days; a line fails only on a card's own row (cards.issues)."""
-    from whatifs.org import cards as CARDS, learning as LRN
+    from whatifs.org import craftbook as CARDS, learning as LRN
     if not LRN.on(): return NA, "the learning loop is switched off (LEARN_LOOP_ON)"
     cs = CARDS.contesting()
     if not cs: return NA, "no card contested in the last 28 days"

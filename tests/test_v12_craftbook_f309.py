@@ -6,7 +6,7 @@ import datetime as dt, re
 import pytest
 from whatifs import core, contract as CON, formats as FMT
 from whatifs.core import store, iso
-from whatifs.org import cards as CARDS, learning as LRN, registry as REG, rnd as RND
+from whatifs.org import craftbook as CARDS, learning as LRN, registry as REG, rnd as RND
 
 NOW = dt.datetime(2026, 12, 1, 12, 0, tzinfo=dt.timezone.utc)
 T0 = dt.datetime(2026, 10, 1, 12, 0, tzinfo=dt.timezone.utc)        # the day a replay case is filed
@@ -133,7 +133,7 @@ def test_every_card_that_can_contest_has_a_seed_row():
     204), never in learning - read there, so a card typed later without its four fields is red in the suite. Before B8b is typed the map is absent and
     no card can contest; once typed it is never empty."""
     from whatifs import models as MOD
-    from whatifs.org import cards as CARDS
+    from whatifs.org import craftbook as CARDS
     writers = getattr(MOD, "WRITER_OF", None)
     if writers is None: return                                                    # B8b not in the tree yet: no card has a writer, none can contest
     assert writers, "models.WRITER_OF is empty"
