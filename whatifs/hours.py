@@ -1,16 +1,32 @@
 """Hours engine: more watch hours without new videos (localised titles and descriptions, and related helpers). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, re
+import hashlib, json, re
 from whatifs.core import S, log, store, iso, FAKE, scrub
 
 LANG_NAMES = {"es": "Spanish", "pt": "Portuguese (Brazil)", "hi": "Hindi", "de": "German", "fr": "French", "id": "Indonesian", "ja": "Japanese", "ar": "Arabic", "it": "Italian"}
 
 def _langs(): return [x.strip() for x in str(S("LOCALIZE_LANGS") or "").split(",") if x.strip() in LANG_NAMES]
 
+def _read(v): return v is not None and str(v).strip() != ""
+
+def held_out(sid):
+    """v12 F314: True when this Short stays in English so the gain of translation is measured against it. The Short's id decides (one in SHORT_LOCALIZE_HOLDOUT, by
+    its sha256) - no person and no clock. The lane ends itself once LANGUAGE_WATCH_MIN held-out Shorts have been READ (tab LanguageWatch), and never holds out more than
+    twice that many (tab Localizations, ok HOLDOUT). A tab that cannot be read holds nothing back."""
+    n = S("SHORT_LOCALIZE_HOLDOUT", int)
+    if n <= 0: return False
+    cap = S("LANGUAGE_WATCH_MIN", int)
+    try:
+        if sum(1 for r in store().rows("LanguageWatch") if str(r.get("arm") or "").strip().lower() == "held out" and _read(r.get("minutes"))) >= cap: return False
+        if sum(1 for r in store().rows("Localizations") if str(r.get("ok") or "").strip().upper() == "HOLDOUT") >= 2 * cap: return False
+    except Exception as e: log(f"hours: the held-out lane could not read its tabs ({scrub(e)[:100]}): nothing is held back", "WARN"); return False
+    return int(hashlib.sha256(str(sid).encode()).hexdigest(), 16) % n == 0
+
 def short_langs(sid=None):
-    """v12 F302: the languages a Short's title and description go out in - the first SHORT_LOCALIZE_MAX of LOCALIZE_LANGS, none when SHORT_LOCALIZE_ON is FALSE.
-    `sid` is unused until F314 (the held-out Shorts)."""
+    """v12 F302: the languages a Short's title and description go out in - the first SHORT_LOCALIZE_MAX of LOCALIZE_LANGS (Hindi first, F314), none when SHORT_LOCALIZE_ON is FALSE.
+    v12 F314: none for a held-out Short (`sid` given): no caller can translate it by another door."""
     if not S("SHORT_LOCALIZE_ON", bool): return []
+    if sid and held_out(sid): return []
     return _langs()[:max(0, S("SHORT_LOCALIZE_MAX", int))]
 
 SCRIPTS = {"hi": (0x0900, 0x097F), "ar": (0x0600, 0x06FF), "ja": (0x3040, 0x30FF)}      # v12 F302: the letters a title in that language is written in (the Unicode block)

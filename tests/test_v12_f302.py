@@ -147,7 +147,7 @@ def test_translations_is_a_row_code_sets_and_reads_back():
 def test_a_short_goes_out_translated_and_youtube_shows_it(monkeypatch, setting):
     seen = _localize_is(monkeypatch); _short(monkeypatch, setting, "SHF301"); sid = "SHF301"; vid = _vid(sid)
     assert _rc(sid, "youtube", "translations") == [REL.KEPT, "Hindi, Portuguese (Brazil), Spanish"] and len(seen) == 1       # the first 3 of the 6 languages, one call
-    assert [(r["ok"], r["langs"], r["episode_id"]) for r in _loc_rows(vid)] == [("TRUE", "es,pt,hi", sid)]
+    assert [(r["ok"], r["langs"], r["episode_id"]) for r in _loc_rows(vid)] == [("TRUE", "hi,es,pt", sid)]
     shown = PUB.yt_read(vid)["localizations"]; assert set(shown) == {"es", "pt", "hi"} and all(shown.values())
     ok, why = REL.report(sid); assert ok, why
     _drop(sid)

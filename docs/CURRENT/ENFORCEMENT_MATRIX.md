@@ -375,3 +375,5 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
 | A write of translations deletes nothing the video had: every field read is sent back | `fn:whatifs.hours.body_for` | test |
 | A translated title is sent only when code finds its numbers, hashtags and language true | `fn:whatifs.hours.sound` | test |
 | A Short's title and description go out in the first languages and YouTube's own answer proves each | `fn:whatifs.release._translations`, `contract:release_sheet` | check |
+| Hindi is the first language of every translated Short | `setting:LOCALIZE_LANGS`, `fn:whatifs.hours.short_langs` | test |
+| The gain of translating is measured against Shorts held out by their id, twenty at most | `fn:whatifs.hours.held_out`, `fn:whatifs.release._translations` | test |

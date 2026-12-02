@@ -96,6 +96,7 @@ TABS = {
  "Script_Previews": ["draft_id", "created", "status", "premise", "title", "hook", "est_cost_inr", "approved_at", "episode_id", "room_json", "note"],
  "Dash_Acks":       ["ts", "id", "verb", "ok", "note"],
  "Localizations":   ["ts", "episode_id", "yt_id", "langs", "ok"],
+ "LanguageWatch":   ["ts", "id", "yt_id", "arm", "days", "minutes", "by_lang", "note"],      # v12 F314: one row a Short, seven days after it went out: the watch time of a translated Short and of a held-out one, read by country (arm = "translated" or "held out")
  "Slop_Scores":     ["ts", "episode_id", "slop", "still", "motion", "template_sim", "voice_flatness", "opening_repeat", "fingerprint", "opening"],   # v10 (K137)
  "Data_Rules":      ["ts", "key", "kind", "text", "videos", "effect", "started_at_video", "confirmed_at_video"],      # v10 (K138): Retention Microscope rules
  "Expiry_Calendar": ["item", "expires", "renew", "reminded"],             # v10 (K140): keys, tokens and plans that expire
@@ -1001,11 +1002,13 @@ DEFAULTS = {
  "V10_FLIPS_ON": ("TRUE", "v10: ONE time, BUDGET_FLOOR_INR / BUDGET_CEILING_INR move to 5000 when they hold 4700 or less (owner approved +₹300 for specials)"),
  "V10_FLIPS_DONE": ("", "auto - when the one-time v10 cap move ran"),
  "LOCALIZATIONS_ON": ("TRUE", "v10 G4: long videos get their title and description in LOCALIZE_LANGS (one Sonnet call, about ₹2 a video) for watch hours from other languages"),
- "LOCALIZE_LANGS": ("es,pt,hi,de,fr,id", "v10 G4: languages (es pt hi de fr id ja ar it)"),
+ "LOCALIZE_LANGS": ("hi,es,pt,de,fr,id", "v10 G4 / v12 F314: languages in order of rank - a Short takes the first SHORT_LOCALIZE_MAX (es pt hi de fr id ja ar it)"),
  "SHORT_LOCALIZE_ON": ("TRUE", "v12 F302 (a lever of Publishing, D9): TRUE = a Short's title and description go out in the first SHORT_LOCALIZE_MAX languages of LOCALIZE_LANGS (one model call a Short, a second only after a failed first) and YouTube's own answer proves each [FALSE = the Short stays in English and nothing is paid]"),
  "SHORT_LOCALIZE_MAX": ("3", "v12 F302: how many of the first languages of LOCALIZE_LANGS a Short is translated into (0 = none)"),
  "SHORT_LOCALIZE_RETRY_DAYS": ("7", "v12 F302: when YouTube refused the last two translations nothing more is paid for this many days (a channel without the advanced features would otherwise pay on every Short)"),
  "SHORT_LOCALIZE_EST_INR": ("2", "v12 F302: ceiling for one translation call of a Short - the long video's own figure until costguard.reconcile has ten Shorts"),
+ "SHORT_LOCALIZE_HOLDOUT": ("4", "v12 F314: one Short in this many stays in English until LANGUAGE_WATCH_MIN of them have been measured, so the gain of translation is a number and not a belief; 0 = none is held out"),
+ "LANGUAGE_WATCH_MIN": ("10", "v12 F314: how many held-out Shorts must have their watch time read before the held-out lane ends itself (it never holds out more than twice this many in all)"),
  "AFFILIATE_ON": ("FALSE", "v10 G7 (decision 7): TRUE once the owner has joined a programme and added links in AFFILIATE_LINKS"),
  "AFFILIATE_LINKS": ("[]", "v10 G7: JSON list of {name, url, topics:[words], line}; one topic-matched link per description"),
  "AFFILIATE_DISCLOSURE": ("Affiliate link: I may earn a commission if you sign up, at no extra cost to you.", "v10 G7: the disclosure line (India ASCI / US FTC)"),
