@@ -67,16 +67,24 @@ def _fake_research(prompt):
     srcs = [{"url": u, "title": t, "date": _ago(d), "type": "official"} for u, t, d, _q in FAKE_SOURCES]
     srcs += [{"url": "https://made-up-study.invalid/views", "title": "A study nobody can find", "date": _ago(30), "type": "measured"},
              {"url": FAKE_SOURCES[2][0], "title": "same page, no date", "date": "", "type": "practice"}]
+    acts = [{"action": "Re-hook the viewer at least every 40 seconds in the long video's script", "target_depts": ["D4"], "lever_class": "C",
+             "metric": "retention", "direction": "up", "horizon_videos": 2, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"},
+            {"action": "Make every video's cold open differ in setting and stakes from the last three", "target_depts": ["D4"], "lever_class": "D",
+             "metric": "originality", "direction": "up", "horizon_videos": 3, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"}]
+    own = re.search(r'QUESTION: The owner asked: "(.+?)" \(meaning:', str(prompt))          # v12 B10 K8c: an owner's request is answered from his words, for the department the registry gives the shot plan
+    if own and "\nKIND: owner" in str(prompt):
+        from whatifs.org import registry as REG
+        dept = next((d for d, runs in REG.PROMPT.items() if any("director" in (r.get("tasks") or ()) for r in runs.values())), None)
+        words = own.group(1).replace('"', "'")[:120]
+        if dept: acts = [{"action": f"Open the next shot plan on what the owner asked for ('{words}'): the first shot shows it before any other picture", "target_depts": [dept], "lever_class": "A",
+                          "metric": "retention", "direction": "up", "horizon_videos": 2,
+                          "number": "shorts_engaged_first_days" if "short" in words.lower() else "long_hours_per_video_28d", "by": "more of it than the videos before this one"}]
     return json.dumps({"answer": "Re-hooking more often and opening on the viewer holds attention; repetitive formats risk monetisation.",
                        "findings": [{"text": "Mass-produced or repetitive uploads are not eligible for monetisation; each video must differ in substance.", "sources": [0]},
                                     {"text": "Channels that re-hook about every 40 seconds keep more viewers at 30 seconds than channels that do not.", "sources": [2, 1]},
                                     {"text": "A secret study proves that courtroom shows triple their views overnight.", "sources": [3]}],
                        "sources": srcs, "confidence": 0.8, "expected_impact": "more viewers still watching at 30 seconds in the next long video",
-                       "cost_inr": 0,
-                       "proposed_actions": [{"action": "Re-hook the viewer at least every 40 seconds in the long video's script", "target_depts": ["D4"], "lever_class": "C",
-                                             "metric": "retention", "direction": "up", "horizon_videos": 2, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"},
-                                            {"action": "Make every video's cold open differ in setting and stakes from the last three", "target_depts": ["D4"], "lever_class": "D",
-                                             "metric": "originality", "direction": "up", "horizon_videos": 3, "number": "long_hours_per_video_28d", "by": "more watch hours per long video than the videos before it"}]})
+                       "cost_inr": 0, "proposed_actions": acts})
 
 _PB_LINE = re.compile(r"^- \[(PI-[0-9A-F]{10})\] (PROVEN|ACCEPTED|TESTING): (.*)$", re.M)
 
@@ -110,12 +118,15 @@ def fake_cite(res, system):
         parts = out["script"].split("\n"); k = max(1, len(parts) // 2)
         while k < len(parts) and parts[k].startswith(("## BEAT", "[pause")): k += 1
         parts.insert(k, "[DIRECTOR] [calm] " + line); out["script"] = "\n".join(parts); cites.append({"id": iid, "where": line})
+    tst = next((t for _i, st_, t in lines if st_ == "TESTING" and "first shot" in t.lower()), None)          # v12 B10 K8c (F-D1): told by its brief that the first shot is on trial, the director tries it - as a model told "the first shot shows it" does
+    if tst and isinstance(out.get("shots"), list) and out["shots"] and isinstance(out["shots"][0], dict):
+        out["shots"] = [dict(out["shots"][0], prompt=tst[:160])] + list(out["shots"][1:])
     q = _quote(out)
     if q:
         free = [(i, t) for i, _st, t in lines if i not in must]
         words = set(re.findall(r"[a-z]{4,}", json.dumps(out).lower()))
         near = max(free, key=lambda x: len(set(re.findall(r"[a-z]{4,}", x[1].lower())) & words), default=None)      # the line closest to what it wrote
-        for iid in dict.fromkeys([x[0] for x in free[:1]] + ([near[0]] if near and set(re.findall(r"[a-z]{4,}", near[1].lower())) & words else [])):
+        for iid in dict.fromkeys([x[0] for x in free[:1]] + ([near[0]] if near and set(re.findall(r"[a-z]{4,}", near[1].lower())) & words else []) + [x[0] for x in free if len(x[1]) >= 20 and x[1][:40].lower() in str(out).lower()]):          # v12 B10 K8c (F-D2): a line whose first 40 characters stand in the reply as written is a line it applied
             cites.append({"id": iid, "where": q})
     if cites: out["applied_items"] = cites
     if "PROPOSAL (optional" in s:

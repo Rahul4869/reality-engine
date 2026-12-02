@@ -132,6 +132,28 @@ def test_the_researcher_names_the_number_a_change_is_to_raise(monkeypatch):
     assert all(c["number"] in STR.METRICS and c["by"] and 1 <= c["horizon_videos"] <= 8 for c in m["body"]["cases"])
     assert "NUMBERS:" in systems[0] and all(k in systems[0] for k in STR.METRICS)
 
+def test_the_fake_researcher_answers_an_owner_from_his_words(monkeypatch):
+    own = ('QUESTION: The owner asked: "make the cold open feel nostalgic" (meaning: open each video on a sensory childhood memory). What is the strongest evidence-backed way '
+           'to deliver it in our show, and what could go wrong?\nKIND: owner\nTODAY: 2026-12-01\nWHAT WE ALREADY KNOW: nothing\n\nSearch, then return the JSON.')
+    shot_dept = next(d for d, runs in REG.PROMPT.items() if any("director" in r["tasks"] for r in runs.values()))
+    acts = json.loads(FK._fake_research(own))["proposed_actions"]
+    assert shot_dept == "D6" and len(acts) == 1 and acts[0]["target_depts"] == [shot_dept] and "make the cold open feel nostalgic" in acts[0]["action"]
+    assert acts[0]["lever_class"] == "A" and acts[0]["metric"] == "retention" and acts[0]["number"] == "long_hours_per_video_28d" and "first shot" in acts[0]["action"]
+    assert not P.INJECT.search(acts[0]["action"]) and P.text_issues(acts[0]["action"]) == []
+    sh = json.loads(FK._fake_research(own.replace("make the cold open", "make every Short")))["proposed_actions"][0]
+    assert sh["number"] == "shorts_engaged_first_days"
+    two = json.loads(FK._fake_research(own.replace("KIND: owner", "KIND: technique")))["proposed_actions"]
+    assert [a["target_depts"] for a in two] == [["D4"], ["D4"]] and len(two) == 2
+    moved = {"D5": {"plan": {"tasks": ("director",), "key": "director", "propose": (), "must": ()}}}
+    monkeypatch.setattr(REG, "PROMPT", moved)
+    assert json.loads(FK._fake_research(own))["proposed_actions"][0]["target_depts"] == ["D5"]
+    monkeypatch.setattr(REG, "PROMPT", {"D4": {"write": {"tasks": ("writer",), "key": "writer", "propose": (), "must": ()}}})
+    assert len(json.loads(FK._fake_research(own))["proposed_actions"]) == 2
+    monkeypatch.undo()
+    row = {"id": "RA-O", "question": own.split("\nKIND:")[0].replace("QUESTION: ", ""), "kind": "owner", "urgency": "P0", "target_depts": '["D6"]', "source": "owner", "ref": "OM-1"}
+    m = RND.ask_one(row, "our playbook text")["memo"]
+    assert m is not None and m["body"]["target_depts"] == ["D6"] and len(m["body"]["cases"]) == 1 and not SC.check_memo(dict(m))[1]
+
 # ------------------------------------------------------------------ the agenda
 def _gaps_everywhere():
     t = core.iso()

@@ -313,6 +313,24 @@ def test_the_fake_model_only_cites_when_the_rule_is_in_its_prompt():
     out = FK.fake_cite(dict(res), sysm)
     assert out["applied_items"] == [{"id": "PI-0123456789", "where": "What if every pillow floated away at once tonight?"}] and "proposal" not in out
 
+def test_the_fake_director_tries_the_first_shot_its_brief_puts_to_the_test():
+    res = json.loads(FK.fake_reply("director", "There are 3 shots\n0: a line"))
+    calm = "- [PI-0000000001] ACCEPTED: keep the opening calm and quiet"
+    wide = "- [PI-0000000003] PROVEN: floating pillow over city slow push ocean waves still graphic stock living kling camera drift label motion search prompt type"
+    trial = "Open the next shot plan on what the owner asked for ('the sea at night'): the first shot shows it before any other picture"
+    ids = lambda o: [c["id"] for c in o["applied_items"]]
+    base = FK.fake_cite(dict(res), "KNOWLEDGE PALACE\n" + calm + "\n" + wide + "\n" + CITE.RULE)
+    assert ids(base) == ["PI-0000000001", "PI-0000000003"] and base["shots"] == res["shots"]                  # no TESTING line: the reply is today's
+    out = FK.fake_cite(dict(res), "KNOWLEDGE PALACE\n" + calm + "\n- [PI-0000000002] TESTING: " + trial + "\n" + wide + "\n" + CITE.RULE)
+    assert out["shots"][0]["prompt"] == trial and out["shots"][1:] == res["shots"][1:] and out["shots"][0]["type"] == res["shots"][0]["type"]
+    assert ids(out) == ["PI-0000000001", "PI-0000000003", "PI-0000000002"]                                   # today's two, and the line it carried out
+    words = "- [PI-0000000002] TESTING: Try a floating pillow over a city with a slow push in for the second picture"
+    sh = FK.fake_cite(dict(res), "KNOWLEDGE PALACE\n" + calm + "\n" + words + "\n" + wide + "\n" + CITE.RULE)
+    assert sh["shots"] == res["shots"] and ids(sh) == ["PI-0000000001", "PI-0000000003"]                       # words shared are not a line carried out
+    proven = "- [PI-0000000002] PROVEN: " + trial
+    pr = FK.fake_cite(dict(res), "KNOWLEDGE PALACE\n" + calm + "\n" + proven + "\n" + wide + "\n" + CITE.RULE)
+    assert pr["shots"] == res["shots"] and ids(pr) == ["PI-0000000001", "PI-0000000003"]                       # only a line on trial is tried
+
 def test_a_knowledge_lever_for_a_creative_department_is_verified_only_by_a_later_cited_use():
     from whatifs.org import execute as EXE
     director = lambda b: M.ask("director", "DIRECTOR RULES", "Shot list.", fake_key="director").get("shots", [])
