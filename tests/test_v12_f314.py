@@ -336,3 +336,14 @@ def test_a_holdout_row_that_cannot_be_written_waits_and_pays_nothing(monkeypatch
     REL.short(hid, now=NOW + H); rc = _rc(hid, "youtube", "translations")                                                          # the next pass writes the row it could not write
     assert rc[0] == REL.OFF and rc[1].startswith("held out") and [r["ok"] for r in _loc_rows(vid)] == ["HOLDOUT"] and not seen
     _drop(hid)
+
+# ------------------------------------------------------------------ the last fix row F302e (RULING_U3J J5: TG G3, G4)
+def test_a_negative_lag_reads_nothing_early(monkeypatch, setting):
+    setting("LANGUAGE_WATCH_ON", "TRUE"); setting("LANGUAGE_WATCH_LAG_DAYS", "-3"); _shorts(["NL1"]); _plant("Localizations", [_loc("NL1", "YNL1", 5)])
+    asked = []; monkeypatch.setattr(HR, "by_country", lambda v, s, e: asked.append((v, s, e)) or {"IN": 2.0})
+    assert HR.watch_tick(NOW) == 0 and not asked and not _lw_rows()                                       # five days old: seven days and a lag floored at 0 - a lag that ran below zero would read it at four days, over a window past today
+    assert HR.watch_tick(NOW + 3 * D) == 1 and asked == [("YNL1", "2026-12-11", "2026-12-17")]            # eight days old: its first SEVEN days d0 .. d0 + 6 (d0 = the day of its row), read once
+
+def test_the_sweep_translates_every_short_it_runs():
+    from tools import sweep as SW
+    assert SW.TEST_SETTINGS["SHORT_LOCALIZE_HOLDOUT"] == "0"                                              # TG G4: no Short is held out by its id in a sweep, as in tests/conftest.py OLD_F314

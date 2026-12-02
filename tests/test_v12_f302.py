@@ -229,7 +229,7 @@ def test_a_failure_is_not_a_refusal(monkeypatch, setting):
     assert _rc(sid, "youtube", "translations") == [REL.WAITING, "YouTube could not be asked: tried once more"] and len(seen) == 1
     REL.short(sid, now=NOW + H); assert _rc(sid, "youtube", "translations")[0] == REL.WAITING and len(seen) == 2
     REL.short(sid, now=NOW + 2 * H); rc = _rc(sid, "youtube", "translations"); assert len(seen) == 2                    # the purse of two ends it
-    assert rc == [REL.DRIFT, "YouTube could not be asked after 2 tries: the translation was paid for and not sent"]      # moved by R2: a Short YouTube never answered for is not "off"
+    assert rc == [REL.DRIFT, "YouTube could not be asked after 2 tries: the translation was paid for; whether it went out is not known"]      # moved by R2: a Short YouTube never answered for is not "off"; moved by RULING_U3J J6: the words say what is known
     assert [r["ok"] for r in _loc_rows(vid)] == ["DOWN", "DOWN"]                                                       # no REFUSED row, no FALSE row
     ok, why = REL.report(sid); assert not ok and "translations DRIFT" in why                                           # the release sheet is red, and says why
     PUB.FAKE_FAULTS.clear(); _short(monkeypatch, setting, "SHF310", now=NOW + 48 * H, premise="What if the Moon left tonight, take 7?")
@@ -253,7 +253,9 @@ def test_a_call_that_raises_is_one_of_the_two_tries(monkeypatch, setting):
     def boom(x): raise RuntimeError("all models failed for localize")
     seen = _localize_is(monkeypatch, boom); _short(monkeypatch, setting, "SHF311"); sid = "SHF311"; vid = _vid(sid)
     for k in range(1, 5): REL.short(sid, now=NOW + k * H)                                                                # five passes in all
-    assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["FALSE", "FALSE"] and _rc(sid, "youtube", "translations")[0] == REL.SKIPPED
+    assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["ERROR", "ERROR"]      # moved by RULING_U3J J1: a call that RAISED is a try told as what it is (was FALSE, FALSE)
+    assert _rc(sid, "youtube", "translations") == [REL.DRIFT, "the translation call failed 2 times (all models failed for localize): the Short stays in English"]      # moved by RULING_U3J J1: DRIFT with the error words, never the green SKIPPED 'no translation that keeps the numbers'
+    ok, why = REL.report(sid); assert not ok and "translations DRIFT" in why                                           # the release sheet is red, and says why
     _drop(sid)
 
 def test_a_send_that_raises_is_one_of_the_two_tries(monkeypatch, setting):
@@ -262,7 +264,7 @@ def test_a_send_that_raises_is_one_of_the_two_tries(monkeypatch, setting):
     assert _rc(sid, "youtube", "translations")[0] == REL.WAITING and len(seen) == 1 and [r["ok"] for r in _loc_rows(vid)] == ["DOWN"]       # the paid call left its row; moved by F302d (R1/R2): a send that raised is a try YouTube could not be asked for, not a FALSE
     for k in range(1, 5): REL.short(sid, now=NOW + k * H)
     assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["DOWN", "DOWN"]       # TG1: never more than the purse
-    assert _rc(sid, "youtube", "translations") == [REL.DRIFT, "YouTube could not be asked after 2 tries: the translation was paid for and not sent"]      # moved by F302d: not SKIPPED - the Short was never answered for
+    assert _rc(sid, "youtube", "translations") == [REL.DRIFT, "YouTube could not be asked after 2 tries: the translation was paid for; whether it went out is not known"]      # moved by F302d: not SKIPPED - the Short was never answered for; moved by RULING_U3J J6: the words say what is known
     ok, why = REL.report(sid); assert not ok and "translations DRIFT" in why                                           # the release sheet is red, and says why
     _drop(sid)
 
@@ -324,3 +326,70 @@ def test_tick_tries_a_long_video_again_after_could_not_be_asked(setting):
     assert HR.tick() is None and not [r for r in st.rows("Localizations") if r.get("yt_id") == "vTG9"]                    # R5 (TG9): YouTube could not be asked: no row
     PUB.FAKE_FAULTS.clear()
     assert HR.tick() is True and [r["ok"] for r in st.rows("Localizations") if r.get("yt_id") == "vTG9"] == ["TRUE"]       # the next tick asks again
+
+# ------------------------------------------------------------------ the last fix row F302e (RULING_U3J J1-J5)
+def _good(x):
+    hi = "\u0939\u093f\u0902\u0926\u0940 "
+    return {l: {"title": f"[{l}] {hi if l == 'hi' else ''}{x['title']}", "description": x["description"]} for l in x["langs"]}
+
+def test_a_budget_cap_raise_is_no_try_and_no_row(monkeypatch, setting):
+    """J1: a raise that starts "monthly budget cap reached" stopped the call before it was made: WAITING, no row, nothing paid - and the Short is translated when the cap lifts."""
+    state = {"cap": True}
+    def answer(x):
+        if state["cap"]: raise RuntimeError("monthly budget cap reached; no new paid model calls will be started")
+        return _good(x)
+    seen = _localize_is(monkeypatch, answer); _short(monkeypatch, setting, "SHF321"); sid = "SHF321"; vid = _vid(sid)
+    for k in range(1, 5): REL.short(sid, now=NOW + k * H)                                                                # five passes in all
+    rc = _rc(sid, "youtube", "translations")
+    assert rc[0] == REL.WAITING and "monthly budget cap is reached" in rc[1] and len(seen) == 5 and not _loc_rows(vid)      # asked each pass (the cap may lift), never a row, never SKIPPED
+    state["cap"] = False; REL.short(sid, now=NOW + 5 * H)
+    assert _rc(sid, "youtube", "translations")[0] == REL.KEPT and [r["ok"] for r in _loc_rows(vid)] == ["TRUE"] and len(seen) == 6      # the cap lifted: the Short is translated, one row
+    _drop(sid)
+
+def test_a_false_and_an_error_make_a_drift_with_the_error_words(monkeypatch, setting):
+    """J1: any ERROR row at the cap is DRIFT (red sheet), the scrubbed error cut at 80 characters; a FALSE beside it changes nothing."""
+    n = {"k": 0}; boom = "all models failed for localize: " + "x" * 200
+    def answer(x):
+        n["k"] += 1
+        if n["k"] == 1: return {}                                                                                       # the first try: an answer with nothing that may be sent (FALSE)
+        raise RuntimeError(boom)                                                                                          # the second: the call RAISED (ERROR)
+    seen = _localize_is(monkeypatch, answer); _short(monkeypatch, setting, "SHF322"); sid = "SHF322"; vid = _vid(sid)
+    for k in range(1, 5): REL.short(sid, now=NOW + k * H)
+    assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["FALSE", "ERROR"]
+    assert _rc(sid, "youtube", "translations") == [REL.DRIFT, f"the translation call failed 1 time ({boom[:80]}): the Short stays in English"]
+    ok, why = REL.report(sid); assert not ok and "translations DRIFT" in why
+    _drop(sid)
+
+def test_a_false_and_a_down_make_a_drift_not_a_skip(monkeypatch, setting):
+    """J5 (TG G2): one FALSE try and one DOWN try at the cap: DRIFT with the J6 words (any DOWN decides), never the green SKIPPED."""
+    n = {"k": 0}
+    def answer(x):
+        n["k"] += 1
+        return {} if n["k"] == 1 else _good(x)                                                                           # the first try gives nothing (FALSE), the second is sound
+    PUB.FAKE_FAULTS["youtube"] = {"localize_down": True}; seen = _localize_is(monkeypatch, answer); _short(monkeypatch, setting, "SHF323"); sid = "SHF323"; vid = _vid(sid)
+    for k in range(1, 5): REL.short(sid, now=NOW + k * H)
+    assert len(seen) == 2 and [r["ok"] for r in _loc_rows(vid)] == ["FALSE", "DOWN"]
+    assert _rc(sid, "youtube", "translations") == [REL.DRIFT, "YouTube could not be asked after 2 tries: the translation was paid for; whether it went out is not known"]
+    ok, why = REL.report(sid); assert not ok and "translations DRIFT" in why
+    _drop(sid)
+
+def test_a_lane_asked_twice_never_leaves_a_short_untranslated(monkeypatch, setting):
+    """J2 (CR-U3J F4): held_out reads False at the lane check, then True inside short_langs(id): the Short is translated, never 'no language is set' under a final green OFF."""
+    seen = _localize_is(monkeypatch); answers = iter([False, True, True, True])
+    monkeypatch.setattr(HR, "held_out", lambda sid: next(answers))
+    rc = REL._translations("V_F314_TWICE", {"id": "SHF319b"}, {"title": TITLE, "description": DESC}, False, NOW)
+    assert rc[0] != REL.OFF and len(seen) == 1 and [r["ok"] for r in _loc_rows("V_F314_TWICE")] == ["TRUE"]
+
+def test_a_second_read_that_fails_pays_nothing(monkeypatch, setting):
+    """J3 (CR-U3J F1, TG G1): the Short's own rows (two FALSE) are read, then the read of every Short's rows fails - nothing paid, nothing written (the guard that keeps PAID_MAX)."""
+    seen = _localize_is(monkeypatch); n = {"rows": 0}
+    two = [{"ts": core.iso(NOW), "episode_id": "SHF313b", "yt_id": "V9b", "langs": "", "ok": "FALSE"}] * 2
+    class _Once:
+        def rows(self, tab):
+            n["rows"] += 1
+            if n["rows"] > 1: raise OSError("tab down")
+            return list(two)
+        def append(self, tab, rows): raise AssertionError("nothing may be written")
+    monkeypatch.setattr(REL, "store", lambda: _Once())
+    rc = REL._translations("V9b", {"id": "SHF313b"}, {"title": TITLE, "description": DESC}, False, NOW)
+    assert rc == [REL.WAITING, "tab Localizations could not be read: nothing is paid for until it can"] and not seen and n["rows"] == 2
