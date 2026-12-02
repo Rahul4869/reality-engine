@@ -125,7 +125,7 @@ def test_a_learned_finding_joins_the_one_revision(setting, monkeypatch):
     d = {}; script, verdict = R2.write({"premise": "What if the Moon vanished?", "promise": {}}, "BRIEF", d, "EPLEARN")
     rev = [p for r, p in seen if r == "rewrite"]
     assert len(rev) == 1 and PAYOFF in rev[0] and "payoff: a fourth" in rev[0] and "payoff: a fifth" not in rev[0], rev          # ONE revision; at most DOCTOR_SELF_MAX findings
-    assert d["doctor_learned"] == {"types": ["unpaid_setup"], "found": {"unpaid_setup": 5}} and d["room_v2"].get("revised_with", 0) >= 4
+    assert d["doctor_learned"] == {"types": ["unpaid_setup"], "found": {"unpaid_setup": 5}, "at": iso()[:10], "on": True} and d["room_v2"].get("revised_with", 0) >= 4
 
 
 def test_a_learned_finding_buys_no_call_the_cost_model_does_not_hold(setting, monkeypatch):
@@ -144,7 +144,7 @@ def test_a_learned_finding_buys_no_call_the_cost_model_does_not_hold(setting, mo
 
 def test_without_a_running_rule_the_room_still_records_that_nothing_was_due(setting):
     d = {}; R2.write({"premise": "What if the Moon vanished?", "promise": {}}, "BRIEF", d, "EPNONE")
-    assert d["doctor_learned"] == {"types": [], "found": {}}
+    assert d["doctor_learned"] == {"types": [], "found": {}, "at": iso()[:10], "on": True}
 
 
 def test_a_learned_measure_that_did_not_run_fails_doctor_learned():

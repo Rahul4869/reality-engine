@@ -477,6 +477,21 @@ def write_ai_summary(episode):
         log(f"AI cost summary skipped: {str(e)[:160]}", "WARN", episode); return None
 
 _CUR = threading.local()
+COST_AS = threading.local()
+
+
+class cost_as:
+    """FX-E (MG-E CR 2 / SF 1 / TG 1, CR 3 / SF 6): inside this block every `ask` writes its Cost_Log role as "<name>:<task>" (the task itself when it IS `name`), so
+    governor.month_spend_of (a role or item prefix of GROWTH_ITEMS) sees the WHOLE spend of a growth extra whose calls run on production's routes (the optimizer's
+    writes and judge calls, the craft cards' replay jury). The route, its chain, its caps (`_CALL.task`), its fakes and its batch rule stay the task's own."""
+    def __init__(self, name): self.name = str(name or "")
+    def __enter__(self): self.was = getattr(COST_AS, "name", ""); COST_AS.name = self.name; return self
+    def __exit__(self, *exc): COST_AS.name = self.was; return False
+
+
+def _cost_role(task):
+    tag = getattr(COST_AS, "name", ""); task = str(task)
+    return f"{tag}:{task}" if tag and task != tag else task
 FORCED = threading.local()          # v12 DRIFT S4 (step 10): .ids = {role: model id} of a shadow test (drift.forced) - the ONLY way a role answers with another model
 CACHE = CacheManager()
 try:
@@ -807,7 +822,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
     wide = _wide_door(episode)                                                 # v12 V4c (step 2): a credit-only call is refused here, before the fake branch, unless its lanes are open
-    task = role; chain_key, ecls = route(role); _CUR.task = str(task); _CALL.task = str(task)          # v9.1: Cost_Log 'role'; v9.2: per-role caps
+    task = role; chain_key, ecls = route(role); _CUR.task = _cost_role(task); _CALL.task = str(task)          # v9.1: Cost_Log 'role'; v9.2: per-role caps
     _ring_fence(task)                                                      # v12 V4b step 9: the door, before anything is routed or faked
     _due = False if _direct else _note_batch(task, search)                 # v12 V4b step 9 (P-7): decided here so a test can read LAST_BATCH
     if ASK_TAPS: system = _tap(task, system, prompt)

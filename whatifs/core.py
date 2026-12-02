@@ -746,7 +746,7 @@ DEFAULTS = {
  "BUDGET_EARMARK_INR": ("200", "v9.4a: the owner's extra ₹200 for consistent faces + the dashboard: production can never use it (Standard and Growth)"),
  "BUDGET_EARMARK_ITEMS": ("faces,thumb_eye,owner_chat,dashboard", "v9.4a: Cost_Log role/item prefixes that count against the earmark"),
  "GROWTH_ALLOWANCE_INR": ("700", "v9.4a: monthly cap for growth extras (Shorts Lab, research, Outlier Lab, Advisor...); they pause first, production is never squeezed"),
- "GROWTH_ITEMS": ("shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer", "v9.4a: Cost_Log role/item prefixes that count as growth extras"),      # RUL-GJ J12-7: + optimizer
+ "GROWTH_ITEMS": ("shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay", "v9.4a: Cost_Log role/item prefixes that count as growth extras"),      # RUL-GJ J12-7: + optimizer; FX-E (MG-E CR 3 / SF 6): + card_replay
  "V94A_FLIPS_ON": ("TRUE", "v9.4a: ONE time, BUDGET_FLOOR_INR / BUDGET_CEILING_INR move to 4700 when they hold 4500 or less"),
  "V94A_FLIPS_DONE": ("", "auto - when the one-time v9.4a cap move ran"),
  # v9.4a (K125): owner messages, no-spam tiers

@@ -1,6 +1,6 @@
 """Craft cards (D10, F-309): the four fields of every card that contests, the computed PROXY mark, and the blind jury replayed on our own aired pairs behind an exact coin line. See docs/CURRENT/SYSTEM.md."""
 import math, datetime as dt
-from whatifs.core import S, TABS, store, iso, now_utc, parse_iso, set_setting, scrub
+from whatifs.core import S, TABS, store, iso, now_utc, parse_iso, set_setting, scrub, log
 from whatifs.org import learning as LRN
 
 TAB = "Cards"
@@ -152,7 +152,8 @@ def _title_of(yt_id, st):
 
 def _opening_of(yt_id, st):
     ep = next((r.get("episode_id") for r in st.rows("Episodes") if r.get("yt_id") == yt_id), None)
-    return next((str(r.get("opening_line") or "") for r in st.rows("Show_Log") if ep and r.get("episode_id") == ep), "")
+    hk = next((str(r.get("line") or "") for r in st.rows("Hook_Candidates") if ep and r.get("episode_id") == ep and str(r.get("applied")).upper() == "TRUE"), "")      # FX-E (MG-E SF 5): the hook lab's APPLIED line is the first line the viewer heard (hooks.apply_to_script puts it first)
+    return hk or next((str(r.get("opening_line") or "") for r in st.rows("Show_Log") if ep and r.get("episode_id") == ep), "")
 
 
 TEXT_OF["title"] = _title_of          # tab Episodes: yt_id, title
@@ -177,7 +178,7 @@ def pairs(vids, used, gap):
     vs = [v for v in vs if v[1] not in used]
     out = []
     for a, b in zip(vs[0::2], vs[1::2]):
-        if abs(a[3] - b[3]) < gap * max(abs(a[3]), abs(b[3])): continue
+        if a[3] == b[3] or abs(a[3] - b[3]) < gap * max(abs(a[3]), abs(b[3])): continue      # FX-E (MG-E CR 5): two equal numbers (0 and 0 too) are no pair
         out.append((a, b))
     return out
 
@@ -187,7 +188,7 @@ def replay(st=None, now=None):
     write one row a pair on tab Replays; at most CARD_CALIB_DAY a day (counted from the tab) and CARD_CALIB_PAIRS a case, each call behind the governor."""
     st = st or store(); now = now or now_utc(); out = []
     if not (LRN.on() and S("CARD_CALIB_ON", bool)): return out
-    from whatifs import room2 as R2, governor as GOV
+    from whatifs import room2 as R2, governor as GOV, models as MDL
     left = S("CARD_CALIB_DAY", int) - sum(1 for r in st.rows("Replays") if str(r.get("ts") or "")[:10] == iso(now)[:10])
     for card in sorted(TEXT_OF):
         case = _open_case(card, st); row = get(card, st)
@@ -196,8 +197,10 @@ def replay(st=None, now=None):
         done = sum(1 for r in st.rows("Replays") if r.get("case") == case["id"])
         for a, b in pairs(_aired(card, row, st, parse_iso(case["filed"])), used, S("CARD_CALIB_GAP", float)):
             if done >= S("CARD_CALIB_PAIRS", int): break
-            if left <= 0 or not GOV.extras_allowed(S("CARD_CALIB_EST_INR", float), "card_replay")[0]: return out
-            _, info = R2.jury([a[2], b[2]], RUBRIC.format(card=card, label=LRN.METRICS[row["metric"]]), "", "", f"calib:{card}", orders=2)
+            if left <= 0: return out
+            ok, why = GOV.extras_allowed(S("CARD_CALIB_EST_INR", float), "card_replay")
+            if not ok: log(f"card replay paused: {why}", "WARN"); return out      # FX-E (MG-E SF 8): a refused replay is said, never silent
+            with MDL.cost_as("card_replay"): _, info = R2.jury([a[2], b[2]], RUBRIC.format(card=card, label=LRN.METRICS[row["metric"]]), "", "", f"calib:{card}", orders=2)
             sc = info.get("scores") or []
             pick = "" if info.get("failed") or len(sc) != 2 or sum(sc) != 2 * len(R2.JURY) or sc[0] == sc[1] else ("a" if sc[0] > sc[1] else "b")
             r = {"ts": iso(now), "card": card, "case": case["id"], "a": a[1], "b": b[1], "a_value": a[3], "b_value": b[3], "pick": pick,

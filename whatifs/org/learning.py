@@ -1222,6 +1222,15 @@ def graduated(t, st=None):
     return bool(row) and str(row.get("state") or "").startswith("running since")
 
 
+def running_since(t, st=None):
+    """FX-E (MG-E CR 1): the day (YYYY-MM-DD) the type's trial started running - the date strategy._follow writes into "running since <day>" - or "" when it does not run."""
+    from whatifs.org import strategy as STR
+    st = st or store()
+    row = next((r for r in st.rows(STR.CAND) if r.get("kind") == "machine" and r.get("title") == f"doctor note: {t}"), None)
+    s = str((row or {}).get("state") or "")
+    return s[len("running since"):].strip()[:10] if s.startswith("running since") else ""
+
+
 def _measure(prefix):
     """A thin filter of growth.retention_issues: the issues of ONE kind (TO VERIFY (g): "holding:" names a slow stretch, "payoff:" a loop opened and never closed)."""
     def fn(script, spine, loops=None):
@@ -1309,8 +1318,8 @@ def _hash(t): return hashlib.sha1(str(t).encode("utf-8")).hexdigest()[:10]
 
 
 def rounds_28d(st, card, now):
-    """The rounds the optimizer ran on `card` in the last 28 days (adopted or refused; a skipped week is no round)."""
-    return sum(1 for r in st.rows(OPT_TAB) if r.get("card") == card and r.get("state") in ("adopted", "refused") and (parse_iso(r.get("ts")) or now) >= now - dt.timedelta(days=28))
+    """The rounds the optimizer ran on `card` in the last 28 days (adopted, refused, or failed - FX-E: a round that stopped after its paid calls is a round; a skipped week is no round)."""
+    return sum(1 for r in st.rows(OPT_TAB) if r.get("card") == card and r.get("state") in ("adopted", "refused", "failed") and (parse_iso(r.get("ts")) or now) >= now - dt.timedelta(days=28))
 
 
 def _opt_row(st, card, now, state, reason, rnd=0, old="", new="", wn=0, wo=0, cost=0.0):
@@ -1389,7 +1398,12 @@ def optimize(now=None, st=None):
         if rounds_28d(st, card, now) >= S("OPT_ROUNDS_MAX", int): _opt_row(st, card, now, "skipped", f"{card} waits: {S('OPT_ROUNDS_MAX', int)} rounds in 28 days"); continue
         if not GOV.extras_allowed(S("OPT_ROUND_EST_INR", float), "optimizer")[0]: _opt_row(st, card, now, "skipped", "no room in the month for an optimizer round"); continue
         if card not in OPT_SITES: _opt_row(st, card, now, "skipped", f"no writer of {card} has registered its briefs and gates"); continue
-        done.append(_opt_round(card, st, now))
+        try:
+            from whatifs import models as MDL
+            with MDL.cost_as("optimizer"): done.append(_opt_round(card, st, now))      # FX-E (MG-E CR 2 / SF 1 / TG 1): every paid call of the round (the reflection, 2 x OPT_BRIEFS writes, 2 x OPT_BRIEFS judge calls) has Cost_Log role "optimizer[:<task>]", so GROWTH_ITEMS ",optimizer" sees the whole round
+        except Exception as e:                                                  # FX-E (MG-E CR 4 / SF 3): a round that stops after paying leaves its row - the ISO week is closed (no daily re-buy), OPT_ROUNDS_MAX counts it, the weekly line names it
+            log(f"optimizer round of {card} stopped: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+            done.append(_opt_row(st, card, now, "failed", f"the round stopped: {type(e).__name__}: {scrub(str(e))[:120]}", rounds_28d(st, card, now) + 1, card_text(card), "", 0, 0, S("OPT_ROUND_EST_INR", float)))
     return done
 
 

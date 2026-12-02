@@ -131,7 +131,7 @@ def _stage_plan(ep, out, eps_left, slot_iso):
     took = PV.take_approved(ep) if not fix_mode() and not d.get("salvo") else None          # v8.10: an approved Script Preview is used as written (not paid for twice) - v12 V4b: never for a salvo draw (the pair is written inside production; a stray draft keeps its status)
     if took:
         sd, room = took
-        for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec", "format", "ladder"):
+        for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec", "format", "ladder", "room_v2", "doctor_learned"):
             if k in sd: d[k] = sd[k]
         d["from_preview"] = True; d["preview_room_ts"] = sd.get("_t_last")      # v10.2: when the approved draft was written
     log(f"draw: {json.dumps(d)} | spend plan: {plan['reason']}")

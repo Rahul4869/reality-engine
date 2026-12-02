@@ -69,6 +69,11 @@ def due(sid, now=None):
     if any(str(r.get("id")) == str(sid) or str(r.get("episode")) == str(sid) for r in _rows()): return False
     return open_gate(now)
 
+class Edits(list):
+    """FX-E (MG-E SF 4): the edits of one reply; `readable` False = the reply held no edits list (another shape, a broken fragment) - the doctor could not be read, never a clean script."""
+    readable = True
+
+
 def read(script, playbook="", ep=""):
     """ONE call, role "doctor", a credit-only id: {"edits": [{line, old, new, why, drive}]} - a line's words only."""
     from whatifs.org.learning import NOTE_TYPES
@@ -88,7 +93,8 @@ def read(script, playbook="", ep=""):
     body = "\n".join(f"{i + 1}: {l}" for i, l in enumerate(str(script).split("\n")))
     out = M.ask("doctor", system, "SCRIPT (numbered lines):\n" + body[:60000], episode=ep, fake_key="doctor", max_tokens=3000, temperature=0.3)
     ed = out.get("edits") if isinstance(out, dict) else None
-    return [e for e in (ed or []) if isinstance(e, dict)]
+    got = Edits(e for e in (ed or []) if isinstance(e, dict)); got.readable = isinstance(ed, list)
+    return got
 
 def _notes(ep, edits):
     """v12 B8b step 4: ONE call after the doctor's reply - also when it holds no edit (a doctored script with no note is counted) - inside its own fail-open guard:
@@ -151,7 +157,8 @@ def run(script, ep="", playbook="", now=None):
             offered, taken, refused, won, out, err = 0, [], [], False, script, ""
             try:
                 edits = read(script, playbook, ids[0]); offered = len(edits)
-                _notes(ep, edits)
+                if getattr(edits, "readable", True): _notes(ep, edits)      # FX-E (MG-E SF 4): an unreadable reply files no "none" row (it would push the note-rate exam toward a false "held")
+                else: log(f"doctor: the reply for {ep} held no edits list - not counted as a clean script", "WARN", ep)
                 new, taken, refused = apply(script, edits)
                 if taken:
                     won, _why = judge(script, new, (ids[1], ids[2]))

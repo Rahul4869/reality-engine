@@ -564,9 +564,13 @@ def p_doctor_learned(ctx):
     d = ctx.get("d") or {}
     if "room_v2" not in d: return NA, "the room did not write this script: no learned measure could run"
     rec = d.get("doctor_learned") or {}
-    missing = [t for t in due if t not in rec.get("types", [])]
+    if rec.get("on") is False: return NA, "the doctor's notes were switched off when the room wrote this script: no learned measure could run"      # FX-E (MG-E CR 1)
+    at = str(rec.get("at") or "9999")                                           # FX-E (MG-E CR 1): a trial that started running on or after the day of the write could not run on it; no day on record = every due type counts
+    missing = [t for t in due if t not in rec.get("types", []) and LRN.running_since(t) < at]
     if missing: return FAIL, "a learned measure did not run: " + ", ".join(missing)
-    return PASS, "learned measure(s) ran: " + ", ".join(f"{t} ({rec.get('found', {}).get(t, 0)} finding(s))" for t in due)
+    ran = [t for t in due if t in rec.get("types", [])]
+    if not ran: return NA, "the learned measure(s) started running after this script was written: " + ", ".join(due)
+    return PASS, "learned measure(s) ran: " + ", ".join(f"{t} ({rec.get('found', {}).get(t, 0)} finding(s))" for t in ran)
 
 def p_viewer_plain(ctx):
     """v12 V1b (the layman test, D13): few expert words - the distinct words a layman would not know, in the whole narration, in the first 30 s and

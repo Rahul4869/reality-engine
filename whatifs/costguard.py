@@ -143,6 +143,11 @@ def _org_lines():
     if S("OPTIMIZER_ON", bool):                                                 # B8 step 14b: OPT_CARDS_PER_RUN rounds x 4.3 weekly runs a month, each OPT_ROUND_EST_INR (one reflection, 12 short writes, 12 judge calls)
         out.append(_line("optimizer", "the optimizer: one reflective rewrite of a card text and its blind duel (a weekly run)", round(S("OPT_CARDS_PER_RUN", int) * 4.3, 2), S("OPT_ROUND_EST_INR", float), "ai_writing", "", None,
                          {"text:optimizer": 1, "text:short_writer": 2 * S("OPT_BRIEFS", int), "text:jury_claude": 2 * S("OPT_BRIEFS", int)}))      # RUL-GJ J12-2: what ONE round of the Short's real adapter buys (measured: tests/paid_calls.watch)
+    if S("CARD_CALIB_ON", bool):                                                # FX-E (MG-E CR 3 / SF 6 / TG 2; DESIGN_F309 TO VERIFY (e) outcome 1): len(TEXT_OF) cards x CARD_CALIB_PAIRS pairs a case, a case every CARD_CALIB_DAYS days; ONE pair = the blind jury (room2.JURY), both orders
+        from whatifs import room2 as R2
+        from whatifs.org import craftbook as CB
+        out.append(_line("card_replay", "the craft cards' replay: the blind jury ranks two of our own aired texts, both orders", round(len(CB.TEXT_OF) * S("CARD_CALIB_PAIRS", int) * 30 / max(1, S("CARD_CALIB_DAYS", int)), 2),
+                         S("CARD_CALIB_EST_INR", float), "ai_writing", "", None, {"text:" + r: 2 for r, _ in R2.JURY}))
     if S("FEATURE_WATCH_ON", bool):                                             # V4c step 16: one call every FEATURES_EVERY_D days, inside R&D's cap (in place of one research question)
         out.append(_line("features", "the feature watch: one call classes what changed on the platform pages", max(1, round(30 / max(1, S("FEATURES_EVERY_D", int)))), S("FEATURES_EST_INR", float), "ai_writing", "", None, {"text:features": 1}))
     return out

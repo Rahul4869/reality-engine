@@ -982,7 +982,9 @@ def drift_upgrade(st):
 # RUL-GJ J12-7 (as DRIFT did): the optimizer's calls (Cost_Log role optimizer) count as growth extras, so governor.extras_allowed sees the money they spent. Moved once, only where
 # the cell still holds the drift default (a value the owner typed is never touched).
 OPT_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift",
-              "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer"),)
+              "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"),
+             ("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer",
+              "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"))      # FX-E (MG-E CR 3 / SF 6): the replay's calls (Cost_Log role card_replay:<judge>) count as growth extras too
 
 def opt_upgrade(st):
     """ONE time: GROWTH_ITEMS gains optimizer where the cell still holds the drift default. Never runs twice."""

@@ -232,7 +232,7 @@ def test_the_first_daily_run_of_each_iso_week_runs_the_optimizer_once(monkeypatc
 def test_the_optimizers_money_counts_as_growth_extras_and_the_flip_runs_once():
     import ast, os
     from whatifs import governor as G, manage as MG
-    assert core.DEFAULTS["GROWTH_ITEMS"][0] == MG.OPT_FLIPS[0][2] and core.S("GROWTH_ITEMS").split(",")[-2:] == ["drift", "optimizer"]
+    assert core.DEFAULTS["GROWTH_ITEMS"][0] == MG.OPT_FLIPS[0][2] and core.S("GROWTH_ITEMS").split(",")[-3:] == ["drift", "optimizer", "card_replay"]
     core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "OPT-short-o0", "item": "", "provider": "anthropic", "units": 1, "inr": 7.5, "basis": "measured", "role": "optimizer"}])
     assert G.month_spend_of(G._prefixes("GROWTH_ITEMS")) == 7.5                                          # the governor's growth allowance sees what the optimizer spent
     core.set_setting("GROWTH_ITEMS", MG.OPT_FLIPS[0][1]); core.set_setting("OPT_FLIPS_DONE", "")
