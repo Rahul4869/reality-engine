@@ -371,6 +371,10 @@ def tick():
         from whatifs import hours as HR, orchestra as OR
         if OR.heavy_allowed(what="localizations"): HR.tick()
     except Exception as x: log(f"localizations skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12 F314: the language lane's reading - each Short's watch time by country, seven days on (once a UTC day, five Shorts at most)
+        from whatifs import hours as HRW
+        HRW.watch_tick()
+    except Exception as x: log(f"language reading skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()
