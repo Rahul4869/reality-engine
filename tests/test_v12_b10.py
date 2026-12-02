@@ -612,7 +612,10 @@ def _cases(ids):
             ("librarian", "remove", lambda s: _set(s, "Takeaways", "id", "TK-1", palace_item="")),
             ("playbook_bumped", "remove", lambda s: _drop(s, "Palace_Versions", "item_id", "chain-item")),
             ("playbook_bumped", "re-point", lambda s: _set(s, "Palace_Versions", "item_id", "chain-item", item_id="other-item")),
-            ("next_episode_cites", "no applied_at", lambda s: _set(s, "Tickets", "id", tk["A"], applied_at=""))]            # RULING_B10D B6 (CODEREVIEW_B10M_B F5): a floor that is not a time is never ok - the palace ticket was never applied
+            ("next_episode_cites", "no applied_at", lambda s: _set(s, "Tickets", "id", tk["A"], applied_at="")),            # RULING_B10D B6 (CODEREVIEW_B10M_B F5): a floor that is not a time is never ok - the palace ticket was never applied
+            ("research_memo", "not verified", lambda s: _set(s, "Memos", "id", ids["research"], links=json.dumps({"verified": ""}))),               # RULING_B10D B15 (READER_RD-B10M-B-TG F6): the research memo must carry rnd.verify
+            ("decision", "not Council's", lambda s: _set(s, "Memos", "id", ids["decision"], from_dept="D6")),                                        # a decision memo of another department is no Council decision
+            ("repair", "problem not closed", lambda s: _set(s, "Memos", "id", ids["problem"], status="open"))]                                    # the problem memo is open again: no repair stands on it
 
 def test_the_cycle_names_exactly_the_missing_link(tmp_path):
     st = _fresh(tmp_path, "base"); ids = _chain(st)
@@ -704,6 +707,43 @@ def test_walk_writes_nothing(tmp_path):
     CY.walk(st, since=SINCE8); CY.walk(st, since="")
     assert st.d == before, [t for t in before if before[t] != st.d.get(t)]                                     # no tab gained or changed a row
     assert core.settings() == cells, "walk wrote a setting"
+
+# RULING_B10D B12-B15 (READER_RD-B10M-B-TG F2, F3, F5, F6): every by-time floor, Strategy's own door and the error clause of the walk are pinned
+@pytest.mark.parametrize("link,redate", [
+    ("owner_memo", lambda s, ids: _set(s, "Memos", "id", ids["owner"], created=_hh(-1))),
+    ("research_memo", lambda s, ids: _set(s, "Memos", "id", ids["research"], created=_hh(0.5))),
+    ("creative_memo", lambda s, ids: _set(s, "Memos", "id", ids["creative"], created=_hh(2.5))),
+    ("council", lambda s, ids: [_set(s, "Sessions", "id", x, started=_hh(3.5)) for x in ("S-COUNCIL", "S-COUNCIL-D")]),
+    ("next_episode_cites", lambda s, ids: _set(s, "Sessions", "id", "S-NEXT", started=_hh(5.8))),
+    ("qa_problem", lambda s, ids: _set(s, "Memos", "id", ids["problem"], created=_hh(6.5))),
+    ("performance_memo", lambda s, ids: _set(s, "Memos", "id", ids["perf"], created=_hh(8.5))),
+    ("takeaways", lambda s, ids: _set(s, "Takeaways", "id", "TK-1", ts=_hh(9.5)))])
+def test_a_by_time_link_dated_before_the_link_it_stands_on_is_red(tmp_path, link, redate):
+    st = _fresh(tmp_path, "base"); ids = _chain(st); s = _copy(st, tmp_path, "early"); redate(s, ids)
+    assert _first_red(CY.walk(s, since=SINCE8)) == link
+
+def test_a_class_b_or_c_ticket_without_strategys_own_row_is_red(tmp_path):
+    st = _fresh(tmp_path, "base"); ids = _chain(st); names = [n for n, _f in CY.CHAIN]
+    s = _copy(st, tmp_path, "nb"); _drop(s, "Decisions", "id", "DEC-CHAIN-B")
+    r = CY.walk(s, since=SINCE8); assert _first_red(r) == "tickets" and r[names.index("tickets")][2].endswith("class B"), r
+    s = _copy(st, tmp_path, "nc"); _set(s, "Tickets", "id", ids["tk"]["C"], from_dept="C")
+    r = CY.walk(s, since=SINCE8); assert _first_red(r) == "tickets" and r[names.index("tickets")][2].endswith("class C"), r
+
+def test_a_link_that_raises_is_red_and_named_never_green(tmp_path, monkeypatch):
+    st = _fresh(tmp_path, "base"); _chain(st); names = [n for n, _f in CY.CHAIN]; i = names.index("repair")
+    def boom(st, since, ctx): raise KeyError("planted")
+    monkeypatch.setattr(CY, "CHAIN", tuple((n, boom if n == "repair" else f) for n, f in CY.CHAIN))
+    r = CY.walk(st, since=SINCE8); assert len(r) == 14 and r[i][2].startswith("unreadable: KeyError") and not any(ok for _n, ok, _e in r[i:])
+    monkeypatch.setattr(st, "rows", lambda tab: (_ for _ in ()).throw(RuntimeError("sheet down")))
+    assert all(not ok and "could not be read" in e for _n, ok, e in CY.walk(st, since=SINCE8))
+
+def test_a_repair_verified_by_a_session_older_than_the_problem_is_red(tmp_path):
+    st = _fresh(tmp_path, "base"); ids = _chain(st)                                                            # RULING_B10D B15 (READER_RD-B10M-B-TG F6): a problem closed by repair_verified stands on a session dated AFTER it (the chain's problem is dated 8 h)
+    st.append("Sessions", [{"id": "S-VERIFY", "dept": "D8", "trigger": "qa", "status": "ok", "started": _hh(7.5), "ended": _hh(7.6)}])
+    s = _copy(st, tmp_path, "early"); _set(s, "Memos", "id", ids["problem"], resolution=json.dumps({"by": "D8", "ts": _hh(9), "kind": "repair_verified", "ref": "S-VERIFY", "note": "a later run was clean"}))
+    assert _first_red(CY.walk(s, since=SINCE8)) == "repair"
+    s = _copy(s, tmp_path, "late"); _set(s, "Sessions", "id", "S-VERIFY", started=_hh(8.5))                  # the same closing, the session now after the problem: the link is met (the date alone decides)
+    assert _first_red(CY.walk(s, since=SINCE8)) is None
 
 
 # ------------------------------------------------------------------ step 9: the matrix holds every rule, proven both ways
@@ -958,6 +998,17 @@ def test_a_cell_that_cannot_be_read_never_closes_a_duty(tmp_path, monkeypatch):
     monkeypatch.setattr(DUT, "S", real); st3 = _duty_store(tmp_path, "d12"); monkeypatch.setattr(DUT, "S", blind); DUT.sweep(_d(2026, 12, 25), st3)         # told while its cells cannot be read: `was` holds nothing to compare with
     monkeypatch.setattr(DUT, "S", real); core.set_setting("PRICE_GEM_FLASH_IN", "0.9"); core.set_setting("PRICE_GEM_FLASH_OUT", "4.5")
     assert DUT.sweep(_d(2027, 1, 2), st3) == 1 and not _duty(st3)["done"], "a snapshot that could not be read is no baseline: both cells changed after it still do not close the duty by code"
+
+def test_a_duty_first_seen_after_its_day_is_told_late_once_with_its_snapshot(tmp_path):                 # RULING_B10D B17 (READER_RD-B10M-B-TG F12, verbatim)
+    st = _duty_store(tmp_path, "d10"); assert DUT.sweep(_d(2027, 1, 2), st) == 1 and DUT.sweep(_d(2027, 1, 3), st) == 0
+    r = _duty(st); assert r["told"] and r["late"] and set(json.loads(r["was"])) == set(CELLS11.split(","))
+
+def test_a_duty_card_has_no_clock_and_is_still_open_after_the_inform_keep_time(tmp_path):                 # RULING_B10D B18 (READER_RD-B10M-B-TG F13)
+    assert "duty" in NT11.WAITS, "a duty card is a card with no clock: it waits on his list until he taps Done"
+    st = _duty_store(tmp_path, "d13"); assert DUT.sweep(_d(2026, 12, 25), st) == 1 and DUT.sweep(_d(2027, 1, 2), st) == 1
+    m = _msgs(st); assert len(m) == 2 and all(r["status"] == "OPEN" and not r["expires_at"] for r in m), m
+    NT11.expire_defaults(dt.datetime(2100, 1, 1, tzinfo=dt.timezone.utc))                                  # a day long after INFORM_KEEP_H (and after any 72 h default): the clock is the test's own, never today's
+    assert [r["status"] for r in _msgs(st)] == ["OPEN", "OPEN"], "a duty card is never closed by time (not by INFORM_KEEP_H, not by a 72 h card default)"
 
 
 # ------------------------------------------------------------------ K8 patch P1 (RULING_K8 M0, M5): the Council is refused what the engine refuses; a refused ticket nobody was told of is a problem
@@ -1519,6 +1570,7 @@ def test_the_rehearsal_asserts_all_fourteen_before_it_says_green():
     src = open(os.path.join(ROOT, "tools", "rehearsal.py"), encoding="utf-8").read()                # the SOURCE is read; the rehearsal is never run here
     assert src.count("t0_10 = now_utc().strftime(") == 1 and 0 <= src.find("t0_10 = now_utc().strftime(") < src.index('set_setting("OWNER_VERDICT_SINCE"'), "the chain's start is taken once, before the verdict day is set"
     assert 0 <= src.find("res10 = CY10.walk(store(), since=t0_10)") < src.find("assert len(res10) == 14 and not bad10") < src.find("/ 14 links GREEN") < src.find('print("REHEARSAL: GREEN")'), "the fourteen links are read, asserted and counted before the last line"
+    assert 0 <= src.find("/ 14 links GREEN") < src.find("assert not red10") < src.find('print("REHEARSAL: GREEN")'), "the first-run check is asserted before the last line"      # RULING_B10D B16 (READER_RD-B10M-B-TG F10)
     assert 'since=""' not in src and src.count("CY10.walk(") == 1, "one reader of the cycle, never an empty since"
     assert src.count('print("REHEARSAL: GREEN")') == 1, "one last line"
 
