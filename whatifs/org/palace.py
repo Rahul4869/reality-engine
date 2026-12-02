@@ -9,7 +9,7 @@ from whatifs.org import DEPARTMENTS, STAGES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SEED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed")
-NOT_FOUNDING = ("hypotheses.json",)      # v12 B8 step 6: the register of hypotheses (learning.py SEED) lives in this folder; it is no founding item
+NOT_FOUNDING = ("hypotheses.json", "duties.json")      # v12 B8 step 6: the register of hypotheses (learning.py SEED) lives in this folder; it is no founding item - nor is the seed of tab Duties (v12 B10 step 11)
 TAB, VTAB, PTAB = "Palace_Items", "Palace_Versions", "Palace_Playbooks"
 
 KINDS = ("takeaway", "technique", "strategy", "plan", "world_canon", "style_rule", "policy_rule", "tool_fact", "audience_insight", "failure_lesson", "owner_preference")

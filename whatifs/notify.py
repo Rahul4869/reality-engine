@@ -12,7 +12,7 @@ DEFAULTS = {}          # kind -> callable(row) run when the row expires unanswer
 
 def _ensure_handlers():
     """Every feature's answer/default handlers are known before an answer or a default runs (any entry point: email, dashboard, WhatsApp, tick)."""
-    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register")):
+    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register")):
         try: getattr(__import__(mod, fromlist=[fn]), fn)()
         except Exception as e: log(f"handlers from {mod} not loaded: {scrub(e)[:80]}", "WARN")
 
@@ -37,6 +37,7 @@ KINDS = {
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "script_preview",
              "sheets_review", "voice_pick", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
+    **_kinds(CARD, "needs", "duty"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price"),
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
@@ -54,7 +55,7 @@ DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
-WAITS = ("org_stuck",)       # v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+WAITS = ("org_stuck", "duty")       # v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
 ALARM_REGROUP_H = 24         # an open alarm fired again is pushed again only this many hours after the push he was given (S8's grouping window); a repeat is counted, never dropped
 
 def klass(kind):
@@ -76,7 +77,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "floor_eye": "Watch before it posts", "special_ready": "A special is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "script_preview": "A script preview",
     "sheets_review": "Character pictures", "voice_pick": "Voice samples", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
-    "budget_guard": "Budget guard", "split": "Shorts this month", "clip_price": "A clip price changed", "scout_price": "A price changed",
+    "duty": "A dated duty of yours", "budget_guard": "Budget guard", "split": "Shorts this month", "clip_price": "A clip price changed", "scout_price": "A price changed",
     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",

@@ -667,7 +667,7 @@ def test_firstrun_is_green_after_a_rehearsal_and_names_each_fault(tmp_path, monk
     st = _green_store(tmp_path, "fr")
     rows = FR.check(st, now=N10)
     assert not _reds(rows), [r["line"] for r in _reds(rows)]
-    assert sorted({r["group"] for r in rows}) == [1, 2, 3, 4, 5, 6] and all(set(r) == {"group", "what", "tab", "cell", "ok", "line"} for r in rows)
+    assert sorted({r["group"] for r in rows}) == [1, 2, 3, 4, 5, 6, 7] and all(set(r) == {"group", "what", "tab", "cell", "ok", "line"} for r in rows)
     assert [r["line"] for r in rows if r["group"] == 4] == [f"{n}: seen" for n in _names(CY.walk(st, since=SINCE8))], "group 4 prints each link of the chain as seen"
     assert any(r["line"] == "Takeaways: 1 rows since the organisation was installed" for r in rows)
     # fault 1 (group 2): TWO_SCREENS_ON FALSE
@@ -700,6 +700,12 @@ def test_firstrun_is_green_after_a_rehearsal_and_names_each_fault(tmp_path, monk
     # THREE CASES THAT STAY GREEN: Takeaways empty is "not yet"; the unit key not in DEFAULTS is "not in this build"; a store with no council at all
     st.d["Takeaways"] = []; rows = FR.check(st, now=N10); assert not _reds(rows) and "Takeaways: not yet" in [r["line"] for r in rows]
     monkeypatch.delitem(core.DEFAULTS, "RESTYLE_ID_EST_INR"); rows = FR.check(st, now=N10); assert not _reds(rows) and "the identity unit: not in this build" in [r["line"] for r in rows]
+    # group 7 (a reading, typed with step 11; REV2 16 c): the seed is on the Sheet after setup; a duty due tomorrow is LISTED and the result is GREEN
+    assert len(st.rows("Duties")) == 4 and [r["date"] for r in st.rows("Duties") if r["cells"]] == ["2027-01-01"]
+    st.append("Duties", [{"date": "2026-11-03", "what": "plant the tomorrow duty", "where": "nowhere", "cells": "", "done": "", "told": "", "late": "", "was": "", "every": ""}])
+    rows = FR.check(st, now=N10); lines7 = [r["line"] for r in rows if r["group"] == 7]
+    assert not _reds(rows) and "due 2026-11-03: plant the tomorrow duty" in lines7 and "waits for: first_weekly" in " ".join(lines7), lines7
+    _drop(st, "Duties", "what", "plant the tomorrow duty")
     bare = _green_store(tmp_path, "bare", chain=False); rows = FR.check(bare, now=N10)
     assert not _reds(rows) and all("not yet" in r["line"] for r in rows if r["group"] == 4), "a channel with no council yet is GREEN; its links print as not yet"
 
@@ -751,3 +757,75 @@ def test_the_store_counts_its_calls_and_its_quota_errors(monkeypatch):
     sh = _stub_sheet(monkeypatch, [_Resp(200, {"values": [short, ["x"]]}), _Resp(200, {})])
     h = sh.header("Floor_Log"); assert h == short and [c for c in core.TABS["Floor_Log"] if c not in h] == [core.TABS["Floor_Log"][-1]]
     assert sh.header("Floor_Log") == []                                                  # an empty tab: no header at all
+
+# ------------------------------------------------------------------ step 11: a dated duty is a row with a clock (issue 159; MISS B 313)
+from whatifs import notify as NT11
+from whatifs.org import duties as DUT
+
+def _d(y, m, d): return dt.datetime(y, m, d, 9, tzinfo=dt.timezone.utc)                               # the test's own clock: every sweep gets its day as an argument
+WHAT11 = "re-read Google's price page and set both Flash cells"
+CELLS11 = "PRICE_GEM_FLASH_IN,PRICE_GEM_FLASH_OUT"
+def _duty_store(tmp_path, name, **kw):
+    st = _fresh(tmp_path, name); core.set_setting("DUTIES_ON", "TRUE"); core.set_setting("TWO_SCREENS_ON", "TRUE")
+    row = dict(date="2027-01-01", what=WHAT11, where="PLATFORM_FACTS", cells=CELLS11, done="", told="", late="", was="", every=""); row.update(kw)
+    st.append("Duties", [row]); return st
+def _duty(st, what=WHAT11, date=None): return next(r for r in st.rows("Duties") if r["what"] == what and (date is None or r["date"] == date))
+def _msgs(st, kind="duty"): return [r for r in st.rows("Owner_Actions") if r["kind"] == kind]
+
+def test_a_dated_duty_reaches_him_before_its_day_and_is_never_silent_after(tmp_path, monkeypatch):
+    st = _duty_store(tmp_path, "d1")
+    assert [r["what"] for r in DUT.due(_d(2026, 12, 25), 14, st)] == [WHAT11] and DUT.due(_d(2026, 12, 10), 14, st) == [], "due lists the row inside 14 days only"
+    assert DUT.sweep(_d(2026, 12, 24), st) == 0 and _msgs(st) == [], "8 days before: nothing yet"
+    assert DUT.sweep(_d(2026, 12, 25), st) == 1 and DUT.sweep(_d(2026, 12, 26), st) == 0
+    m = _msgs(st); assert len(m) == 1 and m[0]["dedupe_key"] == f"duty|2027-01-01|{WHAT11}" and "2027-01-01" in m[0]["text"] and "PLATFORM_FACTS" in m[0]["text"], "exactly one memo, keyed"
+    row = _duty(st); assert row["told"] and not row["late"] and json.loads(row["was"]) == {"PRICE_GEM_FLASH_IN": str(core.S("PRICE_GEM_FLASH_IN")), "PRICE_GEM_FLASH_OUT": str(core.S("PRICE_GEM_FLASH_OUT"))}, row
+    # 2 Jan, nothing changed: escalated once, urgent, and "Done" still open
+    assert DUT.sweep(_d(2027, 1, 2), st) == 1 and DUT.sweep(_d(2027, 1, 3), st) == 0
+    late = _msgs(st); assert len(late) == 2 and late[1]["dedupe_key"] == f"duty_late|2027-01-01|{WHAT11}" and late[1]["urgent"] == "TRUE" and late[1]["text"].startswith("LATE"), late
+    assert _duty(st)["late"] and not _duty(st)["done"]
+    # only one of the two cells changed: still late, never closed
+    st2 = _duty_store(tmp_path, "d2"); DUT.sweep(_d(2026, 12, 25), st2); core.set_setting("PRICE_GEM_FLASH_IN", "0.9")
+    assert DUT.sweep(_d(2027, 1, 2), st2) == 1 and not _duty(st2)["done"], "a duty closes only when EVERY named cell changed"
+    # both cells changed after the memo: closed by code, nothing more is sent, the messages still open are closed
+    st3 = _duty_store(tmp_path, "d3"); DUT.sweep(_d(2026, 12, 25), st3); core.set_setting("PRICE_GEM_FLASH_IN", "0.9"); core.set_setting("PRICE_GEM_FLASH_OUT", "4.5")
+    assert DUT.sweep(_d(2027, 1, 2), st3) == 0 and "by code" in _duty(st3)["done"] and len(_msgs(st3)) == 1 and _msgs(st3)[0]["status"] == "ANSWERED"
+    assert DUT.sweep(_d(2027, 1, 9), st3) == 0 and len(st3.rows("Duties")) == 1
+    # a duty with no `cells` closes only by his Done
+    st4 = _duty_store(tmp_path, "d4", cells=""); DUT.sweep(_d(2026, 12, 25), st4); core.set_setting("PRICE_GEM_FLASH_IN", "1.5")
+    assert DUT.sweep(_d(2027, 1, 2), st4) == 1 and not _duty(st4)["done"]
+    # DUTIES_ON FALSE: nothing is sent, nothing is written, and firstrun's group 7 still lists the row
+    st5 = _duty_store(tmp_path, "d5"); core.set_setting("DUTIES_ON", "FALSE")
+    assert DUT.sweep(_d(2026, 12, 25), st5) == 0 and DUT.sweep(_d(2027, 1, 2), st5) == 0 and _msgs(st5) == [] and not _duty(st5)["told"]
+    out = []; FR._g7(st5, _d(2026, 12, 25), out); assert [(r["ok"], r["line"]) for r in out] == [(True, f"due 2027-01-01: {WHAT11}")]
+
+def test_the_done_tap_closes_a_duty_through_the_answer_door_and_a_row_with_every_renews_once(tmp_path, monkeypatch):
+    st = _duty_store(tmp_path, "d6", every="90", cells=""); DUT.sweep(_d(2026, 12, 25), st)
+    monkeypatch.delitem(NT11.HANDLERS, "duty", raising=False)                                           # the handler must come from notify._ensure_handlers, not from an earlier test
+    aid = _msgs(st)[0]["id"]; assert NT11.answer(aid, "DONE", who="owner") == "Done - noted"
+    rows = st.rows("Duties"); closed = _duty(st, date="2027-01-01"); assert closed["done"] and len(rows) == 2, rows
+    day = dt.date.fromisoformat(closed["done"][:10]); nxt = _duty(st, date=(day + dt.timedelta(days=90)).isoformat())
+    assert nxt["every"] == "90" and not nxt["done"] and not nxt["told"], "ONE new row, dated the closing day + every"
+    assert NT11.answer(aid, "DONE", who="owner").startswith(aid) and len(st.rows("Duties")) == 2 and _duty(st, date="2027-01-01") == closed, "the closed row is never edited again"
+    assert DUT._close(st, "2027-01-01", WHAT11, _d(2027, 3, 1), "again") is False and len(st.rows("Duties")) == 2
+
+def test_a_row_waiting_for_an_event_is_dated_once_and_never_told_before(tmp_path):
+    st = _duty_store(tmp_path, "d7", date="after:first_weekly+7", cells="", what="read the first weekly run")
+    st.append("Duties", [dict(date="after:first_e_ticket+EXEC_VERIFY_DAYS", what="watch the first build", where="", cells="", done="", told="", late="", was="", every="")])
+    assert DUT.due(_d(2030, 1, 1), 14, st) == [] and DUT.sweep(_d(2030, 1, 1), st) == 0 and _msgs(st) == [], "an undated row is never told"
+    assert [ev for ev, _ in DUT.waiting(st)] == ["first_weekly", "first_e_ticket"]
+    out = []; FR._g7(st, _d(2030, 1, 1), out); assert [r["line"] for r in out] == ["waits for: first_weekly: read the first weekly run", "waits for: first_e_ticket: watch the first build", "the dates: no duty is due in the next 14 days"] and all(r["ok"] for r in out)
+    st.append("Sessions", [{"id": "S1", "dept": "D2", "trigger": "daily", "started": "2026-12-01T10:00:00Z"}, {"id": "S2", "dept": "D2", "trigger": "weekly", "started": "2026-12-20T10:00:00Z"}])
+    st.append("Tickets", [{"id": "T1", "created": "2026-12-05T10:00:00Z", "lever_class": "B"}, {"id": "T2", "created": "2026-12-06T10:00:00Z", "lever_class": "E"}])
+    DUT.sweep(_d(2026, 12, 21), st); assert [r["date"] for r in st.rows("Duties") if r["what"] == "read the first weekly run"] == ["2026-12-27"]
+    assert [r["date"] for r in st.rows("Duties") if r["what"] == "watch the first build"] == [(dt.date(2026, 12, 6) + dt.timedelta(days=int(core.S("EXEC_VERIFY_DAYS")))).isoformat()]
+    st.append("Sessions", [{"id": "S3", "dept": "D2", "trigger": "weekly", "started": "2026-12-01T10:00:00Z"}]); DUT.sweep(_d(2026, 12, 21), st)
+    assert [r["date"] for r in st.rows("Duties") if r["what"] == "read the first weekly run"] == ["2026-12-27"], "a row is dated once and never moved"
+
+def test_the_seed_is_the_same_for_every_owner_and_is_written_once(tmp_path):
+    st = _fresh(tmp_path, "d8"); assert DUT.seed(st, _d(2026, 11, 29)) == 4 and DUT.seed(st, _d(2026, 11, 29)) == 0
+    rows = {r["date"]: r for r in st.rows("Duties")}
+    assert rows["2027-01-01"]["cells"] == CELLS11 and "Flash" in rows["2027-01-01"]["what"] and rows["2027-02-27"]["every"] == "90", sorted(rows)       # the runner's price: setup day + 90
+    assert {r["date"] for r in st.rows("Duties")} - {"2027-01-01", "2027-02-27"} == {"after:first_e_ticket+EXEC_VERIFY_DAYS", "after:first_weekly+7"}
+    assert not any(re.search(r"10 Jan|1 Feb|2027-01-10|2027-02-01", json.dumps(r)) for r in st.rows("Duties")), "no date of his own is in the seed (MISS B 313: the launch session reads each from its page)"
+    import whatifs.manage as MG
+    assert "DUT10.sweep()" in inspect.getsource(MG.tick) and "DUT10.seed(st)" in inspect.getsource(MG.setup), "the tick sweeps and setup seeds"

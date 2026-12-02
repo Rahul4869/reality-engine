@@ -295,6 +295,9 @@ def tick():
         try:                                                    # v12 V1c (D13): one verdict ask a release - his tap is the label the judged floor is scored against
             from whatifs.org import verdicts as VERS; VERS.sync()
         except Exception as x: log(f"owner verdicts skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 B10 (step 11): the duties' clocks - one sweep a tick
+            from whatifs.org import duties as DUT10; DUT10.sweep()
+        except Exception as x: log(f"duties sweep skipped: {scrub(x)}", "WARN")
         try:                                                    # v12 V4 (the owner's desk, until B9): his typed ideas are answered by the next brief
             from whatifs.org import desk as DESK; DESK.run()
         except Exception as x: log(f"owner's desk skipped: {scrub(x)}", "WARN")
@@ -1599,6 +1602,9 @@ def setup():
     new_s = [r for r in strategy_rows() if r["name"] not in have_s]
     if new_s: st.append("Strategies", new_s)
     PB.ensure_seed(st)                                         # v8.7: the research-graded playbook starts with its seed rules
+    try:                                                       # v12 B10 (step 11): the duties true for every owner (a price that changes on a day, a re-read every 90 days)
+        from whatifs.org import duties as DUT10; DUT10.seed(st)
+    except Exception as x: log(f"duties seed skipped: {scrub(x)}", "WARN")
     from whatifs import show as SHOW
     SHOW.seed_characters(st)                                   # v9: the character bible (idempotent)
     try:                                                       # v9.2: an empty bench is filled here once (normal calls), so the first preview does not wait

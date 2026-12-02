@@ -1,7 +1,8 @@
-"""v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). `check` only READS the store and returns rows
-{group, what, tab, cell, ok, line}; `python -m whatifs.cli firstrun` prints them and ends `FIRST RUN: GREEN (n / n)` or `FIRST RUN: RED - <the first red line>`.
-A red first run means "stop the pack here, something is to be repaired by hand"; a READING (a row that is never red) says what is or is not there yet.
-Seven groups; group 7 (the dates) is typed with `duties.due` in the section that adds it. See docs/CURRENT/SYSTEM.md."""
+"""v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). See docs/CURRENT/SYSTEM.md."""
+# v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). `check` only READS the store and returns rows
+# {group, what, tab, cell, ok, line}; `python -m whatifs.cli firstrun` prints them and ends `FIRST RUN: GREEN (n / n)` or `FIRST RUN: RED - <the first red line>`.
+# A red first run means "stop the pack here, something is to be repaired by hand"; a READING (a row that is never red) says what is or is not there yet.
+# Seven groups; group 7 (the dates) is a reading of tab Duties, never red.
 from __future__ import annotations
 from whatifs import core
 from whatifs.core import S, store, now_utc, parse_iso, scrub
@@ -97,10 +98,19 @@ def _g6(st, out):
     red = bool(meas) and shipped
     out.append(_row(6, "the identity unit", not red, ("the identity unit: set from the measured call" if meas else "the identity unit: no identity call is measured yet (the shipped bound stands)") if not red else f"the identity unit: one identity call is measured ({meas[0].get('measured_inr')}) and {key} still holds the shipped bound - set it from the measured call", "Settings", key))
 
+def _g7(st, now, out):
+    """THE DATES (a reading, never red): every dated duty due inside 14 days is listed; a row still waiting for its event says so. Red here would turn every
+    rehearsal red on the days before a duty with no change of code, for an act nobody can do before its day (REV2 16 (c))."""
+    from whatifs.org import duties as DUT
+    rows = DUT.due(now, 14, st)
+    for r in rows: out.append(_row(7, "the dates", True, f"due {r['date']}: {r['what']}", "Duties"))
+    for ev, r in DUT.waiting(st): out.append(_row(7, "the dates", True, f"waits for: {ev}: {r['what']}", "Duties"))
+    if not rows: out.append(_row(7, "the dates", True, "the dates: no duty is due in the next 14 days", "Duties"))
+
 def check(st=None, now=None):
-    """Only reads. Returns the rows of groups 1 to 6, in order; a group that cannot run gives ONE red row naming it."""
+    """Only reads. Returns the rows of groups 1 to 7, in order; a group that cannot run gives ONE red row naming it."""
     st = st or store(); now = now or now_utc(); out = []
-    for n, fn in ((1, lambda: _g1(st, now, out)), (2, lambda: _g2(st, out)), (3, lambda: _g3(st, out)), (4, lambda: _g4(st, out)), (5, lambda: _g5(out)), (6, lambda: _g6(st, out))):
+    for n, fn in ((1, lambda: _g1(st, now, out)), (2, lambda: _g2(st, out)), (3, lambda: _g3(st, out)), (4, lambda: _g4(st, out)), (5, lambda: _g5(out)), (6, lambda: _g6(st, out)), (7, lambda: _g7(st, now, out))):
         try: fn()
         except Exception as e: out.append(_row(n, f"group {n}", False, f"group {n} could not run: {type(e).__name__} {scrub(e)[:100]}"))
     return out
