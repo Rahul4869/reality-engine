@@ -166,6 +166,34 @@ def test_the_shorts_site_writes_with_the_text_and_names_the_gates_a_draft_breaks
     assert SH.opt_gates(d) == ["THE HOOK", "PLAIN WORDS"]
 
 
+def test_the_shorts_site_never_refuses_a_draft_for_its_own_premises_short(monkeypatch, setting):
+    """RUL-GJ2 L4-b: production never writes a spent premise again, so its gate's history never holds a Short of the draft's own premise - the optimizer re-writes exactly that
+    premise, so the site's gate must meet every OTHER Short and never the Short the draft is a re-writing of."""
+    from whatifs import shorts2 as SH, formats as FMT
+    setting("VIEWER_SEAT_ON", "TRUE"); setting("SHORT_SEAT_ON", "TRUE")
+    mine = {"title": "The sea left", "promise": "the sea is gone for a week", "beats": [
+        {"role": "picture", "picture": "an empty seabed", "line": "Overnight the whole sea walks away from the shore."},
+        {"role": "consequence", "picture": "boats on dry sand", "line": "Every boat now rests on dry sand."},
+        {"role": "consequence", "picture": "fish gasping", "line": "The fish have nowhere left to swim."},
+        {"role": "question", "picture": "a child on the dunes", "line": "Would you walk out to find where it went?"}]}
+    other = {"beats": [{"role": "picture", "picture": "x", "line": "Under a violet sky the mountains started humming softly."}]}
+    for i, (pre, sc) in enumerate((("What if the sea left for a week?", mine), ("What if the moon came down?", other))):
+        core.store().append("Specials", [{"ts": f"2026-11-{10 + i:02d}T10:00:00Z", "id": f"SH{i + 1}", "kind": "short", "title": f"T{i}", "format": "S1", "status": "POSTED", "made": f"2026-11-{10 + i:02d}T11:00:00Z",
+                                          "premise": pre, "hook": "you_pov", "script": FMT.short_text(sc)}])
+    S1, S2 = [r for r in core.store().rows("Specials") if r["kind"] == "short"]
+    name = FMT.short_kept_issues(mine, "S1", [{"id": "SH1", "format": "S1", "hook": "you_pov", "script": S1["script"]}])[0].split(":", 1)[0].strip()      # the name the gate gives the earlier-Short instruction
+    assert name == "NOT THE FORMAT, OR TOO MUCH LIKE AN EARLIER SHORT" and [h["id"] for h in SH.history()] == ["SH2", "SH1"]
+    draft = dict(mine, _fmt=S1["format"], _premise=S1["premise"]); assert SH.valid(draft) == []                       # the key `_premise` is no part of the shape, as `_fmt` is none
+    own = SH.opt_gates(draft)
+    assert name not in own                                                                                            # a re-writing of S1's premise is never "too much like" S1
+    elsewhere = SH.opt_gates(dict(draft, _premise=S2["premise"]))
+    assert name in elsewhere and [g for g in elsewhere if g != name] == own                                           # the gate still bites against every OTHER Short, and nothing else changed
+    assert name in SH.opt_gates(dict(draft, _premise="What if the sky fell?")) and name in SH.opt_gates({k: v for k, v in draft.items() if k != "_premise"})   # a premise of no Short, or none: the whole history
+    monkeypatch.setattr(MDL, "ask", lambda role, system, prompt, **k: dict(mine))
+    brief = SH.opt_briefs(2)[1]
+    assert brief["premise"] == S1["premise"] and SH.opt_write(brief, "", "OPT-short-n0")["_premise"] == brief["premise"] and SH.opt_write(brief, "", "OPT-short-n0")["_fmt"] == "S1"
+
+
 def test_a_card_without_an_exam_is_skipped_and_the_next_card_runs(monkeypatch, setting):
     rig = Rig(monkeypatch, exam=None); _open_exam(setting)                                              # the REAL EX.passes, a fresh passing short_script exam
     widen("title"); widen("hook", lose_one=True); widen("short", lose=2)                                # the order: title (1.0), hook (0.875), short (0.75)
