@@ -1858,6 +1858,37 @@ def test_the_demo_makes_one_long_video_and_one_short_without_any_key(tmp_path):
     assert _seconds_of(str(big)) > 5 and 5 < _seconds_of(str(small)) < 90 and _seconds_of(str(big)) > _seconds_of(str(small)), "the two files are not one long video and one Short"
     assert sorted(p.name for p in out.iterdir() if p.is_file()) == ["long_video.mp4", "short.mp4"], "the folder holds more than the two videos"
 
+def test_the_offline_writer_keeps_the_tease_it_is_given_and_measures_it_in_f2(setting):
+    """RULING_PR1B (the demo's EP202612021313, F2): asked for the mandatory rewrite of a narration that ends on the next-episode tease, the offline writer
+    keeps that line last (whatifs/fakes.py _keep_given_tease) so _punch_to_rule measures it and room.py has nothing to put back after the last measured fix
+    - the tease put back unmeasured took the long video from 6 punchlines needing 6 to 6 needing 7 (contract:joke_density, a 'must' only in F2)."""
+    from whatifs import fakes as FK, formats as FMT, enforce as EN, hooks as HK
+    tease, hook = "[DIRECTOR] [callback] Next simulation: You Can Hear The Wi-Fi Now", "Right now you and eight billion people wake up"      # a 9-word line
+    given = ["## BEAT 1", "[WITNESS] [tension] YOU wake up. Your pillow floats. What If Every Pillow Floated Away?",
+             "[PUNCH] [DIRECTOR] [calm] Right now, you and about eight billion people are doing something ordinary. At hour 1 the tide clock stalls.",
+             "[SKEPTIC] But at exactly noon, all of you do it at once.", "[PUNCH] DIRECTOR: That adds up to a number nobody has ever written down for you.",
+             "[SKEPTIC] [aside] And somewhere, you still reply 'k' to a long text... [beat] classic.",
+             "[JUDGE] [aside] Mm. If you would have survived that, hit like. If you would not, hit like anyway. Sit down.",
+             "## BEAT 2", "[PUNCH] [tension] [DIRECTOR] The first ten seconds look harmless to you. By year 1 the reefs go quiet.",
+             "[SKEPTIC] Then the water in front of you starts to change colour.", "[pause:short]",
+             "[PUNCH] [DIRECTOR] [reveal] By the end of the hour, the coastline you know has moved.", "## BEAT 3", "[tension] [SKEPTIC] And the strangest part is what happens to you.",
+             "[PUNCH] DIRECTOR: So you keep both feet on the floor... just in case.", "[DIRECTOR] [calm] The next case is already filed. Subscribe, and your seat on the jury is saved.",
+             "[JUDGE] [calm] Send this to the friend who would vote guilty without reading the evidence. Mm. You know the one."]
+    ask = lambda lines: ("MANDATORY FIX (RETENTION FIX + INSIDE FIX; keep every label, tag, [PUNCH]/[SEND]/[AWE] marker and fact; change only what fixes these): "
+                         "Title: What If Every Pillow Floated Away | the first twenty seconds need a promise\nNARRATION:\n" + "\n".join(lines) + "\nRewrite the full narration.")
+    setting("INSIDE_ON", "TRUE")                                  # the shipped voice (the demo's): the stand-in speaks to 'you', its lines are longer than the older tests' (tests/conftest.py OLD_INSIDE)
+    with FMT.using("F2"):
+        assert FMT.rule("joke_density") == "must"
+        # the shape that broke: the answer to this narration WITHOUT its tease, the tease then put back by code unmeasured (room.py after the last fix), is short of the joke rule
+        old = HK.apply_to_script(json.loads(FK.fake_reply("writer", ask(given)))["script"] + "\n" + tease, hook)[0]
+        assert len(EN.punch_lines(old)) < EN.joke_need(old), "this narration is no longer the shape that broke: " + str((len(EN.punch_lines(old)), EN.joke_need(old)))
+        # the fix: given the tease last, the writer keeps it last and measures it
+        script = json.loads(FK.fake_reply("writer", ask(given + [tease])))["script"]
+        assert script.split("\n")[-1] == tease, script.split("\n")[-3:]
+        t = HK.apply_to_script(script, hook)[0]
+        assert len(EN.punch_lines(t)) >= EN.joke_need(t), (len(EN.punch_lines(t)), EN.joke_need(t))
+        assert EN.biggest_gap_lines(t) <= EN.joke_gap_max(), (EN.biggest_gap_lines(t), EN.joke_gap_max())
+
 def test_setup_asks_for_every_buyer_setting_and_names_a_missing_answer(tmp_path, monkeypatch, capsys):
     qs = BUY.questions(); keys = [q["key"] for q in qs]
     assert keys and len(set(keys)) == len(keys) and all(k in core.DEFAULTS for k in keys), "a question names a cell that is not a key of DEFAULTS"

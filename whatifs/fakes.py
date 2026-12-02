@@ -271,6 +271,14 @@ def _keep_given_asks(body, prompt):
         lines[spoken[p] + 1:spoken[p] + 1] = entry; spoken = _CTA._spoken_index(lines)
     return lines
 
+def _keep_given_tease(body, prompt):
+    """RUL-PR1B: a writer asked to rewrite a NARRATION keeps the next-episode tease that code put last (room.ensure_tease's own line, `[DIRECTOR] [callback] ...`),
+    so _punch_to_rule measures it and room.py puts nothing back after the last measured fix (EP202612021313: the tease put back unmeasured made 105.6 s, need 7, have 6)."""
+    if "NARRATION:\n" not in str(prompt): return body
+    given = [l.strip() for l in str(prompt).split("NARRATION:\n", 1)[1].split("\nRewrite the full narration", 1)[0].split("\n") if l.strip()]
+    if not given or not given[-1].startswith("[DIRECTOR] [callback] ") or any(l.strip() == given[-1] for l in body): return body
+    return list(body) + [given[-1]]
+
 def _punch_to_rule(body):
     """v12 V1c repair (red round 2): the stand-in's [PUNCH] lines follow the joke rule's own measures (enforce.joke_need, enforce.biggest_gap_lines, the
     check's enforce.joke_gap_max()) on the narration the script gate measures: this answer with the Short's hook that hooks.apply_to_script puts first
@@ -505,7 +513,7 @@ def fake_reply(key, prompt):
                 tags_ = " ".join(m for m in moved if m.startswith("[")); text_ = " ".join(m for m in moved if not m.startswith("["))
                 body[k2] = (tags_ + " " if tags_ else "") + body[k2] + (" " + text_ if text_ else "")
         if _FMT.rule("joke_density") == "must":          # v12 V1c repair (red round 2): in a format whose joke rule holds the video, the narration the gate measures is the stand-in's
-            body = _punch_to_rule(_keep_given_asks(body, prompt))
+            body = _punch_to_rule(_keep_given_tease(_keep_given_asks(body, prompt), prompt))
         return json.dumps({"title_working": "Pillows", "script": "\n".join(body), "facts": [{"claim": "c", "reasoning": "r"}]})
     if key == "critic" and "MEASURED CHECKS" in prompt:          # v10.2: the 6-point creative self-review (contract)
         return json.dumps({"hook": 8, "clarity": 8, "humour": 7, "visual_variety": 7, "audio": 8, "accuracy": 8, "notes": "Fake review: tighten the cold open; more Grimm."})

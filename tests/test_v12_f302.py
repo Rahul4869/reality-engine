@@ -21,7 +21,7 @@ def _ask_with(monkeypatch, answers, seen=None):
 def test_the_write_gives_back_every_field_it_read():
     item = {"id": "V1", "kind": "youtube#video", "etag": "e",
             "snippet": {"publishedAt": "2026-11-01T00:00:00Z", "channelId": "C1", "title": "Old title", "description": "Old description",
-                        "thumbnails": {"default": {"url": "u"}}, "channelTitle": "Reality on Trial", "tags": ["a", "b", "c"], "categoryId": "28",
+                        "thumbnails": {"default": {"url": "u"}}, "channelTitle": "A channel", "tags": ["a", "b", "c"], "categoryId": "28",
                         "liveBroadcastContent": "none", "defaultLanguage": "en", "defaultAudioLanguage": "en", "localized": {"title": "t", "description": "d"}},
             "localizations": {"de": {"title": "Alter Titel", "description": "Alte Beschreibung"}}}
     body = HR.body_for(item, {"es": {"title": "Titulo viejo", "description": "Descripcion"}})
