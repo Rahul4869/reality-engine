@@ -895,16 +895,17 @@ def _k8_problem_memo():
                       "evidence": [{"source": "Decisions:x", "date": core.iso()[:10], "type": "own data", "finding": "the last scripts are converging"}],
                       "dedupe_key": "risk|repetition", "done_when": "the watch's next reading of repetition no longer fires"})["id"]
 
-def _k8_council_sits():
-    """A Council session whose one item is a research memo the Board accepted as a tool fact (as tests/test_v12_council_2.py am() writes it)."""
+def _k8_council_sits(cases=None, depts=("D4",), tag="k8"):
+    """A Council session whose one item is a research memo the Board accepted as a tool fact (as tests/test_v12_council_2.py am() writes it); `cases` = the researcher's body.cases."""
     from whatifs import cli as CLI
     from whatifs.org import memos as MEM, board as BRD
     core.set_setting("COUNCIL_ON", "TRUE")
     shares = {q: (0.0 if d == "risk" else 1.0) for q, d, _t in BRD.QUESTIONS}; fams = {"claude": shares, "gemini": shares}; min_ev = float(core.S("BOARD_MIN_EVIDENCE", float))
     ev = [{"source": "Feature_Ledger row", "date": core.iso()[:10], "type": "own data", "finding": "the check failed with a 74 second gap"}]
-    rb = {"question": "Does the tool finding k8 hold for the show?", "findings": ["The measured finding k8 holds for a channel like ours. [youtube.com]"], "confidence": 0.7,
-          "proposed_actions": ["Use the finding in the next video."], "expected_impact": "higher 30-second retention", "target_depts": ["D4"], "kind": "tool", "evidence_ceiling": 10, "predictions": []}
-    r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": "Research k8: a tool question", "evidence": ev, "body": rb, "owner_visible": False, "dedupe_key": "research|k8"})
+    rb = {"question": f"Does the tool finding {tag} hold for the show?", "findings": [f"The measured finding {tag} holds for a channel like ours. [youtube.com]"], "confidence": 0.7,
+          "proposed_actions": ["Use the finding in the next video."], "expected_impact": "higher 30-second retention", "target_depts": list(depts), "kind": "tool", "evidence_ceiling": 10, "predictions": []}
+    if cases is not None: rb["cases"] = cases
+    r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": f"Research {tag}: a tool question", "evidence": ev, "body": rb, "owner_visible": False, "dedupe_key": f"research|{tag}"})
     v, sc = BRD.verdict(fams, 10, 0.0, "tool", 0, "", min_ev); assert v == "accept"
     MEM.write({"type": "assessment_memo", "from_dept": "D3", "to_depts": ["C"], "subject": f"Assessment ({v}): {r['subject']}"[:140],
                "body": {"memo_ref": r["id"], "scores": sc, "verdict": v, "jury": ["claude:opus", "gemini:gem_pro"], "rationale": "ACCEPT by code on the test's own checklist shares.",
@@ -967,3 +968,65 @@ def test_the_council_is_refused_what_the_invest_gate_refuses():
     pm = _k8_problem_memo(); assert EXE.dry_run(_k8b_ticket(links={"problem_memo": pm}))[0] == ""                       # PROTECTED: it resolves a real problem memo
     assert EXE.size_of({"id": "T-K8B-DRY", "dept": "D10", "from_dept": "C", "lever_class": "A"}, core.store(), m=_k8b_ticket()) == "MEDIUM"      # m = the memo not stored yet
     core.set_setting("INVEST_CASE_ON", "FALSE"); assert EXE.dry_run(_k8b_ticket())[0] == ""                                # FALSE = as built
+
+
+# ------------------------------------------------------------------ K8b-1 (b) + K8c (RULING_K8b, RULING_K8c): a Council ticket made on a research memo carries the case the engine needs
+def _k8c_idea_sits(cases, tag):
+    """A Council session whose one item is a technique research memo (with the researcher's `cases`) the Board gave "test" (as tests/test_v12_council_8.py am() writes it): the jury says Do it."""
+    from whatifs import cli as CLI
+    from whatifs.org import memos as MEM, board as BRD
+    core.set_setting("COUNCIL_ON", "TRUE"); core.set_setting("ORG_SINCE", core.iso(core.now_utc() - __import__("datetime").timedelta(days=30)))
+    core.set_setting("STRATEGY_ON", "FALSE"); core.set_setting("PLAYBOOK_ON", "TRUE")
+    shares = {q: (0.0 if d == "risk" else 1.0) for q, d, _t in BRD.QUESTIONS}; fams = {"claude": shares, "gemini": shares}; min_ev = float(core.S("BOARD_MIN_EVIDENCE", float))
+    ev = [{"source": "Feature_Ledger row", "date": core.iso()[:10], "type": "own data", "finding": "the check failed with a 74 second gap"}]
+    web = [{"source": "a study of openings", "url": "https://www.example.org/retention-study", "date": core.iso()[:10], "type": "measured", "finding": "the open that asks the title's question held more viewers"}]
+    preds = [{"action": 0, "metric": "ctr", "direction": "up", "horizon_videos": 2}]
+    rb = {"question": f"Does the technique finding {tag} hold for the show?", "findings": [f"The measured finding {tag} holds for a channel like ours. [youtube.com]"], "confidence": 0.7,
+          "proposed_actions": ["Use the finding in the next video."], "expected_impact": "higher 30-second retention", "target_depts": ["D4"], "kind": "technique", "evidence_ceiling": 10, "predictions": preds}
+    if cases is not None: rb["cases"] = cases
+    r = MEM.write({"type": "research_memo", "from_dept": "D2", "to_depts": ["D3"], "subject": f"Research {tag}: a technique question", "evidence": ev + web, "body": rb, "owner_visible": False, "dedupe_key": f"research|{tag}"})
+    v, sc = BRD.verdict(fams, 10, 0.0, "technique", len(preds), "", min_ev); assert v == "test"
+    a = MEM.write({"type": "assessment_memo", "from_dept": "D3", "to_depts": ["C"], "subject": f"Assessment ({v}): {r['subject']}"[:140],
+                   "body": {"memo_ref": r["id"], "scores": sc, "verdict": v, "jury": ["claude:opus", "gemini:gem_pro"], "rationale": "TEST by code on the test's own checklist shares.",
+                            "checklist": {"families": fams, "min_evidence": min_ev, "orders": 2}, "canary": "rejected by claude, gemini (memo B)", "kind": "technique",
+                            "evidence_ceiling": 10, "author_family": "", "predictions": len(preds), "cost_inr": 0.0},
+                   "evidence": ev, "links": {"research": r["id"], "session": "S-BOARD"}, "owner_visible": False, "dedupe_key": f"assess|{r['id']}"})
+    CLI.council_round()
+    return r, a, [m for m in MEM.rows() if m["type"] == "decision_memo" and m["from_dept"] == "C"]
+
+def test_a_council_ticket_carries_the_case_the_engine_needs():
+    import datetime as dt
+    from whatifs.org import execute as EXE, memos as MEM, council as COUNCIL
+    core.set_setting("INVEST_CASE_ON", "TRUE")
+    cs = [{"action": 0, "number": "long_hours_per_video_28d", "by": "more watch hours per long video", "horizon_videos": 2}]
+    r, a, ds = _k8c_idea_sits(cs, "c1"); assert len(ds) == 1, ds; d = ds[0]
+    assert d["body"]["decision"].startswith("Do it"), d["body"]["decision"]
+    ts = [m for m in MEM.rows() if m["type"] == "ticket" and m["body"].get("decision_ref") == d["id"]]; assert len(ts) == 1, ts; t = ts[0]
+    case = t["body"]["case"]
+    assert set(EXE.CASE_FIELDS) <= set(case) and EXE._case_missing(case) == [], case                         # all seven fields, none missing
+    assert case["number"] == cs[0]["number"] and case["by"] == cs[0]["by"]                                   # the researcher's own words
+    days = int(core.S("EXEC_VERIFY_DAYS", float)) * cs[0]["horizon_videos"]
+    assert case["read_on"] == (core.parse_iso(t["created"]) + dt.timedelta(days=days)).date().isoformat(), (case["read_on"], t["created"])      # EXEC_VERIFY_DAYS x horizon_videos
+    assert case["number"] in case["kill"] and case["read_on"] in case["kill"]                                # the kill rule names both
+    assert case["evidence"] == [a["id"], r["id"]]                                                            # the assessment and the research memo
+    EXE.engine_tick(); row = EXE._get(t["id"], core.store())
+    assert row["state"] != "refused", row.get("note")                                                        # it passed the INVEST gate
+    prm = next((x for x in core.store().rows("Decisions") if x.get("id") == "PRM-" + t["id"]), None)
+    assert prm and prm["state"] == "open" and prm["key"] == cs[0]["number"], prm
+    # the read date follows the horizon and the setting, with a fixed clock (no today's date)
+    now = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc); rm = {"body": {"cases": cs + [dict(cs[0], action=1, horizon_videos=3)]}}
+    got = COUNCIL._case_from(rm, 1, ["A-1", "R-1"], "it works", now)
+    assert got["read_on"] == (now + dt.timedelta(days=3 * core.S("EXEC_VERIFY_DAYS", float))).date().isoformat() and got["evidence"] == ["A-1", "R-1"] and got["test"] == "it works"
+    assert COUNCIL._case_from(rm, 5, ["A-1"], "x", now) == {} and COUNCIL._case_from({"body": {}}, None, ["A-1"], "x", now) == {}      # no case named for it: {}, never a filler
+    long = COUNCIL._case_of("n" * 90, "b" * 400, [f"cite-{i}" * 100 for i in range(7)], "a" * 500, "2026-01-01")
+    assert len(long["number"]) == 80 and len(long["by"]) == 300 and len(long["evidence"]) == 5 and all(3 <= len(e) <= 300 for e in long["evidence"]) and len(long["test"]) == 300
+    assert COUNCIL._ticket("r", "A", "D10", "palace:x", {}, "s", "a", "b", "d", "P2")["body"]["case"] == {}   # no case given: {} (the default)
+
+
+def test_a_research_memo_without_cases_is_the_honest_no_change():
+    from whatifs.org import execute as EXE, memos as MEM
+    core.set_setting("INVEST_CASE_ON", "TRUE")
+    ds = _k8_council_sits(None, ["D10"], "c2"); assert len(ds) == 1, ds; d = ds[0]       # the researcher named no number: the ticket carries {} and the engine says what is missing
+    assert d["body"]["decision"] == "No change: the engine cannot make it." and d["body"]["tickets"] == []
+    assert d["body"]["why"].startswith("a medium change needs its case: ") and all(f in d["body"]["why"] for f in EXE.CASE_FIELDS), d["body"]["why"]
+    assert not [m for m in MEM.rows() if m["type"] == "ticket" and m["body"].get("decision_ref") == d["id"]]

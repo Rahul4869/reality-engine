@@ -117,10 +117,26 @@ def _readers():
     return ["D10"] + (["D1"] if STR.on() else [])
 
 
-def _ticket(ref, cls, dept, target, value, subject, accept, rollback, did, urg):
+def _ticket(ref, cls, dept, target, value, subject, accept, rollback, did, urg, case=None):
+    case = case if isinstance(case, dict) else {}      # v12 B10 K8b-1 (b): {} = the Council holds no case for it; the engine's dry run then says what is missing
     return {"type": "ticket", "from_dept": "C", "to_depts": [dept], "urgency": urg, "subject": subject[:140],
-            "body": {"lever_class": cls, "target": target, "value": value, "acceptance_test": accept[:400], "rollback": rollback[:400], "decision_ref": did},
+            "body": {"lever_class": cls, "target": target, "value": value, "acceptance_test": accept[:400], "rollback": rollback[:400], "decision_ref": did, "case": case},
             "done_when": "the Execution Engine verified the change or took it back", "dedupe_key": f"council|{ref}|{cls}"}
+
+
+def _case_of(number, by, cited, accept, read_on):
+    """v12 B10 K8b-1: the case of a Council ticket (execute.CASE_FIELDS, item 158): built by code from what the Council decided on - never a model's word, never a filler."""
+    return {"number": str(number or "").strip()[:80], "by": str(by or "").strip()[:300], "evidence": [str(c)[:300] for c in cited][:5], "cost_inr": 0,
+            "test": accept[:300], "kill": f"undo it if {str(number or '').strip()} has not risen by {str(read_on or '').strip()}"[:300], "read_on": str(read_on or "").strip()[:25]}
+
+
+def _case_from(rm, idx, cited, accept, now):
+    """v12 B10 K8c: the case of a ticket made on the research memo `rm`: the number, the amount and the horizon the researcher named for action `idx`
+    (None = the memo's first), the reading date = EXEC_VERIFY_DAYS for each video of the horizon. {} when the researcher named none: never a filler."""
+    cs = [c for c in (((rm or {}).get("body") or {}).get("cases") or []) if idx is None or c.get("action") == idx]
+    if not cs: return {}
+    c = cs[0]; read_on = (now + dt.timedelta(days=S("EXEC_VERIFY_DAYS", float) * int(c["horizon_videos"]))).date().isoformat()
+    return _case_of(c["number"], c["by"], cited, accept, read_on)
 
 
 def _decision(ref, subject, decision, why, cls, tickets, cited, links, owner=False):
@@ -185,8 +201,9 @@ def _from_board(m, by, sid, st, now):
             cls = "D" if it["kind"] in EXE.RULE_KINDS else "A"
             dept = _ticket_dept(it["departments"])
             d0 = _decision(ref, subj, "-", m["body"]["rationale"], cls, [], cited, links); did = MEM.id_for(d0, st, now)
-            t = _ticket(ref, cls, dept, f"palace:{it['key']}", dict(it), subj, f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)",
-                        "retire the item", did, m["urgency"])
+            acc = f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)"
+            t = _ticket(ref, cls, dept, f"palace:{it['key']}", dict(it), subj, acc,
+                        "retire the item", did, m["urgency"], _case_from(rm, None, cited, acc, now))
             big = _gate_refuses(t, now); tid = "" if big else MEM.id_for(t, st, now)
             why, _op = EXE.dry_run(dict(t, id=tid), st, now)
             why = big or why
@@ -460,6 +477,8 @@ def compile_(item, opt, did, st, now):
     NOT filed - step 8 files the one that stands); every ticket is asked of the engine's own planner and of the memo write gate."""
     from whatifs import playbook as PB
     from whatifs.org import levers as LV
+    rm = MEM.get(item["cited"][1], st) if item.get("src") == "research" and len(item.get("cited") or []) > 1 else None      # v12 B10 K8c: idea_of's research memo (cited = [assessment, research memo])
+    case = lambda acc: _case_from(rm, (item.get("pred") or {}).get("action", 0), item.get("cited") or [], acc, now)
     if opt["form"] == "trial":
         val = {"rule": opt["rule"], "metric": opt["metric"], "source_url": opt["source_url"], "evidence": opt.get("evidence") or "", "why": item["title"][:200]}
         if STR.on():
@@ -470,17 +489,19 @@ def compile_(item, opt, did, st, now):
             # policy: the page, the day and the sentence `strategy.file` asks for - RULINGS_U2d 1; a trial with none is refused here, in the dry run, and never reaches the ballot.
             return None, {"kind": "machine", "title": opt["rule"][:120], "how": {"lever_class": "C", "target": f"playbook:{opt['role']}", "value": val, "owner": opt.get("owner") or ""}, "sources": [{"url": opt["source_url"], "date": item["date"]}], "policy": pol, "filed_by": "C"}, ""
         t = _ticket(item["ref"], "C", STR.TRIAL_ROLES[opt["role"]], f"playbook:{opt['role']}", val, f"Try in the rulebook: {opt['rule']}",
-                    "the rulebook trial runs on the next long videos and is judged on its own number", "retire the rule from the rulebook", did, item["urgency"])
+                    "the rulebook trial runs on the next long videos and is judged on its own number", "retire the rule from the rulebook", did, item["urgency"],
+                    case("the rulebook trial runs on the next long videos and is judged on its own number"))
     elif opt["form"] == "setting":
         why = _strategy_says(opt, st, now)
         if why: return None, None, why
         key = opt["key"]
         t = _ticket(item["ref"], "B", LV.owner_of(key), key, opt["value"], f"Set {key} to {opt['value']}: {item['title']}", "a video made after the change passes the checks of the lever",
-                    f"{key} back to its value before", did, item["urgency"])
+                    f"{key} back to its value before", did, item["urgency"], case("a video made after the change passes the checks of the lever"))
     else:
         it = opt["item"]; cls = "D" if it["kind"] in EXE.RULE_KINDS else "A"; dept = _ticket_dept(it["departments"])
+        acc = f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)"
         t = _ticket(item["ref"], cls, dept, f"palace:{it['key']}", dict(it, **({"as": "test"} if opt.get("as") == "test" else {})), it["title"],
-                    f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)", "retire the item", did, item["urgency"])
+                    acc, "retire the item", did, item["urgency"], case(acc))
     probs = _checked([t], now)          # code review 1 (FIX-B6b-b): the gate BEFORE the id - MEM.id_for raises on a ticket the gate refuses (a body over the limit) and crashed the session
     if probs: return None, None, f"the memo write gate refuses its ticket: {probs[0]}"[:300]
     tid = MEM.id_for(t, st, now)
@@ -812,14 +833,16 @@ def _facts(fs, labels, bl, fam_ans, fams, sid, st, now, res, mb, mr, orders, pic
             if r == "confirmed":
                 cls = "A"; dept = _ticket_dept(item["departments"])
                 t = _ticket(ref, cls, dept, f"palace:{item['id']}", {"revalidate": True, "note": f"confirmed by assessment {am['id']}: {n} dated source(s), the newest {date}"}, subj,
-                            "a later complete run of the department is served the item with its new review date", "the review date returns to what it was", did, am["urgency"])
+                            "a later complete run of the department is served the item with its new review date", "the review date returns to what it was", did, am["urgency"],
+                            _case_from(rm, None, cited, "a later complete run of the department is served the item with its new review date", now))
                 decision = f"Re-validate the fact by a lever A ticket to {dept}: {item['title']}"
             else:
                 it = _fact_item(rm, am, now, old=item)
                 value = dict(it, supersedes=item["id"])
                 cls = "D" if it["kind"] in EXE.RULE_KINDS else "A"; dept = _ticket_dept(it["departments"])
-                t = _ticket(ref, cls, dept, f"palace:{it['key']}", value, subj, f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)",
-                            "retire the item", did, am["urgency"])
+                acc = f"a later complete run of {dept} is served the item (and cites it where its work carries the playbook)"
+                t = _ticket(ref, cls, dept, f"palace:{it['key']}", value, subj, acc,
+                            "retire the item", did, am["urgency"], _case_from(rm, None, cited, acc, now))
                 decision = f"Replace the fact by a lever {cls} ticket to {dept}: {it['title']}"
             why = f"Both families, in every order, read the findings as {r} ({n} dated source(s), the newest {date})."
             refused = _gate_refuses(t, now) or EXE.dry_run(dict(t, id=MEM.id_for(t, st, now)), st, now)[0]
