@@ -1326,6 +1326,7 @@ def test_the_rehearsal_makes_the_councils_decision_on_his_input_a_verified_chang
     need = ['(m["body"].get("gap") or {}).get("source") == "owner"',            # his input's own research memo, found - never a ticket made by hand
             'assert tk10, ("the Council\'s decision on his input names no ticket"',
             'dep10 = tk10[0]["to_depts"][0]', "OREG.PROMPT[dep10]",            # the run is of the ticket's own department, its trigger and key from the registry
+            'assert key10 == "director"',                                       # RULING_B10B 12: ORGR.work is a director call, so a ticket to another department stops the run by name
             "ORGR.work(dep10, trig10,", "fake_key=key10",
             'assert all((rows10.get(t10["id"]) or {}).get("state") == "verified" for t10 in tk10)']
     assert [n for n in need if n not in blk] == [], [n for n in need if n not in blk]

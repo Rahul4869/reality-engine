@@ -459,6 +459,7 @@ def run(ep_id=None):
         tk10 = [by11[i10] for i10 in dc10["body"].get("tickets") or [] if i10 in by11]; assert tk10, ("the Council's decision on his input names no ticket", dc10["id"], dc10["body"].get("decision"))
         dep10 = tk10[0]["to_depts"][0]; assert dep10 in OREG.PROMPT, ("the ticket is to a department with no creative run to prove it by", dep10, tk10[0]["id"])      # the run is of the ticket's own department, its trigger and key from the registry (REG.PROMPT)
         trig10, spec10 = next(iter(OREG.PROMPT[dep10].items())); key10 = spec10["key"]
+        assert key10 == "director", ("the Council's ticket left the shot plan's department: its fake is not the director (RULING_K8b K8b-2 maps the owner's gap to D6)", dep10, key10)      # v12 B10 RUL-B10B
         EXE4.engine_tick(store())                                                    # the engine takes the ticket up (a knowledge item is applied now)
         ORGR.work(dep10, trig10, "", lambda b: M6r.ask(key10, key10.upper() + " RULES", "Shot list for the next case.", fake_key=key10).get("shots", []), measure=WR6r.m_shots if key10 == "director" else None, key="rehearsal: the run after the Council")
         EXE4.engine_tick(store()); rows10 = {x["id"]: x for x in store().rows("Tickets")}
