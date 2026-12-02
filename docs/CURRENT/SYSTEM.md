@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 164 code modules, 1154 settings, 111 Sheet tabs, 25 GitHub workflows.
+- Size: 164 code modules, 1158 settings, 111 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -698,7 +698,7 @@ By kind: audience_insight 8, failure_lesson 7, owner_preference 27, plan 2, poli
 | D6 | Visual Production | episode | plan (whatifs/episode.py), assets (whatifs/episode.py), render (whatifs/episode.py), drawn (whatifs/episode.py), look_fix (whatifs/episode.py), repair (whatifs/org/repairs.py) | brief | - | ANIM_SHOTS, VISUAL_CHANGE_MAX_S, PARTICLES_ON, LIVING_CHARACTERS_ON, RESTYLE_SHARE_PCT, CAMERA_MOTION, OPENING_FIT, OPENING_ENLARGE_MAX, MOVING_SHARE_MIN_LONG, STOCK_SHARE_MAX_PCT, ACT_MIN_S, PLACE_CHANGES_PER_MIN_MAX, DRAWN_TEXT_MIN_PCT, SHORT_GRADE_ON |
 | D7 | Sound | episode | voice (whatifs/episode.py), short_voice (whatifs/shorts2.py) | brief | - | SOUND_DESIGN_ON, TTS_ENGINE, SHORT_SOUND_BY_S, MAKER_LINE_MAX_WORDS |
 | D8 | QA & Enforcement | episode | script_gate (whatifs/episode.py), final_gate (whatifs/episode.py), short_gate (whatifs/shorts2.py), short_file_gate (whatifs/shorts2.py), release_gate (whatifs/release.py) | brief | - | CONTRACT_OFF, BREAKOUT_HARD_BAR, CRITIQUE_MIN, GOLD_PAIRS_PER_CARD, EXAM_PASS_PCT, DRIFT_BAND_SLOP, DRIFT_BAND_SIMILAR, DRIFT_BAND_SOURCED_PCT, DRIFT_BAND_FLOOR_PCT, DRIFT_BAND_VARIETY |
-| D9 | Publishing & Distribution | episode | publish (whatifs/episode.py), short_publish (whatifs/release.py) | brief | - | REEL1_DELAY_MIN, NEXT_LINK_ON, IG_TRIAL_REELS_ON, SHORT_THUMB_ON |
+| D9 | Publishing & Distribution | episode | publish (whatifs/episode.py), short_publish (whatifs/release.py) | brief | - | REEL1_DELAY_MIN, NEXT_LINK_ON, IG_TRIAL_REELS_ON, SHORT_THUMB_ON, SHORT_LOCALIZE_ON |
 | D10 | Growth & Learning | daily | daily (whatifs/cli.py), promote (whatifs/ladder.py) | brief | - | BRAIN_ON, BRAIN_HOLDOUT, LADDER_WINDOW_DAYS, LADDER_MIN_ENGAGED |
 | D11 | Finance | daily | watch (whatifs/cli.py) | brief | - | BUDGET_GUARD_PCT, BREAKOUT_FUND_CAP_INR, AUTO_FIX_PAID_INR, MONTH_RESERVE_INR, AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, BUILD_CAPS |
 | D12 | Operations | tick | operate (whatifs/org/execute.py) | brief | - | PREFLIGHT_ON |
@@ -832,6 +832,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | NEXT_LINK_ON | D9 | bool | - | - | - | the next complete run |
 | IG_TRIAL_REELS_ON | D9 | bool | - | - | - | release_sheet |
 | SHORT_THUMB_ON | D9 | bool | - | - | - | release_sheet |
+| SHORT_LOCALIZE_ON | D9 | bool | - | - | - | release_sheet |
 | BRAIN_ON | D10 | bool | - | - | off: the channel stops learning from its own videos | the next complete run |
 | BRAIN_HOLDOUT | D10 | float | 0.05 to 0.5 | 0.1 | - | the next complete run |
 | LADDER_WINDOW_DAYS | D10 | int | 14 to 60 | 7 | - | topic_ladder |
@@ -955,7 +956,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.2619 | 1.26 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| one video | | | 109.08 |
+| a Short's title and description in its first languages (one call; a second only after a failed first) | 1 | 2.0 | 2.0 |
+| one video | | | 111.08 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -965,7 +967,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.4913 | 1.49 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| one video | | | 125.15 |
+| a Short's title and description in its first languages (one call; a second only after a failed first) | 1 | 2.0 | 2.0 |
+| one video | | | 127.15 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -975,17 +978,18 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.2619 | 1.26 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| one video | | | 107.29 |
+| a Short's title and description in its first languages (one call; a second only after a failed first) | 1 | 2.0 | 2.0 |
+| one video | | | 109.29 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 667.29 | 2669.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 115.15 | 1496.95 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 117.15 | 1522.95 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 102.0 |
-| one month | | | 4457.81 |
+| one month | | | 4483.81 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 5200 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
