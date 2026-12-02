@@ -242,3 +242,16 @@ def test_the_optimizers_money_counts_as_growth_extras_and_the_flip_runs_once():
     src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "manage.py"), encoding="utf-8").read()
     fns = {n.name: ast.get_source_segment(src, n) for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name in ("learn", "setup")}
     for name, body in fns.items(): assert body.count("try: opt_upgrade(st)") == 1 and body.find("try: drift_upgrade(st)") < body.find("try: opt_upgrade(st)"), name      # learn() and setup() run it, after the drift flip
+
+
+def test_the_optimizers_route_is_capped_overhead_never_uncapped_and_never_a_videos_money():
+    """FIX-GJ-ROUTE (RUL-GJ J12-7): the route `optimizer` is in costguard.OVERHEAD - the organisation's own learning, a line of _org_lines - and NOT in
+    UNCAPPED (its cap is the growth allowance, extras_allowed before each round), PROTECTED or PRODUCTION: its rupees show on the organisation's line,
+    never on the videos' line or the door's meter, and the door that refuses the uncapped roles at BUDGET_MAINT_RESERVE_INR answers it."""
+    assert "optimizer" in CG.OVERHEAD and "optimizer" not in CG.UNCAPPED and "optimizer" not in CG.PROTECTED and "optimizer" not in CG.PRODUCTION
+    core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "OPT-short-o0", "item": "", "provider": "anthropic", "units": 1, "inr": 12.0, "basis": "measured", "role": "optimizer"}])
+    assert CG.overhead_month() == 12.0 and CG.uncapped_month() == 0.0 and CG.lines_daily().startswith("Videos Rs 0; the organisation Rs 12 of Rs "), CG.lines_daily()
+    core.set_setting("RING_FENCE_ON", "TRUE"); core.set_setting("BUDGET_MAINT_RESERVE_INR", "0")                       # the door is shut: Rs 0 of Rs 0
+    with pytest.raises(MDL.EnvelopeFull): MDL.ask("brief", "s", "p", want_json=False, fake_key="brief")                 # an uncapped role is refused
+    MDL.LAST_BATCH.update(task="", due=False, why="")
+    assert "stake" in MDL.ask("optimizer", "s", "p", want_json=False, fake_key="optimizer") and MDL.LAST_BATCH["task"] == "optimizer"      # answered, and asked as an overhead call (batch_due decided)
