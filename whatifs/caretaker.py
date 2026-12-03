@@ -1,6 +1,6 @@
 """Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import csv, datetime as dt, io, json, os, re, statistics, zipfile
+import csv, datetime as dt, html, io, json, os, re, statistics, zipfile
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
 EXPIRY_SEED = [("Claude Max plan (back to Pro)", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),
@@ -28,7 +28,7 @@ def policy_rescue(items):
                        + cadence_words() + ". In 4 short plain sentences: what this platform change means for it, what to change, and whether "
                        "to stay paused. No jargon.", json.dumps(items)[:4000], want_json=False, max_tokens=500, fake_key="policy_rescue") or "").strip()[:900]
     except Exception as e: log(f"policy impact note skipped: {scrub(e)[:100]}", "WARN")
-    return NT.send("policy", "Platform policy change found (publishing paused 7 days): " + "; ".join(str(i.get("change"))[:160] for i in items) + (f"<br><b>What it means:</b> {note}" if note else ""),
+    return NT.send("policy", "Platform policy change found (publishing paused 7 days): " + "; ".join(html.escape(str(i.get("change"))[:160]) for i in items) + (f"<br><b>What it means:</b> {html.escape(note)}" if note else ""),      # AF-L7c (M9): the model's words are text, never markup
                    [("Discuss", "DISCUSS policy"), ("Build fix", "BUILDFIX policy"), ("Resume now", "RESUME")], tier="now", urgent=True,
                    default="stays paused until the date in Settings", expires_h=24 * 7, dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"))
 

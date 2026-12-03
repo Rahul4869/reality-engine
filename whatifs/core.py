@@ -521,6 +521,7 @@ DEFAULTS = {
  "CTA_CHIP_ON": ("TRUE", "TRUE = a small code-drawn Like / Subscribe / Share chip appears while those lines are spoken"),
  "CTA_DESC_ON": ("TRUE", "TRUE = the description ends with a witty subscribe line and a one-click subscribe link"),
  "GUARDIAN_NEEDS_OFFICIAL": ("TRUE", "TRUE = the weekly policy watch pauses the channel only for a change reported by an official YouTube / Google source"),
+ "GUARDIAN_AUTO_PAUSE": ("FALSE", "FALSE = a reported AI-monetisation rule change sends you one alarm with Pause 7 days; TRUE = the weekly check pauses by itself on the research model's word (a web page can cause that)"),   # AF-L7c (RULING_AUDIT_2 H3)
  "DEGRADED_NOTE_ON": ("TRUE", "TRUE = any silent downgrade (backup model, still instead of clip, flat depth) is written to the episode notes"),
  # v8.5 growth patch: more (and better) Shorts, motion in the first minute, a packaging rescue. All free or nearly free inside the same cap.
  "OPENING_WINDOW_SEC": ("45", "the opening seconds that decide whether a viewer stays: motion and fresh pictures are concentrated here"),
