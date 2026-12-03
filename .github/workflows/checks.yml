@@ -7,12 +7,16 @@ on:
       repeat_suite:
         description: "v9.1: run the full unit-test suite this many times (repeatability evidence); 1 = normal"
         default: "1"
+permissions:
+  contents: read          # AF-L7d (audit M4): the workflow token reads only; the job that runs the pull request's code holds no secret
 jobs:
   guard_and_rehearsal:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
@@ -76,6 +80,22 @@ jobs:
           python -m whatifs.cli rehearsal 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"; rc=${PIPESTATUS[0]}
           python tools/ci_report.py rehearsal "$RUNNER_TEMP/rehearsal.log" "$rc"          # v12 B0b: the episode id + failed checks as annotations (the id reproduces the run: tools/sweep.py)
           exit "$rc"
+  ready_mail:
+    # AF-L7d (audit M4): the change-ready mail runs on a second machine, only after every check above passed, from main's code - never from the
+    # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys
+    needs: guard_and_rehearsal
+    if: github.event_name == 'pull_request' && success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"
       - name: Change-ready email with a one-click merge link (pull requests only, after every check above passed)
         if: github.event_name == 'pull_request' && success()
         env:

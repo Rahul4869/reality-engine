@@ -169,7 +169,7 @@ def test_merge_workflow_is_owner_only_and_merges_only_green_changes():
     y = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "merge.yml"))); job = y["jobs"]["merge"]
     assert "github.repository_owner" in job["if"] and "MERGE #" in job["if"]
     run = job["steps"][0]["run"]; assert run.index("gh pr checks") < run.index("gh pr merge")
-    ck = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "checks.yml")))["jobs"]["guard_and_rehearsal"]["steps"][-1]
+    ck = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "checks.yml")))["jobs"]["ready_mail"]["steps"][-1]          # AF-L7d (audit M4): the mail step moved BY DESIGN to its own job
     assert "pull_request" in ck["if"] and "success()" in ck["if"] and "prready" in ck["run"]
 
 def test_claude_md_and_deployed_kernel_exist_and_match_the_package():
