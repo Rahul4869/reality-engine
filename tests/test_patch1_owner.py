@@ -50,6 +50,9 @@ def test_the_dashboard_builds_exactly_the_idea_text_it_shows(monkeypatch, settin
     monkeypatch.setattr(WA, "_idea_answer", lambda r, choice: handled.append(choice) or "recorded")      # the row's own handler: only its answer is seen here
     assert DS.route(f"BUILD|{aid}") == (True, "build started")
     assert calls == [("feature", DS._text(row))] and len(calls[0][1]) == 1200 and handled == ["BUILD"], (len(calls), handled)
+    core.store().update("Owner_Actions", "id", aid, {"status": "OPEN", "text": words + " " + "z" * 399})      # a row longer than it can show (a hand edit, another writer): the tap builds what it shows, never more
+    calls.clear(); long_row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+    assert DS.route(f"BUILD|{aid}") == (True, "build started") and calls == [("feature", DS._text(long_row))] and len(calls[0][1]) == 1500, [len(c[1]) for c in calls]
     private = NT.send("special_ready", "Script: the jar opens at midnight", [("Approve", "APPROVE S1")], tier="week", dedupe_key="special|planted")
     calls.clear()
     assert DS.route(f"BUILD|{private}") == (False, "that card cannot be built from the dashboard") and calls == []
@@ -135,6 +138,10 @@ def test_a_kept_tap_older_than_a_day_is_told_and_not_done(monkeypatch, setting):
     assert DS.drain(kv, now=now) == 0 and kv.d == {} and seen == [v_small, v_fresh]
     assert "input_unread|old|inbox:old2" in [r["dedupe_key"] for r in core.store().rows("Owner_Actions") if r["kind"] == "input_unread"]
     assert core.S("PAUSED", bool) is False                                                       # the old Pause was never done
+    done_tap = {"id": "M-DONE", "verb": "MERGE|43", "ts": int(now_ms - 30 * 3.6e6), "src": "dash"}      # done by its own run while KV could not be read: never told as NOT done
+    core.store().append("Dash_Acks", [{"ts": core.iso(), "id": "M-DONE", "verb": "MERGE|43", "ok": "TRUE", "note": "merged"}])
+    kv = KV({"inbox:M-DONE": kept(done_tap)})
+    assert DS.drain(kv, now=now) == 1 and kv.d == {} and "input_unread|old|inbox:M-DONE" not in [r["dedupe_key"] for r in core.store().rows("Owner_Actions")]
 
 
 # ------------------------------------------------------------------ D4 (E6 iv): a first run with no SHEET_ID is red
