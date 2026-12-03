@@ -523,6 +523,10 @@ def _release(sid, path, cov, now):
     if not LA.uploads_open():
         st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (uploads are not confirmed open)"})
         return {"id": sid, "waiting": "uploads are not confirmed open", "states": {}}
+    from whatifs.manage import paused                                               # AF-L1 (ruling a): a pause (PAUSED or PAUSED_UNTIL) stops every Short - his Approve and a job in flight too
+    if paused():                                                                    # queued above: the record stays QUEUED and settle sends it at the first tick after the pause
+        st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (the pipeline is paused)"})
+        return {"id": sid, "waiting": "the pipeline is paused", "states": {}}
     have = {r["platform"]: r for r in records(sid)}; states = {}
     try: path, digest = master(row, path)
     except Exception as e:                                                          # no master, or not THE master: nothing is sent anywhere, and it is on record
