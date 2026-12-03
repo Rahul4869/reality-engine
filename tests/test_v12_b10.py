@@ -570,8 +570,15 @@ def test_the_real_package_texts_are_clean_beyond_the_named_baseline():
     assert PK.personal_hits(T) == [] and PK.secret_hits(T) == [], (PK.personal_hits(T) + PK.secret_hits(T))[:5]
     assert PK.baseline_slack(T) == [], PK.baseline_slack(T)                                                      # the baseline names no hit that is gone
 
+def test_a_git_worktree_is_a_git_checkout_for_the_package_build(tmp_path):
+    root = _repo(tmp_path, None, "wtsrc"); wt = tmp_path / "wt"
+    _git(root, "worktree", "add", "-q", "-b", "wtbranch", str(wt))                                               # a real worktree: its .git is a FILE ("gitdir: ..."), not a folder (the prover's block runs the suite in one)
+    assert os.path.isfile(wt / ".git") and not os.path.isdir(wt / ".git")
+    assert PK.tracked(str(wt)) == PK.tracked(root) and "requirements.txt" in PK.tracked(str(wt))                 # strict: a worktree is a git checkout, never "not a git checkout"
+    assert PK.packed_files(root=str(wt), strict=False) == PK.packed_files(root=root, strict=False)               # and the .git file is never read as a top-level entry no list names
+
 def test_the_unpacked_package_stands_alone(tmp_path):
-    if not os.path.isdir(os.path.join(ROOT, ".git")): pytest.skip("builds the package from a git checkout - the seller's tree only")
+    if not os.path.exists(os.path.join(ROOT, ".git")): pytest.skip("builds the package from a git checkout - the seller's tree only")
     res = PK.build(str(tmp_path / "out")); names = _zip_names(res); assert "requirements.txt" in names
     dst = tmp_path / "unpacked"; zipfile.ZipFile(res["zip"]).extractall(dst)
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}; env.update({"WI_FAKE": "1", "WI_SMALL": "1", "PYTHONDONTWRITEBYTECODE": "1"})
@@ -1957,7 +1964,7 @@ def _read(rel):
 
 def test_the_demo_and_the_package_folders_are_ignored_by_git():
     ign = _read(".gitignore").splitlines(); assert "demo/" in ign and "package_out/" in ign, ign                    # a buyer's unpacked folder has no git to ask: the file itself says so
-    if os.path.isdir(os.path.join(ROOT, ".git")):                                                                  # the seller's tree: git itself says so
+    if os.path.exists(os.path.join(ROOT, ".git")):                                                                 # the seller's tree: git itself says so
         for p in ("demo/x.json", "package_out/x.zip"): assert subprocess.run(["git", "check-ignore", "-q", p], cwd=ROOT).returncode == 0, p
 
 def test_the_buyers_papers_and_the_licence_stand_and_hold_what_a_buyer_needs():

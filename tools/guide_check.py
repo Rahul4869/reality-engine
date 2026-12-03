@@ -46,7 +46,7 @@ def _constants(root):
 def _paths(root):
     """The tracked files, and the files git would add (not ignored): a paper typed beside the file it names stands before the commit."""
     out = set(PK.tracked(root, strict=False))
-    if os.path.isdir(os.path.join(root, ".git")):
+    if os.path.exists(os.path.join(root, ".git")):
         try: out |= {p for p in PK._git(root, "ls-files", "-o", "--exclude-standard", "-z").decode("utf-8").split(chr(0)) if p}
         except PK.PackageError: pass
     return out

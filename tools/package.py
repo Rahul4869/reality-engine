@@ -57,7 +57,7 @@ def _in(path, names):
 def tracked(root=None, strict=True):
     """The files git names (the index). Without git and with strict False (a buyer's unpacked folder): the packed files found on disk."""
     root = root or ROOT
-    if os.path.isdir(os.path.join(root, ".git")): return sorted(p for p in _git(root, "ls-files", "-z").decode("utf-8").split("\0") if p)
+    if os.path.exists(os.path.join(root, ".git")): return sorted(p for p in _git(root, "ls-files", "-z").decode("utf-8").split("\0") if p)
     if strict: raise PackageError(f"{root} is not a git checkout: the package is built from git, never from the working folder")
     out = []
     for dp, dn, fn in os.walk(root):
