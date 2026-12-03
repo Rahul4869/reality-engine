@@ -203,7 +203,7 @@ def extras_allowed(est_inr, kind="extra", ref=None):
         return False, f"the quality pocket has Rs {quality_fund_left_inr():.0f} left"
     if kind == "breakout":                                                                    # v11: breakout follow-ups first use the carried-in fund
         if est_inr <= breakout_fund_left_inr(): return True, "breakout fund"
-    elif own_spend_inr() + est_inr > S("BUDGET_GUARD_PCT", float) / 100.0 * cap_inr():        # v11: the 90% guard pauses extras (never production); v12 V4: of his own money
+    if own_spend_inr() + est_inr > S("BUDGET_GUARD_PCT", float) / 100.0 * cap_inr():          # v11: the 90% guard pauses extras (never production); v12 V4: of his own money. P2-M2 (audit MONEY L7): `if`, not `elif` - a breakout extra its fund cannot pay meets the guard like every other extra
         _guard_alert()
         return False, f"paused: the month is at {100 * own_spend_inr() / max(1.0, cap_inr()):.0f}% of the cap (guard {S('BUDGET_GUARD_PCT', float):.0f}%)"
     spent = month_spend_of(_prefixes("GROWTH_ITEMS"))

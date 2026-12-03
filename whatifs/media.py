@@ -13,9 +13,11 @@ class FalUnsettled(RuntimeError):
     """PATCH1 A1 (M4): fal took the job and may bill it; we hold no result (a timeout with the job still queued, or a finished job whose result cannot be fetched)."""
 
 def fal_run(model_id, args, timeout=900):
-    r = requests.post(FAL + model_id, headers=FH(), json=args, timeout=60)
+    try: r = requests.post(FAL + model_id, headers=FH(), json=args, timeout=60)
+    except requests.exceptions.ReadTimeout as e: raise FalUnsettled(f"fal submit unread: the job was sent and may be queued and billed ({str(e)[:120]})")      # PATCH2 P2: the buyer writes its row, marked unsettled
     if r.status_code >= 400: raise RuntimeError(f"fal submit {r.status_code}: {r.text[:300]}")
-    j = r.json(); st_url, res_url = j.get("status_url"), j.get("response_url")
+    try: j = r.json(); st_url, res_url = j.get("status_url"), j.get("response_url")
+    except (ValueError, AttributeError) as e: raise FalUnsettled(f"fal submit answer unreadable: fal took the job and bills it ({str(e)[:120]})")      # PATCH2 P2: a 2xx answer that cannot be read
     t0 = time.time()
     while time.time() - t0 < timeout:
         try: s = requests.get(st_url, headers=FH(), timeout=30).json()
@@ -36,18 +38,24 @@ def fal_run(model_id, args, timeout=900):
         raise FalUnsettled(f"fal result {getattr(res, 'status_code', 'unreachable')}: {(res.text if res is not None else '')[:300]}")
     if res.status_code >= 400:                                         # v8.9.3: a failed generation answers here with an error, not with images (not billed)
         raise RuntimeError(f"fal result {res.status_code}: {res.text[:300]}")
-    return res.json()
+    try: return res.json()
+    except ValueError as e: raise FalUnsettled(f"fal reply unreadable: the job is finished and billed ({str(e)[:120]})")      # PATCH2 P2: a COMPLETED job whose answer cannot be read is billed all the same
 
 def _dl(url, path):
-    """PATCH1 A1 (M4): a paid file is fetched again (three tries), never bought again."""
+    """One download, one try (PATCH2 P3): free footage (NASA, Pexels) - a dead link fails at once and its caller takes the next one. A PAID file
+    goes through `_paid_dl`."""
+    with requests.get(url, stream=True, timeout=300) as r:
+        r.raise_for_status()
+        with open(path, "wb") as f:
+            for c in r.iter_content(1 << 20): f.write(c)
+    return path
+
+def _paid_dl(url, path):
+    """PATCH1 A1 (M4): a paid file is fetched again (three tries), never bought again. PATCH2 P3: only a PAID file (a picture or clip fal made) -
+    free footage keeps `_dl`'s one try."""
     last = None
     for a in range(3):
-        try:
-            with requests.get(url, stream=True, timeout=300) as r:
-                r.raise_for_status()
-                with open(path, "wb") as f:
-                    for c in r.iter_content(1 << 20): f.write(c)
-            return path
+        try: return _dl(url, path)
         except (requests.RequestException, OSError) as e:
             last = e; log(f"download of a paid file failed (try {a + 1}/3): {str(e)[:120]}", "WARN")
             if a < 2: time.sleep(0 if FAKE else 5 * (a + 1))
@@ -148,7 +156,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
         STW.report_success(model)
     mp = w * h / 1e6
     cost("image_premium" if premium else "image", "fal", 1, (S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)), episode)   # v10.1: real megapixel rounding(it is billed), before the download can fail
-    url = out["images"][0]["url"]; _dl(url, path)
+    url = out["images"][0]["url"]; _paid_dl(url, path)
     return path, url
 
 def _data_uri(image_path):
@@ -222,7 +230,7 @@ def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_
     cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode)      # v8.3: logged before the download; v12 V2d: a clip of the market is logged in SECONDS
     url = (out.get("video") or {}).get("url")
     if not url: raise RuntimeError(f"no video in fal reply: {str(out)[:200]}")
-    _dl(url, path)
+    _paid_dl(url, path)
     return path
 
 def restyle(video_path, prompt, path, episode, seconds):
@@ -254,7 +262,7 @@ def restyle(video_path, prompt, path, episode, seconds):
             cost("restyle_clip", "fal", n, CL.usd_s(r) * n, episode)      # logged before the download, in seconds
             v = (out.get("video") or {}).get("url")
             if not v: raise RuntimeError(f"no video in fal reply: {str(out)[:200]}")
-            _dl(v, part)
+            _paid_dl(v, part)
         from whatifs.render import probe_dur
         same, words = CL.shape_ok(part, video_path)
         if not same: raise RuntimeError(f"the restyled cutaway came back in another shape ({words})")

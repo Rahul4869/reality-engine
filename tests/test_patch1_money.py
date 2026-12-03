@@ -74,13 +74,13 @@ def test_a_failed_download_is_fetched_again_not_bought_again(monkeypatch, tmp_pa
         return _Stream()
     monkeypatch.setattr(MD.requests, "get", once_down); monkeypatch.setattr(MD.time, "sleep", lambda s: None)
     p = str(tmp_path / "clip.mp4")
-    assert MD._dl("https://x.invalid/v.mp4", p) == p and len(gets) == 2, gets
+    assert MD._paid_dl("https://x.invalid/v.mp4", p) == p and len(gets) == 2, gets          # PATCH2 P3: the paid road (free footage keeps _dl's one try)
     with open(p, "rb") as f: assert f.read() == b"paid-bytes"
     gets.clear()
     def always_down(url, **k):
         gets.append(url); raise requests.exceptions.ConnectionError(f"down {len(gets)}")
     monkeypatch.setattr(MD.requests, "get", always_down)
-    with pytest.raises(requests.exceptions.ConnectionError, match="down 3"): MD._dl("https://x.invalid/v.mp4", p)
+    with pytest.raises(requests.exceptions.ConnectionError, match="down 3"): MD._paid_dl("https://x.invalid/v.mp4", p)
     assert len(gets) == 3, gets                                                                   # three tries, then the last error
 
 

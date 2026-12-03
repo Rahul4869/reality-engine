@@ -118,7 +118,9 @@ def hold_scheduled(reason="paused"):
     for e in st.rows("Episodes"):
         t = parse_iso(e.get("slot_et"))
         if e.get("status") == "SCHEDULED" and e.get("yt_id") and t and t > now_utc():
-            if PUB.yt_set_privacy(e["yt_id"], "private"):
+            try: held_now = PUB.yt_set_privacy(e["yt_id"], "private")      # P2-M1 (audit MONEY L9): a raise is a refusal for THIS video only - the other videos are still asked and the paused tick goes on
+            except Exception as x: held_now = False; log(f"{e['episode_id']}: the pause could not take it private ({scrub(x)[:120]}) - asked again at the next paused run", "WARN", e["episode_id"])
+            if held_now:
                 st.update("Episodes", "episode_id", e["episode_id"], {"status": "HELD", "notes": _note(e, f"held: {reason}"), "updated": iso()}); n += 1
                 log(f"{e['episode_id']} held ({reason}) - it will be re-scheduled when the pause ends")
         elif e.get("status") == "AWAITING_APPROVAL" and e.get("episode_id") in kept and e.get("yt_id") and t and t > now_utc():      # CJ-1: YouTube kept it on its schedule

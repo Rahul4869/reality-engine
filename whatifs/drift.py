@@ -644,11 +644,12 @@ def id_names(mid):
 def near(text, names, a, b, width=200):
     """Step 9: the id or display name and BOTH numbers on ONE line of the page's visible text (one table row). A name on a line without numbers (a
     heading over its prices) may have them inside `width` characters after it; a name whose own line holds other numbers is a row of its own, so a
-    neighbour row's numbers never verify it. PATCH1 C5: the first name (the id) is found as written; every further name (a display name) must not
-    run on into another version ("opus 5" never verifies on the row of "opus 5.5")."""
+    neighbour row's numbers never verify it. PATCH1 C5: every further name (a display name) must not run on into another version ("opus 5" never
+    verifies on the row of "opus 5.5"). PATCH2 S1: the first name (the id) is found WHOLE - no letter, digit, "_", "." or "-" on either side; only
+    its own -YYYYMMDD date may follow (the id "x-opus-5" never verifies on the row of "x-opus-5-5" or "x-opus-5.5", nor "x-flash" on "x-flash-lite")."""
     names = [str(n).lower() for n in names if n]; lines = str(text or "").lower().splitlines()
     def has(nums, x): return any(abs(v - float(x)) < 1e-9 for v in nums)
-    def named(line): return any(n in line for n in names[:1]) or any(re.search(re.escape(n) + r"(?![-.]?\d)", line) for n in names[1:])
+    def named(line): return any(re.search(r"(?<![\w.-])" + re.escape(n) + r"(?:-\d{8})?(?![\w-]|\.\w)", line) for n in names[:1]) or any(re.search(re.escape(n) + r"(?![-.]?\d)", line) for n in names[1:])
     for i, line in enumerate(lines):
         if not named(line): continue
         nums = _nums(line, names)
