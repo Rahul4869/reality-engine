@@ -577,6 +577,24 @@ def test_a_git_worktree_is_a_git_checkout_for_the_package_build(tmp_path):
     assert PK.tracked(str(wt)) == PK.tracked(root) and "requirements.txt" in PK.tracked(str(wt))                 # strict: a worktree is a git checkout, never "not a git checkout"
     assert PK.packed_files(root=str(wt), strict=False) == PK.packed_files(root=root, strict=False)               # and the .git file is never read as a top-level entry no list names
 
+def test_guide_check_sees_a_new_untracked_file_in_a_git_worktree(tmp_path):
+    root = _repo(tmp_path, None, "gcsrc"); wt = tmp_path / "gcwt"
+    _git(root, "worktree", "add", "-q", "-b", "gcbranch", str(wt))                                               # a real worktree: its .git is a FILE, so an isdir test on it says "no git here"
+    assert os.path.isfile(wt / ".git") and not os.path.isdir(wt / ".git")
+    (wt / "docs" / "new_paper.md").write_bytes(b"# a paper typed beside the file it names, not yet committed\n")   # neither committed nor ignored (the repo's .gitignore holds only work/)
+    (wt / "work").mkdir(); (wt / "work" / "scratch.txt").write_bytes(b"x")                                      # ignored: git would not add it, so the guides may not name it
+    got = GC._paths(str(wt))
+    assert "requirements.txt" in got, sorted(got)                                                              # the tracked files stand
+    assert "docs/new_paper.md" in got, "guide_check did not list the new file git would add: ls-files -o was skipped in the worktree (.git is a file)"
+    assert "work/scratch.txt" not in got, sorted(got)                                                          # and --exclude-standard still holds the ignored one out
+
+def test_a_dead_git_link_fails_loudly_not_silently(tmp_path):
+    dead = tmp_path / "dead"; dead.mkdir()
+    (dead / ".git").write_bytes(("gitdir: " + (tmp_path / "nowhere").as_posix() + "\n").encode("utf-8"))        # a worktree folder whose main repo is gone: .git is a FILE pointing nowhere
+    (dead / "requirements.txt").write_bytes(b"pytest\n")                                                       # a disk walk would find this and answer quietly
+    for strict in (True, False):
+        with pytest.raises(PK.PackageError, match="ls-files"): PK.tracked(str(dead), strict=strict)            # git's own refusal becomes the named stop, never a walk of the disk
+
 def test_the_unpacked_package_stands_alone(tmp_path):
     if not os.path.exists(os.path.join(ROOT, ".git")): pytest.skip("builds the package from a git checkout - the seller's tree only")
     res = PK.build(str(tmp_path / "out")); names = _zip_names(res); assert "requirements.txt" in names
