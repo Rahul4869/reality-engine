@@ -27,9 +27,12 @@ def table():
         log("CLIP_MODELS is not a readable table: the built-in rows are used", "WARN"); rows = _rows(DEFAULTS["CLIP_MODELS"][0]) or []
     return rows
 
+TRIAL = {}                          # PATCH1 C3 (SG-MED5): {id: row} of a candidate DURING its paid test only (steward.test_candidates puts it here and takes it out)
+
 def row(mid=None, rows=None):
     mid = str(mid or S("FAL_HERO_MODEL") or "").strip()
-    return next((r for r in (table() if rows is None else rows) if r.get("id") == mid), None)
+    r = next((r for r in (table() if rows is None else rows) if r.get("id") == mid), None)
+    return TRIAL.get(mid) if r is None and rows is None else r
 
 def add_row(r):
     """v12 MS1: a scouted model that won its paid test joins the table when its id is absent (False when it is already there), so the weekly refresh keeps its licence,
