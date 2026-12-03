@@ -444,6 +444,7 @@ def _produce_slot(eps):
             set_setting("BUDGET_MAIL_MONTH", mk)
         return None
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED")}      # v8.10: a skipped slot stays skipped
+    taken |= {e.get("slot_et") for e in eps if e.get("status") == "FAILED" and e.get("yt_id")}      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - its slot is never made and paid twice
     from whatifs.org import salvo as SAL                        # v12 V4b (step 3a): the launch flagship carries its own margin against a slow clock (SALVO_AHEAD_H)
     if SAL.on():                                                # v12 V4b (step 4, R15 review 2b): a video that awaits its review, his hold or its privacy fix owns its slot (episode._TAKEN's waiting statuses)
         taken |= {e.get("slot_et") for e in eps if e.get("status") in ("AWAITING_APPROVAL", "HELD_BY_OWNER", "STUCK_PRIVATE")}

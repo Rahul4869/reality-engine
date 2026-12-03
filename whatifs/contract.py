@@ -1581,14 +1581,16 @@ def critique(ctx, ep):
     except Exception as e:
         log(f"self-review unavailable: {scrub(e)[:100]}", "WARN", ep); return {}
 
-def review_needed(kind="long"):
+def review_needed(kind="long", plus=0):
+    """plus (AF-L2, the audit ruling 1b step 1): videos not yet on the Episodes tab to count as done - episode._finish asks BEFORE its upload (the row
+    has no yt_id yet), so plus=1 gives the answer the same question gave after the upload."""
     if kind == "special": return S("SPECIALS_REVIEW_ON", bool)
     done = [e for e in store().rows("Episodes") if e.get("yt_id") and str(e.get("status")) not in ("AWAITING_APPROVAL",)]
     if S("OWNER_VERDICT_ON", bool) and str(S("OWNER_VERDICT_SINCE") or "").strip():      # v12 V1c: "his first three" are the new code's - only videos MADE since that day count
         from whatifs.org import verdicts as VER
         t0 = VER.since()
         if t0: done = [e for e in done if VER.made_at(e.get("episode_id")) >= t0]
-    return len(done) <= S("CREATIVE_REVIEW_FIRST_N", int)
+    return len(done) + int(plus or 0) <= S("CREATIVE_REVIEW_FIRST_N", int)
 
 def await_approval(ep, vid, slot_iso, summary, kind="creative_review", default=None, expires_h=None):
     """The uploaded video is taken OFF YouTube's schedule (private) until the owner approves. v12 V1c: a film the judged floor could not judge comes here

@@ -653,7 +653,7 @@ _TAKEN = ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "SCHEDULED", "LIVE1", "L
           "AWAITING_APPROVAL", "HELD_BY_OWNER")      # v10.2: a video waiting for the owner's review still owns its slot      # v8.10: a skipped slot is not retried
 def _slot_taken(st, slot_iso):
     """v8.3: one episode per slot. Two ticks close together (or a manual 'Run workflow') used to make two videos for the same slot and pay twice."""
-    return next((e for e in st.rows("Episodes") if e.get("slot_et") == slot_iso and e.get("status") in _TAKEN), None)
+    return next((e for e in st.rows("Episodes") if e.get("slot_et") == slot_iso and (e.get("status") in _TAKEN or (e.get("status") == "FAILED" and e.get("yt_id")))), None)      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - it owns its slot
 
 def _cleanup_work(out):
     """v8.3: delete the big intermediate files (segments, joined video) once an episode is finished or held. Master, art and checkpoints stay."""
@@ -805,6 +805,10 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if isinstance(e, (PR.SkipSlot, CR.BelowBar)):           # v8.10: below the quality bar = a skipped slot + an email, never a crash (no Repair Bot, no retry)
             return PR.skip_slot(str(e), ep, slot_iso)
         log(f"episode failed: {e}", "ERROR"); st.update("Episodes", "episode_id", ep, {"status": "FAILED", "notes": CK.set_attempts(str(e)[:360], CK.attempts(next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {}))), "updated": iso()})
+        try:                                                    # AF-L2 (audit ruling 1b step 4): a row that holds a yt_id was uploaded - kept private, he is told once, its slot is owned (never made again)
+            up_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep and r.get("yt_id")), None)
+            if up_: _kept_private(st, ep, up_["yt_id"], up_.get("title") or ep, f"it failed after the upload ({scrub(e)[:120]})")
+        except Exception as x: log(f"{ep}: uploaded-row check failed: {scrub(x)[:120]}", "WARN", ep)
         raise
     finally: FMT.use(""); SAL.use(None); flush_log()
 
@@ -991,11 +995,18 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         log(f"line map not corrected for delivered clips: {str(x)[:160]} - the map is left out", "WARN")      # RUL-MU2fix 22: no map is better than a map of pictures nobody saw
         try: st.update("Episodes", "episode_id", ep, {"draw_json": dict(S_.get("d") or {}, line_map=[])})
         except Exception as y: log(f"line map not cleared: {str(y)[:160]}", "WARN")
-    vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if _pair else slot_iso), privacy=("private" if _pair else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
-    st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "slot_et": slot_iso, "status": "UPLOADED", "uploaded_at": iso(), "updated": iso()})   # recorded at once: no double upload | v12 B-OWNER (step 10b): uploaded_at's ONE writer, beside the id
-    try: APP_.uploaded(ep, vid)                                  # v12 V4b step 6a: the plan row's yt_id, outside its JSON
-    except Exception as e: log(f"appetite plan: yt_id not recorded: {scrub(e)}", "WARN", ep)
-    if vid and ORG.on(): CANON.on_air(ep, vid)                    # v12 B6a: the platform confirmed the upload - this case is now the show's canon
+    try: rev = bool(_pair or CON.review_needed("long", plus=1) or CON._channel_lock())      # AF-L2 (audit ruling 1b step 1 + rider M1): the review is decided BEFORE the upload and fails closed; a video finished during a pause or a lock goes up private too
+    except Exception as e: rev = True; log(f"review need not read - the video goes up private and waits for his review: {scrub(e)[:160]}", "WARN", ep)
+    vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if rev else slot_iso), privacy=("private" if rev else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
+    try:                                                         # AF-L2 (audit ruling 1b step 3): the private-on-failure guard starts at the row's write, not after the canon
+        st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "slot_et": slot_iso, "status": "UPLOADED", "uploaded_at": iso(), "updated": iso()})   # recorded at once: no double upload | v12 B-OWNER (step 10b): uploaded_at's ONE writer, beside the id
+        try: APP_.uploaded(ep, vid)                              # v12 V4b step 6a: the plan row's yt_id, outside its JSON
+        except Exception as e: log(f"appetite plan: yt_id not recorded: {scrub(e)}", "WARN", ep)
+        if vid and ORG.on(): CANON.on_air(ep, vid)                # v12 B6a: the platform confirmed the upload - this case is now the show's canon
+    except Exception:
+        try: PUB.yt_set_privacy(vid, "private")                  # uploaded but not recorded: keep it private so it never publishes on its own
+        except Exception as x: log(f"could not make {vid} private: {x}", "WARN")
+        raise
     try:                                                         # v11 (K155): the brain's features + a logged forecast for this video
         from whatifs import brain as BRN, scenes as SCN
         hk = (hook_rec or {}).get("archetype") or (pkg.get("hook_shape") if isinstance(pkg, dict) else "") or "unknown"
@@ -1070,16 +1081,19 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         k = CG.kids_check(vid, ep)                                # v9: YouTube's own made-for-kids value (email at once if TRUE)
         if k is not None: st.update("Episodes", "episode_id", ep, {"kids_check": f"{iso()} {k}"})
     except Exception as e: log(f"made-for-kids check skipped: {e}", "WARN", ep)
-    if d.get("cast"):                                             # v8.10: the Cast tab's last_used column (the draw itself reads the episode history)
-        from whatifs import cast as CAST
-        CAST.mark_used(d["cast"])
-    nt = d.get("next_tease") or {}
-    if nt.get("premise") and S("NEXT_TEASE_ON", bool):          # v8.9: only a video that is really going out sets the promise the next episode keeps
-        set_setting("NEXT_PREMISE", json.dumps(dict({k: nt.get(k, "") for k in ("premise", "headline", "family", "ptype")}, set_at=iso()), ensure_ascii=False)[:600])
-    log(f"SCHEDULED {vid} for {slot_iso}: {title}", public=f"SCHEDULED {vid} for {slot_iso}")
-    if not S("PILOT_DONE", bool): set_setting("PILOT_DONE", "TRUE"); log("pilot episode made")
+    try:                                                          # AF-L2 (audit ruling 1b step 3): bookkeeping never fails a finished, uploaded video
+        if d.get("cast"):                                         # v8.10: the Cast tab's last_used column (the draw itself reads the episode history)
+            from whatifs import cast as CAST
+            CAST.mark_used(d["cast"])
+        nt = d.get("next_tease") or {}
+        if nt.get("premise") and S("NEXT_TEASE_ON", bool):      # v8.9: only a video that is really going out sets the promise the next episode keeps
+            set_setting("NEXT_PREMISE", json.dumps(dict({k: nt.get(k, "") for k in ("premise", "headline", "family", "ptype")}, set_at=iso()), ensure_ascii=False)[:600])
+        log(f"SCHEDULED {vid} for {slot_iso}: {title}", public=f"SCHEDULED {vid} for {slot_iso}")
+        if not S("PILOT_DONE", bool): set_setting("PILOT_DONE", "TRUE"); log("pilot episode made")
+    except Exception as e: log(f"bookkeeping after the upload not written (the video is kept, the review gate is still asked): {scrub(e)[:160]}", "WARN", ep)
     try:
         if _pair: NT.mail("scheduled", "Video uploaded and held", f"<p>{_held_words(d, title, slot_iso)}</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")      # v12 V4b step 6a (memo 996, R23 (1)): no time on YouTube - never "Goes live"; the kind, the key and the review note do not move
+        elif rev: NT.mail("scheduled", "Video uploaded and held", f"<p>{title}<br>Uploaded private with no publish time: it waits for your review. Its slot is {slot_iso} (UTC).</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")      # AF-L2: a reviewed video holds no time on YouTube - never "Goes live"
         else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {slot_iso} (UTC). To stop it, type KILL in the Episodes tab, kill column.</p>"
                  f"<p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")
     except Exception as e:                                       # FINISHED BY FABLE (CA2-2, R1-90 (1)): the message never raises past the review gate below (R22 (10)'s form)
@@ -1089,15 +1103,32 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         cr = cctx.get("critique") or {}
         summ_ = (f"'{title}'. Self-review: " + ", ".join(f"{k} {cr.get(k)}" for k in CON.CRIT_KEYS if k in cr) +
                  f". {cr.get('notes', '')} Checks: {sum(1 for r in g['rows'] if r['status'] != 'FAIL')}/{len(g['rows'])} pass.")
-        if CON.review_needed("long") or (SAL.on() and d.get("salvo")):      # v12 V4b step 6a (memo 995): EVERY PAIR VIDEO TAKES THE REVIEW ROAD, whatever CREATIVE_REVIEW_FIRST_N says
+        if rev:                                                   # AF-L2 (audit ruling 1b step 2): the answer read before the upload, never a second read | v12 V4b step 6a (memo 995): EVERY PAIR VIDEO TAKES THE REVIEW ROAD, whatever CREATIVE_REVIEW_FIRST_N says
             CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_)
         elif FLOOR.report_line(cctx.get("floor")):                # audit F10, the report state: a film the unmeasured jury refused goes to his eye with the clock, as a void does
             CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_, kind="floor_eye", default="goes public by itself", expires_h=FLOOR.eye_hours(slot_iso))
         elif FLOOR.on() and (cctx.get("floor") or {}).get("status") not in ("pass", "fail"):      # v12 V1c: the floor could not judge it - his eye, with a clock (silence = it goes public)
             CON.await_approval(ep, vid, slot_iso, "The first-time-viewer check could not judge this one (" + str((cctx.get("floor") or {}).get("why") or "not judged") + "). " + summ_,
                                kind="floor_eye", default="goes public by itself", expires_h=FLOOR.eye_hours(slot_iso))
-    except Exception as e: log(f"review gate failed - the video stays as uploaded: {scrub(e)}", "WARN", ep)
+    except Exception as e:                                       # AF-L2 (audit ruling 1b step 2): the gate fails CLOSED - private, AWAITING_APPROVAL, his alarm; never only a WARN
+        log(f"review gate failed - the video is kept private for his review: {scrub(e)}", "WARN", ep)
+        _kept_private(st, ep, vid, title, f"its review card could not be sent ({scrub(e)[:120]})", status="AWAITING_APPROVAL")
     return {"ok": True, "episode": ep, "yt": vid, "master": master, "thumb": thumb, "title": title, "qc_fixes": notes}
+
+def _kept_private(st, ep, vid, title, why, status=None):
+    """AF-L2 (audit ruling 1b steps 2 and 4): an uploaded long video something failed after - YouTube is asked to make it private, the row's status is
+    written when one is given, and he gets ONE alarm (contract_hold, as contract.py's unscheduled alarm) with Approve / Keep it private. Never raises."""
+    try: off = PUB.yt_set_privacy(vid, "private") is not False
+    except Exception as x: off = False; log(f"could not make {vid} private: {scrub(x)[:120]}", "WARN", ep)
+    if status:
+        try: st.update("Episodes", "episode_id", ep, {"status": status, "updated": iso()})
+        except Exception as x: log(f"{ep}: status {status} not written: {scrub(x)[:120]}", "WARN", ep)
+    try:
+        head = (f"{title or ep} is uploaded and kept private, not made again: {why}." if off else
+                f"{title or ep} is uploaded and YouTube did NOT accept the change to private - it can go public on its slot: {why}. Set it to Private in YouTube Studio.")
+        NT.send("contract_hold", head + f" Watch it: https://studio.youtube.com/video/{vid}/edit", [("Approve", f"APPROVE {ep}"), ("Keep it private", f"HOLDREVIEW {ep}")],
+                tier="now", urgent=True, episode=ep, dedupe_key=f"kept_private|{ep}")
+    except Exception as x: log(f"{ep}: the kept-private alarm was not sent: {scrub(x)[:120]}", "WARN", ep)
 
 def tidy_pkg(pkg):
     """v8.6: code-checked packaging (idempotent, also applied to plans saved by older versions): titles re-ordered so a clean one (30-60 characters,
