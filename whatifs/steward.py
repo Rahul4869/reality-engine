@@ -182,7 +182,10 @@ def watch(fetch=None, now=None):
         if r and r < now.date().isoformat(): continue          # v10.1b: a past date with a still-working model is not acted on
         if e.get("status") == "dead" or (r and (dt.date.fromisoformat(r) - now.date()).days <= S("MODEL_SWITCH_LEAD_DAYS", int)):
             nxt = next_candidate(role, mid)
-            if not nxt: continue
+            if not nxt:                                         # AF-L4 (audit e): a model with no next rung is said once, never silently kept
+                NT.send("model_plan", f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss).",
+                        [("Discuss", f"DISCUSS model {role}")], tier="week", default="the current model stays until it stops", expires_h=24 * 6, dedupe_key=f"noreplace|{mid}")
+                continue
             on = now.date() if e.get("status") == "dead" or not r else max(now.date(), dt.date.fromisoformat(r) - dt.timedelta(days=7))
             planned[role] = {"to": nxt["id"], "usd": nxt.get("usd"), "on": on.isoformat(), "why": f"{mid} retires {r or 'now'}"}
             NT.send("model_plan", f"{mid} ({role}) will be retired on fal {('on ' + r) if r else 'now'}. Plan: switch to {nxt['id']} (${nxt.get('usd')}/clip) on {on.isoformat()}.",
@@ -232,16 +235,18 @@ def discover(fetch, now=None):
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue                 # once per family word, answered or not
         NT.send("clip_family_new", f"A clip model family the build does not know appeared: {mid}; it is not used.",
                 [("Discuss", "DISCUSS clip family"), ("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=key)
+    from whatifs import clips as CL
     for mid in sorted(best):
-        try: info = parse_page(fetch(PROVIDERS["fal"]["page"].format(id=mid)))
-        except Exception: info = {"usd": None, "status": "ok"}
-        if info.get("status") != "ok": continue
+        try: row, why = PROVIDERS["fal"]["read"](mid, fetch, now)       # AF-L4 (audit f): a family version is read by the scout's own reader and keeps its table row
+        except Exception as e: row, why = None, f"check failed ({scrub(e)[:80]})"
+        if row is None and str(why).startswith("fal lists it as"): continue          # a page that says dead / retiring: nothing to test (as before)
+        usd = CL.usd(row, CL.SCENE_S) if row is not None and not CL.issues(row) else None
         cur = price_of("hero", current("hero")) or S("PRICE_KLING_USD", float)
-        if info.get("usd") and _price_ok("hero", current("hero"), info["usd"]) and S("MODEL_AUTO_UPGRADE_ON", bool):
+        if usd and _price_ok("hero", current("hero"), usd) and S("MODEL_AUTO_UPGRADE_ON", bool):
             cand = json.loads(S("MODEL_CANDIDATES") or "[]")
-            if not any(c.get("id") == mid for c in cand): cand.append({"id": mid, "usd": info["usd"], "found": iso()})
+            if not any(c.get("id") == mid for c in cand): cand.append({"id": mid, "usd": usd, "found": iso(), "row": row})
             set_setting("MODEL_CANDIDATES", json.dumps(cand[-6:]))
-            NT.send("model_new", f"A newer video model appeared: {mid} (${info['usd']}/5 s clip vs ${cur} now). It will be tested automatically (capped) and only adopted if it looks clearly better.",
+            NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). It will be tested automatically (capped) and only adopted if it looks clearly better.",
                     [("OK", "OK"), ("Skip it", f"SKIPMODEL {mid}")], tier="week", default="tested automatically", expires_h=24 * 6, dedupe_key=f"new|{mid}")
         else:
             NT.send("model_new", f"A newer video model appeared: {mid}, but its price or inputs could not be read safely. Want it tested? (Discuss)",
@@ -448,11 +453,10 @@ def test_candidates(now=None):
         on = ((now or now_utc()).date() + dt.timedelta(days=S("MODEL_UPGRADE_NOTICE_DAYS", int))).isoformat()
         plan = json.loads(S("MODEL_PLANNED") or "{}"); plan["hero"] = {"to": c["id"], "usd": c["usd"], "on": on, "why": f"tested better ({res['new_score']:.1f} vs {res['cur_score']:.1f})"}
         set_setting("MODEL_PLANNED", json.dumps(plan))
-        if c.get("scout"):                                                            # MS1: the scouted winner's row joins the table (the weekly refresh keeps its licence, schema and price honest)
-            slog["tested"]["adopted"] = on; _scout_log_save(slog)
-            if c.get("row"):
-                from whatifs import clips as CL
-                CL.add_row(c["row"])
+        if c.get("scout"): slog["tested"]["adopted"] = on; _scout_log_save(slog)
+        if c.get("row"):                                                              # MS1 / AF-L4 (audit f): every winner's row joins the table, a family version's too (the weekly refresh keeps its licence, schema and price honest)
+            from whatifs import clips as CL
+            CL.add_row(c["row"])
         from whatifs import notify as NT
         NT.send("model_upgrade", f"Test result: {c['id']} scored {res['new_score']:.1f}/10 vs {res['cur_score']:.1f} for the current model, at ${c['usd']}/clip. Switching on {on}.",
                 [("Keep current", "KEEP hero"), ("Switch now", "SWITCHNOW hero"), ("Discuss", "DISCUSS model hero")], tier="week", default=f"switch on {on}", expires_h=24 * 4, dedupe_key=f"upg|{c['id']}")

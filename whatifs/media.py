@@ -106,6 +106,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
         cost("image_premium" if premium else "image", "fal", 1, 0.0, episode)      # v12 V2d: offline, what WOULD be paid is on record without a rupee - the estimate is checked against it (costguard.reconcile)
         return fake_image(path, w, h, seed or prompt, prompt), None
     if not fal_allowed(): raise RuntimeError("fal credit exhausted")
+    watched = model is None and S("MODEL_STEWARD_ON", bool)         # AF-L4 (audit e): a picture model's failure is told to the Model Steward like a clip's; never the bake-off's explicit model
     model = model or (S("FAL_PREMIUM_MODEL") if premium else S("FAL_STILL_MODEL"))      # v10: an explicit model only for the bake-off
     lock = str(S("STYLE_LOCK") or "").strip()
     if not premium and lock and lock not in prompt: prompt = prompt.rstrip(". ") + ". " + lock      # v8.9: repair stills keep the same look
@@ -118,7 +119,16 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
     if not premium: args["num_inference_steps"] = 4
     else: args["safety_tolerance"] = "2"
     if seed is not None: args["seed"] = int(hashlib.md5(str(seed).encode()).hexdigest()[:7], 16)
-    out = fal_run(model, args)
+    if not watched: out = fal_run(model, args)
+    else:
+        from whatifs import steward as STW
+        try: out = fal_run(model, args)
+        except Exception as e:
+            nxt = STW.report_failure("premium" if premium else "still", model, e)      # marks it dead / failing; a model_dead card when no replacement fits
+            if not nxt or nxt == model: raise
+            log(f"picture model {model} failed, retrying with {nxt}: {str(e)[:120]}", "WARN", episode); model = nxt
+            out = fal_run(model, args)
+        STW.report_success(model)
     mp = w * h / 1e6
     cost("image_premium" if premium else "image", "fal", 1, (S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)), episode)   # v10.1: real megapixel rounding(it is billed), before the download can fail
     url = out["images"][0]["url"]; _dl(url, path)
