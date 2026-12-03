@@ -581,7 +581,7 @@ def drain(kv=None, now=None):
     CH-1 (FR-CE1b-1): KV lists the keys by their random names, so the kept inputs are handled OLDEST FIRST by the moment he gave them (`_when`) -
     his last word stands; one whose handling raised stops the drain, and the later ones stay for the next run, which does them in order. The run
     drains BEFORE its own payload, so KV not answering never stops it: nothing is handled from KV, everything stays, the run does its own tap.
-    PATCH1 R2-L6: a kept input given more than KEPT_MAX_H hours ago (a real clock time) is NOT done - one input_unread row tells him, then its key
+    PATCH1 R2-L6: a kept input given more than KEPT_MAX_H hours ago (a real clock time) and not already handled by its own run (Dash_Acks / WA_Chat) is NOT done - one input_unread row tells him, then its key
     is deleted (it is not counted as handled); a time that is not a real clock time (none, or a small number) is handled as before."""
     kv = kv or _kv()
     if kv is None: return 0
