@@ -799,7 +799,7 @@ def test_part2_starts_a_week_early_on_its_own_slot_and_a_waiting_or_uploaded_slo
     monkeypatch.setattr(G, "can_start_episode", lambda: (True, ""))
     st.update("Episodes", "episode_id", "EPP2", {"slot_et": ""}); st.update("Episodes", "episode_id", "EPF1", {"status": "FAILED"})
     assert SAL.owed() == "" and MG._produce_slot(eps()) is None                # R23 (1): the flagship FAILED after its upload - its slot is never made a second time; nothing starts early
-    setting("SALVO_ON", "FALSE"); assert MG._produce_slot(eps()) == s1
+    setting("SALVO_ON", "FALSE"); assert MG._produce_slot(eps()) is None        # AF-L2 (audit ruling 1b step 5, pin moved by design): a FAILED row WITH a yt_id owns its slot in the base loop too
     setting("SALVO_ON", "TRUE"); st.update("Episodes", "episode_id", "EPF1", {"status": "KILLED"}); assert MG._produce_slot(eps()) == s1      # R24: after his KILL the slot is offered again
     for stat in ("AWAITING_APPROVAL", "HELD_BY_OWNER", "STUCK_PRIVATE"):        # an ordinary video that waits owns its slot too (no yt_id: no salvo cell clause)
         st.update("Episodes", "episode_id", "EPF1", {"status": stat, "yt_id": ""}); setting("SALVO_ON", "TRUE")
@@ -1039,8 +1039,8 @@ def test_a_pair_video_is_uploaded_private_with_no_time_takes_the_review_road_and
     from whatifs import episode as EP, publish as PUB
     src = inspect.getsource(EP._finish)
     assert '_pair = bool(SAL.on() and isinstance(d, dict) and d.get("salvo"))' in src
-    assert 'publish_at=(None if _pair else slot_iso), privacy=("private" if _pair else None)' in src
-    assert 'if CON.review_needed("long") or (SAL.on() and d.get("salvo")):' in src
+    assert 'publish_at=(None if rev else slot_iso), privacy=("private" if rev else None)' in src      # AF-L2 (audit ruling 1b step 1, pin moved by design): `rev` holds `_pair`, read before the upload
+    assert 'try: rev = bool(_pair or CON.review_needed("long", plus=1) or CON._channel_lock())' in src and "        if rev:" in src      # AF-L2 step 2: the gate reads that one answer
     assert 'if _pair: NT.mail("scheduled", "Video uploaded and held", f"<p>{_held_words(d, title, slot_iso)}</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")' in src
     assert 'else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {slot_iso} (UTC). To stop it' in src
     b = PUB.yt_body("t", "d", [], publish_at=None, privacy="private")["status"]; assert b["privacyStatus"] == "private" and not b.get("publishAt")
