@@ -122,12 +122,15 @@ def test_a_video_finished_while_the_channel_is_paused_or_locked_goes_up_private_
     with no publish time and waits AWAITING_APPROVAL with one review card - never public on its slot during his pause."""
     from whatifs import publish as PUB, contract as CON
     monkeypatch.setattr(CON, "_channel_lock", lambda: "the pipeline is paused")
+    real_mail, sched = NT.mail, []
+    monkeypatch.setattr(NT, "mail", lambda kind, *a, **k: (sched.append(a) if kind == "scheduled" else None) or real_mail(kind, *a, **k))
     r, row = _whole(monkeypatch, setting, AF_EP3, "0")
     assert r.get("ok") and row.get("yt_id"), (r, row)
     sent = (PUB._fake_get("youtube", row["yt_id"]).get("sent") or {}).get("status") or {}
     assert sent.get("privacyStatus") == "private" and not sent.get("publishAt"), sent
     assert row.get("status") == "AWAITING_APPROVAL", row.get("status")
     assert len([x for x in NT.open_rows() if x.get("dedupe_key") == f"review|{AF_EP3}"]) == 1, [x.get("dedupe_key") for x in NT.open_rows()]
+    assert len(sched) == 1 and sched[0][0] == "Video uploaded and held" and "no publish time" in sched[0][1] and "Goes live" not in sched[0][1], sched      # a held video's message never says "Goes live"
 
 def test_produce_failing_after_the_upload_keeps_the_video_private_and_alarms_him_once(monkeypatch, setting):
     """Ruling 1b step 4: something raises after the upload (the files' archive). produce()'s handler writes FAILED, then - the row holds a yt_id -
