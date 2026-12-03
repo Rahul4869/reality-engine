@@ -14,10 +14,30 @@ on:
         description: "Its YouTube id (optional)"
         required: false
         default: ""
+      # v12 launch pack (row FR-1b): the first-run commands are started by hand from this same page, so that no key ever has to sit on the owner's
+      # laptop. The default, floorkit, is today's behaviour exactly (the two boxes above are read as before). Any other pick skips the kit job and
+      # runs the job named firstrun below: firstrun (the first-run verification), nativetest (YouTube's Test and Compare marker for one episode:
+      # also type its id in the box below) or salvo (arms the launch flagship, once, at launch). Nothing else can be run.
+      task:
+        description: "What to run: floorkit (the default: the kit from the link above), or firstrun, nativetest (needs the episode id below) or salvo"
+        required: false
+        default: floorkit
+        type: choice
+        options:
+          - floorkit
+          - firstrun
+          - nativetest
+          - salvo
+      episode:
+        description: "The episode id for nativetest (EP...); leave empty for everything else"
+        required: false
+        default: ""
+        type: string
 permissions:
   contents: read
 jobs:
   floorkit:
+    if: ${{ inputs.task == 'floorkit' }}      # the one added line of this job: a first-run pick must not also file a kit from an empty link
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
@@ -57,3 +77,58 @@ jobs:
           pip install -q -r requirements.txt
       - name: File the canary's kit
         run: python -m whatifs.cli floorkit
+  # The first-run job (row FR-1b). It runs only when the pick above is not floorkit. The pick and the episode id reach the shell only through env, never inside
+  # the script text; an unknown pick or a malformed episode id is refused before anything starts, and the job then ends red. No key is printed, traced or
+  # written to a summary or an artifact: the keys sit in the job env exactly as in the kit job above, and the step prints only what the code prints.
+  firstrun:
+    if: ${{ inputs.task != 'floorkit' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: firstrun            # never two first-run steps at once; NOT the group floorkit (a kit run holds his file shared for up to two hours) and NOT the group produce
+      cancel-in-progress: false
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      FAL_KEY: ${{ secrets.FAL_KEY }}
+      PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+      META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
+      AA_API_KEY: ${{ secrets.AA_API_KEY }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      GH_REPO: ${{ github.repository }}
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
+      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Python packages
+        run: |
+          pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+      - name: "Run the one command (an unknown command or episode id is refused first)"
+        env:
+          CMD: ${{ inputs.task }}
+          EP: ${{ inputs.episode }}
+        run: |
+          set -eu
+          case "$CMD" in
+            firstrun|salvo)
+              [ -z "$EP" ] || { echo "::error::refused: only nativetest takes an episode id"; exit 2; }
+              python -m whatifs.cli "$CMD" ;;
+            nativetest)
+              [[ "$EP" =~ ^EP[A-Za-z0-9_]+$ ]] || { echo "::error::refused: nativetest needs an episode id such as EP..."; exit 2; }
+              python -m whatifs.cli "$CMD" "$EP" ;;
+            *)
+              echo "::error::refused: unknown command"; exit 2 ;;
+          esac
