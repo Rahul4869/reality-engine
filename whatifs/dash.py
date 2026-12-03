@@ -599,8 +599,14 @@ def drain(kv=None, now=None):
     except Exception: tries = {}
     tries = {k: v for k, v in (tries if isinstance(tries, dict) else {}).items() if any(k == x[2] for x in kept)}
     tries = {k: v for k, v in tries.items() if type(v) is int and 1 <= v <= DRAIN_TRIES}      # U1b finding 3 (ii): the cell is read into numbers ONCE, here - a value not a whole number from 1 to DRAIN_TRIES (a hand edit) counts as 0
+    done = {}                                                          # PATCH1 R2-L6: the ids already handled by their own run (Dash_Acks, WA_Chat), read once, only when an old key is met
+    def _handled_before(key):
+        if not done:
+            try: done["dash"] = {str(r.get("id")) for r in store().rows("Dash_Acks")}; done["wa"] = {str(r.get("msg_id")) for r in store().rows("WA_Chat")}
+            except Exception: done["dash"], done["wa"] = set(), set()
+        return key[len("inbox:wa:"):] in done["wa"] if key.startswith("inbox:wa:") else key[len("inbox:"):] in done["dash"]
     for _t, _i, key, val in sorted(kept):
-        if _t >= 1e12 and now_ms - _t > KEPT_MAX_H * 3.6e6:              # PATCH1 R2-L6: a real clock time, older than a day - never acted on this late
+        if _t >= 1e12 and now_ms - _t > KEPT_MAX_H * 3.6e6 and not _handled_before(key):      # PATCH1 R2-L6: a real clock time, older than a day, not done by its own run - never acted on this late
             hours = (now_ms - _t) / 3.6e6
             try:
                 from whatifs import notify as NT
