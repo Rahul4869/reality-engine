@@ -1,6 +1,7 @@
 name: Dashboard action
 # v9.4b (K130): one tap from Mission Control. The Worker encrypts it (AES-GCM, WA_RELAY_KEY) and sends repository_dispatch 'dash_action';
-# this job decrypts, routes and records the answer; the page shows "Done" from the next snapshot. The payload is never printed (K32).
+# this job decrypts, routes and records the answer; the page shows "Done" from the next snapshot. The payload is ciphertext (AES-GCM); GitHub prints it, still encrypted, in this job's public log -
+# whoever later holds WA_RELAY_KEY could read old taps, so that key is changed if it ever leaks (K32).
 on:
   repository_dispatch:
     types: [dash_action]
