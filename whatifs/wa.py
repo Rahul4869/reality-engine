@@ -321,17 +321,21 @@ def chat(text, deep=False):
     reply = ask(role, CHAT_SYSTEM, prompt, want_json=False, max_tokens=1200 if not deep else 3000, fake_key="owner_chat")
     reply = str(reply or "").strip()
     m = re.search(r"^SPEC:\s*(.+)$", reply, re.M); k = re.search(r"^KIND:\s*(tweak|feature)", reply, re.M | re.I)
-    spec = m.group(1).strip() if m else ""; kind = (k.group(1).lower() if k else "feature")
+    spec = m.group(1).strip()[:300] if m else ""; kind = (k.group(1).lower() if k else "feature")      # PATCH1 R2-M9b: the spec fits whole on his "Build it" card
     clean = re.sub(r"^(SPEC|KIND):.*$", "", reply, flags=re.M).strip()
     meter = f"(chat this month: Rs {_chat_spend():.0f} of Rs {cap:.0f}{'; cheap model now' if role == 'owner_chat_cheap' else ''})"
     return f"{clean}\n{meter}", spec, kind
+
+def _idea_spec(row):
+    """PATCH1 R2-M9b: (words, kind) a "Build it" tap on an idea row builds - the spec kept in its key, else its text. His WhatsApp card shows these words."""
+    meta = json.loads(row.get("dedupe_key", "").split("|", 2)[2] or "{}") if row.get("dedupe_key", "").startswith("idea|") else {}
+    return meta.get("spec") or row.get("text", ""), meta.get("kind", "feature")
 
 def _idea_answer(row, choice):
     if str(choice).upper().startswith("BUILD"):
         from whatifs.builds import request_build
         spec = json.loads(row.get("buttons") or "[]")
-        meta = json.loads(row.get("dedupe_key", "").split("|", 2)[2] or "{}") if row.get("dedupe_key", "").startswith("idea|") else {}
-        ok = request_build(meta.get("spec") or row.get("text", ""), meta.get("kind", "feature"))
+        ok = request_build(*_idea_spec(row))
         return "build started" if ok else "build could not start"
     return "parked"
 
@@ -390,7 +394,7 @@ def handle_inbound(payload_json):
                 st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}]); continue
             if not payload and text.lower() in ("menu", "hi", "start", "options"):
                 if _on(): send_menu_groups()
-                else: send_menu("Hi Rahul. What do you want to see?")
+                else: send_menu("Hi. What do you want to see?")
                 st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": "(menu sent)"}]); continue
             if not payload and text.lower().startswith("demo"):
                 parts = text.lower().split(); sec = parts[1] if len(parts) > 1 and parts[1] in dict((k, 1) for k, _, _ in MENU_ROWS) else "numbers"
@@ -423,15 +427,17 @@ def handle_inbound(payload_json):
                             st.update("Owner_Desk", "ref", mid, {"verdict": "ANSWERED", "how": "answered in the chat", "briefed": iso()})
                     if line: out = f"{out}\n\n{line}"                # the desk's verdict ends the chat's reply
                     if spec:
-                        never_parked = _on(); aid = ""           # v12 B-OWNER: his idea is never parked by silence - no default, no expiry, open until he taps
+                        never_parked = _on(); aid = ""; shown = spec      # v12 B-OWNER: his idea is never parked by silence - no default, no expiry, open until he taps
                         if never_parked:                         # FINISHED BY FABLE (CB-1): ONE card a line - where the desk made its own `idea` row for this message, that row is the card
                             d = next((x for x in st.rows("Owner_Desk") if str(x.get("ref") or "") == mid), None)
                             a = next((x for x in st.rows("Owner_Actions") if x.get("id") == d.get("action")), None) if d and d.get("action") else None
-                            if a and a.get("kind") == "idea" and a.get("status") in ("OPEN", "QUEUED"): aid, kind = a["id"], "feature"
+                            if a and a.get("kind") == "idea" and a.get("status") in ("OPEN", "QUEUED"): aid, kind, shown = a["id"], "feature", _idea_spec(a)[0]
                         if not aid:
                             aid = NT.send("idea", f"Build this? {spec}", [("Build it", "BUILD"), ("Park", "PARK")], tier="fyi", default=None if never_parked else "parked",
                                           expires_h=None if never_parked else 24 * 7, dedupe_key="idea|" + mid + "|" + json.dumps({"spec": spec, "kind": kind}))
-                        send_buttons(out[-900:] + f"\n\nBuild it ({kind}, on your Claude plan, ₹0 API)?", [("Build it", f"ACT|{aid}|0"), ("Park", f"ACT|{aid}|1")])
+                        tail = f"\n\nBuild this? {shown}\n\nBuild it ({kind}, on your Claude plan, ₹0 API)?"      # PATCH1 R2-M9b: his tap shows the very words it builds
+                        keep = min(560, 1000 - len(tail))                 # the whole message stays under WhatsApp's 1,024 characters
+                        send_buttons((out[-keep:] if keep > 0 else "") + tail, [("Build it", f"ACT|{aid}|0"), ("Park", f"ACT|{aid}|1")])
                         st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}]); continue
         except Exception as e:                                   # FINISHED BY FABLE (CA5-2, R1-128): once the desk took his line, never "Nothing was changed"
             out = f"Something failed on my side ({type(e).__name__}). " + (f"Your words are kept as input {_n}." if _n else "Nothing was changed.")

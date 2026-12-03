@@ -250,6 +250,7 @@ class LocalStore:
         self.save()
     def rows(self, tab): return [dict(r) for r in self.d.get(tab, [])]
     def header(self, tab): return list(TABS.get(tab, []))      # v12 B10 step 10: it keeps no header row - the columns it writes are TABS'
+    def headers(self, tabs): return {t: list(TABS.get(t, [])) for t in tabs}      # PATCH1 E1: row 1 of many tabs at once (firstrun group 3) - here TABS' columns
     def append(self, tab, rows):
         cols = TABS[tab]; self.d.setdefault(tab, [])
         for r in rows: self.d[tab].append({c: _cell(r.get(c, "")) for c in cols})
@@ -324,6 +325,17 @@ class SheetStore:
         v = self._req("GET", self.API + self.id + f"/values/{tab}").get("values", [])
         return v
     def header(self, tab): v = self._all(tab); return list(v[0]) if v else []      # v12 B10 step 10: row 1 as the Sheet holds it (firstrun reads it; ensure_tabs is the writer)
+    def headers(self, tabs):
+        """PATCH1 E1: row 1 of many tabs in ONE request (values:batchGet, one range '<tab>'!1:1 per tab) through `_req` - the same retries and quota words
+        as every read. Returns {tab: row 1} in the reply's order (the order asked); a tab whose row 1 holds no values is absent."""
+        tabs = list(tabs)
+        if not tabs: return {}
+        got = self._req("GET", self.API + self.id + "/values:batchGet", params={"ranges": [f"'{t}'!1:1" for t in tabs], "majorDimension": "ROWS"})
+        out = {}
+        for t, vr in zip(tabs, (got or {}).get("valueRanges") or []):
+            v = (vr or {}).get("values") or []
+            if v and v[0]: out[t] = list(v[0])
+        return out
     def rows(self, tab):
         v = self._all(tab)
         if not v: return []
