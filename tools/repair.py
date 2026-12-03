@@ -93,9 +93,9 @@ def main():
             print("repair handed to Claude Code (claude-build.yml)"); return 0
         print("Claude Code repair could not be started; falling back to the API repair")
     from whatifs.models import ask
-    from whatifs.core import log
-    log(ATTEMPT + sig + " " + rel)          # AF-L7b: counted by _recent_attempts (flushed in the finally below, before any test can discard the rewrite)
-    err = err.replace("<<<ERROR_LOG", "").replace("ERROR_LOG>>>", "")          # AF-L7b (H2 fix 4): the log cannot close its own fence in the prompt
+    from whatifs.core import log, flush_log
+    log(ATTEMPT + sig + " " + rel); flush_log()          # AF-L7b: counted by _recent_attempts - on the Sheet BEFORE the paid call (a job killed mid-call still counts)
+    while "<<<ERROR_LOG" in err or "ERROR_LOG>>>" in err: err = err.replace("<<<ERROR_LOG", "").replace("ERROR_LOG>>>", "")          # AF-L7b (H2 fix 4): the log cannot close its own fence in the prompt (repeated: a nested marker never re-forms)
     try:
         fixed = ask("repair", P.fill(P.REPAIR, path=rel, error=err[-6000:], file=src), "Return the full corrected file only.", want_json=False, max_tokens=32000, temperature=0)
     finally:
