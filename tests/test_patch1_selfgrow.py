@@ -203,6 +203,27 @@ def test_a_candidate_stuck_on_its_price_is_searched_again_after_28_days(monkeypa
     assert DR._tstate()["opus"]["state"] == "canary" and DR.price_known(cand) and DR._row_of(cand)["out"] == 25
 
 
+def test_a_price_retry_that_could_not_search_is_tried_again_the_next_run(monkeypatch, setting):
+    """PATCH1 R2: on the 28-day retry a search the extras allowance refused, or a search call that raised, is no search: price_tried keeps its date and
+    the next run asks again. A search that answered (here an address off the providers' hosts, so not verified) is stamped: the next try is 28 days away."""
+    from whatifs import governor
+    cand, now = C + "opus-5-5-20261001", dt.datetime(2026, 12, 6, 9, 0, tzinfo=UTC); old = core.iso(now - 29 * D)
+    setting("DRIFT_ON", "TRUE")
+    core.set_setting("TEXT_MODEL_STATE", json.dumps({"opus": {"state": "price", "cand": cand, "cur": "fake-opus-1", "since": core.iso(now - 40 * D), "price_tried": old}}))
+    DR.price_missing("opus", cand); assert len(_keyed(f"drift|price|{cand}")) == 1
+    asked, allow = [], [False]
+    monkeypatch.setattr(core, "FAKE", False)                                                            # find_price searches only outside fake mode: every outside call below is a stand-in
+    monkeypatch.setattr(governor, "extras_allowed", lambda est, kind="extra", ref=None: (allow[0], "ok" if allow[0] else "the extras allowance is used up"))
+    def down(mid, role): asked.append(mid); raise RuntimeError("the search call failed")
+    monkeypatch.setattr(DR, "_ask_price", down)
+    monkeypatch.setattr(DR, "canary", lambda role, cur, cand, ask=None: None)                          # the walk stops at the canary: this test is the price step
+    assert DR.advance(now=now) == {"opus": "price"} and asked == [] and DR._tstate()["opus"]["price_tried"] == old          # refused: nothing searched, the date stays
+    allow[0] = True
+    assert DR.advance(now=now) == {"opus": "price"} and asked == [cand] and DR._tstate()["opus"]["price_tried"] == old      # the call raised: the date stays
+    monkeypatch.setattr(DR, "_ask_price", lambda mid, role: asked.append(mid) or {"in": 5, "out": 25, "url": "https://example.invalid/prices", "quote": ""})
+    assert DR.advance(now=now) == {"opus": "price"} and asked == [cand, cand] and DR._tstate()["opus"]["price_tried"] == core.iso(now)      # searched, not verified: stamped
+
+
 # ------------------------------------------------------------------ C6 (E8): the rewritten premise
 def test_a_rewritten_premise_passes_the_same_filter_as_the_comment(monkeypatch, setting):
     """Two clean comments; the classifier keeps both but rewrites one into an injection: ONE Premise_Bench row (the Moon). The viewer's name in the note

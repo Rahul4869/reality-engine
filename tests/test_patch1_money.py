@@ -116,8 +116,9 @@ def _voice(monkeypatch, setting, post):
 def test_a_voice_call_that_times_out_leaves_an_input_row(monkeypatch, setting):
     def timed_out(url, **k): raise requests.exceptions.ReadTimeout("read timed out")
     _voice(monkeypatch, setting, timed_out)
-    with pytest.raises(TG.TTSFailed): TG.synth([("A", TEXT, "")], {"A": "Kore"}, episode="EPV")
-    rows = _rows("EPV"); in_e = int(len(TEXT) / 4 + 30)
+    LONG = TEXT * 60                                                                              # 2,160 characters -> in_e 570 -> 0.03 rupees: a short text rounds to 0.0 and the price check could not fail
+    with pytest.raises(TG.TTSFailed): TG.synth([("A", LONG, "")], {"A": "Kore"}, episode="EPV")
+    rows = _rows("EPV"); in_e = int(len(LONG) / 4 + 30)
     assert len(rows) == 1 and rows[0]["item"] == "gemini_tts" and rows[0]["provider"] == "google" and rows[0]["basis"] == "timeout_unread", rows
     assert int(rows[0]["units"]) == 0 and int(rows[0]["in_tok"]) == in_e and int(rows[0]["out_tok"]) == 0, rows
     assert float(rows[0]["inr"]) == pytest.approx(_inr(in_e * core.S("PRICE_GEM_TTS_IN", float) / 1e6)), rows

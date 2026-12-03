@@ -451,7 +451,7 @@ def test_candidates(now=None):
     if c.get("scout"): slog["tested_week"] = week; _scout_log_save(slog)
     from whatifs import bakeoff as BK, clips as CL
     cur_usd = price_of("hero", current("hero")) or S("PRICE_KLING_USD", float)
-    if c.get("row"): CL.TRIAL[c["id"]] = c["row"]                                     # PATCH1 C3 (SG-MED5): the paid test buys the candidate's clips by its OWN row (a scouted model has no table row yet)
+    if bool(c.get("row")): CL.TRIAL[c["id"]] = c["row"]                               # PATCH1 C3 (SG-MED5): the paid test buys the candidate's clips by its OWN row (a scouted model has no table row yet)
     try:
         try: res = BK.judge_pair(current("hero"), cur_usd, c["id"], c["usd"])
         except Exception as e:                                                        # CR-PKMS SF9: said on the card, the candidate leaves the queue; never a skipped weekly block

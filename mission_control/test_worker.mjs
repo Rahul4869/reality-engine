@@ -8,9 +8,9 @@ if (!globalThis.crypto) globalThis.crypto = webcrypto;          // Node 18 only;
 
 const KEY = Buffer.from(new Uint8Array(32).map((_, i) => i * 7 + 3)).toString("base64");
 function kv() {
-  const m = new Map();
-  return { m, async get(k, o) { const v = m.get(k); if (v === undefined) return null; return o && o.type === "arrayBuffer" ? v : v; },
-           async put(k, v) { m.set(k, v); }, async delete(k) { m.delete(k); } };
+  const m = new Map(), ttl = new Map();
+  return { m, ttl, async get(k, o) { const v = m.get(k); if (v === undefined) return null; return o && o.type === "arrayBuffer" ? v : v; },
+           async put(k, v, o) { m.set(k, v); ttl.set(k, o && o.expirationTtl); }, async delete(k) { m.delete(k); ttl.delete(k); } };
 }
 function env(extra = {}) {
   return { WA_VERIFY_TOKEN: "vt-123", WA_APP_SECRET: "app-secret", WA_RELAY_KEY: KEY, OWNER_WA: "919800000000",
@@ -232,6 +232,7 @@ test("PATCH1-M7a: 20 wrong PINs from 20 addresses lock every address for 15 minu
   r = await worker.fetch(post(root(e) + "/api/login", { pin: "222222" }, at(19)), e);
   assert.equal(r.status, 401);
   assert.equal(e.RE_KV.m.get("pinfail:all"), "20");
+  assert.equal(e.RE_KV.ttl.get("pinfail:all"), 900); assert.equal(e.RE_KV.ttl.get("pinfail:10.0.0.19"), 900);   // both counts end by themselves after 15 minutes
   r = await worker.fetch(post(root(e) + "/api/login", { pin: "111111" }, at(99)), e);  // the 21st try, from a fresh address, with the right PIN
   assert.equal(r.status, 429); assert.equal(r.headers.get("set-cookie"), null);
   assert.equal((await r.json()).error, "Locked for 15 minutes: too many wrong PINs.");

@@ -514,6 +514,7 @@ PRICE_HOSTS = ("platform.claude.com", "ai.google.dev")      # the two providers'
 TEXT_KEYS = ("in", "out", "read", "w5", "w1h")              # a complete text row: USD per million in / out, the cache shares of the input price
 SEARCH_EST = (4000, 500, 2)      # the price finder's one search call: input and output tokens at the Sonnet cells, web searches (about Rs 3)
 PRICE_RETRY_DAYS = 28            # PATCH1 C5: a candidate whose found price was not verified (its card sent) is searched again after this many days
+_SEARCHED = set()                # PATCH1 R2: the ids whose last find_price call really searched (the call answered); advance stamps price_tried only for these
 _NUM = re.compile(r"\d+(?:\.\d+)?")
 
 def _mrows():
@@ -681,6 +682,7 @@ def find_price(mid, role=None, names=(), ask=None, fetch=None, again=False):
     import whatifs.core as C
     from whatifs.models import CLAUDE_FAMILIES
     fam = role if role in CLAUDE_FAMILIES else None
+    _SEARCHED.discard(str(mid))                                         # PATCH1 R2: set again below only when this call's search answers
     if price_known(mid): return _row_of(mid, fam)
     if _carded(mid) and not again: return None
     if C.FAKE and (ask is None or fetch is None): return None          # fake mode never searches the web nor reads a page (fakes.FAKE_DRIFT, step 29)
@@ -691,6 +693,7 @@ def find_price(mid, role=None, names=(), ask=None, fetch=None, again=False):
     try: found = (ask or _ask_price)(mid, role)
     except Exception as e:
         log(f"the price search for {mid} failed: {scrub(e)}", "WARN"); return None
+    _SEARCHED.add(str(mid))                                             # PATCH1 R2: a search was made - a refused or failed one is tried again on the next run
     row = verify_price(mid, found, names, fetch)
     if row is None:
         price_missing(role, mid, found); return None
@@ -1101,7 +1104,7 @@ def advance(now=None, ask=None, discover=None):
             carded = _carded(cand); t = _when(s.get("price_tried"))                   # PATCH1 C5 (SG-MED9): a price searched and not verified is searched again after PRICE_RETRY_DAYS
             again = carded and (t is None or (now - t).days >= PRICE_RETRY_DAYS)
             if find_price(cand, role, names=id_names(cand), again=again) is None:
-                if not carded or again: _put(role, price_tried=iso(now))
+                if not carded or str(cand) in _SEARCHED: _put(role, price_tried=iso(now))     # PATCH1 R2: a retry whose search was refused or failed keeps its date
                 out[role] = "price"; continue
             _put(role, state="canary"); state = "canary"
         if state == "canary":
