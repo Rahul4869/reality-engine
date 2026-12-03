@@ -41,7 +41,7 @@ def test_prompts_mention_no_model_names():
 
 def test_episode_wires_the_new_stages():
     from whatifs import episode as EP
-    assert hasattr(EP, "HOOKS") and hasattr(EP, "CUTMAP") and hasattr(EP, "_review_files")
+    assert hasattr(EP, "HOOKS") and hasattr(EP, "CUTMAP") and hasattr(EP, "_review_files") and callable(EP._review_files)
 
 def test_rehearsal_pipeline_writes_all_three_reports(setting):
     setting("BACKGROUND_IN_ROOM", "TRUE")          # v9.2: this test checks the in-room research path; production uses the background job

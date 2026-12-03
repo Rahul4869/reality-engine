@@ -84,7 +84,7 @@ def classify(changes):
     return out
 
 def _action(c):
-    """The disposition of one classed change (every adoption is an arm with a holdout; a claim not confirmed opens nothing)."""
+    """The disposition of one classed change (a classed change opens a research question to R&D (rnd.gaps); this watch adopts nothing by itself - an adoption, when R&D and the Council take it up, is an experiment arm with a holdout; a claim not confirmed opens nothing)."""
     from whatifs.org import levers as LV
     if c["refused"]: return c["refused"]
     if c["claim"] == "unconfirmed": return "watched (a claim of more reach without a dated official source or our own result opens nothing)"

@@ -109,7 +109,7 @@ def test_the_four_older_watch_rows_run_as_before():
     st = core.store(); slops(st, [32, 32, 32]); base(20.0)
     assert RISK.drift(week(0), st)
     core.set_setting("DRIFT_WATCH_ON", "FALSE"); assert RISK.drift(week(0), st) == []
-    a = RISK.run(week(0), st); assert not [r for r in RISK._rows(st) if r["key"] == "drift"] and all(w["id"] != "drift" or True for w in RISK.WATCH) and a[0] >= 0
+    a = RISK.run(week(0), st); assert not [r for r in RISK._rows(st) if r["key"] == "drift"] and a[0] >= 0
 
 
 # ------------------------------------------------------------------ step 8 finish: the measures of variety, label and floor, the five band levers, class C

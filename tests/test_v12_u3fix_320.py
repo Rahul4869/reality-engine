@@ -3,7 +3,7 @@ weekly check's "untold@" mark and guardian's pause left the finding marked, unpa
 TWO_SCREENS_ON): paused, today's card word for word; running, a card that says the channel is not paused and offers "Pause 7 days"."""
 import datetime as dt
 import pytest
-from whatifs import core, notify as NT, manage as MG, caretaker as CT
+from whatifs import core, notify as NT, manage as MG, caretaker as CT      # noqa: F401 - NT is imported as before (no assert uses it)
 from tests.test_v12_owner import _wire, _mailbox, _window
 
 
@@ -51,4 +51,3 @@ def test_with_two_screens_off_the_tick_is_as_before(monkeypatch, setting):
     _ready(monkeypatch, setting, 120); setting("TWO_SCREENS_ON", "FALSE")
     with pytest.raises(_Stop): MG.tick()
     assert _pol() == [] and "untold@" in core.S("GUARDIAN_SEEN")
-    assert NT is not None
