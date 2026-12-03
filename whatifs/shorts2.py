@@ -100,7 +100,8 @@ def masters_ready():
 
 def due(now=None):
     now = now or now_utc()
-    if not S("SHORTS_TRACK_ON", bool) or S("PAUSED", bool): return False
+    from whatifs.manage import paused                                               # AF-L1 (ruling a): PAUSED_UNTIL (the policy watch, his timed pause) stops the cadence too
+    if not S("SHORTS_TRACK_ON", bool) or paused(): return False
     if S("SHORTS_NEED_MASTERS", bool) and not masters_ready(): return False
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
