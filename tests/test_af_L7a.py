@@ -55,6 +55,14 @@ def test_m1b_an_unguarded_tweak_still_merges_by_itself(monkeypatch):
     BD._on_default({"default_action": "auto-merge after 24 h green", "text": "Change #62 (tweak) is built"})
     assert merged == ["62"]
 
+def test_m1b_an_unread_diff_never_merges_by_itself_in_real_mode(monkeypatch):
+    merged, cards = [], []
+    monkeypatch.setattr(BD, "FAKE", False); monkeypatch.setattr(BD, "pr_files", lambda n: [])
+    monkeypatch.setattr(BD, "merge_pr", lambda n, why="": merged.append(n) or (True, f"merged #{n}"))
+    monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: cards.append((kind, list(buttons))) or "A1")
+    BD._on_default({"default_action": "auto-merge after 24 h green", "text": "Change #63 (tweak) is built"})
+    assert merged == [] and cards == [("build_ready", [("Merge", "MERGE #63"), ("Reject", "REJECT #63")])], (merged, cards)
+
 # ---------------- M2: a pull request whose branch lives in another repository is never merged
 class _R:
     def __init__(self, body, code=200): self._b, self.status_code, self.text = body, code, ""

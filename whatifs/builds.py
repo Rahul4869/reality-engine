@@ -95,7 +95,8 @@ def _on_default(row):
     """Decision 11: a TWEAK the owner ordered merges by itself 24 h after every check is green; features and repairs only wait.
     AF-L7a (audit M1 b): a tweak whose real diff touches a guarded file (_guarded) never merges by itself - a new card waits for his tap."""
     if str(row.get("default_action") or "").startswith("auto-merge"):
-        n = _pr_of(row); held = _guarded(pr_files(n))
+        n = _pr_of(row); files = pr_files(n)
+        held = _guarded(files) or ([] if FAKE or files else ["its whole diff (GitHub did not give it: unreadable or 100+ files)"])      # real mode: an unread diff never merges by itself
         if held:
             from whatifs import notify as NT
             log(f"#{n} is not merged by itself: it changes {', '.join(held[:3])}", "WARN")
