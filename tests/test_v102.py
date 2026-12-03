@@ -120,7 +120,7 @@ def test_whatsapp_template_body_ends_with_plain_text():
     src = inspect.getsource(WA.ensure_templates)
     body = src.split('"text": "')[1].split('"')[0]
     assert not body.rstrip().endswith("}}") and not body.lstrip().startswith("{{") and core.DEFAULTS["WA_GRAPH_VERSION"][0] == "v27.0"
-    assert hasattr(WA, "ensure_subscribed")
+    assert callable(WA.ensure_subscribed)
 
 def test_sheets_make_reference_masters_before_any_expression(setting):
     from whatifs import sheets as SH

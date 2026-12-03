@@ -4,7 +4,7 @@ The system works alone. It asks you only what it cannot decide, in one message i
 
 Each line is one act: `n. WHO | DO: one act | CHECK: the exact thing to see | IF RED: one act`.
 
-1. YOUR HAND | DO: read the morning message (it goes to WhatsApp if you set that up, else to the address in `OPERATOR_EMAIL`) | CHECK: it holds one line that starts "Needs you:" with a number | IF RED: no message by the afternoon means the clock stopped; ask the session to run `cli firstrun` and read its first red line
+1. YOUR HAND | DO: read the morning message (it goes to WhatsApp if you set that up, else to the address in `OPERATOR_EMAIL`) | CHECK: it holds one line that starts "Needs you:" with a number | IF RED: no message by the afternoon means the clock stopped; on GitHub open Actions, choose the workflow of .github/workflows/floorkit.yml (use the name on its line 1), Run workflow with task `firstrun`, and read its first red line
 2. YOUR HAND | DO: when the number is above zero, open the list "Needs you" on the dashboard or in the message and answer each card with the tap named on the card | CHECK: the number in tomorrow's "Needs you:" line is lower | IF RED: a card that stays open is answered by its own rule when its time ends; the table below says which rule
 3. YOUR HAND | DO: when a line of the message starts with "ALARM open:", read it and do what it says first | CHECK: the line is gone from the next morning's message | IF RED: ask the session to open the card's row and name its cause
 
