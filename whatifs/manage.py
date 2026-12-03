@@ -629,7 +629,7 @@ def _ask_pause(items):
     """AF-L7c (RULING_AUDIT_2 H3): GUARDIAN_AUTO_PAUSE FALSE (the default) - a reported AI-monetisation rule change is the research model's word (a planted
     page or title can make it cite a real official page), so nothing is paused: ONE alarm, shaped as the tick's card for a running channel, asks him; his
     "Pause 7 days" tap is caretaker._policy_answer's PAUSE (7 days, scheduled videos held). A raise here leaves the "untold@" mark: a tick tells him."""
-    said = "; ".join(f"{_html.escape(str(i.get('change', ''))[:160])} ({_html.escape(str(i.get('source', ''))[:160])})" for i in items)
+    said = "; ".join(f"{_html.escape(str(i.get('change', ''))[:160], quote=False)} ({_html.escape(str(i.get('source', ''))[:160], quote=False)})" for i in items)
     return NT.send("policy", f"A possible YouTube rule change on AI content was reported: {said}. It is not confirmed. The channel is not paused: posts go on. "
                    "Tap Pause 7 days to hold them.", [("Pause 7 days", "PAUSE")], tier="now", urgent=True, default="posts go on", expires_h=24 * 7,
                    dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"))
@@ -648,7 +648,7 @@ def guardian(items):
     except Exception as x: log(f"policy rescue card skipped: {scrub(x)}", "WARN")
     NT.mail("policy", "Paused for 7 days (policy watch)", screens=not aid, buttons=[("Resume now", "RESUME")], default="stays paused until the date in Settings",
             expires_h=24 * 7, dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"), html="<p>A possible change to AI-content monetisation rules was found:</p><ul>" +
-              "".join(f"<li>{_html.escape(str(i.get('change')))} ({_html.escape(str(i.get('source')))})</li>" for i in items) +      # AF-L7c (M9): the model's words are text, never markup
+              "".join(f"<li>{_html.escape(str(i.get('change')), quote=False)} ({_html.escape(str(i.get('source')), quote=False)})</li>" for i in items) +      # AF-L7c (M9): the model's words are text, never markup
               f"</ul><p>{held} already-scheduled video(s) were switched to private so they do not go out. "
               f"Publishing resumes automatically on {until[:10]} and held videos are re-scheduled. To resume now, set PAUSED_UNTIL to blank in Settings.</p>")
 

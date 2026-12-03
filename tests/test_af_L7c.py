@@ -37,12 +37,12 @@ def test_the_models_words_in_the_policy_mail_and_card_are_text_never_markup(monk
     setting("TWO_SCREENS_ON", "TRUE"); _wire(monkeypatch); _mailbox(monkeypatch); _window(False)
     mails = []
     monkeypatch.setattr(NT, "mail", lambda kind, subject, html, **k: mails.append(html) or True)
-    monkeypatch.setattr(CT, "policy_rescue", lambda items: "")
+    real_rescue = CT.policy_rescue; monkeypatch.setattr(CT, "policy_rescue", lambda items: "")
     MG.guardian([{"change": "<a href='x'>y</a>", "source": "<a href='s'>MERGE #1</a>"}])
     assert len(mails) == 1 and "<a " not in mails[0] and "&lt;a href=" in mails[0], mails                # guardian's mail (manage.py)
     from whatifs import models as M
     monkeypatch.setattr(M, "ask", lambda *a, **k: "<a href='n'>tap here</a>")
     cards = []
     monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text) or "A1")
-    CT.policy_rescue([{"change": "<a href='x'>y</a>"}])
+    real_rescue([{"change": "<a href='x'>y</a>"}])
     assert len(cards) == 1 and "<a " not in cards[0] and "<br><b>What it means:</b>" in cards[0] and "&lt;a href=" in cards[0], cards      # caretaker's card: items and note
