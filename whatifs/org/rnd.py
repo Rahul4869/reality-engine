@@ -279,9 +279,9 @@ def gaps(st=None, now=None):
         for r in fts[-4:]:
             pol = (urlsplit(str(r.get("url") or "")).hostname or "").lower() == "support.google.com"
             cls = str(r.get("class")).upper()
-            add("feature", r.get("id"), f"A platform page we watch changed ({str(r.get('url'))[:120]}): {str(r.get('what') or '')[:160]} "
-                f"({'a setting our own code can set' if cls == 'A' else 'a format or look we could make'}). What exactly changed and since when, by the official source, "
-                f"and should we adopt it as an experiment with a holdout - and how?", "policy" if pol else "tool",
+            add("feature", r.get("id"), f"A watched platform page changed ({'a setting our code can set' if cls == 'A' else 'a format we could make'}). "
+                f"What changed, since when (official source), and should we adopt it as an experiment with a holdout? "
+                f"{str(r.get('url'))[:80]}: {str(r.get('what') or '')[:160]}", "policy" if pol else "tool",
                 ["D9", "D8"] if pol else (["D6", "D12"] if cls == "A" else ["D14", "D4"]), "P1", 6 if pol else 4)
     except Exception as e: log(f"research agenda: the feature watch not read: {scrub(e)[:120]}", "WARN")
     try:
