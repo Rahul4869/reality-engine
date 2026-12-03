@@ -97,7 +97,7 @@
  "base_commit": "f62771987f596ec0bead1f982a5da52f008eb79b",
  "batch": "U3",
  "fable_design_gate": true,
- "final_code_commit": "",
+ "final_code_commit": "19fde736ae62d22361872091c302ace40c5bfeba",
  "history": [
   {
    "at": "2026-11-13T11:25:00Z",
@@ -719,6 +719,24 @@
    "from": "DESIGN_REVIEW",
    "to": "BUILD",
    "why": ""
+  },
+  {
+   "at": "2026-12-03T14:10:04Z",
+   "batch": "U3",
+   "by": "coordinator",
+   "commit": "19fde73",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": "U3 candidate with AF and the B01 catcher tests: gate passed"
+  },
+  {
+   "at": "2026-12-03T14:10:09Z",
+   "batch": "U3",
+   "by": "",
+   "commit": "19fde73",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
   }
  ],
  "order": [
@@ -733,8 +751,8 @@
   "U3",
   "V3"
  ],
- "phase": "BUILD",
+ "phase": "PROVING",
  "red_notes": [],
  "red_rounds": 0,
- "updated": "2026-12-02T21:13:34Z"
+ "updated": "2026-12-03T14:10:09Z"
 }
