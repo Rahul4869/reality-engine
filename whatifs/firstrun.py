@@ -15,6 +15,18 @@ LOG_ROWS = 300                                                                  
 
 def _row(group, what, ok, line, tab="", cell=""): return {"group": group, "what": what, "tab": tab, "cell": cell, "ok": bool(ok), "line": str(line)}
 
+def _g0(out):
+    """PATCH1 E6 (iv): outside fake mode a job with no SHEET_ID reads an empty local file (core.store falls back to it), so every line below would be
+    read from nothing and could read green - the first run is red and names the secret to add. In fake mode nothing is added."""
+    if not core.FAKE and not core.env("SHEET_ID"):
+        out.append(_row(1, "the Sheet is named", False, "the secret SHEET_ID is not set in this job: every line below was read from an empty local file, not "
+                        "from your Sheet. Add the secret SHEET_ID on GitHub (Settings > Secrets and variables > Actions) and run this again", "Settings", "SHEET_ID"))
+
+def _order_line(tab, hdr, cols, off):
+    """AF-L6 (B8), PATCH1 E1: the red line of a tab whose row 1 is not in the code's column order (append and replace write in core.TABS order)."""
+    return (f"tab {tab}: its header row is not in the code's column order (column {off + 1} is {hdr[off] if off < len(hdr) else 'empty'}, the code writes "
+            f"{cols[off]} there) - new rows would land under the wrong columns; in tab {tab} move each whole column (its header cell and its cells together) into the order of core.TABS, then look at the rows added since the order changed: they were written in the code's order")
+
 def _g1(st, now, out):
     from whatifs.org import runner as ORG, palace as PAL, registry as REG
     from whatifs import steward as STW
@@ -59,10 +71,22 @@ def _g3(st, out):
             ok, line = not miss, (f"tab {tab}: readable, every column is there" if not miss else f"tab {tab}: the column {miss[0]} is missing from its header row - run `python -m whatifs.cli setup`")
             cols = list(core.TABS[tab]); off = next((i for i, c in enumerate(cols) if i >= len(hdr) or hdr[i] != c), None)      # AF-L6 (B8): append/replace write in TABS order - row 1 must hold that order
             if ok and off is not None:
-                ok, line = False, (f"tab {tab}: its header row is not in the code's column order (column {off + 1} is {hdr[off] if off < len(hdr) else 'empty'}, the code writes "
-                                   f"{cols[off]} there) - new rows would land under the wrong columns; in tab {tab} move each whole column (its header cell and its cells together) into the order of core.TABS, then look at the rows added since the order changed: they were written in the code's order")
+                ok, line = False, _order_line(tab, hdr, cols, off)
         except Exception as e: ok, line = False, f"tab {tab}: cannot be read ({type(e).__name__} {scrub(e)[:100]})"
         out.append(_row(3, f"the tab {tab} is readable", ok, line, tab))
+    rest = [t for t in core.TABS if t not in SHEET_TABS]              # PATCH1 E1: append and replace write EVERY tab in core.TABS order - the other tabs' row 1, in ONE request
+    if hasattr(st, "headers"):                                        # a store without the method (a test's own) is checked as before
+        try: hd = st.headers(rest)
+        except Exception as e:                                         # an unknown is said, never red: a read fault must not block his first run
+            out.append(_row(3, "the other tabs' column order", True, f"the other {len(rest)} tabs' header rows were not read in one call ({type(e).__name__} "
+                            f"{scrub(e)[:100]}): their column order is not checked this run"))
+        else:
+            for tab in rest:
+                hdr = list((hd or {}).get(tab) or []); cols = list(core.TABS[tab])
+                if not hdr: continue                                   # an empty row 1: ensure_tabs writes it in the code's order
+                miss = [c for c in cols if c not in hdr]; off = next((i for i, c in enumerate(cols) if i >= len(hdr) or hdr[i] != c), None)
+                if miss: out.append(_row(3, f"the column order of tab {tab}", False, f"tab {tab}: the column {miss[0]} is missing from its header row - run `python -m whatifs.cli setup`", tab))
+                elif off is not None: out.append(_row(3, f"the column order of tab {tab}", False, _order_line(tab, hdr, cols, off), tab))
     since = S("ORG_SINCE")
     for tab, col in TRAIL:                                          # READINGS: no line was shown to write on EVERY tick (K10.4), a new channel has none yet
         try: n = _count_since(st, tab, col, since)
@@ -120,6 +144,7 @@ def _g7(st, now, out):
 def check(st=None, now=None):
     """Only reads. Returns the rows of groups 1 to 7, in order; a group that cannot run gives ONE red row naming it."""
     st = st or store(); now = now or now_utc(); out = []
+    _g0(out)                                                          # PATCH1 E6 (iv): no SHEET_ID outside fake mode - red before any group reads
     for n, fn in ((1, lambda: _g1(st, now, out)), (2, lambda: _g2(st, out)), (3, lambda: _g3(st, out)), (4, lambda: _g4(st, out)), (5, lambda: _g5(out)), (6, lambda: _g6(st, out)), (7, lambda: _g7(st, now, out))):
         try: fn()
         except Exception as e: out.append(_row(n, f"group {n}", False, f"group {n} could not run: {type(e).__name__} {scrub(e)[:100]}"))
