@@ -57,6 +57,10 @@ def _g3(st, out):
         try:
             hdr = st.header(tab); miss = [c for c in core.TABS[tab] if c not in hdr]; st.rows(tab)
             ok, line = not miss, (f"tab {tab}: readable, every column is there" if not miss else f"tab {tab}: the column {miss[0]} is missing from its header row - run `python -m whatifs.cli setup`")
+            cols = list(core.TABS[tab]); off = next((i for i, c in enumerate(cols) if i >= len(hdr) or hdr[i] != c), None)      # AF-L6 (B8): append/replace write in TABS order - row 1 must hold that order
+            if ok and off is not None:
+                ok, line = False, (f"tab {tab}: its header row is not in the code's column order (column {off + 1} is {hdr[off] if off < len(hdr) else 'empty'}, the code writes "
+                                   f"{cols[off]} there) - new rows would land under the wrong columns; put row 1 of tab {tab} in the order of core.TABS")
         except Exception as e: ok, line = False, f"tab {tab}: cannot be read ({type(e).__name__} {scrub(e)[:100]})"
         out.append(_row(3, f"the tab {tab} is readable", ok, line, tab))
     since = S("ORG_SINCE")
