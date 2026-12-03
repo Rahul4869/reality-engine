@@ -43,9 +43,13 @@ jobs:
     concurrency:
       group: build
       cancel-in-progress: false
-    # v12: the step in which Claude Code reads the spec holds NO Sheet, WhatsApp, owner or merge credential (a spec can carry text from the web
-    # through a research memo; an agent that is talked into printing its environment must find nothing there). They are given only to the last
-    # step, which runs our own code after Claude Code has finished.
+    # v12: the job in which Claude Code reads the spec holds NO Sheet, WhatsApp, owner or merge credential (a spec can carry text from the web
+    # through a research memo; an agent that is talked into printing its environment must find nothing there). AF-L7a (audit H1): the builder has a
+    # shell on this machine and edits this tree, so nothing after it here is our own code. The credentials go only to job `report`: a fresh machine
+    # that checks out main (never the builder's branch) once this job has ended.
+    outputs:
+      outcome: ${{ steps.builder.outcome }}
+      t0: ${{ steps.clock.outputs.t0 }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -62,6 +66,7 @@ jobs:
         id: clock
         run: |
           echo "BUILD_T0=$(date +%s)" >> "$GITHUB_ENV"
+          echo "t0=$(date +%s)" >> "$GITHUB_OUTPUT"
           M=${BUILD_MAX_MINUTES:-90}; echo "builder_minutes=$(( M > 4 ? M - 3 : 1 ))" >> "$GITHUB_OUTPUT"
       - name: Branch
         run: |
@@ -89,10 +94,31 @@ jobs:
             `python tools/plan_guard.py` and the tests that cover what you touched (always tests/test_docs_current.py); commit with a clear message. Then open the pull request with
             `gh pr create --title "[${{ inputs.kind }}] <one line>" --body "<what changed, cost, risk, how to undo>"` and stop. Do not merge.
           claude_args: "--max-turns ${{ inputs.max_turns || 40 }}"
+  report:
+    needs: build
+    if: always()      # v12 V4c step 17: a run a limit stopped (no pull request) is reported too
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_KIND: ${{ inputs.kind }}
+      BUILD_BRANCH: claude/${{ inputs.kind }}-${{ github.run_id }}
+      BUILD_REQUEST: ${{ inputs.request }}
+      BUILD_MAX_MINUTES: ${{ inputs.max_minutes }}
+      BUILDER_OUTCOME: ${{ needs.build.outputs.outcome || needs.build.result }}
+      BUILD_T0: ${{ needs.build.outputs.t0 }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
       - name: Start Checks on the branch and tell the owner
-        if: always()      # v12 V4c step 17: a run a limit stopped (no pull request) is reported too
         env:
-          BUILDER_OUTCOME: ${{ steps.builder.outcome }}
           GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
           SHEET_ID: ${{ secrets.SHEET_ID }}
           G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}

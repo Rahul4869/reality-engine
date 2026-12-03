@@ -468,11 +468,20 @@ def test_the_build_workflow_keeps_every_credential_away_from_the_step_that_reads
     import yaml
     wf = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "claude-build.yml"), encoding="utf-8")); job = wf["jobs"]["build"]; on = wf.get("on") or wf.get(True)
     assert on["workflow_dispatch"]["inputs"]["request"]["required"] is False and job["env"]["BUILD_REQUEST"] == "${{ inputs.request }}"
-    assert not [k for k, v in job["env"].items() if "secrets." in str(v)], "a credential at job level reaches the step in which Claude Code reads the spec"
-    claude = next(s for s in job["steps"] if "claude-code-action" in str(s.get("uses", ""))); last = job["steps"][-1]
-    assert list(claude["env"]) == ["CC_OAUTH_TOKEN"] and not [k for k, v in claude["with"].items() if "secrets." in str(v)]          # its own model credential and nothing else
+    held = []      # re-cut BY DESIGN (AF-L7a, audit H1): the job in which Claude Code works holds no other credential and runs none of our code; a fresh job does
+    for name, j in wf["jobs"].items():
+        steps = j.get("steps", []); claude = [s for s in steps if "claude-code-action" in str(s.get("uses", ""))]
+        if not claude:
+            if "secrets." in str(j): held.append(j)
+            continue
+        assert not [k for k, v in (j.get("env") or {}).items() if "secrets." in str(v)], f"a credential at job level of {name} reaches the step in which Claude Code reads the spec"
+        assert list(claude[0]["env"]) == ["CC_OAUTH_TOKEN"] and not [k for k, v in claude[0]["with"].items() if "secrets." in str(v)]          # its own model credential and nothing else
+        for s in steps:
+            assert s is claude[0] or "secrets." not in str(s), f"a credential on another step of the builder's job {name}: {s.get('name')}"
+            assert "whatifs.cli" not in str(s.get("run", "")), f"the builder's job {name} runs our code from the tree the builder edited"
+    assert len(held) == 1; rep = held[0]; first, last = rep["steps"][0], rep["steps"][-1]
+    assert rep.get("needs") == "build" and rep.get("if") == "always()" and "actions/checkout" in str(first.get("uses")) and first["with"]["ref"] == "main" and first["with"]["persist-credentials"] is False
     assert {"SHEET_ID", "G_REFRESH", "GH_MERGE_TOKEN", "WA_TOKEN", "OWNER_EMAIL"} <= set(last["env"]) and 'build_ready "$PR" "$BUILD_KIND" "$BUILD_BRANCH" "$BUILD_REQUEST"' in last["run"]
-    assert job["steps"].index(last) > job["steps"].index(claude)
 
 # ------------------------------------------------------------------ the memo doorway and the runner
 def test_a_ticket_closes_only_on_the_engines_ledger_and_waiting_for_proof_is_typed_and_bounded():

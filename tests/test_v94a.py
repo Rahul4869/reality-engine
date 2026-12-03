@@ -211,7 +211,7 @@ def test_builds_switch_and_repair_engine_default():
     job = wf["jobs"]["build"]; assert job["concurrency"]["group"] == "build"
     claude = next(s for s in job["steps"] if "claude-code-action" in str(s.get("uses", "")))          # v12: the model credential goes to the Claude step only
     assert "CC_OAUTH_TOKEN" in claude["with"]["claude_code_oauth_token"] and list(claude["env"]) == ["CC_OAUTH_TOKEN"] and "CC_OAUTH_TOKEN" not in job["env"]
-    assert any("gh workflow run checks.yml" in str(s.get("run", "")) for s in job["steps"])
+    assert any("gh workflow run checks.yml" in str(s.get("run", "")) for s in wf["jobs"]["report"]["steps"])      # AF-L7a (audit H1): moved to job report BY DESIGN
 
 def test_builds_off_means_nothing_is_dispatched(setting, monkeypatch):
     setting("BUILDS_ON", "FALSE"); calls = []
