@@ -296,7 +296,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | restore.yml | Restore code | - | workflow_dispatch, push | - |
 | setup.yml | Setup | - | workflow_dispatch | setup, voices |
 | sheets.yml | sheets | - | workflow_dispatch | sheets |
-| special.yml | Special reel | 40 14 * * * | workflow_dispatch | pilot, special |
+| special.yml | Special reel | 40 14 * * * | workflow_dispatch | special |
 | trends.yml | Trend Scout | 23 5 * * 1 | workflow_dispatch | trends |
 | upload_check.yml | Upload check | - | workflow_dispatch | upload_check |
 | voices.yml | Voice Lab | - | workflow_dispatch | voices |

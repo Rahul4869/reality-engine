@@ -17,7 +17,7 @@ def test_the_base_challenger_is_off_while_the_lane_is_open(monkeypatch, setting)
     setting("CHALLENGER_BASE_HOOK", "100"); setting("CHALLENGER_ON", "FALSE"); assert not any(MOD.challenger("hook", k) for k in KEYS)
     setting("CHALLENGER_ON", "TRUE"); setting("CHALLENGER_SHARE_HOOK", "100"); setting("CLAUDE_CREDIT_UNTIL", "2099-01-01")      # the lane closed: the lane's share is 0 whatever its cell says
     _lane(monkeypatch, False); assert MOD.challenger_share("hook") == 0.0
-    _lane(monkeypatch, True); assert MOD.challenger_share("hook") > 0
+    _lane(monkeypatch, True); assert MOD.challenger_share("hook") > 0 and isinstance(MOD.challenger("hook", "EP-any"), bool)      # the open lane's share is read and the switch answers a bool (its draw: T1)
 
 def test_a_long_passage_card_never_gets_a_base_challenger(monkeypatch, setting):
     """T2 (MISS3 8b-M1): a card outside BASE_CARDS ("first30": a long passage) gets no base challenger even with its own cell forced to 100."""
