@@ -45,7 +45,9 @@ def test_an_ai_label_the_insert_refused_is_set_after_and_a_label_that_did_not_ho
     assert any("VL1" in x for x in core.take_degraded())
     upd["r"] = R(403, {"error": {"code": 403, "message": "forbidden"}}); assert up("afl6_2.mp4") == "VL2" and len(told("VL2")) == 1      # the set refused: told
     upd["r"] = R(200, {"id": "x"}); shown["ai"] = True; assert up("afl6_3.mp4") == "VL3" and told("VL3") == []                      # set and shown: nothing to tell
+    assert not any("not confirmed" in x for x in core.take_degraded())                                                             # VL2 noted as NOT set, VL3 shown: nothing unconfirmed
     shown["ai"] = None; assert up("afl6_4.mp4") == "VL4" and told("VL4") == []                                                        # the field left out of the read: not a failure
+    assert any("VL4" in x and "not confirmed" in x for x in core.take_degraded())                                                    # AF-L6r (review R1): but unconfirmed - noted, no card
     refuse["on"] = False; starts.clear(); sets.clear()
     assert up("afl6_5.mp4") == "VL5" and starts == [True] and sets == [] and told("VL5") == []                                       # a normal upload: no set, no card
 

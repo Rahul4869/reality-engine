@@ -60,7 +60,7 @@ def _g3(st, out):
             cols = list(core.TABS[tab]); off = next((i for i, c in enumerate(cols) if i >= len(hdr) or hdr[i] != c), None)      # AF-L6 (B8): append/replace write in TABS order - row 1 must hold that order
             if ok and off is not None:
                 ok, line = False, (f"tab {tab}: its header row is not in the code's column order (column {off + 1} is {hdr[off] if off < len(hdr) else 'empty'}, the code writes "
-                                   f"{cols[off]} there) - new rows would land under the wrong columns; put row 1 of tab {tab} in the order of core.TABS")
+                                   f"{cols[off]} there) - new rows would land under the wrong columns; in tab {tab} move each whole column (its header cell and its cells together) into the order of core.TABS, then look at the rows added since the order changed: they were written in the code's order")
         except Exception as e: ok, line = False, f"tab {tab}: cannot be read ({type(e).__name__} {scrub(e)[:100]})"
         out.append(_row(3, f"the tab {tab} is readable", ok, line, tab))
     since = S("ORG_SINCE")

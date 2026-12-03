@@ -169,6 +169,15 @@ def _label_unset(vid):
         NT.send("api_drift", txt, tier="now", default="the video stays as it is, without the AI label, until it is set in Studio", expires_h=24 * 7, dedupe_key=f"label|{vid}")
     except Exception as e: log(f"upload {vid}: the AI-label card was not sent ({e})", "ERROR")
 
+def _label_unconfirmed(vid):
+    """AF-L6r (review R1 of M8): the AI label was set after a refused insert with a 2xx, but the read-back left the field out or failed ({}). Not
+    evidence that it did not hold (videos.list often omits it - verify_upload), so no card; but UNCONFIRMED, not confirmed: a WARN and a degraded
+    note for the episode. hdgate still checks the label before the video goes public. Never raises."""
+    log(f"upload {vid}: the AI label was set after the insert refused it, but the read-back did not show the field - not confirmed", "WARN")
+    try:
+        from whatifs.core import note_degraded; note_degraded(f"AI label set on {vid}, not confirmed by the read")
+    except Exception as e: log(f"upload {vid}: the AI-label note was not kept ({e})", "WARN")
+
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True):
     """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
@@ -239,7 +248,10 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     vid = retry(go, tries=3, wait=30, what="youtube upload")
     if led: _ledger_add(vid, "short" if short else "long", fsha, script_sha, now)      # v12 V4b step 2: as soon as the id is known
     if later.get("paid") and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246) - one videos.list, only on this rare path
-    if later.get("label") and not (yt_set_label(vid, True) and yt_read(vid).get("ai") is not False): _label_unset(vid)      # AF-L6 (M8): set after a refused insert; videos.list often omits the field (verify_upload), so only a failed set or an explicit False is "did not hold"
+    if later.get("label"):                                                                                    # AF-L6 (M8): set after a refused insert; videos.list often omits the field (verify_upload), so only a failed set or an explicit False is "did not hold"
+        ai_ok = yt_set_label(vid, True); ai_back = yt_read(vid).get("ai") if ai_ok else None
+        if not (ai_ok and ai_back is not False): _label_unset(vid)
+        elif ai_back is None: _label_unconfirmed(vid)                                                         # AF-L6r (review R1): set, but the read left the field out or failed - unconfirmed: a WARN + a degraded note, no card
     if gate:
         from whatifs import hdgate as HG; HG.enter(vid, "short" if short else "video", now, ai=bool(ai_label))          # v12 B-OWNER: as soon as the id is known
     if verify:
