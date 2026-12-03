@@ -904,7 +904,17 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
     from whatifs.governor import claude_allowed, monthly_cap_reached, opus_allowed
     if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()):
         return ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
-    fam = CHAINS[chain_key][0][1]; bid = None
+    fam = CHAINS[chain_key][0][1]; bid = None; headers = {}; info = {}; mid = ""; read = False; shut = False      # AF-L3: `read` = the batch's results were read; `shut` = what _batch_close found (False until it ran: it returns an item, None or "open")
+    def _use(item):                                                         # a succeeded result item -> its cost row, then the answer (the same lines for a batch that ended and one closed after a timeout or a failed read)
+        j = item["message"]; u = dict(j.get("usage") or {}); u["_sent_1h"] = info.get("sent_1h")
+        usd, saved, toks = claude_usd(fam, u); usd *= S("PRICE_BATCH_DISCOUNT", float)
+        cost(f"claude_{fam}", "anthropic", u.get("output_tokens", 0), usd, episode, role=_cost_role(role), model=mid, in_tok=toks["in"], cache_read_tok=toks["read"],
+             cache_write_tok=toks["w5"] + toks["w1h"], out_tok=toks["out"], basis="measured_batch")          # FX-E2 (RVD_E MED, RVD_ROUTE MED-1): the batch row carries the task (and a cost_as label) like every direct row: the growth allowance and the organisation's line see it
+        CACHE.record(episode, mid, toks, usd, saved, info)
+        txt = "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")
+        if j.get("stop_reason") in ("max_tokens", "refusal"): raise RuntimeError(f"batch stop {j.get('stop_reason')}")
+        _note_call("claude", fam, mid, usd)      # CR-2C F3: last_call() names the model that answered a batch too (the audit's K2 reads it)
+        return (_rtap(role, parse_json(txt)) if REPLY_TAPS else parse_json(txt)) if want_json else txt
     try:
         body, headers, info, room, mid, eff = _claude_body(fam, system, prompt, max_tokens, temperature, False, effort_for(role, ecls))
         if mid in _NO_SAMPLING: body.pop("temperature", None)
@@ -916,24 +926,50 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
             st = requests.get(ANTH + f"messages/batches/{bid}", headers=headers, timeout=60).json()
             if st.get("processing_status") == "ended": break
         else:
-            requests.post(ANTH + f"messages/batches/{bid}/cancel", headers=headers, timeout=60)
-            time.sleep(5); st = requests.get(ANTH + f"messages/batches/{bid}", headers=headers, timeout=60).json()
-            if (st.get("request_counts") or {}).get("succeeded", 0) < 1: raise TimeoutError("batch did not finish in time")
-        res = requests.get(st["results_url"], headers=headers, timeout=120).text.strip().splitlines()
+            shut = _batch_close(bid, headers, episode)                       # AF-L3 (audit c): cancel, then read until it has ENDED - five seconds and one look never kept "never two paid answers"
+            if not isinstance(shut, dict): raise TimeoutError("batch did not finish in time")
+            read = True; return _use(shut)
+        res = requests.get(st["results_url"], headers=headers, timeout=120).text.strip().splitlines(); read = True
         item = json.loads(res[0])["result"]
         if item.get("type") != "succeeded": raise RuntimeError(f"batch result {item.get('type')}")
-        j = item["message"]; u = dict(j.get("usage") or {}); u["_sent_1h"] = info.get("sent_1h")
-        usd, saved, toks = claude_usd(fam, u); usd *= S("PRICE_BATCH_DISCOUNT", float)
-        cost(f"claude_{fam}", "anthropic", u.get("output_tokens", 0), usd, episode, role=_cost_role(role), model=mid, in_tok=toks["in"], cache_read_tok=toks["read"],
-             cache_write_tok=toks["w5"] + toks["w1h"], out_tok=toks["out"], basis="measured_batch")          # FX-E2 (RVD_E MED, RVD_ROUTE MED-1): the batch row carries the task (and a cost_as label) like every direct row: the growth allowance and the organisation's line see it
-        CACHE.record(episode, mid, toks, usd, saved, info)
-        txt = "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")
-        if j.get("stop_reason") in ("max_tokens", "refusal"): raise RuntimeError(f"batch stop {j.get('stop_reason')}")
-        _note_call("claude", fam, mid, usd)      # CR-2C F3: last_call() names the model that answered a batch too (the audit's K2 reads it)
-        return (_rtap(role, parse_json(txt)) if REPLY_TAPS else parse_json(txt)) if want_json else txt
+        return _use(item)
     except Exception as e:
         log(f"batch path not used for {role} ({str(e)[:140]}) - normal call instead", "WARN", episode)
-        return ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
+        if bid and not read and shut is False:                               # AF-L3 (audit c): a status read failed with the batch still open: close it and use its answer if it has one
+            shut = _batch_close(bid, headers, episode)
+            if isinstance(shut, dict):
+                read = True
+                try: return _use(shut)
+                except Exception as e2: log(f"batch answer for {role} not usable ({str(e2)[:140]}) - normal call instead", "WARN", episode)
+    out = ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
+    if shut == "open":                                                      # AF-L3 (audit c): the batch never ended - it may still be answered and billed: the worst case is on the ledger
+        usd = float(last_call().get("usd") or 0) * S("PRICE_BATCH_DISCOUNT", float)
+        cost(f"claude_{fam}", "anthropic", 0, usd, episode, role=_cost_role(role), model=mid, basis="batch_unread")
+        log(f"batch {bid} for {role} did not end after its cancel - it may still be billed: Rs {usd * S('USD_INR', float):.2f} is on the ledger as batch_unread", "WARN", episode)
+    return out
+
+BATCH_CLOSE_LOOKS = 18          # AF-L3: _batch_close reads the status at most this many times, BATCH_CLOSE_GAP_S apart (about three minutes)
+BATCH_CLOSE_GAP_S = 10
+
+def _batch_close(bid, headers, episode=None):
+    """AF-L3 (audit c): close an abandoned batch so one request is never paid twice. Cancel it (a failed cancel is told, never raised), then read its status
+    until processing_status is "ended" (bounded: BATCH_CLOSE_LOOKS reads). Returns the SUCCEEDED result item (the caller uses it - no direct call), None
+    (ended without a usable answer: cancelled, expired or errored - the caller goes direct), or "open" (it never ended: the caller goes direct and books the
+    worst case). Never raises."""
+    try: requests.post(ANTH + f"messages/batches/{bid}/cancel", headers=headers, timeout=60)
+    except Exception as e: log(f"batch {bid}: cancel failed ({str(e)[:120]})", "WARN", episode)
+    st = {}
+    for n in range(BATCH_CLOSE_LOOKS):
+        if n: time.sleep(BATCH_CLOSE_GAP_S)
+        try: st = requests.get(ANTH + f"messages/batches/{bid}", headers=headers, timeout=60).json() or {}
+        except Exception as e: st = {}; log(f"batch {bid}: status read failed ({str(e)[:120]})", "WARN", episode)
+        if st.get("processing_status") == "ended": break
+    else: return "open"
+    try:
+        item = json.loads(requests.get(st["results_url"], headers=headers, timeout=120).text.strip().splitlines()[0])["result"]
+        return item if item.get("type") == "succeeded" else None
+    except Exception as e:
+        log(f"batch {bid}: ended, results not read ({str(e)[:120]})", "WARN", episode); return None
 
 def ask_vision(system, prompt, images, episode=None):
     """v8.2: independent frame check by Gemini Flash (then Pro). images = [(mime, base64 string)]. Returns parsed JSON, or None if no model could answer
