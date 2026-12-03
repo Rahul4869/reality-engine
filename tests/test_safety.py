@@ -81,6 +81,8 @@ def test_workflow_secrets_are_only_passed_through_env():
 
 def test_repair_workflow_still_watches_the_pipeline_and_the_checks_run_the_tests():
     assert "Pipeline" in yaml.safe_load(open([f for f in WF if f.endswith("repair.yml")][0]))[True]["workflow_run"]["workflows"]
+    guard = yaml.safe_load(open([f for f in WF if f.endswith("repair.yml")][0]))["jobs"]["repair"]["if"]      # AF-L7b (H2 fix 1): only our own failed runs of main
+    assert "head_repository.full_name == github.repository" in guard and "head_branch == 'main'" in guard and "event != 'pull_request'" in guard, guard
     checks = open([f for f in WF if f.endswith("checks.yml")][0]).read()
     assert "pytest tests" in checks and "plan_guard" in checks and "cli rehearsal" in checks and "numpy>=1.26,<2.1" in checks
 

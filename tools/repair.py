@@ -4,7 +4,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from whatifs import prompts as P
 
 SECRET_ENVS = ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY",
-               "SHEET_ID", "GH_TOKEN", "GITHUB_TOKEN", "OWNER_EMAIL")
+               "SHEET_ID", "GH_TOKEN", "GITHUB_TOKEN", "OWNER_EMAIL",
+               "WA_TOKEN", "WA_PHONE_ID", "WA_WABA_ID", "OWNER_WA", "GH_MERGE_TOKEN", "WA_RELAY_KEY", "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN",
+               "AA_API_KEY", "CC_OAUTH_TOKEN")      # AF-L7b (M6): every key the workflows hold stays out of the model-written code's tests
 # v8.3: files that guard money, quality and publishing are NEVER merged automatically, whatever the setting says: the owner (or Claude, with the owner) reads the change first.
 PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "whatifs/governor.py", "whatifs/fixes.py", "whatifs/publish.py", "whatifs/episode.py", "whatifs/core.py", "whatifs/models.py",
              "whatifs/checkpoint.py", "whatifs/preflight.py", "whatifs/manage.py", "tools/plan_guard.py", "tools/repair.py", "whatifs/playbook.py",
@@ -34,13 +36,28 @@ def _clean_env(**extra):
     e = {k: v for k, v in os.environ.items() if k not in SECRET_ENVS}
     e.update(extra); return e
 
+ATTEMPT = "repair attempt "          # AF-L7b (ruling H2, 'also true'): the Run_Log row written before each paid repair call
+
 def _recent_repairs(days=7):
+    """The week's repairs: the larger of the Repair pull requests and the paid repair calls (Run_Log's ATTEMPT rows) - a rewrite the tests
+    discard opens no pull request, but its call was paid, so it counts toward the cap too."""
+    return max(_recent_prs(days), _recent_attempts(days))
+
+def _recent_prs(days=7):
     try:
         out = subprocess.run(["gh", "pr", "list", "--state", "all", "--search", "Repair in:title", "--json", "createdAt", "--limit", "50"],
                              capture_output=True, text=True).stdout
         import datetime as dt
         cut = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(days=days)
         return sum(1 for x in json.loads(out or "[]") if dt.datetime.strptime(x["createdAt"][:19], "%Y-%m-%dT%H:%M:%S") > cut)
+    except Exception: return 0
+
+def _recent_attempts(days=7):
+    try:
+        from whatifs import core
+        import datetime as dt
+        cut = core.iso(core.now_utc() - dt.timedelta(days=days))
+        return sum(1 for r in core.store().rows("Run_Log") if str(r.get("message", "")).startswith(ATTEMPT) and str(r.get("ts", "")) > cut)
     except Exception: return 0
 
 def _same_error_recently(sig):
@@ -64,6 +81,8 @@ def main():
     files = re.findall(r'File "([^"]*?/(?:whatifs|tools)/[^"]+\.py)"', err)
     if not files: print("no repo file in traceback"); return 0
     rel = files[-1].split("/repo/")[-1] if "/repo/" in files[-1] else re.sub(r"^.*?/((?:whatifs|tools)/.*)$", r"\1", files[-1])
+    rel = os.path.normpath(rel).replace("\\", "/")          # AF-L7b (H2 fix 2): 'whatifs/../whatifs/core.py' is whatifs/core.py - the PROTECTED test below sees the true name
+    if not re.fullmatch(r"(?:whatifs|tools)/[\w/]+\.py", rel): print("not a repo file name, refused:", rel[:120]); return 0
     if not os.path.exists(rel): print("file not found", rel); return 0
     src = open(rel).read()
     if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs on the owner's plan
@@ -74,6 +93,9 @@ def main():
             print("repair handed to Claude Code (claude-build.yml)"); return 0
         print("Claude Code repair could not be started; falling back to the API repair")
     from whatifs.models import ask
+    from whatifs.core import log, flush_log
+    log(ATTEMPT + sig + " " + rel); flush_log()          # AF-L7b: counted by _recent_attempts - on the Sheet BEFORE the paid call (a job killed mid-call still counts)
+    while "<<<ERROR_LOG" in err or "ERROR_LOG>>>" in err: err = err.replace("<<<ERROR_LOG", "").replace("ERROR_LOG>>>", "")          # AF-L7b (H2 fix 4): the log cannot close its own fence in the prompt (repeated: a nested marker never re-forms)
     try:
         fixed = ask("repair", P.fill(P.REPAIR, path=rel, error=err[-6000:], file=src), "Return the full corrected file only.", want_json=False, max_tokens=32000, temperature=0)
     finally:
@@ -94,7 +116,7 @@ def main():
     pr = subprocess.run(["gh", "pr", "create", "--title", f"Repair {rel}", "--body", "Automatic repair. Plan Guard + unit tests + rehearsal passed. " + sig + "\n\nLast error line: `" + (err.strip().splitlines() or [""])[-1][:160].replace("`", "'") + "`", "--head", br], check=True, stdout=subprocess.PIPE, text=True)
     url = ((pr.stdout or "").strip().splitlines() or [""])[-1]; print("pull request:", url)      # FINISHED BY FABLE (CA2-5, CA3-2): its own page, for his two screens (only stdout is taken: gh's errors stay in the job's log)
     risky = _new_risky(src, fixed)
-    auto = _setting("AUTO_MERGE_REPAIRS", os.environ.get("AUTO_MERGE", "TRUE")).upper() in ("TRUE", "YES", "1", "ON")
+    auto = _setting("AUTO_MERGE_REPAIRS", os.environ.get("AUTO_MERGE", "FALSE")).upper() in ("TRUE", "YES", "1", "ON")
     protected = rel.replace("\\", "/") in PROTECTED
     if auto and not risky and not protected:
         subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"], check=False)
