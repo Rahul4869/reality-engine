@@ -686,12 +686,12 @@ def _cache_share(rows):
 
 def hunt_scan(now=None, st=None):
     """The hunt's numbers, read only (the auditor's facts hold them): per one of the five largest lines {role, item, inr, direct_n, direct_inr, cache_pct}. `direct` = this
-    month's rows of a HUNT_DIRECT_ROLES role that are not "measured_batch" and whose day lies inside no credit line: they went direct at full price on his money."""
+    month's rows of a HUNT_DIRECT_ROLES role that are not "measured_batch" (nor "batch_unread": AF-L3r, a never-ended batch's worst case is paid at the batch discount) and whose day lies inside no credit line: they went direct at full price on his money."""
     now = now or now_utc(); st = st or store(); mk = now.strftime("%Y-%m"); L = lines(now); out = []
     rows = [r for r in st.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts") or "").startswith(mk)]
     for (role, item), inr in _top_lines(now, st):
         mine = [r for r in rows if str(r.get("role") or "") == role]
-        direct = [r for r in mine if r.get("basis") != "measured_batch" and not any(_in(l, _day_of(r)) for l in L)] if role in HUNT_DIRECT_ROLES else []
+        direct = [r for r in mine if r.get("basis") not in ("measured_batch", "batch_unread") and not any(_in(l, _day_of(r)) for l in L)] if role in HUNT_DIRECT_ROLES else []
         out.append({"role": role, "item": item, "inr": round(inr, 2), "direct_n": len(direct), "direct_inr": round(sum(_f(r.get("inr")) for r in direct), 2), "cache_pct": _cache_share(mine)})
     return out
 
