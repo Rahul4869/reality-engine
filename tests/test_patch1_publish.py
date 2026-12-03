@@ -144,6 +144,8 @@ def test_a_video_uploaded_without_a_row_is_told_and_not_uploaded_again(monkeypat
     setting("SALVO_ON", "FALSE"); setting("ANTI_MYTH_ON", "TRUE")
     ups = []; real_up = PUB.yt_upload
     monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: ups.append(a[0]) or real_up(*a, **k))
+    privs = []; real_priv = PUB.yt_set_privacy                                                                                  # PATCH2 P5: the privacy CALL is asked, never the session-wide stand-in's record
+    monkeypatch.setattr(PUB, "yt_set_privacy", lambda v, p: privs.append((v, p)) or real_priv(v, p))
     st = core.store(); real_upd = st.update; refused = []
     def upd(tab, key_col, key, changes):
         if tab == "Episodes" and changes.get("status") == "UPLOADED" and not refused:
@@ -162,7 +164,7 @@ def test_a_video_uploaded_without_a_row_is_told_and_not_uploaded_again(monkeypat
         al = [x for x in st.rows("Owner_Actions") if x.get("dedupe_key") == f"norow|{B4_EP}"]
         assert len(al) == 1 and al[0]["kind"] == "pipeline_stop" and vid in al[0]["text"] and "It is private on YouTube now." in al[0]["text"] \
             and "will not be uploaded again" in al[0]["text"], al
-        assert (PUB._fake_get("youtube", vid).get("fixed") or {}).get("privacy") == "private"                                    # the stand-in video reads private
+        assert privs == [(vid, "private")], privs                                                                                 # the handler asked YouTube for private, once (pass 2 adds its own calls)
         r2 = EP.produce(slot)                                                                                                     # the fault is spent: the slot is made again
     finally: shutil.rmtree(os.path.join(core.WORK, B4_EP), ignore_errors=True)
     assert len(ups) == 1, (r2, ups)                                                                                               # never uploaded a second time

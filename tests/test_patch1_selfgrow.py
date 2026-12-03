@@ -95,12 +95,17 @@ def test_an_outage_of_the_model_in_use_voids_the_paid_test(monkeypatch):
 
 
 def test_a_candidate_that_cannot_make_the_clip_scores_zero(monkeypatch):
-    """The candidate's own failure is no void: it scores 0.0 (a model that cannot make the clip never wins) and the test is recorded."""
+    """The candidate's own failure is no void: it scores 0.0 (a model that cannot make the clip never wins) and the test is recorded. PATCH2 S3: the
+    SAME failure by the model in use, on the same bench, is void - no verdict, no second row (the code before PATCH1 scored both sides 0.0, so the
+    last assert is the one that fails on it)."""
     calls = []
     monkeypatch.setattr(MD, "still", lambda *a, **k: None); monkeypatch.setattr(MD, "animate", _animate(calls, NEW))
     res = BK.judge_pair(HERO, 0.35, NEW, 0.25)
     assert res["ok"] is True and not res.get("void") and res["new_score"] == 0.0 and 0 <= res["cur_score"] <= 10, res
     assert calls == [HERO, HERO, NEW, NEW] and len(_auto_rows()) == 1 and f"vs {NEW} 0.0" in _auto_rows()[0]["models"], (calls, _auto_rows())
+    monkeypatch.setattr(MD, "animate", _animate(calls, HERO))
+    res = BK.judge_pair(HERO, 0.35, NEW, 0.25)
+    assert res["ok"] is False and res.get("void") is True and calls[4:] == [HERO] and len(_auto_rows()) == 1, (res, calls, _auto_rows())
 
 
 def test_the_paid_test_buys_with_the_candidates_own_row(monkeypatch, setting):

@@ -190,9 +190,12 @@ def watch(fetch=None, now=None):
             if not nxt:                                         # AF-L4 (audit e): a model with no next rung is said once, never silently kept
                 said = str(r or "dead")                         # PATCH1 C2 (E3): said once per death or per retirement date (notify dedupes OPEN rows only)
                 if e.get("noreplace") != said:
-                    NT.send("model_plan", f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss).",
-                            [("Discuss", f"DISCUSS model {role}")], tier="week", default="the current model stays until it stops", expires_h=24 * 6, dedupe_key=f"noreplace|{mid}")
-                    e["noreplace"] = said; changed = True
+                    txt = f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss)."
+                    held = {x.get("id"): x.get("text") for x in NT.open_rows()}      # PATCH2 S2: an OPEN older card of this key swallows the send (notify returns its id, writes nothing)
+                    aid = NT.send("model_plan", f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss).",      # = txt, written out (a planted fault of the proof finds this call by these words)
+                                  [("Discuss", f"DISCUSS model {role}")], tier="week", default="the current model stays until it stops", expires_h=24 * 6,
+                                  dedupe_key=f"noreplace|{mid}")
+                    if held.get(aid, txt) == txt: e["noreplace"] = said; changed = True      # said only when the card that stands holds THESE words; else the next watch says them once the old card is closed
                 continue
             if e.pop("noreplace", None) is not None: changed = True
             on = now.date() if e.get("status") == "dead" or not r else max(now.date(), dt.date.fromisoformat(r) - dt.timedelta(days=7))

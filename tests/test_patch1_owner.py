@@ -34,7 +34,8 @@ def test_no_shipped_file_greets_by_a_personal_name():
 
 # ------------------------------------------------------------------ D2 (R2-M9b): what a card shows is what its tap builds
 def test_the_dashboard_builds_exactly_the_idea_text_it_shows(monkeypatch, setting):
-    """An idea row of 1,200 characters: the dashboard's text of it is all of it, and the BUILD verb hands exactly that text to the build. Every other
+    """An idea row of 1,200 characters: the dashboard's text of it is all of it, and the BUILD verb hands exactly that text to ONE build - the row's
+    own handler (wa._idea_answer, which builds the words kept in its key) is the real one here and starts no second build (PATCH2 O1). Every other
     row still shows 400 characters, a caller's own length stands, and a private card is never built from the dashboard."""
     from tests.test_v12_owner import _wire, _mailbox
     import whatifs.builds as BD
@@ -44,12 +45,12 @@ def test_the_dashboard_builds_exactly_the_idea_text_it_shows(monkeypatch, settin
     row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     assert len(row["text"]) == 1200 and DS._text(row) == row["text"], len(DS._text(row))
     assert DS._text({"kind": "bakeoff", "text": "y" * 1200}) == "y" * 400 and DS._text(row, 90) == row["text"][:90]      # other rows and named lengths: unchanged
-    calls, handled = [], []
-    monkeypatch.setattr(BD, "request_build", lambda spec, kind="tweak": calls.append((kind, spec)) or True)
-    monkeypatch.setitem(NT.HANDLERS, "idea", NT.HANDLERS.get("idea") or WA._idea_answer)               # restored after the test
-    monkeypatch.setattr(WA, "_idea_answer", lambda r, choice: handled.append(choice) or "recorded")      # the row's own handler: only its answer is seen here
+    calls = []
+    monkeypatch.setattr(BD, "request_build", lambda spec, kind="tweak": calls.append((kind, spec)) or True)      # every build of the tap is seen here: the real handler's too
     assert DS.route(f"BUILD|{aid}") == (True, "build started")
-    assert calls == [("feature", DS._text(row))] and len(calls[0][1]) == 1200 and handled == ["BUILD"], (len(calls), handled)
+    assert calls == [("feature", DS._text(row))] and len(calls[0][1]) == 1200, [(k, len(s)) for k, s in calls]      # ONE build, of the card's text (PATCH2 O1)
+    done = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+    assert (done["status"], done["answer"], done["channel"]) == ("ANSWERED", "BUILD", "dash"), done              # his tap is recorded on the row
     core.store().update("Owner_Actions", "id", aid, {"status": "OPEN", "text": words + " " + "z" * 399})      # a row longer than it can show (a hand edit, another writer): the tap builds what it shows, never more
     calls.clear(); long_row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     assert DS.route(f"BUILD|{aid}") == (True, "build started") and calls == [("feature", DS._text(long_row))] and len(calls[0][1]) == 1500, [len(c[1]) for c in calls]
@@ -118,7 +119,7 @@ def test_a_kept_tap_older_than_a_day_is_told_and_not_done(monkeypatch, setting):
     wa_old = {"messages": [{"id": "wamid.OLD", "ts": str(int(now.timestamp()) - 30 * 3600), "type": "text", "text": "hi"}], "statuses": []}
     v_old, v_fresh, v_small, v_wa = kept(old), kept(fresh), kept(small), kept(wa_old)
     kv = KV({"inbox:old-merge": v_old, "inbox:new-merge": v_fresh, "inbox:small": v_small, "inbox:wa:wamid.OLD": v_wa})
-    seen, wa_seen = [], []
+    seen, wa_seen, real_handle = [], [], DS.handle_action
     monkeypatch.setattr(DS, "handle_action", lambda val: seen.append(val) or True)
     monkeypatch.setattr(WA, "handle_inbound", lambda val: wa_seen.append(val) or 1)
     assert DS.drain(kv, now=now) == 2 and kv.d == {}, kv.d                                       # two handled; the two old keys told and gone
@@ -129,6 +130,7 @@ def test_a_kept_tap_older_than_a_day_is_told_and_not_done(monkeypatch, setting):
         assert "30 hours ago" in r["text"] and "NOT done" in r["text"] and "MERGE" not in r["text"] and "hi" not in r["text"].split(), r["text"]
     old2 = {"id": "M-OLD2", "verb": "PAUSE", "ts": int(now_ms - 50 * 3.6e6), "src": "dash"}            # the telling fails: the key stays, untold, never deleted
     kv = KV({"inbox:old2": kept(old2)}); real_send = NT.send
+    monkeypatch.setattr(DS, "handle_action", lambda val: seen.append(val) or real_handle(val))      # PATCH2 O5: from here a tap that reaches the handler is really done - the PAUSED check below bites
     def send(kind, *a, **k):
         if kind == "input_unread": raise TimeoutError("planted: the sending failed")
         return real_send(kind, *a, **k)
@@ -137,7 +139,7 @@ def test_a_kept_tap_older_than_a_day_is_told_and_not_done(monkeypatch, setting):
     monkeypatch.setattr(NT, "send", real_send)
     assert DS.drain(kv, now=now) == 0 and kv.d == {} and seen == [v_small, v_fresh]
     assert "input_unread|old|inbox:old2" in [r["dedupe_key"] for r in core.store().rows("Owner_Actions") if r["kind"] == "input_unread"]
-    assert core.S("PAUSED", bool) is False                                                       # the old Pause was never done
+    assert core.S("PAUSED", bool) is False                                                       # the old Pause was never done (the real handler would have paused)
     done_tap = {"id": "M-DONE", "verb": "MERGE|43", "ts": int(now_ms - 30 * 3.6e6), "src": "dash"}      # done by its own run while KV could not be read: never told as NOT done
     core.store().append("Dash_Acks", [{"ts": core.iso(), "id": "M-DONE", "verb": "MERGE|43", "ok": "TRUE", "note": "merged"}])
     kv = KV({"inbox:M-DONE": kept(done_tap)})

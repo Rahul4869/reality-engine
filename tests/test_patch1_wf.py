@@ -238,3 +238,33 @@ def test_the_signin_job_is_read_only_and_holds_no_pasted_code():
     assert "jq -r '.inputs.pasted_address" in _runs(job)[-1]                                    # the field the form fills, read from the event file
     old = _signin_issues(OLD_SIGNIN)       # the file before this row: no permissions, PASTED in the env, the code on the command line, the token left on disk
     assert len(old) == 4, old
+
+
+# ---------------------------------------------------------------- 6. the words PATCH1 corrected stay corrected (PATCH2 S5)
+FIXED_WORDS = (      # (file under the repo root, the words PATCH1 wrote, the words it removed): each pin fails when the old words come back or the new ones go
+    (".github/workflows/dash.yml", "The payload is ciphertext (AES-GCM); GitHub prints it, still encrypted, in this job's public log -",
+     "The payload is never printed (K32)."),
+    (".github/workflows/dash.yml", "# whoever later holds WA_RELAY_KEY could read old taps, so that key is changed if it ever leaks (K32).",
+     "The payload is never printed"),
+    (".github/workflows/whatsapp.yml", "The payload is ciphertext (AES-GCM); GitHub prints it, still encrypted, in this job's public log -",
+     "Nothing of the conversation is printed here (K32)."),
+    (".github/workflows/whatsapp.yml", "# whoever later holds WA_RELAY_KEY could read old messages, so that key is changed if it ever leaks (K32).",
+     "Nothing of the conversation is printed"),
+    ("docs/CURRENT/DAILY_ROUTINE.md", "on GitHub open Actions, choose the workflow of .github/workflows/floorkit.yml (use the name on its line 1), "
+     "Run workflow with task `firstrun`, and read its first red line", "ask the session to run `cli firstrun`"),
+    ("docs/CURRENT/ENFORCEMENT_MATRIX.md", "a classed change opens a research question to R&D (rnd.gaps); this watch adopts nothing by itself - an adoption, "
+     "when R&D and the Council take it up, is an experiment arm with a holdout", "every adoption is an experiment arm with a holdout"),
+)
+
+
+def test_the_words_patch1_corrected_are_pinned():
+    """Rules 1-3 above guard text PATCH1 did not change (they pass on the tree before it too); these are PATCH1's word fixes that no rule reads:
+    the two owner workflows no longer say their payload is never printed (GitHub prints it, encrypted), the daily routine's first IF RED names the
+    Actions road, and the platform-change row of the matrix says the watch adopts nothing by itself. Each is read as text (comments are no YAML data),
+    so line ends do not matter; the routine's pin is held to its own line 1."""
+    for rel, new, old in FIXED_WORDS:
+        t = open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8").read()
+        assert new in t and old not in t, (rel, "missing: " + new if new not in t else "back: " + old)
+    routine = open(os.path.join(ROOT, "docs", "CURRENT", "DAILY_ROUTINE.md"), encoding="utf-8").read().splitlines()
+    first = [ln for ln in routine if ln.startswith("1. YOUR HAND |")]
+    assert len(first) == 1 and FIXED_WORDS[4][1] in first[0].split("| IF RED:", 1)[1], first

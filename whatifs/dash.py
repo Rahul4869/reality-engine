@@ -33,6 +33,15 @@ def _text(r, n=None):
     if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind")))
     return re.sub(r"<[^>]+>", "", str(r.get("text", "")))[:n]
 
+def _builds(r):
+    """PATCH2 O2: the words an idea row's "Build it" tap builds where the page sends it - ACT|<id>|<i>, the road WhatsApp's own card shares (wa.py
+    440): notify.answer -> wa._idea_answer -> wa._idea_spec, the spec kept in the row's key - written as WhatsApp's card writes them ("Build this?
+    <words>", whole). "" when the key holds no spec (the tap then builds the row's own text, which the card shows) or cannot be read (the tap builds nothing)."""
+    from whatifs import wa as WA
+    try: words = str(WA._idea_spec(r)[0])
+    except Exception: return ""
+    return "" if words == str(r.get("text", "")) else f"Build this? {words}"
+
 def _verbs(r):
     """FINISHED BY FABLE (CB-7): the taps an OPEN row still offers, in the docket's shape {label: "ACT|<id>|<i>"} (`route` answers them); a closed row offers none."""
     if r.get("status") not in ("OPEN", "QUEUED"): return {}
@@ -80,7 +89,8 @@ def _docket():
             verbs = {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}
         exp = parse_iso(r.get("expires_at")); created = parse_iso(r.get("created"))
         txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
-        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": txt[:400],
+        if r.get("kind") == "idea": txt = _builds(r) or txt                  # PATCH2 O2: an idea card shows the words its tap (ACT) builds, whole
+        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": txt if r.get("kind") == "idea" else txt[:400],
                       "default_label": r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": verbs, **({"links": _links(r)} if two else {})})
     # title/thumbnail picks still open (before the 2-hour freeze)
@@ -256,10 +266,12 @@ def _alarms(two):
             for r in sorted(rows, key=lambda x: str(x.get("created") or ""), reverse=True)]
 
 def _groups(two, now=None):
-    """The eight groups of the morning message (`notify.GROUPS`), each its newest 20 rows by `notify.group_rows` - the rows WhatsApp's groups show."""
+    """The eight groups of the morning message (`notify.GROUPS`), each its newest 20 rows by `notify.group_rows` - the rows WhatsApp's groups show.
+    A row shows 300 characters of its text; PATCH2 O2: an idea row shows, whole, the words its "Build it" tap builds (`_builds`, else its own text)."""
     from whatifs import notify as NT
     if not two: return {g: [] for g in NT.GROUPS}
-    return {g: [{"id": r["id"], "kind": r.get("kind"), "text": _text(r, 300), "at": r.get("created") or "", "verbs": _verbs(r)} for r in NT.group_rows(g, now, limit=20)] for g in NT.GROUPS}
+    return {g: [{"id": r["id"], "kind": r.get("kind"), "text": (_builds(r) or _text(r)) if r.get("kind") == "idea" else _text(r, 300), "at": r.get("created") or "", "verbs": _verbs(r)}
+                for r in NT.group_rows(g, now, limit=20)] for g in NT.GROUPS}
 
 def _inputs(two):
     """His newest 20 inputs from every channel (tab Owner_Desk), each with its verdict as he reads it (`desk.SHOWN`) and its answer."""
@@ -482,7 +494,10 @@ def route(verb):
         if not row: return False, "that idea is gone"
         spec = _text(row)                                                    # PATCH1 R2-M9b: what the card shows is what is built
         if row.get("kind") in NT.DASH_PRIVATE: return False, "that card cannot be built from the dashboard"
-        ok = BD.request_build(spec, "feature"); NT.answer(parts[1], "BUILD", who="dash")
+        ok = BD.request_build(spec, "feature")
+        if row.get("kind") != "idea": NT.answer(parts[1], "BUILD", who="dash")
+        elif row.get("status") in ("OPEN", "QUEUED"):                        # PATCH2 O1: ONE build a tap, of the words the card shows - the idea row is answered here as notify.answer
+            store().update("Owner_Actions", "id", parts[1], {"status": "ANSWERED", "answered_at": iso(), "answer": "BUILD", "channel": "dash"})      # writes it; its handler (wa._idea_answer) would start a second build, of its key's words
         return ok, "build started" if ok else "build could not start"
     if head == "LINKED" and len(parts) == 2:
         for r in NT.open_rows():
@@ -574,6 +589,16 @@ def _when(key, item):
 DRAIN_TRIES = 3                  # U1 fix 237 (J19-3): a kept key whose handling raised this many runs is passed over (kept) and named in one alarm
 KEPT_MAX_H = 24                  # PATCH1 R2-L6: a kept tap or message older than this (a real clock time) is told to him and NOT done
 
+def _told(aid, dkey):
+    """PATCH2 O4: an alarm sent through notify.send is known to have reached him - its row (key `dkey`) reads back in Owner_Actions (both screens
+    show it, and notify.alarm_retry pushes it until WhatsApp takes it), or its push went (a WA_Outbox row with its id and a message id). With
+    TWO_SCREENS_ON `notify._alarm` never raises: a row the Sheet refused and a push that failed are only logged, so its return alone proves nothing.
+    A read that fails is not known: False (the caller keeps what it would have dropped)."""
+    try:
+        if any(r.get("dedupe_key") == dkey for r in store().rows("Owner_Actions")): return True
+        return bool(aid) and any(r.get("action_id") == aid and r.get("wamid") for r in store().rows("WA_Outbox"))
+    except Exception: return False
+
 def drain(kv=None, now=None):
     """CE-1b (R1-144 (b)): every input and message of his the Worker kept (`inbox:<id>`) before its dispatch is handled exactly once - a WhatsApp
     message through `wa.handle_inbound` (deduped by its id), the rest through `handle_action` (an acked id is skipped) - and its key deleted. A run
@@ -601,19 +626,27 @@ def drain(kv=None, now=None):
     tries = {k: v for k, v in tries.items() if type(v) is int and 1 <= v <= DRAIN_TRIES}      # U1b finding 3 (ii): the cell is read into numbers ONCE, here - a value not a whole number from 1 to DRAIN_TRIES (a hand edit) counts as 0
     done = {}                                                          # PATCH1 R2-L6: the ids already handled by their own run (Dash_Acks, WA_Chat), read once, only when an old key is met
     def _handled_before(key):
+        """True or False; None when its tab could not be read (PATCH2 O3: each tab is read on its own - one failed read never throws away the other)."""
         if not done:
-            try: done["dash"] = {str(r.get("id")) for r in store().rows("Dash_Acks")}; done["wa"] = {str(r.get("msg_id")) for r in store().rows("WA_Chat")}
-            except Exception: done["dash"], done["wa"] = set(), set()
-        return key[len("inbox:wa:"):] in done["wa"] if key.startswith("inbox:wa:") else key[len("inbox:"):] in done["dash"]
+            for tab, col, k in (("Dash_Acks", "id", "dash"), ("WA_Chat", "msg_id", "wa")):
+                try: done[k] = {str(r.get(col)) for r in store().rows(tab)}
+                except Exception: done[k] = None
+        seen = done["wa"] if key.startswith("inbox:wa:") else done["dash"]
+        if seen is None: return None
+        return key[len("inbox:wa:"):] in seen if key.startswith("inbox:wa:") else key[len("inbox:"):] in seen
     for _t, _i, key, val in sorted(kept):
+        if _t >= 1e12 and now_ms - _t > KEPT_MAX_H * 3.6e6 and _handled_before(key) is None:      # PATCH2 O3: not known whether its own run did it - neither done (too late)
+            log("a kept input too old to act on could not be checked against its own run's record; it stays for the next run", "WARN"); continue      # nor told NOT done (he would give it again: twice)
         if _t >= 1e12 and now_ms - _t > KEPT_MAX_H * 3.6e6 and not _handled_before(key):      # PATCH1 R2-L6: a real clock time, older than a day, not done by its own run - never acted on this late
             hours = (now_ms - _t) / 3.6e6
             try:
                 from whatifs import notify as NT
-                NT.send("input_unread", f"One tap or message you gave {hours:.0f} hours ago was kept while the pipeline could not run. It is too old to "
-                        "act on safely, so it was NOT done. Give it again if you still want it.", tier="now", dedupe_key=f"input_unread|old|{key}")
+                aid = NT.send("input_unread", f"One tap or message you gave {hours:.0f} hours ago was kept while the pipeline could not run. It is too old to "
+                              "act on safely, so it was NOT done. Give it again if you still want it.", tier="now", dedupe_key=f"input_unread|old|{key}")
             except Exception as e:                                         # not told: the key stays (never deleted untold); the next run tells him
                 log(f"a kept input too old to act on was not told ({type(e).__name__}); it stays for the next run", "WARN"); continue
+            if not _told(aid, f"input_unread|old|{key}"):                  # PATCH2 O4: notify._alarm never raises - deleted only when its alarm is known to have reached him
+                log("a kept input too old to act on was not told (its alarm was neither written nor pushed); it stays for the next run", "WARN"); continue
             tries.pop(key, None)
             try: kv.delete(key)
             except Exception as e: log(f"a kept input too old to act on was not deleted ({type(e).__name__}); the next run finds it told", "WARN")
@@ -632,10 +665,11 @@ def drain(kv=None, now=None):
             log(f"a kept input failed {k_} runs ({type(e).__name__}); it stays kept and is passed over, the later ones are handled", "WARN")
             try:                                                           # ONE alarm names its key - never a word of his
                 from whatifs import notify as NT
-                NT.send("input_unread", "One message you sent could not be read by the pipeline three runs in a row. It is kept, not lost, and your later messages "      # U1 J 237: the one
-                        f"are handled. If it mattered today, send it again in other words. ({key}, {type(e).__name__})", tier="now", urgent=True,                    # thing he can do; the key
-                        dedupe_key=f"input_unread|{key}")                                                                                                            # stays for the repair; U1b finding 4: its own kind
-                tries[key] = DRAIN_TRIES                                   # U1b finding 2: the count reaches DRAIN_TRIES only when the alarm was SENT
+                aid = NT.send("input_unread", "One message you sent could not be read by the pipeline three runs in a row. It is kept, not lost, and your later messages "      # U1 J 237: the one
+                              f"are handled. If it mattered today, send it again in other words. ({key}, {type(e).__name__})", tier="now", urgent=True,                    # thing he can do; the key
+                              dedupe_key=f"input_unread|{key}")                                                                                                            # stays for the repair; U1b finding 4: its own kind
+                if _told(aid, f"input_unread|{key}"): tries[key] = DRAIN_TRIES      # U1b finding 2: the count reaches DRAIN_TRIES only when the alarm was SENT (PATCH2 O4: known to have reached him)
+                else: log("the kept input's alarm was neither written nor pushed; it is owed, tried again at the next run", "WARN")
             except Exception as e2: log(f"the kept input's alarm was not sent ({type(e2).__name__}); it is owed, tried again at the next run", "WARN")
             continue
         tries.pop(key, None)

@@ -128,7 +128,7 @@ def main():
     except Exception: pass
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
-        if _paused() and (cmd in ("preprod", "pilot") or (cmd == "special" and "--if-due" in sys.argv)):
+        if _paused() and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped)
             print("paused - nothing to do"); return
     except Exception: pass
     try:
