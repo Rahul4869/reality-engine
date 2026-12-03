@@ -9,6 +9,9 @@ from whatifs.governor import fal_allowed
 FAL = "https://queue.fal.run/"
 def FH(): return {"Authorization": "Key " + env("FAL_KEY"), "Content-Type": "application/json"}
 
+class FalUnsettled(RuntimeError):
+    """PATCH1 A1 (M4): fal took the job and may bill it; we hold no result (a timeout with the job still queued, or a finished job whose result cannot be fetched)."""
+
 def fal_run(model_id, args, timeout=900):
     r = requests.post(FAL + model_id, headers=FH(), json=args, timeout=60)
     if r.status_code >= 400: raise RuntimeError(f"fal submit {r.status_code}: {r.text[:300]}")
@@ -21,7 +24,7 @@ def fal_run(model_id, args, timeout=900):
         if s.get("status") == "COMPLETED": break
         if s.get("status") in ("FAILED", "ERROR"): raise RuntimeError(f"fal failed: {s}")
         time.sleep(3)
-    else: raise RuntimeError("fal timeout")
+    else: raise FalUnsettled("fal timeout: the job stays in fal's queue and is billed when it finishes")      # PATCH1 A1 (M4): the buyer writes its row, marked unsettled
     res = None
     for a in range(3):
         try:
@@ -29,16 +32,26 @@ def fal_run(model_id, args, timeout=900):
             if res.status_code < 500: break
         except requests.RequestException as e: log(f"fal result fetch failed ({str(e)[:120]})", "WARN")
         time.sleep(5 * (a + 1))
-    if res is None or res.status_code >= 400:                         # v8.9.3: a failed generation answers here with an error, not with images
-        raise RuntimeError(f"fal result {getattr(res, 'status_code', 'unreachable')}: {(res.text if res is not None else '')[:300]}")
+    if res is None or res.status_code >= 500:                          # PATCH1 A1 (M4): a COMPLETED job whose result cannot be fetched is billed all the same
+        raise FalUnsettled(f"fal result {getattr(res, 'status_code', 'unreachable')}: {(res.text if res is not None else '')[:300]}")
+    if res.status_code >= 400:                                         # v8.9.3: a failed generation answers here with an error, not with images (not billed)
+        raise RuntimeError(f"fal result {res.status_code}: {res.text[:300]}")
     return res.json()
 
 def _dl(url, path):
-    with requests.get(url, stream=True, timeout=300) as r:
-        r.raise_for_status()
-        with open(path, "wb") as f:
-            for c in r.iter_content(1 << 20): f.write(c)
-    return path
+    """PATCH1 A1 (M4): a paid file is fetched again (three tries), never bought again."""
+    last = None
+    for a in range(3):
+        try:
+            with requests.get(url, stream=True, timeout=300) as r:
+                r.raise_for_status()
+                with open(path, "wb") as f:
+                    for c in r.iter_content(1 << 20): f.write(c)
+            return path
+        except (requests.RequestException, OSError) as e:
+            last = e; log(f"download of a paid file failed (try {a + 1}/3): {str(e)[:120]}", "WARN")
+            if a < 2: time.sleep(0 if FAKE else 5 * (a + 1))
+    raise last
 
 # ---------------- fake assets (rehearsal) ----------------
 def fake_image(path, w, h, seed, label=""):
@@ -119,15 +132,19 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
     if not premium: args["num_inference_steps"] = 4
     else: args["safety_tolerance"] = "2"
     if seed is not None: args["seed"] = int(hashlib.md5(str(seed).encode()).hexdigest()[:7], 16)
-    if not watched: out = fal_run(model, args)
+    def _run(m):                                             # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
+        try: return fal_run(m, args)
+        except FalUnsettled:
+            cost("image_premium" if premium else "image", "fal", 1, (S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)), episode, basis="unsettled"); raise
+    if not watched: out = _run(model)
     else:
         from whatifs import steward as STW
-        try: out = fal_run(model, args)
+        try: out = _run(model)
         except Exception as e:
             nxt = STW.report_failure("premium" if premium else "still", model, e)      # marks it dead / failing; a model_dead card when no replacement fits
             if not nxt or nxt == model: raise
             log(f"picture model {model} failed, retrying with {nxt}: {str(e)[:120]}", "WARN", episode); model = nxt
-            out = fal_run(model, args)
+            out = _run(model)
         STW.report_success(model)
     mp = w * h / 1e6
     cost("image_premium" if premium else "image", "fal", 1, (S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)), episode)   # v10.1: real megapixel rounding(it is billed), before the download can fail
@@ -198,8 +215,11 @@ def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_
     else:
         n = int(CL.OLD_CLIP_S); args = video_args(model, image_url, prompt, hero)
         usd = price_usd if price_usd is not None else (S("PRICE_KLING_USD", float) if hero else S("PRICE_LIVING_USD", float))
-    out = fal_run(model, args, timeout=1500)
-    cost("hero_clip" if hero else "living_clip", "fal", n if (hero or (market and r is not None and CL.usd_s(r) is not None)) else 1, usd, episode)      # v8.3: logged before the download; v12 V2d: a clip of the market is logged in SECONDS
+    units = n if (hero or (market and r is not None and CL.usd_s(r) is not None)) else 1
+    try: out = fal_run(model, args, timeout=1500)
+    except FalUnsettled:                                             # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
+        cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode, basis="unsettled"); raise
+    cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode)      # v8.3: logged before the download; v12 V2d: a clip of the market is logged in SECONDS
     url = (out.get("video") or {}).get("url")
     if not url: raise RuntimeError(f"no video in fal reply: {str(out)[:200]}")
     _dl(url, path)
@@ -228,7 +248,9 @@ def restyle(video_path, prompt, path, episode, seconds):
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video_path, "-vf", "scale=-2:720", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", small],
                            check=True, timeout=300)
             url = "data:video/mp4;base64," + base64.b64encode(open(small, "rb").read()).decode()
-            out = fal_run(r["id"], CL.args(r, url, prompt, n), timeout=1500)
+            try: out = fal_run(r["id"], CL.args(r, url, prompt, n), timeout=1500)
+            except FalUnsettled:                                      # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
+                cost("restyle_clip", "fal", n, CL.usd_s(r) * n, episode, basis="unsettled"); raise
             cost("restyle_clip", "fal", n, CL.usd_s(r) * n, episode)      # logged before the download, in seconds
             v = (out.get("video") or {}).get("url")
             if not v: raise RuntimeError(f"no video in fal reply: {str(out)[:200]}")
