@@ -82,6 +82,7 @@ def test_newer_version_is_queued_for_an_automatic_test_and_adopted_when_better(m
     _quiet(monkeypatch)
     newer = "fal-ai/kling-video/v3.5/pro/image-to-video"
     fetch = lambda url: (f'<a href="/models/{newer}">x</a>' if "explore" in url else ("For 5s video your request will cost $0.40" if newer in url else "For 5s video your request will cost $0.35"))
+    from whatifs import scout as SC; monkeypatch.setattr(SC, "fal_licence", lambda ids: {i: "commercial" for i in ids})      # AF-L4: fal's listing states the new model's licence (offline the stand-in reads a table row a new model does not have)
     s = ST.watch(fetch=fetch, now=dt.datetime(2026, 12, 6, tzinfo=dt.timezone.utc))
     assert s["new"] == [newer] and json.loads(core.S("MODEL_CANDIDATES"))[0]["id"] == newer
     monkeypatch.setattr(BK, "judge_pair", lambda a, b, c, d: {"ok": True, "cur_score": 6.0, "new_score": 7.6})

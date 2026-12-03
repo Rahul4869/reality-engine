@@ -55,14 +55,38 @@ def test_a_dead_still_model_is_marked_and_carded(monkeypatch, tmp_path):
     assert len(plan) == 1 and STILL in plan[0]["text"] and "(still)" in plan[0]["text"] and "no replacement is listed" in plan[0]["text"], _open("model_plan")
 
 
+def test_a_still_retries_on_the_next_rung_and_the_bakeoffs_model_is_never_reported(monkeypatch, tmp_path, setting):
+    """Audit e: the bake-off's explicit model is never told to the Steward (no health entry, no card, the cell untouched); a dead watched model is
+    switched to the ladder's next rung and the SAME picture is retried on it once; the replacement's success resets its fail count."""
+    ALT, OTHER = "fal-ai/flux/dev", "fal-ai/recraft-v3"
+    lad = json.loads(LADDER); lad["still"].append({"id": ALT, "usd": 0.006}); setting("MODEL_LADDERS", json.dumps(lad))
+    setting("MODEL_HEALTH", json.dumps({ALT: {"fails": 2}}))                                         # two passing errors on the second rung earlier: still usable
+    calls = []
+    def run(model, args, timeout=0):
+        calls.append(model)
+        if model != ALT: raise RuntimeError("fal submit 404: application not found")
+        return {"images": [{"url": "https://x.invalid/alt.jpg"}]}
+    monkeypatch.setattr(MD, "FAKE", False); monkeypatch.setattr(MD, "fal_allowed", lambda: True); monkeypatch.setattr(MD, "fal_run", run)
+    monkeypatch.setattr(MD, "_dl", lambda u, p: p); monkeypatch.setattr(MD, "cost", lambda *a, **k: None)
+    pic = str(tmp_path / "s.jpg")
+    with pytest.raises(RuntimeError, match="application not found"): MD.still("a harbour at night", pic, "EPL4", model=OTHER)
+    assert calls == [OTHER] and OTHER not in ST.health() and core.S("FAL_STILL_MODEL") == STILL and not _open("model_dead"), (calls, ST.health())
+    assert MD.still("a harbour at night", pic, "EPL4") == (pic, "https://x.invalid/alt.jpg")
+    assert calls == [OTHER, STILL, ALT] and ST.health()[STILL]["status"] == "dead" and core.S("FAL_STILL_MODEL") == ALT, (calls, ST.health())
+    assert ST.health()[ALT]["fails"] == 0 and not [r for r in _open("model_dead") if STILL in r["text"]], ST.health()
+
+
 def test_a_family_version_that_won_its_paid_test_keeps_its_seat_at_the_weekly_pick(monkeypatch, setting):
     """Audit f: a newer Kling version on the listing is read with the scout's reader and queued WITH its row; it wins its capped test, is switched in on
     its date, and four days later the weekly pick (clips.review) finds its row in CLIP_MODELS: the paid test's seat holds, FAL_HERO_MODEL stays the new id."""
     setting("CLIP_VALUE_ON", "TRUE")
     real_schema, real_lic = SC.fal_schema, SC.fal_licence
     monkeypatch.setattr(SC, "fal_schema", lambda mid: {"components": {"schemas": {"Input": {"properties": PROPS_OK}}}} if mid == NEWER else real_schema(mid))
-    monkeypatch.setattr(SC, "fal_licence", lambda ids: {i: ("commercial" if i == NEWER else real_lic([i]).get(i, "")) for i in ids})
     fetch = lambda url: f'<a href="/models/{NEWER}">kling</a>' if "explore" in url else f"<h1>{url.split('/models/', 1)[-1]}</h1> For 5s video your request will cost $0.35"
+    ST.watch(fetch=fetch, now=T0)                                                                     # no licence on the listing yet: the row has an issue, so it is never queued for a paid test
+    assert not [x for x in json.loads(core.S("MODEL_CANDIDATES") or "[]") if x.get("id") == NEWER], core.S("MODEL_CANDIDATES")
+    assert any(r["kind"] == "model_new" and NEWER in r["text"] and "could not be read safely" in r["text"] for r in core.store().rows("Owner_Actions"))
+    monkeypatch.setattr(SC, "fal_licence", lambda ids: {i: ("commercial" if i == NEWER else real_lic([i]).get(i, "")) for i in ids})
     s = ST.watch(fetch=fetch, now=T0)
     c = [x for x in json.loads(core.S("MODEL_CANDIDATES") or "[]") if x.get("id") == NEWER]
     assert s["new"] == [NEWER] and len(c) == 1 and c[0]["usd"] == pytest.approx(0.35) and "scout" not in c[0], c

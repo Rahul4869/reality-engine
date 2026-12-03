@@ -187,6 +187,7 @@ def test_ms1_the_family_path_still_goes_through_the_provider_entry(monkeypatch):
     monkeypatch.setitem(ST.PROVIDERS["fal"], "listing", "https://example.test/list"); monkeypatch.setitem(ST.PROVIDERS["fal"], "page", "https://example.test/m/{id}")
     newer = "fal-ai/kling-video/v2.7/pro/image-to-video"; seen = []
     def fetch(url): seen.append(url); return f'<a href="/models/{newer}">k</a>' if url.endswith("/list") else "For 5s video your request will cost $0.35"
+    monkeypatch.setattr(SC, "fal_licence", lambda ids: {i: "commercial" for i in ids})      # AF-L4: fal's listing states the new model's licence (offline the stand-in reads a table row a new model does not have)
     assert ST.discover(fetch, T0) == [newer]
     assert seen == ["https://example.test/list", f"https://example.test/m/{newer}"], seen
     assert [c["id"] for c in _cand()] == [newer] and "scout" not in _cand()[0] and ST._scout_log(T0)["found"] == []
