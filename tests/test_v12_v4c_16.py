@@ -120,9 +120,9 @@ def test_an_adoption_is_an_arm_with_a_holdout(monkeypatch):
     assert "RESEARCH_PER_WEEK" in LV.LEVERS
     answer = [item(0, "A", "A setting our code can set", lever="RESEARCH_PER_WEEK"), item(1, "A", "A setting with no lever of ours", lever="NO_SUCH_LEVER"), item(2, "C", "A format we could make")]
     ask, done = changed([U1, U2, U3], answer, monkeypatch)
-    assert feat(U1)[0]["action"] == "class C ticket (experiment with a holdout): RESEARCH_PER_WEEK"
-    assert feat(U2)[0]["action"] == "build request (waits while ORG_BUILDS_ON is FALSE)"
-    assert feat(U3)[0]["action"] == "creative memo to D14"
+    assert feat(U1)[0]["action"] == "research question to R&D (rnd.gaps; an adoption is an experiment with a holdout): RESEARCH_PER_WEEK"          # re-pinned AF-L5 (RULING_AUDIT 1d): the words say what is done
+    assert feat(U2)[0]["action"] == "research question to R&D (rnd.gaps; no lever of ours: a build waits while ORG_BUILDS_ON is FALSE)"
+    assert feat(U3)[0]["action"] == "research question to R&D (rnd.gaps; a format or look, for D14)"
     assert [r for r in core.store().rows("Owner_Actions") if r["kind"] == "feature_b"] == []      # R16.3: only a class B change writes the 18:00-list row
 
 def test_a_class_b_change_writes_one_feature_b_row_and_holds_no_post(monkeypatch):
