@@ -1534,7 +1534,7 @@ def test_the_scheduled_message_never_skips_the_review_gate(monkeypatch, setting)
     def mail(kind, *a, **k):
         if kind == "scheduled": raise RuntimeError("planted: the row's write failed")
         return real(kind, *a, **k)
-    monkeypatch.setattr(NT, "mail", mail); monkeypatch.setattr(CON, "review_needed", lambda kind="long": True)
+    monkeypatch.setattr(NT, "mail", mail); monkeypatch.setattr(CON, "review_needed", lambda kind="long", plus=0: True)      # AF-L2: the call now passes plus=1
     monkeypatch.setattr(CON, "await_approval", lambda e, vid, slot, summary, **k: asked.append(e))
     try:
         r = EP.produce((core.now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ"), episode_id=ep); assert r.get("ok"), r
