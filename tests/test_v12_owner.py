@@ -1785,6 +1785,7 @@ def test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_ti
     Monday. The finding is marked with an "untold@<time>" element before the rescue and plain after the telling; a paused tick that finds the element
     older than 45 minutes tells him once, with "Resume now"; the ordinary road is today's card; the trim keeps 40 sigs and the element."""
     from whatifs import manage as MG, caretaker as CT
+    setting("GUARDIAN_AUTO_PAUSE", "TRUE")                                                              # AF-L7c (RULING_AUDIT_2 H3, BY DESIGN): the automatic road this test proves is now his choice, no longer the default
     setting("TWO_SCREENS_ON", "TRUE"); _wire(monkeypatch); _mailbox(monkeypatch); _window(False)
     crit = {"platform": "YouTube", "change": "AI content is no longer monetised", "severity": "critical", "source": "https://support.google.com/youtube/answer/1"}
     real_ask, real_rescue, real_mail = MG.ask, CT.policy_rescue, NT.mail
