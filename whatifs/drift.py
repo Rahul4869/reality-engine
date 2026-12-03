@@ -334,9 +334,26 @@ def discover(dead=(), get=None):
     except Exception as e:
         log(f"Gemini model list failed: {scrub(e)}", "WARN"); mark("G1b", "blind", scrub(e)[:160])
     for role, mid in (found["gemini"].get("preview_only") or {}).items(): _preview_card(role, mid, cur.get(role))
+    try:                                                              # PATCH1 C4 (SG-MED8): a new model line on a provider's list is written down once; nothing is switched, nobody is asked
+        for provider, key in (("anthropic", "claude"), ("google", "gemini")):
+            for line, ms in sorted(((found.get(key) or {}).get("new") or {}).items()): _new_line(provider, line, ms)
+    except Exception as e: log(f"drift: a new model line was not written down: {scrub(e)[:120]}", "WARN")
     found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in dead if r}}
     _note_retired(found["dead"]); _expiry((found["claude"] or {}).get("retiring") or {}, cur)
     return found
+
+NEW_LINE = "new line"          # PATCH1 C4: the role (and, with "_", the kind) of a Model_Changes row that only records a model line no role runs on - never a switch
+
+def _new_line(provider, line, ms):
+    """PATCH1 C4 (SG-MED8): ONE Model_Changes row per new model line of a provider's list (claude_roles / gemini_roles `new`): role "new line", to
+    "<provider>:<line>", the first five ids in its why. Its kind "new_line" is not in SWITCH_KINDS, so no reader of switches counts it. A line already
+    written down is not written again. Returns True when a row was written."""
+    ids = [str(m.get("id") if isinstance(m, dict) else m) for m in (ms or [])][:5]      # a Claude entry is its list object, a Gemini entry is the id
+    to = f"{provider}:{line}"
+    if any(r.get("role") == NEW_LINE and r.get("to") == to for r in store().rows("Model_Changes")): return False
+    log_change(NEW_LINE, "", to, "new_line", f"found on the provider's list, not used: no role of the build runs on it - {', '.join(ids)}"[:300])
+    log(f"drift: a new model line is listed ({to}: {', '.join(ids)}) - written down, not used", "WARN")
+    return True
 
 def _note_retired(dead):
     """roll_back's rule (step 14): a role whose `prev` the last list showed as retired is never sent back to it (TEXT_MODEL_STATE[role]["prev_retired"])."""
@@ -496,6 +513,7 @@ def answer_new(row, choice):
 PRICE_HOSTS = ("platform.claude.com", "ai.google.dev")      # the two providers' own documentation hosts: a found price is kept only from their pages
 TEXT_KEYS = ("in", "out", "read", "w5", "w1h")              # a complete text row: USD per million in / out, the cache shares of the input price
 SEARCH_EST = (4000, 500, 2)      # the price finder's one search call: input and output tokens at the Sonnet cells, web searches (about Rs 3)
+PRICE_RETRY_DAYS = 28            # PATCH1 C5: a candidate whose found price was not verified (its card sent) is searched again after this many days
 _NUM = re.compile(r"\d+(?:\.\d+)?")
 
 def _mrows():
@@ -610,14 +628,28 @@ def _nums(line, names):
     for n in names: line = line.replace(n, " " * len(n))              # the numbers inside an id are not prices
     return [float(x) for x in _NUM.findall(line.replace(",", ""))]
 
+def id_names(mid):
+    """PATCH1 C5 (SG-MED9), pure: the display names a provider's price page may print for a model id - lower case, a trailing date (-YYYYMMDD) cut,
+    "-" read as a space and a space between two digits as a point; then the same without a leading "claude ". Only a name of 6+ characters that
+    holds a letter and a digit is kept (an id <maker>-opus-5-5-<date> gives "<maker> opus 5.5" and "opus 5.5")."""
+    t = re.sub(r"-\d{8}$", "", str(mid or "").strip().lower()).replace("-", " ")
+    t = re.sub(r"(?<=\d) (?=\d)", ".", re.sub(r"\s+", " ", t)).strip()
+    out = []
+    for n in (t, t[len("claude "):] if t.startswith("claude ") else t):
+        n = n.strip()
+        if len(n) >= 6 and re.search(r"[a-z]", n) and re.search(r"\d", n) and n not in out: out.append(n)
+    return out
+
 def near(text, names, a, b, width=200):
     """Step 9: the id or display name and BOTH numbers on ONE line of the page's visible text (one table row). A name on a line without numbers (a
     heading over its prices) may have them inside `width` characters after it; a name whose own line holds other numbers is a row of its own, so a
-    neighbour row's numbers never verify it."""
+    neighbour row's numbers never verify it. PATCH1 C5: the first name (the id) is found as written; every further name (a display name) must not
+    run on into another version ("opus 5" never verifies on the row of "opus 5.5")."""
     names = [str(n).lower() for n in names if n]; lines = str(text or "").lower().splitlines()
     def has(nums, x): return any(abs(v - float(x)) < 1e-9 for v in nums)
+    def named(line): return any(n in line for n in names[:1]) or any(re.search(re.escape(n) + r"(?![-.]?\d)", line) for n in names[1:])
     for i, line in enumerate(lines):
-        if not any(n in line for n in names): continue
+        if not named(line): continue
         nums = _nums(line, names)
         if has(nums, a) and has(nums, b): return True
         if not nums:
@@ -640,16 +672,17 @@ def verify_price(mid, found, names=(), fetch=None):
     if not (host_ok and near(text, names, row["in"], row["out"]) and row["in"] <= row["out"]): return None
     return row
 
-def find_price(mid, role=None, names=(), ask=None, fetch=None):
+def find_price(mid, role=None, names=(), ask=None, fetch=None, again=False):
     """Step 9, THE PRICE RULE (plan 4c): the KNOWN price row of a candidate id, or None - a candidate without one never leaves state "price".
     Known = it stands in MODEL_PRICES, or ONE search call read it from the provider's own page and verify_price kept it (then it is written into
-    MODEL_PRICES). One card per id (text_model_price); an id whose found price was not verified is never searched again. The governor's
-    extras allowance is asked first; a search that fails is tried again on the next run (no card)."""
+    MODEL_PRICES). One card per id (text_model_price); an id whose found price was not verified is searched again only when `again` (PATCH1 C5:
+    advance passes it PRICE_RETRY_DAYS after the last search). The governor's extras allowance is asked first; a search that fails is tried again
+    on the next run (no card)."""
     import whatifs.core as C
     from whatifs.models import CLAUDE_FAMILIES
     fam = role if role in CLAUDE_FAMILIES else None
     if price_known(mid): return _row_of(mid, fam)
-    if _carded(mid): return None
+    if _carded(mid) and not again: return None
     if C.FAKE and (ask is None or fetch is None): return None          # fake mode never searches the web nor reads a page (fakes.FAKE_DRIFT, step 29)
     from whatifs.governor import extras_allowed
     ok, why = extras_allowed(_search_inr())
@@ -1065,7 +1098,11 @@ def advance(now=None, ask=None, discover=None):
         if not isinstance(s, dict) or not s.get("cand"): continue
         state, cand = s.get("state"), s["cand"]
         if state == "price":
-            if find_price(cand, role) is None: out[role] = "price"; continue
+            carded = _carded(cand); t = _when(s.get("price_tried"))                   # PATCH1 C5 (SG-MED9): a price searched and not verified is searched again after PRICE_RETRY_DAYS
+            again = carded and (t is None or (now - t).days >= PRICE_RETRY_DAYS)
+            if find_price(cand, role, names=id_names(cand), again=again) is None:
+                if not carded or again: _put(role, price_tried=iso(now))
+                out[role] = "price"; continue
             _put(role, state="canary"); state = "canary"
         if state == "canary":
             if canary(role, s.get("cur"), cand, ask) is None: out[role] = "canary"; continue

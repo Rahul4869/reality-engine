@@ -52,7 +52,8 @@ def register():
 
 def judge_pair(cur_id, cur_usd, new_id, new_usd):
     """v10.1 (K150): automatic capped test for the Model Steward: the same 2 scenes by the current and the candidate model; 3 frames of each
-    clip scored 0-10 by the vision model (motion realism, artifacts, prompt match). {'ok', 'cur_score', 'new_score'} or {'ok': False}."""
+    clip scored 0-10 by the vision model (motion realism, artifacts, prompt match). {'ok', 'cur_score', 'new_score'} or {'ok': False} - with 'void': True
+    when the model in use failed during the test (PATCH1 C3: no verdict; the candidate's own failure scores 0.0)."""
     import base64, subprocess
     from whatifs import media as MD
     from whatifs.models import ask_vision
@@ -66,7 +67,10 @@ def judge_pair(cur_id, cur_usd, new_id, new_usd):
             if not os.path.exists(img): MD.still(scene, img, ep, seed=f"bake|{si}", w=576, h=1024)
             out = os.path.join(wd, f"{tag}{si}.mp4")
             try: MD.animate(None, img, scene, out, ep, hero=True, model=m, price_usd=p)
-            except Exception as e: log(f"auto test: {m} failed ({str(e)[:80]})", "WARN", ep); vals.append(0.0); continue
+            except Exception as e:
+                log(f"auto test: {m} failed ({str(e)[:80]})", "WARN", ep)
+                if tag == "cur": return {"ok": False, "void": True, "why": f"the model in use failed during the test ({str(e)[:60]}): no verdict"}      # PATCH1 C3: an outage of the model in use judges nothing
+                vals.append(0.0); continue                                    # the candidate's own failure scores 0.0: a model that cannot make the clip never wins
             frames = []
             for t in (0.8, 2.5, 4.2):
                 f = os.path.join(wd, f"{tag}{si}_{t}.jpg")
