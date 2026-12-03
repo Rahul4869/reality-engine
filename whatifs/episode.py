@@ -997,15 +997,35 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         except Exception as y: log(f"line map not cleared: {str(y)[:160]}", "WARN")
     try: rev = bool(_pair or CON.review_needed("long", plus=1) or CON._channel_lock())      # AF-L2 (audit ruling 1b step 1 + rider M1): the review is decided BEFORE the upload and fails closed; a video finished during a pause or a lock goes up private too
     except Exception as e: rev = True; log(f"review need not read - the video goes up private and waits for his review: {scrub(e)[:160]}", "WARN", ep)
-    vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if rev else slot_iso), privacy=("private" if rev else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
+    _ssha = PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))      # PATCH1 B4 (M7-cut): the same words the upload line below hashes
+    vid = PUB.orphan(_ssha)                                      # PATCH1 B4: an upload of this script that went through and no row holds - adopted, never uploaded again (a read error raises: nothing is uploaded)
+    if vid:
+        log(f"{ep}: the upload ledger holds {vid} for this script and no row holds it - adopted, not uploaded again", "WARN", ep)
+        rev = True                                               # its real state on YouTube was never read by this run: the review road (private, no clock; his Approve gives it the clock)
+        try:
+            if PUB.yt_set_privacy(vid, "private") is False: log(f"{ep}: YouTube did not accept private for the adopted {vid} - the review gate asks again", "WARN", ep)
+        except Exception as x: log(f"{ep}: the adopted {vid} could not be set private: {scrub(x)[:160]}", "WARN", ep)
+    if not vid:
+        vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if rev else slot_iso), privacy=("private" if rev else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
+    _row = False                                                 # PATCH1 B4 (E4): the no-row alarm below is only for a row that was NOT written (a later raise is produce's kept-private alarm)
     try:                                                         # AF-L2 (audit ruling 1b step 3): the private-on-failure guard starts at the row's write, not after the canon
         st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "slot_et": slot_iso, "status": "UPLOADED", "uploaded_at": iso(), "updated": iso()})   # recorded at once: no double upload | v12 B-OWNER (step 10b): uploaded_at's ONE writer, beside the id
+        _row = True
         try: APP_.uploaded(ep, vid)                              # v12 V4b step 6a: the plan row's yt_id, outside its JSON
         except Exception as e: log(f"appetite plan: yt_id not recorded: {scrub(e)}", "WARN", ep)
         if vid and ORG.on(): CANON.on_air(ep, vid)                # v12 B6a: the platform confirmed the upload - this case is now the show's canon
     except Exception:
-        try: PUB.yt_set_privacy(vid, "private")                  # uploaded but not recorded: keep it private so it never publishes on its own
+        off = False
+        try: off = PUB.yt_set_privacy(vid, "private") is not False      # uploaded but not recorded: keep it private so it never publishes on its own (PATCH1 B4 / E4: its answer is read)
         except Exception as x: log(f"could not make {vid} private: {x}", "WARN")
+        if not _row:
+            try:                                                 # PATCH1 B4 (E4): never only a WARN - ONE alarm (pipeline_stop: its mail and push go even when the Sheet cannot be written)
+                again = (" It will not be uploaded again: the upload ledger knows it." if S("ANTI_MYTH_ON", bool) else
+                         " The upload ledger is off (ANTI_MYTH_ON is FALSE): a retry of this slot can upload it a second time.")
+                NT.send("pipeline_stop", f"{title or ep} was uploaded as {vid} but its row could not be written. " + ("It is private on YouTube now." if off else
+                        "YouTube did NOT accept the change to private - it can go public on its slot: set it to Private in YouTube Studio.") + again,
+                        tier="now", urgent=True, episode=ep, dedupe_key=f"norow|{ep}")
+            except Exception as x: log(f"{ep}: the alarm for {vid} (uploaded, no row) was not sent: {scrub(x)[:160]}", "ERROR", ep)
         raise
     try:                                                         # v11 (K155): the brain's features + a logged forecast for this video
         from whatifs import brain as BRN, scenes as SCN
