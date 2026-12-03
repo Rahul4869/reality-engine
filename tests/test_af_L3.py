@@ -92,3 +92,25 @@ def test_at_the_cap_a_paid_text_call_and_a_paid_picture_send_nothing(monkeypatch
     with pytest.raises(RuntimeError, match="fal credit exhausted"):
         MD.animate("https://example.invalid/still.png", None, "the sea moves", str(tmp_path / "clip.mp4"), "EPAFL3G")
     assert posted == [] and fal == [], (posted, fal)                                             # nothing was sent: no model call, no picture
+
+
+def test_a_batch_unread_row_is_not_counted_as_direct_in_the_hunt_scan(setting):
+    """AF-L3r (finance.py hunt_scan): a batch_unread row (a never-ended batch's worst case, booked at the batch discount) is not "direct at full price".
+    One overhead role (premortem), all its rows before the credit line opened: a full-price row (direct), a measured_batch row and a batch_unread row
+    (neither direct). Fixture style of tests/test_v12_v4c_15.py (the `setting` cells, Cost_Log rows appended to the fake store, a fixed NOW)."""
+    import datetime as dt, json
+    from whatifs.core import iso
+    from whatifs.org import finance as FIN
+    now = dt.datetime(2026, 12, 11, 6, 0, tzinfo=dt.timezone.utc)
+    line = {"usd": 200, "from": "2026-12-08", "until": "2026-12-31"}                              # the rows of 2 Dec lie inside no credit line
+    for k, v in {"USD_INR": "99", "CLAUDE_CREDIT_LINES": json.dumps([line]), "CLAUDE_CREDIT_USD_MONTH": "200", "CLAUDE_CREDIT_FROM": line["from"],
+                 "CLAUDE_CREDIT_UNTIL": line["until"]}.items(): setting(k, v)
+    FIN.forget()
+    def row(inr, basis, ts):
+        r = {c: "" for c in core.TABS["Cost_Log"]}; r.update(ts=ts, item="premortem", role="premortem", inr=str(inr), basis=basis); return r
+    store().append("Cost_Log", [row(40, "measured", "2026-12-02T01:00:00Z"), row(500, "measured_batch", "2026-12-02T02:00:00Z"),
+                                row(300, "batch_unread", "2026-12-02T03:00:00Z"), row(7, "measured", iso(now))])          # the last one: inside the line, not direct
+    scan = [x for x in FIN.hunt_scan(now, store()) if x["role"] == "premortem"]
+    assert len(scan) == 1, scan
+    # batch_unread is NOT direct; it IS counted in the line's month total `inr` (_top_lines sums every non-summary row) and in the role's rows (`mine`, the cache share)
+    assert scan[0]["inr"] == 847.0 and scan[0]["direct_n"] == 1 and scan[0]["direct_inr"] == 40.0, scan          # before the fix: direct_n 2, direct_inr 340.0
