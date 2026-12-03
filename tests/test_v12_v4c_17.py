@@ -69,7 +69,7 @@ def test_the_workflow_file_takes_its_limits_from_inputs():
     assert inputs["max_turns"]["default"] == "40" and inputs["max_minutes"]["default"] == "90" and inputs["max_turns"]["required"] is False      # today's values
     assert "inputs.max_minutes" in str(job["timeout-minutes"]) and "timeout-minutes: 90" not in text
     claude = next(s for s in job["steps"] if "claude-code-action" in str(s.get("uses", ""))); assert "inputs.max_turns" in claude["with"]["claude_args"] and "--max-turns 40" not in text
-    last = job["steps"][-1]; assert last.get("if") == "always()" and "steps.builder.outcome" in str(last["env"]["BUILDER_OUTCOME"]) and '"$BUILD_REQUEST" "$MIN" "$STOPPED"' in last["run"] and 'cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED"' in last["run"]
+    rep = wf["jobs"]["report"]; last = rep["steps"][-1]; assert rep.get("if") == "always()" and "needs.build.outputs.outcome" in str(rep["env"]["BUILDER_OUTCOME"]) and "needs.build.outputs.t0" in str(rep["env"]["BUILD_T0"]) and '"$BUILD_REQUEST" "$MIN" "$STOPPED"' in last["run"] and 'cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED"' in last["run"]
     assert claude.get("id") == "builder" and "steps.clock.outputs.builder_minutes" in str(claude["timeout-minutes"]) and any("BUILD_T0=" in str(s.get("run", "")) for s in job["steps"]) and job["env"]["BUILD_MAX_MINUTES"] == "${{ inputs.max_minutes }}"
 
 def test_two_overruns_tighten_the_kind(sent):

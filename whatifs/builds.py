@@ -21,7 +21,8 @@ def request_build(spec, kind="tweak", request="", max_turns=0, max_minutes=0):
     """An owner-ordered change (kind tweak|feature), a repair, or a build the organisation asked for by ticket (request = its build request id).
     Returns True when the build workflow was started."""
     if not S("BUILDS_ON", bool): log("builds are switched off (BUILDS_ON)"); return False
-    inputs = {"spec": str(spec)[:6000], "kind": kind if kind in ("tweak", "feature", "repair") else "tweak"}
+    spec = str(spec).replace("<<<SPEC", "").replace("SPEC>>>", "")      # AF-L7a (audit M1 a): a spec never closes or reopens the prompt's markers
+    inputs = {"spec": spec[:6000], "kind": kind if kind in ("tweak", "feature", "repair") else "tweak"}
     if request: inputs["request"] = str(request)[:40]
     if max_turns: inputs["max_turns"] = str(int(max_turns))      # v12 V4c step 17: sent only when set - a build started by his own hand runs as today
     if max_minutes: inputs["max_minutes"] = str(int(max_minutes))
@@ -45,18 +46,21 @@ def pr_files(n):
     return [] if len(fs) >= 100 else [{k: f.get(k) for k in ("filename", "status", "additions", "deletions", "patch")} for f in fs]
 
 def pr_state(n):
-    """{'mergeable', 'checks': 'green|red|pending', 'merged', 'head'} for pull request n (FAKE: green)."""
-    if FAKE: return {"mergeable": True, "checks": "green", "merged": False, "head": "fake", "state": "open", "merge_sha": ""}
+    """{'mergeable', 'checks': 'green|red|pending', 'merged', 'head', 'cross'} for pull request n (FAKE: green). `cross` (AF-L7a, audit M2): the head
+    branch lives in another repository (a fork, or a head repository GitHub no longer names) - such a change is never merged from here."""
+    if FAKE: return {"mergeable": True, "checks": "green", "merged": False, "head": "fake", "state": "open", "merge_sha": "", "cross": False}
     import requests
     repo = env("GH_REPO"); pr = requests.get(f"{API}/repos/{repo}/pulls/{n}", headers=_h(), timeout=30).json()
     sha = (pr.get("head") or {}).get("sha", "")
+    cross = str(((pr.get("head") or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower()
     return {"mergeable": pr.get("mergeable"), "checks": commit_state(sha), "merged": bool(pr.get("merged")), "head": sha, "state": str(pr.get("state") or ""),
-            "merge_sha": str(pr.get("merge_commit_sha") or "") if pr.get("merged") else ""}
+            "merge_sha": str(pr.get("merge_commit_sha") or "") if pr.get("merged") else "", "cross": cross}
 
 def merge_pr(n, why="owner"):
     """Squash-merge pull request n when every check is green. Returns (ok, message)."""
     st = pr_state(n)
     if st.get("merged"): return True, f"#{n} was already merged"
+    if st.get("cross"): return False, f"#{n} not merged: its branch lives in another repository (a fork); open it and read it yourself"      # AF-L7a (audit M2)
     if st.get("checks") != "green": return False, f"#{n} not merged: checks are {st.get('checks')}"
     if FAKE: log(f"FAKE merge #{n} ({why})"); return True, f"merged #{n} (fake)"
     import requests
@@ -81,10 +85,24 @@ def _pr_of(row):
     import re
     m = re.search(r"#(\d+)", str(row.get("text") or "")); return m.group(1) if m else ""
 
+def _guarded(files):
+    """AF-L7a (audit M1 b): the changed files that never merge by themselves - anything under .github/ or tools/, and every file on tools/repair.py's PROTECTED list."""
+    from tools.repair import PROTECTED
+    names = [str((f or {}).get("filename") or "").replace("\\", "/") for f in files or []]
+    return [p for p in names if p.startswith((".github/", "tools/")) or p in PROTECTED]
+
 def _on_default(row):
-    """Decision 11: a TWEAK the owner ordered merges by itself 24 h after every check is green; features and repairs only wait."""
+    """Decision 11: a TWEAK the owner ordered merges by itself 24 h after every check is green; features and repairs only wait.
+    AF-L7a (audit M1 b): a tweak whose real diff touches a guarded file (_guarded) never merges by itself - a new card waits for his tap."""
     if str(row.get("default_action") or "").startswith("auto-merge"):
-        ok, msg = merge_pr(_pr_of(row), "auto-merge after 24 h green (decision 11)"); log(msg)
+        n = _pr_of(row); held = _guarded(pr_files(n))
+        if held:
+            from whatifs import notify as NT
+            log(f"#{n} is not merged by itself: it changes {', '.join(held[:3])}", "WARN")
+            NT.send("build_ready", f"Change #{n} changes {', '.join(held[:3])} (workflows, tools or a guarded file), so it never merges by itself. Tap Merge when you want it live.",
+                    [("Merge", f"MERGE #{n}"), ("Reject", f"REJECT #{n}")], tier="now", urgent=False, default="waits; expires after 7 days", expires_h=24 * 7, dedupe_key=f"build|{n}|held")
+            return
+        ok, msg = merge_pr(n, "auto-merge after 24 h green (decision 11)"); log(msg)
 
 def build_ready(pr, kind, branch="", request="", note="", minutes="", stopped=""):
     """Called by claude-build.yml once the pull request exists: one owner message with Merge / Reject (notify, 'now' tier). A build the organisation
