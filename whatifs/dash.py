@@ -24,10 +24,12 @@ NOTES = {"department_line": "The department line is built. It speaks after about
          "appetite": "The appetite readings come with batch V4b."}
 SOURCE_KEYS = ("v", "value", "views", "inr", "pct")      # a number under one of these keys needs a non-empty `src` beside it (P13's lesson)
 
-def _text(r, n=400):
+def _text(r, n=None):
     """v12 B-OWNER (PART 6): what a row of Owner_Actions shows on the dashboard - its text without tags, or, for a kind whose text holds a script or an
-    unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name; its buttons still show."""
+    unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name; its buttons still show. PATCH1 R2-M9b: an idea row shows up to 1,500
+    characters (the words its BUILD tap builds, `route`), every other row 400, unless the caller names a length."""
     from whatifs import notify as NT
+    n = (1500 if r.get("kind") == "idea" else 400) if n is None else n
     if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind")))
     return re.sub(r"<[^>]+>", "", str(r.get("text", "")))[:n]
 
@@ -77,7 +79,7 @@ def _docket():
         else:
             verbs = {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}
         exp = parse_iso(r.get("expires_at")); created = parse_iso(r.get("created"))
-        txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:400]
+        txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
         cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": txt[:400],
                       "default_label": r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": verbs, **({"links": _links(r)} if two else {})})
@@ -478,7 +480,9 @@ def route(verb):
             if row: NT.answer(parts[1], "PARK", who="dash")
             return True, "parked"
         if not row: return False, "that idea is gone"
-        ok = BD.request_build(re.sub(r"<[^>]+>", "", row.get("text", "")), "feature"); NT.answer(parts[1], "BUILD", who="dash")
+        spec = _text(row)                                                    # PATCH1 R2-M9b: what the card shows is what is built
+        if row.get("kind") in NT.DASH_PRIVATE: return False, "that card cannot be built from the dashboard"
+        ok = BD.request_build(spec, "feature"); NT.answer(parts[1], "BUILD", who="dash")
         return ok, "build started" if ok else "build could not start"
     if head == "LINKED" and len(parts) == 2:
         for r in NT.open_rows():
@@ -568,16 +572,20 @@ def _when(key, item):
     except (TypeError, ValueError, AttributeError): return 0.0
 
 DRAIN_TRIES = 3                  # U1 fix 237 (J19-3): a kept key whose handling raised this many runs is passed over (kept) and named in one alarm
+KEPT_MAX_H = 24                  # PATCH1 R2-L6: a kept tap or message older than this (a real clock time) is told to him and NOT done
 
-def drain(kv=None):
+def drain(kv=None, now=None):
     """CE-1b (R1-144 (b)): every input and message of his the Worker kept (`inbox:<id>`) before its dispatch is handled exactly once - a WhatsApp
     message through `wa.handle_inbound` (deduped by its id), the rest through `handle_action` (an acked id is skipped) - and its key deleted. A run
     that was cancelled, replaced, failed or stalled loses nothing. Never logs a word of his. Returns the number of keys handled.
     CH-1 (FR-CE1b-1): KV lists the keys by their random names, so the kept inputs are handled OLDEST FIRST by the moment he gave them (`_when`) -
     his last word stands; one whose handling raised stops the drain, and the later ones stay for the next run, which does them in order. The run
-    drains BEFORE its own payload, so KV not answering never stops it: nothing is handled from KV, everything stays, the run does its own tap."""
+    drains BEFORE its own payload, so KV not answering never stops it: nothing is handled from KV, everything stays, the run does its own tap.
+    PATCH1 R2-L6: a kept input given more than KEPT_MAX_H hours ago (a real clock time) is NOT done - one input_unread row tells him, then its key
+    is deleted (it is not counted as handled); a time that is not a real clock time (none, or a small number) is handled as before."""
     kv = kv or _kv()
     if kv is None: return 0
+    now_ms = (now or now_utc()).timestamp() * 1000
     kept = []
     try: listed = [(key, kv.get(key)) for key in kv.keys("inbox:")]
     except Exception as e: log(f"the kept inputs were not read ({type(e).__name__}); they stay for the next run", "WARN"); return 0
@@ -592,6 +600,18 @@ def drain(kv=None):
     tries = {k: v for k, v in (tries if isinstance(tries, dict) else {}).items() if any(k == x[2] for x in kept)}
     tries = {k: v for k, v in tries.items() if type(v) is int and 1 <= v <= DRAIN_TRIES}      # U1b finding 3 (ii): the cell is read into numbers ONCE, here - a value not a whole number from 1 to DRAIN_TRIES (a hand edit) counts as 0
     for _t, _i, key, val in sorted(kept):
+        if _t >= 1e12 and now_ms - _t > KEPT_MAX_H * 3.6e6:              # PATCH1 R2-L6: a real clock time, older than a day - never acted on this late
+            hours = (now_ms - _t) / 3.6e6
+            try:
+                from whatifs import notify as NT
+                NT.send("input_unread", f"One tap or message you gave {hours:.0f} hours ago was kept while the pipeline could not run. It is too old to "
+                        "act on safely, so it was NOT done. Give it again if you still want it.", tier="now", dedupe_key=f"input_unread|old|{key}")
+            except Exception as e:                                         # not told: the key stays (never deleted untold); the next run tells him
+                log(f"a kept input too old to act on was not told ({type(e).__name__}); it stays for the next run", "WARN"); continue
+            tries.pop(key, None)
+            try: kv.delete(key)
+            except Exception as e: log(f"a kept input too old to act on was not deleted ({type(e).__name__}); the next run finds it told", "WARN")
+            continue
         try:
             if key.startswith("inbox:wa:"):
                 from whatifs.wa import handle_inbound; handle_inbound(val)
