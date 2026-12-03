@@ -76,7 +76,7 @@ def test_owner_can_keep_until_it_stops(monkeypatch, setting):
     row = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_plan")
     assert "kept" in NT.answer(row["id"], "KEEP hero")
     assert ST.apply_planned(dt.datetime(2026, 11, 25, tzinfo=dt.timezone.utc)) == [] and core.S("FAL_HERO_MODEL") == HERO
-    assert ST.ensure("hero") != HERO or True                                              # on the retirement date ensure() moves on by itself
+    assert ST.ensure("hero") == HERO                                                      # a retirement DATE never moves the model by itself (steward.py:26-30); a model that really stops is moved by report_failure
 
 def test_newer_version_is_queued_for_an_automatic_test_and_adopted_when_better(monkeypatch, setting):
     _quiet(monkeypatch)
