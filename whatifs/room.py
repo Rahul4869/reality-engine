@@ -355,7 +355,7 @@ def _run_room(draw, episode):
             d["retention_check"]["after_rewrite"] = len(GR.retention_issues(script.get("script", ""), spine.get("promise"), S("WPM_ESTIMATE", float), script.get("loops"))["issues"])
         verdict = critic(spine, script, ctx, episode)
         if verdict.get("verdict") != "PASS":
-            if min(verdict.get("scores", {}).get(k, 10) for k in ("policy_safe",)) < 7:
+            if min(verdict.get("scores", {}).get(k, 0) for k in ("policy_safe",)) < 7:      # AF-L6 (MED 2): a missing policy score fails closed - never counted as 10
                 raise RuntimeError("policy risk after rewrite - premise skipped")
             log("critic still unhappy after one rewrite - continuing (fail-forward)", "WARN", episode)
     _mark(d, "critic + rewrites + edits")
