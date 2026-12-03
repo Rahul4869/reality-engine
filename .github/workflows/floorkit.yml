@@ -78,7 +78,7 @@ jobs:
       - name: File the canary's kit
         run: python -m whatifs.cli floorkit
   # The first-run job (row FR-1b). It runs only when the pick above is not floorkit. The pick and the episode id reach the shell only through env, never inside
-  # the script text; an unknown pick or a malformed episode id is refused before anything starts, and the job then ends red. No key is printed, traced or
+  # the script text; an unknown pick or a malformed episode id is refused in the job's first step, before anything is installed, and the job then ends red. No key is printed, traced or
   # written to a summary or an artifact: the keys sit in the job env exactly as in the kit job above, and the step prints only what the code prints.
   firstrun:
     if: ${{ inputs.task != 'floorkit' }}
@@ -107,6 +107,17 @@ jobs:
       OWNER_WA: ${{ secrets.OWNER_WA }}
       GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
     steps:
+      - name: "Check the pick first (refused here, before anything is installed)"
+        env:
+          CMD: ${{ inputs.task }}
+          EP: ${{ inputs.episode }}
+        run: |
+          set -eu
+          case "$CMD" in
+            firstrun|salvo) [ -z "$EP" ] || { echo "::error::refused before install: only nativetest takes an episode id"; exit 2; } ;;
+            nativetest) [[ "$EP" =~ ^EP[A-Za-z0-9_]+$ ]] || { echo "::error::refused before install: nativetest needs an episode id such as EP..."; exit 2; } ;;
+            *) echo "::error::refused before install: unknown command"; exit 2 ;;
+          esac
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
