@@ -195,7 +195,7 @@ def test_bench_refill_keeps_only_premises_both_judges_passed(setting):
     MG.setup(); n = PR.refill_bench(force=True)
     rows = core.store().rows("Premise_Bench"); assert n == len(rows) and 1 <= n <= 12
     assert all(r["status"] == "READY" and float(r["combined"]) >= 7.0 and r["claude_score"] and r["gemini_score"] for r in rows)
-    assert not any("Tuesday" in r["premise"] for r in rows) or True                            # (taste judged by the fake judges)
+    assert not any("Tuesday" in r["premise"] for r in rows)                            # (taste judged by the fake judges)
     assert PR.refill_bench() == 0 or len(PR.bench_rows()) < 6                                  # full enough: no refill without need
     assert any(r["source"] == "bench" for r in core.store().rows("Premise_Scores"))           # every candidate's scores kept
 

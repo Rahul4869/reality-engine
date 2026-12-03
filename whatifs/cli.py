@@ -94,6 +94,10 @@ def learning_catch_up():
         last = S("LEARN_DAILY_AT")
         if LRN.on() and (not last or (now_utc() - parse_iso(last)).total_seconds() > 26 * 3600):
             log("the learning loop's daily pass is late: this production job runs it first", "WARN"); LRN.daily()
+        elif LRN.on():                                              # PATCH2 E6 (vi): a pass that is not late laid no seed either - the craft cards' seed is laid whatever the deploy order (idempotent, never overwrites)
+            from whatifs.org import craftbook as CARDS
+            n = CARDS.seed()
+            if n: log(f"the craft cards' seed was missing though the daily pass is not late: {n} card(s) laid before the gate", "WARN")
     except Exception as x:
         from whatifs.core import scrub
         log(f"Learning catch-up skipped: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN")

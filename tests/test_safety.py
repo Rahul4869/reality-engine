@@ -23,9 +23,11 @@ def test_json_parse_error_never_contains_model_output():
 
 def test_episode_source_does_not_print_titles_or_premises_publicly():
     src = open(os.path.join(ROOT, "whatifs", "episode.py")).read() + open(os.path.join(ROOT, "whatifs", "room.py")).read()
+    seen = 0
     for line in src.splitlines():
         if re.search(r"\blog\(", line) and re.search(r"\{(title|spine\[.premise.\]|sync\[|verdict\.get)", line):
-            assert "public=" in line, line.strip()
+            seen += 1; assert "public=" in line, line.strip()
+    assert seen >= 1, "PATCH2 T4: the rule found no log line to judge - it would guard nothing"
 
 @pytest.mark.parametrize("line,bad", [("So many people do it at noon.", False), ("So, eight billion do it at noon.", True), ("Right now eight billion do it.", False),
                                       ("Right, eight billion do it.", True), ("Look at the water change colour.", False), ("Look, the water changes colour.", True),

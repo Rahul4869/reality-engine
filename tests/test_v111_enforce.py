@@ -22,9 +22,10 @@ def test_joke_density_and_send_awe_are_hard_checks(setting):
 
 def test_markers_are_never_spoken_and_punchlines_get_a_real_pause(setting):
     setting("PUNCH_PAUSE_S", "0.5")
-    units = VO.parse_script("[DIRECTOR] One normal line here.\n[PUNCH] [SKEPTIC] And this is the joke.\n[SEND] [AWE] [DIRECTOR] Wow.") if hasattr(VO, "parse_script") else None
-    src = open("whatifs/voice.py", encoding="utf-8").read()
-    assert "PUNCH|SEND|AWE" in src and 'pending_gap += _S("PUNCH_PAUSE_S", float)' in src
+    text = "[DIRECTOR] One normal line here.\n[PUNCH] [SKEPTIC] And this is the joke.\n[SEND] [AWE] [DIRECTOR] Wow."
+    a = VO.parse_script(text); setting("PUNCH_PAUSE_S", "0"); b = VO.parse_script(text)          # PATCH2 T4: the parser's own result, not its source text
+    assert [u.text for u in a] == [u.text for u in b] == ["One normal line here.", "And this is the joke.", "Wow."]      # no marker is ever spoken
+    assert round(a[1].gap_before - b[1].gap_before, 3) == 0.5 and a[0].gap_before == b[0].gap_before and a[2].gap_before == b[2].gap_before      # the punchline, and only it, waits PUNCH_PAUSE_S
     from whatifs import show as SH
     assert SH.SHOW_TAG_RE.sub("", "[PUNCH] [SEND] [AWE] hello").strip() == "hello"
 

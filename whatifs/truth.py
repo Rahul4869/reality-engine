@@ -333,7 +333,7 @@ UNWIRED_FUNCTIONS = {
 }
 UNUSED_TABS_MAX, UNWIRED_FUNCTIONS_MAX = 1, 1          # ratchets: lower them with every entry that is wired or removed, never raise them
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-_LISTS = {"whatifs/core.py": ("DEFAULTS", "TABS"), "whatifs/truth.py": ("UNREAD_SETTINGS", "UNUSED_TABS", "UNWIRED_FUNCTIONS", "OLD_DOORS")}      # tables that LIST names: being listed is not being used
+_LISTS = {"whatifs/core.py": ("DEFAULTS", "TABS"), "whatifs/truth.py": ("UNREAD_SETTINGS", "UNUSED_TABS", "UNWIRED_FUNCTIONS", "OLD_DOORS", "NAMED_ONLY_SETTINGS", "NAMED_ONLY_FUNCTIONS")}      # tables that LIST names: being listed is not being used
 
 def _production_text(root):
     """{rel: text} of everything that can USE a name: the code, the workflows, the dashboard. The listing tables are blanked out."""
@@ -388,6 +388,103 @@ def wiring_issues(root=None):
         name = "UNUSED_TABS" if kind == "Sheet tab" else "UNWIRED_FUNCTIONS"
         for x in sorted(set(found) - set(listed)): out.append(f"{x}: this {kind} is used by no production code - wire it or remove it; built but never wired does not exist")
         for x in sorted(set(listed) - set(found)): out.append(f"whatifs/truth.py: {name} lists {x}, which is used now or gone - delete the entry")
+        if len(listed) > limit: out.append(f"whatifs/truth.py: {name} grew to {len(listed)} (limit {limit}): the list may only shrink")
+    return out
+
+# ---------------- PATCH2 (audit MED 4 and MED 5): reached BY A CALLER, not named somewhere. The two readers above pass a cell that stands in any string and a
+# function whose name stands in any text (a comment, a help string). These are stricter: a cell must be the argument of a call, the key of a subscript, a name the
+# code builds or a word of the dashboard and the workflows; a function must be loaded as a name or an attribute, or be the string argument of a call. What the
+# older readers pass and these do not was measured once on this tree and is listed below: both lists may only shrink, and a NEW one fails Plan Guard, the tests
+# and check docs_current. Not judged here: a name defined in several modules is cleared by a caller of any of them (a resolver is a build, not a patch).
+NAMED_ONLY_SETTINGS = {
+    "ANTHROPIC_FUNDED_USD": 1,
+    "DRIFT_BAND_FLOOR_PCT": 1,
+    "DRIFT_BAND_SIMILAR": 1,
+    "DRIFT_BAND_SLOP": 1,
+    "DRIFT_BAND_SOURCED_PCT": 1,
+    "DRIFT_BAND_VARIETY": 1,
+    "FAL_FUNDED_USD": 1,
+    "HD_GUARD_MIN": 1,
+    "HD_STEP_MIN": 1,
+    "INSIDE_MIN_PCT_F1": 1,
+    "INSIDE_MIN_PCT_F2": 1,
+    "INSIDE_MIN_PCT_F3": 1,
+    "JOKE_EVERY_SEC_SHORT": 1,
+    "LECTURE_MAX_F1": 1,
+    "LECTURE_MAX_F2": 1,
+    "LECTURE_MAX_F3": 1,
+    "PIECE_MAX_SEC": 1,
+    "PIECE_MAX_SEC_OPENING": 1,
+    "REPLAN_FLOOR_INR": 1,
+    "REPLAN_LASTWEEK_FLOOR_INR": 1,
+    "SHORT_MAX_S_S1": 1,
+    "SHORT_MAX_S_S2": 1,
+    "SHORT_MAX_S_S3": 1,
+}
+NAMED_ONLY_FUNCTIONS = {
+    "whatifs/cutmap.py:apply_to_timeline": 1,
+    "whatifs/drift.py:probe_anth_version": 1,
+    "whatifs/drift.py:probe_graph_wa": 1,
+    "whatifs/drift.py:probe_page_key": 1,
+    "whatifs/drift.py:probe_search_tool": 1,
+    "whatifs/drift.py:probe_voices": 1,
+    "whatifs/fakes.py:reset": 1,
+}
+NAMED_ONLY_SETTINGS_MAX, NAMED_ONLY_FUNCTIONS_MAX = 23, 7          # ratchets: the measured sizes; lower them with every entry that is wired or removed, never raise them
+
+def caller_names(root=None):
+    """(args, loads): every string that is an argument of a call or the key of a subscript, and every name the code loads (a name or an attribute). The
+    listing tables (_LISTS) do not count."""
+    root = root or ROOT
+    if ("callers", root) not in _CACHE:
+        args, loads = set(), set()
+        for p in code_files(root):
+            try: tree = ast.parse(_read(p))
+            except SyntaxError: continue
+            skip = set()
+            for n in tree.body:
+                if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in _LISTS.get(_rel(root, p), ()) for t in n.targets): skip |= {id(x) for x in ast.walk(n)}
+            for n in ast.walk(tree):
+                if id(n) in skip: continue
+                if isinstance(n, ast.Call): args.update(a.value for a in list(n.args) + [k.value for k in n.keywords] if isinstance(a, ast.Constant) and isinstance(a.value, str))
+                elif isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant) and isinstance(n.slice.value, str): args.add(n.slice.value)
+                elif isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load): loads.add(n.id)
+                elif isinstance(n, ast.Attribute): loads.add(n.attr)
+        _CACHE[("callers", root)] = (args, loads)
+    return _CACHE[("callers", root)]
+
+def named_only(root=None):
+    """(cells, functions), each sorted: what the older readers pass and no caller reaches (the note above the two lists says what a caller is)."""
+    root = root or ROOT
+    if ("named_only", root) not in _CACHE:
+        args, loads = caller_names(root); _words, templates = named_in_code(root); pats = [re.compile(t) for t in sorted(templates)]; other = set()
+        for d in OTHER_READERS:
+            for dp, _, fn in os.walk(os.path.join(root, *d.split("/"))):
+                for f in sorted(fn):
+                    if f.endswith((".js", ".mjs", ".html", ".yml")): other.update(_IDENT.findall(_read(os.path.join(dp, f))))
+        unread = set(unread_settings(root)); old = set(unused(root)[1]); defs = {}
+        cells = sorted(k for k in settings_cells(root) if k not in unread and k not in args and k not in other and not any(p.fullmatch(k) for p in pats))
+        for p in code_files(root):
+            rel = _rel(root, p)
+            if not rel.startswith("whatifs/"): continue
+            try: tree = ast.parse(_read(p))
+            except SyntaxError: continue
+            for n in ast.walk(tree):
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and not n.name.startswith("__"): defs.setdefault(n.name, []).append(rel)
+        fns = sorted(f"{sorted(rels)[0]}:{name}" for name, rels in defs.items() if name not in loads and name not in args and name not in other and f"{sorted(rels)[0]}:{name}" not in old)
+        _CACHE[("named_only", root)] = (cells, fns)
+    return tuple(list(x) for x in _CACHE[("named_only", root)])
+
+def caller_issues(root=None):
+    """A NEW cell or function no caller reaches (beyond the two measured lists), a listed one that is reached now or gone, or a list that grew. Judged on this
+    checkout only: the lists are its own measure, a fixture tree has none."""
+    root = root or ROOT
+    if os.path.abspath(root) != os.path.abspath(ROOT): return []
+    if not table_keys(root, "TABS"): return []          # a test fixture without the tables, though this file was copied into it (as wiring_issues)
+    cells, fns = named_only(root); out = []
+    for kind, found, listed, limit, name in (("Settings cell", cells, NAMED_ONLY_SETTINGS, NAMED_ONLY_SETTINGS_MAX, "NAMED_ONLY_SETTINGS"), ("function", fns, NAMED_ONLY_FUNCTIONS, NAMED_ONLY_FUNCTIONS_MAX, "NAMED_ONLY_FUNCTIONS")):
+        for x in sorted(set(found) - set(listed)): out.append(f"{x}: this {kind} is named in the code but no caller reaches it - read it through a call, or remove it")
+        for x in sorted(set(listed) - set(found)): out.append(f"whatifs/truth.py: {name} lists {x}, which a caller reaches now or which is gone - delete the entry")
         if len(listed) > limit: out.append(f"whatifs/truth.py: {name} grew to {len(listed)} (limit {limit}): the list may only shrink")
     return out
 
@@ -457,7 +554,7 @@ def issues(root=None, runtime=False):
     """Everything that would make a new chat (or a model prompt) act on a retired concept. Empty list = one current truth."""
     root = root or ROOT
     out = [f"{f['file']}:{f['line']}: retired '{f['rule']}' ({f['text']}) -> {f['truth']}" for f in scan(root)]
-    if ("layout", root) not in _CACHE: _CACHE[("layout", root)] = docstring_issues(root) + layout_issues(root) + settings_issues(root) + wiring_issues(root) + door_issues(root) + workflow_issues(root)
+    if ("layout", root) not in _CACHE: _CACHE[("layout", root)] = docstring_issues(root) + layout_issues(root) + settings_issues(root) + wiring_issues(root) + caller_issues(root) + door_issues(root) + workflow_issues(root)
     out += _CACHE[("layout", root)]
     if runtime: out += live_prompt_issues()
     return out

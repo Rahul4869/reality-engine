@@ -41,7 +41,7 @@ def test_reaction_tags_are_accepted_by_the_parser_and_paced():
 
 def test_pop_word_is_a_real_interjection_or_the_kind_default():
     assert RX.pop_word("Whoa! That is wicked.", "wow") == "WHOA!" and RX.pop_word("Wait... wait. No way.", "gasp") == "WAIT.."
-    assert RX.pop_word("Then the water starts to change colour.", "wow") == "WOW!!" and RX.pop_word("Hmm, I doubt it.", "doubt") == "HMM,".upper() or True
+    assert RX.pop_word("Then the water starts to change colour.", "wow") == "WOW!!" and RX.pop_word("Hmm, I doubt it.", "doubt") == "HMM"
 
 def test_events_respect_the_gap_the_cap_and_only_the_curious_one():
     units = [U(i, "SKEPTIC" if i % 2 else "DIRECTOR", "wow" if i % 2 else "calm", f"Whoa line {i}") for i in range(40)]

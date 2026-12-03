@@ -128,7 +128,8 @@ UNKNOWN_UP = "upload_unknown"          # PATCH2 P1: the yt_id word of a ledger r
 
 def orphan(script_sha, kind="long", now=None):
     """PATCH1 B4 (M7-cut): the yt_id of an upload that went through but whose row was never written - the NEWEST row of tab Upload_Hashes with this
-    kind and this spoken script, an empty public_at and a ts at most ORPHAN_H hours old, whose yt_id stands on NO row of tab Episodes. "" when none,
+    kind and this spoken script, an empty public_at and a ts at most ORPHAN_H hours old, whose yt_id stands on NO row of tab Episodes (a Short's - PATCH2 M7 -
+    nor on a youtube record of tab Release_Sheet or a row of tab Specials). "" when none,
     when script_sha is empty or ANTI_MYTH_ON is off. A read error is NOT caught: the caller then uploads nothing (never a second copy on a guess).
     PATCH2 P1: a row "upload_unknown <bytes> <session>" (an upload that gave up while its session could not be asked) is settled first by asking that
     session (`_ask_unknown`): the whole video - its id is adopted; a part - no video; the question lost again, an answer that does not say, or an
@@ -137,6 +138,7 @@ def orphan(script_sha, kind="long", now=None):
     from whatifs.core import parse_iso
     st = store(); t = now or now_utc()
     held = {str(e.get("yt_id")) for e in st.rows("Episodes") if e.get("yt_id")}
+    if kind == "short": held |= {str(r.get("native_id")) for r in st.rows("Release_Sheet") if r.get("platform") == "youtube" and r.get("native_id")} | {str(r.get("yt_id")) for r in st.rows("Specials") if r.get("yt_id")}      # PATCH2 M7: a Short's id stands on its release record and on its own row
     best, best_t = "", None
     for r in st.rows(LEDGER):
         vid = str(r.get("yt_id") or "")
@@ -177,7 +179,7 @@ def _ask_unknown(st, mark):
 
 def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=None):
     """PATCH2 P1: an upload gave up while its open session could not be asked - the session may hold the whole video. With the ledger on, ONE row on
-    tab Upload_Hashes whose yt_id is "upload_unknown <bytes> <session>" (a long video's next run asks that session first: `orphan`), then ONE alarm a
+    tab Upload_Hashes whose yt_id is "upload_unknown <bytes> <session>" (a long video's next run, and a Short's next release pass, asks that session first: `orphan`), then ONE alarm a
     video (pipeline_stop, key upunknown|<episode>). status = the upload body's status: PATCH2 D3 (REVIEW_P) - a copy that may be there goes public by
     itself at its publishAt, or may be public already; the alarm says which. Never raises: the upload's own error goes on."""
     from whatifs.core import JOB
@@ -188,7 +190,8 @@ def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=Non
     if led:
         try:
             store().append(LEDGER, [{"ts": iso(now or now_utc()), "yt_id": f"{UNKNOWN_UP} {os.path.getsize(path)} {loc}", "kind": kind, "file_sha": fsha, "script_sha": script_sha, "public_at": ""}])
-            kept = kind == "long" and bool(script_sha)               # only a long EPISODE's next run asks `orphan` (episode._finish passes its script_sha); a Short's road and a long upload with no script (Case Files, spinoff.py) have no such look (REVIEW_P)
+            kept = kind == "long" and bool(script_sha)               # a long EPISODE's next run asks `orphan` (episode._finish passes its script_sha); a long upload with no script (Case Files, spinoff.py) has no such look (REVIEW_P)
+            kept = kept or (kind == "short" and bool(script_sha))    # PATCH2 M7: a Short's next release pass asks `orphan` too (release._youtube, kind short)
         except Exception as e: log(f"upload ledger: the row of the unknown upload of {ep} was not written ({e})", "ERROR")
     try:
         from whatifs import notify as NT
