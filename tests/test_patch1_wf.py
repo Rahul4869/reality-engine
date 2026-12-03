@@ -221,7 +221,7 @@ def _signin_issues(text):
     job = (y.get("jobs") or {}).get("signin")
     if not isinstance(job, dict): return out + ["no job signin"]
     if job.get("permissions") not in (None, {"contents": "read"}): out.append("the job widens its token: %r" % (job.get("permissions"),))
-    envs = [job.get("env") or {}] + [s.get("env") or {} for s in _steps(job)]
+    envs = [y.get("env") or {}, job.get("env") or {}] + [s.get("env") or {} for s in _steps(job)]
     if any("PASTED" in e or "pasted_address" in str(e) for e in envs): out.append("the pasted one-time code sits in an env block (printed in the public log)")
     runs = _runs(job)
     if not runs or "GITHUB_EVENT_PATH" not in runs[-1]: out.append("the last run does not read the pasted address from the event file")
