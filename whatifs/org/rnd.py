@@ -272,6 +272,18 @@ def gaps(st=None, now=None):
             add("tools", r.get("endpoint_id") or r.get("name"), f"A new {r.get('category') or 'video'} model appeared at our provider: {r.get('name') or r.get('endpoint_id')}. "
                 f"By measured comparisons, is it better or cheaper than what we use for the same job, and is it stable?", "tool", ["D6", "D12"], "P2", 3)
     except Exception as e: log(f"research agenda: tool scout not read: {scrub(e)[:120]}", "WARN")
+    try:                                                              # AF-L5 (RULING_AUDIT 1d): a classed platform-page change (A: a setting our code can set, C: a format) becomes a research question - the organisation's own chain is its next reader, never a card to him
+        done_ft = {str(r.get("ref") or "") for r in st.rows(TAB) if r.get("source") == "feature" and r.get("status") == "answered"}
+        fts = [r for r in _recent(st.rows("Features"), LOOKBACK_DAYS, now) if r.get("url") and str(r.get("class") or "").upper() in ("A", "C")
+               and not str(r.get("action") or "").startswith("refused") and r.get("claim") != "unconfirmed" and str(r.get("id") or "") not in done_ft]
+        for r in fts[-4:]:
+            pol = (urlsplit(str(r.get("url") or "")).hostname or "").lower() == "support.google.com"
+            cls = str(r.get("class")).upper()
+            add("feature", r.get("id"), f"A watched platform page changed ({'a setting our code can set' if cls == 'A' else 'a format we could make'}). "
+                f"What changed, since when (official source), and should we adopt it as an experiment with a holdout? "
+                f"{str(r.get('url'))[:80]}: {str(r.get('what') or '')[:160]}", "policy" if pol else "tool",
+                ["D9", "D8"] if pol else (["D6", "D12"] if cls == "A" else ["D14", "D4"]), "P1", 6 if pol else 4)
+    except Exception as e: log(f"research agenda: the feature watch not read: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import aspects as ASP
         for a, age in ASP.stale(st, now): add("aspect", a["id"], ASP.question(a, age), "technique", [a["owner"]], "P2", 2 + min(3, (135 if age is None else age) // 45))

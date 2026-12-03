@@ -89,9 +89,10 @@ def _action(c):
     if c["refused"]: return c["refused"]
     if c["claim"] == "unconfirmed": return "watched (a claim of more reach without a dated official source or our own result opens nothing)"
     if c["class"] == "A":
-        return f"class C ticket (experiment with a holdout): {c['lever']}" if c["lever"] in LV.LEVERS else "build request (waits while ORG_BUILDS_ON is FALSE)"
+        return (f"research question to R&D (rnd.gaps; an adoption is an experiment with a holdout): {c['lever']}" if c["lever"] in LV.LEVERS      # AF-L5: the words say what is done - rnd.gaps opens the question
+                else "research question to R&D (rnd.gaps; no lever of ours: a build waits while ORG_BUILDS_ON is FALSE)")
     if c["class"] == "B": return "18:00 list: leave it (default), expires in 7 days; it holds no post" + ("; a per-post click is offered (claim confirmed)" if c["confirmed"] and c["claim"] else "")
-    if c["class"] == "C": return "creative memo to D14"
+    if c["class"] == "C": return "research question to R&D (rnd.gaps; a format or look, for D14)"
     return "nothing"
 
 def recent(limit=30):
