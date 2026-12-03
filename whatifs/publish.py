@@ -28,10 +28,11 @@ def clean_meta(title, description, tags):
     return t, d, out
 
 def _resume_point(loc, size):
-    """Ask an open resumable-upload session how much it has. ('done', video_id) | ('at', bytes_received) | None (session unusable: start a new one)."""
+    """Ask an open resumable-upload session how much it has. ('done', video_id) | ('at', bytes_received) | ('unknown', None) (PATCH1 B3: the question
+    itself was lost on the network - the session may hold a whole video, so it is asked again, never replaced) | None (session unusable: start a new one)."""
     try:
         r = requests.put(loc, headers={"Authorization": gheaders()["Authorization"], "Content-Length": "0", "Content-Range": f"bytes */{size}"}, timeout=60)
-    except requests.RequestException: return None
+    except requests.RequestException: return ("unknown", None)
     if r.status_code in (200, 201):
         try: return ("done", r.json()["id"])
         except Exception: return None
@@ -122,6 +123,25 @@ def _ledger_add(vid, kind, file_sha, script_sha, now=None):
             from whatifs import notify as NT; NT.send("ledger_miss", f"The upload of {vid} went through, but its row on the upload ledger was not written: the guard against posting the same file twice does not know it. Nothing to tap.", tier="now", dedupe_key=f"ledger|{vid}")      # RUL-U1c C3: never only a log line
         except Exception as x: log(f"upload ledger: the owner row for {vid} was not sent ({x})", "ERROR")
 
+ORPHAN_H = 72          # PATCH1 B4 (M7-cut): how old (hours) an upload no row holds may be and still be adopted instead of uploaded again
+
+def orphan(script_sha, kind="long", now=None):
+    """PATCH1 B4 (M7-cut): the yt_id of an upload that went through but whose row was never written - the NEWEST row of tab Upload_Hashes with this
+    kind and this spoken script, an empty public_at and a ts at most ORPHAN_H hours old, whose yt_id stands on NO row of tab Episodes. "" when none,
+    when script_sha is empty or ANTI_MYTH_ON is off. A read error is NOT caught: the caller then uploads nothing (never a second copy on a guess)."""
+    if not script_sha or not S("ANTI_MYTH_ON", bool): return ""
+    from whatifs.core import parse_iso
+    st = store(); t = now or now_utc()
+    held = {str(e.get("yt_id")) for e in st.rows("Episodes") if e.get("yt_id")}
+    best, best_t = "", None
+    for r in st.rows(LEDGER):
+        vid = str(r.get("yt_id") or "")
+        if not vid or r.get("kind") != kind or r.get("script_sha") != script_sha or r.get("public_at") or vid in held: continue
+        ts = parse_iso(r.get("ts"))
+        if ts is None or (t - ts).total_seconds() > ORPHAN_H * 3600: continue
+        if best_t is None or ts >= best_t: best, best_t = vid, ts
+    return best
+
 def seen_public(yt_id, now=None):
     """Code SAW `yt_id` public: its ledger row gets `public_at`, once. True only when it set the minute; nothing with ANTI_MYTH_ON off or without a row.
     Never raises."""
@@ -208,6 +228,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         size = os.path.getsize(path); chunk = 64 * 1024 * 1024; sent = 0
         if session.get("loc"):
             rp = _resume_point(session["loc"], size)
+            if rp and rp[0] == "unknown": raise RuntimeError("the open upload session could not be asked - the same session is asked again, never a second one")      # PATCH1 B3 (M7)
             if rp and rp[0] == "done": return rp[1]
             if rp and rp[0] == "at": sent = rp[1]
             else: session.clear()
@@ -574,12 +595,21 @@ def drive_upload(path, name, public=False, parent=None):
     mime = ("video/mp4" if path.endswith(".mp4") else "image/jpeg" if path.endswith(".jpg") else "audio/mpeg" if path.endswith(".mp3")
             else "text/plain" if path.endswith((".srt", ".md")) else "application/zip" if path.endswith(".zip") else "application/json")
     h.update({"Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": mime})
-    r = requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", headers=h, json=meta, timeout=60)
-    r.raise_for_status()
-    rr = requests.put(r.headers["Location"], headers={"Authorization": gdrive_headers()["Authorization"]}, data=open(path, "rb"), timeout=1800)
-    rr.raise_for_status(); fid = rr.json()["id"]
+    def go():      # PATCH1 B2 (B11): the start and the file, tried again as one step (a lost start never ends the archive)
+        r = requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", headers=h, json=meta, timeout=60)
+        r.raise_for_status()
+        with open(path, "rb") as f:
+            rr = requests.put(r.headers["Location"], headers={"Authorization": gdrive_headers()["Authorization"]}, data=f, timeout=1800)
+        rr.raise_for_status(); return rr.json()["id"]
+    fid = retry(go, tries=3, wait=10, what="drive upload")
     if public:
-        requests.post(f"https://www.googleapis.com/drive/v3/files/{fid}/permissions", headers=gdrive_headers(), json={"role": "reader", "type": "anyone"}, timeout=30)
+        def share():      # PATCH1 B2 (B11): a link is handed out only when "anyone can read" was accepted
+            p = requests.post(f"https://www.googleapis.com/drive/v3/files/{fid}/permissions", headers=gdrive_headers(), json={"role": "reader", "type": "anyone"}, timeout=30)
+            if p.status_code >= 300: raise RuntimeError(f"Drive: the public link of {fid} was not opened ({p.status_code})")
+            return True
+        try: retry(share, tries=3, wait=5, what="drive public link")
+        except Exception:
+            drive_delete(fid); raise
     return fid, f"https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t"
 
 def drive_download(fid, path):
@@ -638,6 +668,7 @@ def _ig_finish(ig, cid):
         if s.get("status_code") == "FINISHED": break
         if s.get("status_code") == "ERROR": raise RuntimeError(f"IG processing: {s}")
         time.sleep(10)
+    else: raise RuntimeError("IG processing: not FINISHED after 60 polls - nothing was published")      # PATCH1 B1 (B12): never published unprocessed
     p = requests.post(gv() + f"{ig}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json()
     if "id" not in p: raise RuntimeError(f"IG publish: {p}")
     return p["id"]
