@@ -2,15 +2,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import worker, { hmacHex, encrypt, decrypt, pinHash, pinVerify, signSession, verifySession, watchdog } from "./worker.js";
+import worker, { hmacHex, encrypt, decrypt, pinHash, pinVerify, signSession, verifySession, sessionK, watchdog } from "./worker.js";
 import { webcrypto } from "node:crypto";
 if (!globalThis.crypto) globalThis.crypto = webcrypto;          // Node 18 only; Cloudflare and Node 20+ have it (never put this in worker.js)
 
 const KEY = Buffer.from(new Uint8Array(32).map((_, i) => i * 7 + 3)).toString("base64");
 function kv() {
-  const m = new Map();
-  return { m, async get(k, o) { const v = m.get(k); if (v === undefined) return null; return o && o.type === "arrayBuffer" ? v : v; },
-           async put(k, v) { m.set(k, v); }, async delete(k) { m.delete(k); } };
+  const m = new Map(), ttl = new Map();
+  return { m, ttl, async get(k, o) { const v = m.get(k); if (v === undefined) return null; return o && o.type === "arrayBuffer" ? v : v; },
+           async put(k, v, o) { m.set(k, v); ttl.set(k, o && o.expirationTtl); }, async delete(k) { m.delete(k); ttl.delete(k); } };
 }
 function env(extra = {}) {
   return { WA_VERIFY_TOKEN: "vt-123", WA_APP_SECRET: "app-secret", WA_RELAY_KEY: KEY, OWNER_WA: "919800000000",
@@ -21,6 +21,11 @@ globalThis.fetch = async (url, init) => { sent.push({ url, body: JSON.parse(init
 const root = e => "https://w.example/app/" + e.APP_PATH;
 const req = (url, init = {}) => new Request(url, init);
 const post = (url, body, headers = {}) => req(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+// PATCH1-M7a: a session holds only while the PIN it was signed under is in KV - a signed-in cookie enrols a PIN and is bound to its hash
+async function signedIn(e, days = 1, pin = "123456") {
+  const stored = await pinHash(pin); await e.RE_KV.put("pin_hash", stored);
+  return "re_s=" + await signSession(e.SESSION_KEY, days, await sessionK(e.SESSION_KEY, stored));
+}
 
 test("verify handshake", async () => {
   const e = env();
@@ -79,7 +84,7 @@ test("action: verb regex, session required, encrypted dispatch", async () => {
   const e = env(); sent = [];
   let r = await worker.fetch(post(root(e) + "/api/action", { verb: "PICK|EP202611140|B" }), e);
   assert.equal(r.status, 401);
-  const c = "re_s=" + await signSession(e.SESSION_KEY, 1);
+  const c = await signedIn(e, 1);
   r = await worker.fetch(post(root(e) + "/api/action", { verb: "rm -rf /" }, { cookie: c }), e);
   assert.equal(r.status, 400); assert.equal(sent.length, 0);
   r = await worker.fetch(post(root(e) + "/api/action", { verb: "PICK|EP202611140|B" }, { cookie: c }), e);
@@ -92,7 +97,7 @@ test("input (v12 B-OWNER): session required, 1 to 2,000 characters, a card's id 
   const e = env(); sent = [];
   let r = await worker.fetch(post(root(e) + "/api/input", { text: "more wonder please", card: "" }), e);
   assert.equal(r.status, 401); assert.equal(sent.length, 0);                                       // signed out
-  const c = "re_s=" + await signSession(e.SESSION_KEY, 1);
+  const c = await signedIn(e, 1);
   for (const bad of [{ text: "   " }, { text: "x".repeat(2001) }, { text: "ok", card: "two words" }, { text: "ok", card: "c".repeat(65) }]) {
     r = await worker.fetch(post(root(e) + "/api/input", bad, { cookie: c }), e);
     assert.equal(r.status, 400, JSON.stringify(bad).slice(0, 60));
@@ -109,7 +114,7 @@ test("input (v12 B-OWNER): session required, 1 to 2,000 characters, a card's id 
 });
 
 test("thumb route and wrong path", async () => {
-  const e = env(); const c = "re_s=" + await signSession(e.SESSION_KEY, 1);
+  const e = env(); const c = await signedIn(e, 1);
   await e.RE_KV.put("thumb:EP202611140:A", new Uint8Array([255, 216, 255]).buffer);
   let r = await worker.fetch(req(root(e) + "/api/thumb/EP202611140/A", { headers: { cookie: c } }), e);
   assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/jpeg");
@@ -167,7 +172,7 @@ test("watchdog dispatches a tick only when the last pipeline run is stale", asyn
 });
 
 test("CE-1b: his words are kept in KV before the dispatch; a refused dispatch still answers stored", async () => {
-  const e = env(), c = "re_s=" + await signSession(e.SESSION_KEY, 30), real = globalThis.fetch;
+  const e = env(), c = await signedIn(e, 30), real = globalThis.fetch;
   globalThis.fetch = async () => new Response(null, { status: 500 });                 // GitHub refuses the dispatch
   try {
     const r = await worker.fetch(post(root(e) + "/api/input", { text: "more wonder please", card: "" }, { cookie: c }), e), j = await r.json();
@@ -189,7 +194,7 @@ test("CE-1b: a status-only webhook starts no run; his message is kept under its 
   assert.equal(r.status, 503);                                                        // not kept: Meta delivers it again
 });
 test("CE-1b: the key is in KV when the dispatch leaves; a failed put answers 503 and starts no run", async () => {
-  const e = env(), c = "re_s=" + await signSession(e.SESSION_KEY, 30), real = globalThis.fetch; let before = null, calls = 0;
+  const e = env(), c = await signedIn(e, 30), real = globalThis.fetch; let before = null, calls = 0;
   globalThis.fetch = async () => { calls++; before = [...e.RE_KV.m.keys()].filter(k => k.startsWith("inbox:")).length; return new Response(null, { status: 204 }); };
   try {
     let r = await worker.fetch(post(root(e) + "/api/action", { verb: "PICK|EP202611140|B" }, { cookie: c }), e); const j = await r.json();
@@ -212,4 +217,51 @@ test("CA5-3: a failed status of an alarm reaches a run, kept first (U1 fix 235, 
   e.RE_KV.put = async () => { throw new Error("kv down"); };
   const r2 = await hook({ statuses: [{ id: "wamid.F2", status: "failed", timestamp: "3", recipient_id: e.OWNER_WA }] });
   assert.equal(r2.status, 503);                                                       // not kept: Meta delivers it again
+});
+test("PATCH1-M7a: 20 wrong PINs from 20 addresses lock every address for 15 minutes, even the right PIN", async () => {
+  const e = env(); await e.RE_KV.put("pin_hash", await pinHash("111111"));
+  const at = i => ({ "cf-connecting-ip": "10.0.0." + i });
+  for (let i = 0; i < 19; i++) {
+    const r = await worker.fetch(post(root(e) + "/api/login", { pin: "222222" }, at(i)), e);
+    assert.equal(r.status, 401, "address " + i);
+  }
+  let r = await worker.fetch(post(root(e) + "/api/login", { pin: "111111" }, at(0)), e);
+  assert.equal(r.status, 200);                                                        // 19 misses: the right PIN still signs in
+  assert.equal(e.RE_KV.m.get("pinfail:10.0.0.0"), undefined);
+  assert.equal(e.RE_KV.m.get("pinfail:all"), "19");                                   // a right PIN clears only its own address
+  r = await worker.fetch(post(root(e) + "/api/login", { pin: "222222" }, at(19)), e);
+  assert.equal(r.status, 401);
+  assert.equal(e.RE_KV.m.get("pinfail:all"), "20");
+  assert.equal(e.RE_KV.ttl.get("pinfail:all"), 900); assert.equal(e.RE_KV.ttl.get("pinfail:10.0.0.19"), 900);   // both counts end by themselves after 15 minutes
+  r = await worker.fetch(post(root(e) + "/api/login", { pin: "111111" }, at(99)), e);  // the 21st try, from a fresh address, with the right PIN
+  assert.equal(r.status, 429); assert.equal(r.headers.get("set-cookie"), null);
+  assert.equal((await r.json()).error, "Locked for 15 minutes: too many wrong PINs.");
+  e.RE_KV.m.delete("pinfail:all");                                                    // the 15 minutes pass (KV's expirationTtl ends the count)
+  r = await worker.fetch(post(root(e) + "/api/login", { pin: "111111" }, at(99)), e);
+  assert.equal(r.status, 200);
+});
+test("PATCH1-M7a: deleting pin_hash ends every session at once; the next login sets a new PIN and an old cookie stays out", async () => {
+  const e = env(); await e.RE_KV.put("snapshot", JSON.stringify({ generated_at: "x", acks: [] }));
+  let r = await worker.fetch(post(root(e) + "/api/login", { pin: "123456" }), e);
+  assert.equal(r.status, 200);
+  const c = r.headers.get("set-cookie").split(";")[0];
+  r = await worker.fetch(req(root(e) + "/api/snapshot", { headers: { cookie: c } }), e);
+  assert.equal(r.status, 200);                                                        // signed in
+  await e.RE_KV.delete("pin_hash");                                                   // every session ends here
+  r = await worker.fetch(req(root(e) + "/api/snapshot", { headers: { cookie: c } }), e);
+  assert.equal(r.status, 401); assert.equal((await r.json()).setup, true);
+  r = await worker.fetch(post(root(e) + "/api/action", { verb: "PICK|EP202611140|B" }, { cookie: c }), e);
+  assert.equal(r.status, 401);
+  r = await worker.fetch(post(root(e) + "/api/login", { pin: "654321" }), e);         // the next login sets a new PIN
+  assert.equal(r.status, 200); assert.ok(await pinVerify("654321", e.RE_KV.m.get("pin_hash")));
+  const c2 = r.headers.get("set-cookie").split(";")[0];
+  r = await worker.fetch(req(root(e) + "/api/snapshot", { headers: { cookie: c } }), e);
+  assert.equal(r.status, 401); assert.equal((await r.json()).setup, undefined);       // the old cookie stays out under the new PIN
+  r = await worker.fetch(req(root(e) + "/api/snapshot", { headers: { cookie: c2 } }), e);
+  assert.equal(r.status, 200);
+  const bare = "re_s=" + await signSession(e.SESSION_KEY, 1);                         // a cookie without the PIN's k (as every cookie before this patch)
+  r = await worker.fetch(req(root(e) + "/api/snapshot", { headers: { cookie: bare } }), e);
+  assert.equal(r.status, 401);
+  const s = "k".repeat(32), t = await signSession(s, 1, "abc");
+  assert.ok(await verifySession(s, t, "abc")); assert.ok(!(await verifySession(s, t, "abd"))); assert.ok(await verifySession(s, t));
 });

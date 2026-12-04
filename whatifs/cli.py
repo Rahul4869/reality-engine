@@ -94,6 +94,10 @@ def learning_catch_up():
         last = S("LEARN_DAILY_AT")
         if LRN.on() and (not last or (now_utc() - parse_iso(last)).total_seconds() > 26 * 3600):
             log("the learning loop's daily pass is late: this production job runs it first", "WARN"); LRN.daily()
+        elif LRN.on():                                              # PATCH2 E6 (vi): a pass that is not late laid no seed either - the craft cards' seed is laid whatever the deploy order (idempotent, never overwrites)
+            from whatifs.org import craftbook as CARDS
+            n = CARDS.seed()
+            if n: log(f"the craft cards' seed was missing though the daily pass is not late: {n} card(s) laid before the gate", "WARN")
     except Exception as x:
         from whatifs.core import scrub
         log(f"Learning catch-up skipped: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN")
@@ -128,7 +132,7 @@ def main():
     except Exception: pass
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
-        if _paused() and (cmd in ("preprod", "pilot") or (cmd == "special" and "--if-due" in sys.argv)):
+        if _paused() and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped)
             print("paused - nothing to do"); return
     except Exception: pass
     try:

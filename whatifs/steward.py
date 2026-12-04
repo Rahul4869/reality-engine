@@ -88,7 +88,11 @@ def ensure(role, mid=None):
 
 def report_success(mid):
     h = health(); e = h.get(mid)
-    if e and e.get("fails"): e["fails"] = 0; _save(h)
+    if e and (e.get("fails") or e.get("status") == "failing"):
+        e["fails"] = 0
+        if e.get("status") == "failing":                           # PATCH1 C1 (E2): one success heals a short outage; "dead" is never cleared here
+            e.update(status="ok", note="worked again", checked=iso()); e.pop("noreplace", None)
+        _save(h)
 
 def report_failure(role, mid, err):
     """Returns the replacement model id (already switched) or None."""
@@ -176,21 +180,30 @@ def watch(fetch=None, now=None):
             elif not bad and seen: DR.mark("F2", "ok", "every model page was read", now)      # CR-DRIFT 1: no page looked at is no "ok"
     except Exception as e: log(f"steward: the page-reading look was not written: {str(e)[:100]}", "WARN")
     from whatifs import notify as NT
+    changed = False
     for role in ROLE_SETTINGS:
-        mid = current(role); e = h.get(mid) or {}
+        mid = current(role); e = h.setdefault(mid, {}) if mid and mid != CODE_MOTION else {}
         r = e.get("retire_on")
         if r and r < now.date().isoformat(): continue          # v10.1b: a past date with a still-working model is not acted on
         if e.get("status") == "dead" or (r and (dt.date.fromisoformat(r) - now.date()).days <= S("MODEL_SWITCH_LEAD_DAYS", int)):
             nxt = next_candidate(role, mid)
             if not nxt:                                         # AF-L4 (audit e): a model with no next rung is said once, never silently kept
-                NT.send("model_plan", f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss).",
-                        [("Discuss", f"DISCUSS model {role}")], tier="week", default="the current model stays until it stops", expires_h=24 * 6, dedupe_key=f"noreplace|{mid}")
+                said = str(r or "dead")                         # PATCH1 C2 (E3): said once per death or per retirement date (notify dedupes OPEN rows only)
+                if e.get("noreplace") != said:
+                    txt = f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss)."
+                    held = {x.get("id"): x.get("text") for x in NT.open_rows()}      # PATCH2 S2: an OPEN older card of this key swallows the send (notify returns its id, writes nothing)
+                    aid = NT.send("model_plan", f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss).",      # = txt, written out (a planted fault of the proof finds this call by these words)
+                                  [("Discuss", f"DISCUSS model {role}")], tier="week", default="the current model stays until it stops", expires_h=24 * 6,
+                                  dedupe_key=f"noreplace|{mid}")
+                    if held.get(aid, txt) == txt: e["noreplace"] = said; changed = True      # said only when the card that stands holds THESE words; else the next watch says them once the old card is closed
                 continue
+            if e.pop("noreplace", None) is not None: changed = True
             on = now.date() if e.get("status") == "dead" or not r else max(now.date(), dt.date.fromisoformat(r) - dt.timedelta(days=7))
             planned[role] = {"to": nxt["id"], "usd": nxt.get("usd"), "on": on.isoformat(), "why": f"{mid} retires {r or 'now'}"}
             NT.send("model_plan", f"{mid} ({role}) will be retired on fal {('on ' + r) if r else 'now'}. Plan: switch to {nxt['id']} (${nxt.get('usd')}/clip) on {on.isoformat()}.",
                     [("OK", "OK"), ("Keep until it stops", f"KEEP {role}"), ("Discuss", f"DISCUSS model {role}")], tier="week",
                     default=f"switch on {on.isoformat()}", expires_h=24 * 6, dedupe_key=f"plan|{role}|{nxt['id']}")
+    if changed: _save(h)
     if planned:
         cur = json.loads(S("MODEL_PLANNED") or "{}"); cur.update(planned); set_setting("MODEL_PLANNED", json.dumps(cur))
     if S("MODEL_UPGRADE_SCOUT_ON", bool):
@@ -437,13 +450,19 @@ def test_candidates(now=None):
     c = cand[0]
     slog = _scout_log(now or now_utc()); week = slog["week"]
     if c.get("scout") and slog.get("tested_week") == week: return None          # MS1 (F11): one scouted test a week, however often the Sunday block runs
+    if c.get("void_week") == week: return None                                  # PATCH1 C3: a test voided by an outage of the model in use is run again the next ISO week, never the same day
     if c.get("scout"): slog["tested_week"] = week; _scout_log_save(slog)
-    from whatifs import bakeoff as BK
+    from whatifs import bakeoff as BK, clips as CL
     cur_usd = price_of("hero", current("hero")) or S("PRICE_KLING_USD", float)
-    try: res = BK.judge_pair(current("hero"), cur_usd, c["id"], c["usd"])
-    except Exception as e:                                                            # CR-PKMS SF9: said on the card, the candidate leaves the queue; never a skipped weekly block
-        log(f"steward: the test of {c['id']} failed ({scrub(e)[:100]})", "WARN"); res = {"ok": False, "why": f"the test failed: {scrub(e)[:100]}"}
-    set_setting("MODEL_CANDIDATES", json.dumps(cand[1:]))
+    if bool(c.get("row")): CL.TRIAL[c["id"]] = c["row"]                               # PATCH1 C3 (SG-MED5): the paid test buys the candidate's clips by its OWN row (a scouted model has no table row yet)
+    try:
+        try: res = BK.judge_pair(current("hero"), cur_usd, c["id"], c["usd"])
+        except Exception as e:                                                        # CR-PKMS SF9: said on the card, the candidate leaves the queue; never a skipped weekly block
+            log(f"steward: the test of {c['id']} failed ({scrub(e)[:100]})", "WARN"); res = {"ok": False, "why": f"the test failed: {scrub(e)[:100]}"}
+    finally: CL.TRIAL.pop(c["id"], None)
+    if (res or {}).get("void") and int(c.get("voids") or 0) < 1:                      # PATCH1 C3: an outage of the model in use voids the test - the candidate is tested once more, the next Sunday
+        set_setting("MODEL_CANDIDATES", json.dumps([{**c, "voids": 1, "void_week": week}] + cand[1:]))
+    else: set_setting("MODEL_CANDIDATES", json.dumps(cand[1:]))
     if c.get("scout"):                                                                # MS1: the result (both scores and prices, or why the cap refused it) goes to the week's record
         slog["tested"] = {"id": c["id"], "name": (c.get("row") or {}).get("name") or c["id"], "usd": c["usd"], "cur_usd": cur_usd, "adopted": "",
                           "cur_score": (res or {}).get("cur_score"), "new_score": (res or {}).get("new_score"), "why": str((res or {}).get("why") or "")[:140]}

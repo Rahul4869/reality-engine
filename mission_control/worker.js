@@ -8,6 +8,8 @@
  *        GET  /app/<APP_PATH>/              the page (served from KV key "app_html", which the pipeline publishes)
  *        POST /app/<APP_PATH>/api/login     {pin}  first login enrols the PIN; later logins verify it; 5 misses = 15-minute lockout
  *                                            (any signed-out API call answers 401 {setup:true} while no PIN exists, so the page asks for it twice)
+ *                                            20 misses from all addresses together lock every address for 15 minutes; the login cookie
+ *                                            is bound to the PIN hash: deleting KV key "pin_hash" ends every session, the next login sets a new PIN
  *        GET  /app/<APP_PATH>/api/snapshot  the latest snapshot JSON (KV key "snapshot")
  *        GET  /app/<APP_PATH>/api/thumb/<episode>/<A|B|C>   a thumbnail preview (KV key "thumb:<episode>:<key>")
  *        POST /app/<APP_PATH>/api/action    {verb}  encrypted and forwarded to GitHub as repository_dispatch "dash_action"
@@ -84,16 +86,23 @@ export async function pinVerify(pin, stored) {
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: fromB64(saltB64), iterations: Number(iter) }, base, 256);
   return safeEq(toB64(bits), hashB64);
 }
-export async function signSession(secret, days = 30) {
-  const payload = toB64u(te.encode(JSON.stringify({ exp: Date.now() + days * 86400e3, v: 1 })));
+export async function signSession(secret, days = 30, k = "") {     // PATCH1-M7a: k binds the session to the PIN hash in KV (sessionK)
+  const payload = toB64u(te.encode(JSON.stringify({ exp: Date.now() + days * 86400e3, v: 1, k: String(k || "") })));
   const sig = await hmacHex(secret, payload);
   return payload + "." + sig;
 }
-export async function verifySession(secret, token) {
+export async function verifySession(secret, token, k = "") {     // PATCH1-M7a: when k is given, the payload's k must equal it
   const [payload, sig] = String(token || "").split(".");
   if (!payload || !sig) return false;
   if (!safeEq(await hmacHex(secret, payload), sig)) return false;
-  try { return JSON.parse(td.decode(fromB64(payload))).exp > Date.now(); } catch (e) { return false; }
+  try {
+    const p = JSON.parse(td.decode(fromB64(payload)));
+    if (k && !safeEq(String(p.k ?? ""), String(k))) return false;
+    return p.exp > Date.now();
+  } catch (e) { return false; }
+}
+export async function sessionK(secret, stored) {                 // PATCH1-M7a: deleting pin_hash (or a new PIN) ends every session signed before
+  return (await hmacHex(secret, String(stored))).slice(0, 16);
 }
 
 /* ---------------------------------------------------------------- GitHub dispatch (encrypted payload) */
@@ -200,8 +209,9 @@ async function app(req, env, url, root) {
   }
   if (rel === "/api/login" && req.method === "POST") return login(req, env, root);
   if (!rel.startsWith("/api/")) return new Response("Not found", { status: 404 });
-  if (!(await verifySession(env.SESSION_KEY, cookieToken(req, "re_s")))) {
-    const enrolled = !!(await env.RE_KV.get("pin_hash"));         // fix 2026-11-07: tell the page to run the two-entry PIN setup
+  const pinStored = await env.RE_KV.get("pin_hash");              // PATCH1-M7a: a session holds only while the PIN it was signed under is in KV
+  if (!pinStored || !(await verifySession(env.SESSION_KEY, cookieToken(req, "re_s"), await sessionK(env.SESSION_KEY, pinStored)))) {
+    const enrolled = !!pinStored;                                 // fix 2026-11-07: tell the page to run the two-entry PIN setup
     return json(enrolled ? { error: "Signed out" } : { error: "Create your PIN", setup: true }, 401);
   }
   if (rel === "/api/snapshot" && req.method === "GET") {
@@ -243,17 +253,20 @@ async function login(req, env, root) {
   const pin = String(body?.pin || "").replace(/\D/g, "");
   if (pin.length !== 6) return json({ error: "The PIN has 6 digits." }, 400);
   const ip = req.headers.get("cf-connecting-ip") || "0";
-  const failKey = "pinfail:" + ip;
+  const failKey = "pinfail:" + ip, allKey = "pinfail:all";       // PATCH1-M7a: one count per address and one for every address together
   const fails = Number((await env.RE_KV.get(failKey)) || 0);
   if (fails >= 5) return json({ error: "Locked for 15 minutes after 5 wrong PINs." }, 429);
+  const allFails = Number((await env.RE_KV.get(allKey)) || 0);
+  if (allFails >= 20) return json({ error: "Locked for 15 minutes: too many wrong PINs." }, 429);
   let stored = await env.RE_KV.get("pin_hash");
   if (!stored) { stored = await pinHash(pin); await env.RE_KV.put("pin_hash", stored); }     // first login enrols the PIN (the secret path protects this moment)
   else if (!(await pinVerify(pin, stored))) {
     await env.RE_KV.put(failKey, String(fails + 1), { expirationTtl: 900 });
+    await env.RE_KV.put(allKey, String(allFails + 1), { expirationTtl: 900 });
     return json({ error: `That PIN did not match (${4 - fails} tries left).` }, 401);
   }
-  await env.RE_KV.delete(failKey);
-  const token = await signSession(env.SESSION_KEY, 30);
+  await env.RE_KV.delete(failKey);                               // a right PIN clears its own address only, never the count of every address
+  const token = await signSession(env.SESSION_KEY, 30, await sessionK(env.SESSION_KEY, stored));
   return json({ ok: true }, 200, { "set-cookie": `re_s=${token}; Path=${root}; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000` });
 }
 

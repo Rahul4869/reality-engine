@@ -531,6 +531,15 @@ def _post(body, headers):
         return FAKE_ANTHROPIC.post(body, headers)
     return requests.post(ANTH + "messages", headers=headers, json=body, timeout=900)
 
+def _unread_row(item, provider, usd, episode, mid, in_tok):
+    """PATCH1 A2 (M5): a call that was SENT but never answered (a read timeout) leaves a row for its INPUT side at list price, basis timeout_unread,
+    units 0 and out_tok 0 - the output is unknown and is not guessed. `usd` may be a callable: its price lookup runs inside this guard. Never raises."""
+    try:
+        cost(item, provider, 0, float(usd() if callable(usd) else usd), episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=int(in_tok), out_tok=0,
+             basis="timeout_unread")
+    except Exception as e:
+        log(f"timeout cost row NOT written ({type(e).__name__}): the input side of a {mid} call is missing from Cost_Log", "ERROR", episode)
+
 def _strip_effort(body, headers):
     body.pop("output_config", None)
     body["messages"] = [m for m in body["messages"] if m.get("role") != "system"]
@@ -543,7 +552,11 @@ def _reply_text(j):
 def _claude(role, system, prompt, max_tokens, temperature, search, episode, effort="", fanout=False, task="", content=None, think=None):
     body, headers, info, room, mid, eff = _claude_body(role, system, prompt, max_tokens, temperature, search, effort, fanout, content=content, think=think)
     started = time.time()
-    def post(): return _post(body, headers)
+    def post():
+        try: return _post(body, headers)
+        except requests.exceptions.ReadTimeout:                            # PATCH1 A2 (M5): the request was sent - its input side is on record before the error goes on
+            est = (len(str(system)) + len(str(prompt or ""))) // 4
+            _unread_row(f"claude_{role}", "anthropic", lambda: claude_usd(_family(role), {"input_tokens": est}, mid)[0], episode, mid, est); raise
     _t0 = time.time()
     r = post()
     from whatifs import drift as DR
@@ -630,6 +643,19 @@ def simulate_claude(role, system, prompt, max_tokens, search, effort, episode=No
     except Exception as e:
         log(f"cache simulation skipped: {e}", "WARN", episode); return None
 
+def _gem_prices(answered, mid):
+    """PATCH1 A3 (M6 part a): (USD per million in, USD per million out, is Pro) of one Gemini model - the id's own MODEL_PRICES row first (v12 DRIFT S3),
+    else the Settings cells of its class (PRICE_GEM_PRO_* / PRICE_GEM_FLASH_*). A fault of the drift lookup logs WARN and the cells price it: never an exception."""
+    pro = "pro" in str(mid).lower()
+    try:
+        from whatifs import drift as DR
+        gr = DR.price_row(answered, mid) if DR.on() else None
+        if gr and "in" in gr and "out" in gr: return gr["in"], gr["out"], pro
+    except Exception as e:
+        log(f"the price row of {mid} could not be read ({type(e).__name__}) - the {'Pro' if pro else 'Flash'} cells price this call", "WARN")
+    if pro: return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float), pro
+    return S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float), pro
+
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
     mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")
     answered = role if getattr(FORCED, "ids", {}).get(role) or model(role) else "gem_flash"                # v12 B5: the role that REALLY answers (a missing Pro model falls to Flash here): last_call() must never call a cheap model strong
@@ -643,20 +669,22 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     elif want_json: body["generationConfig"]["responseMimeType"] = "application/json"
     if video and len(video) > 2 and video[2] == "low": body["generationConfig"]["mediaResolution"] = "MEDIA_RESOLUTION_LOW"      # v12 V5 (the Observatory): the blind watch asks for low resolution
     _t0 = time.time()
-    r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
+    try: r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
+    except requests.exceptions.ReadTimeout:                                # PATCH1 A2 (M5): the request was sent - its input side is on record before the error goes on
+        est = (len(str(system)) + len(str(prompt or ""))) // 4; pin, _pout, pro = _gem_prices(answered, mid)
+        _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: est * float(pin) / 1e6, episode, mid, est); raise
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
     if r.status_code != 200: raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
     j = r.json(); c = (j.get("candidates") or [{}])[0]; usd = 0.0
     mid = _served(answered, mid, j.get("modelVersion"))                   # v12 DRIFT S5 step 15: Gemini names the model that served in modelVersion
     try:    # v8.1: Gemini calls were not in Cost_Log, so the "hard cap" under-counted. Logged from the usage numbers Google returns.
-        u = j.get("usageMetadata") or {}; pro = "pro" in str(mid).lower()
-        from whatifs import drift as DR; gr = DR.price_row(answered, mid) if DR.on() else None      # v12 DRIFT S3: the id's own MODEL_PRICES row first
-        pin, pout = (gr["in"], gr["out"]) if gr and "in" in gr and "out" in gr else (S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)) if pro else (S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float))
+        u = j.get("usageMetadata") or {}; pin, pout, pro = _gem_prices(answered, mid)      # PATCH1 A3 (M6a): a broken price lookup falls back to the cells, never drops the row
         out_tok = int(u.get("candidatesTokenCount", 0) or 0) + int(u.get("thoughtsTokenCount", 0) or 0); in_tok = int(u.get("promptTokenCount", 0) or 0)
         usd = (in_tok * pin + out_tok * pout) / 1e6
         cost("gemini_" + ("pro" if pro else "flash"), "google", out_tok, usd, episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=in_tok, out_tok=out_tok, basis="measured", ms=_ms)
         CACHE.record_other(episode, usd)
-    except Exception: pass
+    except Exception as e:                                                 # PATCH1 A3 (M6a): no silent pass - a row that is not written is said, and the video's notes say it
+        log(f"Gemini cost row NOT written ({type(e).__name__}): {usd:.5f} USD of {mid} is missing from Cost_Log", "ERROR", episode); note_degraded("a Gemini cost row was not written")
     chunks = [x.get("web") or {} for x in ((c.get("groundingMetadata") or {}).get("groundingChunks") or []) if isinstance(x, dict)]
     _note_call("gemini", answered, mid, usd, (), [{"url": str(w.get("uri") or ""), "title": str(w.get("title") or "")[:200], "page_age": ""} for w in chunks if w.get("uri")])
     if str(c.get("finishReason", "")).upper() == "MAX_TOKENS": raise Truncated(f"Gemini {role} reply was cut at {body['generationConfig']['maxOutputTokens']} tokens")          # FIX-V5c (CODEREVIEW_V5_2 4): noted first - a cut reply was charged above, and its caller spends that charge

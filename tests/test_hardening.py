@@ -126,9 +126,22 @@ def test_gemini_calls_are_written_to_the_cost_log(monkeypatch):
     rows = [r for r in core.store().rows("Cost_Log") if r["item"] == "gemini_pro"]
     assert rows and float(rows[0]["inr"]) > 0
 
-def test_claude_stays_in_the_fallback_chain_as_the_last_resort():
-    import inspect, whatifs.models as M
-    src = inspect.getsource(M.ask); assert 'x[0] == "g"] + [x for x in chain if x[0] == "c"]' in src
+def test_claude_stays_in_the_fallback_chain_as_the_last_resort(monkeypatch):
+    """PATCH2 T4: the whole call, not its source text - with Claude's credit low every Gemini model of the chain is asked first, and Claude still answers."""
+    import whatifs.models as M
+    def walk(allowed):
+        order = []
+        monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M.time, "sleep", lambda s: None)
+        monkeypatch.setattr("whatifs.governor.claude_allowed", lambda: allowed); monkeypatch.setattr("whatifs.governor.opus_allowed", lambda: True)
+        monkeypatch.setattr("whatifs.governor.monthly_cap_reached", lambda **k: False)
+        def gem(r, *a, **k): order.append(("g", r)); raise RuntimeError("gemini is down")
+        def cla(r, *a, **k): order.append(("c", r)); return '{"ok": true}'
+        monkeypatch.setattr(M, "_gemini", gem); monkeypatch.setattr(M, "_claude", cla)
+        return M.ask("sonnet", "s", "p", _direct=True), order
+    res, order = walk(False)
+    assert res == {"ok": True} and order == [("g", "gem_pro"), ("g", "gem_pro"), ("g", "gem_flash"), ("g", "gem_flash"), ("c", "sonnet")], order
+    res, order = walk(True)
+    assert res == {"ok": True} and order == [("c", "sonnet")], order
 
 # ---------------- speaker tag ----------------
 def test_speaker_tag_draws_only_while_a_role_speaks():

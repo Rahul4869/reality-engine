@@ -380,13 +380,25 @@ def _rebuild(vid, now):
     except Exception as e: log(f"release: {vid}: its alarm was not closed: {scrub(e)[:120]}", "WARN")
     return True
 
+def _adopted(sid, vid):
+    """PATCH2 M7 (the Short's half): the upload ledger holds `vid` for this Short's spoken script and no record holds it (a job cut between the upload and its
+    record): it is taken, never uploaded again, and gets the read-back a first upload gets (the AI label, the made-for-kids card). Never raises."""
+    from whatifs import publish as PUB
+    log(f"release: {sid}: its upload {vid} went through on an earlier pass and no record held it - adopted, not uploaded again", "WARN", sid)
+    try: PUB.verify_upload(vid, "private", None, S("AI_LABEL_DEFAULT", bool))      # asked as private: the lock's alarm is never raised on a guess - the lines below judge its privacy
+    except Exception as e: log(f"release: {vid}: the adopted upload's read-back was skipped: {scrub(e)[:120]}", "WARN", sid)
+
 def _youtube(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB, hdgate as HG
     from whatifs.org import audience as AUD                                         # v12 V4b step 2: the Short's script_sha is the hash of the words a viewer hears
     body, want = want_youtube(tx); vid = str((rec or {}).get("native_id") or ""); first = not vid
     if first:
+        vid = PUB.orphan(PUB.spoken_sha(AUD.spoken(row.get("script"))), kind="short", now=now)      # PATCH2 M7 (the Short's half): an upload of this Short that went through and no record holds - adopted, never uploaded again (a read error raises: nothing is uploaded this pass)
+        if vid: _adopted(row["id"], vid)
+    if first and not vid:
         vid = PUB.yt_upload(path, tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], short=True, ai_label=S("AI_LABEL_DEFAULT", bool), now=now,
                             script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))))
+    if first:
         took = _gated(vid)                                                          # CG-1: one read serves this line and the next (None = HD_Wait unread)
         if took is False and S("HD_GATE_ON", bool): took = _rebuild(vid, now)      # CI-1: this pass's switch took it private (publish.py 86) but its row is missing
         if took or (took is None and S("HD_GATE_ON", bool)): body["status"]["privacyStatus"] = "private"      # v12 B-OWNER (R18 (4 b)): what was really sent - the gate took it up private (unread: this pass's switch decided the upload, publish.py 86)

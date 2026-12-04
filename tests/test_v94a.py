@@ -238,7 +238,7 @@ def test_credit_cover_is_a_money_view_with_the_max_end_date(setting):
     setting("CLAUDE_CREDIT_USD_MONTH", "100"); setting("GEMINI_CREDIT_USD_MONTH", "10")
     assert G.credit_cover_inr() == pytest.approx(900 + min(300, 10 * core.S("USD_INR", float)))
     setting("CLAUDE_CREDIT_UNTIL", "2020-01-01"); assert G.credit_cover_inr() == pytest.approx(min(300, 10 * core.S("USD_INR", float)))
-    assert G.can_start_episode()[0] in (True, False)                                    # gates still use list prices (unchanged)
+    ok, why = G.can_start_episode(); assert ok in (True, False) and why, (ok, why)      # runs after the price change and keeps its (ok, reason) shape; its answer is tested elsewhere
 
 def _retention(n_eps, shot, vs):
     core.store().append("Retention_Map", [{"ts": core.iso(), "episode_id": f"E{i}", "beat": str(b), "shot_types": shot, "vs_median": str(vs)}

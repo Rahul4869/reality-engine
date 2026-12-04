@@ -68,6 +68,3 @@ jobs:
       - name: Make and post the reel (only on SPECIALS_DAYS unless started by hand)
         run: |
           if [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi
-      - name: Pilot Short (v10, only on PILOT_DAYS)
-        if: inputs.kind == ''
-        run: python -m whatifs.cli pilot --if-due

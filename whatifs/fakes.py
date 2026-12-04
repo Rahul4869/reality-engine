@@ -124,6 +124,10 @@ def fake_cite(res, system):
     tst = next((t for _i, st_, t in lines if st_ == "TESTING" and "first shot" in t.lower()), None)          # v12 B10 K8c (F-D1): told by its brief that the first shot is on trial, the director tries it - as a model told "the first shot shows it" does
     if tst and isinstance(out.get("shots"), list) and out["shots"] and isinstance(out["shots"][0], dict):
         out["shots"] = [dict(out["shots"][0], prompt=tst[:160])] + list(out["shots"][1:])
+        more = [t for _i, st_, t in lines if st_ == "TESTING"]; more.remove(tst)          # RED1 (4 Dec 2026): a compliant model tries EVERY line on trial, not only the first shot's - each further one in a shot of its own, in playbook order
+        for k, t in enumerate(more, 1):
+            if k >= len(out["shots"]) or not isinstance(out["shots"][k], dict): break          # no shot left: the line is not tried, so it is never cited
+            out["shots"][k] = dict(out["shots"][k], prompt=t[:160])
     q = _quote(out)
     if q:
         free = [(i, t) for i, _st, t in lines if i not in must]

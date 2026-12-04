@@ -28,10 +28,11 @@ def clean_meta(title, description, tags):
     return t, d, out
 
 def _resume_point(loc, size):
-    """Ask an open resumable-upload session how much it has. ('done', video_id) | ('at', bytes_received) | None (session unusable: start a new one)."""
+    """Ask an open resumable-upload session how much it has. ('done', video_id) | ('at', bytes_received) | ('unknown', None) (PATCH1 B3: the question
+    itself was lost on the network - the session may hold a whole video, so it is asked again, never replaced) | None (session unusable: start a new one)."""
     try:
         r = requests.put(loc, headers={"Authorization": gheaders()["Authorization"], "Content-Length": "0", "Content-Range": f"bytes */{size}"}, timeout=60)
-    except requests.RequestException: return None
+    except requests.RequestException: return ("unknown", None)
     if r.status_code in (200, 201):
         try: return ("done", r.json()["id"])
         except Exception: return None
@@ -122,6 +123,84 @@ def _ledger_add(vid, kind, file_sha, script_sha, now=None):
             from whatifs import notify as NT; NT.send("ledger_miss", f"The upload of {vid} went through, but its row on the upload ledger was not written: the guard against posting the same file twice does not know it. Nothing to tap.", tier="now", dedupe_key=f"ledger|{vid}")      # RUL-U1c C3: never only a log line
         except Exception as x: log(f"upload ledger: the owner row for {vid} was not sent ({x})", "ERROR")
 
+ORPHAN_H = 72          # PATCH1 B4 (M7-cut): how old (hours) an upload no row holds may be and still be adopted instead of uploaded again
+UNKNOWN_UP = "upload_unknown"          # PATCH2 P1: the yt_id word of a ledger row whose upload may or may not have reached YouTube: "upload_unknown <bytes> <session>"
+
+def orphan(script_sha, kind="long", now=None):
+    """PATCH1 B4 (M7-cut): the yt_id of an upload that went through but whose row was never written - the NEWEST row of tab Upload_Hashes with this
+    kind and this spoken script, an empty public_at and a ts at most ORPHAN_H hours old, whose yt_id stands on NO row of tab Episodes (a Short's - PATCH2 M7 -
+    nor on a youtube record of tab Release_Sheet or a row of tab Specials). "" when none,
+    when script_sha is empty or ANTI_MYTH_ON is off. A read error is NOT caught: the caller then uploads nothing (never a second copy on a guess).
+    PATCH2 P1: a row "upload_unknown <bytes> <session>" (an upload that gave up while its session could not be asked) is settled first by asking that
+    session (`_ask_unknown`): the whole video - its id is adopted; a part - no video; the question lost again, an answer that does not say, or an
+    address that is not YouTube's (D2) - it raises."""
+    if not script_sha or not S("ANTI_MYTH_ON", bool): return ""
+    from whatifs.core import parse_iso
+    st = store(); t = now or now_utc()
+    held = {str(e.get("yt_id")) for e in st.rows("Episodes") if e.get("yt_id")}
+    if kind == "short": held |= {str(r.get("native_id")) for r in st.rows("Release_Sheet") if r.get("platform") == "youtube" and r.get("native_id")} | {str(r.get("yt_id")) for r in st.rows("Specials") if r.get("yt_id")}      # PATCH2 M7: a Short's id stands on its release record and on its own row
+    best, best_t = "", None
+    for r in st.rows(LEDGER):
+        vid = str(r.get("yt_id") or "")
+        if not vid or r.get("kind") != kind or r.get("script_sha") != script_sha or r.get("public_at") or vid in held: continue
+        ts = parse_iso(r.get("ts"))
+        if ts is None or (t - ts).total_seconds() > ORPHAN_H * 3600: continue
+        if vid.startswith(UNKNOWN_UP + " "):                           # PATCH2 P1: an upload that may be on YouTube - its session is asked first, never a second copy on a guess
+            vid = _ask_unknown(st, vid)
+            if not vid or vid in held: continue
+        if best_t is None or ts >= best_t: best, best_t = vid, ts
+    return best
+
+def _ask_unknown(st, mark):
+    """PATCH2 P1: ask the session an unknown upload left (`mark` = its ledger row's yt_id, "upload_unknown <bytes> <session>"). It holds the whole
+    video: the row takes the video's id, which is returned (adopted, never uploaded again). It holds a part (308): no video was made - the row's
+    yt_id is emptied (settled) and "" returned. The question is lost again, or the answer does not say (None): it raises - the caller uploads nothing.
+    PATCH2 D2 (REVIEW_P): the row is a Sheet cell - an address that is not under UP (YouTube's own upload address, where yt_upload opens every
+    session) is never asked, so the owner's Google token never goes there: ONE alarm (key upbad|<episode>), then it raises."""
+    try: _w, size, loc = mark.split(" ", 2); size = int(size)
+    except ValueError: size, loc = 0, ""
+    if not loc.startswith(UP):                                       # PATCH2 D2: no request, no token, to an address read from the Sheet that is not YouTube's upload address
+        from whatifs.core import JOB
+        ep = JOB.get("episode") or "this script"
+        try:
+            from whatifs import notify as NT
+            NT.send("pipeline_stop", f"The upload of {ep} is stopped: its row on tab Upload_Hashes names an address that is not YouTube's upload address, so nothing "
+                    "was sent there and nothing is uploaded. The Sheet may have been changed: look at that row and in YouTube Studio.",
+                    tier="now", urgent=True, episode=JOB.get("episode") or None, dedupe_key=f"upbad|{ep}")
+        except Exception as e: log(f"upload: the alarm for a ledger row with no YouTube address was not sent ({e})", "ERROR")
+        raise RuntimeError("an upload of this script may be on YouTube and its ledger row names no YouTube upload address - nothing is sent there and nothing is uploaded")
+    rp = _resume_point(loc, size)
+    if rp == ("unknown", None): raise RuntimeError("an upload of this script may be on YouTube and its session could not be asked - nothing is uploaded until it answers")
+    if rp is None: raise RuntimeError("an upload of this script may be on YouTube and its session gave no answer that says - nothing is uploaded until it does")      # REVIEW_P D1: a 5xx/429/401/403, a 404/410 or a 200/201 whose id cannot be read is NOT "no video"
+    if rp and rp[0] == "done" and not str(rp[1] or "").strip(): raise RuntimeError("an upload of this script may be on YouTube and its session answered done with no id - nothing is uploaded until it answers")      # REVIEW_P round 2: a finished upload (200/201) with an empty id is never "no video"
+    vid = rp[1] if rp and rp[0] == "done" else ""
+    st.update(LEDGER, "yt_id", mark, {"yt_id": vid})
+    return vid
+
+def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=None):
+    """PATCH2 P1: an upload gave up while its open session could not be asked - the session may hold the whole video. With the ledger on, ONE row on
+    tab Upload_Hashes whose yt_id is "upload_unknown <bytes> <session>" (a long video's next run, and a Short's next release pass, asks that session first: `orphan`), then ONE alarm a
+    video (pipeline_stop, key upunknown|<episode>). status = the upload body's status: PATCH2 D3 (REVIEW_P) - a copy that may be there goes public by
+    itself at its publishAt, or may be public already; the alarm says which. Never raises: the upload's own error goes on."""
+    from whatifs.core import JOB
+    ep = JOB.get("episode") or os.path.basename(str(path)); kept = False
+    when = str((status or {}).get("publishAt") or "").replace("T", " ")[:16]
+    risk = (f" If it is there, it goes public by itself at {when} UTC unless it is looked at in YouTube Studio first." if when else
+            " If it is there, it may already be public." if (status or {}).get("privacyStatus") == "public" else "")
+    if led:
+        try:
+            store().append(LEDGER, [{"ts": iso(now or now_utc()), "yt_id": f"{UNKNOWN_UP} {os.path.getsize(path)} {loc}", "kind": kind, "file_sha": fsha, "script_sha": script_sha, "public_at": ""}])
+            kept = kind == "long" and bool(script_sha)               # a long EPISODE's next run asks `orphan` (episode._finish passes its script_sha); a long upload with no script (Case Files, spinoff.py) has no such look (REVIEW_P)
+            kept = kept or (kind == "short" and bool(script_sha))    # PATCH2 M7: a Short's next release pass asks `orphan` too (release._youtube, kind short)
+        except Exception as e: log(f"upload ledger: the row of the unknown upload of {ep} was not written ({e})", "ERROR")
+    try:
+        from whatifs import notify as NT
+        NT.send("pipeline_stop", f"The upload of {ep} may or may not have reached YouTube: the connection was lost while asking." + risk + " " + (
+                "Nothing is uploaded again until YouTube has been looked at - the next run checks there first." if kept else
+                "Look in YouTube Studio before the next run: nothing here checks it first, so it can be uploaded a second time."),
+                tier="now", urgent=True, episode=JOB.get("episode") or None, dedupe_key=f"upunknown|{ep}")
+    except Exception as e: log(f"upload: the alarm for the unknown upload of {ep} was not sent ({e})", "ERROR")
+
 def seen_public(yt_id, now=None):
     """Code SAW `yt_id` public: its ledger row gets `public_at`, once. True only when it set the minute; nothing with ANTI_MYTH_ON off or without a row.
     Never raises."""
@@ -207,7 +286,8 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         if DR.yt_exceeded("upload"): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: a retry never asks again
         size = os.path.getsize(path); chunk = 64 * 1024 * 1024; sent = 0
         if session.get("loc"):
-            rp = _resume_point(session["loc"], size)
+            rp = _resume_point(session["loc"], size); session["asked"] = rp[0] if rp else ""      # PATCH2 P1: the session's last answer ("unknown" at the give-up = a ledger row and one alarm)
+            if rp and rp[0] == "unknown": raise RuntimeError("the open upload session could not be asked - the same session is asked again, never a second one")      # PATCH1 B3 (M7)
             if rp and rp[0] == "done": return rp[1]
             if rp and rp[0] == "at": sent = rp[1]
             else: session.clear()
@@ -239,13 +319,16 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                                                         "Content-Range": f"bytes {sent}-{end}/{size}"}, data=data, timeout=900)
                         break
                     except requests.RequestException as e:
-                        log(f"upload chunk retry: {e}", "WARN"); time.sleep(10 * (a + 1))
+                        log("upload chunk retry: " + re.sub(r"upload_id=[^&\s')]+", "upload_id=***", str(e)), "WARN"); time.sleep(10 * (a + 1))      # PATCH2 D5 (REVIEW_P): the session's id never reaches the public Actions log
                 else: raise RuntimeError("upload chunk failed")
                 if rr.status_code in (200, 201): return rr.json()["id"]
                 if rr.status_code != 308: raise RuntimeError(f"YouTube chunk {rr.status_code}: {rr.text[:300]}")
                 rng = rr.headers.get("Range"); sent = int(rng.split("-")[1]) + 1 if rng else 0; f.seek(sent)
         raise RuntimeError("upload ended without id")
-    vid = retry(go, tries=3, wait=30, what="youtube upload")
+    try: vid = retry(go, tries=3, wait=30, what="youtube upload")
+    except Exception:
+        if session.get("loc") and session.get("asked") == "unknown": _upload_unknown(path, session["loc"], "short" if short else "long", fsha, script_sha, led, now, body["status"])      # PATCH2 P1: the question was lost on the last try - a row and ONE alarm, never a silent give-up
+        raise
     if led: _ledger_add(vid, "short" if short else "long", fsha, script_sha, now)      # v12 V4b step 2: as soon as the id is known
     if later.get("paid") and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246) - one videos.list, only on this rare path
     if later.get("label"):                                                                                    # AF-L6 (M8): set after a refused insert; videos.list often omits the field (verify_upload), so only a failed set or an explicit False is "did not hold"
@@ -574,12 +657,21 @@ def drive_upload(path, name, public=False, parent=None):
     mime = ("video/mp4" if path.endswith(".mp4") else "image/jpeg" if path.endswith(".jpg") else "audio/mpeg" if path.endswith(".mp3")
             else "text/plain" if path.endswith((".srt", ".md")) else "application/zip" if path.endswith(".zip") else "application/json")
     h.update({"Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": mime})
-    r = requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", headers=h, json=meta, timeout=60)
-    r.raise_for_status()
-    rr = requests.put(r.headers["Location"], headers={"Authorization": gdrive_headers()["Authorization"]}, data=open(path, "rb"), timeout=1800)
-    rr.raise_for_status(); fid = rr.json()["id"]
+    def go():      # PATCH1 B2 (B11): the start and the file, tried again as one step (a lost start never ends the archive)
+        r = requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", headers=h, json=meta, timeout=60)
+        r.raise_for_status()
+        with open(path, "rb") as f:
+            rr = requests.put(r.headers["Location"], headers={"Authorization": gdrive_headers()["Authorization"]}, data=f, timeout=1800)
+        rr.raise_for_status(); return rr.json()["id"]
+    fid = retry(go, tries=3, wait=10, what="drive upload")
     if public:
-        requests.post(f"https://www.googleapis.com/drive/v3/files/{fid}/permissions", headers=gdrive_headers(), json={"role": "reader", "type": "anyone"}, timeout=30)
+        def share():      # PATCH1 B2 (B11): a link is handed out only when "anyone can read" was accepted
+            p = requests.post(f"https://www.googleapis.com/drive/v3/files/{fid}/permissions", headers=gdrive_headers(), json={"role": "reader", "type": "anyone"}, timeout=30)
+            if p.status_code >= 300: raise RuntimeError(f"Drive: the public link of {fid} was not opened ({p.status_code})")
+            return True
+        try: retry(share, tries=3, wait=5, what="drive public link")
+        except Exception:
+            drive_delete(fid); raise
     return fid, f"https://drive.usercontent.google.com/download?id={fid}&export=download&confirm=t"
 
 def drive_download(fid, path):
@@ -638,6 +730,7 @@ def _ig_finish(ig, cid):
         if s.get("status_code") == "FINISHED": break
         if s.get("status_code") == "ERROR": raise RuntimeError(f"IG processing: {s}")
         time.sleep(10)
+    else: raise RuntimeError("IG processing: not FINISHED after 60 polls - nothing was published")      # PATCH1 B1 (B12): never published unprocessed
     p = requests.post(gv() + f"{ig}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json()
     if "id" not in p: raise RuntimeError(f"IG publish: {p}")
     return p["id"]

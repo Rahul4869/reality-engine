@@ -139,15 +139,18 @@ def mine_comments():
                   "For each, keep it only if it is a physically showable 'what if' science premise (no real people, no violence against people, no medical advice). "
                   'Return JSON {"items": [{"i": index, "keep": true|false, "premise": "cleaned premise, max 120 chars"}]}.')
         out = M.ask_batch("json_repair", sysmsg, json.dumps([{"i": i, "text": c["text"]} for i, c in enumerate(cands)]), episode="", fake_key="comment_classify", max_tokens=1500)
+        from whatifs.community import BAD, triage
         rows = []
         for it in (out or {}).get("items", []):
             try: c = cands[int(it["i"])]
             except Exception: continue
             if not it.get("keep") or not str(it.get("premise") or "").strip(): continue
             p = str(it["premise"])[:160]
+            if PII.search(p) or BAD.search(p) or triage(p) == "spam_risk" or not 20 <= len(p) <= 160: continue      # PATCH1 C6 (E8): the model's words pass the comment's own filter
+            who = re.sub(r"[^\w .'-]", "", str(c.get("author") or ""))[:40]                                         # PATCH1 C6: the viewer's name in the note keeps word characters, spaces and . ' - only (40 at most)
             rows.append({"bench_id": "C" + __import__("hashlib").md5(p.encode()).hexdigest()[:8].upper(), "added": iso(), "status": "CANDIDATE", "premise": p,
                          "headline": "", "family": "", "ptype": "collective", "claude_score": "", "gemini_score": "", "combined": "", "criteria_json": "{}",
-                         "source": "comment", "episode_id": "", "used_at": "", "note": (f"suggested by {c['author']}" if S("COMMENT_CREDIT_NAMES", bool) and c.get("author") else ""),
+                         "source": "comment", "episode_id": "", "used_at": "", "note": (f"suggested by {who}" if S("COMMENT_CREDIT_NAMES", bool) and who else ""),
                          "src": "comment", "demand_json": json.dumps({"comment_id": c["comment_id"]})})
         for c in cands:
             _store().update_where("Comment_Queue", {"comment_id": c["comment_id"]}, {"mined": day})

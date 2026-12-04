@@ -41,7 +41,7 @@ def test_reaction_tags_are_accepted_by_the_parser_and_paced():
 
 def test_pop_word_is_a_real_interjection_or_the_kind_default():
     assert RX.pop_word("Whoa! That is wicked.", "wow") == "WHOA!" and RX.pop_word("Wait... wait. No way.", "gasp") == "WAIT.."
-    assert RX.pop_word("Then the water starts to change colour.", "wow") == "WOW!!" and RX.pop_word("Hmm, I doubt it.", "doubt") == "HMM,".upper() or True
+    assert RX.pop_word("Then the water starts to change colour.", "wow") == "WOW!!" and RX.pop_word("Hmm, I doubt it.", "doubt") == "HMM"
 
 def test_events_respect_the_gap_the_cap_and_only_the_curious_one():
     units = [U(i, "SKEPTIC" if i % 2 else "DIRECTOR", "wow" if i % 2 else "calm", f"Whoa line {i}") for i in range(40)]
@@ -251,6 +251,10 @@ def test_fix_workflow_accepts_only_the_owner_and_passes_the_title_through_env():
 def test_fixheld_command_only_accepts_an_exact_episode_title():
     src = open(os.path.join(ROOT, "whatifs", "cli.py")).read(); assert 'r"^FIX (EP\\w+)$"' in src
 
-def test_gate_before_production_is_not_in_the_in_flight_overshoot_path():
+def test_gate_before_production_is_not_in_the_in_flight_overshoot_path(setting, monkeypatch):
+    import datetime as dt
     from whatifs import manage as MG
-    _spend(3900); assert MG._produce_slot([]) is None      # v8.10 cap 4,000
+    _legacy_budget(setting)      # RED2 (4 Dec 2026): the test pins the cap it is about (Rs 4,000, no earmark) and a free slot inside the produce window - it had passed only while no slot was near
+    slot = core.now_utc() + dt.timedelta(hours=5); s = slot.strftime("%Y-%m-%dT%H:%M:%SZ"); monkeypatch.setattr(MG, "next_slots", lambda n=3, after=None: [slot])
+    assert MG._produce_slot([]) == s      # nothing spent: the slot is offered
+    _spend(3900); assert not G.can_start_episode()[0] and MG._produce_slot([]) is None and core.store().rows("Episodes") == []      # v8.1: Rs 3,900 of Rs 4,000 spent - the cap stops it before an episode row exists

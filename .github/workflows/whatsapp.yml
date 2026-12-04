@@ -1,6 +1,7 @@
 name: WhatsApp
 # v9.4b (K131): messages and button taps from the owner's WhatsApp, forwarded by the relay Worker (owner only, signature checked, AES-GCM encrypted).
-# Replies come back on WhatsApp in about 30-60 s. Nothing of the conversation is printed here (K32).
+# Replies come back on WhatsApp in about 30-60 s. The payload is ciphertext (AES-GCM); GitHub prints it, still encrypted, in this job's public log -
+# whoever later holds WA_RELAY_KEY could read old messages, so that key is changed if it ever leaks (K32).
 on:
   repository_dispatch:
     types: [wa_inbound]
