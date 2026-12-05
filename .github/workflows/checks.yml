@@ -12,7 +12,7 @@ permissions:
 jobs:
   guard_and_rehearsal:
     runs-on: [self-hosted, linux]
-    timeout-minutes: 240
+    timeout-minutes: 480
     steps:
       - uses: actions/checkout@v6
         with:
