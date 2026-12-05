@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   special:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     timeout-minutes: 60
     concurrency:                                  # FX-D (CR_MG_D 7): the month's compilation has its own queue - a newer pending reel run never cancels its one dispatch of the month
       group: special-${{ inputs.kind == 'compilation' && 'compilation' || 'reel' }}
