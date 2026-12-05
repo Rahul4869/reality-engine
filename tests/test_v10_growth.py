@@ -80,7 +80,7 @@ def test_cast_intro_is_made_in_fake_mode_within_its_caps(monkeypatch):
     assert r["ok"] and os.path.exists(r["path"]) and r["kind"] == "cast_intro"
     import subprocess
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", r["path"]], capture_output=True, text=True).stdout)
-    assert 13.0 <= dur <= 16.5                                                          # ~15 s: 4 beats + 2.5 s end card
+    assert 17.0 <= dur <= 30.0                                                          # v10.2: cover + 4 voiced beats + 2.5 s end card
     assert core.store().rows("Specials")[-1]["title"].startswith("Meet the court")
 
 def test_special_concept_falls_back_safely_and_respects_the_money(setting, monkeypatch):
@@ -89,7 +89,7 @@ def test_special_concept_falls_back_safely_and_respects_the_money(setting, monke
     monkeypatch.setattr(M, "ask", lambda *a, **k: {"beats": [{"who": "OGGY"}]})            # a third-party character is refused -> safe fallback
     assert SP.concept("special")["title"].startswith("Meet the court")
     setting("SPECIAL_REEL_CAP_INR", "10"); ok, why = SP.allowed(4); assert not ok and "per-reel cap" in why
-    setting("SPECIAL_REEL_CAP_INR", "150")
+    setting("SPECIAL_REEL_CAP_INR", "180")                     # v10.2 default (Kling 3.0)
     core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "SP202611020000", "item": "hero_clip", "provider": "fal", "inr": "290"}])
     ok, why = SP.allowed(4); assert not ok and "specials money" in why
     assert SP.run(kind="special", publish=False)["ok"] is False
@@ -99,8 +99,10 @@ def test_specials_days_and_off_switch(setting):
     setting("SPECIALS_ON", "FALSE"); assert SP.run(kind="special", publish=False)["ok"] is False
 
 def test_cap_is_5000_with_both_earmarks_out_of_production(setting):
-    assert core.DEFAULTS["BUDGET_CEILING_INR"][0] == "5000" and G.cap_inr() == 5000
-    assert G.production_room_inr() == pytest.approx(5000 - core.S("BUDGET_MAINT_RESERVE_INR", float) - 200 - 300)
+    assert core.DEFAULTS["BUDGET_CEILING_INR"][0] == "5350" and G.cap_inr() == 5350      # his item 379: cap 5200 (was 5000); 5350 by RULING_PR1C RED A
+    assert G.production_room_inr() == pytest.approx(5350 - core.S("BUDGET_MAINT_RESERVE_INR", float) - 200 - G.org_left_inr())      # v12 V2c-b2b2: the special reels are paused by default - their Rs 300 is production money
+    setting("SPECIALS_ON", "TRUE")                                                                                              # switched on, they have their earmark again
+    assert G.production_room_inr() == pytest.approx(5350 - core.S("BUDGET_MAINT_RESERVE_INR", float) - 200 - 300 - G.org_left_inr())      # v12 B5: the organisation's thinking caps
     st = core.store(); st.append("Settings", [{"key": "BUDGET_FLOOR_INR", "value": "4700", "note": ""}, {"key": "BUDGET_CEILING_INR", "value": "6000", "note": ""}])
     core._settings_cache = None
     assert MG.v10_upgrade(st) == ["BUDGET_FLOOR_INR"] and MG.v10_upgrade(st) == []
@@ -108,7 +110,7 @@ def test_cap_is_5000_with_both_earmarks_out_of_production(setting):
 def test_special_workflow():
     import yaml
     wf = yaml.safe_load(open(".github/workflows/special.yml")); job = wf["jobs"]["special"]
-    assert job["concurrency"]["group"] == "special" and any("--if-due" in str(s.get("run", "")) for s in job["steps"])
+    assert job["concurrency"]["group"] == "special-${{ inputs.kind == 'compilation' && 'compilation' || 'reel' }}" and any("--if-due" in str(s.get("run", "")) for s in job["steps"])      # FX-D (CR_MG_D 7): the compilation's own queue; every reel run shares one (a test changed BY DESIGN)
 
 # ---------------- Character Love Engine (formats, canon, asks, learning)
 def _special_rows(rows):
@@ -135,8 +137,8 @@ def test_backstory_uses_a_canon_fact_and_the_right_ask(monkeypatch):
 
 def test_festive_cast_intro(setting):
     setting("CAST_INTRO_FESTIVE", "Diwali")
-    c = SP.concept("cast_intro"); assert "Happy Diwali from the court" in c["beats"][-1]["line"] and "lamps" in c["beats"][-1]["motion"]
-    setting("CAST_INTRO_FESTIVE", ""); assert "Court opens Tuesday" in SP.concept("cast_intro")["beats"][-1]["line"]
+    c = SP.concept("cast_intro"); assert "Happy Diwali from the court" in c["beats"][-1]["line"] and c["beats"][-1]["world"] == "case"      # v10.2: voiced, set-driven
+    setting("CAST_INTRO_FESTIVE", ""); assert SP.concept("cast_intro")["beats"][-1]["line"] == "Reality goes on trial. You are the jury."      # re-pinned (RUL-U3A): v12 B10 (DESIGN_B10 5.5) deleted the retired schedule "Every Tuesday and Saturday, " - the sentence opens the line now; no greeting without a festival
 
 def test_record_views_after_7_days(monkeypatch):
     old = (core.now_utc() - dt.timedelta(days=8)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -144,21 +146,8 @@ def test_record_views_after_7_days(monkeypatch):
     monkeypatch.setattr(PUB, "yt_engaged_views", lambda vid, since: 1234)
     assert SP.record_views() == 1 and next(r for r in core.store().rows("Specials") if r["id"] == "SPx")["views_7d"] in (1234, "1234")
 
-# ---------------- Shorts Lab (K135): kinetic captions, winners-only link card, breakouts, weekly cap
-from whatifs import reels as RLS, shortslab as SL, notify as NT2
-
-def test_kinetic_captions_light_one_word_at_a_time_inside_the_safe_zone(tmp_path, setting):
-    tl = {"units": [{"text": "You have 90 seconds left", "start": 0.0, "end": 2.0,
-                     "words": [{"w": "You", "s": 0.0, "e": 0.3}, {"w": "have", "s": 0.3, "e": 0.6}, {"w": "90", "s": 0.6, "e": 1.0}, {"w": "seconds", "s": 1.0, "e": 1.5}, {"w": "left", "s": 1.5, "e": 2.0}]}]}
-    p = RLS._ass(tl, str(tmp_path / "a.ass"), "Hook", 1080, 1920); t = open(p).read()
-    caps = [l for l in t.splitlines() if l.startswith("Dialogue: 0,")]
-    assert len(caps) == 5 and "{\\c&H0000D7FF&\\fscx112\\fscy112}YOU{\\r}" in caps[0] and "{\\c&H0000D7FF&\\fscx112\\fscy112}90{\\r}" in caps[2]
-    style = next(l for l in t.splitlines() if l.startswith("Style: Cap"))
-    assert style.split(",")[-2] == str(int(1920 * 0.38))                                          # >= 36% up from the bottom
-    hook = next(l for l in t.splitlines() if l.startswith("Style: Hook")); assert hook.split(",")[18] == "8"   # hook text in the top area
-    setting("KINETIC_CAPTIONS_ON", "FALSE")
-    t2 = open(RLS._ass(tl, str(tmp_path / "b.ass"), "Hook", 1080, 1920)).read()
-    assert len([l for l in t2.splitlines() if l.startswith("Dialogue: 0,")]) == 2
+# ---------------- Shorts Lab (K135): winners-only link card, breakouts, weekly cap
+from whatifs import shortslab as SL, notify as NT2
 
 def _eps_with_reels(n, hours_ago):
     t = (core.now_utc() - dt.timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -172,15 +161,14 @@ def test_link_pack_lists_only_winners_once_a_week(monkeypatch):
     assert ids == ["s2a", "s0b", "s1b"] and SL.link_pack(views=views) == ids                      # above the median (65), best first
     cards = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "linkpack"]; assert len(cards) == 1 and cards[0]["tier"] == "week" and "studio.youtube.com/video/s2a/edit" in cards[0]["text"]
 
-def test_breakout_card_once_per_short(monkeypatch):
-    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT2, "in_quiet_hours", lambda now=None: False)
-    _eps_with_reels(2, 10)
-    v = {"s0a": 100, "s0b": 120, "s1a": 5000, "s1b": 110}
-    assert SL.breakouts(views=v) == ["s1a"] and SL.breakouts(views=v) == ["s1a"]
-    assert len([r for r in core.store().rows("Owner_Actions") if r["kind"] == "breakout"]) == 1
+def test_the_hourly_link_card_is_retired_the_winner_rule_spots_a_short_that_takes_off():
+    """v12 V2c-b: at three Shorts a week the hourly card could never fire (it needed two Shorts inside two days). A Short that takes off is found by
+    the monitor at the 24-hour and 48-hour mark and gets its follow-up ordered by code (tests/test_v12_ladder.py)."""
+    from whatifs import breakout as BRK
+    assert not hasattr(SL, "breakouts") and callable(BRK.short_winner) and "SL.breakouts" not in open(__import__("whatifs.manage", fromlist=["x"]).__file__, encoding="utf-8").read()
 
 def test_weekly_cap_blocks_specials(setting):
-    _eps_with_reels(7, 20); setting("SHORTS_WEEKLY_CAP", "14")
+    _eps_with_reels(7, 20); setting("SHORTS_WEEKLY_CAP", "14"); setting("SPECIALS_ON", "TRUE")
     assert SL.weekly_count() == 14 and not SL.allowed_today()
     r = SP.run(kind="special", publish=False); assert r["ok"] is False and "ceiling" in r["why"]
 

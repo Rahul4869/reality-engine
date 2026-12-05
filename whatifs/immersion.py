@@ -1,12 +1,4 @@
-"""whatifs/immersion.py v8.10 - "the viewer is inside the scene" (IMMERSION_ON, POV_CAMERA_ON).
-1. The IMMERSION DIRECTOR (a writers'-room role, one Sonnet call) maps the final script: for each key moment the first-person vantage (the camera IS the object
-   or the viewer's eyes), the body sensation, the sensory stack, a free camera event and the sound event locked to it; it names the single impact moment.
-2. First-person rules on EVERY picture prompt (owner rule): stills (foreground anchors such as hands, a helmet rim, debris streaks, heat shimmer, extreme wide
-   lens, motion blur), living stills (eye-level breathing sway, particles close to the lens) and Kling clips (camera mounted on the moving object,
-   accelerating, shaking). Stock footage and code-drawn graphics cannot be re-shot, so they get the same camera EFFECTS in render instead.
-3. The Kling clips are spent on the peak and impact sequence (the run-up, the impact, the aftermath); v8.11: KLING_OPENING_CLIPS of them (default 1)
-   stay in the opening window as a first-person rush hook.
-4. Camera events (render.pov_fx: pov_rush, impact_shake, debris) are applied to every shot type and locked to sound events (sound.immersive)."""
+"""First-person immersion: the Immersion Director maps the script to a viewer-inside-the-scene vantage, sensation and camera effects. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, re
 from whatifs.core import S, log, scrub
@@ -75,10 +67,11 @@ def anchor_for(text):
     t = str(text or "").lower()
     return next((a for rx, a in POV_ANCHORS if re.search(rx, t)), POV_ANCHOR_DEFAULT)
 
-def pov_prompt(shot, line=""):
-    """The first-person rules appended to a picture / clip prompt (idempotent). Stock and graphic shots are left alone (they get render effects)."""
+def pov_prompt(shot, line="", kind=None):
+    """The first-person rules appended to a picture / clip prompt (idempotent). Stock and graphic shots are left alone (they get render effects).
+    v12 U1 (J 186): the rule is picked by `kind` when the caller gives it, else by the shot's own type (a camera-path format asks the still's rule for a clip)."""
     from whatifs.data import POV_STILL, POV_LIVING, POV_KLING
-    typ = shot.get("type"); p = str(shot.get("prompt") or line or "")
+    typ = kind or shot.get("type"); p = str(shot.get("prompt") or line or "")
     if typ not in ("still", "living", "kling") or "first-person POV" in p: return p
     pv = shot.get("pov") or {}
     anchor = pv.get("anchor") or anchor_for(p + " " + line)
@@ -135,12 +128,18 @@ def apply(shots, units, imap, plan, episode=None):
         if out[i].get("type") == "kling":
             out[i]["hero"] = True; out[i]["opening_hook"] = True
             if S("POV_CAMERA_ON", bool) and not out[i].get("impact"): out[i]["pov_fx"] = "pov_rush"
+    from whatifs import path as PATH, formats as FMT
+    path_ = PATH.on(); walk_ = path_ and FMT.camera() == "walk"           # v12 V2b: in a camera-path format the scenes move WITH the viewer, at eye level
     for i, s in enumerate(out):
         if s.get("type") in ("still", "living", "kling"):
-            s["prompt"] = pov_prompt(s, units[i].get("text", "") if i < len(units) else "")
-            if s.get("type") == "kling" and "camera mounted" not in str(s.get("motion") or ""):
+            s["prompt"] = pov_prompt(s, units[i].get("text", "") if i < len(units) else "", "still" if (path_ and s.get("type") == "kling") else None)      # v12 U1 (J 186): ONE camera in a path film - a clip's prompt says the still's eyes, its motion the path's steps
+            if s.get("type") == "kling" and path_:
+                if PATH.KLING_MOTION.strip() not in str(s.get("motion") or ""): s["motion"] = PATH.KLING_MOTION + str(s.get("motion") or "")
+            elif s.get("type") == "kling" and "camera mounted" not in str(s.get("motion") or ""):
                 s["motion"] = "first-person camera mounted on the moving object, accelerating, shaking, debris streaking past the lens. " + str(s.get("motion") or "")
-            if s.get("type") == "living" and "breathing sway" not in str(s.get("motion") or ""):
+            if s.get("type") == "living" and walk_:
+                if PATH.WALK_LIVING.strip() not in str(s.get("motion") or ""): s["motion"] = PATH.WALK_LIVING + str(s.get("motion") or "")
+            elif s.get("type") == "living" and "breathing sway" not in str(s.get("motion") or ""):
                 s["motion"] = "first-person eye-level view, slow breathing sway, particles drifting close to the lens. " + str(s.get("motion") or "")
         cam = str(s.get("camera") or "").lower()
         if cam in POV_MOVES:                            # a Director suggestion of a POV move works on every shot type

@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   sheets:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     concurrency:
       group: sheet-heavy          # v9.4a (ORCHESTRA): one Sheet-heavy job at a time (queue, never cancel)
       cancel-in-progress: false
@@ -20,11 +20,18 @@ jobs:
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       FAL_KEY: ${{ secrets.FAL_KEY }}
       GH_REPO: ${{ github.repository }}
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
+      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      AA_API_KEY: ${{ secrets.AA_API_KEY }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q requests "numpy>=1.26,<2.1" pillow opencv-python-headless
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
       - name: Make the missing sheet images (inside the lifetime cap)
         run: python -m whatifs.cli sheets

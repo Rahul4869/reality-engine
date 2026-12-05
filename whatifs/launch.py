@@ -1,16 +1,8 @@
-"""v9.3.1 "Launch" (K118): the ₹0 upload check, the lock detector and the uploads-open rule.
-
-YouTube Data API revision history, 2 Nov 2026: videos uploaded with videos.insert from unverified API projects are no longer restricted to private.
-This module proves it on THIS project before money is spent, and keeps watching every upload afterwards:
-- upload_check(): renders a 20-second clip with ffmpeg (no paid call), uploads it UNLISTED, reads the privacy back, deletes the clip.
-  unlisted came back -> UPLOAD_LOCK = off (uploads can go public; the audit is not needed). private came back -> UPLOAD_LOCK = on.
-- lock_detected(): called by publish.verify_upload (every upload) and by the release check (a video that never went public).
-  Sets UPLOAD_LOCK = on, writes Setup_Status, sends ONE urgent email a day. The production gate then holds new episodes, so nothing is wasted.
-- uploads_open(): True when UPLOAD_LOCK = off or the old audit is approved. UPLOAD_LOCK = unknown is treated as locked until checked.
-"""
+"""Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import os, subprocess, tempfile
 from whatifs.core import S, log, set_setting, iso, now_utc, parse_iso, FAKE
+from whatifs import notify as NT
 
 _FAKE_RESULT = ["unlisted"]          # tests set this to "private" to simulate a locked project
 
@@ -57,7 +49,7 @@ def upload_check(force=False):
             with tempfile.TemporaryDirectory() as td:
                 clip = _test_clip(td)
                 vid = PUB.yt_upload(clip, "Reality Engine - upload check", "Automatic upload check. This test video is deleted within a minute.",
-                                    ["test"], privacy="unlisted", ai_label=True, verify=False)
+                                    ["test"], privacy="unlisted", ai_label=True, verify=False, hd_gate=False, ledger=False)      # v12 B-OWNER (R17 (3 a)): the gate turns only a wanted privacy of public; this is its second wall
             got = str((PUB.yt_status_full(vid) or {}).get("privacyStatus") or "")
     except Exception as e:
         set_setting("UPLOAD_CHECK_AT", iso())
@@ -94,7 +86,7 @@ def lock_detected(vid, issues):
     set_setting("UPLOAD_LOCK_ALERT_AT", iso())
     try:
         from whatifs import publish as PUB
-        PUB.email("URGENT: YouTube is keeping uploads private again",
+        NT.mail("uploads_private", "URGENT: YouTube is keeping uploads private again", dedupe_key="uploads_private", html=
                   "<p>An upload came back <b>private</b> even though the pipeline asked for it to be visible. New videos are paused, so no money is spent on videos nobody can see.</p>"
                   f"<p>Video: <a href='https://studio.youtube.com/video/{vid}/edit'>open in Studio</a>.</p>"
                   "<p>What happens next: your build chat files the YouTube API audit form for you (master file Section 4, Answer Bank). Until Google approves it, "

@@ -1,17 +1,20 @@
-"""v9.1: render time of one standard (rehearsal-size) episode with ATMOSPHERE_ON TRUE vs FALSE, plus 1080p per-frame cost of the layers.
-Usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py"""
+"""Render-time comparison of one rehearsal-size episode with ATMOSPHERE_ON true vs false (usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py). See docs/CURRENT/SYSTEM.md."""
 import datetime as dt, json, sys, tempfile, time
 sys.path.insert(0, ".")
 import numpy as np
 
 def episode_minutes(flag):
+    import os
+    assert os.environ.get("WI_FAKE") == "1", "perf_atmosphere needs WI_FAKE=1"      # PATCH2 E6 (v): never a paid run
     from whatifs import core, manage as MG, episode as EP
     from tools.rehearsal import ToneVoice
     import whatifs.voice as V
     V.KokoroBackend = lambda blend: ToneVoice()
-    core._store = core.LocalStore(tempfile.mkdtemp() + "/s.json"); core._store.ensure_tabs(); MG.setup(); core.set_setting("VOICE", "C")
+    core._store = core.LocalStore(tempfile.mkdtemp() + "/s.json"); core._store.ensure_tabs(); core._settings_cache = None; MG.setup(); core.set_setting("VOICE", "C")
     core.set_setting("ATMOSPHERE_ON", flag)
+    core.set_setting("LADDER_ON", "FALSE"); core.set_setting("CREATIVE_REVIEW_FIRST_N", "0")      # PATCH2 E6 (v): this tool times ONE render - its long video is made straight from the bench (no Short is climbed first) and scheduled directly
     fz = dt.datetime(2026, 11, 4, 3, 15, 7, tzinfo=dt.timezone.utc); EP.now_utc = lambda: fz
+    from whatifs.org import craftbook as CARDS; CARDS.seed(core.store())     # FX-RS (as FX-G2 in tools/demo.py): the craft cards' seed the production job's daily pass lays; this tool goes to EP.produce directly, on a fresh Sheet
     t0 = time.time(); r = EP.produce((fz + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")); total = time.time() - t0
     e = core.store().rows("Episodes")[-1]
     return {"ok": r.get("ok"), "render_min": float(e.get("render_min") or 0), "produce_min": round(total / 60, 2), "atmos": json.loads(e.get("atmos_json") or "{}")}

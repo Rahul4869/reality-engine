@@ -1,9 +1,4 @@
-"""Presentation-format controls for Reality Engine (v8.2). Defaults to the Reality Engine hybrid.
-
-Switch: the Settings cell PRESENTATION_FORMAT (reality_engine | classic). The environment variable WHATIFS_PRESENTATION_FORMAT, if set, wins.
-v8.1: the format is now CHECKED by code (check_script), not only requested in the prompt; the instructions are placed before the JSON
-reply format (inject) instead of after it; rewrite steps may not drop speaker labels (labels_preserved).
-"""
+"""Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import os, re
 
@@ -34,7 +29,7 @@ Visual grammar:
 - Build a distinct original visual language: restrained simulation timestamps, simple state indicators, a recurring world-map/timeline motif, consistent palette and camera language, and clean cinematic framing. No fake YouTube UI, no copied franchise look, no real logos, no cluttered HUD.
 - Visualize consequences whenever the narration introduces a meaningful physical change. Use wide establishing shots, close-up evidence, scale comparisons, and cause/effect transitions. Avoid endless talking-head coverage and generic stock-like AI imagery.
 - Make the scenario itself the thumbnail's main promise; recurring characters are supporting brand anchors, not the only focal point.
-- PRESENTERS ARE NEVER SHOWN AS REALISTIC FACES. Image models cannot keep one face identical across shots, and drifting faces make the channel look cheap. Show the roles only as silhouettes, hands on a console, backs of heads, over-the-shoulder framing, or lit control-room screens. The video itself marks who is speaking with a code-drawn speaker tag, so no face is needed.
+- A PRESENTER IS DRAWN OR ABSENT. Never ask for a picture of a presenter: no face (image models cannot keep one face identical across shots), no dark shape, no back of a head standing in for one. A character appears only as its approved character art, which the renderer itself places; every picture you plan shows the SCENARIO, from inside it. The video marks who is speaking with a code-drawn speaker tag.
 Scientific integrity: establish assumptions; separate established physics from inference and speculation; do not invent measurements or citations; do not portray fictional events as real breaking news. If a conclusion depends on assumptions, say so.
 Shorts: extract a self-contained mini-investigation or a surprising claim-and-verdict, not merely a random excerpt. The Short must make sense without the full episode and may then invite viewers to watch the full simulation.
 """.strip()
@@ -69,33 +64,89 @@ def labels_preserved(old: str, new: str) -> bool:
     o = label_count(old)
     return o == 0 or label_count(new) >= 0.85 * o
 
+def one_voice() -> bool:
+    """v12 V2b: is the episode in the making a format with ONE voice (F3: the guide alone)? Only while ENDINGS_ON (3.3: every place changes only then)."""
+    from whatifs.core import S
+    from whatifs import formats as FMT
+    k = FMT.current()
+    return bool(S("ENDINGS_ON", bool) and k in FMT.FORMATS and len(FMT.FORMATS[k]["voices"]) == 1)
+
 def check_script(script: str) -> dict:
-    """Code-side check of the two-role format. ok=False means the writer must be asked once to fix it."""
+    """Code-side check of the two-role format. ok=False means the writer must be asked once to fix it. v12 V2b: a format with one voice is never
+    asked for a second role, and its 45-percent rule counts the guide's labels."""
     if mode() == "classic": return {"ok": True, "issues": [], "units": 0, "labeled": 0, "director": 0, "skeptic": 0}
-    us = _units(script); n = max(1, len(us))
+    us = _units(script); n = max(1, len(us)); one = one_voice()
     d = sum(1 for u in us if u.speaker == "DIRECTOR"); k = sum(1 for u in us if u.speaker == "SKEPTIC")
-    lab = d + k + sum(1 for u in us if u.speaker in ("JUDGE", "WITNESS"))       # v9: the judge and the witness are labelled lines too
+    lab = d if one else d + k + sum(1 for u in us if u.speaker in ("JUDGE", "WITNESS"))       # v9: the judge and the witness are labelled lines too
     issues = []
     if lab / n < 0.45: issues.append(f"only {lab} of {len(us)} spoken lines carry a [DIRECTOR] or [SKEPTIC] label (need at least 45 percent)")
-    if min(d, k) < max(3, int(0.12 * (d + k))): issues.append(f"one role barely speaks (DIRECTOR {d}, SKEPTIC {k}); both must contribute reasoning")
+    if not one and min(d, k) < max(3, int(0.12 * (d + k))): issues.append(f"one role barely speaks (DIRECTOR {d}, SKEPTIC {k}); both must contribute reasoning")
     return {"ok": not issues, "issues": issues, "units": len(us), "labeled": lab, "director": d, "skeptic": k}
 
+ASKS_ONE = ("Audience asks: exactly ONE short, witty, in-story moment in which the Curious One asks for a subscribe, after a payoff, never near the end; no like "
+            "ask, no share ask.")
+ASKS_NONE = "Audience asks: none, anywhere."
+TAG_SENTENCE = " The video marks who is speaking with a code-drawn speaker tag."
+
+def _for_format(block: str) -> str:
+    """v12 V2b: the block line by line for the format in the making (only while ENDINGS_ON and an episode has a format; a trial's block byte for byte):
+    the line 'Audience asks:' as the format's asks; the line 'Shorts:' left out outside a trial (a long video makes no Short of itself); the story
+    engine ends as the format ends, not on a verdict; the speaker tag's sentence left out where the format's row shows no name chip (F1, F3)."""
+    from whatifs.core import S
+    from whatifs import formats as FMT
+    k = FMT.current()
+    if not S("ENDINGS_ON", bool) or k not in FMT.FORMATS: return block
+    trial = FMT.FORMATS[k]["show"]; a = FMT.asks(); out = []
+    from whatifs import path as PATH
+    path_ = PATH.on(); grammar = False                                     # v12 V2b: in a camera-path format the two visual-grammar lines become ONE line, the path's rules
+    one = len(FMT.FORMATS[k]["voices"]) == 1; reactions = False            # v12 V2b (3.3 d): a format with ONE voice is told of no second role and no reactions
+    for line in block.split("\n"):
+        if one:
+            if line.startswith("Reaction rules:"): reactions = True; continue
+            if reactions and line.startswith("- "): continue
+            reactions = False
+            if line.startswith(("- [SKEPTIC] =", "- Write natural back-and-forth", "- Alternate speakers")): continue
+            line = line.replace("The two of them are the whole show: no third voice, no announcer.", "The guide is the whole show: no second voice, no announcer.")
+            line = line.replace(" The Curious One is a young adult, never a child.", "")                          # v12 V1c (the audit of V2b, F4): told of no second voice
+            line = line.replace("The Director talks like a calm expert friend; the Curious One like a bright, honest friend.", "The Director talks like a calm expert friend.")
+        if path_ and (line.startswith("- The studio/control room is a recurring home base") or line.startswith("- Visualize consequences whenever")):
+            if not grammar: out.append("- " + PATH.director_rules()); grammar = True
+            continue
+        if line.startswith("- A PRESENTER IS DRAWN OR ABSENT") and not FMT.chips(): line = line.replace(TAG_SENTENCE, "")
+        if line.startswith("Audience asks:") and a != FMT.ALL_ASKS:
+            if a == ("subscribe",): out.append(ASKS_ONE)
+            elif not a: out.append(ASKS_NONE)
+            else: out.append(line)
+            continue
+        if line.startswith("Shorts:") and not trial: continue
+        if line.startswith("Story engine:") and not trial:
+            line = line.replace("end with a clear verdict and honest uncertainty", "end as this format ends, with honest uncertainty")
+        out.append(line)
+    return "\n".join(out)
+
 def instructions(role: str = "general") -> str:
-    base = CLASSIC if mode() == "classic" else REALITY_ENGINE
+    base = CLASSIC if mode() == "classic" else _for_format(REALITY_ENGINE)
     role_notes = {
         "showrunner": "Showrunner: include presentation_format='reality_engine', director_role, skeptic_role, scenario_rules, escalation_steps, and a payoff in the spine. Do not make the format overwhelm the premise.",
         "memo": "Department memo: keep your advice consistent with the two recurring presenter roles (Director, Skeptic) and the faceless presenter rule.",
-        "bible": "Production bible: include recurring character descriptions (silhouette / hands / console style, never realistic faces) and their contrasting goals, recurring studio/control-room motif, palette, and 3–5 distinct scenario visual beats. Keep character designs original and repeatable.",
+        "bible": "Production bible: include the recurring characters' temperaments and their contrasting goals (never a description of how to PICTURE them: a character appears only as its approved art, placed by the renderer), recurring studio/control-room motif, palette, and 3–5 distinct scenario visual beats. Keep character designs original and repeatable.",
         "writer": "Writer: preserve the existing beat structure and target length. Label dialogue lines [DIRECTOR] or [SKEPTIC]. Use unlabelled text only for the opening hook or brief neutral narration. Do not add labels as spoken words. Give each beat at least one new visual event or meaningful turn; don't force both characters into every beat.",
-        "director": "Director: use the studio/control room for setup, debate, and verdict; use scenario visualizations for physical consequences. Ensure shot prompts make the consequence visually legible; presenter shots show NO realistic faces (silhouette, hands, back of head, console glow) and reuse the same description every time; and reserve the strongest motion for a genuine story peak. Do not create fake real-world news graphics.",
+        "director": "Director: use the studio/control room for setup, debate, and verdict; use scenario visualizations for physical consequences. Ensure shot prompts make the consequence visually legible; plan NO shot of a presenter - no face, no dark shape, no back of a head (a character is drawn from its approved art by the renderer, or is absent); and reserve the strongest motion for a genuine story peak. Do not create fake real-world news graphics.",
         "packager": "Packager: sell the impossible scenario and its consequence, not 'a podcast'. Use the recurring characters only if they strengthen the thumbnail. Titles must remain accurate to the actual scenario and uncertainty.",
-        "reels": "Reel producer: label every voice line [DIRECTOR] or [SKEPTIC]. Prioritize one self-contained mini-investigation, disagreement, or surprising consequence with a clear payoff. Start on the strongest scenario visual, not a studio greeting; do not imply an answer the full episode does not support.",
         "critic": "Critic: assess whether the two roles contribute distinct reasoning, the simulation escalates visually, the premise is clear immediately, and the conclusion distinguishes fact from speculation. Penalize empty dialogue, repetitive studio coverage, and format gimmicks that delay the payoff.",
         "continuity": "Continuity check: confirm the recurring presenter roles and visual motif stay consistent, the timeline/state indicators agree with the narration, and the episode never presents the fictional scenario as actual news.",
     }
     if mode() == "classic":
         return base
-    return base + "\n\nROLE-SPECIFIC REQUIREMENTS: " + role_notes.get(role, "Keep the simulation visually legible, character-driven, original, and scientifically honest.")
+    from whatifs.core import S
+    from whatifs import path as PATH, formats as FMT
+    if S("ENDINGS_ON", bool) and FMT.current() in FMT.FORMATS and PATH.on():        # v12 V2b: a camera-path format has no studio for setup, debate and verdict
+        role_notes["director"] = role_notes["director"].replace("use the studio/control room for setup, debate, and verdict; ", "")
+    if one_voice():                                                                   # v12 V2b (3.3 d): each note minus the clause that names the second role
+        role_notes["memo"] = role_notes["memo"].replace("the two recurring presenter roles (Director, Skeptic) and ", "")
+        role_notes["writer"] = role_notes["writer"].replace(" or [SKEPTIC]", "").replace("; don't force both characters into every beat", "")
+        role_notes["critic"] = role_notes["critic"].replace("the two roles contribute distinct reasoning, ", "")
+    return base + "\n\nROLE-SPECIFIC REQUIREMENTS: " + role_notes.get(role,"Keep the simulation visually legible, character-driven, original, and scientifically honest.")
 
 def enrich_spine(spine: dict) -> dict:
     """Add safe metadata without removing or replacing fields from the existing spine."""

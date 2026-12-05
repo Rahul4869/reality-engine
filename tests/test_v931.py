@@ -68,8 +68,7 @@ def test_scopes_cover_future_features_without_reconsent():
         assert s in core.GOOGLE_SCOPES and s in GS.SC
     assert GS.SC_DRIVE == ["https://www.googleapis.com/auth/drive.file"]       # Drive stays on its own key (v8.9.2)
 
-def test_hero_still_length_settings():
-    assert core.DEFAULTS["HERO_STILL_MAX_SEC"][0] == "10" and core.DEFAULTS["HERO_STILL_MIN_SEC"][0] == "6"
+def test_upload_lock_settings_have_notes():
     for k in ("UPLOAD_LOCK", "UPLOAD_VERIFY_ON", "UPLOAD_CHECK_AT", "UPLOAD_LOCK_ALERT_AT"):
         assert core.DEFAULTS[k][1].strip()
 

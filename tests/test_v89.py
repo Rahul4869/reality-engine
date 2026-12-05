@@ -150,9 +150,6 @@ def test_plan_check_repairs_before_money_and_never_raises_counts(setting):
     with pytest.raises(RuntimeError): EP.plan_check(_S([]), units)
     with pytest.raises(RuntimeError): EP.plan_check(_S([{"type": "still", "prompt": "a"}], dur=5.0), units)
 
-def test_reel_captions_keep_at_most_five_hashtags():
-    assert MG.cap_hashtags("Go #a #b #c #d #e #f #g").count("#") == 5
-
 # ---------------- K77 change handler
 def test_pr_ready_email_has_a_one_click_merge_link(monkeypatch, setting):
     sent = []
@@ -172,21 +169,30 @@ def test_merge_workflow_is_owner_only_and_merges_only_green_changes():
     y = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "merge.yml"))); job = y["jobs"]["merge"]
     assert "github.repository_owner" in job["if"] and "MERGE #" in job["if"]
     run = job["steps"][0]["run"]; assert run.index("gh pr checks") < run.index("gh pr merge")
-    ck = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "checks.yml")))["jobs"]["guard_and_rehearsal"]["steps"][-1]
+    ck = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "checks.yml")))["jobs"]["ready_mail"]["steps"][-1]          # AF-L7d (audit M4): the mail step moved BY DESIGN to its own job
     assert "pull_request" in ck["if"] and "success()" in ck["if"] and "prready" in ck["run"]
 
 def test_claude_md_and_deployed_kernel_exist_and_match_the_package():
-    t = open(os.path.join(ROOT, "CLAUDE.md")).read()
-    for must in ("4,000", "integration checklist", "plan_guard", "rehearsal", "Merge", "Premium tier", "docs/CHANGES.md"): assert must in t
-    k = open(os.path.join(ROOT, "docs", "KERNEL.md")).read(); assert "K77" in k
-    pk = os.path.join(os.path.dirname(ROOT), "FOR_CLAUDE", "KERNEL.md")
-    if os.path.exists(pk): assert open(pk).read() == k          # in the package the two copies are identical; on GitHub only the repo copy exists
+    t = open(os.path.join(ROOT, "CLAUDE.md"), encoding="utf-8").read()                       # v12 B1: CLAUDE.md points only at docs/CURRENT; the kernel is history
+    for must in ("5,000", "integration checklist", "plan_guard", "rehearsal", "Merge", "Premium tier", "docs/CURRENT/"): assert must in t
+    k = open(os.path.join(ROOT, "docs", "ARCHIVE", "KERNEL.md"), encoding="utf-8").read(); assert "K77" in k and k.startswith("> HISTORICAL - DO NOT FOLLOW")
+    assert len(k.split("\n\n", 1)[1]) > 2000                                                  # the archived text under its header is the old kernel, unedited (v12 B0b: the comparison with a copy in the old upload package ran on no machine and is gone)
 
 # ---------------- cost: unchanged by v8.9
+# v12 V2d: the cost golden of a long video with 3 scenes at USD 0.25, 52 stills and 8 living stills, the voice / thinking / room / Palace allowances aside.
+# It was 360.61 until the one cost model: - 55 (the objections round of the optional room v1 never runs under the room in use), + 19.90 (3 start
+# pictures that no estimate counted), + 7.21 (a still at the price really paid), - 6 (the cut-downs' planning call is gone), + 0.5 (the promise
+# line-up), + 3.0 (two small community lines that only the month's estimate counted).
+GOLDEN = 330.22
+
+def _allowances():
+    from whatifs import costguard as CG
+    return sum(l["inr"] for l in CG.lines("long") if l["key"] in ("voice", "thinking", "room_extras", "palace"))
+
 def test_v89_adds_no_cost(setting):
     setting("PRICE_KLING_USD", "0.25")      # v10.1: this cost golden keeps the Kling 2.1 price; the new $0.35 is tested in test_v101
     d = SA.draw("EPC", "collective"); d.update(stills=52, living=8, kling=3)
-    assert abs(EP.est_cost_inr(d) - G.voice_think_inr() - 376.45) < 1.0      # v8.10: only the TTS / thinking / new-room allowances were added
+    assert abs(EP.est_cost_inr(d) - _allowances() - GOLDEN) < 1.0      # v8.10: only the TTS / thinking / new-room allowances were added
     assert d["tier"] == "public" and d["guest"] in GUESTS
 
 # ---------------- K72 (owner request): stronger, varied moves everywhere + validated Director suggestions, no new cost
@@ -238,5 +244,5 @@ def test_suggested_move_reaches_the_renderer_and_frame_count_is_exact(tmp_path, 
 def test_camera_moves_add_no_cost_and_change_no_counts(setting):
     setting("PRICE_KLING_USD", "0.25")      # v10.1: this cost golden keeps the Kling 2.1 price; the new $0.35 is tested in test_v101
     d = {"episode_id": "EPX", "stills": 52, "living": 8, "kling": 3}
-    assert EP.est_cost_inr(d) - G.voice_think_inr() == pytest.approx(376.45, abs=0.5)        # same as v8.7 (v8.10 allowances aside): camera motion is code on pictures already paid for
-    assert core.DEFAULTS["KLING_CLIPS"][0] == "3" and core.DEFAULTS["LIVING_STILLS"][0] == "8" and core.DEFAULTS["KLING_MIN_CLIPS"][0] == "3"
+    assert EP.est_cost_inr(d) - _allowances() == pytest.approx(GOLDEN, abs=0.5)        # same as v8.7 (v8.10 allowances aside): camera motion is code on pictures already paid for
+    assert core.DEFAULTS["KLING_CLIPS"][0] == "4" and core.DEFAULTS["LIVING_STILLS"][0] == "8" and core.DEFAULTS["KLING_MIN_CLIPS"][0] == "4"

@@ -1,14 +1,4 @@
-"""whatifs/research.py v8.0 - audience and topic research that runs BEFORE topic selection.
-
-Evidence and interpretation are kept apart:
-  OBSERVED  = public, aggregate signals with a link, a date and the numbers we actually saw (YouTube search/chart, Google Trends US feed,
-              public question titles from Stack Exchange science sites). Collected by code, not by an AI.
-  AI TEXT   = the audience need, click emotion and channel fit. Labelled as interpretation and never used as evidence.
-Words like 'trending', 'viral' and 'high intent' are checked by code against the cited signals and removed when unsupported.
-If a source is down the brief says so ('partial' / 'none'). Production is never blocked and nothing is invented.
-Privacy: only public titles, links, view/score counts. No author names, no comments, no private communities, no logins other than the
-channel owner's own YouTube key that the project already uses. Emails and @handles found in titles are redacted.
-"""
+"""Audience and topic research before topic selection, with observed evidence kept apart from interpretation. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, html, json, os, re, time
 import xml.etree.ElementTree as ET
@@ -47,6 +37,7 @@ def _http(url, params=None, headers=None, kind="json"):
             r = _get(url, params=params, headers=headers, timeout=timeout)
             if r.status_code in (429, 500, 502, 503, 504):
                 last = RuntimeError(f"HTTP {r.status_code}"); _sleep(min(10, 2 * (a + 1))); continue
+            if r.status_code == 403 and "/youtube/" in url: from whatifs import drift as DR; DR.yt_seen(r, "search" if url.endswith("/search") else "main")      # v12 DRIFT S7 step 22
             if r.status_code >= 400: raise RuntimeError(f"HTTP {r.status_code}")
             return r.json() if kind == "json" else r.text
         except requests.RequestException as e:
@@ -61,6 +52,8 @@ def collect_youtube(now=None):
     """Public YouTube search + US science chart through the project's own YouTube key. Search costs 100 quota units per query."""
     name = "youtube"; now = now or now_utc(); sigs = []
     if not env("G_REFRESH"): return [], {"source": name, "status": "unavailable", "count": 0, "detail": "no Google sign-in configured"}
+    from whatifs import drift as DR
+    if not DR.yt_allowed("search"): return [], {"source": name, "status": "unavailable", "count": 0, "detail": "YouTube quota kept for the day's upload (YT_QUOTA_RESERVE)"}      # v12 DRIFT S7 step 22: a research read is skipped, never an upload
     try:
         from whatifs.core import gheaders
         H = gheaders()
@@ -68,6 +61,8 @@ def collect_youtube(now=None):
         after = (now - dt.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
         queries = [q.strip() for q in S("RESEARCH_YT_QUERIES").split("|") if q.strip()][:4]
         for q in queries:
+            if not DR.yt_allowed("search"): break
+            DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
             r = _http(base + "search", {"part": "snippet", "q": q, "type": "video", "order": "viewCount", "publishedAfter": after,
                                         "maxResults": 8, "relevanceLanguage": "en", "regionCode": "US"}, H)
             ids = ",".join(i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId"))
@@ -365,4 +360,9 @@ def main():
     print(f"research {b['brief_id']} completeness={b['completeness']} signals={len(b['signals'])} candidates={len(b['candidates'])}")
     for n in b["notes"]: print("NOTE:", n)
     return b
+
+def m_brief(out):
+    """v12 B10: what the hand-started brief measured (the runner's takeaway reads it)."""
+    out = out or {}
+    return {"signals": len(out.get("signals") or []), "candidates": len(out.get("candidates") or [])}
 

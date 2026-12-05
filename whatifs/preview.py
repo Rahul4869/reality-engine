@@ -1,11 +1,8 @@
-"""whatifs/preview.py v8.10 - Script Preview: scout + writers' room ONLY (no pictures, no voice, no upload), then ONE email with the title, the hook, the full
-script, the shot list with POV notes and the estimated cost of the full video. Saved as a DRAFT in the Script_Previews tab WITHOUT using up the premise
-(nor the next-episode tease) until it is approved. Approve / reject = one click from the email (a pre-filled GitHub issue 'APPROVE DRAFT...' /
-'REJECT DRAFT...', owner-only, workflow preview.yml). With PREVIEW_USE_APPROVED the next production slot uses the approved draft (its writing is not paid
-for twice; the voice, the real-timing shot list and the pictures are made then). Cost of a preview: the writing allowance only (about Rs 150-200)."""
+"""Script Preview: scout and writers' room only, then one email with title, hook, script, shot list and estimated cost. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import base64, html, json, re, zlib
 from whatifs.core import S, store, log, iso, now_utc, env, JOB, flush_log, set_setting, scrub, safe_rows
+from whatifs import notify as NT
 
 def _pack(obj):
     return "z:" + base64.b64encode(zlib.compress(json.dumps(obj, ensure_ascii=False, default=str).encode(), 9)).decode()
@@ -43,6 +40,11 @@ def run(mode="preview"):
     from whatifs import governor as G, room as ROOM, premise as PR, craft as CR
     from whatifs.episode import _apply_tier, _strip_beats, est_cost_inr
     from whatifs import publish as PUB
+    from whatifs import ladder as LAD                              # v12 V2c-b: a draft is written only about a topic that climbed the ladder (or under the owner's override)
+    ok_l, why_l, _lrow = LAD.gate()
+    if not ok_l:
+        log(f"{'pre-production' if pre else 'preview'}: no draft is written - {why_l} (nothing spent)", "WARN"); flush_log()
+        return {"ok": False, "why": why_l, "skipped": "ladder"}
     draft = "DRAFT" + now_utc().strftime("%Y%m%d%H%M"); JOB["episode"] = draft
     d = DRAW(draft, "collective")
     plan = G.plan_for_episode(est_cost_inr(d), G.episodes_left_this_month())
@@ -50,11 +52,21 @@ def run(mode="preview"):
     d["kling"], d["living"] = plan["kling"], plan["living"]; _apply_tier(d, plan)
     if G.production_room_inr() < S("LLM_EST_INR", float) + S("THINK_EST_INR", float):
         raise RuntimeError("not enough budget left this month for a preview (nothing spent)")
-    try: room = ROOM.run_room(d, draft)
+    from whatifs.org import runner as ORG, wraps as WR
+    try:                                                          # v12 B6a: the writing is a D4 department run (playbook in the creative prompts, citations verified)
+        from whatifs import formats as FMT
+        if "format" not in d: d["format"] = FMT.pick(draft, d)      # v12 V2b (issue 77): the format is known when D4 loads its playbook (run_room finds it in the draw and picks nothing)
+        with FMT.using(d["format"]):
+            room = ORG.work("D4", "draft", draft, lambda b: ROOM.run_room(d, draft), measure=WR.m_room, topic=str(d.get("ptype") or ""))
+        sid = ORG.last_session("D4", "draft", draft) if ORG.on() else ""
+        if sid: room["org_session"] = sid                         # production adopts this draft only with this run's proof (runner.work adopt=)
+        d["ladder"] = str(room["spine"].get("ladder") or LAD.claim() or "")      # v12 V2c-b: the draft carries where its topic comes from; production uses the row up when it adopts the draft
     except (PR.SkipSlot, CR.BelowBar) as e:
-        if not pre: PUB.email("Script Preview: nothing reached the bar", f"<p>No draft was saved. {html.escape(str(e))}</p><p>Every pitch and score is in the Premise_Scores tab.</p>")
+        if not pre: NT.mail("preview_none", "Script Preview: nothing reached the bar", f"<p>No draft was saved. {html.escape(str(e))}</p><p>Every pitch and score is in the Premise_Scores tab.</p>", dedupe_key=f"preview_none|{draft}")
         log(f"preview: {e}", "WARN"); flush_log(); return {"ok": False, "why": str(e)[:300]}
-    clean, _ = _strip_beats(room["script"]["script"]); units = approx_units(clean)
+    from whatifs import doctor as DOC                              # v12 V4c step 4: the script doctor reads the finished script once (credit only); any failure keeps the original
+    room["script"]["script"] = DOC.run(room["script"]["script"], draft)
+    clean, _, _b = _strip_beats(room["script"]["script"]); units = approx_units(clean)      # v12 V2b: _strip_beats also returns the beat of every line
     import time as _t9; t_sp = _t9.time()
     try: shots = ROOM.plan_shots(room, units, d, plan, draft)
     except Exception as e: log(f"preview shot list failed: {scrub(e)[:160]}", "WARN"); shots = []
@@ -95,7 +107,9 @@ def run(mode="preview"):
                  "".join(f"<li>{html.escape(k)}: Rs {v:.1f}</li>" for k, v in sorted(per.items(), key=lambda kv: -kv[1])) + f"</ul><p>Total Rs {sum(per.values()):.0f}</p>"
                  "<h3>Time by stage</h3><ul>" + "".join(f"<li>{html.escape(k)}: {v / 60:.1f} min</li>" for k, v in tt.items()) + f"</ul><p>Total {sum(tt.values()) / 60:.1f} min</p>")
     except Exception as e: log(f"preview breakdown skipped: {scrub(e)[:120]}", "WARN")
-    PUB.email(f"Script Preview: {title[:60]}", body)
+    NT.mail("script_preview", f"Script Preview: {title[:60]}", body, buttons=[("Approve", f"APPROVE {draft}"), ("Reject", f"REJECT {draft}")],      # v12 B-OWNER: the mail's own two links
+            default="the draft is not used: the next slot writes its own script", expires_h=72, dedupe_key=f"preview|{draft}",
+            text="A script preview is ready. It is in your e-mail.")                                                   # the title is an unreleased premise: never on a screen
     log(f"preview {draft} saved as DRAFT (premise not used up)"); flush_log()
     return {"ok": True, "draft": draft, "est_cost_inr": est, "shots": len(shots)}
 
@@ -108,15 +122,14 @@ def decide(title):
         from whatifs import packaging as PK
         return PK.apply_pick(title)
     ma = re.match(r"^ACT (A\d{17,24}) (.+)$", str(title or "").strip())
-    if ma:                                                         # v9.4a (WP4): an owner answer to an Owner_Actions row
-        from whatifs import notify as NT
+    if ma:                                                         # v9.4a (WP4): an owner answer to an Owner_Actions row (NT: the module's own import - a local one here would hide it from the MODE branch)
         return NT.answer(ma.group(1), ma.group(2).strip())
     mm = re.match(r"^MODE (STANDARD|RUNWAY)$", str(title or "").strip().upper())
     if mm:                                                         # v9.4a (decision 8): the owner's one tap switches the budget mode
         set_setting("BUDGET_MODE", mm.group(1).lower())
         try:
             from whatifs import publish as PUB, governor as G
-            PUB.email(f"Budget mode: {mm.group(1).title()}", f"<p>Now {mm.group(1).title()}: cap about Rs {G.cap_inr():.0f} a month, at most {G.max_long_videos()} long videos, publishing {G.publish_days()}.</p>")
+            NT.mail("mode_ack", f"Budget mode: {mm.group(1).title()}", f"<p>Now {mm.group(1).title()}: cap about Rs {G.cap_inr():.0f} a month, at most {G.max_long_videos()} long videos, publishing {G.publish_days()}.</p>", dedupe_key=NT.said_key("mode_ack", "budget", mm.group(1)))
         except Exception as e: log(f"mode reply not sent: {scrub(e)[:120]}", "WARN")
         log(f"budget mode set to {mm.group(1).lower()} by the owner"); flush_log(); return mm.group(1).lower()
     m = re.match(r"^(APPROVE|REJECT) (DRAFT\d{8,14})$", str(title or "").strip())
@@ -126,6 +139,13 @@ def decide(title):
     if not row or row.get("status") not in ("DRAFT", "APPROVED", "REJECTED"): raise RuntimeError(f"{draft} is not an open draft")
     st.update("Script_Previews", "draft_id", draft, {"status": "APPROVED" if act == "APPROVE" else "REJECTED", "approved_at": iso() if act == "APPROVE" else ""})
     log(f"preview {draft} {act.lower()}d by the owner"); flush_log(); return act
+
+def _palace_in_prompts():
+    """Do the creative runs put the Palace into the model prompts right now (organisation on, ORG_PROMPT_INJECT)?"""
+    try:
+        from whatifs.org import runner as ORG, cite as CITE
+        return ORG.on() and CITE.prompt_on()
+    except Exception: return False
 
 def take_approved(ep):
     """The oldest APPROVED draft for this production (marked USED with the episode id), or None. Returns (saved draw, room)."""
@@ -139,6 +159,11 @@ def take_approved(ep):
         try: data = _unpack(r.get("room_json"))
         except Exception as e:
             log(f"approved draft {r.get('draft_id')} unreadable ({scrub(e)[:80]}) - skipped", "WARN"); st.update("Script_Previews", "draft_id", r["draft_id"], {"status": "BROKEN"}); continue
+        if not ((data.get("room") or {}).get("org_session")) and _palace_in_prompts():    # v12 B6a: written before the Palace reached the writers
+            if is_pre:                                                                  # an automatic draft is written again, with the Palace
+                log(f"pre-production draft {r.get('draft_id')} was written without the Palace in its prompts - not adopted (production writes the script under D4)", "WARN")
+                st.update("Script_Previews", "draft_id", r["draft_id"], {"status": "SUPERSEDED", "note": (str(r.get("note") or "") + "; superseded: written before the Palace reached the writers")[:300]}); continue
+            data.setdefault("room", {})["_legacy_draft"] = r["draft_id"]                # the owner's own approval stands: adopted, judged as written before B6a
         st.update("Script_Previews", "draft_id", r["draft_id"], {"status": "USED", "episode_id": ep})
         log(f"using the approved Script Preview {r['draft_id']} (its writing is not paid for again)", episode=ep)
         return data.get("d") or {}, data.get("room") or {}

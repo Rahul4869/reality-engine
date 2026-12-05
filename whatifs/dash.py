@@ -1,29 +1,85 @@
-"""v9.4b (M1 + Mission Control 2-a, K130): the phone dashboard's data and its taps.
-
-build_snapshot()  -> the JSON the dashboard page renders (same shape as the page's DEMO: engine, docket, progress, learned, lab, money, health,
-                     settings, acks, whatsapp). Never contains secrets, scripts or unreleased premises beyond scheduled titles (K32).
-publish()         -> writes it to Cloudflare KV ('snapshot') through the Cloudflare API (CF_ACCOUNT_ID, CF_KV_NAMESPACE_ID, CF_KV_TOKEN). Called by tick.
-handle_action()   -> one tap from the page (repository_dispatch 'dash_action', AES-GCM encrypted by the Worker): decrypt, dedupe, route, record an ack.
-Routes: PICK|EP|B · MERGE|n · REJECT|n · LOCKSHEETS|CHAR · REDOSHEETS|CHAR · BUILD|id · PARK|id · LINKED|EP · MODE|lean/standard/growth ·
-        PAUSE · RESUME · SET|key|value (allow-list) · ACT|id|n (any Owner_Actions button)."""
+"""The phone dashboard's data snapshot and its taps (never contains secrets, scripts or unreleased premises). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, datetime as dt, json, re
+import base64, datetime as dt, json, re, statistics
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_setting, scrub, FAKE
 
 MODE_IDS = {"lean": "runway", "runway": "runway", "standard": "standard", "growth": "growth"}
-SETTINGS_MAP = {"shorts_per_day": ("SHORTS_PER_DAY", "int"), "localizations": ("LOCALIZATIONS_ON", "bool"), "affiliate_block": ("AFFILIATE_ON", "bool"),
-                "native_test_reminder": ("NATIVE_TEST_REMINDER_ON", "bool"), "visual_lab": ("VISUAL_LAB_ON", "bool"), "facts_watch": ("FACTS_WATCH_ON", "bool")}
+SETTINGS_MAP = {"shorts_per_week": ("SHORTS_PER_WEEK", "week"), "localizations": ("LOCALIZATIONS_ON", "bool"), "affiliate_block": ("AFFILIATE_ON", "bool"),   # v12 V2c-b: standalone Shorts a week, 1 to 5 (the owner's own tap); v12 B9 (issue 102): the two entries the comment had swallowed
+                "native_test_reminder": ("NATIVE_TEST_REMINDER_ON", "bool"), "visual_lab": ("VISUAL_LAB_ON", "bool"), "facts_watch": ("FACTS_WATCH_ON", "bool"),
+                "shorts_series": ("SHORTS_SERIES_ON", "bool"), "hype_ask": ("HYPE_ASK_ON", "bool")}      # v12 B9 (step 8, miss 312): his two Partner Program switches - a tap is kept; nothing in production reads them yet
+LATER = ("native_test_reminder",)      # v12 B9 (RULINGS_U3b 1): the entries of SETTINGS_MAP whose cell is not in core.DEFAULTS yet - a tap answers "that switch arrives with a later release"; a name leaves this list the day its cell arrives (the list only shrinks)
 
 # ------------------------------------------------------------------ snapshot
 def _f(v, d=0.0):
     try: return float(v)
     except (TypeError, ValueError): return d
 
+def _two():
+    return S("TWO_SCREENS_ON", bool)
+
+PRIVATE_LINE = "{name}: the text is in WhatsApp and your e-mail."      # v12 B-OWNER (PART 6): a row whose text holds a script or an unreleased premise
+NOTES = {"department_line": "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.",          # R5-5 (4): where a row's batch has not landed the section says so
+         "treasury": "The savings line, the two pockets and the monthly recharge advice come with the treasury batch after the launch. Building it needs nothing from you; until then the top-up reminders reach you as they do today.",
+         "features": "The feature watch comes after the launch. It needs nothing from you.",
+         "appetite": "The appetite readings come with batch V4b."}
+SOURCE_KEYS = ("v", "value", "views", "inr", "pct")      # a number under one of these keys needs a non-empty `src` beside it (P13's lesson)
+
+def _text(r, n=None):
+    """v12 B-OWNER (PART 6): what a row of Owner_Actions shows on the dashboard - its text without tags, or, for a kind whose text holds a script or an
+    unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name; its buttons still show. PATCH1 R2-M9b: an idea row shows up to 1,500
+    characters (the words its BUILD tap builds, `route`), every other row 400, unless the caller names a length."""
+    from whatifs import notify as NT
+    n = (1500 if r.get("kind") == "idea" else 400) if n is None else n
+    if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind")))
+    return re.sub(r"<[^>]+>", "", str(r.get("text", "")))[:n]
+
+def _builds(r):
+    """PATCH2 O2: the words an idea row's "Build it" tap builds where the page sends it - ACT|<id>|<i>, the road WhatsApp's own card shares (wa.py
+    440): notify.answer -> wa._idea_answer -> wa._idea_spec, the spec kept in the row's key - written as WhatsApp's card writes them ("Build this?
+    <words>", whole). "" when the key holds no spec (the tap then builds the row's own text, which the card shows) or cannot be read (the tap builds nothing)."""
+    from whatifs import wa as WA
+    try: words = str(WA._idea_spec(r)[0])
+    except Exception: return ""
+    return "" if words == str(r.get("text", "")) else f"Build this? {words}"
+
+def _verbs(r):
+    """FINISHED BY FABLE (CB-7): the taps an OPEN row still offers, in the docket's shape {label: "ACT|<id>|<i>"} (`route` answers them); a closed row offers none."""
+    if r.get("status") not in ("OPEN", "QUEUED"): return {}
+    try: btns = json.loads(r.get("buttons") or "[]")
+    except Exception: btns = []
+    return {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}
+
+LINK_RX = re.compile(r"https://[^\s<>\"')\]]+")
+def _links(r):
+    """FINISHED BY FABLE (CB-8): the https addresses a row's text holds, for the page's own link buttons (a card's `links`): one tap, never an
+    address to copy by hand. None for a kind whose text the dashboard does not show (`notify.DASH_PRIVATE`); at most three."""
+    from whatifs import notify as NT
+    if r.get("kind") in NT.DASH_PRIVATE: return []
+    out = []
+    for u in LINK_RX.findall(re.sub(r"<[^>]+>", " ", str(r.get("text", "")))):
+        u = u.rstrip(".,;:!?")
+        if u not in out: out.append(u)
+    return out[:3]
+
+def _low_master(ch):
+    """v12 F318: the dashboard's words for a master draft the judge scored under the floor - the same fact the masters' card says."""
+    if not S("MASTER_FLOOR_ON", bool): return ""
+    from whatifs import sheets as SH
+    floor = S("MASTER_MIN_IDENTITY", float)
+    for r in store().rows("Character_Sheets"):
+        if r.get("character") == ch and r.get("expression") == "master" and str(r.get("status") or "").startswith("DRAFT"):
+            sc = SH.status_score(r.get("status"))
+            if sc is not None and sc < floor: return f" The judge scored this master {sc:.0f}/10 against your portrait, under {floor:.0f}/10: Redo remakes it."
+    return ""
+
 def _docket():
-    from whatifs import packaging as PK
-    st = store(); cards = []
-    for r in st.rows("Owner_Actions"):
-        if r.get("status") not in ("OPEN", "QUEUED") or r.get("tier") == "fyi": continue
+    from whatifs import packaging as PK, notify as NT
+    st = store(); cards = []; two = _two()
+    from whatifs.notify import INFORM_KINDS
+    for r in (NT.needs(st.rows("Owner_Actions")) if two else st.rows("Owner_Actions")):      # v12 B-OWNER: with the switch on the docket IS "Needs you" (PART 1), of any tier
+        if two:
+            if r.get("kind") in ("title_pick", "sheets_review"): continue      # PART 2: the dashboard builds these two cards itself, from Packaging_Tests and Character_Sheets (below)
+        elif r.get("status") not in ("OPEN", "QUEUED") or r.get("tier") == "fyi" or r.get("kind") in INFORM_KINDS: continue      # v12 V4: what was done for him is not waiting
         btns = json.loads(r.get("buttons") or "[]")
         kind = r.get("kind"); verbs = {}
         if kind == "build_ready":
@@ -32,9 +88,11 @@ def _docket():
         else:
             verbs = {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}
         exp = parse_iso(r.get("expires_at")); created = parse_iso(r.get("created"))
-        cards.append({"id": r["id"], "kind": kind, "title": re.sub(r"<[^>]+>", "", r.get("text", ""))[:90], "why": re.sub(r"<[^>]+>", "", r.get("text", ""))[:400],
+        txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
+        if r.get("kind") == "idea": txt = _builds(r) or txt                  # PATCH2 O2: an idea card shows the words its tap (ACT) builds, whole
+        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": txt if r.get("kind") == "idea" else txt[:400],
                       "default_label": r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
-                      "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": verbs})
+                      "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": verbs, **({"links": _links(r)} if two else {})})
     # title/thumbnail picks still open (before the 2-hour freeze)
     eps = {e.get("episode_id"): e for e in st.rows("Episodes")}
     by = {}
@@ -51,38 +109,97 @@ def _docket():
                                    "hue": [20 + 60 * i, 200 + 20 * i]} for i, r in enumerate(sorted(rows, key=lambda x: x.get("variant", "")))],
                       "verbs": {"pick": f"PICK|{ep}|{{key}}"}})
     for r in st.rows("Character_Sheets"):
-        if r.get("status") == "DRAFT":
+        if str(r.get("status") or "").startswith("DRAFT"):
             ch = r.get("character")
             if not any(c["id"] == f"sheets-{ch}" for c in cards):
                 cards.append({"id": f"sheets-{ch}", "kind": "sheets", "title": f"Lock {str(ch).title()}'s portraits",
-                              "why": "Locked portraits let this character appear on thumbnails and in scenes, always the same face.",
+                              "why": "Locked portraits let this character appear on thumbnails and in scenes, always the same face." + _low_master(ch),
                               "default_label": "Locks by itself after 72 h", "default_at": "", "window_h": 72,
                               "verbs": {"Lock these": f"LOCKSHEETS|{ch}", "Redo": f"REDOSHEETS|{ch}"}})
     return cards
+
+def _decided():
+    """v12 V4: what was decided for him (kinds strategy and desk) - a list of its own ("Decided for you - tap to undo"), never in the count of open decisions."""
+    from whatifs.notify import INFORM_KINDS
+    if _two(): return _decided_two()
+    out = []
+    for r in store().rows("Owner_Actions"):
+        if r.get("status") not in ("OPEN", "QUEUED") or r.get("kind") not in INFORM_KINDS: continue
+        btns = json.loads(r.get("buttons") or "[]")
+        out.append({"id": r["id"], "kind": "decided", "title": re.sub(r"<[^>]+>", "", r.get("text", ""))[:90], "why": re.sub(r"<[^>]+>", "", r.get("text", ""))[:400],
+                    "default_label": r.get("default_action") or "It stays", "default_at": "", "window_h": 0, "verbs": {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}})
+    return out
+
+def _decided_two(now=None):
+    """v12 B-OWNER (PART 6, R17): "Decided for you" - the open STANDING_KINDS rows whose group is "decided" (strategy, decided_post: each with its Undo or
+    "Take it down") and every row of any kind DEFAULTED in the last 48 hours ("ran by default": his silence decided it; a closed row has no button left).
+    A desk or idea row is under his inputs, never here."""
+    from whatifs import notify as NT
+    since = ((now or now_utc()) - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ"); out = []
+    for r in store().rows("Owner_Actions"):
+        k = r.get("kind")
+        if r.get("status") in ("OPEN", "QUEUED") and k in NT.STANDING_KINDS and NT.group(k) == "decided": ran = False
+        elif r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since: ran = True
+        elif r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since: ran = True      # PK1: closed by itself, 48 hours
+        else: continue
+        btns = [] if ran else json.loads(r.get("buttons") or "[]"); txt = _text(r)
+        out.append({"id": r["id"], "kind": "decided", "title": txt[:90], "why": txt[:400],
+                    "default_label": NT.closed_label(r) if r.get("channel") == "self" else NT.ran_label(r) if ran else (r.get("default_action") or "It stays"),
+                    "default_at": (r.get("answered_at") or "") if ran else "", "window_h": 0, "links": _links(r),
+                    "verbs": {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}})
+    return out
+
+STAY_MIN = 3      # v12 V4 (P13): a median of his own needs three Shorts read
+TREND_N, TREND_BAND = 3, 0.05      # U3Q-260 (J11 F3): a tile's trend = the mean of its newest three readings against the three before; within 5% = steady
+def _trend(v):
+    """U3Q-260 (J11 F3): "up", "down" or "flat" from one tile's readings in the order first read (newest last); "" (no trend said) under 2 x TREND_N."""
+    if len(v) < 2 * TREND_N: return ""
+    new, old = sum(v[-TREND_N:]) / TREND_N, sum(v[-2 * TREND_N:-TREND_N]) / TREND_N
+    return "flat" if abs(new - old) <= TREND_BAND * abs(old) else ("up" if new > old else "down")
 
 def _progress():
     rows = store().rows("Analytics")
     views = sum(_f(r.get("views")) for r in rows)
     hours = sum(_f(r.get("views")) * _f(r.get("avg_view_sec")) for r in rows) / 3600
-    def avg(k, scale=1.0):
-        v = [_f(r.get(k), None) for r in rows if r.get(k) not in (None, "")]
-        v = [x for x in v if x is not None]
-        return round(sum(v) / len(v) * scale, 2) if v else 0
+    seen = [r for r in rows if _f(r.get("views")) > 0]
+    def tile(key, unit, label):
+        v = [_f(r.get(key), None) for r in rows if r.get(key) not in (None, "")]
+        v = [x for x in v if x is not None]                                              # U3Q-261 (J11 F4): nothing read is said, never shown as 0
+        return ({"v": round(sum(v) / len(v), 2), "unit": unit, "good": "higher is better"} if v else {"v": "-", "unit": "", "good": "no reading yet"}) | {"label": label, "trend": _trend(v)}
     subs = sum(_f(r.get("subs")) for r in rows)
-    k = {"ctr": {"v": avg("ctr"), "unit": "%", "label": "Click-through", "good": "4–8% is healthy", "trend": "flat"},
-         "rel30": {"v": avg("ret30"), "unit": "", "label": "30-s hold", "good": "higher is better", "trend": "flat"},
-         "apv": {"v": avg("avg_view_pct"), "unit": "%", "label": "Average % watched", "good": "35–45% is solid", "trend": "flat"},
-         "stay": {"v": 0, "unit": "%", "label": "Shorts kept past the swipe", "good": "70%+ is strong", "trend": "flat"},
-         "subs1k": {"v": round(subs / views * 1000, 2) if views else 0, "unit": "", "label": "Subs per 1,000 views", "good": "rising is the goal", "trend": "flat"},
-         "hours_week": {"v": round(hours, 1), "unit": " h", "label": "Watch hours (all videos)", "good": "1,000 subs + 8,000 h unlocks ads (from 1 Feb 2027)", "trend": "flat"}}
-    return {"subs": int(subs), "watch_hours": round(hours), "shorts_views_90d": int(sum(_f(r.get("shorts_views")) for r in rows)),
+    shorts = [r for r in rows if str(r.get("days") or "").strip() and _f(r.get("views")) > 0 and str(r.get("engaged_views") or "").strip()]      # v12 V4 (P13): the Shorts' own readings (brain.ingest_shorts), in the order first read
+    stay = [100.0 * _f(r.get("engaged_views")) / _f(r.get("views")) for r in shorts]
+    from whatifs import scoreboard as SBD
+    bar = SBD.bars(); bar_src = "72851" if str(bar.get("until") or "") else "12843009"                                     # the Partner Program's bar of today (YPP_BARS) and its page
+    sb = SBD._rows()[-1] if SBD.can_tell() else None                                   # v12 B9 (step 8b): the row the card and the weekly head quote
+    k = {"ctr": tile("ctr", "%", "Click-through"),
+         "rel30": tile("ret30", "", "30-s hold"),
+         "apv": tile("avg_view_pct", "%", "Average % watched"),
+         "stay": ({"v": round(100.0 * sum(_f(r.get("engaged_views")) for r in shorts) / sum(_f(r.get("views")) for r in shorts)), "unit": "%",       # U3Q-258 (J11 F1): every Short's engaged views over every Short's views, not the last row
+                   "good": f"your own median: {round(statistics.median(stay))}% over {len(stay)} Shorts"} if len(stay) >= STAY_MIN
+                  else {"v": "-", "unit": "", "good": f"not enough Shorts yet ({len(stay)} of {STAY_MIN} read)"}) | {"label": "Shorts: engaged views per view (a proxy)", "trend": _trend(stay)},
+         "subs1k": ({"v": round(subs / views * 1000, 2), "unit": "", "good": "rising is the goal"} if views else {"v": "-", "unit": "", "good": "no reading yet"})
+                   | {"label": "Subs per 1,000 views", "trend": _trend([1000.0 * _f(r.get("subs")) / _f(r.get("views")) for r in seen])},
+         "hours_week": {"v": round(hours, 1), "unit": " h", "label": "Watch hours (all videos)", "good": f"the bar: {int(bar['hours']):,} h of long videos in 12 months and {int(bar['subs']):,} subscribers (YouTube Help {bar_src})",
+                        "trend": _trend([_f(r.get("views")) * _f(r.get("avg_view_sec")) / 3600 for r in seen])}}
+    top = {"subs": int(subs), "watch_hours": round(hours), "shorts_views_90d": int(sum(_f(r.get("shorts_views")) for r in rows))}
+    if sb:
+        h, sh = SBD._num(sb.get("hours"), float), SBD._num(sb.get("shorts_90"), int)      # FIX-B9a (CR-B9 item 10): a blank reading keeps the Analytics value - never a false zero on his page
+        top = {"subs": SBD._num(sb.get("subs"), int), "watch_hours": round(h) if h is not None else top["watch_hours"], "shorts_views_90d": sh if sh is not None else top["shorts_views_90d"]}
+        if h is not None: k["hours_week"] = k["hours_week"] | {"v": round(h, 1), "label": "Watch hours (long videos, 12 months - the Scoreboard's reading)"}
+        else: top["watch_hours_note"] = "Analytics, all videos - the Scoreboard's reading was blank"      # READERS_B9_sf 3: the meter says where its number came from
+    return top | {
             "old_bar_deadline": "2027-01-31", "series_14d": [], "kpis": k}
+
+def _cover():
+    """v12 V4: the Claude credit lane's cover with STRATEGY_ON, the older money view without."""
+    from whatifs import governor as G
+    from whatifs.org import finance as FIN
+    return FIN.cover() if FIN.on() else G.credit_cover_inr()
 
 def _money():
     from whatifs import governor as G
-    try:
-        from whatifs.costguard import month_spend
-        spent = month_spend()
+    try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
     except Exception: spent = 0.0
     mk = now_utc().strftime("%Y-%m"); lines = {}
     groups = [("Writers' room", ("writer", "memo", "objection", "critic", "bible", "showrunner", "scout", "punchup", "editor", "hook", "rewrite", "humanize")),
@@ -98,17 +215,36 @@ def _money():
         if str(r.get("month", "")).startswith(mk):
             src = str(r.get("source") or "").lower(); key = "affiliate" if "affil" in src else ("ads" if "ad" in src or "youtube" in src else "clients")
             rev[key] = (rev[key] or 0) + _f(r.get("inr_received"))
-    return {"month_spend": round(spent), "cap": round(G.cap_inr()), "credit_cover": round(G.credit_cover_inr()),
+    return {"month_spend": round(spent), "cap": round(G.cap_inr()), "credit_cover": round(_cover()),
             "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
             "modes": [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
                       {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
                       {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]}
 
+HEALTH_NOTE = {"ok": "",
+               "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",
+               "failed": "The health check itself could not be read this time. This is not a green light. It is read again on the next run."}
+
 def _health():
+    """CE-2 (CR-7-2): a reading that failed is SAID, never shown as health. `read`: "ok" = the runs were read and at least one was found; "none" = read,
+    none found; "failed" = an error or a timeout. `note`: the plain words the page shows. `expiry_read`: False when the renewal dates were not read."""
+    from whatifs import caretaker as CT
+    out = {"expiring": [], "last_runs": [], "read": "ok", "expiry_read": True}
     try:
-        from whatifs import caretaker as CT
-        return {"expiring": CT.expiring(), "last_runs": CT.last_runs()}
-    except Exception: return {"expiring": [], "last_runs": []}
+        out["last_runs"] = list(CT.last_runs() or [])
+        if not out["last_runs"]: out["read"] = "none"
+    except Exception as e: out["last_runs"] = []; out["read"] = "failed"; log(f"dashboard health: the runs could not be read ({type(e).__name__})", "WARN")
+    try: out["expiring"] = list(CT.expiring() or [])
+    except Exception as e: out["expiry_read"] = False; log(f"dashboard health: the renewal dates could not be read ({type(e).__name__})", "WARN")
+    out["note"] = HEALTH_NOTE[out["read"]]
+    out["wa_refused"] = ""                                                # U3Q-319 (R1-109, CR-4-2): a template Meta refused in the last 48 hours is said here
+    try:
+        since = (now_utc() - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ref = [r for r in store().rows("WA_Outbox") if r.get("status") == "refused_template" and str(r.get("ts") or "") >= since]
+        if ref: out["wa_refused"] = (f"WhatsApp: Meta refused the message template {len(ref)} time{'s' if len(ref) != 1 else ''} in 48 hours, the last at "
+                                     f"{str(ref[-1].get('ts'))[:16].replace('T', ' ')} UTC. Outside the 24-hour window WhatsApp is silent - the e-mail and this dashboard carry every alarm.")
+    except Exception as e: log(f"dashboard health: the WhatsApp outbox could not be read ({type(e).__name__})", "WARN")
+    return out
 
 def _lab():
     try:
@@ -117,6 +253,137 @@ def _lab():
     except Exception: rules = []
     fmt = lambda r: {"text": str(r.get("text"))[:140], "effect": f"{float(r.get('effect') or 0) * 100:+.0f}% vs usual", "videos": int(float(r.get("videos") or 0))}
     return {"experiments": [], "boosters": [fmt(r) for r in rules if r.get("kind") == "booster"][:4], "killers": [fmt(r) for r in rules if r.get("kind") == "killer"][:4]}
+
+# ------------------------------------------------------------------ v12 B-OWNER (PART 6): both screens show the same, and he sees the learning
+# Every field below exists in both switch states (the page reads them: tests/test_v94b.py); with TWO_SCREENS_ON FALSE no row is read for them.
+def _alarms(two):
+    """The open rows of class ALARM, newest first (pinned first on Home): an incident with its count and the time of its newest firing."""
+    from whatifs import notify as NT
+    if not two: return []
+    rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM]
+    return [{"id": r["id"], "kind": r.get("kind"), "title": _text(r, 90), "text": _text(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
+             "buttons": {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
+            for r in sorted(rows, key=lambda x: str(x.get("created") or ""), reverse=True)]
+
+def _groups(two, now=None):
+    """The eight groups of the morning message (`notify.GROUPS`), each its newest 20 rows by `notify.group_rows` - the rows WhatsApp's groups show.
+    A row shows 300 characters of its text; PATCH2 O2: an idea row shows, whole, the words its "Build it" tap builds (`_builds`, else its own text)."""
+    from whatifs import notify as NT
+    if not two: return {g: [] for g in NT.GROUPS}
+    return {g: [{"id": r["id"], "kind": r.get("kind"), "text": (_builds(r) or _text(r)) if r.get("kind") == "idea" else _text(r, 300), "at": r.get("created") or "", "verbs": _verbs(r)}
+                for r in NT.group_rows(g, now, limit=20)] for g in NT.GROUPS}
+
+def _inputs(two):
+    """His newest 20 inputs from every channel (tab Owner_Desk), each with its verdict as he reads it (`desk.SHOWN`) and its answer."""
+    if not two: return []
+    from whatifs.org import desk as DESK
+    rows = sorted(store().rows(DESK.DESK), key=lambda r: int(_f(r.get("n"))), reverse=True)[:20]
+    return [{"n": int(_f(r.get("n"))), "at": r.get("ts") or "", "text": str(r.get("verbatim") or ""), "verdict": DESK.SHOWN.get(r.get("verdict"), r.get("verdict") or ""),
+             "answer": DESK._said(r) if r.get("how") else "", "channel": r.get("channel") or "sheet", **({"clock": DESK.clock(r)} if DESK.clock_on() else {})} for r in rows]
+
+def _desk(two):
+    """v12 B9 (step 7): the desk's one line and the memos' one line for the head of "Your inputs" (a memo at his level is "at your level", never "late")."""
+    from whatifs.org import desk as DESK, memos as MEM
+    if not two or not DESK.clock_on(): return {"line": "", "memos": ""}      # CODEREVIEW_B9_3 (test_v94b): the page reads S.desk.memos - the state carries it, empty when off (the page then shows "Kept word for word" and no memo line, as with {})
+    s = MEM.stats(); return {"line": DESK.summary(), "memos": f"The organisation's memos: {s['live']} open, {s['overdue']} past their own clock, {s['with_owner']} at your level"}
+
+def _program(two):
+    """v12 B9 (step 8, miss 312): his two Partner Program switches as the cells hold them (the page's switch rows); FALSE until he taps them."""
+    return {"shorts_series": S("SHORTS_SERIES_ON", bool), "hype_ask": S("HYPE_ASK_ON", bool)} if two else {}
+
+def _section(fn, *a):
+    """One part of the learning or the plan; a part that fails says so and never stops the snapshot."""
+    try: return fn(*a)
+    except Exception as e:
+        log(f"dashboard: a part of the snapshot is not available ({type(e).__name__})", "WARN"); return {"empty": f"Not available right now ({type(e).__name__})."}
+
+def _learning(two, learned):
+    """What the channel learns: lessons (the snapshot's `learned`), research and observations with their source and date, experiments, and the notes of
+    what lands with a later batch."""
+    out = {"lessons": [], "research": {"topics": [], "outliers": [], "observations": []}, "experiments": [],
+           "appetite": {"note": NOTES["appetite"]}, "features": {"note": NOTES["features"]}, "department_line": {"note": NOTES["department_line"]}, "register": []}
+    if not two: return out
+    from whatifs import owner_view as OV
+    from whatifs.org import risk as RISK
+    out["register"] = _section(lambda: {"rows": sorted(RISK._risk_rows(__import__("whatifs.core", fromlist=["store"]).store()), key=RISK._score, reverse=True), "src": "Risks"})      # V4c step 12: the live register, by likelihood x damage
+    if S("FEATURE_WATCH_ON", bool):                                                  # V4c step 16: what the feature watch classed (the note stays; the rows come beside it)
+        from whatifs import facts_watch as FW
+        out["features"] = {"note": "Each week the feature watch classes what changed on the platform pages; its rows are below.", **_section(lambda: {"rows": FW.recent(), "src": "Features"})}
+    hot = _section(OV.hot_topics); obs = _section(OV.observations); xs = _section(OV.experiments)
+    out["lessons"] = list(learned)
+    out["research"] = {"topics": hot.get("topics") or [], "outliers": hot.get("outliers") or [], "observations": obs.get("items") or [],
+                       "empty": " ".join(x for x in (hot.get("empty"), obs.get("empty")) if x)}
+    out["experiments"] = xs.get("running") or []
+    return out
+
+def _plan(two, now=None):
+    """The plan: the CEO's lines of today (`strategy.brief`) and the rule-based plan (`owner_view.strategy`), the next five slots (times only: a title
+    not yet released is a premise), and the department line's note."""
+    out = {"lines": [], "slots": [], "department_line": {"note": NOTES["department_line"]}, "dept_line": {}, "changes": {}, "scorecard": {}}
+    if not two: return out
+    from whatifs.org import risk as RISK
+    out["dept_line"] = _section(lambda: dict(RISK.dept_line(), src="Analytics"))      # V4c step 9: the five numbers and the weakest link
+    from whatifs import owner_view as OV
+    from whatifs.org import strategy as STR
+    from whatifs.manage import next_slots
+    out["changes"] = _section(lambda: {"rows": STR.changes(now), "src": "Tickets, Cost_Log"})      # V4c step 10: every change of the month with its cost
+    out["scorecard"] = _section(lambda: dict(STR.scorecard(now), company=STR.company_line(now)))      # V4c step 10: the month's scorecard and the company line
+    brief = _section(lambda: {"lines": [x for x in str(STR.brief(now) or "").splitlines() if x.strip()]})
+    rule = _section(OV.strategy)
+    out["lines"] = (brief.get("lines") or []) + (rule.get("plan") or [])
+    try: out["slots"] = [{"at": s.strftime("%Y-%m-%dT%H:%M:%SZ")} for s in next_slots(5)]
+    except Exception as e: log(f"dashboard: the next slots are not available ({type(e).__name__})", "WARN")
+    return out
+
+def _owner_money(two, now=None):
+    """The Money tab's new lines: his WhatsApp month (`costguard.owner_messages`, PART 8), the treasury's note and (v12 V4b step 10) the credit's field and (V4c step 14) the monthly savings line."""
+    out = {"whatsapp": {}, "treasury": {"note": NOTES["treasury"]}, "credit": {}, "savings": {"line": "", "src": "Cost_Log, Cache_Stats, Decisions"}}
+    try:
+        from whatifs.org import finance as FIN
+        out["savings"]["line"] = FIN.savings_line()                                  # v12 V4c step 14: the monthly savings line (snapshot field money.savings)
+    except Exception as e: log(f"dash: the savings line could not be read: {str(e)[:120]}", "WARN"); out["savings"]["line"] = "the savings line could not be read"      # RUL-MU2fix 10
+    if two:
+        from whatifs import costguard as CG
+        out["whatsapp"] = {**_section(CG.owner_messages), "src": "Cost_Log (item whatsapp)"}
+        out["credit"] = _section(_credit_field, now or now_utc())
+    return out
+
+def _credit_field(now):
+    """v12 V4b step 10 (memo 3.10 THE REPORT (b)): the Money tab's field beside `costguard.lines_daily` - the two lines of the day (while the ring-fence is on) and, per OPEN
+    Claude-credit line, what WILL lapse at the measured pace (`finance.line_state`); every dict carries its `src`."""
+    from whatifs import costguard as CG
+    from whatifs.org import finance as FIN
+    src = "Cost_Log (provider anthropic) and CLAUDE_CREDIT_LINES"
+    return {"daily": CG.lines_daily(now) if S("RING_FENCE_ON", bool) else "", "src": src,
+            "lines": [{"until": ls["until"], "amount_inr": ls["amount_inr"], "spent_inr": ls["spent_inr"], "will_lapse_inr": ls["will_lapse_inr"], "behind_inr": ls["behind_inr"],
+                       "state": ls["state"], "src": src} for ls in (FIN.line_state(now) if FIN.on() and S("CREDIT_BURN_ON", bool) else []) if ls["open"]]}
+
+def unsourced(snap):
+    """NEVER A NUMBER WITHOUT ITS SOURCE (P13's lesson): every dict in `learning`, `plan`, `groups` and the new parts of `money` that carries a number
+    under v, value, views, inr or pct and no non-empty `src`."""
+    bad = []
+    def walk(x):
+        if isinstance(x, dict):
+            if any(isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) for k in SOURCE_KEYS) and not str(x.get("src") or "").strip(): bad.append(x)
+            for v in x.values(): walk(v)
+        elif isinstance(x, list):
+            for v in x: walk(v)
+    for k in ("learning", "plan", "groups"): walk(snap.get(k))
+    for k in ("whatsapp", "treasury", "credit", "savings"): walk((snap.get("money") or {}).get(k))
+    return bad
+
+def _without(x, bad):
+    """`x` with every dict of `bad` (by identity) taken out of the list or the dict that held it."""
+    ids = {id(b) for b in bad}
+    if isinstance(x, dict): return {k: _without(v, bad) for k, v in x.items() if id(v) not in ids}
+    if isinstance(x, list): return [_without(v, bad) for v in x if id(v) not in ids]
+    return x
+
+def _scrubbed(x):
+    """Every string of the snapshot through `core.scrub`: no key reaches the page."""
+    if isinstance(x, dict): return {k: _scrubbed(v) for k, v in x.items()}
+    if isinstance(x, list): return [_scrubbed(v) for v in x]
+    return scrub(x) if isinstance(x, str) else x
 
 def build_snapshot():
     from whatifs import governor as G, launch as LA
@@ -131,19 +398,26 @@ def build_snapshot():
     lessons = [{"text": str(r.get("lesson"))[:200], "confidence": "medium", "loop": "medium"} for r in st.rows("Lessons")[-5:]]
     rules = [{"text": str(r.get("rule"))[:200], "confidence": "high" if r.get("status") == "active" else "medium", "loop": "fast"} for r in st.rows("Playbook") if r.get("status") in ("active",)][-3:]
     two = (now_utc() - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    acks = [{"verb": r.get("verb"), "at": r.get("ts"), "ok": str(r.get("ok")) == "TRUE", "note": str(r.get("note") or "")[:120]} for r in st.rows("Dash_Acks") if str(r.get("ts", "")) >= two]
-    return {"generated_at": iso(),
+    acks = [{"id": str(r.get("id") or ""), "verb": r.get("verb"), "at": r.get("ts"), "ok": str(r.get("ok")) == "TRUE", "note": str(r.get("note") or "")[:120]} for r in st.rows("Dash_Acks") if str(r.get("ts", "")) >= two]
+    on = _two(); learned = (rules + lessons)[-6:]
+    snap = {"generated_at": iso(),
             "engine": {"status": "paused" if paused() else "running", "mode": "lean" if mode == "runway" else mode, "owner_mode": "minimal",
                        "upload_lock": LA.lock_state() == "on",
                        "next_release": {"episode": nr.get("episode_id", ""), "title": str(nr.get("title") or "")[:90], "case_no": len([e for e in eps if e.get("yt_id")]) + 1,
                                         "slot_iso": nr.get("slot_et")} if nr else None},
-            "docket": _docket(), "progress": _progress(), "learned": (rules + lessons)[-6:],
-            "lab": _lab(), "money": _money(),
+            "docket": _docket(), "decided": _decided(), "progress": _progress(), "learned": learned,
+            "lab": _lab(), "money": {**_money(), **_owner_money(on)},
             "health": _health(),
-            "settings": {"shorts_per_day": S("SHORTS_PER_DAY", int) if "SHORTS_PER_DAY" in __import__("whatifs.core", fromlist=["DEFAULTS"]).DEFAULTS else 2,
+            "settings": {"shorts_per_week": S("SHORTS_PER_WEEK", int),
                          "localizations": bool(S("LOCALIZATIONS_ON", bool)) if "LOCALIZATIONS_ON" in __import__("whatifs.core", fromlist=["DEFAULTS"]).DEFAULTS else False,
                          "visual_lab": bool(S("VISUAL_LAB_ON", bool)), "facts_watch": bool(S("FACTS_WATCH_ON", bool))},
-            "acks": acks, "whatsapp": str(S("WA_BOT_NUMBER") or "")}
+            "acks": acks, "whatsapp": str(S("WA_BOT_NUMBER") or ""),
+            "alarms": _alarms(on), "groups": _groups(on), "inputs": _inputs(on), "learning": _learning(on, learned), "plan": _plan(on), "desk": _desk(on), "program": _program(on)}      # v12 B-OWNER (PART 6)
+    if not on: return snap
+    bad = unsourced(snap)
+    if bad:                                                                                  # a number without its source never reaches the page
+        log(f"dashboard: {len(bad)} number(s) without a source were left out of the snapshot", "ERROR"); snap = _without(snap, bad)
+    return _scrubbed(snap)
 
 def publish():
     """Write the snapshot to Cloudflare KV. Quiet no-op until the dashboard is set up (no CF secrets) or DASH_ON is off."""
@@ -159,10 +433,26 @@ def publish():
             rp = requests.put(base + "app_html", headers={"Authorization": f"Bearer {tok}", "Content-Type": "text/html"}, data=html.encode(), timeout=30)
             if rp.status_code < 300: set_setting("DASH_APP_HASH", h)
     snap = build_snapshot()
-    r = requests.put(f"https://api.cloudflare.com/client/v4/accounts/{acc}/storage/kv/namespaces/{ns}/values/snapshot",
-                     headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}, data=json.dumps(snap, ensure_ascii=False).encode(), timeout=30)
-    if r.status_code >= 300: log(f"dashboard snapshot not written ({r.status_code})", "WARN"); return False
+    return _put_snapshot(_CFKV(acc, ns, tok), snap)
+
+def _put_snapshot(kv, snap):
+    """The ONE writer of the dashboard's snapshot (KV key `snapshot`): `publish` and the alarm that needs no Google (`alarm_on_top`, v12 DRIFT S8
+    step 23) both write through it. True when Cloudflare took it."""
+    code = kv.put("snapshot", json.dumps(snap, ensure_ascii=False).encode(), "application/json")
+    if code >= 300: log(f"dashboard snapshot not written ({code})", "WARN"); return False
     return True
+
+def alarm_on_top(row, kv=None):
+    """v12 DRIFT S8 step 23: the dashboard half of notify.out_of_band - the LAST snapshot in KV re-published through `_put_snapshot` with `row` (the
+    shape of `_alarms`) on top of its alarm list. It reads no Setting and no Sheet (the alarm is that they are gone); the next good snapshot is
+    built from the Sheet and clears the row by itself. False when KV is not set up or holds no snapshot."""
+    kv = kv if kv is not None else _kv()
+    if kv is None: return False
+    try: snap = json.loads(kv.get("snapshot") or "")
+    except ValueError: return False
+    if not isinstance(snap, dict): return False
+    snap["alarms"] = [row] + [a for a in (snap.get("alarms") or []) if isinstance(a, dict) and a.get("id") != row.get("id")]
+    return _put_snapshot(kv, snap)
 
 # ------------------------------------------------------------------ taps
 def decrypt(payload, key_b64=None):
@@ -202,7 +492,12 @@ def route(verb):
             if row: NT.answer(parts[1], "PARK", who="dash")
             return True, "parked"
         if not row: return False, "that idea is gone"
-        ok = BD.request_build(re.sub(r"<[^>]+>", "", row.get("text", "")), "feature"); NT.answer(parts[1], "BUILD", who="dash")
+        spec = _text(row)                                                    # PATCH1 R2-M9b: what the card shows is what is built
+        if row.get("kind") in NT.DASH_PRIVATE: return False, "that card cannot be built from the dashboard"
+        ok = BD.request_build(spec, "feature")
+        if row.get("kind") != "idea": NT.answer(parts[1], "BUILD", who="dash")
+        elif row.get("status") in ("OPEN", "QUEUED"):                        # PATCH2 O1: ONE build a tap, of the words the card shows - the idea row is answered here as notify.answer
+            store().update("Owner_Actions", "id", parts[1], {"status": "ANSWERED", "answered_at": iso(), "answer": "BUILD", "channel": "dash"})      # writes it; its handler (wa._idea_answer) would start a second build, of its key's words
         return ok, "build started" if ok else "build could not start"
     if head == "LINKED" and len(parts) == 2:
         for r in NT.open_rows():
@@ -211,24 +506,45 @@ def route(verb):
     if head == "LOCKSHEETS" and len(parts) == 2:
         n = 0
         for r in store().rows("Character_Sheets"):
-            if r.get("character") == parts[1] and r.get("status") == "DRAFT":
+            if r.get("character") == parts[1] and str(r.get("status") or "").startswith("DRAFT"):
                 store().update_where("Character_Sheets", {"hash": r["hash"]}, {"status": "LOCKED", "approved_at": iso() + " (dashboard)"}); n += 1
         return n > 0, f"{n} portrait(s) locked"
     if head == "REDOSHEETS" and len(parts) == 2:
-        return False, "Redo one expression with the email link 'REDO SHEET <NAME> <expression>' (lifetime image cap applies)"
+        if S("MASTER_FLOOR_ON", bool) and any(r.get("character") == parts[1] and r.get("expression") == "master" and str(r.get("status") or "").startswith("DRAFT") for r in store().rows("Character_Sheets")):
+            from whatifs import sheets as SH                                 # v12 F318: his Redo on a master's draft is the card's Remake - one road (sheets.decide)
+            said = str(SH.decide(f"REDO SHEET {parts[1]} master")); return said.startswith("cleared"), said      # code review U1FIX-b (5): ok only when a live master was cleared
+        return False,"Redo one expression with the email link 'REDO SHEET <NAME> <expression>' (lifetime image cap applies)"
+    if head == "UNPOST" and len(parts) == 2 and _two():                      # v12 B-OWNER (PART 7): "Take it down" - private and his Hold, never a delete
+        from whatifs import contract as CON
+        said = CON.unpost(parts[1]); return "is private again" in said, said
     if head in ("PAUSE", "RESUME") and len(parts) == 1:
         set_setting("PAUSED", "TRUE" if head == "PAUSE" else "FALSE"); return True, "paused" if head == "PAUSE" else "resumed"
     if head == "SET" and len(parts) == 3 and parts[1] in SETTINGS_MAP:
         key, kind = SETTINGS_MAP[parts[1]]
         from whatifs.core import DEFAULTS
-        if key not in DEFAULTS: return False, "that switch arrives with a later release"
+        if parts[1] in LATER or key not in DEFAULTS: return False, "that switch arrives with a later release"
         val = parts[2]
         if kind == "bool": val = "TRUE" if val.lower() in ("true", "1", "yes", "on") else "FALSE"
         else:
-            try: val = str(max(0, min(4, int(float(val)))))
+            try: val = str(max(1, min(5, int(float(val))))) if kind == "week" else str(max(0, min(4, int(float(val)))))
             except ValueError: return False, "not a number"
-        set_setting(key, val); return True, f"{key} = {val}"
+        set_setting(key, val)
+        try:                                                                                     # v12 V4: his own tap on a portfolio key is a hand: the key is frozen
+            from whatifs.org import strategy as STR
+            if STR.on() and key in STR.PORTFOLIO: STR.hand(key, val)
+        except Exception as e: log(f"dashboard: the hand on {key} was not recorded: {scrub(e)[:120]}", "WARN")
+        return True, f"{key} = {val}"
     return False, "That action is not allowed."
+
+CARD_RX = re.compile(r"[A-Za-z0-9_.:\-]{1,64}")      # the Worker's rule for the card a word was typed under (mission_control/worker.js, api/input)
+
+def _input(msg, aid):
+    """v12 B-OWNER (PART 6): the page's box ("Type anything") and the line under a card - his words go to his desk, word for word (`desk.take`, channel
+    "dashboard", ref = this action's id, the card it was typed under); the Dash_Acks row holds the verb and "Saved as input N", never his words."""
+    from whatifs.org import desk as DESK
+    card = str(msg.get("card") or "")
+    n, _line = DESK.take(str(msg.get("text") or ""), "dashboard", ref=aid, card=card if CARD_RX.fullmatch(card) else "")
+    return (True, f"Saved as input {n}") if n else (False, "nothing to save")
 
 def handle_action(payload_json):
     """repository_dispatch 'dash_action' entry point. Never prints the verb or any text (public logs, K32)."""
@@ -236,9 +552,132 @@ def handle_action(payload_json):
     except Exception as e: log(f"dashboard action not readable ({type(e).__name__})", "WARN"); return False
     aid, verb = str(msg.get("id") or ""), str(msg.get("verb") or "")
     if any(r.get("id") == aid for r in store().rows("Dash_Acks")): log("dashboard action already handled"); return True
-    try: ok, note = route(verb)
+    try: ok, note = _input(msg, aid) if verb == "INPUT" and _two() else route(verb)
     except Exception as e: ok, note = False, f"failed: {scrub(e)[:120]}"
     _ack(aid, verb, ok, note); log(f"dashboard action handled ({'ok' if ok else 'not done'})")
     try: publish()
     except Exception: pass
     return ok
+
+class _CFKV:
+    """CE-1b: the inbox keys of Cloudflare KV, listed, read and deleted with the token `publish` writes with (CF_KV_TOKEN); v12 DRIFT S8: `put`
+    is the write `publish` and `alarm_on_top` share (it returns the status code)."""
+    def __init__(s, acc, ns, tok): s.base, s.h = f"https://api.cloudflare.com/client/v4/accounts/{acc}/storage/kv/namespaces/{ns}", {"Authorization": f"Bearer {tok}"}
+    def keys(s, prefix):
+        import requests; r = requests.get(s.base + "/keys", params={"prefix": prefix, "limit": 1000}, headers=s.h, timeout=30); r.raise_for_status()
+        return [k["name"] for k in r.json().get("result", [])]
+    def get(s, key):
+        import requests; from urllib.parse import quote; r = requests.get(s.base + "/values/" + quote(key, safe=""), headers=s.h, timeout=30); return r.text if r.status_code == 200 else None
+    def put(s, key, data, ctype="text/plain"):
+        import requests; from urllib.parse import quote
+        return requests.put(s.base + "/values/" + quote(key, safe=""), headers=dict(s.h, **{"Content-Type": ctype}), data=data, timeout=30).status_code
+    def delete(s, key):
+        import requests; from urllib.parse import quote; requests.delete(s.base + "/values/" + quote(key, safe=""), headers=s.h, timeout=30)
+
+def _kv():
+    acc, ns, tok = env("CF_ACCOUNT_ID"), env("CF_KV_NAMESPACE_ID"), env("CF_KV_TOKEN")
+    return None if (FAKE or not (acc and ns and tok)) else _CFKV(acc, ns, tok)
+
+def _when(key, item):
+    """CH-1 (FR-CE1b-1): the moment he gave a kept input, in milliseconds - a dash item's `ts` (the Worker's Date.now()), a WhatsApp message's `ts`
+    (Meta's timestamp, in SECONDS); none or unreadable -> 0 (first, in KV's order)."""
+    try:
+        if key.startswith("inbox:wa:"): return float(((item.get("messages") or [{}])[0] or {}).get("ts") or 0) * 1000
+        return float(item.get("ts") or 0)
+    except (TypeError, ValueError, AttributeError): return 0.0
+
+DRAIN_TRIES = 3                  # U1 fix 237 (J19-3): a kept key whose handling raised this many runs is passed over (kept) and named in one alarm
+KEPT_MAX_H = 24                  # PATCH1 R2-L6: a kept tap or message older than this (a real clock time) is told to him and NOT done
+
+def _told(aid, dkey):
+    """PATCH2 O4: an alarm sent through notify.send is known to have reached him - its row (key `dkey`) reads back in Owner_Actions (both screens
+    show it, and notify.alarm_retry pushes it until WhatsApp takes it), or its push went (a WA_Outbox row with its id and a message id). With
+    TWO_SCREENS_ON `notify._alarm` never raises: a row the Sheet refused and a push that failed are only logged, so its return alone proves nothing.
+    A read that fails is not known: False (the caller keeps what it would have dropped)."""
+    try:
+        if any(r.get("dedupe_key") == dkey for r in store().rows("Owner_Actions")): return True
+        return bool(aid) and any(r.get("action_id") == aid and r.get("wamid") for r in store().rows("WA_Outbox"))
+    except Exception: return False
+
+def drain(kv=None, now=None):
+    """CE-1b (R1-144 (b)): every input and message of his the Worker kept (`inbox:<id>`) before its dispatch is handled exactly once - a WhatsApp
+    message through `wa.handle_inbound` (deduped by its id), the rest through `handle_action` (an acked id is skipped) - and its key deleted. A run
+    that was cancelled, replaced, failed or stalled loses nothing. Never logs a word of his. Returns the number of keys handled.
+    CH-1 (FR-CE1b-1): KV lists the keys by their random names, so the kept inputs are handled OLDEST FIRST by the moment he gave them (`_when`) -
+    his last word stands; one whose handling raised stops the drain, and the later ones stay for the next run, which does them in order. The run
+    drains BEFORE its own payload, so KV not answering never stops it: nothing is handled from KV, everything stays, the run does its own tap.
+    PATCH1 R2-L6: a kept input given more than KEPT_MAX_H hours ago (a real clock time) and not already handled by its own run (Dash_Acks / WA_Chat) is NOT done - one input_unread row tells him, then its key
+    is deleted (it is not counted as handled); a time that is not a real clock time (none, or a small number) is handled as before."""
+    kv = kv or _kv()
+    if kv is None: return 0
+    now_ms = (now or now_utc()).timestamp() * 1000
+    kept = []
+    try: listed = [(key, kv.get(key)) for key in kv.keys("inbox:")]
+    except Exception as e: log(f"the kept inputs were not read ({type(e).__name__}); they stay for the next run", "WARN"); return 0
+    for key, val in listed:
+        if val is None: continue
+        try: item = decrypt(json.loads(val))                        # unreadable in this run (a wrong or missing key): the key STAYS - never deleted unhandled
+        except Exception as e: log(f"a kept input was not readable ({type(e).__name__}); it stays for the next run", "WARN"); continue
+        kept.append((_when(key, item), len(kept), key, val))
+    n = 0
+    try: tries = json.loads(S("DASH_DRAIN_TRIES") or "{}")                # U1 fix 237 (J19-3): the failed tries of each kept key
+    except Exception: tries = {}
+    tries = {k: v for k, v in (tries if isinstance(tries, dict) else {}).items() if any(k == x[2] for x in kept)}
+    tries = {k: v for k, v in tries.items() if type(v) is int and 1 <= v <= DRAIN_TRIES}      # U1b finding 3 (ii): the cell is read into numbers ONCE, here - a value not a whole number from 1 to DRAIN_TRIES (a hand edit) counts as 0
+    done = {}                                                          # PATCH1 R2-L6: the ids already handled by their own run (Dash_Acks, WA_Chat), read once, only when an old key is met
+    def _handled_before(key):
+        """True or False; None when its tab could not be read (PATCH2 O3: each tab is read on its own - one failed read never throws away the other)."""
+        if not done:
+            for tab, col, k in (("Dash_Acks", "id", "dash"), ("WA_Chat", "msg_id", "wa")):
+                try: done[k] = {str(r.get(col)) for r in store().rows(tab)}
+                except Exception: done[k] = None
+        seen = done["wa"] if key.startswith("inbox:wa:") else done["dash"]
+        if seen is None: return None
+        return key[len("inbox:wa:"):] in seen if key.startswith("inbox:wa:") else key[len("inbox:"):] in seen
+    for _t, _i, key, val in sorted(kept):
+        if _t >= 1e12 and now_ms - _t > KEPT_MAX_H * 3.6e6 and _handled_before(key) is None:      # PATCH2 O3: not known whether its own run did it - neither done (too late)
+            log("a kept input too old to act on could not be checked against its own run's record; it stays for the next run", "WARN"); continue      # nor told NOT done (he would give it again: twice)
+        if _t >= 1e12 and now_ms - _t > KEPT_MAX_H * 3.6e6 and not _handled_before(key):      # PATCH1 R2-L6: a real clock time, older than a day, not done by its own run - never acted on this late
+            hours = (now_ms - _t) / 3.6e6
+            try:
+                from whatifs import notify as NT
+                aid = NT.send("input_unread", f"One tap or message you gave {hours:.0f} hours ago was kept while the pipeline could not run. It is too old to "
+                              "act on safely, so it was NOT done. Give it again if you still want it.", tier="now", dedupe_key=f"input_unread|old|{key}")
+            except Exception as e:                                         # not told: the key stays (never deleted untold); the next run tells him
+                log(f"a kept input too old to act on was not told ({type(e).__name__}); it stays for the next run", "WARN"); continue
+            if not _told(aid, f"input_unread|old|{key}"):                  # PATCH2 O4: notify._alarm never raises - deleted only when its alarm is known to have reached him
+                log("a kept input too old to act on was not told (its alarm was neither written nor pushed); it stays for the next run", "WARN"); continue
+            tries.pop(key, None)
+            try: kv.delete(key)
+            except Exception as e: log(f"a kept input too old to act on was not deleted ({type(e).__name__}); the next run finds it told", "WARN")
+            continue
+        try:
+            if key.startswith("inbox:wa:"):
+                from whatifs.wa import handle_inbound; handle_inbound(val)
+            else: handle_action(val)
+        except Exception as e:
+            k_ = tries.get(key, 0) + 1                                     # no int() of the cell in here: a hand-edited cell never raises out of the drain (U1b finding 3 (ii))
+            if k_ < DRAIN_TRIES:
+                tries[key] = k_
+                log(f"a kept input was not handled ({type(e).__name__}); it and the later ones stay for the next run", "WARN"); break
+            if k_ > DRAIN_TRIES:                                           # U1b finding 3 (i): told already - passed over with no alarm, the cell unchanged, no write
+                log(f"a kept input is passed over again ({type(e).__name__}); its alarm was sent", "WARN"); continue
+            log(f"a kept input failed {k_} runs ({type(e).__name__}); it stays kept and is passed over, the later ones are handled", "WARN")
+            try:                                                           # ONE alarm names its key - never a word of his
+                from whatifs import notify as NT
+                aid = NT.send("input_unread", "One message you sent could not be read by the pipeline three runs in a row. It is kept, not lost, and your later messages "      # U1 J 237: the one
+                              f"are handled. If it mattered today, send it again in other words. ({key}, {type(e).__name__})", tier="now", urgent=True,                    # thing he can do; the key
+                              dedupe_key=f"input_unread|{key}")                                                                                                            # stays for the repair; U1b finding 4: its own kind
+                if _told(aid, f"input_unread|{key}"): tries[key] = DRAIN_TRIES      # U1b finding 2: the count reaches DRAIN_TRIES only when the alarm was SENT (PATCH2 O4: known to have reached him)
+                else: log("the kept input's alarm was neither written nor pushed; it is owed, tried again at the next run", "WARN")
+            except Exception as e2: log(f"the kept input's alarm was not sent ({type(e2).__name__}); it is owed, tried again at the next run", "WARN")
+            continue
+        tries.pop(key, None)
+        try: kv.delete(key)
+        except Exception as e: log(f"a handled input's key was not deleted ({type(e).__name__}); the next run finds it handled", "WARN")
+        n += 1
+    try:
+        if json.dumps(tries, sort_keys=True) != (S("DASH_DRAIN_TRIES") or "{}"): set_setting("DASH_DRAIN_TRIES", json.dumps(tries, sort_keys=True))
+    except Exception as e: log(f"the kept inputs' tries were not stored ({type(e).__name__})", "WARN")
+    if n: log(f"dashboard inbox: {n} kept input(s) handled")
+    return n

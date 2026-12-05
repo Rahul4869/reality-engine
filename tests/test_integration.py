@@ -41,7 +41,7 @@ def test_prompts_mention_no_model_names():
 
 def test_episode_wires_the_new_stages():
     from whatifs import episode as EP
-    assert hasattr(EP, "HOOKS") and hasattr(EP, "CUTMAP") and hasattr(EP, "_review_files")
+    assert hasattr(EP, "HOOKS") and hasattr(EP, "CUTMAP") and hasattr(EP, "_review_files") and callable(EP._review_files)
 
 def test_rehearsal_pipeline_writes_all_three_reports(setting):
     setting("BACKGROUND_IN_ROOM", "TRUE")          # v9.2: this test checks the in-room research path; production uses the background job
@@ -79,11 +79,9 @@ def test_reality_engine_is_default_and_can_be_disabled(monkeypatch):
     assert "classic What If narration" in format_engine.instructions("writer")
 
 
-def test_reality_engine_speaker_blends_are_supported_for_reels():
+def test_reality_engine_speaker_blends_are_supported_by_the_voice_job():
     import inspect
-    from whatifs import reels
     from whatifs.voice import narrate
-    assert "speaker_blends" in inspect.signature(reels.build_reel).parameters
     assert "speaker_blends" in inspect.signature(narrate).parameters
 
 

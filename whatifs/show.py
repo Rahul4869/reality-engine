@@ -1,11 +1,7 @@
-"""whatifs/show.py v9 (stage 1) - "REALITY ON TRIAL": the Show Plan contract, its code validator / repairer, the character bible, the script-tag contract
-and the IP-similarity guard. Pure code: NO model call lives here (the Show Plan is emitted by the existing Showrunner call; K95).
-
-Stage 1 runs the plan in SHADOW: it is requested, validated, repaired and logged (Show_Log), and stored on the spine, but the script, render and QC do not
-read it yet (stages 2-3). SHOW_MODE = off sends exactly the v8.11 Showrunner prompt."""
+"""Reality on Trial as code: the Show Plan contract with its validator, the character bible, the script-tag contract and the IP-similarity guard. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, re
-from whatifs.core import S, log, store, iso
+from whatifs.core import S, log, store, iso, channel_name
 
 # ---------------------------------------------------------------- the cast (core only; cameos later). Speakers map onto the existing two-voice pipeline.
 CHARACTERS = [
@@ -30,7 +26,7 @@ CHARACTERS = [
     {"id": "ARCHIVIST", "name": "The Archivist", "speaker": "WITNESS", "role": "surprise witness",
      "philosophy": "Everything that happened left a record.", "rhythm": "slow, whispered, archival", "tics": "reads dates aloud",
      "vocabulary": "the archive remembers; entry; filed", "recurring_bit": "appears only for the surprise witness", "when_wrong": "'The archive is corrected.'",
-     "relationships": "known to all three, trusted by none", "visual": "never fully seen: a silhouette behind shelves", "voice_style": "whispered, close, calm",
+     "relationships": "known to all three, trusted by none", "visual": "seen in half light between the archive shelves: round glasses, ink-stained cuffs, a tired, kind face", "voice_style": "whispered, close, calm",
      "sound": "page turn + distant reel-to-reel", "audio_chain": "highpass=f=150,lowpass=f=7000,aecho=0.7:0.5:40:0.2", "gvoice": "Enceladus"},
 ]
 BIBLE_FIELDS = ("philosophy", "rhythm", "tics", "vocabulary", "recurring_bit", "when_wrong", "relationships", "visual", "voice_style", "sound", "audio_chain")
@@ -114,8 +110,14 @@ PLAN_KEYS = ("charge", "defendant", "intensity", "exhibits", "witness_twist", "j
              "teacup_scenes", "stinger", "demand_evidence")
 WPS = 2.5                                                    # spoken words per second (planning estimate; the timeline decides in QC)
 
-def on():
+def leads_on():
+    """Is the show's world switched on at all (SHOW_MODE = auto)? The two leads keep their designed voices in every format."""
     return str(S("SHOW_MODE") or "off").strip().lower() == "auto"
+
+def on():
+    """Does the TRIAL layer run for the episode in the making? SHOW_MODE = auto, and the episode's format is a trial (or no format is set: v12 V2a)."""
+    from whatifs import formats as FMT
+    return leads_on() and FMT.show_allowed()
 
 def _words(t): return len(re.findall(r"\S+", str(t or "")))
 
@@ -143,6 +145,23 @@ def next_style(hist=None, seed=""):
     free = [s for s in VERDICT_STYLES if s not in used] or VERDICT_STYLES
     return free[int(hashlib.md5(str(seed or len(used)).encode()).hexdigest()[:6], 16) % len(free)]
 
+TRIAL_GRAMMAR = (
+    "\nTRIAL GRAMMAR (mandatory; code checks every point and holds the episode if one is missing):"
+    " (1) COLD OPEN: show the consequence first, with stakes and a withheld fact; no greeting."
+    " (2) TIME LADDER: examine the case at HOUR 1, DAY 1, YEAR 1 and A MILLION YEARS, saying those words; the timescale is where Grimm is wrong."
+    " (3) EXHIBITS: every scientific claim treated as true is entered by THE ARCHIVIST as 'Exhibit A', 'Exhibit B'... naming a real source and"
+    " its year on the same line (e.g. 'Exhibit B: NOAA tide records, 2023'); Grimm's exaggerations are testimony and get corrected on screen."
+    " (4) Around minute 3, DR. GRIMM demonstrates 'Prototype No.' plus the case number; it fails comically (smoke, sparks) but reveals one true thing."
+    " (5) Around minute 6, INSPECTOR VALE finds the contradiction on his evidence board: the twist."
+    " (6) Link beats with BUT or THEREFORE, never 'and then'."
+    " (7) NANA ROSA opens the verdict with the exact words \"Here's what's true\"."
+    " (8) STAGING: every scene says who is on screen and with which prop (lab, office, courtroom, or the case scene); no lone talking head.")
+
+EVIDENCE_RULE = (                                            # v12 V5 step 12 (miss 307; launch pack): the cast as methods - added after TRIAL_GRAMMAR when TRIAL_GRAMMAR_ON and EVIDENCE_FIRST_ON are TRUE
+    " METHODS: Grimm argues from the strongest sourced evidence AGAINST the claim and Vale from the best sourced support FOR it -"
+    " each moves the meter at least once on an exhibit; the verdict goes to the side the meter favours; and the point that decides it"
+    " stands on an exhibit of kind REAL_AGENCY or DATA with its real source.")
+
 def villain_due(hist=None):
     """The villain wins about 1 in 3: True when his share of the recent verdicts is below a third (he may win, only on a real detail)."""
     hist = hist if hist is not None else history(9)
@@ -166,7 +185,7 @@ def prompt_block(hist=None):
     hist = hist if hist is not None else history()
     lo, hi = _irange()
     allowed = [t for t in WITNESS_TWISTS if t not in recent_twists(5, hist)]
-    return ("SHOW FORMAT 'REALITY ON TRIAL' (" + str(S("SHOW_FORMAT") or "trial") + "): the impossible scenario is the DEFENDANT. Inspector Vale (the expert) defends it with evidence; "
+    return ("SHOW FORMAT '" + channel_name().upper() + "' (" + str(S("SHOW_FORMAT") or "trial") + "): the impossible scenario is the DEFENDANT. Inspector Vale (the expert) defends it with evidence; "
             "Dr. Grimm (theatrical villain skeptic, never cruel, no gore) prosecutes; Nana Rosa judges; the viewers are the Jury. The science question is fully "
             "resolved in this video and Vale stays accurate. No child characters, no real people, no existing characters.\n"
             f"Add a key \"show_plan\" to your JSON: {{\"charge\":\"<=20 words\",\"defendant\":\"\",\"intensity\":{lo}-{hi},"
@@ -178,7 +197,10 @@ def prompt_block(hist=None):
             "\"teacup_scenes\":[\"2-4 RECON exhibit ids\"],\"stinger\":\"<=25 words: the next case\",\"demand_evidence\":{}}\n"
             + ("Dr. Grimm MAY win this one, but only on a detail he is genuinely right about. " if villain_due(hist) else "Dr. Grimm should not win this one. ")
             + "The meter swings must add up to the verdict."
-            + ((f" VERDICT STYLE for this case (different from recent cases; put it in verdict.style): {next_style(hist)}.") if S("VERDICT_ROTATION_ON", bool) else ""))
+            + ((f" VERDICT STYLE for this case (different from recent cases; put it in verdict.style): {next_style(hist)}.") if S("VERDICT_ROTATION_ON", bool) else "")
+            + (TRIAL_GRAMMAR if S("TRIAL_GRAMMAR_ON", bool) else "")
+            + (EVIDENCE_RULE if S("TRIAL_GRAMMAR_ON", bool) and S("EVIDENCE_FIRST_ON", bool) else "")
+            + __import__("whatifs.owner_brief", fromlist=["x"]).brief_block())
 
 def _irange():
     lo = max(0, min(3, S("CHARACTER_INTENSITY_MIN", int))); hi = max(lo, min(3, S("CHARACTER_INTENSITY_MAX", int)))
@@ -272,6 +294,26 @@ def validate(plan, spine=None, hist=None):
     for k in ("charge", "defendant", "stinger"):
         for h in ip_hits(p[k]): issues.append(f"{k} names a protected character or real person ('{h}')")
     return p, issues
+
+def evidence_issues(plan):
+    """v12 V5 step 12 (miss 307; launch pack 342-344): EVIDENCE FIRST - the cast as methods, judged by code on a plan of the shape `validate` returns. Pure.
+    Each side must move the meter on an exhibit (a closing swing `validate` adds after "verdict" stands on no exhibit and counts for nothing), the verdict
+    must be the side the exhibits' own swings favour, and the exhibit named by the largest swing toward the winner (the last on a tie) must be of kind
+    REAL_AGENCY or DATA with its source. A split verdict needs no deciding exhibit. Returns the list of problems ([] = the plan is evidence first)."""
+    p = []; plan = plan if isinstance(plan, dict) else {}
+    ex = [{"id": "", "kind": "", "source": "", **e} for e in (plan.get("exhibits") or []) if isinstance(e, dict)]
+    sw = [{"after": "", "side": "", "n": 0, **s} for s in (plan.get("meter_swings") or []) if isinstance(s, dict)]
+    win = (plan.get("verdict") or {}).get("winner") if isinstance(plan.get("verdict"), dict) else None
+    ids = {e["id"] for e in ex}; on = [s for s in sw if s["after"] in ids]
+    if not any(s["side"] == "grimm" for s in on) or not any(s["side"] == "vale" for s in on): p.append("each side must move the meter on an exhibit: Grimm on the strongest evidence against, Vale on the best support")
+    if _winner_of(meter_total(on)) != win: p.append(f"the verdict says {win} and the exhibits' swings say {_winner_of(meter_total(on))}")
+    toward = [s for s in on if s["side"] == win] if win != "split" else []
+    best = None
+    for s in toward:
+        if best is None or int(s["n"] or 0) >= int(best["n"] or 0): best = s
+    dec = next((e for e in ex if best is not None and e["id"] == best["after"]), None)
+    if win != "split" and (dec is None or dec["kind"] not in ("REAL_AGENCY", "DATA") or not dec["source"]): p.append("the point that decides the verdict stands on no exhibit with a real source")
+    return p
 
 def hud_check(spec):
     """HUD spec = list of {t, type, label, value, unit} or 'none'. Labels from the allowed set per type, numeric values, times ascending,
@@ -372,7 +414,7 @@ def writer_brief(plan):
     """The writer's trial brief: the plan, the cast (labels, voices on the page, tics), the structure and the tag rules. Wording rules only; no new role."""
     cast = "; ".join(f"[{c.get('speaker')}] = {c.get('name')} ({c.get('role')}): {c.get('philosophy')} Rhythm: {c.get('rhythm')}. Tics: {c.get('tics')}. "
                      f"Words: {c.get('vocabulary')}. Recurring bit: {c.get('recurring_bit')}. When wrong: {c.get('when_wrong')}." for c in characters())
-    return ("REALITY ON TRIAL - write this episode as a trial (the impossible scenario is the defendant). CAST: " + cast + "\n"
+    return (channel_name().upper() + " - write this episode as a trial (the impossible scenario is the defendant). CAST: " + cast + "\n"
             + (COLD_OPEN_YOU if S("COLD_OPEN_YOU_ON", bool) else "") +
             "STRUCTURE: cold-open reconstruction (found footage, the viewer inside the scene) -> THE CHARGE (Nana Rosa reads it, <= 8 s) -> one beat per EXHIBIT "
             "in plan order, each with Dr. Grimm's objection (<= 10 s) -> the SURPRISE WITNESS ([WITNESS], the plan's twist) -> JURY prompts -> the VERDICT "
@@ -394,18 +436,11 @@ def last_case_text():
 
 # ---------------------------------------------------------------- script-tag contract (validated now; consumed by voice / render / QC in stage 2)
 TAG_RE = re.compile(r"\[(CLIPBAIT|/CLIPBAIT|METER [+-]?\d+ (?:grimm|vale)|EXHIBIT [A-H]|JURY)\]", re.I)
-SHOW_TAG_RE = re.compile(r"\[(?:/?CLIPBAIT|METER[^\]]*|EXHIBIT[^\]]*|JURY|TEACUP)\]", re.I)
+SHOW_TAG_RE = re.compile(r"\[(?:/?CLIPBAIT|METER[^\]]*|EXHIBIT[^\]]*|JURY|TEACUP|PUNCH|SEND|AWE)\]", re.I)        # v11.1: + markers
 
 def strip_tags(text):
     """Show tags are never spoken: removed before TTS, captions and descriptions."""
     return re.sub(r"[ \t]{2,}", " ", SHOW_TAG_RE.sub("", str(text or ""))).strip()
-
-def clipbait_lines(script):
-    """The labelled lines inside [CLIPBAIT] ... [/CLIPBAIT] (tags removed, labels kept). [] when there is none."""
-    s = str(script or ""); a = s.upper().find("[CLIPBAIT]"); b = s.upper().find("[/CLIPBAIT]")
-    if a < 0 or b < a: return []
-    seg = s[a + len("[CLIPBAIT]"):b]
-    return [re.sub(r"\s+", " ", SHOW_TAG_RE.sub("", ln)).strip() for ln in seg.splitlines() if SHOW_TAG_RE.sub("", ln).strip()][:6]
 
 def check_tags(script, plan):
     """Issues with the show tags in a script against its plan: exactly one CLIPBAIT segment of <= 8 s (word estimate), METER tags well-formed with

@@ -23,13 +23,19 @@ def test_json_parse_error_never_contains_model_output():
 
 def test_episode_source_does_not_print_titles_or_premises_publicly():
     src = open(os.path.join(ROOT, "whatifs", "episode.py")).read() + open(os.path.join(ROOT, "whatifs", "room.py")).read()
+    seen = 0
     for line in src.splitlines():
         if re.search(r"\blog\(", line) and re.search(r"\{(title|spine\[.premise.\]|sync\[|verdict\.get)", line):
-            assert "public=" in line, line.strip()
+            seen += 1; assert "public=" in line, line.strip()
+    assert seen >= 1, "PATCH2 T4: the rule found no log line to judge - it would guard nothing"
 
 @pytest.mark.parametrize("line,bad", [("So many people do it at noon.", False), ("So, eight billion do it at noon.", True), ("Right now eight billion do it.", False),
                                       ("Right, eight billion do it.", True), ("Look at the water change colour.", False), ("Look, the water changes colour.", True),
-                                      ("Well... the water changes colour.", True), ("Welcome back everyone.", True), ("Okay so the water changes.", False)])
+                                      ("Well... the water changes colour.", True), ("Welcome back everyone.", True), ("Okay so the water changes.", False),
+                                      # v12 V2c-b2b2: "today" is a greeting only where a presenter speaks - "Today you lose the rain." is a Short's own hook (format S2)
+                                      ("Today you lose the rain.", False), ("Today, gravity lets go of you.", False), ("Today pillows float.", False), ("Today the Moon is gone.", False),
+                                      ("Today we look at the rain.", True), ("Today I want to show you the rain.", True), ("Today's video is about rain.", True),
+                                      ("Today, let's talk about rain.", True), ("Todays episode: rain.", True), ("Today we're losing the rain.", True)])
 def test_greeting_filter_does_not_reject_normal_openings(line, bad):
     assert bool(H._GREET.search(line)) is bad
 
@@ -61,7 +67,7 @@ def test_the_research_prompt_tells_the_model_that_signal_titles_are_untrusted():
 # ---------------- workflows ----------------
 WF = sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")))
 def test_there_are_fifteen_workflows_and_all_parse():
-    assert len(WF) == 24          # v10: + special.yml + bakeoff.yml + wa_setup.yml. v9.4b: + dash.yml + whatsapp.yml. v9.4a: + preprod.yml + claude-build.yml. v9.3.1: + upload_check.yml (manual; the ₹0 upload check). v8.9: + merge.yml (one-click merge); v8.10: + preview.yml (Script Preview + approve / reject); v9: + sheets.yml (manual, one-time)
+    assert len(WF) == 25          # v12 V1c: + floorkit.yml (the judged floor's canary, filed once from a link the owner shares; a test changed BY DESIGN). v10: + special.yml + bakeoff.yml + wa_setup.yml. v9.4b: + dash.yml + whatsapp.yml. v9.4a: + preprod.yml + claude-build.yml. v9.3.1: + upload_check.yml (manual; the ₹0 upload check). v8.9: + merge.yml (one-click merge); v8.10: + preview.yml (Script Preview + approve / reject); v9: + sheets.yml (manual, one-time)
     for f in WF: assert yaml.safe_load(open(f))["jobs"]
 
 def test_no_workflow_puts_an_expression_inside_a_shell_command():
@@ -77,6 +83,8 @@ def test_workflow_secrets_are_only_passed_through_env():
 
 def test_repair_workflow_still_watches_the_pipeline_and_the_checks_run_the_tests():
     assert "Pipeline" in yaml.safe_load(open([f for f in WF if f.endswith("repair.yml")][0]))[True]["workflow_run"]["workflows"]
+    guard = yaml.safe_load(open([f for f in WF if f.endswith("repair.yml")][0]))["jobs"]["repair"]["if"]      # AF-L7b (H2 fix 1): only our own failed runs of main
+    assert "head_repository.full_name == github.repository" in guard and "head_branch == 'main'" in guard and "event != 'pull_request'" in guard, guard
     checks = open([f for f in WF if f.endswith("checks.yml")][0]).read()
     assert "pytest tests" in checks and "plan_guard" in checks and "cli rehearsal" in checks and "numpy>=1.26,<2.1" in checks
 
@@ -104,7 +112,8 @@ def test_restore_step_turns_plain_docx_back_into_code_and_leaves_other_documents
             doc.save(os.path.join(d, rel))
         sh = os.path.join(d, "s.sh")
         with open(sh, "w", encoding="utf-8") as f: f.write(_restore_script())
-        r = subprocess.run(["bash", sh], cwd=d, capture_output=True, text=True); assert r.returncode == 0, r.stderr
+        env = dict(os.environ, PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))      # v12 B0b: the script's `python` is the interpreter running this test (a venv on a laptop), not whatever is first on PATH
+        r = subprocess.run(["bash", sh], cwd=d, capture_output=True, text=True, env=env); assert r.returncode == 0, r.stderr
         assert open(os.path.join(d, "whatifs/a.py"), newline="").read().startswith("import os\n\n    x = 1\n")
         assert os.path.exists(os.path.join(d, "tools/b.py")) and os.path.exists(os.path.join(d, "tests/__init__.py"))
         assert os.path.exists(os.path.join(d, "notes/readme.docx")) and not os.path.exists(os.path.join(d, "notes/readme.py"))

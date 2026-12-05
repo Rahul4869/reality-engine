@@ -1,7 +1,4 @@
-"""v10.1 (K146): search-demand score for bench premises (compliant: YouTube search.list, own 100-calls/day bucket, 1 unit each, plus
-videos.list statistics, verified 8 Nov 2026; no autocomplete scraping). Daily, up to DEMAND_DAILY READY bench premises are scored once:
-median views of the top results for the premise's headline in the last DEMAND_LOOKBACK_DAYS, as log10, mapped to 0..1. The score adds
-DEMAND_WEIGHT x score to the premise's combined bench score (once; demand_json records it)."""
+"""Search-demand score for bench premises from the YouTube search API (no scraping). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math, statistics, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub
@@ -11,8 +8,12 @@ def _views_for(query):
     import requests
     from whatifs.publish import YT, gheaders
     after = (now_utc() - dt.timedelta(days=S("DEMAND_LOOKBACK_DAYS", int))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    from whatifs import drift as DR
+    if not DR.yt_allowed("search"): raise RuntimeError("YouTube quota kept for the day's upload (YT_QUOTA_RESERVE)")      # v12 DRIFT S7 step 22: as a missing key - the caller logs it and stops
+    DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
     r = requests.get(YT + "search", params={"part": "snippet", "q": query, "type": "video", "order": "viewCount", "publishedAfter": after,
                                             "maxResults": 10, "relevanceLanguage": "en", "safeSearch": "strict"}, headers=gheaders(), timeout=30).json()
+    DR.yt_seen(r, "search")
     ids = [i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId")]
     if not ids: return []
     v = requests.get(YT + "videos", params={"part": "statistics", "id": ",".join(ids)}, headers=gheaders(), timeout=30).json()

@@ -1,8 +1,4 @@
-"""v10 (K136; owner 2026-11-08): the Character Love Engine knows the calendar. Twice a month the special reel slots go first to the most-loved
-occasions of that month (Halloween, Christmas, New Year, Diwali, Holi, Valentine's, Pi Day...), each with a witty in-world brief for the three
-characters and a warm family ending with the subscribe ask. Months without an occasion use topical hooks (this week's safe science/space
-trend from Trend_Brief) or the renewable formats. Three days before an occasion special the owner gets one 'This week' card with the idea
-([OK] / [Change idea]); silence = it goes ahead. Lunar-calendar dates come from OCCASION_DATES (verified 2026-11-08; refreshed yearly)."""
+"""Calendar-aware special reels: the special-reel slots go first to the month's best-loved occasions. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, json
 from whatifs.core import S, log, store, now_utc, set_setting
@@ -72,8 +68,12 @@ def refresh_lunar_dates(now=None):
     keys = [k for k, (_n, rule, _b) in OCCASIONS.items() if rule == "lunar"]
     if all(str(y) in (cur.get(k) or {}) for k in keys): return False
     from whatifs.models import ask
-    out = ask("occasions_check", "Return JSON only: {key: 'YYYY-MM-DD'} for the requested festivals in the requested year, from official or widely published calendars.",
+    from whatifs.models import EnvelopeFull
+    try: out = ask("occasions_check", "Return JSON only: {key: 'YYYY-MM-DD'} for the requested festivals in the requested year, from official or widely published calendars.",
               json.dumps({"year": y, "festivals": {k: OCCASIONS[k][0] for k in keys}}), want_json=True, max_tokens=600, search=True, fake_key="occasions_check")
+    except EnvelopeFull as e:
+        from whatifs.core import log, scrub
+        log(f"occasions check skipped: {scrub(e)}", "WARN"); return False
     added = []
     for k in keys:
         v = str((out or {}).get(k) or "") if isinstance(out, dict) else ""

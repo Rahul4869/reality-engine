@@ -1,13 +1,4 @@
-"""
-whatifs/voice.py  v8.10 (Gemini TTS engine with Kokoro fallback, emotion curve; v8.9 clarity master chain without echo; v8.3)
-Original blended narrator voice + human-style pacing.
-
-- Voice: weighted mix of 2-3 Kokoro-82M (Apache-2.0) voice embeddings -> a new voice owned by nobody.
-- Pacing: per-sentence speed drift, meaning-based pauses, comic beats, soft breaths, room tone.
-- Output: narration WAV (48 kHz mono, -16 LUFS) + timeline JSON (sentence + word timings)
-  which is the MASTER CLOCK for every visual (Kernel K17 voice, K26 runtime floor).
-No watermark/detection tampering of any kind (Kernel K20).
-"""
+"""Narration voice and pacing: the TTS engine with its fallback, human-style timing, markers and the master chain. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import hashlib, json, os, re, subprocess, random
 from dataclasses import dataclass
@@ -68,6 +59,7 @@ class Unit:
     curve: list = None              # v8.10: delivery curve words from {braces} (slow, low, whisper...); never spoken
     events: list = None             # v8.10: vocal events from {braces} (breath, gasp, laugh...) on the FIRST piece of the line only
     show: list = None               # v9: show tags on this line ([EXHIBIT A], [METER +1 vale], [JURY], [CLIPBAIT], [/CLIPBAIT]); never spoken
+    beat: int = 0                   # v12 V2b: the script's beat this unit's line belongs to (inside.line_beats; 0 when none was handed over)
 
 # ---------- script parsing ----------
 SPEAKERS = ("DIRECTOR", "SKEPTIC", "HOST_A", "HOST_B", "JUDGE", "WITNESS")      # v9: the judge and the surprise witness
@@ -82,7 +74,7 @@ _BRACKET_RE = re.compile(r"^\[([^\[\]]{1,26})\]\s*")
 _COLON_RE = re.compile(r"^(" + _NAME_ALT + r")\s*(?:\([^)]{0,24}\))?\s*(?::\s*|[\u2014\u2013-]\s+)", re.IGNORECASE)
 _SPLIT_SPK_RE = re.compile(r"(?=\[(?:" + _NAME_ALT + r")\])", re.IGNORECASE)
 _STRAY_RE = re.compile(r"\[[A-Za-z_ ]{1,26}(?::[A-Za-z_]{1,12})?\]")      # a bracket word must never be read aloud
-_SHOW_RE = re.compile(r"\[\s*(?:/?CLIPBAIT|METER\s*[+-]?\d+\s+(?:GRIMM|VALE)|EXHIBIT\s+[A-H]|JURY|TEACUP)\s*\]", re.IGNORECASE)      # v9
+_SHOW_RE = re.compile(r"\[\s*(?:/?CLIPBAIT|METER\s*[+-]?\d+\s+(?:GRIMM|VALE)|EXHIBIT\s+[A-H]|JURY|TEACUP|PUNCH|SEND|AWE)\s*\]", re.IGNORECASE)      # v9; v11.1: + PUNCH/SEND/AWE markers
 _STAGE_RE = re.compile(r"^\(([A-Za-z ,'\u2019-]{1,32})\)\s*")                 # '(laughing) Okay that is wild.' -> a delivery hint, never spoken
 
 def _speaker_of(name):
@@ -129,13 +121,15 @@ def curve_speed(u):
     for w in (u.curve or []): k *= _CURVE_SPEED.get(w, 1.0)
     return k
 
-def parse_script(script: str) -> list[Unit]:
+def parse_script(script: str, line_beats=None) -> list[Unit]:
     """Lines may start with [calm] [tension] [reveal] [aside] [callback] [pause:long] [pause:short] and, in Reality Engine mode, a speaker label
     ([DIRECTOR] or [SKEPTIC], also 'Director:' or '**Skeptic:**' or '[THE CURIOUS ONE]') in either order. A label alone on its line applies to the next line of speech.
-    Inline: '...' = hesitation, [beat] = comic micro-pause. Labels are never spoken."""
+    Inline: '...' = hesitation, [beat] = comic micro-pause. Labels are never spoken. v12 V2b: `line_beats` = the beat of every line of `script` (inside.line_beats);
+    a unit made from line j carries beat = line_beats[j] (0 when the list is None or too short)."""
     units: list[Unit] = []
     pending_gap = 0.0; para = False; prev_spk = None; carry = "none"; sticky = None; pend_show = []
-    for raw in script.splitlines():
+    for ln_j, raw in enumerate(script.splitlines()):
+        beat_j = int(line_beats[ln_j]) if line_beats is not None and ln_j < len(line_beats) else 0
         if not raw.strip():
             para = True; continue
         for chunk in [c for c in _SPLIT_SPK_RE.split(raw) if c.strip()]:     # two speakers packed on one line become two units
@@ -146,6 +140,8 @@ def parse_script(script: str) -> list[Unit]:
             show = pend_show + show; pend_show = []; close_later = False
             spk, tag, pause, line = _peel(chunk)
             pending_gap += pause
+            if any("PUNCH" in s_ for s_ in show):                              # v11.1 (K166): pause-then-punch (300-700 ms of silence)
+                from whatifs.core import S as _S; pending_gap += _S("PUNCH_PAUSE_S", float)
             if tag == "none": tag = carry                                      # '[tension] [SKEPTIC] text': the tag belongs to the text that follows
             if not line:
                 carry = tag
@@ -162,7 +158,7 @@ def parse_script(script: str) -> list[Unit]:
                     p = re.sub(r"\s+", " ", _STRAY_RE.sub(" ", p)).strip()
                     if not p: continue
                     u = Unit(text=p, tag=tag, speaker=speaker, gap_before=pending_gap, new_para=para and i == 0 and j == 0,
-                             curve=list(curve), events=list(events) if (i == 0 and j == 0) else [], show=list(show) if (i == 0 and j == 0) else [])
+                             curve=list(curve), events=list(events) if (i == 0 and j == 0) else [], show=list(show) if (i == 0 and j == 0) else [], beat=beat_j)
                     if "[/CLIPBAIT]" in show and (i, j) == (len(sentences) - 1, len(pieces) - 1): pass
                     elif "[/CLIPBAIT]" in show and (i == 0 and j == 0) and (len(sentences) > 1 or len(pieces) > 1):      # the closing tag belongs to the line's end
                         u.show = [x for x in show if x != "[/CLIPBAIT]"]; close_later = True
@@ -198,12 +194,28 @@ def _breath(rng: random.Random, db: float = -34.0) -> np.ndarray:
 def _sil(sec: float) -> np.ndarray: return np.zeros(int(max(0, sec) * SR), dtype=np.float32)
 
 # ---------- TTS backend ----------
+KOKORO_REPO = "hexgrad/Kokoro-82M"
+
+def kokoro_weights():
+    """v12 DRIFT S9 (T2): with the cell KOKORO_REVISION set, the folder of the weights fetched AT that revision (huggingface_hub.snapshot_download); empty cell = None
+    (today's behaviour: the loader fetches the newest upload)."""
+    try: rev = str(S("KOKORO_REVISION") or "").strip()
+    except Exception: rev = ""
+    if not rev or os.environ.get("WI_FAKE") == "1": return None
+    from huggingface_hub import snapshot_download
+    return snapshot_download(KOKORO_REPO, revision=rev, allow_patterns=["config.json", "kokoro-v1_0.pth", "voices/*.pt"])      # RULINGS_U3g 2: only what the loader reads
+
 class KokoroBackend:
     def __init__(self, blend: Blend):
         import torch
         from kokoro import KPipeline
         self.torch = torch
-        self.pipe = KPipeline(lang_code=blend.lang)
+        self.folder = kokoro_weights()
+        if self.folder:      # v12 DRIFT S9 (T2; RULINGS_U3g 2, kokoro 0.9.4 confirmed): config, weights AND voice packs come from the snapshot of KOKORO_REVISION
+            from kokoro import KModel
+            km = KModel(repo_id=KOKORO_REPO, config=os.path.join(self.folder, "config.json"), model=os.path.join(self.folder, "kokoro-v1_0.pth")).eval()
+            self.pipe = KPipeline(lang_code=blend.lang, repo_id=KOKORO_REPO, model=km)
+        else: self.pipe = KPipeline(lang_code=blend.lang)
         self.packs = {"NARRATOR": self._make_pack(blend)}
         self.pack = self.packs["NARRATOR"]
     def _make_pack(self, blend: Blend):
@@ -211,7 +223,7 @@ class KokoroBackend:
         pack = None
         for name, wgt in blend.parts.items():
             loader = getattr(self.pipe, "load_single_voice", None) or self.pipe.load_voice
-            v = loader(name).float()
+            v = loader(os.path.join(self.folder, "voices", f"{name}.pt") if getattr(self, "folder", None) else name).float()      # RULINGS_U3g 2: a set revision's own voice packs (a .pt path is loaded as it is), never the repo head's
             pack = v * (wgt / total) if pack is None else pack + v * (wgt / total)
         return pack
     def register_speaker(self, speaker: str, blend: Blend):
@@ -285,7 +297,7 @@ class NarrationResult:
 
 def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             seed: str = "lab", humanize: bool = True, breaths: bool = True,
-            backend=None, speaker_blends: dict[str, Blend] | None = None, unit_hook=None) -> NarrationResult:
+            backend=None, speaker_blends: dict[str, Blend] | None = None, unit_hook=None, line_beats=None) -> NarrationResult:
     rng = random.Random(hashlib.md5(f"{seed}|{style}".encode()).hexdigest())
     try:
         from whatifs.core import S
@@ -294,7 +306,9 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         trim, bdb, brate = 1.04, -34.0, 0.6
     st = dict(STYLES.get(style, STYLES["slow_burn"])); st["base"] *= trim
     speaker_blends = speaker_blends or {}; voice_fallback = []
-    units = parse_script(script)
+    units = parse_script(script, line_beats=line_beats)       # v12 V2b: every unit knows its beat (the episode hands the list of its stripped headings)
+    from whatifs.org import audience as _AUD               # v12 V1 (D13): the voice breathes - a pause at a sentence start at least every BREATH_EVERY_S
+    units = _AUD.breathe(units)
     if unit_hook:
         try: units = unit_hook(units) or units
         except Exception: pass                          # a helper must never stop the narration
@@ -384,7 +398,7 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
                  "start": round(start, 3), "end": round(t, 3),
                  "words": [{"w": x["w"], "s": round(start + x["s"], 3), "e": round(start + x["e"], 3)} for x in words],
                  "pause_before": round(pause_before, 3), "pause_before_reasons": why_before + (["breath"] if breath_here else []),
-                 "pause_after": 0.0, "pause_after_reasons": []}
+                 "pause_after": 0.0, "pause_after_reasons": [], "beat": int(getattr(u, "beat", 0) or 0)}
         timeline.append(entry)
         if humanize:
             tail = ga + ((pacer.hesitation() if natural else rng.uniform(0.35, 0.60)) if u.hesitate_after else 0.0)

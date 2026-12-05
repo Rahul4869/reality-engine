@@ -4,6 +4,11 @@ import pytest
 from whatifs import core, steward as ST, media as MD, notify as NT, publish as PUB, bakeoff as BK
 
 HERO = "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"
+V101_LADDER = '{"hero": [{"id": "fal-ai/kling-video/v2.5-turbo/pro/image-to-video", "usd": 0.35}, {"id": "fal-ai/kling-video/v2.6/pro/image-to-video", "usd": 0.35}, {"id": "wan/v2.6/image-to-video/flash", "usd": 0.25}, {"id": "fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video", "usd": 0.19}], "living": [{"id": "fal-ai/ltx-video/image-to-video", "usd": 0.02}, {"id": "code-motion", "usd": 0}], "still": [{"id": "fal-ai/flux/schnell", "usd": 0.006}], "premium": [{"id": "fal-ai/flux-pro/v1.1", "usd": 0.08}]}'
+
+@pytest.fixture(autouse=True)
+def _v101_ladder(setting):                    # these tests describe the v10.1 ladder; v10.2 only puts Kling 3.0 on top of it
+    setting("MODEL_LADDERS", V101_LADDER); setting("FAL_HERO_MODEL", HERO); setting("PRICE_KLING_USD", "0.35")
 
 def _quiet(monkeypatch):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
@@ -71,12 +76,13 @@ def test_owner_can_keep_until_it_stops(monkeypatch, setting):
     row = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_plan")
     assert "kept" in NT.answer(row["id"], "KEEP hero")
     assert ST.apply_planned(dt.datetime(2026, 11, 25, tzinfo=dt.timezone.utc)) == [] and core.S("FAL_HERO_MODEL") == HERO
-    assert ST.ensure("hero") != HERO or True                                              # on the retirement date ensure() moves on by itself
+    assert ST.ensure("hero") == HERO                                                      # a retirement DATE never moves the model by itself (steward.py:26-30); a model that really stops is moved by report_failure
 
 def test_newer_version_is_queued_for_an_automatic_test_and_adopted_when_better(monkeypatch, setting):
     _quiet(monkeypatch)
     newer = "fal-ai/kling-video/v3.5/pro/image-to-video"
     fetch = lambda url: (f'<a href="/models/{newer}">x</a>' if "explore" in url else ("For 5s video your request will cost $0.40" if newer in url else "For 5s video your request will cost $0.35"))
+    from whatifs import scout as SC; monkeypatch.setattr(SC, "fal_licence", lambda ids: {i: "commercial" for i in ids})      # AF-L4: fal's listing states the new model's licence (offline the stand-in reads a table row a new model does not have)
     s = ST.watch(fetch=fetch, now=dt.datetime(2026, 12, 6, tzinfo=dt.timezone.utc))
     assert s["new"] == [newer] and json.loads(core.S("MODEL_CANDIDATES"))[0]["id"] == newer
     monkeypatch.setattr(BK, "judge_pair", lambda a, b, c, d: {"ok": True, "cur_score": 6.0, "new_score": 7.6})

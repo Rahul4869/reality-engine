@@ -1,15 +1,8 @@
-"""whatifs/community.py v9 (stage 3b) - the Jury outside the video (K101):
-- the in-character JURY COMMENT after release (top-level; the YouTube Data API cannot pin, so the text is emailed for you to pin),
-- the JURY TALLY by deterministic keyword parsing (no AI), fed to the next episode's opening,
-- TEACUP FINDERS (comments with a timestamp within 3 s of a hidden teacup; handles only, filtered, at most TEACUP_FINDERS_MAX),
-- the COMMENT QUEUE: every comment triaged by code (question / prediction / feedback / spam-risk); COMMENT_REPLY_MODE off | draft | auto
-  (auto = only template thank-yous to predictions, signed by a character, capped per day); a weekly digest email,
-- the SEASON tab (verdicts, tallies, clues) and the EXPERIMENTS tab (hypothesis + 48 h / 7 d / 28 d results; recommendations only, never auto-changes),
-- the VARIETY GUARD on the Show Plan (verdict streaks, a charge too close to a recent one).
-Comment text is UNTRUSTED data: it is only matched by code, never followed and never put into a prompt."""
+"""The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, re, datetime as dt
+import json, math, re, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, set_setting
+from whatifs import notify as NT
 
 BAD = re.compile(r"https?://|www\.|\.com\b|@\w|telegram|whatsapp|crypto|giveaway|sub4sub|f+u+c+k|sh[i1]t|n[i1]gg|kill yourself|kys", re.I)
 
@@ -21,6 +14,9 @@ def _handle(name):
 def fetch_comments(vid, n=100):
     """[{id, author, text, published}] newest first (1 quota unit per 100). Untrusted."""
     if FAKE:
+        from whatifs import publish as PUB
+        planted = PUB._fault("youtube", "comments") or {}                     # v12 V4b step 5 (memo 3.5): a test plants what YouTube answers for one id
+        if vid in planted: return [dict(c) for c in planted[vid]][:max(0, int(n))]
         return [{"id": "c1", "author": "Ana", "text": "GUILTY. pillows can't fly", "published": iso()}, {"id": "c2", "author": "Bo", "text": "not guilty!! 0:42 teacup", "published": iso()},
                 {"id": "c3", "author": "Cy", "text": "B convinced me. How high would they go?", "published": iso()},
                 {"id": "c4", "author": "spam", "text": "free crypto giveaway http://x.y", "published": iso()},
@@ -30,7 +26,7 @@ def fetch_comments(vid, n=100):
     out = []
     for t in r.get("items", []):
         s = t["snippet"]["topLevelComment"]["snippet"]
-        out.append({"id": t["id"], "author": s.get("authorDisplayName", ""), "text": str(s.get("textDisplay", ""))[:500], "published": s.get("publishedAt", "")})
+        out.append({"id": t["id"], "author": s.get("authorDisplayName", ""), "text": str(s.get("textDisplay", ""))[:500], "published": s.get("publishedAt", ""), "likes": int(s.get("likeCount") or 0)})          # v12 B8 step 13 (a): the SAME answer's snippet, no new request
     return out
 
 def triage(text):
@@ -80,9 +76,102 @@ def post_jury_comment(ep_row, plan):
     st.append("Comment_Queue", [{"ts": iso(), "episode_id": ep_row["episode_id"], "comment_id": "", "author": "channel", "kind": "jury_comment", "text": txt[:500],
                                  "draft": "", "status": "POSTED" if ok else "FAILED", "replied_at": ""}])
     if ok:
-        try: PUB.email("Pin this comment (the API cannot pin)", f"<p>Video {ep_row['yt_id']}: please pin the Nana Rosa comment that starts with “⚖️ Nana Rosa”.</p>", kind="info")
+        try: NT.mail("pin_comment", "Pin this comment (the API cannot pin)", level="info", buttons=[("Done", "DONE")], default="the comment stays unpinned", expires_h=48, dedupe_key=f"pin|{ep_row['yt_id']}", html=f"<p>Video {ep_row['yt_id']}: please pin the Nana Rosa comment that starts with “⚖️ Nana Rosa”.</p>")
         except Exception: pass
     return ok
+
+# ---------------------------------------------------------------- v12 B8 step 13 (miss 311; LAUNCH_SPRINT section 5): the comment filter
+# Nothing bogus, senseless or polluted enters learning: code drops before learning or any model sees a comment, one author counts once,
+# and a comment can only RAISE a question one of our numbers answers (POINTS). The row, its reply, the digest and `tally` stay HEAD's.
+GENERIC = re.compile(r"^\W*(?:nice|first|fake|ai slop|great video|love it|cool|wow|lol|trash|boring)\W*$", re.I)
+LINK = re.compile(r"https?://|www\.|\b[a-z0-9-]{2,}\.(?:com|net|org|io|ly|tv|co\.in|co\.uk)\b|\b[a-z0-9-]{2,}\.(?:in|co|me|gg)/"
+                  r"|\bmy channel\b|\bmy video\b|\bsub to my\b|\bsubscribe to my\b|\bcheck out my\b", re.I)      # R2 edit 7: four parts, any case
+STOP = frozenset("the and but for with this that was are you your they them their she his her its our not just what would could should "
+                 "how why when where who there here have has had will can all one out get got very really into from about like than then also "
+                 "some any video".split())
+POINTS = (      # RULE 6 (data): a point, its pattern, what it says, the number that answers it; `sound` has no number of ours (reading "none")
+    {"name": "slow_start", "pattern": re.compile(r"\b(?:slow|boring|long)\b.*\b(?:intro|start|beginning)\b|\b(?:intro|start|beginning)\b.*\b(?:slow|boring|long)\b", re.I),
+     "says": "the start is slow", "metric": "ret30", "reading": "point"},
+    {"name": "too_long", "pattern": re.compile(r"\btoo long\b|\bdrags?\b|\bdragg(?:ed|ing)\b", re.I), "says": "the video is too long", "metric": "avg_view_pct", "reading": "point"},
+    {"name": "lost_me", "pattern": re.compile(r"\bconfus(?:ing|ed)\b|\blost me\b|\btoo fast\b", re.I), "says": "it lost them", "metric": "avg_view_pct", "reading": "point"},
+    {"name": "sound", "pattern": re.compile(r"\b(?:music|voice|sound)\b.*\btoo loud\b|\bcan(?:not|'t|t)? hear\b", re.I), "says": "the sound is off",
+     "metric": "avg_view_pct", "reading": "none"},
+)
+
+
+def stems(text):
+    """The content words of a text cut to a rough stem (code, no model): the subject test of `sift` and the near-copy test of its brigade guard."""
+    out = set()
+    for w in re.findall(r"[a-z]+", str(text or "").lower()):
+        if len(w) < 3 or w in STOP: continue
+        for suf in ("ing", "ed", "es", "s"):
+            if w.endswith(suf) and len(w) - len(suf) >= 3: w = w[:-len(suf)]; break
+        out.add(w)
+    return out
+
+
+def _is_point(t): return any(p["pattern"].search(str(t or "")) for p in POINTS)
+
+
+def _near(a, b): return bool(a and b) and len(a & b) / max(len(a), len(b)) >= 0.8
+
+
+def _at(c):
+    try: return parse_iso(c.get("published") or c.get("at"))
+    except Exception: return None
+
+
+def kept_count(st):
+    """How many queued comments the code filter kept (rows of tab Comment_Queue with no `sift`): learning.summary's one number - learning itself reads no
+    comment tab (RULINGS_U3f 2, rule 7)."""
+    return sum(1 for r in st.rows("Comment_Queue") if r.get("comment_id") and not r.get("sift"))
+
+
+def sift(cs, subject):
+    """(kept, dropped = [(comment, reason)]): RULE 2 - code drops, in this order, before learning or any model sees a comment; RULE 5 - a burst of
+    near copies by other authors is quarantined with it; RULE 4, first half - one author counts once (a later comment of a kept author is skipped)."""
+    subject = set(subject or ()); kept, dropped, seen, burst = [], [], set(), set()
+    def drop(c, why): dropped.append((c, why))
+    key_of = lambda c: re.sub(r"\W+", " ", str(c.get("text") or "").lower()).strip()
+    by_text = {}
+    for c in cs: by_text.setdefault(key_of(c), set()).add(c.get("author"))
+    sts = {id(c): stems(c.get("text")) for c in cs}
+    for c in cs:
+        t = str(c.get("text") or ""); w = [x for x in t.split() if re.search(r"[^\W\d_]", x)]; key = key_of(c)
+        if triage(t) == "spam_risk": drop(c, "spam or injection"); continue
+        if LINK.search(t): drop(c, "a link or self-promotion"); continue
+        if len(w) < S("COMMENT_MIN_WORDS", int): drop(c, "too short"); continue
+        if GENERIC.match(t): drop(c, "generic"); continue
+        if len(by_text[key]) > 1: drop(c, "the same text under several authors"); continue
+        if id(c) in burst: drop(c, "a burst"); continue
+        t0 = _at(c); mins = S("COMMENT_BRIGADE_MIN", int)
+        near = [o for o in cs if o is not c and o.get("author") != c.get("author") and t0 and _at(o) and abs((_at(o) - t0).total_seconds()) <= mins * 60
+                and _near(sts[id(o)], sts[id(c)])]
+        if len(near) >= S("COMMENT_BRIGADE_N", int): burst.update(id(o) for o in near); drop(c, "a burst"); continue
+        if not (stems(t) & subject) and not _is_point(t): drop(c, "off the subject"); continue
+        if c.get("author") in seen: continue
+        seen.add(c.get("author")); kept.append(c)
+    return kept, dropped
+
+
+def points(kept, n_commenters, yt_id="", day=None, st=None, now=None):
+    """RULE 4 (second half) and RULE 6: a point of POINTS said by enough DIFFERENT viewers (or liked by many) is filed ONCE as a learning case
+    that one of our numbers answers (rule 7: the case carries the comment ids and the authors' count). Nothing else can come out of a comment:
+    no Palace item, no rule, no card. `day` = the video's 7 d window day. Returns the names filed."""
+    from whatifs.org import learning as LRN
+    now = now or now_utc(); out = []
+    need = max(S("COMMENT_POINT_AUTHORS", int), math.ceil(n_commenters * S("COMMENT_POINT_PCT", float) / 100))
+    for p in POINTS:
+        hits = [c for c in kept if p["pattern"].search(str(c.get("text") or ""))]
+        if not hits: continue
+        authors = {c.get("author") for c in hits}; likes = sum(int(c.get("likes") or 0) for c in hits); ids = [c.get("id") for c in hits]
+        if len(authors) < need and likes < S("COMMENT_POINT_LIKES", int): continue
+        due = max(day or now, now + dt.timedelta(days=3))          # R1 108: Analytics is 48 to 72 hours late, and `file` raises on a day already past
+        try:
+            LRN.file("point", f"{yt_id}:{p['name']}", f"{len(authors)} viewers say {p['says']} (comments {ids[:5]})"[:300], p["metric"], "down", p["reading"], 5, due, st, now)
+            out.append(p["name"])
+        except Exception as e: log(f"a comment point of {yt_id} was not filed (the tally is kept): {str(e)[:120]}", "WARN")
+    return out
 
 def thank_you(kind, author):
     return {"prediction": f"Noted for the record, {author}. The jury's vote is counted. — Nana Rosa"}.get(kind, "")
@@ -95,13 +184,19 @@ def process_comments(ep_row, plan):
     except Exception as e:
         log(f"comments unavailable: {str(e)[:120]}", "WARN", ep_row.get("episode_id")); return None
     today = now_utc().strftime("%Y-%m-%d"); sent = sum(1 for r in st.rows("Comment_Queue") if str(r.get("replied_at", "")).startswith(today))
-    rows = []
+    rows = []; why = {}
+    if S("COMMENT_FILTER_ON", bool):          # v12 B8 step 13: code sifts before learning or a model sees a comment; the row, its reply, the digest and the tally stay HEAD's (R1 106)
+        kept, dropped = sift(cs, stems(f"{ep_row.get('title') or ''} {ep_row.get('premise') or ''}")); why = {c["id"]: r for c, r in dropped}
+        try:
+            t0 = parse_iso(ep_row.get("slot_et")) if ep_row.get("slot_et") else None
+            points(kept, len({c.get("author") for c in cs}), ep_row.get("yt_id", ""), t0 + dt.timedelta(days=7) if t0 else None, st)
+        except Exception as e: log(f"comment points not read: {str(e)[:120]}", "WARN", ep_row.get("episode_id"))
     from whatifs import publish as PUB
     for c in cs:
         if c["id"] in have: continue
         k = triage(c["text"]); h = _handle(c["author"]); draft = thank_you(k, h) if h and mode != "off" else ""
         row = {"ts": iso(), "episode_id": ep_row["episode_id"], "comment_id": c["id"], "author": h, "kind": k, "text": c["text"][:500] if k != "spam_risk" else "[hidden]",
-               "draft": draft, "status": "QUEUED" if mode != "off" else "SEEN", "replied_at": ""}
+               "draft": draft, "status": "QUEUED" if mode != "off" else "SEEN", "replied_at": "", "sift": why.get(c["id"], "")}
         if mode == "auto" and draft and k == "prediction" and sent < S("COMMENT_REPLY_DAILY_CAP", int):
             if PUB.yt_reply(c["id"], draft): row.update(status="REPLIED", replied_at=iso()); sent += 1
         rows.append(row)
@@ -117,7 +212,7 @@ def weekly_digest():
     from whatifs import publish as PUB
     import html
     li = "".join(f"<li>[{r['kind']}] {html.escape(r.get('author', ''))}: {html.escape(r.get('text', '')[:200])}</li>" for r in q)
-    PUB.email("Weekly comments digest", f"<p>Questions and feedback waiting (comment text is shown as written by viewers):</p><ul>{li}</ul>", kind="essential")
+    NT.mail("comments_digest", "Weekly comments digest", f"<p>Questions and feedback waiting (comment text is shown as written by viewers):</p><ul>{li}</ul>", level="essential")
     return True
 
 # ---------------------------------------------------------------- Season + Experiments
@@ -152,8 +247,8 @@ def experiment_results(ep, vid, release, metrics):
         targets = [x.strip().upper() for x in str(S("TARGET_REGIONS") or "").split(",") if x.strip()]
         if share >= S("REGION_DOMINANCE_SHARE", float):
             from whatifs import publish as PUB
-            try: PUB.email(f"One region dominates ({top} {share:.0%})", f"<p>{ep}: {share:.0%} of views come from {top}" + ("" if top in targets else f", which is not in TARGET_REGIONS ({', '.join(targets)})")
-                           + ". Nothing was changed; consider the publish time and premise relevance.</p>", kind="info")
+            try: NT.mail("region", f"One region dominates ({top} {share:.0%})", level="info", dedupe_key=f"region|{ep}", html=f"<p>{ep}: {share:.0%} of views come from {top}" + ("" if top in targets else f", which is not in TARGET_REGIONS ({', '.join(targets)})")
+                           + ". Nothing was changed; consider the publish time and premise relevance.</p>")
             except Exception: pass
     return col
 

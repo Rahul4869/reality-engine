@@ -1,20 +1,4 @@
-"""v10.1 Model Steward (K150; owner 2026-11-08: "future proof: auto-update to the best model and tell me in advance").
-
-Text and voice models were already self-updating: models.discover_models() picks the newest Opus/Sonnet/Haiku/Gemini Flash/Pro/TTS every week
-and again after any 'model not found' (K11). The Steward does the same job for the PICTURE and VIDEO models on fal, which have no such list:
-
-1. RUNTIME FAILOVER (every call): a model that answers 'deprecated / not found / no longer supported' is marked dead at once; any other error
-   counts; MODEL_FAILS_TO_SWITCH errors in a row = failing. The next healthy model on the role's ladder (MODEL_LADDERS) takes over for the same
-   call, inside the price rule, and the owner gets one card. Living stills end on 'code-motion' (a ₹0 camera move) so they can never stop a video.
-2. RETIREMENT WATCH (weekly, ₹0): each model page on fal is read; 'will be deprecated on <date>' or 'deprecated' is recorded. MODEL_SWITCH_LEAD_DAYS
-   before the date the owner gets a 'This week' card naming the replacement and the switch date ([OK] / [Keep until it stops] / [Discuss]);
-   silence = the switch happens on that date.
-3. UPGRADE SCOUT (weekly): fal's model listing is scanned for NEWER versions of the families on the ladders. A newer one with a readable price
-   inside the price rule gets an automatic, capped test (bake-off: same scenes, vision-model judge). If it scores at least MODEL_UPGRADE_MARGIN
-   better, a switch is scheduled MODEL_UPGRADE_NOTICE_DAYS later with a card ([Keep current] / [Switch now] / [Discuss]); silence = switch.
-   Unreadable price or schema = a card asking for the owner's input, never a blind switch.
-Price rule: a switch never raises the per-clip price above MODEL_MAX_PRICE_RATIO x the current price or MODEL_MAX_USD_CLIP (budget gates
-still apply on top). Everything is logged in Model_Changes."""
+"""Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, json, re
 from whatifs.core import S, log, store, iso, now_utc, set_setting, DEFAULTS, FAKE, scrub
@@ -64,6 +48,16 @@ def _price_ok(role, frm, cand_usd):
 def next_candidate(role, after=None):
     """The best usable ladder entry other than `after` that passes the price rule (ladder order = preference)."""
     frm = after or current(role)
+    if role == "hero":                                             # v12 V2d: the hero is picked by VALUE - the same rule that chose it (whatifs/clips.py), never a price ratio
+        from whatifs import clips as CL
+        if CL.on():
+            p = CL.choice(dead={frm} if frm else ())
+            return {"id": p["row"]["id"], "usd": CL.usd(p["row"], CL.SCENE_S)} if p and p["row"]["id"] != frm else None
+    if role == "living":                                           # v12 V2d-b: so is the model that brings stills to life - never an entry of the older ladder (one was licensed for research only)
+        from whatifs import clips as CL
+        if CL.ladder():
+            p = CL.choice(dead={frm} if frm else (), role="living")
+            return {"id": p["row"]["id"], "usd": CL.usd(p["row"], CL.SCENE_S)} if p and p["row"]["id"] != frm else None
     for e in ladders().get(role, []):
         mid = e.get("id")
         if mid == frm or not usable(mid): continue
@@ -94,7 +88,11 @@ def ensure(role, mid=None):
 
 def report_success(mid):
     h = health(); e = h.get(mid)
-    if e and e.get("fails"): e["fails"] = 0; _save(h)
+    if e and (e.get("fails") or e.get("status") == "failing"):
+        e["fails"] = 0
+        if e.get("status") == "failing":                           # PATCH1 C1 (E2): one success heals a short outage; "dead" is never cleared here
+            e.update(status="ok", note="worked again", checked=iso()); e.pop("noreplace", None)
+        _save(h)
 
 def report_failure(role, mid, err):
     """Returns the replacement model id (already switched) or None."""
@@ -110,7 +108,9 @@ def report_failure(role, mid, err):
         try:
             from whatifs import notify as NT
             NT.send("model_dead", f"The {role} model {mid} stopped working and no approved replacement fits the price rule. Videos continue with what still works; please choose a model (Discuss).",
-                    [("Discuss", f"DISCUSS model {role}")], tier="now", urgent=True, dedupe_key=f"dead|{mid}")
+                    [("Discuss", f"DISCUSS model {role}")], tier="now", urgent=True, dedupe_key=f"dead|{mid}",
+                    default="videos continue with what still works" if S("TWO_SCREENS_ON", bool) else None,      # v12 B-OWNER (PART 7): a card says what his silence does, and when
+                    expires_h=72 if S("TWO_SCREENS_ON", bool) else None)
         except Exception: pass
     return None
 
@@ -124,10 +124,14 @@ def visible_text(html):
     h = re.sub(r"(?is)<(script|style|noscript)\b[^>]*>.*?</\1\s*>", " ", str(html or ""))
     return re.sub(r"(?s)<[^>]+>", " ", h)
 
-def parse_page(text):
-    """{'status': 'dead'|'deprecating'|'ok', 'retire_on': 'YYYY-MM-DD'|None, 'usd': float|None} from a fal model page (HTML or visible text).
-    Only the endpoint-specific wording counts ('This endpoint will be deprecated on <date>' / 'This endpoint is deprecated')."""
+def parse_page(text, mid=None):
+    """{'status': 'dead'|'deprecating'|'ok'|'unread', 'retire_on': 'YYYY-MM-DD'|None, 'usd': float|None} from a fal model page (HTML or visible text).
+    Only the endpoint-specific wording counts ('This endpoint will be deprecated on <date>' / 'This endpoint is deprecated').
+    v12 DRIFT S9 (sweep F2): given the model's own id, a page that holds NEITHER a price sign NOR a retirement word NOR that id (an empty shell) is
+    {'status': 'unread'} - never 'ok'. Without an id the page is judged as before."""
     t = re.sub(r"\s+", " ", visible_text(text)).lower(); out = {"status": "ok", "retire_on": None, "usd": None}
+    has_price = "$" in t; has_date_word = bool(re.search(r"deprecat|retire|sunset|end of life|shut down", t)); mid_seen = mid is None or str(mid).lower() in t
+    if not (has_price or has_date_word or mid_seen): return {"status": "unread"}
     m = re.search(r"this endpoint will be deprecated on (\w+) (\d{1,2}),? (\d{4})", t)
     if m and m.group(1) in MONTHS:
         out.update(status="deprecating", retire_on=dt.date(int(m.group(3)), MONTHS[m.group(1)], int(m.group(2))).isoformat())
@@ -150,8 +154,8 @@ def watch(fetch=None, now=None):
     ids = {e.get("id") for es in ladders().values() for e in es} | {current(r) for r in ROLE_SETTINGS}
     seen = {}
     for mid in sorted(i for i in ids if i and i != CODE_MOTION):
-        try: seen[mid] = parse_page(fetch(f"https://fal.ai/models/{mid}"))
-        except Exception as e: log(f"steward: {mid} page not read ({str(e)[:80]})", "WARN")
+        try: seen[mid] = parse_page(fetch(f"https://fal.ai/models/{mid}"), mid)
+        except Exception as e: log(f"steward: {mid} page not read ({str(e)[:80]})", "WARN"); seen[mid] = {"status": "unread"}      # CR-DRIFT 1: a page that cannot be fetched is unread, never passed
     dates = {}
     for mid, info in seen.items():
         if info.get("retire_on"): dates.setdefault(info["retire_on"], []).append(mid)
@@ -161,38 +165,72 @@ def watch(fetch=None, now=None):
             for mid in mids: seen[mid].update(status="ok", retire_on=None)
     for mid, info in seen.items():
         e = h.setdefault(mid, {}); e["checked"] = iso()
+        if info["status"] == "unread": e["unread"] = int(e.get("unread") or 0) + 1; continue         # v12 DRIFT S9 (F2): an unreadable page changes nothing but its count
+        e.pop("unread", None)
         e["status"] = info["status"] if info["status"] != "ok" or e.get("status") in (None, "", "ok", "deprecating") else e["status"]
         if info["status"] == "ok" and e.get("status") == "ok": e.pop("retire_on", None)
         if info.get("retire_on"): e["retire_on"] = info["retire_on"]
         if info.get("usd"): e["usd_seen"] = info["usd"]
     _save(h)
+    try:                                                      # v12 DRIFT S9 (F2): a page unread 2 weeks in a row makes book row F2 blind (one watch_blind card)
+        from whatifs import drift as DR
+        if DR.on():
+            bad = sorted(m for m in seen if (h.get(m) or {}).get("unread")); worst = max([int(h[m]["unread"]) for m in bad] or [0])
+            if worst >= 2: DR.mark("F2", "blind", f"{len(bad)} fal model page(s) could not be read {worst} weeks in a row: " + ", ".join(bad[:3]), now, blinds=worst)
+            elif not bad and seen: DR.mark("F2", "ok", "every model page was read", now)      # CR-DRIFT 1: no page looked at is no "ok"
+    except Exception as e: log(f"steward: the page-reading look was not written: {str(e)[:100]}", "WARN")
     from whatifs import notify as NT
+    changed = False
     for role in ROLE_SETTINGS:
-        mid = current(role); e = h.get(mid) or {}
+        mid = current(role); e = h.setdefault(mid, {}) if mid and mid != CODE_MOTION else {}
         r = e.get("retire_on")
         if r and r < now.date().isoformat(): continue          # v10.1b: a past date with a still-working model is not acted on
         if e.get("status") == "dead" or (r and (dt.date.fromisoformat(r) - now.date()).days <= S("MODEL_SWITCH_LEAD_DAYS", int)):
             nxt = next_candidate(role, mid)
-            if not nxt: continue
+            if not nxt:                                         # AF-L4 (audit e): a model with no next rung is said once, never silently kept
+                said = str(r or "dead")                         # PATCH1 C2 (E3): said once per death or per retirement date (notify dedupes OPEN rows only)
+                if e.get("noreplace") != said:
+                    txt = f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss)."
+                    held = {x.get("id"): x.get("text") for x in NT.open_rows()}      # PATCH2 S2: an OPEN older card of this key swallows the send (notify returns its id, writes nothing)
+                    aid = NT.send("model_plan", f"{mid} ({role}) retires on {r or 'fal now (it no longer works)'} and no replacement is listed. Please choose a model (Discuss).",      # = txt, written out (a planted fault of the proof finds this call by these words)
+                                  [("Discuss", f"DISCUSS model {role}")], tier="week", default="the current model stays until it stops", expires_h=24 * 6,
+                                  dedupe_key=f"noreplace|{mid}")
+                    if held.get(aid, txt) == txt: e["noreplace"] = said; changed = True      # said only when the card that stands holds THESE words; else the next watch says them once the old card is closed
+                continue
+            if e.pop("noreplace", None) is not None: changed = True
             on = now.date() if e.get("status") == "dead" or not r else max(now.date(), dt.date.fromisoformat(r) - dt.timedelta(days=7))
             planned[role] = {"to": nxt["id"], "usd": nxt.get("usd"), "on": on.isoformat(), "why": f"{mid} retires {r or 'now'}"}
             NT.send("model_plan", f"{mid} ({role}) will be retired on fal {('on ' + r) if r else 'now'}. Plan: switch to {nxt['id']} (${nxt.get('usd')}/clip) on {on.isoformat()}.",
                     [("OK", "OK"), ("Keep until it stops", f"KEEP {role}"), ("Discuss", f"DISCUSS model {role}")], tier="week",
                     default=f"switch on {on.isoformat()}", expires_h=24 * 6, dedupe_key=f"plan|{role}|{nxt['id']}")
+    if changed: _save(h)
     if planned:
         cur = json.loads(S("MODEL_PLANNED") or "{}"); cur.update(planned); set_setting("MODEL_PLANNED", json.dumps(cur))
     if S("MODEL_UPGRADE_SCOUT_ON", bool):
-        try: found = discover(fetch)
+        try: found = discover(fetch, now)
         except Exception as e: log(f"steward discovery skipped: {str(e)[:100]}", "WARN")
     return {"checked": len(ids), "planned": planned, "new": found}
+
+CLIP_ENDPOINT = re.compile(r"[\w.-]+(?:/[\w.-]+)+/image-to-video(?:/[\w.-]+)?")          # v12 DRIFT S9: an image-to-video endpoint on the listing
+_FAM_SKIP = ("fal-ai", "image-to-video", "pro", "standard", "fast", "flash", "turbo", "lite", "preview", "models")
+
+def _endpoint(found):
+    return found.split("models/", 1)[-1] if found.startswith("models/") else found
+
+def family_word(mid):
+    """The family word of a clip endpoint: its first path part that is no vendor, tier or version (fal-ai/veo3/image-to-video -> veo)."""
+    for seg in str(mid).lower().split("/"):
+        if seg in _FAM_SKIP or re.fullmatch(r"v?\d+(?:\.\d+)*", seg): continue
+        return re.sub(r"[\d.]+(?:-.*)?$", "", seg).strip("-") or seg
+    return str(mid)
 
 def _ver(s):
     try: return tuple(int(x) for x in str(s).split("."))
     except ValueError: return (0,)
 
-def discover(fetch):
-    """Newer versions of the ladder families on fal's listing -> automatic capped test (or a card when the price/schema is unknown)."""
-    page = fetch("https://fal.ai/explore/image-to-video-apis")
+def discover(fetch, now=None):
+    """Newer versions of the ladder families on fal's listing -> automatic capped test (or a card when the price/schema is unknown). v12 MS1: then the scout (scout_new) reads the makers the build does not know."""
+    page = fetch(PROVIDERS["fal"]["listing"])
     known = {e.get("id") for es in ladders().values() for e in es}
     best = {}
     for rx in FAMILY_RX:
@@ -204,22 +242,169 @@ def discover(fetch):
             if mid not in known and v > top: best[mid] = v
     out = []
     from whatifs import notify as NT
+    for mid in sorted({_endpoint(m) for m in CLIP_ENDPOINT.findall(page)}):         # v12 DRIFT S9 (F1): an endpoint of NO known family is said once, never added
+        if mid in known or any(re.search(rx, mid) for rx in FAMILY_RX): continue
+        word = family_word(mid); key = f"clip_family|{word}"
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue                 # once per family word, answered or not
+        NT.send("clip_family_new", f"A clip model family the build does not know appeared: {mid}; it is not used.",
+                [("Discuss", "DISCUSS clip family"), ("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=key)
+    from whatifs import clips as CL
     for mid in sorted(best):
-        try: info = parse_page(fetch(f"https://fal.ai/models/{mid}"))
-        except Exception: info = {"usd": None, "status": "ok"}
-        if info.get("status") != "ok": continue
+        try: row, why = PROVIDERS["fal"]["read"](mid, fetch, now)       # AF-L4 (audit f): a family version is read by the scout's own reader and keeps its table row
+        except Exception as e: row, why = None, f"check failed ({scrub(e)[:80]})"
+        if row is None and str(why).startswith("fal lists it as"): continue          # a page that says dead / retiring: nothing to test (as before)
+        usd = CL.usd(row, CL.SCENE_S) if row is not None and not CL.issues(row) else None
         cur = price_of("hero", current("hero")) or S("PRICE_KLING_USD", float)
-        if info.get("usd") and _price_ok("hero", current("hero"), info["usd"]) and S("MODEL_AUTO_UPGRADE_ON", bool):
+        if usd and _price_ok("hero", current("hero"), usd) and S("MODEL_AUTO_UPGRADE_ON", bool):
             cand = json.loads(S("MODEL_CANDIDATES") or "[]")
-            if not any(c.get("id") == mid for c in cand): cand.append({"id": mid, "usd": info["usd"], "found": iso()})
+            if not any(c.get("id") == mid for c in cand): cand.append({"id": mid, "usd": usd, "found": iso(), "row": row})
             set_setting("MODEL_CANDIDATES", json.dumps(cand[-6:]))
-            NT.send("model_new", f"A newer video model appeared: {mid} (${info['usd']}/5 s clip vs ${cur} now). It will be tested automatically (capped) and only adopted if it looks clearly better.",
+            NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). It will be tested automatically (capped) and only adopted if it looks clearly better.",
                     [("OK", "OK"), ("Skip it", f"SKIPMODEL {mid}")], tier="week", default="tested automatically", expires_h=24 * 6, dedupe_key=f"new|{mid}")
         else:
             NT.send("model_new", f"A newer video model appeared: {mid}, but its price or inputs could not be read safely. Want it tested? (Discuss)",
                     [("Discuss", f"DISCUSS model {mid}")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")
         out.append(mid)
+    if S("MODEL_SCOUT_ON", bool):                                   # v12 MS1 (R2): after the family path, in its own try; what discover returns is unchanged
+        try: scout_new(fetch, page, now)
+        except Exception as e: log(f"steward: the model scout was skipped ({str(e)[:100]})", "WARN")
     return out
+
+# ------------------------------------------------------------------ v12 MS1: the model scout (provider seam + discovery; N/DESIGN_PKMS_FOLDED.md section 5)
+MODEL_RX = re.compile(r"(?:fal\.ai)?/models/((?:fal-ai/)?[a-z0-9][\w.-]*(?:/[\w.-]+){0,4}?/image-to-video(?:/(?!api\b|playground\b|requests\b)[\w.-]+)?)(?=[\"'?#\s<]|$)")
+MODEL_BARE_RX = re.compile(r"(?:^|(?<=[\s>\"']))((?:fal-ai/)?[a-z0-9][\w.-]*(?:/[\w.-]+){0,4}?/image-to-video(?:/(?!api\b|playground\b|requests\b)[\w.-]+)?)(?=[\"'?#\s<]|$)")
+SCOUT_DAYS = 28                                                  # a model's page is read again after this many days
+
+def _fal_ids(page):
+    """F9: every image-to-video endpoint on fal's listing - the link form (MODEL_RX; a model's /api, /playground and /requests links are no models) plus the bare-text form, deduplicated, sorted."""
+    t = str(page or "")
+    return sorted({m.group(1) for m in MODEL_RX.finditer(t)} | {m.group(1) for m in MODEL_BARE_RX.finditer(t)})
+
+def _fal_read(mid, fetch, now=None):
+    """One candidate as (row, why): the row in the shape of a CLIP_MODELS row from fal's own page, schema and licence, or (None, the reason). R4: the free page first (WITH the id), then schema and licence."""
+    from whatifs import clips as CL, scout as SC
+    url = PROVIDERS["fal"]["page"].format(id=mid)
+    try: info = parse_page(fetch(url), mid)
+    except Exception as e: log(f"steward scout: {mid} page not read ({str(e)[:80]})", "WARN"); return None, "page not read"
+    if info.get("status") == "unread": return None, "page not read"
+    if info.get("status") != "ok": return None, f"fal lists it as {info.get('status')}"
+    if not info.get("usd"): return None, "no price"
+    props = CL._props(SC.fal_schema(mid)); d = props.get("duration") if isinstance(props.get("duration"), dict) else {}
+    start = "image_url" if "image_url" in props else next((k for k in props if str(k).endswith("image_url") and not str(k).startswith(("end", "last", "tail"))), "")     # F15: never an end/last/tail picture
+    num = lambda v, dflt: int(v) if isinstance(v, (int, float)) else dflt
+    return {"id": mid, "name": " ".join(w for w in mid.split("/") if w not in ("fal-ai", "image-to-video")) or mid, "usd_s": {"-": round(float(info["usd"]) / 5, 6)},
+            "min_s": num(d.get("minimum"), 5), "max_s": num(d.get("maximum"), 5), "dur": "str" if d.get("type") == "string" else "int", "start": start, "shape": "inferred",
+            "elo": None, "ci": 0, "lic": SC.fal_licence([mid]).get(mid, ""), "status": "active", "page": url, "read": (now or now_utc()).date().isoformat()}, ""
+
+PROVIDERS = {"fal": {"listing": "https://fal.ai/explore/image-to-video-apis", "page": "https://fal.ai/models/{id}", "ids": _fal_ids, "read": _fal_read}}      # MS1: a second provider later is ONE entry here
+
+def _scout_seen():
+    try: seen = json.loads(S("MODEL_SCOUT_SEEN") or "{}")
+    except Exception: seen = {}
+    return seen if isinstance(seen, dict) else {}
+
+def _scout_log(now=None):
+    """This ISO week's record of the scout (cell MODEL_SCOUT_LOG); a cell of another week, or one that cannot be read, is a fresh record."""
+    d = (now or now_utc()).isocalendar(); week = f"{d[0]}-W{d[1]:02d}"
+    try: rec = json.loads(S("MODEL_SCOUT_LOG") or "{}")
+    except Exception: rec = {}
+    rec = rec if isinstance(rec, dict) and rec.get("week") == week else {}
+    def n(v):
+        try: return max(0, int(v))
+        except (TypeError, ValueError): return 0
+    def ls(k): return [x for x in rec[k] if x] if isinstance(rec.get(k), list) else []
+    return {"week": week, "pages": n(rec.get("pages")), "found": ls("found"), "queued": ls("queued"), "skipped": ls("skipped"), "unread": n(rec.get("unread")),
+            "tested": rec.get("tested"), "tested_week": rec.get("tested_week") or "", "listing": rec.get("listing") or ""}
+
+def _scout_log_save(rec):
+    set_setting("MODEL_SCOUT_LOG", json.dumps({**rec, "found": rec["found"][-60:], "queued": rec["queued"][-10:], "skipped": rec["skipped"][-30:]}))
+
+def scout_new(fetch, page, now=None):
+    """v12 MS1: the image-to-video models on the provider's listing that the build does not know are read (free pages, at most MODEL_SCOUT_PAGES_WEEK an ISO week); one that
+    clips.issues passes, that the month's line can pay and the price rule allows is queued for the automatic capped test (MODEL_CANDIDATES, "scout": True); every outcome goes
+    to this week's record. A page is read again only after 28 days, a model he skipped never. Returns the week's record."""
+    from whatifs import clips as CL, governor as G
+    now = now or now_utc(); day = now.date().isoformat(); rec = _scout_log(now); seen = _scout_seen()
+    known = {e.get("id") for es in ladders().values() for e in es} | {r.get("id") for r in CL.table()} | {current(r) for r in ROLE_SETTINGS}
+    def fresh(i):                                                  # True = to be read (never read, or read SCOUT_DAYS ago); "skip" and an unreadable day = not
+        d = seen.get(i)
+        if d is None: return True
+        try: return (now.date() - dt.date.fromisoformat(str(d))).days >= SCOUT_DAYS
+        except ValueError: return False
+    if not PROVIDERS["fal"]["ids"](page):                           # CR-PKMS SF3: the listing always shows the ladder's own models - no id at all = the list was not read
+        log("steward scout: fal's model list could not be read (no image-to-video model on it)", "WARN"); rec["listing"] = "unread"; _scout_log_save(rec); return rec
+    if rec.get("listing"): rec["listing"] = ""; _scout_log_save(rec)
+    ids = [i for i in PROVIDERS["fal"]["ids"](page) if i not in known and not any(re.search(rx, i) for rx in FAMILY_RX) and fresh(i)]
+    if not ids: return rec
+    try: cap = int(str(S("MODEL_SCOUT_PAGES_WEEK")).strip())      # F16: a cell that does not parse reads 0 pages; R1: the pages of this ISO week are counted in the record
+    except ValueError: cap = 0
+    left = max(0, cap - rec["pages"]); todo = ids[:left]
+    seen = {k: v for k, v in seen.items() if not fresh(k)}         # a day older than SCOUT_DAYS drops out of the cell; "skip" stays
+    new = []
+    for mid in todo:
+        seen[mid] = day; rec["pages"] += 1; row = None
+        try:                                                       # F16: the whole check of ONE model in one try - an error skips that model only
+            row, why = PROVIDERS["fal"]["read"](mid, fetch, now); why = [why] if row is None else CL.issues(row)
+            if not why and not (CL.usd_s(row) <= G.line_usd_s()): why = ["over the month's line"]
+            if not why:
+                usd = CL.usd(row, CL.SCENE_S)
+                if not _price_ok("hero", current("hero"), usd): why = ["over the price rule"]
+            if not why and not S("MODEL_AUTO_UPGRADE_ON", bool): why = ["automatic tests are off"]
+        except Exception as e:
+            log(f"steward scout: {mid} check failed ({str(e)[:100]})", "WARN"); why = ["check failed"]
+        if why == ["page not read"]: seen.pop(mid, None)                 # CR-PKMS SF4: read again later, never locked out for 28 days
+        if why: rec["skipped"].append({"id": mid, "why": str(why[0])[:140]}); continue
+        new.append({"id": mid, "usd": usd, "found": iso(now), "scout": True, "row": row}); rec["queued"].append({"id": mid, "name": row["name"], "usd": usd})
+    if new:
+        cand = json.loads(S("MODEL_CANDIDATES") or "[]")
+        cand += [c for c in new if not any(x.get("id") == c["id"] for x in cand)]
+        set_setting("MODEL_CANDIDATES", json.dumps(cand[-6:]))
+    rec["found"] = rec["found"] + [i for i in ids if i not in rec["found"]]; rec["unread"] = len(ids) - len(todo)
+    set_setting("MODEL_SCOUT_SEEN", json.dumps(seen)); _scout_log_save(rec)
+    log(f"steward scout: {len(ids)} new model(s) on the listing, {len(todo)} page(s) read, {len(new)} queued, {len(ids) - len(todo)} not read yet")
+    return rec
+
+TEST_HOLD_DAYS = 56                                           # MS1 (F10): a paid test's winner keeps its seat at most 8 weekly reviews
+
+def won_paid_test(mid, rows, now=None):
+    """v12 MS1 (F10): True only while the model in use `mid` holds its seat by a paid test: it is alive, the newest hero row of Model_Changes put it in with a why
+    "tested better", that row is at most TEST_HOLD_DAYS old, and its table row has no rank yet, is not stale and fits the month's line. Otherwise False (the weekly
+    pick rules, clips.review). Never raises."""
+    try:
+        from whatifs import clips as CL, governor as G
+        from whatifs.core import parse_iso
+        last = [r for r in store().rows("Model_Changes") if r.get("role") == "hero"][-1:]
+        if not last or last[0].get("to") != mid or not str(last[0].get("why") or "").startswith("tested better"): return False
+        ts = parse_iso(last[0].get("ts")); r = CL.row(mid, rows)
+        if ts is None or r is None or not usable(mid): return False
+        if (now or now_utc()) - ts > dt.timedelta(days=TEST_HOLD_DAYS): return False
+        return bool(r.get("elo") is None and not r.get("stale") and CL.usd_s(r) is not None and CL.usd_s(r) <= G.line_usd_s())
+    except Exception as e:
+        log(f"steward: the paid-test seat of {mid} could not be checked ({scrub(e)[:100]})", "WARN"); return False
+
+def scout_card(now=None):
+    """v12 MS1: the week's ONE scout card (kind model_new, one a week by its key) when the scout found or did anything: how many models it found, the test in rupees per
+    5-second clip, what was skipped and why, how many pages still wait; a Skip button for each model still queued (at most 3). Nothing found, nothing tested = no card."""
+    rec = _scout_log(now or now_utc()); week = rec["week"]; t = rec.get("tested") if isinstance(rec.get("tested"), dict) else None
+    if not (rec["found"] or rec["queued"] or rec["skipped"] or rec["unread"] or t or rec.get("listing")): return None
+    def rs(u): return "Rs %d" % round(float(u) * S("USD_INR", float))
+    text = f"Model scout this week: found {len(rec['found'])} new image-to-video model(s)."
+    if rec.get("listing") == "unread": text += " fal's model list could not be read this week."      # CR-PKMS SF3
+    if t:
+        text += f" Tested: {t.get('name') or t.get('id')} {rs(t['usd'])} a clip"
+        if t.get("new_score") is not None:
+            text += (f" scored {float(t['new_score']):.1f} vs {float(t['cur_score']):.1f} for the current model ({rs(t['cur_usd'])} a clip) - "
+                     + (f"adopted on {t['adopted']}" if t.get("adopted") else "not adopted"))
+        else: text += f" - not run: {t.get('why') or 'no result'}"
+        text += "."
+    sk = [x for x in rec["skipped"] if isinstance(x, dict)]
+    if sk: text += " Skipped: " + "; ".join(f"{x.get('id')} ({x.get('why')})" for x in sk[:6]) + (f"; and {len(sk) - 6} more" if len(sk) > 6 else "") + "."
+    if rec["unread"]: text += f" Not read yet: {rec['unread']}."
+    try: held = {x.get("id") for x in json.loads(S("MODEL_CANDIDATES") or "[]") if isinstance(x, dict)}
+    except Exception: held = set()
+    buttons = [(f"Skip {q.get('name') or q['id']}", f"SKIPMODEL {q['id']}") for q in rec["queued"] if isinstance(q, dict) and q.get("id") in held][:3] or [("OK", "OK")]
+    from whatifs import notify as NT
+    return NT.send("model_new", text, buttons, tier="week", default="nothing changes", expires_h=24 * 6, dedupe_key=f"scout|{week}")
 
 def apply_planned(now=None):
     """Daily: planned switches whose date has come (unless the owner said KEEP)."""
@@ -236,13 +421,18 @@ def apply_planned(now=None):
 
 def _answer(row, choice):
     c = str(choice).upper()
+    if c.startswith(("USENEW ", "KEEPNEW ")):                  # v12 DRIFT step 16: a voice / picture model_new card
+        from whatifs import drift as DR
+        return DR.answer_new(row, choice)
     if c.startswith("KEEP "):
         role = choice.split()[1].lower(); plan = json.loads(S("MODEL_PLANNED") or "{}")
         if role in plan: plan[role]["keep"] = True; set_setting("MODEL_PLANNED", json.dumps(plan))
         return f"kept the current {role} model until it stops (then the ladder takes over)"
     if c.startswith("SKIPMODEL "):
         mid = choice.split()[1]; cand = [x for x in json.loads(S("MODEL_CANDIDATES") or "[]") if x.get("id") != mid]
-        set_setting("MODEL_CANDIDATES", json.dumps(cand)); return f"{mid} will not be tested"
+        set_setting("MODEL_CANDIDATES", json.dumps(cand))
+        set_setting("MODEL_SCOUT_SEEN", json.dumps({**_scout_seen(), mid: "skip"}))      # v12 MS1 (F12): a model he skipped is never read again
+        return f"{mid} will not be tested"
     if c.startswith("SWITCHNOW "):
         role = choice.split()[1].lower(); plan = json.loads(S("MODEL_PLANNED") or "{}")
         if role in plan: p = plan.pop(role); set_setting("MODEL_PLANNED", json.dumps(plan)); switch(role, {"id": p["to"], "usd": p.get("usd")}, "owner: switch now"); return "switched"
@@ -258,14 +448,34 @@ def test_candidates(now=None):
     cand = json.loads(S("MODEL_CANDIDATES") or "[]")
     if not cand: return None
     c = cand[0]
-    from whatifs import bakeoff as BK
-    res = BK.judge_pair(current("hero"), price_of("hero", current("hero")) or S("PRICE_KLING_USD", float), c["id"], c["usd"])
-    set_setting("MODEL_CANDIDATES", json.dumps(cand[1:]))
+    slog = _scout_log(now or now_utc()); week = slog["week"]
+    if c.get("scout") and slog.get("tested_week") == week: return None          # MS1 (F11): one scouted test a week, however often the Sunday block runs
+    if c.get("void_week") == week: return None                                  # PATCH1 C3: a test voided by an outage of the model in use is run again the next ISO week, never the same day
+    if c.get("scout"): slog["tested_week"] = week; _scout_log_save(slog)
+    from whatifs import bakeoff as BK, clips as CL
+    cur_usd = price_of("hero", current("hero")) or S("PRICE_KLING_USD", float)
+    if bool(c.get("row")): CL.TRIAL[c["id"]] = c["row"]                               # PATCH1 C3 (SG-MED5): the paid test buys the candidate's clips by its OWN row (a scouted model has no table row yet)
+    try:
+        try: res = BK.judge_pair(current("hero"), cur_usd, c["id"], c["usd"])
+        except Exception as e:                                                        # CR-PKMS SF9: said on the card, the candidate leaves the queue; never a skipped weekly block
+            log(f"steward: the test of {c['id']} failed ({scrub(e)[:100]})", "WARN"); res = {"ok": False, "why": f"the test failed: {scrub(e)[:100]}"}
+    finally: CL.TRIAL.pop(c["id"], None)
+    if (res or {}).get("void") and int(c.get("voids") or 0) < 1:                      # PATCH1 C3: an outage of the model in use voids the test - the candidate is tested once more, the next Sunday
+        set_setting("MODEL_CANDIDATES", json.dumps([{**c, "voids": 1, "void_week": week}] + cand[1:]))
+    else: set_setting("MODEL_CANDIDATES", json.dumps(cand[1:]))
+    if c.get("scout"):                                                                # MS1: the result (both scores and prices, or why the cap refused it) goes to the week's record
+        slog["tested"] = {"id": c["id"], "name": (c.get("row") or {}).get("name") or c["id"], "usd": c["usd"], "cur_usd": cur_usd, "adopted": "",
+                          "cur_score": (res or {}).get("cur_score"), "new_score": (res or {}).get("new_score"), "why": str((res or {}).get("why") or "")[:140]}
+        _scout_log_save(slog)
     if not res or not res.get("ok"): return res
     if res["new_score"] - res["cur_score"] >= S("MODEL_UPGRADE_MARGIN", float):
         on = ((now or now_utc()).date() + dt.timedelta(days=S("MODEL_UPGRADE_NOTICE_DAYS", int))).isoformat()
         plan = json.loads(S("MODEL_PLANNED") or "{}"); plan["hero"] = {"to": c["id"], "usd": c["usd"], "on": on, "why": f"tested better ({res['new_score']:.1f} vs {res['cur_score']:.1f})"}
         set_setting("MODEL_PLANNED", json.dumps(plan))
+        if c.get("scout"): slog["tested"]["adopted"] = on; _scout_log_save(slog)
+        if c.get("row"):                                                              # MS1 / AF-L4 (audit f): every winner's row joins the table, a family version's too (the weekly refresh keeps its licence, schema and price honest)
+            from whatifs import clips as CL
+            CL.add_row(c["row"])
         from whatifs import notify as NT
         NT.send("model_upgrade", f"Test result: {c['id']} scored {res['new_score']:.1f}/10 vs {res['cur_score']:.1f} for the current model, at ${c['usd']}/clip. Switching on {on}.",
                 [("Keep current", "KEEP hero"), ("Switch now", "SWITCHNOW hero"), ("Discuss", "DISCUSS model hero")], tier="week", default=f"switch on {on}", expires_h=24 * 4, dedupe_key=f"upg|{c['id']}")
@@ -290,7 +500,8 @@ def sanitize():
     for r in dropped: plan.pop(r)
     set_setting("MODEL_PLANNED", json.dumps(plan))
     reverted = []
-    for r in store().rows("Model_Changes"):
+    from whatifs.drift import SWITCH_KINDS                 # v12 DRIFT (review change 6): only the switch rows, never a candidate / canary row
+    for r in [x for x in store().rows("Model_Changes") if str(x.get("kind") or "") in SWITCH_KINDS]:
         if any(d in str(r.get("why", "")) for d in bad) and current(r.get("role", "")) == r.get("to"):
             key, pk = ROLE_SETTINGS[r["role"]]; set_setting(key, r.get("from")); reverted.append(r["role"])
             usd = price_of(r["role"], r.get("from"))

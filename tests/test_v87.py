@@ -15,16 +15,19 @@ def _spend(inr): core.cost("test_spend", "fal", 1, inr / core.S("USD_INR", float
 # ------------------------------------------------------------------ money: the month never totals more than the cap
 def test_reserve_is_inside_the_cap(setting):
     _legacy_budget(setting)
-    assert abs(G.production_room_inr() - (G.remaining_inr() - 100)) < 1e-6
+    assert abs(G.production_room_inr() - (G.remaining_inr() - 100 - G.org_left_inr())) < 1e-6          # v12 B5: the organisation's thinking caps are reserved too
     _spend(3905); assert G.monthly_cap_reached()      # v8.10 cap 4,000 and not G.monthly_cap_reached(maintenance=True)
     ok, why = G.can_start_episode(); assert not ok and "maintenance" in why
     _spend(95); assert G.monthly_cap_reached(maintenance=True)
 
 def test_a_full_nine_video_month_fits_under_the_production_line(setting):
+    setting("KLING_CLIPS", "3"); setting("KLING_MIN_CLIPS", "3")      # v10.2: this golden describes the 3-clip plan; option C's 4 scenes are tested in test_v102
     setting("PRICE_KLING_USD", "0.25")      # v10.1: this cost golden keeps the Kling 2.1 price; the new $0.35 is tested in test_v101
     d = {"stills": 52, "living": 8, "kling": 3, "episode_id": "EPC"}
-    per = EP.est_cost_inr(d)
-    assert 455 < per < 475 and core.S("LLM_EST_INR", float) == 176      # v9: AI_SAVER_ON by default (v8.11: 200; Opus script, thinking 40)
+    with_palace = EP.est_cost_inr(d); assert G.palace_prompt_inr() == 15              # v12 B6a: the Palace in the creative prompts is in every estimate (Rs 15 a long video)
+    setting("ORG_PROMPT_INJECT", "FALSE")      # v12 B6a: this golden describes the NINE-video month of the v8.11 cost profile; the Palace allowance and the owner's 4-a-month plan are tested in test_v12_creative
+    per = EP.est_cost_inr(d); assert round(with_palace - per, 2) == 15
+    assert 405 < per < 425 and core.S("LLM_EST_INR", float) == 170      # v9: AI_SAVER_ON by default (v8.11: 200; Opus script, thinking 40). v12 V2d: the one cost model - no table read under room v2 (-55), 3 start pictures counted (+19.9), stills at the price really paid (+7.2), the voice by the second (-5.2), the writing without the cut-downs' call (-6), the line-up (+0.5)
     assert 8 * per <= core.S("BUDGET_CEILING_INR", float)                 # v8.11: 8 videos fit the cap on padded estimates; 9 do not (see the v8.11 report:
     plan = G.plan_for_episode(per, 9)                                      # AI-side savings, never visual cuts) - and the planner keeps every picture and clip
     assert plan["tier"] == "full" and plan["kling"] == 3
@@ -115,7 +118,8 @@ def test_insert_before_json_keeps_the_reply_format_last():
     assert "@@PROMISE@@" not in P.fill(P.PACKAGER, promise="PROMISE-X") and "PROMISE-X" in P.fill(P.PACKAGER, promise="PROMISE-X")
     assert "at most 4 shots" in P.fill(P.DIRECTOR, sounds=4) and '"promise"' in P.SHOWRUNNER
 
-def test_writer_brief_carries_the_promise_the_rhythm_and_the_playbook(monkeypatch):
+def test_writer_brief_carries_the_promise_the_rhythm_and_the_playbook(monkeypatch, setting):
+    setting("ROOM_MODE", "v1")                                 # v1 path (single writer call); the v2 path is checked below
     PB.ensure_seed(); seen = {}
     real = ROOM.ask
     def spy(role, system, prompt, *a, **k):
@@ -125,6 +129,20 @@ def test_writer_brief_carries_the_promise_the_rhythm_and_the_playbook(monkeypatc
     w = seen["Write the narration."]
     assert "THE PROMISE" in w and "RHYTHM BLUEPRINT" in w and "PLAYBOOK" in w and w.index("THE PROMISE") < w.rindex("Return JSON")
     assert r["spine"]["promise"]["title"] and d["retention_check"]["checked"] and d["promise"] == r["spine"]["promise"]
+
+
+def test_room_v2_drafts_carry_the_same_brief_and_the_critic_still_gates(monkeypatch, setting):
+    """v11: every v2 draft gets the full writer brief (promise, rhythm, playbook); the critic (policy-safety scores) still runs after the jury."""
+    setting("ROOM_MODE", "v2"); PB.ensure_seed()
+    import whatifs.models as M
+    briefs, critics = [], []
+    real_many = M.ask_many
+    monkeypatch.setattr(M, "ask_many", lambda reqs, *a, **k: (briefs.extend(r["system"] for r in reqs if "COLD-OPEN ARCHETYPE" in r.get("prompt", "")), real_many(reqs, *a, **k))[1])
+    real_critic = ROOM.critic
+    monkeypatch.setattr(ROOM, "critic", lambda *a, **k: (critics.append(1), real_critic(*a, **k))[1])
+    d = DRAW("EPW2", "collective"); ROOM.run_room(d, "EPW2")
+    assert len(briefs) == core.S("ROOM_V2_DRAFTS", int) and all("THE PROMISE" in w and "RHYTHM BLUEPRINT" in w and "PLAYBOOK" in w for w in briefs)
+    assert critics, "the critic (policy-safety gate) must still run in room v2"
 
 # ------------------------------------------------------------------ retention gate
 FILL = "[DIRECTOR] [calm] The light settles over the quiet street and nothing moves."
@@ -292,14 +310,8 @@ def test_research_failure_never_raises_and_trend_scout_completes():
     rs = core.store().rows("Playbook"); assert any(r.get("evidence") == "official" and r.get("added") != "seed" for r in rs)
     assert not any("sub4sub" in r.get("rule", "") for r in rs)
 
-def test_mirror_files_match_the_documents():
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    pairs = [("FOR_CLAUDE/KERNEL.md", "FOR_CLAUDE/KERNEL.py"), ("FOR_CLAUDE/SETUP_CHECKLIST.md", "FOR_CLAUDE/SETUP_CHECKLIST.py"), ("FOR_CLAUDE/START_HERE.txt", "FOR_CLAUDE/START_HERE.py"),
-             ("READ_ME_FIRST.txt", "READ_ME_FIRST.py"), ("REVISION_NOTES.txt", "REVISION_NOTES.py")]
-    if not os.path.exists(os.path.join(root, pairs[0][0])): pytest.skip("documents are outside the uploaded repo folder")
-    for doc, mirror in pairs:
-        ns = {}; exec(open(os.path.join(root, mirror), encoding="utf-8").read(), ns)
-        assert ns["DOCUMENT"] == open(os.path.join(root, doc), encoding="utf-8").read(), mirror
+# v12 B0b: the test of the mirror files of the old upload package was removed. It looked for a documents folder NEXT TO the repo that exists neither on
+# GitHub nor in the v12 layout, so it skipped on every machine and proved nothing; that package and its kernel document are history (docs/ARCHIVE).
 
 
 # ---------------- v8.7 review fixes (found while verifying the build) ----------------

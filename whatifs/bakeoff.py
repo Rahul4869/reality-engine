@@ -1,7 +1,4 @@
-"""v10 model bake-off (K143; D4 + carry-over: current vs Kling 2.5 Turbo Pro vs Kling 2.6 Pro, no Kling 3). One time, started by hand
-(workflow 'Model bake-off'), at most BAKEOFF_CAP_INR. The same two scenes are animated by the current hero model and each candidate in
-BAKEOFF_CLIP_MODELS; the clips go to the owner's Drive (private) and one card asks which to use ([Keep current] / [Use 2] / [Use 3]).
-Silence = keep the current model (the safe default). A candidate fal rejects is skipped (fal retires models: verify ids before running)."""
+"""One-time, hand-started clip-model bake-off: the same scenes animated by the current hero model and each candidate, capped by BAKEOFF_CAP_INR. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import os
 from whatifs.core import S, log, store, iso, now_utc, FAKE, WORK, scrub, set_setting
@@ -55,7 +52,8 @@ def register():
 
 def judge_pair(cur_id, cur_usd, new_id, new_usd):
     """v10.1 (K150): automatic capped test for the Model Steward: the same 2 scenes by the current and the candidate model; 3 frames of each
-    clip scored 0-10 by the vision model (motion realism, artifacts, prompt match). {'ok', 'cur_score', 'new_score'} or {'ok': False}."""
+    clip scored 0-10 by the vision model (motion realism, artifacts, prompt match). {'ok', 'cur_score', 'new_score'} or {'ok': False} - with 'void': True
+    when the model in use failed during the test (PATCH1 C3: no verdict; the candidate's own failure scores 0.0)."""
     import base64, subprocess
     from whatifs import media as MD
     from whatifs.models import ask_vision
@@ -69,7 +67,10 @@ def judge_pair(cur_id, cur_usd, new_id, new_usd):
             if not os.path.exists(img): MD.still(scene, img, ep, seed=f"bake|{si}", w=576, h=1024)
             out = os.path.join(wd, f"{tag}{si}.mp4")
             try: MD.animate(None, img, scene, out, ep, hero=True, model=m, price_usd=p)
-            except Exception as e: log(f"auto test: {m} failed ({str(e)[:80]})", "WARN", ep); vals.append(0.0); continue
+            except Exception as e:
+                log(f"auto test: {m} failed ({str(e)[:80]})", "WARN", ep)
+                if tag == "cur": return {"ok": False, "void": True, "why": f"the model in use failed during the test ({str(e)[:60]}): no verdict"}      # PATCH1 C3: an outage of the model in use judges nothing
+                vals.append(0.0); continue                                    # the candidate's own failure scores 0.0: a model that cannot make the clip never wins
             frames = []
             for t in (0.8, 2.5, 4.2):
                 f = os.path.join(wd, f"{tag}{si}_{t}.jpg")

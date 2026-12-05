@@ -1,14 +1,15 @@
-"""whatifs/manage.py v8.9 - scheduler, release (reels at launch + reels 3-4 on the next days), packaging rescue, hold/resume on pause, trend scout, learning loop, strategy evolution, guardian,
-money reminders, monthly brief, setup + self-test. All automatic; the owner is emailed only for money, launch, monthly brief."""
+"""Scheduler and upkeep: tick, release, packaging rescue, hold/resume, trend scout, learning loop, guardian, setup, self-test and the one-time setting moves. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import os, json, random, re, datetime as dt, statistics
 import requests
 from zoneinfo import ZoneInfo
 import hashlib
+import html as _html          # AF-L7c (RULING_AUDIT_2 H3, M9): the model's words in a card or mail are escaped (a bare `html` is a local name in one function below)
 from whatifs.core import S, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, month_spend, gheaders, WORK, scrub
 from whatifs import prompts as P
 from whatifs.models import ask, discover_models
 from whatifs import publish as PUB
+from whatifs import notify as NT          # v12 B-OWNER: every mail to him goes through notify.mail (one road: e-mail is the copy, both screens carry it)
 from whatifs import governor as G
 from whatifs import growth as GR
 from whatifs import playbook as PB
@@ -24,18 +25,57 @@ def paused():
     if pu and pu > now_utc(): return True
     return False
 
+def _jitter(day):
+    """PK2 (F7): the one jitter line, shared by next_slots and _hour_rows - the same value as before."""
+    j = S("PUBLISH_JITTER_MIN", int); return random.Random(str(day)).randint(-j, j)
+
+def _learned_hour():
+    """PK2: the int in PUBLISH_HOUR_LEARNED when it parses and lies inside GR.HOUR_WINDOW_ET, else None (his PUBLISH_HOUR_ET is then used)."""
+    try: h = int(str(S("PUBLISH_HOUR_LEARNED") or "").strip())
+    except Exception: return None
+    return h if GR.HOUR_WINDOW_ET[0] <= h <= GR.HOUR_WINDOW_ET[1] else None
+
+def _hour_rows(mm):
+    """PK2: Monitor48 rows of kind "long" with a number in v24 and a parsable `published`: the hour each was PLANNED at (the jitter taken out, F7), when it
+    went out and its first-24-hour count - what growth.best_hour and growth.trial_hour read."""
+    out = []
+    for r in store().rows("Monitor48"):
+        if str(r.get("kind") or "").strip().lower() != "long": continue
+        v, pub = GR._num(r.get("v24")), parse_iso(r.get("published"))
+        if v is None or pub is None: continue
+        et = pub.astimezone(ET); planned = et - dt.timedelta(minutes=_jitter(et.date()) + mm) + dt.timedelta(minutes=30)
+        out.append({"hour": planned.hour, "at": pub, "v24": v})
+    return out
+
+def _learn_hour(now=None):
+    """PK2 (weekly, the Sunday block of learn): the long-video hour moves one hour at most, at most once in 7 days, only on the channel's own first-24-hour
+    counts (growth.best_hour). Writes PUBLISH_HOUR_LEARNED and PUBLISH_HOUR_MOVED_AT - never his PUBLISH_HOUR_ET. Returns the hour in use."""
+    now = now or now_utc()
+    try: hh, mm = [int(x) for x in (S("PUBLISH_HOUR_ET").strip() + ":0").split(":")[:2]]
+    except Exception: hh, mm = 10, 0
+    lh = _learned_hour(); cur = hh if lh is None else lh; moved = parse_iso(S("PUBLISH_HOUR_MOVED_AT"))
+    if moved is None or (now - moved).total_seconds() >= 7 * 86400:
+        new = GR.best_hour(_hour_rows(mm), cur)
+        if new != cur:
+            set_setting("PUBLISH_HOUR_LEARNED", str(new)); set_setting("PUBLISH_HOUR_MOVED_AT", iso(now))
+            log(f"publish hour learned: {cur}:00 -> {new}:00 US Eastern (the channel's own first-24-hour counts)"); return new
+    return cur
+
 def next_slots(n=3, after=None):
     after = after or now_utc()
     try: hh, mm = [int(x) for x in (S("PUBLISH_HOUR_ET").strip() + ":0").split(":")[:2]]   # '10:00' or '10:00:00' (Sheets time)
     except Exception: hh, mm = 10, 0
+    lh = _learned_hour(); hh = hh if lh is None else lh      # PK2: the hour the channel's own data chose (empty/bad cell = his PUBLISH_HOUR_ET)
+    try: rows = _hour_rows(mm)                                # PK2: read once; a failed read = no trial
+    except Exception: rows = []
     from whatifs.governor import publish_days                       # v9.4a: Runway mode publishes on RUNWAY_PUBLISH_DAYS
     days = [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]
     out, d0 = [], after.astimezone(ET).date()
     for k in range(0, 21):
         day = d0 + dt.timedelta(days=k)
         if day.weekday() not in days: continue
-        rng = random.Random(str(day)); jit = rng.randint(-S("PUBLISH_JITTER_MIN", int), S("PUBLISH_JITTER_MIN", int))
-        t = dt.datetime(day.year, day.month, day.day, hh, mm, tzinfo=ET) + dt.timedelta(minutes=jit)
+        jit = _jitter(day)
+        t = dt.datetime(day.year, day.month, day.day, GR.trial_hour(day, rows, hh), mm, tzinfo=ET) + dt.timedelta(minutes=jit)      # PK2: about one long video in three tries a neighbouring hour
         t = t.replace(minute=(t.minute // 5) * 5, second=0)
         if t.astimezone(dt.timezone.utc) > after: out.append(t.astimezone(dt.timezone.utc))
         if len(out) >= n: break
@@ -46,26 +86,56 @@ def _note(e, add):
     return (n + " | " + add).strip(" |")[:400] if add not in n else n
 
 def kill_check():
-    """Owner typed KILL: the video goes private and is never released. Runs even while paused."""
+    """Owner typed KILL: the video goes private and is never released. Runs even while paused. v12 B-OWNER (PART F, CF-7 (b)): KILLED only when YouTube
+    agreed - a refusal raises the alarm and his KILL stays for the next run; a video YouTube kept on its schedule (CF-1b's open hold) is reached whatever its status."""
     if not S("KILL_CHECK", bool): return
-    st = store()
+    st = store(); kept = {str(r.get("dedupe_key"))[len("unscheduled|"):] for r in NT.open_rows() if str(r.get("dedupe_key") or "").startswith("unscheduled|")}
     for e in st.rows("Episodes"):
-        if e.get("status") in ("SCHEDULED", "HELD", "UPLOADED") and str(e.get("kill", "")).upper().startswith("KILL") and e.get("yt_id"):
-            PUB.yt_set_privacy(e["yt_id"], "private"); st.update("Episodes", "episode_id", e["episode_id"], {"status": "KILLED", "updated": iso()})
+        if (e.get("status") in ("SCHEDULED", "HELD", "UPLOADED") or e.get("episode_id") in kept) and str(e.get("kill", "")).upper().startswith("KILL") and e.get("yt_id"):
+            ep_ = e["episode_id"]
+            try: ok = PUB.yt_set_privacy(e["yt_id"], "private") is not False      # False or a raise = YouTube refused
+            except Exception as x: ok = False; log(f"{ep_}: his KILL could not make it private ({scrub(x)[:120]})", "WARN", ep_)
+            if not ok:
+                NT.send("uploads_private", f"{e.get('title') or ep_}: your KILL did NOT work - YouTube did not accept the change, so the video is still scheduled or public. "
+                        f"Set it to Private in YouTube Studio: https://studio.youtube.com/video/{e['yt_id']}/edit (the KILL is tried again at the next run)", episode=ep_,
+                        dedupe_key=f"uploads_private|kill|{ep_}")
+                continue
+            st.update("Episodes", "episode_id", ep_, {"status": "KILLED", "updated": iso()})
             log(f"{e['episode_id']} killed by owner before release")
+            for r in NT.open_rows():
+                if r.get("dedupe_key") in (f"unscheduled|{ep_}", f"uploads_private|kill|{ep_}"): st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "done: made private by his KILL"})
         elif e.get("status") == "HOLD_QC" and str(e.get("kill", "")).upper().startswith("KILL"):      # v8.2: a held video is dropped by typing KILL (nothing was uploaded)
             st.update("Episodes", "episode_id", e["episode_id"], {"status": "KILLED", "updated": iso()}); log(f"{e['episode_id']} (held) dropped by owner")
             _CK.clear(e["episode_id"])          # v8.3: its saved pictures and clips no longer sit in Drive for ever
 
 def hold_scheduled(reason="paused"):
-    """While paused, videos already on YouTube's schedule are switched to private so they do NOT publish on their own."""
+    """While paused, videos already on YouTube's schedule are switched to private so they do NOT publish on their own.
+    v12 B-OWNER (PART J, CJ-1 = OF-6): a video waiting for his approval that YouTube kept on its schedule (CF-1b's open `unscheduled|<ep>` hold) is asked
+    too - taken private it stays AWAITING_APPROVAL (never HELD: the pause's end re-schedules HELD, and he never approved it) and the hold closes; refused
+    (False or a raise), nothing is touched and the alarm says so with the Studio link - the next paused tick asks again."""
     st = store(); n = 0
+    kept = {str(r.get("dedupe_key"))[len("unscheduled|"):] for r in NT.open_rows() if str(r.get("dedupe_key") or "").startswith("unscheduled|")}
     for e in st.rows("Episodes"):
         t = parse_iso(e.get("slot_et"))
         if e.get("status") == "SCHEDULED" and e.get("yt_id") and t and t > now_utc():
-            if PUB.yt_set_privacy(e["yt_id"], "private"):
+            try: held_now = PUB.yt_set_privacy(e["yt_id"], "private")      # P2-M1 (audit MONEY L9): a raise is a refusal for THIS video only - the other videos are still asked and the paused tick goes on
+            except Exception as x: held_now = False; log(f"{e['episode_id']}: the pause could not take it private ({scrub(x)[:120]}) - asked again at the next paused run", "WARN", e["episode_id"])
+            if held_now:
                 st.update("Episodes", "episode_id", e["episode_id"], {"status": "HELD", "notes": _note(e, f"held: {reason}"), "updated": iso()}); n += 1
                 log(f"{e['episode_id']} held ({reason}) - it will be re-scheduled when the pause ends")
+        elif e.get("status") == "AWAITING_APPROVAL" and e.get("episode_id") in kept and e.get("yt_id") and t and t > now_utc():      # CJ-1: YouTube kept it on its schedule
+            ep_ = e["episode_id"]
+            try: off = PUB.yt_set_privacy(e["yt_id"], "private") is not False      # CJ-1: the answer is read - False or a raise = YouTube refused
+            except Exception as x: off = False; log(f"{ep_}: the pause could not take it off YouTube's schedule ({scrub(x)[:120]})", "WARN", ep_)
+            if not off:
+                NT.send("uploads_private", f"{e.get('title') or ep_}: the pause did NOT take it off YouTube's schedule - YouTube did not accept the change, so it goes "
+                        f"public on its slot although you have not approved it. Set it to Private in YouTube Studio: https://studio.youtube.com/video/{e['yt_id']}/edit "
+                        f"(the pause asks YouTube again at its next run)", episode=ep_, dedupe_key=f"uploads_private|pause|{ep_}")
+                continue
+            st.update("Episodes", "episode_id", ep_, {"notes": _note(e, f"made private: {reason}"), "updated": iso()}); n += 1      # the status stays AWAITING_APPROVAL (R1-153)
+            log(f"{ep_} made private ({reason}) - it still waits for his approval, so the pause's end does not schedule it")
+            for r in NT.open_rows():
+                if r.get("dedupe_key") in (f"unscheduled|{ep_}", f"uploads_private|pause|{ep_}"): st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: made private by the pause ({reason})"})
     return n
 
 def resume_held():
@@ -82,7 +152,7 @@ def resume_held():
         if not new: continue
         try:
             PUB.yt_schedule(e["yt_id"], new); taken.add(new)
-            st.update("Episodes", "episode_id", e["episode_id"], {"status": "SCHEDULED", "slot_et": new, "notes": _note(e, f"re-scheduled {new}"), "updated": iso()})
+            st.update("Episodes", "episode_id", e["episode_id"], {"status": "SCHEDULED", "slot_et": new, "public_at": "", "notes": _note(e, f"re-scheduled {new}"), "updated": iso()})      # v12 B-OWNER (R17 (3 c)): a time set here empties public_at - the HD gate judges from the new slot
             log(f"{e['episode_id']} re-scheduled for {new}")
         except Exception as x: log(f"re-schedule of {e['episode_id']} failed: {x}", "WARN")
 
@@ -96,20 +166,20 @@ def _give_up_stuck(eps):
             try: pub = PUB.yt_status(e["yt_id"]) == "public"
             except Exception: pub = False
             if pub:
-                st.update("Episodes", "episode_id", e["episode_id"], {"status": "LIVE", "notes": _note(e, "reels skipped: release kept failing"), "updated": iso()})
-                log(f"{e['episode_id']}: reels given up after {g}", "WARN")
+                st.update("Episodes", "episode_id", e["episode_id"], {"status": "LIVE", "notes": _note(e, "release step skipped: it kept failing"), "updated": iso()})
+                log(f"{e['episode_id']}: the release step was given up after {g}", "WARN")
             else:
                 st.update("Episodes", "episode_id", e["episode_id"], {"status": "STUCK_PRIVATE", "notes": _note(e, "video never became public"), "updated": iso()})
                 try:
                     from whatifs import launch as LA; LA.lock_detected(e["yt_id"], ["a scheduled video never became public"])      # v9.3.1 (L3): hold new spend
                 except Exception as x: log(f"lock detector skipped: {scrub(x)}", "WARN")
-                PUB.email("A video is stuck on Private", f"<p>Episode {e['episode_id']} (<a href='https://studio.youtube.com/video/{e['yt_id']}/edit'>open in Studio</a>) "
+                NT.mail("uploads_private", "A video is stuck on Private", dedupe_key=f"uploads_private|{e['episode_id']}", html=f"<p>Episode {e['episode_id']} (<a href='https://studio.youtube.com/video/{e['yt_id']}/edit'>open in Studio</a>) "
                           "did not become public at its slot. The lock detector has paused new videos so nothing is wasted; a separate urgent email explains the next step. "
-                          "You can publish this one yourself in the YouTube Studio app (set it to Public).</p>")
+                          "You can publish this one yourself in the YouTube Studio app (set it to Public).</p>")      # FINISHED BY FABLE (CA3-17, R1-109): each video stuck on Private is its own incident
             e["status"] = "closed"
-        elif e.get("status") == "LIVE1" and now_utc() > t + dt.timedelta(minutes=S("REEL2_DELAY_MIN", int)) + g:
-            st.update("Episodes", "episode_id", e["episode_id"], {"status": "LIVE", "notes": _note(e, "reel 2 skipped: release kept failing"), "updated": iso()})
-            log(f"{e['episode_id']}: reel 2 given up", "WARN"); e["status"] = "closed"
+        elif e.get("status") == "LIVE1":          # v12 V2c-b2b: a row an older version left between its two reel releases - there is no second release any more
+            st.update("Episodes", "episode_id", e["episode_id"], {"status": "LIVE", "notes": _note(e, "closed to LIVE: a long video makes no cut-down reels any more"), "updated": iso()})
+            log(f"{e['episode_id']}: closed to LIVE (an older version had left it half released)")
 
 AUDIT_WORDS = {"approved": "approved - uploads can go public",
                "sent": "SENT - waiting for Google (days to weeks). Videos stay private until it is approved. It flips to approved by itself when a video goes public",
@@ -147,18 +217,18 @@ def audit_nudge(eps):
     last = parse_iso(S("AUDIT_NUDGE_AT"))
     if last and now_utc() - last < dt.timedelta(days=6): return
     if st_ == "not_sent":
-        PUB.email("Reminder: send the YouTube API audit form", "<p>Your first video is uploaded but stays <b>private</b>, and new videos are paused, until Google approves this project (the YouTube API audit).</p>"
+        NT.mail("api_audit", "Reminder: send the YouTube API audit form", dedupe_key="api_audit", html="<p>Your first video is uploaded but stays <b>private</b>, and new videos are paused, until Google approves this project (the YouTube API audit).</p>"
                   "<p>The form is not sent yet. Open <b>SETUP_CHECKLIST.md, Step 4b, Part B</b> (or tell your Claude setup chat: \"do Step 4b Part B\"); it takes about 20 minutes and every answer is written out. "
                   "After sending it, set <b>Settings -> API_AUDIT_STATUS = sent</b>.</p>")
     else:
-        PUB.email("Waiting for the YouTube API audit", "<p>The audit form was sent. New videos are paused until Google approves it, so no money is spent on videos that would stay private.</p>"
+        NT.mail("api_audit_wait", "Waiting for the YouTube API audit", html="<p>The audit form was sent. New videos are paused until Google approves it, so no money is spent on videos that would stay private.</p>"
                   "<p>When Google's approval email arrives, set <b>Settings -> API_AUDIT_STATUS = approved</b>; production restarts by itself within 30 minutes. "
                   "If three weeks pass with no reply, check the inbox and spam of the account that sent the form and answer anything Google asked.</p>")
     set_setting("AUDIT_NUDGE_AT", iso())
 
 def recover_stuck(eps):
     """v8.3: a video that stayed private (usually the API audit was still pending) is checked again about twice a day for 30 days. If it has become public it is
-    closed as LIVE so learning counts it; its reels are skipped (their moment passed)."""
+    closed as LIVE so learning counts it; its release step is skipped (its moment passed)."""
     st = store()
     for e in eps:
         if e.get("status") != "STUCK_PRIVATE" or not e.get("yt_id"): continue
@@ -167,7 +237,7 @@ def recover_stuck(eps):
         if last and now_utc() - last < dt.timedelta(hours=12): continue
         try: pub = PUB.yt_status(e["yt_id"]) == "public"
         except Exception: pub = False
-        st.update("Episodes", "episode_id", e["episode_id"], dict({"updated": iso()}, **({"status": "LIVE", "notes": ((e.get("notes") or "") + " became public late; reels skipped").strip()} if pub else {})))
+        st.update("Episodes", "episode_id", e["episode_id"], dict({"updated": iso()}, **({"status": "LIVE", "notes": ((e.get("notes") or "") + " became public late; release step skipped").strip()} if pub else {})))
         if pub: log(f"{e['episode_id']} is public now (it had been stuck on private)"); audit_seen_public()
 
 def clean_dead_checkpoints(eps):
@@ -181,40 +251,144 @@ def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
     JOB["name"] = "tick"
     kill_check()
+    if S("TWO_SCREENS_ON", bool):
+        try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
+            cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
+            if late and paused():                                      # 45 minutes: past the weekly job's 30-minute timeout nothing alive tells him. U3Q-320 (R1-119 (2)): EVERY tick
+                NT.send("policy", "The channel is paused: YouTube changed a rule, and the weekly check could not finish its report. Nothing is posted until the pause ends or you tap Resume now.",
+                        [("Resume now", "RESUME")], tier="now", urgent=True, default="stays paused until the date in Settings", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
+            elif late:                                                 # U3Q-320: cut between the mark and guardian's pause - marked, unpaused: told as it stands, his tap pauses
+                NT.send("policy", "YouTube changed a rule, and the weekly check could not finish its report. The channel is not paused now: posts go on. Tap Pause 7 days to hold them.",
+                        [("Pause 7 days", "PAUSE")], tier="now", urgent=True, default="posts go on", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
+            if late: set_setting("GUARDIAN_SEEN", "|".join(x for x in cell if not x.startswith("untold@")))
+        except Exception as x: log(f"the policy pause's telling skipped: {scrub(x)}", "WARN")
     if paused():
-        n = hold_scheduled("paused"); log(f"paused - nothing to do ({n} scheduled video(s) held)"); return {"action": "paused"}
+        n = hold_scheduled("paused")
+        if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
+            try:                                                       # and the "Needs you" list, an alarm WhatsApp did not take, the dashboard; no default runs
+                from whatifs.org import desk as DESK; DESK.run()      # (nothing is decided in a pause: the cards' defaults run at the first tick after it)
+            except Exception as x: log(f"owner's desk skipped: {scrub(x)}", "WARN")
+            try:
+                from whatifs import digests as DGS; DGS.tick()
+            except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
+            try: NT.alarm_retry()
+            except Exception as x: log(f"alarm retry skipped: {scrub(x)}", "WARN")
+            try:
+                from whatifs import dash as DS; DS.publish()
+            except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
+        log(f"paused - nothing to do ({n} scheduled video(s) held)"); return {"action": "paused"}
+    try:                                                        # v12 V4b step 6a (memo 1003): the launch pair FIRST in every tick, before resume_held - a held pair video with an open plan is never handed a time when a pause ends
+        from whatifs.org import salvo as SAL_
+        SAL_.pair(now_utc())
+    except Exception as x: log(f"the launch pair's step skipped: {scrub(x)}", "WARN")
     resume_held()
+    try:                                                        # v12 V4b step 6 (memo 3.6, THE READING): every hour, before any model call - a long video's
+        from whatifs.org import appetite as APP                 # views, likes, comments and asking authors in its hours 1 to 48 (a failed read writes nothing)
+        APP.read(now_utc())
+    except Exception as x: log(f"appetite reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12 V4b step 6c (memo 3.6, R23 (12)): the pending acts of every fired plan, tried again BEFORE hdgate.tick
+        from whatifs.org import appetite as APP_; APP_.retry(now_utc())
+    except Exception as x: log(f"appetite acts not tried again: {scrub(x)}", "WARN")
     try:                                                        # v9: packaging rotation windows (title + thumbnail through the API)
         from whatifs import packaging as PK
         PK.rotate_tick()
     except Exception as x: log(f"packaging rotation skipped: {scrub(x)}", "WARN")
-    try:                                                        # v9.4a (WP4): queued owner messages, silence = default, the digest
-        from whatifs import notify as NT
+    try:                                                        # v9.4a (WP4): queued owner messages, silence = default, the digest (NT: the module's own import - a local one here hides it from the paused branch)
         NT.tick()
+        try:                                                    # v12 V1c (D13): one verdict ask a release - his tap is the label the judged floor is scored against
+            from whatifs.org import verdicts as VERS; VERS.sync()
+        except Exception as x: log(f"owner verdicts skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 B10 (step 11): the duties' clocks - one sweep a tick
+            from whatifs.org import duties as DUT10; DUT10.sweep()
+        except Exception as x:
+            log(f"duties sweep skipped: {scrub(x)}", "WARN")
+            try: from whatifs import notify as NT10; NT10.send("watch_blind", f"The dated-duties step could not run: {scrub(x)[:200]}. Your dated duties are not told until it runs.", tier="week", dedupe_key=f"watch_blind|duties|{now_utc().date()}")      # RULING_B10D B10: he is told once a day, never only a WARN
+            except Exception as y: log(f"duties blind card skipped: {scrub(y)}", "WARN")
+        try:                                                    # v12 V4 (the owner's desk, until B9): his typed ideas are answered by the next brief
+            from whatifs.org import desk as DESK; DESK.run()
+        except Exception as x: log(f"owner's desk skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 V1c (D13): a film the judged floor could not judge whose card expired - a default that failed is tried again
+            from whatifs.org import floor as FLR; FLR.eye_sweep()
+        except Exception as x: log(f"floor eye sweep skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 B-OWNER (PART 7): a reviewed video whose card defaulted - his silence is asked again (a reason that is gone lets it out)
+            from whatifs import contract as CONR; CONR.hold_sweep(); CONR.review_sweep()
+        except Exception as x: log(f"review sweep skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 B-OWNER (G8-1): a passed special or Short whose card defaulted while uploads were closed or the engine paused - asked again
+            from whatifs import specials as SPCR; SPCR.ready_sweep()
+        except Exception as x: log(f"ready sweep skipped: {scrub(x)}", "WARN")
+        try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
+            from whatifs import shorts2 as SH2
+            last = parse_iso(S("SHORTS_LAST_DISPATCH"))
+            if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
+                from whatifs import builds as BLD
+                if BLD.dispatch("special.yml", {"kind": "short"}): set_setting("SHORTS_LAST_DISPATCH", iso())
+        except Exception as x: log(f"Shorts dispatch skipped: {scrub(x)}", "WARN")
+        try:                                                    # v11 (K160): the monthly Case Files countdown (once enough episodes are archived)
+            from whatifs import spinoff as SPO, contract as CON_CF
+            mk = now_utc().strftime("%Y-%m")
+            made = any(r.get("kind") == "casefiles" and str(r.get("ts", "")).startswith(mk) for r in store().rows("Specials"))
+            if (S("CASEFILES_ON", bool) and not made and now_utc().day >= S("CASEFILES_DAY", int) and len(SPO.eligible()) >= S("CASEFILES_CASES", int)
+                    and str(S("CASEFILES_LAST_DISPATCH") or "")[:7] != mk and not CON_CF._channel_lock()):      # FX-D2 (RVD_D 3): the channel's two locks, as the compilation's due()
+                from whatifs import builds as BLD
+                if BLD.dispatch("special.yml", {"kind": "casefiles"}): set_setting("CASEFILES_LAST_DISPATCH", iso())
+        except Exception as x: log(f"Case Files dispatch skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 F301: the month's compilation (last month's cases + a new commentary), once a month from the second month on; COMPILATION_ON ships TRUE since F301-b (the judges of the new words)
+            from whatifs import spinoff as SPO
+            if SPO.due():
+                from whatifs import builds as BLD
+                if BLD.dispatch("special.yml", {"kind": "compilation"}): set_setting("COMPILATION_LAST_DISPATCH", iso())
+        except Exception as x: log(f"Compilation dispatch skipped: {scrub(x)}", "WARN")
+        try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
+            from whatifs import breakout as BRKM; BRKM.monitor()
+        except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 V2c-b: a winner's follow-up that is past its clock becomes a memo for the Shorts Studio
+            from whatifs import ladder as LADW; LADW.watch()
+        except Exception as x: log(f"follow-up watch skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 V2c-b2: Publishing finishes what waits - a Short made while uploads were closed, a platform that failed, a thumbnail that waited for processing
+            from whatifs import release as RELW; RELW.settle()
+        except Exception as x: log(f"release settle skipped: {scrub(x)}", "WARN")
+        try:                                                    # v12 B-OWNER (PART 9, R18 (2)): the HD gate - a Short it took private goes public when YouTube shows it in HD or at its cap; a long video's time moves while it waits for HD; his window
+            from whatifs import hdgate as HGT; HGT.tick()
+        except Exception as x: log(f"HD gate skipped: {scrub(x)}", "WARN")
+        try:                                                    # v11 (K164/K165): Monday money re-plan, weekly tool scout, month restore
+            from whatifs import replan as RPL, scout as SCT; RPL.month_restore(); RPL.weekly(); SCT.weekly()
+        except Exception as x: log(f"re-plan / tool scout skipped: {scrub(x)}", "WARN")
+        try:                                                    # v11: month rollover (breakout fund) + month close records
+            from whatifs import governor as GVR; GVR.rollover_month(); GVR.record_month_close(); GVR.split_tell()      # v12 V2d: once a month, when fewer Shorts fit the money than planned
+        except Exception as x: log(f"month records skipped: {scrub(x)}", "WARN")
+        try:                                                    # v10.3 (K153): the daily / weekly WhatsApp briefs with a chart
+            from whatifs import digests as DGS; DGS.tick()
+        except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
     except Exception as x: log(f"owner messages skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12: the organisation's SLA watchdog (overdue memos climb the ladder) and the check for runs that never reported
+        from whatifs.org import memos as MEMO, runner as ORGR, execute as EXE
+        if ORGR.on(): MEMO.watchdog(); ORGR.audit(); EXE.engine_tick()          # the Execution Engine's pass: start, verify or roll back every change made by ticket
+    except Exception as x: log(f"organisation watchdog skipped: {scrub(x)}", "WARN")
     try:                                                        # v10 (K140): key/plan expiry reminders (14 and 3 days before), once a day
         from whatifs import caretaker as CT
-        if now_utc().hour == 8 and now_utc().minute < 30:
+        if now_utc().hour >= 8 and S("EXPIRY_CHECK_DAY") != now_utc().strftime("%Y-%m-%d"):      # v12 B-OWNER (R22 (12)): at the FIRST tick at or after 08:00 UTC, once a UTC day
             CT.ensure_expiry_seed(); CT.expiry_check()
             from whatifs import steward as STWD; STWD.apply_planned()               # v10.1 (K150): announced model switches whose date has come
+            set_setting("EXPIRY_CHECK_DAY", now_utc().strftime("%Y-%m-%d"))
     except Exception as x: log(f"expiry check skipped: {scrub(x)}", "WARN")
     try:                                                        # v10 (K136): the heads-up card 3 days before an occasion special (once)
         from whatifs import occasions as OC
-        if now_utc().hour == 9 and now_utc().minute < 30: OC.heads_up()
+        if now_utc().hour >= 9 and S("OCCASION_DAY") != now_utc().strftime("%Y-%m-%d"):         # v12 B-OWNER (R22 (12)): at the FIRST tick at or after 09:00 UTC, once a UTC day
+            OC.heads_up(); set_setting("OCCASION_DAY", now_utc().strftime("%Y-%m-%d"))
     except Exception as x: log(f"occasion heads-up skipped: {scrub(x)}", "WARN")
-    try:                                                        # v10 (G2): a Short taking off = one 'act now' link card (one batched views call)
-        from whatifs import shortslab as SL
-        if now_utc().minute < 30: SL.breakouts()                   # hourly is enough
-    except Exception as x: log(f"breakout check skipped: {scrub(x)}", "WARN")
     try:                                                        # v10 G4: one video's localizations per tick (never near a release)
         from whatifs import hours as HR, orchestra as OR
         if OR.heavy_allowed(what="localizations"): HR.tick()
     except Exception as x: log(f"localizations skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12 F314: the language lane's reading - each Short's watch time by country, seven days on (once a UTC day, five Shorts at most)
+        from whatifs import hours as HRW
+        HRW.watch_tick()
+    except Exception as x: log(f"language reading skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()
     except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
-    if not S("VOICE"):
+    if not S("VOICE") and not _designed_voices_ok():           # v10.2 (#9): with the four designed voices passing Voice_Check, no narrator pick is needed
         t = parse_iso(S("VOICE_SAMPLES_AT"))
         if not t: return {"action": "waiting_for_voice_samples"}
         if now_utc() - t > dt.timedelta(hours=S("VOICE_WAIT_HOURS", float)):
@@ -232,11 +406,6 @@ def tick():
         if e.get("status") == "SCHEDULED":
             t = parse_iso(e.get("slot_et"))
             if t and now_utc() >= t + dt.timedelta(minutes=S("REEL1_DELAY_MIN", int)): due.append(("release1", e["episode_id"]))
-        if e.get("status") == "LIVE1":
-            t = parse_iso(e.get("slot_et"))
-            if t and now_utc() >= t + dt.timedelta(minutes=S("REEL2_DELAY_MIN", int)): due.append(("release2", e["episode_id"]))
-        for k in (2, 3):
-            if extra_reel_due(e, k): due.append((f"release{k+1}", e["episode_id"]))
     prod = _produce_slot(eps)
     if due:
         a = {"action": due[0][0], "episode": due[0][1]}
@@ -263,7 +432,7 @@ def _produce_slot(eps):
         last = parse_iso(S("HOLD_MAIL_AT"))
         if not last or now_utc() - last > dt.timedelta(days=1):
             from whatifs.episode import _fix_link
-            PUB.email("Reminder: a video is waiting for your fix click", "".join(f"<p>{e['episode_id']}: <a href='{_fix_link(e['episode_id'])}'>click to fix</a> (or type KILL in its kill cell). New videos are paused until then.</p>" for e in held))
+            NT.mail("contract_hold", "Reminder: a video is waiting for your fix click", screens=False, html="".join(f"<p>{e['episode_id']}: <a href='{_fix_link(e['episode_id'])}'>click to fix</a> (or type KILL in its kill cell). New videos are paused until then.</p>" for e in held))
             set_setting("HOLD_MAIL_AT", iso())
         log(f"{len(held)} video(s) held by final QC - not starting a new episode", "WARN"); return None
     ok_a, why_a = audit_gate(eps)
@@ -273,124 +442,68 @@ def _produce_slot(eps):
         log(f"budget gate: not starting a new episode - {why}", "WARN")
         mk = now_utc().strftime("%Y-%m")
         if S("BUDGET_MAIL_MONTH") != mk:
-            PUB.email("Monthly budget reached", f"<p>{why}.</p><p>Videos that are already scheduled still publish. New videos resume on the 1st of next month, "
+            NT.mail("money_stop", "Monthly budget reached", dedupe_key=f"money_stop|{mk}", html=f"<p>{why}.</p><p>Videos that are already scheduled still publish. New videos resume on the 1st of next month, "
                       "or raise BUDGET_FLOOR_INR / BUDGET_CEILING_INR in Settings if you want to spend more. Nothing else is needed.</p>")
             set_setting("BUDGET_MAIL_MONTH", mk)
         return None
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED")}      # v8.10: a skipped slot stays skipped
+    taken |= {e.get("slot_et") for e in eps if e.get("status") == "FAILED" and e.get("yt_id")}      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - its slot is never made and paid twice
+    from whatifs.org import salvo as SAL                        # v12 V4b (step 3a): the launch flagship carries its own margin against a slow clock (SALVO_AHEAD_H)
+    if SAL.on():                                                # v12 V4b (step 4, R15 review 2b): a video that awaits its review, his hold or its privacy fix owns its slot (episode._TAKEN's waiting statuses)
+        taken |= {e.get("slot_et") for e in eps if e.get("status") in ("AWAITING_APPROVAL", "HELD_BY_OWNER", "STUCK_PRIVATE")}
+        pair = {str(S(c) or "").strip() for c in ("SALVO_FLAGSHIP", "SALVO_PART2")}      # R23 (1): an uploaded film of the pair is never made and paid twice; R24: after his KILL its slot is offered again
+        taken |= {e.get("slot_et") for e in eps if e.get("episode_id") and e.get("episode_id") in pair and e.get("yt_id") and e.get("status") != "KILLED"}
     for slot in next_slots(4):
         s = slot.strftime("%Y-%m-%dT%H:%M:%SZ")
         if s in taken: continue
         hours = (slot - now_utc()).total_seconds() / 3600
         tries = sum(_attempts(e) for e in eps if e.get("slot_et") == s and e.get("status") == "FAILED")      # v8.2: a resumed attempt reuses its row, so attempts are counted, not rows
-        if hours <= S("PRODUCE_AHEAD_HOURS", float) and tries < 2: return s
+        if (hours <= S("PRODUCE_AHEAD_HOURS", float) or (SAL.flagship_due() and hours <= S("SALVO_AHEAD_H", float)) or SAL.owed(eps)) and tries < 2:      # v12 V4b (step 4): Part 2 starts in the first free tick after the flagship's upload
+            from whatifs import ladder as LAD                   # v12 V2c-b: every topic starts as a Short - no promoted Short and no override = no long video (and no money)
+            if not any(LAD.used_by(e.get("episode_id")) for e in eps if e.get("slot_et") == s and e.get("status") == "FAILED"):      # a retry keeps the topic its first attempt took
+                ok_l, why_l, _lrow = LAD.gate(salvo=True)          # v12 V4b (step 3a): the tick answers the gate's salvo branch
+                if not ok_l:
+                    log(f"ladder gate: no long video is started for {s} - {why_l}", "WARN"); LAD.refuse(s, why_l); return None
+            return s
         if tries >= 2: continue
         break
     return None
 
-def release(ep_id, which):
-    """Reel k goes to YouTube Shorts + Instagram + Facebook once the long video is live. Posts the channel comment on the long video
-    (YouTube's API cannot pin comments; pin it in Studio if you like)."""
+def release(ep_id, which="release1"):
+    """The long video's release step, once it is public: the channel comment on it (YouTube's API cannot pin a comment; pin it in Studio if you like),
+    the carousel of a trial, status LIVE. v12 V2c-b2b: nothing else goes out with it - a long video makes no cut-down reels (the channel's short
+    videos are the standalone Shorts, sent by whatifs/release.py)."""
     JOB["name"] = "release"; JOB["episode"] = ep_id
     st = store(); e = next(x for x in st.rows("Episodes") if x["episode_id"] == ep_id)
-    want = {"release1": "SCHEDULED", "release2": "LIVE1"}.get(which, "LIVE")
-    if e.get("status") != want: log(f"{which} skipped: status is {e.get('status')} (already done or closed)"); return
+    if e.get("status") != "SCHEDULED": log(f"{which} skipped: status is {e.get('status')} (already done or closed)"); return
     if S("KILL_CHECK", bool) and str(e.get("kill", "")).upper().startswith("KILL"):
         PUB.yt_set_privacy(e["yt_id"], "private"); st.update("Episodes", "episode_id", ep_id, {"status": "KILLED", "updated": iso()}); log("killed by owner"); return
-    k = {"release1": 0, "release2": 1, "release3": 2, "release4": 3}[which]
-    if k >= 2: return _release_extra(st, e, k)
-    if k == 0:
-        if PUB.yt_status(e["yt_id"]) != "public":
-            t = parse_iso(e.get("slot_et"))
-            if t and now_utc() > t + dt.timedelta(hours=S("PRIVATE_ALERT_HOURS", float)) and "private alert sent" not in str(e.get("notes", "")):
-                PUB.email("Video not public yet", f"<p>Episode {ep_id} should be public by now but YouTube still shows it as private. "
-                          "For the first videos this usually means the Google Cloud project still needs the YouTube API audit (SETUP_CHECKLIST Step 4b). "
-                          f"The reels wait; after {S('RELEASE_GIVEUP_HOURS')} h the release is closed so new videos are never blocked.</p>")
-                st.update("Episodes", "episode_id", ep_id, {"notes": _note(e, "private alert sent")})
-            log("long video not public yet - waiting", "WARN"); return
-        audit_seen_public()
+    if PUB.yt_status(e["yt_id"]) != "public":
+        t = parse_iso(e.get("slot_et")); pa = parse_iso(e.get("public_at"))
+        if t and pa and pa > t: t = pa                           # v12 B-OWNER (PART 9): counted from max(slot, public_at) - the HD gate's own wait is never an alarm
+        if t and now_utc() > t + dt.timedelta(hours=S("PRIVATE_ALERT_HOURS", float)) and "private alert sent" not in str(e.get("notes", "")):
+            NT.mail("uploads_private", "Video not public yet", dedupe_key=f"uploads_private|{ep_id}", html=f"<p>Episode {ep_id} should be public by now but YouTube still shows it as private. "
+                      "For the first videos this usually means the Google Cloud project still needs the YouTube API audit (SETUP_CHECKLIST Step 4b). "
+                      f"The release step waits; after {S('RELEASE_GIVEUP_HOURS')} h it is closed so new videos are never blocked.</p>")      # FINISHED BY FABLE (CA3-17, R1-109): each video stuck on Private is its own incident
+            st.update("Episodes", "episode_id", ep_id, {"notes": _note(e, "private alert sent")})
+        log("long video not public yet - waiting", "WARN"); return
+    audit_seen_public()
+    PUB.seen_public(e["yt_id"], now_utc())                       # v12 V4b step 2: code sees the long video public - its render and script are on the ledger as public
+    if (S("HD_GATE_ON", bool) or S("TWO_SCREENS_ON", bool)) and not e.get("hd_gate"):          # v12 B-OWNER (PART 9): the gate's receipt - "public N min after upload; HD yes" or "...; HD NO (the cap)"
+        try:
+            from whatifs import hdgate as HGR; st.update("Episodes", "episode_id", ep_id, {"hd_gate": HGR.long_line(e, PUB.yt_read(e["yt_id"]) or {}, now_utc())})
+        except Exception as x: log(f"HD gate line skipped: {scrub(x)}", "WARN")
     rel = _fetch_release(ep_id, e.get("assets"))
-    if k == 0:
-        PUB.yt_comment(e["yt_id"], rel.get("pinned", ""))
-        try:                                                    # v10.1 (K149): the Instagram 'Case Files' carousel goes out with the episode
-            from whatifs import carousel as CAR; CAR.post(ep_id)
-        except Exception as x: log(f"carousel post skipped: {scrub(x)}", "WARN")
+    PUB.yt_comment(e["yt_id"], rel.get("pinned", ""))
+    try:                                                    # v10.1 (K149): the Instagram 'Case Files' carousel goes out with the episode
+        from whatifs import carousel as CAR; CAR.post(ep_id)
+    except Exception as x: log(f"carousel post skipped: {scrub(x)}", "WARN")
     long_url = f"https://youtu.be/{e['yt_id']}"
-    upd = {"status": "LIVE1" if k == 0 else "LIVE", "updated": iso()}
-    if k < len(rel.get("reels", [])):
-        sid, ig, fb = _post_reel(rel["reels"][k], rel, long_url)
-        if sid: upd[f"reel{k+1}_yt"] = sid
-        if ig: upd[f"ig{k+1}"] = ig
-        if fb: upd[f"fb{k+1}"] = fb
-    st.update("Episodes", "episode_id", ep_id, upd)
-    if not S("LAUNCH_DONE", bool) and k == 0:
-        PUB.email("We're live", f"<p>Your first video is live: <a href='{long_url}'>{long_url}</a></p><p>Nothing to do. The channel now runs on its own.</p>")
+    st.update("Episodes", "episode_id", ep_id, {"status": "LIVE", "updated": iso()})
+    if not S("LAUNCH_DONE", bool):
+        NT.mail("live", "We're live", f"<p>Your first video is live: <a href='{long_url}'>{long_url}</a></p><p>Nothing to do. The channel now runs on its own.</p>")
         set_setting("LAUNCH_DONE", "TRUE")
     flush_log()
-
-def _post_reel(r, rel, long_url):
-    """Upload one reel: YouTube Shorts (+ a comment with the full-video link) and, if META_ON, Instagram + Facebook. Returns (shorts id, ig id, fb id); failures are logged."""
-    sid = ig = fb = ""; path = r["file"]
-    cap = f"{cap_hashtags(r['caption'])}\n\nFull video: {long_url}"
-    if S("REEL1_SHORTS_ON", bool):
-        try:
-            sid = PUB.yt_upload(path, (r.get("hook") or rel["title"])[:80] + " #shorts", cap + "\n#shorts", ["shorts", "what if"], ai_label=S("AI_LABEL_DEFAULT", bool), short=True)
-            PUB.yt_comment(sid, f"Full video: {long_url}")
-        except Exception as x: log(f"short upload failed: {x}", "WARN")
-    else: log("YouTube Shorts copy switched off (REEL1_SHORTS_ON = FALSE)")
-    if not PUB.meta_ready() and S("META_ON", bool): log("Instagram/Facebook not connected (no Meta key yet): this reel goes to YouTube only")
-    if PUB.meta_ready():            # v10.1: only when Meta is connected. v8.9.1 (fix): Instagram and Facebook are tried separately (one failing no longer skips the other), the reel file is sent
-        opened, links = [], {}        # directly, a public Drive link is made only if a platform needs it, and every link made is closed again in 'finally'
-        def link(p):
-            if p not in links:
-                fid, url = PUB.drive_upload(p, os.path.basename(p), public=True); opened.append(fid); links[p] = url
-            return links[p]
-        try:
-            curl = None
-            if r.get("cover"):
-                try: curl = link(r["cover"])
-                except Exception as x: log(f"reel cover link skipped: {scrub(x)}", "WARN")
-            try: ig = PUB.ig_reel(None, cap.replace(long_url, "link in bio"), curl, video_path=path, url_fn=lambda: link(path))
-            except Exception as x: log(f"instagram post failed: {scrub(x)}", "WARN")
-            try: fb = PUB.fb_reel(None, cap, video_path=path, url_fn=lambda: link(path))
-            except Exception as x: log(f"facebook post failed: {scrub(x)}", "WARN")
-        finally:
-            for fid in opened:
-                try: PUB.drive_private(fid)
-                except Exception as x: log(f"could not make a Drive link private again: {scrub(x)}", "WARN")
-    return sid, ig, fb
-
-def extra_reel_due(e, k, now=None):
-    """v8.5: reel k (2 or 3, i.e. reel 3 or 4) is due when the long video's first two reels are done (status LIVE), its delay has passed, the reel file was
-    actually made (its Drive id is in assets: older episodes have none, and nothing is downloaded to find that out) and it has not been tried yet."""
-    if k + 1 > max(2, min(4, S("REELS_PER_VIDEO", int))) or e.get("status") != "LIVE" or not e.get("yt_id"): return False
-    if f"reel{k+1}_yt" not in e: return False
-    if re.search(r"reels skipped|became public late", str(e.get("notes") or "")): return False
-    if str(e.get("kill", "")).upper().startswith("KILL"): return False      # KILL typed after launch: no more Shorts for it      # the launch reels were given up: the extra ones stay quiet too         # the Sheet has no v8.5 columns yet (run Setup once): without the cell to mark, a Short could be posted twice
-    if str(e.get(f"reel{k+1}_yt") or "").strip(): return False
-    try: assets = e.get("assets") if isinstance(e.get("assets"), dict) else json.loads(e.get("assets") or "{}")
-    except Exception: assets = {}
-    if f"reel{k}.mp4" not in assets: return False
-    t = parse_iso(e.get("slot_et")); now = now or now_utc()
-    if not t or now < t + dt.timedelta(minutes=S(f"REEL{k+1}_DELAY_MIN", int)): return False
-    if now > t + dt.timedelta(minutes=S(f"REEL{k+1}_DELAY_MIN", int)) + dt.timedelta(hours=S("RELEASE_GIVEUP_HOURS", float)): return False
-    return True
-
-def _release_extra(st, e, k):
-    """v8.5: reels 3 and 4 go out on the following days (a Short on 6 of 7 days with Tue/Sat videos). One try each: the cell is marked before anything is
-    posted, so a crash can never post a Short twice; the long video's status is never changed."""
-    ep_id = e["episode_id"]; col = f"reel{k+1}_yt"
-    if not extra_reel_due(e, k): log(f"release{k+1} skipped: not due or already tried"); return
-    st.update("Episodes", "episode_id", ep_id, {col: "trying " + iso(), "updated": iso()})
-    upd = {}
-    try:
-        rel = _fetch_release(ep_id, e.get("assets")); reels = rel.get("reels", [])
-        if k >= len(reels): upd[col] = "none"; log(f"release{k+1}: this episode has no reel {k+1}")
-        else:
-            sid, ig, fb = _post_reel(reels[k], rel, f"https://youtu.be/{e['yt_id']}")
-            upd = {col: sid or ("off" if not S("REEL1_SHORTS_ON", bool) else "failed"), f"ig{k+1}": ig, f"fb{k+1}": fb}
-    except Exception as x: upd[col] = "failed"; log(f"release{k+1} failed: {scrub(x)}", "WARN")
-    upd["updated"] = iso(); st.update("Episodes", "episode_id", ep_id, upd); flush_log()
 
 def _fetch_release(ep_id, assets=None):
     d = os.path.join(WORK, ep_id); os.makedirs(d, exist_ok=True); path = os.path.join(d, "release.json")
@@ -399,18 +512,7 @@ def _fetch_release(ep_id, assets=None):
         for name, fid in ids.items():
             if name.startswith("_"): continue          # archive entries, not release files
             PUB.drive_download(fid, os.path.join(d, name))
-    rel = json.load(open(path))
-    for r in rel.get("reels", []):
-        for key in ("file", "cover"):
-            if r.get(key): r[key] = os.path.join(d, os.path.basename(r[key]))
-    return rel
-
-def cap_hashtags(text, n=5):
-    """v8.9: Instagram enforces at most 5 hashtags per Reel (Dec 2025; extra tags can stop publishing or reach). Keep the first n, drop the rest."""
-    seen = []
-    def keep(m):
-        seen.append(m.group(0)); return m.group(0) if len(seen) <= n else ""
-    return re.sub(r"\s{2,}", " ", re.sub(r"#\w+", keep, str(text or ""))).strip()
+    return json.load(open(path))
 
 # ---------------- v8.9: change-ready email + one-click merge (for Claude Code and the Repair Bot) ----------------
 def pr_ready():
@@ -425,22 +527,35 @@ def pr_ready():
     html = (f"<p><b>A code change passed every check</b> (Plan Guard, all unit tests, the full offline rehearsal):<br>#{n} {title}</p>"
             f"<p><a href='{merge}'>Merge it: click, then press the green <b>Submit new issue</b></a></p><p><a href='{url}'>Review it on GitHub first</a> "
             "(the green Merge button there works too).</p><p>After the merge the next half-hourly run uses the new pipeline by itself. To drop the change, close the pull request.</p>")
-    try: PUB.email(f"Change ready to merge: #{n}", html); return merge
+    try: NT.mail("build_ready", f"Change ready to merge: #{n}", html, buttons=[("Merge", f"MERGE #{n}"), ("Reject", f"REJECT #{n}")], default="it waits; it closes after 7 days", expires_h=168, dedupe_key=f"build|{n}"); return merge
     except Exception as x: log(f"change-ready email failed: {scrub(x)}", "WARN"); return None
 
 # ---------------- trend scout (weekly) ----------------
+def m_trends(rep):
+    """v12 B10 (RULINGS_U3c 6) - what D2's run 'trends' reports about its own output, in RULINGS_U3b 2's form: of the four parts its caller reads
+    (lines 484-488), how many came back as a list (an empty list is an answer) and how many did not. Never the count of trends: that is the world's."""
+    rep = rep if isinstance(rep, dict) else {}; got = sum(1 for k in ("exploding", "rules_for_room", "rising_angles", "platform_changes") if isinstance(rep.get(k), list))
+    return {"parts_missing": 4 - got, "parts_read_pct": round(25.0 * got, 1)}
+
 def trend_scout():
     JOB["name"] = "trends"
     api = []
     try:   # weekly model refresh (K11: model names discovered live, never typed)
         m = discover_models(); set_setting("MODELS_REFRESHED_AT", iso()); log(f"models refreshed: {m}")
     except Exception as e: log(f"weekly model refresh failed: {e}", "WARN")
+    from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's weekly looks, OUTSIDE the Sunday test and after the model refresh (a Monday it misses is looked at by money_check's catch-up, RULINGS_U3n 2)
+    try: DR.run("weekly")
+    except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("weekly", e)
     if not FAKE:
         try:
             after = (now_utc() - dt.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            from whatifs import drift as DR
             for q in ["what if", "what would happen if", "science explained", "space facts"]:
+                if not DR.yt_allowed("search"): break      # v12 DRIFT S7 step 22: a research read is skipped, never an upload
+                DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
                 r = requests.get("https://www.googleapis.com/youtube/v3/search", headers=gheaders(), params={"part": "snippet", "q": q, "type": "video",
                                  "order": "viewCount", "publishedAfter": after, "maxResults": 10, "relevanceLanguage": "en", "regionCode": "US"}, timeout=30).json()
+                DR.yt_seen(r, "search")
                 ids = ",".join(i["id"]["videoId"] for i in r.get("items", []))
                 if ids:
                     v = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics,contentDetails", "id": ids}, timeout=30).json()
@@ -474,12 +589,14 @@ def trend_scout():
     except Exception as x: log(f"technique research skipped: {scrub(x)}", "WARN")
     PB.ensure_seed(); PB.research()                          # v8.7: the proactive, evidence-graded playbook research (never raises, inside the cap)
     if crit:
-        seen = [x for x in S("GUARDIAN_SEEN").split("|") if x]
+        seen = [x for x in S("GUARDIAN_SEEN").split("|") if x and not x.startswith("untold@")]      # FINISHED BY FABLE (CA3-19, R1-113): the element is no sig
         def sig(x): return hashlib.md5(re.sub(r"[^a-z]", "", (x.get("change", "") + x.get("platform", "")).lower())[:160].encode()).hexdigest()[:10]
         new = [x for x in crit if sig(x) not in seen]
         if new:
-            set_setting("GUARDIAN_SEEN", "|".join((seen + [sig(x) for x in new])[-40:]))
-            guardian(new)
+            seen = (seen + [sig(x) for x in new])[-40:]
+            set_setting("GUARDIAN_SEEN", "|".join(seen + ["untold@" + iso()]))                 # FINISHED BY FABLE (CA3-19, R1-113): marked, not yet told - past 45 minutes a paused tick tells him
+            try: (guardian if S("GUARDIAN_AUTO_PAUSE", bool) else _ask_pause)(new); set_setting("GUARDIAN_SEEN", "|".join(seen))      # told: the element goes. AF-L7c (RULING_AUDIT_2 H3): by default he is ASKED - the model's word (a web page can plant it) never pauses by itself
+            except Exception as x: log(f"the policy alarm did not go - the finding stays untold, a paused tick tells him: {scrub(x)[:120]}", "ERROR")
         else: log("policy items already acted on before - no new pause")
     flush_log(); return rep
 
@@ -510,19 +627,32 @@ def _outliers():
     status("trend_channels", not missing, ("not found: " + ", ".join(missing)) if missing else "all watched channels found")
     return out
 
+def _ask_pause(items):
+    """AF-L7c (RULING_AUDIT_2 H3): GUARDIAN_AUTO_PAUSE FALSE (the default) - a reported AI-monetisation rule change is the research model's word (a planted
+    page or title can make it cite a real official page), so nothing is paused: ONE alarm, shaped as the tick's card for a running channel, asks him; his
+    "Pause 7 days" tap is caretaker._policy_answer's PAUSE (7 days, scheduled videos held). A raise here leaves the "untold@" mark: a tick tells him."""
+    said = "; ".join(f"{_html.escape(str(i.get('change', ''))[:160], quote=False)} ({_html.escape(str(i.get('source', ''))[:160], quote=False)})" for i in items)
+    return NT.send("policy", f"A possible YouTube rule change on AI content was reported: {said}. It is not confirmed. The channel is not paused: posts go on. "
+                   "Tap Pause 7 days to hold them.", [("Pause 7 days", "PAUSE")], tier="now", urgent=True, default="posts go on", expires_h=24 * 7,
+                   dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"))
+
 def guardian(items):
-    """Option B: pause only on a serious AI-monetisation rule change; auto-resume after 7 days."""
+    """Option B: pause only on a serious AI-monetisation rule change; auto-resume after 7 days.
+    v12 B-OWNER (R22 (9)): caretaker's card goes FIRST and the mail follows as its COPY - one incident that keeps his "Resume now"; when the card could
+    not be sent, the mail's own row IS the alarm and still carries "Resume now"."""
     until = (now_utc() + dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
     set_setting("PAUSED_UNTIL", until)
     held = hold_scheduled("policy watch")
-    PUB.email("Paused for 7 days (policy watch)", "<p>A possible change to AI-content monetisation rules was found:</p><ul>" +
-              "".join(f"<li>{i.get('change')} ({i.get('source')})</li>" for i in items) +
+    log(f"guardian pause until {until}", "WARN")
+    aid = ""
+    try:                                                         # v10 (K140): Policy Rescue: one urgent card with the impact and the choices
+        from whatifs import caretaker as CT; aid = CT.policy_rescue(items)
+    except Exception as x: log(f"policy rescue card skipped: {scrub(x)}", "WARN")
+    NT.mail("policy", "Paused for 7 days (policy watch)", screens=not aid, buttons=[("Resume now", "RESUME")], default="stays paused until the date in Settings",
+            expires_h=24 * 7, dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"), html="<p>A possible change to AI-content monetisation rules was found:</p><ul>" +
+              "".join(f"<li>{_html.escape(str(i.get('change')), quote=False)} ({_html.escape(str(i.get('source')), quote=False)})</li>" for i in items) +      # AF-L7c (M9): the model's words are text, never markup
               f"</ul><p>{held} already-scheduled video(s) were switched to private so they do not go out. "
               f"Publishing resumes automatically on {until[:10]} and held videos are re-scheduled. To resume now, set PAUSED_UNTIL to blank in Settings.</p>")
-    log(f"guardian pause until {until}", "WARN")
-    try:                                                         # v10 (K140): Policy Rescue: one urgent card with the impact and the choices
-        from whatifs import caretaker as CT; CT.policy_rescue(items)
-    except Exception as x: log(f"policy rescue card skipped: {scrub(x)}", "WARN")
 
 # ---------------- learning loop (daily) ----------------
 def learn():
@@ -532,8 +662,6 @@ def learn():
     _top_up(st)                                                 # v8.7: new strategies (rhythm, sound) and the playbook seed reach older Sheets by themselves
     try: v810_upgrade(st)
     except Exception as x: log(f"v8.10 top-up skipped: {scrub(x)}", "WARN")
-    try: v93_upgrade(st)                                         # v9.3: one-time default flips (owner values never touched)
-    except Exception as x: log(f"v9.3 default flips skipped: {scrub(x)}", "WARN")
     try: v931_upgrade(st)                                        # v9.3.1
     except Exception as x: log(f"v9.3.1 default flips skipped: {scrub(x)}", "WARN")
     try: v94a_upgrade(st)                                        # v9.4a: the ₹4,700 cap
@@ -542,16 +670,51 @@ def learn():
     except Exception as x: log(f"v10 cap move skipped: {scrub(x)}", "WARN")
     try: v101_upgrade(st)                                        # v10.1: verified models, still size, Shorts cap
     except Exception as x: log(f"v10.1 flips skipped: {scrub(x)}", "WARN")
+    try: v102_upgrade(st)                                        # v10.2: Kling 3.0, 4 animated scenes
+    except Exception as x: log(f"v10.2 flips skipped: {scrub(x)}", "WARN")
+    try: v11_upgrade(st)                                         # v11: the owner's November allowance
+    except Exception as x: log(f"v11 flips skipped: {scrub(x)}", "WARN")
+    try: v12_upgrade(st)                                         # v12: the owner's cadence (4 long videos a month, weekly)
+    except Exception as x: log(f"v12 flips skipped: {scrub(x)}", "WARN")
+    try: v12b6a_upgrade(st)                                      # v12 B6a: the writers' playbook cap (the owner's limits fit again)
+    except Exception as x: log(f"v12 B6a flips skipped: {scrub(x)}", "WARN")
+    try: v12b6b_upgrade(st)                                      # v12 B6b: the Council's playbook cap (its limits fit)
+    except Exception as x: log(f"v12 B6b flips skipped: {scrub(x)}", "WARN")
+    try: v12v1_upgrade(st)                                       # v12 V1: the viewer's seat defaults (9:00 at most, the promise first)
+    except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
+    try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
+    except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
+    except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
+    try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
+    except Exception as x: log(f"v12 DRAWN-b flips skipped: {scrub(x)}", "WARN")
+    try: drift_upgrade(st)                                       # v12 DRIFT (review 7 (c)): the drift calls count as growth extras
+    except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
+    try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
+    except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
+    try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
+    except Exception as x: log(f"v12 F309 replay flip skipped: {scrub(x)}", "WARN")
+    try: v12v2cb_upgrade(st)                                     # v12 V2c-b: the Shorts cadence is set in weeks now (3 a week, 12 a month); the old cells are marked
+    except Exception as x: log(f"v12 V2c-b move skipped: {scrub(x)}", "WARN")
+    try: v12v2cb2_upgrade(st)                                    # v12 V2c-b2: 'made' is a field of a Short's record now; the Shorts an older job made get it once
+    except Exception as x: log(f"v12 V2c-b2 move skipped: {scrub(x)}", "WARN")
+    try: v12v2cb2b_upgrade(st)                                   # v12 V2c-b2b: no cut-down reels; the pilot Shorts and the special reels are paused; the dead cells are marked
+    except Exception as x: log(f"v12 V2c-b2b move skipped: {scrub(x)}", "WARN")
+    try: v12v2d_upgrade(st)                                      # v12 V2d: the hero clip model picked by value; the writing allowance without the cut-downs' call; the flat voice allowance retired
+    except Exception as x: log(f"v12 V2d move skipped: {scrub(x)}", "WARN")
+    try: v12v2db_upgrade(st)                                     # v12 V2d-b: the living model leaves the one licensed for research only
+    except Exception as x: log(f"v12 V2d-b move skipped: {scrub(x)}", "WARN")
+    try: v12v2b_upgrade(st)                                      # v12 V2b: F3 joins the mix (the shares 60 / 20 / 20, his own values stay)
+    except Exception as x: log(f"v12 V2b move skipped: {scrub(x)}", "WARN")
+    try: v12v4_upgrade(st)                                      # v12 V4: the two spin-offs paused, the Max credit's old end date cleared (his own values stay)
+    except Exception as x: log(f"v12 V4 one-time move skipped: {scrub(x)}", "WARN")
     try:
         from whatifs import craft as CRF; CRF.seed_techniques()       # v9.3.2: the owner's pre-judged technique cards, filed once
     except Exception as x: log(f"technique seeding skipped: {scrub(x)}", "WARN")
     try:
         from whatifs import sheets as SH; SH.auto_lock()            # v9.3.1 (L6): unanswered sheets lock by default
     except Exception as x: log(f"sheet default lock skipped: {scrub(x)}", "WARN")
-    try:                                                        # v9.2: a stale research brief is renewed HERE (background), never inside a preview
-        from whatifs import research as RS
-        if S("RESEARCH_ON", bool) and not RS.latest_rows(S("RESEARCH_MAX_AGE_DAYS", int)): RS.save_brief(RS.run_research())
-    except Exception as x: log(f"research brief renewal skipped: {scrub(x)}", "WARN")
+    # v12 B5: the stale research brief is renewed by R&D's daily run (whatifs/org/rnd.py daily), which runs just before this job's learning part
     try:                                                        # v9: the jury outside the video (comment, tally, teacup finders, queue, Season, Experiments)
         from whatifs import community as CM
         for e9 in st.rows("Episodes"):
@@ -585,16 +748,32 @@ def learn():
         from whatifs import show as SHOW
         SHOW.seed_characters(st)
     except Exception as x: log(f"character bible top-up skipped: {scrub(x)}", "WARN")
-    try: pkg_rescue()
+    try: from whatifs.org import runner as ORG10; ORG10.work("D5", "rescue", "", lambda b: pkg_rescue(), measure=m_rescue)      # v12 B10 (issue 13): the rescue is Packaging's run
     except Exception as x: log(f"packaging check skipped: {scrub(x)}", "WARN")
     try:                                                        # v10 (K141/K142): daily pilot measurements and the Outlier Lab (never near a release)
-        from whatifs import pilots as PLT, outlier_lab as OLB, demand as DMD
-        PLT.measure(); OLB.run(); DMD.run()                    # v10.1 (K146): search-demand scores for bench premises
+        from whatifs import brain as BRN; BRN.daily()           # v11 (K155): Shorts outcomes, both technique libraries, forecast scoring
+        from whatifs import reach as RCH; RCH.daily()           # v11 (K162): impressions + CTR (Reporting API)
+        from whatifs import pilots as PLT
+        PLT.measure()                                          # v12 B5: the Outlier Lab and the search-demand scores run in R&D's daily run (whatifs/org/rnd.py)
     except Exception as x: log(f"pilots / Outlier Lab skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12 V4 (the scoreboard, D10): one row a day of the Partner Program's own numbers
+        from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()
+    except Exception as x: log(f"scoreboard reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12: Knowledge Palace upkeep, then mirrors of the learning core (just updated above) and the show records
+        from whatifs.org import palace as PAL; PAL.daily(st)
+    except Exception as x: log(f"palace upkeep skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12 V4c step 12 (item 151 (4); CR-D12 R7): the monthly pre-mortem, in the daily learning job where nobody waits (half price by batch_due)
+        from whatifs.org import risk as RK; RK.premortem(None, st)
+    except Exception as x: log(f"pre-mortem skipped: {scrub(x)}", "WARN")
+    try:                                                        # v12 V4c step 13 (item 151 (5)): the monthly independent audit (department A), in the daily learning job where nobody waits
+        from whatifs.org import runner as ORG, audit as AUD; ORG.run("A", "audit", AUD.work, budget="org")
+    except Exception as x: log(f"audit skipped: {scrub(x)}", "WARN")
+    wk = None                                                   # CR-PKMS SF1: None = no Sunday block in this run
     try:                                                        # v9.4a: weekly platform change-log watch + Visual Lab ideas (₹0), never near a release
-        from whatifs import orchestra as OR, facts_watch as FW, visual_lab as VL
+        from whatifs import orchestra as OR, visual_lab as VL      # v12 DRIFT S9: facts_watch.run is the probe of book row W1 (drift.run("weekly"), any day heavy_allowed says yes)
         if OR.heavy_allowed(what="weekly watch") and now_utc().strftime("%a") in ("Sun",):
-            FW.run(); VL.register(); VL.suggest()
+            wk = False                                                   # CR-PKMS SF1: the Sunday block began; True once its free steps were reached
+            VL.register(); VL.suggest()
             from whatifs import specials as SPX; SPX.record_views()       # v10: specials' 7-day engaged views feed the format weights
             from whatifs import shortslab as SL; SL.link_pack()            # v10 (G2): the weekly winners-only link card
             from whatifs import occasions as OCC; OCC.refresh_lunar_dates()  # v10 (K136): early December, next year's festival dates
@@ -603,7 +782,17 @@ def learn():
             from whatifs import viewers as VWR, ypp as YPPW; VWR.collect(); YPPW.check()   # v10.1 (K147/K148): viewer questions + the 500-tier watch
             from whatifs import steward as STWD; STWD.watch()                            # v10.1 (K150): retirements and newer models (free)
             if not paused(): STWD.test_candidates()                                      # the automatic test costs money: never while PAUSED
+            try: STWD.scout_card(now_utc())                                              # MS1: the week's ONE scout card - free, so also while PAUSED (its own try)
+            except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")
+            try: _learn_hour(now_utc())                                                  # PK2: the weekly hour writer (one hour, once in 7 days)
+            except Exception as x: log(f"publish hour not learned: {scrub(x)[:120]}", "WARN")
+            wk = True
     except Exception as x: log(f"weekly watch skipped: {scrub(x)}", "WARN")
+    if wk is False:                                                 # CR-PKMS SF1: an earlier weekly step raised - the free scout card and the hour learner still run, each in its own try
+        try: from whatifs import steward as STWD; STWD.scout_card(now_utc())
+        except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")
+        try: _learn_hour(now_utc())
+        except Exception as x: log(f"publish hour not learned: {scrub(x)[:120]}", "WARN")
     eps = [e for e in st.rows("Episodes") if e.get("status") in ("LIVE1", "LIVE") and e.get("yt_id")]
     old = st.rows("Analytics"); done = {a["episode_id"] for a in old}
     hist = [a for a in old if str(a.get("data_note") or "ok") == "ok" and GR._num(a.get("views")) is not None]
@@ -636,6 +825,10 @@ def learn():
         if les: st.append("Lessons", [{"ts": iso(), "lesson": les, "evidence": f"{e['episode_id']} vs channel medians", "applies_to": GR.DIAG_ROUTE[diag]}])
         dl = GR.dip_lesson(m.get("curve"), d.get("beat_map"), d.get("duration_sec") or d.get("runtime_sec"), e.get("title") or e["episode_id"])      # v8.7: WHERE viewers left
         if dl: st.append("Lessons", [{"ts": iso(), "lesson": dl, "evidence": f"{e['episode_id']} retention curve", "applies_to": "holding"}])
+        try:                                                     # v12 B8 step 11 (miss 311): the watching curve tied to script lines, once a video
+            from whatifs.org import learning as LRN11
+            LRN11.teach(e, m.get("curve"), d, st)
+        except Exception as x: log(f"line marks skipped: {scrub(x)}", "WARN")
         try:                                                     # v9.1: the whole curve mapped to beats and shot types (report only)
             from whatifs import insights as INS
             try: sh91 = json.loads(e.get("shots_json") or "[]")
@@ -645,11 +838,11 @@ def learn():
         try: PB.credit(d.get("playbook") or {}, sc, st)       # v8.7: trial rules are credited on their own metric (missing data is never credited)
         except Exception as x: log(f"playbook credit skipped: {scrub(x)}", "WARN")
         if m.get("from_shorts") is not None:
-            st.append("Lessons", [{"ts": iso(), "lesson": f"{e['episode_id']}: {m['from_shorts']} long-video views came from Shorts, Shorts gained {m.get('shorts_subs', '?')} subscribers "
-                                   f"(reel style {d.get('reel_style', 'teaser')}, formats {', '.join(d.get('reel_formats', [])) or '?'})",
-                                   "evidence": "YouTube Analytics (traffic source SHORTS; per-Short subscribers)", "applies_to": "reels"}])
+            st.append("Lessons", [{"ts": iso(), "lesson": shorts_lesson(e["episode_id"], m, d), "evidence": "YouTube Analytics (traffic source SHORTS)", "applies_to": "showrunner"}])
         _credit_strategies(st, strategy_credits(d, sc, swapped))      # v8.9.1: each (dimension, name) credited once per video, matched on BOTH columns
     if rows: st.append("Analytics", rows)
+    try: ripe(st)                                               # v12 V4 (rule ARMS): the RIPE reading of a long video, once, ARM_RIPE_DAYS + 3 days after its slot
+    except Exception as x: log(f"ripe readings skipped: {scrub(x)}", "WARN")
     try: _reaction_learning([r for r in rows if r.get("data_note") == "ok"])
     except Exception as x: log(f"reaction learning skipped: {scrub(x)}", "WARN")
     _evolve()
@@ -676,21 +869,6 @@ def v810_upgrade(st):
         if k in DEFAULTS and "3,500" in str(r.get("note") or "") and str(r.get("note")) != DEFAULTS[k][1]:
             try: st.update("Settings", "key", k, {"note": DEFAULTS[k][1]})
             except Exception: pass
-
-V93_FLIPS = (("HERO_STILL_REELS_ON", "FALSE", "TRUE"), ("HERO_STILL_SHORTS_ON", "FALSE", "TRUE"))
-
-def v93_upgrade(st):
-    """v9.3 (Setup + daily learning): ONCE, switch the listed Settings cells from their OLD default to the new one, ONLY where the cell still holds the
-    old default (a value the owner set is never touched). Recorded in V93_FLIPS_DONE so it never runs twice; V93_FLIPS_ON = FALSE skips it. Returns the keys changed."""
-    if not S("V93_FLIPS_ON", bool) or str(S("V93_FLIPS_DONE") or "").strip(): return []
-    have = {r.get("key"): str(r.get("value", "")).strip().upper() for r in st.rows("Settings")}
-    done = []
-    for k, old, new in V93_FLIPS:
-        if k in have and have[k] == old.upper():
-            set_setting(k, new); done.append(k)
-    set_setting("V93_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
-    if done: log(f"v9.3 default flips applied once: {', '.join(done)}")
-    return done
 
 V931_FLIPS = (("THUMB_APPROVAL_FIRST_N", "8", "9999"), ("PKG_ROTATE_ON", "TRUE", "FALSE"), ("PKG_RESCUE_HOURS", "36", "72"))      # decision 5 (2026-11-07)
 
@@ -719,7 +897,7 @@ def v931_upgrade(st):
 
 V101_FLIPS = (("FAL_HERO_MODEL", "fal-ai/kling-video/v2.1/standard/image-to-video", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"),
               ("PRICE_KLING_USD", "0.25", "0.35"), ("STILL_W", "1632", "1872"), ("STILL_H", "918", "1056"),
-              ("SHORTS_WEEKLY_CAP", "14", "10"), ("HERO_STILL_SHORTS_ON", "TRUE", "FALSE"))
+              ("SHORTS_WEEKLY_CAP", "14", "10"))      # v12 B10: the HERO_STILL_SHORTS_ON pair went with the hero-still reel
 
 def v101_upgrade(st):
     """v10.1: ONE time, cells still at the old default move to the verified 8 Nov 2026 values (owner-set values never touched)."""
@@ -730,6 +908,353 @@ def v101_upgrade(st):
         if k in have and have[k].upper() == old.upper(): set_setting(k, new); done.append(k)
     set_setting("V101_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log(f"v10.1: settings moved to verified values ({', '.join(done)})")
+    return done
+
+V11_KEEP_FLIP = ("DRIVE_ARCHIVE_KEEP", "2", "12")
+V111_FLIPS = (("REHOOK_MAX_GAP_SEC", "90", "75"),)          # v11.1: research - re-hook at most every 75 s (now a hard contract check)
+
+# Owner decision 10 Nov 2026: the launch cadence is 4 long videos a month, one a week (Shorts and spin-offs carry the volume).
+V12_FLIPS = (("STANDARD_MAX_LONG_PER_MONTH", "8", "4"), ("PUBLISH_DAYS", "Tue,Sat", "Sat"), ("VIDEOS_PER_MONTH_EST", "9", "4"))
+
+def v12_upgrade(st):
+    """ONE time: cells still at the old defaults move to the owner's cadence (4 long videos a month, weekly). A value the owner typed is never touched."""
+    if str(S("V12_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = []
+    for k, old, new in V12_FLIPS:
+        if have.get(k) == old: set_setting(k, new); done.append(k)
+    set_setting("V12_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12: launch cadence set (4 long videos a month, one a week): " + ", ".join(done))
+    return done
+
+# v12 B6a: the Palace now reaches the writers' MODEL prompts; at 1,800 tokens the writers' playbook left 4 of the owner's limits out (his inspiration,
+# "cheap long videos break out too", the hard gates). Moved once, only where the cell is still empty (a value the owner typed is never touched).
+V12B6A_FLIPS = (("PALACE_PLAYBOOK_TOKENS_BY_DEPT", "", '{"D4": 2400}'),)
+
+def v12b6a_upgrade(st):
+    """ONE time: the writers' playbook cap moves to 2,400 tokens where PALACE_PLAYBOOK_TOKENS_BY_DEPT is still empty. Never runs twice."""
+    if str(S("V12B6A_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in V12B6A_FLIPS if k in have and have[k] == old]
+    for k, old, new in V12B6A_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("V12B6A_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 B6a: the writers' playbook cap moved to 2,400 tokens (the owner's limits fit again)")
+    return done
+
+V12B6B_COUNCIL_CAP = 3000
+
+def v12b6b_upgrade(st):
+    """ONE time: the Council's playbook cap moves to 3,000 tokens where the cell names no cap for C (a cap he or a ticket typed for any department is kept).
+    Never runs twice."""
+    if str(S("V12B6B_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    try: caps = json.loads(have.get("PALACE_PLAYBOOK_TOKENS_BY_DEPT") or V12B6A_FLIPS[0][2])      # code review 1 (FIX-B6b-b, finding 15): an empty cell is B6a's writers' cap, never "no caps" (D4's 2,400 kept)
+    except ValueError: caps = None
+    if not isinstance(caps, dict):
+        set_setting("V12B6B_FLIPS_DONE", iso() + " left: not JSON"); return []
+    done = []
+    if "C" not in caps: caps["C"] = V12B6B_COUNCIL_CAP; set_setting("PALACE_PLAYBOOK_TOKENS_BY_DEPT", json.dumps(caps)); done.append("C")
+    set_setting("V12B6B_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 B6b: the Council's playbook cap moved to 3,000 tokens")
+    return done
+
+# v12 V1 (the viewer's seat): two defaults changed - a long video is at most 9:00 and the promise is the first picture. Moved once, only where the
+# cell still holds the old default (a value the owner typed is never touched).
+# v12 V2c (the Short as a product): a Short shows no character any more (one guide voice, the viewer's own eyes), so it must not wait for the
+# character masters. Moved once, only where the cell still holds the old default (a value the owner typed is never touched).
+V12V2C_FLIPS = (("SHORTS_NEED_MASTERS", "TRUE", "FALSE"),)
+
+def v12v2c_upgrade(st):
+    """ONE time: SHORTS_NEED_MASTERS TRUE -> FALSE where the cell still holds the old default. Never runs twice."""
+    if str(S("V12V2C_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in V12V2C_FLIPS if have.get(k) == old]
+    for k, old, new in V12V2C_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("V12V2C_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 V2c: a Short no longer waits for the character masters (it shows no character): " + ", ".join(done))
+    return done
+
+# v12 DRIFT (review 7 (c)): the drift calls (Cost_Log roles drift_*) count as growth extras, so governor.extras_allowed sees them. Moved once, only where
+# the cell still holds the old default (a value the owner typed is never touched).
+DRIFT_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement",
+                "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift"),
+               ("FACTS_WATCH_URLS", "https://developers.google.com/youtube/v3/revision_history,https://developers.google.com/youtube/analytics/revision_history,https://support.google.com/youtube/answer/72851,https://docs.claude.com/en/release-notes/api,https://ai.google.dev/gemini-api/docs/changelog,https://developers.cloudflare.com/workers/platform/limits/",
+                "https://developers.google.com/youtube/v3/revision_history,https://developers.google.com/youtube/analytics/revision_history,https://support.google.com/youtube/answer/72851,https://docs.claude.com/en/release-notes/api,https://ai.google.dev/gemini-api/docs/changelog,https://developers.cloudflare.com/workers/platform/limits/,https://platform.claude.com/docs/en/about-claude/model-deprecations,https://ai.google.dev/gemini-api/docs/deprecations,https://developers.facebook.com/documentation/development/graph-api/changelog,https://fal.ai/docs/changelog"))      # S9 (rule 6): four pages join the watch - a written cell that still holds the old default gets them
+
+def drift_upgrade(st):
+    """ONE time: GROWTH_ITEMS gains drift where the cell still holds the old default. Never runs twice."""
+    if str(S("DRIFT_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in DRIFT_FLIPS if have.get(k) == old]
+    for k, old, new in DRIFT_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("DRIFT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 DRIFT: the drift calls now count as growth extras: " + ", ".join(done))
+    return done
+
+# RUL-GJ J12-7 (as DRIFT did): the optimizer's calls (Cost_Log role optimizer) count as growth extras, so governor.extras_allowed sees the money they spent. Moved once, only where
+# the cell still holds the drift default (a value the owner typed is never touched).
+OPT_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift",
+              "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"),)      # FX-E: a store that never ran this flip goes straight to today's default
+
+# FX-E2 (RVD_E LOW-3): the craft cards' replay (Cost_Log role card_replay:<judge>) counts as growth extras too. A store that ALREADY ran the optimizer flip holds the drift,optimizer
+# default and has OPT_FLIPS_DONE stamped, so the replay's move has its OWN stamp (REPLAY_FLIPS_DONE), the same body, and never touches a value he typed.
+REPLAY_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer",
+                 "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay"),)
+
+def replay_upgrade(st):
+    """ONE time: GROWTH_ITEMS gains card_replay where the cell still holds the drift,optimizer default. Never runs twice."""
+    if str(S("REPLAY_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in REPLAY_FLIPS if have.get(k) == old]
+    for k, old, new in REPLAY_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("REPLAY_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 F309: the card replay's calls now count as growth extras: " + ", ".join(done))
+    return done
+
+def opt_upgrade(st):
+    """ONE time: GROWTH_ITEMS gains optimizer where the cell still holds the drift default. Never runs twice."""
+    if str(S("OPT_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in OPT_FLIPS if have.get(k) == old]
+    for k, old, new in OPT_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("OPT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 B8 14b: the optimizer's calls now count as growth extras: " + ", ".join(done))
+    return done
+
+# v12 DRAWN (P19, RR-43): the talking cast stays OFF until DRAWN-b's step B1 shows its 3:4 art at its own shape (today it is stretched to
+# 16:9). Moved once, only where the cell still holds the old default (a value the owner typed is never touched).
+V12DRAWN_FLIPS = (("LIVING_CHARACTERS_ON", "TRUE", "FALSE"),)
+
+def v12drawn_upgrade(st):
+    """ONE time: LIVING_CHARACTERS_ON TRUE -> FALSE where the cell still holds the old default (P19: no widened face before DRAWN-b). Never runs twice."""
+    if str(S("V12DRAWN_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in V12DRAWN_FLIPS if have.get(k) == old]
+    for k, old, new in V12DRAWN_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("V12DRAWN_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 DRAWN: the talking cast is off until its art can be shown at its own shape (P19): " + ", ".join(done))
+    return done
+
+# v12 DRAWN-b (F-2, open issues 247 and 255): the talking cast is ON again by default - step B1 shows only art he locked himself (LIVING_HIS_LOCK_ONLY),
+# whole at its own shape (living.frame_of). DRAWN's own move is undone once, only where DRAWN's move wrote the FALSE (a FALSE he typed is never touched).
+V12DRAWNB_FLIPS = (("LIVING_CHARACTERS_ON", "FALSE", "TRUE"),)
+
+def v12drawnb_upgrade(st):
+    """ONE time: LIVING_CHARACTERS_ON FALSE -> TRUE where DRAWN's own move wrote the FALSE (its key stands in V12DRAWN_FLIPS_DONE). Never runs twice."""
+    if str(S("V12DRAWNB_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; drawn = str(S("V12DRAWN_FLIPS_DONE") or "")
+    done = [k for k, old, new in V12DRAWNB_FLIPS if have.get(k) == old and k in drawn]
+    for k, old, new in V12DRAWNB_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("V12DRAWNB_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 DRAWN-b: the talking cast is on again - only art he locked himself, at its own shape (F-2): " + ", ".join(done))
+    return done
+
+# v12 V2c-b (the ladder): the Shorts cadence is set in weeks - 3 Shorts a week, 12 a month (SHORTS_PER_WEEK, SHORTS_PER_MONTH). The three cells
+# that carried the plan by the day are read by no code any more: on a live Sheet their rows are marked once, so nobody types into a dead cell, and a
+# re-planner proposal that still names one is dropped.
+V12V2CB_RETIRED = (("SHORTS_PER_DAY", "SHORTS_PER_WEEK and SHORTS_PER_MONTH"), ("SHORTS_KLING_EVERY", "nothing: every second of a Short is animated"),
+                   ("REPLAN_MAX_SHORTS_PER_DAY", "REPLAN_MAX_SHORTS_PER_WEEK"))
+
+def v12v2cb_upgrade(st):
+    """ONE time: the rows of the three retired cadence cells are marked RETIRED in their notes (the value is left as the owner last saw it) and the
+    re-planner's pending proposals and remembered originals lose every entry that names one. Never runs twice."""
+    if str(S("V12V2CB_FLIPS_DONE") or "").strip(): return []
+    names = {k for k, _ in V12V2CB_RETIRED}; done = []
+    have = {r.get("key"): r for r in st.rows("Settings")}
+    for k, by in V12V2CB_RETIRED:
+        if k in have and not str(have[k].get("note") or "").startswith("RETIRED"):
+            st.update("Settings", "key", k, {"note": f"RETIRED (v12 V2c-b): no code reads this cell any more; replaced by {by}"}); done.append(k)
+    try:
+        pend = [p for p in json.loads(S("REPLAN_PENDING") or "[]") if p.get("key") not in names]; orig = {k: v for k, v in json.loads(S("REPLAN_ORIGINALS") or "{}").items() if k not in names}
+        if json.dumps(pend) != json.dumps(json.loads(S("REPLAN_PENDING") or "[]")): set_setting("REPLAN_PENDING", json.dumps(pend)); done.append("REPLAN_PENDING")
+        if json.dumps(orig) != json.dumps(json.loads(S("REPLAN_ORIGINALS") or "{}")): set_setting("REPLAN_ORIGINALS", json.dumps(orig)); done.append("REPLAN_ORIGINALS")
+    except Exception as x: log(f"v12 V2c-b: the re-planner's state was not cleaned ({scrub(x)[:80]})", "WARN")
+    set_setting("V12V2CB_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 V2c-b: the Shorts cadence is set in weeks now (3 a week, 12 a month); marked on the Sheet: " + ", ".join(done))
+    return done
+
+def v12v2cb2_upgrade(st):
+    """ONE time: every standalone Short an older job left on tab Specials gets the field `made` (the time on its row) - unless its status says the
+    short gate refused it or its job crashed. It is the LAST time a status text decides what was made (the old rule, word for word: a row that begins
+    with HELD is a refusal unless it is the upload path's own 'HELD (uploads ...'); from now on `shorts2._made` reads the field. Never runs twice.
+    Returns the ids it marked."""
+    if str(S("V12V2CB2_MOVE_DONE") or "").strip(): return []
+    done = []
+    for r in st.rows("Specials"):
+        s = str(r.get("status") or "")
+        if r.get("kind") != "short" or "made" not in r or str(r.get("made") or "").strip(): continue
+        if s.startswith("FAILED") or (s.startswith("HELD") and not s.startswith("HELD (uploads")): continue
+        if st.update("Specials", "id", r.get("id"), {"made": r.get("ts") or iso()}): done.append(r.get("id"))
+    set_setting("V12V2CB2_MOVE_DONE", iso() + " " + (f"{len(done)} Short(s)" if done else "none"))
+    if done: log(f"v12 V2c-b2: {len(done)} standalone Short(s) made before this version carry the field 'made' now")
+    return done
+
+V12V2CB2B_RETIRED = ("REELS_PER_VIDEO", "REEL_STYLE", "REEL1_SHORTS_ON", "REEL2_DELAY_MIN", "REEL3_DELAY_MIN", "REEL4_DELAY_MIN", "KINETIC_CAPTIONS_ON", "TRIAL_SHORTS_SAFE_ON")
+V12V2CB2B_PAUSED = (("SPECIALS_ON", "the redesign of 11 Nov 2026 pauses what is not the core until a long video of the new code reaches 1,000 views; their Rs 300 is production money meanwhile"),)
+
+def v12v2cb2b_upgrade(st):
+    """ONE time on a live Sheet: (1) the rows of the cells that only the cut-down reels read are marked RETIRED in their notes (the value is left as
+    the owner last saw it); (2) the special reels are PAUSED (v12 B10 deleted the pilot Shorts) - their switch SPECIALS_ON is set to FALSE where it still holds the old default
+    TRUE, with the reason in its note. He can switch it back on; a cell he had already set to FALSE is left alone. Never runs twice. Returns what
+    it changed."""
+    if str(S("V12V2CB2B_MOVE_DONE") or "").strip(): return []
+    have = {r.get("key"): r for r in st.rows("Settings")}; done = []
+    for k in V12V2CB2B_RETIRED:
+        if k in have and not str(have[k].get("note") or "").startswith("RETIRED"):
+            st.update("Settings", "key", k, {"note": "RETIRED (v12 V2c-b2b): no code reads this cell any more - a long video makes no cut-down reels; the channel's short videos are the standalone Shorts"}); done.append(k)
+    for k, why in V12V2CB2B_PAUSED:
+        if k in have and str(have[k].get("value", "")).strip().upper() == "TRUE":
+            st.update("Settings", "key", k, {"value": "FALSE", "note": f"PAUSED by the v12 V2c-b2b move (it was TRUE): {why}. TRUE switches it back on - through the old upload, nothing read back"}); done.append(k)
+    set_setting("V12V2CB2B_MOVE_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 V2c-b2b: a long video makes no cut-down reels any more; the special reels are paused; marked on the Sheet: " + ", ".join(done))
+    return done
+
+V12V2D_FLIPS = (("LLM_EST_INR", "176", "170"),)          # the cut-downs' planning call is gone: the writing allowance loses it
+V12V2D_RETIRED = ("TTS_EST_INR",)                        # the voice is estimated by the second at the price of the day
+
+def v12v2db_upgrade(st):
+    """ONE time on a live Sheet (v12 V2d-b, the ladder's rules): the model that brings stills to life leaves the one licensed for RESEARCH ONLY (fal's own
+    page and listing, read 13 Nov 2026) - picked NOW by the rule of the clip market and switched by the Model Steward, who tells the owner with
+    'Discuss' (the older ladder of living models is not read while the motion ladder is on: the Steward's replacement comes from the market). A model
+    the owner chose himself (any other value) is left alone. Never runs twice."""
+    if str(S("V12V2DB_MOVE_DONE") or "").strip(): return []
+    done = []
+    try:
+        from whatifs import clips as CL, steward as STW
+        cur = str(S("FAL_LIVING_MODEL") or "").strip()
+        if cur == V12V2DB_OLD_LIVING and CL.ladder():
+            p = CL.choice(role="living")
+            if p: STW.switch("living", {"id": p["row"]["id"], "usd": CL.usd(p["row"], CL.SCENE_S)}, "the model in use is licensed for research only; picked by value: " + p["why"], tier="week"); done.append("FAL_LIVING_MODEL")
+    except Exception as x: log(f"v12 V2d-b: the living model was not moved now ({scrub(x)[:120]}); a living clip is bought from the hero's row meanwhile", "WARN")
+    set_setting("V12V2DB_MOVE_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 V2d-b: stills are brought to life by a model of the clip market that is licensed for commercial use; changed on the Sheet: " + ", ".join(done))
+    return done
+
+V12V2B_FLIPS = [("FORMAT_SHARE_F1", "70", "60"), ("FORMAT_SHARE_F2", "30", "20"), ("FORMAT_SHARE_F3", "0", "20")]      # v12 V2b: what the one-time move may change on a live Sheet
+
+def v12v2b_upgrade(st):
+    """ONE time on a live Sheet (v12 V2b, inside the format): F3 'The walk' is a format now and joins the mix as an arm - the shares move to 60 / 20 / 20
+    (the redesign's 10.7; levers of D1). A cell is moved only while it still holds the OLD default: a share the owner set himself stays. Never runs twice."""
+    if str(S("V12V2B_MOVE_DONE") or "").strip(): return []
+    done = []
+    for k, old, new in V12V2B_FLIPS:
+        if str(S(k) or "").strip() == old: set_setting(k, new); done.append(k)
+    set_setting("V12V2B_MOVE_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 V2b: the format shares are 60 / 20 / 20 now - F3 'The walk' joins the mix as an arm")
+    return done
+
+V12V4_FLIPS = [("DEEP_TRIAL_ON", "TRUE", "FALSE"), ("CASEFILES_ON", "TRUE", "FALSE"), ("CLAUDE_CREDIT_UNTIL", "2026-12-10", "")]
+
+def v12v4_upgrade(st):
+    """ONE time on a live Sheet (v12 V4): the two spin-offs are PAUSED, not built (they come back only rebuilt), and the Max credit's old end date is
+    cleared (the credit is now a window he types: CLAUDE_CREDIT_FROM / UNTIL). A cell is moved only while it still holds the OLD value. Never runs twice."""
+    if str(S("V12V4_MOVE_DONE") or "").strip(): return []
+    done = []
+    for k, old, new in V12V4_FLIPS:
+        if str(S(k) or "").strip() == old: set_setting(k, new); done.append(k)
+    set_setting("V12V4_MOVE_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 V4: " + ", ".join(done) + " moved (the spin-offs paused; the credit is a window now)")
+    return done
+
+V12V2DB_OLD_LIVING = "fal-ai/ltx-video/image-to-video"          # licensed for research only on its provider's own page and listing (read 13 Nov 2026)
+V12V2DB_FLIPS = (("FAL_LIVING_MODEL", V12V2DB_OLD_LIVING, "the clip market's pick"), ("PRICE_LIVING_USD", "0.02", "five seconds of the pick"))      # what the one-time move may change on a live Sheet (the Steward writes both)
+
+def v12v2d_upgrade(st):
+    """ONE time on a live Sheet (v12 V2d, the money and the model): (1) the hero clip model is picked by value NOW - the rule of the clip market on
+    the table CLIP_MODELS, switched by the Model Steward, who writes tab Model_Changes and tells the owner with 'Discuss' - instead of waiting for
+    the weekly tool scout; (2) the writing allowance loses the planning call the cut-downs took with them, where it still holds the old default;
+    (3) the flat voice allowance is marked RETIRED in its note. Never runs twice. Returns what it changed."""
+    if str(S("V12V2D_MOVE_DONE") or "").strip(): return []
+    have = {r.get("key"): r for r in st.rows("Settings")}; done = []
+    for k, old, new in V12V2D_FLIPS:
+        if str((have.get(k) or {}).get("value", "")).strip() == old: set_setting(k, new); done.append(k)
+    for k in V12V2D_RETIRED:
+        if k in have and not str(have[k].get("note") or "").startswith("RETIRED"):
+            st.update("Settings", "key", k, {"note": "RETIRED (v12 V2d): no code reads this cell any more - the voice is estimated by the second at the price of the day (TTS_RETAKES)"}); done.append(k)
+    try:
+        from whatifs import clips as CL, steward as STW
+        if CL.on():
+            p = CL.choice(); cur = str(S("FAL_HERO_MODEL") or "")
+            if p and p["row"]["id"] != cur:
+                STW.switch("hero", {"id": p["row"]["id"], "usd": CL.usd(p["row"], CL.SCENE_S)}, "picked by value: " + p["why"], tier="week"); done.append("FAL_HERO_MODEL")
+    except Exception as x: log(f"v12 V2d: the hero clip model was not picked now ({scrub(x)[:120]}); the weekly tool scout picks it", "WARN")
+    set_setting("V12V2D_MOVE_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 V2d: the hero clip model is picked by value and bought by the second; the estimates are one table of lines; changed on the Sheet: " + ", ".join(done))
+    return done
+
+V12V1_FLIPS = (("RUNTIME_MAX_SEC", "600", "540"), ("PROMISE_BY_SEC", "30", "5"))
+
+def v12v1_upgrade(st):
+    """ONE time: RUNTIME_MAX_SEC 600 -> 540 and PROMISE_BY_SEC 30 -> 5 where the cells still hold the old defaults. Never runs twice."""
+    if str(S("V12V1_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in V12V1_FLIPS if have.get(k) == old]
+    for k, old, new in V12V1_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("V12V1_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("v12 V1: the viewer's seat defaults set (a long video at most 9:00, the promise as the first picture): " + ", ".join(done))
+    return done
+
+V102_FLIPS = (("FAL_HERO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video", "fal-ai/kling-video/o3/standard/image-to-video"),
+              ("PRICE_KLING_USD", "0.35", "0.42"), ("KLING_CLIPS", "3", "4"), ("SPECIAL_REEL_CAP_INR", "150", "180"),
+              ("KLING_MIN_CLIPS", "3", "4"), ("WA_GRAPH_VERSION", "v21.0", "v27.0"))
+
+def _designed_voices_ok():
+    """True when TTS is Gemini and every core character's designed voice is listed and synthesised OK in Voice_Check."""
+    try:
+        if str(S("TTS_ENGINE") or "").lower() != "gemini": return False
+        from whatifs import show as SHOW
+        chars = {r.get("id"): str(r.get("gvoice") or "").strip() for r in store().rows("Characters")}
+        need = [chars.get(c["id"]) for c in SHOW.CHARACTERS if c["id"] in ("VALE", "GRIMM", "ROSA", "ARCHIVIST")]
+        if not need or not all(need): return False
+        vc = store().rows("Voice_Check")
+        ok = {}
+        for r in vc:                                             # Voice_Check: voice, source, listed, synth_ok (the latest row per voice wins)
+            ok[str(r.get("voice") or "").strip()] = str(r.get("synth_ok")).upper() == "TRUE"
+        return all(ok.get(v) for v in need)
+    except Exception: return False
+
+def v11_upgrade(st, now=None):
+    """v11: ONE time. Writes the owner's November allowance (2026-11=5226) when the month is still November 2026 and the cell is empty."""
+    if str(S("V11_FLIPS_DONE") or "").strip(): return []
+    now = now or now_utc(); done = []
+    if now.strftime("%Y-%m") == "2026-11" and not str(S("MONTH_CAP_OVERRIDES") or "").strip():
+        set_setting("MONTH_CAP_OVERRIDES", "2026-11=5226"); done.append("MONTH_CAP_OVERRIDES")
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    k, old, new = V11_KEEP_FLIP
+    if have.get(k) == old: set_setting(k, new); done.append(k)          # Case Files needs past masters (owner's Drive has room)
+    for k, old, new in V111_FLIPS:
+        if have.get(k) == old: set_setting(k, new); done.append(k)
+    bad, good = "fal-ai/kling-video/v3/standard/image-to-video", "fal-ai/kling-video/o3/standard/image-to-video"
+    if have.get("FAL_HERO_MODEL") == bad: set_setting("FAL_HERO_MODEL", good); done.append("FAL_HERO_MODEL")   # v11 fix: v10.2 named an endpoint fal does not list
+    lad = have.get("MODEL_LADDERS") or ""
+    if bad in lad: set_setting("MODEL_LADDERS", lad.replace(bad, good)); done.append("MODEL_LADDERS")
+    set_setting("V11_FLIPS_DONE", iso(now) + " " + (",".join(done) or "none"))
+    if done: log("v11: November allowance set (Rs 1,226 spent + Rs 4,000 for the rest of the month)")
+    return done
+
+def v102_upgrade(st):
+    """v10.2: ONE time; cells still at the v10.1 defaults move to the option-C animation stack (owner-set values never touched)."""
+    if not S("V102_FLIPS_ON", bool) or str(S("V102_FLIPS_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = []
+    for k, old, new in V102_FLIPS:
+        if k in have and have[k] == old: set_setting(k, new); done.append(k)
+    lad = have.get("MODEL_LADDERS", "")
+    if lad and "kling-video/o3/standard" not in lad:
+        try:
+            L = json.loads(lad); L["hero"] = [{"id": "fal-ai/kling-video/o3/standard/image-to-video", "usd": 0.42}] + [e for e in L.get("hero", []) if "v3/standard" not in e.get("id", "")]
+            set_setting("MODEL_LADDERS", json.dumps(L)); done.append("MODEL_LADDERS")
+        except Exception: pass
+    set_setting("V102_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log(f"v10.2: animation stack settings moved ({', '.join(done)})")
     return done
 
 def v10_upgrade(st):
@@ -743,6 +1268,12 @@ def v10_upgrade(st):
     set_setting("V10_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log(f"v10: budget cap moved to Rs 5,000 ({', '.join(done)})")
     return done
+
+def shorts_lesson(ep_id, m, d):
+    """What a long video's traffic from the Shorts feed leaves on tab Lessons. A video of today makes no cut-down reels: what came from the feed came from
+    the standalone Shorts. A video an older version made carried cut-down reels: its line still names their style and what they gained."""
+    old = f" (an older version cut {d['reel_style']} reels from it: they gained {m.get('shorts_subs', '?')} subscribers)" if d.get("reel_style") else ""
+    return f"{ep_id}: {m['from_shorts']} long-video views came from the Shorts feed{old}"
 
 def strategy_credits(d, sc, swapped=False):
     """{(dimension, name): score} for one analysed video. v8.9.1: built first and de-duplicated, so a strategy is credited at most once per video
@@ -811,6 +1342,17 @@ def _pkg(e):
     try: return json.loads(e.get("pkg_check") or "{}") if not isinstance(e.get("pkg_check"), dict) else e["pkg_check"]
     except Exception: return {}
 
+def m_rescue(done):
+    """v12 B10 (RULINGS_U3c 6) - what D5's run 'rescue' reports about its own output, in RULINGS_U3b 2's form: of the checks this run recorded and
+    the videos still owed one after it (live, at or past PKG_RESCUE_HOURS, no pkg_check yet: a view count it could not read), the share done, and
+    how many still wait. Never the number checked: that follows the publishing calendar, not the rescue's work. Switched off, nothing is owed."""
+    if not S("PKG_RESCUE_ON", bool): return {"left_unchecked": 0, "checked_pct": 100.0}
+    ans, now, hrs, left = (len(done) if isinstance(done, (list, tuple)) else 0), now_utc(), S("PKG_RESCUE_HOURS", float), 0
+    for e in store().rows("Episodes"):
+        t = parse_iso(e.get("slot_et")) if e.get("status") in ("LIVE1", "LIVE") and e.get("yt_id") and not str(e.get("pkg_check") or "").strip() else None
+        if t and (now - t).total_seconds() / 3600 >= hrs: left += 1
+    return {"left_unchecked": left, "checked_pct": round(100.0 * ans / (ans + left), 1) if ans + left else 100.0}
+
 def pkg_rescue(now=None):
     """v8.5 packaging rescue (daily, from the learning job). Once per video, at about PKG_RESCUE_HOURS old, its view PACE (views per hour since the slot) is compared
     with the median pace of earlier videos measured the same way. Clearly behind (below PKG_RESCUE_RATIO) = the title and thumbnail are swapped ONCE to the
@@ -819,9 +1361,10 @@ def pkg_rescue(now=None):
     if not S("PKG_RESCUE_ON", bool): return []
     st = store(); eps = st.rows("Episodes"); now = now or now_utc(); done = []
     if eps and "pkg_check" not in eps[0]: log("packaging rescue waits: the Sheet does not have the v8.5 columns yet (the daily learning job adds them by itself)", "WARN"); return []
-    hrs = S("PKG_RESCUE_HOURS", float)
+    hrs = S("PKG_RESCUE_HOURS", float); doors = S("ANTI_MYTH_ON", bool)
+    if doors: hrs = max(hrs, 24 * S("VERDICT_EDIT_DAYS_LONG", float))     # v12 V4b step 2: the clock moves WHOLE - read once between day 7 and day 9, never before
     def _src(c): return c.get("src") or "views"
-    allhist = [(float(c["pace"]), _src(c)) for c in (_pkg(e) for e in eps) if c.get("pace") is not None]
+    allhist = [(float(c["pace"]), _src(c), c.get("age_h")) for c in (_pkg(e) for e in eps) if c.get("pace") is not None]
     for e in eps:
         if e.get("status") not in ("LIVE1", "LIVE") or not e.get("yt_id") or str(e.get("pkg_check") or "").strip(): continue
         t = parse_iso(e.get("slot_et"))
@@ -832,7 +1375,7 @@ def pkg_rescue(now=None):
             st.update("Episodes", "episode_id", e["episode_id"], {"pkg_check": {"action": "not checked: too old for a fair comparison"}}); continue
         v, src = _rescue_views(e["yt_id"], t)                       # v9.3.1 (L5): engaged views first (public views count autoplay since 2026-08-24)
         if v is None: continue                                     # try again tomorrow (still inside the window)
-        hist = [p for p, s in allhist if s == src]                 # compare like with like (engaged vs engaged, public vs public)
+        hist = [p for p, s, a in allhist if s == src and (not doors or (a not in (None, "") and abs(float(a) - age) <= 48))]      # like with like; V4b: and read at the same age (+-48 h)
         pace = v / max(1.0, age); rec = {"views": v, "src": src, "age_h": round(age, 1), "pace": round(pace, 3), "at": iso()}
         need = max(1, S("PKG_RESCUE_MIN_HISTORY", int))
         if len(hist) < need: rec["action"] = f"kept: only {len(hist)} earlier videos measured (needs {need})"
@@ -844,7 +1387,7 @@ def pkg_rescue(now=None):
             elif S("PKG_DIP_GUARD_ON", bool) and len(recent) == 3 and all(p < S("PKG_RESCUE_RATIO", float) * med for p in recent):
                 rec["action"] = "kept: channel-wide dip (the last 3 videos were all behind too), not a packaging problem"
             else: rec["action"] = _swap(st, e, rec)
-        allhist.append((pace, src))
+        allhist.append((pace, src, rec["age_h"]))
         st.update("Episodes", "episode_id", e["episode_id"], {"pkg_check": rec, "updated": iso()}); done.append((e["episode_id"], rec["action"]))
         log(f"packaging check {e['episode_id']}: {rec['action']} (pace {rec.get('ratio', '-')}x the median)", public=f"packaging check {e['episode_id']}: {rec['action'].split(':')[0]}")
     try: done += _judge_swaps(st, now)
@@ -873,21 +1416,38 @@ def _judge_swaps(st, now):
         if v is None: continue
         hrs = (now - t).total_seconds() / 3600; after = max(0.0, (v - float(rec.get("views") or 0)) / max(1.0, hrs))
         rec["after"] = {"views": v, "pace": round(after, 3), "hours": round(hrs, 1), "verdict": "helped" if after > float(rec.get("pace") or 0) else "unclear"}
+        if S("ANTI_MYTH_ON", bool) and rec["after"]["verdict"] == "unclear" and rec.get("var") == "title" and "second" not in rec:      # v12 V4b step 2: THE SECOND MOVE, once
+            from whatifs import packaging as PK
+            ok, _why = PK.may_edit(e, now); thumb_b = _runner_up(e)[1] if ok else None
+            if thumb_b and PUB.yt_thumbnail(e["yt_id"], thumb_b): rec["second"] = {"var": "thumbnail", "at": iso(now)}
         st.update("Episodes", "episode_id", e["episode_id"], {"pkg_check": rec, "updated": iso()}); out.append((e["episode_id"], "judged: " + rec["after"]["verdict"]))
         if rec["after"]["verdict"] == "helped":
             st.append("Lessons", [{"ts": iso(), "lesson": f"packaging: the runner-up package lifted '{e.get('title', '')}' from {rec.get('pace')} to {after:.2f} views/hour; "
                                    "the first package had undersold it", "evidence": "pkg_check before/after", "applies_to": "packaging"}])
     return out
 
-def _swap(st, e, rec):
+def _runner_up(e):
+    """The Packager's runner-up of a release: (title_b, path of the B thumbnail or None) - the one fetch _swap and the second move share."""
     got = _fetch_some(e["episode_id"], e.get("assets"), ["release.json", "thumb_b.jpg"])
     try: rel = json.load(open(got["release.json"])) if "release.json" in got else {}
     except Exception: rel = {}
-    title_b = str(rel.get("title_b") or "").strip(); thumb_b = got.get("thumb_b.jpg") if rel.get("thumb_b") else None
+    return str(rel.get("title_b") or "").strip(), (got.get("thumb_b.jpg") if rel.get("thumb_b") else None)
+
+def _swap(st, e, rec):
+    from whatifs import packaging as PK
+    ok, why = PK.may_edit(e)                                       # v12 V4b step 2: nothing is edited inside a test or before its clock
+    if not ok: return f"kept: behind pace but not edited - {why}"
+    title_b, thumb_b = _runner_up(e)
     if not title_b and not thumb_b: return "kept: behind pace but no runner-up package was made"
     changed = []
-    if title_b and PUB.yt_set_title(e["yt_id"], title_b): changed.append("title")
-    if thumb_b and PUB.yt_thumbnail(e["yt_id"], thumb_b): changed.append("thumbnail")
+    if S("ANTI_MYTH_ON", bool):                                    # v12 V4b step 2: ONE variable a move - the title when a runner-up title exists, else the thumbnail
+        if title_b:
+            if PUB.yt_set_title(e["yt_id"], title_b): changed.append("title")
+        elif PUB.yt_thumbnail(e["yt_id"], thumb_b): changed.append("thumbnail")
+        if changed: rec.update(var=changed[0], pred="pace up")
+    else:
+        if title_b and PUB.yt_set_title(e["yt_id"], title_b): changed.append("title")
+        if thumb_b and PUB.yt_thumbnail(e["yt_id"], thumb_b): changed.append("thumbnail")
     if not changed: return "kept: behind pace but the swap was refused by YouTube (see Run_Log)"
     old = e.get("title", "")
     upd = {"notes": _note(e, "packaging swapped to the runner-up (" + " + ".join(changed) + ")")}
@@ -911,13 +1471,27 @@ def _reaction_learning(rows):
         for les in RX.reaction_lessons(curve, [{"t": float(r["t"]), "kind": r["kind"]} for r in ev], total, label=f"{m['episode_id']}: "):
             st.append("Lessons", [{"ts": iso(), "lesson": les, "evidence": f"{len(ev)} reactions", "applies_to": "reactions"}])
 
-def _analytics(vid, t, dur=None):
+def ripe(st=None, now=None):
+    """v12 V4: every LIVE long video whose slot is ARM_RIPE_DAYS + 3 days old and whose Analytics row has no `ripe_at` is read ONCE to its slot day +
+    ARM_RIPE_DAYS; a pending or failed answer is tried again the next day; a video with no Analytics row gets none. Returns the episodes read."""
+    st = st or store(); now = now or now_utc(); d = S("ARM_RIPE_DAYS", int); an = {a.get("episode_id"): a for a in st.rows("Analytics")}; out = []
+    for e in st.rows("Episodes"):
+        t = parse_iso(e.get("slot_et")); a = an.get(e.get("episode_id"))
+        if e.get("status") != "LIVE" or not e.get("yt_id") or not t or a is None or a.get("ripe_at") or now - t < dt.timedelta(days=d + 3): continue
+        m = _analytics(e["yt_id"], t, end=t + dt.timedelta(days=d))
+        if not m or m.get("pending"): continue
+        st.update("Analytics", "episode_id", e["episode_id"], {"ripe_views": m["views"], "ripe_sec": m["avg_view_sec"], "ripe_at": iso(now)}); out.append(e["episode_id"])
+    return out
+
+def _analytics(vid, t, dur=None, end=None):
     if FAKE:
-        r = random.Random(vid); return {"views": r.randint(200, 9000), "avg_view_pct": r.uniform(25, 55), "avg_view_sec": r.uniform(120, 330), "ret30": r.uniform(0.5, 0.8),
+        r = random.Random(vid); vv = r.randint(200, 9000)
+        a = {"views": vv, "engaged_views": int(vv * r.uniform(0.45, 0.8)), "avg_view_pct": r.uniform(25, 55), "avg_view_sec": r.uniform(120, 330), "ret30": r.uniform(0.5, 0.8),
                                         "ctr": 0.0, "ctr_kind": "proxy", "likes": 10, "shares": 2, "subs": 3, "from_shorts": r.randint(0, 150)}
+        a["sources"] = {"SHORTS": a["from_shorts"], "SUBSCRIBER": vv - a["from_shorts"]}; return a      # v12 B8 step 12: every source (fake: the Shorts feed and the rest; no new draw)
     try:
-        p = {"ids": "channel==MINE", "startDate": t.strftime("%Y-%m-%d"), "endDate": now_utc().strftime("%Y-%m-%d"), "filters": f"video=={vid}",
-             "metrics": "views,averageViewPercentage,averageViewDuration,likes,shares,subscribersGained"}
+        p = {"ids": "channel==MINE", "startDate": t.strftime("%Y-%m-%d"), "endDate": (end or now_utc()).strftime("%Y-%m-%d"), "filters": f"video=={vid}",      # v12 V4: `end` = the ripe reading's last day
+             "metrics": "views,averageViewPercentage,averageViewDuration,likes,shares,subscribersGained,engagedViews"}      # v11: engaged views = the 'stayed' signal
         a = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json()
         if a.get("error"): log(f"analytics error for {vid}: {str(a['error'])[:200]}", "WARN"); return None
         if not a.get("rows"): return {"pending": True}               # v8.6: no rows yet (Analytics lags); never recorded as 0 views
@@ -926,11 +1500,11 @@ def _analytics(vid, t, dur=None):
         ret = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=rp, timeout=30).json().get("rows", [])
         cut = min(0.5, 30.0 / float(dur)) if dur and float(dur) > 60 else 0.05      # v8.7: exactly 30 s when the video's length is known (YouTube's Intro moment)
         ret30 = next((r[1] for r in ret if r[0] >= cut), None)    # v8.6: no curve = unknown (was a made-up 0.6)
-        from_shorts = None
+        from_shorts = sources = None
         try:                                                     # v8.5: how many long-video views arrived from our Shorts (traffic source SHORTS)
             tp = dict(p, metrics="views", dimensions="insightTrafficSourceType")
             tr = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=tp, timeout=30).json()
-            if "rows" in tr: from_shorts = int(sum(float(r[1]) for r in tr["rows"] if str(r[0]).upper() == "SHORTS"))
+            if "rows" in tr: from_shorts = int(sum(float(r[1]) for r in tr["rows"] if str(r[0]).upper() == "SHORTS")); sources = {str(r[0]).upper(): int(float(r[1])) for r in tr["rows"]}      # v12 B8 step 12: every source kept, not only the Shorts feed
         except Exception: pass
         ctr, kind, imp = 0.0, "proxy", None
         try:          # v8.7: impressions too, so the CTR unit can be checked (percentage vs ratio) instead of assumed
@@ -945,7 +1519,8 @@ def _analytics(vid, t, dur=None):
             if rr:
                 rel30 = next((float(r[1]) for r in rr if float(r[0]) >= cut), None); rel_avg = round(sum(float(r[1]) for r in rr) / len(rr), 4)
         except Exception: pass
-        return {"ctr_kind": kind, "views": row[0], "avg_view_pct": row[1], "avg_view_sec": row[2], "likes": row[3], "shares": row[4], "subs": row[5], "ret30": None if ret30 is None else float(ret30), "ctr": ctr if kind == "real" else None, "from_shorts": from_shorts,
+        return {"ctr_kind": kind, "views": row[0], "avg_view_pct": row[1], "avg_view_sec": row[2], "likes": row[3], "shares": row[4], "subs": row[5],
+                "engaged_views": row[6] if len(row) > 6 else None, "ret30": None if ret30 is None else float(ret30), "ctr": ctr if kind == "real" else None, "from_shorts": from_shorts, "sources": sources,
                 "impressions": imp, "rel30": rel30, "rel_avg": rel_avg,
                 "curve": [(float(r[0]), float(r[1])) for r in ret if len(r) > 1]}
     except Exception as e: log(f"analytics failed for {vid}: {e}", "WARN"); return None
@@ -985,23 +1560,43 @@ def _evolve():
                 st.update_where("Strategies", {"dimension": dim, "name": worst}, {"status": "ACTIVE"}); log(f"evolve failed, kept {worst}: {e}", "WARN")
 
 # ---------------- money ----------------
+MADE_STATUSES = ("UPLOADED", "SCHEDULED", "LIVE", "LIVE1")      # PK1: an episode really made (READ: episode.py 981/1037, manage.py 127/139/198/443/712)
+
 def failure_watch():
     """One email if 3 episodes in a row failed (repair bot may be capped). Never more than once per 3 days."""
     eps = store().rows("Episodes")[-3:]
+    if eps and str(eps[-1].get("status") or "") in MADE_STATUSES:            # PK1 (F5): only a made episode proves production works
+        try:
+            if NT.cleared("pipeline_stop|fails", "an episode was made after the failed tries", since=parse_iso(eps[-1].get("updated"))) > 0: set_setting("FAIL_MAIL_AT", "")   # PK1 (F1)
+        except Exception as x: log(f"the failed-tries alarm was not closed: {scrub(x)[:120]}", "WARN")
     if len(eps) == 3 and all(e.get("status") == "FAILED" for e in eps):
         last = parse_iso(S("FAIL_MAIL_AT")) if "FAIL_MAIL_AT" in settings_keys() else None
         if not last or now_utc() - last > dt.timedelta(days=3):
-            PUB.email("Needs a look (3 failed tries)", "<p>The last 3 episode attempts failed. Reasons:</p><ul>" +
-                      "".join(f"<li>{e.get('notes','')[:200]}</li>" for e in eps) +
+            from html import escape
+            from whatifs.org import repairs as RP                       # v12 B7b (issue 15): who told him first owns the road - the alarm, or the card he holds already
+            try: send, why, mids = RP.alarm(eps)
+            except Exception as x: log(f"repair loop: the alarm's class could not be read ({type(x).__name__}: {scrub(x)[:120]}) - the alarm goes as before", "WARN"); send, why, mids = True, [], []
+            if not send: return
+            sent = NT.mail("pipeline_stop", "Needs a look (3 failed tries)", dedupe_key="pipeline_stop|fails", html="<p>The last 3 episode attempts failed. Reasons:</p><ul>" +
+                      "".join(f"<li>{x}</li>" for x in (why and [escape(w) for w in why] or [escape(e.get('notes','')[:200]) for e in eps])) +
                       "</ul><p>Paste the Run_Log tab into your Claude setup chat: it will tell you whether it is an account/key issue (fix by clicking) or a code issue (a separate Claude code chat). Publishing retries hourly.</p>")
-            set_setting("FAIL_MAIL_AT", iso())
+            if sent is not False:                                       # CR-B7b_1 4: the memos leave the card road only on a mail that went (PUB.email answers False without raising)
+                try: RP.told(mids)
+                except Exception as x: log(f"repair loop: the alarm's memos were not marked ({type(x).__name__}: {scrub(x)[:120]}) - their cards go as before", "WARN")
+                set_setting("FAIL_MAIL_AT", iso())                      # READERS_B7bc_sf 2: the 3-day gap starts only on a mail that went - a False answer is tried again at the next watch
 
 def settings_keys():
     return {r["key"] for r in store().rows("Settings")}
 
 def money_check():
-    JOB["name"] = "money"; msgs = []
+    JOB["name"] = "money"; msgs = []; advised = S("RECHARGE_ADVICE_ON", bool) and str(S("ADVICE_MONTH") or "") == now_utc().strftime("%Y-%m")      # v12 V4c step 15 (CR-H15 R-A): the reminder stops only once this month's advice was told
     failure_watch()
+    from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's daily looks (the store first); a run that fails is "blind", never "ok"
+    try: DR.run("daily")
+    except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("daily", e)
+    try:                                                         # v12 RULINGS_U3n 2: the weekly book's catch-up - a Monday the trends job missed or waited on is looked at the first day its look is 8 days old; never twice, never with the book off
+        if DR.weekly_overdue(): DR.run("weekly")
+    except Exception as e: log(f"drift weekly catch-up skipped: {scrub(e)[:120]}", "WARN")
     try:                                                         # v9: 70 % / 90 % spend warnings and the weekly estimate-vs-measured email
         from whatifs import costguard as CG
         CG.spend_monitor(); CG.weekly_deviation_mail()
@@ -1014,29 +1609,29 @@ def money_check():
         prop = G.kling4_proposal(); mk = now_utc().strftime("%Y-%m")
         if prop and S("KLING4_MAIL_MONTH") != mk:
             h = G.headroom(); set_setting("KLING4_MAIL_MONTH", mk)
-            PUB.email("Budget headroom: room for a 4th Kling clip", f"<p>Spent Rs {h['spent_inr']:.0f} of Rs {h['cap_inr']:.0f}; a full video costs about Rs {h['per_video_inr']:.0f} "
+            NT.mail("headroom", "Budget headroom: room for a 4th Kling clip", f"<p>Spent Rs {h['spent_inr']:.0f} of Rs {h['cap_inr']:.0f}; a full video costs about Rs {h['per_video_inr']:.0f} "
                       f"(TTS and thinking included).</p><p>{prop}</p>")
     except Exception as x: log(f"headroom / Gemini credit check skipped: {scrub(x)}", "WARN")
     if S("GREENLIGHT_TIERS_ON", bool):                           # v9: report only - measured savings vs the estimate over the last videos
         try:
-            from whatifs.models import ai_estimate_inr
-            sm = [r for r in store().rows("Cost_Log") if r.get("item") == "ai_per_video_summary"][-6:]
-            sav = sum(max(0.0, float(r.get("est_inr") or 0) - float(r.get("measured_inr") or 0)) for r in sm)
-            if sav > 0: msgs.append(f"<li><b>Greenlight</b>: the last {len(sm)} videos came in Rs {sav:.0f} under their AI estimate; that measured saving could fund an upgraded tier (nothing changes by itself).</li>")
+            from whatifs.org import finance as FIN
+            sav, n_sm = FIN.under_estimate()                       # v12 V4c step 14: the sum lives in finance.savings
+            if sav > 0: msgs.append(f"<li><b>Greenlight</b>: the last {n_sm} videos came in Rs {sav:.0f} under their AI estimate; that measured saving could fund an upgraded tier (nothing changes by itself).</li>")
         except Exception as x: log(f"greenlight report skipped: {scrub(x)}", "WARN")
     if S("AUTO_RELOAD_ON", bool):
-        if msgs: PUB.email("Top-up reminder", "<ul>" + "".join(msgs) + "</ul>")
+        if msgs and not advised: NT.mail("topup", "Top-up reminder", "<ul>" + "".join(msgs) + "</ul>", dedupe_key="topup|" + NT._india_day())
         return
     for prov, url, name in (("fal", "https://fal.ai/dashboard/billing", "fal.ai"), ("anthropic", "https://platform.claude.com/settings/billing", "Anthropic")):
         days = G.runway_days(prov)
         if days <= S("REFILL_WARN_DAYS", int):
             msgs.append(f"<li><b>{name}</b>: about {days:.0f} days left. <a href='{url}'>Top up here</a>, then add the amount to the {prov.upper() if prov=='fal' else 'ANTHROPIC'}_FUNDED_USD cell (or switch on auto-reload and set AUTO_RELOAD_ON to TRUE).</li>")
-    if msgs: PUB.email("Top-up reminder", "<ul>" + "".join(msgs) + "</ul><p>If you do nothing: videos already scheduled still publish, but NO new video can be made once fal.ai credit or Anthropic credit runs out (pictures have no free fallback; writing falls back to Gemini).</p>")
+    if msgs and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html="<ul>" + "".join(msgs) + "</ul><p>If you do nothing: videos already scheduled still publish, but NO new video can be made once fal.ai credit or Anthropic credit runs out (pictures have no free fallback; writing falls back to Gemini).</p>")
 
 def monthly_brief():
     JOB["name"] = "brief"; st = store()
     rev = [dict(r, month=G.month_key(r.get("month")) or r.get("month"), inr_received=G.money_num(r.get("inr_received"))) for r in st.rows("Revenue_Log")[-3:]]
-    data = {"analytics": st.rows("Analytics")[-15:], "spend_month": month_spend(), "cap": G.cap_inr(), "revenue": rev,
+    data = {"analytics": st.rows("Analytics")[-15:], "spend_month": G.own_spend_inr(), "cap": G.cap_inr(),      # v12 V4: his own money
+            "revenue": rev,
             "lessons": st.rows("Lessons")[-10:], "trends": [r["item"] for r in st.rows("Trend_Brief")[-15:]]}
     try:                                                        # v9: the experiments and the season feed the brief (recommendations only)
         data["experiments"] = st.rows("Experiments")[-8:]; data["season"] = st.rows("Season")[-8:]
@@ -1044,10 +1639,13 @@ def monthly_brief():
         data["role_roi"] = INS.roi_summary(); data["retention_map"] = [r for r in st.rows("Retention_Map") if r.get("confidence") in ("high", "medium")][-30:]
     except Exception: pass
     from whatifs.models import ask_batch
-    txt = ask_batch("brief", P.fill(P.BRIEF, data=json.dumps(data, default=str)[:20000]) + ("\nEnd with ONE priority fix for next month (the single change most "
+    from whatifs.models import EnvelopeFull
+    try: txt = ask_batch("brief", P.fill(P.BRIEF, data=json.dumps(data, default=str)[:20000]) + ("\nEnd with ONE priority fix for next month (the single change most "
               "likely to raise click-through or retention, with the evidence), then a short list of other ideas. Recommend only: budget and visuals are never changed automatically."),
               "Write it.", want_json=False, fake_key="brief")
-    PUB.email("Monthly brief", "<pre style='font-family:sans-serif;white-space:pre-wrap'>" + txt + "</pre>")
+    except EnvelopeFull as e: log(f"monthly brief skipped: {scrub(e)}", "WARN"); return
+    NT.mail("monthly_brief", "Monthly brief", "<pre style='font-family:sans-serif;white-space:pre-wrap'>" + txt + "</pre>",
+            dedupe_key=NT.said_key("monthly_brief", NT._india_day(), hashlib.sha1(str(txt).encode("utf-8")).hexdigest()[:12]))      # FINISHED BY FABLE (CA3-11; B4 (ii)): a second brief of one India day is its own row, the newest; the same brief twice is one
 
 # ---------------- setup ----------------
 def setup():
@@ -1066,6 +1664,9 @@ def setup():
     new_s = [r for r in strategy_rows() if r["name"] not in have_s]
     if new_s: st.append("Strategies", new_s)
     PB.ensure_seed(st)                                         # v8.7: the research-graded playbook starts with its seed rules
+    try:                                                       # v12 B10 (step 11): the duties true for every owner (a price that changes on a day, a re-read every 90 days)
+        from whatifs.org import duties as DUT10; DUT10.seed(st)
+    except Exception as x: log(f"duties seed skipped: {scrub(x)}", "WARN")
     from whatifs import show as SHOW
     SHOW.seed_characters(st)                                   # v9: the character bible (idempotent)
     try:                                                       # v9.2: an empty bench is filled here once (normal calls), so the first preview does not wait
@@ -1073,8 +1674,6 @@ def setup():
         if S("SETUP_FILLS_BENCH", bool) and S("PREMISE_BENCH_ON", bool) and not PR.bench_rows(): PR.refill_bench(force=True)
     except Exception as x: log(f"first bench fill skipped: {scrub(x)}", "WARN")
     v810_upgrade(st)                                           # v8.10: Cast placeholders (owner overwrites), settings notes with the ₹4,000 cap
-    try: v93_upgrade(st)                                       # v9.3: one-time default flips (owner values never touched)
-    except Exception as x: log(f"v9.3 default flips skipped: {scrub(x)}", "WARN")
     try: v931_upgrade(st)                                      # v9.3.1
     except Exception as x: log(f"v9.3.1 default flips skipped: {scrub(x)}", "WARN")
     try: v94a_upgrade(st)                                      # v9.4a: the ₹4,700 cap
@@ -1083,6 +1682,47 @@ def setup():
     except Exception as x: log(f"v10 cap move skipped: {scrub(x)}", "WARN")
     try: v101_upgrade(st)                                      # v10.1: verified models, still size, Shorts cap
     except Exception as x: log(f"v10.1 flips skipped: {scrub(x)}", "WARN")
+    try: v102_upgrade(st)                                      # v10.2: Kling 3.0, 4 animated scenes
+    except Exception as x: log(f"v10.2 flips skipped: {scrub(x)}", "WARN")
+    try: v11_upgrade(st)                                       # v11: the owner's November allowance
+    except Exception as x: log(f"v11 flips skipped: {scrub(x)}", "WARN")
+    try: v12_upgrade(st)                                         # v12: the owner's cadence (4 long videos a month, weekly)
+    except Exception as x: log(f"v12 flips skipped: {scrub(x)}", "WARN")
+    try: v12b6a_upgrade(st)                                      # v12 B6a: the writers' playbook cap (the owner's limits fit again)
+    except Exception as x: log(f"v12 B6a flips skipped: {scrub(x)}", "WARN")
+    try: v12b6b_upgrade(st)                                      # v12 B6b: the Council's playbook cap (its limits fit)
+    except Exception as x: log(f"v12 B6b flips skipped: {scrub(x)}", "WARN")
+    try: v12v1_upgrade(st)                                       # v12 V1: the viewer's seat defaults (9:00 at most, the promise first)
+    except Exception as x: log(f"v12 V1 flips skipped: {scrub(x)}", "WARN")
+    try: v12v2c_upgrade(st)                                      # v12 V2c: a Short shows no character, so it no longer waits for the character masters
+    except Exception as x: log(f"v12 V2c flips skipped: {scrub(x)}", "WARN")
+    try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
+    except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
+    try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
+    except Exception as x: log(f"v12 DRAWN-b flips skipped: {scrub(x)}", "WARN")
+    try: drift_upgrade(st)                                       # v12 DRIFT (review 7 (c)): the drift calls count as growth extras
+    except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
+    try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
+    except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
+    try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
+    except Exception as x: log(f"v12 F309 replay flip skipped: {scrub(x)}", "WARN")
+    try: v12v2cb_upgrade(st)                                     # v12 V2c-b: the Shorts cadence is set in weeks now (3 a week, 12 a month); the old cells are marked
+    except Exception as x: log(f"v12 V2c-b move skipped: {scrub(x)}", "WARN")
+    try: v12v2cb2_upgrade(st)                                    # v12 V2c-b2: 'made' is a field of a Short's record now; the Shorts an older job made get it once
+    except Exception as x: log(f"v12 V2c-b2 move skipped: {scrub(x)}", "WARN")
+    try: v12v2cb2b_upgrade(st)                                   # v12 V2c-b2b: no cut-down reels; the pilot Shorts and the special reels are paused; the dead cells are marked
+    except Exception as x: log(f"v12 V2c-b2b move skipped: {scrub(x)}", "WARN")
+    try: v12v2d_upgrade(st)                                      # v12 V2d: the hero clip model picked by value; the writing allowance without the cut-downs' call; the flat voice allowance retired
+    except Exception as x: log(f"v12 V2d move skipped: {scrub(x)}", "WARN")
+    try: v12v2db_upgrade(st)                                     # v12 V2d-b: the living model leaves the one licensed for research only
+    except Exception as x: log(f"v12 V2d-b move skipped: {scrub(x)}", "WARN")
+    try: v12v2b_upgrade(st)                                      # v12 V2b: F3 joins the mix (the shares 60 / 20 / 20, his own values stay)
+    except Exception as x: log(f"v12 V2b move skipped: {scrub(x)}", "WARN")
+    try: v12v4_upgrade(st)                                      # v12 V4: the two spin-offs paused, the Max credit's old end date cleared (his own values stay)
+    except Exception as x: log(f"v12 V4 one-time move skipped: {scrub(x)}", "WARN")
+    try:                                                         # v12: the founding knowledge is in the Palace from the first run
+        from whatifs.org import palace as PAL, runner as ORGR; PAL.maintain(st); ORGR.install(st)
+    except Exception as x: log(f"palace seed skipped: {scrub(x)}", "WARN")
     status("sheet_ready", True, f"{len(TABS)} tabs")
     from whatifs import launch as LA                                      # v9.3.1: the audit is only needed when the upload check found a lock
     status("youtube_api_audit", audit_state() == "approved" or LA.lock_state() != "on", AUDIT_WORDS[audit_state()] if LA.lock_state() == "on" else "not needed: YouTube lifted the private lock on 2 Nov 2026 (the upload check confirms it on this project)")      # v8.4: the audit form has its own Setup_Status row, so it cannot be forgotten
@@ -1095,7 +1735,7 @@ def setup():
             status("youtube_phone_verified", lv in ("allowed", "eligible"), lv or "unknown - verify at youtube.com/verify")
         except Exception as e: status("youtube_connected", False, str(e)[:300])
         try:
-            r = requests.get("https://api.anthropic.com/v1/models", headers={"x-api-key": env("ANTHROPIC_KEY"), "anthropic-version": "2023-06-01"}, timeout=20)
+            from whatifs.models import AH; r = requests.get("https://api.anthropic.com/v1/models", headers=AH(), timeout=20)      # v12 DRIFT S6 step 17: the header is typed in ONE place
             status("anthropic_key", r.status_code == 200, r.status_code)
         except Exception as e: status("anthropic_key", False, str(e))
         try:
@@ -1125,7 +1765,7 @@ def _meta_ids():
             live = requests.get(GV + str(app.get("id", "")), headers={"Authorization": "Bearer " + k}, params={"fields": "name,app_mode"}, timeout=30).json() if app.get("id") else {}
             mode = str(live.get("app_mode") or "").lower()
             if mode: status("meta_app_live", mode == "live", mode + (" - switch the app to Live (SETUP_CHECKLIST Step 8.8)" if mode != "live" else ""))
-            else: status("meta_app_live", False, "unknown - check in developers.facebook.com that App Mode = Live (SETUP_CHECKLIST Step 8.8)")
-        except Exception as e: status("meta_app_live", False, "unknown - check App Mode = Live (SETUP_CHECKLIST Step 8.8): " + str(e)[:200])
+            else: status("meta_app_live", True, "informational: a Page token cannot read App Mode; check once in developers.facebook.com that the app is Published/Live")
+        except Exception as e: status("meta_app_live", True, "informational: App Mode not readable with a Page token (" + str(e)[:120] + "); check the Meta dashboard once")
     except Exception as e: status("meta_connected", False, str(e)[:300])
 

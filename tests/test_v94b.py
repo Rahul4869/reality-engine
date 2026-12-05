@@ -33,7 +33,7 @@ def test_snapshot_has_the_page_shape_and_only_worker_safe_verbs(monkeypatch):
         for v in c["verbs"].values():
             assert WORKER_VERB.match(v.replace("{key}", "B")), v
     assert next(c for c in s["docket"] if c["kind"] == "merge")["verbs"] == {"Merge now": "MERGE|41", "Reject": "REJECT|41"}
-    assert s["engine"]["next_release"]["title"].startswith("Your Phone") and s["money"]["cap"] == 5000
+    assert s["engine"]["next_release"]["title"].startswith("Your Phone") and s["money"]["cap"] == 5350      # his item 379: cap 5200; his item 395 (RULING_PR1C RED A): cap 5350
     assert "room_json" not in json.dumps(s) and "ANTHROPIC" not in json.dumps(s)                       # nothing private (K32)
 
 def test_every_field_the_page_reads_exists():
@@ -60,7 +60,8 @@ def test_routes(monkeypatch, setting):
     assert DS.route("MODE|growth")[0] is False
     assert DS.route("PAUSE") == (True, "paused") and core.S("PAUSED", bool); DS.route("RESUME"); assert not core.S("PAUSED", bool)
     assert DS.route("SET|visual_lab|false")[0] and not core.S("VISUAL_LAB_ON", bool)
-    assert DS.route("SET|shorts_per_day|3") == (False, "that switch arrives with a later release")
+    assert DS.route("SET|shorts_per_week|4") == (True, "SHORTS_PER_WEEK = 4")              # v12 V2c-b: the Shorts cadence is set in weeks
+    assert DS.route("SET|shorts_per_week|9") == (True, "SHORTS_PER_WEEK = 5")              # capped; the money rules still apply
     assert DS.route("SET|BUDGET_CEILING_INR|99999")[0] is False                                          # not on the allow-list
     assert DS.route("LOCKSHEETS|ROSA") == (True, "1 portrait(s) locked")
     monkeypatch.setattr(BD, "merge_pr", lambda n, why="": (True, f"merged #{n}"))
