@@ -271,20 +271,41 @@ class LocalStore:
         return False
 
 _SHEET_CALLS = {"n": 0, "quota": 0, "minute": {}}      # v12 B10: the store's own count - firstrun group 3 reads it
+SHEET_READ_KEEP_S = 10      # seconds one tab's values, once read from Google, are reused inside this process: one tick re-read one tab up to 21 times
+SHEET_PER_MIN = 50          # the most requests of ONE kind (read = GET, write = any other) this process sends in any 60 s: Google allows a user 60 of each a minute
 
 class SheetStore:
     """Google Sheet via the Sheets REST API (no extra library)."""
     API = "https://sheets.googleapis.com/v4/spreadsheets/"
     def __init__(self, sheet_id): self.id = sheet_id
+    def _sheet_state(self):
+        """This instance's read memory {tab: (monotonic time, values)}, its send times {"read": [...], "write": [...]} and the number of forgets so far, made on first use."""
+        st = self.__dict__.get("_sheet_mem")
+        if st is None: st = self.__dict__["_sheet_mem"] = {"tabs": {}, "sent": {"read": [], "write": []}, "gen": 0}      # lazily and per instance: a subclass may skip __init__; never a class-level dict
+        return st
+    def _forget(self, url):
+        """Forget the kept values of the tab a write's URL names (after '/values/' up to the first '!', ':' or '?'); a URL that names no tab forgets every tab."""
+        st = self._sheet_state(); kept = st["tabs"]; st["gen"] += 1      # every forget counts: a read in flight meanwhile is then not kept
+        tab = re.split(r"[!:?]", url.split("/values/", 1)[1], maxsplit=1)[0] if "/values/" in url else ""
+        if tab: kept.pop(tab, None)
+        else: kept.clear()      # e.g. ':batchUpdate' names no tab: every kept tab is forgotten
     def _req(self, method, url, **kw):
-        for a in range(5):
-            _SHEET_CALLS["n"] += 1; k10 = int(time.time() // 60); _SHEET_CALLS["minute"][k10] = _SHEET_CALLS["minute"].get(k10, 0) + 1      # v12 B10 step 10: every request the quota counts - a retry is one more
-            r = requests.request(method, url, headers=gheaders(), timeout=60, **kw)
-            if r.status_code == 429: _SHEET_CALLS["quota"] += 1
-            if r.status_code in (429, 500, 503): time.sleep(5 * (a + 1)); continue
-            if r.status_code >= 400: raise RuntimeError(f"Sheets {r.status_code}: {r.text[:300]}")
-            return r.json() if r.text else {}
-        raise RuntimeError("Sheets busy after retries")
+        sent = self._sheet_state()["sent"]["read" if method == "GET" else "write"]      # Google counts reads and writes apart
+        if method != "GET": self._forget(url)      # a write: its tab's kept copy is forgotten BEFORE it is sent ...
+        try:
+            for a in range(5):
+                now = time.monotonic(); live = [t for t in sent if now - t < 60]; sent[:] = live      # this instance's sends of this kind in the last 60 s
+                if len(live) >= SHEET_PER_MIN: time.sleep(60 - (now - live[0]))      # pacing: wait ONCE until the oldest is 60 s old, never a loop on the clock - above 60 a minute Google answers 429
+                sent.append(time.monotonic())      # a retry is one more request: every attempt is paced and counted
+                _SHEET_CALLS["n"] += 1; k10 = int(time.time() // 60); _SHEET_CALLS["minute"][k10] = _SHEET_CALLS["minute"].get(k10, 0) + 1      # v12 B10 step 10: every request the quota counts - a retry is one more
+                r = requests.request(method, url, headers=gheaders(), timeout=60, **kw)
+                if r.status_code == 429: _SHEET_CALLS["quota"] += 1
+                if r.status_code in (429, 500, 503): time.sleep(5 * (a + 1)); continue
+                if r.status_code >= 400: raise RuntimeError(f"Sheets {r.status_code}: {r.text[:300]}")
+                return r.json() if r.text else {}
+            raise RuntimeError("Sheets busy after retries")
+        finally:
+            if method != "GET": self._forget(url)      # ... and again AFTER it returned or raised
     def ensure_tabs(self):
         meta = self._req("GET", self.API + self.id + "?fields=sheets.properties(sheetId,title,gridProperties.columnCount)")
         have = {s["properties"]["title"] for s in meta.get("sheets", [])}
@@ -321,10 +342,13 @@ class SheetStore:
             "range": {"sheetId": sid, "startColumnIndex": col, "endColumnIndex": col + 1},
             "cell": {"userEnteredFormat": {"numberFormat": {"type": "TEXT"}}}, "fields": "userEnteredFormat.numberFormat"}}]})
         return True
-    def _all(self, tab):
-        v = self._req("GET", self.API + self.id + f"/values/{tab}").get("values", [])
+    def _all(self, tab, fresh=False):
+        st = self._sheet_state(); kept = st["tabs"]; got = kept.get(tab)
+        if not fresh and got is not None and time.monotonic() - got[0] < SHEET_READ_KEEP_S: return got[1]      # read once, reused for SHEET_READ_KEEP_S: no request, not counted
+        gen = st["gen"]; v = self._req("GET", self.API + self.id + f"/values/{tab}").get("values", [])      # the forget count BEFORE the GET ...
+        if st["gen"] == gen: kept[tab] = (time.monotonic(), v)      # ... kept only if no write of this store came meanwhile (worker threads write Cost_Log, Run_Log); a read that raised keeps nothing
         return v
-    def header(self, tab): v = self._all(tab); return list(v[0]) if v else []      # v12 B10 step 10: row 1 as the Sheet holds it (firstrun reads it; ensure_tabs is the writer)
+    def header(self, tab): v = self._all(tab, fresh=True); return list(v[0]) if v else []      # v12 B10 step 10: row 1 as the Sheet holds it NOW (firstrun reads it; ensure_tabs is the writer) - fresh: its one caller (firstrun.py line 70) reads rows(tab) right after, which the memory then serves
     def headers(self, tabs):
         """PATCH1 E1: row 1 of many tabs in ONE request (values:batchGet, one range '<tab>'!1:1 per tab) through `_req` - the same retries and quota words
         as every read. Returns {tab: row 1} in the reply's order (the order asked); a tab whose row 1 holds no values is absent."""
@@ -353,7 +377,7 @@ class SheetStore:
             vals = [[_cell(r.get(c, "")) for c in TABS[tab]] for r in rows]
             self._req("PUT", self.API + self.id + f"/values/{tab}!A2?valueInputOption=RAW", json={"values": vals})
     def update(self, tab, key_col, key, changes):
-        v = self._all(tab)
+        v = self._all(tab, fresh=True)      # the WHOLE row is written back: from a kept copy it would overwrite a cell another process changed meanwhile
         if not v: return False
         hdr = v[0]; ki = hdr.index(key_col)
         for n, row in enumerate(v[1:], start=2):
@@ -367,7 +391,7 @@ class SheetStore:
     def update_where(self, tab, match, changes):
         """v8.9.1: update the first row matching ALL the given columns (e.g. dimension AND name), so two strategies that share a name in different
         dimensions can never overwrite each other."""
-        v = self._all(tab)
+        v = self._all(tab, fresh=True)      # the WHOLE row is written back: from a kept copy it would overwrite a cell another process changed meanwhile
         if not v: return False
         hdr = v[0]
         if any(k not in hdr for k in match): return False
