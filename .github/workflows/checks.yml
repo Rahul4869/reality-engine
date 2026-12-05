@@ -11,7 +11,7 @@ permissions:
   contents: read          # AF-L7d (audit M4): the workflow token reads only; the job that runs the pull request's code holds no secret
 jobs:
   guard_and_rehearsal:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v6
@@ -85,7 +85,7 @@ jobs:
     # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys
     needs: guard_and_rehearsal
     if: github.event_name == 'pull_request' && success()
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
