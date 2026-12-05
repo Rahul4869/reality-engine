@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   setup:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     timeout-minutes: 10
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
@@ -19,10 +19,13 @@ jobs:
       WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
       OWNER_WA: ${{ secrets.OWNER_WA }}
       GH_REPO: ${{ github.repository }}
+      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      AA_API_KEY: ${{ secrets.AA_API_KEY }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q requests "numpy>=1.26,<2.1"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"
       - run: python -m whatifs.cli wa_templates

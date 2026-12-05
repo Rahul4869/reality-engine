@@ -4,7 +4,7 @@ Prepared 2026-11-07. Companion to `REALITY_ENGINE_v10_LAUNCH_AND_HYPERGROWTH_BRI
 
 Files in this pack:
 - `dashboard/mission_control.html` — the page (prototype with demo data; already uses relative API paths; ships unchanged into the repo as `dashboard/mission_control.html`).
-- `relay/worker.js` — reference Cloudflare Worker: WhatsApp webhook (WP5) + Mission Control routes. Tested 2026-11-07 in Node with WebCrypto: encrypt/decrypt round-trip, tamper rejection, HMAC, PIN hash/verify, session sign/verify, verify handshake, bad-signature 401, owner-only forwarding, encrypted dispatch, PIN enrol/lockout, snapshot/action/thumb routes, wrong-path 404. Deploy it as it is unless the build chat finds a defect; record any change in CHANGES.md.
+- `relay/worker.js` — reference Cloudflare Worker: WhatsApp webhook (WP5) + Mission Control routes. Tested 2026-11-07 in Node with WebCrypto: encrypt/decrypt round-trip, tamper rejection, HMAC, PIN hash/verify, session sign/verify, verify handshake, bad-signature 401, owner-only forwarding, encrypted dispatch, PIN enrol/lockout, snapshot/action/thumb routes, wrong-path 404. Deploy it as it is unless the build chat finds a defect; describe any change in the pull request.
 
 **One brain, three remotes.** WhatsApp (WP5), email links (existing) and Mission Control all send the same verbs to the same router (`cli wa_inbound`). Mission Control adds a rich screen: thumbnails side by side, meters, charts, settings.
 
@@ -20,10 +20,10 @@ Files in this pack:
   - `learned`: last 3 promoted lessons/rules from `Strategy_Log` with confidence and loop.
   - `lab`: running experiments (strategy dimensions and Playbook trials with their posterior `p_best` and n), Retention Microscope boosters/killers (G3; empty list until it exists).
   - `money`: month spend by line from `Cost_Log`, cap, revenue (affiliate/ads/clients from `Revenue_Log`), the three modes with costs from Settings.
-  - `health`: `Expiry_Calendar` rows, last run per workflow from `Run_Log`.
-  - `settings`: the allow-listed quick toggles (`SLEEP_SESSIONS_ON`, `LOCALIZATIONS_ON`, `AFFILIATE_BLOCK_ON`, `NATIVE_TEST_REMINDER_ON`, `SHORTS_PER_DAY`).
+  - `health`: `Expiry_Calendar` rows, last run per workflow from `Run_Log`; `read`, `note`, `expiry_read` (CE-2).
+  - `settings`: the allow-listed quick toggles (`SLEEP_SESSIONS_ON`, `LOCALIZATIONS_ON`, `AFFILIATE_BLOCK_ON`, `NATIVE_TEST_REMINDER_ON`, `SHORTS_PER_WEEK`).
   - `whatsapp`: the test-number link (`wa.me/<number>`) when WP5 is set up, else "".
-  - Never include secrets, premises not yet released, scripts or critic notes (K32). Titles of **scheduled** episodes are fine (the owner must see them to pick).
+  - Never include secrets, premises not yet released, scripts or critic notes. Titles of **scheduled** episodes are fine (the owner must see them to pick).
 - `push_snapshot()` → `PUT https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/storage/kv/namespaces/{CF_KV_NAMESPACE_ID}/values/snapshot` with `Authorization: Bearer {CF_KV_TOKEN}`; body = JSON. Then for each open pick: `PUT .../values/thumb:<episode>:<key>` with the 640-px JPEG (≤ 60 KB each; re-encode from Drive `thumb_A/B/C`). Skip thumbs already pushed (`Dash_Pushed` tab or a hash cell).
 - `push_app()` → `PUT .../values/app_html` with `dashboard/mission_control.html` whenever its SHA-256 differs from Setting `DASH_APP_SHA` (so dashboard updates deploy from the repo, never from the Cloudflare editor).
 - Called from: end of `cli tick` (every 30 min), end of produce/release/learn/preprod jobs, and from the verb router after every handled action (so "Queued" becomes "Done" quickly). Budget: ~70–120 KV writes/day. VERIFY Cloudflare KV free-tier write limit (expected 1,000/day) and keep a daily counter in Settings; above 800 writes, only the tick pushes.
@@ -51,13 +51,13 @@ Files in this pack:
 
 ### A5. Security notes for the record
 - The page lives at `/app/<APP_PATH>/`; without the secret path nothing answers. The PIN gates every API call; 5 misses lock the IP for 15 minutes. Session cookie: HttpOnly, Secure, SameSite=Strict, 30 days.
-- Everything sent to GitHub is AES-GCM encrypted; public Actions logs show counts and status only (K32).
+- Everything sent to GitHub is AES-GCM encrypted; public Actions logs show counts and status only.
 - To reset the PIN: delete the KV key `pin_hash` in the Cloudflare dashboard (babysat, 1 minute); the next login enrols a new one.
 - If the owner's phone is lost: rotate `APP_PATH` and `SESSION_KEY` (2 minutes, babysat).
 
 ---
 
-## Part B — tests the build chat must run (`tests/test_v94b_dash.py` + the Worker test)
+## Part B — tests the build chat must run (`tests/test_v94b.py` + the Worker test `mission_control/test_worker.mjs`)
 - `build_snapshot()` on the fake store: contract keys present; no secrets, no unreleased premise text, no critic notes in the JSON (string scan against Settings secrets and the DRAFT tab).
 - Thumb push skips already-pushed hashes; 640-px JPEG ≤ 60 KB.
 - `push_app()` pushes only when the SHA changed.
@@ -105,3 +105,16 @@ Use the §1.2 babysitting format from the master file. Cloudflare's dashboard wo
 3. **PIN hashing at 30,000 PBKDF2 iterations** (`PIN_ITERATIONS`), measured at 6.5 ms vs 13.4 ms for 100,000 in Node. The Workers Free plan allows 10 ms CPU per request; going over returns Error 1102. Iterations are stored per hash, so they can be raised later. The secret path, the 5-try lockout and the session cookie carry the rest.
 4. **Never demo data when served:** a network error or a missing snapshot used to switch the live app into demo mode, where taps went nowhere. Now it keeps the last real data, shows "No connection / No data yet", and refuses taps ("Your tap was not sent"). Demo data is only used when the file is opened directly.
 5. **Worker tests:** `relay/test_worker.mjs` (8 tests: handshake, bad signature, owner-only + encrypted forward, first-PIN setup flag, enrol + cookie, lockout, verb regex + encrypted dispatch, thumb route, wrong path, old-hash compatibility). Plus a Python AES-GCM decrypt of a real Worker payload (interop with the pipeline). Run them in Checks: `node --test relay/test_worker.mjs`.
+
+## Amendment v11 (9 Nov 2026): the watchdog clock (Stage A)
+GitHub's scheduled runs can be hours late or dropped (documented by GitHub). The Worker now has a `scheduled()` handler: every 10 minutes it reads the newest
+run of `pipeline.yml` and, if it is older than 45 minutes, sends a `tick` (`repository_dispatch`). The tick job queues (concurrency group `tick`), so an
+extra tick never runs side by side with another.
+
+Owner / setup chat, one time (about 3 minutes):
+1. Paste the new `worker.js` into the Worker (same as before) and **Deploy**.
+2. Worker → **Settings → Triggers → Cron Triggers → Add** → `*/10 * * * *` → Save.
+3. GitHub → Settings → Developer settings → Fine-grained tokens → the `GH_DISPATCH_TOKEN` token → **Repository permissions → Actions: Read** (keep
+   Contents: Read and write) → Save. Without Actions: Read the watchdog still works in "blind" mode (one tick at most every 60 minutes).
+4. Optional variables: `WATCHDOG_STALE_MIN` (default 45), `WATCHDOG_BLIND_MIN` (default 60).
+5. Check: the dashboard KV key `wd_status` shows the last check time, what was seen and whether a tick was sent.

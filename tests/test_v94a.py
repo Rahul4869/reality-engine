@@ -69,7 +69,7 @@ def test_settings_and_workflow():
 def test_owner_previews_and_preprod_drafts_are_switched_apart(setting):
     st = core.store()
     st.append("Script_Previews", [{"draft_id": "DRAFT202611010000", "status": "APPROVED", "note": "premise score 8", "room_json": PV._pack({"d": {}, "room": {"spine": {}}})},
-                                  {"draft_id": "DRAFT202611020000", "status": "APPROVED", "note": "pre-production (auto, half-price batch); x", "room_json": PV._pack({"d": {}, "room": {"spine": {}}})}])
+                                  {"draft_id": "DRAFT202611020000", "status": "APPROVED", "note": "pre-production (auto, half-price batch); x", "room_json": PV._pack({"d": {}, "room": {"spine": {}, "org_session": "S-DRAFTRUN"}})}])      # v12 B6a: a pre-production draft is written by a D4 run
     setting("PREVIEW_USE_APPROVED", "FALSE")
     assert PV.take_approved("E1") is not None
     assert {r["draft_id"]: r["status"] for r in st.rows("Script_Previews")} == {"DRAFT202611010000": "APPROVED", "DRAFT202611020000": "USED"}
@@ -81,7 +81,7 @@ from whatifs import governor as G, manage as MG
 def test_cap_is_4700_with_the_earmark_kept_out_of_production(setting):
     setting("BUDGET_FLOOR_INR", "4700"); setting("BUDGET_CEILING_INR", "4700"); setting("SPECIALS_ON", "FALSE")      # the v9.4a profile (v10 raised it to ₹5,000)
     assert G.budget_mode() == "standard" and G.cap_inr() == 4700
-    assert G.production_room_inr() == pytest.approx(4700 - core.S("BUDGET_MAINT_RESERVE_INR", float) - 200)
+    assert G.production_room_inr() == pytest.approx(4700 - core.S("BUDGET_MAINT_RESERVE_INR", float) - 200 - G.org_left_inr())      # v12 B5: nor the organisation's thinking caps
     core.store().append("Cost_Log", [{"ts": core.iso(), "role": "faces_ref", "item": "image", "inr": "150", "basis": "measured"}])
     assert G.earmark_left_inr() == pytest.approx(50)                                   # spending the earmark does not cut production twice
 
@@ -92,14 +92,14 @@ def test_runway_by_tap_and_growth_by_revenue(setting, monkeypatch):
     PV.decide("MODE STANDARD"); assert G.budget_mode() == "standard"
     last = (core.now_utc().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
     core.store().append("Revenue_Log", [{"month": last, "inr_received": "10000"}])
-    assert G.budget_mode() == "growth" and G.cap_inr() == pytest.approx(5000 + 10000 * 0.25)
+    assert G.budget_mode() == "growth" and G.cap_inr() == pytest.approx(5350 + 10000 * 0.25)      # his item 379: cap 5200: 5200 + 2500 = 7700; his item 395 (RULING_PR1C RED A): cap 5350: 5350 + 2500 = 7850
     setting("GROWTH_AUTO_ON", "FALSE"); assert G.budget_mode() == "standard"
 
-def test_standard_makes_at_most_8_long_videos(setting):
+def test_standard_makes_at_most_4_long_videos(setting):                  # v12: the owner's cadence (10 Nov 2026: 4 a month); was 8
     mk = core.now_utc().strftime("%Y-%m")
-    core.store().append("Episodes", [{"episode_id": f"EP{i}", "slot_et": f"{mk}-0{(i % 9) + 1}T15:00:00Z", "status": "LIVE"} for i in range(8)])
+    core.store().append("Episodes", [{"episode_id": f"EP{i}", "slot_et": f"{mk}-0{(i % 9) + 1}T15:00:00Z", "status": "LIVE"} for i in range(4)])
     ok, why = G.can_start_episode()
-    assert not ok and "at most 8" in why
+    assert not ok and "at most 4" in why
 
 def test_extras_pause_before_production_is_squeezed(setting):
     ok, _ = G.extras_allowed(50); assert ok
@@ -208,8 +208,10 @@ def test_builds_switch_and_repair_engine_default():
     assert core.DEFAULTS["REPAIR_ENGINE"][0] == "claude_code" and core.DEFAULTS["BUILDS_ON"][0] == "TRUE"
     import yaml
     wf = yaml.safe_load(open(".github/workflows/claude-build.yml"))
-    job = wf["jobs"]["build"]; assert job["concurrency"]["group"] == "build" and "CC_OAUTH_TOKEN" in job["env"]
-    assert any("gh workflow run checks.yml" in str(s.get("run", "")) for s in job["steps"])
+    job = wf["jobs"]["build"]; assert job["concurrency"]["group"] == "build"
+    claude = next(s for s in job["steps"] if "claude-code-action" in str(s.get("uses", "")))          # v12: the model credential goes to the Claude step only
+    assert "CC_OAUTH_TOKEN" in claude["with"]["claude_code_oauth_token"] and list(claude["env"]) == ["CC_OAUTH_TOKEN"] and "CC_OAUTH_TOKEN" not in job["env"]
+    assert any("gh workflow run checks.yml" in str(s.get("run", "")) for s in wf["jobs"]["report"]["steps"])      # AF-L7a (audit H1): moved to job report BY DESIGN
 
 def test_builds_off_means_nothing_is_dispatched(setting, monkeypatch):
     setting("BUILDS_ON", "FALSE"); calls = []
@@ -236,7 +238,7 @@ def test_credit_cover_is_a_money_view_with_the_max_end_date(setting):
     setting("CLAUDE_CREDIT_USD_MONTH", "100"); setting("GEMINI_CREDIT_USD_MONTH", "10")
     assert G.credit_cover_inr() == pytest.approx(900 + min(300, 10 * core.S("USD_INR", float)))
     setting("CLAUDE_CREDIT_UNTIL", "2020-01-01"); assert G.credit_cover_inr() == pytest.approx(min(300, 10 * core.S("USD_INR", float)))
-    assert G.can_start_episode()[0] in (True, False)                                    # gates still use list prices (unchanged)
+    ok, why = G.can_start_episode(); assert ok in (True, False) and why, (ok, why)      # runs after the price change and keeps its (ok, reason) shape; its answer is tested elsewhere
 
 def _retention(n_eps, shot, vs):
     core.store().append("Retention_Map", [{"ts": core.iso(), "episode_id": f"E{i}", "beat": str(b), "shot_types": shot, "vs_median": str(vs)}

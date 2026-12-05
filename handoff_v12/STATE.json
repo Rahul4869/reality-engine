@@ -1,0 +1,740 @@
+{
+ "_note": "THE STATE OF THE BUILD, read and moved only by `python proving/next.py` (from the handoff folder). Never edit it by hand: every move is guarded, and the git hooks read it. The plan is handoff_v12/OPUS_BUILD_PLAN.md.",
+ "accepted": [
+  {
+   "batch": "V2d-b",
+   "final_code_commit": "5827d97dc5aa948c27ae7f77832013a11108a3c7",
+   "github_run": 159,
+   "on": "2026-11-14T02:23:24Z",
+   "verdict": "V2d-b_5827d97_1.json"
+  },
+  {
+   "batch": "V2b",
+   "final_code_commit": "01e77987d256b577cdd233907dc8929b39c2fc9d",
+   "github_run": 196,
+   "on": "2026-11-15T07:24:17Z",
+   "verdict": "V2b_01e7798_1.json"
+  },
+  {
+   "batch": "V1c",
+   "final_code_commit": "9dfc916fce36ecb94d5ee30b68f9bcfc3115b445",
+   "github_run": 246,
+   "on": "2026-11-17T12:30:00Z",
+   "verdict": "V1c_9dfc916_1.json"
+  },
+  {
+   "batch": "V4",
+   "final_code_commit": "ddfd4d5f1dbd59fe43b57a1065353b1793f6dfc4",
+   "github_run": 277,
+   "on": "2026-11-18T18:11:56Z",
+   "verdict": "V4_ddfd4d5_1.json"
+  },
+  {
+   "batch": "DRAWN",
+   "final_code_commit": "d64fdccfc04a7aaf179e4cd2d23c32d8a8b6d8f3",
+   "github_run": 292,
+   "on": "2026-11-19T22:15:02Z",
+   "verdict": "DRAWN_d64fdcc_1.json"
+  },
+  {
+   "batch": "B-OWNER",
+   "final_code_commit": "5495cc6b3ae3002b81634356becb42d1d90fd71a",
+   "github_run": 332,
+   "on": "2026-11-21T15:26:01Z",
+   "verdict": "B-OWNER_5495cc6_1.json"
+  },
+  {
+   "batch": "U1",
+   "final_code_commit": "5fe8cb2f07fdf4b971b136ccdee4e5472f6abcd1",
+   "github_run": 337,
+   "on": "2026-11-29T05:47:21Z",
+   "verdict": "U1_5fe8cb2_1.json"
+  },
+  {
+   "batch": "U2",
+   "final_code_commit": "f62771987f596ec0bead1f982a5da52f008eb79b",
+   "github_run": 349,
+   "on": "2026-12-02T09:35:30Z",
+   "verdict": "U2_f627719_1.json"
+  }
+ ],
+ "audit_queue": [
+  "U1",
+  "U2"
+ ],
+ "audited": [
+  {
+   "at": "2026-11-14T03:18:41Z",
+   "batch": "V2d-b",
+   "verdict": "VERDICT: FINDINGS (1)"
+  },
+  {
+   "at": "2026-11-15T08:06:01Z",
+   "batch": "V2b",
+   "verdict": "VERDICT: FINDINGS (4)"
+  },
+  {
+   "at": "2026-11-28T02:37:44Z",
+   "batch": "DRAWN",
+   "verdict": "VERDICT: FINDINGS (6)"
+  },
+  {
+   "at": "2026-11-28T02:37:50Z",
+   "batch": "B-OWNER",
+   "verdict": "VERDICT: FINDINGS (3)"
+  },
+  {
+   "at": "2026-11-28T02:37:55Z",
+   "batch": "V1c",
+   "verdict": "VERDICT: FINDINGS (2) - two findings of B-OWNER's designer o"
+  },
+  {
+   "at": "2026-11-28T02:38:01Z",
+   "batch": "V4",
+   "verdict": "VERDICT: FINDINGS (2) - the re-audit of C25 by Fable (R2, 19"
+  }
+ ],
+ "base_commit": "f62771987f596ec0bead1f982a5da52f008eb79b",
+ "batch": "U3",
+ "fable_design_gate": true,
+ "final_code_commit": "",
+ "history": [
+  {
+   "at": "2026-11-13T11:25:00Z",
+   "batch": "V2d-b",
+   "by": "the builder (Fable)",
+   "commit": "60d9483",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": "recorded afterwards: built before this state file existed"
+  },
+  {
+   "at": "2026-11-13T14:15:00Z",
+   "batch": "V2d-b",
+   "by": "the prover (Fable)",
+   "commit": "60d9483",
+   "from": "PROVING",
+   "to": "RED",
+   "why": "the sweep 55 of 58 ids: EP209901010900 held by moving_share (V2d-b_RED_1.md)"
+  },
+  {
+   "at": "2026-11-13T15:04:41Z",
+   "batch": "V2d-b",
+   "by": "the repairer (Opus 5.5, fresh session)",
+   "commit": "60d9483",
+   "from": "RED",
+   "to": "REPAIR",
+   "why": "red round 1: EP209901010900 held by moving_share (V2d-b_RED_1.md); the owner's 'continue'"
+  },
+  {
+   "at": "2026-11-13T18:11:09Z",
+   "batch": "V2d-b",
+   "by": "the repairer (Opus 5.5)",
+   "commit": "5827d97",
+   "from": "REPAIR",
+   "to": "BUILT",
+   "why": "red 1 repaired at the cause; built_gate GREEN (1551 passed, 3 rehearsals GREEN, 39 of 39 breaks); code = d8101c8"
+  },
+  {
+   "at": "2026-11-13T23:58:23Z",
+   "batch": "V2d-b",
+   "by": "",
+   "commit": "5827d97",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-14T02:23:24Z",
+   "batch": "V2d-b",
+   "by": "",
+   "commit": "5827d97",
+   "from": "PROVING",
+   "to": "ACCEPTED",
+   "why": ""
+  },
+  {
+   "at": "2026-11-14T02:34:28Z",
+   "batch": "V2b",
+   "by": "the designer (Fable 5.2, the owner's item 35)",
+   "commit": "",
+   "from": "ACCEPTED",
+   "to": "DESIGN",
+   "why": "V2d-b accepted; the owner's item 35: Fable writes V2b's research, designs and memo"
+  },
+  {
+   "at": "2026-11-14T02:57:01Z",
+   "batch": "V2b",
+   "by": "the designer (Fable 5.2)",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": "steps 1 to 3 of V2b are in the record; a fresh Fable session reviews (items 34 to 36)"
+  },
+  {
+   "at": "2026-11-14T03:13:06Z",
+   "batch": "V2b",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "DESIGN",
+   "why": ""
+  },
+  {
+   "at": "2026-11-14T03:22:19Z",
+   "batch": "V2b",
+   "by": "the designer (Fable 5.2)",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": "round 2: the memo changed for the 16 changes of reviews/V2b_design.md"
+  },
+  {
+   "at": "2026-11-14T03:29:30Z",
+   "batch": "V2b",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "DESIGN",
+   "why": ""
+  },
+  {
+   "at": "2026-11-14T03:31:32Z",
+   "batch": "V2b",
+   "by": "the designer (Fable 5.2)",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": "round 3: the memo changed for the six changes of the review's round 2"
+  },
+  {
+   "at": "2026-11-14T03:32:34Z",
+   "batch": "V2b",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "BUILD",
+   "why": ""
+  },
+  {
+   "at": "2026-11-15T04:34:51Z",
+   "batch": "V2b",
+   "by": "",
+   "commit": "01e7798",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": ""
+  },
+  {
+   "at": "2026-11-15T04:36:28Z",
+   "batch": "V2b",
+   "by": "",
+   "commit": "01e7798",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-15T07:24:17Z",
+   "batch": "V2b",
+   "by": "",
+   "commit": "01e7798",
+   "from": "PROVING",
+   "to": "ACCEPTED",
+   "why": ""
+  },
+  {
+   "at": "2026-11-15T07:29:24Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "",
+   "from": "ACCEPTED",
+   "to": "DESIGN",
+   "why": ""
+  },
+  {
+   "at": "2026-11-15T08:14:02Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": ""
+  },
+  {
+   "at": "2026-11-15T08:29:32Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "DESIGN",
+   "why": ""
+  },
+  {
+   "at": "2026-11-15T08:37:28Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": ""
+  },
+  {
+   "at": "2026-11-15T08:46:50Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "BUILD",
+   "why": ""
+  },
+  {
+   "at": "2026-11-16T11:30:04Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "030f197",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": ""
+  },
+  {
+   "at": "2026-11-16T11:32:50Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "030f197",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-16T19:24:23Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "030f197",
+   "from": "PROVING",
+   "to": "RED",
+   "why": ""
+  },
+  {
+   "at": "2026-11-16T22:44:17Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "030f197",
+   "from": "RED",
+   "to": "REPAIR",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T02:14:46Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "46615df",
+   "from": "REPAIR",
+   "to": "BUILT",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T02:21:59Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "46615df",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T05:17:46Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "46615df",
+   "from": "PROVING",
+   "to": "RED",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T07:35:19Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "46615df",
+   "from": "RED",
+   "to": "REPAIR",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T09:33:30Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "9dfc916",
+   "from": "REPAIR",
+   "to": "BUILT",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T09:36:02Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "9dfc916",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T12:30:00Z",
+   "batch": "V1c",
+   "by": "",
+   "commit": "9dfc916",
+   "from": "PROVING",
+   "to": "ACCEPTED",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T12:32:25Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "",
+   "from": "ACCEPTED",
+   "to": "DESIGN",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T12:33:44Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": ""
+  },
+  {
+   "at": "2026-11-17T12:33:55Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "BUILD",
+   "why": ""
+  },
+  {
+   "at": "2026-11-18T07:34:58Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "7899300",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": ""
+  },
+  {
+   "at": "2026-11-18T07:37:02Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "7899300",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-18T10:34:08Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "7899300",
+   "from": "PROVING",
+   "to": "RED",
+   "why": ""
+  },
+  {
+   "at": "2026-11-18T10:36:40Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "7899300",
+   "from": "RED",
+   "to": "REPAIR",
+   "why": ""
+  },
+  {
+   "at": "2026-11-18T14:46:39Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "ddfd4d5",
+   "from": "REPAIR",
+   "to": "BUILT",
+   "why": ""
+  },
+  {
+   "at": "2026-11-18T15:14:24Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "ddfd4d5",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-18T18:11:56Z",
+   "batch": "V4",
+   "by": "",
+   "commit": "ddfd4d5",
+   "from": "PROVING",
+   "to": "ACCEPTED",
+   "why": ""
+  },
+  {
+   "at": "2026-11-18T18:22:58Z",
+   "batch": "DRAWN",
+   "by": "DRAWN's finisher local_9bd024dc (Opus 5.5, max), on the relay's RR-54",
+   "commit": "",
+   "from": "ACCEPTED",
+   "to": "DESIGN",
+   "why": "RR-54: DRAWN before V5 (the owner's item 115, RR-48); its design approved with corrections C1-C15, typed ahead; pasted word for word under plan A13 (a)"
+  },
+  {
+   "at": "2026-11-18T18:23:18Z",
+   "batch": "DRAWN",
+   "by": "DRAWN's finisher local_9bd024dc (Opus 5.5, max), on the relay's RR-54",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": "the record's steps 1 to 3 pasted (7c..., word for word); the design review (two Opus MAX rounds under item 130) committed word for word as reviews/DRAWN_design.md"
+  },
+  {
+   "at": "2026-11-18T18:23:38Z",
+   "batch": "DRAWN",
+   "by": "DRAWN's finisher local_9bd024dc (Opus 5.5, max), on the relay's RR-54",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "BUILD",
+   "why": "the review's verdict 'VERDICT: APPROVED WITH CORRECTIONS AT THE BUILD' is the first line of reviews/DRAWN_design.md (commit after 2a9a2b3); the typist applies the typed-ahead patches 1, 5, 2, 3, 4"
+  },
+  {
+   "at": "2026-11-19T18:35:42Z",
+   "batch": "DRAWN",
+   "by": "the Fable finisher local_864e540d (pool row R14)",
+   "commit": "d64fdcc",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": "the gate GREEN on d64fdcc (code a54df62): breaks 77 of 77, the builder's block 1911 passed with four rehearsal pairs green; the pass Opus began under item 130 completed by Fable"
+  },
+  {
+   "at": "2026-11-19T18:36:58Z",
+   "batch": "DRAWN",
+   "by": "",
+   "commit": "d64fdcc",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-19T22:15:02Z",
+   "batch": "DRAWN",
+   "by": "",
+   "commit": "d64fdcc",
+   "from": "PROVING",
+   "to": "ACCEPTED",
+   "why": ""
+  },
+  {
+   "at": "2026-11-19T22:28:36Z",
+   "batch": "B-OWNER",
+   "by": "",
+   "commit": "",
+   "from": "ACCEPTED",
+   "to": "DESIGN",
+   "why": ""
+  },
+  {
+   "at": "2026-11-19T22:29:12Z",
+   "batch": "B-OWNER",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": ""
+  },
+  {
+   "at": "2026-11-19T23:12:19Z",
+   "batch": "B-OWNER",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "BUILD",
+   "why": ""
+  },
+  {
+   "at": "2026-11-21T11:44:21Z",
+   "batch": "B-OWNER",
+   "by": "",
+   "commit": "5495cc6",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": ""
+  },
+  {
+   "at": "2026-11-21T11:50:24Z",
+   "batch": "B-OWNER",
+   "by": "",
+   "commit": "5495cc6",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-21T15:26:01Z",
+   "batch": "B-OWNER",
+   "by": "",
+   "commit": "5495cc6",
+   "from": "PROVING",
+   "to": "ACCEPTED",
+   "why": ""
+  },
+  {
+   "at": "2026-11-26T18:06:48Z",
+   "batch": "U1",
+   "by": "",
+   "commit": "",
+   "from": "ACCEPTED",
+   "to": "DESIGN",
+   "why": ""
+  },
+  {
+   "at": "2026-11-26T19:28:43Z",
+   "batch": "U1",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": ""
+  },
+  {
+   "at": "2026-11-26T19:29:49Z",
+   "batch": "U1",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "BUILD",
+   "why": ""
+  },
+  {
+   "at": "2026-11-29T01:27:12Z",
+   "batch": "U1",
+   "by": "",
+   "commit": "5fe8cb2",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": ""
+  },
+  {
+   "at": "2026-11-29T01:27:45Z",
+   "batch": "U1",
+   "by": "",
+   "commit": "5fe8cb2",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-11-29T05:47:21Z",
+   "batch": "U1",
+   "by": "",
+   "commit": "5fe8cb2",
+   "from": "PROVING",
+   "to": "ACCEPTED",
+   "why": ""
+  },
+  {
+   "at": "2026-12-01T07:39:02Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "",
+   "from": "ACCEPTED",
+   "to": "DESIGN",
+   "why": ""
+  },
+  {
+   "at": "2026-12-01T07:51:37Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": ""
+  },
+  {
+   "at": "2026-12-01T07:52:07Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "BUILD",
+   "why": ""
+  },
+  {
+   "at": "2026-12-02T04:03:28Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "f627719",
+   "from": "BUILD",
+   "to": "BUILT",
+   "why": ""
+  },
+  {
+   "at": "2026-12-02T04:03:49Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "f627719",
+   "from": "BUILT",
+   "to": "PROVING",
+   "why": ""
+  },
+  {
+   "at": "2026-12-02T09:35:30Z",
+   "batch": "U2",
+   "by": "",
+   "commit": "f627719",
+   "from": "PROVING",
+   "to": "ACCEPTED",
+   "why": ""
+  },
+  {
+   "at": "2026-12-02T21:12:27Z",
+   "batch": "U3",
+   "by": "",
+   "commit": "",
+   "from": "ACCEPTED",
+   "to": "DESIGN",
+   "why": ""
+  },
+  {
+   "at": "2026-12-02T21:12:49Z",
+   "batch": "U3",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN",
+   "to": "DESIGN_REVIEW",
+   "why": ""
+  },
+  {
+   "at": "2026-12-02T21:13:34Z",
+   "batch": "U3",
+   "by": "",
+   "commit": "",
+   "from": "DESIGN_REVIEW",
+   "to": "BUILD",
+   "why": ""
+  }
+ ],
+ "order": [
+  "V2d-b",
+  "V2b",
+  "V1c",
+  "V4",
+  "DRAWN",
+  "B-OWNER",
+  "U1",
+  "U2",
+  "U3",
+  "V3"
+ ],
+ "phase": "BUILD",
+ "red_notes": [],
+ "red_rounds": 0,
+ "updated": "2026-12-02T21:13:34Z"
+}

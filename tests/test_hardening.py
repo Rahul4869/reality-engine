@@ -56,7 +56,7 @@ def test_mode_follows_the_settings_cell_and_the_env_var_wins(monkeypatch, settin
     monkeypatch.setenv("WHATIFS_PRESENTATION_FORMAT", "reality_engine"); assert FE.mode() == "reality_engine"
 
 def test_the_format_text_forbids_realistic_presenter_faces():
-    assert "NEVER SHOWN AS REALISTIC FACES" in FE.instructions("writer").upper()
+    assert "A PRESENTER IS DRAWN OR ABSENT" in FE.instructions("writer").upper()          # v12 V2d-b: no face, and no shape in its place either
 
 def test_speaker_blends_are_always_two_different_recipes(setting):
     from whatifs import episode as EP
@@ -113,7 +113,7 @@ def test_produce_slot_does_not_create_rows_or_start_when_the_budget_gate_closes(
     assert MG._produce_slot(core.store().rows("Episodes")) is None and len(sent) == 1       # one email per month, not one per tick
 
 def test_the_shipped_defaults_are_the_documented_budget_profile():
-    assert core.DEFAULTS["BUDGET_FLOOR_INR"][0] == "5000" == core.DEFAULTS["BUDGET_CEILING_INR"][0] and core.S("KLING_MIN_CLIPS", int) == 3 and core.S("PUBLISH_DAYS") == "Tue,Sat"      # v8.10: the owner raised the cap to 4,000
+    assert core.DEFAULTS["BUDGET_FLOOR_INR"][0] == "5350" == core.DEFAULTS["BUDGET_CEILING_INR"][0] and core.S("KLING_MIN_CLIPS", int) == 4 and core.S("PUBLISH_DAYS") == "Sat"      # v8.10: the owner raised the cap to 4,000; v10.2: option C keeps 4 animated scenes
 
 def test_gemini_calls_are_written_to_the_cost_log(monkeypatch):
     from whatifs import models
@@ -126,9 +126,22 @@ def test_gemini_calls_are_written_to_the_cost_log(monkeypatch):
     rows = [r for r in core.store().rows("Cost_Log") if r["item"] == "gemini_pro"]
     assert rows and float(rows[0]["inr"]) > 0
 
-def test_claude_stays_in_the_fallback_chain_as_the_last_resort():
-    import inspect, whatifs.models as M
-    src = inspect.getsource(M.ask); assert 'x[0] == "g"] + [x for x in chain if x[0] == "c"]' in src
+def test_claude_stays_in_the_fallback_chain_as_the_last_resort(monkeypatch):
+    """PATCH2 T4: the whole call, not its source text - with Claude's credit low every Gemini model of the chain is asked first, and Claude still answers."""
+    import whatifs.models as M
+    def walk(allowed):
+        order = []
+        monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M.time, "sleep", lambda s: None)
+        monkeypatch.setattr("whatifs.governor.claude_allowed", lambda: allowed); monkeypatch.setattr("whatifs.governor.opus_allowed", lambda: True)
+        monkeypatch.setattr("whatifs.governor.monthly_cap_reached", lambda **k: False)
+        def gem(r, *a, **k): order.append(("g", r)); raise RuntimeError("gemini is down")
+        def cla(r, *a, **k): order.append(("c", r)); return '{"ok": true}'
+        monkeypatch.setattr(M, "_gemini", gem); monkeypatch.setattr(M, "_claude", cla)
+        return M.ask("sonnet", "s", "p", _direct=True), order
+    res, order = walk(False)
+    assert res == {"ok": True} and order == [("g", "gem_pro"), ("g", "gem_pro"), ("g", "gem_flash"), ("g", "gem_flash"), ("c", "sonnet")], order
+    res, order = walk(True)
+    assert res == {"ok": True} and order == [("c", "sonnet")], order
 
 # ---------------- speaker tag ----------------
 def test_speaker_tag_draws_only_while_a_role_speaks():

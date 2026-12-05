@@ -1,22 +1,20 @@
-"""whatifs/episode.py v8.9 - one full episode, in three resumable stages (v8.5: fresh opening pictures, up to 4 Shorts, B thumbnail):
-  PLAN    AI writing, hooks, narration (the master clock), shots, packaging text, reel plans      -> checkpoint "plan"
-  ASSETS  every paid picture and clip (retried individually, only the missing ones on a resume)   -> checkpoint "assets"
-  FINISH  render -> thumbnail + covers + reels -> full QC (+ free fixes) -> upload scheduled, or HOLD with a one-click fix
-Long video is uploaded PRIVATE with publishAt = slot. Reels go out 15 min and 6 h after it is live, reels 3-4 the next two days (separate 'release' job).
-Nothing that fails final QC is ever uploaded. A retry of the same slot resumes from the newest checkpoint instead of paying for the plan and assets again."""
+"""One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import os, hashlib, json, re, time, datetime as dt, concurrent.futures as cf
 from PIL import Image
 from whatifs.core import S, log, store, iso, JOB, WORK, FAKE, SMALL, flush_log, now_utc, set_setting, scrub, env, month_spend, refresh_spend, take_degraded, note_degraded
-from whatifs import room as ROOM, media as M, render as RN, art as ART, reels as REELS, qc as QC, publish as PUB, hooks as HOOKS, cutmap as CUTMAP, tableread as TR
+from whatifs import room as ROOM, media as M, render as RN, art as ART, qc as QC, publish as PUB, hooks as HOOKS, cutmap as CUTMAP, tableread as TR
 from whatifs import reactions as RX, checkpoint as CK, fixes as FIX, preflight as PF
 from whatifs.voice import narrate, Blend, NarrationResult
 from whatifs.sampler import draw as DRAW
 from whatifs.governor import plan_for_episode, fal_allowed, episodes_left_this_month
 from whatifs import governor as G
 from whatifs import growth as GR
-from whatifs import format_engine as FE, cta as CTA
+from whatifs.org import runner as ORG, wraps as WR, canon as CANON          # v12: every step below that names a department runs under the department contract
+from whatifs.org import salvo as SAL          # v12 V4b (step 3a): the launch flagship - who it is, and the salvo role of the episode in the making
+from whatifs import format_engine as FE, cta as CTA, formats as FMT
 from whatifs import sound as SD
+from whatifs import notify as NT          # v12 B-OWNER: every mail to him goes through notify.mail (one road: e-mail is the copy, both screens carry it)
 
 BLENDS = {        # v8.9 clarity: two voices at most, one dominant, only Kokoro's best-graded voices (am_onyx, graded D, and bm_george removed: they made the mix dense)
     "A": {"am_michael": 0.70, "am_fenrir": 0.30},
@@ -24,9 +22,11 @@ BLENDS = {        # v8.9 clarity: two voices at most, one dominant, only Kokoro'
     "C": {"af_heart": 0.80, "af_bella": 0.20},
     "D": {"af_bella": 0.75, "af_heart": 0.25},
 }
+MERGED_UNITS = set()          # v11.1: units folded into the previous shot by the last render (the visual_change check mirrors it)
+
 def speaker_blends(guest=None, cast=None):
     """The two recurring roles get their own voice recipes (Settings DIRECTOR_VOICE / SKEPTIC_VOICE). Always two DIFFERENT recipes. None in classic mode.
-    v8.9: with GUEST_ROTATION_ON the Curious One is this episode's guest (data.GUESTS, chosen in the draw and saved with the plan, so a retry and the reels
+    v8.9: with GUEST_ROTATION_ON the Curious One is this episode's guest (data.GUESTS, chosen in the draw and saved with the plan, so a retry
     use the same voice). v8.10: with the Cast tab in use (CAST_ON) each role also carries its Gemini voice and style direction; the Kokoro recipes stay as
     the automatic fallback (guest fallback by the cast member's gender, always different from the Director's)."""
     if FE.mode() == "classic": return None
@@ -47,7 +47,7 @@ def speaker_blends(guest=None, cast=None):
                    "SKEPTIC": Blend("guest_" + str(cast.get("guest")), fb, gvoice=cv["SKEPTIC"][0], gstyle=cv["SKEPTIC"][1])}
     from whatifs import show as SHOW
     from whatifs import v91 as V91
-    if SHOW.on() and V91.on("DESIGNED_VOICES_ON"):                  # v9.2: Vale and Grimm in their DESIGNED voices (closest prebuilt if unusable)
+    if SHOW.leads_on() and V91.on("DESIGNED_VOICES_ON"):                  # v9.2: Vale and Grimm in their DESIGNED voices (closest prebuilt if unusable)
       with V91.guard("DESIGNED_VOICES_ON"):                         # fail-safe: a failure keeps the v9.1 voices, never blocks the video
         from whatifs.voiceq import voice_for
         for c_ in SHOW.characters():
@@ -69,10 +69,13 @@ def blend():
     return Blend(v, BLENDS.get(v, BLENDS["A"]))
 
 def est_cost_inr(d):
-    u = S("USD_INR", float)
-    return u * (d["stills"] * S("PRICE_STILL_USD", float) + G.premium_images() * S("PRICE_THUMB_USD", float) + d["living"] * S("PRICE_LIVING_USD", float)
-                + d["kling"] * S("PRICE_KLING_USD", float)) + S("LLM_EST_INR", float) + G.voice_think_inr() \
-        + (S("TABLE_READ_EXTRA_INR", float) if TR.active_arm(d.get("episode_id", ""))[0] == "on" else 0.0)
+    """v12 V2d: the estimate of THIS episode - the lines of the one cost model (costguard.lines) at its own tier. A video about a promoted Short
+    is its own kind (one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'); the table read is counted only where it runs."""
+    from whatifs import costguard as CG, opening as OPEN, scenes as SCN
+    kind = ("ladder" if OPEN.source(d)[0] == "short" else "long") if d.get("ladder") else G.long_kind()
+    i = d.get("episode_id", "")                                  # v12 V4c (P-E): a named video's drawn line follows its arm; a draft has no id and keeps the expected value
+    return CG.total(CG.lines(kind, kling=d["kling"], stills=d["stills"], living=d["living"], living_s=d.get("living_s"), table_read=TR.active_arm(d.get("episode_id", ""))[0] == "on",
+                             drawn=(SCN.arm(i) if i else None)))
 
 def chapters(timeline, beats_at):
     ch = [("0:00", "Intro")]
@@ -98,7 +101,7 @@ def _preflight_mail(why):
     day = now_utc().strftime("%Y-%m-%d")
     if S("PREFLIGHT_MAIL_DAY") != day:
         set_setting("PREFLIGHT_MAIL_DAY", day)
-        PUB.email("Production paused: a health check failed", f"<p>Nothing was spent. A free pre-flight check found: {why}.</p><p>It is checked again every half hour and production starts by itself once it is green. "
+        NT.mail("pipeline_stop", "Production paused: a health check failed", dedupe_key=f"pipeline_stop|preflight|{day}", html=f"<p>Nothing was spent. A free pre-flight check found: {why}.</p><p>It is checked again every half hour and production starts by itself once it is green. "
                   "If it says a key is missing, add it under Settings > Secrets and variables > Actions on GitHub.</p>")
 
 def _resumable(slot_iso):
@@ -111,40 +114,67 @@ def _stage_plan(ep, out, eps_left, slot_iso):
     """Steps 1-3 of an episode. Returns a JSON-able state dict (this is what the 'plan' checkpoint stores)."""
     st = store(); eps_left = eps_left or episodes_left_this_month()
     d = DRAW(ep, "collective"); d["slot"] = slot_iso
-    plan = plan_for_episode(est_cost_inr(d), eps_left)
+    try:                                                     # v11 (K163): the monthly Deep Trial
+        from whatifs import deeptrial as DT; DT.maybe(d, ep, slot_iso)
+    except Exception as x: log(f"Deep Trial check skipped: {scrub(x)}", "WARN", ep)
+    SAL.mark(d, ep)                                          # v12 V4b (step 3a): THE DRAW, BEFORE THE FORMAT - the launch flagship is marked before an approved draft or the format is taken
+    mp = G.moving_plan(None, d.get("runtime_sec"), mine=True, ep=ep)       # v12 V4c (P-E): its OWN estimate (the drawn line follows its arm) | v12 V2d-b: the moving seconds this video gets - the floor, plus what the month's split leaves free, up to the target
+    if mp["on"]: d["living_s"] = mp["living_s"]
+    plan = plan_for_episode(est_cost_inr(d), eps_left, living_s=d.get("living_s"), floor_s=mp.get("living_floor_s"))
     if plan.get("hold"): raise RuntimeError(plan["reason"] + " - nothing was spent; the slot is skipped (budget gate)")
     d["kling"], d["living"] = plan["kling"], plan["living"]; _apply_tier(d, plan)
-    d["reel_style"] = ROOM.reel_style()                     # v8.5: recorded so the learning job can compare reel styles by Shorts -> long-video views
+    if mp["on"]:
+        d["living_s"] = plan["living_s"]
+        d["moving"] = {"floor_pct": mp["floor_pct"], "target_pct": mp["target_pct"], "own_s": mp["own_s"], "living_s": plan["living_s"], "living_floor_s": mp["living_floor_s"],
+                       "bought_pct": round(100.0 * (mp["own_s"] + plan["living_s"]) / max(1.0, mp["runtime_s"]), 1), "free_inr": mp["free_inr"]}
     from whatifs import preview as PV
-    took = PV.take_approved(ep) if not fix_mode() else None          # v8.10: an approved Script Preview is used as written (not paid for twice)
+    took = PV.take_approved(ep) if not fix_mode() and not d.get("salvo") else None          # v8.10: an approved Script Preview is used as written (not paid for twice) - v12 V4b: never for a salvo draw (the pair is written inside production; a stray draft keeps its status)
     if took:
         sd, room = took
-        for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec"):
+        for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec", "format", "ladder", "room_v2", "doctor_learned"):
             if k in sd: d[k] = sd[k]
-        d["from_preview"] = True
+        d["from_preview"] = True; d["preview_room_ts"] = sd.get("_t_last")      # v10.2: when the approved draft was written
     log(f"draw: {json.dumps(d)} | spend plan: {plan['reason']}")
-    if not took: room = ROOM.run_room(d, ep)
+    if not took and "format" not in d: d["format"] = FMT.pick(ep, d)      # v12 V2b (issue 77): the format is known when D4 loads its playbook (run_room finds it in the draw and picks nothing)
+    with FMT.using(d.get("format") or ""):
+        SAL.use(d)                                           # v12 V4b (step 3a): the salvo role is kept beside the format
+        room = ORG.work("D4", "write", ep, (lambda b: took[1]) if took else (lambda b: ROOM.run_room(d, ep)), measure=WR.m_room, topic=str(d.get("ptype") or ""),
+                        adopt=(took[1] or {}).get("org_session") if took else None, legacy=(took[1] or {}).get("_legacy_draft") if took else None)      # v12: an approved Script Preview is adopted as written - with its D4 draft run's proof (B6a); an owner-approved draft from before B6a is recorded as such
+    FMT.use(d.get("format") or ""); SAL.use(d)              # v12 V2a: everything after the room (voice, package, shots) is made in the episode's format
+    if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))          # v12 B6a: D4's continuity takeaway - the case record (canon once it is on air)
+    from whatifs import ladder as LAD                       # v12 V2c-b: where this video's topic comes from - its promoted Short, else the override on record ('' = neither: check topic_ladder holds it)
+    d["ladder"] = str(room["spine"].get("ladder") or (d.get("ladder") if took else "") or LAD.claim() or "")
     d["ptype"] = room["spine"].get("ptype", d["ptype"])
     if room["spine"].get("family"): d["strategies"]["family"] = room["spine"]["family"]; d["family"] = room["spine"]["family"]
     st.update("Episodes", "episode_id", ep, {"premise": room["spine"]["premise"], "ptype": d["ptype"], "presentation_format": room["spine"].get("presentation_format", "classic"),
                                               "status": "VOICING", "draw_json": d, "updated": iso()})
     _mark_premise(room["spine"]["premise"], ep)
     script = room["script"]["script"]
-    script, hook_rec = HOOKS.run_hooks(script, room["spine"], ep, out)
+    if not took:                                            # v12 V4c step 4: the script doctor - BEFORE the hook lab, the fact gates and every later gate; an adopted draft was read at its writing (the Doctor row)
+        from whatifs import doctor as DOC
+        script = DOC.run(script, ep)
+    from whatifs import opening as OPEN                     # v12 V2c-b2b: the footage of the Short this video is about - its pictures open the video and its hook is the first line
+    from whatifs.org import repairs as RP                   # v12 B7 step 2: an archive that could not be read is fetched once more (free), ONE try an episode
+    opn = RP.refetch(ep, d, out, OPEN.fetch(d, out))
+    script, hook_rec = HOOKS.run_hooks(script, room["spine"], ep, out, proven=OPEN.proven(opn))
     room["script"]["script"] = script
     beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
-    clean, beat_marks = _strip_beats(script)
+    clean, beat_marks, beats = _strip_beats(script)
+    from whatifs import maker as MAKER                      # v12 V1c (D7): his own last words for this topic - taken once, on record; into the VOICE, never into the script
+    mk = MAKER.take(d, ep, clean) if MAKER.on() and (d.get("salvo") or {}).get("role") != "flagship" else None          # v12 V4b (step 3b, R15): a flagship carries no maker's line (it would be heard after its cliff); his line waits, unused
+    mk_no = MAKER.refusal(d) if MAKER.on() and not mk else None      # v12 B9 (MISS B 195): the reason a line of his was not taken travels with the plan
+    voiced, vbeats = MAKER.attach(clean, beats, mk)
     hook = RX.ensure_units if FE.mode() != "classic" else None
     vkw = dict(style=d["strategies"]["voice"] or "slow_burn", seed=ep, speaker_blends=speaker_blends(d.get("guest"), d.get("cast")), unit_hook=hook)
-    vo = narrate(clean, blend(), os.path.join(out, "voice"), **vkw)
+    vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 V2b: every unit knows its beat
     floor = 20 if SMALL else S("RUNTIME_MIN_SEC", int) + 3
     for attempt in range(2):
         if vo.duration >= floor: break
         short = floor - vo.duration; add_words = int(short / 60 * S("WPM_ESTIMATE", float) * 1.25) + 40
         log(f"narration {vo.duration:.0f}s is under {floor}s - asking the writer for ~{add_words} more words (free step)", "WARN")
         longer = ROOM.extend(room, script, add_words, ep)
-        if longer: script = longer; clean, beat_marks = _strip_beats(script)
-        vo = narrate(clean, blend(), os.path.join(out, "voice"), **vkw)
+        if longer: script = longer; clean, beat_marks, beats = _strip_beats(script); voiced, vbeats = MAKER.attach(clean, beats, mk)
+        vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 B6b (open issue 14): the longer script is narrated inside Sound's own run
     if vo.duration < floor:
         raise RuntimeError(f"narration {vo.duration:.0f}s still under {floor}s - not spending on visuals; will retry")
     room["script"]["script"] = script
@@ -152,24 +182,42 @@ def _stage_plan(ep, out, eps_left, slot_iso):
     if tl.get("voice_fallback") and not S("VOICE_FALLBACK_OK", bool):
         raise RuntimeError(f"character voice {tl['voice_fallback']} could not load - stopping before any picture money is spent (a third narrator voice is never used); will retry")
     if hook_rec: HOOKS.verify_in_narration(hook_rec, units); _save_hook_final(hook_rec, out)
+    SAL.seal(d, clean, room, ep)                            # v12 V4b (step 3b, R15 review 9): the flagship's cliff and sequel record - the narration is final; written to draw_json below
     log(f"narration {vo.duration:.1f}s, {len(units)} units, voice {vo.voiceprint}" + (f", character voice fallback for {tl['voice_fallback']}" if tl.get("voice_fallback") else ""))
     beats_at = [(units[i]["start"], beat_names[k] if k < len(beat_names) else f"Part {k+1}") for k, i in enumerate(beat_marks) if i < len(units)]
     chs = chapters(tl, beats_at)
     d["duration_sec"] = round(vo.duration, 1); d["beat_map"] = [[round(float(t), 1), str(n)[:40]] for t, n in beats_at][:24]      # v8.7: retention dips are mapped to beats
-    pkg = tidy_pkg(ROOM.package(room, chs, d, ep))          # v8.6: title + thumbnail are decided BEFORE the shots (the opening must pay off the click)
-    shots = ROOM.plan_shots(room, units, d, plan, ep)
+    pkg = tidy_pkg(ORG.work("D5", "package", ep, lambda b: ROOM.package(room, chs, d, ep, opening=opn), measure=WR.m_pkg, topic=str(room["spine"].get("premise") or "")))          # v8.6: title + thumbnail are decided BEFORE the shots (the opening must pay off the click)
+    from whatifs import story as STORY                      # v12 V1c (one story, D5): both thumbnails are the picture the film opens on, by construction (a video under an override keeps its own)
+    pkg = STORY.align(pkg, d, opn)
+    from whatifs.org import psyche as PSY                   # v12 V4b step 7a (memo 3.7 (a)): ONE tag call once the script, the package and the hook exist - BEFORE the script gate (check psyche_tags)
+    if PSY.on(): d["drives"] = PSY.tag(ep, PSY.long_items(room["spine"].get("premise", ""), (pkg.get("titles") or [room["spine"].get("headline") or ""])[0], pkg.get("thumb_text", ""), PSY.first_line(clean), script))
+    su = units[:len(units) - MAKER.k(mk)]                   # v12 V1c: the Director and the continuity judge are never handed his line (the script's units alone)
+    shots = ORG.work("D6", "plan", ep, lambda b: ROOM.plan_shots(room, su, d, plan, ep), measure=WR.m_shots, topic=str(room["spine"].get("premise") or ""))
     sync = ROOM.continuity({"script": clean[:20000], "shots": shots[:80], "spine": room["spine"]}, ep)
     if not sync.get("ok", True) and sync.get("problems"):
         log(f"continuity problems: {sync['problems'][:5]} - re-planning shots once", "WARN", public=f"continuity problems ({len(sync['problems'])}) - re-planning shots once (details kept private)")
         room["bible"]["look"] = room["bible"].get("look", "") + " | fix: " + "; ".join(p.get("fix", "") for p in sync["problems"][:5])
-        shots = ROOM.plan_shots(room, units, d, plan, ep)
-    shots = ROOM.promise_shot(shots, units, pkg)            # v8.6: the first opening Kling clip shows the thumbnail's scene
+        shots = ROOM.plan_shots(room, su, d, plan, ep)
+    if not pkg.get("one_story"): shots = ROOM.promise_shot(shots, units, pkg)            # v8.6: the first opening Kling clip shows the thumbnail's scene - v12 V1c: never in one story (the film OPENS on it: the footage)
+    shots = OPEN.mark(shots, units, opn)                    # v12 V2c-b2b: the Short's picture track is laid under the first sentences (pure code)
+    shots = MAKER.mark(shots, units, mk)                    # v12 V1c: under his words, the film's last picture - one still a unit of his, marked `maker` (it buys nothing)
     if S("SOUND_DESIGN_ON", bool): shots = SD.plan_sounds(shots, units, SD.density_of(d["strategies"].get("sound")))      # v8.7: close textures under the shots that show them
+    from whatifs.org import learning as LRN11; d["line_map"] = LRN11.line_map(units, shots); LRN11.fit_line_map(d)      # v12 B8 step 11 (miss 311): each line's seconds, picture and sound - the teacher loop ties the watching curve to them
     if not pkg.get("thumb_prompt") and (d.get("promise") or {}).get("thumb_scene"): pkg["thumb_prompt"] = d["promise"]["thumb_scene"]
     st.update("Episodes", "episode_id", ep, {"draw_json": d, "updated": iso()})          # v8.7: promise, rhythm plan, retention check, beat map, playbook flags
-    rplans = ROOM.reels(room, shots, d, ep)
-    return {"ep": ep, "slot": slot_iso, "d": d, "plan": plan, "room": room, "hook_rec": hook_rec, "shots": shots, "pkg": pkg, "rplans": rplans, "chs": chs,
-            "vo": {"wav": os.path.basename(vo.wav_path), "timeline": os.path.basename(vo.timeline_path), "duration": vo.duration, "voiceprint": vo.voiceprint, "style": vo.style}}
+    S0 = {"ep": ep, "slot": slot_iso, "d": d, "plan": plan, "room": room, "hook_rec": hook_rec, "shots": shots, "pkg": pkg, "chs": chs, "opening": opn,
+          "vo": {"wav": os.path.basename(vo.wav_path), "timeline": os.path.basename(vo.timeline_path), "duration": vo.duration, "voiceprint": vo.voiceprint, "style": vo.style}}
+    S0["maker"] = mk                           # v12 V1c: his line as taken (None = none) - the key is always there (check makers_line: a plan without it was made before the line existed)
+    S0["maker_no"] = mk_no
+    S0["probe"] = _probe(S0, ep, units)        # v12 V1b (D13): the promise line-up, saved with the plan so that a resume never pays it twice
+    return S0
+
+def _probe(S_, ep, units):
+    """v12 V1b (the layman test, D13): do the first 30 seconds say what the video is about? Two cheap readers, a planted opening, a verdict by code."""
+    from whatifs.org import layman as LAY
+    title, words = LAY.promise_words(S_.get("pkg") or {}, S_.get("d") or {})
+    return ORG.work("D13", "probe", ep, lambda b: LAY.probe_run(b, title, units, S_["room"]["script"]["script"], ep, words))
 
 def fix_mode(): return False      # the plan stage never runs in a one-click fix (the fix always restores a checkpoint)
 
@@ -189,7 +237,7 @@ def _vo_of(S_, out):
 def _assets_state(files):
     b = os.path.basename
     return {"img": {str(i): b(p) for i, p in files["img"].items()}, "clips": {str(i): b(p) for i, p in files["clips"].items()}, "anchors": files["anchors"],
-            "urls": {str(i): u for i, u in (files.get("urls") or {}).items() if u}}      # v8.9.1: picture URLs survive a resume (no paid re-make just to get a URL)
+            "urls": {str(i): u for i, u in (files.get("urls") or {}).items() if u}, "opening": files.get("opening") or {}, "stock": {str(i): r for i, r in (files.get("stock") or {}).items()}}      # v8.9.1: picture URLs survive a resume (no paid re-make just to get a URL)
 
 def _load_assets(out):
     """Pictures and clips restored from a checkpoint (paths re-based to this machine)."""
@@ -197,30 +245,34 @@ def _load_assets(out):
     if not os.path.exists(p): return None
     a = json.load(open(p))
     return {"img": {int(i): os.path.join(out, n) for i, n in a["img"].items() if os.path.exists(os.path.join(out, n))},
-            "clips": {int(i): os.path.join(out, n) for i, n in a["clips"].items() if os.path.exists(os.path.join(out, n))}, "anchors": a.get("anchors", []), "segments": {},
-            "urls": {int(i): u for i, u in (a.get("urls") or {}).items() if u}}
+            "clips": {int(i): os.path.join(out, n) for i, n in a["clips"].items() if os.path.exists(os.path.join(out, n))}, "anchors": a.get("anchors", []),
+            "urls": {int(i): u for i, u in (a.get("urls") or {}).items() if u}, "opening": a.get("opening") or {}, "stock": {int(i): r for i, r in (a.get("stock") or {}).items()}}
 
-def anchor_shots(shots, budget, max_run=None, opening=()):
+def anchor_shots(shots, budget, max_run=None, opening=(), firsts=()):
     """Which shots get a NEW picture. Kling and living clips always do; then the Director's hero shots (consequences, new places, peaks); then the rest of the
     budget spread evenly. Finally a repetition guard: if more than FREE_SHOT_MAX_RUN consecutive shots would share one picture, a fresh picture is added in the middle
-    of the run (a still costs under Rs 1, so a few extra beat any visible repetition). Every other shot re-uses the nearest earlier picture with its own crop and grade."""
+    of the run (a still costs under Rs 1, so a few extra beat any visible repetition). Every other shot re-uses the nearest earlier picture with its own crop and grade.
+    v12 V2b: `firsts` (every act's first still, the camera path) are served from the budget right after the opening and added WHATEVER THE BUDGET SAYS."""
     max_run = max_run or S("FREE_SHOT_MAX_RUN", int)
     own = [i for i, s in enumerate(shots) if s["type"] in ("living", "kling")]
-    stills = [i for i, s in enumerate(shots) if s["type"] == "still"]
-    left = max(0, budget - len(own)); a = set(own)
+    stills = [i for i, s in enumerate(shots) if s["type"] == "still" and not s.get("maker")]      # v12 V1c: his line is never given a picture of its own
+    left = max(0, budget - len([i for i in own if not shots[i].get("short")])); a = set(own)      # v12 V2c-b2b: a shot of the Short's footage is paid already - it takes nothing from this video's picture budget
     if opening and S("OPENING_FRESH_ON", bool):               # v8.5: every opening shot gets its own picture (fast, fresh cuts while viewers decide); taken from the same budget
         op = [i for i in stills if i in set(opening)][:left]; a |= set(op); left -= len(op)
+    new_ = [i for i in firsts if i not in a]; a |= set(firsts); left = max(0, left - len(new_))      # v12 V2b: an act's first picture is a guarantee (the third, beside the two below)
     heroes = [i for i in stills if shots[i].get("hero") and i not in a][:left]; a |= set(heroes); left -= len(heroes)
     rest = [i for i in stills if i not in a]
     if rest and left > 0:
         step = len(rest) / min(left, len(rest)); a |= {rest[int(k * step)] for k in range(min(left, len(rest)))}
     first = next((i for i, s in enumerate(shots) if s["type"] in ("still", "graphic")), None)
     if first is not None and not (a & set(range(0, first + 1))): a.add(first)
+    foot = [i for i in own if shots[i].get("short")]             # v12 V2c-b2b: the first still after the Short's footage is a picture of the video's own, whatever the budget says -
+    if foot: a |= {i for i in [next((j for j in range(max(foot) + 1, len(shots)) if shots[j]["type"] == "still"), None)] if i is not None}      # a still never re-uses a frame of the footage
     extra = 0
     while extra < 12:                                           # repetition guard
         run_start = None; worst = (0, 0, 0)
         for i, s in enumerate(shots):
-            if i in a or s["type"] in ("stock", "graphic"): run_start = None; continue
+            if i in a or s["type"] in ("stock", "graphic") or s.get("maker"): run_start = None; continue      # v12 V1c: his lines are ONE held picture by design
             if run_start is None: run_start = i
             n = i - run_start + 1
             if n > worst[0]: worst = (n, run_start, i)
@@ -228,19 +280,34 @@ def anchor_shots(shots, budget, max_run=None, opening=()):
         a.add((worst[1] + worst[2]) // 2 if shots[(worst[1] + worst[2]) // 2]["type"] == "still" else worst[1]); extra += 1
     return sorted(a)
 
-def _assets(shots, units, out, ep, budget=56, have=None):
+def anchors_for(shots, units, d, plan, opening=None):
+    """v12 V2b: THE ONE HELPER that says which shots get a new picture - the asset step and the script gate (check camera_path) both call it. Its
+    arguments are exactly what the asset step computed its anchors from: the budget d['stills'] + plan['living'] + plan['kling'], the opening's
+    lines (ROOM.opening_units of the units when None), and every act's first still (`path.first`)."""
+    budget = int((d or {}).get("stills") or 0) + int((plan or {}).get("living") or 0) + int((plan or {}).get("kling") or 0)
+    op = sorted(set(ROOM.opening_units(units))) if opening is None else sorted(opening)
+    firsts = [i for i, s in enumerate(shots) if (s.get("path") or {}).get("first") and s.get("type") == "still"]
+    return anchor_shots(shots, budget, opening=op, firsts=firsts)
+
+def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
     """Pictures only for anchor shots, then clips. Each failed asset is retried (a Kling clip KLING_RETRY_MAX times); what still fails is reported in files['missing'] /
     files['delivered'] and judged by final QC. have = assets restored from a checkpoint: only what is missing is made (and paid for)."""
-    opening = set(ROOM.opening_units(units)); anchors = anchor_shots(shots, budget, opening=sorted(opening))
+    opening = set(ROOM.opening_units(units)); anchors = anchors_for(shots, units, {"stills": budget}, {}, sorted(opening))
     img_paths = dict((have or {}).get("img", {})); clips = dict((have or {}).get("clips", {})); img_urls = {i: u for i, u in ((have or {}).get("urls") or {}).items() if i in img_paths}
+    from whatifs import opening as OPEN                         # v12 V2c-b2b: the opening shots are cut from the Short's footage FIRST (free). A shot that cannot be cut raises here,
+    oc = OPEN.cut(shots, units, out, footage, have)             # before any picture is paid - otherwise the lines below would buy a new clip for it
+    img_paths.update(oc.get("img") or {}); clips.update(oc.get("clips") or {})
     def get_img(i):
         s = shots[i]; p = os.path.join(out, f"img{i:03d}.jpg"); last = None
         for attempt in range(2):
             try:
+                if s.get("anim"):                                # v10.2: a staged, reference-locked start frame for an animated scene
+                    from whatifs import anim as ANIM
+                    path, how = ANIM.start_frame(s, p, ep, out); s["anim"]["frame"] = how; return i, path, None
                 path, url = M.still(s.get("prompt") or units[i]["text"], p, ep, seed=f"{ep}{i}{attempt}"); return i, path, url
             except Exception as e: last = e; time.sleep(2)
         log(f"image {i} failed twice: {last}", "WARN"); return i, None, None
-    todo = [i for i in anchors if i not in img_paths]      # v8.9.1: a restored picture without its URL is animated from the file itself (media.animate), never paid for again
+    todo = [i for i in sorted(set(anchors) | {k for k, s in enumerate(shots) if s.get("anim")}) if i not in img_paths]      # v8.9.1: a restored picture without its URL is animated from the file itself (media.animate), never paid for again
     with cf.ThreadPoolExecutor(max_workers=6) as ex:
         for i, p, u in ex.map(get_img, todo):
             if p: img_paths[i] = p; img_urls[i] = u
@@ -248,9 +315,10 @@ def _assets(shots, units, out, ep, budget=56, have=None):
         s = shots[i]; p = os.path.join(out, f"clip{i:03d}.mp4"); tries = 1 + (S("KLING_RETRY_MAX", int) if s["type"] == "kling" else 1)
         for attempt in range(tries):
             try:
-                if s["type"] == "stock": return i, M.stock(s.get("search", "space"), p, ep)
+                if s["type"] == "stock": return i, M.stock(s.get("search", "space"), p, ep, need_s=(float(units[i + 1]["start"]) - float(units[i]["start"])) if i + 1 < len(units) else None)
                 if s["type"] in ("living", "kling") and i in img_paths:
-                    return i, M.animate(img_urls.get(i), img_paths[i], motion_prompt(s, units[i]["text"], i in opening), p, ep, hero=s["type"] == "kling")
+                    mp = __import__("whatifs.anim", fromlist=["x"]).clip_request(s, units[i]["text"]) if s.get("anim") else motion_prompt(s, units[i]["text"], i in opening)      # v12 V1c: one function says what a scene's clip is asked with
+                    return i, M.animate(img_urls.get(i), img_paths[i], mp, p, ep, hero=s["type"] == "kling", seconds=s.get("buy") if s["type"] == "living" else None)      # v12 V2d-b: a living clip is bought as long as its line
                 return i, None
             except Exception as e: log(f"clip {i} failed ({s['type']}, try {attempt + 1}/{tries}): {e}", "WARN"); time.sleep(3)
         log(f"clip {i} gave up ({s['type']}) -> still", "WARN"); return i, None
@@ -259,14 +327,16 @@ def _assets(shots, units, out, ep, budget=56, have=None):
         for i, c in ex.map(get_clip, need_clip):
             if c: clips[i] = c
     delivered = {"kling": sum(1 for i, s in enumerate(shots) if s["type"] == "kling" and i in clips), "living": sum(1 for i, s in enumerate(shots) if s["type"] == "living" and i in clips)}
-    return {"img": img_paths, "clips": clips, "segments": {}, "anchors": anchors, "missing": [i for i in anchors if i not in img_paths], "delivered": delivered, "urls": img_urls}
+    from whatifs import stock as STK                            # v12 V2d-b: where every clip of real footage came from (its record is written beside the file when it is fetched)
+    stock = {i: STK.record_of(c) for i, c in clips.items() if i < len(shots) and shots[i]["type"] == "stock"}
+    return {"img": img_paths, "clips": clips, "anchors": anchors, "missing": [i for i in anchors if i not in img_paths], "delivered": delivered, "urls": img_urls, "opening": oc.get("opening") or {}, "stock": stock}
 
 class Job:
     """The finishing stage's working state: what the render needs and what the QC fixes act on."""
     def __init__(self, **kw): self.__dict__.update(kw); self.segmeta = []; self.events = []; self.mixpath = None; self.video = None; self.master = None; self.fixn = 0
     # ---- full render from the assets and the narration clock
     def render_all(self):
-        self.files["segments"] = {}; self.segmeta = []; self.master = _render(self); return self.master
+        self.segmeta = []; self.master = _render(self); return self.master
     def own(self): return set(self.files["img"]) | set(self.files["clips"])
     def qc_ctx(self):
         return {"master": self.master, "duration": self.vo.duration, "fps": self.fps, "wav": self.vo.wav_path, "srt": self.srt, "timeline": self.tl, "units": self.units,
@@ -283,46 +353,65 @@ class Job:
         self.video = RN.concat([m["path"] for m in self.segmeta], os.path.join(self.out, "video.mp4"))
         aud = os.path.join(self.out, "mix.wav")
         self.master = RN.mux(self.video, aud, os.path.join(self.out, "master.mp4")); return self.master
-    def rerender_times(self, times):
-        """Re-render only the segments around the given seconds (a black or frozen stretch) with a different crop and grade, then re-stitch."""
-        self.fixn += 1; fps = self.fps; hit = [m for m in self.segmeta if any(m["f0"] / fps - 1.0 <= t <= (m["f0"] + m["nf"]) / fps + 1.0 for t in times)]
+    @RN.fixed
+    def rerender_times(self, times, only=None):
+        """Re-render only the segments around the given seconds (a black or frozen stretch) with a different crop and grade, then re-stitch.
+        v12 DRAWN: only = a set of (i, k) - exactly those states (the drawn scenes' audit); None = every state near the seconds, as before."""
+        self.fixn += 1; fps = self.fps; hit = [m for m in self.segmeta if any(m["f0"] / fps - 1.0 <= t <= (m["f0"] + m["nf"]) / fps + 1.0 for t in times)
+                                               and (only is None or (m["i"], m["k"]) in only)]
         RN.set_overlay(self.overlay)
+        RN.set_fix(1.5 if "particles" in (getattr(self, "look_fix", None) or ()) else 1.0)      # a re-drawn segment has its film's own particle density (RULINGS_U2c 3)
         for m in hit:
             img = m.get("img") or next((p for _, p in sorted(self.files["img"].items())), None); RN.set_cursor(m["f0"])
+            from whatifs import path as PATH
+            mark_ = (self.shots[m["i"]].get("path") or {}) if m.get("act") is not None and m["i"] < len(self.shots) else {}      # v12 V2b: a state of a camera-path act is re-drawn in ITS ACT'S direction, from the pool.
+            sg_ = mark_.get("sign") if mark_.get("sign") in (-1, 1) else m.get("sign")                                         # The direction is the shot's own mark: a state that fell back or played a clip was recorded with 0
+            pk_ = {"sign": sg_, "pool": PATH.MOVES} if m.get("act") is not None and sg_ in (-1, 1) else {}                      # (DESIGN QUESTION 21, settled by the finishing pass)
             try:
-                if img: RN.parallax_segment(img, m["path"], m["nf"], seed=f"{self.ep}fix{self.fixn}{m['i']}", detail=True, focus="center", look=RN.LOOKS[self.fixn % len(RN.LOOKS)])
-                else: RN.graphic_segment({"label": "", "from": 0, "to": 0}, None, m["path"], m["nf"])
+                if img: RN.parallax_segment(img, m["path"], m["nf"], seed=f"{self.ep}fix{self.fixn}{m['i']}", detail=True, focus="center", look=RN.LOOKS[self.fixn % len(RN.LOOKS)], **pk_); m["move"] = RN._LAST["move"] or ""; m["sign"] = pk_.get("sign", 0)
+                else: RN.graphic_segment({"label": "", "from": 0, "to": 0}, None, m["path"], m["nf"]); m["move"] = ""; m["sign"] = 0
+                m["clip"] = False; m["fallback"] = False; m["drawn"] = False                # v12 DRAWN: a re-drawn state is never a drawn scene | v12 V2d-b: whatever played here before, it is a still picture now (the moving-share record follows); V2b: the record says the move AND the direction it was re-drawn with (check camera_shown reads it after the repair)
             except Exception as e:
-                log(f"segment {m['i']} re-render failed: {e} -> plain fallback", "WARN"); RN.graphic_segment({"label": "", "from": 0, "to": 0}, img, m["path"], m["nf"])
+                log(f"segment {m['i']} re-render failed: {e} -> plain fallback", "WARN"); RN.graphic_segment({"label": "", "from": 0, "to": 0}, img, m["path"], m["nf"]); m["move"] = ""; m["sign"] = 0; m["fallback"] = True; m["drawn"] = False
         RN.set_overlay(None); return self.rebuild_video()
     def repair_assets(self, codes, idx, cap_inr):
         """Paid repair, capped in rupees: re-make missing pictures, failed Kling clips and the pictures a vision check flagged; then one free re-render."""
         base = month_spend(); done = False; f = self.files; shots, units = self.shots, self.units
+        from whatifs import anim as ANIM
         def spent(): return month_spend() - base
         def anchor_of(i):
             return i if i in f["img"] else next((j for j in range(i, -1, -1) if j in f["img"]), i)
+        def scene_picture(i):                                    # v12 V1c (the audit of V2b, F1 (d)): a scene's picture is re-made on BOTH roads as the first purchase made it -
+            path, how = ANIM.start_frame(shots[i], os.path.join(self.out, f"img{i:03d}.jpg"), self.ep, self.out, seed=f"anim|{self.ep}|{(shots[i].get('anim') or {}).get('slot')}|fix{self.fixn}"); f["img"][i] = path; shots[i]["anim"]["frame"] = how
+            self._urls = getattr(self, "_urls", None) or dict(f.get("urls") or {}); self._urls[i] = None      # its own file is animated: `how` is a word, never an address
         targets = set(f.get("missing", [])) | {i for i in f["anchors"] if i not in f["img"]}
         if codes & {"vision_mismatch", "vision_artifact"}: targets |= {anchor_of(i) for i in idx or []}
+        foot = {i for i, s in enumerate(shots) if s.get("short")}; targets -= foot      # v12 V2c-b2b: a shot of the Short's footage is never re-made from another picture
         if "reuse_run" in codes:
-            run = [i for i, s in enumerate(shots) if s["type"] == "still" and i not in self.own()]
+            run = [i for i, s in enumerate(shots) if s["type"] == "still" and i not in self.own() and not s.get("maker")]      # v12 V1c: never a picture "accurate to" his line
             if run: targets.add(run[len(run) // 2])
+        kept = {i for i in targets if i < len(shots) and shots[i]["type"] == "kling" and i in f["clips"] and i in f["img"]} - {anchor_of(i) for i in (idx or []) if i not in f["img"]}; targets -= kept      # v12 B7b (issue 207): a picture under a clip that exists is bought only with that clip, once
         for i in sorted(targets):
             if spent() >= cap_inr: break
             try:
-                p = os.path.join(self.out, f"img{i:03d}.jpg"); txt = units[i]["text"][:140]
-                path, url = M.still(f"{shots[i].get('prompt') or txt}. Clear, sharp, no text in the picture, accurate to this line: {txt}", p, self.ep, seed=f"{self.ep}fixed{self.fixn}{i}")
-                f["img"][i] = path; self._urls = getattr(self, "_urls", {}); self._urls[i] = url; done = True
+                if shots[i].get("anim"): scene_picture(i); done = True                # v12 V1c: road 1 - a scene's own request (picture_request), never a still of its words
+                else:
+                    p = os.path.join(self.out, f"img{i:03d}.jpg"); txt = units[i]["text"][:140]
+                    path, url = M.still(f"{shots[i].get('prompt') or txt}. Clear, sharp, no text in the picture, accurate to this line: {txt}", p, self.ep, seed=f"{self.ep}fixed{self.fixn}{i}")
+                    f["img"][i] = path; self._urls = getattr(self, "_urls", {}); self._urls[i] = url; done = True
                 if i not in f["anchors"]: f["anchors"].append(i)
             except Exception as e: log(f"repair of picture {i} failed: {e}", "WARN")
-        redo = {i for i in (idx or []) if "vision_artifact" in codes and i < len(shots) and shots[i]["type"] == "kling" and i in f["clips"]}      # v8.3: a Kling clip the picture judge flagged is re-made (the old one is kept if the re-make fails)
+        redo = {i for i in (idx or []) if "vision_artifact" in codes and i < len(shots) and shots[i]["type"] == "kling" and i in f["clips"] and i not in foot}      # v8.3: a Kling clip the picture judge flagged is re-made (the old one is kept if the re-make fails)
         if "kling_short" in codes or redo:
             for i, s in enumerate(shots):
                 if s["type"] != "kling" or (i in f["clips"] and i not in redo) or spent() >= cap_inr - 26: continue
                 try:
                     self._urls = getattr(self, "_urls", None) or dict(f.get("urls") or {})
                     if i not in f["img"] or i in redo:          # v8.9.1: a picture that exists is animated as it is (its URL or the file), never re-bought just for a URL
-                        path, url = M.still(shots[i].get("prompt") or units[i]["text"], os.path.join(self.out, f"img{i:03d}.jpg"), self.ep, seed=f"{self.ep}kfix{self.fixn}{i}"); f["img"][i] = path; self._urls = getattr(self, "_urls", {}); self._urls[i] = url
-                    newp = M.animate(self._urls.get(i), f["img"][i], (s.get("motion") or "") + ". " + (s.get("prompt") or ""), os.path.join(self.out, f"clip{i:03d}" + (f"_r{self.fixn}" if i in redo else "") + ".mp4"), self.ep, hero=True)
+                        if s.get("anim"): scene_picture(i)       # v12 V1c: road 2 - the same helper as road 1
+                        else: path, url = M.still(shots[i].get("prompt") or units[i]["text"], os.path.join(self.out, f"img{i:03d}.jpg"), self.ep, seed=f"{self.ep}kfix{self.fixn}{i}"); f["img"][i] = path; self._urls = getattr(self, "_urls", {}); self._urls[i] = url
+                    newp = M.animate(self._urls.get(i), f["img"][i], ANIM.clip_request(s, units[i]["text"]) if s.get("anim") else (s.get("motion") or "") + ". " + (s.get("prompt") or ""),
+                                     os.path.join(self.out, f"clip{i:03d}" + (f"_r{self.fixn}" if i in redo else "") + ".mp4"), self.ep, hero=True)      # v12 V1c: the first purchase's clip request (anim.clip_request)
                     f["clips"][i] = newp; done = True
                 except Exception as e: log(f"repair of Kling clip {i} failed: {e}", "WARN")
         f["missing"] = [i for i in f["anchors"] if i not in f["img"]]
@@ -330,23 +419,47 @@ class Job:
         if done: self.fixn += 1; self.render_all()
         return max(0.0, spent())
 
+def _restyle_piece(ep, out, i, k, spk_, u_, t0, nf, path, ovl, fxk, f0, wav):
+    """v12 DRAWN-b (3.5, F-10): the restyle arm at a reaction cutaway piece the code drew (`path` holds it). The source is rendered AGAIN with nothing
+    over it (a restyle garbles text), restyled once a video, and the restyled piece - its overlay put back - is rendered to path + ".rst.mp4" and put
+    on `path` only after that render returned. A failure anywhere leaves the code-made piece as it is: the video is never held for a restyle."""
+    from whatifs import living as LV
+    fps = RN.fps(); tmp = path + ".rst.mp4"
+    try:
+        src_ = os.path.join(out, f"cut{i:03d}_{k}.mp4")
+        if not os.path.exists(os.path.join(out, f"rst{i:03d}_{k}.mp4")): RN.set_overlay(None); LV.render(spk_, u_.get("text", ""), u_.get("words"), t0, src_, nf, ep, seed=f"{ep}{i}", wav=wav, record=False)
+        if LV.restyle(src_, spk_, ep, i, k, nf / fps):
+            RN.set_overlay(RN.with_fx(ovl, fxk, nf, f"{ep}{i}{k}", f0)); RN.set_cursor(f0); RN.clip_segment(os.path.join(out, f"rst{i:03d}_{k}.mp4"), tmp, nf)
+            os.replace(tmp, path); LV.USED[-1]["restyled"] = True
+    except Exception as e:
+        log(f"restyle of cutaway {i}.{k} not used: {scrub(e)[:100]} -> the code-made cutaway", "WARN", ep)
+        if os.path.exists(tmp): os.remove(tmp)
+    finally: RN.set_overlay(RN.with_fx(ovl, fxk, nf, f"{ep}{i}{k}", f0)); RN.set_cursor(f0)
+
+@RN.fixed
 def _render(job):
     """Segment boundaries = narration unit starts (the narration is the master clock). Long units are split into 2-3 shots (wide + detail) to keep a cut every
     ~5-7 s. v8.2: re-used pictures get their own crop (Director 'focus') and colour grade; the speaker tag and reaction effects are blended in by code; every
     segment is recorded in job.segmeta so a fix can re-render just a few of them."""
     files, shots, units, vo, out, ep = job.files, job.shots, job.units, job.vo, job.out, job.ep
+    lf_ = set(getattr(job, "look_fix", None) or ())                # v12 DRAWN-b (L3): the levers of the look's free fix for THIS render (empty = as first made)
     total = vo.duration; fps = RN.fps(); bounds = [0.0] + [u["start"] for u in units[1:]] + [total]
-    segs, segmap, clean_map = [], {}, {}; prev_img = None; reuse = 0
-    parts = []
-    if S("SPEAKER_TAG_ON", bool) and FE.mode() != "classic":
+    segs = []; prev_img = None; reuse = 0
+    parts = []; job.chips = []                                       # v12 V2b: the name chips the renderer really drew [(start, end, speaker)] - check living_characters reads them
+    if S("SPEAKER_TAG_ON", bool) and FE.mode() != "classic" and not (S("CHIP_DRAWN_ONLY_ON", bool) and not FMT.chips()):      # v12 V2b: no chip at all where the format names nobody (F1, F3)
         try:
-            from whatifs.overlay import SpeakerTag
-            ww, wh = RN.work_size(); tag = SpeakerTag(units, ww, wh, fps); parts.append(tag if tag.active() else None)
+            from whatifs.overlay import SpeakerTag, COLOURS as _COL
+            from whatifs import living as _LV
+            drawn_ = {spk for spk in _COL if _LV.has_art(spk)} if S("CHIP_DRAWN_ONLY_ON", bool) else None      # ... and a name only for a character who is drawn
+            from whatifs import maker as MAKER                  # v12 V1c: no name chip over the lead-in and his line - the overlays are built from the script's own units
+            ww, wh = RN.work_size(); tag = SpeakerTag(MAKER.script_units(shots, units), ww, wh, fps, drawn=drawn_); parts.append(tag if tag.active() else None)
+            if tag.active(): job.chips = list(tag.spans)
         except Exception as e: log(f"speaker tag skipped: {e}", "WARN")
     if S("CTA_ON", bool) and S("CTA_CHIP_ON", bool):
         try:
             from whatifs.overlay import CtaChip
-            ww, wh = RN.work_size(); chip = CtaChip(units, ww, wh, fps)
+            from whatifs import maker as MAKER                  # v12 V1c: and no ask chip over them
+            ww, wh = RN.work_size(); chip = CtaChip(MAKER.script_units(shots, units), ww, wh, fps)
             if chip.active(): parts.append(chip)
         except Exception as e: log(f"like/subscribe/share chip skipped: {e}", "WARN")
     if job.rx and S("REACTION_FX_ON", bool):
@@ -375,67 +488,114 @@ def _render(job):
             so = SFX.ShowOverlay(units, plan, ww, wh, fps, seed=ep, hero_spans=hero, impacts=imp, portraits=pics)
             if so.active(): parts.insert(0, so); job.show_overlay = so
         except Exception as e: log(f"show devices skipped: {e}", "WARN", ep)
-    atm = atmosphere_layer(ep, units, shots, plan if plan else {}, fps, getattr(job, "show_overlay", None))      # v9.1 (None when off / safe mode / failed)
+    if "light" in lf_:                                              # v12 DRAWN-b (L3): the light lever - the Atmosphere pack one level up, inside its own caps; said, never claimed
+        lv_ = int((plan or {}).get("intensity") or 1); fx_lv_ = str(S("ATMOSPHERE_LEVEL") or "auto").strip().lower()
+        log(f"the look's free fix: light - the Atmosphere pack at plan intensity {min(3, lv_ + 1)} for this render" + (" (already at its top: nothing gained)" if lv_ >= 3 else "")
+            + (f" - the fixed ATMOSPHERE_LEVEL {fx_lv_} still wins" if fx_lv_ in ("0", "1", "2", "3") else ""), episode=ep)
+    atm = atmosphere_layer(ep, units, shots, dict(plan or {}, intensity=min(3, int((plan or {}).get("intensity") or 1) + 1)) if "light" in lf_ else (plan if plan else {}), fps, getattr(job, "show_overlay", None))      # v9.1 (None when off / safe mode / failed)
     if atm is not None: parts.insert(0, atm); job.atmosphere = atm
     job.overlay = RX.Stack(parts) if any(parts) else None
     strong = set(ROOM.opening_units(units)) | set(RX.peak_units(units)); dyn = str(S("CAMERA_MOTION") or "dynamic").strip().lower() != "gentle"      # v8.9
     RN._LAST["move"] = None
+    RN.set_fix(1.5 if "particles" in lf_ else 1.0)                  # v12 DRAWN-b (L3): the particles lever - a livelier place (1.5 times the density) for this render only
     from whatifs import v91 as _V91
     micro_ = _V91.on("MICRO_CUTS_ON", ep)                                      # v9.3: computed once per render
+    MERGED_UNITS.clear()                                                         # v11.1: a still line under UNIT_MERGE_SEC (own picture or not) continues the previous shot (no sub-second picture flash = no overload)
+    from whatifs import motion as MOT, stock as STK                              # v12 V2d-b: A PAID CLIP IS SHOWN WHOLE - a clip longer than its line runs on into
+    ladder_ = MOT.on(); clip_s_ = {}; job.absent = 0; job.drawn = {}             # the stills that follow, and no micro-cut ever shows its start picture in its place
+    from whatifs import living as LV0; LV0.USED.clear()          # v12 DRAWN-b (L3, R16 change 26): the living cutaways of THIS render - contract.p_living counts the published film's
+    from whatifs import scenes as SCN                                            # v12 DRAWN (C10): the render imports the drawn scenes itself (job.drawn: each scene's proof and L)
+    MOT.merge(bounds, shots, MERGED_UNITS, keep=MOT.MOVING if ladder_ else ("kling",))      # ... and a line that carries a paid clip is never merged away (red 1: its clip began late and lost its end)
+    if ladder_:
+        for i, s in enumerate(shots[:len(units)]):
+            if i in files["clips"] and s.get("type") in MOT.MOVING and not s.get("short"):
+                try: clip_s_[i] = RN.probe_dur(files["clips"][i])
+                except Exception: pass
+        MOT.carry(bounds, shots, clip_s_, MERGED_UNITS)
+    from whatifs import path as PATH
+    path_ = PATH.on(); prev_i = None                                             # v12 V2b: which line's picture each state shows (the camera path's record)
     for i, u in enumerate(units):
         s = shots[i]; a, b = bounds[i], bounds[i + 1]; dur = b - a
         n_total = int(round(b * fps)) - int(round(a * fps))
-        if n_total <= 0: continue
-        own = files["img"].get(i); img = own or prev_img
+        own = files["img"].get(i)
+        if n_total <= 0:
+            if own and path_: prev_img = own; prev_i = i                         # v12 V2b: A MERGED FIRST LINE STILL HANDS ITS PICTURE ON (no sub-second flash, and no picture of the act before after it)
+            continue
+        img = own or prev_img; src_ = i if own else prev_i
         reuse = 0 if own else reuse + 1
-        if own: prev_img = own
+        if own: prev_img = own; prev_i = i
+        pm_ = s.get("path") if path_ else None
         from whatifs.shotplan import pieces_for as _pieces_for
-        opening_ = a < S("OPENING_WINDOW_SEC", float)
-        pieces = _pieces_for(dur, s["type"], opening_, ep)                    # v9.3: micro-cuts (MICRO_CUTS_ON); OFF = the v9.2 rule (1 / 2 / 3 pieces)
+        opening_ = a < S("OPENING_WINDOW_SEC", float) or "framing" in lf_      # v12 DRAWN-b (L3): the framing lever - every still line is cut as often as the opening's
+        sc_ = s.get("scene") if (s["type"] == "graphic" and SCN.on()) else None; dr_ = None      # v12 DRAWN: drawn or its still is decided on THE layout of the render, before the line is cut
+        if sc_:
+            try: dr_ = SCN.proof(sc_, units, i, dur, fps)
+            except Exception as e:
+                log(f"drawn scene {i} not proved: {e} -> its still", "WARN"); dr_ = {"ok": False, "why": (str(e) or type(e).__name__)[:120]}
+            job.drawn[i] = dr_
+        pieces = 1 if (s.get("short") and i in files["clips"]) else _pieces_for(dur, "still" if (sc_ and not dr_["ok"] and img) else s["type"], opening_, ep)      # v12 DRAWN: a refused scene's line is cut as a still is - with no picture it is the card (C10), cut as a graphic (open issue 249) | v12 V2c-b2b: a clip cut from the Short's footage plays whole | v9.3: micro-cuts (MICRO_CUTS_ON); OFF = the v9.2 rule (1 / 2 / 3 pieces)
         cut = [int(n_total * k / pieces) for k in range(pieces + 1)]
         cd = 0.0
         if i in files["clips"] and s["type"] in ("kling", "living"):
             try: cd = RN.probe_dur(files["clips"][i])
             except Exception: cd = 0.0
-        if cd > 0 and dur > cd * 1.25 and s["type"] != "graphic":       # v8.3: a clip plays at its own speed; the rest of a longer line is a camera move on the same picture (no frame-doubling judder)
+        if clip_s_.get(i, 0) > 0:                                        # v12 V2d-b: one rule - the clip whole as ONE picture state, then what is left of the line as stills
+            cut = MOT.cuts(n_total, clip_s_[i], fps, lambda sec: (_pieces_for(sec, "still", opening_, ep) if micro_ else (1 if sec < 7.5 else 2))); pieces = len(cut) - 1
+        elif cd > 0 and dur > cd * 1.25 and s["type"] != "graphic":       # v8.3: a clip plays at its own speed; the rest of a longer line is a camera move on the same picture (no frame-doubling judder)
             n0 = min(n_total - 1, max(1, int(round(cd * fps)))); rest = n_total - n0; extra = 1 if (rest / fps) < 7.5 else 2
             extra = max(extra, _pieces_for(rest / fps, "still", opening_, ep)) if micro_ else extra      # v9.3: the still tail after a clip is micro-cut too
             cut = [0, n0] + [n0 + int(rest * j / extra) for j in range(1, extra + 1)]; pieces = len(cut) - 1
         for k in range(pieces):
             nf = cut[k + 1] - cut[k]; p = os.path.join(out, f"seg{i:03d}_{k}.mp4"); f0 = int(round(a * fps)) + cut[k]
             RN.set_overlay(job.overlay); RN.set_cursor(f0)
-            fxk = s.get("pov_fx") if k == 0 else None                  # v8.10: the POV camera effect (every shot type), locked to the sound event at this unit's start
+            fxk = s.get("pov_fx") if (k == 0 and not (dr_ and dr_["ok"])) else None                  # v12 DRAWN: a proved scene takes no camera effect | v8.10: the POV camera effect (every shot type), locked to the sound event at this unit's start
+            mv_ = {"m": "", "s": 0}                                             # v12 V2b: the move a still state was really drawn with ("" for a clip, a graphic, a cutaway)
             def draw(path, ovl):
                 RN.set_overlay(RN.with_fx(ovl, fxk, nf, f"{ep}{i}{k}", f0)); RN.set_cursor(f0)
-                if k == 0 and i in files["clips"]: RN.clip_segment(files["clips"][i], path, nf, loop=s["type"] == "stock", push=(0.07 if i in strong else 0.035) if (s["type"] == "living" and dyn) else 0.0)
-                elif s["type"] == "graphic" and k == 0: RN.graphic_segment(s.get("graphic") or {}, img, path, nf)
-                elif s["type"] == "reaction" and k == 0:                    # v9.2: the code-made reaction cutaway (no image bought)
-                    from whatifs import shotplan as SP
-                    SP.reaction_segment(s.get("speaker") or units[i].get("speaker"), img, path, nf)
+                if k == 0 and i in files["clips"] and s["type"] == "stock" and STK.on(): RN.clip_segment(files["clips"][i], path, nf, stock=True)      # v12 V2d-b: real footage is CHANGED (cropped in, slowed) and never looped
+                elif k == 0 and i in files["clips"]: RN.clip_segment(files["clips"][i], path, nf, loop=s["type"] == "stock", push=(0.07 if i in strong else 0.035) if (s["type"] == "living" and dyn and not ladder_) else 0.0)
+                elif s["type"] == "graphic" and dr_ and dr_["ok"]:          # v12 DRAWN: the proved scene, nothing over it (no overlay, no effect): the film's frames ARE the proof's
+                    try: RN.set_overlay(None); RN.drawn_segment(dr_["L"], img, path, nf, cut[k], n_total)
+                    except Exception as e:
+                        dr_["ok"] = False; dr_["why"] = "the render failed: " + str(e)[:80]; log(f"drawn scene {i}.{k}: {e} -> its still", "WARN")
+                        RN.set_overlay(ovl); RN.set_cursor(f0)
+                        if not img: RN.graphic_segment(s.get("graphic") or {}, None, path, nf)          # C10: without a picture the card keeps its numbers, never the "0"
+                        else:
+                            RN.parallax_segment(img, path, nf, seed=f"{ep}{i}{k}d", detail=True, look=RN.LOOKS[(reuse + 1) % len(RN.LOOKS)], **({"sign": pm_["sign"], "pool": PATH.MOVES} if pm_ else {}))
+                            mv_["m"] = RN._LAST["move"] or ""; mv_["s"] = pm_["sign"] if pm_ else 0
+                elif s["type"] == "graphic" and (not sc_ or not img): RN.graphic_segment(s.get("graphic") or {}, img, path, nf)      # v11.1: every piece re-animates (v12 DRAWN: a refused scene with a picture is its still below)
+                elif s["type"] == "reaction":                    # v9.2: the code-made reaction cutaway (no image bought)
+                    from whatifs import shotplan as SP, living as LV
+                    spk_ = s.get("speaker") or units[i].get("speaker"); u_ = units[i] if i < len(units) else {}
+                    done_ = LV.render(spk_, u_.get("text", ""), u_.get("words"), float(u_.get("start", 0) or 0) + cut[k] / fps, path, nf, ep, seed=f"{ep}{i}", wav=vo.wav_path) \
+                        if S("LIVING_CHARACTERS_ON", bool) else None             # v11.1 (K167): the approved character, blinking / breathing / talking
+                    if done_ and LV.restyle_arm(ep, i, k): _restyle_piece(ep, out, i, k, spk_, u_, float(u_.get("start", 0) or 0) + cut[k] / fps, nf, path, ovl, fxk, f0, vo.wav_path)      # v12 DRAWN-b (3.5): the restyle arm - built and off (RESTYLE_ON is his switch)
+                    if not done_:                                # v12 V2d-b: DRAWN OR ABSENT - no approved art, no character: the picture before continues (no shape is ever drawn)
+                        job.absent += 1
+                        if img: RN.parallax_segment(img, path, nf, seed=f"{ep}{i}{k}", detail=True, look=RN.LOOKS[(reuse + 1) % len(RN.LOOKS)], world=_world_of_unit(u_),
+                                                    **({"sign": pm_["sign"], "pool": PATH.MOVES} if pm_ else {}))      # v12 V2b: the picture that continues is a still of its act - the act's direction, the path's pool
+                        else: RN.graphic_segment({"label": "", "from": 0, "to": 0}, None, path, nf)
                 elif img:
-                    RN.parallax_segment(img, path, nf, seed=f"{ep}{i}{k}", detail=((k + reuse) % 2 == 1), focus=s.get("focus"), look=None if own else RN.LOOKS[reuse % len(RN.LOOKS)], energy="high" if (i in strong and k == 0) else "calm",
-                                       move=s.get("camera") if k == 0 else None)      # v8.9: the Director's suggested move (validated in render.pick_move)
+                    RN.parallax_segment(img, path, nf, seed=f"{ep}{i}{k}", detail=((k + reuse) % 2 == 1), focus=s.get("focus"), look=None if own else RN.LOOKS[reuse % len(RN.LOOKS)], energy="high" if ((i in strong or "framing" in lf_) and k == 0) else "calm",
+                                       move=s.get("camera") if k == 0 else None,      # v8.9: the Director's suggested move (validated in render.pick_move)
+                                       world=_world_of_unit(units[i] if i < len(units) else {}),   # v11 (K161b): the particle look follows the scene
+                                       **({"sign": pm_["sign"], "pool": PATH.MOVES} if pm_ else {}))      # v12 V2b: the camera path - one direction of travel, never backwards or rolled
+                    mv_["m"] = RN._LAST["move"] or ""; mv_["s"] = pm_["sign"] if pm_ else 0
                 else: RN.graphic_segment({"label": "", "from": 0, "to": 0}, None, path, nf)
+            drawn_ = True
             try: draw(p, job.overlay)
             except Exception as e:
-                log(f"segment {i}.{k} failed: {e} -> fallback", "WARN")
+                log(f"segment {i}.{k} failed: {e} -> fallback", "WARN"); drawn_ = False
                 RN.set_overlay(job.overlay); RN.set_cursor(f0); RN.graphic_segment({"label": "", "from": 0, "to": 0}, img, p, nf)
-            segs.append(p); job.segmeta.append({"path": p, "i": i, "k": k, "f0": f0, "nf": nf, "img": img})
-            if k == 0:
-                segmap[i] = p
-                full_ = micro_ and pieces > 1 and i not in files["clips"]                # v9.3: a micro-cut piece is short; the reel's copy keeps the whole line
-                if i in job.reel_shots and (job.overlay is not None or full_):     # v8.3: reels get a clean copy of EVERY reel shot (no speaker chip, no reaction burst, nothing half-cropped by the 9:16 cut)
-                    cp = os.path.join(out, f"clean{i:03d}.mp4"); nf_main = nf
-                    if full_: nf = n_total
-                    try: draw(cp, None); clean_map[i] = cp
-                    except Exception as e: log(f"clean copy of segment {i} skipped: {e}", "WARN")
-                    finally: nf = nf_main
+            segs.append(p); job.segmeta.append({"path": p, "i": i, "k": k, "f0": f0, "nf": nf, "img": img, "type": s["type"], "short": bool(s.get("short")),
+                                                "clip": bool(drawn_ and k == 0 and i in files["clips"]),      # v12 V2d-b: what this segment really shows - the checks read the render, never the plan
+                                                "act": (pm_ or {}).get("act"), "src": src_, "move": mv_["m"] if drawn_ else "", "sign": mv_["s"] if drawn_ else 0, "fallback": not drawn_,      # v12 V2b: the camera path's record
+                                                "drawn": bool(drawn_ and dr_ and dr_["ok"])})      # v12 DRAWN: what was really drawn (the audit and drawn_shown read this, never the plan)
     RN.set_overlay(None)
-    files["segments"] = {i: clean_map.get(i, segmap.get(i, segs[0])) for i in range(len(shots))}
     job.video = RN.concat(segs, os.path.join(out, "video.mp4"))
     events = []
     for i, s in enumerate(shots):
-        if s["type"] == "kling": events.append(("boom", units[i]["start"])); events.append(("riser", units[i]["start"]))
+        if s["type"] == "kling" and not (s.get("short") and i): events.append(("boom", units[i]["start"])); events.append(("riser", units[i]["start"]))      # v12 V2c-b2b: the footage opening gets ONE hit, at second 0
         elif units[i]["tag"] == "reveal": events.append(("whoosh", max(0, units[i]["start"] - 0.3)))
     if job.rx and S("REACTION_FX_ON", bool): events += RX.sfx_events(job.rx)
     if S("SOUND_IMMERSIVE_ON", bool):                                  # v8.10: sound events locked to the POV camera events (same clock, same frame)
@@ -479,7 +639,7 @@ def plan_check(S_, units):
             if not str(x.get("prompt") or "").strip(): x["prompt"] = units[i]["text"]; fixes.append(f"shot {i} had no prompt")
             if lock and lock not in x["prompt"]: x["prompt"] = x["prompt"].rstrip(". ") + ". " + lock
     for typ in ("kling", "living"):
-        idx = [i for i, x in enumerate(shots) if x.get("type") == typ]; cap = int(plan.get(typ) or 0)
+        idx = [i for i, x in enumerate(shots) if x.get("type") == typ and not x.get("short")]; cap = int(plan.get(typ) or 0)      # v12 V2c-b2b: the Short's footage is no paid scene of this plan
         for i in idx[cap:]: shots[i]["type"] = "still"; fixes.append(f"{typ} on shot {i} above the plan -> still")
     pkg = S_.get("pkg") or {}
     if not [t for t in pkg.get("titles") or [] if str(t).strip()]:
@@ -489,16 +649,17 @@ def plan_check(S_, units):
     S_["shots"] = shots; S_["plan_check"] = {"repairs": len(fixes)}
     return S_
 
-_TAKEN = ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "STUCK_PRIVATE", "SKIPPED")      # v8.10: a skipped slot is not retried
+_TAKEN = ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "STUCK_PRIVATE", "SKIPPED",
+          "AWAITING_APPROVAL", "HELD_BY_OWNER")      # v10.2: a video waiting for the owner's review still owns its slot      # v8.10: a skipped slot is not retried
 def _slot_taken(st, slot_iso):
     """v8.3: one episode per slot. Two ticks close together (or a manual 'Run workflow') used to make two videos for the same slot and pay twice."""
-    return next((e for e in st.rows("Episodes") if e.get("slot_et") == slot_iso and e.get("status") in _TAKEN), None)
+    return next((e for e in st.rows("Episodes") if e.get("slot_et") == slot_iso and (e.get("status") in _TAKEN or (e.get("status") == "FAILED" and e.get("yt_id")))), None)      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - it owns its slot
 
 def _cleanup_work(out):
-    """v8.3: delete the big intermediate files (segments, clean copies, reel parts, joined video) once an episode is finished or held. Master, reels, art and checkpoints stay."""
+    """v8.3: delete the big intermediate files (segments, joined video) once an episode is finished or held. Master, art and checkpoints stay."""
     try:
         for f in os.listdir(out):
-            if re.match(r"(seg\d+_\d+|clean\d+|r\d_[\w]+|video)\.(mp4|txt)$", f) or f.endswith((".raw.wav", ".mp4.txt")):
+            if re.match(r"(seg\d+_\d+|video)\.(mp4|txt)$", f) or f.endswith((".raw.wav", ".mp4.txt")):
                 try: os.remove(os.path.join(out, f))
                 except OSError: pass
     except OSError: pass
@@ -516,20 +677,44 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if LA.lock_state() == "on" and not fix:
             log("upload lock is on: not starting (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
     except Exception as e: log(f"upload check skipped: {e}", "WARN")
+    pf_ok = False                                                              # PK1 (F4): True only when a health check RAN and passed
+    if not fix and S("OWNER_VERDICT_ON", bool) and not str(S("OWNER_VERDICT_SINCE") or "").strip():      # v12 B10 (issue 212): the first tick comes first
+        from whatifs.org import verdicts as OV10
+        try: OV10.sync()
+        except Exception as e: log(f"the first tick's step could not run: {e}", "WARN")
+        if OV10.since() is None:
+            try: NT.send("watch_blind", "No video was made: the first tick's step could not set OWNER_VERDICT_SINCE - run `python -m whatifs.cli tick` once.", tier="week", dedupe_key=f"watch_blind|first_tick|{now_utc().date()}")      # RULING_B10D B11: he is told once a day, never only a WARN
+            except Exception as e2: log(f"first-tick blind card skipped: {e2}", "WARN")
+            log("the first tick has not run yet: not producing (nothing spent)", "WARN"); return {"ok": False, "skipped": "first_tick"}
     if not fix and S("PREFLIGHT_ON", bool):
         ok, why = PF.check()
         if not ok:
             log(f"pre-flight failed: {why} - not starting (nothing spent)", "ERROR"); _preflight_mail(why)
             return {"ok": False, "skipped": "preflight", "why": why}
+        pf_ok = True
     prev = None
     if fix: prev = next((e for e in st.rows("Episodes") if e["episode_id"] == episode_id), None)
     elif episode_id is None: prev = _resumable(slot_iso)
+    if not fix:                                                                # v12 V2c-b: every topic starts as a Short - asked BEFORE the first paid call
+        from whatifs import ladder as LAD
+        if not LAD.used_by(episode_id or (prev or {}).get("episode_id")):        # a retry keeps the topic its first attempt took
+            ok_l, why_l, _lrow = LAD.gate(salvo=True)          # v12 V4b (step 3a): production answers the gate's salvo branch
+            if not ok_l:
+                log(f"no long video is started: {why_l} (nothing spent; your override is one tap on the message)", "WARN"); LAD.refuse(slot_iso, why_l)
+                return {"ok": False, "skipped": "ladder", "why": why_l}
     ep = episode_id or (prev["episode_id"] if prev else "EP" + now_utc().strftime("%Y%m%d%H%M"))
+    if not episode_id and not prev and any(e["episode_id"] == ep for e in st.rows("Episodes")):          # code review 1 of B7 finding 13 (RULINGS_U3d 5): one new episode per minute; the id format is unchanged
+        log(f"episode {ep} was started in this same minute - a second one is not started (nothing spent; the next tick starts it)", "WARN")
+        return {"ok": False, "skipped": "same_minute", "why": f"episode {ep} exists"}
     JOB["episode"] = ep; out = os.path.join(WORK, ep); os.makedirs(out, exist_ok=True)
     try: refresh_spend()           # v8.3: spend made by other jobs since this one started counts before any new paid step
     except Exception as e: log(f"spend refresh skipped: {scrub(e)}", "WARN")
     if prev: st.update("Episodes", "episode_id", ep, {"status": "PLANNING", "slot_et": slot_iso, "notes": CK.set_attempts(prev.get("notes"), CK.attempts(prev) + 1), "updated": iso()})
     else: st.append("Episodes", [{"episode_id": ep, "slot_et": slot_iso, "status": "PLANNING", "notes": "attempts=1", "updated": iso()}])
+    if pf_ok:                                                                  # PK1 (F4): only a check that RAN and passed, and a row that was written
+        try:
+            if NT.cleared("pipeline_stop|preflight|", "the health check is green and production started") > 0: set_setting("PREFLIGHT_MAIL_DAY", "")      # PK1 (F1): a new failure today is told again
+        except Exception as e: log(f"the health-check alarm was not closed: {scrub(e)[:100]}", "WARN")
     try:
         stage = CK.restore(ep, out) if prev else None
         if fix and not stage: raise RuntimeError("no saved checkpoint for this held video (checkpoints are kept in your Drive; they may have been deleted)")
@@ -539,22 +724,77 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
             if not fal_allowed(): raise RuntimeError("image credit is empty or the monthly cap is reached - nothing more will be spent; will retry next hour")
         else:
             if not fal_allowed(): raise RuntimeError("image credit is empty - top up fal.ai (reminder email sent); will retry next hour")
+            if S("CONTRACT_ON", bool) and S("RESEARCH_ON", bool):   # v10.2: research is mandatory; the room only READS the brief (v9.2), so production makes sure one exists
+                try:
+                    from whatifs import research as RS_
+                    RS_.room_research(ep, allow_run=True)
+                except Exception as e: log(f"research before the room failed: {scrub(e)[:120]} (the contract will report it)", "WARN", ep)
             S_ = _stage_plan(ep, out, eps_left, slot_iso); CK.save(out, ep, "plan", {"plan.json": S_})
+            set_setting("OWNER_BRIEF_ACTIVE", "")                  # v10.3: the owner brief was used by this episode's room
             consume_tease(S_)              # v8.9.1: the teased premise is used up only now that the plan (which made it) is safely saved
+            from whatifs import ladder as LAD; LAD.use(S_["d"].get("ladder"), ep)      # v12 V2c-b: and so is the promoted Short's topic (or the override)
+            SAL.took(ep, S_["d"])                                 # v12 V4b (step 4, 3.4): the cell of the role the draw carries (SALVO_FLAGSHIP / SALVO_PART2) holds this episode's id
         d, plan, shots = S_["d"], S_["plan"], S_["shots"]
+        FMT.use(d.get("format") or ""); SAL.use(d)          # v12 V2a: a resumed plan is finished in the format it was written in ('' = written before formats)
         vo = _vo_of(S_, out); tl = json.load(open(vo.timeline_path)); units = tl["units"]
         S_ = plan_check(S_, units); shots = S_["shots"]          # v8.9: the last free check before any picture money is spent
+        from whatifs import opening as OPEN                     # v12 V2c-b2b: the Short's footage is fetched again where this job runs (free) and the marks are rebuilt from the rule
+        from whatifs.org import repairs as RP                   # v12 B7 step 2: ... once more only if the plan stage has not tried it in vain
+        S_["opening"] = RP.refetch(ep, d, out, OPEN.fetch(d, out)); S_["shots"] = shots = OPEN.mark(shots, units, S_["opening"])
+        from whatifs import stock as STK                        # v12 V2d-b: real footage under its rules (never first, never two in a row, a short anchor, a tenth of the film at most) - by code, before any money
+        S_["shots"] = shots = STK.shape(shots, units, vo.duration)
+        from whatifs.org import audience as AUD                 # v12 V1 (D13): the viewer's seat - free repairs BEFORE the Animation Director places its scenes
+        shots = ORG.work("D13", "seat", ep, lambda b: AUD.shape(S_["shots"], units, S_.get("pkg") or {}), measure=AUD.m_shape); S_["shots"] = shots
+        from whatifs.org import inside as INS                   # v12 V2b (D13): SHOW, THEN TELL - every beat opens on a picture (a graphic or real footage that opens one becomes a still)
+        S_["shots"] = shots = INS.open_acts(shots, units)
+        from whatifs import path as PATH                        # v12 V2b (D6): THE MARKS COME FIRST - every shot of an act knows its act, place and direction before the scenes and the living seconds are placed
+        S_["shots"], S_["path"] = PATH.mark(shots, units, vo.duration, (S_.get("room") or {}).get("bible") or {}, ep); shots = S_["shots"]
+        from whatifs import scenes as SCN                       # v12 DRAWN (D6): the explaining moments of a video in the drawn arm get a scene of the house kit (data; one writer's call a video)
+        if SCN.on():
+            new_ = "drawn" not in d
+            S_["shots"] = shots = ORG.work("D6", "drawn", ep, lambda b: SCN.place(shots, units, ep, d, vo.duration, stage in (None, "plan")), measure=SCN.m_place)
+            if new_ and stage in (None, "plan") and os.path.exists(os.path.join(out, "plan.json")):      # the writer's reply survives a resume: the SAME "plan" checkpoint again, with d["drawn"] (C6: none without checkpoints)
+                try:
+                    P_ = json.load(open(os.path.join(out, "plan.json"))); P_["d"]["drawn"] = d["drawn"]; CK.save(out, ep, "plan", {"plan.json": P_})
+                except (OSError, ValueError, KeyError) as e: log(f"drawn: the plan could not be saved again ({type(e).__name__}) - a resume asks the writer once more", "WARN", ep)
+        if S_.get("probe") is None: S_["probe"] = _probe(S_, ep, units)          # v12 V1b: a plan saved before the layman test carries no line-up yet
+        from whatifs import anim as ANIM                        # v10.2 (K152): exactly ANIM_SHOTS animated scenes, at the retention cliffs
+        ANIM.apply(shots, units, plan); S_["shots"] = shots
+        if not any(s_.get("promise") for s_ in shots) and not (S_.get("pkg") or {}).get("one_story"):      # v11.1 fix: the Animation Director re-places the scenes and can drop the promise (v12 V1c: one story draws the opening once)
+            shots = ROOM.promise_shot(shots, units, S_.get("pkg") or {}); S_["shots"] = shots       # flag (v8.6) - re-aim the opening scene again
+        from whatifs import motion as MOT                       # v12 V2d-b: the living seconds are placed by code on the lines that can show a whole clip (the last step before the gate)
+        if MOT.on(): S_["shots"] = shots = MOT.place(shots, units, vo.duration, plan); S_["plan"] = plan
+        S_["shots"] = shots = PATH.lay(shots)                   # v12 V2b: ... and THE WORDS LAST - the act's place sentence in front of every picture's prompt (no type changes)
+        from whatifs import contract as CON                     # v10.2 (K151): every script-stage promise checked BEFORE any picture is paid for
+        g = ORG.work("D8", "script_gate", ep, lambda b: CON.run("script", {"d": d, "room": S_["room"], "hook_rec": S_.get("hook_rec"), "ep": ep, "shots": shots, "units": units, "pkg": S_.get("pkg") or {}, "probe": S_.get("probe"), "opening": S_.get("opening"),
+                                                                           "plan": plan, "total": vo.duration}, ep),
+                     measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "script"), settle=WR.gate_settle(ep, "script"))
+        if not g["ok"]:
+            from whatifs.org import salvo as SAL_                # RUL-MU2fix 21: a pair video keeps the salvo's own clock and counted tries
+            if not fix and stage not in ("assets", "hold") and not SAL_.hold_card(d) and RP.rewrite(ep, slot_iso, g["failed"], _ep_cost(ep)):      # v12 B7 step 4: the viewer's seat held it - written once more, once a slot, before any card
+                return {"ok": False, "skipped": "rewrite", "why": "the viewer's seat held the script: the slot is written once more", "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
+            st.update("Episodes", "episode_id", ep, {"status": "HOLD_QC", "notes": CK.set_attempts("contract hold (script): " + ", ".join(f for f, _ in g["failed"]), 1), "updated": iso()})
+            from whatifs.org import salvo as SAL_                # v12 V4b step 6a (0b), R23 (3)/R24: a pair video's card says its clock; every other card is the base's
+            _hc = SAL_.hold_card(d)
+            if _hc: CON.owner_card(ep, "script", g["failed"], _hc[0], default=_hc[1], expires_h=_hc[2])
+            else: extra_, rw_ = RP.card(ep, g["failed"], S_.get("opening")); CON.owner_card(ep, "script", g["failed"], extra_, rewrite=rw_)      # v12 B7 step 2: the base card (No picture money was spent.) and its Rewrite button, said by one function
+            return {"ok": False, "held": True, "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
         st.update("Episodes", "episode_id", ep, {"status": "VISUALS", "updated": iso()})
         # ---- assets (only what is missing is made on a resume)
         have = _load_assets(out) if stage in ("assets", "hold") else None
         try: refresh_spend()
         except Exception: pass
-        files = _assets(shots, units, out, ep, budget=d["stills"] + plan["living"] + plan["kling"], have=have)
+        files = ORG.work("D6", "assets", ep, lambda b: _assets(shots, units, out, ep, budget=d["stills"] + plan["living"] + plan["kling"], have=have, footage=S_.get("opening")),
+                         measure=lambda f_: dict(WR.m_assets(f_), **OPEN.m_cut(f_)))
         need_img = files["anchors"]; miss = [i for i in need_img if i not in files["img"]]
         log(f"images: {len(files['img'])} for {len(shots)} shots (budget {d['stills'] + plan['living'] + plan['kling']}, Kling delivered {files['delivered']['kling']}/{plan['kling']})")
         if need_img and len(miss) / len(need_img) > 0.15:
             CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})        # keep what was made: the retry only makes the rest
             raise RuntimeError(f"{len(miss)} of {len(need_img)} images failed - not publishing a weak video; will retry (the pictures that worked are saved)")
+        first_miss = [i for i in miss if (shots[i].get("path") or {}).get("first")]            # v12 V2b: an act never opens on another act's picture
+        if first_miss:
+            CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})        # keep what was made: the retry only makes the rest
+            raise RuntimeError(f"act {shots[first_miss[0]]['path']['act']}'s first picture could not be made - not rendering a film that opens an act on another act's picture; will retry (the pictures that worked are saved)")
         if stage not in ("assets", "hold") or (have and len(files["img"]) + len(files["clips"]) > len(have["img"]) + len(have["clips"])):
             CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})
         res = _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage)
@@ -565,8 +805,19 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if isinstance(e, (PR.SkipSlot, CR.BelowBar)):           # v8.10: below the quality bar = a skipped slot + an email, never a crash (no Repair Bot, no retry)
             return PR.skip_slot(str(e), ep, slot_iso)
         log(f"episode failed: {e}", "ERROR"); st.update("Episodes", "episode_id", ep, {"status": "FAILED", "notes": CK.set_attempts(str(e)[:360], CK.attempts(next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {}))), "updated": iso()})
+        try:                                                    # AF-L2 (audit ruling 1b step 4): a row that holds a yt_id was uploaded - kept private, he is told once, its slot is owned (never made again)
+            up_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep and r.get("yt_id")), None)
+            if up_: _kept_private(st, ep, up_["yt_id"], up_.get("title") or ep, f"it failed after the upload ({scrub(e)[:120]})")
+        except Exception as x: log(f"{ep}: uploaded-row check failed: {scrub(x)[:120]}", "WARN", ep)
         raise
-    finally: flush_log()
+    finally: FMT.use(""); SAL.use(None); flush_log()
+
+def _look_lever_acts(x, ep):
+    """Can this lever of the look's free fix change THIS film? light: the Atmosphere pack is on and its level follows the plan (a fixed ATMOSPHERE_LEVEL
+    wins in atmosphere.level_for); particles: PARTICLES_ON; framing: always (the first piece of every still line then moves at high energy)."""
+    from whatifs import v91 as V91
+    if x == "light": return bool(V91.on("ATMOSPHERE_ON", ep)) and str(S("ATMOSPHERE_LEVEL") or "auto").strip().lower() not in ("0", "1", "2", "3")
+    return S("PARTICLES_ON", bool) if x == "particles" else x == "framing"
 
 def atmosphere_layer(ep, units, shots, plan, fps, show_overlay=None):
     """v9.1 Atmosphere Pack as the FIRST overlay of the stack (HUD / pins / meter / chips are drawn on top). None when ATMOSPHERE_ON is off, in safe mode,
@@ -583,12 +834,46 @@ def atmosphere_layer(ep, units, shots, plan, fps, show_overlay=None):
         atm = AT.Atmosphere(units, shots, plan or {}, ww, wh, fps, seed=ep, recon=getattr(show_overlay, "recon", []), beats=beats, hud_spans=hud)
     return atm
 
+def _world_of_unit(u):
+    """v11 (K161b): which world a line plays in (the speaker's world: lab / office / court / case), for the particle look."""
+    from whatifs import sound as SD
+    try: return SD._world_of(u) or None
+    except Exception: return None
+
+def reaction_events(units, shots):
+    """The reaction moments whose effect the renderer draws (a punch-in zoom, a comic burst with a pop-up word, their sounds). v12 V2c-b2b: never on a
+    shot of the Short's footage - the opening shows the pictures real viewers stayed for as they were; the reaction LINE is still spoken."""
+    ev = RX.find_events(units) if (FE.mode() != "classic" and S("REACTION_FX_ON", bool)) else []
+    return [e for e in ev if not (0 <= int(e.get("i", -1)) < len(shots or []) and shots[int(e["i"])].get("short"))]
+
+def _held_words(d, title, slot_iso):
+    """v12 V4b step 6a (memo 996; R23 (1), R1-60): the row of a launch pair video says true words - it has no time on YouTube, so never "Goes live"."""
+    if ((d or {}).get("salvo") or {}).get("role") == "part2":
+        return f"{title} is uploaded and private. It goes public early if Part 1 breaks out, else on {slot_iso} (UTC), after its own review card."
+    return f"{title} is uploaded and private. It goes public on {slot_iso} (UTC) once its Part 2 is ready and its review card is approved - by you or by your silence."
+
+
 def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
-    d, room, shots, pkg, rplans, chs, hook_rec = S_["d"], S_["room"], S_["shots"], tidy_pkg(S_["pkg"]), S_["rplans"], S_["chs"], S_["hook_rec"]
-    rx = RX.find_events(units) if (FE.mode() != "classic" and S("REACTION_FX_ON", bool)) else []
-    job = Job(ep=ep, out=out, files=files, shots=shots, units=units, vo=vo, tl=tl, rx=rx, fps=RN.fps(), srt=os.path.join(out, "captions.srt"), overlay=None, rhythm=d.get("rhythm_plan") or {}, d=d,
-              reel_shots={int(i) for rp in rplans[:4] for i in rp.get("shots", [])})
-    t_r0 = time.time(); master = job.render_all(); RN.srt(tl, job.srt)
+    d, room, shots, pkg, chs, hook_rec = S_["d"], S_["room"], S_["shots"], tidy_pkg(S_["pkg"]), S_["chs"], S_["hook_rec"]
+    rx = reaction_events(units, shots)
+    job = Job(ep=ep, out=out, files=files, shots=shots, units=units, vo=vo, tl=tl, rx=rx, fps=RN.fps(), srt=os.path.join(out, "captions.srt"), overlay=None, rhythm=d.get("rhythm_plan") or {}, d=d)
+    from whatifs.org import look as LOOK                          # v12 DRAWN-b (L3): the look bar of the long video (D13) - a later pass renders ONCE, under the levers its stored verdict was given to
+    if LOOK.on(): job.look_fix = {x for x in LOOK.logged_fix(ep) if x != "grade"}
+    t_r0 = time.time(); master = ORG.work("D6", "render", ep, lambda b: job.render_all(), measure=WR.m_render); RN.srt(tl, job.srt)
+    lk_ = None                                                   # v12 DRAWN-b (L3): looked at BEFORE QC - a fix re-renders the film, and every measure after this reads the file that is published
+    if LOOK.on():
+        lk_ = LOOK.plain(ORG.work("D13", "look", ep, lambda b: LOOK.run(b, ep, master, out, "long"), measure=LOOK.m_run))
+        if lk_.get("status") == "fail" and not lk_.get("fix"):
+            fx_ = [x for x in LOOK.fix_of(lk_) if x != "grade" and _look_lever_acts(x, ep)]      # a lever that cannot act is not counted as a fix; none left = the second look confirms ("none")
+            prev_, made_ = set(getattr(job, "look_fix", None) or ()), False          # RULINGS_U2k 3 + RULINGS_U3d 8: the levers the first film was made under; did the fix render make the film?
+            try:
+                if fx_:
+                    job.look_fix = set(fx_); master = ORG.work("D6", "look_fix", ep, lambda b: job.render_all(), measure=WR.m_render); made_ = True; RN.srt(tl, job.srt)
+                lk_ = LOOK.plain(ORG.work("D13", "look", ep, lambda b: LOOK.run(b, ep, master, out, "long", fixed=",".join(fx_) or "none"), measure=LOOK.m_run))
+            except Exception as e:
+                if made_: lk_ = {"status": "void", "why": f"its free fix ({', '.join(fx_)}) was rendered and is the film; the second look could not run ({type(e).__name__}), so nothing is held"}
+                log(f"the look fix of {ep} failed ({scrub(e)[:100]}) - " + (("the first film is rendered again under its own levers" if fx_ else "the film stays as rendered") if not made_ else "the fixed film stands, not looked at again"), "WARN", ep)
+                if not made_ and fx_: job.look_fix = prev_; master = job.render_all(); log(f"the first film of {ep} was rendered again under its own levers ({', '.join(sorted(prev_)) or 'none'}); this render has no D6 Sessions row of its own", "WARN", ep)          # RULINGS_U3d 8 (U2k 3 (a)): a failed fix render has written over the first film's files (TYPED_DRAWN-b 16) - the first film is made again, so the film published is the one its record names
     atm_ = getattr(job, "atmosphere", None)                      # v9.1: render minutes per episode + the atmosphere's share and any automatic degrade
     try: st.update("Episodes", "episode_id", ep, {"render_min": round((time.time() - t_r0) / 60, 2), "atmos_json": json.dumps({"overhead_pct": round(atm_.overhead_pct(), 1),
                    "dropped": atm_.dropped, "pulses": len({p for p, _ in atm_.pulse_log})}) if atm_ else ""})
@@ -604,27 +889,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         thumb, thumb_master, phone = ART.recompose(out, pkg.get("thumb_text", ""), boost); okt, tinfo = QC.check_thumb(thumb, phone)
     if not okt and not have_art:
         log(f"thumbnail still weak {tinfo}, making new key art once", "WARN")
-        thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", "") + ", higher contrast, brighter subject", pkg.get("thumb_text", ""), out, ep + "b")
+        thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", "") + ", higher contrast, brighter subject", pkg.get("thumb_text", ""), out, ep, seed=ep + "b")
     thumb_b = _thumb_b(pkg, room, out, ep, fix)          # v8.5 packaging rescue: a runner-up thumbnail with a DIFFERENT idea, used only if the video lags
-    covers = []
-    for k, (p, t) in enumerate(zip((pkg.get("reel_cover_prompts") or ["", ""])[:2], (pkg.get("reel_cover_texts") or ["", ""])[:2])):
-        cp = os.path.join(out, f"cover{k}.jpg"); covers.append(cp if (fix and os.path.exists(cp)) else ART.reel_cover(p, t, out, ep, k))
-    for k in range(len(covers), len(rplans[:4])):         # v8.5: reels 3-4 get a FREE cover drawn from their own opening picture + hook text
-        cp = os.path.join(out, f"cover{k}.jpg")
-        if not (fix and os.path.exists(cp)):
-            try: cp = ART.reel_cover_free(_reel_src_image(files, rplans[k], thumb_master), rplans[k].get("hook_text", ""), out, k)
-            except Exception as e: log(f"free cover {k} failed ({e}) - using the thumbnail art", "WARN"); cp = thumb_master
-        covers.append(cp)
-    reel_files = []
-    for k, rp in enumerate(rplans[:4]):
-        try:
-            cov = covers[k] if k < len(covers) else thumb_master; rf = os.path.join(out, f"reel{k}.mp4")
-            if fix and os.path.exists(rf): rd_ = RN.probe_dur(rf)
-            else: rf, rd_ = REELS.build_reel(k, rp, files["segments"], cov, blend(), "urgent", out, speaker_blends=speaker_blends(d.get("guest"), d.get("cast")))
-            ok, info = QC.check_video(rf, rd_, vertical=True, tol=1.0)
-            if ok: reel_files.append((rf, rp, cov))
-            else: log(f"reel {k} failed QC {info}", "WARN")
-        except Exception as e: log(f"reel {k} failed: {e}", "WARN")
     # ---- final QC of the long video: full check, free fixes, small capped paid fixes; anything left = HOLD (never uploaded)
     chk = QC.full_check(job.qc_ctx()); notes = []
     for wait in (90, 240):          # v8.3: if the ONLY problem is that the independent picture judge was unreachable, give it time to come back before holding
@@ -635,8 +901,23 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         cap = S("FIX_MAX_PAID_INR", float) if fix else S("AUTO_FIX_PAID_INR", float)
         chk, notes, spent = FIX.auto_fix(job, chk, cap, lambda: QC.full_check(job.qc_ctx()))
         master = job.master; log(f"QC after fixes: {'PASS' if chk['ok'] else 'still failing: ' + '; '.join(p['code'] for p in chk['problems'])} (fixes: {', '.join(notes) or 'none'}; paid Rs {spent:.0f})")
-    if not chk["ok"] and S("HOLD_ON_QC_FAIL", bool): return _hold(st, ep, out, chk, notes, fix)
+    if not chk["ok"] and S("HOLD_ON_QC_FAIL", bool):
+        held = _hold(st, ep, out, chk, notes, fix)              # FINISHED BY FABLE (CA3-1, R1-104): the hold first - its state and its e-mail never wait on the card
+        if S("TWO_SCREENS_ON", bool):                           # FINISHED BY FABLE (CA2-1, R1-89 (2)): the QC hold opens the gate's own card on both screens; the e-mail is its copy (item 149)
+            try:
+                from whatifs import contract as CONQ            # CONQ, not CON: `_finish` imports contract as CON further down - a local name used above its own import is unbound (CA-1's family)
+                CONQ.owner_card(ep, "quality", [(p.get("code", "check"), p.get("detail", "")) for p in chk.get("problems") or []], "Nothing was uploaded.")
+            except Exception as e: log(f"the quality hold's card was not opened (the e-mail went): {scrub(e)[:120]}", "WARN", ep)
+        return held
     if not chk["ok"]: log("QC failed but HOLD_ON_QC_FAIL is FALSE - uploading anyway (not recommended)", "ERROR")
+    from whatifs import scenes as SCN                           # v12 DRAWN: the finished file is measured; a scene that cannot be read there becomes its still BEFORE the gate
+    try: bad_ = SCN.audit(master, job) if SCN.on() else []
+    except Exception as e:                                       # 256 (a): an error inside the audit never holds a video - every drawn scene is shown as its still
+        bad_ = SCN.audit_failed(job, e)
+        log(f"drawn: the audit of the finished file failed ({type(e).__name__}) -> every drawn scene is its still", "WARN", ep)
+    if bad_:
+        job.rerender_times([t for t, _ in bad_], only={k for _, k in bad_}); master = job.master
+        log(f"drawn: {len(bad_)} scene state(s) could not be read on the finished file -> their still", "WARN", ep)
     RX.record(ep, rx, (d.get("strategies") or {}).get("banter", ""), total_sec=vo.duration)
     holds = [(m_["f0"] / job.fps, (m_["f0"] + m_["nf"]) / job.fps) for m_ in getattr(job, "segmeta", [])                 # v9.3: every still picture state as rendered
              if m_.get("nf") and m_.get("i") is not None and m_["i"] < len(shots) and shots[m_["i"]].get("type") == "still" and m_["i"] not in (files.get("clips") or {})]
@@ -647,16 +928,116 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     if S("NEXT_LINK_ON", bool):                           # v8.7: send viewers on to the best related earlier video (sessions + returning viewers)
         try: nxt = GR.related_episode(st.rows("Episodes"), st.rows("Analytics"), d.get("family") or "", ep)
         except Exception as e: log(f"next-video link skipped: {scrub(e)}", "WARN")
-    desc = _description(pkg.get("description", ""), chs, room, ep, nxt)
+    from whatifs import stock as STK, motion as MOT                # v12 V2d-b: what the render really showed - the moving stretches, every picture state, the real footage
+    sm_ = [m_ for m_ in getattr(job, "segmeta", []) if m_.get("nf")]; t_ = lambda m_: (round(m_["f0"] / job.fps, 3), round((m_["f0"] + m_["nf"]) / job.fps, 3))
+    own_ = [i for i, c_ in (files.get("clips") or {}).items() if i < len(shots) and shots[i].get("type") in MOT.MOVING and not shots[i].get("short")]
+    cs_ = {i: RN.probe_dur(files["clips"][i]) for i in own_}                  # red 1: each stretch carries the seconds of ITS clip - a clip counts towards what was paid up to its own length
+    moving_ = [t_(m_) + ("footage" if m_.get("short") else "scene" if m_.get("type") == "kling" else "living", cs_.get(m_["i"])) for m_ in sm_ if m_.get("clip") and m_.get("type") in MOT.MOVING]
+    stock_ = [t_(m_) + (m_["i"],) for m_ in sm_ if m_.get("clip") and m_.get("type") == "stock"]
+    mk_ = S_.get("maker") or None                                  # v12 V1c (D7): his line as taken in the plan stage (None = none)
+    desc = _description(pkg.get("description", ""), chs, room, ep, nxt, credits=STK.credits([(files.get("stock") or {}).get(x[2]) for x in stock_]), maker=(mk_ or {}).get("line") or "")
     if fix: slot_iso = _fix_slot(slot_iso)
-    vid = PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=slot_iso, ai_label=S("AI_LABEL_DEFAULT", bool))
-    st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "slot_et": slot_iso, "status": "UPLOADED", "updated": iso()})   # recorded at once: no double upload
+    from whatifs import contract as CON                         # v10.2 (K151): every finished-video promise checked; a failure is HELD, never uploaded
+    clips = list((files.get("clips") or {}).values()) if isinstance(files.get("clips"), dict) else list(files.get("clips") or [])
+    cctx = {"d": d, "room": room, "ep": ep, "title": title, "master": master, "timeline": tl, "clips": [c if isinstance(c, str) else (c or {}).get("path") for c in clips],
+            "holds": holds, "qc_info": chk.get("info") or {}, "thumb": thumb, "thumb_b": thumb_b, "thumb_ok": okt or have_art, "pkg": pkg, "chapters": chs,
+            "shots": S_.get("shots"), "units": units, "opening": files.get("opening"),
+            "moving": moving_, "moving_paid_s": sum(cs_.values()), "scenes": [files["clips"][i] for i in own_ if shots[i].get("type") == "kling"],
+            "states": [t_(m_) + (m_.get("type"), bool(m_.get("clip")), bool(m_.get("short"))) for m_ in sm_] if MOT.on() else None,
+            "stock": {"spans": stock_, "records": files.get("stock") or {}, "description": desc}, "absent": getattr(job, "absent", 0),          # v11: the promise check reads the shot plan; v12 V2c-b2b: and check opening_shown the opening's record
+            "chips": list(getattr(job, "chips", None) or []),                                                                            # v12 V2b: the name chips the render drew
+            "path_states": [{"t0": t_(m_)[0], "t1": t_(m_)[1], "i": m_["i"], "type": m_.get("type"), "act": m_.get("act"), "src": m_.get("src"), "move": m_.get("move", ""),
+                             "sign": m_.get("sign", 0), "fallback": bool(m_.get("fallback")), "clip": bool(m_.get("clip"))} for m_ in sm_]}   # v12 V2b: the camera path as the render recorded it (a key of its own: ctx['states'] stays as it is) | J 177 (a): and whether its clip really played
+    jd_ = getattr(job, "drawn", {}) or {}                       # v12 DRAWN (check drawn_shown): the plan's record, each proof (without its L), THE L of each scene and the states really drawn
+    cctx["drawn"] = {"plan": (d.get("drawn") or {}), "proof": {i: {k: v for k, v in r.items() if k != "L"} for i, r in jd_.items()}, "L": {i: r.get("L") for i, r in jd_.items()},
+                     "states": [t_(m_) + (m_["i"], m_["k"]) for m_ in sm_ if m_.get("drawn")]}
+    from whatifs import maker as MAKER                          # v12 V1c (check makers_line): the description that is SENT, his line, its record, and what the render showed under it
+    cctx["description"] = PUB.clean_meta(title, desc, [])[1]
+    if "maker" in S_: cctx["maker"] = mk_
+    from whatifs.org import verdicts as VER_
+    cctx["maker_used"] = str((VER_._row(mk_["ref"]) or {}).get("line_used") or "") if mk_ else ""
+    no_ = S_.get("maker_no") if not mk_ else None
+    if no_: MAKER.retell(no_)      # v12 B9: the gate's one repair - a notice that was not written at take is written now (same key: never twice)
+    cctx["maker_no"] = no_; cctx["maker_told"] = str((VER_._row(no_["ref"]) or {}).get("told") or "") if no_ else ""
+    k_ = MAKER.k(mk_); cctx["maker_states"] = [(m_["i"], m_.get("type"), m_.get("src")) for m_ in sm_ if k_ and m_["i"] >= len(units) - k_]
+    cctx["look"] = lk_                                           # v12 DRAWN-b (L3, R16 change 16): BEFORE the measured checks - pre["failed"] then holds look_bar, so no jury is paid for a film the look holds
+    from whatifs.org import appetite as APP_                     # v12 V4b step 6a (memo 3.6): THE PLAN, BEFORE THE FINAL GATE - written once; check appetite_plan reads it
+    try: APP_.plan(ep, d, now_utc())
+    except Exception as e: log(f"appetite plan not written: {scrub(e)} - check appetite_plan holds the film", "WARN", ep)
+    pre = CON.run("final", dict(cctx, critique={"hook": 10, "clarity": 10, "humour": 10, "visual_variety": 10, "audio": 10, "accuracy": 10}), ep, write=False)   # measured checks first (not logged)
+    cctx["ledger_rows"] = pre["rows"]; cctx["critique"] = CON.critique(cctx, ep)
+    from whatifs.org import floor as FLOOR, verdicts as VER     # v12 V1c (D13): the judged floor - only a film every measured check passed is paid a jury; his approved films are its references
+    if FLOOR.on() and not pre["failed"] and not CON.run("final", cctx, ep, write=False, only=(CON.p_critique, CON.p_breakout_bar))["failed"]: cctx["floor"] = FLOOR.plain(ORG.work("D13", "floor", ep, lambda b: FLOOR.run(b, ep, master, out, VER.references(ep), VER.downs(ep)), measure=FLOOR.m_run))
+    g = ORG.work("D8", "final_gate", ep, lambda b: CON.run("final", cctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "final"), settle=WR.gate_settle(ep, "final"))
+    if CON.floor_waived(cctx.get("floor"), g.get("rows")): cctx["floor"] = dict(cctx["floor"], waived=True)      # RUL-U1p2: only HIS waiver of THIS refusal ("Publish anyway") silences the report - never a waiver of another check, an integrity or a crash FAIL
+    try:                                                         # v11 (K158): the Breakout Score - ranks and alerts, never holds by itself
+        from whatifs import breakout as BRK
+        d["breakout"] = BRK.score(d, g.get("rows"), room, cctx.get("critique")); BRK.record(ep, "long", d["breakout"])
+        b = d["breakout"]
+        if b.get("score") is not None:
+            log(f"Breakout Score {b['score']} ({b['grade']}; weakest: {b.get('weakest')}; no evidence for: {', '.join(b.get('missing') or []) or 'none'})", episode=ep)
+    except Exception as e: log(f"breakout score skipped: {scrub(e)}", "WARN", ep)
+    if not g["ok"]:
+        if [f for f, _ in g["failed"]] == ["viewer_floor"]:        # v12 V1c: held by the floor alone - its own card (watch the minute; publish anyway or drop it), ONE message, no mail
+            FLOOR.hold_card(ep, title, cctx.get("floor"))
+            return _hold(st, ep, out, {"problems": [{"code": "contract:" + f, "detail": str(ev)} for f, ev in g["failed"]]}, notes, fix, mail=False)
+        if [f for f, _ in g["failed"]] == ["look_bar"]:            # v12 DRAWN-b (L3): held by the look alone - its own card (publish anyway or drop it), ONE message, no mail
+            LOOK.hold_card(ep, title, cctx.get("look"))
+            return _hold(st, ep, out, {"problems": [{"code": "contract:" + f, "detail": str(ev)} for f, ev in g["failed"]]}, notes, fix, mail=False)
+        held = _hold(st, ep, out, {"problems": [{"code": "contract:" + f, "detail": str(ev)} for f, ev in g["failed"]]}, notes, fix)   # AFB F2 (the B-OWNER audit): the hold first, as CA3-1's quality hold - a `hold_sweep` in the gap never closes the card of a video still read VISUALS
+        CON.owner_card(ep, "final", g["failed"], "Nothing was uploaded.")
+        return held
+    _pair = bool(SAL.on() and isinstance(d, dict) and d.get("salvo"))      # v12 V4b step 6a (memo 996, R19): a pair video is uploaded PRIVATE WITH NO TIME - YouTube holds no clock for it until contract.approve gives it one
+    try:                                                                          # v12 B8 (RULINGS_U2m 2): the line map names what was SHOWN - a clip that gave up is a still
+        from whatifs.org import learning as LRN11
+        if (S_.get("d") or {}).get("line_map"): st.update("Episodes", "episode_id", ep, {"draw_json": LRN11.fit_line_map(LRN11.shown(S_["d"], S_.get("shots"), files.get("clips")))})
+    except Exception as x:
+        log(f"line map not corrected for delivered clips: {str(x)[:160]} - the map is left out", "WARN")      # RUL-MU2fix 22: no map is better than a map of pictures nobody saw
+        try: st.update("Episodes", "episode_id", ep, {"draw_json": dict(S_.get("d") or {}, line_map=[])})
+        except Exception as y: log(f"line map not cleared: {str(y)[:160]}", "WARN")
+    try: rev = bool(_pair or CON.review_needed("long", plus=1) or CON._channel_lock())      # AF-L2 (audit ruling 1b step 1 + rider M1): the review is decided BEFORE the upload and fails closed; a video finished during a pause or a lock goes up private too
+    except Exception as e: rev = True; log(f"review need not read - the video goes up private and waits for his review: {scrub(e)[:160]}", "WARN", ep)
+    _ssha = PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))      # PATCH1 B4 (M7-cut): the same words the upload line below hashes
+    vid = PUB.orphan(_ssha)                                      # PATCH1 B4: an upload of this script that went through and no row holds - adopted, never uploaded again (a read error raises: nothing is uploaded)
+    if vid:
+        log(f"{ep}: the upload ledger holds {vid} for this script and no row holds it - adopted, not uploaded again", "WARN", ep)
+        rev = True                                               # its real state on YouTube was never read by this run: the review road (private, no clock; his Approve gives it the clock)
+        try:
+            if PUB.yt_set_privacy(vid, "private") is False: log(f"{ep}: YouTube did not accept private for the adopted {vid} - the review gate asks again", "WARN", ep)
+        except Exception as x: log(f"{ep}: the adopted {vid} could not be set private: {scrub(x)[:160]}", "WARN", ep)
+    if not vid:
+        vid = ORG.work("D9", "publish", ep, lambda b: PUB.yt_upload(master, title, desc, pkg.get("tags", []), publish_at=(None if rev else slot_iso), privacy=("private" if rev else None), ai_label=S("AI_LABEL_DEFAULT", bool), script_sha=PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))), measure=WR.m_upload)      # v12 V4b step 2: the long script's spoken words (his maker's line is the voice's, not the script's)
+    _row = False                                                 # PATCH1 B4 (E4): the no-row alarm below is only for a row that was NOT written (a later raise is produce's kept-private alarm)
+    try:                                                         # AF-L2 (audit ruling 1b step 3): the private-on-failure guard starts at the row's write, not after the canon
+        st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "slot_et": slot_iso, "status": "UPLOADED", "uploaded_at": iso(), "updated": iso()})   # recorded at once: no double upload | v12 B-OWNER (step 10b): uploaded_at's ONE writer, beside the id
+        _row = True
+        try: APP_.uploaded(ep, vid)                              # v12 V4b step 6a: the plan row's yt_id, outside its JSON
+        except Exception as e: log(f"appetite plan: yt_id not recorded: {scrub(e)}", "WARN", ep)
+        if vid and ORG.on(): CANON.on_air(ep, vid)                # v12 B6a: the platform confirmed the upload - this case is now the show's canon
+    except Exception:
+        off = False
+        try: off = PUB.yt_set_privacy(vid, "private") is not False      # uploaded but not recorded: keep it private so it never publishes on its own (PATCH1 B4 / E4: its answer is read)
+        except Exception as x: log(f"could not make {vid} private: {x}", "WARN")
+        if not _row:
+            try:                                                 # PATCH1 B4 (E4): never only a WARN - ONE alarm (pipeline_stop: its mail and push go even when the Sheet cannot be written)
+                again = (" It will not be uploaded again: the upload ledger knows it." if S("ANTI_MYTH_ON", bool) else
+                         " The upload ledger is off (ANTI_MYTH_ON is FALSE): a retry of this slot can upload it a second time.")
+                NT.send("pipeline_stop", f"{title or ep} was uploaded as {vid} but its row could not be written. " + ("It is private on YouTube now." if off else
+                        "YouTube did NOT accept the change to private - it can go public on its slot: set it to Private in YouTube Studio.") + again,
+                        tier="now", urgent=True, episode=ep, dedupe_key=f"norow|{ep}")
+            except Exception as x: log(f"{ep}: the alarm for {vid} (uploaded, no row) was not sent: {scrub(x)[:160]}", "ERROR", ep)
+        raise
+    try:                                                         # v11 (K155): the brain's features + a logged forecast for this video
+        from whatifs import brain as BRN, scenes as SCN
+        hk = (hook_rec or {}).get("archetype") or (pkg.get("hook_shape") if isinstance(pkg, dict) else "") or "unknown"
+        BRN.tag(ep, "long", title=title, premise=room["spine"].get("premise", ""), hook=hk, sec=vo.duration, lead=((d.get("show_plan") or {}).get("lead") or ""),
+                drives=d.get("drives") or None, origin="owner_idea" if d.get("owner_brief") else "ai", yt_id=vid, arm={"playbook": d.get("playbook") or {}, "format": d.get("format") or ""} | SCN.feature(d, {m_["i"] for m_ in getattr(job, "segmeta", []) if m_.get("drawn")}))      # v12: the video's experiment arms are in its features (the Execution Engine verifies an arm there); V2b: its format is an arm (DESIGN QUESTION 17)
+        BRN.forecast(ep, "long", hook=hk)
+    except Exception as e: log(f"brain tag skipped: {scrub(e)}", "WARN", ep)
     try:
         PUB.yt_thumbnail(vid, thumb); PUB.yt_captions(vid, srt); PUB.yt_playlist(vid, _playlist(d.get("family") or d["ptype"]))
-        rel = {"title": title, "pinned": pkg.get("pinned_comment", "") + (f"\n\nWatch next: {nxt['title']} {nxt['url']}" if nxt else ""), "reels": [],
+        rel = {"title": title, "pinned": pkg.get("pinned_comment", "") + (f"\n\nWatch next: {nxt['title']} {nxt['url']}" if nxt else ""),
                "title_b": _title_b(pkg, title), "thumb_b": os.path.basename(thumb_b) if thumb_b else ""}
-        for k, (rf, rp, cov) in enumerate(reel_files):
-            rel["reels"].append({"file": rf, "cover": cov, "caption": rp.get("caption", ""), "hook": rp.get("hook_text", ""), "format": rp.get("format")})
         json.dump(rel, open(os.path.join(out, "release.json"), "w"))
         from whatifs import show as SHOW
         if SHOW.on() and S("AUDIO_DROPS_ON", bool):               # v9: the clip-bait audio drop (Instagram original audio; filed, never posted by itself)
@@ -665,11 +1046,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                 dp = SFX.audio_drop(master, units, out, ep)
                 if dp:
                     PUB.drive_upload(dp, os.path.basename(dp)); log(f"audio drop filed: {os.path.basename(dp)}", episode=ep)
-                    from whatifs import insights as INS                           # v9.1: optional Instagram Reel of the drop (flag + Meta keys)
-                    st0 = next((p_ for p_ in (files.get("img") or {}).values() if isinstance(p_, str)), None)
-                    if st0: INS.post_drop(ep, dp, st0, str(title)[:200])
             except Exception as e: log(f"audio drop skipped: {e}", "WARN", ep)
-        if SHOW.on() and S("PROVENANCE_ON", bool):                # v9: provenance record for policy appeals (no personal data)
+        if SHOW.leads_on() and S("PROVENANCE_ON", bool):          # v9: provenance record (every format: v12 V2a) for policy appeals (no personal data)
             try:
                 from whatifs import craft as _CR
                 prov = {"episode_id": ep, "made": iso(), "show_plan": d.get("show_plan"), "premise_source": (room.get("spine") or {}).get("premise_source") if isinstance(room, dict) else "",
@@ -679,15 +1057,10 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                         "craft_notebook": (_CR.notebook() or "")[:3000], "ai_label": True}
                 pp = os.path.join(out, f"{ep}_provenance.json"); json.dump(prov, open(pp, "w"), default=str, indent=1); PUB.drive_upload(pp, os.path.basename(pp))
             except Exception as e: log(f"provenance record skipped: {e}", "WARN", ep)
-        try:                                                     # v9.1: one hero-still reel per episode (flag off by default; reuses stills + the voiced line)
-            from whatifs import herostill as HS
-            HS.make_for_episode(ep, out, [p_ for p_ in (files.get("img") or {}).values() if isinstance(p_, str)], master, units, str(pkg.get("thumb_text") or title)[:40],
-                                slot_iso=slot_iso, long_id=vid, title=title)      # v9.3: scheduled after the long video and linked to it
-        except Exception as e: log(f"hero-still reel skipped: {e}", "WARN", ep)
-        if SHOW.on():                                            # v9: 3 packaging pairs (owner pick + rotation), Season + Experiments rows
+        if SHOW.leads_on():                                      # v9: 3 packaging pairs (owner pick + rotation) + the Experiments row - in EVERY format (v12 V2a); the Season row and the Case Files slides are the trial's
             try:
                 from whatifs import packaging as PK, community as CM
-                vs = PK.variants(dict(pkg, title=title, title_b=rel["title_b"]), room.get("spine") if isinstance(room, dict) else {})
+                vs = PK.variants(dict(pkg, title=title, title_b=rel["title_b"]), room.get("spine") if isinstance(room, dict) else {}, episode=ep)
                 thumbs = {"A": thumb}
                 if thumb_b: thumbs["B"] = thumb_b
                 for k_, p_ in list(thumbs.items()):
@@ -696,11 +1069,12 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                 PK.record(ep, vid, vs, thumbs)
                 if len(vs) > 1 and S("PKG_ROTATE_ON", bool): st.update("Episodes", "episode_id", ep, {"pkg_check": "v9 rotation test"})      # the v8.5 rescue stands aside
                 sp_ = room.get("spine", {}) if isinstance(room, dict) else {}
-                CM.season_row(ep, d.get("show_plan") or {}); CM.experiment_row(ep, dict(d, hook_shape=pkg.get("hook_shape", "")), sp_, "A", slot_iso)
+                if SHOW.on(): CM.season_row(ep, d.get("show_plan") or {})
+                CM.experiment_row(ep, dict(d, hook_shape=pkg.get("hook_shape", "")), sp_, "A", slot_iso)
             except Exception as e: log(f"packaging / season rows skipped: {e}", "WARN", ep)
             try:                                                   # v10.1 (K149): Instagram 'Case Files' slides, posted when the long video goes live
                 from whatifs import carousel as CAR
-                CAR.prepare(ep, d.get("show_plan") or {}, title)
+                if SHOW.on(): CAR.prepare(ep, d.get("show_plan") or {}, title)
             except Exception as e: log(f"carousel prepare skipped: {e}", "WARN", ep)
         assets = _persist(out, ep); assets.update(_archive(out, ep, master, srt)); assets.update(_review_files(out, ep))
         cur = next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {}); old = CK._assets_of(cur)
@@ -717,22 +1091,64 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     from whatifs.models import write_ai_summary
     write_ai_summary(ep)                                          # v8.11: measured vs estimated AI spend for this video (Cost_Log + Cache_Stats)
     from whatifs import costguard as CG
+    try:                                                          # v12 V2d: what this video really paid for pictures and clips against the lines of its estimate (one summary row in Cost_Log)
+        from whatifs import opening as _OP
+        _kind = ("ladder" if _OP.source(d)[0] == "short" else "long") if d.get("ladder") else "long"
+        CG.reconcile(ep, CG.lines(_kind, kling=d.get("kling"), stills=d.get("stills"), living=d.get("living"), living_s=d.get("living_s")), _kind)
+    except Exception as e: log(f"cost lines not reconciled: {scrub(e)[:120]}", "WARN", ep)
     CG.ladder_mail(ep)                                            # v9: one email if the AI-side overrun ladder was used
     try:
         k = CG.kids_check(vid, ep)                                # v9: YouTube's own made-for-kids value (email at once if TRUE)
         if k is not None: st.update("Episodes", "episode_id", ep, {"kids_check": f"{iso()} {k}"})
     except Exception as e: log(f"made-for-kids check skipped: {e}", "WARN", ep)
-    if d.get("cast"):                                             # v8.10: the Cast tab's last_used column (the draw itself reads the episode history)
-        from whatifs import cast as CAST
-        CAST.mark_used(d["cast"])
-    nt = d.get("next_tease") or {}
-    if nt.get("premise") and S("NEXT_TEASE_ON", bool):          # v8.9: only a video that is really going out sets the promise the next episode keeps
-        set_setting("NEXT_PREMISE", json.dumps(dict({k: nt.get(k, "") for k in ("premise", "headline", "family", "ptype")}, set_at=iso()), ensure_ascii=False)[:600])
-    log(f"SCHEDULED {vid} for {slot_iso}: {title}", public=f"SCHEDULED {vid} for {slot_iso}")
-    if not S("PILOT_DONE", bool): set_setting("PILOT_DONE", "TRUE"); log("pilot episode made")
-    PUB.email("Video scheduled", f"<p>{title}<br>Goes live {slot_iso} (UTC). To stop it, type KILL in the Episodes tab, kill column.</p>"
-              f"<p>{_review_note(hook_rec, cut_map)}</p>", kind="info")
-    return {"ok": True, "episode": ep, "yt": vid, "master": master, "reels": [r[0] for r in reel_files], "thumb": thumb, "title": title, "qc_fixes": notes}
+    try:                                                          # AF-L2 (audit ruling 1b step 3): bookkeeping never fails a finished, uploaded video
+        if d.get("cast"):                                         # v8.10: the Cast tab's last_used column (the draw itself reads the episode history)
+            from whatifs import cast as CAST
+            CAST.mark_used(d["cast"])
+        nt = d.get("next_tease") or {}
+        if nt.get("premise") and S("NEXT_TEASE_ON", bool):      # v8.9: only a video that is really going out sets the promise the next episode keeps
+            set_setting("NEXT_PREMISE", json.dumps(dict({k: nt.get(k, "") for k in ("premise", "headline", "family", "ptype")}, set_at=iso()), ensure_ascii=False)[:600])
+        log(f"SCHEDULED {vid} for {slot_iso}: {title}", public=f"SCHEDULED {vid} for {slot_iso}")
+        if not S("PILOT_DONE", bool): set_setting("PILOT_DONE", "TRUE"); log("pilot episode made")
+    except Exception as e: log(f"bookkeeping after the upload not written (the video is kept, the review gate is still asked): {scrub(e)[:160]}", "WARN", ep)
+    try:
+        if _pair: NT.mail("scheduled", "Video uploaded and held", f"<p>{_held_words(d, title, slot_iso)}</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")      # v12 V4b step 6a (memo 996, R23 (1)): no time on YouTube - never "Goes live"; the kind, the key and the review note do not move
+        elif rev: NT.mail("scheduled", "Video uploaded and held", f"<p>{title}<br>Uploaded private with no publish time: it waits for your review. Its slot is {slot_iso} (UTC).</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")      # AF-L2: a reviewed video holds no time on YouTube - never "Goes live"
+        else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {slot_iso} (UTC). To stop it, type KILL in the Episodes tab, kill column.</p>"
+                 f"<p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")
+    except Exception as e:                                       # FINISHED BY FABLE (CA2-2, R1-90 (1)): the message never raises past the review gate below (R22 (10)'s form)
+        if not S("TWO_SCREENS_ON", bool): raise                  # the older path: as today
+        log(f"the 'scheduled' message was not sent - the review gate is still asked: {scrub(e)[:120]}", "WARN", ep)
+    try:                                                         # v10.2: the first CREATIVE_REVIEW_FIRST_N videos stay private until the owner taps Approve
+        cr = cctx.get("critique") or {}
+        summ_ = (f"'{title}'. Self-review: " + ", ".join(f"{k} {cr.get(k)}" for k in CON.CRIT_KEYS if k in cr) +
+                 f". {cr.get('notes', '')} Checks: {sum(1 for r in g['rows'] if r['status'] != 'FAIL')}/{len(g['rows'])} pass.")
+        if rev:                                                   # AF-L2 (audit ruling 1b step 2): the answer read before the upload, never a second read | v12 V4b step 6a (memo 995): EVERY PAIR VIDEO TAKES THE REVIEW ROAD, whatever CREATIVE_REVIEW_FIRST_N says
+            CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_)
+        elif FLOOR.report_line(cctx.get("floor")):                # audit F10, the report state: a film the unmeasured jury refused goes to his eye with the clock, as a void does
+            CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_, kind="floor_eye", default="goes public by itself", expires_h=FLOOR.eye_hours(slot_iso))
+        elif FLOOR.on() and (cctx.get("floor") or {}).get("status") not in ("pass", "fail"):      # v12 V1c: the floor could not judge it - his eye, with a clock (silence = it goes public)
+            CON.await_approval(ep, vid, slot_iso, "The first-time-viewer check could not judge this one (" + str((cctx.get("floor") or {}).get("why") or "not judged") + "). " + summ_,
+                               kind="floor_eye", default="goes public by itself", expires_h=FLOOR.eye_hours(slot_iso))
+    except Exception as e:                                       # AF-L2 (audit ruling 1b step 2): the gate fails CLOSED - private, AWAITING_APPROVAL, his alarm; never only a WARN
+        log(f"review gate failed - the video is kept private for his review: {scrub(e)}", "WARN", ep)
+        _kept_private(st, ep, vid, title, f"its review card could not be sent ({scrub(e)[:120]})", status="AWAITING_APPROVAL")
+    return {"ok": True, "episode": ep, "yt": vid, "master": master, "thumb": thumb, "title": title, "qc_fixes": notes}
+
+def _kept_private(st, ep, vid, title, why, status=None):
+    """AF-L2 (audit ruling 1b steps 2 and 4): an uploaded long video something failed after - YouTube is asked to make it private, the row's status is
+    written when one is given, and he gets ONE alarm (contract_hold, as contract.py's unscheduled alarm) with Approve / Keep it private. Never raises."""
+    try: off = PUB.yt_set_privacy(vid, "private") is not False
+    except Exception as x: off = False; log(f"could not make {vid} private: {scrub(x)[:120]}", "WARN", ep)
+    if status:
+        try: st.update("Episodes", "episode_id", ep, {"status": status, "updated": iso()})
+        except Exception as x: log(f"{ep}: status {status} not written: {scrub(x)[:120]}", "WARN", ep)
+    try:
+        head = (f"{title or ep} is uploaded and kept private, not made again: {why}." if off else
+                f"{title or ep} is uploaded and YouTube did NOT accept the change to private - it can go public on its slot: {why}. Set it to Private in YouTube Studio.")
+        NT.send("contract_hold", head + f" Watch it: https://studio.youtube.com/video/{vid}/edit", [("Approve", f"APPROVE {ep}"), ("Keep it private", f"HOLDREVIEW {ep}")],
+                tier="now", urgent=True, episode=ep, dedupe_key=f"kept_private|{ep}")
+    except Exception as x: log(f"{ep}: the kept-private alarm was not sent: {scrub(x)[:120]}", "WARN", ep)
 
 def tidy_pkg(pkg):
     """v8.6: code-checked packaging (idempotent, also applied to plans saved by older versions): titles re-ordered so a clean one (30-60 characters,
@@ -755,7 +1171,7 @@ def _title_b(pkg, title):
     return ""
 
 def _thumb_b(pkg, room, out, ep, fix):
-    """v8.5: the B thumbnail (one premium image, about Rs 8). It must be a DIFFERENT idea, not a re-roll; any failure just means no rescue for this video."""
+    """v8.5: the B thumbnail (one premium image, about Rs 8). It must be a DIFFERENT idea, not a re-roll (v12 V1c: in one story it is another look at the SAME scene - story.align); any failure just means no rescue for this video."""
     if not S("PKG_RESCUE_ON", bool): return ""
     p = os.path.join(out, "thumb_b.jpg")
     if fix and os.path.exists(p): return p
@@ -764,7 +1180,7 @@ def _thumb_b(pkg, room, out, ep, fix):
     try:
         import shutil
         b_dir = os.path.join(out, "_b"); txt = text or pkg.get("thumb_text", "")
-        up_b, _, phone = ART.thumbnail(prompt, txt, b_dir, ep + "B", side="right")
+        up_b, _, phone = ART.thumbnail(prompt, txt, b_dir, ep, side="right", seed=ep + "B")      # v12 V2d: the same picture (its seed), booked to THIS video
         ok, info = QC.check_thumb(up_b, phone)
         if not ok:                                   # v8.6: the B thumbnail passes the same phone-size check as the main one (free redraws), or is not used
             for boost in (1, 2):
@@ -774,30 +1190,25 @@ def _thumb_b(pkg, room, out, ep, fix):
         shutil.copyfile(up_b, p); return p          # the upload-sized copy (YouTube's 2 MB thumbnail limit)
     except Exception as e: log(f"B thumbnail skipped: {e}", "WARN"); return ""
 
-def _reel_src_image(files, rp, fallback):
-    """The first reel shot that has its own picture (for a free cover)."""
-    for i in rp.get("shots", []):
-        pth = files.get("img", {}).get(int(i)) or files.get("img", {}).get(str(i))
-        if pth and os.path.exists(pth): return pth
-    return fallback
-
 def _fix_link(ep):
     from urllib.parse import quote
     repo = env("GH_REPO")
     if not repo: return ""
     return f"https://github.com/{repo}/issues/new?title={quote('FIX ' + ep)}&body={quote('Click Submit new issue. A robot fixes the held video and schedules it.')}"
 
-def _hold(st, ep, out, chk, notes, fix):
-    """Final QC still failing: nothing is uploaded. The re-render bundle is saved to Drive, you get ONE email with a fix link, new episodes are paused until you act."""
+def _hold(st, ep, out, chk, notes, fix, mail=True):
+    """Final QC still failing: nothing is uploaded. The re-render bundle is saved to Drive, you get ONE email with a fix link, new episodes are paused until you act.
+    v12 V1c: mail=False (a film held by the judged floor alone: its own card is the one message - a 'one click to fix' would be false there)."""
     CK.save(out, ep, "hold")
     probs = "; ".join(f"{p['code']}: {p['detail']}" for p in chk["problems"])[:380]
     st.update("Episodes", "episode_id", ep, {"status": "HOLD_QC", "notes": CK.set_attempts("QC hold: " + probs, 1), "updated": iso()})
+    if not mail: return {"ok": False, "held": True, "episode": ep, "problems": [p["code"] for p in chk["problems"]]}
     link = _fix_link(ep)
     items = "".join(f"<li><b>{p['code']}</b>: {p['detail']}</li>" for p in chk["problems"]) + "".join(f"<li>degraded: {x}</li>" for x in take_degraded())
     act = (f"<p><a href='{link}'>Click here, then press the green <b>Submit new issue</b> button</a>. A robot repairs the video "
            "(re-makes failed pictures within a Rs " + str(int(S('FIX_MAX_PAID_INR', float))) + " limit), checks it again, and schedules it only if it passes.</p>") if link else \
           "<p>Open GitHub, Actions, 'Fix held video', and run it with this episode id.</p>"
-    PUB.email("Video held: the final check failed (one click to fix)" if not fix else "Fix attempt failed: video still held",
+    NT.mail("contract_hold", "Video held: the final check failed (one click to fix)" if not fix else "Fix attempt failed: video still held", screens=False, html=
               f"<p>Episode <b>{ep}</b> was NOT uploaded.</p><ul>{items}</ul><p>Already tried automatically: {', '.join(notes) or 'nothing applied'}.</p>{act}"
               "<p>To drop this video instead, type KILL in its kill cell in the Episodes tab. New videos wait until you decide.</p>")
     return {"ok": False, "held": True, "episode": ep, "problems": [p["code"] for p in chk["problems"]]}
@@ -831,7 +1242,7 @@ def _review_note(hook_rec, cut_map):
     return " ".join(bits) or "No hook or cut-map report was produced for this episode."
 
 def _review_files(out, ep):
-    """Private Drive copies of the per-episode review reports (hooks, cut map). Keys start with '_' so the reel release code ignores them."""
+    """Private Drive copies of the per-episode review reports (hooks, cut map). Keys start with '_' so the release step does not download them."""
     if FAKE or not S("REVIEW_TO_DRIVE", bool): return {}
     ids = {}
     for f in ("hooks.json", "cutmap.json", "cutmap.md", "table_read.json"):
@@ -842,15 +1253,19 @@ def _review_files(out, ep):
     return ids
 
 def _strip_beats(script):
+    """(clean, marks, beats): the script without its '##' headings (never spoken), where each heading stood (counted in lines, for the chapters) and - v12
+    V2b - the beat of every line of `clean` (inside.line_beats: the one convention for the whole batch), which the voice hands to every unit."""
     lines, marks = [], []
     for raw in script.splitlines():
         if raw.strip().startswith("##"):
             marks.append(len([l for l in lines if l.strip() and not l.strip().startswith("[pause")])); continue
         lines.append(raw)
     clean = "\n".join(lines)
-    return clean, marks
+    from whatifs.org import inside as INS
+    clean_, beats = INS.line_beats(script)
+    return clean, marks, beats
 
-def _description(desc, chs, room, ep="", nxt=None):
+def _description(desc, chs, room, ep="", nxt=None, credits="", maker=""):
     chapters = "\n".join(f"{t} {n}" for t, n in chs) if len(chs) >= 3 else ""
     if "Chapters" in desc: body = desc.replace("Chapters", "Chapters\n" + chapters if chapters else "")
     else: body = desc + (("\n\nChapters\n" + chapters) if chapters else "")      # v8.3: chapters are added even if the packager forgot the word 'Chapters'
@@ -871,7 +1286,9 @@ def _description(desc, chs, room, ep="", nxt=None):
     except Exception as e: log(f"affiliate block skipped: {scrub(e)}", "WARN")
     nl = str(S("NEWSLETTER_URL") or "").strip()
     news = f"Case Files newsletter (the sources behind every verdict): {nl}" if nl.startswith("https://") else ""      # v10.1: owned audience
-    return body + (("\n\n" + aff) if aff else "") + (("\n\n" + news) if news else "") + (("\n\n" + foot) if foot else "") + "\n\nThis video uses AI-assisted visuals and narration over an original script. Science is simplified for storytelling."
+    from whatifs import maker as MAKER                      # v12 V1c: his line, as he typed it, after the credits and before the fixed last sentence
+    return body + (("\n\n" + aff) if aff else "") + (("\n\n" + news) if news else "") + (("\n\n" + foot) if foot else "") + (("\n\n" + credits) if credits else "") \
+        + (("\n\n" + MAKER.paragraph(maker)) if maker else "") + "\n\nThis video uses AI-assisted visuals and narration over an original script. Science is simplified for storytelling."
 
 def _playlist(ptype):
     from whatifs.data import FAMILY_PLAYLIST
@@ -887,6 +1304,8 @@ def _mark_premise(premise, ep):
     st.append("Banned", [{"phrase": premise.lower()[:80], "reason": "already made"}])
 
 def _ep_cost(ep):
+    from whatifs.core import flush_costs
+    flush_costs()      # CR-B7 1: core.cost holds up to 5 rows or 45 s in its buffer - the sum is read after they are on the Sheet
     t = 0.0
     for r in store().rows("Cost_Log"):
         if r.get("episode_id") == ep:
@@ -911,11 +1330,11 @@ def _archive(out, ep, master, srt_path):
     return ids
 
 def _persist(out, ep):
-    """Keep reels + covers + release info in YOUR PRIVATE Google Drive until release (never public before launch)."""
+    """Keep the runner-up thumbnail and the release info in YOUR PRIVATE Google Drive until release (never public before launch)."""
     if FAKE: return {}
     ids = {}
     for f in sorted(os.listdir(out)):
-        if re.match(r"(reel\d\.mp4|cover\d\.jpg|thumb_b\.jpg|release\.json)$", f):
+        if re.match(r"(thumb_b\.jpg|release\.json)$", f):
             try: ids[f] = PUB.drive_upload(os.path.join(out, f), f"{ep}_{f}", public=False)[0]
             except Exception as e: log(f"drive save failed for {f}: {e}", "WARN")
     return ids

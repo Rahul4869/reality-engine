@@ -1,6 +1,7 @@
 name: WhatsApp
 # v9.4b (K131): messages and button taps from the owner's WhatsApp, forwarded by the relay Worker (owner only, signature checked, AES-GCM encrypted).
-# Replies come back on WhatsApp in about 30-60 s. Nothing of the conversation is printed here (K32).
+# Replies come back on WhatsApp in about 30-60 s. The payload is ciphertext (AES-GCM); GitHub prints it, still encrypted, in this job's public log -
+# whoever later holds WA_RELAY_KEY could read old messages, so that key is changed if it ever leaks (K32).
 on:
   repository_dispatch:
     types: [wa_inbound]
@@ -9,7 +10,7 @@ permissions:
   actions: write
 jobs:
   inbound:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     timeout-minutes: 10
     concurrency:
       group: owner-actions
@@ -32,11 +33,13 @@ jobs:
       CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
       CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
       GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      AA_API_KEY: ${{ secrets.AA_API_KEY }}
       WA_PAYLOAD: ${{ toJSON(github.event.client_payload) }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q requests "numpy>=1.26,<2.1" "cryptography>=42,<46"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "cryptography>=42,<46" "pillow>=10,<13"
       - run: python -m whatifs.cli wa_inbound

@@ -1,20 +1,6 @@
-"""whatifs/growth.py v8.7 - the click-through + retention layer of the learning loop. Small, free (no model calls), and read by real production code:
-1. lessons_for(role)      : each department gets the lessons meant for it (the Reel Producer gets the Shorts lessons, the Packager the packaging ones...).
-2. choose_titles()        : code-checked titles (30-60 characters, front-loaded, not shouting, not repeating the thumbnail words); best + runner-up.
-3. thumb_words()          : thumbnail text is 1-4 words (readable at phone size).
-4. dim_scores()           : every strategy dimension is scored on the metric it can actually move (titles/thumbnails on clicks, hooks on the first 30 s,
-                            stories on how much is watched, Shorts on the long-video views they bring). Missing data is never invented.
-5. diagnose()             : one plain label per analysed video (packaging / opening / holding / healthy / insufficient data) + a routed lesson.
-6. strategy changes are logged (Strategy_Log) and a replacement that does worse than the strategy it replaced is rolled back automatically, once.
-v8.7: 7. packaging-first promise (clean_promise), 8. retention gate (retention_issues: opening, re-hooks, re-engagement near 3:00 / 6:00, open loops),
-9. rhythm blueprint per episode (rhythm_plan: least-recently-used cold-open device, interrupt, music arc, reaction density), 10. watch time per impression
-for packaging (YouTube's own Test & Compare judges by watch time, not CTR), CTR unit self-check, retention vs similar-length YouTube videos for early
-diagnosis, the steepest drop mapped to its beat (dip_lesson), and the related-video link (related_episode).
-Sources for the rules (paraphrased, see REVISION_NOTES v8.6): YouTube's own creator guidance, the leaked 'How to Succeed in MrBeast Production' guide
-(title + thumbnail first, the first minute decides retention, the video must deliver the thumbnail's promise), and large title-length studies (30-60 characters).
-"""
+"""The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, re, statistics
+import json, random, re, statistics
 from whatifs.core import store, S, iso, log
 
 # ------------------------------------------------------------------ 1. lessons go to the department that can use them
@@ -321,6 +307,11 @@ def rhythm_plan(name, rng, recent=()):
     plan["same_as_last"] = sum(1 for k in ("blueprint", "opener", "interrupt", "arc", "reactions") if prev.get(k) == plan[k])
     return plan
 
+def _one_voice():
+    """v12 V2b (3.3 d): a format with ONE voice gets no clause about the Curious One's reactions."""
+    from whatifs import format_engine as FE
+    return FE.one_voice()
+
 def rhythm_brief(plan, defs=None):
     from whatifs.data import OPENERS, INTERRUPTS
     if not plan: return ""
@@ -328,7 +319,7 @@ def rhythm_brief(plan, defs=None):
     return ("RHYTHM BLUEPRINT for THIS episode (viewers, and YouTube's rule against templated videos, both punish episodes that all feel the same; never reuse the "
             f"last episode's shape): {plan.get('blueprint')}: {defs.get(plan.get('blueprint'), '')} COLD OPEN DEVICE: {OPENERS.get(plan.get('opener'), plan.get('opener'))} "
             f"PATTERN INTERRUPT (exactly once, in the middle third): {INTERRUPTS.get(plan.get('interrupt'), plan.get('interrupt'))} "
-            f"REACTIONS: {REACTION_COUNT.get(plan.get('reactions'), '4-5')} short Curious One reaction lines. MUSIC ARC: {plan.get('arc')}. "
+            + ("" if _one_voice() else f"REACTIONS: {REACTION_COUNT.get(plan.get('reactions'), '4-5')} short Curious One reaction lines. ") + f"MUSIC ARC: {plan.get('arc')}. "
             "Write one or two [close] lines (quiet, intimate, slower) at the most human moment; vary sentence length hard (3-word lines next to long rolling ones).")
 
 # ------------------------------------------------------------------ 10. v8.7 measurement: CTR unit, related video, the steepest drop
@@ -375,3 +366,35 @@ def dip_lesson(curve, beat_map, duration, title=""):
         if st <= a: beat = name
     return (f"holding: '{title}' lost {worst * 100:.0f} % of viewers between {_mmss(a)} and {_mmss(b)}" + (f" (beat '{beat[:40]}')" if beat else "") +
             f", {worst / med:.1f}x its usual drop; shorten that beat or put a re-hook just before it")
+
+
+# ------------------------------------------------------------------ v12 PK2: the long-video publish hour learned from the channel's own first-24-hour counts
+HOUR_WINDOW_ET = (7, 21); HOUR_MIN_VIDEOS = 20; HOUR_MIN_PER_HOUR = 5; HOUR_GAIN = 1.10
+
+def best_hour(rows, current):
+    """PK2 (pure: no store, no parse, no model). rows = [{"hour": int, "at": datetime, "v24": float}] built by manage._hour_rows. Under HOUR_MIN_VIDEOS
+    rows: `current`. A neighbour hour (one hour either side, inside HOUR_WINDOW_ET) with >= HOUR_MIN_PER_HOUR rows is compared with `current` over the
+    period both were used (the rows of `current` from the neighbour's first row on, F8); it wins when its median first-24-hour count is strictly above
+    and >= HOUR_GAIN times the current hour's. The highest winner, else `current`."""
+    if len(rows) < HOUR_MIN_VIDEOS: return current
+    best, best_score = current, None
+    for nb in range(HOUR_WINDOW_ET[0], HOUR_WINDOW_ET[1] + 1):
+        if nb == current or abs(nb - current) > 1: continue
+        mine = [r for r in rows if r["hour"] == nb]
+        if len(mine) < HOUR_MIN_PER_HOUR: continue
+        start = min(r["at"] for r in mine)
+        cur = [r for r in rows if r["hour"] == current and r["at"] >= start]
+        if len(cur) < HOUR_MIN_PER_HOUR: continue
+        nb_score, cur_score = _median([r["v24"] for r in mine]), _median([r["v24"] for r in cur])
+        if nb_score is None or cur_score is None: continue
+        if nb_score > cur_score and nb_score * 100 >= round(HOUR_GAIN * 100) * cur_score and (best_score is None or nb_score > best_score): best, best_score = nb, nb_score
+    return best
+
+def trial_hour(day, rows, current):
+    """PK2: the hour THIS day's slot uses while a neighbouring hour has too few videos to be compared: about one day in three (seeded by the day), the
+    hour after `current`, else the hour before, never outside HOUR_WINDOW_ET; else `current`. Under HOUR_MIN_VIDEOS rows: `current`."""
+    if len(rows) < HOUR_MIN_VIDEOS: return current
+    if random.Random("hour|" + str(day)).random() >= 1 / 3: return current
+    for nb in (current + 1, current - 1):
+        if HOUR_WINDOW_ET[0] <= nb <= HOUR_WINDOW_ET[1] and sum(1 for r in rows if r["hour"] == nb) < HOUR_MIN_PER_HOUR: return nb
+    return current

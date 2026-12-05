@@ -1,20 +1,4 @@
-"""whatifs/tts_gemini.py v8.10 - Gemini TTS narration (Settings TTS_ENGINE=gemini; kokoro = v8.9 voices).
-
-How it works (API facts from Google's TTS guide, Oct 2026; the model NAME is discovered live, K11):
-- POST v1beta/interactions, one request per CHUNK of consecutive lines (<= TTS_CHUNK_WORDS words, about 90 s): every line is its own turn with
-  speech_metadata {speaker, style}. Two speakers per request work with PREBUILT voices only; a designed/replicated voice ("voice_...") is voiced one
-  speaker-run at a time. The transcript is read VERBATIM, so our tags never go into the text: delivery goes into the turn's style, moments into
-  inline vocal tags (<breath>, <gasp>, <laugh>, <sigh>, <short pause>...).
-- Unary replies are WAV (24 kHz mono 16-bit). Gemini returns NO word timings, so this module MEASURES them:
-  1) each line's start/end inside a chunk comes from the pauses actually found in the audio, matched to the expected line lengths (dynamic programming);
-     if the match is not convincing the chunk is re-voiced ONE LINE PER REQUEST (then every line's duration is measured exactly);
-  2) words inside a line: CTC forced alignment (wav2vec2 via transformers, free, CPU) when it loads (TTS_ALIGN=auto|ctc), else voiced-energy + syllable
-     timing that snaps word edges to the line's own internal pauses (TTS_ALIGN=energy).
-  The narration timeline (the master clock for every visual) is then built from these measured pieces exactly like the Kokoro path, so cuts stay
-  frame-accurate; final QC still checks the audio against the clock (QC_SYNC_TOL_SEC).
-- Rate limits: at most TTS_RPM requests a minute from this job; 429 / 5xx wait (Retry-After, else growing back-off) up to TTS_MAX_RETRIES.
-- Cost: every request is logged in Cost_Log (item gemini_tts, provider google) from the usage Google returns, else from the audio length (25 tokens a second).
-Fake mode (WI_FAKE=1): a local stand-in returns a WAV with one tone per turn and real pauses, so segmentation and alignment are exercised offline."""
+"""Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import base64, io, json, re, time, wave, datetime as dt
 import numpy as np
@@ -31,9 +15,9 @@ class TTSFailed(RuntimeError):
 
 # ---------------------------------------------------------------- model + price
 def tts_model():
-    from whatifs.models import model
-    m = None
-    try: m = model("gem_tts")
+    from whatifs.models import model, FORCED
+    m = getattr(FORCED, "ids", {}).get("gem_tts")          # v12 DRIFT step 16: a mechanical test forces the candidate
+    try: m = m or model("gem_tts")
     except Exception: m = None
     if not m and not FAKE:
         try:
@@ -42,13 +26,14 @@ def tts_model():
         except Exception as e: log(f"TTS model discovery failed: {scrub(e)}", "WARN")
     return m or ("fake-tts" if FAKE else None)
 
-def pick_tts(names):
-    """From the live model list: the newest Flash TTS model (not Lite, not preview when a stable one exists). Used by models.discover_models."""
+def pick_tts(names, allow_preview=False):
+    """From the live model list (v12 DRIFT step 6): a Flash TTS model first, else ANY non-Lite TTS model, newest first; never a preview
+    (drift.preview_ok) unless allow_preview (the role stands in PREVIEW_ALLOWED_ROLES). Used by drift.gemini_roles and models.discover_models."""
     from whatifs.models import _vernum
-    c = [n for n in names if "tts" in n and "flash" in n and "lite" not in n]
-    stable = [n for n in c if "preview" not in n] or c
-    stable.sort(key=_vernum, reverse=True)
-    return stable[0] if stable else None
+    from whatifs.drift import preview_ok
+    c = [n for n in names if "tts" in n and "lite" not in n and (allow_preview or preview_ok(n))]
+    c.sort(key=lambda n: ("flash" in n, _vernum(n)), reverse=True)
+    return c[0] if c else None
 
 def price_out():
     return S("PRICE_GEM_TTS_OUT_2027", float) if now_utc().date() >= dt.date(2027, 1, 1) else S("PRICE_GEM_TTS_OUT", float)
@@ -293,6 +278,10 @@ def _usage_out(j):
         if u.get(k): return int(u[k]), int(u.get("total_input_tokens") or u.get("input_tokens") or u.get("promptTokenCount") or 0)
     return None, None
 
+def _in_estimate(turns):
+    """PATCH1 A2 (M5): the input tokens of one request when no reply says them (its text and style words / 4, plus the request's frame)."""
+    return int(sum(len(str(t[1] or "")) + len(str(t[2] or "")) for t in turns) / 4 + 30)
+
 def synth(turns, voices, episode=None):
     """One request -> (audio array, seconds). Retries 429/5xx with back-off. Cost logged per request."""
     body = _body(turns, voices); last = None
@@ -301,16 +290,22 @@ def synth(turns, voices, episode=None):
         try:
             if FAKE: j = _fake_reply(body)
             else:
-                r = requests.post(GEM + "interactions", headers={"x-goog-api-key": env("GEMINI_KEY"), "content-type": "application/json"}, json=body, timeout=300)
+                try: r = requests.post(GEM + "interactions", headers={"x-goog-api-key": env("GEMINI_KEY"), "content-type": "application/json"}, json=body, timeout=300)
+                except requests.exceptions.ReadTimeout:                     # PATCH1 A2 (M5): the request was sent - its input side is on record (units 0), then the retry loop goes on
+                    in_e = _in_estimate(turns)
+                    cost("gemini_tts", "google", 0, in_e * S("PRICE_GEM_TTS_IN", float) / 1e6, episode, in_tok=in_e, out_tok=0, basis="timeout_unread"); raise
                 if r.status_code in (429, 500, 502, 503, 504):
                     ra = r.headers.get("Retry-After"); wait = float(ra) if ra and ra.replace(".", "", 1).isdigit() else 8 * (2 ** a)
                     last = RuntimeError(f"Gemini TTS {r.status_code}: {r.text[:200]}"); log(f"TTS busy ({r.status_code}), waiting {wait:.0f}s (try {a + 1})", "WARN", episode)
                     time.sleep(min(90, wait)); continue
                 if r.status_code != 200: raise RuntimeError(f"Gemini TTS {r.status_code}: {r.text[:300]}")
                 j = r.json()
-            audio = wav_bytes_to_array(_audio_of(j)); sec = len(audio) / SR
-            out_t, in_t = _usage_out(j)
-            if out_t is None: out_t, in_t = int(sec * TOK_PER_SEC), int(sum(len(t[1]) + len(t[2]) for t in turns) / 4 + 30)
+            out_t, in_t = _usage_out(j)                                     # PATCH1 A2 (M5): the usage is read BEFORE the audio is decoded ...
+            try: audio = wav_bytes_to_array(_audio_of(j)); sec = len(audio) / SR
+            except Exception:                                               # ... so an answer whose audio cannot be read still leaves its cost row, then the retry loop goes on
+                cost("gemini_tts", "google", out_t or 0, ((out_t or 0) * price_out() + (in_t if in_t is not None else _in_estimate(turns)) * S("PRICE_GEM_TTS_IN", float)) / 1e6,
+                     episode, basis="unreadable_audio"); raise
+            if out_t is None: out_t, in_t = int(sec * TOK_PER_SEC), _in_estimate(turns)
             cost("gemini_tts", "google", out_t, (out_t * price_out() + (in_t or 0) * S("PRICE_GEM_TTS_IN", float)) / 1e6, episode)
             return audio, sec
         except Exception as e:

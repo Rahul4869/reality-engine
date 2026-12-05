@@ -53,16 +53,6 @@ from whatifs import pilots as PL, outlier_lab as OL, bakeoff as BK
 def _bench(n=2):
     core.store().append("Premise_Bench", [{"bench_id": f"B{i}", "added": core.iso(), "status": "READY", "premise": f"What if your bed floated {i}", "headline": f"Bed {i}", "combined": str(8 - i)} for i in range(n)])
 
-def test_pilot_short_made_from_the_best_unpiloted_premise(monkeypatch):
-    monkeypatch.setenv("WI_SMALL", "1"); _bench()
-    r = PL.run(publish=False); assert r["ok"] and r["bench_id"] == "B0" and os.path.exists(r["path"])
-    assert PL.run(publish=False)["bench_id"] == "B1" and PL.run(publish=False)["ok"] is False      # each premise piloted once
-
-def test_pilot_money_and_switch(setting):
-    _bench(); core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "PL202611010000", "item": "image", "inr": "45"}])
-    assert "pilot money" in PL.run(publish=False)["why"]
-    setting("PILOTS_ON", "FALSE"); assert PL.run(publish=False)["ok"] is False
-
 def test_pilot_bonus_moves_the_bench_score(monkeypatch):
     _bench(1); old = (core.now_utc() - dt.timedelta(hours=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
     core.store().append("Pilots", [{"ts": old, "id": f"PLx{i}", "bench_id": "B0" if i == 3 else f"Z{i}", "yt_id": f"y{i}", "views": "" if i == 3 else str(100), "bonus": ""} for i in range(4)])

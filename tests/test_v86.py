@@ -28,16 +28,15 @@ def test_per_video_shorts_lessons_no_longer_push_out_the_others():
     for i in range(30): _lesson(f"shorts {i}", "reels")
     assert "KEEP-ME" in ROOM.context()["lessons"]
 
-def test_reel_producer_and_writer_actually_receive_their_lessons(monkeypatch):
+def test_the_writer_actually_receives_its_lessons_and_no_prompt_gets_the_reel_lessons(monkeypatch):
     _lesson("SHORTS-LESSON-X", "reels"); _lesson("OPENING-LESSON-Y", "opening")
     seen = []; real = ROOM.ask
     def spy(role, system, prompt, **kw): seen.append(system); return real(role, system, prompt, **kw)
     monkeypatch.setattr(ROOM, "ask", spy)
-    ROOM.reels({"spine": {"premise": "p"}}, [{"type": "still", "prompt": "x"} for _ in range(10)], {"reel_formats": ["R3_myth"]}, "EPL")
-    assert any("SHORTS-LESSON-X" in s for s in seen)
-    seen.clear(); ROOM.run_room(DRAW("EPWR", "collective"), "EPWR")
+    ROOM.run_room(DRAW("EPWR", "collective"), "EPWR")
     writer = [s for s in seen if "ROLE: WRITER" in s]
     assert writer and "OPENING-LESSON-Y" in writer[0] and "RETENTION RULES" in writer[0]
+    assert not any("SHORTS-LESSON-X" in s for s in seen), "v12 V2c-b2b2: there is no reel producer any more - a lesson filed for reels reaches no prompt"
 
 # ------------------------------------------------------------------ 2-3. packaging checked in code
 def test_titles_are_checked_and_the_clean_one_wins():
@@ -118,6 +117,7 @@ def test_missing_analytics_are_retried_then_recorded_as_no_data_never_scored(mon
     core.store().update("Episodes", "episode_id", "EPM", {"slot_et": (core.now_utc() - dt.timedelta(days=12)).strftime("%Y-%m-%dT%H:%M:%SZ")})
     MG.learn(); a = next(a for a in core.store().rows("Analytics") if a["episode_id"] == "EPM")
     assert a["data_note"].startswith("no data") and a["score"] == "" and str(_s("HK")["plays"]) in ("0", "")
+    assert core.store().rows("Traffic") == []                     # v12 B8 step 12 (RULINGS_U2m 4): learn writes no Traffic row
 
 def test_strategies_are_credited_per_dimension_and_missing_parts_are_skipped(monkeypatch):
     for dm, nm in (("title", "TT"), ("hook", "HH"), ("story", "SS"), ("reel", "RR"), ("reel", "R2")): _strat(dm, nm)
@@ -200,7 +200,7 @@ def test_evolve_logs_its_changes_and_never_retires_a_just_restored_strategy():
 # ------------------------------------------------------------------ schema, settings, research rules
 def test_schema_only_appends_and_every_new_setting_has_a_default():
     an = core.TABS["Analytics"]; i = an.index("from_shorts")          # v8.7 appends four more columns AFTER these (append-only schema)
-    assert an[i:i + 5] == ["from_shorts", "diagnosis", "data_note", "shorts_views", "shorts_subs"] and an[-4:] == ["impressions", "wtpi", "rel30", "rel_avg"]
+    assert an[i:i + 5] == ["from_shorts", "diagnosis", "data_note", "shorts_views", "shorts_subs"] and an[-10:-3] == ["impressions", "wtpi", "rel30", "rel_avg", "engaged_views", "days", "first_json"] and an[-3:] == ["ripe_views", "ripe_sec", "ripe_at"]   # v11 appended engaged_views, v12 V4 the three ripe columns (append-only schema rule kept)
     assert core.TABS["Strategy_Log"][:3] == ["ts", "dimension", "action"]
     for k in ("TITLE_MIN_CHARS", "TITLE_MAX_CHARS", "THUMB_MAX_WORDS", "PROMISE_SHOT_ON", "DIAG_MIN_HISTORY", "ANALYTICS_GIVEUP_DAYS", "STRATEGY_EVAL_PLAYS", "PKG_DIP_GUARD_ON"):
         assert core.DEFAULTS[k][0] != "" and len(core.DEFAULTS[k][1]) > 20, k

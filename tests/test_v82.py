@@ -25,8 +25,8 @@ def test_tiers_never_cut_the_floor_and_hold_instead_of_overshooting(setting):
     core._cost_buf.clear(); core._session.clear(); core._base["v"] = None; _spend(3800)
     assert G.plan_for_episode(330.0, 1)["hold"]
 
-def test_default_runtime_range_is_eight_to_ten_minutes():
-    assert core.S("RUNTIME_MIN_SEC", int) == 490 and core.S("RUNTIME_MAX_SEC", int) == 600 == core.S("RUNTIME_HARD_MAX_SEC", int)
+def test_default_runtime_range_is_eight_to_nine_minutes():
+    assert core.S("RUNTIME_MIN_SEC", int) == 490 and core.S("RUNTIME_MAX_SEC", int) == 540 and core.S("RUNTIME_HARD_MAX_SEC", int) == 600          # v12 V1: 9:00 at most (the first live video ran 13 minutes)
 
 def test_apply_tier_sets_runtime_words_and_stills_inside_the_tier():
     from whatifs import episode as EP
@@ -41,7 +41,7 @@ def test_reaction_tags_are_accepted_by_the_parser_and_paced():
 
 def test_pop_word_is_a_real_interjection_or_the_kind_default():
     assert RX.pop_word("Whoa! That is wicked.", "wow") == "WHOA!" and RX.pop_word("Wait... wait. No way.", "gasp") == "WAIT.."
-    assert RX.pop_word("Then the water starts to change colour.", "wow") == "WOW!!" and RX.pop_word("Hmm, I doubt it.", "doubt") == "HMM,".upper() or True
+    assert RX.pop_word("Then the water starts to change colour.", "wow") == "WOW!!" and RX.pop_word("Hmm, I doubt it.", "doubt") == "HMM"
 
 def test_events_respect_the_gap_the_cap_and_only_the_curious_one():
     units = [U(i, "SKEPTIC" if i % 2 else "DIRECTOR", "wow" if i % 2 else "calm", f"Whoa line {i}") for i in range(40)]
@@ -212,7 +212,7 @@ def test_a_video_that_fails_final_qc_is_held_not_uploaded_and_the_fix_schedules_
     slot = _produce(monkeypatch, tmp_path); sent, uploads = [], []
     monkeypatch.setattr(PUB, "email", lambda subj, *a, **k: sent.append(subj)); monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: uploads.append(1) or "VID1")
     bad = {"ok": False, "problems": [{"code": "av_offset", "detail": "late", "fix": "free", "t": 1.0, "idx": None}], "info": {}}
-    good = {"ok": True, "problems": [], "info": {}}; state = {"bad": True}
+    good = {"ok": True, "problems": [], "info": {"slop": 10}}; state = {"bad": True}      # v10.2: the contract needs the slop score QC reports
     monkeypatch.setattr(QC, "full_check", lambda ctx: bad if state["bad"] else good)
     from whatifs import fixes; monkeypatch.setattr(fixes, "auto_fix", lambda job, chk, cap, recheck, rounds=2: (chk, [], 0.0))
     r = EP.produce(slot); rows = core.store().rows("Episodes"); ep = rows[-1]["episode_id"]
@@ -251,6 +251,10 @@ def test_fix_workflow_accepts_only_the_owner_and_passes_the_title_through_env():
 def test_fixheld_command_only_accepts_an_exact_episode_title():
     src = open(os.path.join(ROOT, "whatifs", "cli.py")).read(); assert 'r"^FIX (EP\\w+)$"' in src
 
-def test_gate_before_production_is_not_in_the_in_flight_overshoot_path():
+def test_gate_before_production_is_not_in_the_in_flight_overshoot_path(setting, monkeypatch):
+    import datetime as dt
     from whatifs import manage as MG
-    _spend(3900); assert MG._produce_slot([]) is None      # v8.10 cap 4,000
+    _legacy_budget(setting)      # RED2 (4 Dec 2026): the test pins the cap it is about (Rs 4,000, no earmark) and a free slot inside the produce window - it had passed only while no slot was near
+    slot = core.now_utc() + dt.timedelta(hours=5); s = slot.strftime("%Y-%m-%dT%H:%M:%SZ"); monkeypatch.setattr(MG, "next_slots", lambda n=3, after=None: [slot])
+    assert MG._produce_slot([]) == s      # nothing spent: the slot is offered
+    _spend(3900); assert not G.can_start_episode()[0] and MG._produce_slot([]) is None and core.store().rows("Episodes") == []      # v8.1: Rs 3,900 of Rs 4,000 spent - the cap stops it before an episode row exists

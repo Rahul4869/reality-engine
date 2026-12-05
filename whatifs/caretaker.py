@@ -1,12 +1,6 @@
-"""v10-future WP13 (K140): the things that keep the channel safe and the owner informed, without noise.
-- Policy Rescue: when the Guardian finds an official AI-monetisation change, besides the 7-day pause it sends ONE urgent card with an impact note
-  and the choices [Discuss] [Build fix] [Resume now]. (One Sonnet call, about ₹2, only when it happens.)
-- Expiry calendar: Expiry_Calendar rows (keys, tokens, plans) remind 14 days before (This week) and 3 days before (Act now), once each.
-- Weekly backup: every tab of the control Sheet as CSV in one zip on Drive (private; drive.file scope), newest BACKUP_KEEP kept.
-- Advisor: one weekly money + growth card (spend vs cap, credits, cost per video, Shorts/specials performance, at most 2 suggestions).
-- Health: last run of each job for the dashboard."""
+"""Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import csv, datetime as dt, io, json, os, statistics, zipfile
+import csv, datetime as dt, html, io, json, os, re, statistics, zipfile
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
 EXPIRY_SEED = [("Claude Max plan (back to Pro)", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),
@@ -14,19 +8,27 @@ EXPIRY_SEED = [("Claude Max plan (back to Pro)", "2026-12-10", "Check the pipeli
                ("GitHub merge key (GH_MERGE_TOKEN)", "", "GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Regenerate; paste as the secret"),
                ("Claude Code key (CC_OAUTH_TOKEN)", "", "Run 'claude setup-token' (Codespaces or laptop) and paste as the secret"),
                ("Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "", "Regenerate the fine-grained token; paste into the Cloudflare Worker secret"),
-               ("Meta WhatsApp token (WA_TOKEN)", "", "Business Settings -> System users -> Generate token; paste as the secret")]
+               ("Meta WhatsApp token (WA_TOKEN)", "", "Business Settings -> System users -> Generate token; paste as the secret"),
+               ("Meta Page key (META_PAGE_KEY)", "", "Business Settings -> System users -> Generate token with the Page's rights; paste as the secret"),   # v12 DRIFT S8 step 24
+               ("Google sign-in (G_REFRESH)", "", "Google Sign-in link 1 again; for good: the consent screen In production")]      # = preflight.SIGNIN_ITEM
 
 # ------------------------------------------------------------------ Policy Rescue
+def cadence_words():
+    """The channel's real output, read from the settings (a prompt must describe the channel as it is, not as it once was)."""
+    from whatifs import governor as G
+    n = G.long_videos_per_week(); sh = max(0, S("SHORTS_PER_WEEK", int)) if S("SHORTS_TRACK_ON", bool) else 0          # v12 V2c-b: the cadence is set in weeks
+    return "about " + str(n) + (" long video" if n == 1 else " long videos") + " and " + str(sh) + " Shorts a week"
+
 def policy_rescue(items):
     from whatifs import notify as NT
     note = ""
     try:
         from whatifs.models import ask
         note = str(ask("policy_rescue", "You protect a faceless, AI-assisted science YouTube channel with original scripts, recurring characters, honest AI labels and "
-                       "about 2 long videos + 10-14 Shorts a week. In 4 short plain sentences: what this platform change means for it, what to change, and whether "
+                       + cadence_words() + ". In 4 short plain sentences: what this platform change means for it, what to change, and whether "
                        "to stay paused. No jargon.", json.dumps(items)[:4000], want_json=False, max_tokens=500, fake_key="policy_rescue") or "").strip()[:900]
     except Exception as e: log(f"policy impact note skipped: {scrub(e)[:100]}", "WARN")
-    return NT.send("policy", "Platform policy change found (publishing paused 7 days): " + "; ".join(str(i.get("change"))[:160] for i in items) + (f"<br><b>What it means:</b> {note}" if note else ""),
+    return NT.send("policy", "Platform policy change found (publishing paused 7 days): " + "; ".join(html.escape(str(i.get("change"))[:160], quote=False) for i in items) + (f"<br><b>What it means:</b> {html.escape(note, quote=False)}" if note else ""),      # AF-L7c (M9): the model's words are text, never markup
                    [("Discuss", "DISCUSS policy"), ("Build fix", "BUILDFIX policy"), ("Resume now", "RESUME")], tier="now", urgent=True,
                    default="stays paused until the date in Settings", expires_h=24 * 7, dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"))
 
@@ -34,6 +36,9 @@ def _policy_answer(row, choice):
     c = str(choice).upper()
     if c == "RESUME":
         set_setting("PAUSED_UNTIL", ""); set_setting("PAUSED", "FALSE"); return "resumed"
+    if c == "PAUSE":                                                      # U3Q-320: the untold finding's card on a running channel - his tap holds it 7 days, as guardian would have
+        from whatifs.manage import hold_scheduled
+        set_setting("PAUSED_UNTIL", (now_utc() + dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")); return f"paused 7 days ({hold_scheduled('policy watch')} scheduled video(s) held)"
     if c.startswith("BUILDFIX"):
         from whatifs.builds import request_build
         return "fix build started" if request_build("POLICY FIX: " + str(row.get("text", ""))[:3000] + " Adapt the pipeline so it complies; keep every K-rule; tests.", "feature") else "build could not start"
@@ -43,7 +48,36 @@ def _policy_answer(row, choice):
 def ensure_expiry_seed():
     st = store(); have = {r.get("item") for r in st.rows("Expiry_Calendar")}
     new = [{"item": n, "expires": d, "renew": r, "reminded": ""} for n, d, r in EXPIRY_SEED if n not in have]
+    if S("DRIFT_ON", bool):                                   # v12 DRIFT S8 step 25: each Meta Graph cell's version with its end date
+        from whatifs import drift as DR
+        new += [r for r in DR.graph_rows() if r["item"] not in have]
     if new: st.append("Expiry_Calendar", new)
+
+READ_BY_PROBE = ("GH_MERGE_TOKEN", "META_PAGE_KEY", "META_TOKEN", "WA_TOKEN", "G_REFRESH")   # v12 DRIFT S8 step 24: keys a probe dates (drift.probe_tokens; G_REFRESH by preflight.signin_dated)
+_ROW_KEY = re.compile(r"\(([A-Z][A-Z0-9_]+)")
+
+def row_key(item):
+    """The key a calendar row is about: "GitHub merge key (GH_MERGE_TOKEN)" -> GH_MERGE_TOKEN; a row of no key -> ""."""
+    m = _ROW_KEY.search(str(item or "")); return m.group(1) if m else ""
+
+def mark_noend(st, r, now=None):
+    """v12 DRIFT S8 (review change 12): a probe READ the key and found no end date - its row gets the tag noend, no date, and "no end date (read
+    <day>); " before its renew text (an earlier such note replaced)."""
+    day = (now or now_utc()).strftime("%Y-%m-%d"); tags = [x for x in str(r.get("reminded") or "").split(",") if x]
+    renew = re.sub(r"^no end date \(read [0-9-]+\); ", "", str(r.get("renew") or ""))
+    st.update("Expiry_Calendar", "item", r["item"], {"expires": "", "reminded": ",".join(tags + ([] if "noend" in tags else ["noend"])), "renew": f"no end date (read {day}); {renew}"})
+
+def _undated(st, r, NT):
+    """v12 DRIFT S8 step 24: a calendar row WITHOUT a date that no probe could date sends ONE card ever (tag nodate, kind token_undated) - before
+    this it could never alarm. Skipped: a row tagged noend (read: no end) or nodate (asked once); a key a probe reads while it is set (it dates the
+    row or tags it noend); DRIFT_ON FALSE (the older behaviour). GH_DISPATCH_TOKEN and CC_OAUTH_TOKEN cannot be read from here. Returns the cards sent."""
+    tags = [x for x in str(r.get("reminded") or "").split(",") if x]
+    if not S("DRIFT_ON", bool) or {"noend", "nodate"} & set(tags) or not r.get("item"): return []
+    k = row_key(r["item"])
+    if k in READ_BY_PROBE and os.environ.get(k): return []
+    NT.send("token_undated", f"{r['item']}: this key has no end date on record: type the date it shows where it was made (its Expiry_Calendar row, "
+            "'expires', as YYYY-MM-DD)", tier="week", default="it is asked once, never again", expires_h=168, dedupe_key=f"expiry|{r['item']}|nodate")
+    st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join(tags + ["nodate"])}); return [f"{r['item']}:nodate"]
 
 def expiry_check(now=None):
     """14 days before = 'week' card; 3 days before = 'now' card (urgent); each once. Returns the cards sent."""
@@ -51,7 +85,7 @@ def expiry_check(now=None):
     now = now or now_utc(); st = store(); sent = []
     for r in st.rows("Expiry_Calendar"):
         try: d = dt.date.fromisoformat(str(r.get("expires") or ""))
-        except ValueError: continue
+        except ValueError: sent += _undated(st, r, NT); continue
         left = (d - now.date()).days; done = str(r.get("reminded") or "")
         for days, tier, tag in ((14, "week", "14"), (3, "now", "3")):
             if 0 <= left <= days and tag not in done.split(","):
@@ -94,10 +128,10 @@ def backup(now=None):
 def advisor(now=None):
     from whatifs import governor as G, notify as NT
     now = now or now_utc()
-    try:
-        from whatifs.costguard import month_spend
-        spent = month_spend()
+    try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
     except Exception: spent = 0.0
+    from whatifs.org import finance as FIN
+    cover = FIN.cover() if FIN.on() else G.credit_cover_inr()                                # v12 V4: the Claude credit lane's cover with the CEO on, the older view without
     eps = [e for e in store().rows("Episodes") if str(e.get("slot_et", "")).startswith(now.strftime("%Y-%m")) and e.get("yt_id")]
     per_video = spent / len(eps) if eps else 0.0
     tips = []
@@ -113,7 +147,7 @@ def advisor(now=None):
     except Exception: pass
     if rules: tips.append(f"{rules} retention rule(s) from your own data are guiding the writers now (see the Lab tab).")
     text = (f"This week: spend Rs {spent:.0f} of Rs {G.cap_inr():.0f} ({G.budget_mode()} mode)"
-            + (f", about Rs {G.credit_cover_inr():.0f} covered by free credits" if G.credit_cover_inr() > 0 else "")
+            + (f", about Rs {cover:.0f} covered by free credits" if cover > 0 else "")
             + (f"; about Rs {per_video:.0f} per long video" if per_video else "") + ". " + " ".join(tips[:2]))
     return NT.send("advisor", text, [("Discuss", "DISCUSS advisor"), ("OK", "OK")], tier="week", default="noted", expires_h=24 * 6, dedupe_key=f"advisor|{now:%G-W%V}")
 

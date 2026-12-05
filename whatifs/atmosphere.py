@@ -1,16 +1,4 @@
-"""whatifs/atmosphere.py v9.1 - the ATMOSPHERE PACK (K104). Code only: zero API cost, deterministic per shot (seeds from the episode id + shot index).
-One overlay object for the whole video, applied BEFORE the show overlay, speaker chip and CTA chip, so the HUD, exhibit pins, meter and chips are always
-drawn on top of it (readable by construction); in addition the atmosphere is faded to 30 % inside those regions and the caption band.
-
-Layers (each has its own flag; ATMOSPHERE_LEVEL = auto follows the Show Plan intensity, +1 for fire / space / impact moods, max 3):
-  god-rays from the brightest region (slow drift, <= 3 % flicker) + a diagonal light sweep; particles in 3 layers (near / mid / far) chosen by mood
-  (dust, embers, ash, snow, rain, sparks, space dust), parallax-matched and occluded by a depth PROXY; fog / smoke from tileable noise scrolled at
-  different speeds, denser far, tinted by the shot's colour; heat shimmer (fire / desert / engine); lens detail (edge chromatic aberration, anamorphic
-  streaks, halation, breathing focus); breath fog on found-footage RECON spans; the beat-synced PULSE; aura glow + energy swirl around the focal point.
-DEPTH: an overlay only sees finished frames, so "depth" here is a PROXY from each frame (vertical position + blurred luminance + local contrast), not the
-image's depth map. Safety caps are hard-coded: PULSE <= 2 per second and <= 8 % luminance swing, never red-dominant, never in the first 2 s of a long
-video, never during HUD / exhibit readouts; total added light <= MAX_GAIN. Performance: ATMOSPHERE_MAX_OVERHEAD_PCT; above it the layers degrade
-automatically (particles, then fog, then god-rays) and the step is logged."""
+"""Atmosphere pack: code-only, deterministic per-shot overlays applied under the show overlay at zero API cost. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import hashlib, math, re, time
 import numpy as np
@@ -222,10 +210,10 @@ def lighting_directive(vertical=False):
          "an iconic silhouette, one dominant hue plus one accent hue")
     return d + (", vertical 9:16 framing with the subject in the centre third." if vertical else ".")
 
-def with_directive(prompt, max_chars=None, vertical=False):
-    """The prompt + the directive, never longer than max_chars: the DIRECTIVE is shortened first, never the prompt or its style lock."""
+def with_directive(prompt, max_chars=None, vertical=False, keep=""):
+    """The prompt + the directive, never longer than max_chars: the DIRECTIVE is shortened first, never the prompt or its style lock; a last sentence given as keep is never cut."""
     mx = int(max_chars or S("IMAGE_PROMPT_MAX_CHARS", int)); d = lighting_directive(vertical); p = str(prompt or "").rstrip()
     room = mx - len(p) - 2
-    if room <= 40: return p[:mx]
+    if room <= 40: return p[:mx] if not (keep and p.endswith(keep) and len(p) > mx > len(keep) + 2) else p[:mx - len(keep) - 2].rstrip(". ,") + ". " + keep
     if len(d) > room: d = d[:room].rsplit(" ", 1)[0].rstrip(",") + "."
     return p + ". " + d if not p.endswith(".") else p + " " + d

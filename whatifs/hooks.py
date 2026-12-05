@@ -1,11 +1,4 @@
-"""whatifs/hooks.py v8.0 - ten opening-line candidates per episode, validated and scored, best one used as the opening.
-
-Pipeline: write candidates (Sonnet-class model) -> CODE validates (word limit, greetings, hype phrases, numbers, overlap with the script)
-          -> an independent judge (Gemini critic role, same as the script critic) scores clarity / relevance / curiosity / promise accuracy
-          -> best eligible line is inserted as the first spoken line (insert-only: nothing the writer wrote is deleted),
-             or, if nothing is safe enough or HOOK_APPLY_MODE = suggest, the candidates are only recorded for a human to pick.
-If the judge is unavailable the scores are labelled 'heuristic' and nothing is applied automatically.
-Every failure leaves the script untouched. Hook text is never written to the public Actions log (only counts)."""
+"""Opening-line candidates per episode: written, validated by code, scored by an independent judge; the best one opens the video. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, os, re
 from whatifs.core import S, log, iso, scrub, safe_append
@@ -22,7 +15,10 @@ def count_words(line):
     """Conservative count: hyphenated words and slashes count as separate words ('well-known' = 2)."""
     return len(tokens(line))
 
-_GREET = re.compile(r"^\W*(?:(?:hey|hi|hello|welcome|today|in this video|let'?s|let us|have you ever|did you know|ever wondered|"
+# "today" is a greeting only where a PRESENTER speaks ("today we", "today I", "today's video"): "Today you lose the rain." is the impossible thing itself -
+# a Short's own hook in format S2, and F1's brief ("one law of nature is different today"). v12 V2c-b2b2: any first line that began with "today" held the
+# long video about such a Short at the script gate (found by a rehearsal; the Short's seat already knew: shortseat.GREET_RX).
+_GREET = re.compile(r"^\W*(?:(?:hey|hi|hello|welcome|today(?:'?s (?:video|episode|case|topic|story|show)|,?\s+(?:we|i|let'?s|let us|i'?m|i'?ll|we'?re|we'?ll))|in this video|let'?s|let us|have you ever|did you know|ever wondered|"
                     r"imagine|picture this|what'?s up|good (?:morning|evening)|before we begin|quick question)\b"
                     r"|(?:so|well|okay|ok|alright|right|listen|look)\s*(?:[,.!:;\u2026]|\.\.\.|$))", re.I)
 _HYPE = re.compile(r"\b(secrets?|shocking|shocked|you won'?t believe|mind[- ]?blowing|insane|jaw[- ]?dropping|nobody (knows|talks)|"
@@ -86,16 +82,29 @@ def combine(sc):
     return round((sc["clarity"] + sc["relevance"] + sc["curiosity"] + sc["promise_accuracy"]) / 4, 2)
 
 # ---------------- generation ----------------
-def _generate(script, spine, n, avoid, ask_fn, episode):
+def _generate(script, spine, n, avoid, ask_fn, episode, stake=False, role="hooks", fake_key="hooks"):
     from whatifs import prompts as P
     av = ("Do not repeat or rephrase these rejected lines: " + json.dumps(avoid)) if avoid else ""
-    out = ask_fn("hooks", P.fill(P.HOOKS, n=n, script=_script_text(script)[:24000], spine=json.dumps(spine or {}, ensure_ascii=False)[:2500], avoid=av),
-                 "Write the opening lines now.", episode=episode, fake_key="hooks", temperature=0.9, max_tokens=3000)
+    if stake: av = (av + " " if av else "") + "Each line holds a question to the viewer or the word 'you'."      # v12 V4b step 1b: the one refill asks for the stake
+    try:
+        from whatifs.org import learning as LRN
+        av += LRN.card_prompt("hook")      # v12 B8 step 14b: the card's rule text, "" while it has none (learning.card_text is its only reader)
+    except Exception as e: __import__("whatifs.core", fromlist=["log"]).log(f"hook card text not read: {type(e).__name__}", "WARN", episode)
+    out = ask_fn(role, P.fill(P.HOOKS, n=n, script=_script_text(script)[:24000], spine=json.dumps(spine or {}, ensure_ascii=False)[:2500], avoid=av),
+                 "Write the opening lines now.", episode=episode, fake_key=fake_key, temperature=0.9, max_tokens=3000)
     res = []
     for c in (out.get("candidates") if isinstance(out, dict) else None) or []:
         line = _clean_line(c.get("line"))
         if line: res.append({"line": line, "type": c.get("type") if c.get("type") in TYPES else "unclassified", "basis": str(c.get("basis", ""))[:200]})
     return res
+
+def _challenger_lines(script, spine, ask_fn, episode):
+    """v12 V4b step 8b (memo 3.8 B5, CARD HOOK): a long video's opening LINE - CHALLENGER_HOOK_LINES more candidates from role challenger when the card is
+    drawn for this episode (models.challenger); [] when not drawn or the call failed (logged): the writer's lines stand alone."""
+    from whatifs import models as M
+    if not M.challenger("hook", episode): return []
+    try: return _generate(script, spine, max(1, S("CHALLENGER_HOOK_LINES", int)), [], ask_fn, episode, role=M.challenger_role(), fake_key="challenger_hook")
+    except Exception as e: log(f"hook challenger skipped: {scrub(e)}", "WARN", episode); return []
 
 def _judge(script, cands, ask_fn, episode):
     from whatifs import prompts as P
@@ -110,24 +119,32 @@ def _judge(script, cands, ask_fn, episode):
         except Exception: pass
     return got
 
-def build_record(script, spine=None, episode="", ask_fn=None):
-    """Generate -> validate -> score -> rank -> choose. Pure of side effects except model calls. Raises only if nothing can be generated."""
+def build_record(script, spine=None, episode="", ask_fn=None, behind=None):
+    """Generate -> validate -> score -> rank -> choose. Pure of side effects except model calls. Raises only if nothing can be generated.
+    behind = the Short's line this lab's line will stand before (V4's repair C25): the lab is told not to repeat it, and only a line with a stake may lead.
+    V4b step 1b (P-A; HOOK_STAKE_ON): on EVERY road only a line with a stake may lead - the one refill asks for one when no kept line holds it."""
     if ask_fn is None:
         from whatifs.models import ask as ask_fn
     premise = (spine or {}).get("premise", "")
     kept, rejected, seen = [], [], set()
-    def take(batch):
+    from whatifs import models as M
+    wk, ck = M.route(M.WRITER_OF["hook"])[0], M.route("challenger")[0]      # v12 B8b step 2 point 3: the writer's chain key and the challenger's; each candidate carries its maker from where it is MADE (never shown to a judge)
+    def take(batch, maker=None):
         for c in batch:
             key = re.sub(r"\W+", " ", c["line"].lower()).strip()
             if key in seen: continue
-            seen.add(key); c["issues"] = validate_line(c["line"], _script_text(script)); c["words"] = count_words(c["line"])
+            seen.add(key); c["maker"] = maker or wk; c["issues"] = validate_line(c["line"], _script_text(script)); c["words"] = count_words(c["line"])
             hard = [i for i in c["issues"] if i.startswith(("too_long", "empty", "greeting", "hype", "ad_unsafe"))]
             (rejected if hard else kept).append(c)
-    take(_generate(script, spine, WANT, [], ask_fn, episode))
-    if len(kept) < WANT:        # one refill for the shortfall
-        try: take(_generate(script, spine, WANT - len(kept) + 3, [c["line"] for c in rejected], ask_fn, episode))
+    take(_generate(script, spine, WANT, [behind] if behind else [], ask_fn, episode))      # the Fable re-audit of C25 (R2-F1): never an echo of the line that follows
+    chal = _challenger_lines(script, spine, ask_fn, episode); take(chal, ck)      # v12 V4b step 8b: before its own validation of the rest and the blind judging; the family stays here, never in a prompt
+    chal_keys = {re.sub(r"\W+", " ", c["line"].lower()).strip() for c in chal}
+    need = S("HOOK_STAKE_ON", bool) and not any(stake(c["line"]) for c in kept)      # v12 V4b step 1b (P-A): no kept line holds a question or a 'you'
+    if len(kept) < WANT or need:        # one refill for the shortfall - or for the stake (never a second refill, never a second judge call)
+        try: take(_generate(script, spine, max(0, WANT - len(kept)) + 3, [c["line"] for c in rejected], ask_fn, episode, stake=need))
         except Exception as e: log(f"hook refill skipped: {scrub(e)}", "WARN", episode)
-    kept = kept[:WANT]
+    if need: kept.sort(key=lambda c: not stake(c["line"]))      # stable: the lines that hold a stake first, so the cut keeps them
+    kept = kept[:WANT + len(chal)]      # v12 V4b step 8b: the challenger's lines are judged with the writer's (p = 3/13)
     notes = []
     if not kept: raise RuntimeError("no valid hook candidates")
     if len(kept) < WANT: notes.append(f"Only {len(kept)} of {WANT} candidates passed the word-limit / greeting / hype checks.")
@@ -153,11 +170,35 @@ def build_record(script, spine=None, episode="", ask_fn=None):
     if any(v == 0 for v in mix.values()): notes.append("Type mix is uneven: " + json.dumps(mix))
     min_score = S("HOOK_MIN_SCORE", float)
     eligible = [c for c in kept if c["valid"] and c["promise_accuracy"] >= 7 and c["total"] >= min_score] if scored_by == "judge" else []
+    top = eligible[0] if eligible else None
+    if behind or S("HOOK_STAKE_ON", bool): eligible = [c for c in eligible if stake(c["line"])]      # the Fable re-audit of C25: the line behind this one has no question and no 'you', so this one must; V4b step 1b: on every road
     chosen = eligible[0] if eligible else None
     if chosen and S("COLD_OPEN_YOU_ON", bool):                                 # v9.3: YOU before lore - a passing second-person line leads when it is close in score
         you = next((c for c in eligible if _YOU.search(c["line"])), None)
         if you and you["total"] >= chosen["total"] - YOU_MARGIN: chosen = you
     if not chosen: notes.append("No candidate passed every check; a person should pick one or keep the writer's opening.")
+    if not chosen and behind: notes.append("No candidate that passed every check carries a question or a 'you' for the first three seconds, and the Short's hook behind it has none: a person should pick one.")
+    if S("HOOK_STAKE_ON", bool) and chosen and top and top is not chosen and not stake(top["line"]):
+        notes.append("The top-scored line holds no question and no 'you': the first three seconds' rule would hold the film. The best line that holds one leads.")
+    if S("HOOK_STAKE_ON", bool) and not chosen and not behind:
+        notes.append("No candidate that passed every check holds a question or a 'you': the film waits at its script gate, before any picture.")
+    # v12 B8b step 2 point 3: the duel of the two makers - on `kept` as it was judged, in that order; a heuristic run files the no-duel row
+    # RUL-GJ J9-3: every run files its row; one maker = the no-duel row
+    try:
+        from whatifs.org import learning as LRN
+        if scored_by == "judge":
+            js = [c for c in kept if "not_scored" not in c["issues"]]
+            LRN.duel("hook", episode, [c["maker"] for c in js], {"scores": [c["total"] for c in js]}, [c["line"] for c in js],
+                     win=next((i for i, c in enumerate(js) if c is chosen), None), judge="critic")
+        else: LRN.duel("hook", episode, [], {}, [], judge="heuristic")
+    except Exception as e: log(f"hook duel not written: {scrub(e)}", "WARN", episode)
+    if chal_keys and chosen:                 # v12 V4b step 8b: ONE Contests row - the family of each candidate stays in `note`, never in a judge's prompt
+        try:
+            from whatifs.org import salvo as SAL
+            nk = lambda c: re.sub(r"\W+", " ", c["line"].lower()).strip()
+            k = sum(1 for c in kept if nk(c) in chal_keys)
+            if k: SAL.contest("hook", episode, len(kept), k, nk(chosen) in chal_keys, "family: " + ("challenger" if nk(chosen) in chal_keys else "writer") + " won")
+        except Exception as e: log(f"hook contest not written: {scrub(e)}", "WARN", episode)
     return {"episode_id": episode, "created": iso(), "scored_by": scored_by, "mode": S("HOOK_APPLY_MODE").lower(), "min_score": min_score,
             "candidates": kept, "rejected": rejected, "type_mix": mix, "chosen_id": chosen["id"] if chosen else None,
             "status": "pending", "applied": False, "notes": notes}
@@ -182,6 +223,15 @@ def apply_to_script(script, line):
     lines.insert(idx, f"{label}[tension] {line}")
     return "\n".join(lines), True, "inserted as first line"
 
+def _replace_first(script, line):
+    """FINISHED BY FABLE (CA2-8; R2-F2 through CR-0b-1): the writer's first spoken line said the Short's hook in other words - it becomes the hook,
+    word for word, its speaker's tags kept, so the line behind the lab's is the Short's own (verify_in_narration asks for it word for word)."""
+    lines = script.split("\n")
+    for i, raw in enumerate(lines):
+        if raw.strip() and not raw.strip().startswith("##"):
+            lines[i] = re.match(r"^\s*((?:\[[^\]]+\]\s*)*)", raw).group(1) + line; break
+    return "\n".join(lines)
+
 def decide(rec, script):
     """Fill rec['status'] and return the (possibly changed) script."""
     ch = next((c for c in rec["candidates"] if c["id"] == rec.get("chosen_id")), None)
@@ -202,10 +252,18 @@ def verify_in_narration(rec, units):
     ok = bool(want) and spoken.startswith(want[:30])
     if not ok:
         rec["notes"].append("After narration the first spoken line differs from the chosen hook (a rewrite changed it). Please review."); rec["status"] = "needs_human_choice"
+        rec["lost_line"] = "first"          # v12 V4b step 1b (P-B; RULINGS_U1c 2, DQ-1): which line a rewrite removed - p_hook names it truly; a record checked twice never keeps an old "second"
         try:          # v8.9.1 (fix): the Hook_Candidates tab said applied=TRUE for a line that is no longer the opening; the row is corrected too
             from whatifs.core import store
             store().update_where("Hook_Candidates", {"episode_id": rec.get("episode_id", ""), "applied": "TRUE"}, {"applied": "FALSE", "issues": "replaced by a later rewrite"})
         except Exception: pass
+    if ok and rec.get("second"):          # the Fable re-audit of C25 (R2-F2): the Short's hook must still follow the lab's line, word for word
+        said = "".join(norm(u.get("text", "")) for u in units[:5])
+        ok2 = bool(want) and said.startswith(want + norm(rec["second"]["line"]))
+        if not ok2:
+            rec["notes"].append("After narration the Short's hook is no longer the second spoken line (a rewrite changed it). Please review."); rec["status"] = "needs_human_choice"
+            rec["lost_line"] = "second"          # v12 V4b step 1b (RULINGS_U1c 2, DQ-1)
+            return False
     return ok
 
 # ---------------- storage ----------------
@@ -226,12 +284,67 @@ def save(rec, out_dir):
     except Exception as e: log(f"could not write hooks.json: {scrub(e)}", "WARN"); return None
     return p
 
-def run_hooks(script, spine, episode, out_dir, ask_fn=None):
-    """Stage entry point for episode.py. Returns (script, record|None). NEVER raises; on any failure the script is returned unchanged."""
-    if not S("HOOKS_ON", bool): return script, None
+def proven_record(script, proven, episode=""):
+    """v12 V2c-b2b: the record of an opening line that needs no lab - the first sentence of the Short this long video is about, the line real
+    viewers stayed for. No candidate is written and no judge is asked (real viewers outrank a jury); the one rule that still binds is advertiser
+    safety, as for anything a viewer hears first. Returns None when there is no such line or it is not ad-safe (then the lab runs as usual)."""
+    line = _clean_line((proven or {}).get("line")); sid = str((proven or {}).get("short") or "")
+    if not line or not sid: return None
     try:
-        rec = build_record(script, spine, episode, ask_fn)
-        script = decide(rec, script); save(rec, out_dir)
+        from whatifs.packaging import ad_risk
+        if ad_risk(line): log(f"the hook of Short {sid} is not advertiser-safe as a long video's first line: the hook lab runs instead", "WARN", episode); return None
+    except Exception: pass
+    c = {"id": "h0", "line": line, "type": "proven", "basis": f"the first sentence of Short {sid}", "issues": [], "words": count_words(line), "clarity": "", "relevance": "",
+         "curiosity": "", "promise_accuracy": "", "total": "", "valid": True, "rank": 1, "note": "proven by the viewers of the Short"}
+    return {"episode_id": episode, "created": iso(), "scored_by": "viewers", "source": "short", "short": sid, "mode": S("HOOK_APPLY_MODE").lower(), "min_score": S("HOOK_MIN_SCORE", float),
+            "candidates": [c], "rejected": [], "type_mix": {}, "chosen_id": "h0", "status": "pending", "applied": False,
+            "notes": [f"The opening line is the hook of Short {sid}, word for word: no hook lab was run."]}
+
+def stake(line):
+    """V4's repair C25: does a line by itself carry what a long video's first three seconds must hold - a question or a 'you' stake? Asked with the
+    rule's own function (enforce.v1_hook) on the line alone, because the next line's time is not known before the voice is made (the red F3/S1
+    rehearsal missed by 0.06 s): a Short's hook leads a long video only when it does."""
+    from whatifs import enforce as _EN
+    return bool(_EN.v1_hook([{"text": str(line or ""), "start": 0.0}])[0])
+
+def reserve_s(proven=None):
+    """U1 J 201 (c): the seconds of narration run_hooks may still ADD before the opening after the room's last measured fix (enforce.fix_all measures
+    with them). The lab's line is INSERTED before the writer's first line (apply_to_script inserts, it never replaces), so: the lab's longest allowed
+    line (fewer than MAX_WORDS_EXCL words) at WPM_ESTIMATE for every lab film and for a proven line without a stake (the `second` case: the lab's line
+    goes before the Short's); 0 when hooks are off, not applied by code (HOOK_APPLY_MODE suggest), or a proven line with a stake leads (the room put it
+    in place before the fix). proven = {line, short} as run_hooks takes it."""
+    if not S("HOOKS_ON", bool) or S("HOOK_APPLY_MODE").lower() != "auto": return 0.0
+    rec = proven_record("", proven) if proven else None              # the same rule as run_hooks: no line, or not advertiser-safe = the lab runs
+    if rec and stake(rec["candidates"][0]["line"]): return 0.0
+    return (MAX_WORDS_EXCL - 1) / max(1.0, S("WPM_ESTIMATE", float)) * 60.0
+
+def run_hooks(script, spine, episode, out_dir, ask_fn=None, proven=None):
+    """Stage entry point for episode.py. Returns (script, record|None). NEVER raises; on any failure the script is returned unchanged.
+    proven = {line, short}: the hook of the Short a long video is about (whatifs/opening.py) - used as the first line instead of the lab when the line
+    itself carries a question or a 'you' stake (stake); otherwise the lab's line leads and the Short's line follows it, word for word (V4's repair C25)."""
+    if not S("HOOKS_ON", bool): return script, None
+    second = None
+    try:
+        rec = proven_record(script, proven, episode) if proven else None
+        if rec and not stake(rec["candidates"][0]["line"]):        # V4's repair C25: a hook without a question or "you" follows the lab's line, word for word
+            second = {"line": rec["candidates"][0]["line"], "short": rec["short"]}; rec = None
+            log(f"the hook of Short {second['short']} has no question and no 'you' (the first three seconds' rule, enforce.v1_hook): the hook lab's line leads, the Short's line follows it", episode=episode)
+        if rec:
+            script = decide(rec, script)
+            if not rec["applied"] and rec.get("apply_note") == "writer's opening already says this":      # the writer opened on the Short's own words: that IS the proven line in place
+                script = _replace_first(script, rec["candidates"][0]["line"]); rec["applied"] = True; rec["status"] = "applied"      # FINISHED BY FABLE (CA3-10): in other words is not word for word - the writer's near-copy becomes the Short's own line, its tags kept
+            save(rec, out_dir)
+            log(f"opening line: the hook of Short {rec['short']}, proven by its viewers (status {rec['status']}; no hook lab)", episode=episode)
+            return script, rec
+    except Exception as e: log(f"the Short's hook could not be used ({scrub(e)[:120]}): the hook lab runs", "WARN", episode)
+    try:
+        if second:                                              # V4's repair C25: the Short's own line first, so the lab's line goes before it
+            script, _done, why = apply_to_script(script, second["line"])
+            if why == "writer's opening already says this": script = _replace_first(script, second["line"])      # FINISHED BY FABLE (CA2-8): in other words is not word for word
+        rec = build_record(script, spine, episode, ask_fn, behind=second["line"] if second else None)
+        script = decide(rec, script)
+        if second: rec["second"] = second; rec["notes"].append(f"The hook of Short {second['short']} follows the lab's line word for word: it has no question and no 'you' for the first three seconds (V4's repair C25).")
+        save(rec, out_dir)
         log(f"opening hooks: {len(rec['candidates'])} candidates, {len(rec['rejected'])} rejected, status {rec['status']}, scored by {rec['scored_by']}", episode=episode)
         return script, rec
     except Exception as e:

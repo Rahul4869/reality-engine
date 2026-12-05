@@ -8,9 +8,13 @@
  *        GET  /app/<APP_PATH>/              the page (served from KV key "app_html", which the pipeline publishes)
  *        POST /app/<APP_PATH>/api/login     {pin}  first login enrols the PIN; later logins verify it; 5 misses = 15-minute lockout
  *                                            (any signed-out API call answers 401 {setup:true} while no PIN exists, so the page asks for it twice)
+ *                                            20 misses from all addresses together lock every address for 15 minutes; the login cookie
+ *                                            is bound to the PIN hash: deleting KV key "pin_hash" ends every session, the next login sets a new PIN
  *        GET  /app/<APP_PATH>/api/snapshot  the latest snapshot JSON (KV key "snapshot")
  *        GET  /app/<APP_PATH>/api/thumb/<episode>/<A|B|C>   a thumbnail preview (KV key "thumb:<episode>:<key>")
  *        POST /app/<APP_PATH>/api/action    {verb}  encrypted and forwarded to GitHub as repository_dispatch "dash_action"
+ *        POST /app/<APP_PATH>/api/input     {text, card}  v12 B-OWNER: his typed words (1 to 2,000 characters after trim; card empty or a card's id),
+ *                                            encrypted and forwarded as "dash_action" {id, verb: "INPUT", text, card, ts, src: "dash"}; never logged
  *
  * Secrets (Worker → Settings → Variables and Secrets, type Secret):
  *   WA_VERIFY_TOKEN   random string, also typed into Meta's webhook form
@@ -23,8 +27,8 @@
  *   SESSION_KEY       random 32+ characters (signs the login cookie)
  * Binding: KV namespace bound as RE_KV.
  *
- * Nothing here logs message text, verbs, PINs or secrets (K32). Everything sent to GitHub is AES-GCM encrypted.
- * Fixes 2026-11-07 (build chat, recorded in CHANGES.md): (1) 401 {setup:true} before the first PIN exists; (2) PIN hashing at
+ * Nothing here logs message text, verbs, PINs or secrets. Everything sent to GitHub is AES-GCM encrypted.
+ * Fixes 2026-11-07 (build chat): (1) 401 {setup:true} before the first PIN exists; (2) PIN hashing at
  * PIN_ITERATIONS = 30,000 (PBKDF2 at 100,000 measured ~13 ms CPU elsewhere vs the free plan's 10 ms limit -> Error 1102 risk; the
  * runtime also refuses >100,000). Iterations are stored in each hash, so they can be raised later without breaking old PINs.
  * The build chat must run the tests in MISSION_CONTROL_BUILD_AND_DEPLOY.md before the owner deploys this.
@@ -82,16 +86,23 @@ export async function pinVerify(pin, stored) {
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: fromB64(saltB64), iterations: Number(iter) }, base, 256);
   return safeEq(toB64(bits), hashB64);
 }
-export async function signSession(secret, days = 30) {
-  const payload = toB64u(te.encode(JSON.stringify({ exp: Date.now() + days * 86400e3, v: 1 })));
+export async function signSession(secret, days = 30, k = "") {     // PATCH1-M7a: k binds the session to the PIN hash in KV (sessionK)
+  const payload = toB64u(te.encode(JSON.stringify({ exp: Date.now() + days * 86400e3, v: 1, k: String(k || "") })));
   const sig = await hmacHex(secret, payload);
   return payload + "." + sig;
 }
-export async function verifySession(secret, token) {
+export async function verifySession(secret, token, k = "") {     // PATCH1-M7a: when k is given, the payload's k must equal it
   const [payload, sig] = String(token || "").split(".");
   if (!payload || !sig) return false;
   if (!safeEq(await hmacHex(secret, payload), sig)) return false;
-  try { return JSON.parse(td.decode(fromB64(payload))).exp > Date.now(); } catch (e) { return false; }
+  try {
+    const p = JSON.parse(td.decode(fromB64(payload)));
+    if (k && !safeEq(String(p.k ?? ""), String(k))) return false;
+    return p.exp > Date.now();
+  } catch (e) { return false; }
+}
+export async function sessionK(secret, stored) {                 // PATCH1-M7a: deleting pin_hash (or a new PIN) ends every session signed before
+  return (await hmacHex(secret, String(stored))).slice(0, 16);
 }
 
 /* ---------------------------------------------------------------- GitHub dispatch (encrypted payload) */
@@ -103,6 +114,38 @@ export async function dispatch(env, eventType, payload) {
                "content-type": "application/json", "user-agent": "reality-engine-relay", "x-github-api-version": "2022-11-28" },
     body: JSON.stringify({ event_type: eventType, client_payload }) });
   return r.status === 204;
+}
+export async function keep(env, key, item) {     // CE-1b (R1-144 (b)): his input or message is in KV under its id BEFORE any dispatch; the pipeline's drain handles it once and deletes the key
+  await env.RE_KV.put("inbox:" + key, JSON.stringify(await encrypt(env.WA_RELAY_KEY, item)), { expirationTtl: 2592000 });
+}
+
+/* ---------------------------------------------------------------- v11: watchdog clock (GitHub cron can run hours late or be dropped)
+   Cloudflare Cron Trigger (every 10 min) -> look at the newest run of pipeline.yml; if it is older than WATCHDOG_STALE_MIN (default 45), dispatch a
+   'tick' (repository_dispatch). The pipeline's tick job has its own concurrency group, so an extra tick only queues. If the token cannot read Actions
+   runs (403), dispatch at most once per WATCHDOG_BLIND_MIN (default 60) using the KV timestamp, so the channel never stops. */
+export async function watchdog(env, now = Date.now()) {
+  const stale = Number(env.WATCHDOG_STALE_MIN || 45) * 60e3, blind = Number(env.WATCHDOG_BLIND_MIN || 60) * 60e3;
+  const h = { "authorization": `Bearer ${env.GH_DISPATCH_TOKEN}`, "accept": "application/vnd.github+json", "user-agent": "reality-engine-relay",
+              "x-github-api-version": "2022-11-28" };
+  let last = null, seen = "unknown";
+  try {
+    const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/pipeline.yml/runs?per_page=1`, { headers: h });
+    if (r.ok) { const j = await r.json(); const run = (j.workflow_runs || [])[0]; if (run) { last = Date.parse(run.created_at); seen = "runs"; } else seen = "none"; }
+    else seen = `http ${r.status}`;
+  } catch (e) { seen = "error"; }
+  let due;
+  if (last !== null) due = now - last > stale;
+  else {                                                     // blind mode: rate-limited by our own last dispatch
+    const prev = Number(env.RE_KV ? (await env.RE_KV.get("wd_last_dispatch")) || 0 : 0);
+    due = now - prev > blind;
+  }
+  let sent = false;
+  if (due) {
+    sent = await dispatch(env, "tick", { source: "watchdog", at: new Date(now).toISOString() });
+    if (sent && env.RE_KV) await env.RE_KV.put("wd_last_dispatch", String(now));
+  }
+  if (env.RE_KV) await env.RE_KV.put("wd_status", JSON.stringify({ at: new Date(now).toISOString(), seen, last_run: last ? new Date(last).toISOString() : null, dispatched: sent }));
+  return { due, sent, seen };
 }
 
 /* ---------------------------------------------------------------- WhatsApp webhook */
@@ -134,8 +177,13 @@ async function waInbound(req, env) {
     for (const m of v.messages || []) if (String(m.from) === String(env.OWNER_WA)) messages.push(normaliseMessage(m));
     for (const s of v.statuses || []) if (String(s.recipient_id) === String(env.OWNER_WA)) statuses.push({ id: s.id, status: s.status, ts: s.timestamp });
   }
-  if (messages.length || statuses.length) {
-    try { await dispatch(env, "wa_inbound", { messages, statuses }); } catch (e) { /* Meta retries; the pipeline dedupes by message id */ }
+  const failed = statuses.filter(s => String(s.status) === "failed");   // U1 fix 235 (J19-1; CA5-3): a status alone starts a run only when it is failed - kept first, as his messages are
+  if (messages.length || failed.length) {                       // CE-1b (R1-144 (b)): a status-only webhook starts no run; each message of his is kept first
+    let lost = false;                                           // a message that is not kept is answered 503: Meta delivers it again; the pipeline dedupes by its id
+    for (const m of messages) { try { await keep(env, "wa:" + m.id, { messages: [m], statuses: [] }); } catch (e) { lost = true; } }
+    for (const s of failed) { try { await keep(env, "wa:status:" + s.id, { messages: [], statuses: [s] }); } catch (e) { lost = true; } }
+    try { await dispatch(env, "wa_inbound", { messages, statuses }); } catch (e) { /* the next run's drain handles the kept messages; the pipeline dedupes by message id */ }
+    if (lost) return new Response("", { status: 503 });
   }
   return new Response("", { status: 200 });                     // always 200: anything else makes Meta retry and disable the webhook
 }
@@ -161,8 +209,9 @@ async function app(req, env, url, root) {
   }
   if (rel === "/api/login" && req.method === "POST") return login(req, env, root);
   if (!rel.startsWith("/api/")) return new Response("Not found", { status: 404 });
-  if (!(await verifySession(env.SESSION_KEY, cookieToken(req, "re_s")))) {
-    const enrolled = !!(await env.RE_KV.get("pin_hash"));         // fix 2026-11-07: tell the page to run the two-entry PIN setup
+  const pinStored = await env.RE_KV.get("pin_hash");              // PATCH1-M7a: a session holds only while the PIN it was signed under is in KV
+  if (!pinStored || !(await verifySession(env.SESSION_KEY, cookieToken(req, "re_s"), await sessionK(env.SESSION_KEY, pinStored)))) {
+    const enrolled = !!pinStored;                                 // fix 2026-11-07: tell the page to run the two-entry PIN setup
     return json(enrolled ? { error: "Signed out" } : { error: "Create your PIN", setup: true }, 401);
   }
   if (rel === "/api/snapshot" && req.method === "GET") {
@@ -176,13 +225,26 @@ async function app(req, env, url, root) {
     return img ? new Response(img, { headers: { ...secHeaders, "content-type": "image/jpeg", "cache-control": "private, max-age=300" } })
                : new Response("", { status: 404 });
   }
+  if (rel === "/api/input" && req.method === "POST") {             // v12 B-OWNER (PART 6): his words leave the Worker only encrypted; nothing is logged
+    let body; try { body = await req.json(); } catch (e) { return json({ error: "Bad request" }, 400); }
+    const text = String(body?.text ?? "").trim(), card = String(body?.card ?? "");
+    if (text.length < 1 || text.length > 2000) return json({ error: "Type between 1 and 2,000 characters." }, 400);
+    if (card !== "" && !/^[A-Za-z0-9_.:\-]{1,64}$/.test(card)) return json({ error: "That card is not known." }, 400);
+    const id = crypto.randomUUID();
+    const item = { id, verb: "INPUT", text, card, ts: Date.now(), src: "dash" };
+    try { await keep(env, id, item); } catch (e) { return json({ error: "Not saved - nothing was kept. Try again in a minute." }, 503); }
+    const sent = await dispatch(env, "dash_action", item).catch(() => false);
+    return json({ ok: true, id, stored: true, sent });          // CE-1b: a 2xx means KEPT (CR-7-1); a refused dispatch is handled by the next run's drain
+  }
   if (rel === "/api/action" && req.method === "POST") {
     let body; try { body = await req.json(); } catch (e) { return json({ error: "Bad request" }, 400); }
     const verb = String(body?.verb || "");
     if (!/^[A-Z]{2,12}(\|[A-Za-z0-9_.:+\-]{0,80}){0,3}$/.test(verb)) return json({ error: "That action is not allowed." }, 400);
     const id = crypto.randomUUID();
-    const ok = await dispatch(env, "dash_action", { id, verb, ts: Date.now(), src: "dash" });
-    return ok ? json({ ok: true, id }) : json({ error: "GitHub did not accept the action. Try again in a minute." }, 502);
+    const item = { id, verb, ts: Date.now(), src: "dash" };
+    try { await keep(env, id, item); } catch (e) { return json({ error: "Not saved - nothing was kept. Try again in a minute." }, 503); }
+    const sent = await dispatch(env, "dash_action", item).catch(() => false);
+    return json({ ok: true, id, stored: true, sent });          // CE-1b: a 2xx means KEPT (CR-7-1); a refused dispatch is handled by the next run's drain
   }
   return json({ error: "Not found" }, 404);
 }
@@ -191,22 +253,26 @@ async function login(req, env, root) {
   const pin = String(body?.pin || "").replace(/\D/g, "");
   if (pin.length !== 6) return json({ error: "The PIN has 6 digits." }, 400);
   const ip = req.headers.get("cf-connecting-ip") || "0";
-  const failKey = "pinfail:" + ip;
+  const failKey = "pinfail:" + ip, allKey = "pinfail:all";       // PATCH1-M7a: one count per address and one for every address together
   const fails = Number((await env.RE_KV.get(failKey)) || 0);
   if (fails >= 5) return json({ error: "Locked for 15 minutes after 5 wrong PINs." }, 429);
+  const allFails = Number((await env.RE_KV.get(allKey)) || 0);
+  if (allFails >= 20) return json({ error: "Locked for 15 minutes: too many wrong PINs." }, 429);
   let stored = await env.RE_KV.get("pin_hash");
   if (!stored) { stored = await pinHash(pin); await env.RE_KV.put("pin_hash", stored); }     // first login enrols the PIN (the secret path protects this moment)
   else if (!(await pinVerify(pin, stored))) {
     await env.RE_KV.put(failKey, String(fails + 1), { expirationTtl: 900 });
+    await env.RE_KV.put(allKey, String(allFails + 1), { expirationTtl: 900 });
     return json({ error: `That PIN did not match (${4 - fails} tries left).` }, 401);
   }
-  await env.RE_KV.delete(failKey);
-  const token = await signSession(env.SESSION_KEY, 30);
+  await env.RE_KV.delete(failKey);                               // a right PIN clears its own address only, never the count of every address
+  const token = await signSession(env.SESSION_KEY, 30, await sessionK(env.SESSION_KEY, stored));
   return json({ ok: true }, 200, { "set-cookie": `re_s=${token}; Path=${root}; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000` });
 }
 
 /* ---------------------------------------------------------------- router */
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(watchdog(env)); },      // v11: Cloudflare Cron Trigger "*/10 * * * *"
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === "/webhook") {
@@ -214,7 +280,7 @@ export default {
       if (req.method === "POST") return waInbound(req, env);
       return new Response("", { status: 405 });
     }
-    const pub = url.pathname.match(/^\/pub\/([a-f0-9]{32})\.jpg$/);      // v10.1: short-lived public JPEGs for Instagram carousels (unguessable keys, 1-day TTL set by the pipeline)
+    const pub = url.pathname.match(/^\/pub\/([a-f0-9]{32})\.jpg$/);      // short-lived public JPEGs for Instagram carousels (unguessable keys, 1-day TTL set by the pipeline)
     if (pub && req.method === "GET") {
       const img = await env.RE_KV.get("pub:" + pub[1], { type: "arrayBuffer" });
       return img ? new Response(img, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } })

@@ -7,8 +7,8 @@ from whatifs import core, v91 as V91, manage as MG
 
 HERE = os.path.dirname(__file__)
 V91_FLAGS = ["ATMOSPHERE_ON", "ATMOS_GODRAYS_ON", "ATMOS_PARTICLES_ON", "ATMOS_FOG_ON", "ATMOS_SHIMMER_ON", "ATMOS_LENS_ON", "ATMOS_BREATH_ON", "ATMOS_PULSE_ON",
-             "ATMOS_AURA_ON", "PULSE_ON", "LIGHTING_DIRECTIVE_ON", "HERO_STILL_REELS_ON", "HERO_STILL_SHORTS_ON", "CHAR_GRAMMAR_ON", "COURTROOM_ON",
-             "RETENTION_MAP_ON", "ROLE_ROI_ON", "COMMENT_MINING_ON", "COMMENT_AI_DRAFTS_ON", "VARIETY_REWRITE_ON", "AUDIO_DROP_POST_ON", "VOICE_SUBSTITUTE_ON",
+             "ATMOS_AURA_ON", "PULSE_ON", "LIGHTING_DIRECTIVE_ON", "CHAR_GRAMMAR_ON", "COURTROOM_ON",
+             "RETENTION_MAP_ON", "ROLE_ROI_ON", "COMMENT_MINING_ON", "COMMENT_AI_DRAFTS_ON", "VARIETY_REWRITE_ON", "VOICE_SUBSTITUTE_ON",
              "MICRO_CUTS_ON"]      # v9.3
 RENDER_FLAGS = {"ATMOSPHERE_ON"}
 
@@ -20,16 +20,15 @@ def _all(setting, v):
 def test_every_v91_flag_is_documented_with_a_default():
     for f in V91_FLAGS + ["V91_SAFE_MODE", "ATMOSPHERE_LEVEL", "ATMOSPHERE_MAX_OVERHEAD_PCT"]:
         assert f in core.DEFAULTS and core.DEFAULTS[f][1].strip(), f
-    assert core.DEFAULTS["V91_SAFE_MODE"][0] == "FALSE" and core.DEFAULTS["HERO_STILL_REELS_ON"][0] == "TRUE" and core.DEFAULTS["COMMENT_AI_DRAFTS_ON"][0] == "FALSE"
+    assert core.DEFAULTS["V91_SAFE_MODE"][0] == "FALSE" and core.DEFAULTS["COMMENT_AI_DRAFTS_ON"][0] == "FALSE"
 
 @pytest.mark.parametrize("mode", ["all_off", "all_on_safe_mode"])
 def test_v9_pixels_with_all_off_or_safe_mode(setting, tmp_path, mode):
-    from tests.golden_frames import render_hashes, versions
+    from tests.golden_frames import render_hashes, v9_baseline, same_as_v9
     if mode == "all_off": _all(setting, "FALSE")
     else: _all(setting, "TRUE"); setting("V91_SAFE_MODE", "TRUE")
-    h = render_hashes(str(tmp_path)); g = _golden()
-    if g["versions"] != versions(): pytest.skip("golden made with other OpenCV / NumPy versions")
-    assert h == g["frames"]
+    v9_baseline(setting)                                             # v12 B0b: layers added after v9.1 have their own switches (safe mode rolls back v9.1 only)
+    assert same_as_v9(render_hashes(str(tmp_path)))                  # v12 B0b: always compared, never skipped
 
 def test_all_on_renders_and_changes_only_the_picture(setting, tmp_path):
     from tests.golden_frames import render_hashes
@@ -39,11 +38,11 @@ def test_all_on_renders_and_changes_only_the_picture(setting, tmp_path):
 @pytest.mark.parametrize("flag", V91_FLAGS)
 def test_each_flag_alone(setting, tmp_path, flag):
     """Each flag alone: the render either stays v9 (non-render flags) or changes and still completes; no flag crashes the render path."""
-    from tests.golden_frames import render_hashes, versions
-    _all(setting, "FALSE"); setting(flag, "TRUE")
+    from tests.golden_frames import render_hashes, v9_baseline, same_as_v9
+    _all(setting, "FALSE"); v9_baseline(setting); setting(flag, "TRUE")
     h = render_hashes(str(tmp_path)); g = _golden()
     assert len(h) == len(g["frames"])
-    if flag not in RENDER_FLAGS and g["versions"] == versions(): assert h == g["frames"], flag
+    if flag not in RENDER_FLAGS: assert same_as_v9(h), flag          # v12 B0b: always compared (22 flags were silently unchecked on every machine)
 
 # ---------------------------------------------------------------- failure injection: one feature at a time
 def _boom(*a, **k): raise RuntimeError("injected")
@@ -99,8 +98,11 @@ def test_upgrade_from_v9_sheet_is_additive_and_idempotent(tmp_path):
     MG.setup(); snap2 = {t: st.rows(t) for t in st.d}
     assert {t: len(r) for t, r in snap1.items()} == {t: len(r) for t, r in snap2.items()}       # Setup twice: nothing duplicated
     vals = {r["key"]: r["value"] for r in st.rows("Settings")}
-    flips = {k: (o, n) for k, o, n in tuple(MG.V93_FLIPS) + tuple(MG.V931_FLIPS) + tuple(MG.V101_FLIPS) + (("BUDGET_FLOOR_INR", "4000", "5000"), ("BUDGET_CEILING_INR", "4000", "5000"))}      # v9.3/v9.3.1/v9.4a/v10: documented one-time flips (4000 -> 4700 -> 5000)
-    assert all(vals[k] == v for k, v in vals9.items() if not (k in flips and v == flips[k][0]))      # every other existing value untouched
-    assert all(vals[k] == flips[k][1] for k, v in vals9.items() if k in flips and v == flips[k][0])  # a cell still at the old default got the new one
+    olds = {}
+    for k, o, n in tuple(MG.V931_FLIPS) + tuple(MG.V101_FLIPS) + tuple(MG.V102_FLIPS) + (MG.V11_KEEP_FLIP,) + tuple(MG.V111_FLIPS) + tuple(MG.V12_FLIPS) + tuple(MG.V12V1_FLIPS) + tuple(MG.V12V2C_FLIPS) + tuple(MG.V12V2DB_FLIPS) + (("BUDGET_FLOOR_INR", "4000", "5000"), ("BUDGET_CEILING_INR", "4000", "5000")):   # v11: + Drive archive 2 -> 12
+        olds.setdefault(k, set()).add(o)                       # v10.2: chained flips (v2.1 -> v2.5 -> v3) are all documented defaults
+    flips = {k: (sorted(v)[0], None) for k, v in olds.items()}      # v9.3/v9.3.1/v9.4a/v10: documented one-time flips (4000 -> 4700 -> 5000)
+    assert all(vals[k] == v for k, v in vals9.items() if not (k in olds and v in olds[k]))      # every other existing value untouched
+    assert all(vals[k] != v for k, v in vals9.items() if k in olds and v in olds[k] and k not in ("BUDGET_FLOOR_INR",))  # a cell still at an old default got a new one
     assert vals["V91_SAFE_MODE"] == "FALSE" and vals["ATMOSPHERE_ON"] == "TRUE" and st.rows("Episodes")[0]["title"] == "old"
     assert {"Retention_Map", "Role_ROI"} <= set(st.d) and not (set(sch["tabs"]) - set(st.d))

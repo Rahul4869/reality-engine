@@ -1,5 +1,4 @@
-"""whatifs/art.py v8.9 (bright cinematic thumbnail style; v8.6) - thumbnails + reel covers (+ free covers for Shorts 3-4; brand clear of the timestamp): premium key art, cinematic grade, bold type with stroke + glow,
-phone-size readability check, brand mark. 3840x2160 master, 1280x720 upload (<2MB)."""
+"""Thumbnails and reel covers: premium key art, cinematic grade, bold type, phone-size readability check, brand mark. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 from whatifs.data import THUMB_STYLE      # v8.9: dark cinematic look, subject kept bright for phones
 import os, numpy as np
@@ -78,25 +77,13 @@ def recompose(out_dir, text, boost, side="left"):
     """Redraw the thumbnail from the key art already paid for (thumb_raw.jpg) with stronger contrast. v8.3: the text stays on the side the art was composed for (the subject sits on the other two thirds)."""
     return compose_thumbnail(os.path.join(out_dir, "thumb_raw.jpg"), out_dir, text, side, boost)
 
-def thumbnail(prompt, text, out_dir, episode, side="left"):
+def thumbnail(prompt, text, out_dir, episode, side="left", seed=None):
+    """The key art and the thumbnail drawn from it. `episode` is the video the picture is PAID for; `seed` is what makes it this picture and no
+    other (default: the episode). v12 V2d: the two were one argument, so a runner-up thumbnail seeded 'EP...B' was booked to an episode that does not exist."""
     os.makedirs(out_dir, exist_ok=True)
     full = prompt + ". Ultra-detailed cinematic key art, one dramatic focal subject placed on the " + ("right" if side == "left" else "left") + \
            " two-thirds, strong rim light, deep contrast, volumetric haze, " + THUMB_STYLE + \
            ", 8k detail, no text, no letters, no logos, no watermark"
-    raw, _ = still(full, os.path.join(out_dir, "thumb_raw.jpg"), episode, seed=episode + "thumb", w=1920, h=1080, premium=True)
+    raw, _ = still(full, os.path.join(out_dir, "thumb_raw.jpg"), episode, seed=str(seed or episode) + "thumb", w=1920, h=1080, premium=True)
     return compose_thumbnail(raw, out_dir, text, side)
 
-def reel_cover(prompt, text, out_dir, episode, k):
-    full = prompt + ". Vertical 9:16 cinematic key art, dramatic subject in lower half, empty dark sky in top third, " + THUMB_STYLE + ", 8k detail, no text, no letters"
-    raw, _ = still(full, os.path.join(out_dir, f"cover{k}_raw.jpg"), episode, seed=f"{episode}cover{k}", w=1080, h=1920, premium=True)
-    im = Image.open(raw).convert("RGB").resize((1080, 1920), Image.LANCZOS)
-    im = _brand(_type(_grade(im), text, vertical=True))
-    p = os.path.join(out_dir, f"cover{k}.jpg"); im.save(p, quality=93); return p
-
-
-def reel_cover_free(src, text, out_dir, k):
-    """v8.5: a 9:16 cover for reels 3-4 drawn from a picture already paid for (no image model, no cost): centre crop, grade, hook text, brand."""
-    im = Image.open(src).convert("RGB"); w, h = im.size; tw = int(h * 9 / 16)
-    if tw < w: im = im.crop(((w - tw) // 2, 0, (w - tw) // 2 + tw, h))
-    im = _brand(_type(_grade(im.resize((1080, 1920), Image.LANCZOS)), text or " ", vertical=True))
-    p = os.path.join(out_dir, f"cover{k}.jpg"); im.save(p, quality=93); return p

@@ -1,27 +1,304 @@
-"""whatifs/costguard.py v9 (stage 3a) - cost controls that never touch pictures (K96):
-- ESTIMATOR: one line per cost stage, used by Script Preview and the weekly deviation email.
-- SPEND MONITOR: one email at 70 % and one at 90 % of the monthly cap (SPEND_WARN_PCTS); the existing budget gate still holds new episodes at the cap.
-- OVERRUN LADDER: when an episode's measured AI spend passes OVERRUN_FACTOR x its AI estimate, the room steps down ON THE AI SIDE ONLY:
-  (1) drop optional lowest-ROI reviews (table-read objections, the Director's script read), (2) fewer rewrite rounds (Owner's Cut max 1),
-  (3) reuse cached assets (the checkpoint already does). Visuals are never trimmed; the episode is finished and the owner gets one email with the reason.
-- WEEKLY DEVIATION email: measured vs estimated per stage over the last 7 days, deviations over DEVIATION_PCT.
-- KIDS-RISK GUARD: after upload, YouTube's own made-for-kids value is read; TRUE = an email at once (never changed by code).
-Everything here only READS Cost_Log / Settings and sends at most a few emails: no paid call lives in this module."""
+"""Cost controls that never touch pictures: the per-stage estimator, the spend monitor and the overrun ladder. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json
-from whatifs.core import S, log, store, iso, now_utc, month_spend, set_setting, JOB
+from whatifs.core import S, log, store, iso, now_utc, month_spend, set_setting
+from whatifs import notify as NT
 
-# ---------------------------------------------------------------- estimator (per video, INR)
-def estimate_lines():
-    """{stage: INR} for one full video. Stage names match Cost_Log item prefixes (see stage_of)."""
+# ---------------------------------------------------------------- the cost model: ONE table of lines (v12 V2d)
+TEXT = ("text:", "vision", "batch")          # what the writing lines stand for in the paid-call counter: every text call, vision check and batch submission
+
+# v12 V4b step 9 (memo 3.9; D11): THREE LISTS BY `models.ROUTES` KEY - every key is in exactly one (a test fails on one in none or in two).
+# OVERHEAD = the organisation's own thinking; PROTECTED = never refused, never batched (the policy watch, his cheap chat answer); PRODUCTION = every other key, written out.      # RUL-MU2r1 G6: the Council's four routes (two drafters, two jury) are overhead, capped by C's Rs 150, never UNCAPPED
+OVERHEAD = ("strategy", "brief", "technique_intake", "rnd_research", "board_gemini", "board_claude", "owner_chat", "owner_chat_deep", "council_draft_gemini", "council_draft_claude", "council_gemini", "council_claude",
+    "occasions_check", "owner_desk", "premortem", "auditor", "features", "drift_price", "drift_probe", "drift_judge_g", "drift_judge_c", "optimizer")      # RUL-U3A: v12 DRIFT S3/S4's four routes (the classes of rnd_research and the Board); each capped by its own cell - the judges by TEXT_CANARY_CAP_INR / TEXT_CANARY_MONTH_INR (canary_allowed), drift_probe by DRIFT_PROBE_CAP_INR, drift_price by the extras allowance (governor.extras_allowed; its rows also count in the canary month) - so none is UNCAPPED; FIX-GJ-ROUTE (RUL-GJ J12-7): the optimizer (B8 step 14b) is the organisation's weekly learning - episode None, a line of _org_lines (never a video's estimate) - capped like drift_price by the growth allowance (governor.extras_allowed before each round; GROWTH_ITEMS ends ",optimizer"), so OVERHEAD and never UNCAPPED
+PROTECTED = ("policy_rescue", "owner_chat_cheap")
+PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "challenger", "challenger_base", "depth", "gold", "doctor",
+    "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
+    "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
+    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
+UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
+OVERHEAD_LABELS = ("card_replay",)      # FX-E2 (RVD_E LOW-2): the models.cost_as labels that are no ROUTES key and are the organisation's own money: a row "card_replay:<judge>" is the replay's, on the organisation's daily line (where _org_lines plans it)
+BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
+
+def _month_rows(now=None):
+    from whatifs.core import store, now_utc
+    ym = (now or now_utc()).strftime("%Y-%m")
+    return [r for r in store().rows("Cost_Log") if str(r.get("ts") or "")[:7] == ym and str(r.get("basis") or "") != "summary"]
+
+def _inr(r):
+    try: return float(r.get("inr") or 0)
+    except (TypeError, ValueError): return 0.0
+
+def overhead_month(now=None):
+    """ONE METER, EACH RUPEE ONCE: this month's Cost_Log rows (basis not summary) of an OVERHEAD role, plus B-OWNER's message rows (item whatsapp). Nothing of
+    registry.spent is added: the capped departments' runs ARE those rows."""
+    return round(sum(_inr(r) for r in _month_rows(now) if str(r.get("role") or "").split(":", 1)[0] in OVERHEAD + OVERHEAD_LABELS or str(r.get("item") or "") == "whatsapp"), 2)
+
+def uncapped_month(now=None):
+    """This month's Cost_Log rows of the roles in UNCAPPED, the overhead roles with no cap of their own (the door's meter)."""
+    return round(sum(_inr(r) for r in _month_rows(now) if str(r.get("role") or "") in UNCAPPED), 2)
+
+def envelope():
+    """What production already keeps back, plus the chat's cap: the caps of the wired capped departments + CHAT_MONTHLY_CAP_INR + the maintenance reserve."""
     from whatifs import governor as G
-    u = S("USD_INR", float)
-    tr = S("TABLE_READ_EXTRA_INR", float) if str(S("TABLE_READ_MODE") or "").strip().lower() in ("on", "true", "yes", "1") else 0.0
-    vis = G.full_episode_inr() - G.voice_think_inr() - S("LLM_EST_INR", float) - tr - G.v91_extra_inr()      # v9.1 lines are listed on their own
-    return {"visuals": round(vis, 1), "ai_writing": round(S("LLM_EST_INR", float) + tr + S("ROOM_EXTRA_EST_INR", float), 1),
-            "thinking": round(S("THINK_EST_INR", float), 1), "tts": round(S("TTS_EST_INR", float), 1),
-            "show_devices": 0.0, "community": round(S("COMMENT_AGENT_EST_INR", float) / max(1, S("VIDEOS_PER_MONTH_EST", int)), 1),
-            **v91_lines()}
+    return round(G.org_caps_inr() + S("CHAT_MONTHLY_CAP_INR", float) + max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)), 2)
+
+def lines_daily(now=None):
+    """BOTH LINES DAILY: "Videos Rs X; the organisation Rs A of Rs B." (A = overhead_month, B = envelope, X = the rest of the month's rows)."""
+    rows = _month_rows(now); a = overhead_month(now); x = max(0.0, sum(_inr(r) for r in rows) - a)
+    return f"Videos Rs {x:,.0f}; the organisation Rs {a:,.0f} of Rs {envelope():,.0f}."
+
+def _line(key, what, n, unit_inr, stage, unit="", item=None, calls=None):
+    return {"key": key, "what": what, "n": n, "unit": unit, "unit_inr": round(float(unit_inr), 4), "inr": round(float(n) * float(unit_inr), 2), "stage": stage,
+            "item": item, "calls": dict(calls or {})}
+
+def total(L): return round(sum(l["inr"] for l in L), 2)
+
+def owner_messages(now=None):
+    """v12 B-OWNER (PART 8; item 151: overhead, never a video's money): this month's WhatsApp to him - Rs spent, the cap, templates, replies (service
+    messages) and the free replies left; the Money tab's line. Every delivered message is a Cost_Log row of item "whatsapp", episode "owner"."""
+    from whatifs.governor import month_spend_of
+    mk = (now or now_utc()).strftime("%Y-%m")
+    rows = [r for r in store().rows("Cost_Log") if r.get("item") == "whatsapp" and str(r.get("ts", "")).startswith(mk)]
+    tpl = sum(1 for r in rows if r.get("basis") == "template"); rep = len(rows) - tpl
+    return {"spent": round(month_spend_of(["whatsapp"]), 2), "cap": S("WA_MONTHLY_CAP_INR", float), "templates": tpl, "replies": rep,
+            "free_left": max(0, S("WA_SERVICE_FREE_PER_MONTH", int) - rep)}
+
+def table_read_runs(arm_on=None):
+    """Does the table read (the objections round and the Director's read) really RUN? Only in the older writers' room: under ROOM_MODE v2 the room
+    switches it off for every episode, so its allowance is money for calls that are never made."""
+    if str(S("ROOM_MODE") or "v1").strip().lower() == "v2": return False
+    return str(S("TABLE_READ_MODE") or "").strip().lower() in ("on", "true", "yes", "1") if arm_on is None else bool(arm_on)
+
+def voice_inr(seconds):
+    """The voice of `seconds` of narration at the price of the day, the re-takes of TTS_RETAKES included (0 when the engine is not the paid one)."""
+    if str(S("TTS_ENGINE") or "").strip().lower() != "gemini": return 0.0
+    from whatifs import tts_gemini as T
+    return T.est_inr(float(seconds)) * (1 + max(0, S("TTS_RETAKES", int)))
+
+def short_shots(fmt):
+    """(paid hero clips, seconds each clip covers, pictures, seconds of the Short) for a Short of this format BEFORE it is written: the middle of the
+    format's band; a beat longer than one clip can cover is split. With clips bought by the second EVERY beat is counted as paid: the loop (the
+    first clip again, free) is no longer than that first clip, so part of the last beat is usually a paid clip too - the estimate may only err
+    upward (the first whole Shorts showed it: a plan bought 23 seconds where 'the last beat is free' had said 21)."""
+    import math
+    from whatifs import formats as FMT, clips as CL
+    lo, hi = FMT.short_len(fmt); sec = (lo + hi) / 2; beats = max(2, len(FMT.SHORTS[fmt]["beats"])); cut = FMT.SHORTS[fmt]["camera"] == "cut"
+    if CL.hero(): per = sec / beats; nb = beats
+    else: nb = beats - 1; per = max(0.0, sec - CL.OLD_CLIP_S) / nb      # the older way: 5-second clips, the loop is one of them and the last beat is free
+    each = max(1, math.ceil(per / CL.longest() - 1e-6))
+    return nb * each, per / each, (nb if cut else 1), sec
+
+def _psyche_line(kind):
+    """v12 V4b (step 7, memo 3.0 and 3.7): the psyche tag calls of one video (route psyche) - ONE a long video or a Short; a long video gets a second
+    (the early tag of 7b) only when a drive led 2 of the last 4 long videos. Shown only when above 0 (V4's boost pattern)."""
+    from whatifs.org import psyche as PSY
+    n = (1 + (1 if kind != "short" and PSY.avoided() else 0)) if PSY.on() else 0
+    return [_line("psyche_tags", "the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4)",
+                  n, S("PSYCHE_EST_INR", float), "ai_writing", "", None, {"text:psyche": n})] if n > 0 else []
+
+def _depth_line():
+    """v12 V4b (step 8a, memo 3.0 and 3.8): the depth pass - ONE call for a launch flagship or a Part 2 while the pass is open (salvo.depth_open: the
+    lane open, Claude allowed, the record not closing it). Shown only when above 0 (V4's boost pattern)."""
+    from whatifs.org import salvo as SAL
+    n = 1 if SAL.role() in ("flagship", "part2") and SAL.depth_open() else 0
+    return [_line("depth_calls", "the depth pass: four questions answered for this episode and a brief for some of the drafts (one call)", n,
+                  S("DEPTH_EST_INR", float), "ai_writing", "", None, {"text:depth": n})] if n > 0 else []
+
+def _challenger_line(kind):
+    """v12 V4b step 8b (memo 3.0, 3.8): challenger_calls (one per card that can act: hook and title on a long video, title only on a ladder video, short on a
+    Short) x CHALLENGER_EST_INR, and on a Short short_first_line_jury (1 x SHORT_LINE_JURY_EST_INR: the second jury's calls on two sentences). Shown only
+    while the card can act (models.challenger_share above 0)."""
+    from whatifs import models as M
+    cards = {"long": ("hook", "title"), "ladder": ("title",), "short": ("short",)}.get(kind, ())
+    n = sum(1 for c in cards if M.challenger_share(c) > 0)
+    L = [_line("challenger_calls", "the challenger's extra candidates: " + ", ".join(c for c in cards if M.challenger_share(c) > 0) + " (one call each)", n, S("CHALLENGER_EST_INR", float), "ai_writing", "", None, {"text:challenger": n})] if n else []
+    if not M._lane_open():                                        # v12 V4b step 8b-M1: the base challenger, a line of the cost model (BASE money; the lane closed)
+        nb = sum(max(0, min(100, S(f"CHALLENGER_BASE_{c.upper()}", int))) / 100.0 for c in cards if c in M.BASE_CARDS and S("CHALLENGER_ON", bool))
+        if nb > 0: L.append(_line("challenger_base", "the base's challenger candidates: " + ", ".join(c for c in cards if S(f"CHALLENGER_BASE_{c.upper()}", int) > 0), round(nb, 4), S("CHALLENGER_BASE_EST_INR", float), "ai_writing", "", None, {"text:challenger_base": round(nb, 4)}))
+    if kind == "short" and M.challenger_share("short") > 0:
+        L.append(_line("short_first_line_jury", "the second jury on a Short's first line: two sentences, blind", 1, S("SHORT_LINE_JURY_EST_INR", float), "ai_writing"))
+    return L
+
+def _credit_lines():
+    """v12 V4c (step 2, memo 3.M): the credit's wide lanes as lines of the one cost model - one line a lane (the doctor, the gold pairs, the exam, the
+    explore rounds), n = the month's count at the keys' present values. EVERY paid call of a wide lane is a line here: no video's estimate holds one."""
+    from whatifs.org import finance as FIN
+    what = {"doctor": "the doctor: a second reading of a script on his credit (one call a long video, by its share)",
+            "gold": "the gold pairs: a seed pair of scripts judged by Claude (one call a pair)",
+            "exam": "the exam: each live pair examined again on his credit (one call)",
+            "explore": "the explore rounds: a premise bench round on his credit"}
+    return [_line(k, what[k], n, S(v["est"], float), "ai_writing", "", None, {"text:" + k: n}) for k, v in FIN.LANES.items() for n in [FIN.wide_count(k)]]
+
+def _org_lines():
+    """v12 V4c step 7: the lines of the organisation's own questions - never part of a video's estimate or of month_fit."""
+    out = []
+    if S("CORE_SCREEN_ON", bool):
+        from whatifs.org import palace as PAL
+        out.append(_line("core_screen", "the Review Board's one question on a new knowledge item", PAL.screens_this_month(), S("CORE_SCREEN_EST_INR", float), "ai_writing", "", None, {"text:board_claude": 1}))
+    if S("PREMORTEM_ON", bool):                                                  # V4c step 12: at most two a month, one without one of its three events
+        from whatifs.org import risk as RK
+        out.append(_line("premortem", "the monthly pre-mortem: why the channel failed, given facts only", RK.readings_this_month(), S("PREMORTEM_EST_INR", float), "ai_writing", "", None, {"text:premortem": 1}))
+    if S("AUDITOR_ON", bool):                                                   # V4c step 13: a void audit is paid, so the line counts every call the month may make
+        out.append(_line("auditor", "the monthly independent audit: facts only, a model that is not the CEO's", S("AUDIT_TRIES_MONTH", int), S("AUDIT_EST_INR", float), "ai_writing", "", None, {"text:auditor": 1}))
+    if S("OPTIMIZER_ON", bool):                                                 # B8 step 14b: OPT_CARDS_PER_RUN rounds x 4.3 weekly runs a month, each OPT_ROUND_EST_INR (one reflection, 12 short writes, 12 judge calls)
+        out.append(_line("optimizer", "the optimizer: one reflective rewrite of a card text and its blind duel (a weekly run)", round(S("OPT_CARDS_PER_RUN", int) * 4.3, 2), S("OPT_ROUND_EST_INR", float), "ai_writing", "", None,
+                         {"text:optimizer": 1, "text:short_writer": 2 * S("OPT_BRIEFS", int), "text:jury_claude": 2 * S("OPT_BRIEFS", int)}))      # RUL-GJ J12-2: what ONE round of the Short's real adapter buys (measured: tests/paid_calls.watch)
+    if S("CARD_CALIB_ON", bool):                                                # FX-E (MG-E CR 3 / SF 6 / TG 2; DESIGN_F309 TO VERIFY (e) outcome 1): len(TEXT_OF) cards x CARD_CALIB_PAIRS pairs a case, a case every CARD_CALIB_DAYS days; ONE pair = the blind jury (room2.JURY), both orders
+        from whatifs import room2 as R2
+        from whatifs.org import craftbook as CB
+        out.append(_line("card_replay", "the craft cards' replay: the blind jury ranks two of our own aired texts, both orders", round(len(CB.TEXT_OF) * S("CARD_CALIB_PAIRS", int) * 30 / max(1, S("CARD_CALIB_DAYS", int)), 2),
+                         S("CARD_CALIB_EST_INR", float), "ai_writing", "", None, {"text:" + r: 2 for r, _ in R2.JURY}))
+    if S("FEATURE_WATCH_ON", bool):                                             # V4c step 16: one call every FEATURES_EVERY_D days, inside R&D's cap (in place of one research question)
+        out.append(_line("features", "the feature watch: one call classes what changed on the platform pages", max(1, round(30 / max(1, S("FEATURES_EVERY_D", int)))), S("FEATURES_EST_INR", float), "ai_writing", "", None, {"text:features": 1}))
+    return out
+
+def _compilation_lines(seconds, cases):
+    """v12 F301 (M4) + F301-b (M7): a compilation's money is THREE lines of the one table - the third, `compilation_judge`, is the judges of the new words (one searched fact check, four blind looks), counted before any paid call. The first two: `compilation_text`: the commentary's ONE writer's call (the `punchup` route is Sonnet - priced from its list-price cells on a ceiling of
+    tokens: 3 characters a token over every case's 9,000 characters of captions, 5,000 tokens out = the call's max_tokens). `compilation_voice`: the guide's new words by the second at the price of a long video's voice line
+    (`voice_inr`). The voice is written by `tts_gemini.synth`, which the paid-call counter does not see: its `calls` is empty."""
+    n = max(1, int(cases or 1)); t_in, t_out = (n * 9000 + 3000) / 3.0, 5000
+    txt = (t_in * S("PRICE_SONNET_IN", float) + t_out * S("PRICE_SONNET_OUT", float)) / 1e6 * S("USD_INR", float)
+    return [_line("compilation_text", "the month's commentary: one writer's call over every case's captions", 1, txt, "ai_writing", "", None, {"text:punchup": 1}),
+            _line("compilation_voice", "the guide's new commentary, by the second", float(seconds or 0), voice_inr(1.0), "tts", "s", "gemini_tts", None),
+            _line("compilation_judge", "the judges of the new words: one fact check, four blind looks", 1, S("COMPILATION_JUDGE_EST_INR", float), "ai_writing", "", None, {"text:research": 1, "text:jury": 2,
+                  "text:jury_claude": 2})]
+
+def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
+    """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
+    cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
+    long video that opens on its own pictures: an override, or the ladder off), 'ladder' (a long video about a promoted Short: its opening is that
+    Short's footage, already paid - one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'), 'short' (fmt = its Short format; shots = its real plan once
+    it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
+    is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
+    if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
+    if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
+    if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
+    from whatifs import governor as G, clips as CL, media as MD
+    u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
+    if kind == "observatory":                                                 # v12 V5 step 9: THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE - each hit, its sibling, one video a week twice
+        n = round((S("OBS_PAIRS_PER_WEEK", int) * 2 + 1) * 30 / 7)
+        return [_line("obs_watch", "the first minute of each hit and of its sibling, watched at low resolution (one video a week twice)", n,
+                      S("OBS_WATCH_EST_INR", float), "ai_writing", "", "gemini_flash", {"text:obs_watch": n})]
+    if kind == "short":
+        from whatifs import shorts2 as SH
+        if shots is not None:
+            paid = [s for s in shots if s.get("src") != "loop"]; n_clips = len(paid); pics = sum(1 for s in paid if s.get("src") == "picture") or (1 if paid else 0)
+            hero_s = sum(int(s.get("buy") or CL.buy(float(s["end"]) - float(s["start"]))[1]) for s in paid)
+            sec = float(seconds or (shots[-1]["end"] if shots else 0))
+        else:
+            n_clips, per, pics, sec = short_shots(fmt); hero_s = CL.paid_s(per, n_clips)
+        n_var = max(1, S("SHORTS_VARIANTS", int))
+        from whatifs.org import finance as FIN, look as LOOK              # v12 DRAWN-b: the look bar's session is in every Short's estimate
+        boost = FIN.boost("THINK_BOOST_VARIANTS")                         # v12 V4: more scripts while the Claude credit's lane is open (closed: the base's lines, key for key)
+        _short_L = [_line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips}),
+                _line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics}),
+                _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, S("REPLAN_SHORT_INR", float), "ai_writing", "", None, {"text:short_writer": n_var + 1}),
+                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec), "tts", "", "gemini_tts", {"voice_job": 1})] +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short")
+        from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
+        from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
+        if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
+        return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
+    ladder = kind == "ladder"; full = G.TIERS[0]
+    k = S("KLING_CLIPS", int) if kling is None else int(kling)
+    if ladder: k = max(0, k - 1)                                          # the scene at second 0 is the Short's footage: paid when the Short was made
+    st_n = full[2] if stills is None else int(stills); lv = min(full[3], S("LIVING_STILLS", int)) if living is None else int(living)
+    lr = CL.living()                                                    # v12 V2d-b: with the motion ladder a still is brought to life BY THE SECOND from a row of the clip market:
+    if lr is not None:                                                  # `living_s` = the seconds this video buys (None = the floor every long video is counted with); each clip has its own picture
+        ls = int(G.moving_floor(kind)["living_s"] if living_s is None else living_s); lc = ls // max(1, int(lr.get("min_s") or CL.SCENE_S)); st_n += lc
+        live = _line("living_clips", "stills brought to life: seconds of a clip model of the market", ls, CL.usd_s(lr) * u, "visuals", "s", "living_clip", {"clip": lc})
+    else: live = _line("living_clips", "living stills", lv, S("PRICE_LIVING_USD", float) * u, "visuals", "", "living_clip", {"clip": lv})
+    if S("CAMERA_PATH_ON", bool):                                       # v12 V2b: one picture an act beyond the budget (an act's first picture is a guarantee), at most the allowance + 1
+        from whatifs import path as PATH
+        st_n += PATH.allowance(S("RUNTIME_MAX_SEC", float)) + 1
+    L = [_line("hero_clips", "animated scenes of the hero model", CL.paid_s(CL.SCENE_S, k), hero_inr, "visuals", "s", "hero_clip", {"clip_kling": k}),
+         _line("start_frames", "the reference-locked start picture of each animated scene", k, S("PRICE_GEM_IMAGE_USD", float) * u, "visuals", "", "image_ref", {"image_ref": k}),
+         _line("stills", "pictures", st_n, MD.still_usd(S("STILL_W", int), S("STILL_H", int)) * u, "visuals", "", "image", {"image": st_n}),
+         live,
+         _line("key_art", "the thumbnail and its runner-up", G.premium_images(), S("PRICE_THUMB_USD", float) * u, "visuals", "", "image_premium", {"image_premium": G.premium_images()}),
+         _line("voice", "the narration, by the second", 1, voice_inr(S("RUNTIME_MAX_SEC", float)), "tts", "", "gemini_tts", {"voice_job": 1}),
+         _line("writing", "the writers' room, the juries and every edit of the script", 1, max(0.0, S("LLM_EST_INR", float) - S("HOOK_LAB_EST_INR", float)), "ai_writing", "", None, {t: None for t in TEXT}),
+         _line("thinking", "thinking tokens of the text models", 1, S("THINK_EST_INR", float), "thinking"),
+         _line("room_extras", "the premise judges, the Immersion Director, the Owner's Cut", 1, S("ROOM_EXTRA_EST_INR", float), "ai_writing")]
+    L.append(_line("hook_lab", "the hook lab, run only when the Short's hook has no question and no 'you' (V4's repair C25)" if ladder else "the hook lab: ten opening lines and their judge", 1, S("HOOK_LAB_EST_INR", float), "ai_writing", "", None, {"text:hooks": 1}))     # v12 V4b step 0b (R2-F3): on a ladder video the lab is a CEILING
+    from whatifs.org import salvo as SAL
+    seq = 1 if SAL.role() == "flagship" else 0                      # v12 V4b (step 3b): the launch flagship's sequel record - ONE call; the line is shown only when above 0 (V4's boost pattern)
+    if seq: L.append(_line("salvo_sequel", "the launch flagship's sequel record: Part 2's premise, its answer and the line (one call)", seq, S("SEQUEL_EST_INR", float), "ai_writing", "", None, {"text:sequel": seq}))
+    L += _psyche_line("long")                                       # v12 V4b (step 7): the psyche tags (shown only when above 0)
+    L += _depth_line()                                              # v12 V4b (step 8a): the depth pass (shown only when above 0)
+    L += _challenger_line(kind)                                     # v12 V4b (step 8b): the challenger's cards (shown only when above 0)
+    if table_read_runs(table_read): L.append(_line("table_read", "the older room's objections round and the Director's read", 1, S("TABLE_READ_EXTRA_INR", float), "ai_writing"))
+    if G.palace_prompt_inr(): L.append(_line("palace", "the Palace playbook inside the creative prompts", 1, G.palace_prompt_inr(), "ai_writing"))
+    if S("LAYMAN_PROBE_ON", bool): L.append(_line("probe", "the promise line-up: two cheap readers", 1, S("PROBE_EST_INR", float), "ai_writing", "", None, {"text:probe_gemini": 1, "text:probe_claude": 1}))
+    from whatifs.org import floor as FLOOR                                # v12 V1c: the judged floor's session (two looks of each judge) - its estimate, not a bill
+    if FLOOR.on(): L.append(_line("floor", "the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's", 1,
+                                  S("VIEW_FLOOR_EST_INR", float), "ai_writing", "", None, {"watch:floor_gemini": 2, "watch:floor_claude": 2}))
+    rr_ = CL.restyle(within_line=False)                                   # v12 DRAWN-b (3.5): the restyle arm - a line ONLY while it can fire (within_line=False: the line is computed FROM this table)
+    if rr_ is not None: L.append(_line("restyle", "reaction cutaways restyled through the clip market's restyle row: an experiment arm", S("RESTYLE_EST_S", float),
+                                       CL.usd_s(rr_) * u, "visuals", "s", "restyle_clip", None))
+    if rr_ is not None: L.append(_line("restyle_identity", "the identity check of each restyled piece: one vision judgement a piece (a bound, not a bill)",      # v12 DRAWN-b (C8)
+                                       int(S("RESTYLE_EST_S", float) // max(1, int(rr_.get("min_s") or 1))), S("RESTYLE_ID_EST_INR", float), "ai_writing", "", None, {"vision": None}))
+    from whatifs import living as LV                                      # v12 DRAWN-b (C12): the blink and mouth pictures still to buy and their judge - lines ONLY where a picture can still be bought
+    n = LV.variant_room()
+    if n > 0:
+        L.append(_line("living_variants", "the talking cast: blink and mouth pictures still to buy", n, S("PRICE_GEM_IMAGE_USD", float) * u, "visuals", "",
+                       "image_ref", {"image_ref": n}))
+        L.append(_line("living_identity", "the talking cast: the identity check of each blink or mouth picture", n, S("RESTYLE_ID_EST_INR", float),
+                       "ai_writing", "", None, {"vision": None}))
+    from whatifs.org import look as LOOK                                  # v12 DRAWN-b: the look bar's one session (one strong judge) - its estimate, not a bill
+    if LOOK.on(): L.append(_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2}))
+    from whatifs import scenes as SCN                                     # v12 DRAWN | v12 V4c (P-E): the drawn scenes' one writer's call - in an arm video's own estimate; the share's expected value where no video is named
+    if SCN.on() and S("DRAWN_SHARE_PCT", int) > 0:
+        share = min(100, S("DRAWN_SHARE_PCT", int))
+        n_drawn = 1 if (drawn is True or share >= 100 or not S("DRAWN_EST_BY_ARM_ON", bool)) else (0 if drawn is False else share / 100)
+        if n_drawn > 0: L.append(_line("drawn_scenes", "the explaining scenes drawn by code: one writer's call for the video's diagrams", n_drawn,
+                                       S("DRAWN_EST_INR", float), "ai_writing", "", None, {"text:scene": 1}))      # the same calls in every form: a ceiling, at most one call
+        if n_drawn > 0 and S("DRAWN_JUDGE_ON", bool): L.append(_line("drawn_judge", "the blind judge of the drawn scenes: one look a judged moment", S("DRAWN_JUDGE_MAX", int) * n_drawn,
+                                                         S("DRAWN_JUDGE_EST_INR", float), "ai_writing", "", None, {"watch:scene_judge": S("DRAWN_JUDGE_MAX", int)}))      # v12 B8 step 16 (R1 117): a video of the arm, every judged moment of the cap (a ceiling); no video named, the share's expected value as drawn_scenes (TYPED_GJ_J4: measured)
+        if n_drawn > 0 and S("DRAWN_JUDGE_ON", bool) and S("DRAWN_FREE_ON", bool) and S("DRAWN_TURN_ON", bool): L.append(_line("drawn_turn", "the blind judge's second look at a free-written scene: another slot, a planted picture beside it", S("DRAWN_TURN_MAX", int) * n_drawn,
+                                                         S("DRAWN_JUDGE_EST_INR", float), "ai_writing", "", None, {"watch:scene_turn": S("DRAWN_TURN_MAX", int)}))      # v12 F305 step 9: the same look of the same chain, so B8's price cell; counted as drawn_judge is (TYPED_GJ_J5)
+    from whatifs.org import cite as CITE, registry as _REG                # v12 B7c (issue 52): the second ask for citations - at most one per judged run
+    n_again = len(_REG.CREATIVE_RUNS) if CITE.again_on() else 0           # CR-B7c 6 (RULINGS_U3e 4): each judged run (D4 write, D5 package, D6 plan) may ask once - all are counted
+    if n_again > 0: L.append(_line("cite_again", "one more ask for citations after a miss (at most one per judged run)", n_again, S("PRICE_CITE_AGAIN_INR", float), "ai_writing", "call", None, {t: None for t in TEXT}))
+    return L + [_line(k_, "a small community line", 1, v, k_) for k_, v in v91_lines().items() if v]
+
+def estimate_lines():
+    """{stage: INR} for one full long video (the weekly deviation report and the Script Preview read it). Stage names match Cost_Log item prefixes
+    (see stage_of); the sums come from the one table of lines."""
+    L = lines("long"); by = {}
+    for l in L: by[l["stage"]] = by.get(l["stage"], 0.0) + l["inr"]
+    return {"visuals": round(by.get("visuals", 0.0), 1), "ai_writing": round(by.get("ai_writing", 0.0), 1), "thinking": round(by.get("thinking", 0.0), 1),
+            "tts": round(by.get("tts", 0.0), 1), "show_devices": 0.0, "community": round(S("COMMENT_AGENT_EST_INR", float) / max(1, S("VIDEOS_PER_MONTH_EST", int)), 1),
+            **{k: round(by.get(k, 0.0), 1) for k in v91_lines()}}
+
+COUNTED = ("hero_clip", "image_ref", "image_premium")          # lines whose count is exact: more paid than estimated is an overrun (stills and living clips are ceilings)
+
+def reconcile(episode, L, kind=""):
+    """After a video or a Short is made: what was really paid for pictures and clips (tab Cost_Log, by item: seconds of hero clip, start pictures,
+    stills, living clips, key art) against the lines of its estimate. Writes ONE summary row (inr 0: the spend is in the measured rows) and returns
+    {paid, lines, unlisted, over}: `unlisted` = a paid item no line covers; `over` = a counted line that was exceeded. Never raises."""
+    try:
+        from whatifs.core import flush_costs
+        flush_costs(); paid = {}
+        for r in store().rows("Cost_Log"):
+            if r.get("episode_id") != episode or stage_of(r.get("item"), r.get("provider")) != "visuals": continue      # pictures and clips only (a summary row is no paid item: its stage is 'other')
+            try: paid[r["item"]] = paid.get(r["item"], 0.0) + float(r.get("units") or 0)
+            except (TypeError, ValueError): pass
+        want = {}
+        for l in L:
+            if l.get("item") and l["stage"] == "visuals": want[l["item"]] = want.get(l["item"], 0.0) + float(l["n"])
+        unlisted = sorted(i for i in paid if i not in want and paid[i] > 0)
+        from whatifs import clips as _CL
+        counted = COUNTED + (("living_clip",) if _CL.living() is not None else ())          # v12 V2d-b: living seconds are a budget - more paid than planned is an overrun
+        over = sorted(f"{i}: {paid[i]:g} paid, {want[i]:g} estimated" for i in paid if i in want and i in counted and paid[i] > want[i] + 1e-6)
+        out = {"paid": paid, "lines": want, "unlisted": unlisted, "over": over, "est_inr": total(L)}
+        store().append("Cost_Log", [{"ts": iso(), "episode_id": episode, "item": "cost_lines_summary", "provider": "summary", "units": 0, "inr": 0, "basis": "summary",
+                                     "est_inr": out["est_inr"], "role": (f"{kind}: " + json.dumps({"paid": paid, "lines": want, "unlisted": unlisted, "over": over}, sort_keys=True))[:900]}])
+        if unlisted or over:
+            log(f"cost lines of {episode}: " + "; ".join(([f"paid with no line in the estimate: {', '.join(unlisted)}"] if unlisted else []) + over), "WARN", episode)
+        return out
+    except Exception as e:
+        log(f"cost lines not reconciled: {str(e)[:160]}", "WARN", episode); return None
 
 def v91_lines():
     """v9.1 estimator lines per video (INR). Atmosphere, retention map, role ROI, grammar and hero-still reels are code-only (0). The small paid ones
@@ -45,8 +322,9 @@ def stage_of(item, provider=""):
 # ---------------------------------------------------------------- spend monitor
 def spend_monitor():
     """One email per threshold per month. Returns the thresholds mailed now."""
-    from whatifs import governor as G, publish as PUB
-    cap = G.cap_inr(); spent = month_spend(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")
+    from whatifs import governor as G
+    from whatifs.org import finance as FIN
+    cap = G.cap_inr(); spent = month_spend() - FIN.cover(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")      # v12 V4: his own money = governor.own_spend_inr() (its own month_spend: tests/test_v9_cost.py plants the spend here)
     out = []
     for p in sorted(int(x) for x in str(S("SPEND_WARN_PCTS") or "70,90").split(",") if x.strip().isdigit()):
         tag = f"{mk}:{p}"
@@ -55,9 +333,9 @@ def spend_monitor():
     if out:
         set_setting("SPEND_WARN_SENT", ",".join(sent.split(",")[-12:]))
         try:
-            PUB.email(f"Budget: {max(out)}% of this month's cap used",
+            NT.mail("budget_pct", f"Budget: {max(out)}% of this month's cap used",
                       f"<p>Spent about Rs {spent:.0f} of Rs {cap:.0f} this month. New videos still start only while the month can pay for a complete one "
-                      "(pictures and clips are never cut to make room). Measured vs estimated AI cost per video: the 'ai_per_video_summary' rows in Cost_Log.</p>")
+                      "(pictures and clips are never cut to make room). Measured vs estimated AI cost per video: the 'ai_per_video_summary' rows in Cost_Log.</p>", dedupe_key=f"budget_pct|{max(out)}|{mk}")
         except Exception as e: log(f"spend warning not sent: {str(e)[:120]}", "WARN")
     return out
 
@@ -95,7 +373,7 @@ def ladder_mail(episode):
     steps = ["optional reviews (table-read objections, the Director's script read) were dropped", "Owner's Cut rewrites were limited to 1",
              "only cached / already-made assets were reused"][:lvl]
     try:
-        PUB.email("Video finished with AI-side savings (cost overrun)", f"<p>Episode {episode}: the AI writing cost ran above {S('OVERRUN_FACTOR')}x its estimate, so: "
+        NT.mail("cost_overrun", "Video finished with AI-side savings (cost overrun)", dedupe_key=f"overrun|{episode}", html=f"<p>Episode {episode}: the AI writing cost ran above {S('OVERRUN_FACTOR')}x its estimate, so: "
                   + "; ".join(steps) + ". Pictures, living stills and Kling clips were NOT reduced. Details: Cost_Log and Cache_Stats.</p>")
         return True
     except Exception as e:
@@ -128,7 +406,7 @@ def weekly_deviation_mail():
     if not dev: return False
     from whatifs import publish as PUB
     li = "".join(f"<li>{s}: measured Rs {m} per video vs estimated Rs {e} ({p:+d}%)</li>" for s, m, e, p in dev)
-    PUB.email("Weekly cost check: estimate vs measured", f"<ul>{li}</ul><p>Estimates are planning numbers in Settings; nothing was changed automatically.</p>")
+    NT.mail("cost_check", "Weekly cost check: estimate vs measured", f"<ul>{li}</ul><p>Estimates are planning numbers in Settings; nothing was changed automatically.</p>")
     return True
 
 def preview_cost_flags(draft_id):
@@ -150,7 +428,7 @@ def kids_check(vid, episode=None):
     mfk = st_.get("madeForKids")
     if mfk is True:
         try:
-            PUB.email("URGENT: YouTube marked a video as made for kids",
+            NT.mail("kids_flag", "URGENT: YouTube marked a video as made for kids", dedupe_key=f"kids|{vid}", html=
                       f"<p>Video {vid} ({episode or ''}) is now 'made for kids' on YouTube (comments, notifications and personalised ads are off). "
                       "We uploaded it as NOT made for kids. Check it in YouTube Studio; if you disagree, change the audience setting there.</p>")
         except Exception as e: log(f"kids alert not sent: {str(e)[:120]}", "WARN", episode)

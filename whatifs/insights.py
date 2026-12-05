@@ -1,24 +1,10 @@
-"""whatifs/insights.py v9.1 (K106) - learning and community items the v9 report listed as not built. Every function is behind its own flag (whatifs.v91),
-fail-safe (a failure switches off only that feature) and bounded. Paid parts are capped per day and go through the Batch API where possible.
-
-- RETENTION MAP (RETENTION_MAP_ON): the Analytics retention curve (audienceWatchRatio by elapsedVideoTimeRatio) mapped to beats and shot types;
-  dips stored with a confidence level (no lesson below RETENTION_MIN_VIEWS views); lessons for the Director and the Monthly Brief. Report only.
-- ROLE ROI (ROLE_ROI_ON): per room role and episode: calls, notes given, notes accepted, whether the script changed, cost (Cost_Log 'role' column),
-  cost per accepted note. Reported in the Monthly Brief; nothing is ever removed automatically.
-- COMMENT MINING (COMMENT_MINING_ON): viewers' "what if..." comments (untrusted data): PII / profanity / spam filtered, deduplicated, at most
-  COMMENT_MINING_DAILY_CAP a day, one cheap classifier call (Batch API) that only keeps / cleans a premise; kept ones go to the Premise_Bench as
-  CANDIDATE src=comment and are judged by both blind judges at the next bench refill. Names only with COMMENT_CREDIT_NAMES.
-- AI DRAFTS (COMMENT_AI_DRAFTS_ON, default FALSE): in-character drafts for queued questions, ONE batch call a day, capped; into Comment_Queue and the
-  weekly digest only (never posted).
-- VARIETY REWRITE (VARIETY_REWRITE_ON): after the v9 avoid-list, if the script's variety score is still above VARIETY_MAX_SCORE: ONE surgical rewrite of
-  the opening beat through the existing format (patch) path; skipped when the overrun ladder is active.
-- AUDIO DROP POSTING (AUDIO_DROP_POST_ON, default FALSE): the clip-bait audio drop posted as an Instagram Reel (the API takes video, so it is the
-  drop over the hero still), only with Meta keys and META_ON; never twice (Episodes.drop_posted); one email on the first success."""
+"""Flag-gated learning and community extras (retention map and others), each fail-safe and bounded. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, re, statistics
 from whatifs.core import S, log, iso, now_utc, set_setting
 from whatifs.core import store as _store
 from whatifs import v91 as V91
+from whatifs import notify as NT
 
 def _rows(tab):
     try: return _store().rows(tab)
@@ -128,7 +114,7 @@ def mine_candidates(rows=None, known=()):
     for r in (rows if rows is not None else _rows("Comment_Queue")):
         t = str(r.get("text") or "")
         m = re.search(r"what if[^?!.\n]{8,150}[?!.]?", t, re.I)
-        if not m or r.get("mined") or triage(t) == "spam_risk": continue                      # the WHOLE comment must be clean (injection attempts dropped)
+        if not m or r.get("mined") or (r.get("sift") or "") not in ("", "off the subject") or triage(t) == "spam_risk": continue                      # the WHOLE comment must be clean (injection attempts dropped); RULINGS_U3f 3: "off the subject" alone is no fault of a new premise
         q = re.sub(r"\s+", " ", m.group(0)).strip()
         if PII.search(q) or BAD.search(q) or not 20 <= len(q) <= 160: continue
         if similar(q, list(known) + [o["text"] for o in out], 0.5): continue
@@ -153,15 +139,18 @@ def mine_comments():
                   "For each, keep it only if it is a physically showable 'what if' science premise (no real people, no violence against people, no medical advice). "
                   'Return JSON {"items": [{"i": index, "keep": true|false, "premise": "cleaned premise, max 120 chars"}]}.')
         out = M.ask_batch("json_repair", sysmsg, json.dumps([{"i": i, "text": c["text"]} for i, c in enumerate(cands)]), episode="", fake_key="comment_classify", max_tokens=1500)
+        from whatifs.community import BAD, triage
         rows = []
         for it in (out or {}).get("items", []):
             try: c = cands[int(it["i"])]
             except Exception: continue
             if not it.get("keep") or not str(it.get("premise") or "").strip(): continue
             p = str(it["premise"])[:160]
+            if PII.search(p) or BAD.search(p) or triage(p) == "spam_risk" or not 20 <= len(p) <= 160: continue      # PATCH1 C6 (E8): the model's words pass the comment's own filter
+            who = re.sub(r"[^\w .'-]", "", str(c.get("author") or ""))[:40]                                         # PATCH1 C6: the viewer's name in the note keeps word characters, spaces and . ' - only (40 at most)
             rows.append({"bench_id": "C" + __import__("hashlib").md5(p.encode()).hexdigest()[:8].upper(), "added": iso(), "status": "CANDIDATE", "premise": p,
                          "headline": "", "family": "", "ptype": "collective", "claude_score": "", "gemini_score": "", "combined": "", "criteria_json": "{}",
-                         "source": "comment", "episode_id": "", "used_at": "", "note": (f"suggested by {c['author']}" if S("COMMENT_CREDIT_NAMES", bool) and c.get("author") else ""),
+                         "source": "comment", "episode_id": "", "used_at": "", "note": (f"suggested by {who}" if S("COMMENT_CREDIT_NAMES", bool) and who else ""),
                          "src": "comment", "demand_json": json.dumps({"comment_id": c["comment_id"]})})
         for c in cands:
             _store().update_where("Comment_Queue", {"comment_id": c["comment_id"]}, {"mined": day})
@@ -177,7 +166,7 @@ def ai_drafts():
     if S("COMMENT_DRAFTS_DAY") == day: return 0
     n = 0
     with V91.guard("COMMENT_AI_DRAFTS_ON"):
-        q = [r for r in _rows("Comment_Queue") if r.get("kind") == "question" and r.get("status") == "QUEUED" and not r.get("draft")][: S("COMMENT_AI_DRAFTS_DAILY_CAP", int)]
+        q = [r for r in _rows("Comment_Queue") if r.get("kind") == "question" and r.get("status") == "QUEUED" and not r.get("draft") and not r.get("sift")][: S("COMMENT_AI_DRAFTS_DAILY_CAP", int)]
         set_setting("COMMENT_DRAFTS_DAY", day)
         if not q: return 0
         from whatifs import models as M
@@ -219,26 +208,3 @@ def variety_rewrite(script, wbrief, episode, ask_fn):
     return out
 
 # ---------------------------------------------------------------- audio drop posting
-def post_drop(ep, drop_path, still_path, caption):
-    """Instagram Reel of the audio drop over the hero still. Only with AUDIO_DROP_POST_ON + META_ON + keys; never twice; email on the first success."""
-    import os
-    if not V91.on("AUDIO_DROP_POST_ON", ep): return None
-    if not (S("META_ON", bool) and os.environ.get("META_TOKEN") and os.environ.get("IG_USER_ID")):
-        log("audio drop: Instagram posting skipped (no Meta keys / META_ON) - zero cost", episode=ep); return None
-    row = next((e for e in _rows("Episodes") if e.get("episode_id") == ep), {})
-    if row.get("drop_posted"): return None
-    res = None
-    with V91.guard("AUDIO_DROP_POST_ON", ep):
-        import subprocess, tempfile
-        from whatifs import publish as PUB
-        v = os.path.join(tempfile.mkdtemp(), f"{ep}_drop.mp4")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", still_path, "-i", drop_path, "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
-                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", v], check=True)
-        res = PUB.ig_reel(None, caption[:2000], video_path=v)
-        if res:
-            _store().update("Episodes", "episode_id", ep, {"drop_posted": iso()})
-            if not S("AUDIO_DROP_FIRST_MAIL"):
-                set_setting("AUDIO_DROP_FIRST_MAIL", iso())
-                try: PUB.email("First audio drop posted on Instagram", f"<p>{ep}: the clip-bait audio drop is live as an Instagram Reel (original audio).</p>")
-                except Exception: pass
-    return res

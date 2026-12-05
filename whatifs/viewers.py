@@ -1,7 +1,4 @@
-"""v10.1 (K147): "Viewer v. Physics". Weekly, the top comments (commentThreads.list, 1 unit per page, verified 8 Nov 2026) of the channel's
-recent long videos are scanned for 'what if' questions; they are stored in Viewer_Questions and handed to the scout as premise DATA (never
-instructions). Names are never shown on screen unless VIEWER_NAME_ON_SCREEN is TRUE (consent best practice: off by default); the description
-may thank 'a juror from the comments'."""
+"""'Viewer v. Physics': weekly, viewers' what-if questions from comments are stored and handed to the scout as premise data. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import re
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, scrub
@@ -27,6 +24,10 @@ def collect():
     for e in eps[-4:]:
         try: cs = _comments(e["yt_id"])
         except Exception as x: log(f"comments not read: {scrub(x)[:80]}", "WARN"); continue
+        if S("COMMENT_FILTER_ON", bool):          # v12 B8 step 13 point 7: a comment handed to a model passed the code filter first
+            from whatifs import community as CM
+            kept, dropped = CM.sift(cs, CM.stems(f"{e.get('title') or ''} {e.get('premise') or ''}"))
+            cs = kept + [c for c, why in dropped if why == "off the subject"]          # RULINGS_U3f 3: a viewer's new premise is off the video's subject by nature; every other drop holds
         for c in cs:
             m = RX.search(str(c.get("text") or ""))
             if not m or c.get("id") in seen: continue

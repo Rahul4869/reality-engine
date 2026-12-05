@@ -10,7 +10,10 @@ work/
 rh/
 rh_tests/
 work_*/
+demo/
+package_out/
 local_sheet.json
+last_error.txt
 *.wav
 *.mp4
 *.srt

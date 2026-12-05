@@ -1,16 +1,11 @@
-"""whatifs/packaging.py v9 (stage 3b) - three title + thumbnail pairs per video, an owner pick for the first THUMB_APPROVAL_FIRST_N videos that never
-blocks a slot, rotation of the pairs in the first 48 hours with the result measured, and the hook shapes (K100).
-
-YouTube Studio's "Test & Compare" has no public API that we could verify, so the fallback is used: the pairs are rotated through the Data API
-(videos.update title + thumbnails.set) in equal windows inside the first PKG_ROTATE_HOURS, and each window's views per hour (and the impression CTR when
-the Analytics API returns it) is recorded in Packaging_Tests; the best pair stays. A third pair re-uses the main thumbnail picture with its own text unless
-PKG_VARIANT_C_IMAGE is TRUE (then one more premium image is bought: about Rs 8)."""
+"""Title and thumbnail pairs per video, the owner pick, rotation in the first 48 hours, hook shapes and the ad-risk check. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, re
 import datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, FAKE, set_setting
+from whatifs import notify as NT
 
-# Hook shapes adapted (ideas only, not installed) from the MIT-licensed open-source YouTube agent skill pack; credited in docs/CHANGES.md.
+# Hook shapes adapted (ideas only, not installed) from the MIT-licensed open-source YouTube agent skill pack; credited in docs/ARCHIVE/CHANGES.md (history).
 HOOK_SHAPES = {"statistic": "The Statistic (a number with its stated source)", "contrarian": "Contrarian Flip", "reveal": "The Reveal", "clock": "The Clock",
                "question": "The Question", "impossible": "The Impossible Claim", "comparison": "The Comparison", "list": "The List", "superlative": "The Superlative"}
 
@@ -37,7 +32,20 @@ def coherent(title, thumb):
     tw = str(thumb or "").split()
     return 1 <= len(tw) <= 4 and len(_words(title) & _words(thumb)) <= 1
 
-def variants(pkg, spine=None):
+def _challenger_titles(pkg, spine, episode):
+    """v12 V4b step 8b (memo 3.8 B5, CARD TITLE; DQ 2): ONE second title set from role challenger joins the packager's set BEFORE the ordering and the
+    validation of titles (nothing after that point changes). [] without an episode, when the card is not drawn, or when the call failed (logged)."""
+    from whatifs import models as M
+    from whatifs.core import log, scrub
+    if not episode or not M.challenger("title", episode): return []
+    try:
+        out = M.ask(M.challenger_role(), "Write up to 3 YouTube titles for the SAME video, each a different angle of its premise. " + TITLE_BRIEF + ' Return JSON only: {"titles": ["...", "..."]}',
+                    "PREMISE: " + str((spine or {}).get("premise") or "")[:300] + "\nTHE CURRENT TITLE: " + str(pkg.get("title") or "")[:120], episode=episode, fake_key="challenger_title", max_tokens=800, temperature=0.9)
+    except Exception as e: log(f"title challenger skipped: {scrub(e)}", "WARN", episode); return []
+    th = pkg.get("thumb_text_c") or pkg.get("thumb_text")
+    return [(str(t).strip(), th) for t in ((out.get("titles") if isinstance(out, dict) else None) or [])[:3] if str(t or "").strip()]
+
+def variants(pkg, spine=None, episode=None):
     """Up to PKG_VARIANTS (title, thumb_text) pairs: A = the chosen package, B = its rescue title, C = the best other candidate that passes the title linter
     and the pair-coherence check. Never the source title of an outlier (demand) premise."""
     from whatifs import growth as GR
@@ -47,6 +55,10 @@ def variants(pkg, spine=None):
     cands += [(pkg.get("title_b"), pkg.get("thumb_text_b") or pkg.get("thumb_text"))]
     for t in (pkg.get("titles") or []) + (spine.get("title_candidates") or []):
         cands.append((t, pkg.get("thumb_text_c") or pkg.get("thumb_text")))
+    n_w = len(cands); chal = _challenger_titles(pkg, spine, episode)
+    cands += chal                                                     # v12 V4b step 8b: before the ordering and the validation below
+    duel_of = [c for c in cands if str(c[0] or "").strip()]      # v12 B8b step 2 point 3: the candidates as they were MADE (the packager's first, the challenger's after), before any ordering; RUL-GJ J9-3: every run files its row
+    makers = [("w" if i < n_w else "c") for i, c in enumerate(cands) if str(c[0] or "").strip()]
     from whatifs import v91 as V91
     live = bool(str(pkg.get("title") or "").strip())                 # v9.3 (fix): A is the pair already LIVE on YouTube (episode.py uploads pkg["title"]);
     if V91.on("TITLE_SHOCK_ON"):                                      # v9.2: natural English first, then the strongest scroll-stopper; v9.3: only B / C are re-ranked
@@ -63,7 +75,22 @@ def variants(pkg, spine=None):
         if not coherent(t, th) and not pin: continue
         seen.add(t.lower()); out.append({"key": "ABC"[len(out)], "title": t, "thumb_text": th})
         if len(out) >= n: break
+    _title_duel(duel_of, makers, out, episode)
     return out or [{"key": "A", "title": str(pkg.get("title") or ""), "thumb_text": str(pkg.get("thumb_text") or "")}]
+
+def _title_duel(js, makers, out, episode):
+    """v12 B8b step 2 point 3 (CARD TITLE): the duel of the packager's titles and the challenger's. Card TITLE has no jury - its judge is CODE: `rank_titles`' own key
+    (natural first, then the shock score; higher = better, equal keys = a tie, never "the title listed first"). `win` = the title APPLIED: variant A
+    (RUL-GJ J9-2: the live pair, or the ranking's first when nothing is live) - never a B / C test title. Every run files its row (a run with no challenger = one maker = the no-duel row)."""
+    from whatifs import models as M
+    from whatifs.core import log, scrub
+    try:
+        from whatifs.org import learning as LRN
+        wk, ck = M.route(M.WRITER_OF["title"])[0], M.route("challenger")[0]; titles = [str(c[0]).strip() for c in js]
+        scores = [(not natural_issues(t), shock_score(t)) for t in titles]
+        first = out[0]["title"] if out else None      # RUL-GJ J9-2: the title APPLIED is variant A (the live pair, or the ranking's first when nothing is live)
+        LRN.duel("title", episode, [wk if m == "w" else ck for m in makers], {"scores": scores}, titles, win=(titles.index(first) if first in titles else None), judge="rank_titles")
+    except Exception as e: log(f"title duel not written: {scrub(e)}", "WARN", episode)
 
 def approval_due():
     """True while fewer than THUMB_APPROVAL_FIRST_N videos have been scheduled."""
@@ -86,7 +113,9 @@ def record(ep, vid, vs, thumbs):
         from whatifs import publish as PUB
         li = "".join(f"<li><b>{v['key']}</b>: {v['title']} — thumbnail text “{v['thumb_text']}” <a href='{pick_link(ep, v['key'])}'>Pick {v['key']}</a></li>" for v in vs)
         dl = pick_deadline(ep); when = dl.strftime("%a %d %b %H:%M UTC") if dl else f"{S('THUMB_APPROVAL_HOURS')} hours"
-        try: PUB.email(f"Pick the title + thumbnail ({ep})", f"<p>The video is scheduled with A. Pick another before <b>{when}</b> (2 hours before release) and it is "
+        btns = [("Keep A" if v["key"] == "A" else f"Pick {v['key']}", f"PICK {ep} {v['key']}") for v in vs]      # v12 B-OWNER: the mail's own picks, one tap each
+        hrs = max(0.01, (dl - now_utc()).total_seconds() / 3600) if dl else S("THUMB_APPROVAL_HOURS", float)        # the card expires at the pick deadline
+        try: NT.mail("title_pick", f"Pick the title + thumbnail ({ep})", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html=f"<p>The video is scheduled with A. Pick another before <b>{when}</b> (2 hours before release) and it is "
                        f"switched before release; no pick = A stays.</p><ul>{li}</ul>"
                        f"<p>Optional, after release: YouTube's own A/B test (Studio on a computer, or Chrome on your phone with Desktop site): "
                        f"<a href='https://studio.youtube.com/video/{vid}/edit'>open this video in Studio</a> → Test &amp; Compare.</p>")
@@ -99,6 +128,25 @@ def native_test(ep):
     if not e or not e.get("yt_id"): return ""
     st.update("Episodes", "episode_id", ep, {"pkg_check": {"action": "native test: YouTube Test & Compare (the rescue stands aside)", "at": iso()}})
     return f"https://studio.youtube.com/video/{e['yt_id']}/edit"
+
+def may_edit(e, now=None, clock=True):
+    """v12 V4b step 2 (B4 the doors, ALGORITHM A5, A6): may code change this public video's title or thumbnail now? (ok, why) for an Episodes row.
+    Refused (a) while its pkg_check holds a YouTube Test & Compare mark younger than PKG_TEST_DAYS, (b) while the video is younger than
+    VERDICT_EDIT_DAYS_LONG days from its slot. A mark whose time, or a slot that cannot be read, is refused (its clock is unknown). WHO NEVER ASKS:
+    his own pick before release (apply_pick) and the first thumbnails. ANTI_MYTH_ON FALSE: (True, ""). clock=False (v12 V4b step 6c, act c:
+    Part 2's link in the flagship's description at its first hours) asks rule (a) alone."""
+    if not S("ANTI_MYTH_ON", bool): return True, ""
+    now = now or now_utc(); pk = e.get("pkg_check")
+    try: pk = pk if isinstance(pk, dict) else (json.loads(pk) if str(pk or "").strip() else {})
+    except Exception: pk = {}
+    if str((pk or {}).get("action") or "").startswith("native test"):
+        t = parse_iso(pk.get("at")); days = S("PKG_TEST_DAYS", float)
+        if not t or now - t < dt.timedelta(days=days): return False, f"his YouTube Test & Compare runs ({days:g} days from its start): nothing is edited inside a test"
+    if not clock: return True, ""
+    t = parse_iso(e.get("slot_et")); days = S("VERDICT_EDIT_DAYS_LONG", float)
+    if not t: return False, "its slot cannot be read, so its clock is unknown"
+    if now - t < dt.timedelta(days=days): return False, f"it is younger than {days:g} days: nothing is edited before its clock"
+    return True, ""
 
 def pick_deadline(ep):
     """v9.3.1 (L4): the last moment a pick is applied = the episode's slot minus PICK_DEADLINE_BEFORE_SLOT_H. None when the slot is unknown."""
@@ -125,7 +173,7 @@ def _remember_pick(rows, key):
 def _pick_reply(ep, text):
     try:
         from whatifs import publish as PUB
-        PUB.email(f"Your pick for {ep}: {text}", f"<p>{text}</p>")
+        NT.mail("pick_ack", f"Your pick for {ep}: {text}", f"<p>{text}</p>", episode=ep, dedupe_key=NT.said_key("pick_ack", ep, text))
     except Exception as e: log(f"pick reply not sent: {str(e)[:120]}", "WARN", ep)
 
 def apply_pick(title):
@@ -149,6 +197,8 @@ def apply_pick(title):
     _remember_pick(rows, key)
     for r in rows: st.update_where("Packaging_Tests", {"episode_id": ep, "variant": r["variant"]}, {"status": "LIVE" if r["variant"] == key else "READY",
                                                                                                       "picked_by": "owner" if r["variant"] == key else r.get("picked_by", "")})
+    for r in NT.open_rows():                                      # FINISHED BY FABLE (CA2-6): a pick made on any road (the dashboard, the e-mail's link) closes its card - no stale "Keep A" on WhatsApp
+        if r.get("kind") == "title_pick" and r.get("episode_id") == ep: st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"PICK {ep} {key}"})
     _pick_reply(ep, f"applied: {key}")
     return f"{ep}: variant {key} applied"
 
@@ -193,6 +243,8 @@ def rotate_tick():
             st.update_where("Packaging_Tests", {"episode_id": ep, "variant": r["variant"]}, {"window_end": iso(), "views_end": v_now if v_now is not None else "", "views_per_hour": vph,
                                                                                           "status": "TESTED"})
         if k >= len(rows):                                            # the test is over: the best window wins
+            ok, why = may_edit(e)                                      # v12 V4b step 2: asked before the switch, and before any window is closed
+            if not ok: log(f"packaging test {ep}: the winner is not switched yet - {why}", episode=ep); continue
             if live.get("status") == "LIVE": close(live)
             done = [r for r in st.rows("Packaging_Tests") if r.get("episode_id") == ep]
             best = max(done, key=lambda r: float(r.get("views_per_hour") or 0)); _switch(best)
@@ -200,6 +252,9 @@ def rotate_tick():
             log(f"packaging test {ep}: variant {best['variant']} wins ({best.get('views_per_hour')} views/hour)", episode=ep); continue
         want = rows[k]
         if live.get("variant") != want["variant"] or not live.get("window_start"):
+            if live.get("variant") != want["variant"]:
+                ok, why = may_edit(e)                                  # v12 V4b step 2: asked before the switch, and before the window is closed
+                if not ok: log(f"packaging test {ep}: variant {want['variant']} is not switched in yet - {why}", episode=ep); continue
             if live.get("window_start"): close(live)
             if live.get("variant") != want["variant"]: _switch(want)
             st.update_where("Packaging_Tests", {"episode_id": ep, "variant": want["variant"]}, {"status": "LIVE", "window_start": iso(), "views_start": v_now if v_now is not None else ""})

@@ -1,9 +1,4 @@
-"""whatifs/overlay.py v8.3 - the speaker tag: a small code-drawn chip (DIRECTOR / SKEPTIC) with animated level bars, shown while that role speaks.
-
-Why: the two recurring roles must be recognisable on every video, but an image model cannot keep one face identical across 50 shots (faces drift and the
-channel looks cheap). The tag gives the roles a stable identity for free: no image call, no face. Presenters are shown only as silhouettes, hands or
-console glow (see format_engine). Pure Pillow + numpy; panels are cached per (role, bar levels), so a frame costs one tiny alpha blend.
-"""
+"""The speaker tag: a small code-drawn chip with level bars shown while a recurring role speaks. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import math
 import numpy as np
@@ -19,8 +14,10 @@ def name_of(speaker):
 
 class SpeakerTag:
     FADE = 0.25
-    def __init__(self, units, ww, wh, fps):
-        self.spans = [(float(u["start"]), float(u["end"]), u.get("speaker", "NARRATOR")) for u in units if u.get("speaker", "NARRATOR") in COLOURS]
+    def __init__(self, units, ww, wh, fps, drawn=None):
+        """v12 V2b: with `drawn` given (the speakers whose character is drawn), only their spans - a name is shown only for a character who is seen."""
+        self.spans = [(float(u["start"]), float(u["end"]), u.get("speaker", "NARRATOR")) for u in units if u.get("speaker", "NARRATOR") in COLOURS
+                      and (drawn is None or u.get("speaker", "NARRATOR") in drawn)]
         self.W, self.H, self.fps = ww, wh, fps; self.s = wh / 1080.0; self._cache = {}
         self.f = font(max(8, int(34 * self.s))); self.m = int(ww * 0.035)
 
@@ -66,11 +63,14 @@ class CtaChip:
     COLOURS = {"like": (255, 96, 128), "subscribe": (255, 214, 0), "share": (80, 210, 190)}
 
     def __init__(self, units, ww, wh, fps):
-        from whatifs.cta import kind_of_text
+        from whatifs.cta import kind_of_text, is_ask
+        from whatifs.core import S
+        from whatifs import formats as FMT
+        own = S("ENDINGS_ON", bool); kinds = FMT.asks()          # v12 V2b: a chip only for a line code recognises as an ask of a kind the format carries
         self.spans = []
         for u in units:
-            k = kind_of_text(u.get("text", ""))
-            if k: self.spans.append((float(u["start"]), float(u["end"]) + 0.5, k))
+            k = is_ask(u.get("text", "")) if own else kind_of_text(u.get("text", ""))
+            if k and (not own or k in kinds): self.spans.append((float(u["start"]), float(u["end"]) + 0.5, k))
         self.W, self.H, self.fps = ww, wh, fps; self.s = wh / 1080.0; self._cache = {}
         self.f = font(max(8, int(32 * self.s))); self.m = int(ww * 0.035)
 

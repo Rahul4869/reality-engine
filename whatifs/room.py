@@ -1,6 +1,4 @@
-"""whatifs/room.py v8.9 (rotating guest, next-episode tease, style lock; v8.7: packaging-first promise, retention gate, rhythm blueprint, sound cues, playbook rules; v8.6: routed lessons, promise shot) - the writers' room. Scout -> Showrunner -> department memos -> Production Bible -> Writer ->
-Critic/Spectacle gate (Gemini, independent) -> one rewrite -> Director -> Packager -> Reel Producer -> Continuity check.
-Fail-forward: 3 premise tries, then relax one step, then go. No human decision ever blocks."""
+"""Writers' room v1 and the shared room steps: scout, showrunner, production bible, writer, critic and policy-safety gate, promise shot. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, hashlib, re, random
 from whatifs import prompts as P
@@ -26,7 +24,7 @@ def context():
     defs = {r["name"]: r["definition"] for r in st.rows("Strategies")}
     return {"banned": banned, "recent": recent, "trends": "\n".join(trends)[:5000] or "none yet",
             "lessons": GR.lessons_for("showrunner", 15, lrows), "lessons_packager": GR.lessons_for("packager", 12, lrows),
-            "lessons_writer": GR.lessons_for("writer", 10, lrows), "lessons_reel": GR.lessons_for("reel", 10, lrows), "lessons_director": GR.lessons_for("director", 6, lrows), "defs": defs}      # v8.6: each department gets its own lessons
+            "lessons_writer": GR.lessons_for("writer", 10, lrows), "lessons_director": GR.lessons_for("director", 6, lrows), "defs": defs}      # v8.6: each department gets its own lessons
 
 def _banned_hit(text, banned):
     t = text.lower(); return any(b.lower() in t for b in banned)
@@ -65,29 +63,54 @@ def V91_on(flag):
     return V91.on(flag)
 
 def _pkg_extra():
-    """v9: hook shapes + three title/thumbnail pairs for the packager ('' when SHOW_MODE = off)."""
+    """v9: hook shapes + three title/thumbnail pairs for the packager ('' when SHOW_MODE = off). Packaging tests belong to every format (v12 V2a)."""
     from whatifs import show as SHOW
-    if not SHOW.on(): return ""
+    if not SHOW.leads_on(): return ""
     from whatifs import packaging as PK
     recent = []
     for r in store().rows("Experiments")[-2:]: recent.append(r.get("hook_shape"))
     return (PK.hook_shape_brief(recent) + "\n" + (PK.TITLE_BRIEF if V91_on("TITLE_SHOCK_ON") else "") + "\nALSO return \"titles\": [2 more titles, each a DIFFERENT angle], \"thumb_text_b\" and \"thumb_text_c\" (1-4 words each, "
             "adding to their title, never repeating it). Captions and catchphrases: plain words that auto-translate well (no puns that only work in English).")
 
-def _reel_extra(room):
-    """v9: the Shorts trilogy + the clip-bait Short ('' when SHOW_MODE = off)."""
-    from whatifs import show as SHOW
-    if not SHOW.on(): return ""
-    if S("TRIAL_SHORTS_SAFE_ON", bool):                          # v9.3: a cold Shorts viewer has never met the cast, and a Short must never spend the episode's payoff
-        return ("SHORTS FOR THE TRIAL (a Shorts viewer has never met the cast: every reel must work without them): line 1 of EVERY reel puts YOU inside the "
-                "impossible situation (second person, present tense, a stake, a clock or a number) before any character name or courtroom word. reel 1 = the "
-                "cold open's stake as a cliffhanger (stop right before the answer); reel 2 = Dr. Grimm's strongest objection against Vale's best evidence, cut "
-                "BEFORE anyone wins; reel 3 = the surprise witness's twist, stopped before what it proves; reel 4 = the clip-bait moment (its lines are inserted "
-                "by code). NEVER reveal the verdict, who wins, the final Jury Meter side or the final answer in any reel: the full episode keeps the payoff, and "
-                "each reel's end line names the open question only the full case answers. Plain words that auto-translate well.")
-    return ("SHORTS FOR THE TRIAL: reel 1 = THE CHARGE as a cliffhanger (stop before the verdict); reel 2 = the VERDICT reaction (Grimm or Vale reacting); "
-            "reel 3 = a character rant (Dr. Grimm's best objection, theatrical, never cruel); reel 4 = the clip-bait moment (its lines are inserted by code). "
-            "Plain words that auto-translate well.")
+
+def _format_block(role):
+    """v12 V2a: the format's own text for a room role ('' for the trial, whose brief is the Show Plan's, and when no format is set)."""
+    from whatifs import formats as FMT
+    return FMT.block(role)
+
+def _inside_brief():
+    """v12 V2b (D13): the voice rule of the format in the making for the writer - its floor and its run limit ('' when off or without a format)."""
+    from whatifs.org import inside as INS
+    return INS.brief()
+
+def first_line_brief(spine):
+    """v12 V2b (issue 129): the Short's hook HANDED to the writer - when the room's forced pitch is a promoted Short whose ladder row keeps its spoken first
+    line (`hook_line`), the writer begins with it word for word. '' otherwise (a row made before this batch, an override, no ladder): the opening's
+    insert (`hooks.run_hooks(proven=)`) works as before, and with the line it stays the guard - it adds nothing when the line is already first."""
+    line = proven_line(spine)
+    if not line: return ""
+    return f"FIRST LINE (proven by real viewers; fixed): begin the narration with exactly this line, word for word: \"{line}\" - then go on from it; do not say it again in other words."
+
+def proven_line(spine):
+    """The promoted Short's spoken first line (its ladder row's `hook_line`, spaces made one) when the room's pitch is such a Short, else ''. The ONE
+    source of the writer's FIRST LINE sentence and of its placement before the last measured fix (U1 J 201 (b))."""
+    from whatifs import ladder as LAD
+    ref = str((spine or {}).get("ladder") or "")
+    return " ".join(str((LAD.row(ref) or {}).get("hook_line") or "").split()) if ref else ""
+
+def _short_line_first(script, line):
+    """U1 J 201 (b): the Short's proven line placed first, word for word, by the hooks stage's own placement (apply_to_script; _replace_first when the
+    writer's opening already says it in other words) - no lab, no record. run_hooks later finds it in place and adds nothing."""
+    from whatifs import hooks as HOOKS
+    text = script.get("script", "")
+    new, _ok, why = HOOKS.apply_to_script(text, line)
+    if why == "writer's opening already says this": new = HOOKS._replace_first(text, line)
+    return dict(script, script=new) if new != text else script
+
+def _psyche_block(episode):
+    """v12 V4b step 7b (memo 3.7, R15 on review 12a): a drive that led 2 of the last 4 long videos - the Showrunner is told first, for a free AND a forced premise."""
+    from whatifs.org import psyche as PSY
+    return PSY.avoid(episode)
 
 def _show_block():
     """v9: the Show Plan request inside the existing Showrunner call ('' when SHOW_MODE = off, so the prompt is exactly v8.11's)."""
@@ -111,6 +134,7 @@ def scout_and_pick(draw, ctx, episode):
              "\nAlso score: illogical-sounding but physically showable in FIRST PERSON with our pictures; headline 4-11 words.\n" + CR.brief("scout"))
     try:
         from whatifs import viewers as VW; taste += VW.scout_block()                     # v10.1 (K147): viewer questions as premise DATA
+        from whatifs import owner_brief as OB2; taste += OB2.taste_block()                # v10.3 (K154): the owner's measured winners
     except Exception: pass
     past = [e.get("premise") or e.get("title") for e in store().rows("Episodes") if e.get("premise") or e.get("title")]
 
@@ -118,12 +142,20 @@ def scout_and_pick(draw, ctx, episode):
 
     def showrun(good, tz, below=None):
         """The Showrunner chooses among vetted pitches and sets the spine. None when it returns no premise."""
-        tz_note = ("TEASED AT THE END OF OUR LAST VIDEO (viewers were promised it): the FIRST pitch. Choose it and keep its premise unless it breaks a channel rule." if tz else "")
+        tz_note = (SAL.PITCH_NOTE if tz and tz is p2 else                # v12 V4b (step 4, 3.4 THE PITCH): Part 2 is no Short real viewers stayed for
+                   "THE OWNER'S DECISION (discussed and locked with him): the FIRST pitch. Choose it and keep its premise." if tz and tz.get("owner") else
+                   "PROVEN WITH REAL VIEWERS: the FIRST pitch is the topic of our Short that real viewers stayed for. Choose it and keep its premise word for word; "
+                   "the other pitches are only candidates for the tease of the next case." if tz and tz.get("ladder") else
+                   "TEASED AT THE END OF OUR LAST VIDEO (viewers were promised it): the FIRST pitch. Choose it and keep its premise unless it breaks a channel rule." if tz else "")
         spine = ask("showrunner", FE.inject(GR.insert_before_json(P.fill(P.SHOWRUNNER, pitches=_j(good[:5]), draw=_j(draw), defs=_j({k: ctx["defs"].get(v, "") for k, v in draw["strategies"].items()}),
-                    trends=ctx["trends"], lessons=ctx["lessons"], research=ctx.get("research", "")[:3000]), "\n".join(x for x in (PB.text_for("showrunner", draw.get("playbook")), tz_note, CR.brief("showrunner"), _show_block()) if x)), "showrunner"), "Choose and set the spine.", episode=episode, fake_key="showrunner")
+                    trends=ctx["trends"], lessons=ctx["lessons"], research=ctx.get("research", "")[:3000]), "\n".join(x for x in (PB.text_for("showrunner", draw.get("playbook")), tz_note, CR.brief("showrunner"), _show_block(), _format_block("showrunner"), _psyche_block(episode)) if x)), "showrunner"), "Choose and set the spine.", episode=episode, fake_key="showrunner")
         if not spine.get("premise"): return None
+        if tz and tz.get("ladder"):                                 # v12 V2c-b: the promoted Short's premise is kept word for word BY CODE (check topic_ladder compares them)
+            spine["premise"] = tz["premise"]; spine["ladder"] = tz["ladder"]; spine["headline"] = spine.get("headline") or tz.get("headline") or tz["premise"]
         from whatifs import show as SHOW
         spine = SHOW.apply_to_spine(spine, episode)                # v9: Show Plan validated + logged (shadow in stage 1); off = no-op
+        from whatifs import formats as FMT
+        if not FMT.show_allowed(): spine.pop("show_plan", None)      # v12 V2a: a format that is not a trial carries no Show Plan, whatever the model returned
         if dual and not tz and not any(same(spine["premise"], p.get("premise", "")) for p in good):
             log("the Showrunner's premise was not one of the scored pitches - the top scored pitch is used instead", "WARN", episode)
             spine["premise"] = good[0]["premise"]; spine["headline"] = good[0].get("headline", good[0]["premise"]); spine["family"] = good[0].get("family", "")
@@ -135,21 +167,41 @@ def scout_and_pick(draw, ctx, episode):
                 PR.bench_mark_used(episode, hit.get("premise", "")); spine["from_bench"] = True
                 spine["premise_source"] = hit.get("src", "original")
                 if hit.get("demand_evidence") and isinstance(spine.get("show_plan"), dict): spine["show_plan"]["demand_evidence"] = hit["demand_evidence"]
-        if tz:          # v8.9.1 (fix): NOT cleared here any more. It is consumed only once this episode's plan is safely saved (episode.consume_tease),
+        if tz and not tz.get("ladder"):          # v8.9.1 (fix): NOT cleared here any more. It is consumed only once this episode's plan is safely saved (episode.consume_tease),
             spine["teased_premise"] = tz["premise"]         # so a failure while planning keeps the promise for the retry
             spine["from_tease"] = same(spine.get("premise", ""), tz["premise"])
         if below: spine["below_bar"] = below
         spine["next_tease"] = clean_tease(spine, good)
         return spine
 
+    from whatifs import ladder as LAD                           # v12 V2c-b: every topic starts as a Short - the promoted Short's topic is THE pitch
+    from whatifs.org import salvo as SAL                        # v12 V4b (step 4, 3.4 THE PITCH): Part 2 of the launch flagship takes the sequel record's premise
+    p2 = SAL.pitch(draw)                                         # on a branch of its own - before his locked topic and the promoted Short, never through either
+    if p2:
+        if dual: PR.score([p2], ctx["recent"] + past[-20:], episode)             # the judges' score is recorded, never a bar: Part 1's cliff chose this premise
+        nxt = [p for p in LAD.runner_ups() + PR.bench_pitches(ctx["banned"], ctx["recent"], past, lambda f: _family_ok(f, recent_fams), k=3) if not same(p["premise"], p2["premise"])]
+        spine = showrun([p2] + nxt[:4], p2)
+        if not spine: raise RuntimeError("the Showrunner returned no spine for Part 2 of the launch flagship")
+        log(f"premise of Part 2: the sequel record of {draw['salvo']['of']}", episode=episode); return spine
+    lad = None if str(S("OWNER_NEXT_PREMISE") or "").strip() else LAD.pitch()      # the owner's own locked topic comes first (his override is on the ladder's record)
+    if lad:
+        if dual: PR.score([lad], ctx["recent"] + past[-20:], episode)            # the judges' score is recorded, never a bar: real viewers chose this topic
+        nxt = [p for p in LAD.runner_ups() + PR.bench_pitches(ctx["banned"], ctx["recent"], past, lambda f: _family_ok(f, recent_fams), k=3) if not same(p["premise"], lad["premise"])]
+        if dual: PR.log_scores([lad], episode, "ladder", "ladder")
+        spine = showrun([lad] + nxt[:4], lad)
+        if not spine: raise RuntimeError("the Showrunner returned no spine for the promoted topic")
+        log(f"premise taken from the ladder: the topic of Short {lad['ladder']} (promoted by its real numbers)", episode=episode); return spine
     if dual and S("PREMISE_BENCH_ON", bool):                     # v8.11: the bench first (already judged; the code rules are re-checked today)
-        tz = teased_pitch(ctx, recent_fams)
+        from whatifs import owner_brief as OB
+        tz = OB.take_for_episode(episode) or teased_pitch(ctx, recent_fams)          # v10.3 (K154): the owner's locked brief comes first
         bench = PR.bench_pitches(ctx["banned"], ctx["recent"], past, lambda f: _family_ok(f, recent_fams))
         if tz:
             PR.score([tz], ctx["recent"] + past[-20:], episode)
-            if tz.get("combined", 0) < S("PREMISE_MIN_SCORE", float):
+            if tz.get("combined", 0) < S("PREMISE_MIN_SCORE", float) and not tz.get("owner"):
                 log("the teased premise did not reach the quality bar - dropped (quality over the promise)", "WARN", episode); set_setting("NEXT_PREMISE", ""); tz = None
         if bench:
+            from whatifs.org import salvo as SAL
+            bench = SAL.by_parts(bench, tz)                      # v12 V4b step 3b (RR-8): the launch flagship's free choice - the premise's parts nudge the order above the bar
             good = ([tz] if tz else []) + [p for p in bench if not (tz and same(p["premise"], tz["premise"]))]
             PR.log_scores(good, episode, "bench", "bench")
             spine = showrun(good[:5], tz)
@@ -208,7 +260,15 @@ def _mark(d, stage):
     st[stage] = round(st.get(stage, 0) + now - last, 1); d["_t_last"] = now
 
 def run_room(draw, episode):
+    """The writers' room for one episode, in that episode's FORMAT (v12 V2a): picked once, kept in the draw, and the format of everything the room does."""
+    from whatifs import formats as FMT
+    if "format" not in draw: draw["format"] = FMT.pick(episode, draw)
+    log(f"format of this episode: {draw['format'] + ' (' + FMT.name(draw['format']) + ')' if draw['format'] else 'none (made as before formats existed)'}", episode=episode)
+    with FMT.using(draw["format"]): return _run_room(draw, episode)
+
+def _run_room(draw, episode):
     import time as _t
+    from whatifs import formats as FMT                       # v12 V2b: the asks, the ending and the rewrite orders follow the format in the making
     ctx = context(); d = draw; stg = d["strategies"]; defs = ctx["defs"]; d["_t_last"] = _t.time(); d["stage_times"] = {}
     ctx["research"], d["research_brief"] = RS.room_research(episode, allow_run=S("BACKGROUND_IN_ROOM", bool))       # v9.2: the room only READS the brief
     _mark(d, "research (read)")
@@ -218,12 +278,15 @@ def run_room(draw, episode):
     spine["promise"] = GR.clean_promise(spine); d["promise"] = spine["promise"]       # v8.7: packaging first - the click promise is fixed BEFORE a word is written
     log(f"premise: {spine['premise']} | format: {spine.get('presentation_format', 'classic')}", episode=episode, public="premise chosen (text kept private until release)")
     roles = TR.ROLES
+    v2 = str(S("ROOM_MODE") or "v1").lower() == "v2"                       # v11 (K157): no role memos / objections in v2 (research: theatre)
+    if v2: roles = []
     arm, tmode = TR.active_arm(episode); d["table_read"] = {"mode": tmode, "arm": arm}      # recorded with the episode so the two arms can be compared later
+    if v2: arm = "off"; d["table_read"]["arm"] = "off"; d["room_mode"] = "v2"
     tr = TR.new_record(episode, arm, tmode)
     mpack = dict(episode={"spine": _j(spine), "draw": _j(d), "trends": ctx["trends"][:2500], "research": ctx.get("research", "")[:2500]},      # v8.11: one cached
                  labels={"trends": "TREND BRIEF", "research": "AUDIENCE RESEARCH"}, extra_global=_craft_extra())                              # episode pack, role last
     memos = ask_many([dict(role="memo", system=P.pack(P.MEMO, role=r, craft=CRAFT_BY_ROLE.get(r, ""), **mpack).map_role(lambda t: FE.inject(t, "memo")),
-                           prompt="Memo now.", episode=episode, fake_key="memo", max_tokens=1200) for r in roles])
+                           prompt="Memo now.", episode=episode, fake_key="memo", max_tokens=1200) for r in roles]) if roles else []
     memo_by_role = dict(zip(roles, memos))
     objections = "none (no table read this time)"
     from whatifs import costguard as CG
@@ -235,32 +298,46 @@ def run_room(draw, episode):
         INS.roi_note(episode, "objections", notes=len(tr["objections"]), accepted=len(tr["objections"]))      # v9.1 role ROI: all objections reach the bible
         log(f"table read: {len(tr['objections'])} objection(s) raised", episode=episode)
     _mark(d, "memos + table read")
-    bible = ask("bible", FE.inject(GR.insert_before_json(P.fill(P.BIBLE, spine=_j(spine), memos=_j(memo_by_role, 8000), draw=_j(d), objections=objections), _craft_extra()), "bible"),
+    bible = ask("bible", FE.inject(GR.insert_before_json(P.fill(P.BIBLE, spine=_j(spine), memos=_j(memo_by_role, 8000), draw=_j(d), objections=objections), "\n".join(x for x in (_craft_extra(), _format_block("bible")) if x)), "bible"),
                 "Write the bible.", episode=episode, fake_key="bible")
     wmin, wmax = int(d["words"] * 0.93), int(d["words"] * 1.07)
     wbrief = P.fill(P.WRITER, words=d["words"], wmin=wmin, wmax=wmax, story=stg["story"], storydef=defs.get(stg["story"], ""),
                     hook=stg["hook"], hookdef=defs.get(stg["hook"], ""), hooksec=d["hook_sec"], humour=stg["humour"], voice=stg["voice"], bible=_j(bible, 9000),
-                    banter=defs.get(stg.get("banter") or "", "") or "natural", budget=budget_brief(d))
+                    banter="none (one voice)" if FE.one_voice() else (defs.get(stg.get("banter") or "", "") or "natural"), budget=budget_brief(d), asks=FMT.asks_brief())      # v12 V2b: F3 has one voice
+    from whatifs import enforce as EN                        # v11.1 (K166): the markers rule + the channel's own evidence, in every brief
+    wbrief = GR.insert_before_json(wbrief, EN.writer_rules("long"))
+    d["brain_block"] = EN.brain_block("long")
+    if d["brain_block"]: wbrief = GR.insert_before_json(wbrief, d["brain_block"])
+    from whatifs.org import psyche as PSY                    # v12 V4b step 7b (memo 3.7): ... and the writers too - the premise stays word for word, the feeling that leads changes
+    if PSY.avoid(episode): wbrief = GR.insert_before_json(wbrief, PSY.avoid(episode))
+    d["brain_block_in_brief"] = bool(d["brain_block"]) and d["brain_block"] in wbrief
+    if d.get("deep_trial"):                                  # v11 (K163): the monthly ~20-minute special
+        from whatifs import deeptrial as DT; wbrief = GR.insert_before_json(wbrief, DT.NOTE)
     wbrief += f"\nHUMOUR SHARE: at most {int(round(S('HUMOUR_SHARE', float) * 100))}% of lines may be wit (setting HUMOUR_SHARE)."
     wbrief = FE.inject(wbrief, "writer")
     wbrief += ("\nRETENTION RULES: " + CRAFT["retention"] +                       # v8.6: the writer itself gets the retention rules and its own lessons
                "\nLESSONS FROM OUR OWN VIDEOS (opening, holding, hooks, reactions; follow them unless they contradict the bible): " + ctx["lessons_writer"])
     wbrief = GR.insert_before_json(wbrief, "\n".join(x for x in (                      # v8.7: the promise, this episode's rhythm and the research-graded rules
         "THE PROMISE (packaging first: the title and thumbnail were decided before you write; pay them off ON SCREEN and IN WORDS within the first 30 s): " + GR.promise_text(spine.get("promise")),
-        GR.rhythm_brief(d.get("rhythm_plan"), defs), PB.text_for("writer", d.get("playbook")), guest_brief(d), tease_brief(spine), _writer_extra(episode),
-        _show_writer(spine)) if x))
+        first_line_brief(spine), GR.rhythm_brief(d.get("rhythm_plan"), defs), PB.text_for("writer", d.get("playbook")), guest_brief(d), tease_brief(spine), _writer_extra(episode),
+        _show_writer(spine), _format_block("writer"), _inside_brief()) if x))
     if S("EFFORT_AB_ON", bool):                           # v9: medium vs high effort for the script, alternating by episode (the A/B machinery records the arm)
         from whatifs import models as _M
         arm = "medium" if int(hashlib.md5(episode.encode()).hexdigest(), 16) % 2 else "high"
         _M.EFFORT_RUN[episode] = {"writer": arm, "rewrite": arm}; d["effort_arm"] = arm
     wbrief = P.Packed.as_episode(wbrief)                  # v8.11: house rules cached 1 h, the whole brief cached as the episode layer; each call's task is its user message
     _mark(d, "bible")
-    script = ask("writer", wbrief, "Write the narration.", episode=episode, fake_key="writer", max_tokens=16000); _mark(d, "writer (first draft)")
+    if v2:                                                 # v11 (K157): diverse drafts -> blind cross-family jury -> one checklist revision
+        from whatifs import room2 as R2
+        script, verdict_v2 = R2.write(spine, wbrief, d, episode); _mark(d, "room v2 (drafts + jury + revision)")
+    else:
+        script = ask("writer", wbrief, "Write the narration.", episode=episode, fake_key="writer", max_tokens=16000); _mark(d, "writer (first draft)")
     script = _fix_length(script, wbrief, wmin, wmax, episode)
     script = humanize(script, episode)
     script = format_pass(script, wbrief, episode)
     script, d["retention_check"] = retention_pass(script, wbrief, spine.get("promise"), episode)      # v8.7: opening + re-hooks checked by code, one fix at most
-    verdict = critic(spine, script, ctx, episode)
+    verdict = critic(spine, script, ctx, episode)          # v11 fix: v2 keeps the critic - its scores carry the POLICY-SAFETY gate (checked below)
+    if v2: verdict["room"] = "v2"; verdict.setdefault("scores", {}).update(verdict_v2.get("scores") or {})
     if verdict.get("verdict") != "PASS":
         log(f"critic asked for revision: {verdict.get('fixes')}", "WARN", episode, public="critic asked for a revision (details kept private)")
         rfix = GR.retention_issues(script.get("script", ""), spine.get("promise"), S("WPM_ESTIMATE", float), script.get("loops"))["issues"] if S("RETENTION_GATE_ON", bool) else []
@@ -278,26 +355,29 @@ def run_room(draw, episode):
             d["retention_check"]["after_rewrite"] = len(GR.retention_issues(script.get("script", ""), spine.get("promise"), S("WPM_ESTIMATE", float), script.get("loops"))["issues"])
         verdict = critic(spine, script, ctx, episode)
         if verdict.get("verdict") != "PASS":
-            if min(verdict.get("scores", {}).get(k, 10) for k in ("policy_safe",)) < 7:
+            if min(verdict.get("scores", {}).get(k, 0) for k in ("policy_safe",)) < 7:      # AF-L6 (MED 2): a missing policy score fails closed - never counted as 10
                 raise RuntimeError("policy risk after rewrite - premise skipped")
             log("critic still unhappy after one rewrite - continuing (fail-forward)", "WARN", episode)
     _mark(d, "critic + rewrites + edits")
+    if v2:                                                 # v11: the joke tournament runs BEFORE the fact check, so new lines are checked too
+        from whatifs import room2 as R2
+        script, d["joke_tournament"] = R2.jokes(script, wbrief, episode); _mark(d, "joke tournament")
     script = fact_check(spine, script, episode)           # v8.3: search-grounded check of the claims, before any picture money is spent
     _mark(d, "fact check")
     try:                                                   # v10 (K133): early, crowded or doubled asks out first; cta.ensure then puts any missing kind back at a calm slot
         from whatifs import engage as EG
         new_t, n_rm = EG.enforce(script.get("script", ""), episode)
         if n_rm: script = dict(script, script=new_t)
-        if S("EMOTION_BEAT_ON", bool):
+        if S("EMOTION_BEAT_ON", bool) and not (S("ENDINGS_ON", bool) and FMT.rule("emotion_beat") == "never"):      # v12 V2b: a format without one (F3) picks none
             d["emotion_beat"] = EG.pick_emotion(episode); set_setting("EMOTION_LAST", d["emotion_beat"])
     except Exception as e: log(f"engagement check skipped: {scrub(e)}", "WARN", episode)
     if S("CTA_ON", bool):                                 # v8.3: like / subscribe / share asks: the writer's own, or a hand-written one added at a calm moment
-        new, added, code = CTA.ensure(script.get("script", ""), episode, S("CTA_LAST"))
-        if added:
-            script = dict(script, script=new); log(f"audience asks added by code: {', '.join(added)}", episode=episode)
+        script, added, code = _place_asks(script, d, episode)      # v12 V2b: in a format with its own ending, only its kinds and never in its tail
+        d["cta_picked"] = ",".join(p for p in code.split(",") if p[:1] in {CTA.CODE[k] for k in added})      # U1 J 201 (a): the asks this placement REALLY put
+        if added: log(f"audience asks added by code: {', '.join(added)}", episode=episode)
         if code != S("CTA_LAST"): set_setting("CTA_LAST", code)
     script = ensure_tease(script, spine.get("next_tease"), episode); d["next_tease"] = spine.get("next_tease") or {}      # v8.9: the video ends on the next episode
-    try:                                                   # v10.1 (K145): repetitive-content guard (never a hold; one card when too similar)
+    try:                                                   # v10.1 (K145): repetitive-content guard - above SCRIPT_SIMILARITY_MAX check `originality` HOLDS the video at the script gate, in every format, and the card is sent beside it (v12 V1c: this comment made true)
         from whatifs import similarity as SIM
         d["script_similarity"] = round(SIM.check(script.get("script", ""), episode)[0], 3)
     except Exception as e: log(f"similarity check skipped: {scrub(e)}", "WARN", episode)
@@ -305,12 +385,12 @@ def run_room(draw, episode):
     imap = IM.immersion_map(script.get("script", ""), spine, episode)
     def oc_rewrite(sc, fixes):
         try:
-            out = ask("rewrite", wbrief, "OWNER'S CUT FIXES (the owner's own taste; apply all, keep every label, tag, '## BEAT' line, fact and the three audience asks): "
+            out = ask("rewrite", wbrief, "OWNER'S CUT FIXES (the owner's own taste; apply all, keep every label, tag, '## BEAT' line, fact and " + FMT.asks_keep() + "): "
                       + " ".join(f"({k + 1}) {x}" for k, x in enumerate(fixes)) + "\nNARRATION:\n" + sc.get("script", "") + "\nRewrite the full narration.",
                       episode=episode, fake_key="writer", max_tokens=16000)
             if not out.get("script") or not FE.labels_preserved(sc.get("script", ""), out["script"]): return None
             new = _fix_length(dict(sc, script=out["script"]), wbrief, wmin, wmax, episode)
-            if S("CTA_ON", bool): new = dict(new, script=CTA.ensure(new.get("script", ""), episode, S("CTA_LAST"))[0])
+            if S("CTA_ON", bool): new = dict(new, script=_place_asks(new, d, episode)[0].get("script", ""))
             return ensure_tease(new, spine.get("next_tease"), episode)
         except Exception as e:
             log(f"Owner's Cut rewrite failed: {scrub(e)[:160]}", "WARN", episode); return None
@@ -334,6 +414,20 @@ def run_room(draw, episode):
             iss = SHOW.check_tags(script.get("script", ""), d["show_plan"])
         d["show_tag_issues"] = iss
         if iss: note_degraded("show tags: " + "; ".join(iss[:3]))
+    from whatifs import enforce as EN, hooks as HOOKS        # v11.1: AFTER the last rewrite (fact check, asks, tease, Owner's Cut, variety, tags) -
+    from whatifs.org import psyche as PSY                    # v12 V4b step 7b (memo 3.7, R15 on review 12b; DQ 8): only when a drive led 2 of the last 4, ONE early tag of the chosen draft;
+    short_line = proven_line(spine)                          # U1 J 201 (b): the Short's proven line is in place BEFORE the last measured fix
+    if short_line: script = _short_line_first(script, short_line)
+    reserve = HOOKS.reserve_s({"line": short_line, "short": spine.get("ladder")} if short_line and S("OPENING_HOOK_ON", bool) else None)      # U1 J 201 (c)
+    ps, d["psyche_early"] = PSY.early(episode, spine.get("premise", ""), script.get("script", ""))     # an avoided or house lead puts FEELING FIX on the one rewrite
+    script, d["enforce_fix"] = EN.fix_all(script, wbrief, spine, episode, "long", reserve_s=reserve, ps=ps)   # ONE mandatory rewrite for every open retention + marker problem
+    if d.get("enforce_fix"):                                 # a rewrite may drop the code-added lines: put the asks and the tease back (both idempotent)
+        if S("CTA_ON", bool):
+            script = _place_asks(script, d, episode)[0]      # U1 J 201 (a): the SAME asks (d['cta_picked']), never other lines
+        script = ensure_tease(script, spine.get("next_tease"), episode)
+    if S("CTA_ON", bool):                                    # U1 J 201 (a): the variety memory names the asks the FINAL text carries
+        final_code = CTA.code_of(script.get("script", ""))
+        if final_code != S("CTA_LAST"): set_setting("CTA_LAST", final_code)
     d["owners_cut"] = {"mean": (oc.get("rounds") or [{}])[-1].get("mean"), "rounds": len(oc.get("rounds") or [])} if oc.get("checked") else {}
     below = [x for x in (spine.get("below_bar"), oc.get("below_bar")) if x]                     # v8.11: made below the bar = noted + ONE email
     if below:
@@ -378,7 +472,7 @@ def _writer_extra(episode=""):
 def guest_brief(d):
     from whatifs.data import GUESTS
     from whatifs import show as SHOW
-    if SHOW.on(): return ""                             # v9: the trial cast replaces the rotating guest (core cast only)
+    if SHOW.leads_on(): return ""                       # v9: the core cast replaces the rotating guest - in every format (v12 V2a)
     if d.get("cast"):                                   # v8.10: the Cast tab's characters (personality, habits, quirk) replace the v8.9 guest line
         from whatifs import cast as CAST
         b = CAST.brief(d["cast"])
@@ -389,9 +483,40 @@ def guest_brief(d):
             "30 s (no greeting to the viewer, the show starts on the impossible thing); their everyday life shows up once as a concrete detail; same role as always "
             "(questions, doubts, honest reactions). An invented adult, never a real person, never a child.")
 
+def tease_on():
+    """v12 V2b: may this video end on a tease of the next one? NEXT_TEASE_ON - and, while ENDINGS_ON, only a format that ends on a tease and never under
+    the ladder (the next long video is the Short viewers pick: a promise the machine cannot keep is not made; open issue 101). With ENDINGS_ON FALSE the
+    cell alone decides, as before this batch (DESIGN QUESTION 3 of V2b). `teased_pitch` keeps reading the cell: it honours what the video BEFORE promised."""
+    from whatifs import formats as FMT, ladder as LAD
+    return S("NEXT_TEASE_ON", bool) and not (S("ENDINGS_ON", bool) and (FMT.ending() != "tease" or LAD.on()))
+
+def _endings_on():
+    """v12 V2b: the asks of the format in the making are its own (ENDINGS_ON, a format, an ending that is not a tease)."""
+    from whatifs import formats as FMT
+    return S("ENDINGS_ON", bool) and FMT.current() in FMT.FORMATS and FMT.ending() != "tease"
+
+def _place_asks(script, d, episode):
+    """The three call sites of cta.ensure, one rule (v12 V2b): in a format with its own ending, every ask of a kind the format does not carry and every
+    ask in the tail is removed by code (counted in d['asks_removed'] for check format_ending), then only the format's kinds are added, never in the tail.
+    Otherwise cta.ensure as before. Returns (script, added_kinds, picked_code).
+    U1 J 201 (a): once the first placement has put its asks (d['cta_picked']), every later placement (after a rewrite) puts back THOSE lines."""
+    text = script.get("script", ""); picks = d.get("cta_picked") or None
+    if _endings_on():
+        from whatifs import formats as FMT
+        text, removed = CTA.strip(text, keep=FMT.asks(), tail_from=FMT.tail(text))
+        if removed:
+            gone = d.setdefault("asks_removed", {})
+            for line in removed:
+                k = CTA.is_ask(CTA._peel(line)[3]); gone[k] = gone.get(k, 0) + 1
+            log(f"audience asks removed by code (not this format's, or in its last seconds): {len(removed)}", episode=episode)
+        new, added, code = CTA.ensure(text, episode, S("CTA_LAST"), kinds=FMT.asks(), before=FMT.tail(text), picks=picks)
+    else:
+        new, added, code = CTA.ensure(text, episode, S("CTA_LAST"), picks=picks)
+    return (dict(script, script=new) if new != script.get("script", "") else script), added, code
+
 def tease_brief(spine):
     t = (spine or {}).get("next_tease") or {}
-    if not S("NEXT_TEASE_ON", bool) or not t.get("line"): return ""
+    if not tease_on() or not t.get("line"): return ""
     return (f"END HOOK (the very last spoken line, after the share ask): the Director teases the NEXT simulation with this line or a sharper one that keeps its "
             f"premise: \"{t['line']}\". Make it a question or a stake the viewer wants answered. Never name a weekday or a date.")
 
@@ -417,7 +542,7 @@ def teased_pitch(ctx, recent_fams):
 def clean_tease(spine, good):
     """The NEXT episode's premise + a spoken teaser line. The Showrunner's choice if it is a different family from this episode; otherwise the best other
     pitch of a different family. {} if there is none (then the video simply ends without a tease)."""
-    if not S("NEXT_TEASE_ON", bool): return {}
+    if not tease_on(): return {}
     t = spine.get("next_tease") if isinstance(spine.get("next_tease"), dict) else {}
     fam = spine.get("family", "")
     ok = lambda x: str(x.get("premise") or "").strip() and x.get("family") != fam and not _similar(x.get("premise", ""), [spine.get("premise", "")])
@@ -435,10 +560,12 @@ def clean_tease(spine, good):
 
 def ensure_tease(script, tease, episode):
     """The tease must really be the last thing said. If the writer dropped it, code appends it as the Director's last line (free)."""
-    if not tease or not tease.get("line") or not S("NEXT_TEASE_ON", bool): return script
+    if not tease or not tease.get("line") or not tease_on(): return script
     text = script.get("script", ""); tail = " ".join(text.strip().splitlines()[-3:]).lower()
     key = {w for w in re.findall(r"[a-z]{5,}", (tease.get("headline", "") + " " + tease.get("premise", "")).lower())}
     if key and len(key & set(re.findall(r"[a-z]{5,}", tail))) >= max(1, len(key) // 3): return script
+    said = lambda s: " ".join(re.sub(r"\[[^\]]*\]", " ", str(s)).split()).lower()      # RUL-PR1D: its OWN line among the last three is the tease too - the key
+    if said(tease["line"]) and said(tease["line"]) in said(tail): return script        # test alone missed a headline without the premise's long words (said twice)
     log("next-episode tease added by code as the last line", episode=episode)
     return dict(script, script=text.rstrip() + "\n[DIRECTOR] [callback] " + tease["line"])
 
@@ -460,7 +587,7 @@ def fact_check(spine, script, episode):
     if not wrong: return script
     errs = "\n".join(f'- {str(x.get("claim", ""))[:200]} -> {str(x.get("correction", ""))[:260]}' for x in wrong[:6])
     try:
-        out = ask("factfix", P.fill(P.FACTFIX, errors=errs, script=text), "Fix the errors now.", episode=episode, fake_key="humanize", max_tokens=16000)
+        out = ask("factfix", P.fill(_keep_asks(P.FACTFIX), errors=errs, script=text), "Fix the errors now.", episode=episode, fake_key="humanize", max_tokens=16000)
         new = out.get("script", "") if isinstance(out, dict) else ""
         old_n = len(re.sub(r"\[[^\]]+\]|##.*", "", text).split()); new_n = len(re.sub(r"\[[^\]]+\]|##.*", "", new).split())
         if new and new.count("## BEAT") >= max(1, text.count("## BEAT") - 1) and abs(new_n - old_n) <= old_n * 0.08 and FE.labels_preserved(text, new):
@@ -487,7 +614,7 @@ def retention_pass(script, brief, promise, episode):
         public=f"retention gate: {len(chk['issues'])} problem(s), one targeted fix requested (details kept private)")
     try:
         out = ask("retention", brief, "Fix ONLY these retention problems, at the places named, and change nothing else: " + " ".join(f"({k + 1}) {x}" for k, x in enumerate(chk["issues"])) +
-                  " Keep every speaker label, delivery tag, '## BEAT' line, fact, number and the three audience asks; keep the length within 5 percent. Return the full narration.\nNARRATION:\n" + text,
+                  " Keep every speaker label, delivery tag, '## BEAT' line, fact, number and " + _asks_words() + "; keep the length within 5 percent. Return the full narration.\nNARRATION:\n" + text,
                   episode=episode, fake_key="retention", max_tokens=16000)
         new = out.get("script", "") if isinstance(out, dict) else ""
         old_n = len(re.sub(r"\[[^\]]+\]|##.*", "", text).split()); new_n = len(re.sub(r"\[[^\]]+\]|##.*", "", new).split())
@@ -501,6 +628,17 @@ def retention_pass(script, brief, promise, episode):
         else: log("retention fix rejected (it changed the structure) - keeping the draft", "WARN", episode)
     except Exception as e: log(f"retention fix skipped: {scrub(e)[:160]}", "WARN", episode)
     return script, rec
+
+def _keep_asks(template):
+    """v12 V2b: a rewrite order (HUMANIZE, FACTFIX) with the asks of the format in the making - 'the three audience asks (like, subscribe, share)' byte for
+    byte when the format carries all three (formats.asks_keep)."""
+    from whatifs import formats as FMT
+    return template.replace(P.ASKS3, FMT.asks_keep(P.ASKS3))
+
+def _asks_words():
+    """v12 V2b: the same for the room's own rewrite orders, whose words are 'the three audience asks'."""
+    from whatifs import formats as FMT
+    return FMT.asks_keep()
 
 def _sound_cap(draw, n):
     """How many shots in a Director chunk may carry a sound texture (the episode's sound density)."""
@@ -547,7 +685,7 @@ def format_pass(script, brief, episode):
 def humanize(script, episode):
     """Human Editor pass, repeated once if AI tells remain. Keeps the old draft if the edit breaks structure."""
     for _ in range(2):
-        out = ask("humanize", P.fill(P.HUMANIZE, script=script.get("script", ""), craft=CRAFT["humanize"]), "Edit now.", episode=episode, fake_key="humanize", max_tokens=16000)
+        out = ask("humanize", P.fill(_keep_asks(P.HUMANIZE), script=script.get("script", ""), craft=CRAFT["humanize"]), "Edit now.", episode=episode, fake_key="humanize", max_tokens=16000)
         new = out.get("script", "")
         old_n = len(script.get("script", "").split()); new_n = len(new.split())
         if new and new.count("## BEAT") >= max(1, script.get("script", "").count("## BEAT") - 1) and abs(new_n - old_n) <= old_n * 0.12 and FE.labels_preserved(script.get("script", ""), new):
@@ -558,7 +696,7 @@ def humanize(script, episode):
     return script
 
 def extend(room, script_text, add_words, episode):
-    out = ask("length", P.fill(P.HUMANIZE, script=script_text, craft=CRAFT["humanize"]),
+    out = ask("length", P.fill(_keep_asks(P.HUMANIZE), script=script_text, craft=CRAFT["humanize"]),
               f"The narration is too short. Keep everything and ADD about {add_words} words: deepen the strongest beats with one more concrete consequence each, "
               "keep the same tags and '## BEAT' lines. Return the full narration.", episode=episode, fake_key="writer", max_tokens=16000)
     s = out.get("script", "")
@@ -614,7 +752,8 @@ def plan_shots(room, units, draw, plan, episode):
 def _immersion_notes(room):
     from whatifs import immersion as IM, craft as CR
     if not IM.on(): return ""
-    return ("\n" + IM.director_rules() + "\nIMMERSION MAP (from the Immersion Director: vantage, body, senses, camera and sound per moment): " + _j(room.get("immersion") or {}, 3500)
+    from whatifs import path as PATH                     # v12 V2b: in a camera-path format the Director is told one place per beat, seen from where the viewer stands
+    return ("\n" + (PATH.director_rules() if PATH.on() else IM.director_rules()) + "\nIMMERSION MAP (from the Immersion Director: vantage, body, senses, camera and sound per moment): " + _j(room.get("immersion") or {}, 3500)
             + "\n" + CR.brief("director"))
 
 def normalise_shots(shots, units, plan, look, peaks=()):
@@ -671,7 +810,8 @@ def promise_shot(shots, units, pkg):
             s = dict(shots[i]); s["prompt"] = f"{tp}; {str(s.get('prompt') or units[i]['text'])[:160]}"; s["promise"] = True; s["hero"] = True
             from whatifs import immersion as IM
             if IM.on() and "first-person POV" not in s["prompt"][:200]:     # v8.11: the re-aimed opening clip keeps the first-person rules
-                s["prompt"] = IM.pov_prompt(dict(s, prompt=f"{tp}; {str(units[i]['text'])[:160]}"), units[i]["text"])
+                from whatifs import path as PATH                             # U1 J 186 (CR-U1FIX-a 5): ONE camera in a path film - the re-aimed clip gets the still's eyes
+                s["prompt"] = IM.pov_prompt(dict(s, prompt=f"{tp}; {str(units[i]['text'])[:160]}", type="still" if PATH.on() else s["type"]), units[i]["text"])
             lock = str(S("STYLE_LOCK") or "").strip()
             if lock and lock not in s["prompt"]: s["prompt"] = s["prompt"].rstrip(". ") + ". " + lock      # v8.9: the style lock survives the re-aim
             out = list(shots); out[i] = s; return out
@@ -714,42 +854,26 @@ def _owner_taste():
         return taste_brief()
     except Exception: return ""
 
-def package(room, chapters, draw, episode):
+def _card_text(card):
+    """RUL-GJ J12-3: the live rule text of a contest card (tab Card_Text, the optimizer's one writer) as the packager's prompt carries it: "" while the card has none or OPTIMIZER_ON is off."""
+    try:
+        from whatifs.org import learning as LRN
+        return LRN.card_prompt(card).strip()
+    except Exception as e: log(f"card text of {card} not read: {type(e).__name__}", "WARN"); return ""
+
+def package(room, chapters, draw, episode, opening=None):
     ctx = context(); stg = draw["strategies"]
     excerpt = room["script"].get("script", "")[:3500]
+    from whatifs import story as STORY                      # v12 V1c (one story, D5): the packager is told the thumbnail's scene is the picture this video opens on
+    runner_up = STORY.RUNNER_UP if STORY.words_for(draw, opening) else P.RUNNER_UP      # U1 J 199 (#222): ONE runner-up order, the one this film needs
     pkg = ask("packager", FE.inject(GR.insert_before_json(P.fill(P.PACKAGER, title=stg["title"], titledef=ctx["defs"].get(stg["title"], ""), thumb=stg["thumb"],
                thumbdef=ctx["defs"].get(stg["thumb"], ""), spine=_j(room["spine"]), excerpt=excerpt, trends=ctx["trends"][:3000],
-               lessons=ctx["lessons_packager"], chapters=_j(chapters), craft=CRAFT["packager"], promise=GR.promise_text(room["spine"].get("promise"))),
-               "\n".join(x for x in (PB.text_for("packager", draw.get("playbook")), _pkg_extra(), _owner_taste()) if x)), "packager"), "Package now.", episode=episode, fake_key="packager")
+               lessons=ctx["lessons_packager"], chapters=_j(chapters), craft=CRAFT["packager"], promise=GR.promise_text(room["spine"].get("promise")),
+               runner_up=runner_up),
+               "\n".join(x for x in (PB.text_for("packager", draw.get("playbook")), _pkg_extra(), _owner_taste(), STORY.brief(draw, opening), _card_text("title")) if x)), "packager"), "Package now.", episode=episode, fake_key="packager")
     pt = str((room["spine"].get("promise") or {}).get("title") or "").strip()       # v8.7: the promise title is always a candidate (it wins only if the Packager's are flawed)
     if isinstance(pkg, dict) and pt and pt.lower() not in [str(t).lower() for t in pkg.get("titles") or []]: pkg["titles"] = list(pkg.get("titles") or []) + [pt]
     return pkg
-
-def reel_count(): return max(2, min(4, S("REELS_PER_VIDEO", int)))
-def reel_style():
-    """v8.5: bridge (default) | standalone | teaser. Anything unknown is read as bridge (same rule as reels.reel_style)."""
-    from whatifs.reels import reel_style as _rs
-    return _rs()
-
-def reels(room, shots, draw, episode):
-    ctx = context(); n = reel_count()
-    S_ = "\n".join(f'{i}: {s["type"]}: {(s.get("prompt") or s.get("search") or "")[:90]}' for i, s in enumerate(shots))
-    fm = draw["reel_formats"]
-    style = {"bridge": P.REEL_STYLE_BRIDGE, "standalone": P.REEL_STYLE_STANDALONE, "teaser": P.REEL_STYLE_TEASER}[reel_style()]
-    r = ask("reels", FE.inject(GR.insert_before_json(P.fill(P.REEL, n=n, style=style, formats=fm, formatdefs=_j({f: ctx["defs"].get(f, "") for f in fm}), shots=S_[:12000],
-            spine=_j(room["spine"]), trends=ctx["trends"][:2000], craft=CRAFT["reel"], lessons=ctx["lessons_reel"]), "\n".join(x for x in (PB.text_for("reel", draw.get("playbook")), _reel_extra(room)) if x)), "reels"), f"Make the {n} reels.", episode=episode, fake_key="reel",
-            max_tokens=6000 + 1500 * (n - 2)).get("reels", [])
-    good = []
-    for x in r[:n]:
-        sh = [int(i) for i in x.get("shots", []) if str(i).isdigit() and int(i) < len(shots)]
-        kl = [i for i in sh if shots[i]["type"] == "kling"]
-        sh = [i for i in sh if shots[i]["type"] != "kling"] + kl[:1]
-        if len(sh) >= 4 and x.get("lines"): x["shots"] = sh; good.append(x)
-    from whatifs import show as SHOW
-    cb = SHOW.clipbait_lines(room.get("script", {}).get("script", "")) if SHOW.on() else []
-    if cb and len(good) >= 4:                                     # v9: the 4th Short IS the clip-bait moment, word for word (its shots stay the planner's)
-        good[3]["lines"] = cb; good[3]["format"] = "clipbait"; good[3].setdefault("hook_text", SHOW.strip_tags(cb[0])[:60])
-    return good
 
 def continuity(pkg, episode):
     try:

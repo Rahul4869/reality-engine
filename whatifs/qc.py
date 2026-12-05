@@ -1,4 +1,4 @@
-"""whatifs/qc.py v8.3 - quality checks before anything goes public. Any FAIL stops upload of that file (fail-safe, logged)."""
+"""Quality checks before anything goes public; any FAIL stops the upload of that file. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import subprocess, re, json
 from whatifs.render import probe_dur
@@ -120,6 +120,7 @@ def reuse_runs(shots, own):
     """Longest run of consecutive shots that show the same underlying picture. own = set of shot indexes that have their own fresh image or clip."""
     best = run = 0
     for i, s in enumerate(shots):
+        if s.get("maker"): run = 0; continue                       # v12 V1c: his k stills are ONE held picture by design, never 'the same picture k times'
         if i in own or s["type"] in ("stock", "graphic", "living", "kling"): run = 0 if (i in own or s["type"] != "still") else run + 1; continue
         run += 1; best = max(best, run)
     return best
@@ -128,6 +129,7 @@ def vision_indexes(units, shots, n):
     """v9.3.2: which shots the picture check looks at: n spread evenly + every Kling clip (up to 3) + up to QC_VISION_OPENING_MAX shots inside the opening
     window (the seconds that decide whether a viewer stays)."""
     from whatifs.core import S
+    units = units[:next((i for i, s in enumerate(shots or []) if s.get("maker")), len(units or []))] if units else units      # v12 V1c: up to his line - never a frame rated against his words
     if not units: return []
     kl = [i for i, s in enumerate(shots) if s.get("type") == "kling" and i < len(units)][:3]
     n_even = max(6, n - len(kl))
@@ -154,7 +156,7 @@ def vision_check(master, units, shots, episode="", n=None):
         if os.path.exists(f): imgs.append(("image/jpeg", base64.b64encode(open(f, "rb").read()).decode())); lines.append(f'{len(imgs) - 1}: "{units[i]["text"][:140]}"')
     if not imgs: return [], {"vision": "no frames"}
     sysmsg = ("You are an independent video QC inspector. For each numbered frame you get the narration line spoken at that moment. Rate match 0-10: does the picture "
-              "plausibly illustrate or support the line (presenter silhouettes or control-room screens during dialogue are fine when they fit)? Set artifact true ONLY for a clear visual "
+              "plausibly illustrate or support the line (a control-room screen or the scenario itself during dialogue is fine when it fits)? Set artifact true ONLY for a clear visual "
               "defect: garbled or misspelled on-screen text, a melted or distorted face or body, an obvious glitch, a stray interface overlay. Judge only what you see. "
               'Return JSON: {"frames":[{"i":0,"match":0,"artifact":false,"note":""}]}')
     r = ask_vision(sysmsg, f"FRAMES: {len(imgs)}\n" + "\n".join(lines), imgs, episode)

@@ -1,0 +1,771 @@
+"""Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second an animated clip planned by code, the loop closed by code, and the viewer's seat for a Short before any picture is paid. See docs/CURRENT/SYSTEM.md."""
+from __future__ import annotations
+import datetime as dt, json, math, os, re, subprocess
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub
+from whatifs import formats as FMT
+from whatifs.org import shortseat as SEAT
+
+VOICE_STYLE = "conversational"          # the guide's delivery in a Short (the voice job's own style table)
+LOOP_MAX = 0.01                         # the most the last frame may differ from the first (in the band of the picture that never carries words) for the Short to loop without a jump
+LOOP_BAND = (0.30, 0.52)                # that band, as shares of the height: under the promise text, above the captions
+FPS = 30
+
+def _rows(): return [r for r in store().rows("Specials") if r.get("kind") == "short"]
+
+def _made(r):
+    """Was this Short MADE (its file finished)? v12 V2c-b2: that is a FIELD of its record - `made`, the moment `make` delivered the file - and never a
+    word in its status: where its upload stands (posted, waiting for the owner's Approve, waiting for uploads to open, failed on a platform) says
+    nothing about whether it was made. Only on a Sheet that does not have the column yet (Setup has not run since the upgrade) the old reading
+    stands in, on the safe side: a row that is neither a refusal nor a crash counts as made, so the cadence can never run away."""
+    if "made" in r: return bool(str(r.get("made") or "").strip())
+    return not str(r.get("status") or "").startswith(("HELD", "FAILED"))
+
+def _held(r): return not _made(r) and str(r.get("status") or "").startswith("HELD")          # refused by the short gate: written, voiced, judged - and NOT made
+
+def _failed(r): return not _made(r) and str(r.get("status") or "").startswith("FAILED")      # its job crashed before the file was finished
+
+def _unmade(r): return not _made(r)
+
+HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
+ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
+
+def _followup(r): return str(r.get("id") or "").startswith("BRK")
+
+def gap_h():
+    """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
+    return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
+
+def cadence(now=None):
+    """(due, why): is a Short of the cadence due? Fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
+    month, the last one at least gap_h() hours old - and after a Short the gate held or whose job crashed, HELD_WAIT_H hours (it was not made, so
+    it does not count - but the writers were paid: at most one such try a day; follow-ups of a winner are outside the cadence)."""
+    now = now or now_utc(); per_w, per_m = max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int))
+    mine = [(parse_iso(r.get("ts")), _unmade(r)) for r in _rows() if not _followup(r)]; mine = [(t, h) for t, h in mine if t]
+    made = [t for t, h in mine if not h]
+    if made and not any(h and t > max(made) for t, h in mine):      # CR-B7 10: a Short made after the stop clears its memo at once - before the week, the month and the spacing answer
+        from whatifs.org import repairs as RP
+        if RP.on(): RP.short_clear(now)
+    week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400); month = sum(1 for t in made if t.strftime("%Y-%m") == now.strftime("%Y-%m"))
+    if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
+    if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
+    apart = float(gap_h())
+    if S("SPLIT_ON", bool):                                  # v12 V2d: the month's split - when the money pays fewer Shorts than SHORTS_PER_MONTH asks, that many are made,
+        from whatifs import governor as G                    # spread over the days left (before: three a week until the long slots' money would be touched, then none)
+        sp = G.split(now)
+        if not sp["fits"]:
+            if month >= sp["fit"]: return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
+            apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
+    if made and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
+    held = [t for t, h in mine if h]
+    from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
+    run_ = [t for t in held if not made or t > max(made)]
+    if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
+        RP.short_stop(len(run_), now)
+        if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600: return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
+    if held and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
+        return False, f"a Short was held or failed {(now - max(held)).total_seconds() / 3600:.0f} hours ago (the next try comes {HELD_WAIT_H} hours after it)"
+    return True, ""
+
+def made_this_month(now=None):
+    """How many Shorts of the cadence were MADE this calendar month (a follow-up of a winner is outside the cadence)."""
+    now = now or now_utc(); mk = now.strftime("%Y-%m")
+    return sum(1 for r in _rows() if not _followup(r) and _made(r) and parse_iso(r.get("ts")) and parse_iso(r["ts"]).strftime("%Y-%m") == mk)
+
+def _order_premise(q):
+    st = store(); key = q.get("video_key")
+    from whatifs import ladder as LAD
+    lr = LAD.order_row(key)                                                                             # v12 V4: a long video's order finds its Short's topic
+    if lr and lr.get("state") not in ("OVERRIDE", "OVERRIDE_USED") and (lr.get("premise") or lr.get("topic")): return lr.get("premise") or lr.get("topic")      # v12 V4b step 6c (memo 3.6, act e): an override row's topic is its own id (ladder.py 250) - its video's order reads the episode's premise, else its title
+    src = next((e for e in st.rows("Episodes") if e.get("episode_id") == key), None) or next((s for s in st.rows("Specials") if s.get("id") == key), {})
+    return src.get("premise") or src.get("title") or key
+
+def order_due(now=None):
+    """The winner's follow-up that is due now, or None: an open order whose topic was not given up, not tried in the last ORDER_WAIT_H hours, while the
+    last 7 days hold fewer than SHORTS_WEEKLY_CAP Shorts of any kind."""
+    from whatifs import ladder as LAD
+    now = now or now_utc(); made, dropped = _spent_premises()
+    if sum(1 for r in _rows() if not _unmade(r) and parse_iso(r.get("ts")) and 0 <= (now - parse_iso(r["ts"])).total_seconds() < 7 * 86400) >= S("SHORTS_WEEKLY_CAP", int): return None
+    for q in LAD.open_orders():
+        plan = str(q.get("plan") or ""); tried = parse_iso(plan.split("last try ", 1)[1][:20]) if "last try " in plan else None
+        if tried and (now - tried).total_seconds() < ORDER_WAIT_H * 3600: continue
+        if str(_order_premise(q)).strip().lower() in dropped: continue          # held twice: the follow-up is left, nothing is paid a third time
+        return q
+    return None
+
+def masters_ready():
+    """Has every core character a LOCKED master (owner-approved)? Asked only when SHORTS_NEED_MASTERS is TRUE: a Short shows no character."""
+    from whatifs import show as SHOW
+    locked = {r.get("character") for r in store().rows("Character_Sheets") if r.get("expression") == "master" and r.get("status") == "LOCKED"}
+    return all(c["id"] in locked for c in SHOW.characters() if c.get("speaker") != "WITNESS")
+
+def due(now=None):
+    now = now or now_utc()
+    from whatifs.manage import paused                                               # AF-L1 (ruling a): PAUSED_UNTIL (the policy watch, his timed pause) stops the cadence too
+    if not S("SHORTS_TRACK_ON", bool) or paused(): return False
+    if S("SHORTS_NEED_MASTERS", bool) and not masters_ready(): return False
+    from whatifs.notify import IST
+    if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
+    return bool(order_due(now)) or cadence(now)[0]
+
+def _budget_ok(est):
+    """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected."""
+    from whatifs import governor as G
+    left = max(0, min(G.episodes_left_this_month(), G.max_long_videos() - G.long_videos_this_month()))
+    room = G.production_room_inr() - est
+    return (room >= left * G.full_episode_inr(), f"Rs {room:.0f} left after this, Rs {left * G.full_episode_inr():.0f} kept for {left} long slot(s)")
+
+# ------------------------------------------------------------------ what came before, and what comes next
+def history(n=10):
+    """The last `n` Shorts that were MADE in a Short format, newest first: [{id, format, hook, script}] - what the next Short must not be like."""
+    out = []
+    for r in reversed(_rows()):
+        if r.get("format") not in FMT.SHORTS or _unmade(r): continue
+        out.append({"id": r.get("id"), "format": r.get("format"), "hook": r.get("hook"), "script": r.get("script")})
+        if len(out) >= n: break
+    return out
+
+def _spent_premises():
+    """Premises that are used up as a Short: one that was made, or one the short gate held more than SHORT_HOLD_RETRIES times."""
+    held = {}; made = set()
+    for r in _rows():
+        k = str(r.get("premise", "")).strip().lower()
+        if _failed(r): continue                                              # a crash says nothing about the topic
+        if _held(r): held[k] = held.get(k, 0) + 1
+        else: made.add(k)
+    return made, {k for k, c in held.items() if c > max(0, S("SHORT_HOLD_RETRIES", int))}
+
+VIEWER_LEAD = "A VIEWER ASKED"        # v12 PK3: line 1 of the card a viewer Short opens on; line 2 is the viewer's question itself (never the plan's promise)
+
+def _viewer_week(now=None):
+    """v12 PK3: the viewer Shorts made in the last 7 days - the Ladder rows whose note holds "viewer question " (written by ladder.enter for a viewer Short
+    and for nothing else) and whose id time (SH<yyyymmddHHMM>) is inside the week. An id with no readable time counts: the safe side, no second one."""
+    from whatifs import ladder as LAD
+    now = now or now_utc(); n = 0
+    for r in store().rows(LAD.TAB):
+        if "viewer question " not in str(r.get("note") or ""): continue
+        try: t = dt.datetime.strptime(re.search(r"\d{12}", str(r.get("id") or "")).group(0), "%Y%m%d%H%M").replace(tzinfo=dt.timezone.utc)
+        except Exception: n += 1; continue
+        if now - t < dt.timedelta(days=7): n += 1
+    return n
+
+def _viewer_ok(row):
+    """v12 PK3: a viewer's judged question, checked AGAIN where it is used: (True, its comment id) or (False, why). No personal data, no policy or slop
+    word, no injection text, and a comment id to anchor it - the judges' say alone never puts a viewer's words on a Short."""
+    from whatifs.insights import PII
+    from whatifs.community import BAD, triage
+    q = str(row.get("premise") or "").strip()
+    try: cid = str((json.loads(row.get("demand_json") or "{}") or {}).get("comment_id") or "")
+    except Exception: cid = ""
+    if not cid: return False, "no comment id"
+    if PII.search(q): return False, "personal data"
+    if BAD.search(q) or triage(q) == "spam_risk": return False, "a policy word or an injection text"
+    return True, cid
+
+def _lean_order(bench):
+    """v12 PK4: the bench rows the judges scored within FAMILY_LEAN_BAND of the best are re-ordered, the leaning premise families first (stable); a row
+    outside the band, or with a score nobody can read, keeps its place. No lean (or any failure) = the bench order alone."""
+    try:
+        from whatifs.org import learning as LRN
+        lean = LRN.family_lean(); top = float(bench[0]["combined"]) if bench and lean else None
+    except Exception as e: log(f"family lean not read: {scrub(e)[:120]}", "WARN"); return bench      # CR-PKMS SF2
+    if top is None: return bench
+    def score(b):
+        try: return float(b.get("combined"))
+        except (TypeError, ValueError): return None
+    inside = [i for i, b in enumerate(bench) if score(b) is not None and score(b) >= top - LRN.FAMILY_LEAN_BAND]
+    firsts = sorted((bench[i] for i in inside), key=lambda b: 0 if str(b.get("family") or "") in lean else 1)
+    out = list(bench)
+    for i, b in zip(inside, firsts): out[i] = b
+    return out
+
+def pick_topic(order=None, now=None):
+    """The topic of the next Short: the winner's follow-up when one is ordered (with what the winner said, so the writers continue it), else the
+    best premise on the bench that no Short has used. v12 PK4: the premise families that grow the channel lean the order inside the judges' band. v12 PK3:
+    a viewer's question (src "comment") is taken at most VIEWER_SHORT_PER_WEEK times in 7 days and only if it passes the checks again."""
+    st = store(); made, dropped = _spent_premises()
+    if order:
+        key = order.get("video_key"); said = next((str(s.get("script") or "") for s in st.rows("Specials") if s.get("id") == key), "")
+        return {"premise": _order_premise(order), "origin": "breakout", "follow_of": key, "said": said}
+    from whatifs import premise as PRM                                  # READY rows only, best first (STALE / USED never come back)
+    bench = [b for b in PRM.bench_rows(mark_stale=False) if b.get("premise") and b["premise"].strip().lower() not in (made | dropped)]
+    week = None
+    for b in _lean_order(bench):
+        if str(b.get("src") or "") != "comment": return {"premise": b["premise"], "origin": "bench", "bench_id": b.get("bench_id")}
+        if week is None: week = _viewer_week(now)
+        if week >= S("VIEWER_SHORT_PER_WEEK", int): continue            # the question waits: not marked used, not stale
+        ok, why = _viewer_ok(b)
+        if not ok: log(f"Shorts: bench question {b.get('bench_id')} is not made a viewer Short ({why})", "WARN"); continue
+        return {"premise": b["premise"], "origin": "viewer", "bench_id": b.get("bench_id"), "comment_id": why}
+    return None
+
+def hook_for(fmt, hist, ep=None):
+    """The hook archetype of the next Short: the learning core picks among the archetypes a Short may open on, never one that made the same pair
+    (format, hook) as either of the last two Shorts - so formats and hooks rotate by code, whatever the learning core prefers. The draw is seeded
+    by the Short's id (ep): one id always gives the same Short, so a fault seen once can be reproduced (the rule of the whole offline pipeline)."""
+    from whatifs import brain as BR
+    import hashlib
+    taken = {(str(h.get("format")), str(h.get("hook"))) for h in hist[:2]}
+    opts = [h for h in FMT.SHORT_HOOKS if (fmt, h) not in taken] or list(FMT.SHORT_HOOKS)
+    seed = int(hashlib.sha1(str(ep).encode()).hexdigest()[:8], 16) if ep else None
+    c = BR.choose("hook", "short", options=opts, seed=seed) if S("BRAIN_ON", bool) else {"level": S("BRAIN_DEFAULT_HOOK"), "holdout": False}
+    if c.get("level") not in opts: c = dict(c, level=opts[0], holdout=False)          # the control hook was taken (or is the trial's own): the first free one
+    return c
+
+def _still_size():
+    """A vertical 9:16 picture as large as the long side of the long video's stills (multiples of 16)."""
+    h = S("STILL_W", int) // 16 * 16; return int(h * 9 / 16) // 16 * 16, h
+
+def est_inr(fmt, pl=None):
+    """What one Short of this format costs, said BEFORE anything is paid: every second but the loop's is a paid clip of the hero model. v12 V2d: the
+    sum of the Short's lines in the one cost model (costguard.lines) - the hero seconds, the pictures, the writing, the voice by the second; with
+    `pl` (its real plan, once the voice exists) the exact seconds its clips will buy."""
+    from whatifs import costguard as CG
+    return round(CG.total(CG.lines("short", fmt=fmt, shots=(pl or {}).get("shots"), seconds=(pl or {}).get("seconds"))), 1)
+
+# ------------------------------------------------------------------ D14 write: three scripts in the format, judged blind, one fix
+def valid(sc):
+    """Has the reply the SHAPE that was asked for (code needs it to measure anything)? [] = yes."""
+    if not isinstance(sc, dict): return ["not an object"]
+    beats = sc.get("beats"); p = []
+    if not str(sc.get("title") or "").strip(): p.append("no title")
+    if not isinstance(beats, list) or not 3 <= len(beats) <= 6: return p + [f"{len(beats) if isinstance(beats, list) else 0} beats"]
+    for i, b in enumerate(beats):
+        if not isinstance(b, dict) or len(str(b.get("line") or "").split()) < 3: p.append(f"beat {i + 1} has no spoken line")
+        elif not str(b.get("picture") or "").strip(): p.append(f"beat {i + 1} names no picture")
+        elif not str(b.get("role") or "").strip(): p.append(f"beat {i + 1} has no role")
+    return p
+
+def _first_line_contest(sc, fmt, hist, topic, ep):
+    """v12 V4b step 8b (memo 3.8 B5, CARD SHORT): a Short's FIRST LINE, never its script. When the card is drawn for this episode, ONE challenger line; the
+    second jury (R2.jury of [the writer's first line, the challenger's]) picks; the challenger's line replaces the first line ONLY when SEAT.script_issues of
+    the changed script is empty (the hook's length and the hand-back still hold), else the writer's line stays. ONE Contests row; nothing else changes."""
+    from whatifs import models as M, room2 as R2
+    from whatifs.org import salvo as SAL
+    if not M.challenger("short", ep): return sc
+    lines = FMT.short_lines(sc); beats = (sc or {}).get("beats") or []
+    if not lines or not lines[0] or not isinstance(beats[0], dict): return sc
+    try:
+        out = M.ask(M.challenger_role(), 'You write ONE new first sentence for the Short below: a different angle that makes a scrolling viewer stop. Do not change the idea. Return JSON only: {"line": "<one sentence>"}',
+                    f"PREMISE: {topic.get('premise', '')}\nTHE SHORT'S LINES:\n" + "\n".join(lines), episode=ep, fake_key="challenger_line", max_tokens=300, temperature=0.9)
+        new = str((out or {}).get("line") or "").strip() if isinstance(out, dict) else ""
+        if not new or new == lines[0]: return sc
+        win, info = R2.jury([lines[0], new], "Which first sentence would make you stop scrolling? Judge only that.", "", ep, "short_line")
+    except Exception as e: log(f"short first line challenger skipped: {scrub(e)}", "WARN", ep); return sc
+    took = False
+    if win == 1:
+        ch = dict(sc); ch["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; ch["beats"][0]["line"] = new
+        if not SEAT.script_issues(ch, fmt, hist): sc, took = ch, True
+    try: SAL.contest("short", ep, 2, 1, took, "family: " + ("challenger" if took else "writer") + " won")
+    except Exception as e: log(f"short contest not written: {scrub(e)}", "WARN", ep)
+    try:                                   # v12 B8b step 2 point 3 (CARD SHORT): the duel of the two chains; `win` = the jury's index when ITS line was applied (the writer's stays when it won; the challenger's only when `took`)
+        from whatifs.org import learning as LRN
+        LRN.duel("short", ep, [M.route(M.WRITER_OF["short"])[0], M.route("challenger")[0]], info, [lines[0], new], win=(win if win == 0 or took else None), judge="jury")
+    except Exception as e: log(f"short duel not written: {scrub(e)}", "WARN", ep)
+    return sc
+
+def write(topic, fmt, hook, ep, hist):
+    """SHORTS_VARIANTS scripts in the Short's format (one call each, nobody sees another's answer). A script the viewer's seat finds clean goes to the
+    blind jury (strong judges of two model families see every candidate); the winner gets ONE fix with every measured problem named."""
+    from whatifs.models import ask_many, ask
+    from whatifs import room2 as R2
+    before = [f"{h.get('format')}: {FMT.opener(h.get('script'))}" for h in hist if str(h.get("script") or "").strip()]
+    system = FMT.short_brief(fmt, hook, [b.split(": ", 1)[1] for b in before])
+    try:
+        from whatifs.org import learning as LRN0
+        system += LRN0.card_prompt("short")      # v12 B8 step 14b: the card's rule text, "" while it has none
+    except Exception as e: log(f"short card text not read: {type(e).__name__}", "WARN", ep)
+    base = f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n" + (f"EARLIER SHORTS (format: opener): {' | '.join(before)}\n" if before else "")
+    if topic.get("origin") == "breakout":                              # v12 V2c-b: the follow-up of a winner continues it - a repeat would be held by short_kept
+        base += ("THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. Write the NEXT Short for those viewers: the next consequence, or the question it left open - "
+                 "the same premise from a new side, never the same lines again.\n" + (f"THE WINNER SAID: {' / '.join(str(topic.get('said')).splitlines())[:600]}\n" if topic.get("said") else ""))
+    from whatifs.org import finance as FIN
+    n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
+    outs = ask_many([dict(role="short_writer", system=system, prompt=base + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
+                          fake_key="short_script", max_tokens=1500) for k in range(n)])
+    good = [o for o in outs if not valid(o)]
+    if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o)) for o in outs)[:200])
+    clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
+    win, _info = R2.jury(["\n".join(FMT.short_lines(g)) for g in pool], FMT.short_rubric(fmt), f"Premise: {topic['premise']}", ep, "short")
+    try:                                   # v12 B8 step 14: the blind judge's verdict is logged once (ONE maker here, so it counts as no gap; the challenger names two makers)
+        from whatifs.org import learning as LRN14
+        from whatifs.models import ROUTES as RT14
+        if LRN14.on():
+            mk = RT14["short_writer"][0]; why = " ".join(str(n)[:80] for i, ns in (_info.get("notes") or {}).items() if i != win for n in ns[:1])[:200]
+            LRN14.contest(fmt, ep, mk, mk, "+".join(str(n) for _, n in R2.JURY), why or "no reason given", text="\n".join(FMT.short_lines(pool[win])))
+    except Exception as e: log(f"blind contest not logged: {scrub(e)[:120]}", "WARN", ep)      # RUL-MU2fix 20: the module's own log/scrub (shorts2.py:4) - a logging aid never stops a Short
+    sc = dict(pool[win]); fixed = 0
+    sc = _first_line_contest(sc, fmt, hist, topic, ep)                  # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean
+    left = SEAT.script_issues(sc, fmt, hist)
+    if left:
+        fx = ask("short_writer", system, base + "REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left)
+                 + "\nThe Short:\n" + json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")}, ensure_ascii=False), episode=ep, fake_key="short_fix", max_tokens=1500)
+        if not valid(fx): sc = dict(fx); fixed = 1
+        left = SEAT.script_issues(sc, fmt, hist)
+    sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
+    return sc
+
+# ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
+def opt_briefs(n):
+    """The `n` newest MADE Shorts in a Short format as briefs {premise, format, hook}, newest first - read off the same Specials rows `history` reads; a row without a premise is left out."""
+    out = []
+    for r in reversed(_rows()):
+        if r.get("format") not in FMT.SHORTS or _unmade(r) or not str(r.get("premise") or "").strip(): continue
+        out.append({"premise": str(r.get("premise")).strip(), "format": r.get("format"), "hook": str(r.get("hook") or "")})
+        if len(out) >= n: break
+    return out
+
+def opt_write(brief, text, ep):
+    """ONE writing of the brief's Short with the card's rule text `text` ("" = none): the Short writer's role and house brief, the brief's premise and format, no list of earlier Shorts."""
+    from whatifs.models import ask
+    from whatifs.org import learning as LRN
+    fmt = brief["format"]
+    out = ask("short_writer", FMT.short_brief(fmt, brief.get("hook") or "", []) + LRN.card_block(text), f"PREMISE: {brief['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n",
+              episode=ep, fake_key="short_script", max_tokens=1500)
+    return dict(out, _fmt=fmt, _premise=brief["premise"]) if isinstance(out, dict) else out
+
+def opt_gates(draft):
+    """The names of the code gates a draft breaks: its shape (`valid`), else the viewer's seat on it (`SEAT.script_issues`: the words before the ':' of each instruction). [] = clean.
+    The earlier Shorts it meets are every made Short but those of the draft's own premise (RUL-GJ2)."""
+    bad = valid(draft)
+    if bad: return bad
+    p = str(draft.get("_premise") or "").strip().lower()
+    mine = {str(r.get("id")) for r in _rows() if p and str(r.get("premise") or "").strip().lower() == p}      # RUL-GJ2 L4-b: production never writes a spent premise again, so its history never holds a Short of the draft's own premise - nor does the optimizer's
+    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], [h for h in history(10 + len(mine)) if str(h.get("id")) not in mine][:10])]
+
+def opt_judge(a, b, ep):
+    """The examined judge's pick of two drafts: the Claude juror of the Shorts jury (exam card short_script, production's own `_jury_ask`): "first" | "second" | None."""
+    from whatifs.org import exam as EX
+    c = EX.CARDS["short_script"]
+    return c["ask"]("\n".join(FMT.short_lines(a)), "\n".join(FMT.short_lines(b)), ep, c["judge"])
+
+OPT_SITE = {"briefs": opt_briefs, "write": opt_write, "gates": opt_gates, "judge": opt_judge}
+
+def m_write(sc):
+    w = dict((sc or {}).get("_write") or {}); hk = SEAT.hook(sc)
+    return dict(w, words=len(" ".join(FMT.short_lines(sc)).split()), hook_words=len(hk.split()))
+
+# ------------------------------------------------------------------ D7 short_voice: the long video's voice job, so the timeline is real
+def voice(sc, ep, wd):
+    """The guide speaks the Short through the long video's voice job: a real timeline (a unit per sentence, a time per word) and the breathing rule."""
+    from whatifs import episode as EPI
+    from whatifs.voice import narrate, Blend
+    with FMT.using("F1"):                                                # a Short is never a trial: only the guide's voice is prepared, not the court's
+        d = (EPI.speaker_blends() or {}).get(FMT.SHORT_VOICE) or EPI.blend()
+    gv = getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")              # the rehearsal has no designed voices; live it must be the owner's designed voice
+    if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
+    d = Blend(d.name, d.parts, gvoice=gv, gstyle=getattr(d, "gstyle", ""))
+    vo = narrate(FMT.short_text(sc), d, os.path.join(wd, "voice"), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d})
+    with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
+    return {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration)}
+
+def m_voice(v):
+    tl = (v or {}).get("timeline") or {}; units = tl.get("units") or []
+    words = sum(len(str(u.get("text") or "").split()) for u in units); speech = sum(float(u["end"]) - float(u["start"]) for u in units)
+    return {"seconds": round(float((v or {}).get("seconds") or 0), 1), "sentences": len(units), "wpm": round(words / speech * 60) if speech > 0 else 0,
+            "hook_end_s": round(float(units[0]["end"]), 2) if units else 0}
+
+# ------------------------------------------------------------------ the plan: every second a clip, by code
+def plan(sc, tl, fmt):
+    """The pictures of a Short, planned by code from the script and the REAL voice timeline (no model is called): shots cover every second from 0.0;
+    each is one clip of the hero model (CLIP_S seconds, played up to STRETCH_MAX slower when its shot is a little longer); the first clip of a beat
+    starts on the beat's own picture (camera 'cut') or on the last frame of the clip before (inside a beat, and everywhere in a 'one_shot' format);
+    the last beat - or its last seconds when it is long - is the FIRST clip played backwards, so the last frame is the first frame (the loop, free).
+    No plate, no stock."""
+    from whatifs.voice import parse_script
+    units = tl.get("units") or []; lines = FMT.short_lines(sc); beats = [b for b in sc.get("beats") or [] if isinstance(b, dict)]
+    total = round(float(tl.get("duration") or (float(units[-1]["end"]) + 0.6 if units else 0)), 2)
+    starts, k = [], 0
+    for i, l in enumerate(lines):                                            # where each beat begins on the real timeline (the voice job makes one unit per sentence)
+        starts.append(0.0 if i == 0 else float(units[min(k, len(units) - 1)]["start"]) if units else 0.0)
+        k += len(parse_script(f"[{FMT.SHORT_VOICE}] {l}"))
+    from whatifs import clips as CL
+    cam = FMT.SHORTS[fmt]["camera"] if fmt in FMT.SHORTS else "cut"; C = SEAT.clip_max()          # the longest shot one clip can cover
+    bounds = starts + [total]
+    first = bounds[1] - bounds[0] if len(bounds) > 1 else total; first = first / max(1, math.ceil(first / C - 1e-6))      # how long the first clip is on screen ...
+    back = min(C, float(CL.buy(first)[1])) if CL.hero() else C          # ... and how much of it can return as the loop: no more than was bought of it (v12 V2d: nothing is slowed)
+    loop_at = round(min(max(starts[-1] if len(starts) > 1 else 0.0, total - back), max(0.0, total - 1.5)), 2)      # the loop shot: the last beat, or its last seconds when it is long
+    shots = []
+    def pic(i): return str(beats[i].get("picture") or lines[i]).strip() if i < len(beats) else ""
+    def paid(sec):
+        """What is BOUGHT for a shot of `sec` seconds and how it is played: clips by the second = the whole seconds the shot needs at its own speed;
+        the older way = a 5-second clip, played slower when the shot is longer."""
+        n = CL.buy(sec)[1]; return {"buy": n, "slow": round(max(1.0, sec / n), 4)}
+    for bi in range(len(lines)):
+        a = bounds[bi]; b = min(bounds[bi + 1], loop_at)
+        if b - a < 0.05: continue
+        n = max(1, math.ceil((b - a) / C - 1e-6)); step = (b - a) / n
+        for j in range(n):
+            src = "picture" if (not shots or (j == 0 and cam == "cut")) else "chain"
+            shots.append(dict({"i": len(shots), "beat": bi, "type": "kling", "src": src, "start": round(a + j * step, 2), "end": round(a + (j + 1) * step, 2), "picture": pic(bi)}, **paid(step)))
+    if shots:
+        ln = total - shots[-1]["end"]; have = float(shots[0]["buy"])          # the loop is the FIRST clip played backwards: as many of its bought seconds as the loop shot needs
+        shots.append({"i": len(shots), "beat": len(lines) - 1, "type": "kling", "src": "loop", "loop": True, "start": shots[-1]["end"], "end": total, "picture": pic(0),
+                      "buy": 0, "slow": round(max(1.0, ln / max(0.1, min(ln, have))), 4)})
+    return {"format": fmt, "seconds": total, "shots": shots, "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float)},
+            "promise": {"text": " ".join(str(sc.get("promise") or "").split()), "at": 0.0}}
+
+# ------------------------------------------------------------------ D14 make: the pictures, the clips, the loop, the captions, the sound
+def _picture_prompt(text): return f"{text}. First person, eye level, vertical 9:16 frame, one place, real light. No text, no logo, no faces of people."
+
+def _motion_prompt(text, src):
+    from whatifs import anim as ANIM
+    how = "The camera keeps moving forward from this exact frame, without a cut" if src == "chain" else "The impossible thing is already happening in the first frame; a slow first-person move forward"
+    return f"{how}. {text}. {ANIM.AVOID}."
+
+def _frame_at(clip, t, out):
+    """The frame of a clip at second `t` (the picture the next clip starts on, so that the move continues)."""
+    import cv2
+    cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or FPS; n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, min(n - 1, int(t * fps) - 1))); ok, fr = cap.read()
+    if not ok: cap.set(cv2.CAP_PROP_POS_FRAMES, 0); ok, fr = cap.read()
+    cap.release()
+    if not ok: raise RuntimeError("the clip before has no readable frame to continue from")
+    cv2.imwrite(out, fr); return out
+
+def slow_of(shot):
+    """How much slower a shot's clip is played than it was made (1.0 = as made). v12 V2d: the plan says it on every shot (`slow`); a Short planned
+    before clips were bought by the second has no such field - its clips were 5 seconds long and slowed to cover the shot."""
+    sec = float(shot.get("end") or 0) - float(shot.get("start") or 0)
+    return float(shot["slow"]) if shot.get("slow") else max(1.0, sec / SEAT.CLIP_S)
+
+def _reverse(src, out, sec):
+    """The first `sec` seconds of the first clip, played backwards: it ENDS on the Short's first frame."""
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", f"{sec:.3f}", "-i", src, "-vf", f"fps={FPS},reverse", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", out],
+                   check=True, timeout=300)
+    return out
+
+def _accent():
+    """v12 DRAWN-b L4 (memo 3.4; item 190; miss 279's house kit): THE one accent of every word the code draws on a Short - the kit's own
+    `drawn.PALETTE["b"]`, named once in the kit and read here, the amber of the long video's cards and diagrams: (r, g, b) for a picture (the cover),
+    and the ASS colour &H00BBGGRR for the captions (the spoken word lit, the promise text). `overlay.COLOURS` is not an accent (a speaker's colour)."""
+    from whatifs import drawn as DRAWN
+    r, g, b = DRAWN.PALETTE["b"]
+    return (r, g, b), "&H00%02X%02X%02X" % (b, g, r)
+
+def _ass(tl, path, promise, W, H, margin, lead=""):
+    """Captions word by word (the spoken word lights up) `margin` of the height above the bottom edge, and the promise text at the top from the first frame."""
+    rgb, acc = _accent()                                       # v12 DRAWN-b L4: the kit's accent, never a colour of its own
+    fs = int(H * 0.042); hs = int(H * 0.05)
+    head = ("[Script Info]\nScriptType: v4.00+\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n"
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+            "Style: Cap,Anton,%d,&H00FFFFFF,%s,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,2,2,60,60,%d,1\n"
+            "Style: Hook,Anton,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,3,8,60,60,%d,1\n\n[Events]\n"
+            "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n") % (W, H, fs, acc, max(2, fs // 9), int(H * margin), hs, acc, max(3, hs // 8), int(H * 0.12))
+    def ts(t): h, m = int(t // 3600), int(t % 3600 // 60); return f"{h}:{m:02d}:{t % 60:05.2f}"
+    promise = re.sub(r"\{[^}]*\}|[{}\\]", "", str(promise or ""))      # CR-PKMS SF10: a viewer question never carries an ASS override block or a control code
+    nl = (lead + "\\N") if lead else ""                         # v12 PK3: a viewer Short's card has a first line; "\N" is the ASS line break (an f-string cannot hold a backslash before Python 3.12)
+    ev = [f"Dialogue: 1,{ts(0)},{ts(2.6)},Hook,,0,0,0,,{nl}{promise.upper()}"] if promise else []
+    for u in tl.get("units") or []:
+        ws = u.get("words") or []
+        if not ws:
+            parts = str(u.get("text") or "").split(); d = (u["end"] - u["start"]) / max(1, len(parts))
+            ws = [{"w": p, "s": u["start"] + i * d, "e": u["start"] + (i + 1) * d} for i, p in enumerate(parts)]
+        for i in range(0, len(ws), 3):
+            g = ws[i:i + 3]
+            for j, cur in enumerate(g):
+                end = g[j + 1]["s"] if j + 1 < len(g) else cur["e"]
+                parts = [("{\\c" + acc + "&}" + str(x["w"]).upper() + "{\\r}") if k == j else str(x["w"]).upper() for k, x in enumerate(g)]
+                ev.append(f"Dialogue: 0,{ts(cur['s'])},{ts(max(end, cur['s'] + 0.05))},Cap,,0,0,0,," + " ".join(parts))
+    with open(path, "w", encoding="utf-8") as f: f.write(head + "\n".join(ev) + "\n")
+    return path
+
+def _loop_diff(path):
+    """0..1: how different the last frame is from the first (0 = the same picture: the Short loops without a jump). Measured on the finished file, in
+    the band of the picture that never carries words (LOOP_BAND): the promise text and the captions differ between the two frames by design."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(path); n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0); ok0, a = cap.read(); b = None
+    for back in range(1, 6):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, n - back)); ok1, b = cap.read()
+        if ok1: break
+    cap.release()
+    if not ok0 or b is None: return 1.0
+    a, b = (cv2.resize(cv2.cvtColor(x, cv2.COLOR_BGR2GRAY), (90, 160)).astype(np.float32)[int(160 * LOOP_BAND[0]):int(160 * LOOP_BAND[1])] for x in (a, b))
+    return round(float(np.mean(np.abs(a - b))) / 255.0, 3)
+
+def cover(frame, text, path):
+    """v12 V2c-b2: the Short's own cover, drawn by code from its FIRST picture (already paid) and the promise words - the YouTube thumbnail of the
+    Short and its Instagram cover. Upright 9:16, JPEG (Instagram takes nothing else). No plate, no logo, no ask: the picture the Short opens on."""
+    from PIL import Image, ImageDraw
+    from whatifs import specials as SP
+    from whatifs.media import font
+    W, H = SP._vsize(); im = Image.open(frame).convert("RGB"); k = max(W / im.width, H / im.height)
+    im = im.resize((int(im.width * k) + 1, int(im.height * k) + 1)); x0, y0 = (im.width - W) // 2, (im.height - H) // 2; im = im.crop((x0, y0, x0 + W, y0 + H))
+    words = " ".join(str(text or "").split()).upper()
+    if words:
+        d = ImageDraw.Draw(im); f = font(max(24, W // 10)); y = int(H * 0.12)
+        for line in SP._wrap(d, words, f, int(W * 0.88))[:3]:
+            w = d.textlength(line, font=f); d.text(((W - w) / 2 + 3, y + 3), line, font=f, fill=(0, 0, 0)); d.text(((W - w) / 2, y), line, font=f, fill=_accent()[0]); y += int(f.size * 1.15)
+    im.save(path, "JPEG", quality=92); return path
+
+def _assemble(shots, clips, snd, ass, fd, out, total, grade=""):
+    """v12 DRAWN-b (L2): the Short's clips, sound and captions joined into its file - `make`'s own lines, moved word for word; `grade` (the house
+    grade, `render.GRADE`) stands UNDER the captions, never over them. `ass` and `fd` as `make` quoted them."""
+    from whatifs import specials as SP
+    W, H = SP._vsize()
+    inputs, filt = [], []
+    for k, (s, c) in enumerate(zip(shots, clips)):
+        inputs += ["-i", c]
+        sec = float(s["end"]) - float(s["start"])
+        filt.append(f"[{k}:v]setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,"
+                    f"trim=0:{sec:.3f},setpts=PTS-STARTPTS,format=yuv420p[v{k}]")
+    filt.append("".join(f"[v{k}]" for k in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[body]")
+    filt.append(f"[body]{grade + ',' if grade else ''}ass={ass}:fontsdir={fd}[vout]")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], check=True, timeout=900)
+    return out
+
+def make(sc, v, pl, ep, wd):
+    """The Short itself: each planned shot is one clip of the hero model, started on its own picture or on the frame the clip before ended on; the
+    loop shot is the first clip played backwards (free); captions and the promise text are burned in; no plate at either end. Returns
+    {path, seconds, clips, pictures, loop_diff, cover}."""
+    from whatifs import specials as SP, media as MD
+    W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0
+    for s in shots:
+        clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s["end"]) - float(s["start"])
+        if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
+        else:
+            img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
+            if s.get("src") == "picture" or not clips: MD.still(_picture_prompt(s.get("picture") or ""), img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh); pics += 1
+            else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
+            MD.animate(None, img, _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
+            paid_s += int(s.get("buy") or SEAT.CLIP_S)
+        clips.append(clip)
+    tl = v["timeline"]; total = float(pl["seconds"])
+    vw = pl.get("viewer") or {}
+    ass = _ass(tl, os.path.join(wd, "captions.ass"), str(vw.get("question") or (pl.get("promise") or {}).get("text") or ""), W, H, float((pl.get("captions") or {}).get("margin") or SEAT.CAPTION_MIN),
+               lead=str(vw.get("lead") or ""))
+    beat_secs = []
+    for s in shots:
+        if beat_secs and s["beat"] == last_beat: beat_secs[-1] += float(s["end"]) - float(s["start"])
+        else: beat_secs.append(float(s["end"]) - float(s["start"]))
+        last_beat = s["beat"]
+    from whatifs import motion as MOT, sound as SD
+    if MOT.on():                                               # v12 V2d-b: the place's own sound from the first sample, a colour of its own for every Short (before: a drone that rose out of silence)
+        bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"))
+    else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
+    snd = SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"))
+    fd = os.path.abspath("fonts") if os.path.isdir("fonts") else "/usr/share/fonts"
+    if os.name == "nt": ass, fd = ("'" + p.replace("\\", "/").replace(":", "\\:") + "'" for p in (ass, fd))      # Windows dev laptops only: a drive colon breaks ffmpeg filter arguments
+    out = os.path.join(wd, f"{ep}.mp4")
+    from whatifs import render as RN
+    _assemble(shots, clips, snd, ass, fd, out, total, grade=RN.GRADE if S("SHORT_GRADE_ON", bool) else "")      # v12 DRAWN-b (L2): the house grade on every Short only with the arm on
+    cov = ""
+    try: cov = cover(os.path.join(wd, "f0.png"), str((pl.get("promise") or {}).get("text") or sc.get("title") or ""), os.path.join(wd, "cover.jpg"))
+    except Exception as e: log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
+    return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind,
+            "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total}}      # v12 DRAWN-b (L2): what `regrade` joins again
+
+def regrade(made, shots):
+    """The look bar's free fix of a Short: the SAME paid clips, sound and captions joined again with the house grade under the captions. Buys nothing."""
+    from whatifs import render as RN
+    p = made["parts"]
+    _assemble(shots, p["clips"], p["snd"], p["ass"], p["fd"], made["path"] + ".look.mp4", p["total"], grade=RN.GRADE)
+    os.replace(made["path"] + ".look.mp4", made["path"])
+    return {"loop_diff": _loop_diff(made["path"]), "graded": True}
+
+def m_make(r):
+    return {k: (r or {}).get(k, 0) for k in ("seconds", "clips", "paid_s", "pictures", "loop_diff")}
+
+def make_lessons(r):
+    """What the Shorts Studio must learn from a finished Short: a loop that did not close is reported as a failure of its own (the plan asked for it)."""
+    d = float((r or {}).get("loop_diff") or 0)
+    return [("loop_open", f"the last frame differs from the first by {d:.3f} (limit {LOOP_MAX}): the Short does not loop into its first picture")] if d > LOOP_MAX else []
+
+# ------------------------------------------------------------------ the short gate: problems go to the department that owns the check, never to the owner
+def _gate_memos(ep, stage="short"):
+    """emit hook of the short gate: one problem memo per CLASS of failed check (no episode on it: a held Short is never made again under its id), to
+    the department that owns the check. The next Short that passes the same check closes it."""
+    from whatifs.org import registry as REG
+    def emit(g, brief):
+        gate = "short gate" if stage == "short" else "gate of its finished file"
+        return [{"type": "problem_memo", "from_dept": "D8", "to_depts": [REG.check_owner(fid)], "subject": f"{fid} held a Short at the {gate}"[:140],
+                 "body": {"what_failed": f"contract check {fid}: {str(ev)[:300]}", "where": f"{ep} {gate}", "attempt": 1, "check": fid, "stage": stage},
+                 "done_when": f"a Short passes check {fid} at the {gate}", "episode_id": "", "dedupe_key": f"gate|{stage}|{fid}",
+                 "evidence": [{"source": f"Feature_Ledger:{ep}:{stage}:{fid}", "date": iso()[:10], "type": "own data", "finding": str(ev)[:300]}]}
+                for fid, ev in ((g or {}).get("failed") or [])]
+    return emit
+
+def _gate_settle(ep, stage="short"):
+    from whatifs.org import memos as MEM
+    def settle(g, brief):
+        rows = {r.get("feature"): r.get("status") for r in ((g or {}).get("rows") or [])}
+        return [(m["id"], "repair_verified", f"Feature_Ledger:{ep}:{stage}:{m['body'].get('check')}:PASS")
+                for m in MEM.find(type="problem_memo", from_dept="D8", stage=stage) if rows.get(m["body"].get("check")) == "PASS"]
+    return settle
+
+# ------------------------------------------------------------------ one Short, from the topic to the review or the upload
+def run(force=False, publish=True, now=None, episode_id=None):
+    """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
+    code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
+    the owner is not asked) -> D14 makes it -> review or upload. episode_id = a fixed id (the sweep and the rehearsal); else the id is the minute."""
+    from whatifs import specials as SP, brain as BR, contract as CON, governor as G, ladder as LAD
+    from whatifs.org import runner as ORG, wraps as WR
+    now = now or now_utc()
+    if not force and not due(now): return {"ok": False, "skipped": "not due"}
+    if publish:                                                                   # v12 V2c-b: the zero-cost upload check BEFORE the first paid call. Under "every topic starts as a Short" a Short is
+        from whatifs import launch as LA                                          # PATCH1 B5 (MED8): imported before the try - its except asks the same door
+        try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
+            if LA.due_check(): LA.upload_check()
+            if LA.lock_state() == "on": log("upload lock is on: no Short is started (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
+        except Exception as e:                                                    # PATCH1 B5 (MED8): a check that could not run never lets an unproven lock through to the paid work
+            try: open_ = bool(LA.uploads_open())                                  # the door the upload itself asks (release.py)
+            except Exception: open_ = False
+            if not open_:
+                log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
+                return {"ok": False, "skipped": "upload_check_unread"}
+            log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
+    order = order_due(now)                                                        # v12 V2c-b: a winner's follow-up comes before the cadence (its clock is running)
+    if not order and not force and not cadence(now)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now)[1]}
+    topic = pick_topic(order, now)
+    if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
+    brk = topic.get("origin") == "breakout"
+    ep = str(episode_id or f"{'BRK' if brk else 'SH'}{now:%Y%m%d%H%M}")                # BRK ids: every cost of a follow-up is charged to the breakout fund
+    hist = history(); fmt = FMT.short_pick(ep, [h["format"] for h in hist]); choice = hook_for(fmt, hist, ep); arch = choice["level"]
+    est = est_inr(fmt)
+    ok, why = G.extras_allowed(est, kind="breakout") if brk else _budget_ok(est)
+    if not ok:
+        if brk: LAD.order_tried(topic["follow_of"], f"no money ({str(why)[:100]})", now)
+        log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
+    rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
+           "premise": topic["premise"], "hook": arch, "script": "", "sec": ""}
+    try:
+        wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
+        with FMT.short_using(fmt):
+            sc = ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist), measure=m_write, topic=fmt)
+            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
+            from whatifs.org import psyche as PSY            # v12 V4b step 7a (memo 3.7 (b)): the same ONE tag call on the premise, the title and each line - checked at the short gate (short_psyche), where nothing is paid yet
+            if PSY.on(): sc["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc.get("title", ""), FMT.short_lines(sc)))
+            v = ORG.work("D7", "short_voice", ep, lambda b: voice(sc, ep, wd), measure=m_voice)
+            pl = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc, v["timeline"], fmt), sc, fmt), measure=SEAT.m_shape)
+            ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
+            g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+            rec["sec"] = pl.get("seconds")
+            try:                                             # v12 B8 step 11 R1 111 (i) (miss 311): the Short's lines on its REAL voice track, the picture under each
+                from whatifs.org import learning as LRN11
+                # RULINGS_U3e 8 (U2m 2 (d)): the planned map IS the shown one - make() has no "gave up -> still" path (MD.animate delivers a clip or raises: no made Short)
+                rec["line_map"] = json.dumps(LRN11.line_map(v["timeline"].get("units") or [], pl.get("shots") or []), separators=(",", ":"))
+            except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")
+            if not g["ok"]:
+                failed = [f for f, _ in g["failed"]]
+                store().append("Specials", [dict(rec, status=("HELD (" + ", ".join(failed) + ")")[:120])])
+                log(f"Short {ep} ({fmt}) HELD at the short gate, not made, no picture paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in g["failed"][:4]), "WARN", ep)
+                if brk: LAD.order_tried(topic["follow_of"], "held at the short gate (" + ", ".join(failed) + ")", now)
+                return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
+            est2 = est_inr(fmt, pl)                                  # v12 V2d: the plan exists - the exact seconds its clips will buy are known BEFORE any picture is paid
+            if est2 > est + 0.05:
+                ok, why = G.extras_allowed(est2, kind="breakout") if brk else _budget_ok(est2)
+                if not ok:
+                    store().append("Specials", [dict(rec, status=("FAILED (money: " + str(why)[:80] + ")")[:120])])
+                    if brk: LAD.order_tried(topic["follow_of"], f"no money for its plan ({str(why)[:100]})", now)
+                    log(f"Short {ep}: its plan costs Rs {est2:.0f} (Rs {est:.0f} was estimated) and the month cannot pay it - not made, no picture paid ({why})", "WARN", ep)
+                    return {"ok": False, "skipped": "budget", "why": why, "id": ep}
+            if topic.get("origin") == "viewer": pl["viewer"] = {"lead": VIEWER_LEAD, "question": " ".join(str(topic["premise"]).split()[:max(1, S("SHORT_PROMISE_WORDS_MAX", int))])}      # v12 PK3: the card the Short opens on, code-drawn - the plan's promise is model-written and never put in a viewer's mouth
+            made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd), measure=m_make, lesson=make_lessons)
+            from whatifs import costguard as CG
+            CG.reconcile(ep, CG.lines("short", fmt=fmt, shots=pl["shots"], seconds=pl.get("seconds")), "short " + fmt)      # what was really paid against the lines said before
+            gf = None
+            from whatifs import motion as MOT                    # v12 V2d-b: THE FINISHED FILE has a gate of its own - does every half second move, does it sound from its first frame?
+            if MOT.on():
+                lk = None
+                from whatifs.org import look as LOOK                 # v12 DRAWN-b (L1a, L2): the look bar - one strong judge looks at the finished Short blind, beside his reference sheets; below it once, the Short is re-graded for free and looked at again
+                if LOOK.on():
+                    again_ok = True; always = S("SHORT_GRADE_ON", bool)              # with the lever on, `make` has graded this Short already: nothing free is left to change
+                    if "grade" in LOOK.logged_fix(ep) and not always:                # change 11: a later pass makes the Short its stored verdict was given to
+                        try: made.update(regrade(made, pl["shots"]))
+                        except Exception as e: again_ok = False; log(f"Short {ep}: its logged look fix could not be made again ({scrub(e)[:100]}) - not judged, not held", "WARN", ep)
+                    if again_ok:
+                        lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short"), measure=LOOK.m_run))
+                        if lk.get("status") == "fail" and not lk.get("fix"):
+                            fx = "none" if always else "grade"
+                            try:
+                                if fx == "grade": made.update(regrade(made, pl["shots"]))
+                                lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))
+                            except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
+                fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound")}, "look": lk}
+                gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
+        out = made["path"]
+        footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
+        BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
+               arm=choice.get("p_draws"), holdout=choice.get("holdout"))          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
+        BR.forecast(ep, "short", hook=arch)
+        reviewed = sum(1 for r in _rows() if not _unmade(r))
+        rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
+        store().append("Specials", [rec])                          # on record at once: whatever happens to an upload, the Short was made, counts and can still go out
+        from whatifs import opening as OPN                     # v12 V2b (issue 129): the row keeps the Short's SPOKEN first line, as the opening defines its hook
+        LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
+        if brk: LAD.order_done(topic["follow_of"], ep, now)     # the order is closed with the Short that paid it (an approved long-video breakout has two)
+        if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing: it waits for the owner's one tap
+        elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now))
+        log(f"Short {ep} ({fmt} '{FMT.short_name(fmt)}', hook {arch}{', holdout' if choice.get('holdout') else ''}; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): "
+            f"{sc['title']} -> {rec['status']}", episode=ep)
+        return dict(rec, ok=True, path=out)
+    except Exception as e:
+        if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
+            log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
+        if brk: LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)
+        try: store().append("Specials", [dict(rec, status=("FAILED (" + scrub(e)[:90] + ")")[:120])])      # v12 V2c-b: a crashed Short is on record - the cadence waits a day before the next paid try
+        except Exception: pass
+        log(f"Short failed (nothing posted): {scrub(e)[:200]}", "WARN", ep); return {"ok": False, "why": scrub(e)[:200]}
+
+def _ev(e, n=150, tail=70):
+    """A check's words for his card: whole when they fit; else their start and their END, ' ... ' between - a check says last what was tried."""
+    e = str(e); return e if len(e) <= n else e[:n - tail - 5].rstrip() + " ... " + e[-tail:].lstrip()
+
+def _file_hold(rec, gf, publish):
+    """v12 V2d-b: a finished Short whose FILE failed a check (a second that does not move, no sound in its first frame). Its clips are paid, so it is
+    MADE and kept on its record - and it is NOT handed to Publishing. The owner gets ONE message with the film and the reason; his Approve sends
+    it out through the same door as any approved Short (specials.approve -> release.approved); without his tap it stays unposted. The department
+    that owns the failed check has its problem memo from the gate. Never raises. Returns what changed on the record."""
+    ep = rec["id"]; failed = [f for f, _ in gf["failed"]]; why = "; ".join(f"{f}: {_ev(e)}" for f, e in gf["failed"])[:500]
+    upd = {"status": ("FILE_HELD (" + ", ".join(failed) + ")")[:120]}
+    log(f"Short {ep} is made and HELD by the gate of its finished file, not handed to Publishing: {why}", "WARN", ep)
+    if publish:
+        try:
+            from whatifs import notify as NT
+            fid = str(rec.get("file") or "").replace("drive:", ""); two = S("TWO_SCREENS_ON", bool)      # v12 B-OWNER (PART 7): the held Short WAITS for him - no expiry closes its card
+            NT.send("special_review", f"A Short was made and is HELD - nothing is posted. Its finished file failed a check: {why}. "
+                    + (f"Watch: https://drive.google.com/file/d/{fid}/view  " if fid else "") + "Approve posts it as it is; without your tap it stays unposted.",
+                    [("Approve", f"SPECIAL APPROVE {ep}"), ("Leave it", "OK")], tier="now", urgent=True, episode=ep,
+                    default="not posted: its finished file failed a check, so it waits for your tap" if two else "not posted", expires_h=None if two else 72, dedupe_key=f"special|{ep}")
+            upd["status"] = "AWAITING_APPROVAL"
+        except Exception as e: log(f"the owner was not told about the held Short {ep}: {scrub(e)[:120]}", "WARN", ep)
+    try: store().update("Specials", "id", ep, upd)
+    except Exception as e: log(f"the hold of Short {ep} was not written to its record: {scrub(e)[:120]}", "WARN", ep)
+    return upd
+
+def _keep_master(ep, out, cov, now):
+    """What makes a Short MADE on its record: the moment its file was finished (`made`), the SHA-256 of that file (`sha`) and where the master and its
+    cover are kept in the owner's Drive (`file`, `cover`) - before any platform is asked. So a Short whose upload must wait (the owner's Approve,
+    uploads not open yet, a platform down) can still go out days later, and only THIS file can. A Short is never lost because Drive was down:
+    it is made all the same, and the upload of this very job still has the file."""
+    from whatifs import publish as PUB, release as REL
+    rec = {"made": iso(now), "sha": REL.sha(out)}
+    for key, path, name in (("file", out, f"{ep}.mp4"), ("cover", cov, f"{ep}_cover.jpg")):
+        if not path or not os.path.exists(path): continue
+        try: rec[key] = "drive:" + str(PUB.drive_upload(path, name, public=False)[0])
+        except Exception as e: log(f"the {key} of Short {ep} was not kept in Drive ({scrub(e)[:100]}): it can only go out from this job", "WARN", ep)
+    return rec
+
+def _hand_over(rec, sc, out, cov, reviewed, now):
+    """A Short is made and on record; now where it goes. The first SHORTS_REVIEW_FIRST_N wait for the owner's Approve (one message with the film).
+    Every other one is handed to Publishing: D9's run `short_publish` - three native uploads of the one master, every row of the release sheet
+    read back (`whatifs/release.py`). Never raises: the Short is made whatever happens here. Returns what changed on its record."""
+    from whatifs import specials as SP, release as REL, ladder as LAD
+    ep = rec["id"]; st = store()
+    try:
+        if reviewed < S("SHORTS_REVIEW_FIRST_N", int):
+            ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1): only a Short whose script gate and whose finished file held nothing is handed over (`run`: a held one is not made, a failed file goes to `_file_hold`) - it carries that pass, so his silence posts it
+            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck)
+            if ck: upd["checks"] = ck
+        elif REL.on():
+            REL.queue(ep, now); REL.short(ep, path=out, cover_path=cov, now=now)
+            row = next((r for r in _rows() if r.get("id") == ep), {}); return {k: row.get(k, "") for k in ("yt_id", "ig", "fb", "status")}
+        else:
+            upd = SP._held(ep, what="Short")
+        st.update("Specials", "id", ep, upd); return upd
+    except Exception as e:
+        log(f"Short {ep} is made, but it could not be handed over ({scrub(e)[:160]}): Publishing's next pass takes it up", "WARN", ep)
+        upd = {"status": "UPLOAD_WAITING (the hand-over failed)"}
+        try: st.update("Specials", "id", ep, upd)
+        except Exception: pass
+        return upd
