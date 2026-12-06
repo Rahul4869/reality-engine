@@ -187,6 +187,7 @@ def test_t6_after_the_third_start_he_is_told_once_and_nothing_starts(monkeypatch
     setting("FIX_RETRY_STATE", json.dumps({"41": [3, core.iso(T6 - dt.timedelta(hours=2))]}))
     assert MG.fix_sweep(T6) == 0 and went == []
     told = _rows("contract_hold"); assert len(told) == 1 and told[0]["dedupe_key"] == "fix_lost|41" and "FIX EP7" in told[0]["text"], told
+    assert "was started again 3 times and did not run to its end" in told[0]["text"] and "replaced" not in told[0]["text"] and "could not be started" not in told[0]["text"], told      # desk ruling S6: only what is known
     NT.answer(told[0]["id"], "OK"); assert MG.fix_sweep(T6 + dt.timedelta(hours=1)) == 0 and len(_rows("contract_hold")) == 1 and went == []
 
 def test_t6_fix_workflow_can_be_started_by_the_tick_and_keeps_its_owner_clause():

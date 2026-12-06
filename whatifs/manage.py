@@ -282,8 +282,8 @@ def fix_sweep(now=None):
         if int(n) >= most:
             key = f"fix_lost|{num}"
             if not any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")):      # told once, answered or not
-                NT.mail("contract_hold", "A fix request could not be started", f"<p>Your fix request {_html.escape(title)} was started again {most} times, and each "
-                        "time GitHub replaced it while another video was being made. The video stays held. To try again, open a new request with the same title "
+                NT.mail("contract_hold", "A fix request did not run to its end", f"<p>Your fix request {_html.escape(title)} was started again {most} times and did not "
+                        "run to its end. The video stays held. To try again, open a new request with the same title "
                         "from the link in the held video's message.</p>", dedupe_key=key)
             continue
         t_last = parse_iso(last)
