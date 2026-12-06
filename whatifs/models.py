@@ -52,8 +52,13 @@ def discover_models(write=True, dead=()) -> dict:
     if write:
         try: old = {r["role"]: r for r in store().rows("Models") if r.get("model")}
         except Exception: old = {}
+        done = set()                                                # SHORT_FIXES F1: a text model that answered 'not found' and the list gave no PRICED newer id
+        for k in (dead if DR.on() and found else ()):               # for (the listed-but-not-served case): the newest id of its own tier that ANSWERS one token
+            was = (old.get(k) or {}).get("model")
+            if k not in DR.TEXT_ROLES or not was or (chosen.get(k) and chosen[k] != was and DR.price_known(chosen[k])): continue      # a priced newer id: step 14's emergency below, as before
+            chosen[k] = DR.revive(k, was, found) or was; done.add(k)
         for k, v in list(chosen.items()):                           # v12 DRIFT S2: no model is switched silently - a changed one is a candidate
-            if not v: continue
+            if not v or k in done: continue
             if old.get(k) and old[k]["model"] != v and DR.on(): chosen[k] = v if DR.propose(k, old[k]["model"], v, found) == "switched" else old[k]["model"]      # step 14: the emergency's priced switch stands
         rows = [{"role": k, "provider": "anthropic" if k in CLAUDE_FAMILIES else "google", "model": v, "chosen_at": iso()} for k, v in chosen.items() if v]
         rows += [r for k, r in old.items() if not chosen.get(k)]
@@ -643,18 +648,34 @@ def simulate_claude(role, system, prompt, max_tokens, search, effort, episode=No
     except Exception as e:
         log(f"cache simulation skipped: {e}", "WARN", episode); return None
 
+_PRICED_HIGH = set()             # SHORT_FIXES F1 (b): the Gemini ids whose "no row: the higher price" line was said in this job (one line each)
 def _gem_prices(answered, mid):
     """PATCH1 A3 (M6 part a): (USD per million in, USD per million out, is Pro) of one Gemini model - the id's own MODEL_PRICES row first (v12 DRIFT S3),
     else the Settings cells of its class (PRICE_GEM_PRO_* / PRICE_GEM_FLASH_*). A fault of the drift lookup logs WARN and the cells price it: never an exception."""
-    pro = "pro" in str(mid).lower()
+    pro = answered == "gem_pro" or "pro" in str(mid).lower()      # desk ruling M2 (PR11): a model answering in the role gem_pro is priced as Pro (a GEM_TIER_ALIASES id too)
     try:
         from whatifs import drift as DR
         gr = DR.price_row(answered, mid) if DR.on() else None
         if gr and "in" in gr and "out" in gr: return gr["in"], gr["out"], pro
+        if DR.on():                                                 # SHORT_FIXES F1 (b): no row - the HIGHER of the tier's known prices, never less; one line says so
+            pin, pout = DR.tier_high(pro, (S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)) if pro else _flash_cells())
+            if mid and mid not in _PRICED_HIGH:
+                _PRICED_HIGH.add(mid); log(f"{mid} has no row in MODEL_PRICES: its replies are costed at the higher of the {'Pro' if pro else 'Flash'} prices known (${pin:g} in / ${pout:g} out a million)")
+            return pin, pout, pro
     except Exception as e:
         log(f"the price row of {mid} could not be read ({type(e).__name__}) - the {'Pro' if pro else 'Flash'} cells price this call", "WARN")
     if pro: return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float), pro
-    return S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float), pro
+    fi, fo = _flash_cells(); return fi, fo, pro
+
+def _flash_cells(now=None):
+    """PR11 G3a: (USD a million in, out) of a Flash text call by the Settings cells: from 1 Jan 2027 PRICE_GEM_FLASH_IN_2027 / _OUT_2027 when both hold a
+    number (Google's listed step), else PRICE_GEM_FLASH_IN / _OUT. The date test is the voice's own (tts_gemini.price_out)."""
+    import datetime as dt
+    from whatifs.core import now_utc
+    if (now or now_utc()).date() >= dt.date(2027, 1, 1):
+        try: return float(S("PRICE_GEM_FLASH_IN_2027")), float(S("PRICE_GEM_FLASH_OUT_2027"))
+        except (TypeError, ValueError): pass
+    return S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float)
 
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
     mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")

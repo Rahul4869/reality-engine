@@ -1,12 +1,12 @@
 """v12 B-OWNER (PART 6, step 7): the face of Mission Control, proven in fake mode by code - F1 a phone's width, F2 both themes at 4.5:1, F3 a finger's
-tap, F4 any snapshot renders, F5 six tabs with the alarm first. No layout engine runs here: "no sideways scroll" is proven as rules of the stylesheet;
+tap, F4 any snapshot renders, F5 four views with the alarm first (dashboard redesign: Home, Videos, Money, More). No layout engine runs here: "no sideways scroll" is proven as rules of the stylesheet;
 the real screen is the pack's C0b (the deployed page at 375 pixels, `scrollWidth <= clientWidth` on each tab, and his one tap)."""
 import json, re, shutil, subprocess
 import pytest
 from whatifs import core, dash as DS, notify as NT, publish as PUB, builds as BD
 
 PAGE = "mission_control/mission_control.html"
-TABS = ("home", "learning", "plan", "money", "inputs", "controls")
+TABS = ("home", "videos", "money", "more")      # dashboard redesign: the six tabs are four views; nothing was removed (learning, plan, inputs and controls are under More)
 
 def _page():
     return open(PAGE, encoding="utf-8").read()
@@ -51,15 +51,16 @@ TEXT_ON = (("chalk", "ink"), ("chalk", "panel"), ("chalk", "panel-2"),          
            ("brass", "panel"), ("brass", "brass-soft"),                                      # a goal label, an option's key; .tag.med, .kind.pick, the demo badge
            ("vale", "panel"), ("vale", "vale-soft"),                                         # a done note, "Rising."; .tag.high, .kind.merge
            ("grimm", "panel"), ("grimm", "grimm-soft"), ("grimm", "ink"),                    # a bad button, "Slipping."; .tag.neg, .kind.held; the PIN's error
-           ("on-brass", "brass"), ("on-vale", "vale"), ("ink", "chalk"))                     # the primary and good buttons; the toast
+           ("on-brass", "brass"), ("on-vale", "vale"), ("ink", "chalk"),                     # the primary and good buttons; the toast
+           ("on-accent", "accent"))                                                          # dashboard redesign: the primary button's words
 
 def _tokens(block):
     return dict(re.findall(r"--([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})", block))
 
 def _themes(css):
-    light = _tokens(re.search(r":root\s*\{(.*?)\}", css, re.S).group(1))
-    media = _tokens(re.search(r':root:not\(\[data-theme="light"\]\)\s*\{(.*?)\}', css, re.S).group(1))
-    dark = _tokens(re.search(r':root\[data-theme="dark"\]\s*\{(.*?)\}', css, re.S).group(1))
+    dark = _tokens(re.search(r":root\s*\{(.*?)\}", css, re.S).group(1))                    # dashboard redesign: dark by default,
+    media = _tokens(re.search(r':root:not\(\[data-theme="dark"\]\)\s*\{(.*?)\}', css, re.S).group(1))      # light by the phone's own choice
+    light = _tokens(re.search(r':root\[data-theme="light"\]\s*\{(.*?)\}', css, re.S).group(1))      # or by his tap
     return light, media, dark
 
 def _low(t):
@@ -67,11 +68,11 @@ def _low(t):
 
 def test_f2_both_themes_read_at_four_and_a_half():
     light, media, dark = _themes(_style())
-    assert media == dark                                                                 # the system's dark and the tapped dark are one theme
+    assert media == light                                                                # the system's light and the tapped light are one theme
     for t in (light, dark):
         assert {x for p in TEXT_ON for x in p} <= set(t)
         assert _low(t) == [], _low(t)
-    grey = dict(light, muted="#767C91")                                                  # planted: a muted grey at 3.9 on the card's surface
+    grey = dict(light, muted="#7B8195")                                                  # planted: a muted grey at 3.9 on the card's surface (dashboard redesign: the light card is white, so the planted grey is one step lighter)
     assert 3.8 < _ratio(grey["muted"], grey["panel"]) < 4.0 and ("muted", "panel", round(_ratio(grey["muted"], grey["panel"]), 2)) in _low(grey)
 
 # ---------------- the snapshots the page must render
@@ -110,6 +111,17 @@ def _render(snap, tmp_path, name):
     assert tuple(dumped) == TABS
     return dumped
 
+def test_a_dump_many_times_a_pipes_64_kb_reaches_the_test_whole(monkeypatch, setting, tmp_path):
+    """PR 11's paid run (6 Dec): on Linux node writes to a pipe asynchronously, and render_check's process.exit() left its dump at 64 KB. The exit
+    now waits for the last byte. A snapshot padded to about six times 64 KB comes back whole and parses (on Linux this is red without the fix;
+    a Windows pipe is written at once, so there the source line holds it)."""
+    s = _full(monkeypatch, setting)
+    pad = "PAD-START " + " ".join(f"w{i:05d}" for i in range(50000)) + " PAD-END"          # 350,017 characters
+    s["health"]["wa_refused"] = pad
+    d = _render(s, tmp_path, "pipe")
+    assert sum(len(v) for v in d.values()) > 6 * 65536 and d["more"].count(pad) == 2, sum(len(v) for v in d.values())     # each view is dumped twice: as it shows, then opened
+    assert "process.stdout.write(out, () => process.exit(0))" in open("mission_control/render_check.mjs", encoding="utf-8").read()
+
 # ---------------- F3 ONE TAP, AND A FINGER CAN HIT IT
 TARGETS = (".btn", "nav.tabs button", ".toggle", ".thumb", ".icon-btn", ".say button")
 VERBS = ("data-verb", "data-rule", "data-chosen", "data-say", "data-input", "data-pick", "data-mode", "data-pause", "data-toggle", "data-step", "data-undo")
@@ -139,8 +151,8 @@ def test_f3_one_tap_and_a_finger_can_hit_it(monkeypatch, setting, tmp_path):
         assert all(n <= 3 for n in _answers_per_card(html)), (tab, _answers_per_card(html))
     four = dumped["home"].split('id="case-four"')[1].split("</article>")[0]
     assert four.count("<option") == 4 and four.count("data-chosen=") == 1 and "data-verb=" not in four       # four answers = one list and one Send
-    assert 'data-say="' in dumped["home"] and 'data-input="1"' in dumped["inputs"]                         # the box under a card, the box of his inputs
-    assert re.search(r'<button class="btn primary wide" data-input="1">', dumped["inputs"])                # the input's Send is a .btn (44 px)
+    assert 'data-say="' in dumped["home"] and 'data-input="1"' in dumped["more"]                           # the box under a card, the box of his inputs
+    assert re.search(r'<button class="btn primary wide" data-input="1">', dumped["more"])                # the input's Send is a .btn (44 px)
 
 # ---------------- F4 IT RENDERS WHATEVER COMES
 def test_f4_it_renders_whatever_comes(monkeypatch, setting, tmp_path):
@@ -152,14 +164,14 @@ def test_f4_it_renders_whatever_comes(monkeypatch, setting, tmp_path):
     hostile["inputs"][0]["text"] = bad; hostile["alarms"][0]["text"] = bad; hostile["alarms"][0]["title"] = bad
     dumped = _render(hostile, tmp_path, "hostile")
     assert all("<script" not in html.lower() for html in dumped.values())
-    assert "A" * 300 in dumped["inputs"] and "&lt;script&gt;" in dumped["home"]                                # shown, as text
+    assert "A" * 300 in dumped["more"] and "&lt;script&gt;" in dumped["home"]                                # shown, as text
 
-# ---------------- F5 SIX TABS, THE ALARM FIRST
-def test_f5_six_tabs_and_the_alarm_comes_first(monkeypatch, setting, tmp_path):
+# ---------------- F5 FOUR VIEWS, THE ALARM FIRST (dashboard redesign: the six tabs became four views; the pins are the same, by four)
+def test_f5_four_views_and_the_alarm_comes_first(monkeypatch, setting, tmp_path):
     html = _page()
-    assert tuple(re.findall(r'<button role="tab" data-tab="([a-z]+)"', html)) == TABS
-    assert re.search(r"grid-template-columns:\s*repeat\(6, 1fr\)", _style(html))
-    assert '["home", "learning", "plan", "money", "inputs", "controls"]' in open("mission_control/render_check.mjs", encoding="utf-8").read()
+    assert tuple(re.findall(r'<button data-tab="([a-z]+)"', html)) == TABS
+    assert re.search(r"grid-template-columns:\s*repeat\(4, 1fr\)", _style(html))
+    assert '["home", "videos", "money", "more"]' in open("mission_control/render_check.mjs", encoding="utf-8").read()
     full = _full(monkeypatch, setting)
     home = _render(full, tmp_path, "alarm")["home"]
     assert home.index("data-alarm=") < home.index(">Needs you<")                                              # an open alarm is the first thing
@@ -181,9 +193,10 @@ def _jobs():
 def test_the_tick_drains_the_kept_inputs_in_the_owner_group():
     """CH-4 (OE2-2): a kept input whose dispatch GitHub refused waited for his NEXT dash or WhatsApp run - no bound at all. The pipeline's
     `owner_inbox` job runs after every tick, whatever the tick's result, in the owner runs' own group (never beside a dash or WhatsApp run, so an id
-    is never handled twice) and does the drain only. The bound is the next tick (GitHub's measured tick gaps: 80 to 661 minutes)."""
+    is never handled twice) and does the drain only. The bound is the next tick (GitHub's measured tick gaps: 80 to 661 minutes). PR10: it is
+    skipped only when the tick counted no kept input."""
     job = _jobs().get("inbox"); assert job, "no owner_inbox job in pipeline.yml: a kept input whose dispatch was refused waits for his next tap"
-    assert job["needs"] == "tick" and job["if"] == "always()" and job["concurrency"] == {"group": "owner-actions", "cancel-in-progress": False}
+    assert job["needs"] == "tick" and job["if"] == "always() && needs.tick.outputs.inbox != '0'" and job["concurrency"] == {"group": "owner-actions", "cancel-in-progress": False}
     assert [s["run"] for s in job["steps"] if "whatifs.cli" in str(s.get("run", ""))] == ["python -m whatifs.cli dash_drain"]
     assert job["permissions"] == {"contents": "read", "actions": "write"} and "GH_ACTIONS_TOKEN" in job["env"] and "GH_TOKEN" not in job["env"]
 
@@ -328,9 +341,9 @@ def test_a_failed_health_read_is_never_the_green_light(monkeypatch, setting, tmp
         s = copy.deepcopy(base); s.update(over)
         if health is None: s.pop("health", None)
         else: s["health"] = health
-        d = _render(s, tmp_path, name); return d["home"], d["controls"]
+        d = _render(s, tmp_path, name); return d["home"], d["more"]      # dashboard redesign: health and Controls are under More
     home, ctl = page("fine", {"expiring": [], "last_runs": [run(True)], "read": "ok", "note": "", "expiry_read": True})
-    assert all(g in home for g in GREEN) and "Not read" not in home + ctl
+    assert all(g in home + ctl for g in GREEN) and "Not read" not in home + ctl         # dashboard redesign: the head "Every run fine" is in More's health card
     failed = {"expiring": [], "last_runs": [], "read": "failed", "note": DS.HEALTH_NOTE["failed"], "expiry_read": False}
     cases = {"failed": (failed, {}, "the reading failed"),
              "todays_shape": ({"expiring": [], "last_runs": []}, {}, "no run has been read yet"),          # what `_health` returns today when the read raises
@@ -355,7 +368,7 @@ def test_a_card_never_reads_nan_or_a_deadline_it_does_not_have(monkeypatch, sett
     card = NT.send("bakeoff", "Pick the clip model", [("Pick A", "PICK A")], default="A is used", expires_h=1)
     NT.expire_defaults(core.now_utc() + dt.timedelta(hours=2))                                              # this one ran by default
     post = NT.send("decided_post", "EP3 was approved by your silence and goes public at Sat 20:30.", [("Take it down", "UNPOST EP3")], expires_h=168)
-    home = _render(json.loads(json.dumps(DS.build_snapshot())), tmp_path, "fuse")["home"]
+    d = _render(json.loads(json.dumps(DS.build_snapshot())), tmp_path, "fuse"); home = d["home"] + d["more"]      # dashboard redesign: "Decided for you" is under More
     part = lambda i: home.split(f'id="case-{i}"')[1].split("</article>")[0]
     assert "NaN" not in home, [x[:200] for x in home.split("<article") if "NaN" in x]
     assert "No deadline: it waits for your tap." in part(hold) and "If you don" not in part(hold)
@@ -374,7 +387,7 @@ def test_an_open_row_of_his_inputs_can_be_tapped(monkeypatch, setting, tmp_path)
     row = next(x for x in snap["groups"]["inputs"] if x["id"] == idea)
     assert row["verbs"] == {"Build it": f"ACT|{idea}|0", "Not now": f"ACT|{idea}|1"}, row
     assert next(x for x in snap["groups"]["inputs"] if x["id"] == taken)["verbs"] == {"Take it back": f"ACT|{taken}|0"}, snap["groups"]["inputs"]
-    part = _render(snap, tmp_path, "tap")["inputs"].split(f'id="case-{idea}"')[1].split("</article>")[0]
+    part = _render(snap, tmp_path, "tap")["more"].split(f'id="case-{idea}"')[1].split("</article>")[0]
     assert part.count("<button") == 2 and f'data-verb="ACT|{idea}|0"' in part and f'data-verb="ACT|{idea}|1"' in part, part
     ok, _note = DS.route(f"ACT|{idea}|1")                                                                   # the tap is one `dash.route` already answers
     assert ok and all(x["id"] != idea for x in DS.build_snapshot()["groups"]["inputs"])
@@ -391,11 +404,11 @@ def test_an_address_in_a_row_is_one_tap_on_the_page(monkeypatch, setting, tmp_pa
     dec = next(c for c in snap["decided"] if c["id"] == post); card = next(c for c in snap["docket"] if c["id"] == hold)
     assert dec["links"] == ["https://studio.youtube.com/video/abc123/edit"], dec
     assert card["links"] == ["https://support.google.com/youtube/contact/yt_api_form"], card                 # the sentence's full stop is not the address
-    home = _render(snap, tmp_path, "links")["home"]
+    d = _render(snap, tmp_path, "links"); home = d["home"] + d["more"]                 # dashboard redesign: "Decided for you" is under More
     assert '<a class="btn ghost" href="https://studio.youtube.com/video/abc123/edit" target="_blank" rel="noopener">Open Studio</a>' in home
     assert 'href="https://support.google.com/youtube/contact/yt_api_form" target="_blank" rel="noopener">Open the page</a>' in home
     for c in snap["decided"] + snap["docket"]: c["links"] = ["javascript:alert(1)", 'https://x.test/"onmouseover="y']       # planted: a hostile snapshot
-    home = _render(snap, tmp_path, "badlinks")["home"]
+    d = _render(snap, tmp_path, "badlinks"); home = d["home"] + d["more"]
     assert "javascript:" not in home and 'onmouseover="y' not in home
 
 

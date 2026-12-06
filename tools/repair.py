@@ -2,6 +2,7 @@
 import os, re, sys, subprocess, json, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from whatifs import prompts as P
+from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try
 
 SECRET_ENVS = ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY",
                "SHEET_ID", "GH_TOKEN", "GITHUB_TOKEN", "OWNER_EMAIL",
@@ -14,9 +15,15 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
              "whatifs/immersion.py", "whatifs/room.py", "whatifs/lookalike.py",
              "whatifs/org/palace.py", "whatifs/org/schemas.py", "whatifs/org/memos.py", "whatifs/org/registry.py", "whatifs/org/runner.py", "whatifs/org/wraps.py",
              "whatifs/org/levers.py", "whatifs/org/execute.py", "whatifs/builds.py", "whatifs/org/rnd.py", "whatifs/org/board.py", "whatifs/org/council.py", "whatifs/org/cite.py", "whatifs/org/canon.py", "whatifs/org/audience.py", "whatifs/org/inside.py", "whatifs/path.py", "whatifs/org/layman.py", "whatifs/org/floor.py", "whatifs/org/verdicts.py", "whatifs/maker.py", "whatifs/story.py", "whatifs/formats.py", "whatifs/org/shortseat.py", "whatifs/shorts2.py",
-             "whatifs/contract.py", "whatifs/truth.py", "whatifs/ladder.py", "whatifs/release.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/costguard.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/scoreboard.py", "whatifs/org/finance.py", "whatifs/org/strategy.py", "whatifs/org/risk.py", "whatifs/org/desk.py", "whatifs/org/salvo.py", "whatifs/org/psyche.py", "whatifs/hdgate.py", "whatifs/drawn.py", "whatifs/scenes.py")      # v8.11: Kling placement and the model routing / ship-the-best gates      # v8.10: the new paid call (TTS) and the new quality gates
+             "whatifs/contract.py", "whatifs/truth.py", "whatifs/ladder.py", "whatifs/release.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/costguard.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/scoreboard.py", "whatifs/org/finance.py", "whatifs/org/strategy.py", "whatifs/org/risk.py", "whatifs/org/desk.py", "whatifs/org/salvo.py", "whatifs/org/psyche.py", "whatifs/hdgate.py", "whatifs/drawn.py", "whatifs/scenes.py",      # v8.11: Kling placement and the model routing / ship-the-best gates      # v8.10: the new paid call (TTS) and the new quality gates
+             "whatifs/machine_time.py", "tools/tree_seen.py")      # PR10 R2: the machine-time count and the tested-tree proof
 RISKY = [r"\brequests\.", r"\burllib", r"\bsocket\b", r"\bhttp\.client", r"os\.environ", r"\benv\(", r"\bsubprocess\b", r"os\.system",
          r"\beval\(", r"\bexec\(", r"__import__", r"shutil\.rmtree", r"os\.remove", r"https?://", r"base64", r"pickle"]
+POLL_S = 60          # PR10: seconds between two looks at the repair branch's Checks run (_suite_green)
+# PR10 R8 (S3): the files this job itself runs after the model's file is written - Plan Guard, the truth registry it runs by path, and every repo file
+# those import (tests/test_pr10_machine_time.py computes this list from the imports). The API route never repairs them: model-written code would run
+# here beside the job's token. The Claude Code route builds in its own job and is not limited by this list.
+RUN_BY_THE_JOB = ("tools/plan_guard.py", "whatifs/truth.py", "whatifs/core.py", "whatifs/__init__.py")
 
 def _setting(key, default):
     """Read a Settings-tab cell (needs the Sheet keys); falls back to the env/default if the Sheet can't be read."""
@@ -85,6 +92,9 @@ def main():
     if not re.fullmatch(r"(?:whatifs|tools)/[\w/]+\.py", rel): print("not a repo file name, refused:", rel[:120]); return 0
     if not os.path.exists(rel): print("file not found", rel); return 0
     src = open(rel).read()
+    try: ok_m, why_m = MT.room("repair")                                                        # PR10: a repair starts only when the month's machine time carries it
+    except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
+    if not ok_m: print("no machine time for a repair this month:", why_m); MT.held("repair", why_m); return 0
     if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs on the owner's plan
         from whatifs.builds import request_build
         spec = (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
@@ -92,6 +102,7 @@ def main():
         if request_build(spec, "repair"):
             print("repair handed to Claude Code (claude-build.yml)"); return 0
         print("Claude Code repair could not be started; falling back to the API repair")
+    if rel in RUN_BY_THE_JOB: print("a file this job runs itself after the repair is written, refused on the API route:", rel); return 0      # PR10 R8 (S3)
     from whatifs.models import ask
     from whatifs.core import log, flush_log
     log(ATTEMPT + sig + " " + rel); flush_log()          # AF-L7b: counted by _recent_attempts - on the Sheet BEFORE the paid call (a job killed mid-call still counts)
@@ -108,11 +119,11 @@ def main():
     subprocess.run(["git", "checkout", "-b", br], check=True)
     open(rel, "w").write(fixed)
     g = subprocess.run([sys.executable, "tools/plan_guard.py"], env=_clean_env()).returncode
-    t = subprocess.run([sys.executable, "-m", "whatifs.cli", "rehearsal"], env=_clean_env(WI_FAKE="1", WI_SMALL="1", WI_WORK="rh")).returncode
-    u = subprocess.run([sys.executable, "-m", "pytest", "tests", "-q"], env=_clean_env(WI_WORK="rh_tests")).returncode if os.path.isdir("tests") else 0   # v8.0: unit tests too
-    if g or t or u: print("repair did not pass tests; discarded"); return 1
+    if g: print("repair did not pass tests; discarded"); return 1
     subprocess.run(["git", "-c", "user.name=repair-bot", "-c", "user.email=bot@users.noreply.github.com", "commit", "-am", f"repair: {rel}"], check=True)
     subprocess.run(["git", "push", "origin", br], check=True)
+    if not _suite_green(br):                                                                    # PR10: the unit tests and the rehearsal run on Checks' machines (six parts), which hold no key
+        subprocess.run(["git", "push", "origin", "--delete", br], check=False); print("repair did not pass tests; discarded"); return 1
     pr = subprocess.run(["gh", "pr", "create", "--title", f"Repair {rel}", "--body", "Automatic repair. Plan Guard + unit tests + rehearsal passed. " + sig + "\n\nLast error line: `" + (err.strip().splitlines() or [""])[-1][:160].replace("`", "'") + "`", "--head", br], check=True, stdout=subprocess.PIPE, text=True)
     url = ((pr.stdout or "").strip().splitlines() or [""])[-1]; print("pull request:", url)      # FINISHED BY FABLE (CA2-5, CA3-2): its own page, for his two screens (only stdout is taken: gh's errors stay in the job's log)
     risky = _new_risky(src, fixed)
@@ -126,6 +137,20 @@ def main():
         subprocess.run(["gh", "pr", "comment", br, "--body", "Waiting for the owner: " + why + ". Open Files changed, then Merge if it looks right (or ask Claude)."], check=False)
         _tell_owner(rel, why, url if url.startswith("https://") else "")
     return 0
+
+def _suite_green(br, wait_min=120):
+    """The whole suite and the rehearsal, run by Checks in its six parts on the pushed branch. True only on a success read from GitHub."""
+    if subprocess.run(["gh", "workflow", "run", "checks.yml", "--ref", br], check=False).returncode: return False
+    end = time.time() + wait_min * 60
+    while time.time() < end:
+        time.sleep(POLL_S)
+        out = subprocess.run(["gh", "run", "list", "--workflow", "checks.yml", "--branch", br, "--event", "workflow_dispatch", "--limit", "1",
+                              "--json", "status,conclusion"], capture_output=True, text=True, check=False).stdout
+        try: run = (json.loads(out or "[]") or [{}])[0]
+        except (ValueError, LookupError, TypeError): run = {}
+        run = run if isinstance(run, dict) else {}                                              # an answer it cannot read is no verdict: it waits, then discards
+        if run.get("status") == "completed": return run.get("conclusion") == "success"
+    return False
 
 def _tell_owner(rel, why, url=""):
     """The owner's one message when a repair waits for his Merge (v12 B-OWNER: the one road - e-mail is the copy, both screens get the row). Never raises."""

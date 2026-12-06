@@ -465,3 +465,90 @@ def watch(now=None):
             st.update(QUEUE, "video_key", key, {"status": "LAPSED"}); out.append(key)
             log(f"ladder: the follow-up of winner {key} lapsed ({LAPSE_X} times its clock): it is no longer made", "WARN")
     return out
+
+
+# ------------------------------------------------------------------ PR11 G5: one honest either/or under an even Short (FIRST_COMMENT_ON, ships OFF)
+ASK_NOT = (r"\b(?:subscrib\w*|giveaway|prize|win\w*|like and|hit like|smash|comment (?:to|below|if)|share (?:this|with|it))\b")      # never in an ask
+ASK_HOURS = 48                          # a Short public longer than this gets no ask (switching on never comments on old Shorts)
+VOTE_DAYS = 7                           # an ask's comments are read again at most once a day for this many days (commentThreads.list, 1 unit)
+
+def _asks():
+    try: v = json.loads(S("FIRST_COMMENT_STATE") or "[]")
+    except (TypeError, ValueError): v = []
+    return [a for a in v if isinstance(a, dict)] if isinstance(v, list) else []
+
+def _title(r): return " ".join(str(r.get("title") or r.get("premise") or "").split()).rstrip("?.!")[:70]
+
+def ask_text(sid, last=()):
+    """('Next: A or B?', row A, row B) from the ladder's two best open candidates other than Short sid's own topic - a title that asks for anything
+    (ASK_NOT) or carries a link is passed over; a pair within 0.8 of one of the last 5 asks is passed over. None when no pair is left."""
+    import difflib, itertools, re
+    from whatifs import community as CM
+    me = row(sid) or {}
+    _, ranked = rank([r for r in candidates() if r.get("topic") != me.get("topic") and r.get("id") != sid])
+    ok = [r for r, _ in ranked if _title(r) and not re.search(ASK_NOT, _title(r), re.I) and not CM.BAD.search(_title(r))]
+    for a, b in itertools.combinations(ok[:4], 2):
+        t = f"Next: {_title(a)} or {_title(b)}?"
+        if all(difflib.SequenceMatcher(None, t, str(p)).ratio() < 0.8 for p in list(last)[-5:]): return t, a, b
+    return None
+
+def tally_votes(comments, ask):
+    """(votes for A, votes for B) in an ask's comments: a comment names A when it shares more of A's content words than of B's (at least one), and
+    the other way round; a comment naming both alike or neither is no vote; one vote an author, the channel's own ask never counts."""
+    from whatifs import community as CM
+    sa, sb = CM.stems(ask.get("ta")), CM.stems(ask.get("tb")); seen, va, vb = set(), 0, 0
+    for c in comments or []:
+        who = str(c.get("author") or c.get("id") or ""); s = CM.stems(c.get("text"))
+        if c.get("id") == ask.get("cid") or not who or who in seen: continue
+        na, nb = len(s & sa), len(s & sb)
+        a_ok, b_ok = na > nb, nb > na
+        if a_ok or b_ok: seen.add(who); va += bool(a_ok); vb += bool(b_ok)
+    return va, vb
+
+def first_comment(now=None):
+    """PR11 G5 (FIRST_COMMENT_ON, ships OFF): the asks of the last VOTE_DAYS days are read again (once a day an ask) and their votes written to the
+    ladder's `votes` of A and B; then ONE cadence Short public under ASK_HOURS whose number in the month is a multiple of FIRST_COMMENT_EVERY gets
+    the channel's ask through publish.yt_comment. Returns the comments YouTube kept (0 or 1)."""
+    if not S("FIRST_COMMENT_ON", bool): return 0
+    from whatifs import community as CM, publish as PUB
+    from whatifs.core import set_setting
+    now = now or now_utc(); asks = _asks(); changed = False
+    for a in asks:
+        t, rd = parse_iso(a.get("at")), parse_iso(a.get("read"))
+        if not t or (now - t).days >= VOTE_DAYS or (rd and (now - rd).total_seconds() < 86400) or not a.get("yt"): continue
+        a["va"], a["vb"] = tally_votes(CM.fetch_comments(a["yt"]), a); a["read"] = iso(now); changed = True
+    if changed:
+        tot = {}
+        for a in asks:
+            for k, v in (("a", "va"), ("b", "vb")): tot[a.get(k)] = tot.get(a.get(k), 0) + int(a.get(v) or 0)
+        for i, v in tot.items():
+            if i and row(i): _set(i, votes=v)
+    mk, done, every, n = now.strftime("%Y-%m"), {a.get("short") for a in asks}, max(1, S("FIRST_COMMENT_EVERY", int)), 0
+    pub = sorted(((parse_iso(r.get("posted")), r) for r in rows() if r.get("yt_id") and not str(r.get("id") or "").startswith("BRK") and parse_iso(r.get("posted"))), key=lambda x: x[0])
+    pub = [(t, r) for t, r in pub if t.strftime("%Y-%m") == mk]
+    for k, (t, r) in enumerate(pub, 1):
+        if k % every or r["id"] in done or (now - t).total_seconds() > ASK_HOURS * 3600: continue
+        got = ask_text(r["id"], [a.get("text") for a in asks])
+        if not got: log(f"ladder: no fair either/or for Short {r['id']} (fewer than two open topics, or each pair too near the last asks): no comment", "INFO"); continue
+        cid = PUB.yt_comment(r["yt_id"], got[0])
+        if not cid: log(f"ladder: YouTube kept no ask under Short {r['id']}", "WARN"); continue
+        asks.append({"short": r["id"], "yt": r["yt_id"], "cid": cid, "a": got[1]["id"], "b": got[2]["id"], "ta": _title(got[1]), "tb": _title(got[2]),
+                     "text": got[0], "at": iso(now), "read": "", "va": 0, "vb": 0}); n = 1; changed = True; break
+    if changed: set_setting("FIRST_COMMENT_STATE", json.dumps(asks[-60:]))
+    return n
+
+def even_odd(now=None, days=30):
+    """PR11 G5: the cadence Shorts public in the last `days`, the asked ones (FIRST_COMMENT_STATE) against the rest - their median views at the
+    48-hour mark (tab Monitor48 through `read`) and their comments a 1,000 views (one videos.list of 50 ids; the channel's own ask taken off)."""
+    import statistics
+    from whatifs import publish as PUB
+    now = now or now_utc(); asked = {a.get("short") for a in _asks()}
+    rs = [r for r in rows() if r.get("yt_id") and not str(r.get("id") or "").startswith("BRK") and parse_iso(r.get("posted")) and (now - parse_iso(r.get("posted"))).days < days]
+    st = PUB.yt_stats([r["yt_id"] for r in rs]) if rs else {}
+    out = {}
+    for name, grp in (("even", [r for r in rs if r["id"] in asked]), ("odd", [r for r in rs if r["id"] not in asked])):
+        v48 = [_n(r.get("v48")) for r in grp if r.get("v48") not in (None, "")]
+        cpk = [1000.0 * max(0, (s.get("comments") or 0) - (r["id"] in asked)) / s["views"] for r in grp for s in [st.get(r["yt_id"]) or {}] if s.get("views")]
+        out[name] = {"shorts": len(grp), "v48_median": round(statistics.median(v48), 1) if v48 else None,
+                     "comments_per_1000_median": round(statistics.median(cpk), 2) if cpk else None}
+    return out

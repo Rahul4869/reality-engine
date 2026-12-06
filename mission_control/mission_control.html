@@ -3,364 +3,426 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#151A2E">
-<title>Reality Engine · Mission Control</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#141413">
+<title>Mission Control</title>
 <!--
-  Reality Engine Mission Control (prototype v1.1, 2026-11-07). Build + deploy spec: DASHBOARD_M1_BUILD_AND_DEPLOY_SPEC.md
-  Served by the relay Cloudflare Worker at /app/<APP_PATH>/ (relative API paths). Data: GET api/snapshot (JSON contract in the v10 brief, section 10).
-  Actions: POST /api/action {verb} -> same verb router as WhatsApp; the pipeline acknowledges in snapshot.acks.
-  Auth: 401 from api/snapshot -> PIN screen (POST api/login {pin}); 401 with {"setup":true} -> first-time PIN creation, typed twice, then POST api/login (the Worker enrols the first PIN).
-  Fixes 2026-11-07: relative setup path (was /api/pin/setup, a route that does not exist); demo data only when opened as a file, never when served
-  (a network error used to switch the live app into demo mode where taps went nowhere); snapshot.acks = [{verb, at, ok, note}].
-  Without an API (opened as a file or in a preview) it runs on built-in demo data and simulates actions.
-  v12 B-OWNER (PART 6, step 7): six tabs - Home, Learning, Plan, Money, Your inputs, Controls; what he types goes to POST api/input {text, card};
-  tests/test_v12_owner_face.py proves the face (phone width, both themes at 4.5:1, 44-pixel targets, any snapshot renders, six tabs).
-  The colour tokens are kept; three moved by the least that reaches 4.5:1 on the surface they are read on (light brass #8A6A0F -> #80630E,
-  light vale #1F7A70 -> #1E756C, dark vale #3BA99C -> #3FAB9E).
+  Mission Control, the owner's phone dashboard (rebuilt 6 Dec 2026, his item 570: "a compact dashboard which can make me see the world and
+  control my business"). Served by the relay Worker at /app/<APP_PATH>/ (relative API paths; the Worker is unchanged). One scrolling page:
+  Home (status, Needs you, Your goal, Channel), Videos, Money (balances, reminders, recharge), More (health, controls, the box, and - each behind
+  one tap - decided, learning, the lab, the plan, his inputs). Data: GET api/snapshot (whatifs/dash.py build_snapshot), re-read every minute.
+  Taps: POST api/action {verb} -> dash.route; POST api/input {text, card} -> his desk. 401 -> PIN screen (first login enrols the PIN).
+  Opened as a file it shows the SAMPLE snapshot below (marked SAMPLE on the page); when served it never does.
+  System fonts only; no outside request (the Worker's CSP: connect and img 'self'). A recharge button is a plain link to the provider's own page.
+  tests/test_v12_owner_face.py and tests/test_dash_panel.py prove the face: phone width, both themes at 4.5:1, 44-pixel targets, any snapshot renders.
 -->
 <style>
+/* glass look (his item 580): warm near-black and cream with a clay accent, soft red and clay light behind frosted cards. The hex tokens are the
+   solid surfaces (the fallback and the reduced-transparency look); --glass* are the frosted ones. Every text was measured against the worst spot
+   behind it (the field where its lights are strongest, under a pane): 4.73:1 or more dark, 4.85:1 or more light. */
 :root {
-  --ink: #E8EBF2; --panel: #F7F8FB; --panel-2: #EEF1F7; --line: #CDD2E0;
-  --chalk: #161A2C; --muted: #555C78; --brass: #80630E; --brass-soft: #F1E6C2; --on-brass: #FFFFFF; --on-vale: #FFFFFF;
-  --vale: #1E756C; --vale-soft: #D5EEEA; --grimm: #A3263B; --grimm-soft: #F5DADF;
-  --shadow: 0 1px 0 rgba(22,26,44,.06), 0 8px 24px -16px rgba(22,26,44,.35);
-  color-scheme: light;
-  box-sizing: border-box;
-  padding-top: env(safe-area-inset-top, 0px);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ink: #151A2E; --panel: #1D2340; --panel-2: #232A4B; --line: #2E3560;
-    --chalk: #ECEEF6; --muted: #9AA1C2; --brass: #D4AE3B; --brass-soft: #3A3520; --on-brass: #1B1606; --on-vale: #04211E;
-    --vale: #3FAB9E; --vale-soft: #17383A; --grimm: #E06A7D; --grimm-soft: #3D1F2B;
-    --shadow: 0 1px 0 rgba(0,0,0,.25), 0 10px 30px -18px rgba(0,0,0,.8);
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --ink: #151A2E; --panel: #1D2340; --panel-2: #232A4B; --line: #2E3560;
-  --chalk: #ECEEF6; --muted: #9AA1C2; --brass: #D4AE3B; --brass-soft: #3A3520; --on-brass: #1B1606; --on-vale: #04211E;
-  --vale: #3FAB9E; --vale-soft: #17383A; --grimm: #E06A7D; --grimm-soft: #3D1F2B;
-  --shadow: 0 1px 0 rgba(0,0,0,.25), 0 10px 30px -18px rgba(0,0,0,.8);
+  --ink: #141413; --panel: #1F1C1A; --panel-2: #2B2724; --line: #3B3531;
+  --chalk: #F5F1EA; --muted: #C2BBAF; --accent: #EE9A78; --accent-soft: #3B2219; --on-accent: #1A0D07;
+  --brass: #F2B84B; --brass-soft: #2B2312; --on-brass: #1A1203;
+  --vale: #4FD49B; --vale-soft: #0F2A1E; --on-vale: #03160D;
+  --grimm: #FF8C82; --grimm-soft: #321819;
+  --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 16px 32px -24px rgba(0,0,0,.9);
+  --glass: rgba(20,18,17,.42); --glass-solid: rgba(31,28,26,.92); --glass-nav: rgba(20,18,17,.55); --glass-line: rgba(255,240,228,.11); --glass-hi: rgba(255,255,255,.07);
+  --field-1: #820A20; --field-2: #6C2C1C; --field-3: #5C0A1C; --edge-hi: rgba(255,255,255,.26); --edge-lo: rgba(255,255,255,.07);
+  --sheen: linear-gradient(135deg, rgba(255,255,255,.06), rgba(255,255,255,0) 45%); --pane-shadow: 0 18px 36px -18px rgba(0,0,0,.65);
+  --lit: linear-gradient(135deg, rgba(238,154,120,.30), rgba(255,0,51,.22)); --lit-line: rgba(238,154,120,.45);
   color-scheme: dark;
 }
-*, *::before, *::after { box-sizing: inherit; }
-html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --ink: #F4EFE6; --panel: #FFFFFF; --panel-2: #F3EDE4; --line: #E3D9CB;
+    --chalk: #1A1714; --muted: #554E46; --accent: #A8461F; --accent-soft: #FBE5DA; --on-accent: #FFFFFF;
+    --brass: #8A5300; --brass-soft: #FFF1D6; --on-brass: #FFFFFF;
+    --vale: #0B7346; --vale-soft: #E0F4EA; --on-vale: #FFFFFF;
+    --grimm: #B3261E; --grimm-soft: #FCE8E6;
+    --shadow: 0 1px 0 rgba(26,23,20,.04), 0 16px 32px -26px rgba(80,40,20,.35);
+    --glass: rgba(255,255,255,.52); --glass-solid: rgba(255,255,255,.92); --glass-nav: rgba(255,255,255,.62); --glass-line: rgba(255,255,255,.85); --glass-hi: rgba(255,255,255,.9);
+    --field-1: #F6C9CB; --field-2: #F1D0BD; --field-3: #F4D6D2; --edge-hi: rgba(255,255,255,.95); --edge-lo: rgba(255,255,255,.45);
+  --sheen: linear-gradient(135deg, rgba(255,255,255,.35), rgba(255,255,255,0) 45%); --pane-shadow: 0 18px 36px -20px rgba(120,50,30,.30);
+    --lit: linear-gradient(135deg, rgba(168,70,31,.14), rgba(255,0,51,.10)); --lit-line: rgba(168,70,31,.35);
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --ink: #F4EFE6; --panel: #FFFFFF; --panel-2: #F3EDE4; --line: #E3D9CB;
+  --chalk: #1A1714; --muted: #554E46; --accent: #A8461F; --accent-soft: #FBE5DA; --on-accent: #FFFFFF;
+  --brass: #8A5300; --brass-soft: #FFF1D6; --on-brass: #FFFFFF;
+  --vale: #0B7346; --vale-soft: #E0F4EA; --on-vale: #FFFFFF;
+  --grimm: #B3261E; --grimm-soft: #FCE8E6;
+  --shadow: 0 1px 0 rgba(26,23,20,.04), 0 16px 32px -26px rgba(80,40,20,.35);
+  --glass: rgba(255,255,255,.52); --glass-solid: rgba(255,255,255,.92); --glass-nav: rgba(255,255,255,.62); --glass-line: rgba(255,255,255,.85); --glass-hi: rgba(255,255,255,.9);
+  --field-1: #F6C9CB; --field-2: #F1D0BD; --field-3: #F4D6D2; --edge-hi: rgba(255,255,255,.95); --edge-lo: rgba(255,255,255,.45);
+  --sheen: linear-gradient(135deg, rgba(255,255,255,.35), rgba(255,255,255,0) 45%); --pane-shadow: 0 18px 36px -20px rgba(120,50,30,.30);
+  --lit: linear-gradient(135deg, rgba(168,70,31,.14), rgba(255,0,51,.10)); --lit-line: rgba(168,70,31,.35);
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 16px; }
 body {
-  margin: 0; min-height: 100%; background: var(--ink); color: var(--chalk);
-  font-family: "IBM Plex Sans Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
-  font-size: 16px; line-height: 1.45; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
-  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  margin: 0; background: var(--ink); color: var(--chalk);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--ink); z-index: 30; }
-.wrap { max-width: 460px; margin: 0 auto; padding: 0 16px calc(96px + env(safe-area-inset-bottom, 0px)); }
-.serif { font-family: "IBM Plex Serif", Georgia, "Times New Roman", serif; font-style: italic; font-weight: 600; }
-button { font: inherit; color: inherit; }
-img { max-width: 100%; }
-:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; border-radius: 10px; }
-
-/* ---------- header strip ---------- */
-header.top {
-  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--ink);
-  padding: 14px 0 10px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center;
-}
-.brand { display: flex; align-items: center; gap: 10px; }
-.seal-mini { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--brass); display: grid; place-items: center; color: var(--brass); flex: none; }
-.brand h1 { margin: 0; font-size: 1.15rem; letter-spacing: .01em; font-weight: 700; }
-.brand p { margin: 0; font-size: .82rem; color: var(--muted); }
-.hdr-btns { display: flex; gap: 6px; }
-.icon-btn { width: 44px; height: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; cursor: pointer; }
-.icon-btn svg { width: 18px; height: 18px; }
-.session {
-  margin: 4px 0 14px; padding: 12px 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line);
-  display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; box-shadow: var(--shadow);
-}
-.pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--vale); box-shadow: 0 0 0 0 var(--vale); animation: pulse 2.4s infinite; }
-.pulse.paused { background: var(--grimm); animation: none; }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--vale) 55%, transparent); } 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-.session b { display: block; font-size: .98rem; }
-.session span { color: var(--muted); font-size: .85rem; }
-.countdown { text-align: right; font-weight: 700; font-size: 1.05rem; }
-.countdown small { display: block; font-weight: 500; color: var(--muted); font-size: .75rem; }
-.demo-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--brass-soft); color: var(--brass); font-size: .72rem; font-weight: 600; vertical-align: 2px; }
-
-/* ---------- section heads ---------- */
-.sec-head { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 2px 10px; }
-.sec-head h2 { margin: 0; font-size: 1.35rem; }
-.sec-head p { margin: 0; color: var(--muted); font-size: .85rem; }
-.empty { padding: 26px 18px; border: 1px dashed var(--line); border-radius: 16px; color: var(--muted); text-align: center; }
-
-/* ---------- docket cases ---------- */
-.case {
-  position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px 16px 14px;
-  margin-bottom: 14px; box-shadow: var(--shadow); overflow: hidden;
-}
-.case.urgent { border-color: color-mix(in srgb, var(--grimm) 55%, var(--line)); }
-.case-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.kind { font-size: .76rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
-.kind.pick { color: var(--brass); background: var(--brass-soft); border-color: transparent; }
-.kind.merge { color: var(--vale); background: var(--vale-soft); border-color: transparent; }
-.kind.held, .kind.expiry { color: var(--grimm); background: var(--grimm-soft); border-color: transparent; }
-.case-id { margin-left: auto; color: var(--muted); font-size: .78rem; }
-.case h3 { margin: 2px 0 4px; font-size: 1.22rem; line-height: 1.25; }
-.case .why { margin: 0 0 12px; color: var(--muted); font-size: .92rem; max-width: 62ch; }
-.fuse { margin: 10px 0 2px; }
-.fuse-line { height: 4px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
-.fuse-line i { display: block; height: 100%; background: var(--brass); border-radius: 4px; transition: width .6s ease; }
-.fuse p { margin: 6px 0 0; font-size: .84rem; color: var(--muted); }
-.fuse p b { color: var(--chalk); font-weight: 600; }
-
-.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.thumb {
-  position: relative; aspect-ratio: 16 / 9; min-height: 44px; border-radius: 10px; overflow: hidden; border: 2px solid transparent; cursor: pointer; padding: 0;
-  background: #222; isolation: isolate;
-}
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb .art { position: absolute; inset: 0; }
-.thumb .txt {
-  position: absolute; left: 6px; bottom: 5px; right: 6px; text-align: left; color: #fff; font-weight: 700; font-size: .78rem; line-height: 1.05;
-  text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.6); letter-spacing: .01em;
-}
-.thumb .key { position: absolute; top: 5px; left: 6px; width: 20px; height: 20px; border-radius: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: .74rem; font-weight: 700; display: grid; place-items: center; }
-.thumb[aria-pressed="true"] { border-color: var(--brass); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brass) 35%, transparent); }
-.option-title { margin: 10px 0 0; font-size: .95rem; min-height: 2.6em; }
-.option-title b { color: var(--brass); }
-
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.btn {
-  min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2);
-  font-weight: 600; cursor: pointer; transition: transform .08s ease, background .2s ease;
-}
-.btn:active { transform: scale(.98); }
-.btn.primary { background: var(--brass); color: var(--on-brass); border-color: transparent; }
-.btn.good { background: var(--vale); color: var(--on-vale); border-color: transparent; }
-a.btn { text-decoration: none; display: inline-grid; place-items: center; color: inherit; }
-a.btn.primary { color: var(--on-brass); }
-.btn.bad { background: transparent; color: var(--grimm); border-color: color-mix(in srgb, var(--grimm) 50%, var(--line)); }
-.btn.ghost { background: transparent; }
-.btn[disabled], .btn.primary[disabled] { background: var(--panel-2); color: var(--muted); border-color: var(--line); cursor: default; }
-.btn.wide { flex: 1 1 100%; }
-
-/* the ruling seal: the one memorable moment */
-.ruled { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
-.seal {
-  width: 132px; height: 132px; border-radius: 50%; border: 4px double var(--brass); color: var(--brass);
-  display: grid; place-items: center; text-align: center; transform: rotate(-11deg); background: color-mix(in srgb, var(--panel) 95%, transparent);
-  animation: stamp .34s cubic-bezier(.2,1.6,.4,1) both;
-}
-.seal b { display: block; font-size: 2.1rem; line-height: 1; }
-.seal span { font-family: "IBM Plex Serif", Georgia, serif; font-style: italic; font-size: 1rem; }
-@keyframes stamp { from { transform: rotate(-11deg) scale(1.7); opacity: 0; } to { transform: rotate(-11deg) scale(1); opacity: 1; } }
-.case.done { opacity: .82; }
-.case.done .actions, .case.done .fuse { display: none; }
-.done-note { margin-top: 10px; font-size: .88rem; color: var(--vale); font-weight: 600; }
-
-/* ---------- jury meters ---------- */
-.meter { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
-.meter h3 { margin: 0; font-size: 1.05rem; }
-.meter .big { font-size: 1.9rem; font-weight: 700; line-height: 1.1; margin: 4px 0 2px; }
-.meter .big small { font-size: 1rem; color: var(--muted); font-weight: 500; }
-.meter .note { margin: 0 0 12px; color: var(--muted); font-size: .86rem; }
-.track { position: relative; height: 14px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
-.track .fill { position: absolute; inset: 0 auto 0 0; border-radius: 8px; background: linear-gradient(90deg, var(--grimm), var(--brass) 55%, var(--vale)); }
-.track .needle { position: absolute; top: -7px; width: 3px; height: 26px; background: var(--chalk); border-radius: 2px; transform: translateX(-1px); transition: left .8s cubic-bezier(.2,.8,.2,1); }
-.track .goal { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--brass); }
-.goal-label { position: absolute; top: 18px; transform: translateX(-50%); font-size: .72rem; color: var(--brass); white-space: nowrap; }
-.track-wrap { padding-bottom: 22px; }
-
-.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
-.kpi b { display: block; font-size: 1.35rem; }
-.kpi span { font-size: .84rem; color: var(--muted); display: block; }
-.kpi em { font-style: normal; font-size: .76rem; display: block; margin-top: 4px; }
-.kpi em.up { color: var(--vale); } .kpi em.down { color: var(--grimm); } .kpi em.flat { color: var(--muted); }
-
-.chart { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px 12px 8px; margin: 12px 0; }
-.chart h3 { margin: 0 4px 6px; font-size: 1rem; }
-.chart svg { width: 100%; height: auto; display: block; }
-.legend { display: flex; gap: 14px; margin: 4px 6px 4px; font-size: .78rem; color: var(--muted); }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
-
-.list { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 4px 14px; margin-bottom: 12px; }
-.list .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: center; }
-.list .row:last-child { border-bottom: 0; }
-.row p { margin: 0; font-size: .93rem; }
-.row small { color: var(--muted); font-size: .8rem; }
-.tag { font-size: .74rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+img { max-width: 100%; display: block; }
+svg { flex: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+.num { font-variant-numeric: tabular-nums; }
+.wrap { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 24px; }
+.top { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.top .who { flex: 1; min-width: 0; }
+.top h1 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 750; letter-spacing: -.01em; }
+.top p { margin: 0; color: var(--muted); font-size: 13px; }
+.sample { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 8px; background: var(--brass-soft); color: var(--brass); font-size: 12px; font-weight: 700; letter-spacing: .06em; vertical-align: middle; }
+.icon-btn { min-height: 44px; width: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: inline-grid; place-items: center; cursor: pointer; padding: 0; }
+.icon-btn svg { width: 20px; height: 20px; }
+main { display: block; }
+.part { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.view:not(.on) { display: none; }
+.blk { display: flex; flex-direction: column; gap: 16px; min-width: 0; scroll-margin-top: 16px; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 8px 0 -8px; }
+.sec-head h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.sec-head span { font-size: 13px; color: var(--muted); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); min-width: 0; }
+.card > :first-child { margin-top: 0; }
+.card > :last-child { margin-bottom: 0; }
+.card h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.35; font-weight: 700; }
+.card p { margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; line-height: 1.45; }
+.big { font-size: 32px; line-height: 1.1; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.row > :first-child { min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 8px; }
+.list { display: flex; flex-direction: column; }
+.list > .li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-top: 1px solid var(--line); }
+.list > .li:first-child { border-top: 0; padding-top: 0; }
+.list > .li:last-child { padding-bottom: 0; }
+.li p { margin: 0; min-width: 0; }
+.li small, .card small { color: var(--muted); font-size: 13px; }
+/* status */
+.status { display: flex; flex-direction: column; gap: 8px; }
+.status .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px 0 12px; border-radius: 999px; font-weight: 800; font-size: 14px; letter-spacing: .06em; }
+.pill svg { width: 18px; height: 18px; }
+.pill.ok { background: var(--vale-soft); color: var(--vale); }
+.pill.paused { background: var(--brass-soft); color: var(--brass); }
+.pill.needs { background: var(--accent-soft); color: var(--accent); }
+.pill.bad { background: var(--grimm-soft); color: var(--grimm); }
+.pill.none { background: var(--panel-2); color: var(--muted); }
+.status .line { font-size: 16px; line-height: 1.4; font-weight: 600; margin: 0; }
+.status .fact { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.light { width: 10px; height: 10px; border-radius: 50%; background: var(--vale); flex: none; display: inline-block; }
+.light.off { background: var(--muted); }
+.light.bad { background: var(--grimm); }
+.checked { font-size: 13px; color: var(--muted); margin: 0; }
+.checked.warn { color: var(--brass); }
+/* tags: always colour + icon + word */
+.tag { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 750; letter-spacing: .04em; background: var(--panel-2); color: var(--muted); }
+.tag svg { width: 12px; height: 12px; }
 .tag.high { background: var(--vale-soft); color: var(--vale); }
-.tag.med { background: var(--brass-soft); color: var(--brass); }
-.tag.low { background: var(--panel-2); color: var(--muted); }
+.tag.med, .tag.low-money { background: var(--brass-soft); color: var(--brass); }
 .tag.neg { background: var(--grimm-soft); color: var(--grimm); }
-
-/* ---------- lab ---------- */
-.exp { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; }
-.exp h3 { margin: 0; font-size: 1.02rem; }
-.exp .note { margin: 2px 0 10px; color: var(--muted); font-size: .84rem; }
-.arm { display: grid; grid-template-columns: 7.5rem 1fr 3.2rem; gap: 10px; align-items: center; margin: 8px 0; font-size: .88rem; }
-.arm .bar { height: 10px; border-radius: 6px; background: var(--panel-2); overflow: hidden; }
-.arm .bar i { display: block; height: 100%; background: var(--vale); border-radius: 6px; }
-.arm.lead .bar i { background: var(--brass); }
-.arm .pct { text-align: right; color: var(--muted); }
-.arm.lead .pct { color: var(--chalk); font-weight: 700; }
-
-/* ---------- money ---------- */
-.gauge { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
-.gauge .big { font-size: 1.9rem; font-weight: 700; }
-.gauge .big small { color: var(--muted); font-size: 1rem; font-weight: 500; }
-.stack { display: flex; height: 16px; border-radius: 8px; overflow: hidden; margin: 12px 0 8px; background: var(--panel-2); }
-.stack i { display: block; height: 100%; }
-.lines { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: .9rem; }
-.lines span:nth-child(even) { text-align: right; font-weight: 600; }
-.sw { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; }
-
-.modes { display: grid; gap: 10px; }
-.mode {
-  text-align: left; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); cursor: pointer;
-  display: grid; grid-template-columns: 1fr auto; gap: 4px 10px;
-}
-.mode b { font-size: 1.05rem; }
-.mode span { color: var(--muted); font-size: .86rem; grid-column: 1 / 2; }
-.mode em { font-style: normal; font-weight: 700; align-self: start; }
-.mode[aria-checked="true"] { border-color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
-
-/* ---------- controls ---------- */
-.switch-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.switch-row:last-child { border-bottom: 0; }
-.switch-row p { margin: 0; font-weight: 600; }
-.switch-row small { display: block; color: var(--muted); font-weight: 400; font-size: .82rem; }
-.toggle { width: 56px; height: 44px; min-height: 44px; border: 0; background: none; position: relative; cursor: pointer; padding: 0; }      /* v12 B-OWNER: a 44-pixel target; the track is drawn inside it */
-.toggle::before { content: ""; position: absolute; left: 2px; right: 2px; top: 7px; height: 30px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); box-sizing: border-box; }
-.toggle::after { content: ""; position: absolute; top: 11px; left: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); transition: transform .2s ease, background .2s ease; }
-.toggle[aria-checked="true"]::before { background: var(--vale-soft); border-color: var(--vale); }
-.toggle[aria-checked="true"]::after { transform: translateX(22px); background: var(--vale); }
+.tag.info { background: var(--accent-soft); color: var(--accent); }
+/* buttons */
+.btn { min-height: 44px; white-space: nowrap; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--chalk); font-weight: 650; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-decoration: none; text-align: center; line-height: 1.2; }
+.btn svg { width: 18px; height: 18px; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.btn.good { background: var(--vale); color: var(--on-vale); border-color: transparent; }
+.btn.warn { background: var(--brass); color: var(--on-brass); border-color: transparent; }
+.btn.bad { background: var(--grimm-soft); color: var(--grimm); border-color: transparent; }
+.btn.ghost { background: transparent; }
+.btn.wide { width: 100%; }
+.btn:disabled { background: var(--panel-2); color: var(--muted); border-color: var(--line); cursor: default; }
+.status .head .btn { flex: none; }
+.switch-row .btn { flex: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.actions .btn { flex: 1 1 auto; }
+select.choose { min-height: 44px; flex: 1 1 100%; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); padding: 0 16px; }
+/* Needs you */
+article.case { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
+article.case.urgent { border-left-color: var(--grimm); }
+article.case.money { border-left-color: var(--brass); }
+article.case.done { opacity: .7; }
+.case-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.case h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.35; }
+.case .why { margin: 0; color: var(--muted); font-size: 15px; }
+.fuse { margin-top: 16px; font-size: 14px; }
+.fuse p { margin: 8px 0 0; }
+.fuse-line { height: 4px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
+.fuse-line i { display: block; height: 100%; background: var(--brass); }
+.done-note { margin: 16px 0 0; color: var(--vale); font-weight: 650; }
+.say { display: flex; gap: 8px; margin-top: 16px; }
+.say input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); padding: 0 16px; font-size: 16px; }
+.say button { min-height: 44px; }
+.calm { display: flex; align-items: center; gap: 16px; }
+.calm svg { width: 24px; height: 24px; color: var(--vale); }
+.calm p { margin: 0; }
+/* Home: the glance tiles, the rows that wait, the two video lines */
+.glance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.glance { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; box-shadow: var(--shadow); }
+.glance.hot { border-color: var(--accent); }
+.glance.warn { border-color: var(--brass); }
+.glance .gh { min-height: 32px; display: flex; align-items: center; justify-content: space-between; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.glance .gh svg { width: 16px; height: 16px; }
+.glance .gbig { font-size: 26px; line-height: 1.15; font-weight: 750; font-variant-numeric: tabular-nums; }
+.glance .gbig svg { width: 26px; height: 26px; color: var(--vale); }
+.glance .gline { font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.glance .gline.muted, .glance .muted { color: var(--muted); }
+.glance .bar { margin: 4px 0; height: 6px; }
+.glance .btn { margin-top: auto; min-height: 44px; padding: 0 12px; font-size: 14px; }
+.mini { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.mini .bar { margin: 0; }
+.nrow { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; padding: 0 8px 0 0; min-width: 0; }
+.nrow.urgent { border-left-color: var(--grimm); }
+.nrow.money { border-left-color: var(--brass); }
+.nrow.done { opacity: .7; }
+.nmain { flex: 1; min-width: 0; min-height: 56px; border: 0; background: transparent; padding: 8px 12px; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: center; }
+.nmain small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.nmain b, .lrow .lt b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; }
+.nmain b { font-size: 15px; line-height: 1.35; }
+.nmain small { font-size: 13px; color: var(--muted); }
+.nrow .btn { flex: none; min-height: 44px; padding: 0 12px; font-size: 14px; }
+.opened { display: flex; flex-direction: column; gap: 8px; }
+.lrow { min-height: 56px; width: 100%; display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; text-align: left; cursor: pointer; box-shadow: var(--shadow); }
+.lrow .lt { flex: 1; min-width: 0; }
+.lrow .lt small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.lrow .lt b { font-size: 15px; }
+.lrow .lt small { font-size: 13px; color: var(--muted); }
+.lrow .lt .lk { font-weight: 650; color: var(--accent); }
+.lrow .tag { flex: none; }
+.lrow .views { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.lrow .views b { display: block; font-size: 15px; }
+.thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.thumb { min-height: 44px; position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; border: 2px solid transparent; padding: 0; background: var(--panel-2); cursor: pointer; }
+.thumb[aria-pressed="true"] { border-color: var(--accent); }
+.thumb .art, .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.thumb .key { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.7); color: #FFFFFF; font-size: 12px; font-weight: 800; padding: 0 8px; border-radius: 8px; }
+.thumb .txt { position: absolute; left: 4px; right: 4px; bottom: 4px; color: #FFFFFF; font-size: 11px; font-weight: 800; text-shadow: 0 1px 2px #000000; }
+.option-title { margin: 8px 0 0; font-size: 14px; }
+/* goal and channel */
+.meter + .meter { margin-top: 16px; }
+.meter .row { align-items: baseline; }
+.meter b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.meter .of { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 8px; background: var(--panel-2); overflow: hidden; margin: 8px 0; }
+.bar i { display: block; height: 100%; border-radius: 8px; background: var(--accent); min-width: 2px; }
+.bar.good i { background: var(--vale); }
+.bar.warn i { background: var(--brass); }
+.bar.bad i { background: var(--grimm); }
+.delta { font-size: 13px; font-weight: 650; white-space: nowrap; }
+.delta.up { color: var(--vale); } .delta.down { color: var(--grimm); } .delta.flat { color: var(--muted); }
+.goal-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.goal-head > div:first-child { min-width: 0; }
+.goal-head .days { text-align: right; flex: none; white-space: nowrap; overflow-wrap: normal; }
+.goal-head .days b { display: block; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+.tile span { display: block; font-size: 13px; color: var(--muted); }
+.tile b { display: block; font-size: 24px; line-height: 1.25; font-weight: 750; font-variant-numeric: tabular-nums; margin: 4px 0; }
+.tile b.word { font-size: 15px; line-height: 1.35; }
+.tile b.none { font-size: 15px; color: var(--muted); font-weight: 600; }
+.tile small { display: block; color: var(--muted); font-size: 13px; }
+.keyd { flex: none; text-align: right; white-space: nowrap; overflow-wrap: normal; }
+.spark { width: 100%; height: auto; display: block; margin-top: 8px; }
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kpi { background: var(--panel-2); border-radius: 12px; padding: 16px; }
+.kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.kpi span { display: block; font-size: 13px; }
+.kpi em { display: block; font-style: normal; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.kpi em.up { color: var(--vale); } .kpi em.down { color: var(--grimm); }
+/* videos */
+.steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 16px; }
+.step { min-width: 0; }
+.step i { display: block; height: 6px; border-radius: 4px; background: var(--panel-2); }
+.step.done i { background: var(--vale); }
+.step.now i { background: var(--accent); }
+.step.held i { background: var(--brass); }
+.step span { display: block; font-size: 11px; line-height: 1.3; margin-top: 4px; color: var(--muted); }
+.step.now span, .step.held span { color: var(--chalk); font-weight: 700; }
+.vrow { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+.vrow:first-child { border-top: 0; padding-top: 0; }
+.vrow:last-child { padding-bottom: 0; }
+.vthumb { position: relative; width: 80px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, var(--accent-soft), var(--panel-2)); display: grid; place-items: center; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .06em; }
+.vthumb.short { aspect-ratio: auto; height: 45px; }
+.vthumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vrow p { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 600; }
+.vrow small { display: block; font-weight: 400; }
+.vrow .views { text-align: right; font-variant-numeric: tabular-nums; }
+.vrow .views b { display: block; font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { font-size: 13px; padding: 4px 8px; border-radius: 8px; background: var(--panel-2); color: var(--chalk); }
+/* money */
+.banner { display: flex; gap: 16px; align-items: flex-start; border-radius: 16px; padding: 16px; background: var(--brass-soft); color: var(--chalk); border: 1px solid var(--line); }
+.banner.ok { background: var(--vale-soft); }
+.banner.bad { background: var(--grimm-soft); }
+.banner svg { width: 24px; height: 24px; color: var(--brass); }
+.banner.ok svg { color: var(--vale); } .banner.bad svg { color: var(--grimm); }
+.banner p { margin: 0; }
+.stackbar { display: flex; height: 12px; border-radius: 8px; overflow: hidden; background: var(--panel-2); margin: 16px 0 8px; }
+.stackbar i { display: block; height: 100%; }
+.legend { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; font-size: 14px; margin-top: 16px; }
+.legend span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
+.bal { padding: 16px 0; border-top: 1px solid var(--line); }
+.bal:first-child { border-top: 0; padding-top: 0; }
+.bal:last-child { padding-bottom: 0; }
+.bal .row { align-items: flex-start; }
+.bal h4 { margin: 0; font-size: 16px; }
+.bal .what { font-size: 13px; color: var(--muted); }
+.bal .left { text-align: right; }
+.bal .left b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.bal .fund { display: flex; gap: 8px; margin-top: 8px; }
+.bal .fund input { flex: 1; min-width: 0; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); padding: 0 16px; font-size: 16px; }
+.modes { display: grid; gap: 8px; }
+.mode { min-height: 44px; text-align: left; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); padding: 16px; cursor: pointer; display: grid; gap: 4px; }
+.mode[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.mode b { font-size: 15px; } .mode em { font-style: normal; color: var(--muted); font-size: 13px; } .mode span { font-size: 13px; color: var(--muted); }
+/* more */
+details.fold { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+details.fold > summary { min-height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; list-style: none; font-weight: 650; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary svg { width: 18px; height: 18px; color: var(--muted); transition: transform .15s; }
+details.fold[open] > summary svg { transform: rotate(180deg); }
+details.fold > summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 13px; }
+details.fold > .in { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 16px; }
+details.inline > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--accent); font-weight: 650; font-size: 14px; list-style: none; }
+details.inline > summary::-webkit-details-marker { display: none; }
+details.inline > summary svg { width: 16px; height: 16px; transition: transform .15s; }
+details.inline[open] > summary svg { transform: rotate(180deg); }
+.sub { margin: 8px 0 0; font-size: 14px; font-weight: 750; }
+.note-line { color: var(--muted); font-size: 13px; margin: 0; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+.switch-row:first-child { border-top: 0; }
+.switch-row p { margin: 0; min-width: 0; }
+.switch-row small { display: block; color: var(--muted); font-size: 13px; }
+.toggle { min-height: 44px; width: 56px; flex: none; position: relative; border: 0; background: transparent; cursor: pointer; padding: 0; }
+.toggle::before { content: ""; position: absolute; left: 2px; right: 2px; top: 6px; bottom: 6px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--line); }
+.toggle::after { content: ""; position: absolute; left: 6px; top: 10px; width: 24px; height: 24px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+.toggle[aria-checked="true"]::before { background: var(--vale); border-color: transparent; }
+.toggle[aria-checked="true"]::after { left: 28px; background: var(--on-vale); }
 .stepper { display: flex; align-items: center; gap: 8px; }
-.stepper button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font-weight: 700; }
-.stepper output { min-width: 1.6rem; text-align: center; font-weight: 700; }
-.pause-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 12px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
-.pause-card b { font-size: 1.1rem; }
-.pause-card p { margin: 2px 0 0; color: var(--muted); font-size: .86rem; }
-
-/* ---------- bottom tabs ---------- */
-nav.tabs {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: color-mix(in srgb, var(--ink) 92%, transparent);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line);
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-}
-nav.tabs .in { max-width: 460px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
-nav.tabs button {
-  min-height: 44px; background: none; border: 0; padding: 7px 2px 5px; border-radius: 12px; cursor: pointer; color: var(--muted);
-  display: grid; justify-items: center; gap: 2px; font-size: .74rem; font-weight: 600; position: relative;
-}
-nav.tabs svg { width: 22px; height: 22px; }
-nav.tabs button[aria-selected="true"] { color: var(--chalk); background: var(--panel); }
-nav.tabs .dot { position: absolute; top: 4px; right: calc(50% - 18px); min-width: 17px; height: 17px; border-radius: 9px; background: var(--brass); color: var(--on-brass); font-size: .68rem; display: grid; place-items: center; padding: 0 4px; }
-
-/* ---------- sheet + toast + lock ---------- */
-.scrim { position: fixed; inset: 0; background: rgba(8,10,20,.55); z-index: 40; display: none; }
+.stepper button { min-height: 44px; width: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); font-size: 20px; cursor: pointer; }
+.stepper output { min-width: 24px; text-align: center; font-weight: 750; font-variant-numeric: tabular-nums; }
+textarea.box { width: 100%; min-height: 96px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); padding: 16px; font-size: 16px; resize: vertical; }
+.event { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 16px; align-items: start; padding: 8px 0; }
+.event .light { margin-top: 7px; }
+.event p { margin: 0; font-size: 14px; }
+.empty { color: var(--muted); font-size: 14px; margin: 0; }
+.foot { text-align: center; color: var(--muted); font-size: 12px; margin: 32px 0 0; }
+/* the jump bar */
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+nav.tabs .in { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+nav.tabs button { min-height: 56px; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 650; cursor: pointer; position: relative; }
+nav.tabs button svg { width: 22px; height: 22px; }
+nav.tabs button[aria-current="true"] { color: var(--accent); }
+nav.tabs .dot { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--grimm); color: #FFFFFF; font-size: 11px; line-height: 18px; font-weight: 800; }
+/* overlays */
+.scrim { position: fixed; inset: 0; background: rgba(4,6,10,.6); z-index: 40; display: none; }
 .scrim.on { display: block; }
-.sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; transform: translateY(105%); transition: transform .25s ease;
-  background: var(--panel); border-top: 1px solid var(--line); border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px));
-  max-width: 520px; margin: 0 auto; visibility: hidden;
-}
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: var(--panel); border-radius: 24px 24px 0 0; padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateY(110%); visibility: hidden; transition: transform .2s; max-width: 560px; margin: 0 auto; }
 .sheet.on { transform: translateY(0); visibility: visible; }
-.sheet h3 { margin: 0 0 6px; font-size: 1.25rem; }
-.sheet p { margin: 0 0 14px; color: var(--muted); }
-.toast {
-  position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%) translateY(20px); opacity: 0;
-  background: var(--chalk); color: var(--ink); padding: 10px 16px; border-radius: 12px; font-weight: 600; z-index: 50; transition: all .25s ease;
-  max-width: calc(100% - 32px); font-size: .92rem;
-}
+.sheet h3 { margin: 0 0 8px; font-size: 18px; }
+.sheet p { margin: 0 0 16px; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%) translateY(16px); opacity: 0; z-index: 70; background: var(--chalk); color: var(--ink); padding: 8px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; max-width: calc(100% - 32px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
 .lock { position: fixed; inset: 0; z-index: 60; background: var(--ink); display: none; place-items: center; padding: 24px; }
 .lock.on { display: grid; }
-.lock .box { width: 100%; max-width: 340px; text-align: center; }
-.lock .seal-mini { width: 64px; height: 64px; margin: 0 auto 14px; }
-.lock h2 { margin: 0 0 6px; }
+.lock .box { width: 100%; max-width: 320px; text-align: center; }
+.lock .box > svg { width: 48px; height: 48px; color: var(--accent); margin: 0 auto 16px; display: block; }
+.lock h2 { margin: 0 0 8px; font-size: 22px; }
 .lock p { color: var(--muted); margin: 0 0 16px; }
-.pin { width: 100%; font: inherit; font-size: 1.8rem; letter-spacing: .5em; text-align: center; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--chalk); }
-.lock .err { color: var(--grimm); min-height: 1.4em; margin-top: 8px; font-size: .9rem; }
-.pin::placeholder { letter-spacing: normal; font-size: 1rem; color: var(--muted); }
-.lock .btn { width: 100%; }
-
-.foot { color: var(--muted); font-size: .78rem; text-align: center; margin: 18px 0 0; }
-
-/* ---------- v12 B-OWNER (PART 6): Home's light, his words, the notes ---------- */
-.light { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--vale); margin-right: 6px; vertical-align: 0; }
-.light.bad { background: var(--grimm); }
-.light.off { background: var(--muted); }
-.say { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
-.say input, .box textarea, .choose {
-  width: 100%; font: inherit; color: var(--chalk); background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-height: 44px;
+.lock .pin { width: 100%; min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); text-align: center; font-size: 24px; letter-spacing: .4em; }
+.lock .err { color: var(--grimm); min-height: 24px; margin-top: 8px; font-size: 14px; }
+/* the glass look (his item 580): a field of red and clay light fixed behind frosted panes, larger corners, the jump bar floating with its view lit.
+   The field's colours are opaque, so no spot of it is brighter (dark) or darker (light) than its brightest or darkest colour - the worst spot measured. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(85% 55% at 8% 4%, var(--field-1), transparent 72%), radial-gradient(95% 62% at 100% 48%, var(--field-2), transparent 72%),
+              radial-gradient(90% 55% at 0% 100%, var(--field-3), transparent 72%), var(--ink); }
+.card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn, nav.tabs { background: var(--glass-solid); box-shadow: inset 0 1px 0 var(--glass-hi), var(--pane-shadow); }
+.card, .glance, .lrow, .tile, details.fold, .icon-btn, nav.tabs { border-color: var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi); }
+article.case, .nrow { border-top-color: var(--edge-hi); border-right-color: var(--edge-lo); border-bottom-color: var(--edge-lo); }
+.glance.hot { border-color: var(--accent); } .glance.warn { border-color: var(--brass); }
+.card, article.case, .glance, details.fold { border-radius: 22px; }
+.tile { border-radius: 20px; } .nrow, .lrow { border-radius: 16px; } .icon-btn { border-radius: 14px; }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn { background: var(--sheen), var(--glass); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); }
+  nav.tabs { background: var(--sheen), var(--glass-nav); -webkit-backdrop-filter: blur(28px) saturate(190%); backdrop-filter: blur(28px) saturate(190%); }
 }
-.say input::placeholder, .box textarea::placeholder { color: var(--muted); }
-.say button { min-height: 44px; }
-.box textarea { min-height: 96px; resize: vertical; display: block; }
-.note-line { margin: 0 2px 12px; color: var(--muted); font-size: .86rem; }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+nav.tabs { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 536px; margin: 0 auto; padding: 6px; border-width: 1px; border-style: solid; border-radius: 28px; }
+nav.tabs button { border-radius: 22px; color: var(--chalk); }
+nav.tabs button[aria-current="true"] { color: var(--chalk); background: var(--lit); box-shadow: inset 0 0 0 1px var(--lit-line), 0 6px 18px -6px rgba(255,0,51,.45); }
+nav.tabs button[aria-current="true"] svg { color: var(--accent); }
+.sheet { border-radius: 28px 28px 0 0; }
+@media (prefers-reduced-transparency: reduce) {
+  body::before { display: none; }
+  .card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn, nav.tabs { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+@media (min-width: 1100px) {
+  .wrap { max-width: 1240px; padding: 24px 32px; }
+  body { padding-bottom: 32px; }
+  nav.tabs { position: sticky; top: 0; bottom: auto; left: auto; right: auto; max-width: none; margin: 0 0 24px; border: 1px solid var(--glass-line); border-radius: 24px; }
+  nav.tabs .in { max-width: none; grid-template-columns: repeat(4, 1fr); }
+  nav.tabs button { flex-direction: row; gap: 8px; font-size: 14px; min-height: 52px; }
+  #home.on { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  #home.on > .blk { grid-column: 1; } #home.on > .b-needs { grid-column: 2; grid-row: 1 / span 4; }
+  .glance-grid { gap: 16px; }
+  .view.cols.on { display: block; column-count: 2; column-gap: 24px; }
+  .view.cols > .blk { break-inside: avoid; margin-bottom: 24px; }
+  .toast { bottom: 32px; }
+  nav.tabs .dot { position: static; margin-left: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand">
-      <div class="seal-mini" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6"/><path d="M11 7l6 6"/><path d="M12.5 5.5l-5 5"/><path d="M15.5 8.5l-5 5"/><path d="M8.5 15.5L3 21"/></svg>
-      </div>
-      <div>
-        <h1>Reality Engine <span id="demoBadge" class="demo-badge" hidden>Demo data</span></h1>
-        <p id="updated">Loading…</p>
-      </div>
+    <div class="who">
+      <h1 id="name">Mission Control</h1>
+      <p id="sub">Mission Control</p>
     </div>
-    <div class="hdr-btns">
-      <button class="icon-btn" id="refreshBtn" aria-label="Refresh">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
-      </button>
-      <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-      </button>
-    </div>
+    <button class="icon-btn" id="refreshBtn" aria-label="Read the latest numbers">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+    </button>
+    <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
   </header>
-
-  <section class="session" id="session" aria-live="polite"></section>
-  <main id="view"></main>
+  <nav class="tabs" aria-label="Views">
+    <div class="in">
+      <button data-tab="home" aria-current="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+        Home<span class="dot" id="needDot" hidden></span>
+      </button>
+      <button data-tab="videos" aria-current="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>
+        Videos
+      </button>
+      <button data-tab="money" aria-current="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12M6 9h12M6 4c5 0 7 2.5 7 5s-3 5-7 5l8 6"/></svg>
+        Money<span class="dot" id="moneyDot" hidden></span>
+      </button>
+      <button data-tab="more" aria-current="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        More
+      </button>
+    </div>
+  </nav>
+  <main id="view" aria-live="polite">
+    <section class="part view on" id="home" aria-label="Home"><div class="card"><p class="muted">Reading your channel&hellip;</p></div></section>
+    <section class="part view cols" id="videos" aria-label="Videos"></section>
+    <section class="part view cols" id="money" aria-label="Money"></section>
+    <section class="part view cols" id="more" aria-label="More"></section>
+  </main>
   <p class="foot" id="foot"></p>
 </div>
-
-<nav class="tabs" aria-label="Sections">
-  <div class="in" role="tablist">
-    <button role="tab" data-tab="home" aria-selected="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
-      Home<span class="dot" id="docketCount" hidden></span>
-    </button>
-    <button role="tab" data-tab="learning" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3"/><path d="M7 15h10"/></svg>
-      Learning
-    </button>
-    <button role="tab" data-tab="plan" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
-      Plan
-    </button>
-    <button role="tab" data-tab="money" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12M6 9h12M6 4c5 0 7 2.5 7 5s-3 5-7 5l8 6"/></svg>
-      Money
-    </button>
-    <button role="tab" data-tab="inputs" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
-      Your inputs
-    </button>
-    <button role="tab" data-tab="controls" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
-      Controls
-    </button>
-  </div>
-</nav>
 
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -375,11 +437,11 @@ nav.tabs .dot { position: absolute; top: 4px; right: calc(50% - 18px); min-width
 
 <div class="lock" id="lock">
   <div class="box">
-    <div class="seal-mini" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-    <h2 class="serif" id="lockTitle">Court is in recess</h2>
-    <p id="lockText">Enter your 6-digit PIN to open Mission Control.</p>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <h2 id="lockTitle">Locked</h2>
+    <p id="lockText">Enter your 6-digit PIN to open your dashboard.</p>
     <input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN">
-    <input class="pin" id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Repeat PIN" placeholder="Repeat your PIN" style="margin-top:10px" hidden>
+    <input class="pin" id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Repeat PIN" placeholder="Repeat" style="margin-top:8px" hidden>
     <div class="err" id="pinErr"></div>
     <button class="btn primary wide" id="pinGo" style="margin-top:8px">Open</button>
   </div>
@@ -387,129 +449,145 @@ nav.tabs .dot { position: absolute; top: 4px; right: calc(50% - 18px); min-width
 
 <script>
 "use strict";
-/* ------------------------------------------------------------------ demo data (used only when no API answers) */
-const now = Date.now(), H = 3600e3, D = 24 * H;
+/* ------------------------------------------------------------------ the SAMPLE snapshot (only when the page is opened as a file; never when served) */
+const now = Date.now(), MIN = 60e3, H = 3600e3, D = 24 * H;
+const iso = ms => new Date(ms).toISOString();
+const day = ms => iso(ms).slice(0, 10);
 const DEMO = {
-  generated_at: new Date(now - 4 * 60e3).toISOString(),
+  generated_at: iso(now - 4 * MIN),
   engine: { status: "running", mode: "standard", owner_mode: "minimal", upload_lock: false,
-            next_release: { episode: "EP202611140930", title: "Your Phone Weighs 400 Kilos. Don’t Drop It.", case_no: 5, slot_iso: new Date(now + 28 * H + 12 * 60e3).toISOString() } },
+            next_release: { episode: "EP202612121400", title: "What If Your Phone Weighed 400 Kilos?", case_no: 9, slot_iso: iso(now + 28 * H + 12 * MIN) } },
   docket: [
-    { id: "pick-ep5", kind: "pick", case_no: 5, title: "Pick the cover for Case #05",
-      why: "Three title and thumbnail pairs are ready. A is uploaded and scheduled; your pick switches it before release.",
-      default_label: "A goes out", default_at: new Date(now + 5 * H + 12 * 60e3).toISOString(), window_h: 22,
-      options: [
-        { key: "A", label: "Your Phone Weighs 400 Kilos. Don’t Drop It.", detail: "Shock leader, Grimm’s face", thumb_text: "9 SECONDS", hue: [24, 198] },
-        { key: "B", label: "Gravity Picked Your Phone. You Have 9 Seconds.", detail: "Clock angle, Vale’s face", thumb_text: "DON’T LET GO", hue: [350, 210] },
-        { key: "C", label: "What Your Pocket Would Do at 400 Kilos", detail: "Search-friendly", thumb_text: "400 KG", hue: [42, 260] } ],
-      verbs: { pick: "PICK|EP202611140930|{key}" } },
-    { id: "merge-41", kind: "merge", title: "Build ready: kinetic captions on every Short",
-      why: "All checks are green (tests, Plan Guard, rehearsal). Cost ₹0. Switch-off cell: SHORT_PROMISE_TEXT_ON.",
-      default_label: "Merges by itself (tweak you ordered)", default_at: new Date(now + 23 * H).toISOString(), window_h: 24,
-      verbs: { "Merge now": "MERGE|41", "Reject": "REJECT|41" } },
-    { id: "sheets-rosa", kind: "sheets", title: "Lock Nana Rosa’s portraits",
-      why: "Six expressions are in Drive. Locked portraits let her appear on thumbnails and in scenes, always the same face.",
-      default_label: "The judge’s best set locks", default_at: new Date(now + 46 * H).toISOString(), window_h: 72,
-      verbs: { "Lock these": "LOCKSHEETS|ROSA", "Redo": "REDOSHEETS|ROSA" } },
-    { id: "adv-17", kind: "advisor", title: "Idea: a 90-second clock on survival cases",
-      why: "3 outlier videos this week kept a visible countdown on screen. Cost ₹0, no policy risk. Expected effect: 30-second retention.",
-      default_label: "Runs as a Shorts test", default_at: new Date(now + 3 * D).toISOString(), window_h: 72,
-      verbs: { "Build it": "BUILD|adv-17", "Park": "PARK|adv-17", "Discuss on WhatsApp": "DISCUSS|adv-17" } },
-    { id: "links-ep4", kind: "linkpack", title: "Link 4 Shorts to Case #04",
-      why: "YouTube only allows this in Studio. Each link opens the exact page; about 30 seconds per Short.",
-      default_label: "Shorts keep the playlist and pinned link", default_at: new Date(now + 2 * D).toISOString(), window_h: 96,
-      links: ["https://studio.youtube.com/"], verbs: { "Mark as done": "LINKED|EP202611100930" } } ],
+    { id: "pick-EP202612121400", kind: "pick", title: "Pick the cover for What If Your Phone Weighed 400 Kilos?",
+      why: "Three title and thumbnail pairs are ready. A is scheduled; your pick switches it before release.",
+      default_label: "A goes out", default_at: iso(now + 5 * H + 12 * MIN), window_h: 34,
+      options: [ { key: "A", label: "What If Your Phone Weighed 400 Kilos?", detail: "", thumb_text: "400 KG", hue: [20, 200] },
+                 { key: "B", label: "Your Phone Just Got 2,000 Times Heavier", detail: "", thumb_text: "DON'T DROP IT", hue: [80, 220] },
+                 { key: "C", label: "Gravity Picked Your Phone. You Have 9 Seconds.", detail: "", thumb_text: "9 SECONDS", hue: [140, 240] } ],
+      verbs: { pick: "PICK|EP202612121400|{key}" } },
+    { id: "A2026120609151234560001", kind: "merge", title: "Change ready: kinetic captions on every Short",
+      why: "Change ready: kinetic captions on every Short. All checks passed. It costs nothing to run.",
+      default_label: "Merges by itself", default_at: iso(now + 23 * H), window_h: 24,
+      verbs: { "Merge now": "MERGE|41", "Reject": "REJECT|41" } } ],
+  decided: [ { id: "A2026120514000000000002", kind: "decided", title: "Your silence approved the Short of 5 Dec; it went public at 19:30.",
+               why: "Your silence approved the Short of 5 Dec; it went public at 19:30.", default_label: "It stays", default_at: "", window_h: 0,
+               links: [], verbs: { "Take it down": "ACT|A2026120514000000000002|0" } } ],
   progress: {
-    subs: 214, watch_hours: 486, shorts_views_90d: 128400, old_bar_deadline: "2027-01-31",
-    series_14d: Array.from({ length: 14 }, (_, i) => { const v = Math.round(380 + i * 95 + (i % 3) * 140 + (i === 11 ? 900 : 0)); return { d: new Date(now - (13 - i) * D).toISOString().slice(0, 10), views: v, engaged: Math.round(v * (0.62 + (i % 4) * 0.03)) }; }),
+    subs: 214, watch_hours: 486, shorts_views_90d: 128400, old_bar_deadline: "2027-01-31", series_14d: [],
     kpis: { ctr: { v: 6.4, unit: "%", label: "Click-through", good: "higher is better", trend: "up" },
-            rel30: { v: 0.58, unit: "", label: "30-s hold vs similar videos", good: "higher is better", trend: "up" },
+            rel30: { v: 0.58, unit: "", label: "30-s hold", good: "higher is better", trend: "up" },
             apv: { v: 41, unit: "%", label: "Average % watched", good: "higher is better", trend: "flat" },
             stay: { v: 66, unit: "%", label: "Shorts: engaged views per view (a proxy)", good: "your own median: 61% over 12 Shorts", trend: "up" },
             subs1k: { v: 3.1, unit: "", label: "Subs per 1,000 views", good: "rising is the goal", trend: "down" },
-            hours_week: { v: 118, unit: " h", label: "Watch hours this week", good: "the bar: 4,000 h of long videos in 12 months and 1,000 subscribers (YouTube Help 72851)", trend: "up" } } },
-  learned: [
-    { text: "Shorts that open on “your” plus a number keep 9% more viewers past the swipe.", confidence: "high", loop: "fast" },
-    { text: "A brand-new picture right after a number lands holds viewers better than a reused crop.", confidence: "medium", loop: "medium" },
-    { text: "Jury prompts before 2:00 cost about 0.7% of viewers per prompt. Moved later from Case #06.", confidence: "medium", loop: "medium" } ],
-  lab: {
-    experiments: [
-      { name: "Shorts opening line", metric: "kept past the swipe", arms: [ { label: "You + stake", p_best: 0.62, n: 14 }, { label: "Number shock", p_best: 0.27, n: 11 }, { label: "Question", p_best: 0.11, n: 9 } ] },
-      { name: "Courtroom share, long videos", metric: "30-second hold", arms: [ { label: "15% court", p_best: 0.71, n: 3 }, { label: "30% court", p_best: 0.29, n: 3 } ] },
-      { name: "Title style", metric: "watch time per impression", arms: [ { label: "Shock", p_best: 0.55, n: 4 }, { label: "Search hybrid", p_best: 0.45, n: 4 } ] } ],
-    boosters: [ { text: "New picture after a number lands", effect: "+0.6% per min", videos: 6 }, { text: "Vale’s three-finger list", effect: "+0.4% per min", videos: 6 } ],
-    killers: [ { text: "Graphic shots longer than 6 s", effect: "−0.9% per min", videos: 6 }, { text: "Two Grimm objections in a row", effect: "−0.5% per min", videos: 5 } ] },
+            hours_week: { v: 486, unit: " h", label: "Watch hours (long videos, 12 months - the Scoreboard's reading)", good: "the bar: 4,000 h of long videos in 12 months and 1,000 subscribers (YouTube Help 72851)", trend: "up" } } },
+  learned: [ { text: "Shorts that open on a number keep more viewers past the swipe.", confidence: "high", loop: "fast" },
+             { text: "A new picture right after a number lands holds viewers better than a reused crop.", confidence: "medium", loop: "medium" } ],
+  lab: { experiments: [], boosters: [ { text: "New picture after a number lands", effect: "+6% vs usual", videos: 6 } ], killers: [ { text: "Graphic shots longer than 6 s", effect: "-9% vs usual", videos: 6 } ] },
   money: {
-    month_spend: 2140, cap: 5350,
-    lines: [ { label: "Writers’ room", inr: 620 }, { label: "Pictures", inr: 340 }, { label: "Kling clips", inr: 360 }, { label: "Faces of the Court", inr: 75 },
-             { label: "Voices", inr: 190 }, { label: "Shorts Lab", inr: 70 }, { label: "Research and Advisor", inr: 120 }, { label: "Your chats", inr: 95 },
-             { label: "Sleep Session", inr: 270 } ],
-    revenue: { affiliate: 1240, ads: null, clients: 0 },
-    modes: [ { id: "lean", name: "Runway", cost: 2400, text: "One long case a week, Shorts every day, Sleep Session every two months." },
-             { id: "standard", name: "Standard", cost: 4000, text: "One long video a week, three Shorts a week: every topic starts as a Short." },
-             { id: "growth", name: "Growth", cost: null, text: "Standard plus 30% of last month’s revenue, spent where the data says it pays." } ] },
-  health: {
-    expiring: [ { name: "GitHub merge key", date: "2027-11-02" }, { name: "Claude Code token", date: "2027-11-05" }, { name: "Cloudflare dashboard key", date: "2027-11-06" } ],
-    last_runs: [ { workflow: "Pipeline", ok: true, at: new Date(now - 6 * 60e3).toISOString() }, { workflow: "Learning", ok: true, at: new Date(now - 5 * H).toISOString() },
-                 { workflow: "Checks", ok: true, at: new Date(now - 26 * H).toISOString() } ] },
-  settings: { sleep_sessions: true, affiliate_block: true, native_test_reminder: true, shorts_per_week: 3, localizations: true },
-  acks: [],
-  whatsapp: "",
-  // v12 B-OWNER (PART 6): the snapshot's new shape (whatifs/dash.py build_snapshot)
+    month_spend: 2140, cap: 5350, credit_cover: 0,
+    lines: [ { label: "Writers' room", inr: 620 }, { label: "Kling clips", inr: 560 }, { label: "Pictures", inr: 340 }, { label: "Voices", inr: 190 },
+             { label: "Research and ideas", inr: 120 }, { label: "Your chats", inr: 95 }, { label: "Shorts Lab", inr: 70 }, { label: "Other", inr: 145 } ],
+    revenue: { affiliate: 0, ads: null, clients: 0 },
+    modes: [ { id: "lean", name: "Runway", cost: 2400, text: "One long case a week (Saturdays), Shorts kept, smaller research and chat caps." },
+             { id: "standard", name: "Standard", cost: 5350, text: "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat." },
+             { id: "growth", name: "Growth", cost: null, text: "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives." } ],
+    credit: {}, savings: { line: "", src: "Cost_Log, Cache_Stats, Decisions" } },
+  health: { expiring: [ { name: "Google sign-in (YouTube upload)", date: "2027-01-14" }, { name: "Meta page key (WhatsApp)", date: "2027-02-20" } ],
+            last_runs: [ { workflow: "tick", ok: true, at: iso(now - 6 * MIN) }, { workflow: "learn", ok: true, at: iso(now - 5 * H) }, { workflow: "money", ok: true, at: iso(now - 9 * H) } ],
+            read: "ok", note: "", expiry_read: true, wa_refused: "" },
+  settings: { shorts_per_week: 3, localizations: false, visual_lab: true, facts_watch: true },
+  acks: [], whatsapp: "",
   alarms: [],
-  decided: [ { id: "dp-ep4", kind: "decided", title: "Case #04 was approved by your silence and goes public at Sat 19:30.", why: "Case #04 was approved by your silence and goes public at Sat 19:30. Watch it (private) in Studio.",
-               default_label: "It stays", default_at: "", window_h: 0, verbs: { "Take it down": "ACT|dp-ep4|0" } } ],
-  groups: { needs: [], posted: [ { id: "g1", kind: "scheduled", text: "Video scheduled: Case #04 goes public on its slot.", at: new Date(now - 3 * H).toISOString(), verbs: {} } ],
-            learned: [], research: [], plan: [], inputs: [],
-            money: [ { id: "g2", kind: "budget_pct", text: "Budget: 43% of the cap is used.", at: new Date(now - 20 * H).toISOString(), verbs: {} } ], decided: [] },
-  inputs: [ { n: 3, at: new Date(now - 2 * H).toISOString(), text: "More wonder, less lecture please, especially in the first minute.", verdict: "TAKEN",
-              answer: "TAKEN - kept word for word as your standing preference for the writers' room; it is served first in every brief from the next script.", channel: "whatsapp" } ],
-  learning: { lessons: [], research: { topics: [ { topic: "Phones that survive a fall", why: "Rising searches this week.", kind: "search", src: "Trend_Brief", date: "2026-11-16" } ], outliers: [],
-                                       observations: [ { text: "Average viewed 44% on the latest video vs 39% before (+5 points).", kind: "observed", src: "YouTube Analytics", date: "2026-11-18" } ] },
+  groups: { needs: [], posted: [ { id: "g1", kind: "scheduled", text: "Video scheduled: What If Your Phone Weighed 400 Kilos? goes public on Sat 12 Dec at 19:30.", at: iso(now - 3 * H), verbs: {} } ],
+            learned: [], research: [], plan: [], inputs: [], decided: [],
+            money: [ { id: "g2", kind: "budget_pct", text: "Budget: 40% of this month's money is used.", at: iso(now - 20 * H), verbs: {} } ] },
+  inputs: [ { n: 3, at: iso(now - 2 * H), text: "More wonder, less lecture please, especially in the first minute.", verdict: "TAKEN",
+              answer: "Kept word for word as your standing wish for the writers; it leads every brief from the next script.", channel: "whatsapp" } ],
+  learning: { lessons: [], research: { topics: [ { topic: "Phones that survive a fall", why: "Rising searches this week.", kind: "search", src: "Trend_Brief", date: day(now - 2 * D) } ], outliers: [], observations: [], empty: "" },
               experiments: [], appetite: { note: "The appetite readings come with batch V4b." }, features: { note: "The feature watch comes after the launch. It needs nothing from you." },
-              department_line: { note: "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you." } },
-  plan: { lines: ["Next slot Sat 21 Nov 19:30: a long video about the Short viewers picked."], slots: [ { at: new Date(now + 28 * H).toISOString() } ],
-          department_line: { note: "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you." } } };
+              department_line: { note: "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you." }, register: [] },
+  plan: { lines: ["Next: a long video about the Short viewers picked most."], slots: [ { at: iso(now + 28 * H + 12 * MIN) }, { at: iso(now + 4 * D + 28 * H) }, { at: iso(now + 8 * D + 28 * H) } ],
+          department_line: { note: "" }, dept_line: {}, changes: {}, scorecard: {} },
+  desk: { line: "3 of 3 inputs answered", memos: "" },
+  program: { shorts_series: false, hype_ask: false }, switches: { affiliate_block: false, auto_reload: false, upload_lock: false, skip_below_bar: false, character_theater: true },
+  /* the panel's sections (whatifs/dash.py panel()) */
+  channel: { name: "Your channel",
+    tiles: [ { id: "views_28", label: "Views, last 28 days", v: 48200, change_7d: 6300, unit: "", src: "YouTube Analytics" },
+             { id: "subs", label: "Subscribers", v: 214, change_7d: 12, unit: "", src: "Scoreboard" },
+             { id: "hours", label: "Watch hours, 12 months", v: 486, change_7d: 38, unit: " h", src: "Scoreboard" },
+             { id: "best", label: "Best video this month", v: 5120, unit: " views", title: "The Day the Moon Came 10 km Closer", src: "Analytics (72-hour views)" } ],
+    series: { label: "Subscribers, last 28 days", src: "Scoreboard", points: Array.from({ length: 28 }, (_, i) => [day(now - (27 - i) * D), Math.round(146 + i * 2.1 + (i % 5 === 0 ? 3 : 0) + (i > 20 ? (i - 20) * 1.6 : 0))]) } },
+  goal: { name: "YouTube Partner Programme", deadline: "2027-01-31", days_left: Math.ceil((Date.parse("2027-01-31T23:59:59Z") - now) / D),
+          after: "From 1 Feb 2027 the bar is 8,000 watch hours or 20,000,000 Shorts views.",
+          bars: [ { id: "subs", label: "Subscribers", v: 214, of: 1000, change_7d: 12, unit: "", src: "Scoreboard" },
+                  { id: "hours", label: "Public watch hours of long videos, 12 months", v: 486, of: 4000, change_7d: 38, unit: " h", src: "Scoreboard" },
+                  { id: "shorts", label: "Or: Shorts views, 90 days", v: 128400, of: 10000000, change_7d: 21000, unit: "", src: "Scoreboard" } ],
+          pace: "Subscribers: about 160 days at this pace.", income: { inr: 0, src: "Revenue_Log", earning: false } },
+  videos: { month: { long: { done: 1, plan: 4 }, shorts: { done: 3, plan: 8 }, src: "Episodes, Specials; plan: STANDARD_MAX_LONG_PER_MONTH, SHORTS_PER_MONTH" },
+    next: { episode: "EP202612121400", title: "What If Your Phone Weighed 400 Kilos?", kind: "long", slot: iso(now + 28 * H + 12 * MIN), stage: "VISUALS",
+            steps: [ { name: "Written", state: "done" }, { name: "Voiced", state: "done" }, { name: "Pictures", state: "now" }, { name: "Uploaded", state: "" }, { name: "Scheduled", state: "" }, { name: "Public", state: "" } ] },
+    recent: [ { id: "EP202612051400", kind: "long", title: "The Day the Moon Came 10 km Closer", at: iso(now - 1 * D - 5 * H), views: 5120, verdict: "Strong", thumb: "", src: "Analytics (72-hour views)" },
+              { id: "SH202612041000", kind: "short", title: "Your Blood, If It Were Honey", at: iso(now - 2 * D), views: 18400, verdict: "Good", thumb: "", src: "Specials (7-day views)" },
+              { id: "SH202612021000", kind: "short", title: "A Day Without Friction", at: iso(now - 4 * D), views: 9600, verdict: "Below", thumb: "", src: "Specials (7-day views)" },
+              { id: "EP202611281400", kind: "long", title: "What If Every Ant Stopped at Once?", at: iso(now - 8 * D), views: 2240, verdict: "Good", thumb: "", src: "Analytics (72-hour views)" },
+              { id: "SH202611301000", kind: "short", title: "Rain That Falls Up", at: iso(now - 6 * D), views: null, verdict: "Waiting", thumb: "", src: "Specials (7-day views)" } ],
+    cost: { long_inr: 1180, short_inr: 95, src: "governor estimate (full tier)" } },
+  balances: { final: "What the pipeline counts. The provider's own page is the final word.",
+    rows: [ { id: "fal", name: "fal", what: "pictures and clips", v: 6.4, unit: "USD", inr: 634, src: "FAL_FUNDED_USD minus the fal rows of Cost_Log", state: "LOW", until: day(now + 6 * D), videos: 2, auto: false,
+              url: "https://fal.ai/dashboard/billing", fund: "fal", note: "" },
+            { id: "google", name: "Google", what: "voice", v: 18.2, unit: "USD", inr: 1802, src: "GEMINI_FUNDED_USD minus the google rows of Cost_Log", state: "OK", until: day(now + 34 * D), videos: 9, auto: false,
+              url: "https://aistudio.google.com/usage", fund: "google", note: "" },
+            { id: "claude", name: "Claude", what: "writing and checking", v: 41.5, unit: "USD", inr: 4109, src: "ANTHROPIC_FUNDED_USD minus the anthropic rows of Cost_Log, plus the open credit line", state: "OK", until: day(now + 52 * D), videos: 14, auto: false,
+              url: "https://platform.claude.com/settings/billing", fund: "claude", note: "" },
+            { id: "github", name: "GitHub", what: "the online machines", v: 7.88, unit: "USD", inr: null, src: "GitHub Actions job times, counted by the pipeline", state: "OK", until: "", videos: null, auto: false,
+              url: "https://github.com/settings/billing", fund: "github", note: "USD 4.12 of 12.00 used this month. At this pace it lasts the month." } ],
+    reminder: { id: "fal", state: "LOW", text: "fal (pictures and clips) runs out first: recharge by " + day(now + 6 * D) + ".", by: day(now + 6 * D) },
+    keys: { name: "Google sign-in (YouTube upload)", date: "2027-01-14", renew: "Sign in again on the Setup page; a reminder comes 14 and 3 days before.", days: 39 } },
+  events: { src: "Run_Log, Dash_Acks, Owner_Actions", rows: [
+    { at: iso(now - 6 * MIN), kind: "ok", text: "The half-hourly check ran fine." },
+    { at: iso(now - 3 * H), kind: "info", text: "Video scheduled: What If Your Phone Weighed 400 Kilos? goes public on Sat 12 Dec at 19:30." },
+    { at: iso(now - 5 * H), kind: "ok", text: "The daily learning ran fine." },
+    { at: iso(now - 9 * H), kind: "ok", text: "The money check ran fine." },
+    { at: iso(now - 20 * H), kind: "info", text: "Budget: 40% of this month's money is used." },
+    { at: iso(now - 26 * H), kind: "tap", text: "You picked cover B for The Day the Moon Came 10 km Closer: done." } ] } };
 DEMO.money.whatsapp = { spent: 6, cap: 100, templates: 6, replies: 14, free_left: 986, src: "Cost_Log (item whatsapp)" };
+DEMO.money.machine = { line: "Machine time (GitHub): USD 4.12 of 12.00 used this month. The clock and your taps need about USD 5.30 more until 1 Jan. At this pace it lasts the month.", tag: "", src: "GitHub Actions job times, counted by the pipeline" };
 DEMO.money.treasury = { note: "The savings line, the two pockets and the monthly recharge advice come with the treasury batch after the launch. Building it needs nothing from you; until then the top-up reminders reach you as they do today." };
 
 /* ------------------------------------------------------------------ API adapter */
 const API = {
-  demo: false,
-  offline: false,
+  demo: false, failedAt: 0, none: false,
   async snapshot() {
     if (location.protocol === "file:") { this.demo = true; return structuredClone(DEMO); }
     try {
       const r = await fetch("api/snapshot", { credentials: "same-origin", cache: "no-store" });
       if (r.status === 401) { const j = await r.json().catch(() => ({})); showLock(!!j.setup); return null; }
-      if (r.status === 404) { this.offline = true; toast("No data yet: the engine publishes it on its next run (≤30 min).", 5000); return S; }
+      if (r.status === 404) { this.none = true; return S; }
       if (!r.ok) throw new Error("status " + r.status);
-      this.demo = false; this.offline = false; return await r.json();
-    } catch (e) { this.offline = true; toast("No connection. Showing the last data I had.", 4000); return S; }    // never demo when served
+      const j = await r.json(); this.demo = false; this.none = false; this.failedAt = 0; return j;
+    } catch (e) { this.failedAt = Date.now(); return S; }      // never the SAMPLE when served: the last snapshot stays, and the page says the read failed
   },
   async act(verb) {
-    if (this.demo) { await wait(600); return { ok: true, demo: true }; }
-    if (this.offline || !S) return { ok: false, error: "Not connected. Your tap was not sent." };
+    if (this.demo) { await wait(500); return { ok: true, demo: true }; }
+    if (!S) return { ok: false, error: "Not connected. Your tap was not sent." };
     try {
       const r = await fetch("api/action", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ verb }) });
       if (r.status === 401) { showLock(); return { ok: false, error: "Signed out" }; }
       const j = await r.json().catch(() => ({}));
-      return r.ok ? { ok: true, ...j } : { ok: false, error: j.error || ("Server said " + r.status) };
+      return r.ok ? { ok: true, ...j } : { ok: false, error: j.error || ("The relay said " + r.status) };
     } catch (e) { return { ok: false, error: "No connection. Your tap was not sent." }; }
   },
-  async input(text, card) {                // v12 B-OWNER (PART 6): his words, kept word for word by the desk (the Worker's route api/input)
-    if (this.demo) { await wait(600); return { ok: true, demo: true }; }
-    if (this.offline || !S) return { ok: false, error: "Not connected. Your words were not sent." };
+  async input(text, card) {                // his words, kept word for word by the desk (the Worker's route api/input)
+    if (this.demo) { await wait(500); return { ok: true, demo: true }; }
+    if (!S) return { ok: false, error: "Not connected. Your words were not sent." };
     try {
       const r = await fetch("api/input", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, card: card || "" }) });
       if (r.status === 401) { showLock(); return { ok: false, error: "Signed out" }; }
       const j = await r.json().catch(() => ({}));
-      return r.ok ? { ok: true, ...j } : { ok: false, error: j.error || ("Server said " + r.status) };
+      return r.ok ? { ok: true, ...j } : { ok: false, error: j.error || ("The relay said " + r.status) };
     } catch (e) { return { ok: false, error: "No connection. Your words were not sent." }; }
   },
-  async setupPin(pin) {                     // the Worker enrols the first PIN on the first login (both entries already matched)
-    const r = await this.login(pin);
-    return r.ok ? r : { ok: false, error: r.error || "The PIN could not be saved." };
-  },
+  async setupPin(pin) { const r = await this.login(pin); return r.ok ? r : { ok: false, error: r.error || "The PIN could not be saved." }; },
   async login(pin) {
     try {
       const r = await fetch("api/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) });
@@ -523,21 +601,36 @@ const API = {
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const known = v => typeof v === "number" && isFinite(v);
+const RS = "₹", DOT = " · ";
+const inr = n => RS + Math.round(Number(n) || 0).toLocaleString("en-IN");
 const num = n => Number(n).toLocaleString("en-IN");
+const short = n => { n = Number(n); return n >= 1e7 ? (n / 1e7).toFixed(n % 1e7 ? 1 : 0) + " crore" : n >= 1e5 ? (n / 1e5).toFixed(1).replace(/\.0$/, "") + " lakh" : n.toLocaleString("en-IN"); };
+const usd = n => "USD " + Number(n).toFixed(2);
 const cap = s => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 function left(iso) {
   const ms = new Date(iso).getTime() - Date.now();
+  if (!isFinite(ms)) return "";
   if (ms <= 0) return "now";
-  const d = Math.floor(ms / D), h = Math.floor(ms % D / H), m = Math.floor(ms % H / 60e3);
-  return d >= 7 ? `${d} d` : d ? `${d} d ${h} h` : h ? `${h} h ${m} m` : `${m} m`;
+  const d = Math.floor(ms / D), h = Math.floor(ms % D / H), m = Math.floor(ms % H / MIN);
+  return d >= 7 ? `${d} days` : d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`;
 }
 function ago(iso) {
   const ms = Date.now() - new Date(iso).getTime();
+  if (!isFinite(ms)) return "";
   if (ms < 90e3) return "just now";
-  if (ms < H) return Math.round(ms / 60e3) + " min ago";
+  if (ms < H) return Math.round(ms / MIN) + " min ago";
   if (ms < D) return Math.round(ms / H) + " h ago";
   return Math.round(ms / D) + " d ago";
+}
+function when(iso) {        // a time as he reads it: India time
+  try { return new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }); }
+  catch (e) { return String(iso || ""); }
+}
+function dateWord(d) {      // a calendar date as he reads it: "12 Dec"
+  try { return new Date(String(d).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }); }
+  catch (e) { return String(d || ""); }
 }
 function toast(msg, ms = 2600) {
   const t = $("#toast"); t.textContent = msg; t.classList.add("on");
@@ -551,312 +644,562 @@ function confirmSheet(title, body, okLabel) {
     $("#sheetOk").onclick = () => done(true); $("#sheetCancel").onclick = () => done(false); $("#scrim").onclick = () => done(false);
   });
 }
+const SVG = (d, extra = "") => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
+const ICON = {
+  check: SVG('<path d="M20 6L9 17l-5-5"/>'),
+  pause: SVG('<path d="M9 5v14M15 5v14"/>'),
+  bell: SVG('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>'),
+  alert: SVG('<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 18h0"/>'),
+  dash: SVG('<path d="M5 12h14"/>'),
+  down: SVG('<path d="M6 9l6 6 6-6"/>'),
+  ext: SVG('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>'),
+  coin: SVG('<circle cx="12" cy="12" r="9"/><path d="M9 9h6M9 12h6M11 9c3 0 3 6 0 6l3 3"/>'),
+  key: SVG('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>'),
+  right: SVG('<path d="M9 6l6 6-6 6"/>') };
 
 /* ------------------------------------------------------------------ state */
 let S = null, tab = "home";
 const pending = {};         // verb -> sent time (ms); cleared when the pipeline acknowledges it in snapshot.acks
-const sentIds = {};        // CE-1 (CR-6-1): the Worker's id of each action or input sent -> sent time; its ack is matched by that id
-const picked = {};          // case id -> option key (before ruling)
-const ruled = {};           // case id -> { label, note }
-const said = {};            // v12 B-OWNER: what he is typing (card id or "_box" -> text), so a re-render never wipes it
-function when(iso) {        // a time as he reads it: India time
-  try { return new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
-  catch (e) { return String(iso || ""); }
+const sentIds = {};        // the Worker's id of each action or input sent -> sent time; its ack is matched by that id
+const picked = {};          // card id -> option key (before the tap)
+const ruled = {};           // card id -> { label, note }
+const said = {};            // what he is typing (card id, "_box", "fund:<id>" -> text), so a re-read never wipes it
+const opened = new Set();   // the folds he opened, kept open through each re-read
+let funding = "";           // the balance whose "I have recharged" box is open
+const expanded = new Set(); // the rows of Needs you he opened: the full card shows in place
+
+/* ------------------------------------------------------------------ health and status */
+function healthState() {      // green ONLY when runs were read, the reading is fresh and every run is fine; a failed, empty, missing or old reading is said in words
+  const h = S.health || {}, runs = Array.isArray(h.last_runs) ? h.last_runs : [], age = Date.now() - new Date(S.generated_at || "").getTime();
+  if (runs.some(x => !x.ok)) return { k: "bad", runs, head: "A run failed", line: "Health: a run failed - More shows which", note: "", tag: "Look", cls: "neg", light: "bad" };
+  if (!S.health || h.read === "failed") return { k: "unread", runs, head: "Health not read", line: "Health: the reading failed - this is not a green light", note: h.note || "The health check could not be read. It is read again on the next run.", tag: "Not read", cls: "low", light: "off" };
+  if (!runs.length) return { k: "none", runs, head: "No runs read yet", line: "Health: no run has been read yet - nothing to judge", note: h.note || "This is not a green light.", tag: "Not read", cls: "low", light: "off" };
+  if (!(age <= 3 * H)) return { k: "old", runs, head: "Reading is old", line: "Health: last read " + ago(S.generated_at) + " - too old to call fine", note: "No newer reading has arrived. This is not a green light.", tag: "Not read", cls: "low", light: "off" };
+  return { k: "ok", runs, head: "Every run fine", line: "Health: every recent run is fine", note: "", tag: "OK", cls: "high", light: "" };
+}
+const balRows = () => (((S.balances || {}).rows) || []).filter(b => b && typeof b === "object");
+function status() {           // ONE word for the whole business: PROBLEM, PAUSED, NEEDS YOU or RUNNING (colour + icon + word)
+  const e = S.engine || {}, hs = healthState(), al = S.alarms || [];
+  const open = (S.docket || []).filter(c => !ruled[c.id]).length, empty = balRows().filter(b => b.state === "EMPTY"), low = balRows().filter(b => b.state === "LOW");
+  if (al.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: plural(al.length, "alarm") + " open - read " + (al.length > 1 ? "them" : "it") + " below." };
+  if (empty.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: `${empty[0].name} has no money left: new videos wait until you recharge it.` };
+  if (hs.k === "bad") return { k: "bad", word: "PROBLEM", icon: "alert", line: "A run of the pipeline failed. Health, under More, says which." };
+  if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "Nothing new is made or released until you resume." };
+  if (!S.engine) return { k: "none", word: "NO DATA", icon: "dash", line: "The pipeline has not sent its state yet." };
+  const n = open + low.length;
+  if (n) return { k: "needs", word: "NEEDS YOU", icon: "bell", line: (n === 1 ? "One thing waits" : n + " things wait") + " for you below. Each has a safe default." };
+  return { k: "ok", word: "RUNNING", icon: "check", line: "Videos are being made and released on schedule." };
+}
+function checkedLine() {
+  if (API.demo) return { warn: true, text: "SAMPLE numbers - opened as a file, not your channel's live data." };
+  const at = S.generated_at, age = Date.now() - new Date(at || "").getTime();
+  if (API.failedAt) return { warn: true, text: "Could not read new numbers at " + new Date(API.failedAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }) + ". Showing the reading from " + ago(at) + "." };
+  if (API.none) return { warn: true, text: "No reading yet: the pipeline publishes one at its next run." };
+  if (!isFinite(age)) return { warn: true, text: "The reading has no time on it." };
+  if (age > 3 * H) return { warn: true, text: "Checked " + ago(at) + " - old: no newer reading has arrived." };
+  return { warn: false, text: "Checked " + ago(at) + ". It refreshes every minute." };
 }
 
-/* ------------------------------------------------------------------ header */
-function renderHeader() {
-  $("#demoBadge").hidden = !API.demo;
-  $("#updated").textContent = S ? "Updated " + ago(S.generated_at) : "Loading…";
-  const e = S.engine, nr = e.next_release || {};
-  const paused = e.status === "paused";
-  $("#session").innerHTML = `
-    <div class="pulse ${paused ? "paused" : ""}" aria-hidden="true"></div>
-    <div><b>${paused ? "Court is in recess" : "Court is in session"}</b>
-      <span>${paused ? "Nothing new is made or released until you resume." : "Next: " + (nr.case_no ? "Case #" + String(nr.case_no).padStart(2, "0") + " " : "") + esc(nr.title || "")}</span></div>
-    <div class="countdown">${paused ? "Paused" : esc(left(nr.slot_iso))}<small>${paused ? "" : "until it airs"}</small></div>`;
-  const open = (S.docket || []).filter(c => !ruled[c.id]).length;
-  const dot = $("#docketCount"); dot.hidden = !open; dot.textContent = open;
-  $("#foot").textContent = API.demo ? "Demo data. When served by your relay Worker this page shows live numbers." : "Taps reach the engine in about a minute.";
+/* ------------------------------------------------------------------ Home: status, alarms, Needs you, goal, channel */
+function statusCard() {        // the status strip: pill and Pause on one row, health in one line, the next video in one line
+  const st = status(), hs = healthState(), e = S.engine || {}, nr = e.next_release || {}, ck = checkedLine(), paused = e.status === "paused";
+  const nextLine = nr.slot_iso ? `Next video ${esc(when(nr.slot_iso))} (in ${esc(left(nr.slot_iso))})` : "No video is scheduled yet: the pipeline plans the next slot.";
+  return `<div class="card status">
+    <div class="head"><span class="pill ${st.k}" role="status">${ICON[st.icon]}${st.word}</span>
+      ${S.engine ? `<button class="btn ${paused ? "good" : "ghost"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button>` : ""}</div>
+    ${st.k === "ok" || st.k === "needs" ? "" : `<p class="line">${esc(st.line)}</p>`}
+    <p class="fact"><i class="light ${hs.light}" aria-hidden="true"></i><span>${esc(hs.line)}</span> <span class="tag ${hs.cls}">${hs.tag}</span></p>
+    ${hs.note && hs.k !== "ok" ? `<p class="small muted" style="margin:0">${esc(hs.note)}</p>` : ""}
+    <p class="fact muted">${nextLine}</p>
+    <p class="checked ${ck.warn ? "warn" : ""}">${esc(ck.text)}</p></div>`;
 }
-
-/* ------------------------------------------------------------------ docket */
 function thumbArt(o) {
-  if (o.thumb_url) return `<img src="${esc(o.thumb_url)}" alt="">`;
-  const [a, b] = o.hue || [20, 200];
-  return `<div class="art" style="background:
-    radial-gradient(60% 75% at 68% 42%, hsl(${a} 95% 62% / .95), transparent 62%),
-    radial-gradient(40% 50% at 30% 70%, hsl(${b} 80% 45% / .9), transparent 70%),
-    linear-gradient(160deg, hsl(${b} 60% 14%), hsl(${a} 60% 8%))"></div>`;
+  if (o.thumb_url && /^api\/thumb\//.test(o.thumb_url)) return `<img src="${esc(o.thumb_url)}" alt="">`;
+  const [a, b] = Array.isArray(o.hue) ? o.hue : [20, 200];
+  return `<div class="art" style="background: radial-gradient(60% 75% at 68% 42%, hsl(${Number(a) || 0} 90% 60% / .95), transparent 62%), linear-gradient(160deg, hsl(${Number(b) || 0} 55% 22%), hsl(${Number(a) || 0} 55% 10%))"></div>`;
 }
-function verbButtons(c) {     // v12 B-OWNER (F3): at most three answers on a card; more become one list and one Send, as WhatsApp's own rule
+function verbButtons(c) {     // at most three answers on a card; more become one list and one Send, as WhatsApp's own rule
   const vs = Object.entries(c.verbs || {});
   const btn = ([label, verb], i) => `<button class="btn ${i === 0 ? (c.kind === "merge" ? "good" : "primary") : (/reject|skip/i.test(label) ? "bad" : "ghost")}" data-verb="${esc(verb)}" data-case="${esc(c.id)}" data-label="${esc(label)}">${esc(label)}</button>`;
   if (vs.length <= 3) return vs.map(btn).join("");
   return `<select class="choose" data-choose="${esc(c.id)}" aria-label="Choose your answer">${vs.map(([label, verb]) => `<option value="${esc(verb)}">${esc(label)}</option>`).join("")}</select>
     <button class="btn primary" data-chosen="${esc(c.id)}">Send</button>`;
 }
-function sayBox(c) {          // v12 B-OWNER (PART 6): under each card of "Needs you", a one-line box; his words go to the desk with the card's id
+function sayBox(c) {          // under each card of "Needs you", a one-line box; his words go to the desk with the card's id
   return `<div class="say"><input type="text" maxlength="2000" data-say-for="${esc(c.id)}" value="${esc(said[c.id] || "")}" placeholder="Say something about this" aria-label="Say something about this">
     <button class="btn" data-say="${esc(c.id)}">Send</button></div>`;
 }
-function linkButtons(c) {     // FINISHED BY FABLE (CB-8): an address in a row is one tap - only https, named by where it leads
+function linkButtons(c) {     // an address in a row is one tap - only https, named by where it leads
   return (c.links || []).filter(u => /^https:\/\//.test(u)).map(u =>
     `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">${/^https:\/\/studio\.youtube\.com\//.test(u) ? "Open Studio" : "Open the page"}</a>`).join("");
+}
+const KIND = { pick: "Pick a cover", merge: "Change ready", sheets: "Portraits", advisor: "Idea", idea: "Idea", visual_idea: "Idea", linkpack: "Links", held: "Held video", hold: "Held video",
+               expiry: "Renewal", decided: "Decided", alarm: "Alarm", topup: "Money", credit_line: "Money", machine_time: "Machine time", ypp_tier: "Partner Programme", desk: "Your input" };
+function headOf(c) {          // one plain sentence on top, the rest under it
+  const t = String(c.title || ""), w = String(c.why || "");
+  if (!w || w === t) return [t, ""];
+  if (w.startsWith(t.slice(0, Math.min(60, t.length)))) {
+    const m = w.match(/^(.{20,160}?[.!?])\s+(.*)$/s);
+    return m ? [m[1], m[2]] : [t, w.length > t.length ? w : ""];
+  }
+  return [t, w];
 }
 function caseCard(c, say) {
   const r = ruled[c.id];
   const total = (c.window_h || 24) * H, rem = Math.max(0, new Date(c.default_at).getTime() - Date.now());
   const pct = Math.max(2, Math.min(100, rem / total * 100));
   const urgent = c.kind === "held" || c.kind === "expiry";
-  const kindLabel = { pick: "Pick", merge: "Build", sheets: "Portraits", advisor: "Idea", linkpack: "Links", held: "Held", expiry: "Renewal" }[c.kind] || c.kind;
   let body = "";
   if (c.kind === "pick") {
     const sel = picked[c.id] || null, cur = (c.options || []).find(o => o.key === sel);
     body = `<div class="thumbs" role="radiogroup" aria-label="Title and thumbnail options">
       ${(c.options || []).map(o => `<button class="thumb" data-pick="${esc(c.id)}" data-key="${esc(o.key)}" aria-pressed="${sel === o.key}" aria-label="Option ${esc(o.key)}: ${esc(o.label)}">
-        ${thumbArt(o)}<span class="key">${esc(o.key)}</span><span class="txt">${esc(o.thumb_text || "")}</span></button>`).join("")}
-      </div>
-      <p class="option-title">${cur ? `<b>${esc(cur.key)}.</b> ${esc(cur.label)} <small style="color:var(--muted)">(${esc(cur.detail || "")})</small>` : `<span style="color:var(--muted)">Tap a cover to read its title.</span>`}</p>
-      <div class="actions"><button class="btn primary wide" data-rule="${esc(c.id)}" ${sel ? "" : "disabled"}>${sel ? "Rule for " + esc(sel) : "Choose a cover"}</button></div>`;
+        ${thumbArt(o)}<span class="key">${esc(o.key)}</span><span class="txt">${esc(o.thumb_text || "")}</span></button>`).join("")}</div>
+      <p class="option-title">${cur ? `<b>${esc(cur.key)}.</b> ${esc(cur.label)}` : `<span class="muted">Tap a cover to read its title.</span>`}</p>
+      <div class="actions"><button class="btn primary wide" data-rule="${esc(c.id)}" ${sel ? "" : "disabled"}>${sel ? "Use " + esc(sel) : "Choose a cover"}</button></div>`;
   } else {
-    const links = linkButtons(c);
-    body = `<div class="actions">${links}${verbButtons(c)}</div>`;
+    const links = linkButtons(c), vb = verbButtons(c);
+    body = links || vb ? `<div class="actions">${links}${vb}</div>` : "";
   }
-  const ran = /^ran by default/.test(c.default_label || "");      // FINISHED BY FABLE (CB-9): a card says what is true of it
+  const ran = /^ran by default/.test(c.default_label || "");      // a card says what is true of it
+  const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
   const fuse = c.kind === "decided" ? (ran ? `<div class="fuse"><p><b>${esc(c.default_label)}</b>${c.default_at ? ", " + esc(ago(c.default_at)) : ""}.</p></div>` : "")
-    : c.default_at ? `<div class="fuse"><div class="fuse-line"><i style="width:${pct.toFixed(1)}%"></i></div>
-      <p>If you don’t rule: <b>${esc(c.default_label)}</b> in ${esc(left(c.default_at))}.</p></div>`
-    : `<div class="fuse"><p>No deadline: it waits for your tap.</p></div>`;
+    : deadline ? `<div class="fuse"><div class="fuse-line"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <p>If you don't tap: <b>${esc(c.default_label)}</b> in ${esc(left(c.default_at))}.</p></div>`
+    : `<div class="fuse"><p class="muted">No deadline: it waits for your tap.</p></div>`;
+  const [h, w] = headOf(c);
   return `<article class="case ${urgent ? "urgent" : ""} ${r ? "done" : ""}" id="case-${esc(c.id)}">
-    <div class="case-top"><span class="kind ${esc(c.kind)}">${esc(kindLabel)}</span>${c.case_no ? `<span class="case-id">Case #${String(c.case_no).padStart(2, "0")}</span>` : ""}</div>
-    <h3 class="serif">${esc(c.title)}</h3>
-    <p class="why">${esc(c.why)}</p>
+    <div class="case-top"><span class="tag info">${esc(KIND[c.kind] || "Your answer")}</span></div>
+    <h3>${esc(h)}</h3>
+    ${w ? `<p class="why">${esc(w)}</p>` : ""}
     ${body}
     ${fuse}
-    ${r ? `<p class="done-note">${esc(r.note)}</p><div class="ruled"><div class="seal"><div><b>${esc(r.label)}</b><span>Ruled</span></div></div></div>` : ""}
+    ${r ? `<p class="done-note">${ICON.check} ${esc(r.label)}: ${esc(r.note)}</p>` : ""}
     ${say && !r ? sayBox(c) : ""}
   </article>`;
 }
-function alarmCard(a) {       // v12 B-OWNER (PART 3): an open alarm is an incident - its count and its newest firing; pinned first on Home
+function alarmCard(a) {       // an open alarm is an incident - its count and its newest firing; pinned first
   const c = { id: a.id, kind: "alarm", verbs: a.buttons || {} }, r = ruled[a.id];
+  const [h, w] = headOf({ title: a.title, why: a.text });
   return `<article class="case urgent ${r ? "done" : ""}" data-alarm="${esc(a.id)}" id="case-${esc(a.id)}">
-    <div class="case-top"><span class="kind held">Alarm</span><span class="case-id">${Number(a.count) > 1 ? "x" + esc(a.count) + ", newest " : ""}${a.last_at ? esc(ago(a.last_at)) : ""}</span></div>
-    <h3 class="serif">${esc(a.title)}</h3>
-    <p class="why">${esc(a.text)}</p>
+    <div class="case-top"><span class="tag neg">${ICON.alert}Alarm</span><small>${Number(a.count) > 1 ? esc(a.count) + " times, newest " : ""}${a.last_at ? esc(ago(a.last_at)) : ""}</small></div>
+    <h3>${esc(h)}</h3>
+    ${w ? `<p class="why">${esc(w)}</p>` : ""}
     ${Object.keys(c.verbs).length || (a.links || []).length ? `<div class="actions">${linkButtons(a)}${verbButtons(c)}</div>` : ""}
     ${r ? `<p class="done-note">${esc(r.note)}</p>` : ""}
   </article>`;
 }
-function healthState() {      // CE-2 (CR-7-2): green ONLY when runs were read, the reading is fresh and every run is fine; a failed, empty, missing or old reading is said in words
-  const h = S.health || {}, runs = Array.isArray(h.last_runs) ? h.last_runs : [], age = Date.now() - new Date(S.generated_at || "").getTime();
-  if (runs.some(x => !x.ok)) return { k: "bad", runs, head: "A run failed", line: "Health: a run failed - Controls shows which", note: "", tag: "Look", cls: "neg", light: "bad" };
-  if (!S.health || h.read === "failed") return { k: "unread", runs, head: "Health not read", line: "Health: the reading failed - this is not a green light", note: h.note || "The health check could not be read. It is read again on the next run.", tag: "Not read", cls: "low", light: "off" };
-  if (!runs.length) return { k: "none", runs, head: "No runs read yet", line: "Health: no run has been read yet - nothing to judge", note: h.note || "This is not a green light.", tag: "Not read", cls: "low", light: "off" };
-  if (age > 3 * 3600e3) return { k: "old", runs, head: "Reading is old", line: "Health: last read " + ago(S.generated_at) + " - too old to call fine", note: "No newer reading has arrived. This is not a green light.", tag: "Not read", cls: "low", light: "off" };
-  return { k: "ok", runs, head: "Every run fine", line: "Health: every recent run is fine", note: "", tag: "OK", cls: "high", light: "" };
+const STATE = { OK: ["high", "check", "OK"], LOW: ["med", "alert", "LOW"], EMPTY: ["neg", "alert", "EMPTY"], UNTRACKED: ["", "dash", "Not counted"] };
+const stateTag = s => { const [cls, ic, w] = STATE[s] || STATE.UNTRACKED; return `<span class="tag ${cls}">${ICON[ic]}${w}</span>`; };
+function balanceCard(b) {     // a balance that is LOW or EMPTY waits for him: lifted into Needs you
+  return `<article class="case money ${b.state === "EMPTY" ? "urgent" : ""}" id="bal-${esc(b.id)}">
+    <div class="case-top"><span class="tag low-money">${ICON.coin}Money</span>${stateTag(b.state)}</div>
+    <h3>${b.state === "EMPTY" ? `${esc(b.name)} has run out.` : `${esc(b.name)} runs low.`}</h3>
+    <p class="why">${esc(cap(b.what))}: ${balanceLeft(b)}${b.until ? `, enough until about ${esc(dateWord(b.until))}` : ""}. ${b.state === "EMPTY" ? "New videos wait until it is recharged." : "Recharge before then and nothing stops."}</p>
+    <div class="actions">${rechargeLink(b)}<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button></div>
+    ${funding === b.id ? fundBox(b) : ""}
+  </article>`;
 }
-function todayNext() {        // v12 B-OWNER (PART 6): today and next, and the health light (CE-2: one state from healthState, green only on a fresh reading with every run fine)
-  const nr = (S.engine || {}).next_release || {}, hs = healthState();
-  return `<div class="sec-head"><h2 class="serif">Today and next</h2><p>${hs.head}</p></div>
-    <div class="list">
-      <div class="row"><p>${nr.title ? esc(nr.title) : "Nothing is scheduled yet"}<br><small>${nr.slot_iso ? esc(when(nr.slot_iso)) + ", in " + esc(left(nr.slot_iso)) : "The engine plans the next slot."}</small></p><span class="tag low">Next</span></div>
-      <div class="row"><p><i class="light ${hs.light}" aria-hidden="true"></i>${esc(hs.line)}<br><small>${hs.note ? esc(hs.note) : hs.runs.length + " recent runs"}</small></p>
-        <span class="tag ${hs.cls}">${hs.tag}</span></div></div>`;
+function needItems() {       // what waits for him, most urgent first: an empty balance, the cards (a held video, then the nearest default), a low balance
+  const items = (S.docket || []).slice(), bal = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY");
+  const t = c => { const x = new Date(c.default_at || "").getTime(); return isFinite(x) ? x : Infinity; };
+  items.sort((a, b) => (b.kind === "held") - (a.kind === "held") || t(a) - t(b));
+  return bal.filter(b => b.state === "EMPTY").map(x => ({ bal: x })).concat(items.map(x => ({ c: x })), bal.filter(b => b.state === "LOW").map(x => ({ bal: x })));
 }
-function renderHome() {       // v12 B-OWNER (PART 6): open alarms first, then "Needs you", "Decided for you", today and next, the health light
-  const al = S.alarms || [], items = S.docket || [], dec = S.decided || [];
-  const open = items.filter(c => !ruled[c.id]).length;
-  return `${al.length ? `<div class="sec-head"><h2 class="serif">Alarm</h2><p>${al.length} open</p></div>${al.map(alarmCard).join("")}` : ""}
-    <div class="sec-head"><h2 class="serif">Needs you</h2><p>${open ? open + " waiting" : "All clear"}</p></div>
-    ${items.length ? items.map(c => caseCard(c, true)).join("") : `<div class="empty">Nothing needs you. The engine follows its defaults.</div>`}
-    ${dec.length ? `<div class="sec-head"><h2 class="serif">Decided for you</h2><p>${dec.length}</p></div>${dec.map(c => caseCard(c)).join("")}` : ""}
-    ${todayNext()}`;
+const balHead = b => b.state === "EMPTY" ? `${b.name} has run out.` : `${b.name} runs low.`;
+const less = id => `<button class="btn ghost wide" data-expand="${esc(id)}" aria-expanded="true">Show less</button>`;
+function nrow(id, cls, title, sub, main, done) {
+  return `<div class="nrow ${cls} ${done ? "done" : ""}" id="row-${esc(id)}"><button class="nmain" data-expand="${esc(id)}" aria-expanded="false"><b>${esc(title)}</b><small>${done ? esc(done.label + ": " + done.note) : esc(sub)}</small></button>${done ? "" : main}</div>`;
+}
+function alarmRow(a) {
+  if (expanded.has(a.id)) return `<div class="opened">${alarmCard(a)}${less(a.id)}</div>`;
+  const vs = Object.entries(a.buttons || {});
+  const main = vs.length === 1 ? `<button class="btn bad" data-verb="${esc(vs[0][1])}" data-case="${esc(a.id)}" data-label="${esc(vs[0][0])}">${esc(vs[0][0])}</button>` : "";
+  return nrow(a.id, "urgent", headOf({ title: a.title, why: a.text })[0], (Number(a.count) > 1 ? a.count + " times, newest " : "") + (a.last_at ? ago(a.last_at) : "") + " - tap to read", main, ruled[a.id]).replace('<div class="nrow', '<div data-alarm="' + esc(a.id) + '" class="nrow');
+}
+function needRow(it) {
+  if (it.bal) {
+    const b = it.bal, id = "bal:" + b.id;
+    if (expanded.has(id)) return `<div class="opened">${balanceCard(b)}${less(id)}</div>`;
+    return nrow(id, "money", balHead(b), b.state === "EMPTY" ? "New videos wait until it is recharged." : (b.until ? `Enough until about ${dateWord(b.until)}` : cap(b.what)), rechargeLink(b), null);
+  }
+  const c = it.c;
+  if (expanded.has(c.id)) return `<div class="opened">${caseCard(c, true)}${less(c.id)}</div>`;
+  const vs = Object.entries(c.verbs || {}), links = (c.links || []).filter(u => /^https:\/\//.test(u));
+  const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
+  const sub = deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";
+  const one = c.kind === "merge" || vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's main answer sits on the row
+  const main = c.kind === "pick" ? "" : one ? `<button class="btn ${c.kind === "merge" ? "good" : "primary"}" data-verb="${esc(one[1])}" data-case="${esc(c.id)}" data-label="${esc(one[0])}">${esc(one[0])}</button>`
+    : !vs.length && links.length === 1 ? linkButtons(c) : "";
+  return nrow(c.id, c.kind === "held" || c.kind === "expiry" ? "urgent" : "", headOf(c)[0], sub, main, ruled[c.id]);
+}
+function alarmPart() {
+  const al = S.alarms || [];
+  return al.length ? `<div class="blk b-alarm"><div class="sec-head"><h2>Alarm</h2><span>${al.length} open</span></div>${al.map(alarmRow).join("")}</div>` : "";
+}
+function needsPart() {
+  const items = needItems(), open = items.filter(i => !(i.c && ruled[i.c.id])).length;
+  return `<div class="blk b-needs" id="needs"><div class="sec-head"><h2>Needs you</h2><span>${open ? open + " waiting" : "All clear"}</span></div>
+    ${items.length ? items.map(needRow).join("") : `<div class="card calm">${ICON.check}<p>Nothing needs you. The pipeline follows its safe defaults.</p></div>`}</div>`;
+}
+function glancePart() {      // four tiles, each one tap from its view
+  const items = needItems(), al = S.alarms || [], open = al.length + items.filter(i => !(i.c && ruled[i.c.id])).length;
+  const first = al.length ? headOf({ title: al[0].title, why: al[0].text })[0] : items.length ? (items[0].bal ? balHead(items[0].bal) : headOf(items[0].c)[0]) : "";
+  const head = (view, anchor, word) => `<a class="gh" href="#${view}" data-go="${view}" data-anchor="${anchor}">${word}${ICON.right}</a>`;
+  const needs = `<div class="glance ${open ? "hot" : ""}" data-go="home" data-anchor="needs">${head("home", "needs", "Needs you")}
+    ${open ? `<b class="gbig">${open}</b><span class="gline">${esc(first)}</span>` : `<b class="gbig">${ICON.check}</b><span class="gline muted">Nothing waits. The safe defaults run.</span>`}</div>`;
+  const g = S.goal || {}, bars = (Array.isArray(g.bars) ? g.bars : []).filter(b => b && typeof b === "object");
+  const SHORTW = { subs: "Subs", hours: "Hours", shorts: "Shorts" };
+  const mini = bars.map(b => { const pct = known(b.v) && known(b.of) && b.of > 0 ? Math.min(100, b.v / b.of * 100) : 0;
+    return `<span>${esc(SHORTW[b.id] || b.label)}</span><div class="bar ${pct >= 100 ? "good" : ""}"><i style="width:${pct.toFixed(2)}%"></i></div><span class="num">${known(b.v) ? (pct >= 100 ? "done" : (pct < 1 ? "<1" : Math.round(pct)) + "%") : "-"}</span>`; }).join("");
+  const goal = `<div class="glance" data-go="videos" data-anchor="goal">${head("videos", "goal", "Goal")}
+    ${known(g.days_left) ? `<b class="gbig">${g.days_left}<small class="muted" style="font-size:13px;font-weight:600"> days left</small></b>` : ""}
+    ${mini ? `<div class="mini">${mini}</div>` : `<span class="gline muted">No data yet: it comes with the first daily reading.</span>`}</div>`;
+  const m = S.money || {}, capv = known(m.cap) && m.cap > 0 ? m.cap : null, spent = known(m.month_spend) ? m.month_spend : null;
+  const rem = (S.balances || {}).reminder, rb = rem ? balRows().find(x => x.id === rem.id) : null;
+  const money = `<div class="glance ${rb ? "warn" : ""}" data-go="money" data-anchor="">${head("money", "", "Money")}
+    <b class="gbig">${spent != null ? inr(spent) : "-"}</b><span class="gline muted">${capv ? "of " + inr(capv) + " this month" : "spent this month"}</span>
+    ${capv && spent != null ? `<div class="bar ${spent >= capv ? "bad" : ""}"><i style="width:${Math.min(100, spent / capv * 100).toFixed(2)}%"></i></div>` : ""}
+    ${rb ? `<span class="gline"><b>${esc(rb.name)}</b> ${rb.state === "EMPTY" ? "has run out" : rb.until ? "runs out about " + esc(dateWord(rb.until)) : "runs low"}</span>${rechargeLink(rb)}`
+      : balRows().length ? `<span class="gline muted">No recharge is due.</span>` : ""}</div>`;
+  const tiles = (S.channel || {}).tiles || [], tv = id => tiles.find(t => t && t.id === id) || {}, vw = tv("views_28"), sb = tv("subs");
+  const chan = `<div class="glance" data-go="videos" data-anchor="channel">${head("videos", "channel", "Channel")}
+    ${known(vw.v) ? `<span class="gline muted">Views, 28 days</span><b class="gbig" style="font-size:20px">${short(vw.v)}</b>${delta(vw.change_7d)}` : ""}
+    <span class="gline muted">Subscribers</span><b class="gbig" style="font-size:20px">${known(sb.v) ? num(sb.v) : `<span class="muted" style="font-size:15px">no data yet</span>`}</b>${known(sb.v) ? delta(sb.change_7d) : ""}</div>`;
+  return `<div class="blk b-glance"><div class="glance-grid">${needs}${goal}${money}${chan}</div></div>`;
+}
+function homeLines() {       // one row "Next up", one row "Last video"
+  const v = S.videos || {}, nx = v.next, nr = (S.engine || {}).next_release || {};
+  const n = nx || (nr.slot_iso ? { title: nr.title, slot: nr.slot_iso, steps: [] } : null);
+  const stage = n && Array.isArray(n.steps) ? ((n.steps.find(x => x && (x.state === "now" || x.state === "held")) || {}).name || "") : "";
+  const last = (Array.isArray(v.recent) ? v.recent : []).filter(r => r && r.at).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+  const vt = { Strong: "high", Good: "high", Below: "med" };
+  return `<div class="blk b-lines">
+    <button class="lrow" data-go="videos" data-anchor="nextup"><span class="lt"><small class="lk">Next up${n && n.slot ? DOT + esc(when(n.slot)) : ""}</small>${n ? `<b>${esc(n.title || "The next video")}</b><small>${stage ? "Now: " + esc(stage) : n.kind === "short" ? "Short" : "Long video"}</small>` : `<b>Nothing scheduled yet</b><small>The pipeline plans the next slot</small>`}</span>${ICON.right}</button>
+    <button class="lrow" data-go="videos" data-anchor="recent"><span class="lt"><small class="lk">Last video${last ? DOT + esc(ago(last.at)) : ""}</small>${last ? `<b>${esc(last.title || "Untitled")}</b><small>${last.kind === "short" ? "Short" : "Long video"}</small>` : `<b>No video is public yet</b><small>The first shows here with its views</small>`}</span>
+      ${last ? `<span class="views"><b>${known(last.views) ? short(last.views) : "-"}</b>${last.verdict ? `<span class="tag ${vt[last.verdict] || ""}">${esc(last.verdict)}</span>` : ""}</span>` : ""}</button></div>`;
+}
+function delta(n, unit = "") {
+  if (!known(n)) return "";
+  const k = n > 0 ? "up" : n < 0 ? "down" : "flat", a = n > 0 ? "↑ " : n < 0 ? "↓ " : "";
+  return `<span class="delta ${k}">${a}${n > 0 ? "+" : n < 0 ? "−" : ""}${num(Math.abs(Math.round(n * 10) / 10))}${esc(unit)} in 7 days</span>`;
+}
+function goalPart() {
+  const g = S.goal || {}, p = S.progress || {}, rev = (S.money || {}).revenue || {};
+  const bars = Array.isArray(g.bars) ? g.bars : [];
+  const meter = b => {
+    const v = known(b.v) ? b.v : null, of = known(b.of) && b.of > 0 ? b.of : null, pct = v != null && of ? Math.min(100, v / of * 100) : 0;
+    const note = b.id === "hours" ? (p.watch_hours_note ? " " + esc(p.watch_hours_note) : "") : "";
+    return `<div class="meter"><div class="row"><span>${esc(b.label)}</span>${delta(b.change_7d, b.unit === " h" ? " h" : "")}</div>
+      <div class="bar ${pct >= 100 ? "good" : ""}"><i style="width:${pct.toFixed(2)}%"></i></div>
+      <div class="row"><span><b>${v == null ? "no data yet" : (b.id === "shorts" ? short(v) : num(Math.round(v)))}</b>${of ? ` <span class="of">of ${b.id === "shorts" ? short(of) : num(of)}${esc(b.unit || "")}</span>` : ""}</span>
+        <span class="of">${v != null && of ? (pct >= 100 ? "reached" : Math.round(pct * 10) / 10 + "%") : ""}</span></div>
+      ${note ? `<p class="small muted">${note}</p>` : ""}</div>`;
+  };
+  const days = known(g.days_left) ? g.days_left : null;
+  const inc = g.income || {}, earning = !!inc.earning;
+  const income = earning && known(inc.inr) ? `This month's income: <b>${inr(inc.inr)}</b>.`
+    : `Income starts with the Partner Programme.${known(rev.affiliate) && rev.affiliate > 0 ? ` Affiliate links brought ${inr(rev.affiliate)} this month.` : ""}`;
+  const fallback = !bars.length ? `<p class="small muted">The Partner Programme's bars come with the next reading.</p>
+      <p class="num">Subscribers ${known(p.subs) ? num(p.subs) : "-"}${DOT}watch hours ${known(p.watch_hours) ? num(p.watch_hours) : "-"}${DOT}Shorts views ${known(p.shorts_views_90d) ? short(p.shorts_views_90d) : "-"}${p.watch_hours_note ? " " + esc(p.watch_hours_note) : ""}</p>` : "";
+  return `<div class="blk" id="goal"><div class="sec-head"><h2>Your goal</h2><span>the road to income</span></div>
+    <div class="card">
+      <div class="goal-head"><div><b>${esc(g.name || "YouTube Partner Programme")}</b><br><small>${g.deadline ? "Today's bar holds until " + esc(dateWord(g.deadline)) + " " + esc(String(g.deadline).slice(0, 4)) + "." : ""} ${esc(g.after || "")}</small></div>
+        ${days != null ? `<div class="days"><b>${days}</b><small>days left</small></div>` : ""}</div>
+      ${bars.map(meter).join("")}${fallback}
+      ${g.pace ? `<p class="small muted" style="margin-top:16px">${esc(g.pace)}</p>` : ""}
+      <p class="small" style="margin-top:16px">${income}</p>
+    </div></div>`;
+}
+function spark(series) {
+  const pts = (series.points || []).filter(x => Array.isArray(x) && known(x[1]));
+  if (pts.length < 2) return "";
+  const W = 320, Hh = 64, vs = pts.map(x => x[1]), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+  const xy = pts.map((x, i) => [i / (pts.length - 1) * (W - 8) + 4, Hh - 6 - (x[1] - lo) / span * (Hh - 14)]);
+  const d = xy.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  const last = xy[xy.length - 1];
+  return `<svg class="spark" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(series.label)}: from ${num(vs[0])} to ${num(vs[vs.length - 1])}">
+    <path d="${d} L${last[0].toFixed(1)} ${Hh} L4 ${Hh} Z" fill="var(--accent-soft)"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4" fill="var(--accent)"/></svg>
+    <div class="row small muted"><span>${esc(dateWord(pts[0][0]))}: ${num(vs[0])}</span><span>${esc(dateWord(pts[pts.length - 1][0]))}: <b style="color:var(--chalk)">${num(vs[vs.length - 1])}</b></span></div>`;
+}
+function channelPart() {
+  const c = S.channel || {}, p = S.progress || {}, k = p.kpis || {};
+  // the views tile and the daily views line are drawn only when the snapshot carries the number (desk ruling R-A, 6 Dec)
+  const tiles = (Array.isArray(c.tiles) ? c.tiles : []).filter(t => t && (t.id !== "views_28" || known(t.v))), vl = spark(c.views_series || {});
+  const tile = t => {
+    if (t.id === "best") return `<div class="tile"><span>${esc(t.label)}</span>${t.title ? `<b class="word">${esc(t.title)}</b><small>${known(t.v) ? num(t.v) + esc(t.unit || "") : ""}</small>` : `<b class="none">no data yet</b><small>${esc(t.empty || "")}</small>`}</div>`;
+    return `<div class="tile"><span>${esc(t.label)}</span>${known(t.v) ? `<b>${num(Math.round(t.v))}${esc(t.unit || "")}</b>${delta(t.change_7d)}` : `<b class="none">no data yet</b><small>${esc(t.empty || "")}</small>`}</div>`;
+  };
+  const kp = Object.values(k).filter(x => x && typeof x === "object").map(x => `<div class="kpi"><b>${known(x.v) ? esc(x.v) + esc(x.unit) : "-"}</b><span>${esc(x.label)}</span>
+      <em class="${x.trend === "up" ? "up" : x.trend === "down" ? "down" : "flat"}">${x.trend === "up" ? "Rising. " : x.trend === "down" ? "Slipping. " : x.trend === "flat" ? "Steady. " : ""}${esc(cap(x.good))}</em></div>`).join("");
+  const se = c.series || {};
+  return `<div class="blk" id="channel"><div class="sec-head"><h2>Channel</h2><span>${esc(c.name || "")}</span></div>
+    ${tiles.length ? `<div class="tiles">${tiles.map(tile).join("")}</div>` : `<div class="card"><p class="empty">No channel numbers yet: they come with the first daily reading.</p></div>`}
+    ${vl ? `<div class="card"><div class="row"><span class="small muted">${esc(c.views_series.label || "Views, last 28 days")}</span><span class="small muted">${esc(c.views_series.src || "")}</span></div>${vl}</div>` : ""}
+    ${spark(se) ? `<div class="card"><div class="row"><span class="small muted">${esc(se.label)}</span><span class="small muted">${esc(se.src || "")}</span></div>${spark(se)}</div>` : ""}
+    ${kp ? fold("kpis", "How viewers respond", Object.keys(k).length + " numbers", `<div class="kpis">${kp}</div>`) : ""}</div>`;
+}
+function partHome() { return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines(); }
+
+/* ------------------------------------------------------------------ Videos */
+function partVideos() {
+  const v = S.videos || {}, m = v.month || {}, nx = v.next || null, e = S.engine || {}, nr = e.next_release || {}, rec = Array.isArray(v.recent) ? v.recent : [], P = S.plan || {};
+  const mbar = (label, x) => {
+    if (!x || !known(x.plan)) return `<div class="meter"><div class="row"><span>${label}</span><span class="of">no plan read yet</span></div></div>`;
+    const done = known(x.done) ? x.done : 0, pct = x.plan > 0 ? Math.min(100, done / x.plan * 100) : 0;
+    return `<div class="meter"><div class="row"><span>${label}</span><span><b>${done}</b> <span class="of">of ${x.plan}</span></span></div><div class="bar ${done >= x.plan ? "good" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+  };
+  const n = nx || (nr.slot_iso ? { title: nr.title, kind: "long", slot: nr.slot_iso, steps: [] } : null);
+  const steps = n && Array.isArray(n.steps) && n.steps.length ? `<div class="steps" role="list" aria-label="Its stage">${n.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc(s.name)}</span></div>`).join("")}</div>` : "";
+  const slots = (P.slots || []).filter(s => s && s.at && (!n || s.at !== n.slot)).slice(0, 4);
+  const thumb = r => `<div class="vthumb ${r.kind === "short" ? "short" : ""}">${r.kind === "short" ? "SHORT" : "VIDEO"}${r.thumb && /^api\/thumb\/[A-Z0-9]+\/[ABC]$/.test(r.thumb) ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" data-thumb="1">` : ""}</div>`;
+  const vtag = w => ({ Strong: "high", Good: "high", Usual: "", Below: "med", Waiting: "" }[w] ?? "");
+  const rows = rec.slice(0, 5).map(r => `<div class="vrow">${thumb(r)}<p>${esc(r.title || "Untitled")}<small class="muted">${r.kind === "short" ? "Short" : "Long video"}${r.at ? DOT + esc(ago(r.at)) : ""}</small></p>
+      <div class="views"><b>${known(r.views) ? short(r.views) : "-"}</b>${r.verdict ? `<span class="tag ${vtag(r.verdict)}">${esc(r.verdict)}</span>` : ""}</div></div>`).join("");
+  const cost = v.cost || {};
+  return `<div class="blk"><div class="sec-head"><h2>Videos</h2><span>this month</span></div>
+    <div class="card">${mbar("Long videos", m.long)}${mbar("Shorts", m.shorts)}
+      ${known(cost.long_inr) ? `<p class="small muted" style="margin-top:16px">One long video costs about ${inr(cost.long_inr)}${known(cost.short_inr) ? `, one Short about ${inr(cost.short_inr)}` : ""}.</p>` : ""}</div>
+    <div class="card" id="nextup"><div class="case-top"><span class="tag info">Next up</span>${n && n.slot ? `<small>in ${esc(left(n.slot))}</small>` : ""}</div>
+      ${n ? `<h3>${esc(n.title || "The next video")}</h3><p class="small muted">${n.kind === "short" ? "Short" : "Long video"}${n.slot ? DOT + esc(when(n.slot)) : ""}</p>${steps}
+        ${n.held ? `<p class="small" style="margin-top:8px">${esc(n.held)}</p>` : ""}`
+        : `<p class="empty">Nothing is scheduled yet. The pipeline plans the next slot at its next run.</p>`}
+      ${slots.length ? `<p class="small muted" style="margin:16px 0 0">Then</p><div class="chips">${slots.map(s => `<span class="chip">${esc(when(s.at))}</span>`).join("")}</div>` : ""}</div></div>
+    <div class="blk"><div class="card" id="recent"><p class="sub" style="margin:0 0 16px">Recent</p>${rows ? `<div>${rows}</div>` : `<p class="empty">No video is public yet. The first appears here with its views.</p>`}
+      ${rows ? `<p class="small muted" style="margin:16px 0 0">Views: long videos at 72 hours, Shorts at 7 days. The word compares each with your usual.</p>` : ""}</div></div>
+    ${guard("channel", channelPart)}${guard("goal", goalPart)}`;
 }
 
-/* ------------------------------------------------------------------ progress */
-function meter(title, value, unit, goals, max, note) {
-  const pos = v => Math.max(0, Math.min(100, v / max * 100));
-  return `<section class="meter"><h3>${esc(title)}</h3>
-    <div class="big">${num(value)}<small>${esc(unit)}</small></div><p class="note">${note}</p>
-    <div class="track-wrap"><div class="track" role="img" aria-label="${esc(title)}: ${num(value)} of ${num(max)}">
-      <div class="fill" style="width:${pos(value)}%"></div>
-      ${goals.map(g => `<div class="goal" style="left:${pos(g.at)}%"></div><div class="goal-label" style="left:${Math.min(92, Math.max(8, pos(g.at)))}%">${esc(g.label)}</div>`).join("")}
-      <div class="needle" style="left:${pos(value)}%"></div></div></div></section>`;
+/* ------------------------------------------------------------------ Money */
+const PALETTE = ["var(--accent)", "var(--vale)", "var(--brass)", "#9B87F5", "#4FB6D8", "#E57FB0", "#8FB35A", "#8A94A6"];
+function balanceLeft(b) {
+  if (!known(b.v)) return "not counted yet";
+  return (known(b.inr) ? `${inr(b.inr)} (${usd(b.v)})` : usd(b.v)) + " left";
 }
-function bars(series) {
-  const W = 340, Hh = 120, pad = 4, n = series.length, bw = (W - pad * 2) / n;
-  const mx = Math.max(...series.map(s => s.views)) || 1;
-  const rects = series.map((s, i) => {
-    const x = pad + i * bw + 2, w = bw - 4, hv = s.views / mx * (Hh - 18), he = s.engaged / mx * (Hh - 18);
-    return `<rect x="${x}" y="${Hh - hv}" width="${w}" height="${hv}" rx="3" fill="var(--panel-2)" stroke="var(--line)"/>
-            <rect x="${x}" y="${Hh - he}" width="${w}" height="${he}" rx="3" fill="var(--vale)"/>`;
-  }).join("");
-  return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Views over the last 14 days">${rects}</svg>`;
+function rechargeLink(b) {    // a plain link to the provider's own page: https only, from the snapshot's one table
+  return /^https:\/\//.test(b.url || "") ? `<a class="btn ${b.state === "LOW" || b.state === "EMPTY" ? "warn" : ""}" href="${esc(b.url)}" target="_blank" rel="noopener">${b.id === "github" ? "Raise budget" : "Recharge"} ${ICON.ext}</a>` : "";
 }
-function renderProgress() {
-  const p = S.progress, k = p.kpis;
-  const daysToOld = Math.ceil((new Date(p.old_bar_deadline + "T23:59:59Z").getTime() - Date.now()) / D);
-  const kp = Object.values(k).map(x => `<div class="kpi"><b>${esc(x.v)}${esc(x.unit)}</b><span>${esc(x.label)}</span>
-      <em class="${x.trend === "up" ? "up" : x.trend === "down" ? "down" : "flat"}">${x.trend === "up" ? "Rising. " : x.trend === "down" ? "Slipping. " : x.trend === "flat" ? "Steady. " : ""}${esc(cap(x.good))}</em></div>`).join("");      // U3Q-260: no trend read = no word
-  return `<div class="sec-head"><h2 class="serif">The road to monetisation</h2><p>Jury meters</p></div>
-    ${meter("Subscribers", p.subs, " of 1,000", [{ at: 500, label: "500 fan funding" }, { at: 1000, label: "1,000" }], 1000, "Needed for both the fan-funding tier and ad revenue.")}
-    ${meter("Watch hours, last 365 days", p.watch_hours, " h", [{ at: 4000, label: "4,000 by 31 Jan" }, { at: 8000, label: "8,000" }], 8000,
-      (daysToOld > 0 ? `The 4,000-hour bar closes in <b>${daysToOld} days</b> (31 Jan 2027). After that new channels need 8,000.` : "New channels now need 8,000 hours.") + " Fan funding needs 3,000." + (p.watch_hours_note ? " " + esc(p.watch_hours_note) : ""))}
-    ${meter("Shorts views, last 90 days", p.shorts_views_90d, " views", [{ at: 3000000, label: "3M fan funding" }], 3000000, "Shorts grow subscribers. They earn ad money only at 10M views per 90 days, so they are not counted on for income.")}
-    <section class="chart"><h3>Last 14 days</h3>${bars(p.series_14d)}
-      <div class="legend"><span><i style="background:var(--vale)"></i>Engaged views</span><span><i style="background:var(--panel-2);border:1px solid var(--line)"></i>All plays</span></div></section>
-    <div class="kpis">${kp}</div>`;      // v12 B-OWNER: "What the engine learned" moved to the Learning tab (PART 6's map)
+function fundBox(b) {
+  const k = "fund:" + b.id;
+  return `<div class="fund"><input type="number" inputmode="decimal" min="1" max="1000" step="0.01" data-fund-amt="${esc(b.id)}" value="${esc(said[k] || "")}" placeholder="${b.id === "github" ? "USD added to the budget" : "USD you added"}" aria-label="Amount in US dollars">
+    <button class="btn primary" data-fund-go="${esc(b.id)}">Save</button></div>`;
+}
+function balancesBlock() {
+  const B = S.balances || {}, rows = balRows();
+  if (!rows.length) return `<div class="card"><p class="empty">The balances come with the next reading.</p></div>`;
+  const row = b => `<div class="bal" id="money-${esc(b.id)}"><div class="row">
+      <div><h4>${esc(b.name)} ${stateTag(b.state)}</h4><div class="what">${esc(cap(b.what))}</div></div>
+      <div class="left">${known(b.v) ? `<b>${known(b.inr) ? inr(b.inr) : usd(b.v)}</b><small>${known(b.inr) ? usd(b.v) + " left" : b.id === "github" ? "left this month" : "left"}</small>` : `<b class="small">not counted</b>`}</div></div>
+      <p class="small muted" style="margin:8px 0 0">${b.auto ? "Auto-reload is on: the provider tops it up. " : ""}${b.until ? `Enough until about ${esc(dateWord(b.until))}${known(b.videos) ? `, about ${plural(b.videos, "more video")}` : ""}. ` : known(b.videos) ? `About ${plural(b.videos, "more video")}. ` : ""}${esc(b.note || "")}</p>
+      <div class="actions" style="margin-top:8px">${rechargeLink(b)}<button class="btn" data-fund="${esc(b.id)}">${b.id === "github" ? "I raised it" : "I have recharged"}</button></div>
+      ${funding === b.id ? fundBox(b) : ""}</div>`;
+  return `<div class="card"><p class="sub" style="margin:0 0 16px">Balances</p><div>${rows.map(row).join("")}</div>
+    <p class="small muted" style="margin:16px 0 0">${esc(B.final || "What the pipeline counts. The provider's own page is the final word.")}</p>
+    ${"auto_reload" in (S.switches || {}) ? `<div class="switch-row" style="margin-top:8px"><p>Automatic recharge<small>Switch on only after you turned on automatic recharge on fal's and Claude's own pages: the reminders then stop.</small></p>
+      <button class="toggle" role="switch" aria-checked="${!!(S.settings || {}).auto_reload}" data-toggle="auto_reload" aria-label="Automatic recharge"></button></div>` : ""}</div>`;
+}
+function reminderText(rem) {  // what runs out next and by when to recharge, in his words
+  const b = balRows().find(x => x.id === rem.id);
+  if (!b || !rem.by) return rem.text || "";
+  const d = Math.ceil((new Date(String(rem.by).slice(0, 10) + "T23:59:59Z").getTime() - Date.now()) / D);
+  return rem.state === "EMPTY" ? `${b.name} (${b.what}) has run out. Recharge it to keep new videos coming.`
+    : `${b.name} (${b.what}) runs out first. Recharge by ${dateWord(rem.by)}${d > 0 ? " (in " + plural(d, "day") + ")" : ""} and nothing stops.`;
+}
+function partMoney() {
+  const m = S.money || {}, B = S.balances || {}, mode = (S.engine || {}).mode, lines = Array.isArray(m.lines) ? m.lines : [], rev = m.revenue || {};
+  const rem = B.reminder, capv = known(m.cap) && m.cap > 0 ? m.cap : null, spent = known(m.month_spend) ? m.month_spend : null;
+  const pct = capv && spent != null ? Math.min(100, spent / capv * 100) : 0;
+  const stack = capv ? lines.map((l, i) => `<i style="width:${Math.max(0, (Number(l.inr) || 0) / capv * 100).toFixed(2)}%;background:${PALETTE[i % PALETTE.length]}" title="${esc(l.label)}"></i>`).join("") : "";
+  const legend = lines.map((l, i) => `<span><i class="sw" style="background:${PALETTE[i % PALETTE.length]}"></i>${esc(l.label)}</span><span>${inr(l.inr)}</span>`).join("");
+  const banner = rem && (rem.text || rem.by) ? `<div class="banner ${rem.state === "EMPTY" ? "bad" : ""}">${ICON.bell}<p><b>Recharge reminder</b><br>${esc(reminderText(rem))}</p></div>`
+    : balRows().length ? `<div class="banner ok">${ICON.check}<p><b>No recharge is due.</b><br>${esc(B.next || "Every balance the pipeline counts lasts beyond the next two weeks.")}</p></div>` : "";
+  const keys = B.keys;
+  return `<div class="blk"><div class="sec-head"><h2>Money</h2><span>${capv ? "this month" : ""}</span></div>
+    ${banner}
+    <div class="card"><div class="row"><div><span class="small muted">Spent this month</span><div class="big">${spent != null ? inr(spent) : "-"}</div></div>
+      <div style="text-align:right"><span class="small muted">of the month's money</span><div class="num" style="font-weight:700">${capv ? inr(capv) : "-"}</div></div></div>
+      <div class="stackbar" role="img" aria-label="Spent by line">${stack}</div>
+      <div class="row small"><span class="muted">${capv && spent != null ? Math.round(pct) + "% used" : ""}</span><span class="muted">${capv && spent != null ? inr(Math.max(0, capv - spent)) + " left" : ""}</span></div>
+      ${legend ? `<details class="inline" data-fold="lines" ${opened.has("lines") ? "open" : ""}><summary>Where it went ${ICON.down}</summary><div class="legend">${legend}</div></details>` : ""}</div></div>
+    <div class="blk">${balancesBlock()}</div><div class="blk">
+    ${keys && keys.name ? `<div class="card"><div class="row"><div><span class="small muted">${ICON.key} Next key that ends</span><h3 style="margin:4px 0">${esc(keys.name)}</h3><p class="small muted">${esc(keys.renew || "")}</p></div>
+      <div class="keyd"><b class="num">${esc(dateWord(keys.date))}</b><br><small>${known(keys.days) ? "in " + plural(keys.days, "day") : ""}</small></div></div></div>` : ""}
+    <div class="card"><p class="sub" style="margin:0 0 8px">Coming in</p><div class="list">
+      <div class="li"><p>Affiliate sign-ups<br><small>Links in descriptions</small></p><b class="num">${inr(rev.affiliate || 0)}</b></div>
+      <div class="li"><p>YouTube ads<br><small>${rev.ads == null ? "Start after the Partner Programme's bar" : "This month"}</small></p><b class="num">${rev.ads == null ? "Not yet" : inr(rev.ads)}</b></div>
+      <div class="li"><p>Client videos<br><small>If you switch them on</small></p><b class="num">${inr(rev.clients || 0)}</b></div></div></div></div><div class="blk">
+    ${(m.modes || []).length ? fold("modes", "Spending mode", ((m.modes || []).find(x => x.id === mode) || {}).name || "", `<div class="modes" role="radiogroup" aria-label="Spending mode">
+      ${(m.modes || []).map(x => `<button class="mode" role="radio" aria-checked="${x.id === mode}" data-mode="${esc(x.id)}"><b>${esc(x.name)}</b><em>${x.cost ? inr(x.cost) + " a month" : "Self-funding"}</em><span>${esc(x.text)}</span></button>`).join("")}</div>`) : ""}
+    ${moneyMore(m)}</div>`;
+}
+function moneyMore(m) {       // WhatsApp's line, the money group's rows, the Claude credit, machine time, the savings and treasury notes
+  const w = m.whatsapp || {}, gr = (S.groups || {}).money || [], cr = m.credit || {}, cl = cr.lines || [];
+  const inner = `<div class="list"><div class="li"><p>WhatsApp this month<br><small>${w.cap != null ? esc(w.src || "") : "Not set up: the dashboard and e-mail carry everything."}</small></p><b class="num">${w.cap != null ? inr(w.spent || 0) + " of " + inr(w.cap) : "-"}</b></div>
+      ${w.cap != null ? `<div class="li"><p>${esc(w.templates)} opening messages, ${esc(w.replies)} replies<br><small>${esc(w.free_left)} free replies left this month</small></p><span></span></div>` : ""}
+    ${cl.length ? `<div class="li"><p><b>Claude credit</b><br><small>${esc(cr.daily || "")}</small></p><span></span></div>${cl.map(l => `<div class="li"><p>Claude credit until ${esc(l.until || "")}: ${inr(l.spent_inr || 0)} of ${inr(l.amount_inr || 0)}<br><small>${esc(l.src || cr.src || "")}</small></p><b class="num">${inr(l.will_lapse_inr || 0)} will lapse</b></div>`).join("")}` : ""}
+    ${m.machine && m.machine.line ? `<div class="li"><p>${esc(m.machine.line)}<br><small>${esc(m.machine.src || "")}</small></p>${m.machine.tag ? `<span class="tag neg">${ICON.alert}${esc(m.machine.tag)}</span>` : "<span></span>"}</div>` : ""}
+    ${m.savings && m.savings.line ? `<div class="li"><p>${esc(m.savings.line)}<br><small>${esc(m.savings.src || "")}</small></p><span></span></div>` : ""}
+    ${gr.map(r => `<div class="li"><p>${esc(r.text)}<br><small>${r.at ? esc(ago(r.at)) : ""}</small></p><span></span></div>`).join("")}</div>
+    ${m.treasury && m.treasury.note ? `<p class="note-line">${esc(m.treasury.note)}</p>` : ""}`;
+  return fold("moneymore", "More about money", gr.length ? plural(gr.length, "note") : "", inner);
 }
 
-/* ------------------------------------------------------------------ lab */
-function renderLab() {
-  const L = S.lab;
-  const exps = L.experiments.map(e => {
-    const lead = Math.max(...e.arms.map(a => a.p_best));
-    const n = Math.min(...e.arms.map(a => a.n));
-    return `<section class="exp"><h3>${esc(e.name)}</h3>
-      <p class="note">Judged on ${esc(e.metric)}. ${n < 8 ? "Too early to call: the engine keeps exploring." : "Enough data to act."}</p>
-      ${e.arms.map(a => `<div class="arm ${a.p_best === lead ? "lead" : ""}"><span>${esc(a.label)}</span>
-        <div class="bar"><i style="width:${(a.p_best * 100).toFixed(0)}%"></i></div><span class="pct">${(a.p_best * 100).toFixed(0)}%</span></div>`).join("")}
-      <p class="note" style="margin:6px 0 0">Bars show the chance each option is the best. Samples: ${e.arms.map(a => esc(a.label) + " " + a.n).join(", ")}.</p></section>`;
-  }).join("");
-  const rows = (arr, cls) => arr.map(b => `<div class="row"><p>${esc(b.text)}<br><small>Seen across ${b.videos} videos</small></p><span class="tag ${cls}">${esc(b.effect)}</span></div>`).join("");
-  return `<div class="sec-head"><h2 class="serif">Running experiments</h2><p>${L.experiments.length} live</p></div>${exps}
-    <div class="sec-head"><h2 class="serif">Retention microscope</h2><p>Keeps vs loses</p></div>
-    <div class="list">${rows(L.boosters, "high")}${rows(L.killers, "neg")}</div>`;
+/* ------------------------------------------------------------------ More: health, controls, the box, and the folds */
+function fold(id, title, hint, inner) {
+  return `<details class="fold" data-fold="${esc(id)}" ${opened.has(id) ? "open" : ""}><summary><span>${esc(title)}</span><small>${esc(hint || "")}</small>${ICON.down}</summary><div class="in">${inner}</div></details>`;
 }
-
-/* ------------------------------------------------------------------ v12 B-OWNER (PART 6): learning, plan, his inputs */
-const listOr = (rows, empty) => rows.length ? `<div class="list">${rows.join("")}</div>` : `<div class="empty">${esc(empty)}</div>`;
-const srcLine = x => `<small>${esc(x.src || "")}${x.date ? " · " + esc(x.date) : ""}</small>`;
+const listOr = (rows, empty) => rows.length ? `<div class="list">${rows.join("")}</div>` : `<p class="empty">${esc(empty)}</p>`;
+const srcLine = x => `<small>${esc(x.src || "")}${x.date ? DOT + esc(x.date) : ""}</small>`;
 const noteLines = obj => ["appetite", "features", "department_line"].map(k => ((obj || {})[k] || {}).note).filter(Boolean).map(n => `<p class="note-line">${esc(n)}</p>`).join("");
-function renderLearning() {
-  const L = S.learning || {}, R = L.research || {};
-  const lessons = (L.lessons || []).length ? L.lessons : (S.learned || []);
-  const lrows = lessons.map(l => `<div class="row"><p>${esc(l.text)}<br><small>${l.loop === "fast" ? "From Shorts" : l.loop === "medium" ? "From retention curves" : "From whole videos"}</small></p>
-      <span class="tag ${l.confidence === "high" ? "high" : l.confidence === "medium" ? "med" : "low"}">${esc(l.confidence)}</span></div>`);
-  const research = (R.topics || []).map(t => `<div class="row"><p>${esc(t.topic)}<br><small>${esc(t.why || "")}</small><br>${srcLine(t)}</p><span class="tag med">${esc(t.kind || "topic")}</span></div>`)
-    .concat((R.outliers || []).map(o => `<div class="row"><p>${esc(o.title)}<br><small>${esc(o.channel || "")}</small><br>${srcLine(o)}</p><span class="tag high">${o.multiple != null ? esc(o.multiple) + "x" : "outlier"}</span></div>`));
-  const obs = (R.observations || []).map(o => `<div class="row"><p>${esc(o.text)}<br>${srcLine(o)}</p><span class="tag ${o.kind === "interpretation" ? "low" : "med"}">${esc(o.kind || "seen")}</span></div>`);
-  const xs = (L.experiments || []).map(x => `<div class="row"><p>${esc(x.hypothesis || x.episode || "")}<br><small>${esc(x.variant || "")}${x.src ? " · " + esc(x.src) : ""}</small></p>
-      <span class="tag low">${x.ctr_48h != null ? esc(x.ctr_48h) + "% CTR" : "running"}</span></div>`);
-  return `<div class="sec-head"><h2 class="serif">What we learned</h2><p>Lessons</p></div>${listOr(lrows, "Lessons start after the first videos have their numbers.")}
-    <div class="sec-head"><h2 class="serif">Research</h2><p>Source and date</p></div>${listOr(research, R.empty || "No research yet: the research job writes it every week.")}
-    <div class="sec-head"><h2 class="serif">Observations</h2><p>What the numbers show</p></div>${listOr(obs, "Observations start after the first videos have 48-72 hours of analytics.")}
-    <div class="sec-head"><h2 class="serif">Experiments</h2><p>Titles and openings</p></div>${listOr(xs, "Experiments start with the first long video.")}
-    ${renderLab()}
-    ${noteLines(L)}`;
+function healthCard() {
+  const hs = healthState(), h = S.health || {}, ev = ((S.events || {}).rows || []).filter(x => x && x.text).slice(0, 10);
+  const bad = (hs.runs || []).filter(r => !r.ok);
+  const sentence = hs.k === "ok" ? "Every recent run of the pipeline finished without an error."
+    : hs.k === "bad" ? `${bad.map(r => esc(JOBS[r.workflow] || "A job")).join(", ")} had an error${bad[0] && bad[0].at ? ", " + esc(ago(bad[0].at)) : ""}. The pipeline tries again at its next run; you act only when an alarm asks you.`
+    : esc(hs.note || "");
+  const events = ev.map(x => `<div class="event"><i class="light ${x.kind === "bad" ? "bad" : x.kind === "ok" ? "" : "off"}" aria-hidden="true"></i><p>${esc(x.text)}<br><small class="muted">${x.at ? esc(ago(x.at)) : ""}</small></p></div>`).join("");
+  return `<div class="sec-head"><h2>Health</h2><span>${esc(hs.head)}</span></div>
+    <div class="card"><p style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><i class="light ${hs.light}" aria-hidden="true"></i><b>${esc(hs.head)}</b> <span class="tag ${hs.cls}">${hs.tag}</span></p>
+      <p class="small">${hs.k === "ok" ? "" : esc(hs.line) + ". "}${sentence}</p>
+      ${h.wa_refused ? `<p class="small"><span class="tag neg">Refused</span> ${esc(h.wa_refused)}</p>` : ""}
+      ${h.expiry_read === false ? `<p class="small">The renewal dates could not be read this time. They are read again on the next run.</p>` : ""}
+      ${events ? `<details class="inline" data-fold="events" ${opened.has("events") ? "open" : ""}><summary>The last ${ev.length} events ${ICON.down}</summary>${events}</details>` : ""}</div>`;
 }
-function renderPlan() {
-  const P = S.plan || {}, nr = (S.engine || {}).next_release || {};
-  const lines = (P.lines || []).map(l => `<div class="row"><p>${esc(l)}</p><span></span></div>`);
-  const slots = (P.slots || []).map(s => `<div class="row"><p>${esc(when(s.at))}<br><small>in ${esc(left(s.at))}</small></p><span class="tag low">Slot</span></div>`);
-  return `<div class="sec-head"><h2 class="serif">The plan</h2><p>Decided by the engine</p></div>${listOr(lines, "The plan is written at the engine's next run.")}
-    <div class="sec-head"><h2 class="serif">Calendar</h2><p>India time</p></div>${listOr(slots, nr.slot_iso ? "Next: " + when(nr.slot_iso) : "No slot is planned yet.")}
-    ${renderProgress()}
-    ${noteLines(P)}`;
+const JOBS = { tick: "The half-hourly check", learn: "The daily learning", money: "The money check", release: "Publishing", trends: "The weekly trend scout", brief: "The monthly brief",
+               setup: "Setup", prready: "A change you ordered", produce: "Making a video", dash: "Your dashboard taps" };
+function controlsCard() {
+  const e = S.engine || {}, st = S.settings || {}, sw = S.switches || {}, paused = e.status === "paused";
+  const on = key => key in st ? !!st[key] : !!sw[key];      // the snapshot's settings first; a switch the settings do not carry reads its cell (dash.panel's `switches`)
+  const tg = (key, title, sub) => `<div class="switch-row"><p>${esc(title)}<small>${esc(sub)}</small></p>
+      <button class="toggle" role="switch" aria-checked="${on(key)}" data-toggle="${esc(key)}" aria-label="${esc(title)}"></button></div>`;
+  const tp = (key, label) => `<div class="switch-row"><p>${esc(label)}</p>
+      <button class="toggle" role="switch" aria-checked="${!!(S.program || {})[key]}" data-toggle="${esc(key)}" data-box="program" aria-label="${esc(label)}"></button></div>`;      // his two Partner Program switches; their state is S.program
+  return `<div class="sec-head"><h2>Controls</h2><span>safe defaults always on</span></div>
+    <div class="card">
+      <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "Scheduled videos are held until you resume." : "Pausing holds new videos and anything not yet released."}</small></p>
+        <button class="btn ${paused ? "good" : "bad"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button></div>
+      ${"localizations" in st ? tg("localizations", "Titles in 6 languages", "Spanish, Portuguese, Hindi, German, French, Indonesian.") : ""}
+      ${"visual_lab" in st ? tg("visual_lab", "Visual lab", "New picture styles are tried on a few videos and judged by the numbers.") : ""}
+      ${"facts_watch" in st ? tg("facts_watch", "Platform watch", "YouTube's and the providers' pages are read each week for changes.") : ""}
+      ${"affiliate_block" in st || "affiliate_block" in sw ? tg("affiliate_block", "Affiliate links", "Disclosed links in descriptions and the pinned comment.") : ""}
+      ${"upload_lock" in st || "upload_lock" in sw ? tg("upload_lock", "Upload lock", "On while YouTube keeps uploads private: new videos wait. Switch it off once Google has approved the audit.") : ""}
+      ${"skip_below_bar" in st || "skip_below_bar" in sw ? tg("skip_below_bar", "Skip a slot below the bar", "Off: the best version is always made. On: a slot whose best idea is below the quality bar is skipped.") : ""}
+      ${"character_theater" in st || "character_theater" in sw ? tg("character_theater", "Characters on screen", "Your approved character portraits appear in the videos.") : ""}
+      ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
+      ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>Every topic starts as a Short. Each one is animated in every second.</small></p>
+        <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>` : ""}
+      <div class="actions"><button class="btn ghost wide" data-undo="1">Undo the last change</button>
+        <a class="btn wide" href="${S.whatsapp ? "https://wa.me/" + esc(S.whatsapp) : "#"}" ${S.whatsapp ? 'target="_blank" rel="noopener"' : 'aria-disabled="true"'} data-wa="1">Talk it through on WhatsApp</a></div>
+    </div>`;
 }
-function openRow(r) {         // FINISHED BY FABLE (CB-7): an open row of his inputs with its taps ("Build it", "Take it back"), as on WhatsApp
+function openRow(r) {         // an open row of his inputs with its taps ("Build it", "Take it back"), as on WhatsApp
   const done = ruled[r.id], c = { id: r.id, kind: r.kind, verbs: r.verbs || {} };
   return `<article class="case ${done ? "done" : ""}" id="case-${esc(r.id)}"><p class="why">${esc(r.text)}</p>
     ${!done && Object.keys(c.verbs).length ? `<div class="actions">${verbButtons(c)}</div>` : ""}
     ${done ? `<p class="done-note">${esc(done.note)}</p>` : ""}</article>`;
 }
-function renderInputs() {
-  const ins = S.inputs || [], open = (S.groups || {}).inputs || [];
-  const chip = v => ({ TAKEN: "high", ANSWERED: "high", PARKED: "med", STORED: "low" }[v] || "low");
-  const rows = ins.map(i => `<div class="row"><p>${esc(i.text)}<br><small>${esc(i.answer || "Being read: the answer comes on both screens.")}</small><br>
-      <small>${esc(i.channel || "")}${i.at ? " · " + esc(ago(i.at)) : ""}${i.clock ? " - " + esc(i.clock) : ""}</small></p><span class="tag ${chip(i.verdict)}">${esc(i.verdict || "READING")}</span></div>`);
-  return `<div class="sec-head"><h2 class="serif">Your inputs</h2><p>${esc((S.desk || {}).line || "Kept word for word")}</p></div>${(S.desk || {}).memos ? "<p><small>" + esc(S.desk.memos) + "</small></p>" : ""}
-    <section class="box exp"><textarea id="inputBox" maxlength="2000" placeholder="Type anything: an idea, a wish, a worry" aria-label="Type anything: an idea, a wish, a worry">${esc(said._box || "")}</textarea>
-      <div class="actions"><button class="btn primary wide" data-input="1">Send</button></div></section>
-    ${listOr(rows, "Nothing typed yet. What you write here, on WhatsApp or in the Sheet is kept word for word and answered.")}
-    ${open.length ? `<div class="sec-head"><h2 class="serif">Open from your inputs</h2><p>${open.length}</p></div>${open.map(openRow).join("")}` : ""}`;
+function boxCard() {
+  const open = (S.groups || {}).inputs || [];
+  return `<div class="sec-head"><h2>Write to the pipeline</h2><span>${esc((S.desk || {}).line || "Kept word for word")}</span></div>
+    <div class="card">${(S.desk || {}).memos ? `<p class="small muted">${esc(S.desk.memos)}</p>` : ""}
+      <textarea class="box" id="inputBox" maxlength="2000" placeholder="Type anything: an idea, a wish, a worry" aria-label="Type anything: an idea, a wish, a worry">${esc(said._box || "")}</textarea>
+      <div class="actions"><button class="btn primary wide" data-input="1">Send</button></div></div>
+    ${open.length ? `<div class="sec-head"><h2>Open from your inputs</h2><span>${open.length}</span></div>${open.map(openRow).join("")}` : ""}`;
+}
+function decidedFold() {
+  const dec = S.decided || [];
+  return fold("decided", "Decided for you", dec.length ? plural(dec.length, "line") : "none", dec.length ? dec.map(c => caseCard(c)).join("") : `<p class="empty">Nothing was decided for you in the last two days.</p>`);
+}
+function learningFold() {
+  const L = S.learning || {}, R = L.research || {};
+  const lessons = (L.lessons || []).length ? L.lessons : (S.learned || []);
+  const conf = c => c === "high" ? "high" : c === "medium" ? "med" : "";
+  const lrows = lessons.map(l => `<div class="li"><p>${esc(l.text)}<br><small>${l.loop === "fast" ? "From Shorts" : l.loop === "medium" ? "From retention curves" : "From whole videos"}</small></p><span class="tag ${conf(l.confidence)}">${esc(l.confidence)}</span></div>`);
+  const research = (R.topics || []).map(t => `<div class="li"><p>${esc(t.topic)}<br><small>${esc(t.why || "")}</small><br>${srcLine(t)}</p><span class="tag">${esc(t.kind || "topic")}</span></div>`)
+    .concat((R.outliers || []).map(o => `<div class="li"><p>${esc(o.title)}<br><small>${esc(o.channel || "")}</small><br>${srcLine(o)}</p><span class="tag high">${o.multiple != null ? esc(o.multiple) + "x" : "outlier"}</span></div>`));
+  const obs = (R.observations || []).map(o => `<div class="li"><p>${esc(o.text)}<br>${srcLine(o)}</p><span class="tag">${esc(o.kind || "seen")}</span></div>`);
+  const xs = (L.experiments || []).map(x => `<div class="li"><p>${esc(x.hypothesis || x.episode || "")}<br><small>${esc(x.variant || "")}${x.src ? DOT + esc(x.src) : ""}</small></p><span class="tag">${x.ctr_48h != null ? esc(x.ctr_48h) + "% CTR" : "running"}</span></div>`);
+  return fold("learning", "What the channel learned", plural(lessons.length, "lesson"), `<p class="sub">Lessons</p>${listOr(lrows, "Lessons start after the first videos have their numbers.")}
+    <p class="sub">Research</p>${listOr(research, R.empty || "No research yet: the research job writes it every week.")}
+    <p class="sub">Observations</p>${listOr(obs, "Observations start after the first videos have 48-72 hours of numbers.")}
+    <p class="sub">Experiments</p>${listOr(xs, "Experiments start with the first long video.")}${noteLines(L)}`);
+}
+function labFold() {
+  const L = S.lab || {}, ex = L.experiments || [];
+  const exps = ex.map(e => {
+    const arms = e.arms || [], lead = Math.max(...arms.map(a => a.p_best)), n = Math.min(...arms.map(a => a.n));
+    return `<div><p><b>${esc(e.name)}</b><br><small class="muted">Judged on ${esc(e.metric)}. ${n < 8 ? "Too early to call: the pipeline keeps exploring." : "Enough data to act."}</small></p>
+      ${arms.map(a => `<div class="row small"><span>${esc(a.label)}${a.p_best === lead ? " (leads)" : ""}</span><span class="num">${(a.p_best * 100).toFixed(0)}%</span></div><div class="bar"><i style="width:${(a.p_best * 100).toFixed(0)}%"></i></div>`).join("")}</div>`;
+  }).join("");
+  const rows = (arr, cls) => (arr || []).map(b => `<div class="li"><p>${esc(b.text)}<br><small>Seen across ${esc(b.videos)} videos</small></p><span class="tag ${cls}">${esc(b.effect)}</span></div>`);
+  return fold("lab", "The lab", plural(ex.length, "experiment") + " live", `${exps || `<p class="empty">No experiment is running.</p>`}
+    <p class="sub">What keeps viewers and what loses them</p>${listOr(rows(L.boosters, "high").concat(rows(L.killers, "neg")), "The retention microscope speaks after a few long videos.")}`);
+}
+function planFold() {
+  const P = S.plan || {};
+  const lines = (P.lines || []).map(l => `<div class="li"><p>${esc(l)}</p></div>`);
+  const slots = (P.slots || []).map(s => `<div class="li"><p>${esc(when(s.at))}<br><small>in ${esc(left(s.at))}</small></p><span class="tag">Slot</span></div>`);
+  return fold("plan", "The plan", plural(lines.length, "line"), `${listOr(lines, "The plan is written at the pipeline's next run.")}
+    <p class="sub">Calendar (India time)</p>${listOr(slots, "No slot is planned yet.")}${noteLines(P)}`);
+}
+function inputsFold() {
+  const ins = S.inputs || [];
+  const chip = v => ({ TAKEN: "high", ANSWERED: "high", PARKED: "med" }[v] || "");
+  const rows = ins.map(i => `<div class="li"><p>${esc(i.text)}<br><small>${esc(i.answer || "Being read: the answer comes on both screens.")}</small><br>
+      <small>${esc(i.channel || "")}${i.at ? DOT + esc(ago(i.at)) : ""}${i.clock ? " - " + esc(i.clock) : ""}</small></p><span class="tag ${chip(i.verdict)}">${esc(i.verdict || "READING")}</span></div>`);
+  return fold("inputs", "Your inputs", plural(ins.length, "input"), listOr(rows, "Nothing typed yet. What you write here, on WhatsApp or in the Sheet is kept word for word and answered."));
+}
+function healthFold() {
+  const h = S.health || {};
+  const runs = (h.last_runs || []).map(r => `<div class="li"><p>${esc(JOBS[r.workflow] || "A job")}<br><small>${esc(ago(r.at))}</small></p><span class="tag ${r.ok ? "high" : "neg"}">${r.ok ? ICON.check + "Fine" : ICON.alert + "Error"}</span></div>`);
+  const keys = (h.expiring || []).map(x => `<div class="li"><p>${esc(x.name)}<br><small>Renews ${esc(x.date)}. A reminder comes 14 and 3 days before.</small></p><span class="tag">${esc(left(x.date + "T00:00:00Z"))}</span></div>`);
+  return fold("runs", "Runs and keys", plural(runs.length, "run"), `${listOr(runs, "No run has been read yet.")}<p class="sub">Keys and renewals</p>${listOr(keys, "No renewal date is on file.")}`);
+}
+function partMore() {
+  return `<div class="blk">${healthCard()}</div><div class="blk">${controlsCard()}</div><div class="blk">${boxCard()}</div>`
+    + `<div class="blk"><div class="sec-head"><h2>More</h2><span>one tap each</span></div>` + decidedFold() + learningFold() + labFold() + planFold() + inputsFold() + healthFold() + `</div>`;
 }
 
-/* ------------------------------------------------------------------ money */
-const PALETTE = ["var(--brass)", "var(--vale)", "var(--grimm)", "#7C83C9", "#C28B4A", "#4FA3C7", "#9A6FB0", "#6E9E5B", "#B5B9CF"];
-function renderMoney() {
-  const m = S.money, mode = S.engine.mode;
-  const stack = m.lines.map((l, i) => `<i style="width:${(l.inr / m.cap * 100).toFixed(2)}%;background:${PALETTE[i % PALETTE.length]}" title="${esc(l.label)}"></i>`).join("");
-  const lines = m.lines.map((l, i) => `<span><i class="sw" style="background:${PALETTE[i % PALETTE.length]}"></i>${esc(l.label)}</span><span>${inr(l.inr)}</span>`).join("");
-  const rev = m.revenue;
-  return `<div class="sec-head"><h2 class="serif">This month</h2><p>Hard cap ${inr(m.cap)}</p></div>
-    <section class="gauge"><div class="big">${inr(m.month_spend)} <small>of ${inr(m.cap)}</small></div>
-      <div class="stack" role="img" aria-label="Spend by line">${stack}</div>
-      <div class="lines">${lines}</div></section>
-    <div class="sec-head"><h2 class="serif">Coming in</h2><p>Before and after ads</p></div>
-    <div class="list">
-      <div class="row"><p>Affiliate sign-ups<br><small>Brilliant and other links in descriptions</small></p><b>${inr(rev.affiliate || 0)}</b></div>
-      <div class="row"><p>YouTube ads<br><small>${rev.ads == null ? "Starts after 1,000 subscribers and the watch-hour bar" : "Estimated, last 28 days"}</small></p><b>${rev.ads == null ? "Not yet" : inr(rev.ads)}</b></div>
-      <div class="row"><p>Client videos<br><small>Track B, if you switch it on</small></p><b>${inr(rev.clients || 0)}</b></div></div>
-    <div class="sec-head"><h2 class="serif">Spending mode</h2><p>One tap</p></div>
-    <div class="modes" role="radiogroup" aria-label="Spending mode">
-      ${m.modes.map(x => `<button class="mode" role="radio" aria-checked="${x.id === mode}" data-mode="${esc(x.id)}">
-        <b>${esc(x.name)}</b><em>${x.cost ? inr(x.cost) + "/mo" : "Self-funding"}</em><span>${esc(x.text)}</span></button>`).join("")}
-    </div>${moneyMore(m)}`;
+/* ------------------------------------------------------------------ render */
+const PART = { home: partHome, videos: partVideos, money: partMoney, more: partMore };
+function guard(k, f) {        // a part that cannot be drawn says so; the others still show
+  try { return f(); } catch (e) { return `<div class="card"><p class="empty">This part could not be drawn from the latest reading. The rest of the page is current.</p></div>`; }
 }
-function moneyMore(m) {       // v12 B-OWNER (PART 6, PART 8): WhatsApp's line, the money group's rows, the treasury's note
-  const w = m.whatsapp || {}, gr = (S.groups || {}).money || [], cr = m.credit || {}, cl = cr.lines || [];       // v12 V4b step 10 (b): `m.credit`, the credit's open lines
-  return `<div class="sec-head"><h2 class="serif">Messages to you</h2><p>WhatsApp</p></div>
-    <div class="list"><div class="row"><p>WhatsApp this month<br><small>${w.cap != null ? esc(w.src || "") : "Not set up: the dashboard and e-mail carry everything."}</small></p><b>${w.cap != null ? inr(w.spent || 0) + " of " + inr(w.cap) : "-"}</b></div>
-      ${w.cap != null ? `<div class="row"><p>${esc(w.templates)} opening messages, ${esc(w.replies)} replies<br><small>${esc(w.free_left)} free replies left this month</small></p><span></span></div>` : ""}</div>
-    ${gr.length ? `<div class="sec-head"><h2 class="serif">Money news</h2><p>${gr.length}</p></div>${listOr(gr.map(r => `<div class="row"><p>${esc(r.text)}<br><small>${r.at ? esc(ago(r.at)) : ""}</small></p><span></span></div>`), "")}` : ""}
-    ${cl.length ? `<div class="sec-head"><h2 class="serif">Claude credit</h2><p>${esc(cr.daily || "")}</p></div>
-      <div class="list">${cl.map(l => `<div class="row"><p>Claude credit until ${esc(l.until || "")}: ${inr(l.spent_inr || 0)} of ${inr(l.amount_inr || 0)}<br><small>${esc(l.src || cr.src || "")}</small></p><b>${inr(l.will_lapse_inr || 0)} will lapse</b></div>`).join("")}</div>` : ""}
-    ${m.treasury && m.treasury.note ? `<p class="note-line">${esc(m.treasury.note)}</p>` : ""}`;
-}
-
-/* ------------------------------------------------------------------ controls */
-function renderControls() {
-  const e = S.engine, st = S.settings, paused = e.status === "paused";
-  const tg = (key, title, sub) => `<div class="switch-row"><p>${esc(title)}<small>${esc(sub)}</small></p>
-      <button class="toggle" role="switch" aria-checked="${!!st[key]}" data-toggle="${esc(key)}" aria-label="${esc(title)}"></button></div>`;
-  const tp = (key, label) => `<div class="switch-row"><p>${esc(label)}</p>
-      <button class="toggle" role="switch" aria-checked="${!!(S.program || {})[key]}" data-toggle="${esc(key)}" data-box="program" aria-label="${esc(label)}"></button></div>`;      // v12 B9 (step 8): his two Partner Program switches; their state is S.program
-  const health = S.health || {}, hs = healthState();
-  return `<div class="sec-head"><h2 class="serif">Controls</h2><p>Safe defaults always on</p></div>
-    <section class="pause-card"><div><b>${paused ? "The engine is paused" : "The engine is running"}</b>
-      <p>${paused ? "Scheduled videos are held until you resume." : "Pausing holds new videos and anything not yet released."}</p></div>
-      <button class="btn ${paused ? "good" : "bad"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button></section>
-    <div class="list">
-      ${tg("sleep_sessions", "Monthly Sleep Session", "A long, calm case compilation that builds watch hours.")}
-      ${tg("localizations", "Titles in 6 languages", "Spanish, Portuguese, Hindi, German, French, Indonesian.")}
-      ${tg("affiliate_block", "Affiliate links", "Disclosed links in descriptions and the pinned comment.")}
-      ${tg("native_test_reminder", "Test & Compare reminder", "A 1-minute Studio link to test covers properly.")}
-      ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
-      <div class="switch-row"><p>Shorts per week<small>Every topic starts as a Short. Three a week is the plan; each one is animated in every second.</small></p>
-        <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>
-    </div>
-    <div class="actions" style="margin-bottom:12px"><button class="btn ghost wide" data-undo="1">Undo the last change</button></div>
-    <div class="sec-head"><h2 class="serif">Health</h2><p>Keys and runs</p></div>
-    <div class="list">
-      ${hs.k === "ok" || hs.k === "bad" ? "" : `<div class="row"><p>${esc(hs.line)}<br><small>${esc(hs.note)}</small></p><span class="tag low">Not read</span></div>`}
-      ${health.wa_refused ? `<div class="row"><p>${esc(health.wa_refused)}</p><span class="tag neg">Refused</span></div>` : ""}
-      ${health.expiry_read === false ? `<div class="row"><p>The renewal dates could not be read this time<br><small>They are read again on the next run.</small></p><span class="tag low">Not read</span></div>` : ""}
-      ${(health.last_runs || []).map(r => `<div class="row"><p>${esc(r.workflow)}<br><small>${ago(r.at)}</small></p><span class="tag ${r.ok ? "high" : "neg"}">${r.ok ? "OK" : "Failed"}</span></div>`).join("")}
-      ${(health.expiring || []).map(x => `<div class="row"><p>${esc(x.name)}<br><small>Renews ${esc(x.date)}. You get a reminder 14 and 3 days before.</small></p><span class="tag low">${esc(left(x.date + "T00:00:00Z"))}</span></div>`).join("")}
-    </div>
-    <div class="actions"><a class="btn primary wide" href="${S.whatsapp ? "https://wa.me/" + esc(S.whatsapp) : "#"}" ${S.whatsapp ? 'target="_blank" rel="noopener"' : 'aria-disabled="true"'} data-wa="1">Talk it through on WhatsApp</a></div>`;
-}
-
-/* ------------------------------------------------------------------ render + routing */
 function render() {
   if (!S) return;
-  renderHeader();
-  const v = $("#view");
-  v.innerHTML = { home: renderHome, learning: renderLearning, plan: renderPlan, money: renderMoney, inputs: renderInputs, controls: renderControls }[tab]();      // v12 B-OWNER: six tabs
-  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  const c = S.channel || {};
+  $("#name").innerHTML = esc(c.name || "Mission Control") + (API.demo ? ' <span class="sample">SAMPLE</span>' : "");
+  for (const [k, f] of Object.entries(PART)) $("#" + k).innerHTML = guard(k, f);
+  const open = (S.docket || []).filter(x => !ruled[x.id]).length + (S.alarms || []).length + balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length;
+  const dot = $("#needDot"); dot.hidden = !open; dot.textContent = open;
+  const mlow = balRows().filter(b => b.state === "LOW" || b.state === "EMPTY").length, md = $("#moneyDot"); md.hidden = !mlow; md.textContent = mlow;
+  $("#foot").textContent = API.demo ? "SAMPLE data. Served by your relay, this page shows live numbers." : "Taps reach the pipeline in about a minute.";
+  document.querySelectorAll("img[data-thumb]").forEach(i => i.addEventListener("error", () => i.remove(), { once: true }));
+  show(tab);
 }
-function go(t) { tab = t; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+const VIEWS = ["home", "videos", "money", "more"];
+function show(t) {            // ONE view at a time; the foot bar says which
+  for (const k of VIEWS) { const e = $("#" + k); if (e && e.classList) e.classList.toggle("on", k === t); }
+  document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === t));
+}
+function go(t, anchor) {      // a view by its name; the choice is kept in the address' # part, so a link can open a view
+  if (!VIEWS.includes(t)) t = "home";
+  const moved = t !== tab; tab = t; show(t);
+  try { if (location.hash !== "#" + t) history.pushState(null, "", "#" + t); } catch (e) {}
+  const el = anchor ? $("#" + anchor) : null;
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); else if (moved) window.scrollTo(0, 0);
+}
+function fromHash() { const t = String(location.hash || "").slice(1); if (VIEWS.includes(t) && t !== tab) { tab = t; show(t); window.scrollTo(0, 0); } }
+window.addEventListener("popstate", fromHash); window.addEventListener("hashchange", fromHash);
+{ const t = String(location.hash || "").slice(1); if (VIEWS.includes(t)) tab = t; }
 
-/* ------------------------------------------------------------------ actions */
+/* ------------------------------------------------------------------ taps */
 async function send(verb, okMsg) {
   toast("Sending…", 1200);
   const r = await API.act(verb);
   if (r.ok) {
-    toast(okMsg + (API.demo ? " (demo)" : ". The engine confirms in about a minute."));
+    toast(okMsg + (API.demo ? " (sample)" : ". The pipeline confirms in about a minute."));
     if (!API.demo) { if (r.id) sentIds[r.id] = Date.now(); else pending[verb] = Date.now(); setTimeout(load, 75e3); setTimeout(load, 150e3); }
   } else toast(r.error || "That did not go through.", 4000);
   return r.ok;
@@ -864,21 +1207,17 @@ async function send(verb, okMsg) {
 function checkAcks() {
   for (const a of (S && S.acks) || []) {
     const t0 = pending[a.verb];
-    if (t0 && new Date(a.at).getTime() >= t0 - 5e3) {
-      delete pending[a.verb];
-      toast((a.ok ? "Done: " : "Not done: ") + (a.note || a.verb), 4000);
-    }
+    if (t0 && new Date(a.at).getTime() >= t0 - 5e3) { delete pending[a.verb]; toast((a.ok ? "Done: " : "Not done: ") + (a.note || a.verb), 4000); }
   }
   for (const a of (S && S.acks) || []) if (a.id && sentIds[a.id]) { delete sentIds[a.id]; toast((a.ok ? "Done: " : "Not done: ") + (a.note || a.verb), 4000); }
-  for (const id of Object.keys(sentIds)) if (Date.now() - sentIds[id] > 600e3) {      // CE-1: no ack for this id in 10 minutes (runs wait in line now)
-    sentIds[id] = 8.64e15; toast("Still waiting for its run - it is kept; nothing to send again.", 8000);      // CE-1b: the drain handles it; "Done" comes with its ack
+  for (const id of Object.keys(sentIds)) if (Date.now() - sentIds[id] > 600e3) {      // no ack for this id in 10 minutes (runs wait in line)
+    sentIds[id] = 8.64e15; toast("Still waiting for its run - it is kept; nothing to send again.", 8000);
   }
 }
 async function rule(caseId, label, verb, note) {
   ruled[caseId] = { label, note: "Sending…" }; render();
-  const ok = await send(verb, "Ruled: " + label);
-  if (ok) ruled[caseId] = { label, note };
-  else delete ruled[caseId];
+  const ok = await send(verb, label);
+  if (ok) ruled[caseId] = { label, note }; else delete ruled[caseId];
   render();
 }
 async function tapVerb(caseId, verb, label) {
@@ -886,30 +1225,47 @@ async function tapVerb(caseId, verb, label) {
   if (!c) return;
   if (/^DISCUSS\|/.test(verb)) {
     if (S.whatsapp) window.open("https://wa.me/" + encodeURIComponent(S.whatsapp) + "?text=" + encodeURIComponent("Discuss: " + c.title), "_blank", "noopener");
-    else toast("WhatsApp is not connected yet. Use your Opus chat for now.", 3500);
+    else toast("WhatsApp is not connected yet.", 3500);
     return;
   }
-  if (/reject|redo/i.test(label)) { const okc = await confirmSheet(label + "?", c.title + ". You can change your mind later from Controls.", label); if (!okc) return; }
-  const short = { "Merge now": "Merged", "Reject": "Rejected", "Lock these": "Locked", "Redo": "Redo", "Build it": "Build", "Park": "Parked", "Discuss on WhatsApp": "Talk", "Mark as done": "Done" }[label] || label;
-  return rule(c.id, short, verb, {
-    "Merged": "Merged. The next pipeline run uses it. Undo is in Controls.", "Rejected": "Rejected. Nothing changed.", "Locked": "Locked. Portraits can appear from the next case.",
-    "Redo": "New portraits are being drawn within the lifetime cap.", "Build": "Build started on your Claude plan. You get the result to merge.",
-    "Parked": "Parked for Sunday’s review.", "Talk": "Opening the chat on WhatsApp.", "Done": "Marked as linked." }[short] || "Done.");
+  if (/reject|redo|take it down/i.test(label)) { const okc = await confirmSheet(label + "?", String(c.title || "") + ". You can change your mind later.", label); if (!okc) return; }
+  const done = { "Merge now": "Merged. The next run uses it; Undo is under More.", "Reject": "Rejected. Nothing changed.", "Lock these": "Locked. The portraits appear from the next video.",
+                 "Redo": "New portraits are being drawn.", "Build it": "Build started. You get the result to merge.", "Park": "Parked for the weekly review.", "Mark as done": "Marked as linked." }[label] || "Sent.";
+  return rule(c.id, label, verb, done);
 }
-async function sendWords(text, card, clear) {      // v12 B-OWNER (PART 5, 6): his words reach the desk; the answer comes on both screens
+async function sendWords(text, card, clear) {      // his words reach the desk; the answer comes on both screens
   if (!text) { toast("Type something first."); return; }
   const r = await API.input(text, card);
-  if (r.ok && (API.demo || (r.stored && r.id))) { clear(); toast("Saved word for word. The answer comes on both screens" + (API.demo ? " (demo)." : ".")); if (!API.demo) { sentIds[r.id] = Date.now(); setTimeout(load, 75e3); } }
+  if (r.ok && (API.demo || (r.stored && r.id))) { clear(); toast("Saved word for word. The answer comes on both screens" + (API.demo ? " (sample)." : ".")); if (!API.demo) { sentIds[r.id] = Date.now(); setTimeout(load, 75e3); } }
   else toast(r.error || "That did not go through.", 4000);
 }
-document.addEventListener("input", ev => {          // keep what he types through the 30-second refresh
-  const t = ev.target;
-  if (t && t.dataset && t.dataset.sayFor) said[t.dataset.sayFor] = t.value;
-  if (t && t.id === "inputBox") said._box = t.value;
+async function fund(id) {     // "I have recharged": the amount he added, through the tap FUNDED|<service>|<USD> (dash.route)
+  const b = balRows().find(x => x.id === id); if (!b) return;
+  const box = [...document.querySelectorAll("input[data-fund-amt]")].find(i => i.dataset.fundAmt === id);
+  const v = Math.round(Number((box && box.value) || said["fund:" + id] || 0) * 100) / 100;
+  if (!(v >= 1 && v <= 1000)) { toast("Type the US dollars you added: 1 to 1,000.", 3500); return; }
+  const gh = id === "github";
+  const okc = await confirmSheet(gh ? `Count USD ${v.toFixed(2)} more of GitHub budget?` : `Record USD ${v.toFixed(2)} added to ${b.name}?`,
+    gh ? "The pipeline counts with your raised GitHub budget from now on. GitHub's own page stays the final word." : `The pipeline adds it to what it counts for ${b.name}. The provider's own page stays the final word.`, "Record it");
+  if (!okc) return;
+  if (await send(`FUNDED|${id}|${v.toFixed(2)}`, "Recorded")) { funding = ""; delete said["fund:" + id]; render(); }
+}
+document.addEventListener("input", ev => {          // keep what he types through each re-read
+  const t = ev.target; if (!t || !t.dataset) return;
+  if (t.dataset.sayFor) said[t.dataset.sayFor] = t.value;
+  if (t.dataset.fundAmt) said["fund:" + t.dataset.fundAmt] = t.value;
+  if (t.id === "inputBox") said._box = t.value;
 });
+document.addEventListener("toggle", ev => {          // a fold he opened stays open through each re-read
+  const d = ev.target; if (!d || !d.dataset || !d.dataset.fold) return;
+  if (d.open) opened.add(d.dataset.fold); else opened.delete(d.dataset.fold);
+}, true);
 document.addEventListener("click", async ev => {
-  const t = ev.target.closest("button, a"); if (!t) return;
+  const t = ev.target.closest("button, a");
+  if (!t) { const g = ev.target.closest("[data-go]"); if (g) go(g.dataset.go, g.dataset.anchor); return; }
   if (t.dataset.tab) return go(t.dataset.tab);
+  if (t.dataset.go) { ev.preventDefault(); return go(t.dataset.go, t.dataset.anchor); }
+  if (t.dataset.expand) { const id = t.dataset.expand; if (expanded.has(id)) expanded.delete(id); else expanded.add(id); return render(); }
   if (t.dataset.chosen) {                           // a card with more than three answers: the list's choice
     const sel = [...document.querySelectorAll("select[data-choose]")].find(s => s.dataset.choose === t.dataset.chosen); if (!sel) return;
     return tapVerb(t.dataset.chosen, sel.value, sel.options[sel.selectedIndex].textContent);
@@ -922,15 +1278,17 @@ document.addEventListener("click", async ev => {
     const box = $("#inputBox");
     return sendWords(((box && box.value) || "").trim(), "", () => { if (box) box.value = ""; delete said._box; });
   }
+  if (t.dataset.fund) { funding = funding === t.dataset.fund ? "" : t.dataset.fund; render(); const i = [...document.querySelectorAll("input[data-fund-amt]")].find(x => x.dataset.fundAmt === funding); if (i) i.focus(); return; }
+  if (t.dataset.fundGo) return fund(t.dataset.fundGo);
   if (t.dataset.pick) { picked[t.dataset.pick] = t.dataset.key; return render(); }
   if (t.dataset.rule) {
-    const c = S.docket.find(x => x.id === t.dataset.rule), key = picked[c.id]; if (!key) return;
+    const c = (S.docket || []).find(x => x.id === t.dataset.rule), key = c && picked[c.id]; if (!key) return;
     const verb = c.verbs.pick.replace("{key}", key);
-    return rule(c.id, key, verb, key === "A" ? "A stays live. Covers switch only if you pick another." : `Cover ${key} goes live before release. Logged as your taste for the Packager.`);
+    return rule(c.id, "Cover " + key, verb, key === "A" ? "A stays live." : `Cover ${key} goes live before release.`);
   }
   if (t.dataset.verb) return tapVerb(t.dataset.case, t.dataset.verb, t.dataset.label);
   if (t.dataset.mode) {
-    const m = S.money.modes.find(x => x.id === t.dataset.mode); if (m.id === S.engine.mode) return;
+    const m = ((S.money || {}).modes || []).find(x => x.id === t.dataset.mode); if (!m || m.id === (S.engine || {}).mode) return;
     const okc = await confirmSheet("Switch to " + m.name + "?", m.text + " It applies from the next video; nothing already made is affected.", "Switch to " + m.name);
     if (!okc) return;
     if (await send("MODE|" + m.id, m.name + " mode on")) { S.engine.mode = m.id; render(); }
@@ -938,7 +1296,7 @@ document.addEventListener("click", async ev => {
   }
   if (t.dataset.pause) {
     const p = t.dataset.pause === "PAUSE";
-    const okc = await confirmSheet(p ? "Pause the engine?" : "Resume the engine?", p ? "New videos stop and anything not yet released is held. Nothing is deleted." : "Held videos are rescheduled and production restarts within 30 minutes.", p ? "Pause" : "Resume");
+    const okc = await confirmSheet(p ? "Pause the pipeline?" : "Resume the pipeline?", p ? "New videos stop and anything not yet released is held. Nothing is deleted." : "Held videos are rescheduled and making restarts within 30 minutes.", p ? "Pause" : "Resume");
     if (!okc) return;
     if (await send(t.dataset.pause, p ? "Paused" : "Resumed")) { S.engine.status = p ? "paused" : "running"; render(); }
     return;
@@ -949,34 +1307,36 @@ document.addEventListener("click", async ev => {
     return;
   }
   if (t.dataset.step) {
-    const nv = Math.max(1, Math.min(5, S.settings.shorts_per_week + Number(t.dataset.step)));
-    if (nv === S.settings.shorts_per_week) return;
+    const cur = (S.settings || {}).shorts_per_week, nv = Math.max(1, Math.min(5, cur + Number(t.dataset.step)));
+    if (nv === cur) return;
     if (await send(`SET|shorts_per_week|${nv}`, nv + " Shorts a week")) { S.settings.shorts_per_week = nv; render(); }
     return;
   }
   if (t.dataset.undo) {
-    const okc = await confirmSheet("Undo the last change?", "The last setting or merged build is reverted, with checks, then merged.", "Undo");
+    const okc = await confirmSheet("Undo the last change?", "The last setting or merged change is reverted, with checks, then merged.", "Undo");
     if (okc) await send("UNDO", "Undo queued");
     return;
   }
   if (t.dataset.wa && !S.whatsapp) { ev.preventDefault(); toast("WhatsApp is not connected yet."); }
 });
-
-$("#refreshBtn").addEventListener("click", load);
+$("#refreshBtn").addEventListener("click", () => load(true));
+function setTheme(next) {
+  document.documentElement.setAttribute("data-theme", next);
+  document.querySelector('meta[name="theme-color"]').content = next === "dark" ? "#141413" : "#F4EFE6";
+}
 $("#themeBtn").addEventListener("click", () => {
-  const r = document.documentElement, cur = r.getAttribute("data-theme");
-  const sysDark = matchMedia("(prefers-color-scheme: dark)").matches;
-  const next = cur ? (cur === "dark" ? "light" : "dark") : (sysDark ? "light" : "dark");
-  r.setAttribute("data-theme", next);
-  document.querySelector('meta[name="theme-color"]').content = next === "dark" ? "#151A2E" : "#E8EBF2";
+  const cur = document.documentElement.getAttribute("data-theme"), sysLight = matchMedia("(prefers-color-scheme: light)").matches;
+  const next = cur ? (cur === "dark" ? "light" : "dark") : (sysLight ? "dark" : "light");
+  setTheme(next); try { localStorage.setItem("theme", next); } catch (e) {}
 });
+try { const t = localStorage.getItem("theme"); if (t === "dark" || t === "light") setTheme(t); } catch (e) {}
 
 /* ------------------------------------------------------------------ lock screen */
 let setupMode = false;
 function showLock(setup) {
   setupMode = !!setup;
-  $("#lockTitle").textContent = setupMode ? "Create your PIN" : "Court is in recess";
-  $("#lockText").textContent = setupMode ? "Choose 6 digits you will remember. You type it once on each phone." : "Enter your 6-digit PIN to open Mission Control.";
+  $("#lockTitle").textContent = setupMode ? "Create your PIN" : "Locked";
+  $("#lockText").textContent = setupMode ? "Choose 6 digits you will remember. You type it once on each phone." : "Enter your 6-digit PIN to open your dashboard.";
   $("#pin2").hidden = !setupMode; $("#pinGo").textContent = setupMode ? "Save PIN" : "Open";
   $("#lock").classList.add("on"); setTimeout(() => $("#pin").focus(), 50);
 }
@@ -986,19 +1346,23 @@ $("#pinGo").addEventListener("click", async () => {
   if (setupMode && pin !== pin2) { $("#pinErr").textContent = "The two PINs are different."; return; }
   $("#pinErr").textContent = "";
   const r = setupMode ? await API.setupPin(pin) : await API.login(pin);
-  if (r.ok) { $("#lock").classList.remove("on"); $("#pin").value = $("#pin2").value = ""; load(); }
+  if (r.ok) { $("#lock").classList.remove("on"); $("#pin").value = $("#pin2").value = ""; load(true); }
   else $("#pinErr").textContent = r.error;
 });
 $("#pin").addEventListener("keydown", e => { if (e.key === "Enter") $("#pinGo").click(); });
 
-/* ------------------------------------------------------------------ boot */
-async function load() {
+/* ------------------------------------------------------------------ boot: the snapshot is re-read every minute, without a reload */
+async function load(loud) {
   const snap = await API.snapshot();
-  if (!snap) return;                       // signed out (PIN screen shown) or no data yet
-  S = snap; render(); checkAcks();
+  if (!snap) { if (S) render(); return; }                       // signed out (PIN screen) or no reading yet: the last one stays
+  S = snap; const a = document.activeElement;
+  if (S.switches && S.settings) for (const k of Object.keys(S.switches)) if (!(k in S.settings)) S.settings[k] = S.switches[k];      // a switch the settings do not carry (dash.panel's `switches`) taps like any other
+  if (!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || loud) render(); else $("#foot").textContent = "New numbers arrived; they show when you finish typing.";
+  checkAcks();
+  if (loud && API.failedAt) toast("No connection. Showing the last numbers I had.", 4000);
 }
 load();
-setInterval(() => { if (S) { renderHeader(); const a = document.activeElement; if (tab === "home" && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) render(); } }, 30e3);
+setInterval(() => { if (document.visibilityState !== "hidden") load(); }, 60e3);
 </script>
 </body>
 </html>

@@ -61,11 +61,53 @@ def fal_schema(endpoint_id):
     doc = next(((m.get("openapi") or None) for m in j.get("models", []) if m.get("endpoint_id") == endpoint_id), None)
     return None if not isinstance(doc, dict) or doc.get("error") else doc
 
-def aa_ranking():
+def aa_ranking(category="image-to-video"):
     key = env("AA_API_KEY")
     if FAKE or not key: return {}
-    j = _get(f"{AA}/media/image-to-video/models/free", headers={"x-api-key": key})
+    url = f"{AA}/media/image-to-video/models/free" if category == "image-to-video" else f"{AA}/media/{category}/models/free"      # PR11 G3b: the other categories' paths are not read yet
+    j = _get(url, headers={"x-api-key": key})
     return {str(m.get("name", "")).lower(): m.get("elo") for m in j.get("data", [])}
+
+# ------------------------------------------------------------------ PR11 G3b: the wider scout (SCOUT_CATEGORIES; default = today's one category)
+CATEGORIES = ("image-to-video", "text-to-image", "image-to-image", "text-to-speech")
+LINE_PRICE = {"text-to-image": (("megapixel", "PRICE_STILL_PER_MP", 1.0), ("image", "PRICE_THUMB_USD", 1.0)),       # stills (per megapixel) and key art (an image)
+              "image-to-image": (("image", "PRICE_GEM_IMAGE_USD", 1.0),),                                          # start frames (an image)
+              "text-to-speech": (("second", "PRICE_GEM_TTS_OUT", 25 / 1e6), ("minute", "PRICE_GEM_TTS_OUT", 60 * 25 / 1e6))}      # voice: USD per million audio tokens, 25 a second
+
+def categories():
+    """The categories of SCOUT_CATEGORIES that fal lists (CATEGORIES), in the cell's order; empty or unknown words -> today's image-to-video."""
+    got = [c.strip().lower() for c in str(S("SCOUT_CATEGORIES") or "").split(",") if c.strip().lower() in CATEGORIES]
+    return list(dict.fromkeys(got)) or ["image-to-video"]
+
+def vs_price(category, p, elo=""):
+    """The note of a new entry of another line: 'x% under / over the price in use' against that line's price cell when fal's unit is the cell's
+    unit, else that the units differ; with an Artificial Analysis rank its Elo per rupee. Price only: no quality word without a rank."""
+    try: up = float(p.get("unit_price"))
+    except (TypeError, ValueError): return "no listed price"
+    unit = str(p.get("unit") or "").lower(); out = f"unit {unit or '?'}: not comparable with the price in use"
+    for word, cell, k in LINE_PRICE.get(category, ()):
+        if unit.startswith(word):
+            ref = S(cell, float) * k
+            if ref > 0: out = f"{abs(up - ref) / ref * 100:.0f}% {'under' if up < ref else 'over' if up > ref else 'at'} the price in use ({cell}: USD {ref:.6g} per {word})"
+            break
+    if elo not in ("", None) and up > 0:
+        try: out += f"; Elo {float(elo):.0f}, {float(elo) / (up * (S('USD_INR', float) or 99.0)):.1f} Elo per rupee of its unit; Data: Artificial Analysis"
+        except (TypeError, ValueError): pass
+    return out
+
+def bakeoff_refresh(st, n=3, clip_s=5):
+    """The bake-off's candidate list from Tool_Scout's newest image-to-video rows priced by the second: BAKEOFF_CLIP_MODELS and BAKEOFF_CLIP_PRICES
+    (USD a clip_s-second clip). Written only when it changes; the bake-off stays the gate. Returns the ids written (or [])."""
+    rows = [r for r in st.rows("Tool_Scout") if r.get("category") == "image-to-video" and str(r.get("unit") or "").lower().startswith("second")]
+    keep = []
+    for r in sorted(rows, key=lambda r: str(r.get("ts") or ""), reverse=True):
+        try: usd = float(r.get("unit_price"))
+        except (TypeError, ValueError): continue
+        if usd > 0 and r.get("endpoint_id") and r["endpoint_id"] not in [k for k, _ in keep]: keep.append((r["endpoint_id"], usd * clip_s))
+        if len(keep) >= n: break
+    ms, ps = ",".join(k for k, _ in keep), ",".join(f"{v:.4g}" for _, v in keep)
+    if not keep or (ms == str(S("BAKEOFF_CLIP_MODELS") or "") and ps == str(S("BAKEOFF_CLIP_PRICES") or "")): return []
+    set_setting("BAKEOFF_CLIP_MODELS", ms); set_setting("BAKEOFF_CLIP_PRICES", ps); return [k for k, _ in keep]
 
 def weekly(now=None):
     now = now or now_utc()
@@ -93,15 +135,19 @@ def weekly(now=None):
                 from whatifs import notify as NT
                 NT.send("scout_price", f"Price update: {hero} now costs ${real5:.3f} per 5-second scene (the cost model said ${cur:.3f}). The budget plan now uses "
                         "the real price.", [("OK", "OK")], tier="digest", default="ok", expires_h=72, dedupe_key=f"price|{hero}|{real5}")
-        cat = [m for m in fal_catalog() if m.get("endpoint_id") not in seen]
-        prices = fal_prices([m["endpoint_id"] for m in cat]); aa = aa_ranking()
-        for m in cat:
-            md = m.get("metadata") or {}; p = prices.get(m["endpoint_id"], {})
-            elo = next((v for k, v in aa.items() if k and k in str(md.get("display_name", "")).lower()), "")
-            st.append("Tool_Scout", [{"ts": iso(now), "endpoint_id": m["endpoint_id"], "name": md.get("display_name", ""), "category": "image-to-video",
-                                      "unit_price": p.get("unit_price", ""), "unit": p.get("unit", ""), "aa_elo": elo,
-                                      "note": "Data: Artificial Analysis" if elo else ""}])
-            res["new"].append(m["endpoint_id"])
-        if res["new"]: log(f"tool scout: {len(res['new'])} new image-to-video model(s) logged in Tool_Scout")
+        cats = categories()                                                    # PR11 G3b: SCOUT_CATEGORIES (default image-to-video = today's one read)
+        for cn in cats:
+            one = cn == "image-to-video"; seen |= set(res["new"]); before = len(res["new"])
+            cat = [m for m in (fal_catalog() if one else fal_catalog(cn)) if m.get("endpoint_id") not in seen]
+            prices = fal_prices([m["endpoint_id"] for m in cat]); aa = aa_ranking() if one else aa_ranking(cn); rows = []
+            for m in cat:
+                md = m.get("metadata") or {}; p = prices.get(m["endpoint_id"], {})
+                elo = next((v for k, v in aa.items() if k and k in str(md.get("display_name", "")).lower()), "")
+                rows.append({"ts": iso(now), "endpoint_id": m["endpoint_id"], "name": md.get("display_name", ""), "category": cn,
+                             "unit_price": p.get("unit_price", ""), "unit": p.get("unit", ""), "aa_elo": elo,
+                             "note": ("Data: Artificial Analysis" if elo else "") if one else vs_price(cn, p, elo)})
+            if rows: st.append("Tool_Scout", rows); res["new"] += [r["endpoint_id"] for r in rows]      # desk ruling S4: one Sheet write a category, all its rows
+            if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
+        if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
     return res

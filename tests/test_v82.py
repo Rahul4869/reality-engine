@@ -245,7 +245,7 @@ def test_setup_adds_new_strategies_to_an_older_sheet():
 def test_fix_workflow_accepts_only_the_owner_and_passes_the_title_through_env():
     y = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "fix.yml")))
     job = y["jobs"]["fix"]; assert "repository_owner" in job["if"] and "startsWith" in job["if"] and job["concurrency"]["group"] == "produce"
-    assert job["env"]["ISSUE_TITLE"] == "${{ github.event.issue.title }}"
+    assert job["env"]["ISSUE_TITLE"] == "${{ github.event.issue.title || inputs.title }}"      # PR11 G6: or the title the tick starts it again with
     run = "\n".join(str(s.get("run", "")) for s in job["steps"]); assert "${{" not in run and 'fixheld "$ISSUE_TITLE"' in run
 
 def test_fixheld_command_only_accepts_an_exact_episode_title():

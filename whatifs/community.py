@@ -247,7 +247,7 @@ def experiment_results(ep, vid, release, metrics):
         targets = [x.strip().upper() for x in str(S("TARGET_REGIONS") or "").split(",") if x.strip()]
         if share >= S("REGION_DOMINANCE_SHARE", float):
             from whatifs import publish as PUB
-            try: NT.mail("region", f"One region dominates ({top} {share:.0%})", level="info", dedupe_key=f"region|{ep}", html=f"<p>{ep}: {share:.0%} of views come from {top}" + ("" if top in targets else f", which is not in TARGET_REGIONS ({', '.join(targets)})")
+            try: NT.mail("region", f"One region dominates ({top} {share:.0%})", level="info", dedupe_key=f"region|{ep}", html=f"<p>{ep}: {share:.0%} of views come from {top}" + ("" if top in targets else f", which is not one of the regions you aim at ({', '.join(targets)})")
                            + ". Nothing was changed; consider the publish time and premise relevance.</p>")
             except Exception: pass
     return col

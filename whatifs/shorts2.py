@@ -35,10 +35,12 @@ def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
     return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
 
-def cadence(now=None):
+def cadence(now=None, skip_wait=False):
     """(due, why): is a Short of the cadence due? Fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
     month, the last one at least gap_h() hours old - and after a Short the gate held or whose job crashed, HELD_WAIT_H hours (it was not made, so
-    it does not count - but the writers were paid: at most one such try a day; follow-ups of a winner are outside the cadence)."""
+    it does not count - but the writers were paid: at most one such try a day; follow-ups of a winner are outside the cadence). SHORT_FIXES F4: skip_wait
+    (his hand start, special.yml skip_wait "true") leaves out ONLY the two time questions - the gap since the last Short and the HELD_WAIT_H wait after a
+    held one; every other door (the week, the month, the money split, the stop after held ones in a row) still asks and refuses."""
     now = now or now_utc(); per_w, per_m = max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int))
     mine = [(parse_iso(r.get("ts")), _unmade(r)) for r in _rows() if not _followup(r)]; mine = [(t, h) for t, h in mine if t]
     made = [t for t, h in mine if not h]
@@ -55,14 +57,14 @@ def cadence(now=None):
         if not sp["fits"]:
             if month >= sp["fit"]: return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
-    if made and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
+    if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     held = [t for t, h in mine if h]
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_ = [t for t in held if not made or t > max(made)]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
         RP.short_stop(len(run_), now)
         if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600: return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
-    if held and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
+    if held and not skip_wait and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
         return False, f"a Short was held or failed {(now - max(held)).total_seconds() / 3600:.0f} hours ago (the next try comes {HELD_WAIT_H} hours after it)"
     return True, ""
 
@@ -98,14 +100,15 @@ def masters_ready():
     locked = {r.get("character") for r in store().rows("Character_Sheets") if r.get("expression") == "master" and r.get("status") == "LOCKED"}
     return all(c["id"] in locked for c in SHOW.characters() if c.get("speaker") != "WITNESS")
 
-def due(now=None):
+def due(now=None, skip_wait=False):
+    """SHORT_FIXES F4: skip_wait leaves out only cadence's two time questions; SHORTS_TRACK_ON, the pause, the masters and the start hour still ask."""
     now = now or now_utc()
     from whatifs.manage import paused                                               # AF-L1 (ruling a): PAUSED_UNTIL (the policy watch, his timed pause) stops the cadence too
     if not S("SHORTS_TRACK_ON", bool) or paused(): return False
     if S("SHORTS_NEED_MASTERS", bool) and not masters_ready(): return False
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
-    return bool(order_due(now)) or cadence(now)[0]
+    return bool(order_due(now)) or cadence(now, skip_wait)[0]
 
 def _budget_ok(est):
     """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected."""
@@ -273,7 +276,7 @@ def write(topic, fmt, hook, ep, hist):
     try:
         from whatifs.org import learning as LRN0
         system += LRN0.card_prompt("short")      # v12 B8 step 14b: the card's rule text, "" while it has none
-    except Exception as e: log(f"short card text not read: {type(e).__name__}", "WARN", ep)
+    except Exception as e: log(f"short card text not read: {type(e).__name__}: {scrub(e)[:160]}", "WARN", ep)      # SHORT_FIXES F2: the fault's own words, not its type only
     base = f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n" + (f"EARLIER SHORTS (format: opener): {' | '.join(before)}\n" if before else "")
     if topic.get("origin") == "breakout":                              # v12 V2c-b: the follow-up of a winner continues it - a repeat would be held by short_kept
         base += ("THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. Write the NEXT Short for those viewers: the next consequence, or the question it left open - "
@@ -345,7 +348,7 @@ def m_write(sc):
     return dict(w, words=len(" ".join(FMT.short_lines(sc)).split()), hook_words=len(hk.split()))
 
 # ------------------------------------------------------------------ D7 short_voice: the long video's voice job, so the timeline is real
-def voice(sc, ep, wd):
+def voice(sc, ep, wd, sub="voice"):
     """The guide speaks the Short through the long video's voice job: a real timeline (a unit per sentence, a time per word) and the breathing rule."""
     from whatifs import episode as EPI
     from whatifs.voice import narrate, Blend
@@ -354,7 +357,7 @@ def voice(sc, ep, wd):
     gv = getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")              # the rehearsal has no designed voices; live it must be the owner's designed voice
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
     d = Blend(d.name, d.parts, gvoice=gv, gstyle=getattr(d, "gstyle", ""))
-    vo = narrate(FMT.short_text(sc), d, os.path.join(wd, "voice"), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d})
+    vo = narrate(FMT.short_text(sc), d, os.path.join(wd, sub), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d})
     with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
     return {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration)}
 
@@ -593,15 +596,70 @@ def _gate_settle(ep, stage="short"):
                 for m in MEM.find(type="problem_memo", from_dept="D8", stage=stage) if rows.get(m["body"].get("check")) == "PASS"]
     return settle
 
+# ------------------------------------------------------------------ SHORT_FIXES F3: the opening-line retry (desk ruling of 6 Dec)
+OPEN_RETRY = "short_open_retry"      # the Cost_Log mark of the retry's paid calls (core.cost_mark): role "short_open_retry:<role or item>", episode = the Short's id
+_OPEN_RETRIED = set()                # the Short ids whose opening line was retried in this job: at most ONCE per id
+
+def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
+    """A Short the short gate holds for short_open ALONE, because its hook ends too late (SHORT_HOOK_BY_S) or has too many words, is tried ONCE more:
+    the WHOLE normal road on the new text, never a splice and never a weaker check. The writer shortens ONLY the opening line (told the hook's measured
+    end and the limit, aiming a little under it); then, in the first pass's order, the psyche tags are made AGAIN (the paid call, when PSYCHE_TAGS_ON),
+    the voice again WHOLE (its own folder; the shared voice code is unchanged), the plan and the seat, and the whole short gate on every line. The
+    retry asks the same money door as the Short itself (with what it costs plus the pictures still to buy); its paid calls are Cost_Log rows of the
+    Short marked OPEN_RETRY. Returns (sc, v, pl, g): the new ones when the road ran again, else the given ones - and the caller holds the Short exactly as
+    before (one Specials row). SHORT_OPEN_RETRY_ON FALSE = never tried."""
+    from whatifs import contract as CON, governor as G, costguard as CG
+    from whatifs.core import cost_mark
+    from whatifs.models import ask
+    from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
+    if g["ok"] or not S("SHORT_OPEN_RETRY_ON", bool) or [f for f, _ in g["failed"]] != ["short_open"] or ep in _OPEN_RETRIED: return sc, v, pl, g
+    r = SEAT.open_report(sc, v["timeline"].get("units") or [], pl); end, by, n, mx = r["hook_end_s"], r["hook_by_s"], r["hook_words"], r["hook_max"]
+    if not ((end is not None and end > by + 1e-6) or n > mx): return sc, v, pl, g      # the hook is short enough: a picture or greeting fault, which a shorter line does not mend
+    beats = sc.get("beats") or []; first = str(beats[0].get("line") or "") if beats and isinstance(beats[0], dict) else ""
+    if not first: return sc, v, pl, g
+    psy = PSY.on(); est = S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psy else 0.0) + CG.voice_inr(float(v.get("seconds") or 0))
+    rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
+    ok, why = G.extras_allowed(est + rest, kind="breakout") if brk else _budget_ok(est + rest)
+    if not ok:
+        log(f"Short {ep}: its opening line is not tried again - the month's money refused the retry (Rs {est:.0f}, the pictures Rs {rest:.0f} after it; {why})", "WARN", ep)
+        return sc, v, pl, g
+    _OPEN_RETRIED.add(ep)
+    aim = round(by * 0.9, 1); per = (end / n) if end and n else 0.0      # aim a little under the limit, not at it
+    words = max(3, min(mx - 1, int(aim / per) if per else mx - 1))
+    said = (f"the hook ends at {end:.1f} s of the voice (limit {by:g} s)" if end is not None else "the hook's end was not timed") + f"; it has {n} words (limit {mx})"
+    lines = FMT.short_lines(sc)
+    try:
+        with cost_mark(OPEN_RETRY):
+            out = ask("short_writer", 'You shorten the OPENING LINE of a Short and nothing else. Its first sentence (the hook) must end sooner on the voice: keep its idea, '
+                      'its kind of hook and its pull, in fewer words; no greeting, no introduction. Return JSON only: {"line": "<the whole new opening line>"}',
+                      f"MEASURED: {said}.\nAIM: a little under the limit, not at it - the first sentence ends by about {aim:g} s, about {words} words at this voice's pace.\n"
+                      f"THE OPENING LINE: {first}\nTHE OTHER LINES (they stay word for word; for context only):\n" + "\n".join(lines[1:]),
+                      episode=ep, fake_key="short_open_line", max_tokens=300)
+            new = " ".join(str(out.get("line") or "").split()) if isinstance(out, dict) else ""
+            if len(new.split()) < 3 or new == first:
+                log(f"Short {ep}: its opening line is not tried again - the writer returned no new line ({said})", "WARN", ep); return sc, v, pl, g
+            sc2 = dict(sc); sc2["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; sc2["beats"][0]["line"] = new; sc2.pop("_drives", None)      # never the old line's tags
+            if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
+            v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, "voice_open_retry"), measure=m_voice)
+            pl2 = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc2, v2["timeline"], fmt), sc2, fmt), measure=SEAT.m_shape)
+            ctx = {"ep": ep, "short": {"script": sc2, "format": fmt, "hook": arch, "units": v2["timeline"].get("units") or [], "plan": pl2, "last": hist}}
+            g2 = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+    except Exception as e:
+        log(f"Short {ep}: the retry of its opening line failed ({scrub(e)[:120]}) - held as the short gate said", "WARN", ep); return sc, v, pl, g
+    a = SEAT.open_report(sc2, v2["timeline"].get("units") or [], pl2)["hook_end_s"]
+    log(f"Short {ep}: held for its opening line alone, so the writer shortened that line once and the whole road ran again (tags, voice, plan, every check of the short gate): "
+        f"the hook ended at {end if end is not None else '?'} s, now at {a if a is not None else '?'} s (limit {by:g} s) -> " + ("passed" if g2["ok"] else "held: " + ", ".join(f for f, _ in g2["failed"])), episode=ep)
+    return sc2, v2, pl2, g2
+
 # ------------------------------------------------------------------ one Short, from the topic to the review or the upload
-def run(force=False, publish=True, now=None, episode_id=None):
+def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
     the owner is not asked) -> D14 makes it -> review or upload. episode_id = a fixed id (the sweep and the rehearsal); else the id is the minute."""
     from whatifs import specials as SP, brain as BR, contract as CON, governor as G, ladder as LAD
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
-    if not force and not due(now): return {"ok": False, "skipped": "not due"}
+    if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
     if publish:                                                                   # v12 V2c-b: the zero-cost upload check BEFORE the first paid call. Under "every topic starts as a Short" a Short is
         from whatifs import launch as LA                                          # PATCH1 B5 (MED8): imported before the try - its except asks the same door
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
@@ -615,7 +673,7 @@ def run(force=False, publish=True, now=None, episode_id=None):
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
     order = order_due(now)                                                        # v12 V2c-b: a winner's follow-up comes before the cadence (its clock is running)
-    if not order and not force and not cadence(now)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now)[1]}
+    if not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     topic = pick_topic(order, now)
     if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
     brk = topic.get("origin") == "breakout"
@@ -639,6 +697,8 @@ def run(force=False, publish=True, now=None, episode_id=None):
             pl = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc, v["timeline"], fmt), sc, fmt), measure=SEAT.m_shape)
             ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
             g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+            sc, v, pl, g = _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)      # SHORT_FIXES F3: held for its opening line alone -> the whole road once more on a shorter line
+            rec.update(script="\n".join(FMT.short_lines(sc)))
             rec["sec"] = pl.get("seconds")
             try:                                             # v12 B8 step 11 R1 111 (i) (miss 311): the Short's lines on its REAL voice track, the picture under each
                 from whatifs.org import learning as LRN11

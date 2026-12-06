@@ -159,7 +159,10 @@ def main():
             try: a = tick()
             finally: log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
             print("ACTION", json.dumps(a))
-            open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"action={a['action']}\nslot={a.get('slot','')}\nepisode={a.get('episode','')}\n")
+            try:                                                        # PR10: how many inputs of his the Worker keeps - the owner_inbox job is skipped only on a counted 0
+                from whatifs import dash as _dash; inbox = _dash.kept()
+            except Exception: inbox = "?"
+            open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"action={a['action']}\nslot={a.get('slot','')}\nepisode={a.get('episode','')}\ninbox={inbox}\n")
         elif cmd == "produce":
             from whatifs.episode import produce
             research_catch_up()                                         # v12 B5: never hold a video for a research round this job can run itself
@@ -253,6 +256,7 @@ def main():
         elif cmd == "special":                                           # v10: a special reel (--kind cast_intro|special; --if-due = only on SPECIALS_DAYS)
             from whatifs import specials as SP
             kind = sys.argv[sys.argv.index("--kind") + 1] if "--kind" in sys.argv else "special"
+            if "--check" in sys.argv: due = SP.due(); flush_log(); print("yes" if due else "no"); return      # PR10: the 1-core machine's look (special.yml job due): is a reel due today? Makes nothing; the answer is the last line
             if kind == "casefiles":                                      # v11 (K160): the monthly Case Files countdown
                 from whatifs import spinoff as SPO
                 from whatifs.org import runner as ORG10; out10 = {}
@@ -262,7 +266,7 @@ def main():
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
-                print(json.dumps({k: v for k, v in SH2.run(force="--force" in sys.argv).items() if k != "path"}, default=str)); return
+                print(json.dumps({k: v for k, v in SH2.run(force="--force" in sys.argv, skip_wait="--skip-wait" in sys.argv).items() if k != "path"}, default=str)); return      # SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
             else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(res10[-1])
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)

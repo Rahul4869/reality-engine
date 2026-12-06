@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-const dump = process.argv.includes("--dump");                                                                // v12 B-OWNER: each tab's HTML as JSON on stdout (tests/test_v12_owner_face.py)
+const dump = process.argv.includes("--dump");                                                                // v12 B-OWNER: each view's HTML as JSON on stdout (tests/test_v12_owner_face.py)
 const args = process.argv.slice(2).filter(a => a !== "--dump");
 const html = readFileSync(args[0] || new URL("./mission_control.html", import.meta.url), "utf8");      // v10.1: defaults for a bare run
 const js = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]).join("\n");
@@ -15,11 +15,16 @@ globalThis.errors = []; globalThis.dumped = {};
 const harness = js.replace(/\bload\(\);?\s*$/m, "") + `
 ;(async () => {
   try { S = await API.snapshot(); } catch (e) { errors.push("snapshot: " + e.message); }
-  for (const t of ["home", "learning", "plan", "money", "inputs", "controls"]) {
-    try { tab = t; render(); dumped[t] = document.querySelector("#view").innerHTML; } catch (e) { errors.push(t + ": " + e.message); }
+  for (const t of ["home", "videos", "money", "more"]) {      // the four views: each as it first shows, then with every row of Needs you opened (the full cards)
+    try {
+      tab = t; expanded.clear(); render(); let html = document.querySelector("#" + t).innerHTML;
+      for (const x of (S && S.alarms) || []) expanded.add(x && x.id);
+      for (const x of (S && S.docket) || []) expanded.add(x && x.id);
+      for (const x of balRows()) expanded.add("bal:" + x.id);
+      render(); dumped[t] = html + document.querySelector("#" + t).innerHTML;
+    } catch (e) { errors.push(t + ": " + e.message); }
   }
-  console.log(errors.length ? "RENDER ERRORS:\\n" + errors.join("\\n") : "ALL TABS RENDERED");
-  if (${dump}) console.log(JSON.stringify(dumped));
-  process.exit(0);
+  const out = (errors.length ? "RENDER ERRORS:\\n" + errors.join("\\n") : "ALL TABS RENDERED") + "\\n" + (${dump} ? JSON.stringify(dumped) + "\\n" : "");
+  process.stdout.write(out, () => process.exit(0));      // the exit waits for the last byte: a pipe on Linux takes stdout asynchronously, and process.exit() drops what is still queued (the dump stopped at 64 KB, 6 Dec)
 })();`;
 globalThis.process = process; try { new Function(harness)(); } catch (e) { console.log("SCRIPT ERROR: " + e.message); }
