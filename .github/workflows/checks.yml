@@ -1,6 +1,7 @@
 name: Checks
 on:
   push:
+    branches: [main]          # PR10: a side branch is tested once - by its pull request, or by the start by hand that claude-build.yml and tools/repair.py make
   pull_request:
   workflow_dispatch:
     inputs:
