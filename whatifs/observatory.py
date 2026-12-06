@@ -500,6 +500,11 @@ def seen_line(cand, r):
             f"Trying it in: the rulebook of the {role}, on the next long videos. Result due: after {h} videos. Nothing to do - tap Undo to stop it.")
 
 
+def _even_odd(now):
+    """PR11 G5 (FIRST_COMMENT_ON): the asked (even) Shorts against the others (odd) - read, never a lever."""
+    from whatifs import ladder as LAD
+    return {"first_comment": LAD.even_odd(now)}
+
 def run(brief):
     """D2's run "observe": purge, collect, then each pair watched blind (which side first is not always the hit); on the first row whose first
     watch answered that video is watched again, and a watcher that disagrees with itself or gives no second answer voids the week - no further video is watched. Then the count: at most MEMOS_MAX pattern memos to the Review Board, each sent
@@ -538,7 +543,7 @@ def run(brief):
     mo = month(st, now)                                                       # v12 V5 step 9: the month against the one table's plan
     return Out(output={"pairs": len(rows), "watched": watched, "void": void, "waiting_channels": left, "purged": purged,
                        "patterns": [m["body"]["gap"]["ref"] for m in memos], "unsent": unsent, "refused": refused,
-                       "carried": len(back), "waiting_patterns": held}, memos=memos,
+                       "carried": len(back), "waiting_patterns": held, **(_even_odd(now) if S("FIRST_COMMENT_ON", bool) else {})}, memos=memos,
                memo_actions={m["id"]: ("deferred", "read by the Observatory: it acts on its own count only") for m in brief.memos},
                measures={"obs_pairs": len(rows), "obs_watched": watched, "obs_void": int(bool(void)), "obs_inr": round(used, 2),
                          "obs_patterns": len(memos), "obs_refused": len(refused), "obs_month_plan_inr": mo["plan"], "obs_month_spent_inr": mo["spent"],

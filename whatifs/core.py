@@ -188,7 +188,7 @@ TABS = {
  # sent, what the platform answered and a receipt for every row of the sheet (kept, fixed, drift, sent only, waiting, refused, skipped)
  "Release_Sheet":   ["ts", "id", "platform", "kind", "native_id", "state", "sha", "sent", "got", "receipts", "tries", "checked", "note"],
  "Ladder":          ["id", "topic", "premise", "title", "format", "hook", "yt_id", "posted", "state", "evidence", "days", "views", "engaged", "watched", "shares", "subs", "first",
-                     "v24", "v48", "multiple", "score", "read_at", "promoted_at", "episode_id", "footage", "by", "note", "hook_line"],      # v12 V2b: the Short's spoken first line (issue 129)
+                     "v24", "v48", "multiple", "score", "read_at", "promoted_at", "episode_id", "footage", "by", "note", "hook_line", "votes"],      # v12 V2b: the Short's spoken first line (issue 129); PR11 G5: the viewers' votes for its topic (FIRST_COMMENT_ON)
  # v12 V1c (the judged floor, whatifs/org/floor.py): one row per LOOK of a floor session - written by floor.session alone, never updated or removed; the
  # verdict is computed again from the counted rows by floor.again wherever it is read (the run, check viewer_floor, the owner's verdicts, the sweep)
  "Floor_Log":       ["ts", "session_id", "episode_id", "sha", "family", "role", "model", "order", "items", "answers", "status", "view", "downs"],
@@ -1200,6 +1200,9 @@ DEFAULTS = {
  "FIX_RETRY_ON": ("TRUE", "PR11 G6: TRUE = a FIX click whose run GitHub replaced while it waited is started again by the tick (at most FIX_RETRY_MAX times an issue); FALSE = he clicks again, as before"),
  "FIX_RETRY_MAX": ("3", "PR11 G6: how often the tick starts one FIX request again"),
  "FIX_RETRY_STATE": ("{}", "auto - FIX requests started again ({issue number: [count, last ISO time]})"),
+ "FIRST_COMMENT_ON": ("FALSE", "PR11 G5 (ships OFF): TRUE = a cadence Short public on YouTube under 48 hours whose number in the month is a multiple of FIRST_COMMENT_EVERY gets ONE comment by the channel: 'Next: A or B?' from the ladder's two best open candidates (no prize, no ask for likes, subscribers or shares; never within 0.8 of the last 5 asks); the comments naming A or B, one vote an author, are counted into the ladder's `votes` beside its views, never in place of them; the Observatory compares even against odd Shorts. FALSE = no comment, no read, as before; switched on only after YouTube's spam and fake-engagement pages and the API terms are quoted with their date"),
+ "FIRST_COMMENT_EVERY": ("2", "PR11 G5: the Short of the month whose number is a multiple of this gets the ask (2 = the even ones)"),
+ "FIRST_COMMENT_STATE": ("[]", "auto - PR11 G5's asks: [{short, yt, cid, a, b, ta, tb, text, at, read, va, vb}], the newest 60"),
  "CREDIT_AHEAD_ON": ("FALSE", "PR11 G0b (ships OFF): TRUE = the month's plan (month_fit, split) counts the cover the open Claude credit line will still pay this month - the Claude lines of the videos still to make, for the days of the month inside the line, at most CREDIT_COVER_MONTH_MAX_INR less the cover already held and at most the line's left less CREDIT_FLOOR_INR; FALSE = the plan counts list prices, as before (the safe side); switched on only after its own review"),
  "OVERRUN_LADDER_ON": ("TRUE", "TRUE = when a video's AI cost passes OVERRUN_FACTOR x its AI estimate, optional reviews are dropped, then rewrite rounds reduced (AI side only, pictures never); one email afterwards"),
  "OVERRUN_FACTOR": ("1.5", "AI spend / AI estimate above which the degradation ladder starts"),

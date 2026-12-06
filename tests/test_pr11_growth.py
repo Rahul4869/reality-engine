@@ -313,3 +313,66 @@ def test_t0b_switch_on_with_the_credit_absent_or_finance_off_the_plan_is_the_old
         GV = _ahead(monkeypatch, setting, True, lines); setting("STRATEGY_ON", strategy); FIN.forget(); old_fit, old_split = _old(GV)
         assert FIN.ahead(N10, 4, 16) == 0.0 and FIN.ahead(N10, -3, -9) == 0.0
         assert repr(GV.month_fit(4, 16, now=N10)) == repr(old_fit(4, 16, now=N10)) and repr(GV.split(N10)) == repr(old_split(N10)), lines
+
+
+# ------------------------------------------------------------------ G5: one honest either/or under an even Short (FIRST_COMMENT_ON, ships OFF)
+H = lambda m, d, h: dt.datetime(2026, m, d, h, 0, tzinfo=dt.timezone.utc)
+TOPICS = {"C1": ("What if the Moon fell into the sea", 900), "C2": ("What if trees could walk", 700), "C3": ("What if rain fell upward", 500)}
+ASKED = "Next: What if the Moon fell into the sea or What if trees could walk?"
+
+def _ladder(monkeypatch, setting, on):
+    from whatifs import ladder as LAD, publish as PUB
+    setting("LADDER_ON", "TRUE"); setting("SHORTS_TRACK_ON", "TRUE"); setting("FIRST_COMMENT_ON", "TRUE" if on else "FALSE")
+    rows = [{"id": i, "topic": i, "title": t, "yt_id": "Y" + i, "posted": core.iso(H(11, 20, 9)), "state": "READ", "evidence": "public", "v48": v, "by": "D14"} for i, (t, v) in TOPICS.items()]
+    rows += [{"id": "S1", "topic": "S1", "title": "What if snow were hot", "yt_id": "YS1", "posted": core.iso(H(12, 3, 9)), "state": "POSTED", "by": "D14"},
+             {"id": "BRK1", "topic": "C1", "title": "follow-up", "yt_id": "YB1", "posted": core.iso(H(12, 5, 9)), "state": "POSTED", "by": "D14"},       # a follow-up: outside the cadence's count
+             {"id": "S2", "topic": "S2", "title": "What if ice sank", "yt_id": "YS2", "posted": core.iso(H(12, 9, 15)), "state": "POSTED", "by": "D14"}]
+    core.store().append("Ladder", rows); posted = []
+    monkeypatch.setattr(PUB, "yt_comment", lambda vid, text: posted.append((vid, text)) or "CID" + vid)
+    return LAD, posted
+
+def test_g5_switch_off_no_comment_no_read_no_write_and_the_tick_and_observatory_are_as_before(monkeypatch, setting):
+    from whatifs import community as CM, publish as PUB, manage as MG, observatory as OBS
+    LAD, posted = _ladder(monkeypatch, setting, on=False); before = repr(core.store().rows("Ladder"))
+    assert (core.DEFAULTS["FIRST_COMMENT_ON"][0], core.DEFAULTS["FIRST_COMMENT_EVERY"][0]) == ("FALSE", "2")
+    boom = lambda *a, **k: pytest.fail("a YouTube call with FIRST_COMMENT_ON FALSE")
+    for mod, name in ((CM, "fetch_comments"), (PUB, "yt_stats"), (PUB, "yt_comment")): monkeypatch.setattr(mod, name, boom)
+    assert LAD.first_comment(H(12, 10, 9)) == 0 and repr(core.store().rows("Ladder")) == before and core.S("FIRST_COMMENT_STATE") == "[]"
+    monkeypatch.undo(); setting("LADDER_ON", "FALSE"); calls = []; monkeypatch.setattr(LAD, "first_comment", lambda now=None: calls.append(1) or 0)
+    for paused in ("TRUE", "FALSE"): setting("PAUSED", paused); MG.tick()
+    assert calls == []                                                                                        # OFF: the tick never calls it
+    setting("FIRST_COMMENT_ON", "TRUE"); setting("PAUSED", "TRUE"); MG.tick(); assert calls == []             # ON and paused: never while paused
+    setting("PAUSED", "FALSE"); MG.tick(); assert calls == [1]
+    setting("FIRST_COMMENT_ON", "FALSE"); setting("OBSERVATORY_ON", "TRUE"); monkeypatch.setattr(OBS, "_even_odd", boom)
+    class Brief:
+        memos = []
+        def take(self): return {}
+    out = OBS.run(Brief()).output; assert "first_comment" not in out, out                                     # OFF: the Observatory's output as before
+    monkeypatch.setattr(OBS, "_even_odd", lambda now: {"first_comment": {"even": {}, "odd": {}}}); setting("FIRST_COMMENT_ON", "TRUE")
+    assert OBS.run(Brief()).output["first_comment"] == {"even": {}, "odd": {}}
+
+def test_g5_switch_on_the_second_short_of_the_month_gets_one_fair_ask_and_never_twice(monkeypatch, setting):
+    LAD, posted = _ladder(monkeypatch, setting, on=True)
+    assert LAD.first_comment(H(12, 10, 9)) == 1 and posted == [("YS2", ASKED)]                                 # S2 is the month's 2nd cadence Short (BRK1 is a follow-up)
+    assert not __import__("re").search(LAD.ASK_NOT, ASKED, 2)                                                 # no prize, no ask for likes, subscribers or shares (2 = re.I)
+    st = json.loads(core.S("FIRST_COMMENT_STATE")); assert [(a["short"], a["a"], a["b"], a["cid"]) for a in st] == [("S2", "C1", "C2", "CIDYS2")]
+    assert LAD.first_comment(H(12, 10, 12)) == 0 and len(posted) == 1                                         # never twice under one Short
+    core.store().append("Ladder", [{"id": "S3", "topic": "S3", "title": "t", "yt_id": "YS3", "posted": core.iso(H(12, 10, 10)), "state": "POSTED", "by": "D14"}])
+    assert LAD.first_comment(H(12, 10, 13)) == 0 and len(posted) == 1                                         # the 3rd (odd) gets none
+    core.store().append("Ladder", [{"id": "S4", "topic": "S4", "title": "t", "yt_id": "YS4", "posted": core.iso(H(12, 10, 11)), "state": "POSTED", "by": "D14"}])
+    assert LAD.first_comment(H(12, 10, 14)) == 1 and posted[-1][0] == "YS4" and posted[-1][1] != ASKED        # the 4th: an ask, never the same sentence twice running
+    assert LAD.first_comment(H(12, 13, 9)) == 0                                                               # a Short public over 48 hours ago gets no ask
+
+def test_g5_votes_one_an_author_go_beside_the_views_never_in_place_of_them(monkeypatch, setting):
+    from whatifs import publish as PUB
+    LAD, posted = _ladder(monkeypatch, setting, on=True); LAD.first_comment(H(12, 10, 9))
+    said = [{"id": "CIDYS2", "author": "Channel", "text": ASKED}, {"id": "k1", "author": "Ana", "text": "the moon one!"}, {"id": "k2", "author": "Ana", "text": "moon moon"},
+            {"id": "k3", "author": "Bo", "text": "walking trees please"}, {"id": "k4", "author": "Cy", "text": "Moon"}, {"id": "k5", "author": "Dee", "text": "both? moon trees"}]
+    monkeypatch.setattr(PUB, "FAKE_FAULTS", {"youtube": {"comments": {"YS2": said}}})
+    v48 = {r["id"]: r.get("v48") for r in core.store().rows("Ladder")}
+    assert LAD.first_comment(H(12, 11, 10)) == 0
+    got = {r["id"]: r.get("votes") for r in core.store().rows("Ladder")}; assert (str(got["C1"]), str(got["C2"])) == ("2", "1"), got        # Ana once, Cy; Bo; Dee named both
+    assert {r["id"]: r.get("v48") for r in core.store().rows("Ladder")} == v48 and LAD.rank(LAD.candidates())[1][0][0]["id"] == "C1"
+    said.append({"id": "k6", "author": "Eve", "text": "trees walking"}); assert LAD.first_comment(H(12, 11, 12)) == 0
+    assert str(core.store().rows("Ladder")[1].get("votes")) == "1"                                                                  # read again at most once a day
+    eo = LAD.even_odd(H(12, 11, 12)); assert eo["even"]["shorts"] == 1 and eo["odd"]["shorts"] == 4, eo
