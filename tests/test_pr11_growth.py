@@ -376,3 +376,124 @@ def test_g5_votes_one_an_author_go_beside_the_views_never_in_place_of_them(monke
     said.append({"id": "k6", "author": "Eve", "text": "trees walking"}); assert LAD.first_comment(H(12, 11, 12)) == 0
     assert str(core.store().rows("Ladder")[1].get("votes")) == "1"                                                                  # read again at most once a day
     eo = LAD.even_odd(H(12, 11, 12)); assert eo["even"]["shorts"] == 1 and eo["odd"]["shorts"] == 4, eo
+
+
+# ------------------------------------------------------------------ G3b: the wider scout (SCOUT_CATEGORIES, GEM_TIER_ALIASES; defaults = today)
+WED = dt.datetime(2026, 12, 9, 9, 0, tzinfo=dt.timezone.utc)                    # SCOUT_WEEKDAY 2
+OLD_SCOUT = r'''
+def weekly(now=None):
+    now = now or now_utc()
+    if not S("SCOUT_ON", bool) or str(S("SCOUT_LAST") or "")[:10] == now.strftime("%Y-%m-%d") or now.weekday() != S("SCOUT_WEEKDAY", int): return {}
+    set_setting("SCOUT_LAST", iso(now)); res = {"new": [], "deprecated": []}
+    try:
+        st = store(); seen = {r.get("endpoint_id") for r in st.rows("Tool_Scout")}
+        for i, s in fal_status(used_endpoints()).items():
+            if s != "active": res["deprecated"].append((i, s))
+        if res["deprecated"]:
+            from whatifs import notify as NT
+            NT.send("scout_deprecated", "URGENT: a model the pipeline uses is " + ", ".join(f"{i} ({s})" for i, s in res["deprecated"])
+                    + ". The Steward will fall back down the ladder; tell me if you want a replacement chosen now.",
+                    [("OK", "OK")], tier="now", urgent=True, default="ok", expires_h=72, dedupe_key="dep|" + ",".join(i for i, _ in res["deprecated"]))
+        from whatifs import clips as CL
+        if CL.on():                                                            # v12 V2d: the listing's price is a BASE figure, wrong for our setting in four of five models read on 13 Nov 2026 -
+            res["clips"] = CL.review(now)                                      # it is watched (a move marks the row stale and tells the owner) and never written into the estimate
+        hero = str(S("FAL_HERO_MODEL") or "")                                 # v11: the real price of our animated-scene model, from fal's pricing API
+        p = fal_prices([hero]).get(hero) if (hero and not CL.on()) else None
+        if p and str(p.get("unit", "")).lower().startswith("second"):
+            real5 = round(float(p["unit_price"]) * 5, 4); cur = S("PRICE_KLING_USD", float)
+            res["price_check"] = {"model": hero, "usd_per_5s": real5, "was": cur}
+            if cur <= 0 or abs(real5 - cur) / cur > 0.10:
+                set_setting("PRICE_KLING_USD", str(real5))
+                from whatifs import notify as NT
+                NT.send("scout_price", f"Price update: {hero} now costs ${real5:.3f} per 5-second scene (the cost model said ${cur:.3f}). The budget plan now uses "
+                        "the real price.", [("OK", "OK")], tier="digest", default="ok", expires_h=72, dedupe_key=f"price|{hero}|{real5}")
+        cat = [m for m in fal_catalog() if m.get("endpoint_id") not in seen]
+        prices = fal_prices([m["endpoint_id"] for m in cat]); aa = aa_ranking()
+        for m in cat:
+            md = m.get("metadata") or {}; p = prices.get(m["endpoint_id"], {})
+            elo = next((v for k, v in aa.items() if k and k in str(md.get("display_name", "")).lower()), "")
+            st.append("Tool_Scout", [{"ts": iso(now), "endpoint_id": m["endpoint_id"], "name": md.get("display_name", ""), "category": "image-to-video",
+                                      "unit_price": p.get("unit_price", ""), "unit": p.get("unit", ""), "aa_elo": elo,
+                                      "note": "Data: Artificial Analysis" if elo else ""}])
+            res["new"].append(m["endpoint_id"])
+        if res["new"]: log(f"tool scout: {len(res['new'])} new image-to-video model(s) logged in Tool_Scout")
+    except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
+    return res
+'''          # scout.weekly before G3b, word for word
+OLD_ROLES = r'''
+def gemini_roles(models, allowed=(), current=None):
+    """Pure (step 6). The Gemini roles under the preview policy: the text tier by pro / flash in `baseModelId` (else the id), newest by gem_ver;
+    a generateContent model whose base has neither word and no bad word -> new[base] (a new tier: a candidate, never a role); pictures (flash
+    image, not lite) the same; voice by tts_gemini.pick_tts. A role whose only newer models are previews keeps its model:
+    preview_only[role] = the newest preview (one card: discover)."""
+    from whatifs.tts_gemini import pick_tts
+    current = current or {}; roles, new, only, tiers = {}, {}, {}, {"gem_pro": [], "gem_flash": [], "gem_image": []}
+    def _only(role, pick, ids):
+        p = next((i for i in ids if not preview_ok(i)), None)
+        ver = img_key if role == "gem_image" else gem_ver                                     # PR11 G2: a family picture model is newer than every flash image id
+        if p and role not in allowed and (pick is None or (pick == current.get(role) and ver(p) > ver(pick))): only[role] = p
+    for m in models:
+        if "generateContent" not in m.get("supportedGenerationMethods", []): continue
+        mid = str(m.get("name", "")).split("/")[-1]; base = m.get("baseModelId") or mid
+        if is_image(mid): tiers["gem_image"].append((base, mid)); continue
+        if any(b in base or b in mid for b in GEM_BAD): continue
+        role = "gem_pro" if "pro" in base else "gem_flash" if "flash" in base else None
+        if role: tiers[role].append((base, mid))
+        else: new.setdefault(base, []).append(mid)
+    for role, c in tiers.items():
+        ids = [mid for _b, mid in sorted(c, key=lambda bm: (img_key(bm[0]) if role == "gem_image" else gem_ver(bm[0]), bm[1]), reverse=True)]
+        final = [i for i in ids if preview_ok(i)]
+        pick = ids[0] if ids and role in allowed else final[0] if final else None
+        if pick: roles[role] = pick
+        _only(role, pick, ids)
+    names = [str(m.get("name", "")).split("/")[-1] for m in models]
+    pick = pick_tts(names, allow_preview="gem_tts" in allowed)
+    if pick: roles["gem_tts"] = pick
+    _only("gem_tts", pick, sorted((n for n in names if "tts" in n and "lite" not in n), key=gem_ver, reverse=True))
+    return {"roles": roles, "new": new, "preview_only": only}
+'''          # drift.gemini_roles before G3b, word for word
+LISTED = {"image-to-video": ("fal-ai/newclip/v1/image-to-video", "NewClip 1", 0.05, "second"), "text-to-image": ("fal-ai/newimg/v1", "NewImg 1", 0.0015, "megapixels"),
+          "image-to-image": ("fal-ai/newedit/v1", "NewEdit 1", 0.1, "image"), "text-to-speech": ("fal-ai/newvoice/v1", "NewVoice 1", 0.02, "1000 characters")}
+
+def _scout(monkeypatch, setting, cats="image-to-video", ranks=None):
+    from whatifs import scout as SC, clips as CL
+    setting("SCOUT_ON", "TRUE"); setting("SCOUT_LAST", ""); setting("FAL_HERO_MODEL", ""); setting("SCOUT_CATEGORIES", cats); calls, said = [], []
+    monkeypatch.setattr(CL, "on", lambda: False); monkeypatch.setattr(SC, "log", lambda m, *a, **k: said.append(m))
+    def cat(*a): calls.append(("fal_catalog",) + a); e = LISTED[a[0] if a else "image-to-video"]; return [{"endpoint_id": e[0], "metadata": {"display_name": e[1], "status": "active"}}]
+    def aa(*a): calls.append(("aa_ranking",) + a); return dict((ranks or {}).get(a[0] if a else "image-to-video") or {})
+    by_id = {e[0]: {"unit_price": e[2], "unit": e[3], "currency": "USD"} for e in LISTED.values()}
+    monkeypatch.setattr(SC, "fal_catalog", cat); monkeypatch.setattr(SC, "aa_ranking", aa); monkeypatch.setattr(SC, "fal_prices", lambda ids: {i: by_id[i] for i in ids if i in by_id})
+    return SC, calls, said
+
+def test_g3b_at_the_defaults_the_scout_and_the_model_roles_are_byte_for_byte_the_old_ones(monkeypatch, setting):
+    from whatifs import drift as DR
+    assert (core.DEFAULTS["SCOUT_CATEGORIES"][0], core.DEFAULTS["GEM_TIER_ALIASES"][0]) == ("image-to-video", "")
+    SC, calls, said = _scout(monkeypatch, setting); cells = {k: core.S(k) for k in ("BAKEOFF_CLIP_MODELS", "BAKEOFF_CLIP_PRICES")}
+    res = SC.weekly(WED); rows = core.store().rows("Tool_Scout"); new = (repr(res), repr(rows), list(said), list(calls))
+    st = core.store(); st.d["Tool_Scout"] = []; st.save(); setting("SCOUT_LAST", ""); del said[:], calls[:]
+    ns = dict(vars(SC)); exec(OLD_SCOUT, ns); res0 = ns["weekly"](WED)
+    assert new == (repr(res0), repr(core.store().rows("Tool_Scout")), said, calls) and calls == [("fal_catalog",), ("aa_ranking",)], new      # the one read, called as before
+    assert {k: core.S(k) for k in cells} == cells and "bakeoff" not in res                                                       # the bake-off's list untouched
+    G = "gem" + "ini-"; ms = [_gm(G + "3-pro"), _gm(G + "3-flash"), _gm(G + "4-ultra"), _gm(G + "3-flash-image")]
+    ns = dict(vars(DR)); exec(OLD_ROLES, ns)
+    assert repr(DR.gemini_roles(ms)) == repr(ns["gemini_roles"](ms)) and DR.gemini_roles(ms)["new"] == {G + "4-ultra": [G + "4-ultra"]}
+
+def test_g3b_wider_the_scout_writes_each_lines_price_against_the_price_in_use_and_switches_nothing(monkeypatch, setting):
+    SC, calls, said = _scout(monkeypatch, setting, "image-to-video, text-to-image,text-to-speech,bogus", ranks={"text-to-image": {"newimg": 1200}})
+    assert SC.categories() == ["image-to-video", "text-to-image", "text-to-speech"]
+    keep = {k: core.S(k) for k in ("FAL_STILL_MODEL", "FAL_PREMIUM_MODEL", "PRICE_STILL_PER_MP", "PRICE_GEM_TTS_OUT", "FAL_HERO_MODEL")}
+    res = SC.weekly(WED); rows = {r["category"]: r for r in core.store().rows("Tool_Scout")}
+    assert set(rows) == {"image-to-video", "text-to-image", "text-to-speech"} and rows["image-to-video"]["note"] == ""          # the clip line: today's row
+    assert rows["text-to-image"]["note"].startswith("50% under the price in use (PRICE_STILL_PER_MP: USD 0.003 per megapixel); Elo 1200, 8080.8 Elo per rupee"), rows["text-to-image"]
+    assert rows["text-to-speech"]["note"] == "unit 1000 characters: not comparable with the price in use"                       # price only: no quality word without a rank
+    assert ("aa_ranking", "text-to-image") in calls and ("fal_catalog", "text-to-speech") in calls and any("new text-to-image model" in m for m in said)
+    assert (core.S("BAKEOFF_CLIP_MODELS"), core.S("BAKEOFF_CLIP_PRICES")) == ("fal-ai/newclip/v1/image-to-video", "0.25") and res["bakeoff"] == ["fal-ai/newclip/v1/image-to-video"]
+    assert {k: core.S(k) for k in keep} == keep                                                                                  # findings only: nothing is switched
+    assert SC.vs_price("image-to-image", {"unit_price": 0.1, "unit": "image"}).startswith("49% over the price in use (PRICE_GEM_IMAGE_USD: USD 0.067 per image)")
+
+def test_g3b_a_tier_word_he_names_is_a_candidate_for_its_role_and_nothing_else(setting):
+    from whatifs import drift as DR
+    G = "gem" + "ini-"; ms = [_gm(G + "3-pro"), _gm(G + "3-flash"), _gm(G + "4-ultra")]
+    setting("GEM_TIER_ALIASES", "ultra:gem_image, nova:gem_flash"); assert DR.gemini_roles(ms)["new"] == {G + "4-ultra": [G + "4-ultra"]}     # a role outside the two: ignored
+    setting("GEM_TIER_ALIASES", "ultra:gem_pro"); r = DR.gemini_roles(ms)
+    assert r["roles"]["gem_pro"] == G + "4-ultra" and r["roles"]["gem_flash"] == G + "3-flash" and r["new"] == {}

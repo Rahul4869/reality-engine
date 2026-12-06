@@ -279,6 +279,15 @@ def img_key(base):
     m = re.search(r"(\d+(?:\.\d+)*)", b[b.index(fam) + len(fam):])
     return (1,) + (tuple(int(n) for n in m.group(1).split(".")) if m else (0,))
 
+def tier_alias(base):
+    """PR11 G3b: the role (gem_pro or gem_flash) GEM_TIER_ALIASES names for a tier word inside `base`, else None. A CANDIDATE only: the role's
+    choice still goes through the preview policy, Model_Changes and the canary."""
+    b = str(base or "").lower()
+    for pair in str(S("GEM_TIER_ALIASES") or "").split(","):
+        w, _, role = pair.partition(":"); w, role = w.strip().lower(), role.strip()
+        if w and role in ("gem_pro", "gem_flash") and w in b: return role
+    return None
+
 def gemini_roles(models, allowed=(), current=None):
     """Pure (step 6). The Gemini roles under the preview policy: the text tier by pro / flash in `baseModelId` (else the id), newest by gem_ver;
     a generateContent model whose base has neither word and no bad word -> new[base] (a new tier: a candidate, never a role); pictures (flash
@@ -295,7 +304,7 @@ def gemini_roles(models, allowed=(), current=None):
         mid = str(m.get("name", "")).split("/")[-1]; base = m.get("baseModelId") or mid
         if is_image(mid): tiers["gem_image"].append((base, mid)); continue
         if any(b in base or b in mid for b in GEM_BAD): continue
-        role = "gem_pro" if "pro" in base else "gem_flash" if "flash" in base else None
+        role = "gem_pro" if "pro" in base else "gem_flash" if "flash" in base else tier_alias(base)      # PR11 G3b: GEM_TIER_ALIASES (empty = None, as before)
         if role: tiers[role].append((base, mid))
         else: new.setdefault(base, []).append(mid)
     for role, c in tiers.items():
