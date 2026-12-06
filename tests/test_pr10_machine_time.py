@@ -221,13 +221,17 @@ def _gh7(runs, behind=0):
         raise RuntimeError(path)
     return get, asked
 
-def _run7(i, ev, tree="T1", age_h=2, head="H1"): return {"id": i, "event": ev, "head_commit": {"tree_id": tree}, "head_sha": head, "created_at": core.iso(NOW7 - dt.timedelta(hours=age_h))}
+def _run7(i, ev, tree="T1", age_h=2, head="H1", base="main"):
+    return {"id": i, "event": ev, "head_commit": {"tree_id": tree}, "head_sha": head, "created_at": core.iso(NOW7 - dt.timedelta(hours=age_h)),
+            "pull_requests": [{"number": 5, "base": {"ref": base}}] if ev == "pull_request" and base else []}
 
 def test_t7_a_tree_is_seen_only_when_a_successful_run_tested_exactly_it(monkeypatch, tmp_path, capsys):
     seen = lambda runs, behind=0: TS.seen("o/r", "S1", "99", _gh7(runs, behind)[0], NOW7)
     assert seen([_run7(7, "push")]) == (True, "7") and seen([_run7(8, "workflow_dispatch")]) == (True, "8")
     assert seen([_run7(9, "pull_request")], 0) == (True, "9")                                       # the branch held all of main: the tested merge was its own tree
     assert seen([_run7(9, "pull_request")], 1) == (False, "")                                       # it lacked a commit of main: another tree was tested
+    assert seen([_run7(9, "pull_request", base="v12-organisation")], 0) == (False, "")              # R4 (M2): a pull request into another branch tested its commits too
+    assert seen([_run7(9, "pull_request", base="")], 0) == (False, "")                              # no pull request named (a fork's run): no proof
     assert seen([_run7(99, "push")]) == (False, "") and seen([_run7(7, "push", tree="T2")]) == (False, "") and seen([_run7(7, "push", age_h=24 * 8)]) == (False, "")
     get, asked = _gh7([_run7(9, "pull_request", head="H9")]); TS.seen("o/r", "S1", "99", get, NOW7)
     assert "/repos/o/r/compare/P1...H9" in asked

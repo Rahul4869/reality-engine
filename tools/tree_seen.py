@@ -12,15 +12,17 @@ def _t(s):
 
 def seen(repo, sha, own_run, get, now):
     """(True, run id) when a successful Checks run of the last DAYS days tested this commit's own tree (the same tree id: the tests and checks.yml are
-    part of it): a push or a start by hand tested its head commit's tree; a pull request run tested the merge with main, which is the branch's own tree
-    only when the branch held all of this commit's parent (behind_by 0). Anything else: (False, "")."""
+    part of it): a push or a start by hand tested its head commit's tree; a pull request run into main (its pull_requests name base main; an empty list
+    answers no) tested the merge with main, which is the branch's own tree only when the branch held all of this commit's parent (behind_by 0).
+    Anything else: (False, "")."""
     c = get(f"/repos/{repo}/git/commits/{sha}"); tree = c["tree"]["sha"]; parent = ((c.get("parents") or [{}])[0] or {}).get("sha", "")
     for run in get(f"/repos/{repo}/actions/workflows/checks.yml/runs?status=success&per_page=100")["workflow_runs"]:
         if str(run.get("id")) == str(own_run) or (run.get("head_commit") or {}).get("tree_id") != tree: continue
         t = _t(run.get("created_at"))
         if not t or now - t > dt.timedelta(days=DAYS): continue
         if run.get("event") in ("push", "workflow_dispatch"): return True, str(run["id"])
-        if run.get("event") == "pull_request" and parent and get(f"/repos/{repo}/compare/{parent}...{run['head_sha']}").get("behind_by") == 0: return True, str(run["id"])
+        into_main = any(((p or {}).get("base") or {}).get("ref") == "main" for p in run.get("pull_requests") or [])      # R4 (M2): a pull request into another branch tested that branch's commits too
+        if run.get("event") == "pull_request" and parent and into_main and get(f"/repos/{repo}/compare/{parent}...{run['head_sha']}").get("behind_by") == 0: return True, str(run["id"])
     return False, ""
 
 
