@@ -648,3 +648,20 @@ def test_s4_the_wider_scout_writes_each_categorys_new_models_in_one_sheet_append
     assert got == [(c, m["endpoint_id"]) for c in ("image-to-video", "text-to-image") for m in many[c]] and res["new"] == [g[1] for g in got]
     setting("SCOUT_LAST", ""); del wrote[:]; SC.weekly(WED)
     assert [w for w in wrote if w[0] == "Tool_Scout"] == [] and len(core.store().rows("Tool_Scout")) == 7                 # seen: nothing written twice
+
+
+# ------------------------------------------------------------------ desk ruling S5: the first comment has its own try in the tick
+def test_s5_a_fix_sweep_fault_never_skips_the_first_comment_and_its_own_fault_skips_nothing_after_it(monkeypatch, setting):
+    """READER_REPORT S5: first_comment shared the try of arrivals() and fix_sweep(). BROKEN (before): a fix_sweep fault (a 403 or 5xx from GitHub while a
+    video is HOLD_QC) skipped it every tick the fault repeats. MENDED: its own try; its own fault is one WARN line and the dashboard step still runs."""
+    from whatifs import manage as MG, ladder as LAD, dash as DS
+    setting("LADDER_ON", "FALSE"); setting("PAUSED", "FALSE"); setting("FIRST_COMMENT_ON", "TRUE"); calls, lines = [], []
+    def sweep_fault(now=None): raise RuntimeError("GitHub answered 502 to /issues")
+    monkeypatch.setattr(MG, "fix_sweep", sweep_fault); monkeypatch.setattr(LAD, "first_comment", lambda now=None: calls.append("comment") or 0)
+    monkeypatch.setattr(DS, "publish", lambda *a, **k: calls.append("dash")); monkeypatch.setattr(MG, "log", lambda m, *a, **k: lines.append(str(m)))
+    MG.tick()
+    assert calls == ["comment", "dash"] and any("pr11 tick steps skipped" in m and "502" in m for m in lines), (calls, lines)      # BROKEN: ["dash"]
+    def comment_fault(now=None): raise RuntimeError("YouTube answered 403")
+    monkeypatch.setattr(LAD, "first_comment", comment_fault); del calls[:], lines[:]
+    MG.tick()
+    assert calls == ["dash"] and [m for m in lines if "first comment skipped" in m] == ["first comment skipped: YouTube answered 403"], lines
