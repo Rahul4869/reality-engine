@@ -260,10 +260,10 @@ def test_the_router_knows_the_credit_and_no_top_up_mail_while_it_lasts(monkeypat
     cost("2026-01-05T00:00:00Z", 50); cost(core.iso(last.replace(day=10)), 2920)                         # lifetime Claude spend USD 30 (funded 25), none of it this month
     lane(setting, usd="80", frm=day(last.replace(day=1)), until=day(now + dt.timedelta(days=20)))       # Rs 7,920 less the Rs 2,920 of the window: Rs 5,000 left
     assert FIN.lane()["left_inr"] == 5000 and G.claude_allowed() and G.runway_days("anthropic") == 999
-    MG.money_check(); assert not [h for s, h in mails if s == "Top-up reminder" and "Anthropic" in h]
+    MG.money_check(); assert not [h for s, h in mails if s == "Top-up reminder" and "Recharge Claude" in h]      # dashboard redesign: the Claude row is named Claude and has its own button (was "Anthropic")
     setting("STRATEGY_ON", "FALSE"); mails.clear()                                                      # closed: as the base
     assert not G.claude_allowed() and G.runway_days("anthropic") < 999
-    MG.money_check(); assert [h for s, h in mails if s == "Top-up reminder" and "Anthropic" in h]
+    MG.money_check(); assert [h for s, h in mails if s == "Top-up reminder" and "Recharge Claude" in h]
 
 def test_one_boost_ends_by_itself_on_the_windows_last_day(monkeypatch, setting):
     from tests.test_v12_short import _writer, MOON

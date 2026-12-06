@@ -232,8 +232,9 @@ def claude_roles(data, families, current=None):
     """Pure (step 5). The Claude role per family from the list's OWN fields: (i) only lifecycle "active" is a candidate (no field = active, the
     older list shape); (ii) the role is the object's `line`, else the family word in its id (the older rule, kept as the fall-back); (iii) per
     role the newest created_at; (iv) a line that is not a known family goes to new[line], never into a role; (v) the CURRENT model of a role
-    listed "deprecated" -> retiring[role] = its retires_at, "retired" -> dead[role] = its id."""
-    current = current or {}; roles, new, retiring, dead, caps = {}, {}, {}, {}, {}
+    listed "deprecated" -> retiring[role] = its retires_at, "retired" -> dead[role] = its id. SHORT_FIXES F1: ranked[role] = every active id of the
+    role's line, newest first (the ids revive walks after a 'not found')."""
+    current = current or {}; roles, new, retiring, dead, caps, ranked = {}, {}, {}, {}, {}, {}
     by_id = {m.get("id"): m for m in data}
     for role, mid in current.items():
         life = (by_id.get(mid) or {}).get("lifecycle")
@@ -244,8 +245,9 @@ def claude_roles(data, families, current=None):
         line = m.get("line") or next((f for f in families if f in m["id"]), None)
         if not line: continue
         if line not in families: new.setdefault(line, []).append(m); continue
+        ranked.setdefault(line, []).append(m["id"])
         if line not in roles: roles[line] = m["id"]; caps[m["id"]] = m.get("capabilities") or {}
-    return {"roles": roles, "new": new, "retiring": retiring, "dead": dead, "caps": caps}
+    return {"roles": roles, "new": new, "retiring": retiring, "dead": dead, "caps": caps, "ranked": ranked}
 
 def preview_ok(mid):
     """THE ONE PREVIEW POLICY (text, pictures, voice): an id that carries "preview" or "exp", or ends in "-latest" (an alias that moves under us),
@@ -262,35 +264,64 @@ def allowed_roles():
     """The roles of the cell PREVIEW_ALLOWED_ROLES (comma-separated): his word that they may run on a preview model."""
     return tuple(r.strip() for r in str(S("PREVIEW_ALLOWED_ROLES") or "").split(",") if r.strip())
 
+def _families():
+    """PR11 G2: the words of the cell IMAGE_FAMILIES (comma-separated, lower case): Google picture models whose id holds neither 'image' nor 'flash'."""
+    return tuple(w.strip().lower() for w in str(S("IMAGE_FAMILIES") or "").split(",") if w.strip())
+
+def is_image(mid):
+    """PR11 G2: a start-frame picture model - a flash image id (the older rule), or an id of a family of IMAGE_FAMILIES without "pro"; never a lite one."""
+    m = str(mid or "").lower()
+    return "lite" not in m and (("image" in m and "flash" in m) or ("pro" not in m and any(f in m for f in _families())))
+
+def img_key(base):
+    """PR11 G2: the sort key of a picture model. No family: (0,) + gem_ver. A family: (1,) + the first number after the family's word ((0,) when none) -
+    Google calls Nano Banana 2.1 an update to Nano Banana 2 (Gemini 3.1 Flash Image), so the family sorts above every flash image id."""
+    b = str(base or "").lower(); fam = next((f for f in _families() if f in b), None)
+    if fam is None: return (0,) + gem_ver(b)
+    m = re.search(r"(\d+(?:\.\d+)*)", b[b.index(fam) + len(fam):])
+    return (1,) + (tuple(int(n) for n in m.group(1).split(".")) if m else (0,))
+
+def tier_alias(base):
+    """PR11 G3b: the role (gem_pro or gem_flash) GEM_TIER_ALIASES names for a tier word inside `base`, else None. A CANDIDATE only: the role's
+    choice still goes through the preview policy, Model_Changes and the canary."""
+    b = str(base or "").lower()
+    for pair in str(S("GEM_TIER_ALIASES") or "").split(","):
+        w, _, role = pair.partition(":"); w, role = w.strip().lower(), role.strip()
+        if w and role in ("gem_pro", "gem_flash") and w in b: return role
+    return None
+
 def gemini_roles(models, allowed=(), current=None):
     """Pure (step 6). The Gemini roles under the preview policy: the text tier by pro / flash in `baseModelId` (else the id), newest by gem_ver;
     a generateContent model whose base has neither word and no bad word -> new[base] (a new tier: a candidate, never a role); pictures (flash
     image, not lite) the same; voice by tts_gemini.pick_tts. A role whose only newer models are previews keeps its model:
-    preview_only[role] = the newest preview (one card: discover)."""
+    preview_only[role] = the newest preview (one card: discover). SHORT_FIXES F1: ranked[role] = the ids of the tier a role may run on, newest first
+    (the preview policy as for the pick) - the ids revive walks after a 'not found'."""
     from whatifs.tts_gemini import pick_tts
-    current = current or {}; roles, new, only, tiers = {}, {}, {}, {"gem_pro": [], "gem_flash": [], "gem_image": []}
+    current = current or {}; roles, new, only, ranked, tiers = {}, {}, {}, {}, {"gem_pro": [], "gem_flash": [], "gem_image": []}
     def _only(role, pick, ids):
         p = next((i for i in ids if not preview_ok(i)), None)
-        if p and role not in allowed and (pick is None or (pick == current.get(role) and gem_ver(p) > gem_ver(pick))): only[role] = p
+        ver = img_key if role == "gem_image" else gem_ver                                     # PR11 G2: a family picture model is newer than every flash image id
+        if p and role not in allowed and (pick is None or (pick == current.get(role) and ver(p) > ver(pick))): only[role] = p
     for m in models:
         if "generateContent" not in m.get("supportedGenerationMethods", []): continue
         mid = str(m.get("name", "")).split("/")[-1]; base = m.get("baseModelId") or mid
-        if "image" in mid and "flash" in mid and "lite" not in mid: tiers["gem_image"].append((base, mid)); continue
+        if is_image(mid): tiers["gem_image"].append((base, mid)); continue
         if any(b in base or b in mid for b in GEM_BAD): continue
-        role = "gem_pro" if "pro" in base else "gem_flash" if "flash" in base else None
+        role = "gem_pro" if "pro" in base else "gem_flash" if "flash" in base else tier_alias(base)      # PR11 G3b: GEM_TIER_ALIASES (empty = None, as before)
         if role: tiers[role].append((base, mid))
         else: new.setdefault(base, []).append(mid)
     for role, c in tiers.items():
-        ids = [mid for _b, mid in sorted(c, key=lambda bm: (gem_ver(bm[0]), bm[1]), reverse=True)]
+        ids = [mid for _b, mid in sorted(c, key=lambda bm: (img_key(bm[0]) if role == "gem_image" else gem_ver(bm[0]), bm[1]), reverse=True)]
         final = [i for i in ids if preview_ok(i)]
         pick = ids[0] if ids and role in allowed else final[0] if final else None
+        ranked[role] = list(ids if role in allowed else final)
         if pick: roles[role] = pick
         _only(role, pick, ids)
     names = [str(m.get("name", "")).split("/")[-1] for m in models]
     pick = pick_tts(names, allow_preview="gem_tts" in allowed)
     if pick: roles["gem_tts"] = pick
     _only("gem_tts", pick, sorted((n for n in names if "tts" in n and "lite" not in n), key=gem_ver, reverse=True))
-    return {"roles": roles, "new": new, "preview_only": only}
+    return {"roles": roles, "new": new, "preview_only": only, "ranked": ranked}
 
 def _current():
     try: return {r["role"]: r["model"] for r in store().rows("Models") if r.get("model")}
@@ -413,6 +444,86 @@ def _emergency(role, old, cand):
     log_change(role, old, cand, "candidate", f"{old} answers 'not found'; {cand} has a known price, so it answers at once, on probation")
     switch_text(role, cand, f"{old} answers 'not found', so {cand} (its price is known) answers at once; its shadow test runs as the closing look")
     return "switched"
+
+# ---------------- SHORT_FIXES F1 (first real Short, 6 Dec 2026): a text model its maker LISTS but no longer SERVES ("no longer available to new users")
+TEXT_ROLES = ("opus", "sonnet", "haiku", "fable", "gem_pro", "gem_flash")      # every text model cell of tab Models (gem_tts / gem_image take mechanical_only)
+TIER_WORD = {"gem_pro": "Pro", "gem_flash": "Flash"}
+GONE_WHO = {"gem_pro": ("The judge that checks your videos", "Videos are still checked."),
+            "gem_flash": ("The quick Google model (Flash) that reads and checks smaller things", "That work still goes on."),
+            "opus": ("The model that writes your scripts (Claude Opus)", "Scripts are still written."),
+            "fable": ("The script writer (Claude Fable)", "Scripts are still written."),
+            "sonnet": ("The model that edits your scripts (Claude Sonnet)", "That work still goes on."),
+            "haiku": ("The small helper model (Claude Haiku)", "That work still goes on.")}
+_REVIVED = {}             # (role, failed id) -> the id that answered, or "" (none did): the canary walk runs once per job, a later 404 of the same id only tells
+_PROBING = [False]        # True during revive's one-token call: price_missing sends no card for it (its cost row is still written, at the dearest price)
+
+def _answers(role, mid):
+    """F1 (a): ONE direct call with one token of answer room, `mid` forced (as run_mechanical: no chain, no repair, no retry) - (True, "") when the
+    provider served it (a reply cut at the one token is served), else (False, why). Its cost row carries the role drift_canary (forced)."""
+    from whatifs import models as M
+    _PROBING[0] = True
+    try:
+        with forced(role, mid):
+            if role in M.CLAUDE_FAMILIES: M._claude(role, "Answer with one word.", "Say OK.", 1, 0.0, False, "drift", "", task="drift_canary", think=0)
+            else: M._gemini(role, "Answer with one word.", "Say OK.", 1, 0.0, False, False, episode="drift", think=0)
+        return True, ""
+    except M.Truncated: return True, "cut at its one token: it answered"
+    except Exception as e: return False, f"{type(e).__name__}: {scrub(e)}"[:200]
+    finally: _PROBING[0] = False
+
+def revive(role, failed, found=None, probe=None, now=None):
+    """F1 (a), from models.discover_models after a 'not found' (models.ask -> _refresh_models) when the list gave the role no PRICED newer id: the ids of
+    the role's own tier (found[...]["ranked"], newest first; pro stays pro) are asked ONE one-token call each, never the id that failed nor a rejected
+    one; the first that answers is switched at once ON PROBATION (switch_text: tab Models, Model_Changes, his card) and returned - discover_models
+    writes it like any refresh. None answers: (c) gone() tells him once a day, the chain's backup carries on as before, and None is returned.
+    The walk runs once per (role, failed id) in a job."""
+    if role not in TEXT_ROLES or not failed: return None
+    if (role, failed) in _REVIVED:
+        if not _REVIVED[(role, failed)]: gone(role, failed, now)
+        return _REVIVED[(role, failed)] or None
+    key = "gemini" if role.startswith("gem_") else "claude"
+    ranked = ((((found or {}).get(key) or {}).get("ranked") or {}).get(role)) or []
+    skip = set((_tstate().get(role) or {}).get("rejected") or ()) | {failed}
+    for mid in [m for m in ranked if m not in skip]:
+        ok, why = (probe or _answers)(role, mid)
+        if not ok: log(f"drift: {mid} does not answer for {role} either ({str(why)[:160]})", "WARN"); continue
+        _REVIVED[(role, failed)] = mid
+        tier = TIER_WORD.get(role, role.capitalize())
+        price = ("" if price_known(mid) else f"; its price is not in the price table, so every reply is costed at the {'higher of the ' + tier + ' prices known' if key == 'gemini' else 'dearest price known'}, never less")
+        log_change(role, failed, mid, "candidate", f"{failed} answers 'not found'; {mid} answered a one-token call, so it answers at once, on probation")
+        _put(role, revived=mid, gone="", gone_since="")
+        switch_text(role, mid, f"its maker no longer serves {failed}, so {mid}, the newest {tier} model that answered a one-token call, answers at once{price}")
+        log(f"drift: {role} now runs on {mid} ({failed} answers 'not found'){price}", "WARN")
+        return mid
+    _REVIVED[(role, failed)] = ""
+    gone(role, failed, now)
+    return None
+
+def gone(role, failed, now=None):
+    """F1 (c): no id of the role's tier answered - the backup model carries on as before and he is told ONCE a day (the drift alarms' road, alarm_kind:
+    a row of tier "now" - mail, WhatsApp, the dashboard; one key a day for the role). `gone_since` = when it was first told, kept until an id answers."""
+    from whatifs.notify import IST
+    now = now or now_utc(); st = _tstate().get(role) or {}
+    since = _when(st.get("gone_since")) if st.get("gone") == failed else None
+    if since is None: since = now; _put(role, gone=failed, gone_since=now.isoformat())
+    key = f"drift|gone|{role}|{failed}|{now.astimezone(IST):%Y-%m-%d}"
+    if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
+    who, still = GONE_WHO.get(role, (f"The model {role}", "That work still goes on."))
+    maker = "Google" if role.startswith("gem_") else "Anthropic"
+    return NT.send("model_dead", f"{who} is running on its backup model since {since.astimezone(IST):%d %b %H:%M} (India time): {maker} no longer serves {failed}. "
+                   f"{still} Nothing to do; the pipeline looks for the replacement at every run.", tier="now",
+                   default="the backup model answers; the replacement is looked for at every run", expires_h=24, dedupe_key=key)
+
+def tier_high(pro, cells):
+    """F1 (b): (USD a million in, out) of a Gemini text id with no MODEL_PRICES row - the HIGHER of its tier's known prices: the tier's Settings cells
+    (`cells`) and every complete row of MODEL_PRICES whose id is of the same tier (pro / flash by the id; no picture, voice or lite id), by output, then input."""
+    rows = [tuple(float(x) for x in cells)]
+    for mid, r in _mrows().items():
+        m = str(mid).lower()
+        if ("pro" in m) != bool(pro) or (not pro and "flash" not in m) or is_image(m) or any(w in m for w in ("tts", "lite", "image")): continue
+        try: rows.append((float(r["in"]), float(r["out"])))
+        except (TypeError, ValueError, KeyError): continue
+    return max(rows, key=lambda io: (io[1], io[0]))
 
 
 # ---------------- v12 DRIFT S5 (step 16): a voice or picture model - the same road with a MECHANICAL canary only (his ear and eye judge them)
@@ -575,12 +686,16 @@ def _carded(mid):
 def price_missing(role, mid, found=None, used=None, tier="week"):
     """Step 9: ONE card text_model_price per model id whose price is not known: it is NOT used and the current model stays; a reply it already gave
     is costed at the dearest row (used). The card always carries the two numbers and the address it was given (or says none was read)."""
-    if _carded(mid): return None
+    if _carded(mid) or _PROBING[0]: return None
     f = found if isinstance(found, dict) else {}
     seen = (f"the search said ${f.get('in')} in / ${f.get('out')} out per million at {f.get('url') or 'no address'}, and that page does not show it"
             if f else "no price page was read for it")
     paid = (f" A reply it already gave is costed at the dearest price known (${used['in']:g} in / ${used['out']:g} out per million), never less."
             if used else "")
+    if mid and (_tstate().get(role) or {}).get("revived") == mid:       # SHORT_FIXES F1: revive switched to it - the model before it is no longer served
+        return NT.send("text_model_price", f"The price of {mid} ({role}) is not known: {seen}. It answers all the same: the model before it is no longer "
+                       f"served and {mid} answered.{paid.replace('A reply it already gave is', 'Every reply it gives is')}", buttons=(("Discuss", "DISCUSS"),),
+                       default="it keeps answering at the dearest price known", expires_h=168, tier=tier, dedupe_key=f"drift|price|{mid}")
     return NT.send("text_model_price", f"The price of {mid} ({role}) is not known: {seen}. So it is NOT used; the current model stays.{paid}",
                    buttons=(("Discuss", "DISCUSS"),), default="the current model stays", expires_h=168, tier=tier, dedupe_key=f"drift|price|{mid}")
 
@@ -856,7 +971,7 @@ def _usd_m(role, mid):
         rows = [_family_prices(f) for f in CLAUDE_FAMILIES] + [x for x in (_row_of(m, role) for m in _mrows()) if x and all(k in x for k in TEXT_KEYS)]
         p = max(rows, key=lambda x: (x["out"], x["in"])); return float(p["in"]), float(p["out"])
     if "pro" in str(mid).lower(): return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)
-    return S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float)
+    from whatifs.models import _flash_cells; return _flash_cells()      # PR11 G3a: the one source of the Flash cells (they step on 1 Jan 2027)
 
 def canary_cost(role, cur, cand):
     """Step 12: the canary in rupees BEFORE it runs (an ESTIMATE): golden tasks x 2 models x est_tokens at EACH model's own price row (in = the frozen
@@ -1534,7 +1649,7 @@ def probe_voices(listed=None):
     rev = kokoro_revision(); seen = str(S("KOKORO_SEEN") or "")
     if rev and rev != seen:
         if seen and not str(S("KOKORO_REVISION") or "").strip():      # RULINGS_U3g 3: a revision he set himself is never told back to him as a change
-            NT.send("api_drift", f"The Kokoro voice weights changed upload ({seen[:12]} -> {rev[:12]}); the stand-in voices may sound different. Set KOKORO_REVISION to the old one to keep the old sound.",
+            NT.send("api_drift", f"The Kokoro voice weights changed upload ({seen[:12]} -> {rev[:12]}); the free stand-in voices may sound different. To keep the old sound, put the old version back on the line KOKORO_REVISION in your Sheet's Settings tab.",
                     [("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=f"drift|T2|{rev}")
         set_setting("KOKORO_SEEN", rev)                                # RULINGS_U3g 3: recorded only after the card is written - a failed send is tried again next week
     if gone: return "changed", f"{', '.join(gone[:5])}: gone from the live voice list; Kokoro's recipe speaks for {'it' if len(gone) == 1 else 'them'} meanwhile"

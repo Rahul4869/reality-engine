@@ -335,7 +335,7 @@ def spend_monitor():
         try:
             NT.mail("budget_pct", f"Budget: {max(out)}% of this month's cap used",
                       f"<p>Spent about Rs {spent:.0f} of Rs {cap:.0f} this month. New videos still start only while the month can pay for a complete one "
-                      "(pictures and clips are never cut to make room). Measured vs estimated AI cost per video: the 'ai_per_video_summary' rows in Cost_Log.</p>", dedupe_key=f"budget_pct|{max(out)}|{mk}")
+                      "(pictures and clips are never cut to make room). Your dashboard's Money tab shows where the money went.</p>", dedupe_key=f"budget_pct|{max(out)}|{mk}")
         except Exception as e: log(f"spend warning not sent: {str(e)[:120]}", "WARN")
     return out
 
@@ -374,7 +374,7 @@ def ladder_mail(episode):
              "only cached / already-made assets were reused"][:lvl]
     try:
         NT.mail("cost_overrun", "Video finished with AI-side savings (cost overrun)", dedupe_key=f"overrun|{episode}", html=f"<p>Episode {episode}: the AI writing cost ran above {S('OVERRUN_FACTOR')}x its estimate, so: "
-                  + "; ".join(steps) + ". Pictures, living stills and Kling clips were NOT reduced. Details: Cost_Log and Cache_Stats.</p>")
+                  + "; ".join(steps) + ". Pictures, living stills and Kling clips were NOT reduced. Your dashboard's Money tab shows the month's spending.</p>")
         return True
     except Exception as e:
         log(f"overrun email not sent: {str(e)[:120]}", "WARN", episode); return False

@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: read
+  actions: write          # PR10: the repair starts claude-build.yml (Claude Code, the default route) or Checks' six parts on its branch - a start needs Actions write
 jobs:
   repair:
     if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main'
@@ -44,7 +44,9 @@ jobs:
       - name: Skip non-code failures
         id: k
         run: |
-          if grep -qiE "credit is empty|images failed|quota|(sign-in failed \(|sheets |fal submit |claude |gemini |youtube (start|chunk) |reschedule failed |http |status[ :=]+)(401|403|429|500|502|503|504|529)\b|overloaded|rate limit|Google sign-in failed|timed out|policy risk|not public yet|uploadLimitExceeded|forbidden|monthly budget|budget cap|scout failed|all models failed|fact check|character voice|No space left|pre-flight|slot .* already has" last_error.txt; then echo "skip=1" >> $GITHUB_OUTPUT; fi
+          # R9: the tick's own count line (sheet calls: {"n": ..., "quota": 0, ...}) is no error: it is read past, so a tick's code crash is repaired.
+          # A real Sheets quota error is still skipped: "Sheets busy after retries" (the store after its retries), "Sheets 429", Google's "Quota exceeded".
+          if grep -vF 'sheet calls: {' last_error.txt | grep -qiE "Sheets busy after retries|credit is empty|images failed|quota|(sign-in failed \(|sheets |fal submit |claude |gemini |youtube (start|chunk) |reschedule failed |http |status[ :=]+)(401|403|429|500|502|503|504|529)\b|overloaded|rate limit|Google sign-in failed|timed out|policy risk|not public yet|uploadLimitExceeded|forbidden|monthly budget|budget cap|scout failed|all models failed|fact check|character voice|No space left|pre-flight|slot .* already has"; then echo "skip=1" >> $GITHUB_OUTPUT; fi
       - name: Repair with Claude
         if: steps.k.outputs.skip != '1'
         run: python tools/repair.py

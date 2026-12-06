@@ -13,6 +13,7 @@ jobs:
     permissions:
       contents: read
       actions: write    # v11.1: ONLY the tick may start the Shorts / Case Files jobs (least privilege)
+      issues: read      # PR11 G6: the tick reads his open FIX requests (manage.fix_sweep) when builds._h() falls back to this job's own token
     concurrency:
       group: tick
       cancel-in-progress: false
@@ -45,6 +46,7 @@ jobs:
       action: ${{ steps.t.outputs.action }}
       slot: ${{ steps.t.outputs.slot }}
       episode: ${{ steps.t.outputs.episode }}
+      inbox: ${{ steps.t.outputs.inbox }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -55,7 +57,7 @@ jobs:
         run: python -m whatifs.cli tick
   owner_inbox:                          # CH-4 (OE2-2): a kept input whose dispatch GitHub refused is handled at the next tick, not only at his next tap
     needs: tick
-    if: always()
+    if: always() && needs.tick.outputs.inbox != '0'          # PR10: skipped only when the tick counted no kept input (empty or "?" = not counted: it runs)
     runs-on: ubuntu-slim
     permissions:
       contents: read

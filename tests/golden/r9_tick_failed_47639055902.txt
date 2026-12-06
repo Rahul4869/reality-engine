@@ -1,0 +1,99 @@
+tick	Run python -m whatifs.cli tick	2026-12-06T10:30:13.3968087Z ##[group]Run python -m whatifs.cli tick
+^[[36;1mpython -m whatifs.cli tick^[[0m
+shell: /usr/bin/bash -e {0}
+env:
+  SHEET_ID: ***
+  G_CLIENT_ID: ***
+  G_CLIENT_KEY: ***
+  G_REFRESH: ***
+  G_REFRESH_DRIVE: ***
+  ANTHROPIC_KEY: ***
+  GEMINI_KEY: ***
+  FAL_KEY: ***
+  PEXELS_KEY: ***
+  META_PAGE_KEY: ***
+  OWNER_EMAIL: ***
+  CF_ACCOUNT_ID: ***
+  CF_KV_NAMESPACE_ID: ***
+  CF_KV_TOKEN: ***
+  GH_REPO: Rahul4869/reality-engine
+  WA_TOKEN: ***
+  WA_PHONE_ID: ***
+  WA_WABA_ID: ***
+  OWNER_WA: ***
+  GH_MERGE_TOKEN: ***
+  GH_ACTIONS_TOKEN: ***
+  AA_API_KEY: 
+  pythonLocation: /opt/hostedtoolcache/Python/3.11.18/x64
+  PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib/pkgconfig
+  Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+  Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+  Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.11.18/x64
+  LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.11.18/x64/lib
+##[endgroup]
+[INFO] tick : owner verdicts: counted from today - no release older than today is ever asked about
+[WARN] tick : Shorts dispatch skipped: No module named 'cv2'
+[INFO] tick : month 2026-12: reserve Rs 0 = quality Rs 0 + breakout Rs 0 (last month cap Rs 0, spent Rs 0)
+[WARN] tick : month records skipped: No module named 'cv2'
+[WARN] tick : memo M-808DD5000B24 escalated to the owner: not acknowledged in time
+[INFO] tick : no Short has been read by country yet
+[WARN] tick : strategy: rule SLOTS could not be read: No module named 'cv2'
+[WARN] tick : strategy: rule SPLIT could not be read: No module named 'cv2'
+[WARN] tick : strategy: rule SLOTS could not be read: No module named 'cv2'
+[WARN] tick : strategy: rule SPLIT could not be read: No module named 'cv2'
+[INFO] tick : sheet calls: {"n": 191, "quota": 0, "busiest_minute": 72}
+[ERROR] tick : tick crashed: No module named 'cv2'
+Traceback (most recent call last):
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/cli.py", line 159, in main
+    try: a = tick()
+             ^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/manage.py", line 409, in tick
+    prod = _produce_slot(eps)
+           ^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/manage.py", line 440, in _produce_slot
+    ok, why = G.can_start_episode()          # v8.1: the cap is checked BEFORE an episode row exists, so a full month never creates failed rows or half-paid videos
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/governor.py", line 546, in can_start_episode
+    need = min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float); rem = production_room_inr()
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/governor.py", line 389, in min_episode_cost_inr
+    return CG.total(CG.lines(long_kind(), kling=S("KLING_MIN_CLIPS", int), stills=S("STILLS_MIN", int), living=0))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/costguard.py", line 250, in lines
+    from whatifs import scenes as SCN                                     # v12 DRAWN | v12 V4c (P-E): the drawn scenes' one writer's call - in an arm video's own estimate; the share's expected value where no video is named
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/scenes.py", line 5, in <module>
+    from whatifs import drawn as DRAWN, media as MD
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/drawn.py", line 4, in <module>
+    import cv2
+ModuleNotFoundError: No module named 'cv2'
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/cli.py", line 311, in <module>
+    main()
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/cli.py", line 159, in main
+    try: a = tick()
+             ^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/manage.py", line 409, in tick
+    prod = _produce_slot(eps)
+           ^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/manage.py", line 440, in _produce_slot
+    ok, why = G.can_start_episode()          # v8.1: the cap is checked BEFORE an episode row exists, so a full month never creates failed rows or half-paid videos
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/governor.py", line 546, in can_start_episode
+    need = min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float); rem = production_room_inr()
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/governor.py", line 389, in min_episode_cost_inr
+    return CG.total(CG.lines(long_kind(), kling=S("KLING_MIN_CLIPS", int), stills=S("STILLS_MIN", int), living=0))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/costguard.py", line 250, in lines
+    from whatifs import scenes as SCN                                     # v12 DRAWN | v12 V4c (P-E): the drawn scenes' one writer's call - in an arm video's own estimate; the share's expected value where no video is named
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/scenes.py", line 5, in <module>
+    from whatifs import drawn as DRAWN, media as MD
+  File "/home/runner/work/reality-engine/reality-engine/whatifs/drawn.py", line 4, in <module>
+    import cv2
+ModuleNotFoundError: No module named 'cv2'
+##[error]Process completed with exit code 1.

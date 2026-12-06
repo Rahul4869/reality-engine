@@ -11,10 +11,57 @@ on:
         required: true
         default: cast_intro
         type: string
+      skip_wait:                        # SHORT_FIXES F4: kind short only - "true" leaves out the two time waits (the gap since the last Short, 24 h after a held one); every other door still asks
+        description: "kind short only: true = no wait for the gap since the last Short or the 24 h after a held one (every other door still asks)"
+        required: false
+        default: "false"
+        type: string
 permissions:
   contents: read
 jobs:
+  due:                                  # PR10: the daily look runs on GitHub's 1-core machine (scheduled starts only); the reel's job starts only when it says yes (or could not say)
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      FAL_KEY: ${{ secrets.FAL_KEY }}
+      META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      GH_REPO: ${{ github.repository }}
+      # v11 audit fix: owner cards go by WhatsApp; the tick can start Shorts / Case Files jobs; optional tool-scout key
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
+      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+      AA_API_KEY: ${{ secrets.AA_API_KEY }}
+      SPECIAL_KIND: ${{ inputs.kind }}
+      SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Is a reel due today? (no AI call; the 1-core machine)
+        id: check
+        run: |
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
+          set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
+          d=$(python -m whatifs.cli special --kind special --if-due --check | tail -n 1)
+          echo "due=$d" >> "$GITHUB_OUTPUT"
   special:
+    needs: due
+    if: ${{ !cancelled() && (needs.due.result != 'success' || needs.due.outputs.due == 'yes') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:                                  # FX-D (CR_MG_D 7): the month's compilation has its own queue - a newer pending reel run never cancels its one dispatch of the month
@@ -41,6 +88,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       AA_API_KEY: ${{ secrets.AA_API_KEY }}
       SPECIAL_KIND: ${{ inputs.kind }}
+      SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -67,4 +115,5 @@ jobs:
           pip install -q -r requirements.txt
       - name: Make and post the reel (only on SPECIALS_DAYS unless started by hand)
         run: |
-          if [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi
+          if [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_SKIP_WAIT" = "true" ]; then python -m whatifs.cli special --kind short --skip-wait
+          elif [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi

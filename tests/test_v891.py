@@ -50,16 +50,21 @@ def test_resumed_picture_without_url_is_not_bought_again(tmp_path, monkeypatch):
 # ---------------- Flaw 2: the Repair Bot no longer mistakes traceback line numbers for HTTP errors
 def _classifier():
     y = open(os.path.join(ROOT, ".github", "workflows", "repair.yml")).read()
-    return re.search(r'grep -qiE "([^"]+)" last_error\.txt', y).group(1).replace("\\\\", "\\")
+    m = re.search(r"if (?:grep -vF '([^']*)' last_error\.txt \| )?grep -qiE \"([^\"]+)\"(?: last_error\.txt)?; then", y)
+    assert m, "repair.yml: the skip line is no longer 'if [grep -vF '...' last_error.txt | ] grep -qiE \"pattern\" [last_error.txt]; then'"
+    return m.group(1), m.group(2).replace("\\\\", "\\")
 
 @pytest.mark.parametrize("text,skip", [('File "whatifs/episode.py", line 500, in produce\nKeyError: \'x\'', False),
                                        ('File "whatifs/manage.py", line 429, in learn\nTypeError: bad', False),
                                        ("RuntimeError: Claude 529: overloaded", True), ("RuntimeError: Sheets 503: busy", True),
                                        ("RuntimeError: Gemini 429: quota", True), ("RuntimeError: YouTube start 403: forbidden", True),
-                                       ("RuntimeError: fal submit 500: oops", True), ("RuntimeError: HTTP 502", True)])
+                                       ("RuntimeError: fal submit 500: oops", True), ("RuntimeError: HTTP 502", True),
+                                       ('[INFO] tick : sheet calls: {"n": 191, "quota": 0, "busiest_minute": 72}', False)])
 def test_repair_classifier_reads_http_codes_only_in_context(tmp_path, text, skip):
     p = tmp_path / "last_error.txt"; p.write_text(text)
-    r = subprocess.run(["grep", "-qiE", _classifier(), str(p)])
+    fixed, pat = _classifier(); data = p.read_bytes()
+    if fixed: data = subprocess.run(["grep", "-vF", fixed, str(p)], capture_output=True).stdout          # the workflow first reads past the tick's count line
+    r = subprocess.run(["grep", "-qiE", pat], input=data)
     assert (r.returncode == 0) == skip, text
 
 # ---------------- Flaw 3 + structural note 2.1: the teased premise survives a failed attempt, expires, and must be a vetted pitch

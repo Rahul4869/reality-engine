@@ -1289,8 +1289,14 @@ def _sites():
 
 
 def card_text(card):
-    """The live rule text of a contest card ("" while it has no row - as before this step): the newest `live` row of tab Card_Text. `card_set` is the ONE writer."""
-    rs = [r for r in store().rows(TEXT_TAB) if r.get("card") == str(card) and r.get("state") == "live"]
+    """The live rule text of a contest card ("" while it has no row - as before this step): the newest `live` row of tab Card_Text. `card_set` is the ONE writer.
+    SHORT_FIXES F2: a Sheet made before the tab existed (Google answers "Unable to parse range") holds no rule - "" and one line says so (the daily
+    learning job's ensure_tabs adds the tab); any other fault of the read is raised to the caller, who logs its words."""
+    try: got = store().rows(TEXT_TAB)
+    except RuntimeError as e:
+        if "Unable to parse range" not in str(e): raise
+        log(f"tab {TEXT_TAB} is not on the Sheet yet: no card rule to read for {card} (the daily learning job adds the tab)"); return ""
+    rs = [r for r in got if r.get("card") == str(card) and r.get("state") == "live"]
     return str(rs[-1].get("text") or "") if rs else ""
 
 

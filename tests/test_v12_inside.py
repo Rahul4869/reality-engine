@@ -897,7 +897,7 @@ def test_a_shorts_hook_is_one_function_and_its_ladder_row_keeps_the_spoken_line(
     assert OPEN.hook_of(units) == "Your coffee lifts out of the cup. It hangs there." and OPEN.hook_of([]) == ""         # the FIRST unit, brackets removed, spaces made one
     assert 'hook_of((meta.get("timeline") or {}).get("units") or [])' in inspect.getsource(OPEN.manifest)              # the opening's manifest calls it ...
     assert 'hook_line=OPN.hook_of(v["timeline"].get("units") or [])' in inspect.getsource(SH2.run)                        # ... and so does the Short when it enters the ladder
-    assert core.TABS["Ladder"][-1] == "hook_line"                                                                            # a new column at the END of the tab (append-only)
+    assert core.TABS["Ladder"][-2:] == ["hook_line", "votes"]                                                                         # a new column at the END of the tab (append-only)
     assert LAD.enter({"id": "SHHK1", "premise": "p", "hook": "you_pov"}, hook_line="Your coffee lifts.") and LAD.row("SHHK1")["hook_line"] == "Your coffee lifts."
     assert LAD.enter({"id": "SHHK2", "premise": "q", "hook": "countdown"}) and LAD.row("SHHK2")["hook_line"] == ""           # entered without it: none
 

@@ -223,6 +223,16 @@ def _council(A):
     A("- Cells: " + ", ".join(f"`{k}` {D(k)}" for k in sorted(core.DEFAULTS) if k.startswith("COUNCIL_")) + ". `COUNCIL_ON` FALSE switches the Council off.")
     A("")
 
+TRIGGERS = ("workflow_dispatch", "repository_dispatch", "push", "pull_request", "issues", "issue_comment", "workflow_run")
+
+def _triggers(t):
+    """PR11: a workflow's triggers are read only from its own `on:` block, at that block's first level - a permission key such as `issues: read` under `jobs:` is not a trigger."""
+    m = re.search(r"^on:([^\n]*)\n((?:(?:[ \t][^\n]*|#[^\n]*|)\n)*)", t, re.M)
+    if not m: return []
+    head, body = m.group(1).split("#")[0], m.group(2)
+    ind = (re.search(r"^([ \t]+)[^\s#]", body, re.M) or [None, ""])[1]
+    return [k for k in TRIGGERS if re.search(rf"\b{k}\b", head) or (ind and re.search(rf"^{ind}{k}:", body, re.M))]
+
 def _jobs():
     rows = []; wd = os.path.join(ROOT, ".github", "workflows")
     for f in sorted(os.listdir(wd)):
@@ -230,7 +240,7 @@ def _jobs():
         t = open(os.path.join(wd, f), encoding="utf-8").read()
         name = (re.search(r"^name:\s*(.+)$", t, re.M) or [None, f])[1].strip().strip("\"'")
         crons = re.findall(r"cron:\s*[\"']([^\"']+)[\"']", t)
-        trig = [k for k in ("workflow_dispatch", "repository_dispatch", "push", "pull_request", "issues", "issue_comment", "workflow_run") if re.search(rf"^\s+{k}:", t, re.M)]
+        trig = _triggers(t)
         cmds = sorted(set(re.findall(r"whatifs\.cli\s+([a-z_0-9]+)", t)))
         rows.append((f, name, ", ".join(crons) or "-", ", ".join(trig) or "-", ", ".join(cmds) or "-"))
     return rows

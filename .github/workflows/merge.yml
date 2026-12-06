@@ -35,6 +35,10 @@ jobs:
           if ! gh pr checks "$N" --repo "$GH_REPO" > /dev/null 2>&1; then
             gh issue close "$ISSUE_NUMBER" --repo "$GH_REPO" --comment "Change #$N is not merged: a check failed or is still running. Wait for the 'Change ready' email, then click again."; exit 0
           fi
+          # PR10: Checks begins with a one-minute job; a change is merged only once the suite's own check (guard_and_rehearsal) exists on it
+          if ! gh pr checks "$N" --repo "$GH_REPO" 2>/dev/null | grep -q "guard_and_rehearsal"; then
+            gh issue close "$ISSUE_NUMBER" --repo "$GH_REPO" --comment "Change #$N is not merged: its tests have not started yet. Wait for the 'Change ready' email, then click again."; exit 0
+          fi
           # AF-L7a (audit M2): a change whose branch lives in another repository (a fork) is never merged from here
           if [ "$(gh pr view "$N" --repo "$GH_REPO" --json isCrossRepository --jq .isCrossRepository)" != "false" ]; then
             gh issue close "$ISSUE_NUMBER" --repo "$GH_REPO" --comment "Change #$N is not merged: its branch lives in another repository (a fork). Open the pull request and read it yourself."; exit 0

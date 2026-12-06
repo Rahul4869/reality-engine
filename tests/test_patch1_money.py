@@ -105,7 +105,7 @@ def test_a_gemini_call_that_times_out_leaves_an_input_row(monkeypatch):
     rows = _rows("EPT"); est = (1 + 800) // 4
     assert len(rows) == 1 and rows[0]["item"] == "gemini_flash" and rows[0]["provider"] == "google" and rows[0]["basis"] == "timeout_unread", rows
     assert int(rows[0]["in_tok"]) == est and int(rows[0]["out_tok"]) == 0 and int(rows[0]["units"]) == 0, rows
-    assert float(rows[0]["inr"]) == pytest.approx(_inr(est * core.S("PRICE_GEM_FLASH_IN", float) / 1e6)), rows
+    assert float(rows[0]["inr"]) == pytest.approx(_inr(est * M._flash_cells()[0] / 1e6)), rows      # PR11 G3a: the Flash cells of the day (they step on 1 Jan 2027)
 
 TEXT = "The tide leaves before anyone looks."
 
@@ -140,7 +140,7 @@ def test_gemini_cost_row_survives_a_broken_price_lookup(monkeypatch, setting):
              "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 100}}
     monkeypatch.setattr(M.requests, "post", lambda url, **k: _R(200, reply))
     assert M._gemini("gem_flash", "s", "p", 100, 0.2, False, False, episode="EPG") == "ok"
-    rows = _rows("EPG"); usd = (1000 * core.S("PRICE_GEM_FLASH_IN", float) + 100 * core.S("PRICE_GEM_FLASH_OUT", float)) / 1e6
+    rows = _rows("EPG"); usd = (1000 * M._flash_cells()[0] + 100 * M._flash_cells()[1]) / 1e6      # PR11 G3a: the Flash cells of the day (they step on 1 Jan 2027)
     assert len(rows) == 1 and rows[0]["item"] == "gemini_flash" and rows[0]["basis"] == "measured" and int(rows[0]["in_tok"]) == 1000 and int(rows[0]["out_tok"]) == 100, rows
     assert float(rows[0]["inr"]) == pytest.approx(_inr(usd)), rows                                # priced at the two Flash cells
     core.take_degraded()

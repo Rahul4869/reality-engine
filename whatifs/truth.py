@@ -48,7 +48,7 @@ RETIRED = [
     {"id": "brand_what_ifs", "pattern": r"\bWhat[ -]Ifs\b|\bWhatIfs\b", "flags": 0, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the brand is Reality Engine and the show is Reality on Trial"},
     {"id": "old_month_cap", "pattern": r"(?:₹|\bRs\.?|\bINR)\s?4,?[07]00\b", "flags": 0, "unless": r"top-up|approved|rest of (the month|November)", "scopes": ("docs", "prompts"),
-     "truth": "the cap is Rs 5,350 a month all-in (his item 395, 2 Dec 2026; November 2026 only: Rs 5,226)"},
+     "truth": "the cap is Rs 5,350 a month as shipped (his item 395, 2 Dec 2026); the live Sheet holds Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); November 2026 only: Rs 5,226"},
     {"id": "kling_v3_path", "pattern": r"kling-video/v3/standard", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists"},
     {"id": "kling_25_hero", "pattern": r"Kling 2\.5 Turbo|kling-video/v2\.5-turbo", "flags": I, "unless": r"ladder|fallback|candidate|bake-?off", "scopes": ("docs",),
@@ -397,13 +397,11 @@ def wiring_issues(root=None):
 # older readers pass and these do not was measured once on this tree and is listed below: both lists may only shrink, and a NEW one fails Plan Guard, the tests
 # and check docs_current. Not judged here: a name defined in several modules is cleared by a caller of any of them (a resolver is a build, not a patch).
 NAMED_ONLY_SETTINGS = {
-    "ANTHROPIC_FUNDED_USD": 1,
     "DRIFT_BAND_FLOOR_PCT": 1,
     "DRIFT_BAND_SIMILAR": 1,
     "DRIFT_BAND_SLOP": 1,
     "DRIFT_BAND_SOURCED_PCT": 1,
     "DRIFT_BAND_VARIETY": 1,
-    "FAL_FUNDED_USD": 1,
     "HD_GUARD_MIN": 1,
     "HD_STEP_MIN": 1,
     "INSIDE_MIN_PCT_F1": 1,
@@ -430,7 +428,7 @@ NAMED_ONLY_FUNCTIONS = {
     "whatifs/drift.py:probe_voices": 1,
     "whatifs/fakes.py:reset": 1,
 }
-NAMED_ONLY_SETTINGS_MAX, NAMED_ONLY_FUNCTIONS_MAX = 23, 7          # ratchets: the measured sizes; lower them with every entry that is wired or removed, never raise them
+NAMED_ONLY_SETTINGS_MAX, NAMED_ONLY_FUNCTIONS_MAX = 21, 7          # ratchets: the measured sizes; lower them with every entry that is wired or removed, never raise them
 
 def caller_names(root=None):
     """(args, loads): every string that is an argument of a call or the key of a subscript, and every name the code loads (a name or an attribute). The

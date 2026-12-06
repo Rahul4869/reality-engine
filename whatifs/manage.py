@@ -9,6 +9,7 @@ from whatifs.core import S, store, log, iso, parse_iso, now_utc, set_setting, st
 from whatifs import prompts as P
 from whatifs.models import ask, discover_models
 from whatifs import publish as PUB
+from whatifs import machine_time as MT          # PR10 R5 (M3): outside every try - an import that fails is a fault, never an open gate
 from whatifs import notify as NT          # v12 B-OWNER: every mail to him goes through notify.mail (one road: e-mail is the copy, both screens carry it)
 from whatifs import governor as G
 from whatifs import growth as GR
@@ -218,11 +219,11 @@ def audit_nudge(eps):
     if last and now_utc() - last < dt.timedelta(days=6): return
     if st_ == "not_sent":
         NT.mail("api_audit", "Reminder: send the YouTube API audit form", dedupe_key="api_audit", html="<p>Your first video is uploaded but stays <b>private</b>, and new videos are paused, until Google approves this project (the YouTube API audit).</p>"
-                  "<p>The form is not sent yet. Open <b>SETUP_CHECKLIST.md, Step 4b, Part B</b> (or tell your Claude setup chat: \"do Step 4b Part B\"); it takes about 20 minutes and every answer is written out. "
-                  "After sending it, set <b>Settings -> API_AUDIT_STATUS = sent</b>.</p>")
+                  "<p>The form is not sent yet. Your setup papers have it step by step, with every answer written out (the audit step, Part B); it takes about 20 minutes. "
+                  "After sending it, write \"sent\" in your Sheet's Settings tab on the line API_AUDIT_STATUS.</p>")
     else:
         NT.mail("api_audit_wait", "Waiting for the YouTube API audit", html="<p>The audit form was sent. New videos are paused until Google approves it, so no money is spent on videos that would stay private.</p>"
-                  "<p>When Google's approval email arrives, set <b>Settings -> API_AUDIT_STATUS = approved</b>; production restarts by itself within 30 minutes. "
+                  "<p>When Google's approval email arrives, write \"approved\" in your Sheet's Settings tab on the line API_AUDIT_STATUS; production restarts by itself within 30 minutes. "
                   "If three weeks pass with no reply, check the inbox and spam of the account that sent the form and answer anything Google asked.</p>")
     set_setting("AUDIT_NUDGE_AT", iso())
 
@@ -246,6 +247,68 @@ def clean_dead_checkpoints(eps):
         t = parse_iso(e.get("slot_et"))
         if e.get("status") == "FAILED" and t and now_utc() > t + dt.timedelta(hours=6) and _CK.has(e):
             _CK.clear(e["episode_id"])
+
+def _gh(path):
+    """PR11 G6: one read of this repository on GitHub with the tick's token (builds._h()); an answer of 300 or more raises. Fake mode reads nothing."""
+    if FAKE: return []
+    from whatifs import builds as BLD
+    r = requests.get("https://api.github.com/repos/" + env("GH_REPO") + path, headers=BLD._h(), timeout=30)
+    if r.status_code >= 300: raise RuntimeError(f"GitHub answered {r.status_code} to {path.split('?')[0]}")
+    return r.json()
+
+JOB_WAITS = ("queued", "waiting", "pending")
+
+def _pipeline_busy():
+    """Desk rulings S2 / S2b: True when a FIX start now could push out a Pipeline job that is waiting (fix.yml and the produce job share the concurrency
+    group `produce`, cancel-in-progress false: a new pending run replaces the older pending one). A Pipeline run of the last page that is queued, waiting
+    or pending is busy; so is one in progress (other than this tick's own run, GITHUB_RUN_ID) with a job queued, waiting or pending - a job held by its
+    group sits inside a run that reads in_progress. This tick's own run is never read: its later jobs wait on the tick itself. A failed read raises."""
+    own = env("GITHUB_RUN_ID")
+    for r in (_gh("/actions/workflows/pipeline.yml/runs?per_page=20") or {}).get("workflow_runs") or []:
+        if r.get("status") in JOB_WAITS: return True
+        if r.get("status") == "in_progress" and str(r.get("id")) != own:
+            if any(j.get("status") in JOB_WAITS for j in (_gh(f"/actions/runs/{r.get('id')}/jobs?per_page=50") or {}).get("jobs") or []): return True
+    return False
+
+def fix_sweep(now=None):
+    """PR11 G6: start again a FIX request of his whose run was replaced while it waited. Only while a video is HOLD_QC (no call otherwise);
+    one request a tick; never raises past its caller's try. An open issue "FIX EP..." of his, older than 20 minutes, with no Fix run queued or running,
+    is a click GitHub replaced (fix.yml closes its issue in its own last step); it is started again at most FIX_RETRY_MAX times, 50 minutes apart,
+    then he is told once."""
+    if (not FAKE and not env("GH_REPO")) or not S("FIX_RETRY_ON", bool): return 0
+    held = {str(e.get("episode_id") or "") for e in store().rows("Episodes") if e.get("status") == "HOLD_QC"}
+    if not held: return 0
+    now = now or now_utc(); owner = env("GH_REPO").split("/")[0]; kept = []
+    for i in _gh(f"/issues?state=open&creator={owner}&per_page=20") or []:
+        if not isinstance(i, dict) or "pull_request" in i: continue
+        t = parse_iso(i.get("created_at"))
+        m = re.match(r"^FIX (EP\w+)$", str(i.get("title") or "").strip())
+        if m and m.group(1) in held and t and (now - t).total_seconds() > 20 * 60: kept.append((t, i))      # desk ruling S1: only a request for a video that IS held
+    if not kept: return 0
+    runs = (_gh("/actions/workflows/fix.yml/runs?per_page=10") or {}).get("workflow_runs") or []
+    if any(r.get("status") in ("queued", "in_progress", "waiting", "pending", "requested") for r in runs): return 0      # a run is alive: its issue is not lost
+    try: state = json.loads(S("FIX_RETRY_STATE") or "{}")
+    except ValueError: state = {}
+    state = state if isinstance(state, dict) else {}; most = S("FIX_RETRY_MAX", int)
+    for _t, i in sorted(kept, key=lambda x: x[0]):                    # the oldest first; one start a tick
+        num, title = str(i.get("number")), str(i.get("title") or "").strip()
+        n, last = (list(state.get(num) or []) + [0, ""])[:2]
+        if int(n) >= most:
+            key = f"fix_lost|{num}"
+            if not any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")):      # told once, answered or not
+                NT.mail("contract_hold", "A fix request did not run to its end", f"<p>Your fix request {_html.escape(title)} was started again {most} times and did not "
+                        "run to its end. The video stays held. To try again, open a new request with the same title "
+                        "from the link in the held video's message.</p>", dedupe_key=key)
+            continue
+        t_last = parse_iso(last)
+        if t_last and (now - t_last).total_seconds() < 50 * 60: continue
+        try: busy = _pipeline_busy()
+        except Exception as x: log(f"fix request {title} not started this tick: the Pipeline runs could not be read ({scrub(x)})", "WARN"); return 0
+        if busy: return 0                                              # desk ruling S2: a start now would replace a long video's PENDING run (one concurrency group `produce`)
+        from whatifs import builds as BLD
+        if not BLD.dispatch("fix.yml", {"title": title, "issue": num}): return 0
+        state[num] = [int(n) + 1, iso(now)]; set_setting("FIX_RETRY_STATE", json.dumps(state)); return 1
+    return 0
 
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
@@ -273,6 +336,12 @@ def tick():
             except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
             try: NT.alarm_retry()
             except Exception as x: log(f"alarm retry skipped: {scrub(x)}", "WARN")
+            try:                                                       # PR10: the month's machine time is counted in a pause too (the clock still runs)
+                from whatifs import machine_time as MT; MT.each_tick()
+            except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
+            try:                                                       # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
+                from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
+            except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
@@ -320,8 +389,13 @@ def tick():
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
             if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
-                from whatifs import builds as BLD
-                if BLD.dispatch("special.yml", {"kind": "short"}): set_setting("SHORTS_LAST_DISPATCH", iso())
+                from whatifs import machine_time as MT
+                try: ok_m, why_m = MT.room("short")             # PR10: a Short starts only when the month's machine time carries it
+                except Exception: ok_m, why_m = True, ""        # a room check that fails never holds anything
+                if not ok_m: MT.held("short", why_m)
+                else:
+                    from whatifs import builds as BLD
+                    if BLD.dispatch("special.yml", {"kind": "short"}): set_setting("SHORTS_LAST_DISPATCH", iso())
         except Exception as x: log(f"Shorts dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K160): the monthly Case Files countdown (once enough episodes are archived)
             from whatifs import spinoff as SPO, contract as CON_CF
@@ -384,6 +458,15 @@ def tick():
         from whatifs import hours as HRW
         HRW.watch_tick()
     except Exception as x: log(f"language reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # PR10: the month's GitHub machine time - counted, its warnings, a held change of his started when room is back
+        from whatifs import machine_time as MT; MT.each_tick()
+    except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
+    try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
+        from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
+    except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
+    try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
+        if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
+    except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()
@@ -443,9 +526,12 @@ def _produce_slot(eps):
         mk = now_utc().strftime("%Y-%m")
         if S("BUDGET_MAIL_MONTH") != mk:
             NT.mail("money_stop", "Monthly budget reached", dedupe_key=f"money_stop|{mk}", html=f"<p>{why}.</p><p>Videos that are already scheduled still publish. New videos resume on the 1st of next month, "
-                      "or raise BUDGET_FLOOR_INR / BUDGET_CEILING_INR in Settings if you want to spend more. Nothing else is needed.</p>")
+                      "or raise the month's money in your Sheet's Settings tab if you want to spend more. Nothing else is needed.</p>")
             set_setting("BUDGET_MAIL_MONTH", mk)
         return None
+    try: ok_m, why_m = MT.room("produce")                       # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
+    except Exception: ok_m, why_m = True, ""                    # a room check that fails never holds anything
+    if not ok_m: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED")}      # v8.10: a skipped slot stays skipped
     taken |= {e.get("slot_et") for e in eps if e.get("status") == "FAILED" and e.get("yt_id")}      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - its slot is never made and paid twice
     from whatifs.org import salvo as SAL                        # v12 V4b (step 3a): the launch flagship carries its own margin against a slow clock (SALVO_AHEAD_H)
@@ -483,8 +569,8 @@ def release(ep_id, which="release1"):
         if t and pa and pa > t: t = pa                           # v12 B-OWNER (PART 9): counted from max(slot, public_at) - the HD gate's own wait is never an alarm
         if t and now_utc() > t + dt.timedelta(hours=S("PRIVATE_ALERT_HOURS", float)) and "private alert sent" not in str(e.get("notes", "")):
             NT.mail("uploads_private", "Video not public yet", dedupe_key=f"uploads_private|{ep_id}", html=f"<p>Episode {ep_id} should be public by now but YouTube still shows it as private. "
-                      "For the first videos this usually means the Google Cloud project still needs the YouTube API audit (SETUP_CHECKLIST Step 4b). "
-                      f"The release step waits; after {S('RELEASE_GIVEUP_HOURS')} h it is closed so new videos are never blocked.</p>")      # FINISHED BY FABLE (CA3-17, R1-109): each video stuck on Private is its own incident
+                      "For the first videos this usually means the Google Cloud project still needs the YouTube API audit (the audit step of your setup papers). "
+                      f"The release step waits; after {S('RELEASE_GIVEUP_HOURS')} hours it stops waiting so new videos are never blocked.</p>")      # FINISHED BY FABLE (CA3-17, R1-109): each video stuck on Private is its own incident
             st.update("Episodes", "episode_id", ep_id, {"notes": _note(e, "private alert sent")})
         log("long video not public yet - waiting", "WARN"); return
     audit_seen_public()
@@ -652,7 +738,7 @@ def guardian(items):
             expires_h=24 * 7, dedupe_key="policy|" + now_utc().strftime("%Y-%m-%d"), html="<p>A possible change to AI-content monetisation rules was found:</p><ul>" +
               "".join(f"<li>{_html.escape(str(i.get('change')), quote=False)} ({_html.escape(str(i.get('source')), quote=False)})</li>" for i in items) +      # AF-L7c (M9): the model's words are text, never markup
               f"</ul><p>{held} already-scheduled video(s) were switched to private so they do not go out. "
-              f"Publishing resumes automatically on {until[:10]} and held videos are re-scheduled. To resume now, set PAUSED_UNTIL to blank in Settings.</p>")
+              f"Publishing resumes by itself on {until[:10]} and held videos are re-scheduled. To resume now, tap 'Resume now' on this message in your dashboard or WhatsApp.</p>")
 
 # ---------------- learning loop (daily) ----------------
 def learn():
@@ -1577,9 +1663,9 @@ def failure_watch():
             try: send, why, mids = RP.alarm(eps)
             except Exception as x: log(f"repair loop: the alarm's class could not be read ({type(x).__name__}: {scrub(x)[:120]}) - the alarm goes as before", "WARN"); send, why, mids = True, [], []
             if not send: return
-            sent = NT.mail("pipeline_stop", "Needs a look (3 failed tries)", dedupe_key="pipeline_stop|fails", html="<p>The last 3 episode attempts failed. Reasons:</p><ul>" +
+            sent = NT.mail("pipeline_stop", "Needs a look (3 failed tries)", dedupe_key="pipeline_stop|fails", html="<p>The last 3 tries to make a video failed. What went wrong:</p><ul>" +
                       "".join(f"<li>{x}</li>" for x in (why and [escape(w) for w in why] or [escape(e.get('notes','')[:200]) for e in eps])) +
-                      "</ul><p>Paste the Run_Log tab into your Claude setup chat: it will tell you whether it is an account/key issue (fix by clicking) or a code issue (a separate Claude code chat). Publishing retries hourly.</p>")
+                      "</ul><p>Publishing tries again every hour by itself. Your dashboard's Health card shows the latest events in plain words.</p>")
             if sent is not False:                                       # CR-B7b_1 4: the memos leave the card road only on a mail that went (PUB.email answers False without raising)
                 try: RP.told(mids)
                 except Exception as x: log(f"repair loop: the alarm's memos were not marked ({type(x).__name__}: {scrub(x)[:120]}) - their cards go as before", "WARN")
@@ -1588,8 +1674,37 @@ def failure_watch():
 def settings_keys():
     return {r["key"] for r in store().rows("Settings")}
 
+def _pace_days(provider, left_usd):
+    """Dashboard redesign: about how many days `left_usd` lasts at the provider's measured pace (its Cost_Log rows since the first one, as
+    governor.runway_days counts fal and Anthropic); None when nothing was spent yet."""
+    rows = [r for r in store().rows("Cost_Log") if r.get("provider") == provider]
+    if not rows or left_usd is None: return None
+    try: days = max(1.0, (now_utc() - dt.datetime.strptime(min(str(r["ts"]) for r in rows), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)).days or 1)
+    except Exception: days = 30.0
+    per_day = G.lifetime_spend_usd(provider) / days
+    return None if per_day <= 0 else max(0.0, left_usd) / per_day
+
+def _recharge_html(due, notes, tail=""):
+    """Dashboard redesign (the desk's P1b order): the top-up mail's words. The headline says the fact and the date ("fal runs out in about 9 days -
+    recharge by 15 Dec"); one line and ONE BUTTON per service, the most urgent first (fewest days left; a pace not measured yet comes last);
+    `notes` = the other lines of the mail (the Greenlight saving), kept as they are."""
+    due = sorted(due, key=lambda d: (d[0] is None, d[0] or 0.0))
+    today = now_utc() + dt.timedelta(hours=5, minutes=30)
+    by = lambda d: (today + dt.timedelta(days=d)).strftime("%d %b").lstrip("0")
+    head = ""
+    if due:
+        d0, n0 = due[0][0], due[0][1]
+        head = f"{n0} runs out in about {d0:.0f} days - recharge by {by(d0)}" if d0 is not None else f"{n0} credit is low - recharge soon"
+        head += "".join(f"; {n} by {by(d)}" if d is not None else f"; {n} low" for d, n, *_x in due[1:])
+    rows = "".join(f"<li><b>{n}</b> ({w}): {words}</li>" for _d, n, w, _u, words in due) + "".join(notes)
+    buttons = " ".join(f"<a data-b='1' href='{u}'>Recharge {n}</a>" for _d, n, _w, u, _x in due)
+    return ((f"<p data-head='1'>{head}</p>" if head else "") + (f"<ul>{rows}</ul>" if rows else "") + (f"<p data-buttons='1'>{buttons}</p>" if buttons else "")
+            + ("<p>After you recharge, tap \"I have recharged\" on your dashboard's Money tab and type the amount.</p>" if due else "") + tail)
+
 def money_check():
-    JOB["name"] = "money"; msgs = []; advised = S("RECHARGE_ADVICE_ON", bool) and str(S("ADVICE_MONTH") or "") == now_utc().strftime("%Y-%m")      # v12 V4c step 15 (CR-H15 R-A): the reminder stops only once this month's advice was told
+    JOB["name"] = "money"; msgs = []; due = []; advised = S("RECHARGE_ADVICE_ON", bool) and str(S("ADVICE_MONTH") or "") == now_utc().strftime("%Y-%m")      # v12 V4c step 15 (CR-H15 R-A): the reminder stops only once this month's advice was told
+    from whatifs.dash import RECHARGE, recharge_urls             # dashboard redesign: each service's name and recharge page from the ONE table (the cell RECHARGE_URLS may replace a page)
+    urls = recharge_urls()
     failure_watch()
     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's daily looks (the store first); a run that fails is "blind", never "ok"
     try: DR.run("daily")
@@ -1604,8 +1719,8 @@ def money_check():
     try:                                                         # v8.10: prepaid Gemini credit (TTS + writing + checks) and the monthly headroom view
         left = G.gemini_left_usd()
         if left is not None and left < S("GEMINI_LOW_USD", float):
-            msgs.append(f"<li><b>Gemini</b>: about ${left:.2f} of prepaid credit left. <a href='https://aistudio.google.com/usage'>Top up here</a>, then add the amount to the "
-                        "GEMINI_FUNDED_USD cell. If it runs out, narration falls back to the Kokoro voices and checks to Claude.</li>")
+            due.append((_pace_days("google", left), RECHARGE["google"][0], RECHARGE["google"][1], urls["google"], f"about <b data-n='Google credit'>${left:.2f}</b> of prepaid credit left. "
+                        "If it runs out, the narration uses the free stand-in voice and the checks move to Claude."))
         prop = G.kling4_proposal(); mk = now_utc().strftime("%Y-%m")
         if prop and S("KLING4_MAIL_MONTH") != mk:
             h = G.headroom(); set_setting("KLING4_MAIL_MONTH", mk)
@@ -1619,13 +1734,13 @@ def money_check():
             if sav > 0: msgs.append(f"<li><b>Greenlight</b>: the last {n_sm} videos came in Rs {sav:.0f} under their AI estimate; that measured saving could fund an upgraded tier (nothing changes by itself).</li>")
         except Exception as x: log(f"greenlight report skipped: {scrub(x)}", "WARN")
     if S("AUTO_RELOAD_ON", bool):
-        if msgs and not advised: NT.mail("topup", "Top-up reminder", "<ul>" + "".join(msgs) + "</ul>", dedupe_key="topup|" + NT._india_day())
+        if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", _recharge_html(due, msgs), dedupe_key="topup|" + NT._india_day())
         return
-    for prov, url, name in (("fal", "https://fal.ai/dashboard/billing", "fal.ai"), ("anthropic", "https://platform.claude.com/settings/billing", "Anthropic")):
-        days = G.runway_days(prov)
+    for prov, k in (("fal", "fal"), ("anthropic", "claude")):
+        name, what, url = RECHARGE[k][0], RECHARGE[k][1], urls[k]; days = G.runway_days(prov)
         if days <= S("REFILL_WARN_DAYS", int):
-            msgs.append(f"<li><b>{name}</b>: about {days:.0f} days left. <a href='{url}'>Top up here</a>, then add the amount to the {prov.upper() if prov=='fal' else 'ANTHROPIC'}_FUNDED_USD cell (or switch on auto-reload and set AUTO_RELOAD_ON to TRUE).</li>")
-    if msgs and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html="<ul>" + "".join(msgs) + "</ul><p>If you do nothing: videos already scheduled still publish, but NO new video can be made once fal.ai credit or Anthropic credit runs out (pictures have no free fallback; writing falls back to Gemini).</p>")
+            due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
+    if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; the writing moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
 
 def monthly_brief():
     JOB["name"] = "brief"; st = store()

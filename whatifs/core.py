@@ -188,7 +188,7 @@ TABS = {
  # sent, what the platform answered and a receipt for every row of the sheet (kept, fixed, drift, sent only, waiting, refused, skipped)
  "Release_Sheet":   ["ts", "id", "platform", "kind", "native_id", "state", "sha", "sent", "got", "receipts", "tries", "checked", "note"],
  "Ladder":          ["id", "topic", "premise", "title", "format", "hook", "yt_id", "posted", "state", "evidence", "days", "views", "engaged", "watched", "shares", "subs", "first",
-                     "v24", "v48", "multiple", "score", "read_at", "promoted_at", "episode_id", "footage", "by", "note", "hook_line"],      # v12 V2b: the Short's spoken first line (issue 129)
+                     "v24", "v48", "multiple", "score", "read_at", "promoted_at", "episode_id", "footage", "by", "note", "hook_line", "votes"],      # v12 V2b: the Short's spoken first line (issue 129); PR11 G5: the viewers' votes for its topic (FIRST_COMMENT_ON)
  # v12 V1c (the judged floor, whatifs/org/floor.py): one row per LOOK of a floor session - written by floor.session alone, never updated or removed; the
  # verdict is computed again from the counted rows by floor.again wherever it is read (the run, check viewer_floor, the owner's verdicts, the sweep)
  "Floor_Log":       ["ts", "session_id", "episode_id", "sha", "family", "role", "model", "order", "items", "answers", "status", "view", "downs"],
@@ -451,7 +451,7 @@ DEFAULTS = {
  "FPS": ("30", ""),
  # visuals and money
  "STILLS_MIN": ("44", ""), "STILLS_MAX": ("56", ""), "LIVING_STILLS": ("8", ""), "KLING_CLIPS": ("4", "v10.2 (option C): animated scenes per long video (= ANIM_SHOTS)"), "KLING_MIN_CLIPS": ("4", "v10.2 (option C): the budget controller never trims animated scenes below this; it trims living stills, then stills, then runtime"),
- "BUDGET_FLOOR_INR": ("5350", "monthly budget floor; paired with the ceiling for a hard cap (₹5,350 all-in incl. ₹300 for special reels and the organisation features; was ₹5,200 by owner item 379, 29 Nov 2026; raised to ₹5,350 by owner item 395, 2 Dec 2026, for the F302 Short translations ₹32 a month and the 1 Jan 2027 voice price doubling, RULING_PR1C RED A)"), "BUDGET_CEILING_INR": ("5350", "hard monthly spending cap, everything included: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, retries and repairs (₹5,350 incl. ₹300 for special reels and the organisation features; was ₹5,200 by owner item 379, 29 Nov 2026; raised to ₹5,350 by owner item 395, 2 Dec 2026, for the F302 Short translations ₹32 a month and the 1 Jan 2027 voice price doubling, RULING_PR1C RED A; it stays the hard all-in cap: the plan is costed with the 1.10 margin, and the ₹300 reserve, the organisation's caps and the chat's cap sit inside it; a single month can be overridden in MONTH_CAP_OVERRIDES)"), "REVENUE_SHARE": ("0.10", ""),
+ "BUDGET_FLOOR_INR": ("5350", "monthly budget floor; paired with the ceiling for a hard cap (Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026): the live Sheet holds 5800; this default only seeds a new Sheet; the 5350 here is his item 395 of 2 Dec 2026; Rs 300 of it for special reels and the organisation features)"), "BUDGET_CEILING_INR": ("5350", "hard monthly spending cap: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, retries and repairs (Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026): the live Sheet holds 5800; this default only seeds a new Sheet; the 5350 here is his item 395 of 2 Dec 2026; it stays the hard cap: the plan is costed with the 1.10 margin, and the Rs 300 reserve, the organisation's caps and the chat's cap sit inside it; a single month can be overridden in MONTH_CAP_OVERRIDES)"), "REVENUE_SHARE": ("0.10", ""),
  "USD_INR": ("99", "rupees per dollar incl. forex"),
  "PRICE_STILL_PER_MP": ("0.003", "v10.1: FLUX schnell on fal, USD per megapixel, billed rounded UP to the next whole megapixel (verified 8 Nov 2026)"), "PRICE_THUMB_USD": ("0.08", "premium image, about 2MP"),
  "PRICE_LIVING_USD": ("0.10", "one 5 s living clip (v12 V2d-b: USD 0.02 a second, read on the model's page on 13 Nov 2026; while MOTION_LADDER_ON is TRUE the price per second comes from the model's row in CLIP_MODELS and this cell follows it)"), "PRICE_KLING_USD": ("0.10", "one 5 s animated scene of the hero clip model (v12 V2d: USD 0.02 a second at 768p, read on the model's page on 13 Nov 2026; while CLIP_VALUE_ON is TRUE the price per second comes from the model's row in CLIP_MODELS and this cell follows it)"),
@@ -526,6 +526,8 @@ DEFAULTS = {
  "BUDGET_MAIL_MONTH": ("", "auto - month for which the budget-reached email was sent"),
  "PRICE_GEM_PRO_IN": ("2", "USD per million input tokens, Gemini Pro class (Gemini 3.1 Pro list price; verify on Google's price page, it changes; logged to Cost_Log)"), "PRICE_GEM_PRO_OUT": ("12", "USD per million output tokens (thinking tokens count as output)"),
  "PRICE_GEM_FLASH_IN": ("0.75", "USD per million input tokens, Gemini Flash class (the Flash price is listed to rise on 1 Jan 2027: re-check then)"), "PRICE_GEM_FLASH_OUT": ("3.75", "USD per million output tokens"),
+ "PRICE_GEM_FLASH_IN_2027": ("1.5", "PR11 G3: the Flash text input price from 1 Jan 2027, USD a million tokens (Google's price page read 6 Dec 2026); the code switches by itself on that date, as the voice does (PRICE_GEM_TTS_OUT_2027); empty = no step"),
+ "PRICE_GEM_FLASH_OUT_2027": ("7.5", "PR11 G3: the same for output tokens"),
  # v8.2: budget tiers, reactions, render QC, hold + one-click fix, checkpoints, pre-flight
  "REACTION_MAX": ("6", "most reaction moments (sound + pop-up + punch-in) in one video"),
  "REACTION_GAP_SEC": ("35", "minimum seconds between two reaction moments, so they never feel like a broken record"),
@@ -783,7 +785,7 @@ DEFAULTS = {
  "BUDGET_EARMARK_INR": ("200", "v9.4a: the owner's extra ₹200 for consistent faces + the dashboard: production can never use it (Standard and Growth)"),
  "BUDGET_EARMARK_ITEMS": ("faces,thumb_eye,owner_chat,dashboard", "v9.4a: Cost_Log role/item prefixes that count against the earmark"),
  "GROWTH_ALLOWANCE_INR": ("700", "v9.4a: monthly cap for growth extras (Shorts Lab, research, Outlier Lab, Advisor...); they pause first, production is never squeezed"),
- "GROWTH_ITEMS": ("shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay", "v9.4a: Cost_Log role/item prefixes that count as growth extras"),      # RUL-GJ J12-7: + optimizer; FX-E (MG-E CR 3 / SF 6): + card_replay
+ "GROWTH_ITEMS": ("shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay", "v9.4a: Cost_Log role/item prefixes that count as growth extras; price_watch: no code spends under this name today; it is kept so older Sheets still match"),      # RUL-GJ J12-7: + optimizer; FX-E (MG-E CR 3 / SF 6): + card_replay
  "V94A_FLIPS_ON": ("TRUE", "v9.4a: ONE time, BUDGET_FLOOR_INR / BUDGET_CEILING_INR move to 4700 when they hold 4500 or less"),
  "V94A_FLIPS_DONE": ("", "auto - when the one-time v9.4a cap move ran"),
  # v9.4a (K125): owner messages, no-spam tiers
@@ -910,7 +912,7 @@ DEFAULTS = {
  "COMPILATION_JUDGE_EST_INR": ("20", "v12 F301-b: the allowance for the judges of a compilation's new words - one searched fact check and four blind looks by two strong models; not measured on a real bill"),
  "SHORTS_TRACK_ON": ("TRUE", "v11 (K159): standalone Shorts - every topic starts as a Short (v12 V2c-b: SHORTS_PER_WEEK and SHORTS_PER_MONTH set how many)"),
  "SHORTS_PER_WEEK": ("3", "v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in any 7 days (3 = inside the band of 2 to 4 a week in which a Short does best per post). They are spaced 24 x floor(7 / this) hours apart; a follow-up of a winner comes on top"),
- "SHORTS_PER_MONTH": ("8", "v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top). MR-U1e: 8, not 12 - at the shipped defaults the month's money pays 8 Shorts beside 4 long videos on the hero clip model (governor.split already made 8 of the 12); at 8 the line is USD 0.0215 a second, over HeyGen Video 1's 0.02 (9 does not fit). Strategy raises it when month_fit says the money pays more"),
+ "SHORTS_PER_MONTH": ("8", "v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top); his plan is 12 a month (item 547) and the live Sheet holds 12 - this default only seeds a new Sheet. MR-U1e: 8, not 12 - at the shipped defaults the month's money pays 8 Shorts beside 4 long videos on the hero clip model (governor.split already made 8 of the 12); at 8 the line is USD 0.0215 a second, over HeyGen Video 1's 0.02 (9 does not fit). Strategy raises it when month_fit says the money pays more"),
  "VIEWER_SHORT_PER_WEEK": ("1", "v12 PK3: at most this many Shorts in 7 days may take a viewer's judged question as their premise (0 = none); the Short opens on the card 'A VIEWER ASKED' and the question, the viewer is never named, no reply is posted"),
  "PREMISE_FAMILY_LEAN_ON": ("TRUE", "v12 PK4: a Short's topic leans to the premise families whose Shorts grow the channel (engaged share and subscribers per 1000 views above the median family), only with 10 measured Shorts in the family and only among premises the judges scored within 0.5 of the best; FALSE = the bench order alone"),
  "SHORTS_START_HOUR_IST": ("7", "v11: no Short is started before this hour (IST)"),
@@ -936,7 +938,7 @@ DEFAULTS = {
  "JURY_ORDERINGS": ("2", "v11: each judge ranks in the original and the reversed order (position bias cancels)"),
  "JOKE_TOURNAMENT_ON": ("TRUE", "v11: scene-ending lines get alternatives ranked by strong judges; the original always competes"),
  "JOKE_SLOTS": ("8", "v11: joke slots per episode"), "JOKE_CANDIDATES": ("12", "v11: alternatives per slot"),
- "MONTH_CAP_OVERRIDES": ("", "v11: one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 5,350, his item 395))"),
+ "MONTH_CAP_OVERRIDES": ("", "v11: one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 5,350 as shipped, his item 395; the live Sheet holds Rs 5,800, his items 548 and 560))"),
  "V11_FLIPS_DONE": ("", "auto"), "V12_FLIPS_DONE": ("", "auto"),
  "BREAKOUT_FUND_ON": ("TRUE", "v11 (owner-approved): last month's unspent money carries in as a breakout fund, only for breakout follow-ups and extra episodes on proven topics"),
  "BREAKOUT_FUND_CAP_INR": ("1000", "v11: the most that carries over"),
@@ -1184,6 +1186,26 @@ DEFAULTS = {
  "VOICE_SUBSTITUTE_ON": ("TRUE", "v9.1: when a character's Gemini voice is not in Voice_Check (synth_ok), the closest available voice by gender + style is used before the Kokoro fallback; logged"),
  "SPEND_WARN_PCTS": ("70,90", "one email when this month's spend passes each of these percentages of the cap"),
  "SPEND_WARN_SENT": ("", "auto - which spend warnings were sent this month"),
+ "MACHINE_LIMIT_USD": ("12", "PR10: GitHub machine time a month the pipeline counts with, USD: the included 12 plus the owner's own GitHub budget; his Budget +5 / -5 taps move it"),
+ "MACHINE_RATES": ("std=0.006,slim=0.002", "PR10: USD a billed minute on GitHub's 2-core and 1-core Linux machines (GitHub's price page, 6 Dec 2026)"),
+ "MACHINE_COUNT_FROM": ("2026-12-05T03:39:36Z", "PR10: jobs started before this moment are not billed (the repo went private then); every later month starts on its 1st"),
+ "MACHINE_EST_USD": ("base_day=0.25,prod_month=8.2,produce=1.44,short=0.12,build=0.54,checks=1.59", "PR10: estimates used only until the count has measured each"),
+ "MACHINE_WARN_PCTS": ("50,75,90", "PR10: one message when the month's machine time passes each of these percentages of MACHINE_LIMIT_USD"),
+ "MACHINE_WARN_SENT": ("", "auto - which machine-time messages were sent this month"),
+ "MACHINE_TIME_STATE": ("", "auto - the machine-time count (JSON)"),
+ "MACHINE_HELD_BUILDS": ("", "auto - changes he ordered that wait for machine time (JSON list)"),
+ "CLAUDE_CREDIT_PENDING": ("", "PR11 G0 (his cell): Claude credit lines he expects, JSON [{\"usd\": 200, \"from\": \"YYYY-MM-DD\", \"until\": \"YYYY-MM-DD\"}]; on a line's first day he is asked once (again on day 3 and day 7); only his tap 'It has arrived' moves it into CLAUDE_CREDIT_LINES; empty = nobody is asked"),
+ "SHORTS_GUARD_ON": ("TRUE", "PR11 G1: TRUE = a growth extra is allowed only while the Shorts the month's money still pays stay paid, as the long slots already are; FALSE = only the long slots are protected, as before"),
+ "IMAGE_FAMILIES": ("nano-banana", "PR11 G2: words that name Google's picture models whose id holds neither 'image' nor 'flash' (gemini-nano-banana-2.1, read 6 Dec 2026); a model of a family is only a CANDIDATE for role gem_image: the canary and the vision judge decide; empty = the older name rule"),
+ "FIX_RETRY_ON": ("TRUE", "PR11 G6: TRUE = a FIX click whose run GitHub replaced while it waited is started again by the tick (at most FIX_RETRY_MAX times an issue); FALSE = he clicks again, as before"),
+ "FIX_RETRY_MAX": ("3", "PR11 G6: how often the tick starts one FIX request again"),
+ "FIX_RETRY_STATE": ("{}", "auto - FIX requests started again ({issue number: [count, last ISO time]})"),
+ "SCOUT_CATEGORIES": ("image-to-video", "PR11 G3b (ships at today's one category): the fal catalogue categories the weekly scout reads, comma-separated, of image-to-video, text-to-image, image-to-image, text-to-speech; a new entry of another category is written to Tool_Scout with its listed price and 'x% under / over' the price cell of its line (stills and key art, start frames, voice) - price only, no quality word without a rank; with more than image-to-video the bake-off's candidate list is refreshed from Tool_Scout's newest priced clip rows. Findings only: nothing is switched; clips.review and the bake-off stay the gates"),
+ "GEM_TIER_ALIASES": ("", "PR11 G3b: a new Google tier word and the text role it is a CANDIDATE for, comma-separated word:role (role gem_pro or gem_flash), e.g. ultra:gem_pro - filled only after the new ids are read on Google's models page; empty = a model whose id holds neither pro nor flash is only written down as a new line, as before"),
+ "FIRST_COMMENT_ON": ("FALSE", "PR11 G5 (ships OFF): TRUE = a cadence Short public on YouTube under 48 hours whose number in the month is a multiple of FIRST_COMMENT_EVERY gets ONE comment by the channel: 'Next: A or B?' from the ladder's two best open candidates (no prize, no ask for likes, subscribers or shares; never within 0.8 of the last 5 asks); the comments naming A or B, one vote an author, are counted into the ladder's `votes` beside its views, never in place of them; the Observatory compares even against odd Shorts. FALSE = no comment, no read, as before; switched on only after YouTube's spam and fake-engagement pages and the API terms are quoted with their date"),
+ "FIRST_COMMENT_EVERY": ("2", "PR11 G5: the Short of the month whose number is a multiple of this gets the ask (2 = the even ones)"),
+ "FIRST_COMMENT_STATE": ("[]", "auto - PR11 G5's asks: [{short, yt, cid, a, b, ta, tb, text, at, read, va, vb}], the newest 60"),
+ "CREDIT_AHEAD_ON": ("FALSE", "PR11 G0b (ships OFF): TRUE = the month's plan (month_fit, split) counts the cover the open Claude credit line will still pay this month - the Claude lines of the videos still to make, for the days of the month inside the line, at most CREDIT_COVER_MONTH_MAX_INR less the cover already held and at most the line's left less CREDIT_FLOOR_INR; FALSE = the plan counts list prices, as before (the safe side); switched on only after its own review"),
  "OVERRUN_LADDER_ON": ("TRUE", "TRUE = when a video's AI cost passes OVERRUN_FACTOR x its AI estimate, optional reviews are dropped, then rewrite rounds reduced (AI side only, pictures never); one email afterwards"),
  "OVERRUN_FACTOR": ("1.5", "AI spend / AI estimate above which the degradation ladder starts"),
  "DEVIATION_PCT": ("15", "the weekly cost email lists stages whose measured cost per video differs from the estimate by more than this percentage"),
@@ -1314,6 +1336,7 @@ DEFAULTS = {
  "SHORT_MAX_S_S3": ("35", "v12 V2c: the longest a Short of format S3 may be, in seconds"),
  "SHORT_HOOK_WORDS_MAX": ("12", "v12 V2c: the first spoken sentence of a Short (the hook) has at most this many words"),
  "SHORT_HOOK_BY_S": ("3", "v12 V2c: the hook must END inside this many seconds of the real voice (about 6 in 10 viewers swipe away inside 3 seconds)"),
+ "SHORT_OPEN_RETRY_ON": ("TRUE", "SHORT_FIXES F3: a Short the short gate holds for short_open ALONE (its hook ends after SHORT_HOOK_BY_S or has more than SHORT_HOOK_WORDS_MAX words) is tried ONCE more: the writer shortens only its opening line, then the psyche tags, the whole voice, the plan and the whole short gate run again; every paid call of it asks the same money door and is a Cost_Log row of the Short marked short_open_retry. FALSE = held at once, as before"),
  "SHORT_NUMBERS_MAX": ("1", "v12 V2c: the most numbers a viewer may hear in one Short"),
  "SHORT_TELLS_ON": ("TRUE", "v12 V4b (Audience, D13; item 194): TRUE = a Short gets the long video's AI-phrase guard - a phrase of data.AI_TELLS heard in it (as whole words) is named in the writers' one fix and fails check short_plain, before the voice and any picture are paid; FALSE = no Short is measured for them"),
  "SHORT_TELLS_MAX": ("0", "v12 V4b (D13): the most phrases of data.AI_TELLS one Short may say (whole words; a one-word entry with its plain endings); above it check short_plain fails"),
@@ -1435,6 +1458,7 @@ DEFAULTS = {
  "AUDIT_EVERY_M": ("1", "v12 V4c step 14: months between two audits (1-2; a slower cadence is Finance's to set)"),
  "FEATURES_EVERY_D": ("7", "v12 V4c step 14: days between two feature-watch calls (7-14; a slower cadence is Finance's to set)"),
  "RECHARGE_ADVICE_ON": ("TRUE", "v12 V4c step 15: TRUE = ONE recharge advice a month (and once more when a breakout needs fuel) in the morning message's Money part replaces the two Top-up reminder e-mails; money about to stop stays an alarm. FALSE = the two reminder e-mails as built"),
+ "RECHARGE_URLS": ("", "Dashboard redesign: the recharge page of a paid service when it is not the one the dashboard knows - fal=https://..., google=https://..., claude=https://..., github=https://... (comma-separated; only https; empty = the dashboard's own table, whatifs/dash.py RECHARGE)"),
  "ADVICE_MONTH": ("", "auto - the month (YYYY-MM) of the last recharge advice"),
  "ADVICE_BREAKOUT_MONTH": ("", "auto - the month (YYYY-MM) of the extra recharge advice for a breakout that needs fuel (once a month, never a third)"),
  "EXPIRY_WARN_DAYS": ("14", "v12 V4c step 15: a credit line that ends within this many days with money that has no planned use is one line a week in the morning message"),
@@ -1572,7 +1596,7 @@ DEFAULTS = {
  "DRIFT_STATE": ("{}", "auto - v12 DRIFT: per book row its last look (UTC time, ok / changed / blind, the note, blind looks in a row); written by drift.run"),
  "TEXT_MODEL_STATE": ("{}", "auto - v12 DRIFT: per role the text-model candidate and its walk (state price / canary / probation / settled, cand, cur, since, rejected ids; base = the model the family price cells were typed for); written by drift.propose and drift.price_row"),
  "PREVIEW_ALLOWED_ROLES": ("", "v12 DRIFT: roles (comma-separated, e.g. gem_tts) that may run on a preview model - his word on the 'Only a preview model' card; empty = a preview is never switched to"),
- "MODEL_PRICES": ("{}", "v12 DRIFT: USD per million by model id, JSON {id: {in, out, read, w5, w1h}} (voice {out}, pictures {usd}) - his hand, a build, or a price drift.find_price verified on the provider's own page; a reply from an id with no row is costed at the dearest row, and such a model is never switched to"),
+ "MODEL_PRICES": ("{}", "v12 DRIFT: USD per million by model id, JSON {id: {in, out, read, w5, w1h}} (voice {out}, pictures {usd}) - his hand, a build, or a price drift.find_price verified on the provider's own page; a reply from an id with no row is costed at the dearest row, and such a model is never switched to - except when the model in use answers 'not found' (SHORT_FIXES F1): then the newest id of its own tier that answers a one-token call is, and a Gemini one is costed at the higher of its tier's known prices"),
  "TEXT_MAX_PRICE_RATIO": ("1.0", "v12 DRIFT: a candidate text model whose output price is above this many times the current model's is not tested without his 'Test it anyway'"),
  "TEXT_CANARY_CAP_INR": ("150", "v12 DRIFT: rupees at most for one candidate model's shadow test (the canary); the price card names it"),
  "TEXT_CANARY_ON": ("TRUE", "v12 DRIFT: a candidate text model is shadow-tested (the canary: its own answers to frozen tasks, judged blind) before any switch; FALSE = no canary runs and candidates wait"),
@@ -1745,9 +1769,18 @@ def _spend_base():
         _base["v"] = {"life": life, "month": month}
     return _base["v"]
 _last_cost_flush = [time.time()]
+COST_MARK = threading.local()      # SHORT_FIXES F3: set only inside a cost_mark block (shorts2's opening-line retry); empty, every row is written as before
+class cost_mark:
+    """SHORT_FIXES F3: inside this block EVERY Cost_Log row is marked: its role becomes "<name>:<role>" (the item when the row has no role, as the voice's),
+    so a paid retry's rows stand apart under the same episode id. models.cost_as marks only the text calls' rows; this one marks the voice's too."""
+    def __init__(self, name): self.name = str(name or "")
+    def __enter__(self): self.was = getattr(COST_MARK, "name", ""); COST_MARK.name = self.name; return self
+    def __exit__(self, *exc): COST_MARK.name = self.was; return False
 def cost(item, provider, units, usd, episode=None, **detail):
     """detail (v8.11, optional): model, in_tok, cache_read_tok, cache_write_tok, out_tok, basis - measured token detail for the Cost_Log row."""
     inr = round(usd * S("USD_INR", float), 2)
+    mk = getattr(COST_MARK, "name", "")
+    if mk and not str(detail.get("role") or "").startswith(mk + ":"): detail["role"] = f"{mk}:{detail.get('role') or item}"
     _spend_base()
     with _clock:
         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr))
