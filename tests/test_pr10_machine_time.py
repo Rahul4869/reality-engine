@@ -358,3 +358,17 @@ def test_r2_a_repair_of_the_count_or_the_tree_proof_is_never_merged_alone(monkey
     open("last_error.txt", "w", encoding="utf-8").write(f'Traceback (most recent call last):\n  File "/x/{rel}", line 2, in answer\nValueError: boom\n')
     assert RP.main() == 0 and len(asked) == 1 and _starts(calls, ["gh", "pr", "create"])
     assert _starts(calls, ["gh", "pr", "merge"]) == [] and "guards money" in _starts(calls, ["gh", "pr", "comment"])[0][-1], calls
+
+@pytest.mark.parametrize("screens", ["TRUE", "FALSE"])
+def test_r3_a_count_that_cannot_be_made_is_mailed_once_a_day_not_each_tick(monkeypatch, setting, screens):
+    from whatifs import publish as PUB
+    mails = []; setting("TWO_SCREENS_ON", screens); monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": mails.append(subj) or True)
+    monkeypatch.setattr(MT, "FAKE", False)
+    for k in ("GH_REPO", "GH_ACTIONS_TOKEN", "GH_TOKEN", "GH_MERGE_TOKEN"): monkeypatch.delenv(k, raising=False)
+    setting("MACHINE_WARN_SENT", "2026-12:50,2026-12:75,2026-11:blind:2026-11-30")
+    MT.each_tick(T20)
+    for i in range(6): MT.each_tick(T20 + dt.timedelta(hours=25, minutes=50 * i))                # six ticks of 21 Dec, the count failing since the 20th
+    assert mails == ["Machine time could not be counted"], mails
+    assert core.S("MACHINE_WARN_SENT") == "2026-12:50,2026-12:75,2026-12:blind:2026-12-21"          # the month's own tags stay; an old day's blind tag is let go
+    MT.each_tick(T20 + dt.timedelta(hours=49))
+    assert mails.count("Machine time could not be counted") == 2                                    # the next UTC day: told once more

@@ -199,19 +199,19 @@ def watch(now=None):
     passed, the day the limit is reached at this pace, the clock itself at risk (an alarm), more used than the pipeline's limit; and a count that has
     failed for a day. Each message in its own try. Returns the tags sent now."""
     from whatifs import notify as NT
-    now = now or now_utc(); m = now.strftime("%Y-%m"); r = reading(now)
-    if not r["fresh"]:
-        err = parse_iso(r["err"])
-        if err and (now - err).total_seconds() > 24 * 3600:
-            try: NT.mail("machine_time", "Machine time could not be counted", f"<p>The pipeline has not been able to count GitHub's machine time since {_when(err)}. "
-                         "Nothing is held while it cannot count: every job runs as usual, and the count is tried again at every tick.</p>", dedupe_key=f"machine_time|blind|{now.date().isoformat()}")
-            except Exception as x: log(f"machine time: the blind count was not told ({scrub(x)[:120]})", "WARN")
-        return []
-    sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]; new = []
+    now = now or now_utc(); m = now.strftime("%Y-%m"); r = reading(now); day = now.date().isoformat()
+    sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t and (":blind:" not in t or t.endswith(day))]; new = []      # R3: an old day's blind tag is let go, so it never pushes out a month's tag
     def tell(tag, send):
         if f"{m}:{tag}" in sent: return
         try: send(); new.append(f"{m}:{tag}")
         except Exception as x: log(f"machine time: a message was not sent ({scrub(x)[:120]}); it is tried again at the next tick", "WARN")
+    if not r["fresh"]:
+        err = parse_iso(r["err"])
+        if err and (now - err).total_seconds() > 24 * 3600:                                    # R3: once a UTC day, kept in MACHINE_WARN_SENT like the others
+            tell(f"blind:{day}", lambda: NT.mail("machine_time", "Machine time could not be counted", f"<p>The pipeline has not been able to count GitHub's machine time since {_when(err)}. "
+                 "Nothing is held while it cannot count: every job runs as usual, and the count is tried again at every tick.</p>", dedupe_key=f"machine_time|blind|{day}"))
+        if new: set_setting("MACHINE_WARN_SENT", ",".join((sent + new)[-24:]))
+        return new
     html = f"<p>{r['line']}</p>"
     for p in sorted(int(x) for x in str(S("MACHINE_WARN_PCTS") or "").split(",") if x.strip().isdigit()):
         if r["used"] >= r["limit"] * p / 100:
