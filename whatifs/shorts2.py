@@ -35,10 +35,12 @@ def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
     return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
 
-def cadence(now=None):
+def cadence(now=None, skip_wait=False):
     """(due, why): is a Short of the cadence due? Fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
     month, the last one at least gap_h() hours old - and after a Short the gate held or whose job crashed, HELD_WAIT_H hours (it was not made, so
-    it does not count - but the writers were paid: at most one such try a day; follow-ups of a winner are outside the cadence)."""
+    it does not count - but the writers were paid: at most one such try a day; follow-ups of a winner are outside the cadence). SHORT_FIXES F4: skip_wait
+    (his hand start, special.yml skip_wait "true") leaves out ONLY the two time questions - the gap since the last Short and the HELD_WAIT_H wait after a
+    held one; every other door (the week, the month, the money split, the stop after held ones in a row) still asks and refuses."""
     now = now or now_utc(); per_w, per_m = max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int))
     mine = [(parse_iso(r.get("ts")), _unmade(r)) for r in _rows() if not _followup(r)]; mine = [(t, h) for t, h in mine if t]
     made = [t for t, h in mine if not h]
@@ -55,14 +57,14 @@ def cadence(now=None):
         if not sp["fits"]:
             if month >= sp["fit"]: return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
-    if made and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
+    if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     held = [t for t, h in mine if h]
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_ = [t for t in held if not made or t > max(made)]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
         RP.short_stop(len(run_), now)
         if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600: return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
-    if held and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
+    if held and not skip_wait and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
         return False, f"a Short was held or failed {(now - max(held)).total_seconds() / 3600:.0f} hours ago (the next try comes {HELD_WAIT_H} hours after it)"
     return True, ""
 
@@ -98,14 +100,15 @@ def masters_ready():
     locked = {r.get("character") for r in store().rows("Character_Sheets") if r.get("expression") == "master" and r.get("status") == "LOCKED"}
     return all(c["id"] in locked for c in SHOW.characters() if c.get("speaker") != "WITNESS")
 
-def due(now=None):
+def due(now=None, skip_wait=False):
+    """SHORT_FIXES F4: skip_wait leaves out only cadence's two time questions; SHORTS_TRACK_ON, the pause, the masters and the start hour still ask."""
     now = now or now_utc()
     from whatifs.manage import paused                                               # AF-L1 (ruling a): PAUSED_UNTIL (the policy watch, his timed pause) stops the cadence too
     if not S("SHORTS_TRACK_ON", bool) or paused(): return False
     if S("SHORTS_NEED_MASTERS", bool) and not masters_ready(): return False
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
-    return bool(order_due(now)) or cadence(now)[0]
+    return bool(order_due(now)) or cadence(now, skip_wait)[0]
 
 def _budget_ok(est):
     """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected."""
@@ -649,14 +652,14 @@ def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
     return sc2, v2, pl2, g2
 
 # ------------------------------------------------------------------ one Short, from the topic to the review or the upload
-def run(force=False, publish=True, now=None, episode_id=None):
+def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
     the owner is not asked) -> D14 makes it -> review or upload. episode_id = a fixed id (the sweep and the rehearsal); else the id is the minute."""
     from whatifs import specials as SP, brain as BR, contract as CON, governor as G, ladder as LAD
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
-    if not force and not due(now): return {"ok": False, "skipped": "not due"}
+    if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
     if publish:                                                                   # v12 V2c-b: the zero-cost upload check BEFORE the first paid call. Under "every topic starts as a Short" a Short is
         from whatifs import launch as LA                                          # PATCH1 B5 (MED8): imported before the try - its except asks the same door
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
@@ -670,7 +673,7 @@ def run(force=False, publish=True, now=None, episode_id=None):
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
     order = order_due(now)                                                        # v12 V2c-b: a winner's follow-up comes before the cadence (its clock is running)
-    if not order and not force and not cadence(now)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now)[1]}
+    if not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     topic = pick_topic(order, now)
     if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
     brk = topic.get("origin") == "breakout"

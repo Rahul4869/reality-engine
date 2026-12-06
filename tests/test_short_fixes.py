@@ -285,3 +285,80 @@ def test_f3_cost_mark_marks_every_row_inside_and_nothing_outside():
     core.cost("gemini_tts", "google", 10, 0.01, "SHM1"); core.flush_costs()
     assert [(r.get("role") or "") for r in core.store().rows("Cost_Log") if r.get("episode_id") == "SHM1"] == [
         "", "short_writer", "short_open_retry:gemini_tts", "short_open_retry:short_writer", "short_open_retry:short_writer", ""]
+
+
+# ---------------------------------------------------------------- F4 (desk ruling 6 Dec: --force stays as it is; --skip-wait leaves out only the two time questions)
+NOW4 = dt.datetime(2026, 12, 6, 14, 0, tzinfo=dt.timezone.utc)      # 19:30 in India: after SHORTS_START_HOUR_IST
+
+
+def _short_row(at, status="MADE", made=True, i=0):
+    core.store().append("Specials", [{"ts": core.iso(at), "id": f"SH{at:%Y%m%d%H%M}{i}", "kind": "short", "status": status, "made": core.iso(at) if made else ""}])
+
+
+def test_f4_skip_wait_leaves_out_the_two_time_questions_alone_and_every_other_door_of_due_still_refuses(monkeypatch):
+    """BROKEN: the only hand start was --force, which passes EVERY door (the money split, the counts, the pause, the stop after held ones). MENDED:
+    due(skip_wait=True) leaves out ONLY the gap since the last Short and the 24 h wait after a held one; default False = today's answer."""
+    from whatifs import shorts2 as SH, governor as G
+    base = {"SHORTS_TRACK_ON": "TRUE", "PAUSED": "FALSE", "PAUSED_UNTIL": "", "SHORTS_NEED_MASTERS": "FALSE", "SHORTS_START_HOUR_IST": "7", "SHORTS_PER_WEEK": "3",
+            "SHORTS_PER_MONTH": "12", "SPLIT_ON": "FALSE", "REPAIR_LOOP_ON": "TRUE", "ORG_ON": "TRUE", "PALACE_ON": "TRUE", "SHORT_STOP_AFTER": "3", "SHORT_STOP_WAIT_H": "48"}
+    for k, v in base.items(): core.set_setting(k, v)
+    monkeypatch.setattr(SH, "order_due", lambda now=None: None)
+    # tonight's state (the desk's): one Short HELD today at 12:35 UTC, none made this week or month
+    _short_row(dt.datetime(2026, 12, 6, 12, 35, tzinfo=dt.timezone.utc), status="HELD (short_open)", made=False)
+    assert SH.due(NOW4) is False and "held or failed" in SH.cadence(NOW4)[1]                       # today: the 24 h wait after a held one refuses
+    assert SH.due(NOW4, skip_wait=True) is True and SH.cadence(NOW4, skip_wait=True) == (True, "")  # skip_wait: that wait alone is left out
+    _short_row(NOW4 - dt.timedelta(hours=2), i=1)                                                    # a Short made two hours ago: the gap
+    assert SH.due(NOW4) is False and "hours apart" in SH.cadence(NOW4)[1] and SH.due(NOW4, skip_wait=True) is True
+    doors = {"SHORTS_TRACK_ON": ("SHORTS_TRACK_ON", "FALSE"), "PAUSED": ("PAUSED", "TRUE"), "PAUSED_UNTIL": ("PAUSED_UNTIL", "2030-01-01T00:00:00Z"),
+             "SHORTS_NEED_MASTERS": ("SHORTS_NEED_MASTERS", "TRUE"), "the week's count": ("SHORTS_PER_WEEK", "1"), "the month's count": ("SHORTS_PER_MONTH", "1")}
+    monkeypatch.setattr(SH, "masters_ready", lambda: False)
+    for name, (k, v) in doors.items():
+        core.set_setting(k, v); assert SH.due(NOW4, skip_wait=True) is False, name
+        core.set_setting(k, base[k]); assert SH.due(NOW4, skip_wait=True) is True, name
+    assert SH.due(NOW4.replace(hour=0), skip_wait=True) is False                                    # 05:30 in India: the start hour still refuses
+    core.set_setting("SPLIT_ON", "TRUE"); monkeypatch.setattr(G, "split", lambda now=None: {"fits": False, "fit": 1, "days_left": 20})
+    ok, why = SH.cadence(NOW4, skip_wait=True); assert not ok and "this month's money pays 1 Shorts" in why                   # the money split
+    core.set_setting("SPLIT_ON", "FALSE")
+    for i in range(3): _short_row(NOW4 - dt.timedelta(minutes=30 - i), status="HELD (short_plain)", made=False, i=5 + i)     # three held in a row after the made one
+    ok, why = SH.cadence(NOW4, skip_wait=True); assert not ok and "in a row were held or crashed" in why                     # the stop after three held
+    src = __import__("inspect").getsource(SH.run)
+    asks = [l.strip()[:90] for l in src.splitlines() if "skip_wait" in l]
+    assert len(asks) == 3 and "due(now, skip_wait)" in asks[1] and "cadence(now, skip_wait)[0]" in asks[2], asks          # run() passes it to the two door questions, nowhere else
+
+
+def test_f4_run_with_skip_wait_still_stops_at_the_upload_lock_and_the_long_slots_money(monkeypatch):
+    """The doors run() asks after due(): the upload lock and the long slots' money check still refuse a skip_wait start (the short gate is the same code)."""
+    from whatifs import shorts2 as SH, launch as LA
+    monkeypatch.setattr(SH, "due", lambda now=None, skip_wait=False: True); monkeypatch.setattr(SH, "cadence", lambda now=None, skip_wait=False: (True, ""))
+    monkeypatch.setattr(LA, "due_check", lambda: False); monkeypatch.setattr(LA, "lock_state", lambda: "on")
+    assert SH.run(now=NOW4, skip_wait=True) == {"ok": False, "skipped": "upload_lock"}
+    monkeypatch.setattr(LA, "lock_state", lambda: "off"); monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None: {"premise": MOON, "origin": "ai"})
+    monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, "Rs 5 left after this, Rs 900 kept for 1 long slot(s)"))
+    r = SH.run(now=NOW4, skip_wait=True); assert r["skipped"] == "budget" and "kept for 1 long slot" in r["why"]
+
+
+def test_f4_the_cli_and_special_yml_pass_skip_wait_only_for_kind_short_and_only_when_the_input_is_true(monkeypatch):
+    """special.yml: input skip_wait (default "false", free text) reaches the heavy step through env only; the step passes --skip-wait only when the kind
+    is short AND the input is "true". The tick's own dispatch (manage.py) sends no skip_wait. cli: --skip-wait reaches SH2.run for kind short; --force as it was."""
+    import os, re, subprocess, sys, yaml
+    from whatifs import cli, shorts2 as SH
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    wf = yaml.safe_load(open(os.path.join(root, ".github", "workflows", "special.yml"), encoding="utf-8")); on = wf.get("on", wf.get(True))
+    assert on["workflow_dispatch"]["inputs"]["skip_wait"] == {"description": on["workflow_dispatch"]["inputs"]["skip_wait"]["description"], "required": False, "default": "false", "type": "string"}
+    for job in ("due", "special"): assert wf["jobs"][job]["env"]["SPECIAL_SKIP_WAIT"] == "${{ inputs.skip_wait }}"
+    step = next(s for s in wf["jobs"]["special"]["steps"] if "whatifs.cli special" in str(s.get("run")))["run"]
+    assert "${{" not in step
+    bash = next((p for p in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash", "/usr/bin/bash") if os.path.exists(p)), None); assert bash, "no bash to run the step with"
+    if bash:
+        for kind, sw, want in (("short", "true", "special --kind short --skip-wait"), ("short", "false", "special --kind short"), ("short", "", "special --kind short"),
+                               ("short", "TRUE", "special --kind short"), ("special", "true", "special --kind special"), ("cast_intro", "true", "special --kind cast_intro"),
+                               ("", "true", "special --kind special --if-due")):
+            out = subprocess.run([bash, "-c", "python() { echo \"$@\"; }\n" + step], env=dict(os.environ, SPECIAL_KIND=kind, SPECIAL_SKIP_WAIT=sw), capture_output=True, text=True)
+            assert out.stdout.strip() == "-m whatifs.cli " + want, (kind, sw, out.stdout, out.stderr)
+    man = open(os.path.join(root, "whatifs", "manage.py"), encoding="utf-8").read()
+    assert 'BLD.dispatch("special.yml", {"kind": "short"})' in man and "skip_wait" not in man
+    got = []
+    monkeypatch.setattr(SH, "run", lambda force=False, skip_wait=False, **k: (got.append((force, skip_wait)), {"ok": False, "skipped": "not due"})[1])
+    for argv, want in ((["special", "--kind", "short", "--skip-wait"], (False, True)), (["special", "--kind", "short"], (False, False)),
+                       (["special", "--kind", "short", "--force"], (True, False))):
+        monkeypatch.setattr(sys, "argv", ["whatifs.cli"] + argv); cli.main(); assert got[-1] == want, argv

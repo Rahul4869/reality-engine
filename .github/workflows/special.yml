@@ -11,6 +11,11 @@ on:
         required: true
         default: cast_intro
         type: string
+      skip_wait:                        # SHORT_FIXES F4: kind short only - "true" leaves out the two time waits (the gap since the last Short, 24 h after a held one); every other door still asks
+        description: "kind short only: true = no wait for the gap since the last Short or the 24 h after a held one (every other door still asks)"
+        required: false
+        default: "false"
+        type: string
 permissions:
   contents: read
 jobs:
@@ -39,6 +44,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       AA_API_KEY: ${{ secrets.AA_API_KEY }}
       SPECIAL_KIND: ${{ inputs.kind }}
+      SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
     outputs:
       due: ${{ steps.check.outputs.due }}
     steps:
@@ -82,6 +88,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       AA_API_KEY: ${{ secrets.AA_API_KEY }}
       SPECIAL_KIND: ${{ inputs.kind }}
+      SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -108,4 +115,5 @@ jobs:
           pip install -q -r requirements.txt
       - name: Make and post the reel (only on SPECIALS_DAYS unless started by hand)
         run: |
-          if [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi
+          if [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_SKIP_WAIT" = "true" ]; then python -m whatifs.cli special --kind short --skip-wait
+          elif [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi
