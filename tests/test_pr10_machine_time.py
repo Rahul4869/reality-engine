@@ -347,3 +347,14 @@ def test_t11_the_money_tab_carries_the_machine_line(monkeypatch, setting):
     assert snap["money"]["machine"]["line"] == "machine time could not be read" and "savings" in snap["money"] and "alarms" in snap
     page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read()
     assert "m.machine && m.machine.line" in page and "DEMO.money.machine = " in page
+
+
+# ------------------------------------------------------------------ ROUND 2 (NOTES/PR10_MACHINE_TIME/RULINGS_FOR_TYPIST.md)
+@pytest.mark.parametrize("rel", ["whatifs/machine_time.py", "tools/tree_seen.py"])
+def test_r2_a_repair_of_the_count_or_the_tree_proof_is_never_merged_alone(monkeypatch, tmp_path, rel):
+    RP, calls, asked = _repair_bench(monkeypatch, tmp_path, '[{"status": "completed", "conclusion": "success"}]')
+    monkeypatch.setattr(RP, "_setting", lambda key, default: {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "TRUE"}.get(key, default))
+    os.makedirs(os.path.dirname(rel), exist_ok=True); open(rel, "w", encoding="utf-8").write(SRC)
+    open("last_error.txt", "w", encoding="utf-8").write(f'Traceback (most recent call last):\n  File "/x/{rel}", line 2, in answer\nValueError: boom\n')
+    assert RP.main() == 0 and len(asked) == 1 and _starts(calls, ["gh", "pr", "create"])
+    assert _starts(calls, ["gh", "pr", "merge"]) == [] and "guards money" in _starts(calls, ["gh", "pr", "comment"])[0][-1], calls
