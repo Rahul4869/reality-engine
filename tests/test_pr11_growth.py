@@ -420,6 +420,38 @@ def weekly(now=None):
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
     return res
 '''          # scout.weekly before G3b, word for word
+OLD_ROLES = r'''
+def gemini_roles(models, allowed=(), current=None):
+    """Pure (step 6). The Gemini roles under the preview policy: the text tier by pro / flash in `baseModelId` (else the id), newest by gem_ver;
+    a generateContent model whose base has neither word and no bad word -> new[base] (a new tier: a candidate, never a role); pictures (flash
+    image, not lite) the same; voice by tts_gemini.pick_tts. A role whose only newer models are previews keeps its model:
+    preview_only[role] = the newest preview (one card: discover)."""
+    from whatifs.tts_gemini import pick_tts
+    current = current or {}; roles, new, only, tiers = {}, {}, {}, {"gem_pro": [], "gem_flash": [], "gem_image": []}
+    def _only(role, pick, ids):
+        p = next((i for i in ids if not preview_ok(i)), None)
+        ver = img_key if role == "gem_image" else gem_ver                                     # PR11 G2: a family picture model is newer than every flash image id
+        if p and role not in allowed and (pick is None or (pick == current.get(role) and ver(p) > ver(pick))): only[role] = p
+    for m in models:
+        if "generateContent" not in m.get("supportedGenerationMethods", []): continue
+        mid = str(m.get("name", "")).split("/")[-1]; base = m.get("baseModelId") or mid
+        if is_image(mid): tiers["gem_image"].append((base, mid)); continue
+        if any(b in base or b in mid for b in GEM_BAD): continue
+        role = "gem_pro" if "pro" in base else "gem_flash" if "flash" in base else None
+        if role: tiers[role].append((base, mid))
+        else: new.setdefault(base, []).append(mid)
+    for role, c in tiers.items():
+        ids = [mid for _b, mid in sorted(c, key=lambda bm: (img_key(bm[0]) if role == "gem_image" else gem_ver(bm[0]), bm[1]), reverse=True)]
+        final = [i for i in ids if preview_ok(i)]
+        pick = ids[0] if ids and role in allowed else final[0] if final else None
+        if pick: roles[role] = pick
+        _only(role, pick, ids)
+    names = [str(m.get("name", "")).split("/")[-1] for m in models]
+    pick = pick_tts(names, allow_preview="gem_tts" in allowed)
+    if pick: roles["gem_tts"] = pick
+    _only("gem_tts", pick, sorted((n for n in names if "tts" in n and "lite" not in n), key=gem_ver, reverse=True))
+    return {"roles": roles, "new": new, "preview_only": only}
+'''          # drift.gemini_roles before G3b, word for word
 G3B_ROLE = ' else tier_alias(base)      # PR11 G3b: GEM_TIER_ALIASES (empty = None, as before)'          # G3b's one change in drift.gemini_roles
 
 def _roles_without_g3b(DR):
@@ -451,7 +483,9 @@ def test_g3b_at_the_defaults_the_scout_and_the_model_roles_are_byte_for_byte_the
     assert new == (repr(res0), repr(core.store().rows("Tool_Scout")), said, calls) and calls == [("fal_catalog",), ("aa_ranking",)], new      # the one read, called as before
     assert {k: core.S(k) for k in cells} == cells and "bakeoff" not in res                                                       # the bake-off's list untouched
     G = "gem" + "ini-"; ms = [_gm(G + "3-pro"), _gm(G + "3-flash"), _gm(G + "4-ultra"), _gm(G + "3-flash-image")]
-    assert repr(DR.gemini_roles(ms)) == repr(_roles_without_g3b(DR)(ms)) and DR.gemini_roles(ms)["new"] == {G + "4-ultra": [G + "4-ultra"]}
+    ns = dict(vars(DR)); exec(OLD_ROLES, ns); got = DR.gemini_roles(ms)
+    assert repr({k: v for k, v in got.items() if k != "ranked"}) == repr(ns["gemini_roles"](ms))          # desk ruling M1: SHORT_FIXES F1 adds `ranked`; the rest is word for word
+    assert repr(got) == repr(_roles_without_g3b(DR)(ms)) and got["new"] == {G + "4-ultra": [G + "4-ultra"]}      # and with `ranked`: G3b's line at its default changes nothing
 
 def test_g3b_wider_the_scout_writes_each_lines_price_against_the_price_in_use_and_switches_nothing(monkeypatch, setting):
     SC, calls, said = _scout(monkeypatch, setting, "image-to-video, text-to-image,text-to-speech,bogus", ranks={"text-to-image": {"newimg": 1200}})
