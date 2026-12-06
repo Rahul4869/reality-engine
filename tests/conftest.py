@@ -47,6 +47,7 @@ def fresh_store(tmp_path):
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
     core._settings_cache = None
     with core._clock: core._cost_buf.clear(); core._session.clear()      # v8.1: spend counters are module-level, so every test starts with an empty month
+    with core._lock: core._logbuf.clear()          # ... and an EMPTY log buffer: core.log keeps up to 40 lines in memory, so a line of one test was flushed into a LATER test's Sheet (found by the six-part run of the Checks: tests/test_v12_v5_9.py saw an earlier test's 'owner action' line); a line of one test never reaches the next test's Run_Log
     core._last_cost_flush[0] = __import__("time").time()          # v12 V2d: ... and with a FRESH flush clock - the cost log sends its rows by itself when its last sending is over 45 s old, which emptied the buffer under a test that reads it whenever a slow test had run before in the same process
     core._base["v"] = None
     from whatifs.org import finance as _fin; _fin.forget()          # v12 V4: Finance's cached read of Cost_Log never leaks between tests
@@ -86,6 +87,20 @@ def pytest_sessionfinish(session, exitstatus):
     shutil.rmtree(_TMP, ignore_errors=True)
     for line in _FAILED_IDS: print("\nEPISODE-IDS " + line, flush=True)          # read by tools/ci_report.py: the ids go onto the public run page
     _no_skip_verdict(session)
+
+# The unit suite in parallel parts (tests/_shard.py): RE_SHARD="i/N" keeps part i of N (GitHub's Checks run N parts, one machine each); unset or empty = every test
+def pytest_report_header(config):
+    from tests._shard import from_env
+    part = from_env(os.environ)
+    return None if part is None else f"RE_SHARD {part[0]}/{part[1]}: this run holds one of {part[1]} parts of the suite"
+
+def pytest_collection_modifyitems(config, items):
+    from tests._shard import from_env, split
+    part = from_env(os.environ)
+    if part is None: return                                                       # no RE_SHARD: nothing is deselected
+    kept, dropped = split(items, part)                                            # raises when a part keeps none of a real suite
+    if dropped:
+        config.hook.pytest_deselected(items=dropped); items[:] = kept
 
 @pytest.fixture
 def setting():

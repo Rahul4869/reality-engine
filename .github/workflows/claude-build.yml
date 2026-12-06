@@ -38,7 +38,7 @@ permissions:
   id-token: write
 jobs:
   build:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(inputs.max_minutes || '90') }}
     concurrency:
       group: build
@@ -97,7 +97,7 @@ jobs:
   report:
     needs: build
     if: always()      # v12 V4c step 17: a run a limit stopped (no pull request) is reported too
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
