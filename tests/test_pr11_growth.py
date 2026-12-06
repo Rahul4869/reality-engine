@@ -219,3 +219,9 @@ def test_t3_a_model_price_row_still_wins_on_both_days(monkeypatch, setting):
     setting("DRIFT_ON", "TRUE"); setting("MODEL_PRICES", json.dumps({"x-flash": {"in": 0.3, "out": 2.5}}))
     for now in (DEC31, JAN1):
         monkeypatch.setattr(core, "now_utc", lambda now=now: now); assert M._gem_prices("gem_flash", "x-flash") == (0.3, 2.5, False), now
+
+def test_t3_the_canary_estimate_takes_the_flash_price_from_the_same_one_source(monkeypatch):
+    from whatifs import drift as DR, models as M
+    for now, want in ((DEC31, (0.75, 3.75)), (JAN1, (1.5, 7.5))):
+        monkeypatch.setattr(core, "now_utc", lambda now=now: now)
+        assert DR._usd_m("gem_flash", "x-flash") == want == M._flash_cells(), now                                 # drift's estimate and the cost log agree on both days

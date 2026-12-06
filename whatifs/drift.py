@@ -874,7 +874,7 @@ def _usd_m(role, mid):
         rows = [_family_prices(f) for f in CLAUDE_FAMILIES] + [x for x in (_row_of(m, role) for m in _mrows()) if x and all(k in x for k in TEXT_KEYS)]
         p = max(rows, key=lambda x: (x["out"], x["in"])); return float(p["in"]), float(p["out"])
     if "pro" in str(mid).lower(): return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)
-    return S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float)
+    from whatifs.models import _flash_cells; return _flash_cells()      # PR11 G3a: the one source of the Flash cells (they step on 1 Jan 2027)
 
 def canary_cost(role, cur, cand):
     """Step 12: the canary in rupees BEFORE it runs (an ESTIMATE): golden tasks x 2 models x est_tokens at EACH model's own price row (in = the frozen
