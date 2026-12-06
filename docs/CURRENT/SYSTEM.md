@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 168 code modules, 1227 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 168 code modules, 1235 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -39,7 +39,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Version labels and rule numbers inside code comments are history labels, not instructions.
 - Retired concepts (18 rules). Naming one in a current doc, a module docstring or a prompt fails Plan Guard, the tests and check `docs_current`:
   - `brand_what_ifs`: the brand is Reality Engine and the show is Reality on Trial.
-  - `old_month_cap`: the cap is Rs 5,350 a month all-in (his item 395, 2 Dec 2026; November 2026 only: Rs 5,226).
+  - `old_month_cap`: the cap is Rs 5,350 a month as shipped (his item 395, 2 Dec 2026); the live Sheet holds Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); November 2026 only: Rs 5,226.
   - `kling_v3_path`: the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists.
   - `kling_25_hero`: the hero clip model is picked by value from the table CLIP_MODELS (whatifs/clips.py): the best-ranked model the month's plan can pay; older Kling models exist only as fallback rungs of MODEL_LADDERS.
   - `table_read_room`: the writers' room is v2 (diverse drafts + blind cross-family jury + one checklist revision); the table read belongs to the optional room v1.
@@ -169,9 +169,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 
 | setting | default | meaning |
 |---|---|---|
-| BUDGET_CEILING_INR | 5350 | hard monthly spending cap, everything included: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, retries and repairs (₹5,350 incl. ₹300 for special reels and the organisation features; was ₹5,200 by owner item 379, 29 Nov 2026; raised to ₹5,350 by owner item 395, 2 Dec 2026, for the F302 Short translations ₹32 a month and the 1 Jan 2027 voice price doubling, RULING_PR1C RED A; it stays the hard all-in cap: the plan is costed with the 1.10 margin, and the ₹300 reserve, the organisation's caps and the chat's cap sit inside it; a single month can be overridden in MONTH_CAP_OVERRIDES) |
-| BUDGET_FLOOR_INR | 5350 | monthly budget floor; paired with the ceiling for a hard cap (₹5,350 all-in incl. ₹300 for special reels and the organisation features; was ₹5,200 by owner item 379, 29 Nov 2026; raised to ₹5,350 by owner item 395, 2 Dec 2026, for the F302 Short translations ₹32 a month and the 1 Jan 2027 voice price doubling, RULING_PR1C RED A) |
-| MONTH_CAP_OVERRIDES | (blank) | one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 5,350, his item 395)) |
+| BUDGET_CEILING_INR | 5350 | hard monthly spending cap: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, retries and repairs (Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026): the live Sheet holds 5800; this default only seeds a new Sheet; the 5350 here is his item 395 of 2 Dec 2026; it stays the hard cap: the plan is costed with the 1.10 margin, and the Rs 300 reserve, the organisation's caps and the chat's cap sit inside it; a single month can be overridden in MONTH_CAP_OVERRIDES) |
+| BUDGET_FLOOR_INR | 5350 | monthly budget floor; paired with the ceiling for a hard cap (Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026): the live Sheet holds 5800; this default only seeds a new Sheet; the 5350 here is his item 395 of 2 Dec 2026; Rs 300 of it for special reels and the organisation features) |
+| MONTH_CAP_OVERRIDES | (blank) | one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 5,350 as shipped, his item 395; the live Sheet holds Rs 5,800, his items 548 and 560)) |
 | BUDGET_GUARD_PCT | 90 | at this % of the cap, extras pause (spin-offs, tool tests, follow-up Shorts); long episodes and the Shorts of the cadence keep their money; one alert per month |
 | BREAKOUT_FUND_CAP_INR | 1000 | the most that carries over |
 | BUDGET_MODE | standard | standard / runway (owner's tap: email link 'MODE RUNWAY' / dashboard) / growth (set by itself when revenue exists, GROWTH_AUTO_ON) |
@@ -184,7 +184,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | PUBLISH_DAYS | Sat | US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor |
 | SHORTS_TRACK_ON | TRUE | standalone Shorts - every topic starts as a Short (v12 V2c-b: SHORTS_PER_WEEK and SHORTS_PER_MONTH set how many) |
 | SHORTS_PER_WEEK | 3 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in any 7 days (3 = inside the band of 2 to 4 a week in which a Short does best per post). They are spaced 24 x floor(7 / this) hours apart; a follow-up of a winner comes on top |
-| SHORTS_PER_MONTH | 8 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top). MR-U1e: 8, not 12 - at the shipped defaults the month's money pays 8 Shorts beside 4 long videos on the hero clip model (governor.split already made 8 of the 12); at 8 the line is USD 0.0215 a second, over HeyGen Video 1's 0.02 (9 does not fit). Strategy raises it when month_fit says the money pays more |
+| SHORTS_PER_MONTH | 8 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top); his plan is 12 a month (item 547) and the live Sheet holds 12 - this default only seeds a new Sheet. MR-U1e: 8, not 12 - at the shipped defaults the month's money pays 8 Shorts beside 4 long videos on the hero clip model (governor.split already made 8 of the 12); at 8 the line is USD 0.0215 a second, over HeyGen Video 1's 0.02 (9 does not fit). Strategy raises it when month_fit says the money pays more |
 | LADDER_ON | TRUE | v12 V2c-b (the ladder, D10): TRUE = every topic starts as a Short; a long video is made only about a topic the promote rule took from the Shorts of the last LADDER_WINDOW_DAYS days, or with your recorded override (check topic_ladder) [FALSE = long videos take their topics from the premise bench as before; Shorts are still measured] |
 | LADDER_WINDOW_DAYS | 30 | v12 V2c-b (a lever of Growth and Learning, D10): a Short can be promoted to a long video for this many days after it went public; then its topic is passed over and its kept footage is deleted |
 | SHORT_MASTER_KEEP_DAYS | 0 | v12 B10 (issue 114): 0 = keep everything (as shipped). Set a number of days, for example 90: a Short's master and cover then leave your Drive that many days after the Short went public on every platform and was read back - only files this pipeline made, by their recorded id. They do not go to Drive's bin: this cannot be undone. |
@@ -282,13 +282,13 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | checks.yml | Checks | - | workflow_dispatch, push, pull_request | prready, rehearsal |
 | claude-build.yml | Claude build | - | workflow_dispatch, issues | build_ready, build_used |
 | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
-| fix.yml | Fix held video | - | issues | fixheld |
+| fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
 | floorkit.yml | Floor kit | - | workflow_dispatch | floorkit |
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
 | merge.yml | Merge change | - | issues | - |
-| pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
+| pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch, issues | dash_drain, produce, tick |
 | preprod.yml | Pre-production | 17 * * * * | workflow_dispatch | preprod |
 | preview.yml | Script Preview | - | workflow_dispatch, issues | preview, previewdecide |
 | repair.yml | Repair Bot | - | workflow_run | - |
