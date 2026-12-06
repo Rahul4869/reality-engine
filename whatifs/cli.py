@@ -256,6 +256,7 @@ def main():
         elif cmd == "special":                                           # v10: a special reel (--kind cast_intro|special; --if-due = only on SPECIALS_DAYS)
             from whatifs import specials as SP
             kind = sys.argv[sys.argv.index("--kind") + 1] if "--kind" in sys.argv else "special"
+            if "--check" in sys.argv: due = SP.due(); flush_log(); print("yes" if due else "no"); return      # PR10: the 1-core machine's look (special.yml job due): is a reel due today? Makes nothing; the answer is the last line
             if kind == "casefiles":                                      # v11 (K160): the monthly Case Files countdown
                 from whatifs import spinoff as SPO
                 from whatifs.org import runner as ORG10; out10 = {}
