@@ -17,6 +17,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
              "whatifs/contract.py", "whatifs/truth.py", "whatifs/ladder.py", "whatifs/release.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/costguard.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/scoreboard.py", "whatifs/org/finance.py", "whatifs/org/strategy.py", "whatifs/org/risk.py", "whatifs/org/desk.py", "whatifs/org/salvo.py", "whatifs/org/psyche.py", "whatifs/hdgate.py", "whatifs/drawn.py", "whatifs/scenes.py")      # v8.11: Kling placement and the model routing / ship-the-best gates      # v8.10: the new paid call (TTS) and the new quality gates
 RISKY = [r"\brequests\.", r"\burllib", r"\bsocket\b", r"\bhttp\.client", r"os\.environ", r"\benv\(", r"\bsubprocess\b", r"os\.system",
          r"\beval\(", r"\bexec\(", r"__import__", r"shutil\.rmtree", r"os\.remove", r"https?://", r"base64", r"pickle"]
+POLL_S = 60          # PR10: seconds between two looks at the repair branch's Checks run (_suite_green)
 
 def _setting(key, default):
     """Read a Settings-tab cell (needs the Sheet keys); falls back to the env/default if the Sheet can't be read."""
@@ -85,6 +86,10 @@ def main():
     if not re.fullmatch(r"(?:whatifs|tools)/[\w/]+\.py", rel): print("not a repo file name, refused:", rel[:120]); return 0
     if not os.path.exists(rel): print("file not found", rel); return 0
     src = open(rel).read()
+    try:                                                                                        # PR10: a repair starts only when the month's machine time carries it
+        from whatifs import machine_time as MT; ok_m, why_m = MT.room("repair")
+    except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
+    if not ok_m: print("no machine time for a repair this month:", why_m); MT.held("repair", why_m); return 0
     if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs on the owner's plan
         from whatifs.builds import request_build
         spec = (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
@@ -108,11 +113,11 @@ def main():
     subprocess.run(["git", "checkout", "-b", br], check=True)
     open(rel, "w").write(fixed)
     g = subprocess.run([sys.executable, "tools/plan_guard.py"], env=_clean_env()).returncode
-    t = subprocess.run([sys.executable, "-m", "whatifs.cli", "rehearsal"], env=_clean_env(WI_FAKE="1", WI_SMALL="1", WI_WORK="rh")).returncode
-    u = subprocess.run([sys.executable, "-m", "pytest", "tests", "-q"], env=_clean_env(WI_WORK="rh_tests")).returncode if os.path.isdir("tests") else 0   # v8.0: unit tests too
-    if g or t or u: print("repair did not pass tests; discarded"); return 1
+    if g: print("repair did not pass tests; discarded"); return 1
     subprocess.run(["git", "-c", "user.name=repair-bot", "-c", "user.email=bot@users.noreply.github.com", "commit", "-am", f"repair: {rel}"], check=True)
     subprocess.run(["git", "push", "origin", br], check=True)
+    if not _suite_green(br):                                                                    # PR10: the unit tests and the rehearsal run on Checks' machines (six parts), which hold no key
+        subprocess.run(["git", "push", "origin", "--delete", br], check=False); print("repair did not pass tests; discarded"); return 1
     pr = subprocess.run(["gh", "pr", "create", "--title", f"Repair {rel}", "--body", "Automatic repair. Plan Guard + unit tests + rehearsal passed. " + sig + "\n\nLast error line: `" + (err.strip().splitlines() or [""])[-1][:160].replace("`", "'") + "`", "--head", br], check=True, stdout=subprocess.PIPE, text=True)
     url = ((pr.stdout or "").strip().splitlines() or [""])[-1]; print("pull request:", url)      # FINISHED BY FABLE (CA2-5, CA3-2): its own page, for his two screens (only stdout is taken: gh's errors stay in the job's log)
     risky = _new_risky(src, fixed)
@@ -126,6 +131,20 @@ def main():
         subprocess.run(["gh", "pr", "comment", br, "--body", "Waiting for the owner: " + why + ". Open Files changed, then Merge if it looks right (or ask Claude)."], check=False)
         _tell_owner(rel, why, url if url.startswith("https://") else "")
     return 0
+
+def _suite_green(br, wait_min=120):
+    """The whole suite and the rehearsal, run by Checks in its six parts on the pushed branch. True only on a success read from GitHub."""
+    if subprocess.run(["gh", "workflow", "run", "checks.yml", "--ref", br], check=False).returncode: return False
+    end = time.time() + wait_min * 60
+    while time.time() < end:
+        time.sleep(POLL_S)
+        out = subprocess.run(["gh", "run", "list", "--workflow", "checks.yml", "--branch", br, "--event", "workflow_dispatch", "--limit", "1",
+                              "--json", "status,conclusion"], capture_output=True, text=True, check=False).stdout
+        try: run = (json.loads(out or "[]") or [{}])[0]
+        except (ValueError, LookupError, TypeError): run = {}
+        run = run if isinstance(run, dict) else {}                                              # an answer it cannot read is no verdict: it waits, then discards
+        if run.get("status") == "completed": return run.get("conclusion") == "success"
+    return False
 
 def _tell_owner(rel, why, url=""):
     """The owner's one message when a repair waits for his Merge (v12 B-OWNER: the one road - e-mail is the copy, both screens get the row). Never raises."""

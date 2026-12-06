@@ -18,12 +18,14 @@ def _bench(monkeypatch, tmp_path, settings, plan_guard_rc=0):
     monkeypatch.chdir(repo)
     for k in ("AUTO_MERGE", "MAX_REPAIRS"): monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(RP, "_setting", lambda key, default: settings.get(key, default))
+    monkeypatch.setattr(RP, "POLL_S", 0)                                                              # PR10: the repair's Checks run is read at once
     calls, told, asked = [], [], []
 
     def run(cmd, *a, **k):
         cmd = list(cmd); calls.append(cmd)
         if cmd[:3] == ["gh", "pr", "list"]: return types.SimpleNamespace(returncode=0, stdout="[]")
         if cmd[:3] == ["gh", "pr", "create"]: return types.SimpleNamespace(returncode=0, stdout=URL + "\n")
+        if cmd[:3] == ["gh", "run", "list"]: return types.SimpleNamespace(returncode=0, stdout='[{"status": "completed", "conclusion": "success"}]')      # PR10: Checks' six parts on the branch: green
         if len(cmd) > 1 and cmd[0] == sys.executable and cmd[1] == "tools/plan_guard.py": return types.SimpleNamespace(returncode=plan_guard_rc, stdout="")
         return types.SimpleNamespace(returncode=0, stdout="")
     monkeypatch.setattr(RP.subprocess, "run", run)
