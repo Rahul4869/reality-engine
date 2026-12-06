@@ -225,3 +225,13 @@ def test_t3_the_canary_estimate_takes_the_flash_price_from_the_same_one_source(m
     for now, want in ((DEC31, (0.75, 3.75)), (JAN1, (1.5, 7.5))):
         monkeypatch.setattr(core, "now_utc", lambda now=now: now)
         assert DR._usd_m("gem_flash", "x-flash") == want == M._flash_cells(), now                                 # drift's estimate and the cost log agree on both days
+
+
+# ------------------------------------------------------------------ pass-2 fix: the system paper names only real triggers
+def test_t3b_the_system_paper_reads_a_workflows_triggers_only_from_its_on_block():
+    from tools import gen_docs as GD
+    rows = {r[0]: r[3] for r in GD._jobs()}
+    assert rows["pipeline.yml"] == "workflow_dispatch, repository_dispatch", rows["pipeline.yml"]     # its `issues: read` is a permission
+    assert (rows["claude-build.yml"], rows["fix.yml"], rows["merge.yml"]) == ("workflow_dispatch", "workflow_dispatch, issues", "issues"), rows
+    t = "name: x\non:\n  push:\n    branches: [main]\n\n# issues: a comment\npermissions:\n  issues: write\njobs:\n  a:\n    permissions:\n      pull_request: read\n"
+    assert GD._triggers(t) == ["push"] and GD._triggers("name: y\njobs: {}\n") == []
