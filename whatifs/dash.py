@@ -780,9 +780,10 @@ def _channel():
     day0 = rows[-1]["date"] if rows else ""
     pts = [[str(r["date"])[:10], SBD._num(r.get("subs"), int)] for r in rows if SBD._num(r.get("subs"), int) is not None
            and str(r["date"])[:10] >= (dt.date.fromisoformat(str(day0)[:10]) - dt.timedelta(days=27)).isoformat()] if day0 else []
+    # no "views_28" tile and no daily views line: the pipeline does not read the channel's views (desk ruling R-A, 6 Dec); the page draws
+    # them only when the snapshot carries the number, as with a row's `thumb`
     return {"name": channel_name(), "src": "Scoreboard, Analytics",
-            "tiles": [{"id": "views_28", "label": "Views, last 28 days", "v": None, "empty": "The pipeline does not read this number yet", "src": ""},
-                      {"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
+            "tiles": [{"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "hours", "label": "Watch hours, 12 months", "v": last["hours"], "change_7d": _change_7d(rows, "hours"), "unit": " h", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "best", "label": "Best video this month", "v": best["views"] if best else None, "unit": " views", "title": best["title"] if best else "",
                        "empty": "Shows when a video of this month has its 72-hour views", "src": "Analytics (72-hour views)"}],
