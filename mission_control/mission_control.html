@@ -1023,7 +1023,7 @@ function healthCard() {
   return `<div class="sec-head"><h2>Health</h2><span>${esc(hs.head)}</span></div>
     <div class="card"><p style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><i class="light ${hs.light}" aria-hidden="true"></i><b>${esc(hs.head)}</b> <span class="tag ${hs.cls}">${hs.tag}</span></p>
       <p class="small">${hs.k === "ok" ? "" : esc(hs.line) + ". "}${sentence}</p>
-      ${h.wa_refused ? `<p class="small">${esc(h.wa_refused)}</p>` : ""}
+      ${h.wa_refused ? `<p class="small"><span class="tag neg">Refused</span> ${esc(h.wa_refused)}</p>` : ""}
       ${h.expiry_read === false ? `<p class="small">The renewal dates could not be read this time. They are read again on the next run.</p>` : ""}
       ${events ? `<details class="inline" data-fold="events" ${opened.has("events") ? "open" : ""}><summary>The last ${ev.length} events ${ICON.down}</summary>${events}</details>` : ""}</div>`;
 }
