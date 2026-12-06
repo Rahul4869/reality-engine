@@ -93,3 +93,26 @@ def test_t0d_the_tick_calls_the_ask_in_both_branches_and_an_empty_cell_asks_nobo
     setting("PAUSED", "FALSE"); MG.tick(); assert calls == [1, 1] and _rows("credit_line") == []
     src = open(MG.__file__, encoding="utf-8").read()
     assert src.count("FINA.arrivals()") == 2 and all(src.index("FINA.arrivals()", i) < src.index("DS.publish()", i) for i in [src.index("MT.each_tick()"), src.rindex("MT.each_tick()")])
+
+
+# ------------------------------------------------------------------ T1: a growth extra never takes the money of the Shorts the month still pays
+def _tight(setting):
+    from whatifs import governor as G
+    for k, v in (("BUDGET_CEILING_INR", "5800"), ("BUDGET_FLOOR_INR", "5800"), ("SPLIT_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_PER_MONTH", "40"),
+                 ("GROWTH_ALLOWANCE_INR", "5000")): setting(k, v)
+    sp = G.split(); assert sp["fit"] < sp["plan"] and 0 <= sp["free_inr"] < sp["short_inr"], sp                    # fewer Shorts fit than planned: under one Short is free
+    left = max(0, min(G.episodes_left_this_month(), G.max_long_videos() - G.long_videos_this_month()))
+    return G, sp, left
+
+def test_t1_an_extra_waits_while_the_months_shorts_are_not_yet_paid(setting):
+    G, sp, left = _tight(setting)
+    old_need = left * G.full_episode_inr(); new_need = old_need + sp["fit"] * G.short_inr()
+    est = round(G.production_room_inr() - new_need + 1, 2)                                                       # Rs 1 more than leaves the Shorts paid
+    assert G.production_room_inr() - est >= old_need and est > sp["free_inr"] + 20, (est, sp)                   # the long slots alone would let it through
+    setting("SHORTS_GUARD_ON", "FALSE"); assert G.extras_allowed(est) == (True, "ok")
+    setting("SHORTS_GUARD_ON", "TRUE"); ok, why = G.extras_allowed(est)
+    assert ok is False and why.endswith(f"and {sp['fit']} Short(s))") and "paused to protect production" in why, why
+
+def test_t1b_an_extra_the_money_pays_beside_the_shorts_runs_with_the_guard_on_or_off(setting):
+    G, _sp, _left = _tight(setting); setting("SHORTS_PER_MONTH", "4")
+    for on in ("FALSE", "TRUE"): setting("SHORTS_GUARD_ON", on); assert G.extras_allowed(1) == (True, "ok"), on

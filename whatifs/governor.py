@@ -210,8 +210,12 @@ def extras_allowed(est_inr, kind="extra", ref=None):
     if spent + est_inr > S("GROWTH_ALLOWANCE_INR", float): return False, f"growth allowance used (Rs {spent:.0f} of Rs {S('GROWTH_ALLOWANCE_INR', float):.0f})"
     left_slots = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
     need = left_slots * full_episode_inr()
+    sh_left = 0
+    if S("SHORTS_GUARD_ON", bool) and S("SHORTS_TRACK_ON", bool) and S("SPLIT_ON", bool):              # PR11 G1: the Shorts the month's money still pays are kept as the long slots are
+        from whatifs import shorts2 as SH
+        sh_left = max(0, split()["fit"] - SH.made_this_month()); need += sh_left * short_inr()
     room = production_room_inr() - est_inr
-    if room < need: return False, f"paused to protect production (Rs {room:.0f} left after this, Rs {need:.0f} needed for {left_slots} video(s))"
+    if room < need: return False, f"paused to protect production (Rs {room:.0f} left after this, Rs {need:.0f} needed for {left_slots} video(s)" + (f" and {sh_left} Short(s))" if sh_left else ")")
     return True, "ok"
 
 def _guard_alert():
