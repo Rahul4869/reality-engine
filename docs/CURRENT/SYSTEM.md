@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 168 code modules, 1235 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 168 code modules, 1241 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -280,7 +280,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | bakeoff.yml | Model bake-off | - | workflow_dispatch | bakeoff |
 | brief.yml | Monthly Brief | 15 6 1 * * | workflow_dispatch | brief |
 | checks.yml | Checks | - | workflow_dispatch, push, pull_request | prready, rehearsal |
-| claude-build.yml | Claude build | - | workflow_dispatch, issues | build_ready, build_used |
+| claude-build.yml | Claude build | - | workflow_dispatch | build_ready, build_used |
 | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
 | fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
 | floorkit.yml | Floor kit | - | workflow_dispatch | floorkit |
@@ -288,7 +288,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
 | merge.yml | Merge change | - | issues | - |
-| pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch, issues | dash_drain, produce, tick |
+| pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
 | preprod.yml | Pre-production | 17 * * * * | workflow_dispatch | preprod |
 | preview.yml | Script Preview | - | workflow_dispatch, issues | preview, previewdecide |
 | repair.yml | Repair Bot | - | workflow_run | - |
@@ -399,7 +399,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Board_Log | 12 | ts, session_id, memo_ref, label, canary, judge ... |  |
 | Council_Log | 16 | ts, session_id, kind, item_ref, label, form ... |  |
 | Release_Sheet | 13 | ts, id, platform, kind, native_id, state ... |  |
-| Ladder | 28 | id, topic, premise, title, format, hook ... |  |
+| Ladder | 29 | id, topic, premise, title, format, hook ... |  |
 | Floor_Log | 13 | ts, session_id, episode_id, sha, family, role ... |  |
 | Look_Log | 15 | ts, session_id, episode_id, sha, kind, role ... |  |
 | Look_Fingerprints | 4 | ts, episode_id, kind, sig |  |
