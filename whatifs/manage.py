@@ -247,6 +247,49 @@ def clean_dead_checkpoints(eps):
         if e.get("status") == "FAILED" and t and now_utc() > t + dt.timedelta(hours=6) and _CK.has(e):
             _CK.clear(e["episode_id"])
 
+def _gh(path):
+    """PR11 G6: one read of this repository on GitHub with the tick's token (builds._h()); an answer of 300 or more raises. Fake mode reads nothing."""
+    if FAKE: return []
+    from whatifs import builds as BLD
+    r = requests.get("https://api.github.com/repos/" + env("GH_REPO") + path, headers=BLD._h(), timeout=30)
+    if r.status_code >= 300: raise RuntimeError(f"GitHub answered {r.status_code} to {path.split('?')[0]}")
+    return r.json()
+
+def fix_sweep(now=None):
+    """PR11 G6: start again a FIX request of his whose run was replaced while it waited. Only while a video is HOLD_QC (no call otherwise);
+    one request a tick; never raises past its caller's try. An open issue "FIX EP..." of his, older than 20 minutes, with no Fix run queued or running,
+    is a click GitHub replaced (fix.yml closes its issue in its own last step); it is started again at most FIX_RETRY_MAX times, 50 minutes apart,
+    then he is told once."""
+    if (not FAKE and not env("GH_REPO")) or not S("FIX_RETRY_ON", bool): return 0
+    if not any(e.get("status") == "HOLD_QC" for e in store().rows("Episodes")): return 0
+    now = now or now_utc(); owner = env("GH_REPO").split("/")[0]; kept = []
+    for i in _gh(f"/issues?state=open&creator={owner}&per_page=20") or []:
+        if not isinstance(i, dict) or "pull_request" in i: continue
+        t = parse_iso(i.get("created_at"))
+        if re.match(r"^FIX (EP\w+)$", str(i.get("title") or "").strip()) and t and (now - t).total_seconds() > 20 * 60: kept.append((t, i))
+    if not kept: return 0
+    runs = (_gh("/actions/workflows/fix.yml/runs?per_page=10") or {}).get("workflow_runs") or []
+    if any(r.get("status") in ("queued", "in_progress", "waiting", "pending", "requested") for r in runs): return 0      # a run is alive: its issue is not lost
+    try: state = json.loads(S("FIX_RETRY_STATE") or "{}")
+    except ValueError: state = {}
+    state = state if isinstance(state, dict) else {}; most = S("FIX_RETRY_MAX", int)
+    for _t, i in sorted(kept, key=lambda x: x[0]):                    # the oldest first; one start a tick
+        num, title = str(i.get("number")), str(i.get("title") or "").strip()
+        n, last = (list(state.get(num) or []) + [0, ""])[:2]
+        if int(n) >= most:
+            key = f"fix_lost|{num}"
+            if not any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")):      # told once, answered or not
+                NT.mail("contract_hold", "A fix request could not be started", f"<p>Your fix request {_html.escape(title)} was started again {most} times, and each "
+                        "time GitHub replaced it while another video was being made. The video stays held. To try again, open a new request with the same title "
+                        "from the link in the held video's message.</p>", dedupe_key=key)
+            continue
+        t_last = parse_iso(last)
+        if t_last and (now - t_last).total_seconds() < 50 * 60: continue
+        from whatifs import builds as BLD
+        if not BLD.dispatch("fix.yml", {"title": title, "issue": num}): return 0
+        state[num] = [int(n) + 1, iso(now)]; set_setting("FIX_RETRY_STATE", json.dumps(state)); return 1
+    return 0
+
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
     JOB["name"] = "tick"
@@ -276,8 +319,8 @@ def tick():
             try:                                                       # PR10: the month's machine time is counted in a pause too (the clock still runs)
                 from whatifs import machine_time as MT; MT.each_tick()
             except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
-            try:                                                       # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING)
-                from whatifs.org import finance as FINA; FINA.arrivals()
+            try:                                                       # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
+                from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
             except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
             try:
                 from whatifs import dash as DS; DS.publish()
@@ -398,8 +441,8 @@ def tick():
     try:                                                        # PR10: the month's GitHub machine time - counted, its warnings, a held change of his started when room is back
         from whatifs import machine_time as MT; MT.each_tick()
     except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
-    try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING)
-        from whatifs.org import finance as FINA; FINA.arrivals()
+    try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
+        from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
     except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS

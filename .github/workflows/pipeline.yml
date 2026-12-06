@@ -13,6 +13,7 @@ jobs:
     permissions:
       contents: read
       actions: write    # v11.1: ONLY the tick may start the Shorts / Case Files jobs (least privilege)
+      issues: read      # PR11 G6: the tick reads his open FIX requests (manage.fix_sweep) when builds._h() falls back to this job's own token
     concurrency:
       group: tick
       cancel-in-progress: false

@@ -146,3 +146,58 @@ def test_t2_the_model_refresh_makes_the_family_model_a_candidate_and_never_write
     assert {r["role"]: r["model"] for r in core.store().rows("Models")} == dict(zip(roles, FINALS))                 # tab Models is unchanged
     ch = core.store().rows("Model_Changes")[n0:]
     assert [(r["kind"], r["role"], r["from"], r["to"]) for r in ch] == [("candidate", "gem_image", FINALS[2], NANO)], ch
+
+
+# ------------------------------------------------------------------ T6: a FIX request whose run GitHub replaced is started again by the tick
+T6 = dt.datetime(2026, 12, 12, 10, 0, tzinfo=dt.timezone.utc)
+
+def _fix(monkeypatch, setting, issues, runs=(), held=True):
+    from whatifs import manage as MG, builds as BLD
+    _screens(monkeypatch, setting); monkeypatch.setenv("GH_REPO", "him/repo"); asked, went = [], []
+    if held: core.store().append("Episodes", [{"episode_id": "EP7", "status": "HOLD_QC"}])
+    def gh(path):
+        asked.append(path)
+        return list(issues) if path.startswith("/issues") else {"workflow_runs": list(runs)}
+    monkeypatch.setattr(MG, "_gh", gh); monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": went.append((wf, inputs)) or True)
+    return MG, asked, went
+
+def _issue(n, title, age_min, now=T6, **kw): return {"number": n, "title": title, "created_at": core.iso(now - dt.timedelta(minutes=age_min)), **kw}
+
+def test_t6_a_lost_fix_click_is_started_again_once_in_fifty_minutes(monkeypatch, setting):
+    MG, asked, went = _fix(monkeypatch, setting, [_issue(41, "FIX EP7", 30)])
+    assert MG.fix_sweep(T6) == 1 and went == [("fix.yml", {"title": "FIX EP7", "issue": "41"})]
+    assert asked[0] == "/issues?state=open&creator=him&per_page=20" and asked[1].startswith("/actions/workflows/fix.yml/runs")
+    assert json.loads(core.S("FIX_RETRY_STATE")) == {"41": [1, core.iso(T6)]}
+    assert MG.fix_sweep(T6 + dt.timedelta(minutes=30)) == 0 and len(went) == 1                                 # under 50 minutes: nothing
+    assert MG.fix_sweep(T6 + dt.timedelta(minutes=51)) == 1 and len(went) == 2
+
+def test_t6_nothing_starts_beside_a_live_run_for_a_young_issue_or_with_nothing_held(monkeypatch, setting):
+    MG, asked, went = _fix(monkeypatch, setting, [_issue(41, "FIX EP7", 30)], runs=[{"status": "completed"}, {"status": "queued"}])
+    assert MG.fix_sweep(T6) == 0 and went == []                                                                  # a run is alive: its issue is not lost
+    MG, asked, went = _fix(monkeypatch, setting, [_issue(42, "FIX EP7", 5), _issue(43, "fix ep7", 60), _issue(44, "FIX EP7", 60, pull_request={})], held=False)
+    core.store().replace("Episodes", [{"episode_id": "EP7", "status": "HOLD_QC"}])
+    assert MG.fix_sweep(T6) == 0 and went == []                                                                  # 5 minutes old, not his title, a pull request
+    core.store().replace("Episodes", [{"episode_id": "EP7", "status": "SCHEDULED"}]); asked.clear()
+    assert MG.fix_sweep(T6) == 0 and asked == []                                                                 # nothing held: GitHub is never asked
+    setting("FIX_RETRY_ON", "FALSE"); core.store().replace("Episodes", [{"episode_id": "EP7", "status": "HOLD_QC"}])
+    assert MG.fix_sweep(T6) == 0 and asked == []                                                                 # the switch off: as before
+
+def test_t6_after_the_third_start_he_is_told_once_and_nothing_starts(monkeypatch, setting):
+    MG, asked, went = _fix(monkeypatch, setting, [_issue(41, "FIX EP7", 300)])
+    setting("FIX_RETRY_STATE", json.dumps({"41": [3, core.iso(T6 - dt.timedelta(hours=2))]}))
+    assert MG.fix_sweep(T6) == 0 and went == []
+    told = _rows("contract_hold"); assert len(told) == 1 and told[0]["dedupe_key"] == "fix_lost|41" and "FIX EP7" in told[0]["text"], told
+    NT.answer(told[0]["id"], "OK"); assert MG.fix_sweep(T6 + dt.timedelta(hours=1)) == 0 and len(_rows("contract_hold")) == 1 and went == []
+
+def test_t6_fix_workflow_can_be_started_by_the_tick_and_keeps_its_owner_clause():
+    y = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "fix.yml"), encoding="utf-8"))
+    on = y.get("on", y.get(True)); wd = on["workflow_dispatch"]["inputs"]
+    assert on["issues"] == {"types": ["opened"]} and wd == {"title": {"required": True, "type": "string"}, "issue": {"required": True, "type": "string"}}
+    job = y["jobs"]["fix"]
+    assert job["if"] == "github.event_name == 'workflow_dispatch' || (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'FIX EP'))"
+    assert job["env"]["ISSUE_TITLE"] == "${{ github.event.issue.title || inputs.title }}" and job["env"]["ISSUE_NUMBER"] == "${{ github.event.issue.number || inputs.issue }}"
+    assert job["concurrency"]["group"] == "produce" and job["timeout-minutes"] == 340
+    tick = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "pipeline.yml"), encoding="utf-8"))["jobs"]["tick"]
+    assert tick["permissions"] == {"contents": "read", "actions": "write", "issues": "read"}
+    from whatifs import manage as MG
+    src = open(MG.__file__, encoding="utf-8").read(); assert src.count("FINA.arrivals(); fix_sweep()") == 2
