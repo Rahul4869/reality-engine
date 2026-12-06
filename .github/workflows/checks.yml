@@ -11,8 +11,14 @@ permissions:
   contents: read          # AF-L7d (audit M4): the workflow token reads only; the job that runs the pull request's code holds no secret
 jobs:
   guard_and_rehearsal:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 350
+    strategy:
+      fail-fast: false          # a red part never cancels the others: every part reports its own tests
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]          # the unit suite in 6 parts, one machine each (tests/_shard.py): as one process it reached 55% in 4 h on the 2-core machine
+    env:
+      RE_SHARD: ${{ matrix.shard }}/6          # part i of 6, read by tests/conftest.py; tests/test_split_suite.py keeps this divisor equal to the matrix
     steps:
       - uses: actions/checkout@v6
         with:
@@ -85,7 +91,7 @@ jobs:
     # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys
     needs: guard_and_rehearsal
     if: github.event_name == 'pull_request' && success()
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
