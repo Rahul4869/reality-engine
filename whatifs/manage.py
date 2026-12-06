@@ -276,6 +276,9 @@ def tick():
             try:                                                       # PR10: the month's machine time is counted in a pause too (the clock still runs)
                 from whatifs import machine_time as MT; MT.each_tick()
             except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
+            try:                                                       # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING)
+                from whatifs.org import finance as FINA; FINA.arrivals()
+            except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
@@ -395,6 +398,9 @@ def tick():
     try:                                                        # PR10: the month's GitHub machine time - counted, its warnings, a held change of his started when room is back
         from whatifs import machine_time as MT; MT.each_tick()
     except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
+    try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING)
+        from whatifs.org import finance as FINA; FINA.arrivals()
+    except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()

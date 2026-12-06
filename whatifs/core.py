@@ -1192,6 +1192,7 @@ DEFAULTS = {
  "MACHINE_WARN_SENT": ("", "auto - which machine-time messages were sent this month"),
  "MACHINE_TIME_STATE": ("", "auto - the machine-time count (JSON)"),
  "MACHINE_HELD_BUILDS": ("", "auto - changes he ordered that wait for machine time (JSON list)"),
+ "CLAUDE_CREDIT_PENDING": ("", "PR11 G0 (his cell): Claude credit lines he expects, JSON [{\"usd\": 200, \"from\": \"YYYY-MM-DD\", \"until\": \"YYYY-MM-DD\"}]; on a line's first day he is asked once (again on day 3 and day 7); only his tap 'It has arrived' moves it into CLAUDE_CREDIT_LINES; empty = nobody is asked"),
  "OVERRUN_LADDER_ON": ("TRUE", "TRUE = when a video's AI cost passes OVERRUN_FACTOR x its AI estimate, optional reviews are dropped, then rewrite rounds reduced (AI side only, pictures never); one email afterwards"),
  "OVERRUN_FACTOR": ("1.5", "AI spend / AI estimate above which the degradation ladder starts"),
  "DEVIATION_PCT": ("15", "the weekly cost email lists stages whose measured cost per video differs from the estimate by more than this percentage"),

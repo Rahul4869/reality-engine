@@ -1,0 +1,95 @@
+"""PR11 - growth and efficiency. G0a: a Claude credit line he expects (cell CLAUDE_CREDIT_PENDING) is asked about on its days 0, 3 and 7 and opens
+only on his tap, from the tap's day. G1: a growth extra never takes the money of the Shorts the month still pays (SHORTS_GUARD_ON). G2: a picture
+model of a named family (IMAGE_FAMILIES) is a CANDIDATE for start frames. G6: a FIX request whose run GitHub replaced is started again by the tick
+(FIX_RETRY_ON). G3a: the Flash text price steps on 1 Jan 2027 by itself. No network: every GitHub answer is planted."""
+import datetime as dt, json, os
+import pytest
+import yaml
+from whatifs import core, notify as NT
+from whatifs.org import finance as FIN
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+D = lambda m, d, y=2026: dt.datetime(y, m, d, 9, 0, tzinfo=dt.timezone.utc)
+OLD_LINE = {"usd": 24.68, "from": "2026-12-05", "until": "2026-12-09"}
+DUE = {"usd": 200, "from": "2026-12-10", "until": "2027-01-10"}
+
+def _rows(kind=None): return [r for r in core.store().rows("Owner_Actions") if kind is None or r["kind"] == kind]
+
+def _screens(monkeypatch, setting):
+    from whatifs import publish as PUB
+    setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": True)
+
+def _credit(monkeypatch, setting, pending=(DUE,)):
+    _screens(monkeypatch, setting); setting("CREDIT_WINDOW_MAX_D", core.DEFAULTS["CREDIT_WINDOW_MAX_D"][0])      # the shipped 35 days (the older tests run with 120)
+    setting("CLAUDE_CREDIT_LINES", json.dumps([OLD_LINE])); setting("CLAUDE_CREDIT_PENDING", json.dumps(list(pending))); FIN.forget()
+
+def _tap(monkeypatch, row, choice, now):
+    monkeypatch.setattr(FIN, "now_utc", lambda: now)
+    return NT.answer(row["id"], choice)
+
+
+# ------------------------------------------------------------------ T0a: asked on days 0, 3 and 7 of the line, once a day, never before or after
+def test_t0a_the_credit_line_is_asked_about_on_its_days_once(monkeypatch, setting):
+    _credit(monkeypatch, setting)
+    assert FIN.arrivals(D(12, 9)) == 0 and _rows("credit_line") == []                                  # before the line's first day: nothing
+    assert FIN.arrivals(D(12, 10)) == 1
+    rows = _rows("credit_line"); assert len(rows) == 1 and rows[0]["dedupe_key"].endswith("|0") and "It has arrived" in rows[0]["buttons"], rows
+    assert "USD 200" in rows[0]["text"] and "nothing changes" in rows[0]["text"]
+    assert FIN.arrivals(D(12, 10)) == 0 and len(_rows("credit_line")) == 1                             # a second tick of the same day: nothing
+    assert FIN.arrivals(D(12, 11)) == 0 and len(_rows("credit_line")) == 1                             # day 1 is no ask day
+    assert FIN.arrivals(D(12, 13)) == 1 and len(_rows("credit_line")) == 2 and _rows("credit_line")[-1]["dedupe_key"].endswith("|3")
+    assert FIN.arrivals(D(1, 11, 2027)) == 0                                                            # after the line's last day: nothing
+
+def test_t0a_a_line_with_a_bad_day_is_never_asked_and_nothing_raises(monkeypatch, setting):
+    _credit(monkeypatch, setting, pending=({"usd": 200, "from": "2026-12-32", "until": "2027-01-10"},))
+    assert FIN.arrivals(D(12, 10)) == 0 and _rows("credit_line") == []
+    setting("CLAUDE_CREDIT_PENDING", "not json"); assert FIN.pending() == [] and FIN.arrivals(D(12, 10)) == 0
+    setting("CLAUDE_CREDIT_PENDING", json.dumps([{"usd": 200, "from": "2026-12-10", "until": "2027-03-10"}]))      # longer than the shipped 35 days
+    assert FIN.arrivals(D(12, 10)) == 0 and _rows("credit_line") == []
+
+
+# ------------------------------------------------------------------ T0b: his tap opens the line from the tap's day
+def test_t0b_it_has_arrived_opens_the_line_from_the_day_of_the_tap(monkeypatch, setting):
+    _credit(monkeypatch, setting); setting("STRATEGY_ON", "TRUE")
+    FIN.arrivals(D(12, 10)); row = _rows("credit_line")[0]
+    assert FIN.lane(D(12, 11)) is None                                                                  # before his tap nothing is open
+    said = _tap(monkeypatch, row, "ARRIVED", D(12, 11))
+    assert said.startswith("Thank you. USD 200 of Claude credit counts from today until 2027-01-10"), said
+    assert json.loads(core.S("CLAUDE_CREDIT_LINES")) == [OLD_LINE, {"usd": 200.0, "from": "2026-12-11", "until": "2027-01-10"}]
+    assert core.S("CLAUDE_CREDIT_PENDING") == "[]"
+    FIN.forget(); ln = FIN.lane(D(12, 11)); assert ln and ln["open"] and ln["amount_inr"] == 19800.0, ln
+    assert FIN.arrivals(D(12, 13)) == 0                                                                 # settled: never asked again
+
+def test_t0b_with_only_the_v4_cells_the_old_line_is_kept_beside_the_new(monkeypatch, setting):
+    _screens(monkeypatch, setting)
+    for k, v in (("CLAUDE_CREDIT_LINES", ""), ("CLAUDE_CREDIT_USD_MONTH", "30"), ("CLAUDE_CREDIT_FROM", "2026-11-20"), ("CLAUDE_CREDIT_UNTIL", "2026-12-09"),
+                 ("CLAUDE_CREDIT_PENDING", json.dumps([DUE]))): setting(k, v)
+    FIN.arrivals(D(12, 10)); _tap(monkeypatch, _rows("credit_line")[0], "ARRIVED", D(12, 10))
+    assert json.loads(core.S("CLAUDE_CREDIT_LINES")) == [{"usd": 30.0, "from": "2026-11-20", "until": "2026-12-09"}, {"usd": 200.0, "from": "2026-12-10", "until": "2027-01-10"}]
+
+
+# ------------------------------------------------------------------ T0c: "Less than that" and "Not yet" open nothing
+def test_t0c_less_and_not_yet_change_nothing_and_less_is_never_asked_again(monkeypatch, setting):
+    _credit(monkeypatch, setting); setting("STRATEGY_ON", "TRUE")
+    lines0 = core.S("CLAUDE_CREDIT_LINES")
+    FIN.arrivals(D(12, 10)); said = _tap(monkeypatch, _rows("credit_line")[0], "NOTYET", D(12, 10))
+    assert said == "Noted. Nothing changes. I will ask again." and core.S("CLAUDE_CREDIT_LINES") == lines0 and FIN.lane(D(12, 10)) is None
+    assert [(p["usd"], p["from"], p["until"]) for p in FIN.pending()] == [(200.0, "2026-12-10", "2027-01-10")]
+    assert FIN.arrivals(D(12, 10)) == 0 and len(_rows("credit_line")) == 1                             # answered today: not asked again today
+    assert FIN.arrivals(D(12, 13)) == 1                                                                 # day 3: asked again
+    said = _tap(monkeypatch, _rows("credit_line")[-1], "LESS", D(12, 13))
+    assert said.startswith("Nothing changes: every Claude call keeps counting against your cap.") and core.S("CLAUDE_CREDIT_LINES") == lines0
+    assert FIN.lane(D(12, 13)) is None and [p["asked"] for p in FIN.pending()] == ["less"]
+    assert FIN.arrivals(D(12, 17)) == 0 and len(_rows("credit_line")) == 2                             # day 7 after LESS: nothing
+    assert _tap(monkeypatch, _rows("credit_line")[0], "ARRIVED", D(12, 17)).endswith("already ANSWERED")
+
+
+# ------------------------------------------------------------------ T0d: the tick asks, in a pause too; with the cell empty nobody is asked
+def test_t0d_the_tick_calls_the_ask_in_both_branches_and_an_empty_cell_asks_nobody(monkeypatch, setting):
+    from whatifs import manage as MG
+    _screens(monkeypatch, setting); setting("CLAUDE_CREDIT_PENDING", ""); calls = []
+    real = FIN.arrivals; monkeypatch.setattr(FIN, "arrivals", lambda now=None: calls.append(1) or real(now))
+    setting("PAUSED", "TRUE"); MG.tick(); assert calls == [1] and _rows("credit_line") == []
+    setting("PAUSED", "FALSE"); MG.tick(); assert calls == [1, 1] and _rows("credit_line") == []
+    src = open(MG.__file__, encoding="utf-8").read()
+    assert src.count("FINA.arrivals()") == 2 and all(src.index("FINA.arrivals()", i) < src.index("DS.publish()", i) for i in [src.index("MT.each_tick()"), src.rindex("MT.each_tick()")])
