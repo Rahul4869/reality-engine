@@ -592,3 +592,14 @@ def test_m2_an_alias_id_revived_after_a_not_found_is_costed_at_the_higher_pro_pr
         assert float(rows[0]["inr"]) == round((pin + pout) * core.S("USD_INR", float), 2), rows             # BROKEN: (0.75 + 3.75) a million, under the Pro cells
     finally:
         M._models = None
+
+
+# ------------------------------------------------------------------ desk ruling S1: a FIX request is started again only for a video that is held
+def test_s1_a_fix_request_for_a_video_that_is_not_held_is_never_started(monkeypatch, setting):
+    """READER_REPORT S1: the gate was "ANY episode is HOLD_QC"; the EP id of the title was never compared. BROKEN (before): an open "FIX EP9" (EP9 not
+    held) was dispatched while EP7 is held. MENDED: only issues whose EP id is HOLD_QC in the Episodes rows already read."""
+    MG, asked, went = _fix(monkeypatch, setting, [_issue(50, "FIX EP9", 90)])
+    core.store().append("Episodes", [{"episode_id": "EP9", "status": "SCHEDULED"}])
+    assert MG.fix_sweep(T6) == 0 and went == []                                                                  # BROKEN: [("fix.yml", {"title": "FIX EP9", ...})]
+    MG, asked, went = _fix(monkeypatch, setting, [_issue(50, "FIX EP9", 90), _issue(41, "FIX EP7", 30)])
+    assert MG.fix_sweep(T6) == 1 and went == [("fix.yml", {"title": "FIX EP7", "issue": "41"})]                  # the held one, though the other is older

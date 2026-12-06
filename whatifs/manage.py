@@ -262,12 +262,14 @@ def fix_sweep(now=None):
     is a click GitHub replaced (fix.yml closes its issue in its own last step); it is started again at most FIX_RETRY_MAX times, 50 minutes apart,
     then he is told once."""
     if (not FAKE and not env("GH_REPO")) or not S("FIX_RETRY_ON", bool): return 0
-    if not any(e.get("status") == "HOLD_QC" for e in store().rows("Episodes")): return 0
+    held = {str(e.get("episode_id") or "") for e in store().rows("Episodes") if e.get("status") == "HOLD_QC"}
+    if not held: return 0
     now = now or now_utc(); owner = env("GH_REPO").split("/")[0]; kept = []
     for i in _gh(f"/issues?state=open&creator={owner}&per_page=20") or []:
         if not isinstance(i, dict) or "pull_request" in i: continue
         t = parse_iso(i.get("created_at"))
-        if re.match(r"^FIX (EP\w+)$", str(i.get("title") or "").strip()) and t and (now - t).total_seconds() > 20 * 60: kept.append((t, i))
+        m = re.match(r"^FIX (EP\w+)$", str(i.get("title") or "").strip())
+        if m and m.group(1) in held and t and (now - t).total_seconds() > 20 * 60: kept.append((t, i))      # desk ruling S1: only a request for a video that IS held
     if not kept: return 0
     runs = (_gh("/actions/workflows/fix.yml/runs?per_page=10") or {}).get("workflow_runs") or []
     if any(r.get("status") in ("queued", "in_progress", "waiting", "pending", "requested") for r in runs): return 0      # a run is alive: its issue is not lost
