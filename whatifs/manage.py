@@ -256,6 +256,20 @@ def _gh(path):
     if r.status_code >= 300: raise RuntimeError(f"GitHub answered {r.status_code} to {path.split('?')[0]}")
     return r.json()
 
+JOB_WAITS = ("queued", "waiting", "pending")
+
+def _pipeline_busy():
+    """Desk rulings S2 / S2b: True when a FIX start now could push out a Pipeline job that is waiting (fix.yml and the produce job share the concurrency
+    group `produce`, cancel-in-progress false: a new pending run replaces the older pending one). A Pipeline run of the last page that is queued, waiting
+    or pending is busy; so is one in progress (other than this tick's own run, GITHUB_RUN_ID) with a job queued, waiting or pending - a job held by its
+    group sits inside a run that reads in_progress. This tick's own run is never read: its later jobs wait on the tick itself. A failed read raises."""
+    own = env("GITHUB_RUN_ID")
+    for r in (_gh("/actions/workflows/pipeline.yml/runs?per_page=20") or {}).get("workflow_runs") or []:
+        if r.get("status") in JOB_WAITS: return True
+        if r.get("status") == "in_progress" and str(r.get("id")) != own:
+            if any(j.get("status") in JOB_WAITS for j in (_gh(f"/actions/runs/{r.get('id')}/jobs?per_page=50") or {}).get("jobs") or []): return True
+    return False
+
 def fix_sweep(now=None):
     """PR11 G6: start again a FIX request of his whose run was replaced while it waited. Only while a video is HOLD_QC (no call otherwise);
     one request a tick; never raises past its caller's try. An open issue "FIX EP..." of his, older than 20 minutes, with no Fix run queued or running,
@@ -288,7 +302,7 @@ def fix_sweep(now=None):
             continue
         t_last = parse_iso(last)
         if t_last and (now - t_last).total_seconds() < 50 * 60: continue
-        try: busy = any(r.get("status") in ("queued", "waiting", "pending") for r in (_gh("/actions/workflows/pipeline.yml/runs?per_page=20") or {}).get("workflow_runs") or [])
+        try: busy = _pipeline_busy()
         except Exception as x: log(f"fix request {title} not started this tick: the Pipeline runs could not be read ({scrub(x)})", "WARN"); return 0
         if busy: return 0                                              # desk ruling S2: a start now would replace a long video's PENDING run (one concurrency group `produce`)
         from whatifs import builds as BLD

@@ -666,3 +666,33 @@ def test_s5_a_fix_sweep_fault_never_skips_the_first_comment_and_its_own_fault_sk
     monkeypatch.setattr(LAD, "first_comment", comment_fault); del calls[:], lines[:]
     MG.tick()
     assert calls == ["dash"] and [m for m in lines if "first comment skipped" in m] == ["first comment skipped: YouTube answered 403"], lines
+
+
+# ------------------------------------------------------------------ desk ruling S2b: a job waiting inside another in-progress Pipeline run is seen
+def test_s2b_a_job_waiting_inside_another_running_pipeline_run_stops_the_start_and_the_ticks_own_run_never_does(monkeypatch, setting):
+    """S2 read only each run's own status; a produce job held by its concurrency group sits inside a run that reads in_progress. BROKEN (before): the
+    start went out beside that waiting job. MENDED: a Pipeline run in progress OTHER than this tick's own (GITHUB_RUN_ID) is busy when one of its jobs is
+    queued, waiting or pending; the tick's own run is never read (its later jobs wait on the tick); a failed read starts nothing, with one WARN line."""
+    MG, asked, went = _fix(monkeypatch, setting, [_issue(41, "FIX EP7", 30)]); monkeypatch.setenv("GITHUB_RUN_ID", "111")
+    jobs, lines = {"111": [{"status": "in_progress"}, {"status": "queued"}, {"status": "waiting"}], "222": [{"status": "completed"}, {"status": "in_progress"}]}, []
+    runs = [{"id": 111, "status": "in_progress"}, {"id": 222, "status": "in_progress"}, {"id": 99, "status": "completed"}]
+    def gh(path):
+        asked.append(path)
+        if path.startswith("/issues"): return [_issue(41, "FIX EP7", 30)]
+        if path.startswith("/actions/workflows/pipeline.yml/runs"): return {"workflow_runs": list(runs)}
+        if path.startswith("/actions/runs/"):
+            j = jobs[path.split("/")[3]]
+            if j is None: raise RuntimeError("GitHub answered 502 to /actions/runs/222/jobs")
+            return {"jobs": list(j)}
+        return {"workflow_runs": [{"status": "completed"}]}
+    monkeypatch.setattr(MG, "_gh", gh); monkeypatch.setattr(MG, "log", lambda m, *a, **k: lines.append(str(m)))
+    for st in ("queued", "waiting", "pending"):
+        jobs["222"] = [{"status": "in_progress"}, {"status": st}]
+        assert MG.fix_sweep(T6) == 0 and went == [], st                                                         # BROKEN: started beside the waiting job
+    assert "/actions/runs/222/jobs?per_page=50" in asked and not any(p.startswith("/actions/runs/111/") for p in asked)      # the tick's own run: never read
+    assert not any(p.startswith("/actions/runs/99/") for p in asked)                                            # a finished run: never read
+    jobs["222"] = None
+    assert MG.fix_sweep(T6) == 0 and went == []                                                                  # the read failed: nothing starts
+    said = [m for m in lines if "FIX EP7" in m]; assert len(said) == 1 and "could not be read" in said[0] and "502" in said[0], lines
+    jobs["222"] = [{"status": "completed"}, {"status": "in_progress"}]
+    assert MG.fix_sweep(T6) == 1 and went == [("fix.yml", {"title": "FIX EP7", "issue": "41"})]                  # the own run's waiting jobs never count as busy
