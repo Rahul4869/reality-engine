@@ -87,6 +87,20 @@ def pytest_sessionfinish(session, exitstatus):
     for line in _FAILED_IDS: print("\nEPISODE-IDS " + line, flush=True)          # read by tools/ci_report.py: the ids go onto the public run page
     _no_skip_verdict(session)
 
+# The unit suite in parallel parts (tests/_shard.py): RE_SHARD="i/N" keeps part i of N (GitHub's Checks run N parts, one machine each); unset or empty = every test
+def pytest_report_header(config):
+    from tests._shard import from_env
+    part = from_env(os.environ)
+    return None if part is None else f"RE_SHARD {part[0]}/{part[1]}: this run holds one of {part[1]} parts of the suite"
+
+def pytest_collection_modifyitems(config, items):
+    from tests._shard import from_env, split
+    part = from_env(os.environ)
+    if part is None: return                                                       # no RE_SHARD: nothing is deselected
+    kept, dropped = split(items, part)                                            # raises when a part keeps none of a real suite
+    if dropped:
+        config.hook.pytest_deselected(items=dropped); items[:] = kept
+
 @pytest.fixture
 def setting():
     def _set(key, value): core.set_setting(key, value)
