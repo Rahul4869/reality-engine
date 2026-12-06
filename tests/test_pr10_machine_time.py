@@ -74,7 +74,7 @@ def test_t2_a_finished_run_is_counted_once_and_a_running_one_is_kept_apart(monke
     assert st["usd"] == {"base": 0.002, "prod": 0.6, "test": 0.0} and st["live"] == pytest.approx(1.59) and st["avg"]["produce"] == [0.6]      # a running Checks run: its expected 1.59, not in usd
     del calls[:]; st2 = MT.count(NOW + dt.timedelta(minutes=30))
     assert jobs_calls() == ["/actions/runs/103/jobs"] and st2["usd"] == st["usd"], st2                # counted once over two passes; the running one is asked again
-    assert st2["day"] == "2026-12-10" and set(st2["done"]) == {"101", "102"} and st2["behind"] is False
+    assert st2["day"] == "2026-12-10" and set(st2["done"]) == {"101:1", "102:1"} and st2["behind"] is False
     r = MT.reading(NOW + dt.timedelta(minutes=30))
     assert r["fresh"] and r["used"] == pytest.approx(0.602) and r["live"] == pytest.approx(1.59) and r["left"] == pytest.approx(12 - 0.602 - 1.59)
 
@@ -400,3 +400,48 @@ def test_r5_builds_a_room_check_that_raises_starts_the_change(monkeypatch, setti
 def test_r5_repair_a_room_check_that_raises_lets_the_repair_run(monkeypatch, tmp_path, setting):
     RP, calls, asked = _repair_bench(monkeypatch, tmp_path, '[{"status": "completed", "conclusion": "success"}]'); _shut(setting); _room_raises(monkeypatch)
     assert RP.MT is MT and RP.main() == 0 and len(asked) == 1 and _starts(calls, ["gh", "pr", "create"]) and _rows("machine_time") == []
+
+def _gh6(monkeypatch, setting):
+    """GitHub's two answers from two dicts the test changes between passes: runs by creation day, jobs by run id."""
+    runs, jobs = {}, {}
+    def get(path, **params): return {"workflow_runs": runs.get(params.get("created"), [])} if path == "/actions/runs" else {"jobs": jobs[path.split("/")[3]]}
+    setting("MACHINE_COUNT_FROM", "2026-12-05T03:39:36Z")
+    monkeypatch.setattr(MT, "FAKE", False); monkeypatch.setattr(MT, "_get", get)
+    monkeypatch.setenv("GH_REPO", "owner/repo"); monkeypatch.setenv("GH_ACTIONS_TOKEN", "planted-not-a-token")
+    return runs, jobs
+
+def _run6(i, created, status="completed", attempt=1):
+    return {"id": i, "name": "Pipeline", "status": status, "conclusion": "success" if status == "completed" else None, "created_at": created, "run_attempt": attempt}
+
+def _job6(start, end, attempt=1):
+    j = dict(_job(0, start=start, name="produce"), run_attempt=attempt)
+    return dict(j, completed_at=end) if end else dict(j, completed_at=None, status="in_progress", conclusion=None)
+
+def _never_down(seq): return all(b >= a for a, b in zip(seq, seq[1:]))
+
+def test_r6_a_run_that_crosses_the_1st_is_counted_in_the_month_it_ended(monkeypatch, setting):
+    runs, jobs = _gh6(monkeypatch, setting); t = lambda s: core.parse_iso(s)
+    runs["2026-12-31"] = [_run6(201, "2026-12-31T23:45:00Z", "in_progress")]; jobs["201"] = [_job6("2026-12-31T23:46:00Z", None)]
+    MT.count(t("2026-12-31T23:50:00Z")); used = [round(sum(MT.count(t("2027-01-01T00:20:00Z"))["usd"].values()), 4)]      # still running at the month's first pass
+    runs["2026-12-31"] = [_run6(201, "2026-12-31T23:45:00Z")]; jobs["201"] = [_job6("2026-12-31T23:46:00Z", "2027-01-01T03:46:00Z")]      # 240 min on 2-core
+    used += [round(sum(MT.count(t(f"2027-01-01T{h}:00Z"))["usd"].values()), 4) for h in ("04:00", "04:30")]
+    assert used == [0.0, 1.44, 1.44] and _never_down(used), used                                   # (a): in January's count, once
+
+def test_r6_a_re_run_attempt_adds_its_own_minutes_once(monkeypatch, setting):
+    runs, jobs = _gh6(monkeypatch, setting); t = lambda s: core.parse_iso(s)
+    first = _job6("2026-12-10T08:01:00Z", "2026-12-10T09:41:00Z")                                    # attempt 1: 100 min = 0.60
+    runs["2026-12-10"] = [_run6(301, "2026-12-10T08:00:00Z")]; jobs["301"] = [first]
+    used = [MT.count(t("2026-12-10T12:00:00Z"))["usd"]["prod"]]
+    runs["2026-12-10"] = [_run6(301, "2026-12-10T08:00:00Z", "in_progress", attempt=2)]; jobs["301"] = [first, _job6("2026-12-10T12:30:00Z", None, attempt=2)]
+    st = MT.count(t("2026-12-10T13:00:00Z")); used.append(st["usd"]["prod"])
+    runs["2026-12-10"] = [_run6(301, "2026-12-10T08:00:00Z", attempt=2)]; jobs["301"] = [first, _job6("2026-12-10T12:30:00Z", "2026-12-10T13:20:00Z", attempt=2)]
+    used += [MT.count(t(f"2026-12-10T{h}:00:00Z"))["usd"]["prod"] for h in ("14", "15")]
+    assert used == [0.6, 0.6, 0.9, 0.9] and _never_down(used), used                                # (b): +50 min for attempt 2, once
+    assert st["live"] == pytest.approx(0.6)                                                           # the new attempt alone runs now: the expected long video (0.60), not 0.60 + 0.18 with attempt 1 again
+
+def test_r6_a_run_github_lists_late_is_still_counted(monkeypatch, setting):
+    runs, jobs = _gh6(monkeypatch, setting); t = lambda s: core.parse_iso(s)
+    used = [sum(MT.count(t("2026-12-11T00:20:00Z"))["usd"].values())]                               # the day's first pass: the run of 23:59:58 is not listed yet
+    runs["2026-12-10"] = [_run6(401, "2026-12-10T23:59:58Z")]; jobs["401"] = [_job6("2026-12-11T00:00:10Z", "2026-12-11T00:30:10Z")]
+    used += [round(sum(MT.count(t(f"2026-12-11T{h}Z"))["usd"].values()), 4) for h in ("00:50:00", "01:20:00")]
+    assert used == [0.0, 0.18, 0.18] and _never_down(used), used                                   # (c): 30 min = 0.18, once

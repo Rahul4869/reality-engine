@@ -48,16 +48,18 @@ def klass(wf, job):
     if (wf == "Pipeline" and str(job).startswith("produce")) or (wf == "Special reel" and job == "special") or wf == "Fix held video": return "prod"
     return "base"
 
-def _minutes(job, since, now=None):
-    """GitHub's billed minutes of one job: 0 unless it ran on GitHub's own machines and started at or after `since`; else rounded up, at least 1."""
+def _minutes(job, since, now=None, first=None):
+    """GitHub's billed minutes of one job: 0 unless it ran on GitHub's own machines, started at or after `since` and (with `first`, R6) ended - or
+    runs now - at or after `first`: each job counts in the month it ended; else rounded up, at least 1."""
     st = parse_iso(job.get("started_at"))
     if str(job.get("runner_group_name") or "") != "GitHub Actions" or not st or st < since: return 0
     end = parse_iso(job.get("completed_at")) or now or now_utc()
+    if first and end < first: return 0
     return max(1, math.ceil((end - st).total_seconds() / 60))
 
-def billed(job, since, now=None):
+def billed(job, since, now=None, first=None):
     """USD one job costs: its billed minutes at the rate of its machine (MACHINE_RATES: std = 2-core, slim = 1-core)."""
-    return _minutes(job, since, now) * _pairs("MACHINE_RATES")["slim" if "ubuntu-slim" in (job.get("labels") or []) else "std"]
+    return _minutes(job, since, now, first) * _pairs("MACHINE_RATES")["slim" if "ubuntu-slim" in (job.get("labels") or []) else "std"]
 
 def _since(now):
     first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -68,17 +70,26 @@ def _blank(m, day):
             "avg": {"produce": [], "short": [], "checks": []}, "at": "", "behind": False, "err": "", "last": {}}
 
 def _state(now):
-    """The count's cell as a dict; unreadable or empty = a fresh one. A new month starts usd, done and day again (its 1st); `last` keeps the old month's
-    usd; avg and days stay (the newest 9 days)."""
+    """The count's cell as a dict; unreadable or empty = a fresh one. A new month starts usd again; `last` keeps the old month's usd; the open day and
+    `done` stay (R6: a run of the old month's last hours is still listed, each job counted in the month it ended); avg and days stay (the newest 9 days).
+    `done` is keyed "run id:attempt" (a key of an older cell without ":" is attempt 1)."""
     m = now.strftime("%Y-%m"); fresh = _blank(m, _since(now).date().isoformat())
     try: st = json.loads(S("MACHINE_TIME_STATE") or "{}")
     except ValueError: st = {}
     if not isinstance(st, dict) or not st.get("m"): return fresh
     st = {**fresh, **st}
     if not all(isinstance(st[k], dict) for k in ("done", "usd", "days", "avg", "last")): return fresh
-    if st["m"] != m: st = {**fresh, "last": dict(st["usd"]), "avg": st["avg"], "days": st["days"], "err": st.get("err", "")}
+    st["done"] = {(k if ":" in k else f"{k}:1"): v for k, v in st["done"].items()}
+    if st["m"] != m:
+        cf = parse_iso(S("MACHINE_COUNT_FROM")); day = max(str(st.get("day") or fresh["day"]), cf.date().isoformat()) if cf else str(st.get("day") or fresh["day"])
+        st = {**fresh, "day": day, "done": {k: v for k, v in st["done"].items() if v >= _before(day)}, "last": dict(st["usd"]), "avg": st["avg"], "days": st["days"],
+              "err": st.get("err", "")}
     st["days"] = {d: st["days"][d] for d in sorted(st["days"])[-9:]}
     return st
+
+def _before(day):
+    """The day before an ISO day, as ISO: every pass lists again from it (R6: a run GitHub lists late is still found)."""
+    return (dt.date.fromisoformat(day) - dt.timedelta(days=1)).isoformat()
 
 def _need(st):
     est = _pairs("MACHINE_EST_USD"); a = st["avg"]; checks = _mean(a.get("checks")) or est["checks"]
@@ -93,14 +104,17 @@ def _expect(wf, jobs, need):
     return 0.0
 
 def count(now=None):
-    """One pass over the runs GitHub lists from the first day not yet complete to today (CAP job-list calls at most), then ONE write of the cell.
+    """One pass over the runs GitHub lists from the day before the first day not yet complete to today (CAP job-list calls at most), then ONE write
+    of the cell. R6: a run is counted once for each attempt (done keys "run id:attempt"), each job in the month it ended - a run listed late, re-run
+    or running across the 1st is counted all the same, and the month's count only ever grows.
     A missing token or GH_REPO raises: each_tick records it, so a count that never runs is told."""
     if FAKE: return None
     if not (env("GH_REPO") and (env("GH_ACTIONS_TOKEN") or env("GH_TOKEN") or env("GH_MERGE_TOKEN"))): raise RuntimeError("no GitHub token or GH_REPO in this job")
-    now = now or now_utc(); st = _state(now); since = _since(now); need = _need(st)
+    now = now or now_utc(); st = _state(now); need = _need(st)
+    first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0); since = parse_iso(S("MACHINE_COUNT_FROM")) or first - dt.timedelta(days=31)
     done, usd, days, avg = st["done"], st["usd"], st["days"], st["avg"]
     calls, live, open_day, behind = 0, 0.0, None, False
-    d, today = dt.date.fromisoformat(st["day"]), now.date()
+    d, today = dt.date.fromisoformat(_before(st["day"])), now.date()
     while d <= today and not behind:
         runs, page = [], 1
         while True:
@@ -109,27 +123,28 @@ def count(now=None):
             if len(got) < 100: break
             page += 1
         for run in sorted(runs, key=lambda r: str(r.get("created_at") or "")):
-            rid = str(run.get("id"))
-            if rid in done: continue
-            if run.get("status") == "completed" and run.get("conclusion") == "skipped": done[rid] = d.isoformat(); continue
+            rid = str(run.get("id")); n = int(run.get("run_attempt") or 1)
+            if f"{rid}:{n}" in done: continue
+            if run.get("status") == "completed" and run.get("conclusion") == "skipped": done.update({f"{rid}:{a}": d.isoformat() for a in range(1, n + 1)}); continue
             if calls >= CAP: behind = True; open_day = open_day or d; break
             jobs = _get(f"/actions/runs/{rid}/jobs", filter="all", per_page=100).get("jobs") or []; calls += 1
+            jobs = [j for j in jobs if f"{rid}:{int(j.get('run_attempt') or n)}" not in done]          # R6: an attempt already counted is never counted again
             wf = str(run.get("name") or "")
             if run.get("status") != "completed":
-                live += max(sum(billed(j, since, now) for j in jobs if j.get("started_at")), _expect(wf, jobs, need)); open_day = open_day or d; continue
+                live += max(sum(billed(j, since, now, first) for j in jobs if j.get("started_at")), _expect(wf, jobs, need)); open_day = open_day or d; continue
             mins, total = 0, 0.0
             for j in jobs:
-                name = str(j.get("name") or ""); k = klass(wf, name); c = billed(j, since, now)
-                usd[k] = round(usd.get(k, 0.0) + c, 4); mins += _minutes(j, since, now); total += c
+                name = str(j.get("name") or ""); k = klass(wf, name); c = billed(j, since, now, first)
+                usd[k] = round(usd.get(k, 0.0) + c, 4); mins += _minutes(j, since, now, first); total += c
                 jd = str(j.get("completed_at") or j.get("started_at") or d.isoformat())[:10]
                 row = days.setdefault(jd, {"base": 0.0, "prod": 0.0, "test": 0.0}); row[k] = round(row.get(k, 0.0) + c, 4)
                 if c and j.get("conclusion") == "success" and wf == "Pipeline" and name.startswith("produce"): avg["produce"] = (avg.get("produce", []) + [round(c, 4)])[-3:]
                 if c and j.get("conclusion") == "success" and wf == "Special reel" and name == "special": avg["short"] = (avg.get("short", []) + [round(c, 4)])[-3:]
             if wf == "Checks" and run.get("conclusion") in ("success", "failure") and mins >= 60: avg["checks"] = (avg.get("checks", []) + [round(total, 4)])[-3:]
-            done[rid] = d.isoformat()
+            done.update({f"{rid}:{a}": d.isoformat() for a in range(1, n + 1)})
         d += dt.timedelta(days=1)
     st["day"] = (open_day or today).isoformat()
-    st["done"] = {k: v for k, v in done.items() if v >= st["day"]}
+    st["done"] = {k: v for k, v in done.items() if v >= _before(st["day"])}
     st["days"] = {k: days[k] for k in sorted(days)[-9:]}
     st.update(live=round(live, 4), at=iso(now), behind=behind, err="")
     set_setting("MACHINE_TIME_STATE", json.dumps(st, separators=(",", ":"), sort_keys=True))
