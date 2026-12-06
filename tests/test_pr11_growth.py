@@ -603,3 +603,30 @@ def test_s1_a_fix_request_for_a_video_that_is_not_held_is_never_started(monkeypa
     assert MG.fix_sweep(T6) == 0 and went == []                                                                  # BROKEN: [("fix.yml", {"title": "FIX EP9", ...})]
     MG, asked, went = _fix(monkeypatch, setting, [_issue(50, "FIX EP9", 90), _issue(41, "FIX EP7", 30)])
     assert MG.fix_sweep(T6) == 1 and went == [("fix.yml", {"title": "FIX EP7", "issue": "41"})]                  # the held one, though the other is older
+
+
+# ------------------------------------------------------------------ desk ruling S2: a FIX start never replaces a PENDING long-video run
+def test_s2_no_fix_start_while_a_pipeline_run_waits_and_none_when_the_runs_cannot_be_read(monkeypatch, setting):
+    """READER_REPORT S2: fix.yml and pipeline.yml's produce job share the concurrency group `produce` (cancel-in-progress false): a new pending run
+    replaces the older pending one. BROKEN (before): fix_sweep read only fix.yml's runs and dispatched beside a queued/waiting/pending Pipeline run.
+    MENDED: no start while any Pipeline run of the last page is queued, waiting or pending; a failed read starts nothing and says so in one line.
+    The tick's own Pipeline run is in progress: that never stops a start."""
+    MG, asked, went = _fix(monkeypatch, setting, [_issue(41, "FIX EP7", 30)])
+    pipe, lines = {"runs": []}, []
+    def gh(path):
+        asked.append(path)
+        if path.startswith("/issues"): return [_issue(41, "FIX EP7", 30)]
+        if path.startswith("/actions/workflows/pipeline.yml/runs"):
+            if pipe["runs"] is None: raise RuntimeError("GitHub answered 502 to /actions/workflows/pipeline.yml/runs")
+            return {"workflow_runs": list(pipe["runs"])}
+        return {"workflow_runs": [{"status": "completed"}]}
+    monkeypatch.setattr(MG, "_gh", gh); monkeypatch.setattr(MG, "log", lambda m, *a, **k: lines.append(str(m)))
+    for st in ("queued", "waiting", "pending"):
+        pipe["runs"] = [{"status": "in_progress"}, {"status": st}, {"status": "completed"}]
+        assert MG.fix_sweep(T6) == 0 and went == [], st                                                         # BROKEN: dispatched beside it
+    assert "/actions/workflows/pipeline.yml/runs?per_page=20" in asked and core.S("FIX_RETRY_STATE") in ("", "{}")
+    pipe["runs"] = None
+    assert MG.fix_sweep(T6) == 0 and went == []                                                                  # the read failed: nothing starts
+    said = [m for m in lines if "FIX EP7" in m]; assert len(said) == 1 and "could not be read" in said[0] and "502" in said[0], lines
+    pipe["runs"] = [{"status": "in_progress"}, {"status": "completed"}]
+    assert MG.fix_sweep(T6) == 1 and went == [("fix.yml", {"title": "FIX EP7", "issue": "41"})]                  # only the tick's own run: started

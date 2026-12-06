@@ -288,6 +288,9 @@ def fix_sweep(now=None):
             continue
         t_last = parse_iso(last)
         if t_last and (now - t_last).total_seconds() < 50 * 60: continue
+        try: busy = any(r.get("status") in ("queued", "waiting", "pending") for r in (_gh("/actions/workflows/pipeline.yml/runs?per_page=20") or {}).get("workflow_runs") or [])
+        except Exception as x: log(f"fix request {title} not started this tick: the Pipeline runs could not be read ({scrub(x)})", "WARN"); return 0
+        if busy: return 0                                              # desk ruling S2: a start now would replace a long video's PENDING run (one concurrency group `produce`)
         from whatifs import builds as BLD
         if not BLD.dispatch("fix.yml", {"title": title, "issue": num}): return 0
         state[num] = [int(n) + 1, iso(now)]; set_setting("FIX_RETRY_STATE", json.dumps(state)); return 1
