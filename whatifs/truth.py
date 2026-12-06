@@ -397,13 +397,11 @@ def wiring_issues(root=None):
 # older readers pass and these do not was measured once on this tree and is listed below: both lists may only shrink, and a NEW one fails Plan Guard, the tests
 # and check docs_current. Not judged here: a name defined in several modules is cleared by a caller of any of them (a resolver is a build, not a patch).
 NAMED_ONLY_SETTINGS = {
-    "ANTHROPIC_FUNDED_USD": 1,
     "DRIFT_BAND_FLOOR_PCT": 1,
     "DRIFT_BAND_SIMILAR": 1,
     "DRIFT_BAND_SLOP": 1,
     "DRIFT_BAND_SOURCED_PCT": 1,
     "DRIFT_BAND_VARIETY": 1,
-    "FAL_FUNDED_USD": 1,
     "HD_GUARD_MIN": 1,
     "HD_STEP_MIN": 1,
     "INSIDE_MIN_PCT_F1": 1,
@@ -430,7 +428,7 @@ NAMED_ONLY_FUNCTIONS = {
     "whatifs/drift.py:probe_voices": 1,
     "whatifs/fakes.py:reset": 1,
 }
-NAMED_ONLY_SETTINGS_MAX, NAMED_ONLY_FUNCTIONS_MAX = 23, 7          # ratchets: the measured sizes; lower them with every entry that is wired or removed, never raise them
+NAMED_ONLY_SETTINGS_MAX, NAMED_ONLY_FUNCTIONS_MAX = 21, 7          # ratchets: the measured sizes; lower them with every entry that is wired or removed, never raise them
 
 def caller_names(root=None):
     """(args, loads): every string that is an argument of a call or the key of a subscript, and every name the code loads (a name or an attribute). The

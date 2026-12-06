@@ -1458,6 +1458,7 @@ DEFAULTS = {
  "AUDIT_EVERY_M": ("1", "v12 V4c step 14: months between two audits (1-2; a slower cadence is Finance's to set)"),
  "FEATURES_EVERY_D": ("7", "v12 V4c step 14: days between two feature-watch calls (7-14; a slower cadence is Finance's to set)"),
  "RECHARGE_ADVICE_ON": ("TRUE", "v12 V4c step 15: TRUE = ONE recharge advice a month (and once more when a breakout needs fuel) in the morning message's Money part replaces the two Top-up reminder e-mails; money about to stop stays an alarm. FALSE = the two reminder e-mails as built"),
+ "RECHARGE_URLS": ("", "Dashboard redesign: the recharge page of a paid service when it is not the one the dashboard knows - fal=https://..., google=https://..., claude=https://..., github=https://... (comma-separated; only https; empty = the dashboard's own table, whatifs/dash.py RECHARGE)"),
  "ADVICE_MONTH": ("", "auto - the month (YYYY-MM) of the last recharge advice"),
  "ADVICE_BREAKOUT_MONTH": ("", "auto - the month (YYYY-MM) of the extra recharge advice for a breakout that needs fuel (once a month, never a third)"),
  "EXPIRY_WARN_DAYS": ("14", "v12 V4c step 15: a credit line that ends within this many days with money that has no planned use is one line a week in the morning message"),

@@ -375,6 +375,7 @@ def unsourced(snap):
             for v in x: walk(v)
     for k in ("learning", "plan", "groups"): walk(snap.get(k))
     for k in ("whatsapp", "treasury", "credit", "savings"): walk((snap.get("money") or {}).get(k))
+    for k in ("channel", "goal", "videos", "balances"): walk(snap.get(k))                    # the phone panel's numbers (dashboard redesign)
     return bad
 
 def _without(x, bad):
@@ -418,6 +419,7 @@ def build_snapshot():
                          "visual_lab": bool(S("VISUAL_LAB_ON", bool)), "facts_watch": bool(S("FACTS_WATCH_ON", bool))},
             "acks": acks, "whatsapp": str(S("WA_BOT_NUMBER") or ""),
             "alarms": _alarms(on), "groups": _groups(on), "inputs": _inputs(on), "learning": _learning(on, learned), "plan": _plan(on), "desk": _desk(on), "program": _program(on)}      # v12 B-OWNER (PART 6)
+    snap.update(panel(snap))                                                                 # the phone panel's sections (dashboard redesign)
     if not on: return snap
     bad = unsourced(snap)
     if bad:                                                                                  # a number without its source never reaches the page
@@ -530,6 +532,7 @@ def route(verb):
         if parts[1] in LATER or key not in DEFAULTS: return False, "that switch arrives with a later release"
         val = parts[2]
         if kind == "bool": val = "TRUE" if val.lower() in ("true", "1", "yes", "on") else "FALSE"
+        elif kind == "onoff": val = "on" if val.lower() in ("true", "1", "yes", "on") else "off"      # a cell read as on / off (UPLOAD_LOCK)
         else:
             try: val = str(max(1, min(5, int(float(val))))) if kind == "week" else str(max(0, min(4, int(float(val)))))
             except ValueError: return False, "not a number"
@@ -539,6 +542,7 @@ def route(verb):
             if STR.on() and key in STR.PORTFOLIO: STR.hand(key, val)
         except Exception as e: log(f"dashboard: the hand on {key} was not recorded: {scrub(e)[:120]}", "WARN")
         return True, f"{key} = {val}"
+    if head == "FUNDED" and len(parts) == 3: return funded(parts[1], parts[2])          # "I have recharged" (dashboard redesign)
     return False, "That action is not allowed."
 
 CARD_RX = re.compile(r"[A-Za-z0-9_.:\-]{1,64}")      # the Worker's rule for the card a word was typed under (mission_control/worker.js, api/input)
@@ -692,3 +696,217 @@ def drain(kv=None, now=None):
     except Exception as e: log(f"the kept inputs' tries were not stored ({type(e).__name__})", "WARN")
     if n: log(f"dashboard inbox: {n} kept input(s) handled")
     return n
+
+
+# ------------------------------------------------------------------ the phone panel (dashboard redesign, NOTES/DASHBOARD_REDESIGN/BRIEF.md)
+# Six sections beside the old ones: channel, goal, videos, balances, events, switches. Each is built on its own (`_section`: one that fails says
+# so and never stops the snapshot); every number carries its `src` (SOURCE_KEYS, `unsourced`); a number not read is None ("no data yet"), never 0.
+RECHARGE = {"fal": ("fal", "pictures and clips", "https://fal.ai/dashboard/billing"),                 # the ONE table of the recharge pages; a Settings cell
+            "google": ("Google", "voice", "https://aistudio.google.com/usage"),                       # RECHARGE_URLS ("fal=https://...,github=https://...")
+            "claude": ("Claude", "writing and checking", "https://platform.claude.com/settings/billing"),      # replaces any of them
+            "github": ("GitHub", "the online machines", "https://github.com/settings/billing")}      # fal, Google, Claude: the addresses the reminders carry; GitHub: the brief's
+FUND_CELLS = {"fal": "FAL_FUNDED_USD", "google": "GEMINI_FUNDED_USD", "claude": "ANTHROPIC_FUNDED_USD", "github": "MACHINE_LIMIT_USD"}      # "I have recharged" adds to these
+FUND_MAX_USD = 1000.0
+SETTINGS_MAP.update({"auto_reload": ("AUTO_RELOAD_ON", "bool"), "upload_lock": ("UPLOAD_LOCK", "onoff"),      # the switches the e-mails name (the desk's P1b notes)
+                     "skip_below_bar": ("SKIP_IF_BELOW_BAR", "bool"), "character_theater": ("CHARACTER_THEATER_ON", "bool")})
+_JOB_WORDS = {"tick": "The half-hourly check", "learn": "The daily learning", "money": "The money check", "release": "Publishing", "trends": "The weekly trend scout",
+              "brief": "The monthly brief", "setup": "Setup", "prready": "A change you ordered", "produce": "Making a video", "dash": "Your dashboard taps"}
+_TAP_WORDS = {"PAUSE": "Pause", "RESUME": "Resume", "PICK": "a cover", "MODE": "a spending mode", "MERGE": "Merge", "REJECT": "Reject", "ACT": "an answer",
+              "SET": "a switch", "FUNDED": "I have recharged", "BUILD": "Build it", "PARK": "Park", "LINKED": "Mark as done", "LOCKSHEETS": "Lock these",
+              "REDOSHEETS": "Redo", "UNPOST": "Take it down", "UNDO": "Undo", "INPUT": "Send"}
+_STEPS = ("Written", "Voiced", "Pictures", "Uploaded", "Scheduled", "Public")
+_STAGE = {"PLANNING": 0, "VOICING": 1, "VISUALS": 2, "UPLOADED": 3, "AWAITING_APPROVAL": 3, "HELD": 3, "HOLD_QC": 3, "STUCK_PRIVATE": 3, "SCHEDULED": 4, "LIVE1": 5, "LIVE": 5}
+
+def recharge_urls():
+    """The recharge page of each paid service: the table's address unless the cell RECHARGE_URLS names another https one for it."""
+    out = {k: v[2] for k, v in RECHARGE.items()}
+    for part in str(S("RECHARGE_URLS") or "").split(","):
+        k, _, u = part.partition("="); k, u = k.strip().lower(), u.strip()
+        if k in out and re.fullmatch(r"https://[^\s\"'<>]+", u): out[k] = u
+    return out
+
+def _dword(iso):
+    """A date as he reads it: "12 Dec"."""
+    try: d = dt.date.fromisoformat(str(iso)[:10]); return f"{d.day} {d:%b}"
+    except ValueError: return str(iso)
+
+def _ist_today():
+    return (now_utc() + dt.timedelta(hours=5, minutes=30)).date()
+
+def _change_7d(rows, key):
+    """The newest reading minus the newest one at least 7 days older (Scoreboard rows, oldest first); None without both."""
+    have = [r for r in rows if str(r.get(key) or "").strip() != ""]
+    if not have: return None
+    try:
+        day = dt.date.fromisoformat(str(have[-1]["date"])[:10]); old = [r for r in have if str(r["date"])[:10] <= (day - dt.timedelta(days=7)).isoformat()]
+        return round(_f(have[-1][key]) - _f(old[-1][key]), 1) if old else None
+    except ValueError: return None
+
+def _sb():
+    from whatifs import scoreboard as SBD
+    rows = SBD._rows(); last = rows[-1] if rows else {}
+    num = lambda k, cast: SBD._num(last.get(k), cast) if last else None
+    return SBD, rows, {"subs": num("subs", int), "hours": num("hours", float), "shorts": num("shorts_90", int)}
+
+def _released_long(now=None):
+    """The long videos that are public (a YouTube id and a slot already past), newest first, with their 72-hour views from Analytics (None = not read)."""
+    now = now or now_utc(); st = store(); views = {}
+    for r in st.rows("Analytics"):
+        if str(r.get("views") or "").strip() != "": views[r.get("episode_id")] = _f(r.get("views"))
+    eps = [e for e in st.rows("Episodes") if e.get("yt_id") and parse_iso(e.get("slot_et")) and parse_iso(e.get("slot_et")) <= now]
+    return [{"id": e.get("episode_id"), "kind": "long", "title": str(e.get("title") or "")[:90], "at": e.get("slot_et"), "views": views.get(e.get("episode_id")),
+             "src": "Analytics (72-hour views)"} for e in sorted(eps, key=lambda e: str(e.get("slot_et")), reverse=True)]
+
+def _released_shorts():
+    rows = [r for r in store().rows("Specials") if str(r.get("kind") or "").lower() == "short" and r.get("yt_id")]
+    return [{"id": r.get("id"), "kind": "short", "title": str(r.get("title") or "")[:90], "at": r.get("ts"),
+             "views": _f(r.get("views_7d")) if str(r.get("views_7d") or "").strip() != "" else None, "src": "Specials (7-day views)"}
+            for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True)]
+
+def _verdict(v, peers):
+    """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet."""
+    if v is None: return "Waiting"
+    read = [p for p in peers if p is not None]
+    if len(read) < 3: return ""
+    med = statistics.median(read)
+    if med <= 0: return ""
+    r = v / med
+    return "Strong" if r >= 1.5 else "Good" if r >= 1.0 else "Usual" if r >= 0.7 else "Below"
+
+def _channel():
+    from whatifs.core import channel_name
+    SBD, rows, last = _sb(); mk = now_utc().strftime("%Y-%m")
+    best = max((x for x in _released_long() if str(x["at"]).startswith(mk) and x["views"] is not None), key=lambda x: x["views"], default=None)
+    day0 = rows[-1]["date"] if rows else ""
+    pts = [[str(r["date"])[:10], SBD._num(r.get("subs"), int)] for r in rows if SBD._num(r.get("subs"), int) is not None
+           and str(r["date"])[:10] >= (dt.date.fromisoformat(str(day0)[:10]) - dt.timedelta(days=27)).isoformat()] if day0 else []
+    return {"name": channel_name(), "src": "Scoreboard, Analytics",
+            "tiles": [{"id": "views_28", "label": "Views, last 28 days", "v": None, "empty": "The pipeline does not read this number yet", "src": ""},
+                      {"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
+                      {"id": "hours", "label": "Watch hours, 12 months", "v": last["hours"], "change_7d": _change_7d(rows, "hours"), "unit": " h", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
+                      {"id": "best", "label": "Best video this month", "v": best["views"] if best else None, "unit": " views", "title": best["title"] if best else "",
+                       "empty": "Shows when a video of this month has its 72-hour views", "src": "Analytics (72-hour views)"}],
+            "series": {"label": "Subscribers, last 28 days", "src": "Scoreboard", "points": pts}}
+
+def _goal():
+    SBD, rows, last = _sb(); bar = SBD.bars(); allb = SBD._bars(); until = str(bar.get("until") or "")[:10]
+    days = (dt.date.fromisoformat(until) - _ist_today()).days if until else None
+    nxt = allb[allb.index(bar) + 1] if bar in allb and allb.index(bar) + 1 < len(allb) else None
+    after = ""
+    if nxt and until:
+        d = dt.date.fromisoformat(until) + dt.timedelta(days=1)
+        after = f"From {d.day} {d:%b %Y} the bar is {int(nxt.get('hours') or 0):,} watch hours or {int(nxt.get('shorts') or 0):,} Shorts views."
+    pace = SBD.sub_pace(rows); eta = SBD.eta(last["subs"], int(bar.get("subs") or 1000), pace) if last["subs"] is not None else None
+    mk = now_utc().strftime("%Y-%m"); inc = sum(_f(r.get("inr_received")) for r in store().rows("Revenue_Log") if str(r.get("month", "")).startswith(mk))
+    bars = [] if not rows else [
+        {"id": "subs", "label": "Subscribers", "v": last["subs"], "of": int(bar.get("subs") or 0), "change_7d": _change_7d(rows, "subs"), "unit": "", "src": "Scoreboard"},
+        {"id": "hours", "label": "Public watch hours of long videos, 12 months", "v": last["hours"], "of": int(bar.get("hours") or 0), "change_7d": _change_7d(rows, "hours"), "unit": " h", "src": "Scoreboard"},
+        {"id": "shorts", "label": "Or: Shorts views, 90 days", "v": last["shorts"], "of": int(bar.get("shorts") or 0), "change_7d": _change_7d(rows, "shorts_90"), "unit": "", "src": "Scoreboard"}]
+    return {"name": "YouTube Partner Programme", "deadline": until, "days_left": days, "after": after, "bars": bars,
+            "pace": "Subscribers: the bar is reached." if eta == 0 else (f"Subscribers: about {eta} days at this pace." if eta else ""),
+            "income": {"inr": round(inc), "src": "Revenue_Log", "earning": inc > 0}}
+
+def _videos():
+    from whatifs import governor as G
+    now = now_utc(); longs, shorts = _released_long(now), _released_shorts()
+    eps = sorted([e for e in store().rows("Episodes") if parse_iso(e.get("slot_et")) and parse_iso(e.get("slot_et")) > now], key=lambda e: str(e.get("slot_et")))
+    nxt = None
+    if eps:
+        e = eps[0]; at = _STAGE.get(str(e.get("status") or "").upper())
+        steps = [{"name": n, "state": ("done" if i < at else ("held" if i == at and str(e.get("status")).upper() in ("HELD", "HOLD_QC", "STUCK_PRIVATE") else "now") if i == at else "")}
+                 for i, n in enumerate(_STEPS)] if at is not None else []
+        nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
+    recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
+    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]), thumb="")
+    sp = G.split(now)
+    return {"month": {"long": {"done": G.long_videos_this_month(now), "plan": G.max_long_videos()}, "shorts": {"done": sp["made"], "plan": sp["plan"]},
+                      "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH"},
+            "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"}}
+
+def _balance_rows():
+    from whatifs import governor as G, manage as MG
+    fx = S("USD_INR", float) or 99.0; warn = S("REFILL_WARN_DAYS", int); auto = S("AUTO_RELOAD_ON", bool); urls = recharge_urls(); today = _ist_today()
+    def row(k, v, days, state, src, note=""):
+        until = (today + dt.timedelta(days=int(days))).isoformat() if days is not None and days < 999 else ""
+        return {"id": k, "name": RECHARGE[k][0], "what": RECHARGE[k][1], "v": None if v is None else round(v, 2), "unit": "USD",
+                "inr": None if v is None or k == "github" else round(v * fx), "src": src, "state": state, "until": until, "videos": None,
+                "auto": bool(auto and k in ("fal", "claude")), "url": urls[k], "fund": k, "note": note}
+    def state(v, low):
+        if v is None: return "UNTRACKED"
+        return "EMPTY" if v <= 0 else "LOW" if low else "OK"
+    out = []
+    for k, prov in (("fal", "fal"), ("claude", "anthropic")):
+        from whatifs.org import finance as FIN
+        lane = prov == "anthropic" and FIN.lane()
+        if S(FUND_CELLS[k], float) <= 0 and not lane: out.append(row(k, None, None, "UNTRACKED", "not counted: no recharge recorded yet")); continue
+        bal, days = G._balance(prov), G.runway_days(prov)
+        st = "OK" if auto and bal > 0 else state(bal, days <= warn)
+        out.append(row(k, bal, days, st, f"the recharges recorded for {RECHARGE[k][0]}, minus its spending in Cost_Log" + (", plus the open Claude credit line" if lane else "")))
+    left = G.gemini_left_usd()
+    out.insert(1, row("google", left, MG._pace_days("google", left), state(left, left is not None and left < S("GEMINI_LOW_USD", float)), "the recharges recorded for Google, minus its spending in Cost_Log"))
+    try:
+        from whatifs import machine_time as MT
+        r = MT.reading()
+        gst = "EMPTY" if r["tag"] == "Held" else "LOW" if r["tag"] == "Low" else "OK"
+        gh = row("github", r["left"] if r["fresh"] else None, None, gst if r["fresh"] else "UNTRACKED", r["src"],
+                 (f"USD {r['used']:.2f} of {r['limit']:.2f} used this month." + (f" At this pace the limit is reached on {r['wall'].day} {r['wall']:%b}." if r["wall"] else "")) if r["fresh"] else "Not counted recently.")
+        if r["wall"]: gh["until"] = r["wall"].isoformat()
+        out.append(gh)
+    except Exception as e:
+        log(f"dashboard: the machine time could not be read ({type(e).__name__})", "WARN"); out.append(row("github", None, None, "UNTRACKED", "machine time could not be read"))
+    return out
+
+def _keys():
+    from whatifs import caretaker as CT
+    rows = [x for x in (CT.expiring() or []) if str(x.get("date") or "") >= _ist_today().isoformat()]
+    if not rows: return {}
+    x = rows[0]
+    try: days = (dt.date.fromisoformat(str(x["date"])[:10]) - _ist_today()).days
+    except ValueError: days = None
+    return {"name": str(x.get("name") or ""), "date": str(x["date"])[:10], "days": days, "renew": "Renew it on its own page before then; a reminder comes 14 and 3 days before."}
+
+def _balances():
+    rows = _section(_balance_rows); rows = rows if isinstance(rows, list) else []
+    due = sorted([b for b in rows if b["state"] in ("LOW", "EMPTY")], key=lambda b: (b["state"] != "EMPTY", b["until"] or "9999"))
+    rem = None
+    if due:
+        b = due[0]
+        rem = {"id": b["id"], "state": b["state"], "by": b["until"],
+               "text": f"{b['name']} ({b['what']}) " + ("has run out." if b["state"] == "EMPTY" else f"runs out first: recharge by {_dword(b['until'])}." if b["until"] else "runs low: recharge it.")}
+    ok = sorted([b for b in rows if b["state"] == "OK" and b["until"]], key=lambda b: b["until"])
+    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem,
+            "next": f"The first to run out is {ok[0]['name']}, about {_dword(ok[0]['until'])}." if ok and not due else "",
+            "keys": _section(_keys)}
+
+def _events(acks):
+    from whatifs import caretaker as CT
+    out = [{"at": r.get("at") or "", "kind": "ok" if r.get("ok") else "bad", "text": f"{_JOB_WORDS.get(r.get('workflow'), 'A job of the pipeline')} " + ("ran fine." if r.get("ok") else "had an error. It is tried again at its next run.")}
+           for r in (CT.last_runs() or [])]
+    for a in acks or []:
+        head = str(a.get("verb") or "").split("|")[0]
+        out.append({"at": a.get("at") or "", "kind": "tap", "text": f"You tapped {_TAP_WORDS.get(head, 'a button')}: " + ("done." if a.get("ok") else "not done.")})
+    return {"src": "Run_Log, Dash_Acks", "rows": sorted(out, key=lambda x: str(x["at"]), reverse=True)[:10]}
+
+def _switches():
+    from whatifs import launch as LA
+    return {"affiliate_block": bool(S("AFFILIATE_ON", bool)), "auto_reload": bool(S("AUTO_RELOAD_ON", bool)), "upload_lock": LA.lock_state() != "off",
+            "skip_below_bar": bool(S("SKIP_IF_BELOW_BAR", bool)), "character_theater": bool(S("CHARACTER_THEATER_ON", bool))}
+
+def panel(snap):
+    """The panel's six sections for the snapshot `snap` (its acks are re-worded as events)."""
+    return {"channel": _section(_channel), "goal": _section(_goal), "videos": _section(_videos), "balances": _balances(),
+            "events": _section(_events, snap.get("acks")), "switches": _section(_switches)}
+
+def funded(svc, amount):
+    """The tap FUNDED|<service>|<USD> ("I have recharged", "I raised it"): the amount he added is counted - added to the service's cell. A service
+    not counted yet (its cell 0) starts from what was spent so far, so what he added is what is left. (ok, note)."""
+    from whatifs.core import lifetime_spend_usd
+    cell = FUND_CELLS.get(str(svc))
+    if not cell: return False, "unknown service"
+    try: usd = round(float(amount), 2)
+    except ValueError: return False, "not a number"
+    if not (1 <= usd <= FUND_MAX_USD): return False, "the amount must be 1 to 1,000 US dollars"
+    old = S(cell, float)
+    if old <= 0 and svc != "github": old = lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
+    set_setting(cell, f"{old + usd:.2f}")
+    return True, f"{RECHARGE[svc][0]}: USD {usd:.2f} counted"
