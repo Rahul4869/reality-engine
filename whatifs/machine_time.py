@@ -234,7 +234,12 @@ def _answer(row, choice):
     c = str(choice).strip().upper()
     if c not in ("RAISE5", "LOWER5"): return "recorded"
     x = max(12.0, S("MACHINE_LIMIT_USD", float) + (5 if c == "RAISE5" else -5)); set_setting("MACHINE_LIMIT_USD", f"{x:g}")
-    return f"The pipeline now counts with USD {x:g} a month."
+    msg = f"The pipeline now counts with USD {x:g} a month."
+    try:                                                                      # one tap a row: a fresh row at once, so a further USD 5 is one more tap
+        from whatifs import notify as NT
+        NT.send("machine_time", msg + " Tap again for each further USD 5.", BUTTONS, tier="week", dedupe_key=f"machine_time|limit|{x:g}|{iso()}")
+    except Exception as e: log(f"machine time: the next tap's row was not written ({scrub(e)[:120]})", "WARN")
+    return msg
 
 def register():
     from whatifs import notify as NT

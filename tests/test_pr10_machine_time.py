@@ -159,8 +159,10 @@ def test_t5_each_message_once_a_month_and_his_two_taps(monkeypatch, setting):
     assert all(r["kind"] in NT.KINDS for r in _rows()) and NT.klass("machine_time") == NT.INFORM and NT.group("machine_time") == "money"
     row = _rows("machine_time")[0]
     assert NT.answer(row["id"], "RAISE5") == "The pipeline now counts with USD 17 a month." and core.S("MACHINE_LIMIT_USD") == "17"
-    nxt = _rows("machine_time")[1]
-    assert "Budget -5 USD" in nxt["buttons"] and NT.answer(nxt["id"], "LOWER5") == "The pipeline now counts with USD 12 a month."
+    again = [r for r in _rows("machine_time") if r["dedupe_key"].startswith("machine_time|limit|17|") and r["status"] == "OPEN"]
+    assert len(again) == 1 and "Budget -5 USD" in again[0]["buttons"] and "Tap again" in again[0]["text"], again   # R1: a fresh row at once
+    assert NT.answer(again[0]["id"], "LOWER5") == "The pipeline now counts with USD 12 a month." and core.S("MACHINE_LIMIT_USD") == "12"
+    assert len([r for r in _rows("machine_time") if r["dedupe_key"].startswith("machine_time|limit|12|") and r["status"] == "OPEN"]) == 1
     assert MT._answer(row, "LOWER5") == "The pipeline now counts with USD 12 a month." and core.S("MACHINE_LIMIT_USD") == "12"      # never under the included 12
 
 def test_t5_a_count_that_fails_for_a_day_is_told_and_holds_nothing(monkeypatch, setting):
