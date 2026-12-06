@@ -11,10 +11,10 @@ URL = "https://github.com/me/re/pull/9"
 
 
 def _bench(monkeypatch, tmp_path, settings, plan_guard_rc=0):
-    """A tmp repo folder with whatifs/core.py and whatifs/plainmod.py; the gh/git/test calls recorded; the model answers the file plus one line."""
+    """A tmp repo folder with whatifs/core.py, whatifs/qc.py and whatifs/plainmod.py; the gh/git/test calls recorded; the model answers the file plus one line."""
     import tools.repair as RP
     repo = tmp_path / "repo"; (repo / "whatifs").mkdir(parents=True)
-    for name in ("core.py", "plainmod.py"): (repo / "whatifs" / name).write_text(SRC, encoding="utf-8")
+    for name in ("core.py", "qc.py", "plainmod.py"): (repo / "whatifs" / name).write_text(SRC, encoding="utf-8")
     monkeypatch.chdir(repo)
     for k in ("AUTO_MERGE", "MAX_REPAIRS"): monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(RP, "_setting", lambda key, default: settings.get(key, default))
@@ -42,12 +42,14 @@ def _merges(calls): return [c for c in calls if c[:3] == ["gh", "pr", "merge"]]
 
 
 def test_a_detour_to_a_protected_file_and_the_default_never_merge(monkeypatch, tmp_path):
-    RP, calls, told, _ = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "TRUE"})
+    RP, calls, told, asked = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "TRUE"})
     monkeypatch.setattr(RP, "_recent_repairs", lambda *a, **k: 0); monkeypatch.setattr(RP, "_same_error_recently", lambda sig: False)
     _error("/x/whatifs/../whatifs/core.py")
+    assert RP.main() == 0 and asked == [] and _merges(calls) == []                                    # PR10 R8 (a test changed BY DESIGN): the true name is whatifs/core.py,
+    _error("/x/whatifs/../whatifs/qc.py")                                                             # which Plan Guard's truth registry imports - refused on the API route
     assert RP.main() == 0
-    assert _merges(calls) == [], _merges(calls)                                                       # the true name is whatifs/core.py: PROTECTED
-    assert told and told[-1][0] == "whatifs/core.py" and told[-1][2] == URL, told                    # ... and the owner is told, with the change's page
+    assert _merges(calls) == [], _merges(calls)                                                       # the true name is whatifs/qc.py: PROTECTED
+    assert told and told[-1][0] == "whatifs/qc.py" and told[-1][2] == URL, told                      # ... and the owner is told, with the change's page
     del calls[:]; del told[:]
     settings_unset = {"REPAIR_ENGINE": "api"}                                                         # AUTO_MERGE_REPAIRS never set: the default
     monkeypatch.setattr(RP, "_setting", lambda key, default: settings_unset.get(key, default))

@@ -465,3 +465,42 @@ def test_r7_a_look_that_crashes_fails_its_step():
     old = {"jobs": {"due": {"steps": [{"run": 'pip install -q "requests>=2.31,<3"\necho "due=$(python -m whatifs.cli preprod --check | tail -n 1)" >> "$GITHUB_OUTPUT"'}]}}}
     assert _masked(old) == ['due: echo "due=$(python -m whatifs.cli preprod --check | tail -n 1)" >> "$GITHUB_OUTPUT"']
     assert _masked({"jobs": {"due": {"steps": [{"run": "d=$(python -m whatifs.cli preprod --check | tail -n 1)"}]}}})       # no pipefail before it: refused
+
+def _run_by_the_job():
+    """R8: the repo files tools/repair.py's API route runs after the model's file is written, COMPUTED: Plan Guard, each file it loads by path
+    (os.path.join(ROOT, "...", "x.py")), and every repo file those import, at any depth (a package's __init__.py with it)."""
+    import ast
+    def mod_file(dotted):
+        parts = dotted.split("."); out = []
+        for i in range(1, len(parts) + 1):
+            base = os.path.join(ROOT, *parts[:i])
+            if os.path.isfile(base + ".py"): out.append("/".join(parts[:i]) + ".py")
+            elif os.path.isfile(os.path.join(base, "__init__.py")): out.append("/".join(parts[:i]) + "/__init__.py")
+        return out
+    todo, seen = ["tools/plan_guard.py"], set()
+    while todo:
+        f = todo.pop()
+        if f in seen: continue
+        seen.add(f); pkg = f.rsplit("/", 1)[0].replace("/", ".")
+        for n in ast.walk(ast.parse(open(os.path.join(ROOT, f), encoding="utf-8").read())):
+            names = []
+            if isinstance(n, ast.Import): names = [a.name for a in n.names]
+            elif isinstance(n, ast.ImportFrom):
+                base = (".".join(pkg.split(".")[:len(pkg.split(".")) - n.level + 1]) + ("." + n.module if n.module else "")) if n.level else (n.module or "")
+                names = [base] + [base + "." + a.name for a in n.names]
+            elif isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "join" and n.args and getattr(n.args[0], "id", "") == "ROOT":
+                parts = [a.value for a in n.args[1:] if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+                if len(parts) == len(n.args) - 1 and parts and parts[-1].endswith(".py"): todo.append("/".join(parts))
+            for d in names: todo += mod_file(d)
+    return seen
+
+def test_r8_the_api_route_never_repairs_a_file_the_job_itself_runs(monkeypatch, tmp_path, capsys):
+    import tools.repair as RP
+    run = _run_by_the_job()
+    assert {"tools/plan_guard.py", "whatifs/truth.py", "whatifs/__init__.py"} <= run and set(RP.RUN_BY_THE_JOB) == run, sorted(run)      # a new import is caught here
+    for rel in sorted(run):
+        RP_, calls, asked = _repair_bench(monkeypatch, tmp_path / rel.replace("/", "_"), "[]")
+        os.makedirs(os.path.dirname(rel), exist_ok=True); open(rel, "w", encoding="utf-8").write(SRC)
+        open("last_error.txt", "w", encoding="utf-8").write(f'Traceback (most recent call last):\n  File "/x/{rel}", line 2, in answer\nValueError: boom\n')
+        assert RP_.main() == 0 and asked == [] and _starts(calls, ["git", "checkout"]) == [], rel     # refused before any paid call, nothing written
+        assert "refused on the API route: " + rel in capsys.readouterr().out, rel

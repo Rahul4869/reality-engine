@@ -20,6 +20,10 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
 RISKY = [r"\brequests\.", r"\burllib", r"\bsocket\b", r"\bhttp\.client", r"os\.environ", r"\benv\(", r"\bsubprocess\b", r"os\.system",
          r"\beval\(", r"\bexec\(", r"__import__", r"shutil\.rmtree", r"os\.remove", r"https?://", r"base64", r"pickle"]
 POLL_S = 60          # PR10: seconds between two looks at the repair branch's Checks run (_suite_green)
+# PR10 R8 (S3): the files this job itself runs after the model's file is written - Plan Guard, the truth registry it runs by path, and every repo file
+# those import (tests/test_pr10_machine_time.py computes this list from the imports). The API route never repairs them: model-written code would run
+# here beside the job's token. The Claude Code route builds in its own job and is not limited by this list.
+RUN_BY_THE_JOB = ("tools/plan_guard.py", "whatifs/truth.py", "whatifs/core.py", "whatifs/__init__.py")
 
 def _setting(key, default):
     """Read a Settings-tab cell (needs the Sheet keys); falls back to the env/default if the Sheet can't be read."""
@@ -98,6 +102,7 @@ def main():
         if request_build(spec, "repair"):
             print("repair handed to Claude Code (claude-build.yml)"); return 0
         print("Claude Code repair could not be started; falling back to the API repair")
+    if rel in RUN_BY_THE_JOB: print("a file this job runs itself after the repair is written, refused on the API route:", rel); return 0      # PR10 R8 (S3)
     from whatifs.models import ask
     from whatifs.core import log, flush_log
     log(ATTEMPT + sig + " " + rel); flush_log()          # AF-L7b: counted by _recent_attempts - on the Sheet BEFORE the paid call (a job killed mid-call still counts)
