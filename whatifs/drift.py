@@ -1649,7 +1649,7 @@ def probe_voices(listed=None):
     rev = kokoro_revision(); seen = str(S("KOKORO_SEEN") or "")
     if rev and rev != seen:
         if seen and not str(S("KOKORO_REVISION") or "").strip():      # RULINGS_U3g 3: a revision he set himself is never told back to him as a change
-            NT.send("api_drift", f"The Kokoro voice weights changed upload ({seen[:12]} -> {rev[:12]}); the stand-in voices may sound different. Set KOKORO_REVISION to the old one to keep the old sound.",
+            NT.send("api_drift", f"The Kokoro voice weights changed upload ({seen[:12]} -> {rev[:12]}); the free stand-in voices may sound different. To keep the old sound, put the old version back on the line KOKORO_REVISION in your Sheet's Settings tab.",
                     [("Noted", "NOTED")], tier="week", default="noted", expires_h=24 * 7, dedupe_key=f"drift|T2|{rev}")
         set_setting("KOKORO_SEEN", rev)                                # RULINGS_U3g 3: recorded only after the card is written - a failed send is tried again next week
     if gone: return "changed", f"{', '.join(gone[:5])}: gone from the live voice list; Kokoro's recipe speaks for {'it' if len(gone) == 1 else 'them'} meanwhile"

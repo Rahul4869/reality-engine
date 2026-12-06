@@ -62,7 +62,7 @@ def run(mode="preview"):
         if sid: room["org_session"] = sid                         # production adopts this draft only with this run's proof (runner.work adopt=)
         d["ladder"] = str(room["spine"].get("ladder") or LAD.claim() or "")      # v12 V2c-b: the draft carries where its topic comes from; production uses the row up when it adopts the draft
     except (PR.SkipSlot, CR.BelowBar) as e:
-        if not pre: NT.mail("preview_none", "Script Preview: nothing reached the bar", f"<p>No draft was saved. {html.escape(str(e))}</p><p>Every pitch and score is in the Premise_Scores tab.</p>", dedupe_key=f"preview_none|{draft}")
+        if not pre: NT.mail("preview_none", "Script Preview: nothing reached the bar", f"<p>No draft was saved. {html.escape(str(e))}</p><p>Every pitch and its score is kept in your Sheet.</p>", dedupe_key=f"preview_none|{draft}")
         log(f"preview: {e}", "WARN"); flush_log(); return {"ok": False, "why": str(e)[:300]}
     from whatifs import doctor as DOC                              # v12 V4c step 4: the script doctor reads the finished script once (credit only); any failure keeps the original
     room["script"]["script"] = DOC.run(room["script"]["script"], draft)

@@ -339,9 +339,10 @@ def alarm_retry(now=None):
 
 def _email_body(row):
     btns = json.loads(row.get("buttons") or "[]")
-    links = " &nbsp;|&nbsp; ".join(f"<a href='{link(v, row['id'])}'>{l}</a>" for l, v in btns if link(v, row["id"]))
-    dflt = f"<p><i>If you do nothing: {row['default_action']}" + (f" (at {row['expires_at'][:16].replace('T', ' ')} UTC)" if row.get("expires_at") else "") + "</i></p>" if row.get("default_action") else ""
-    return f"<p>{row['text']}</p><p>{links}</p>{dflt}"
+    links = " ".join(f"<a href='{link(v, row['id'])}'>{l}</a>" for l, v in btns if link(v, row["id"]))      # dashboard redesign: the mail template makes the first answer its one button
+    d = str(row.get("default_action") or ""); said = next((l for l, v in btns if v == d), "")      # the default in his words: the answer it stands for
+    dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (at {row['expires_at'][:16].replace('T', ' ')} UTC)" if row.get("expires_at") else "") + ".</i></p>") if d else ""
+    return f"<p>{row['text']}</p>" + (f"<p data-answers='1'>{links}</p>" if links else "") + dflt
 
 
 def _deliver_now(row):

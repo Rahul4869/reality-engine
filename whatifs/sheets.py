@@ -125,7 +125,7 @@ def masters(limit=None):
         spare_note = " (no spare picture is left: a remake takes one from the expression sheets)" if low and cap - used() - sheets_owed() < 1 else ""
         try: NT.mail("sheets_review", "New Toybox Noir character masters to approve",
                      buttons=[(f"Remake {c}", f"REDO SHEET {c} master") for c, _, _ in low] + [(f"Approve {c}", f"APPROVE SHEET {c}") for c in sorted(set(done))],      # v12 F318: Remake first; more than three choices reach WhatsApp as a list (wa.send_buttons, RUL-U1h 1)
-                     default=dflt, expires_h=hrs, dedupe_key=f"sheets|masters|{','.join(sorted(set(done)))}|{NT._india_day()}", html=f"<p>{made} master portrait(s) in Drive (Character_Sheets tab, expression 'master'), made from your approved portraits. "
+                     default=dflt, expires_h=hrs, dedupe_key=f"sheets|masters|{','.join(sorted(set(done)))}|{NT._india_day()}", html=f"<p>{made} master portrait(s) in your Drive, made from your approved portraits. "
                        f"Approve to LOCK them; animated scenes then use them as the face reference. Lifetime images used: {used()} of {cap}.</p>"
                        + (f"<p>Identity against your portrait: {', '.join(f'{c} {s:.0f}/10' for c, s in scored)}. A low score means the face moved - look before it locks.</p>" if scored else "")      # FINISHED BY FABLE (CA3-5): silence locks a scored master - the card says each score first
                        + (f"<p>Still under {floor:.0f}/10 after every allowed try: {'; '.join(f'{c} ({n} picture(s), {w})' for c, n, w in low)}. The best one is shown. Tap Remake to try again{spare_note}; left alone, {dflt}.</p>" if low else ""))
@@ -164,8 +164,8 @@ def run(limit=None):
             links = "".join(f"<li>{c}: <a href='https://github.com/{repo}/issues/new?title={quote('APPROVE SHEET ' + c)}'>APPROVE</a></li>" for c in chars) if repo else ""
             dflt, hrs = _review_card()
             NT.mail("sheets_review", "Character sheets ready to review", buttons=[(f"Approve {c}", f"APPROVE SHEET {c}") for c in chars],
-                    default=dflt, expires_h=hrs, dedupe_key=f"sheets|expressions|{NT._india_day()}", html=f"<p>{made} new image(s) in Drive (Character_Sheets tab). Approving locks them; CHARACTER_THEATER_ON stays FALSE "
-                      f"until you switch it on.</p><ul>{links}</ul><p>Lifetime images used: {used()} of {cap}.</p>")
+                    default=dflt, expires_h=hrs, dedupe_key=f"sheets|expressions|{NT._india_day()}", html=f"<p>{made} new image(s) in your Drive. Approving locks them; the characters stay off screen "
+                      f"until you switch on \"Characters on screen\" in your dashboard (More, Controls).</p><ul>{links}</ul><p>Lifetime images used: {used()} of {cap}.</p>")
         except Exception: pass
     return {"made": made, "skipped_cap": skipped, "have": used()}
 
@@ -188,8 +188,8 @@ def auto_lock(now=None):
         set_setting("CHARACTER_THEATER_ON", "TRUE"); set_setting("SHEETS_THEATER_AUTO_ON_AT", iso())
         try:
             from whatifs import publish as PUB
-            NT.mail("sheets_locked", "Character sheets locked by default", f"<p>{n} sheet image(s) were locked after {int(h)} hours without a reply, and the characters now appear on screen "
-                      "(CHARACTER_THEATER_ON = TRUE). To switch them off: Settings -> CHARACTER_THEATER_ON = FALSE (or the toggle in Mission Control once it is live). "
+            NT.mail("sheets_locked", "Character sheets locked by default", f"<p>{n} sheet image(s) were locked after {int(h)} hours without a reply, and the characters now appear on screen. "
+                      "To switch them off, use \"Characters on screen\" in your dashboard (More, Controls). "
                       "To remake one image: REDO SHEET VALE smug.</p>")
         except Exception: pass
     if n: log(f"character sheets: {n} image(s) locked by default after {int(h)} h")
