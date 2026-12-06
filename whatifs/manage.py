@@ -273,6 +273,9 @@ def tick():
             except Exception as x: log(f"WhatsApp briefs skipped: {scrub(x)}", "WARN")
             try: NT.alarm_retry()
             except Exception as x: log(f"alarm retry skipped: {scrub(x)}", "WARN")
+            try:                                                       # PR10: the month's machine time is counted in a pause too (the clock still runs)
+                from whatifs import machine_time as MT; MT.each_tick()
+            except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
@@ -320,8 +323,13 @@ def tick():
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
             if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
-                from whatifs import builds as BLD
-                if BLD.dispatch("special.yml", {"kind": "short"}): set_setting("SHORTS_LAST_DISPATCH", iso())
+                from whatifs import machine_time as MT
+                try: ok_m, why_m = MT.room("short")             # PR10: a Short starts only when the month's machine time carries it
+                except Exception: ok_m, why_m = True, ""        # a room check that fails never holds anything
+                if not ok_m: MT.held("short", why_m)
+                else:
+                    from whatifs import builds as BLD
+                    if BLD.dispatch("special.yml", {"kind": "short"}): set_setting("SHORTS_LAST_DISPATCH", iso())
         except Exception as x: log(f"Shorts dispatch skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K160): the monthly Case Files countdown (once enough episodes are archived)
             from whatifs import spinoff as SPO, contract as CON_CF
@@ -384,6 +392,9 @@ def tick():
         from whatifs import hours as HRW
         HRW.watch_tick()
     except Exception as x: log(f"language reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # PR10: the month's GitHub machine time - counted, its warnings, a held change of his started when room is back
+        from whatifs import machine_time as MT; MT.each_tick()
+    except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()
@@ -446,6 +457,10 @@ def _produce_slot(eps):
                       "or raise BUDGET_FLOOR_INR / BUDGET_CEILING_INR in Settings if you want to spend more. Nothing else is needed.</p>")
             set_setting("BUDGET_MAIL_MONTH", mk)
         return None
+    try:                                                        # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
+        from whatifs import machine_time as MT; ok_m, why_m = MT.room("produce")
+    except Exception: ok_m, why_m = True, ""                    # a room check that fails never holds anything
+    if not ok_m: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED")}      # v8.10: a skipped slot stays skipped
     taken |= {e.get("slot_et") for e in eps if e.get("status") == "FAILED" and e.get("yt_id")}      # AF-L2 (audit ruling 1b step 5): a FAILED row WITH a yt_id was uploaded - its slot is never made and paid twice
     from whatifs.org import salvo as SAL                        # v12 V4b (step 3a): the launch flagship carries its own margin against a slow clock (SALVO_AHEAD_H)

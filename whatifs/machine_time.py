@@ -1,0 +1,260 @@
+"""Machine time: the month's GitHub machine minutes counted from job times, the warnings before the monthly limit and the room check before big jobs. See docs/CURRENT/SYSTEM.md."""
+from __future__ import annotations
+import json, math, datetime as dt
+from whatifs.core import S, set_setting, env, log, now_utc, iso, parse_iso, FAKE, scrub
+
+API = "https://api.github.com"
+MARGIN = 0.30          # USD kept aside for what the count cannot see (no token of the pipeline reads his billing page)
+CAP = 30               # job-list calls in one pass at most; the rest waits for the next tick (the count is then "behind" and holds nothing)
+FRESH_H = 3            # a count older than this many hours holds nothing
+TEST_WF = ("Checks", "Claude build", "Repair Bot")
+BUTTONS = [("Budget +5 USD", "RAISE5"), ("Budget -5 USD", "LOWER5")]
+WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair"}
+PAY = ("<p>To have it made now GitHub needs a payment method with a monthly budget for Actions. After you raise that budget, tap Budget +5 USD once "
+       "for each USD 5: the pipeline cannot read GitHub's budget itself.</p>")
+
+
+def _h():
+    tok = env("GH_ACTIONS_TOKEN") or env("GH_TOKEN") or env("GH_MERGE_TOKEN")      # the run's own token first: it reads Actions; the merge token may not
+    return {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+
+def _get(path, **params):
+    import requests
+    r = requests.get(API + "/repos/" + env("GH_REPO") + path, headers=_h(), params=params, timeout=30)
+    if r.status_code >= 300: raise RuntimeError(f"GitHub answered {r.status_code} for {path}")
+    return r.json()
+
+def _pairs(key):
+    """The cell "a=1,b=2" as {name: number}; a name the cell lacks or spells badly keeps the shipped value."""
+    from whatifs.core import DEFAULTS
+    out = {}
+    for text in (DEFAULTS[key][0], str(S(key) or "")):
+        for part in text.split(","):
+            k, _, v = part.partition("=")
+            try: out[k.strip()] = float(v)
+            except ValueError: pass
+    return out
+
+def _mean(xs):
+    xs = [float(x) for x in xs or [] if isinstance(x, (int, float))]
+    return sum(xs) / len(xs) if xs else 0.0
+
+def _day(d): return f"{d.day} {d:%b}"
+def _when(t): return f"{t.day} {t:%b %H:%M} UTC"
+
+def klass(wf, job):
+    """Which share of the month a job's minutes belong to: "test" (a change's tests and builds), "prod" (a long video, a Short, a fix) or "base"."""
+    if wf in TEST_WF: return "test"
+    if (wf == "Pipeline" and str(job).startswith("produce")) or (wf == "Special reel" and job == "special") or wf == "Fix held video": return "prod"
+    return "base"
+
+def _minutes(job, since, now=None):
+    """GitHub's billed minutes of one job: 0 unless it ran on GitHub's own machines and started at or after `since`; else rounded up, at least 1."""
+    st = parse_iso(job.get("started_at"))
+    if str(job.get("runner_group_name") or "") != "GitHub Actions" or not st or st < since: return 0
+    end = parse_iso(job.get("completed_at")) or now or now_utc()
+    return max(1, math.ceil((end - st).total_seconds() / 60))
+
+def billed(job, since, now=None):
+    """USD one job costs: its billed minutes at the rate of its machine (MACHINE_RATES: std = 2-core, slim = 1-core)."""
+    return _minutes(job, since, now) * _pairs("MACHINE_RATES")["slim" if "ubuntu-slim" in (job.get("labels") or []) else "std"]
+
+def _since(now):
+    first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    return max(first, parse_iso(S("MACHINE_COUNT_FROM")) or first)
+
+def _blank(m, day):
+    return {"m": m, "day": day, "done": {}, "usd": {"base": 0.0, "prod": 0.0, "test": 0.0}, "days": {}, "live": 0.0,
+            "avg": {"produce": [], "short": [], "checks": []}, "at": "", "behind": False, "err": "", "last": {}}
+
+def _state(now):
+    """The count's cell as a dict; unreadable or empty = a fresh one. A new month starts usd, done and day again (its 1st); `last` keeps the old month's
+    usd; avg and days stay (the newest 9 days)."""
+    m = now.strftime("%Y-%m"); fresh = _blank(m, _since(now).date().isoformat())
+    try: st = json.loads(S("MACHINE_TIME_STATE") or "{}")
+    except ValueError: st = {}
+    if not isinstance(st, dict) or not st.get("m"): return fresh
+    st = {**fresh, **st}
+    if not all(isinstance(st[k], dict) for k in ("done", "usd", "days", "avg", "last")): return fresh
+    if st["m"] != m: st = {**fresh, "last": dict(st["usd"]), "avg": st["avg"], "days": st["days"], "err": st.get("err", "")}
+    st["days"] = {d: st["days"][d] for d in sorted(st["days"])[-9:]}
+    return st
+
+def _need(st):
+    est = _pairs("MACHINE_EST_USD"); a = st["avg"]; checks = _mean(a.get("checks")) or est["checks"]
+    return {"produce": _mean(a.get("produce")) or est["produce"], "short": _mean(a.get("short")) or est["short"], "checks": checks, "build": est["build"] + checks}
+
+def _expect(wf, jobs, need):
+    """What a run not finished yet is expected to cost in all: a long video, a Short or a change's tests; 0 for the clock's small jobs. Only jobs that
+    have started count (a produce job the tick may still skip is not a long video)."""
+    ks = {klass(wf, str(j.get("name") or "")) for j in jobs if j.get("status") == "in_progress" or (j.get("status") == "completed" and j.get("conclusion") != "skipped")}
+    if "prod" in ks: return need["short"] if wf == "Special reel" else need["produce"]
+    if "test" in ks: return need["checks"] if wf == "Checks" else need["build"]
+    return 0.0
+
+def count(now=None):
+    """One pass over the runs GitHub lists from the first day not yet complete to today (CAP job-list calls at most), then ONE write of the cell.
+    A missing token or GH_REPO raises: each_tick records it, so a count that never runs is told."""
+    if FAKE: return None
+    if not (env("GH_REPO") and (env("GH_ACTIONS_TOKEN") or env("GH_TOKEN") or env("GH_MERGE_TOKEN"))): raise RuntimeError("no GitHub token or GH_REPO in this job")
+    now = now or now_utc(); st = _state(now); since = _since(now); need = _need(st)
+    done, usd, days, avg = st["done"], st["usd"], st["days"], st["avg"]
+    calls, live, open_day, behind = 0, 0.0, None, False
+    d, today = dt.date.fromisoformat(st["day"]), now.date()
+    while d <= today and not behind:
+        runs, page = [], 1
+        while True:
+            got = _get("/actions/runs", created=d.isoformat(), per_page=100, page=page).get("workflow_runs") or []
+            runs += got
+            if len(got) < 100: break
+            page += 1
+        for run in sorted(runs, key=lambda r: str(r.get("created_at") or "")):
+            rid = str(run.get("id"))
+            if rid in done: continue
+            if run.get("status") == "completed" and run.get("conclusion") == "skipped": done[rid] = d.isoformat(); continue
+            if calls >= CAP: behind = True; open_day = open_day or d; break
+            jobs = _get(f"/actions/runs/{rid}/jobs", filter="all", per_page=100).get("jobs") or []; calls += 1
+            wf = str(run.get("name") or "")
+            if run.get("status") != "completed":
+                live += max(sum(billed(j, since, now) for j in jobs if j.get("started_at")), _expect(wf, jobs, need)); open_day = open_day or d; continue
+            mins, total = 0, 0.0
+            for j in jobs:
+                name = str(j.get("name") or ""); k = klass(wf, name); c = billed(j, since, now)
+                usd[k] = round(usd.get(k, 0.0) + c, 4); mins += _minutes(j, since, now); total += c
+                jd = str(j.get("completed_at") or j.get("started_at") or d.isoformat())[:10]
+                row = days.setdefault(jd, {"base": 0.0, "prod": 0.0, "test": 0.0}); row[k] = round(row.get(k, 0.0) + c, 4)
+                if c and j.get("conclusion") == "success" and wf == "Pipeline" and name.startswith("produce"): avg["produce"] = (avg.get("produce", []) + [round(c, 4)])[-3:]
+                if c and j.get("conclusion") == "success" and wf == "Special reel" and name == "special": avg["short"] = (avg.get("short", []) + [round(c, 4)])[-3:]
+            if wf == "Checks" and run.get("conclusion") in ("success", "failure") and mins >= 60: avg["checks"] = (avg.get("checks", []) + [round(total, 4)])[-3:]
+            done[rid] = d.isoformat()
+        d += dt.timedelta(days=1)
+    st["day"] = (open_day or today).isoformat()
+    st["done"] = {k: v for k, v in done.items() if v >= st["day"]}
+    st["days"] = {k: days[k] for k in sorted(days)[-9:]}
+    st.update(live=round(live, 4), at=iso(now), behind=behind, err="")
+    set_setting("MACHINE_TIME_STATE", json.dumps(st, separators=(",", ":"), sort_keys=True))
+    return st
+
+def reading(now=None):
+    """The count as the dashboard, the gates and the warnings read it - pure, from the cell, never the network."""
+    now = now or now_utc(); st = _state(now); est = _pairs("MACHINE_EST_USD"); today = now.date()
+    renew = (today.replace(day=28) + dt.timedelta(days=4)).replace(day=1); days_left = (renew - today).days
+    used = sum(float(v) for v in st["usd"].values()); live = float(st.get("live") or 0); limit = S("MACHINE_LIMIT_USD", float)
+    left = limit - used - live
+    whole = [st["days"][k] for k in sorted(st["days"]) if k < st["day"] and k < today.isoformat()][-7:]
+    base_day = _mean([x.get("base", 0.0) for x in whole]) if len(whole) >= 2 else est["base_day"]
+    pace = _mean([sum(float(v) for v in x.values()) for x in whole]) if len(whole) >= 2 else 0.0
+    reserve = days_left * base_day + MARGIN
+    wall = today + dt.timedelta(days=int(max(left, 0.0) / pace)) if pace > 0 else None
+    wall = wall if wall and wall < renew else None
+    last_prod = float((st.get("last") or {}).get("prod") or 0)
+    prod_left = days_left / (renew - today.replace(day=1)).days * (last_prod if last_prod > 0 else est["prod_month"])
+    at = parse_iso(st.get("at")); fresh = bool(at) and (now - at).total_seconds() <= FRESH_H * 3600 and not st.get("behind")
+    if fresh:
+        line = (f"Machine time (GitHub): USD {used:.2f} of {limit:.2f} used this month" + (f", USD {live:.2f} more running now" if live >= 0.005 else "")
+                + f". The clock and your taps need about USD {reserve:.2f} more until {_day(renew)}."
+                + (f" At this pace the limit is reached on {_day(wall)}." if wall else (" At this pace it lasts the month." if pace > 0 else "")))
+    else: line = f"Machine time (GitHub): last counted {_when(at)}: too old to act on." if at and not st.get("behind") else "Machine time (GitHub): not counted yet."
+    sent = str(S("MACHINE_WARN_SENT") or "").split(",")
+    tag = "Held" if any(t.startswith(now.strftime("%Y-%m") + ":held:") for t in sent) else ("Low" if fresh and (left < reserve or wall) else "")
+    return {"used": used, "live": live, "limit": limit, "left": left, "days_left": days_left, "base_day": base_day, "reserve": reserve, "pace": pace,
+            "wall": wall, "need": _need(st), "prod_left": prod_left, "renew": renew, "fresh": fresh, "err": st.get("err", ""), "line": line, "tag": tag,
+            "src": "GitHub Actions job times, counted by the pipeline"}
+
+def room(kind, now=None):
+    """(ok, why) before a big job starts - kind produce | short | build | repair. Open whenever the count is not fresh (no count, an old one, one still
+    catching up) or more is used than the limit (GitHub then plainly does not block); shut only when what is left cannot carry the job AND keep the
+    clock's share (and, for a change, the month's remaining videos' share). The clock, his taps and releases are never held."""
+    r = reading(now)
+    if not r["fresh"] or r["used"] > r["limit"] + 0.5: return True, ""
+    need = r["need"]["build" if kind == "repair" else kind]; keep = r["reserve"] + (r["prod_left"] if kind == "build" else 0.0)
+    if r["left"] - need >= keep: return True, ""
+    who = "the clock and this month's videos need" if kind == "build" else "the clock needs"
+    return False, f"USD {r['left']:.2f} of machine time is left this month; this needs about USD {need:.2f} and {who} USD {keep:.2f} until {_day(r['renew'])}"
+
+def held(kind, why, keep=None):
+    """A job held for machine time: an order of his (`keep`) is kept in MACHINE_HELD_BUILDS (newest 5) for the tick to start when room is back; he is
+    told once a month a kind - a long video or a Short first by the alarm (e-mail, WhatsApp and dashboard at once). Never raises."""
+    try:
+        now = now_utc(); m = now.strftime("%Y-%m")
+        if keep is not None:
+            try: kept = json.loads(S("MACHINE_HELD_BUILDS") or "[]")
+            except ValueError: kept = []
+            kept = kept if isinstance(kept, list) else []
+            if keep not in kept: set_setting("MACHINE_HELD_BUILDS", json.dumps((kept + [keep])[-5:]))
+        sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]; tag = f"{m}:held:{kind}"
+        if tag in sent: return
+        from whatifs import notify as NT
+        words, renew = WORDS.get(kind, "A job"), _day(reading(now)["renew"])
+        again = (f"It starts by itself as soon as there is room, on {renew} at the latest." if kind in ("produce", "short") or keep is not None
+                 else f"It is asked for again by itself once there is room, on {renew} at the latest.")
+        html = f"<p>{words} is held for machine time: {why}.</p><p>{again} Videos already made are released as planned; the dashboard and WhatsApp keep working.</p>" + PAY
+        if kind in ("produce", "short"): NT.mail("pipeline_stop", "Held for machine time", html, dedupe_key=f"pipeline_stop|machine|{m}")
+        NT.mail("machine_time", f"{words} is held for machine time", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|held|{kind}")
+        set_setting("MACHINE_WARN_SENT", ",".join((sent + [tag])[-24:]))
+    except Exception as x: log(f"machine time: a hold was not told ({scrub(x)[:160]}); it is told at the next hold", "WARN")
+
+def watch(now=None):
+    """The month's messages, each once (tags in MACHINE_WARN_SENT, as costguard.spend_monitor keeps SPEND_WARN_SENT): each percentage of the limit
+    passed, the day the limit is reached at this pace, the clock itself at risk (an alarm), more used than the pipeline's limit; and a count that has
+    failed for a day. Each message in its own try. Returns the tags sent now."""
+    from whatifs import notify as NT
+    now = now or now_utc(); m = now.strftime("%Y-%m"); r = reading(now)
+    if not r["fresh"]:
+        err = parse_iso(r["err"])
+        if err and (now - err).total_seconds() > 24 * 3600:
+            try: NT.mail("machine_time", "Machine time could not be counted", f"<p>The pipeline has not been able to count GitHub's machine time since {_when(err)}. "
+                         "Nothing is held while it cannot count: every job runs as usual, and the count is tried again at every tick.</p>", dedupe_key=f"machine_time|blind|{now.date().isoformat()}")
+            except Exception as x: log(f"machine time: the blind count was not told ({scrub(x)[:120]})", "WARN")
+        return []
+    sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]; new = []
+    def tell(tag, send):
+        if f"{m}:{tag}" in sent: return
+        try: send(); new.append(f"{m}:{tag}")
+        except Exception as x: log(f"machine time: a message was not sent ({scrub(x)[:120]}); it is tried again at the next tick", "WARN")
+    html = f"<p>{r['line']}</p>"
+    for p in sorted(int(x) for x in str(S("MACHINE_WARN_PCTS") or "").split(",") if x.strip().isdigit()):
+        if r["used"] >= r["limit"] * p / 100:
+            tell(str(p), lambda p=p: NT.mail("machine_time", f"Machine time: {p}% of this month's USD {r['limit']:.0f} used", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|{p}"))
+    if r["wall"]:
+        tell("pace", lambda: NT.mail("machine_time", f"Machine time runs out on {_day(r['wall'])} at this pace", html + PAY, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|pace"))
+    if r["left"] < r["reserve"] and r["used"] <= r["limit"] + 0.5:          # past the limit + 0.5 GitHub plainly does not stop the jobs: "over" says so instead
+        stop = r["wall"] or min(now.date() + dt.timedelta(days=int(max(r["left"], 0.0) / max(r["base_day"], 0.01))), r["renew"] - dt.timedelta(days=1))
+        tell("base", lambda: NT.mail("pipeline_stop", "Machine time is nearly used", f"<p>Only USD {max(r['left'], 0.0):.2f} of machine time is left this month, and the clock and "
+                                     f"your taps alone need about USD {r['reserve']:.2f} until {_day(r['renew'])}. At this pace every job stops on about {_day(stop)}, when GitHub's "
+                                     "limit is reached: the clock, releases, the dashboard and WhatsApp too, until the 1st.</p>" + PAY, dedupe_key=f"pipeline_stop|machine_base|{m}"))
+    if r["used"] > r["limit"] + 0.5:
+        tell("over", lambda: NT.mail("machine_time", "More machine time is used than the pipeline's limit", "<p>GitHub still runs jobs, so nothing is held. Tap Budget +5 USD "
+                                     "until the limit matches your budget.</p>", buttons=BUTTONS, dedupe_key=f"machine_time|{m}|over"))
+    if new: set_setting("MACHINE_WARN_SENT", ",".join((sent + new)[-24:]))
+    return new
+
+def _answer(row, choice):
+    """His Budget +5 USD / Budget -5 USD taps: the limit the pipeline counts with moves by USD 5, never under the included 12. They spend nothing."""
+    c = str(choice).strip().upper()
+    if c not in ("RAISE5", "LOWER5"): return "recorded"
+    x = max(12.0, S("MACHINE_LIMIT_USD", float) + (5 if c == "RAISE5" else -5)); set_setting("MACHINE_LIMIT_USD", f"{x:g}")
+    return f"The pipeline now counts with USD {x:g} a month."
+
+def register():
+    from whatifs import notify as NT
+    NT.register("machine_time", on_answer=_answer)
+
+def each_tick(now=None):
+    """The tick's one call: count, then the month's messages, then one change of his that waited for machine time is started when room is back."""
+    now = now or now_utc()
+    try: count(now)
+    except Exception as x:
+        log(f"machine time not counted: {scrub(x)[:160]}", "WARN")
+        try:
+            st = _state(now)
+            if not st.get("err"): st["err"] = iso(now); set_setting("MACHINE_TIME_STATE", json.dumps(st, separators=(",", ":"), sort_keys=True))
+        except Exception as y: log(f"machine time: the failed count was not recorded ({scrub(y)[:120]})", "WARN")
+    try: watch(now)
+    except Exception as x: log(f"machine time messages skipped: {scrub(x)[:160]}", "WARN")
+    try:
+        kept = json.loads(S("MACHINE_HELD_BUILDS") or "[]")
+        if isinstance(kept, list) and kept and S("BUILDS_ON", bool) and room("build", now)[0]:
+            from whatifs import builds as BLD
+            if BLD.dispatch("claude-build.yml", kept[0]): set_setting("MACHINE_HELD_BUILDS", json.dumps(kept[1:]))
+    except Exception as x: log(f"machine time: a held change was not started ({scrub(x)[:160]})", "WARN")

@@ -336,12 +336,17 @@ def _plan(two, now=None):
     return out
 
 def _owner_money(two, now=None):
-    """The Money tab's new lines: his WhatsApp month (`costguard.owner_messages`, PART 8), the treasury's note and (v12 V4b step 10) the credit's field and (V4c step 14) the monthly savings line."""
-    out = {"whatsapp": {}, "treasury": {"note": NOTES["treasury"]}, "credit": {}, "savings": {"line": "", "src": "Cost_Log, Cache_Stats, Decisions"}}
+    """The Money tab's new lines: his WhatsApp month (`costguard.owner_messages`, PART 8), the treasury's note and (v12 V4b step 10) the credit's field and (V4c step 14) the monthly savings line
+    and (PR10) the month's GitHub machine time (`machine_time.reading`)."""
+    out = {"whatsapp": {}, "treasury": {"note": NOTES["treasury"]}, "credit": {}, "savings": {"line": "", "src": "Cost_Log, Cache_Stats, Decisions"}, "machine": {"line": "", "tag": "", "src": ""}}
     try:
         from whatifs.org import finance as FIN
         out["savings"]["line"] = FIN.savings_line()                                  # v12 V4c step 14: the monthly savings line (snapshot field money.savings)
     except Exception as e: log(f"dash: the savings line could not be read: {str(e)[:120]}", "WARN"); out["savings"]["line"] = "the savings line could not be read"      # RUL-MU2fix 10
+    try:
+        from whatifs import machine_time as MT
+        r = MT.reading(); out["machine"] = {"line": r["line"], "tag": r["tag"], "src": r["src"]}      # PR10: the Money tab's machine-time line (snapshot field money.machine)
+    except Exception as e: log(f"dash: the machine time could not be read: {str(e)[:120]}", "WARN"); out["machine"]["line"] = "machine time could not be read"
     if two:
         from whatifs import costguard as CG
         out["whatsapp"] = {**_section(CG.owner_messages), "src": "Cost_Log (item whatsapp)"}

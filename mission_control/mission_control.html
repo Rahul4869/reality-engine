@@ -470,6 +470,7 @@ const DEMO = {
   plan: { lines: ["Next slot Sat 21 Nov 19:30: a long video about the Short viewers picked."], slots: [ { at: new Date(now + 28 * H).toISOString() } ],
           department_line: { note: "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you." } } };
 DEMO.money.whatsapp = { spent: 6, cap: 100, templates: 6, replies: 14, free_left: 986, src: "Cost_Log (item whatsapp)" };
+DEMO.money.machine = { line: "Machine time (GitHub): USD 4.12 of 12.00 used this month. The clock and your taps need about USD 5.30 more until 1 Jan. At this pace the limit is reached on 24 Dec.", tag: "Low", src: "GitHub Actions job times, counted by the pipeline" };
 DEMO.money.treasury = { note: "The savings line, the two pockets and the monthly recharge advice come with the treasury batch after the launch. Building it needs nothing from you; until then the top-up reminders reach you as they do today." };
 
 /* ------------------------------------------------------------------ API adapter */
@@ -805,6 +806,7 @@ function moneyMore(m) {       // v12 B-OWNER (PART 6, PART 8): WhatsApp's line, 
     ${gr.length ? `<div class="sec-head"><h2 class="serif">Money news</h2><p>${gr.length}</p></div>${listOr(gr.map(r => `<div class="row"><p>${esc(r.text)}<br><small>${r.at ? esc(ago(r.at)) : ""}</small></p><span></span></div>`), "")}` : ""}
     ${cl.length ? `<div class="sec-head"><h2 class="serif">Claude credit</h2><p>${esc(cr.daily || "")}</p></div>
       <div class="list">${cl.map(l => `<div class="row"><p>Claude credit until ${esc(l.until || "")}: ${inr(l.spent_inr || 0)} of ${inr(l.amount_inr || 0)}<br><small>${esc(l.src || cr.src || "")}</small></p><b>${inr(l.will_lapse_inr || 0)} will lapse</b></div>`).join("")}</div>` : ""}
+    ${m.machine && m.machine.line ? `<div class="list"><div class="row"><p>${esc(m.machine.line)}<br><small>${esc(m.machine.src || "")}</small></p>${m.machine.tag ? `<span class="tag neg">${esc(m.machine.tag)}</span>` : "<span></span>"}</div></div>` : ""}
     ${m.treasury && m.treasury.note ? `<p class="note-line">${esc(m.treasury.note)}</p>` : ""}`;
 }
 

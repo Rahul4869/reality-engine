@@ -26,6 +26,11 @@ def request_build(spec, kind="tweak", request="", max_turns=0, max_minutes=0):
     if request: inputs["request"] = str(request)[:40]
     if max_turns: inputs["max_turns"] = str(int(max_turns))      # v12 V4c step 17: sent only when set - a build started by his own hand runs as today
     if max_minutes: inputs["max_minutes"] = str(int(max_minutes))
+    from whatifs import machine_time as MT                  # PR10: a change and its tests start only when the month's machine time carries them
+    what = "repair" if kind == "repair" else "build"
+    try: ok, why = MT.room(what)
+    except Exception: ok, why = True, ""                    # a room check that fails never holds anything
+    if not ok: MT.held(what, why, None if (kind == "repair" or request) else inputs); return False      # a repair is asked again by the next failure, a ticket build by its ticket; an order of his is kept and started by the tick
     return dispatch("claude-build.yml", inputs)
 
 def commit_state(sha):
