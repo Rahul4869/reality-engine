@@ -1,0 +1,155 @@
+name: Checks
+on:
+  push:
+    branches: [main]          # PR10: a side branch is tested once - by its pull request, or by the start by hand that claude-build.yml and tools/repair.py make
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      repeat_suite:
+        description: "v9.1: run the full unit-test suite this many times (repeatability evidence); 1 = normal"
+        default: "1"
+permissions:
+  contents: read          # AF-L7d (audit M4): the workflow token reads only; the job that runs the pull request's code holds no secret
+jobs:
+  already_green:
+    # PR10: a commit on main whose tree a successful run already tested (the same tree id: tests and this file included) is not tested twice -
+    # tools/tree_seen.py answers seen=yes only then; any doubt or error answers no and the suite runs. On a pull request or a side branch every
+    # step is skipped. continue-on-error: a failed look never stops the suite (the guard's `if` reads only the output).
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      seen: ${{ steps.seen.outputs.seen }}
+    steps:
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.repeat_suite == '1')
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.repeat_suite == '1')
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.repeat_suite == '1')
+        id: seen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/tree_seen.py || true
+  guard_and_rehearsal:
+    needs: already_green
+    if: ${{ !cancelled() && needs.already_green.outputs.seen != 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false          # a red part never cancels the others: every part reports its own tests
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]          # the unit suite in 6 parts, one machine each (tests/_shard.py): as one process it reached 55% in 4 h on the 2-core machine
+    env:
+      RE_SHARD: ${{ matrix.shard }}/6          # part i of 6, read by tests/conftest.py; tests/test_split_suite.py keeps this divisor equal to the matrix
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46"
+      - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          pip install -q --only-binary :all: "skia-python>=144,<145"
+      - name: Restore code from Word copies (this job only, nothing is committed)
+        run: |
+          python - <<'EOF'
+          import glob, os, docx
+          n = 0
+          for d in glob.glob("**/*.docx", recursive=True):
+              if d.replace(os.sep, "/").split("/")[0] not in ("whatifs", "tools", "tests"): continue      # only the code folders
+              lines = [p.text for p in docx.Document(d).paragraphs]
+              with open(d[:-5] + ".py", "w", encoding="utf-8", newline="\n") as f:
+                  f.write("\n".join(lines))
+              os.remove(d); n += 1
+          print("restored", n, "files")
+          EOF
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Dashboard server and page (v9.4b)
+        run: |
+          node --test mission_control/test_worker.mjs
+      - name: Plan Guard
+        run: python tools/plan_guard.py
+      - name: Unit tests (hooks, research evidence, cut map, failure paths; no keys, no network)
+        env:
+          WI_NO_SKIPS: "1"          # v12 B0b: on this run a skipped test is a failure (tests/skip_policy.py)
+        run: |
+          set +e
+          python -m pytest tests -q 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
+          python tools/ci_report.py unit "$RUNNER_TEMP/unit.log" "$rc"          # v12 B0b: the cause (or the totals) as an annotation on the run page, readable without a sign-in
+          exit "$rc"
+      - name: L1 renderer trial
+        if: always()
+        continue-on-error: true
+        run: python tools/l1_trial.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Repeat the unit tests (manual run with repeat_suite > 1 only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REPEAT: ${{ github.event.inputs.repeat_suite }}
+          WI_NO_SKIPS: "1"
+        run: |
+          n="${REPEAT:-1}"; i=1
+          while [ "$i" -lt "$n" ]; do i=$((i+1)); echo "suite run $i of $n"; python -m pytest tests -q -p no:cacheprovider; done
+      - name: Free rehearsal (fake AI, fake images, full pipeline)
+        if: matrix.shard == 1          # PR10: one rehearsal a run (part 1); it still fails the run when red
+        env:
+          WI_FAKE: "1"
+          WI_SMALL: "1"
+          WI_WORK: rh
+        run: |
+          set +e
+          python -m whatifs.cli rehearsal 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"; rc=${PIPESTATUS[0]}
+          python tools/ci_report.py rehearsal "$RUNNER_TEMP/rehearsal.log" "$rc"          # v12 B0b: the episode id + failed checks as annotations (the id reproduces the run: tools/sweep.py)
+          exit "$rc"
+  ready_mail:
+    # AF-L7d (audit M4): the change-ready mail runs on a second machine, only after every check above passed, from main's code - never from the
+    # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys
+    needs: guard_and_rehearsal
+    if: github.event_name == 'pull_request' && success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pyyaml "cryptography>=42,<46"
+      - name: Change-ready email with a one-click merge link (pull requests only, after every check above passed)
+        if: github.event_name == 'pull_request' && success()
+        env:
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+          G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+          G_REFRESH: ${{ secrets.G_REFRESH }}
+          G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+          OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+          GH_REPO: ${{ github.repository }}
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+          WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+          OWNER_WA: ${{ secrets.OWNER_WA }}
+          GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          AA_API_KEY: ${{ secrets.AA_API_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: python -m whatifs.cli prready || true
