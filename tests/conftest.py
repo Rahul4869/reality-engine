@@ -47,6 +47,7 @@ def fresh_store(tmp_path):
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
     core._settings_cache = None
     with core._clock: core._cost_buf.clear(); core._session.clear()      # v8.1: spend counters are module-level, so every test starts with an empty month
+    with core._lock: core._logbuf.clear()          # ... and an EMPTY log buffer: core.log keeps up to 40 lines in memory, so a line of one test was flushed into a LATER test's Sheet (found by the six-part run of the Checks: tests/test_v12_v5_9.py saw an earlier test's 'owner action' line); a line of one test never reaches the next test's Run_Log
     core._last_cost_flush[0] = __import__("time").time()          # v12 V2d: ... and with a FRESH flush clock - the cost log sends its rows by itself when its last sending is over 45 s old, which emptied the buffer under a test that reads it whenever a slow test had run before in the same process
     core._base["v"] = None
     from whatifs.org import finance as _fin; _fin.forget()          # v12 V4: Finance's cached read of Cost_Log never leaks between tests
