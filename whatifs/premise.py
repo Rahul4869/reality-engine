@@ -18,8 +18,8 @@ def below_bar_mail(episode, notes, title=""):
         li = "".join(f"<li>{n['kind']}: best score {n['best']} (bar {n['bar']})</li>" for n in notes)
         NT.mail("below_bar", "A video was made below the quality bar (best version used)", episode=episode, html=
                   f"<p>Episode {episode or ''} {title or ''}: no slot was skipped, so the best-scoring version was made.</p><ul>{li}</ul>"
-                  "<p>Every score is in the Premise_Scores and Owners_Cut tabs. To steer the next one, add a note in the Craft_Notebook tab. "
-                  "To skip such slots instead, set SKIP_IF_BELOW_BAR to TRUE.</p>")
+                  "<p>Every score is kept in your Sheet. To steer the next one, write what you want in your dashboard's box (More, Write to the pipeline). "
+                  "To skip such slots instead, switch on \"Skip a slot below the bar\" in your dashboard (More, Controls).</p>")
         return True
     except Exception as e:
         log(f"below-the-bar email not sent: {scrub(e)[:120]}", "WARN", episode); return False
@@ -305,8 +305,8 @@ def skip_slot(why, episode=None, slot=None):
     log(f"slot skipped: {why}", "WARN", episode)
     NT.mail("slot_skipped", "A slot was skipped: nothing reached the quality bar", episode=episode, html=
               f"<p>Slot {slot or ''} ({episode or ''}) was <b>skipped</b>. Nothing was spent on pictures.</p><p>{why}</p>"
-              "<p>Quality over quantity: no video was made below the bar. The next slot tries again with fresh ideas. To guide it, add a note in the "
-              "Craft_Notebook tab, or lower PREMISE_MIN_SCORE / OWNERS_CUT_MIN in Settings.</p>")
+              "<p>Quality over quantity: no video was made below the bar. The next slot tries again with fresh ideas. To guide it, write what you want in "
+              "your dashboard's box (More, Write to the pipeline).</p>")
     return {"ok": False, "skipped": "quality", "episode": episode, "why": str(why)[:300]}
 
 

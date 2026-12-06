@@ -434,7 +434,7 @@ def _await_review(path, c, kind, episode, beats, checks=""):
     head = f"New {kind.replace('_', ' ')} ready for your review (nothing is posted yet)."
     tail = f" Watch: https://drive.google.com/file/d/{fid}/view  Script: {script[:600]}"; text = head + tail
     if not S("TWO_SCREENS_ON", bool):                              # RUL-U1f 3: his silence holds it for good - the card says so, before the script any cut meets first
-        NT.send("special_review", head + " If you do nothing it stays unposted for good: while the Settings cell TWO_SCREENS_ON is FALSE your silence posts nothing. Tap Approve to post it." + tail,
+        NT.send("special_review", head + " If you do nothing it stays unposted for good: while the line TWO_SCREENS_ON in your Sheet's Settings tab is FALSE, your silence posts nothing. Tap Approve to post it." + tail,
                 btn, tier="now", urgent=True, episode=episode, default="not posted", expires_h=72, dedupe_key=f"special|{episode}")
     elif str(checks or "").lower() == "pass":                      # he is told what his silence does, and what no button can take back afterwards (item 150: an Undo wherever undoing is possible)
         NT.send("special_ready", head + " If you do nothing for 72 hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,

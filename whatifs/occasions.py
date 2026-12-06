@@ -83,7 +83,7 @@ def refresh_lunar_dates(now=None):
     if added:
         set_setting("OCCASION_DATES", json.dumps(cur))
         from whatifs import notify as NT
-        NT.send("occasion_dates", "Next year's festival dates were added: " + ", ".join(added) + ". Correct any in Settings, OCCASION_DATES.", tier="fyi", dedupe_key=f"occdates|{y}")
+        NT.send("occasion_dates", "Next year's festival dates were added: " + ", ".join(added) + ". To correct one, change it in your Sheet's Settings tab (the line OCCASION_DATES).", tier="fyi", dedupe_key=f"occdates|{y}")
     return bool(added)
 
 def plan_month(y, m):

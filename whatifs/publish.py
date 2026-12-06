@@ -164,7 +164,7 @@ def _ask_unknown(st, mark):
         ep = JOB.get("episode") or "this script"
         try:
             from whatifs import notify as NT
-            NT.send("pipeline_stop", f"The upload of {ep} is stopped: its row on tab Upload_Hashes names an address that is not YouTube's upload address, so nothing "
+            NT.send("pipeline_stop", f"The upload of {ep} is stopped: the upload address kept in your Sheet for it is not YouTube's, so nothing "
                     "was sent there and nothing is uploaded. The Sheet may have been changed: look at that row and in YouTube Studio.",
                     tier="now", urgent=True, episode=JOB.get("episode") or None, dedupe_key=f"upbad|{ep}")
         except Exception as e: log(f"upload: the alarm for a ledger row with no YouTube address was not sent ({e})", "ERROR")
@@ -872,6 +872,94 @@ def email(subject, html, kind="essential"):
     return True
 
 def email_mime(to, subject, html):
-    m = MIMEMultipart("alternative"); m["To"] = to; m["Subject"] = "[Reality Engine] " + subject
-    m.attach(MIMEText(html, "html")); return m
+    """Dashboard redesign (BRIEF, E-mails): every mail in ONE template. The inbox subject says what happened and whether he must act (the state word
+    after the old "[Reality Engine] " prefix); the body is `email_html`. WHEN and WHETHER a mail goes is unchanged: only its look and words."""
+    state = mail_state(subject, html); head = _mail_head(subject, html)
+    word = "" if head.upper().startswith("URGENT") else MAIL_STATES[state][2]
+    m = MIMEMultipart("alternative"); m["To"] = to; m["Subject"] = "[Reality Engine] " + word + head
+    m.attach(MIMEText(email_html(subject, html), "html")); return m
+
+
+# ---------------- the one e-mail template (dashboard redesign) ----------------
+# state: (bar colour, the word in the mail, the word in the inbox subject). Colours pass 4.5:1 for white text on the bar's button.
+MAIL_STATES = {"act": ("#B3261E", "Act now", "Act now: "), "ask": ("#8A5300", "Needs you", "Needs you: "),
+               "info": ("#1C5BD0", "No action needed", "No action needed: ")}
+_MAIL_ACT = re.compile(r"^URGENT\b|\b(failed|could not|stuck|stopped|budget reached|runs out|nearly used|held for machine time|more machine time)\b", re.I)
+_MAIL_ASK = re.compile(r"\b(need(s)? you|needs a look|pick|approve|review|reminder|top.?up|recharge|waiting for your|ready to merge|pin this|fix|send the)\b", re.I)
+_ACT_LINK = re.compile(r"/issues/new\?title=ACT", re.I)
+_TRACE = re.compile(r"Traceback \(most recent call last\):.*?(?=<|$)|\b[A-Za-z_]+(Error|Exception): ", re.S)
+_ISO_UTC = re.compile(r"\b(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(?::\d\d)?(?:Z| UTC)")
+_NUM = re.compile(r"<b data-n=['\"]([^'\"]{1,40})['\"]>(.*?)</b>", re.S)
+_ANSWERS = re.compile(r"<p data-answers=['\"]1['\"]>(.*?)</p>", re.S)
+_HREF = re.compile(r"<a\s[^>]*href=['\"](https://[^'\"]+)['\"][^>]*>(.*?)</a>", re.S)
+_BTN_SLOT = "<p data-buttons='1'></p>"                 # where a sender placed its buttons (the top-up mail: right under the list)
+_HEAD = re.compile(r"<p data-head=['\"]1['\"]>(.*?)</p>", re.S)
+_HREF_B = re.compile(r"<a\s[^>]*?data-b=['\"]1['\"][^>]*?href=['\"](https://[^'\"]+)['\"][^>]*>(.*?)</a>", re.S)
+
+def _mail_head(subject, html=""):
+    """The headline: the fact its sender wrote in a `<p data-head="1">` (with its date: "fal runs out in about 9 days - recharge by 15 Dec"), else
+    the subject without a doubled channel word (the inbox prefix carries it)."""
+    m = _HEAD.search(str(html))
+    if m and re.sub(r"<[^>]+>", "", m.group(1)).strip(): return re.sub(r"<[^>]+>", "", m.group(1)).strip()
+    return re.sub(r"^Reality Engine:?\s+", "", str(subject)).strip() or "A message from your pipeline"
+
+def mail_state(subject, html):
+    """act = something stopped or is urgent; ask = he is asked to tap, pick or recharge (an answer link in the mail always asks); info = nothing to do."""
+    s = str(subject)
+    if _MAIL_ACT.search(s): return "act"
+    if _ACT_LINK.search(str(html)) or _MAIL_ASK.search(s): return "ask"
+    return "info"
+
+def _ist_words(m):
+    try:
+        import datetime as _dt
+        t = _dt.datetime.fromisoformat(f"{m.group(1)}T{m.group(2)}:00+00:00").astimezone(_dt.timezone(_dt.timedelta(hours=5, minutes=30)))
+        return t.strftime("%a %d %b, %I:%M %p").replace(" 0", " ") + " India time"
+    except Exception: return m.group(0)
+
+def _mail_clean(html):
+    """No log shapes reach him: a Python traceback or an exception's class name is cut, a UTC stamp becomes India time in words, no script or style block."""
+    h = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", str(html), flags=re.S | re.I)
+    return _ISO_UTC.sub(_ist_words, _TRACE.sub("", h))
+
+def email_html(subject, html):
+    """One template for every mail: a coloured state bar, the headline, the words, at most three key numbers (each a `<b data-n="label">value</b>` in
+    the body), ONE button (the first answer of a card, or the mail's only link), a footer line. Tables and inline CSS only; no script; no new address."""
+    from html import escape
+    state = mail_state(subject, html); bar, word, _ = MAIL_STATES[state]; body = _HEAD.sub("", _mail_clean(html), count=1)
+    nums = _NUM.findall(body)[:3]
+    btn, rest, more_b, inplace = None, body, [], False
+    am = _ANSWERS.search(body)
+    if am:
+        links = _HREF.findall(am.group(1))
+        if links:
+            btn = links[0]
+            more = " &middot; ".join(f"<a href='{u}' style='color:{bar}'>{t}</a>" for u, t in links[1:])
+            rest = body[:am.start()] + (f"<p style='margin:8px 0 0;font-size:14px;color:#525D6B'>Other answers: {more}</p>" if more else "") + body[am.end():]
+    else:
+        marked = _HREF_B.findall(body); links = _HREF.findall(body)
+        if marked:                                     # the links its sender marked as buttons, each its own (the desk's P1b order: one per service to recharge)
+            btn, more_b = marked[0], marked[1:]; rest = re.sub(r"<p data-buttons=['\"]1['\"]>\s*</p>", _BTN_SLOT, re.sub(r"<p>\s*</p>", "", _HREF_B.sub("", body))); inplace = _BTN_SLOT in rest
+        elif len(links) == 1: btn = links[0]; rest = _HREF.sub(lambda m: m.group(2), body, count=1)
+    from whatifs.core import channel_name
+    name = escape(channel_name())
+    cell = "font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#0F1720"
+    tiles = "".join(f"<td style='{cell};padding:12px;background:#F1F4F8;border-radius:8px;width:33%' valign='top'><div style='font-size:12px;color:#525D6B'>{escape(l)}</div>"
+                    f"<div style='font-size:22px;font-weight:700;margin-top:4px'>{v}</div></td>" for l, v in nums)
+    tiles = f"<table role='presentation' width='100%' cellspacing='8' cellpadding='0' style='margin:0 -8px 8px'><tr>{tiles}</tr></table>" if tiles else ""
+    def one(b, filled):                                # the first (the most urgent) filled, every other outlined
+        bg, fg = (bar, "#FFFFFF") if filled else ("#FFFFFF", bar)
+        return (f"<td style='background:{bg};border:2px solid {bar};border-radius:8px'><a href='{b[0]}' style='display:inline-block;padding:12px 20px;"
+                f"font:600 16px -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:{fg};text-decoration:none'>{b[1]}</a></td>")
+    button = (f"<table role='presentation' cellspacing='0' cellpadding='0' style='margin:20px 0 4px'><tr>{one(btn, True)}</tr></table>"
+              + "".join(f"<table role='presentation' cellspacing='0' cellpadding='0' style='margin:8px 0 4px'><tr>{one(b, False)}</tr></table>" for b in more_b)) if btn else ""
+    return (f"<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='background:#EEF1F5'><tr><td align='center' style='padding:16px 8px'>"
+            f"<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='max-width:560px;background:#FFFFFF;border-radius:12px'>"
+            f"<tr><td style='background:{bar};height:8px;border-radius:12px 12px 0 0;font-size:0;line-height:0'>&nbsp;</td></tr>"
+            f"<tr><td style='{cell};padding:20px 24px 24px'>"
+            f"<div style='font-size:13px;color:#525D6B'>{name} &middot; <b style='color:{bar}'>{word}</b></div>"
+            f"<h1 style='font-size:22px;line-height:1.3;margin:8px 0 12px'>{escape(_mail_head(subject, html))}</h1>"
+            f"{tiles}<div style='font-size:16px;line-height:1.5'>{rest.replace(_BTN_SLOT, button) if inplace else rest}</div>{'' if inplace else button}</td></tr>"
+            f"<tr><td style='{cell};padding:12px 24px 20px;border-top:1px solid #D8DEE6;font-size:12px;color:#525D6B'>"
+            f"Sent by your pipeline from your own Gmail account.</td></tr></table></td></tr></table>")
 
