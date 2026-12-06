@@ -181,9 +181,10 @@ def _jobs():
 def test_the_tick_drains_the_kept_inputs_in_the_owner_group():
     """CH-4 (OE2-2): a kept input whose dispatch GitHub refused waited for his NEXT dash or WhatsApp run - no bound at all. The pipeline's
     `owner_inbox` job runs after every tick, whatever the tick's result, in the owner runs' own group (never beside a dash or WhatsApp run, so an id
-    is never handled twice) and does the drain only. The bound is the next tick (GitHub's measured tick gaps: 80 to 661 minutes)."""
+    is never handled twice) and does the drain only. The bound is the next tick (GitHub's measured tick gaps: 80 to 661 minutes). PR10: it is
+    skipped only when the tick counted no kept input."""
     job = _jobs().get("inbox"); assert job, "no owner_inbox job in pipeline.yml: a kept input whose dispatch was refused waits for his next tap"
-    assert job["needs"] == "tick" and job["if"] == "always()" and job["concurrency"] == {"group": "owner-actions", "cancel-in-progress": False}
+    assert job["needs"] == "tick" and job["if"] == "always() && needs.tick.outputs.inbox != '0'" and job["concurrency"] == {"group": "owner-actions", "cancel-in-progress": False}
     assert [s["run"] for s in job["steps"] if "whatifs.cli" in str(s.get("run", ""))] == ["python -m whatifs.cli dash_drain"]
     assert job["permissions"] == {"contents": "read", "actions": "write"} and "GH_ACTIONS_TOKEN" in job["env"] and "GH_TOKEN" not in job["env"]
 

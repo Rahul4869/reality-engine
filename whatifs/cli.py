@@ -159,7 +159,10 @@ def main():
             try: a = tick()
             finally: log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
             print("ACTION", json.dumps(a))
-            open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"action={a['action']}\nslot={a.get('slot','')}\nepisode={a.get('episode','')}\n")
+            try:                                                        # PR10: how many inputs of his the Worker keeps - the owner_inbox job is skipped only on a counted 0
+                from whatifs import dash as _dash; inbox = _dash.kept()
+            except Exception: inbox = "?"
+            open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a").write(f"action={a['action']}\nslot={a.get('slot','')}\nepisode={a.get('episode','')}\ninbox={inbox}\n")
         elif cmd == "produce":
             from whatifs.episode import produce
             research_catch_up()                                         # v12 B5: never hold a video for a research round this job can run itself

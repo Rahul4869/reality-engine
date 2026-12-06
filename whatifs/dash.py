@@ -604,6 +604,12 @@ def _told(aid, dkey):
         return bool(aid) and any(r.get("action_id") == aid and r.get("wamid") for r in store().rows("WA_Outbox"))
     except Exception: return False
 
+def kept():
+    """How many inputs of his the Worker still keeps (`inbox:` keys), for the tick's output: "?" when it cannot be counted - the drain job then runs as before."""
+    try:
+        kv = _kv(); return "?" if kv is None else str(len(kv.keys("inbox:")))
+    except Exception: return "?"
+
 def drain(kv=None, now=None):
     """CE-1b (R1-144 (b)): every input and message of his the Worker kept (`inbox:<id>`) before its dispatch is handled exactly once - a WhatsApp
     message through `wa.handle_inbound` (deduped by its id), the rest through `handle_action` (an acked id is skipped) - and its key deleted. A run
