@@ -1,7 +1,8 @@
 """The unit suite in parallel parts (tests/_shard.py, tests/conftest.py, .github/workflows/checks.yml job guard_and_rehearsal). As ONE process it
 reached 55% in 4 hours on GitHub's 2-core machine for private code, so the Checks job runs it as N parts, one machine each. Proven here: the
 parts are a partition (every test in exactly one part), a malformed RE_SHARD stops the run, the workflow's matrix and its divisor are the same
-N (a part can never be silently missing), the unit step's command is unchanged, and with RE_SHARD unset nothing is deselected."""
+N (a part can never be silently missing), the unit step's command is unchanged, and with RE_SHARD unset nothing is deselected. And, found by
+the first six-part run: every test starts with an empty log buffer, so no test's line lands in another test's Run_Log."""
 import copy, os
 import pytest
 import yaml
@@ -96,6 +97,23 @@ def test_with_re_shard_the_hook_keeps_its_part_and_reports_the_rest(monkeypatch)
     assert C.pytest_report_header(cfg) == "RE_SHARD 2/6: this run holds one of 6 parts of the suite"
     monkeypatch.setenv("RE_SHARD", "7/6")
     with pytest.raises(SH.UsageError, match="7/6"): C.pytest_collection_modifyitems(_Config(), [_Item(x) for x in IDS])
+
+
+def test_every_test_starts_with_an_empty_log_buffer(tmp_path):
+    """Found by the six-part run: core.log keeps up to 40 lines in memory and flushes them into whatever store is current, so a line an earlier
+    test left in the buffer landed in a later test's Run_Log (tests/test_v12_v5_9.py, part 5). The per-test reset of tests/conftest.py empties
+    it. Proven by running that reset itself on a planted line, so the proof never depends on which two tests share a part."""
+    from whatifs import core
+    planted = {"ts": core.iso(), "job": "setup", "episode_id": "", "level": "INFO", "message": "planted: a line an earlier test left in the buffer"}
+    with core._lock: core._logbuf.append(planted)
+    reset = getattr(C.fresh_store, "__wrapped__", C.fresh_store)(tmp_path)                  # the autouse fixture's own body (pytest's or the stand-in's)
+    try:
+        next(reset)
+        assert core._logbuf == [], core._logbuf
+        core.flush_log(); assert not [r for r in core.store().rows("Run_Log") if "planted: a line an earlier test" in str(r.get("message"))]
+    finally:
+        for _ in reset: pass
+        with core._lock: core._logbuf[:] = [x for x in core._logbuf if x is not planted]      # red or green, the planted line never reaches a later test
 
 
 def test_a_part_that_keeps_none_of_a_real_suite_stops_the_run(monkeypatch):
