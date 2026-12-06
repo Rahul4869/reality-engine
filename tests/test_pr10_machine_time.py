@@ -504,3 +504,23 @@ def test_r8_the_api_route_never_repairs_a_file_the_job_itself_runs(monkeypatch, 
         open("last_error.txt", "w", encoding="utf-8").write(f'Traceback (most recent call last):\n  File "/x/{rel}", line 2, in answer\nValueError: boom\n')
         assert RP_.main() == 0 and asked == [] and _starts(calls, ["git", "checkout"]) == [], rel     # refused before any paid call, nothing written
         assert "refused on the API route: " + rel in capsys.readouterr().out, rel
+
+def _skip_step_reads(log):
+    """repair.yml's step "Skip non-code failures" read in Python, exactly in the shape it has (another shape fails here, never misread):
+    the lines `grep -vF` takes away, then grep -qiE's pattern, case ignored. "skipped" or "repaired"."""
+    import re
+    run = next(s for s in _wf("repair.yml")["jobs"]["repair"]["steps"] if s.get("name") == "Skip non-code failures")["run"]
+    line = next(x for x in run.splitlines() if "grep -qiE" in x)
+    m = re.fullmatch(r'\s*if (?:grep -vF \'([^\']+)\' last_error\.txt \| )?grep -qiE "(.+)"( last_error\.txt)?; then echo "skip=1" >> \$GITHUB_OUTPUT; fi\s*', line)
+    assert m, line
+    drop, pat, own_file = m.groups()
+    lines = [x for x in log.splitlines() if not (drop and not own_file and drop in x)]          # a file named after the pattern is read whole: the filter is lost
+    return "skipped" if any(re.search(pat, x, re.I) for x in lines) else "repaired"
+
+def test_r9_a_ticks_code_crash_is_repaired_and_a_sheets_quota_error_is_skipped():
+    real = open(os.path.join(ROOT, "tests", "golden", "r9_tick_failed_47639055902.txt"), encoding="utf-8").read()      # run 47639055902 (6 Dec 10:30 UTC), as gh gave it
+    assert '[INFO] tick : sheet calls: {"n": 191, "quota": 0, "busiest_minute": 72}' in real and "ModuleNotFoundError: No module named 'cv2'" in real
+    busy = (real.replace("tick crashed: No module named 'cv2'", "tick crashed: Sheets busy after retries")       # the store's own words after its retries (firstrun.QUOTA_WORDS)
+            .replace("ModuleNotFoundError: No module named 'cv2'", "RuntimeError: Sheets busy after retries").replace('"quota": 0', '"quota": 5'))
+    google = real.replace("ModuleNotFoundError: No module named 'cv2'", "RuntimeError: Sheets 403: Quota exceeded for quota metric 'Read requests' and limit 'Read requests per minute per user'")
+    assert (_skip_step_reads(real), _skip_step_reads(busy), _skip_step_reads(google)) == ("repaired", "skipped", "skipped")
