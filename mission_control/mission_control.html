@@ -207,6 +207,7 @@ article.case.done { opacity: .7; }
 .goal-head .days { text-align: right; flex: none; white-space: nowrap; overflow-wrap: normal; }
 .goal-head .days b { display: block; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
 .tile span { display: block; font-size: 13px; color: var(--muted); }
 .tile b { display: block; font-size: 24px; line-height: 1.25; font-weight: 750; font-variant-numeric: tabular-nums; margin: 4px 0; }
@@ -824,7 +825,7 @@ function glancePart() {      // four tiles, each one tap from its view
       : balRows().length ? `<span class="gline muted">No recharge is due.</span>` : ""}</div>`;
   const tiles = (S.channel || {}).tiles || [], tv = id => tiles.find(t => t && t.id === id) || {}, vw = tv("views_28"), sb = tv("subs");
   const chan = `<div class="glance" data-go="videos" data-anchor="channel">${head("videos", "channel", "Channel")}
-    <span class="gline muted">Views, 28 days</span><b class="gbig" style="font-size:20px">${known(vw.v) ? short(vw.v) : `<span class="muted" style="font-size:15px">no data yet</span>`}</b>${known(vw.v) ? delta(vw.change_7d) : ""}
+    ${known(vw.v) ? `<span class="gline muted">Views, 28 days</span><b class="gbig" style="font-size:20px">${short(vw.v)}</b>${delta(vw.change_7d)}` : ""}
     <span class="gline muted">Subscribers</span><b class="gbig" style="font-size:20px">${known(sb.v) ? num(sb.v) : `<span class="muted" style="font-size:15px">no data yet</span>`}</b>${known(sb.v) ? delta(sb.change_7d) : ""}</div>`;
   return `<div class="blk b-glance"><div class="glance-grid">${needs}${goal}${money}${chan}</div></div>`;
 }
@@ -884,7 +885,9 @@ function spark(series) {
     <div class="row small muted"><span>${esc(dateWord(pts[0][0]))}: ${num(vs[0])}</span><span>${esc(dateWord(pts[pts.length - 1][0]))}: <b style="color:var(--chalk)">${num(vs[vs.length - 1])}</b></span></div>`;
 }
 function channelPart() {
-  const c = S.channel || {}, tiles = Array.isArray(c.tiles) ? c.tiles : [], p = S.progress || {}, k = p.kpis || {};
+  const c = S.channel || {}, p = S.progress || {}, k = p.kpis || {};
+  // the views tile and the daily views line are drawn only when the snapshot carries the number (desk ruling R-A, 6 Dec)
+  const tiles = (Array.isArray(c.tiles) ? c.tiles : []).filter(t => t && (t.id !== "views_28" || known(t.v))), vl = spark(c.views_series || {});
   const tile = t => {
     if (t.id === "best") return `<div class="tile"><span>${esc(t.label)}</span>${t.title ? `<b class="word">${esc(t.title)}</b><small>${known(t.v) ? num(t.v) + esc(t.unit || "") : ""}</small>` : `<b class="none">no data yet</b><small>${esc(t.empty || "")}</small>`}</div>`;
     return `<div class="tile"><span>${esc(t.label)}</span>${known(t.v) ? `<b>${num(Math.round(t.v))}${esc(t.unit || "")}</b>${delta(t.change_7d)}` : `<b class="none">no data yet</b><small>${esc(t.empty || "")}</small>`}</div>`;
@@ -894,6 +897,7 @@ function channelPart() {
   const se = c.series || {};
   return `<div class="blk" id="channel"><div class="sec-head"><h2>Channel</h2><span>${esc(c.name || "")}</span></div>
     ${tiles.length ? `<div class="tiles">${tiles.map(tile).join("")}</div>` : `<div class="card"><p class="empty">No channel numbers yet: they come with the first daily reading.</p></div>`}
+    ${vl ? `<div class="card"><div class="row"><span class="small muted">${esc(c.views_series.label || "Views, last 28 days")}</span><span class="small muted">${esc(c.views_series.src || "")}</span></div>${vl}</div>` : ""}
     ${spark(se) ? `<div class="card"><div class="row"><span class="small muted">${esc(se.label)}</span><span class="small muted">${esc(se.src || "")}</span></div>${spark(se)}</div>` : ""}
     ${kp ? fold("kpis", "How viewers respond", Object.keys(k).length + " numbers", `<div class="kpis">${kp}</div>`) : ""}</div>`;
 }
@@ -1032,7 +1036,6 @@ function controlsCard() {
       <button class="toggle" role="switch" aria-checked="${on(key)}" data-toggle="${esc(key)}" aria-label="${esc(title)}"></button></div>`;
   const tp = (key, label) => `<div class="switch-row"><p>${esc(label)}</p>
       <button class="toggle" role="switch" aria-checked="${!!(S.program || {})[key]}" data-toggle="${esc(key)}" data-box="program" aria-label="${esc(label)}"></button></div>`;      // his two Partner Program switches; their state is S.program
-  const later = (title, sub) => `<div class="switch-row"><p>${esc(title)}<small>${esc(sub)}</small></p><span class="tag">Later</span></div>`;
   return `<div class="sec-head"><h2>Controls</h2><span>safe defaults always on</span></div>
     <div class="card">
       <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "Scheduled videos are held until you resume." : "Pausing holds new videos and anything not yet released."}</small></p>
@@ -1044,8 +1047,6 @@ function controlsCard() {
       ${"upload_lock" in st || "upload_lock" in sw ? tg("upload_lock", "Upload lock", "On while YouTube keeps uploads private: new videos wait. Switch it off once Google has approved the audit.") : ""}
       ${"skip_below_bar" in st || "skip_below_bar" in sw ? tg("skip_below_bar", "Skip a slot below the bar", "Off: the best version is always made. On: a slot whose best idea is below the quality bar is skipped.") : ""}
       ${"character_theater" in st || "character_theater" in sw ? tg("character_theater", "Characters on screen", "Your approved character portraits appear in the videos.") : ""}
-      ${later("Test & Compare reminder", "A 1-minute Studio link to test covers. This switch arrives with a later release.")}
-      ${later("Monthly Sleep Session", "A long, calm compilation that builds watch hours. Not switchable here yet.")}
       ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
       ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>Every topic starts as a Short. Each one is animated in every second.</small></p>
         <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>` : ""}

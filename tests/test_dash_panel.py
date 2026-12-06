@@ -48,8 +48,7 @@ def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
     setting("TWO_SCREENS_ON", "TRUE"); _rows(monkeypatch)
     snap = DS.build_snapshot()
     tiles = {t["id"]: t for t in snap["channel"]["tiles"]}
-    assert list(tiles) == ["views_28", "subs", "hours", "best"]
-    assert tiles["views_28"]["v"] is None and tiles["views_28"]["empty"] == "The pipeline does not read this number yet"      # not read: no data yet, never 0
+    assert list(tiles) == ["subs", "hours", "best"] and "views_series" not in snap["channel"]      # R-A: no tile for a number the pipeline does not read
     assert (tiles["subs"]["v"], tiles["subs"]["change_7d"], tiles["hours"]["v"], tiles["hours"]["change_7d"]) == (300, 14.0, 1000.0, 35.0)
     assert (tiles["best"]["v"], tiles["best"]["title"]) == (5200.0, "Your Phone Weighs 400 Kilos")
     assert snap["channel"]["series"]["points"] == [[_day(14), 272], [_day(7), 286], [_day(0), 300]]                   # 28 days: the reading of day 30 is out
@@ -98,16 +97,36 @@ def test_a_channel_with_no_reading_says_no_data_yet_never_zero(monkeypatch, sett
     monkeypatch.setattr(CT, "last_runs", lambda: [])
     snap = json.loads(json.dumps(DS.build_snapshot()))
     tiles = {t["id"]: t for t in snap["channel"]["tiles"]}
-    assert [tiles[k]["v"] for k in ("views_28", "subs", "hours", "best")] == [None, None, None, None] and snap["goal"]["bars"] == []
+    assert [tiles[k]["v"] for k in ("subs", "hours", "best")] == [None, None, None] and snap["goal"]["bars"] == []
     assert snap["channel"]["series"]["points"] == [] and snap["videos"]["recent"] == []
     d = _render(snap, tmp_path, "nodata")
     home = d["home"]; chan = home[home.index('data-anchor="channel"'):].split('<div class="blk', 1)[0]                     # the Channel tile, to the end of the tiles
-    assert chan.count("no data yet") == 2 and '<b class="gbig" style="font-size:20px">0' not in chan                     # the views tile and the subscribers tile
+    assert chan.count("no data yet") == 1 and '<b class="gbig" style="font-size:20px">0' not in chan                     # the subscribers line (a number the pipeline reads)
+    assert "Views, 28 days" not in chan                                                                                     # R-A: nothing in the views' place
     assert "No data yet: it comes with the first daily reading." in d["home"]                                               # the goal tile
-    assert "The pipeline does not read this number yet" in d["videos"] and "Comes with the first daily reading" in d["videos"]
+    assert "Views, last 28 days" not in d["videos"] and "Comes with the first daily reading" in d["videos"]
+
+def test_the_views_tile_and_daily_line_are_drawn_only_when_the_snapshot_carries_them(tmp_path):
+    """R-A (6 Dec): the same pattern as a row's `thumb` - drawn when carried; absent, or carried without its number, nothing in its place."""
+    pts = [[_day(27 - i), 1000 + 40 * i] for i in range(28)]
+    tile = {"id": "views_28", "label": "Views, last 28 days", "v": 48200, "change_7d": 6300, "unit": "", "src": "YouTube Analytics"}
+    subs = {"id": "subs", "label": "Subscribers", "v": 214, "change_7d": 12, "unit": "", "src": "Scoreboard"}
+    with_ = {"channel": {"name": "Your channel", "tiles": [tile, subs], "views_series": {"label": "Views a day, last 28 days", "src": "YouTube Analytics", "points": pts}}}
+    d = _render(with_, tmp_path, "views_on")
+    assert "Views, 28 days" in d["home"] and "48,200" in d["home"]
+    assert "Views, last 28 days" in d["videos"] and "48,200" in d["videos"] and "Views a day, last 28 days" in d["videos"]
+    assert d["videos"].count('class="spark"') == d["videos"].count("<h2>Channel</h2>") >= 1                                 # one line per Channel block: the views'
+    for name, chan in (("views_none", {"tiles": [dict(tile, v=None), subs]}), ("views_absent", {"tiles": [subs]})):
+        d = _render({"channel": dict(chan, name="Your channel")}, tmp_path, name)
+        assert "Views" not in d["home"] and "Views" not in d["videos"] and "no data yet" not in d["videos"]
 
 def test_the_sample_snapshot_carries_its_28_day_views():
     assert re.search(r'\{ id: "views_28", label: "Views, last 28 days", v: 48200, change_7d: 6300, unit: "", src: "YouTube Analytics" \}', _page())
+
+def test_no_later_row_anywhere_on_the_page():
+    """R-B (6 Dec): a control is shown when it works - no "Later" rows, no Monthly Sleep Session row."""
+    page = _page()
+    assert ">Later<" not in page and "Monthly Sleep Session" not in page and "Test & Compare reminder" not in page and "later release" not in page
 
 def test_every_number_of_the_panel_has_its_source(monkeypatch, setting):
     setting("TWO_SCREENS_ON", "TRUE"); _rows(monkeypatch)
