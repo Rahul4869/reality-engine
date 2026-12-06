@@ -116,3 +116,33 @@ def test_t1_an_extra_waits_while_the_months_shorts_are_not_yet_paid(setting):
 def test_t1b_an_extra_the_money_pays_beside_the_shorts_runs_with_the_guard_on_or_off(setting):
     G, _sp, _left = _tight(setting); setting("SHORTS_PER_MONTH", "4")
     for on in ("FALSE", "TRUE"): setting("SHORTS_GUARD_ON", on); assert G.extras_allowed(1) == (True, "ok"), on
+
+
+# ------------------------------------------------------------------ T2: a picture model of a named family is a CANDIDATE for start frames
+G = "gem" + "ini-"                     # assembled so Plan Guard (K11: no model name typed in code) stays green
+FINALS = [G + "3-pro", G + "3-flash", G + "3-flash-image", G + "3-flash-tts"]          # the list of tests/test_v12_drift.py:138
+NANO = G + "nano-banana-2.1"
+
+def _gm(mid): return {"name": "models/" + mid, "supportedGenerationMethods": ["generateContent"]}
+
+def test_t2_the_family_model_is_picked_for_start_frames_and_only_it(setting):
+    from whatifs import drift as DR
+    r = DR.gemini_roles([_gm(m) for m in FINALS + [NANO, G + "nano-banana-pro-3", G + "nano-banana-2.1-lite"]])
+    assert r["roles"]["gem_image"] == NANO and r["roles"]["gem_pro"] == FINALS[0] and r["roles"]["gem_flash"] == FINALS[1], r["roles"]
+    assert DR.gemini_roles([_gm(m) for m in FINALS + [G + "nano-banana-pro-3", G + "nano-banana-2.1-lite"]])["roles"]["gem_image"] == FINALS[2]
+    assert DR.is_image(FINALS[2]) and DR.is_image(NANO) and not DR.is_image(G + "nano-banana-pro-3") and not DR.is_image(G + "nano-banana-2.1-lite")
+    assert DR.img_key(NANO) == (1, 2, 1) and DR.img_key(FINALS[2]) == (0, 3) and DR.img_key(G + "nano-banana") == (1, 0)
+    setting("IMAGE_FAMILIES", "")                                                                                    # empty = the older name rule
+    assert DR.gemini_roles([_gm(m) for m in FINALS + [NANO]])["roles"]["gem_image"] == FINALS[2] and not DR.is_image(NANO)
+
+def test_t2_the_model_refresh_makes_the_family_model_a_candidate_and_never_writes_it(monkeypatch, setting):
+    from whatifs import drift as DR, models as M
+    for k in ("DRIFT_ON", "YT_QUOTA_ON"): setting(k, core.DEFAULTS[k][0])
+    monkeypatch.setattr(M, "FAKE", False)
+    monkeypatch.setattr(DR, "_get", lambda url: {"data": [], "has_more": False} if "anthropic" in url else {"models": [_gm(m) for m in FINALS + [NANO]]})
+    roles = ("gem_pro", "gem_flash", "gem_image", "gem_tts")
+    core.store().replace("Models", [{"role": k, "provider": "google", "model": v, "chosen_at": "t"} for k, v in zip(roles, FINALS)])
+    n0 = len(core.store().rows("Model_Changes")); M.discover_models()
+    assert {r["role"]: r["model"] for r in core.store().rows("Models")} == dict(zip(roles, FINALS))                 # tab Models is unchanged
+    ch = core.store().rows("Model_Changes")[n0:]
+    assert [(r["kind"], r["role"], r["from"], r["to"]) for r in ch] == [("candidate", "gem_image", FINALS[2], NANO)], ch

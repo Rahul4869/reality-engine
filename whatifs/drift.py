@@ -262,6 +262,23 @@ def allowed_roles():
     """The roles of the cell PREVIEW_ALLOWED_ROLES (comma-separated): his word that they may run on a preview model."""
     return tuple(r.strip() for r in str(S("PREVIEW_ALLOWED_ROLES") or "").split(",") if r.strip())
 
+def _families():
+    """PR11 G2: the words of the cell IMAGE_FAMILIES (comma-separated, lower case): Google picture models whose id holds neither 'image' nor 'flash'."""
+    return tuple(w.strip().lower() for w in str(S("IMAGE_FAMILIES") or "").split(",") if w.strip())
+
+def is_image(mid):
+    """PR11 G2: a start-frame picture model - a flash image id (the older rule), or an id of a family of IMAGE_FAMILIES without "pro"; never a lite one."""
+    m = str(mid or "").lower()
+    return "lite" not in m and (("image" in m and "flash" in m) or ("pro" not in m and any(f in m for f in _families())))
+
+def img_key(base):
+    """PR11 G2: the sort key of a picture model. No family: (0,) + gem_ver. A family: (1,) + the first number after the family's word ((0,) when none) -
+    Google calls Nano Banana 2.1 an update to Nano Banana 2 (Gemini 3.1 Flash Image), so the family sorts above every flash image id."""
+    b = str(base or "").lower(); fam = next((f for f in _families() if f in b), None)
+    if fam is None: return (0,) + gem_ver(b)
+    m = re.search(r"(\d+(?:\.\d+)*)", b[b.index(fam) + len(fam):])
+    return (1,) + (tuple(int(n) for n in m.group(1).split(".")) if m else (0,))
+
 def gemini_roles(models, allowed=(), current=None):
     """Pure (step 6). The Gemini roles under the preview policy: the text tier by pro / flash in `baseModelId` (else the id), newest by gem_ver;
     a generateContent model whose base has neither word and no bad word -> new[base] (a new tier: a candidate, never a role); pictures (flash
@@ -271,17 +288,18 @@ def gemini_roles(models, allowed=(), current=None):
     current = current or {}; roles, new, only, tiers = {}, {}, {}, {"gem_pro": [], "gem_flash": [], "gem_image": []}
     def _only(role, pick, ids):
         p = next((i for i in ids if not preview_ok(i)), None)
-        if p and role not in allowed and (pick is None or (pick == current.get(role) and gem_ver(p) > gem_ver(pick))): only[role] = p
+        ver = img_key if role == "gem_image" else gem_ver                                     # PR11 G2: a family picture model is newer than every flash image id
+        if p and role not in allowed and (pick is None or (pick == current.get(role) and ver(p) > ver(pick))): only[role] = p
     for m in models:
         if "generateContent" not in m.get("supportedGenerationMethods", []): continue
         mid = str(m.get("name", "")).split("/")[-1]; base = m.get("baseModelId") or mid
-        if "image" in mid and "flash" in mid and "lite" not in mid: tiers["gem_image"].append((base, mid)); continue
+        if is_image(mid): tiers["gem_image"].append((base, mid)); continue
         if any(b in base or b in mid for b in GEM_BAD): continue
         role = "gem_pro" if "pro" in base else "gem_flash" if "flash" in base else None
         if role: tiers[role].append((base, mid))
         else: new.setdefault(base, []).append(mid)
     for role, c in tiers.items():
-        ids = [mid for _b, mid in sorted(c, key=lambda bm: (gem_ver(bm[0]), bm[1]), reverse=True)]
+        ids = [mid for _b, mid in sorted(c, key=lambda bm: (img_key(bm[0]) if role == "gem_image" else gem_ver(bm[0]), bm[1]), reverse=True)]
         final = [i for i in ids if preview_ok(i)]
         pick = ids[0] if ids and role in allowed else final[0] if final else None
         if pick: roles[role] = pick

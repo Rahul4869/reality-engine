@@ -1194,6 +1194,7 @@ DEFAULTS = {
  "MACHINE_HELD_BUILDS": ("", "auto - changes he ordered that wait for machine time (JSON list)"),
  "CLAUDE_CREDIT_PENDING": ("", "PR11 G0 (his cell): Claude credit lines he expects, JSON [{\"usd\": 200, \"from\": \"YYYY-MM-DD\", \"until\": \"YYYY-MM-DD\"}]; on a line's first day he is asked once (again on day 3 and day 7); only his tap 'It has arrived' moves it into CLAUDE_CREDIT_LINES; empty = nobody is asked"),
  "SHORTS_GUARD_ON": ("TRUE", "PR11 G1: TRUE = a growth extra is allowed only while the Shorts the month's money still pays stay paid, as the long slots already are; FALSE = only the long slots are protected, as before"),
+ "IMAGE_FAMILIES": ("nano-banana", "PR11 G2: words that name Google's picture models whose id holds neither 'image' nor 'flash' (gemini-nano-banana-2.1, read 6 Dec 2026); a model of a family is only a CANDIDATE for role gem_image: the canary and the vision judge decide; empty = the older name rule"),
  "OVERRUN_LADDER_ON": ("TRUE", "TRUE = when a video's AI cost passes OVERRUN_FACTOR x its AI estimate, optional reviews are dropped, then rewrite rounds reduced (AI side only, pictures never); one email afterwards"),
  "OVERRUN_FACTOR": ("1.5", "AI spend / AI estimate above which the degradation ladder starts"),
  "DEVIATION_PCT": ("15", "the weekly cost email lists stages whose measured cost per video differs from the estimate by more than this percentage"),
