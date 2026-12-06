@@ -449,8 +449,10 @@ def tick():
     except Exception as x: log(f"machine time skipped: {scrub(x)}", "WARN")
     try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
         from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
-        if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
     except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
+    try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
+        if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
+    except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
         DS.publish()
