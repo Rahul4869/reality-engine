@@ -50,7 +50,9 @@ jobs:
         id: check
         run: |
           pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
-          echo "due=$(python -m whatifs.cli special --kind special --if-due --check | tail -n 1)" >> "$GITHUB_OUTPUT"
+          set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
+          d=$(python -m whatifs.cli special --kind special --if-due --check | tail -n 1)
+          echo "due=$d" >> "$GITHUB_OUTPUT"
   special:
     needs: due
     if: ${{ !cancelled() && (needs.due.result != 'success' || needs.due.outputs.due == 'yes') }}

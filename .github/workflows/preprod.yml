@@ -41,7 +41,9 @@ jobs:
         id: check
         run: |
           pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"
-          echo "due=$(python -m whatifs.cli preprod --check | tail -n 1)" >> "$GITHUB_OUTPUT"
+          set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
+          d=$(python -m whatifs.cli preprod --check | tail -n 1)
+          echo "due=$d" >> "$GITHUB_OUTPUT"
   preprod:
     needs: due
     if: ${{ !cancelled() && (needs.due.result != 'success' || needs.due.outputs.due == 'yes') }}
@@ -79,7 +81,9 @@ jobs:
         id: check
         run: |
           pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"
-          echo "due=$(python -m whatifs.cli preprod --check | tail -n 1)" >> "$GITHUB_OUTPUT"
+          set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
+          d=$(python -m whatifs.cli preprod --check | tail -n 1)
+          echo "due=$d" >> "$GITHUB_OUTPUT"
       - name: Python packages
         if: steps.check.outputs.due == 'yes'
         run: |

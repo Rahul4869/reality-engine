@@ -445,3 +445,23 @@ def test_r6_a_run_github_lists_late_is_still_counted(monkeypatch, setting):
     runs["2026-12-10"] = [_run6(401, "2026-12-10T23:59:58Z")]; jobs["401"] = [_job6("2026-12-11T00:00:10Z", "2026-12-11T00:30:10Z")]
     used += [round(sum(MT.count(t(f"2026-12-11T{h}Z"))["usd"].values()), 4) for h in ("00:50:00", "01:20:00")]
     assert used == [0.0, 0.18, 0.18] and _never_down(used), used                                   # (c): 30 min = 0.18, once
+
+def _masked(wf):
+    """Each step of a workflow whose look's exit code is lost: a $( ... | ... ) inside an echo, or a pipe in $( ) with no `set -o pipefail` before it."""
+    out = []
+    for n, j in wf["jobs"].items():
+        for s in j.get("steps", []):
+            lines = str(s.get("run") or "").splitlines()
+            for i, l in enumerate(lines):
+                if "$(" not in l or "|" not in l.split("$(", 1)[1]: continue
+                if l.strip().startswith("echo") or not any(x.strip().startswith("set -o pipefail") for x in lines[:i]): out.append(f"{n}: {l.strip()}")
+    return out
+
+def test_r7_a_look_that_crashes_fails_its_step():
+    for f, looks in (("special.yml", 1), ("preprod.yml", 2)):
+        w = _wf(f); assert _masked(w) == [], (f, _masked(w))
+        runs = [s["run"] for j in w["jobs"].values() for s in j.get("steps", []) if "--check | tail -n 1" in str(s.get("run"))]
+        assert len(runs) == looks and all('echo "due=$d" >> "$GITHUB_OUTPUT"' in r for r in runs), f
+    old = {"jobs": {"due": {"steps": [{"run": 'pip install -q "requests>=2.31,<3"\necho "due=$(python -m whatifs.cli preprod --check | tail -n 1)" >> "$GITHUB_OUTPUT"'}]}}}
+    assert _masked(old) == ['due: echo "due=$(python -m whatifs.cli preprod --check | tail -n 1)" >> "$GITHUB_OUTPUT"']
+    assert _masked({"jobs": {"due": {"steps": [{"run": "d=$(python -m whatifs.cli preprod --check | tail -n 1)"}]}}})       # no pipefail before it: refused
