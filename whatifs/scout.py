@@ -139,14 +139,14 @@ def weekly(now=None):
         for cn in cats:
             one = cn == "image-to-video"; seen |= set(res["new"]); before = len(res["new"])
             cat = [m for m in (fal_catalog() if one else fal_catalog(cn)) if m.get("endpoint_id") not in seen]
-            prices = fal_prices([m["endpoint_id"] for m in cat]); aa = aa_ranking() if one else aa_ranking(cn)
+            prices = fal_prices([m["endpoint_id"] for m in cat]); aa = aa_ranking() if one else aa_ranking(cn); rows = []
             for m in cat:
                 md = m.get("metadata") or {}; p = prices.get(m["endpoint_id"], {})
                 elo = next((v for k, v in aa.items() if k and k in str(md.get("display_name", "")).lower()), "")
-                st.append("Tool_Scout", [{"ts": iso(now), "endpoint_id": m["endpoint_id"], "name": md.get("display_name", ""), "category": cn,
-                                          "unit_price": p.get("unit_price", ""), "unit": p.get("unit", ""), "aa_elo": elo,
-                                          "note": ("Data: Artificial Analysis" if elo else "") if one else vs_price(cn, p, elo)}])
-                res["new"].append(m["endpoint_id"])
+                rows.append({"ts": iso(now), "endpoint_id": m["endpoint_id"], "name": md.get("display_name", ""), "category": cn,
+                             "unit_price": p.get("unit_price", ""), "unit": p.get("unit", ""), "aa_elo": elo,
+                             "note": ("Data: Artificial Analysis" if elo else "") if one else vs_price(cn, p, elo)})
+            if rows: st.append("Tool_Scout", rows); res["new"] += [r["endpoint_id"] for r in rows]      # desk ruling S4: one Sheet write a category, all its rows
             if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
         if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")

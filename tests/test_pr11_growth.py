@@ -630,3 +630,21 @@ def test_s2_no_fix_start_while_a_pipeline_run_waits_and_none_when_the_runs_canno
     said = [m for m in lines if "FIX EP7" in m]; assert len(said) == 1 and "could not be read" in said[0] and "502" in said[0], lines
     pipe["runs"] = [{"status": "in_progress"}, {"status": "completed"}]
     assert MG.fix_sweep(T6) == 1 and went == [("fix.yml", {"title": "FIX EP7", "issue": "41"})]                  # only the tick's own run: started
+
+
+# ------------------------------------------------------------------ desk ruling S4: the wider scout writes one append a category
+def test_s4_the_wider_scout_writes_each_categorys_new_models_in_one_sheet_append(monkeypatch, setting):
+    """READER_REPORT S4: one Sheet append per new model (up to 150 a category the first week a category is on, paced by SHEET_PER_MIN inside a
+    15-minute tick). BROKEN (before): 4 appends for 4 new models. MENDED: one append a category with all its rows, the rows as before."""
+    SC, calls, said = _scout(monkeypatch, setting, "image-to-video,text-to-image")
+    many = {c: [{"endpoint_id": f"fal-ai/{c}/m{i}", "metadata": {"display_name": f"{c} model {i}", "status": "active"}} for i in range(n)]
+            for c, n in (("image-to-video", 3), ("text-to-image", 4))}
+    monkeypatch.setattr(SC, "fal_catalog", lambda *a: list(many[a[0] if a else "image-to-video"]))
+    st = core.store(); wrote = []; real = st.append
+    monkeypatch.setattr(st, "append", lambda tab, rows: (wrote.append((tab, len(rows))), real(tab, rows))[1])
+    res = SC.weekly(WED)
+    assert [w for w in wrote if w[0] == "Tool_Scout"] == [("Tool_Scout", 3), ("Tool_Scout", 4)], wrote          # BROKEN: seven appends of one row
+    got = [(r["category"], r["endpoint_id"]) for r in core.store().rows("Tool_Scout")]
+    assert got == [(c, m["endpoint_id"]) for c in ("image-to-video", "text-to-image") for m in many[c]] and res["new"] == [g[1] for g in got]
+    setting("SCOUT_LAST", ""); del wrote[:]; SC.weekly(WED)
+    assert [w for w in wrote if w[0] == "Tool_Scout"] == [] and len(core.store().rows("Tool_Scout")) == 7                 # seen: nothing written twice
