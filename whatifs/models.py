@@ -652,7 +652,7 @@ _PRICED_HIGH = set()             # SHORT_FIXES F1 (b): the Gemini ids whose "no 
 def _gem_prices(answered, mid):
     """PATCH1 A3 (M6 part a): (USD per million in, USD per million out, is Pro) of one Gemini model - the id's own MODEL_PRICES row first (v12 DRIFT S3),
     else the Settings cells of its class (PRICE_GEM_PRO_* / PRICE_GEM_FLASH_*). A fault of the drift lookup logs WARN and the cells price it: never an exception."""
-    pro = "pro" in str(mid).lower()
+    pro = answered == "gem_pro" or "pro" in str(mid).lower()      # desk ruling M2 (PR11): a model answering in the role gem_pro is priced as Pro (a GEM_TIER_ALIASES id too)
     try:
         from whatifs import drift as DR
         gr = DR.price_row(answered, mid) if DR.on() else None
