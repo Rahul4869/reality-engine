@@ -328,6 +328,27 @@ def register():
     from whatifs import notify as NT
     NT.register("credit_line", on_answer=_arrived)
 
+# ------------------------------------------------------------------ PR11 G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON, ships OFF)
+AHEAD_KEYS = ("writing", "hook_lab", "challenger_calls")         # the Claude lines of a video's estimate (costguard.lines)
+
+def ahead(now=None, n_long=0, n_short=0):
+    """The cover the open credit line will still pay this month: the Claude lines (AHEAD_KEYS) of the n_long long videos and n_short Shorts still to make,
+    times the share of the month's remaining days that lie inside the line; at most CREDIT_COVER_MONTH_MAX_INR less cover(now) and at most the line's left
+    less CREDIT_FLOOR_INR. 0.0 with CREDIT_AHEAD_ON FALSE, Finance off or no open lane - the gates then count list prices, as before."""
+    if not S("CREDIT_AHEAD_ON", bool) or not on(): return 0.0
+    now = now or now_utc(); c = lane(now)
+    if not c: return 0.0
+    from whatifs import costguard as CG, formats as FMT, governor as G
+    claude = lambda L: sum(l["inr"] for l in L if l["key"] in AHEAD_KEYS)
+    sh = FMT.short_shares(); tot = sum(sh.values()) or 1
+    per = (max(0, int(n_long)) * claude(CG.lines(G.long_kind()))
+           + max(0, int(n_short)) * sum(claude(CG.lines("short", fmt=f)) * w for f, w in sh.items()) / tot)
+    today = now.date(); end = today.replace(day=calendar.monthrange(now.year, now.month)[1]); until = _day(c.get("until"))
+    if until is None: return 0.0
+    share = max(0, (min(end, until) - today).days + 1) / ((end - today).days + 1)
+    room = min(S("CREDIT_COVER_MONTH_MAX_INR", float) - cover(now), c["left_inr"] - S("CREDIT_FLOOR_INR", float))
+    return round(max(0.0, min(per * share, room)), 2)
+
 # ------------------------------------------------------------------ D11's daily run
 def _summary(row):
     """(kind, {over, unlisted, ...} or None) of a Cost_Log summary row: its role is '<kind>: <JSON>' cut at 900 characters (costguard.reconcile)."""

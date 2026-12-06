@@ -305,6 +305,8 @@ def month_fit(n_long, n_short, extra_inr=0.0, now=None):
     short_left = max(0, int(n_short) - SH.made_this_month(now)); one = short_inr()
     reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
     need = long_left * long + short_left * one + reserve + float(extra_inr or 0.0); room = production_room_inr()
+    if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b (ships OFF): the cover the open credit line will still pay; OFF = list prices, as before
+        from whatifs.org import finance as FIN; need -= FIN.ahead(now, long_left, short_left)
     return {"room_inr": round(room, 0), "long_inr": round(long, 1), "short_inr": round(one, 1), "reserve_inr": round(reserve, 0), "need_inr": round(need, 0),
             "free_inr": round(room - need, 0), "fits": need <= room, "long_left": long_left, "short_left": short_left}
 
@@ -492,12 +494,14 @@ def split(now=None):
     long_left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
     need_long = long_left * full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)
     reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
-    room = production_room_inr(); one = max(1.0, short_inr())
-    more = max(0, int((room - need_long - reserve) // one))
+    room = production_room_inr(); one = max(1.0, short_inr()); ah = 0.0
+    if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b (ships OFF): the cover the open credit line will still pay; OFF = ah stays 0.0, list prices as before
+        from whatifs.org import finance as FIN; ah = FIN.ahead(now, long_left, max(0, plan - made))
+    more = max(0, int((room + ah - need_long - reserve) // one))
     fit = made + min(max(0, plan - made), more)
     return {"room_inr": round(room, 0), "long_left": long_left, "long_inr": round(full_episode_inr(), 1), "need_long_inr": round(need_long, 0), "reserve_inr": round(reserve, 0),
             "short_inr": round(one, 1), "made": made, "plan": plan, "fit": fit, "more": more, "fits": fit >= plan, "days_left": left_days,
-            "free_inr": round(room - need_long - reserve - max(0, fit - made) * one, 0)}
+            "free_inr": round(room + ah - need_long - reserve - max(0, fit - made) * one, 0)}
 
 def split_tell(now=None):
     """Once a month, when fewer Shorts fit the money than SHORTS_PER_MONTH asks: one message with both numbers and why. True = sent now."""

@@ -235,3 +235,81 @@ def test_t3b_the_system_paper_reads_a_workflows_triggers_only_from_its_on_block(
     assert (rows["claude-build.yml"], rows["fix.yml"], rows["merge.yml"]) == ("workflow_dispatch", "workflow_dispatch, issues", "issues"), rows
     t = "name: x\non:\n  push:\n    branches: [main]\n\n# issues: a comment\npermissions:\n  issues: write\njobs:\n  a:\n    permissions:\n      pull_request: read\n"
     assert GD._triggers(t) == ["push"] and GD._triggers("name: y\njobs: {}\n") == []
+
+
+# ------------------------------------------------------------------ G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON, ships OFF)
+N10 = D(12, 10)
+OPEN = {"usd": 200, "from": "2026-12-01", "until": "2026-12-20"}
+OLD_PLAN = r'''
+def month_fit(n_long, n_short, extra_inr=0.0, now=None):
+    """v12 V4: split()'s own arithmetic for OTHER counts - does a month of n_long long videos and n_short Shorts (plus extra_inr) fit the money left
+    for production? It reads the Sheet and the clock. The long video is priced as split prices the NEXT one (no kind)."""
+    import calendar
+    from whatifs import shorts2 as SH
+    now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]; left_days = days - now.day + 1
+    long = full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)
+    long_left = max(0, min(episodes_left_this_month(now), int(n_long) - long_videos_this_month(now)))
+    short_left = max(0, int(n_short) - SH.made_this_month(now)); one = short_inr()
+    reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
+    need = long_left * long + short_left * one + reserve + float(extra_inr or 0.0); room = production_room_inr()
+    return {"room_inr": round(room, 0), "long_inr": round(long, 1), "short_inr": round(one, 1), "reserve_inr": round(reserve, 0), "need_inr": round(need, 0),
+            "free_inr": round(room - need, 0), "fits": need <= room, "long_left": long_left, "short_left": short_left}
+
+def split(now=None):
+    """THE MONTH'S SPLIT as the money sees it NOW: what production may still spend, what the long videos still to come need (with the safety
+    margin), the part of MONTH_RESERVE_INR that belongs to the days left, what one Short costs - and how many Shorts FIT beside the long videos:
+    this month in all (`fit`) against what SHORTS_PER_MONTH asks (`plan`). `fits` False = the plan is larger than the money: the cadence makes
+    `fit` Shorts, spread over the month, and the owner is told once (split_tell)."""
+    import calendar
+    from whatifs import shorts2 as SH
+    now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]; left_days = days - now.day + 1
+    plan = max(0, S("SHORTS_PER_MONTH", int)); made = SH.made_this_month(now)
+    long_left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
+    need_long = long_left * full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)
+    reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
+    room = production_room_inr(); one = max(1.0, short_inr())
+    more = max(0, int((room - need_long - reserve) // one))
+    fit = made + min(max(0, plan - made), more)
+    return {"room_inr": round(room, 0), "long_left": long_left, "long_inr": round(full_episode_inr(), 1), "need_long_inr": round(need_long, 0), "reserve_inr": round(reserve, 0),
+            "short_inr": round(one, 1), "made": made, "plan": plan, "fit": fit, "more": more, "fits": fit >= plan, "days_left": left_days,
+            "free_inr": round(room - need_long - reserve - max(0, fit - made) * one, 0)}
+'''          # governor.month_fit and governor.split as 2dbfe55 ships them, word for word
+
+def _ahead(monkeypatch, setting, on, lines=(OPEN,)):
+    from whatifs import governor as GV
+    setting("STRATEGY_ON", "TRUE"); setting("CREDIT_AHEAD_ON", "TRUE" if on else "FALSE"); setting("CLAUDE_CREDIT_LINES", json.dumps(list(lines))); FIN.forget()
+    for m in (core, GV, FIN): monkeypatch.setattr(m, "now_utc", lambda: N10)
+    return GV
+
+def _old(GV):
+    ns = dict(vars(GV)); exec(OLD_PLAN, ns); return ns["month_fit"], ns["split"]
+
+def test_t0b_switch_off_the_months_plan_is_byte_for_byte_the_old_one(monkeypatch, setting):
+    GV = _ahead(monkeypatch, setting, on=False); old_fit, old_split = _old(GV)
+    assert core.DEFAULTS["CREDIT_AHEAD_ON"][0] == "FALSE" and FIN.lane(N10) and FIN.ahead(N10, 4, 16) == 0.0       # the lane is open: only the switch holds the plan
+    monkeypatch.setattr(FIN, "ahead", lambda *a, **k: pytest.fail("ahead() was asked with CREDIT_AHEAD_ON FALSE"))
+    for n_long, n_short, extra in ((4, 16, 0.0), (2, 12, 150.0), (0, 0, 0.0)):
+        assert repr(GV.month_fit(n_long, n_short, extra, now=N10)) == repr(old_fit(n_long, n_short, extra, now=N10))
+    assert repr(GV.split(N10)) == repr(old_split(N10)) and repr(GV.split()) == repr(old_split())
+
+def test_t0b_switch_on_the_plan_counts_the_cover_still_to_come_inside_its_limits(monkeypatch, setting):
+    from whatifs import costguard as CG, formats as FMT
+    GV = _ahead(monkeypatch, setting, on=True); old_fit, old_split = _old(GV)
+    cl = lambda L: sum(l["inr"] for l in L if l["key"] in ("writing", "hook_lab", "challenger_calls"))
+    sh = FMT.short_shares(); per = 4 * cl(CG.lines(GV.long_kind())) + 16 * sum(cl(CG.lines("short", fmt=f)) * w for f, w in sh.items()) / (sum(sh.values()) or 1)
+    a = FIN.ahead(N10, 4, 16); assert per > 0 and a == round(per * 11 / 22, 2), (a, per)       # 10-20 Dec lie inside the line: 11 of the month's 22 days left
+    f, f0 = GV.month_fit(4, 16, now=N10), old_fit(4, 16, now=N10); af = FIN.ahead(N10, f0["long_left"], f0["short_left"])
+    assert af > 0 and f["room_inr"] == f0["room_inr"] and abs(f["need_inr"] - (f0["need_inr"] - af)) <= 1 and abs(f["free_inr"] - (f0["free_inr"] + af)) <= 1, (f, f0, af)
+    s, s0 = GV.split(N10), old_split(N10); ah = FIN.ahead(N10, s0["long_left"], max(0, s0["plan"] - s0["made"]))
+    assert ah > 0 and s["room_inr"] == s0["room_inr"] and abs(s["more"] - (s0["more"] + ah / s0["short_inr"])) <= 2, (s, s0, ah)
+    assert s["more"] > s0["more"] and abs(s["free_inr"] - (s0["free_inr"] + ah - (s["fit"] - s0["fit"]) * s0["short_inr"])) <= 2, (s, s0, ah)
+    setting("CREDIT_COVER_MONTH_MAX_INR", "100"); assert FIN.ahead(N10, 4, 16) == 100.0                        # at most the month's cover cap ...
+    setting("CLAUDE_CREDIT_COVERED", json.dumps({"2026-12": 60})); assert FIN.ahead(N10, 4, 16) == 40.0       # ... less the cover the month already holds
+    setting("CREDIT_COVER_MONTH_MAX_INR", "2800"); _ahead(monkeypatch, setting, True, [{**OPEN, "usd": 31}])
+    assert FIN.ahead(N10, 4, 16) == round(31 * 99 - 2970, 2)                                                  # and at most the line's left less the floor
+
+def test_t0b_switch_on_with_the_credit_absent_or_finance_off_the_plan_is_the_old_one(monkeypatch, setting):
+    for lines, strategy in (((), "TRUE"), (({**OPEN, "until": "2026-12-09"},), "TRUE"), ((OPEN,), "FALSE")):        # no line, a line that ended, Finance off
+        GV = _ahead(monkeypatch, setting, True, lines); setting("STRATEGY_ON", strategy); FIN.forget(); old_fit, old_split = _old(GV)
+        assert FIN.ahead(N10, 4, 16) == 0.0 and FIN.ahead(N10, -3, -9) == 0.0
+        assert repr(GV.month_fit(4, 16, now=N10)) == repr(old_fit(4, 16, now=N10)) and repr(GV.split(N10)) == repr(old_split(N10)), lines

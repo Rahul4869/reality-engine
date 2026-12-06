@@ -1200,6 +1200,7 @@ DEFAULTS = {
  "FIX_RETRY_ON": ("TRUE", "PR11 G6: TRUE = a FIX click whose run GitHub replaced while it waited is started again by the tick (at most FIX_RETRY_MAX times an issue); FALSE = he clicks again, as before"),
  "FIX_RETRY_MAX": ("3", "PR11 G6: how often the tick starts one FIX request again"),
  "FIX_RETRY_STATE": ("{}", "auto - FIX requests started again ({issue number: [count, last ISO time]})"),
+ "CREDIT_AHEAD_ON": ("FALSE", "PR11 G0b (ships OFF): TRUE = the month's plan (month_fit, split) counts the cover the open Claude credit line will still pay this month - the Claude lines of the videos still to make, for the days of the month inside the line, at most CREDIT_COVER_MONTH_MAX_INR less the cover already held and at most the line's left less CREDIT_FLOOR_INR; FALSE = the plan counts list prices, as before (the safe side); switched on only after its own review"),
  "OVERRUN_LADDER_ON": ("TRUE", "TRUE = when a video's AI cost passes OVERRUN_FACTOR x its AI estimate, optional reviews are dropped, then rewrite rounds reduced (AI side only, pictures never); one email afterwards"),
  "OVERRUN_FACTOR": ("1.5", "AI spend / AI estimate above which the degradation ladder starts"),
  "DEVIATION_PCT": ("15", "the weekly cost email lists stages whose measured cost per video differs from the estimate by more than this percentage"),
