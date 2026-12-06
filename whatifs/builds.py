@@ -33,12 +33,15 @@ def request_build(spec, kind="tweak", request="", max_turns=0, max_minutes=0):
     if not ok: MT.held(what, why, None if (kind == "repair" or request) else inputs); return False      # a repair is asked again by the next failure, a ticket build by its ticket; an order of his is kept and started by the tick
     return dispatch("claude-build.yml", inputs)
 
+SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
+
 def commit_state(sha):
     """'green' | 'red' | 'pending' for the check runs of one commit (FAKE: green)."""
     if FAKE: return "green"
     import requests
-    runs = requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), timeout=30).json().get("check_runs", []) if sha else []
+    runs = requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), params={"per_page": 100}, timeout=30).json().get("check_runs", []) if sha else []
     if not runs or not all(r.get("status") == "completed" for r in runs): return "pending"
+    if not any(str(r.get("name") or "").startswith(SUITE_JOB) for r in runs): return "pending"
     return "green" if all(r.get("conclusion") in ("success", "skipped", "neutral") for r in runs) else "red"
 
 def pr_files(n):

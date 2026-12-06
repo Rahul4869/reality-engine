@@ -72,7 +72,7 @@ def _github(monkeypatch, head_repo):
     import requests
     puts = []
     pr = {"head": {"sha": "abc", "repo": {"full_name": head_repo} if head_repo else None}, "merged": False, "state": "open", "mergeable": True}
-    def get(url, **k): return _R({"check_runs": [{"status": "completed", "conclusion": "success"}]}) if "check-runs" in url else _R(pr)
+    def get(url, **k): return _R({"check_runs": [{"name": "guard_and_rehearsal (1)", "status": "completed", "conclusion": "success"}]}) if "check-runs" in url else _R(pr)      # PR10: the suite's own check run (builds.SUITE_JOB)
     monkeypatch.setattr(BD, "FAKE", False); monkeypatch.setenv("GH_REPO", "owner/reality-engine")
     monkeypatch.setattr(requests, "get", get); monkeypatch.setattr(requests, "put", lambda url, **k: puts.append(url) or _R({}))
     return puts

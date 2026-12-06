@@ -11,7 +11,35 @@ on:
 permissions:
   contents: read          # AF-L7d (audit M4): the workflow token reads only; the job that runs the pull request's code holds no secret
 jobs:
+  already_green:
+    # PR10: a commit on main whose tree a successful run already tested (the same tree id: tests and this file included) is not tested twice -
+    # tools/tree_seen.py answers seen=yes only then; any doubt or error answers no and the suite runs. On a pull request or a side branch every
+    # step is skipped. continue-on-error: a failed look never stops the suite (the guard's `if` reads only the output).
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      seen: ${{ steps.seen.outputs.seen }}
+    steps:
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.repeat_suite == '1')
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.repeat_suite == '1')
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.repeat_suite == '1')
+        id: seen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/tree_seen.py || true
   guard_and_rehearsal:
+    needs: already_green
+    if: ${{ !cancelled() && needs.already_green.outputs.seen != 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
