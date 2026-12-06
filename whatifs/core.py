@@ -1336,6 +1336,7 @@ DEFAULTS = {
  "SHORT_MAX_S_S3": ("35", "v12 V2c: the longest a Short of format S3 may be, in seconds"),
  "SHORT_HOOK_WORDS_MAX": ("12", "v12 V2c: the first spoken sentence of a Short (the hook) has at most this many words"),
  "SHORT_HOOK_BY_S": ("3", "v12 V2c: the hook must END inside this many seconds of the real voice (about 6 in 10 viewers swipe away inside 3 seconds)"),
+ "SHORT_OPEN_RETRY_ON": ("TRUE", "SHORT_FIXES F3: a Short the short gate holds for short_open ALONE (its hook ends after SHORT_HOOK_BY_S or has more than SHORT_HOOK_WORDS_MAX words) is tried ONCE more: the writer shortens only its opening line, then the psyche tags, the whole voice, the plan and the whole short gate run again; every paid call of it asks the same money door and is a Cost_Log row of the Short marked short_open_retry. FALSE = held at once, as before"),
  "SHORT_NUMBERS_MAX": ("1", "v12 V2c: the most numbers a viewer may hear in one Short"),
  "SHORT_TELLS_ON": ("TRUE", "v12 V4b (Audience, D13; item 194): TRUE = a Short gets the long video's AI-phrase guard - a phrase of data.AI_TELLS heard in it (as whole words) is named in the writers' one fix and fails check short_plain, before the voice and any picture are paid; FALSE = no Short is measured for them"),
  "SHORT_TELLS_MAX": ("0", "v12 V4b (D13): the most phrases of data.AI_TELLS one Short may say (whole words; a one-word entry with its plain endings); above it check short_plain fails"),
@@ -1767,9 +1768,18 @@ def _spend_base():
         _base["v"] = {"life": life, "month": month}
     return _base["v"]
 _last_cost_flush = [time.time()]
+COST_MARK = threading.local()      # SHORT_FIXES F3: set only inside a cost_mark block (shorts2's opening-line retry); empty, every row is written as before
+class cost_mark:
+    """SHORT_FIXES F3: inside this block EVERY Cost_Log row is marked: its role becomes "<name>:<role>" (the item when the row has no role, as the voice's),
+    so a paid retry's rows stand apart under the same episode id. models.cost_as marks only the text calls' rows; this one marks the voice's too."""
+    def __init__(self, name): self.name = str(name or "")
+    def __enter__(self): self.was = getattr(COST_MARK, "name", ""); COST_MARK.name = self.name; return self
+    def __exit__(self, *exc): COST_MARK.name = self.was; return False
 def cost(item, provider, units, usd, episode=None, **detail):
     """detail (v8.11, optional): model, in_tok, cache_read_tok, cache_write_tok, out_tok, basis - measured token detail for the Cost_Log row."""
     inr = round(usd * S("USD_INR", float), 2)
+    mk = getattr(COST_MARK, "name", "")
+    if mk and not str(detail.get("role") or "").startswith(mk + ":"): detail["role"] = f"{mk}:{detail.get('role') or item}"
     _spend_base()
     with _clock:
         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr))

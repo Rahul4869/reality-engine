@@ -2,6 +2,8 @@
 F1 - a text model its maker LISTS but no longer SERVES: the refresh after a 'not found' picks the newest id of the SAME tier that answers a one-token
 call (never the id that failed); an id with no price row is costed at the higher of its tier's known prices; no id answering = he is told once a day.
 F2 - "short card text not read: RuntimeError": the card's tab missing on an older Sheet is read as no rule, and any other fault is logged with its words.
+F3 - a Short held for short_open ALONE (hook 3.6 s against 3 s) is tried once more: the writer shortens only its opening line, then the WHOLE road again.
+F4 - a hand start of a Short can leave out the two time waits (--skip-wait / special.yml skip_wait); every other door still asks.
 The older tests run with OLD_DRIFT (tests/conftest.py); this file turns every OLD_DRIFT key back to its default, as tests/test_v12_drift.py does."""
 import datetime as dt, json
 import pytest
@@ -158,3 +160,128 @@ def test_f2_a_sheet_without_the_card_tab_reads_no_rule_and_any_other_fault_says_
     monkeypatch.setattr(M, "ask_many", stop)
     with pytest.raises(Stop): SH2.write({"premise": "a cave hotter than blood"}, "S3", "", "SHF2", [])
     assert "short card text not read: RuntimeError: Sheets busy after retries" in lines, lines
+
+
+# ---------------------------------------------------------------- F3 (desk ruling 6 Dec: the WHOLE normal road a second time, never a splice, never a weaker check)
+MOON = "What if the Moon left tonight?"
+T0 = dt.datetime(2026, 12, 2, 6, 0, tzinfo=dt.timezone.utc)
+LONG = "Tonight your moon quietly changed its mind about you and told nobody."      # 12 words: the word limit holds, the voice ends it after 3 s
+SHORTER = "Your moon just changed its mind. You reach out, and it answers a moment late."      # the format's own opening line (its hook ends near 2 s)
+
+
+def _good():
+    from whatifs import fakes as FK
+    return json.loads(FK.fake_reply("short_script", f"PREMISE: {MOON}\nSHORT FORMAT: S1\n"))
+
+
+def _f3(monkeypatch, retry_line=SHORTER, on="TRUE", money=None):
+    """A Short whose writers' script opens on LONG; the writer's one shortening returns `retry_line`. Spies: every text call (its fake key, the Cost_Log
+    mark at that moment, the episode), every voice (its folder, its first line, the mark), the gates run and the pictures paid."""
+    from whatifs import fakes as FK, shorts2 as SH, publish as PUB, notify as NT, media as MD
+    core.set_setting("SHORT_FORMAT_FORCE", "S1"); core.set_setting("PSYCHE_TAGS_ON", "TRUE"); core.set_setting("SHORT_OPEN_RETRY_ON", on); monkeypatch.setattr(SH, "_OPEN_RETRIED", set(), raising=False)
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    core.store().append("Premise_Bench", [{"bench_id": "B0", "premise": MOON, "status": "READY", "combined": 9}])
+    first = _good(); first["beats"][0]["line"] = LONG + " You reach out, and it answers a moment late."
+    spy = {"asks": [], "voices": [], "gates": [], "paid": []}; real_fr = FK.fake_reply
+    def fr(key, prompt):
+        if key in ("short_script", "short_fix"): return json.dumps(first)
+        if key == "short_open_line": spy["prompt"] = prompt; return json.dumps({"line": retry_line})
+        return real_fr(key, prompt)
+    monkeypatch.setattr(FK, "fake_reply", fr); real_ask = M.ask
+    def ask(role, system, prompt, *a, **k):
+        spy["asks"].append((k.get("fake_key") or role, getattr(getattr(core, "COST_MARK", None), "name", ""), k.get("episode"))); return real_ask(role, system, prompt, *a, **k)
+    monkeypatch.setattr(M, "ask", ask); real_v = SH.voice
+    def voice(sc, ep, wd, sub="voice"):
+        spy["voices"].append((sub, sc["beats"][0]["line"], getattr(getattr(core, "COST_MARK", None), "name", ""))); return real_v(sc, ep, wd, *([sub] if sub != "voice" else []))
+    monkeypatch.setattr(SH, "voice", voice)
+    from whatifs import contract as CON
+    real_run = CON.run
+    def run(stage, ctx, ep, *a, **k):
+        out = real_run(stage, ctx, ep, *a, **k); spy["gates"].append((stage, sorted(f for f, _ in out["failed"]))); return out
+    monkeypatch.setattr(CON, "run", run)
+    monkeypatch.setattr(MD, "still", lambda *a, **k: (spy["paid"].append("still"), (_ for _ in ()).throw(RuntimeError("picture paid")))[1])
+    monkeypatch.setattr(MD, "animate", lambda *a, **k: (spy["paid"].append("clip"), (_ for _ in ()).throw(RuntimeError("clip paid")))[1])
+    if money is not None:
+        tries = []
+        monkeypatch.setattr(SH, "_budget_ok", lambda est: (tries.append(est), money(len(tries)))[1]); spy["money"] = tries
+    lines = []; real_log = SH.log
+    monkeypatch.setattr(SH, "log", lambda m, *a, **k: (lines.append(str(m)), real_log(m, *a, **k))[1]); spy["log"] = lines
+    return spy
+
+
+def _specials(ep): return [r for r in core.store().rows("Specials") if r.get("id") == ep]
+
+
+def test_f3_held_for_its_opening_line_alone_the_writer_shortens_it_once_and_the_whole_road_runs_again(monkeypatch):
+    """BROKEN (run line 441): the Short was held for short_open alone - its hook ended at 3.6 s against 3 s - and nothing tried it again. MENDED: the writer
+    is asked ONCE for a shorter opening line (told the measured end and the limit, aiming a little under it); every other line stays byte for byte; the
+    psyche tags are made again by the paid call, the voice again whole (its own folder), the plan and the WHOLE short gate again; it passes and goes on
+    to be made (the first picture is the first thing paid after the gate). Every paid call of the retry carries the retry's Cost_Log mark."""
+    from whatifs import shorts2 as SH
+    spy = _f3(monkeypatch); ep = "SH" + T0.strftime("%Y%m%d%H%M")
+    r = SH.run(force=True, now=T0)
+    assert spy["gates"] == [("short", ["short_open"]), ("short", [])], spy["gates"]                                   # held for short_open alone, then every check passed
+    assert spy["paid"] == ["still"] and r["ok"] is False and "picture paid" in r["why"]                               # past the gate: the pictures were reached (stubbed to stop here)
+    assert [k for k, _, _ in spy["asks"]].count("short_open_line") == 1 and [k for k, _, _ in spy["asks"]].count("psyche_tags") == 2
+    mark = {k: m for k, m, e in spy["asks"] if e == ep}
+    assert mark["short_open_line"] == SH.OPEN_RETRY == mark["psyche_tags"] and [m for k, m, _ in spy["asks"] if k == "short_script"] == ["", "", ""]
+    assert spy["voices"] == [("voice", LONG + " You reach out, and it answers a moment late.", ""), ("voice_open_retry", SHORTER, SH.OPEN_RETRY)]
+    p = spy["prompt"]; assert "the hook ends at" in p and "(limit 3 s)" in p and "ends by about 2.7 s" in p and LONG in p
+    core.flush_costs(); tts = [c for c in core.store().rows("Cost_Log") if c.get("item") == "gemini_tts"]          # a Short's voice rows are under "<id>|short" (its seed), as before
+    assert [(c["episode_id"], c.get("role") or "") for c in tts] == [(ep + "|short", ""), (ep + "|short", SH.OPEN_RETRY + ":gemini_tts")], tts      # ONE request each; the retry's marked
+    ses = [(s["dept"], s["trigger"]) for s in core.store().rows("Sessions") if s.get("episode_id") == ep]
+    assert ses[:7] == [("D14", "write"), ("D7", "short_voice"), ("D13", "short_seat"), ("D8", "short_gate"), ("D7", "short_voice"), ("D13", "short_seat"), ("D8", "short_gate")], ses
+    said = [l for l in spy["log"] if "the whole road ran again" in l]; assert len(said) == 1 and "the hook ended at 4." in said[0] and "-> passed" in said[0], spy["log"]
+    row = _specials(ep); assert len(row) == 1 and row[0]["script"].split("\n")[0] == SHORTER and row[0]["script"].split("\n")[1:] == [b["line"] for b in _good()["beats"][1:]]
+
+
+def test_f3_a_retry_that_fails_any_line_is_held_exactly_as_today_and_counted_once(monkeypatch):
+    """The retry's line still ends too late: HELD with today's words and row, ONE Specials row for the id (the held count, the three-in-a-row stop and
+    the 24 h wait count it once), no picture paid, and the id is never tried a third time."""
+    from whatifs import shorts2 as SH
+    spy = _f3(monkeypatch, retry_line="Tonight your moon slowly changed its whole mind about you and told nobody at all."); ep = "SH" + T0.strftime("%Y%m%d%H%M")
+    r = SH.run(force=True, now=T0)
+    assert r["held"] and r["failed"] == ["short_open"] and spy["paid"] == [] and spy["gates"] == [("short", ["short_open"]), ("short", ["short_open"])]
+    row = _specials(ep); assert len(row) == 1 and row[0]["status"] == "HELD (short_open)"
+    assert [l for l in spy["log"] if l.startswith(f"Short {ep} (S1) HELD at the short gate, not made, no picture paid: short_open: the hook ")], spy["log"]
+    ok, why = SH.cadence(T0 + dt.timedelta(hours=1)); assert not ok and "held or failed 1 hours ago" in why
+    assert ep in SH._OPEN_RETRIED and [k for k, _, _ in spy["asks"]].count("short_open_line") == 1
+
+
+def test_f3_off_is_todays_road_byte_for_byte_and_only_short_open_alone_is_retried(monkeypatch):
+    """SHORT_OPEN_RETRY_ON FALSE: held at the first gate, one voice, one gate, no writer's shortening - as before. ON, a Short that fails short_open AND
+    another check is held at once too (the ruling: short_open ALONE)."""
+    from whatifs import shorts2 as SH
+    spy = _f3(monkeypatch, on="FALSE"); ep = "SH" + T0.strftime("%Y%m%d%H%M")
+    r = SH.run(force=True, now=T0)
+    assert r == {"ok": False, "held": True, "id": ep, "kind": "short", "format": "S1", "failed": ["short_open"], "premise": MOON}
+    assert spy["gates"] == [("short", ["short_open"])] and [v[0] for v in spy["voices"]] == ["voice"] and "short_open_line" not in [k for k, _, _ in spy["asks"]]
+    assert [(s["dept"], s["trigger"]) for s in core.store().rows("Sessions") if s.get("episode_id") == ep] == [("D14", "write"), ("D7", "short_voice"), ("D13", "short_seat"), ("D8", "short_gate")]
+    assert not [l for l in spy["log"] if "opening line" in l]
+    g = {"ok": False, "failed": [("short_open", "x"), ("short_plain", "y")]}; core.set_setting("SHORT_OPEN_RETRY_ON", "TRUE")
+    assert SH._open_retry("SC", "V", "PL", g, "SHX", "S1", "", [], "", {}, False) == ("SC", "V", "PL", g)
+
+
+def test_f3_the_money_door_refusing_the_retry_holds_the_short_as_today_with_one_line_why(monkeypatch):
+    """The retry asks the same money door as the Short (its writer call, its tag call, its voice, and the pictures still to buy). Refused: HELD as today,
+    one line says why, nothing of the retry is paid."""
+    from whatifs import shorts2 as SH
+    spy = _f3(monkeypatch, money=lambda n: (n == 1, "Rs 10 left after this, Rs 900 kept for 1 long slot(s)")); ep = "SH" + T0.strftime("%Y%m%d%H%M")
+    r = SH.run(force=True, now=T0)
+    assert r["held"] and len(spy["money"]) == 2 and spy["gates"] == [("short", ["short_open"])] and "short_open_line" not in [k for k, _, _ in spy["asks"]]
+    from whatifs import costguard as CG
+    pl_rest = spy["money"][1] - (core.S("SHORT_VARIANT_EST_INR", float) + core.S("PSYCHE_EST_INR", float))
+    assert pl_rest > CG.voice_inr(1.0)                                                                                 # the voice and the pictures still to buy are in the amount asked
+    why = [l for l in spy["log"] if "not tried again" in l]; assert len(why) == 1 and "the month's money refused the retry" in why[0] and "kept for 1 long slot" in why[0]
+    assert len(_specials(ep)) == 1 and _specials(ep)[0]["status"] == "HELD (short_open)"
+
+
+def test_f3_cost_mark_marks_every_row_inside_and_nothing_outside():
+    """core.cost_mark: inside, a text row's role becomes '<mark>:<role>' and a row without a role (the voice's) '<mark>:<item>'; outside, rows as before."""
+    core.cost("gemini_tts", "google", 10, 0.01, "SHM1"); core.cost("claude_opus", "anthropic", 5, 0.02, "SHM1", role="short_writer")
+    with core.cost_mark("short_open_retry"):
+        core.cost("gemini_tts", "google", 10, 0.01, "SHM1"); core.cost("claude_opus", "anthropic", 5, 0.02, "SHM1", role="short_writer")
+        core.cost("claude_opus", "anthropic", 5, 0.02, "SHM1", role="short_open_retry:short_writer")
+    core.cost("gemini_tts", "google", 10, 0.01, "SHM1"); core.flush_costs()
+    assert [(r.get("role") or "") for r in core.store().rows("Cost_Log") if r.get("episode_id") == "SHM1"] == [
+        "", "short_writer", "short_open_retry:gemini_tts", "short_open_retry:short_writer", "short_open_retry:short_writer", ""]

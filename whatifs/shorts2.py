@@ -345,7 +345,7 @@ def m_write(sc):
     return dict(w, words=len(" ".join(FMT.short_lines(sc)).split()), hook_words=len(hk.split()))
 
 # ------------------------------------------------------------------ D7 short_voice: the long video's voice job, so the timeline is real
-def voice(sc, ep, wd):
+def voice(sc, ep, wd, sub="voice"):
     """The guide speaks the Short through the long video's voice job: a real timeline (a unit per sentence, a time per word) and the breathing rule."""
     from whatifs import episode as EPI
     from whatifs.voice import narrate, Blend
@@ -354,7 +354,7 @@ def voice(sc, ep, wd):
     gv = getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")              # the rehearsal has no designed voices; live it must be the owner's designed voice
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
     d = Blend(d.name, d.parts, gvoice=gv, gstyle=getattr(d, "gstyle", ""))
-    vo = narrate(FMT.short_text(sc), d, os.path.join(wd, "voice"), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d})
+    vo = narrate(FMT.short_text(sc), d, os.path.join(wd, sub), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d})
     with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
     return {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration)}
 
@@ -593,6 +593,61 @@ def _gate_settle(ep, stage="short"):
                 for m in MEM.find(type="problem_memo", from_dept="D8", stage=stage) if rows.get(m["body"].get("check")) == "PASS"]
     return settle
 
+# ------------------------------------------------------------------ SHORT_FIXES F3: the opening-line retry (desk ruling of 6 Dec)
+OPEN_RETRY = "short_open_retry"      # the Cost_Log mark of the retry's paid calls (core.cost_mark): role "short_open_retry:<role or item>", episode = the Short's id
+_OPEN_RETRIED = set()                # the Short ids whose opening line was retried in this job: at most ONCE per id
+
+def _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk):
+    """A Short the short gate holds for short_open ALONE, because its hook ends too late (SHORT_HOOK_BY_S) or has too many words, is tried ONCE more:
+    the WHOLE normal road on the new text, never a splice and never a weaker check. The writer shortens ONLY the opening line (told the hook's measured
+    end and the limit, aiming a little under it); then, in the first pass's order, the psyche tags are made AGAIN (the paid call, when PSYCHE_TAGS_ON),
+    the voice again WHOLE (its own folder; the shared voice code is unchanged), the plan and the seat, and the whole short gate on every line. The
+    retry asks the same money door as the Short itself (with what it costs plus the pictures still to buy); its paid calls are Cost_Log rows of the
+    Short marked OPEN_RETRY. Returns (sc, v, pl, g): the new ones when the road ran again, else the given ones - and the caller holds the Short exactly as
+    before (one Specials row). SHORT_OPEN_RETRY_ON FALSE = never tried."""
+    from whatifs import contract as CON, governor as G, costguard as CG
+    from whatifs.core import cost_mark
+    from whatifs.models import ask
+    from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
+    if g["ok"] or not S("SHORT_OPEN_RETRY_ON", bool) or [f for f, _ in g["failed"]] != ["short_open"] or ep in _OPEN_RETRIED: return sc, v, pl, g
+    r = SEAT.open_report(sc, v["timeline"].get("units") or [], pl); end, by, n, mx = r["hook_end_s"], r["hook_by_s"], r["hook_words"], r["hook_max"]
+    if not ((end is not None and end > by + 1e-6) or n > mx): return sc, v, pl, g      # the hook is short enough: a picture or greeting fault, which a shorter line does not mend
+    beats = sc.get("beats") or []; first = str(beats[0].get("line") or "") if beats and isinstance(beats[0], dict) else ""
+    if not first: return sc, v, pl, g
+    psy = PSY.on(); est = S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psy else 0.0) + CG.voice_inr(float(v.get("seconds") or 0))
+    rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
+    ok, why = G.extras_allowed(est + rest, kind="breakout") if brk else _budget_ok(est + rest)
+    if not ok:
+        log(f"Short {ep}: its opening line is not tried again - the month's money refused the retry (Rs {est:.0f}, the pictures Rs {rest:.0f} after it; {why})", "WARN", ep)
+        return sc, v, pl, g
+    _OPEN_RETRIED.add(ep)
+    aim = round(by * 0.9, 1); per = (end / n) if end and n else 0.0      # aim a little under the limit, not at it
+    words = max(3, min(mx - 1, int(aim / per) if per else mx - 1))
+    said = (f"the hook ends at {end:.1f} s of the voice (limit {by:g} s)" if end is not None else "the hook's end was not timed") + f"; it has {n} words (limit {mx})"
+    lines = FMT.short_lines(sc)
+    try:
+        with cost_mark(OPEN_RETRY):
+            out = ask("short_writer", 'You shorten the OPENING LINE of a Short and nothing else. Its first sentence (the hook) must end sooner on the voice: keep its idea, '
+                      'its kind of hook and its pull, in fewer words; no greeting, no introduction. Return JSON only: {"line": "<the whole new opening line>"}',
+                      f"MEASURED: {said}.\nAIM: a little under the limit, not at it - the first sentence ends by about {aim:g} s, about {words} words at this voice's pace.\n"
+                      f"THE OPENING LINE: {first}\nTHE OTHER LINES (they stay word for word; for context only):\n" + "\n".join(lines[1:]),
+                      episode=ep, fake_key="short_open_line", max_tokens=300)
+            new = " ".join(str(out.get("line") or "").split()) if isinstance(out, dict) else ""
+            if len(new.split()) < 3 or new == first:
+                log(f"Short {ep}: its opening line is not tried again - the writer returned no new line ({said})", "WARN", ep); return sc, v, pl, g
+            sc2 = dict(sc); sc2["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; sc2["beats"][0]["line"] = new; sc2.pop("_drives", None)      # never the old line's tags
+            if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
+            v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, "voice_open_retry"), measure=m_voice)
+            pl2 = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc2, v2["timeline"], fmt), sc2, fmt), measure=SEAT.m_shape)
+            ctx = {"ep": ep, "short": {"script": sc2, "format": fmt, "hook": arch, "units": v2["timeline"].get("units") or [], "plan": pl2, "last": hist}}
+            g2 = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+    except Exception as e:
+        log(f"Short {ep}: the retry of its opening line failed ({scrub(e)[:120]}) - held as the short gate said", "WARN", ep); return sc, v, pl, g
+    a = SEAT.open_report(sc2, v2["timeline"].get("units") or [], pl2)["hook_end_s"]
+    log(f"Short {ep}: held for its opening line alone, so the writer shortened that line once and the whole road ran again (tags, voice, plan, every check of the short gate): "
+        f"the hook ended at {end if end is not None else '?'} s, now at {a if a is not None else '?'} s (limit {by:g} s) -> " + ("passed" if g2["ok"] else "held: " + ", ".join(f for f, _ in g2["failed"])), episode=ep)
+    return sc2, v2, pl2, g2
+
 # ------------------------------------------------------------------ one Short, from the topic to the review or the upload
 def run(force=False, publish=True, now=None, episode_id=None):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
@@ -639,6 +694,8 @@ def run(force=False, publish=True, now=None, episode_id=None):
             pl = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc, v["timeline"], fmt), sc, fmt), measure=SEAT.m_shape)
             ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
             g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+            sc, v, pl, g = _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)      # SHORT_FIXES F3: held for its opening line alone -> the whole road once more on a shorter line
+            rec.update(script="\n".join(FMT.short_lines(sc)))
             rec["sec"] = pl.get("seconds")
             try:                                             # v12 B8 step 11 R1 111 (i) (miss 311): the Short's lines on its REAL voice track, the picture under each
                 from whatifs.org import learning as LRN11
