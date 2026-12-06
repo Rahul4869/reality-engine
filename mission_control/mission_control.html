@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0F14">
+<meta name="theme-color" content="#141413">
 <title>Mission Control</title>
 <!--
   Mission Control, the owner's phone dashboard (rebuilt 6 Dec 2026, his item 570: "a compact dashboard which can make me see the world and
@@ -16,33 +16,45 @@
   tests/test_v12_owner_face.py and tests/test_dash_panel.py prove the face: phone width, both themes at 4.5:1, 44-pixel targets, any snapshot renders.
 -->
 <style>
+/* glass look (his item 580): warm near-black and cream with a clay accent, soft red and clay light behind frosted cards. The hex tokens are the
+   solid surfaces (the fallback and the reduced-transparency look); --glass* are the frosted ones. Every text was measured against the worst spot
+   behind it (a card's glass over both lights at their peak): 5.07:1 or more in both themes. */
 :root {
-  --ink: #0B0F14; --panel: #151B23; --panel-2: #1E2630; --line: #2B3542;
-  --chalk: #E9EEF4; --muted: #A3AEBB; --accent: #7EB3FF; --accent-soft: #15243A; --on-accent: #07111F;
+  --ink: #141413; --panel: #1F1C1A; --panel-2: #2B2724; --line: #3B3531;
+  --chalk: #F5F1EA; --muted: #B5AEA3; --accent: #EE9A78; --accent-soft: #3B2219; --on-accent: #1A0D07;
   --brass: #F2B84B; --brass-soft: #2B2312; --on-brass: #1A1203;
   --vale: #4FD49B; --vale-soft: #0F2A1E; --on-vale: #03160D;
   --grimm: #FF8C82; --grimm-soft: #321819;
   --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 16px 32px -24px rgba(0,0,0,.9);
+  --glass: rgba(31,28,26,.62); --glass-solid: rgba(31,28,26,.92); --glass-nav: rgba(31,28,26,.72); --glass-line: rgba(255,240,228,.11); --glass-hi: rgba(255,255,255,.07);
+  --glow-red: rgba(255,0,51,.20); --glow-clay: rgba(217,119,87,.22);
+  --lit: linear-gradient(135deg, rgba(238,154,120,.30), rgba(255,0,51,.22)); --lit-line: rgba(238,154,120,.45);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --ink: #EEF1F5; --panel: #FFFFFF; --panel-2: #F1F4F8; --line: #D8DEE6;
-    --chalk: #0F1720; --muted: #525D6B; --accent: #1C5BD0; --accent-soft: #E3ECFC; --on-accent: #FFFFFF;
+    --ink: #F4EFE6; --panel: #FFFFFF; --panel-2: #F3EDE4; --line: #E3D9CB;
+    --chalk: #1A1714; --muted: #5A534A; --accent: #A8461F; --accent-soft: #FBE5DA; --on-accent: #FFFFFF;
     --brass: #8A5300; --brass-soft: #FFF1D6; --on-brass: #FFFFFF;
     --vale: #0B7346; --vale-soft: #E0F4EA; --on-vale: #FFFFFF;
     --grimm: #B3261E; --grimm-soft: #FCE8E6;
-    --shadow: 0 1px 0 rgba(15,23,32,.04), 0 16px 32px -28px rgba(15,23,32,.45);
+    --shadow: 0 1px 0 rgba(26,23,20,.04), 0 16px 32px -26px rgba(80,40,20,.35);
+    --glass: rgba(255,255,255,.60); --glass-solid: rgba(255,255,255,.92); --glass-nav: rgba(255,255,255,.70); --glass-line: rgba(255,255,255,.85); --glass-hi: rgba(255,255,255,.9);
+    --glow-red: rgba(255,0,51,.08); --glow-clay: rgba(217,119,87,.16);
+    --lit: linear-gradient(135deg, rgba(168,70,31,.14), rgba(255,0,51,.10)); --lit-line: rgba(168,70,31,.35);
     color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --ink: #EEF1F5; --panel: #FFFFFF; --panel-2: #F1F4F8; --line: #D8DEE6;
-  --chalk: #0F1720; --muted: #525D6B; --accent: #1C5BD0; --accent-soft: #E3ECFC; --on-accent: #FFFFFF;
+  --ink: #F4EFE6; --panel: #FFFFFF; --panel-2: #F3EDE4; --line: #E3D9CB;
+  --chalk: #1A1714; --muted: #5A534A; --accent: #A8461F; --accent-soft: #FBE5DA; --on-accent: #FFFFFF;
   --brass: #8A5300; --brass-soft: #FFF1D6; --on-brass: #FFFFFF;
   --vale: #0B7346; --vale-soft: #E0F4EA; --on-vale: #FFFFFF;
   --grimm: #B3261E; --grimm-soft: #FCE8E6;
-  --shadow: 0 1px 0 rgba(15,23,32,.04), 0 16px 32px -28px rgba(15,23,32,.45);
+  --shadow: 0 1px 0 rgba(26,23,20,.04), 0 16px 32px -26px rgba(80,40,20,.35);
+  --glass: rgba(255,255,255,.60); --glass-solid: rgba(255,255,255,.92); --glass-nav: rgba(255,255,255,.70); --glass-line: rgba(255,255,255,.85); --glass-hi: rgba(255,255,255,.9);
+  --glow-red: rgba(255,0,51,.08); --glow-clay: rgba(217,119,87,.16);
+  --lit: linear-gradient(135deg, rgba(168,70,31,.14), rgba(255,0,51,.10)); --lit-line: rgba(168,70,31,.35);
   color-scheme: light;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -51,7 +63,7 @@ body {
   margin: 0; background: var(--ink); color: var(--chalk);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
-  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 img { max-width: 100%; display: block; }
 svg { flex: none; }
@@ -325,10 +337,34 @@ nav.tabs .dot { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 
 .lock p { color: var(--muted); margin: 0 0 16px; }
 .lock .pin { width: 100%; min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); text-align: center; font-size: 24px; letter-spacing: .4em; }
 .lock .err { color: var(--grimm); min-height: 24px; margin-top: 8px; font-size: 14px; }
+/* the glass look (his item 580): soft red and clay light behind frosted cards, larger corners, the jump bar floating with its view lit */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(110% 55% at 0% 0%, var(--glow-red), transparent 62%), radial-gradient(110% 60% at 100% 100%, var(--glow-clay), transparent 62%),
+              radial-gradient(80% 45% at 100% 20%, var(--glow-clay), transparent 70%); }
+.card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn, nav.tabs { background: var(--glass-solid); box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow); }
+.card, .glance, .lrow, .tile, details.fold, .icon-btn, nav.tabs { border-color: var(--glass-line); }
+article.case, .nrow { border-top-color: var(--glass-line); border-right-color: var(--glass-line); border-bottom-color: var(--glass-line); }
+.glance.hot { border-color: var(--accent); } .glance.warn { border-color: var(--brass); }
+.card, article.case, .glance, details.fold { border-radius: 22px; }
+.tile { border-radius: 20px; } .nrow, .lrow { border-radius: 16px; } .icon-btn { border-radius: 14px; }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn { background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }
+  nav.tabs { background: var(--glass-nav); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
+}
+nav.tabs { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 536px; margin: 0 auto; padding: 6px;
+  border: 1px solid var(--glass-line); border-radius: 28px; }
+nav.tabs button { border-radius: 22px; }
+nav.tabs button[aria-current="true"] { color: var(--chalk); background: var(--lit); box-shadow: inset 0 0 0 1px var(--lit-line); }
+nav.tabs button[aria-current="true"] svg { color: var(--accent); }
+.sheet { border-radius: 28px 28px 0 0; }
+@media (prefers-reduced-transparency: reduce) {
+  body::before { display: none; }
+  .card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn, nav.tabs { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 @media (min-width: 1100px) {
   .wrap { max-width: 1240px; padding: 24px 32px; }
   body { padding-bottom: 32px; }
-  nav.tabs { position: sticky; top: 0; bottom: auto; margin: 0 0 24px; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  nav.tabs { position: sticky; top: 0; bottom: auto; left: auto; right: auto; max-width: none; margin: 0 0 24px; border: 1px solid var(--glass-line); border-radius: 24px; }
   nav.tabs .in { max-width: none; grid-template-columns: repeat(4, 1fr); }
   nav.tabs button { flex-direction: row; gap: 8px; font-size: 14px; min-height: 52px; }
   #home.on { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -1283,7 +1319,7 @@ document.addEventListener("click", async ev => {
 $("#refreshBtn").addEventListener("click", () => load(true));
 function setTheme(next) {
   document.documentElement.setAttribute("data-theme", next);
-  document.querySelector('meta[name="theme-color"]').content = next === "dark" ? "#0B0F14" : "#EEF1F5";
+  document.querySelector('meta[name="theme-color"]').content = next === "dark" ? "#141413" : "#F4EFE6";
 }
 $("#themeBtn").addEventListener("click", () => {
   const cur = document.documentElement.getAttribute("data-theme"), sysLight = matchMedia("(prefers-color-scheme: light)").matches;
