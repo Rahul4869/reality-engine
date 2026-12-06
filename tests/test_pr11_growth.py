@@ -558,3 +558,37 @@ def test_g5_a_live_ladder_tab_without_votes_works_unshifted_and_the_daily_learn_
     assert [{k: v for k, v in r.items() if k != "votes"} for r in sh.rows("Ladder")] == before and all(r["votes"] == "" for r in sh.rows("Ladder"))
     n = len(sh.puts); sh.ensure_tabs(); assert len(sh.puts) == n and sh.v["Ladder"][0] == core.TABS["Ladder"]       # a second run changes nothing
     LAD._set("C0", votes=3); assert LAD.row("C0")["votes"] == "3" and LAD.row("S9")["hook_line"] == "Line nine."
+
+
+# ------------------------------------------------------------------ desk ruling M2: an alias id answering in the role gem_pro is costed as Pro
+def test_m2_an_alias_id_revived_after_a_not_found_is_costed_at_the_higher_pro_price_never_less(monkeypatch, fresh_store):
+    """READER_REPORT M2: GEM_TIER_ALIASES "ultra:gem_pro" puts an id without "pro" in the Pro tier; after a 'not found' SHORT_FIXES F1's revive switches
+    the judge to it. BROKEN (before): _gem_prices decided Pro by the id's words alone - its replies went to Cost_Log at the Flash prices, under the switch
+    card's "costed at the higher of the Pro prices known, never less". MENDED: the role that answered decides. No network: F1's offline providers
+    (tests/test_short_fixes._live) and the socket blocked."""
+    import socket
+    from tests.conftest import OLD_DRIFT
+    from tests.test_short_fixes import _live, _tab, G as GG, GONE
+    from whatifs import drift as DR, models as M
+    def _no_net(*a, **k): raise OSError("test: network blocked")
+    monkeypatch.setattr(socket.socket, "connect", _no_net); monkeypatch.setattr(socket, "create_connection", _no_net)
+    for k in OLD_DRIFT: core.set_setting(k, core.DEFAULTS[k][0])                                           # drift on, as F1's own tests
+    monkeypatch.setattr(DR, "_REVIVED", {}, raising=False); monkeypatch.setattr(M, "_PRICED_HIGH", set(), raising=False); M._models = None
+    try:
+        core.set_setting("GEM_TIER_ALIASES", "ultra:gem_pro"); ultra = GG + "4-ultra"
+        _live(monkeypatch, [GONE, ultra, GG + "3.8-flash"], dead=(GONE,)); _tab(gem_pro=GONE, gem_flash=GG + "3.8-flash")
+        fake = M.requests.post
+        def big(url, headers=None, json=None, timeout=None):                                               # a full reply: a million tokens each way
+            r = fake(url, headers=headers, json=json, timeout=timeout)
+            if r.status_code == 200 and json["generationConfig"]["maxOutputTokens"] != 1: r._j["usageMetadata"] = {"promptTokenCount": 10 ** 6, "candidatesTokenCount": 10 ** 6}
+            return r
+        monkeypatch.setattr(M.requests, "post", big)
+        assert M.ask("jury", "s", "p", want_json=False) == "fine"
+        lc = M.last_call(); assert (lc["role"], lc["model"]) == ("gem_pro", ultra), lc                      # F1's revive: the alias id answers the jury
+        cells = (core.S("PRICE_GEM_PRO_IN", float), core.S("PRICE_GEM_PRO_OUT", float)); pin, pout = DR.tier_high(True, cells)
+        assert pin >= cells[0] and pout >= cells[1]
+        core.flush_costs(); rows = [r for r in core.store().rows("Cost_Log") if r.get("model") == ultra and str(r.get("units")) == str(10 ** 6)]
+        assert len(rows) == 1 and rows[0]["item"] == "gemini_pro", rows                                    # BROKEN: gemini_flash
+        assert float(rows[0]["inr"]) == round((pin + pout) * core.S("USD_INR", float), 2), rows             # BROKEN: (0.75 + 3.75) a million, under the Pro cells
+    finally:
+        M._models = None
