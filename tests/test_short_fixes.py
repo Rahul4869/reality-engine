@@ -134,3 +134,27 @@ def test_f1_every_text_model_cell_is_replaced_or_told_never_silently_degraded(mo
         M._refresh_models(role)
         told = _cards("model_dead"); assert _models_tab()[role] == old and len(told) == n + 1 and old in told[-1]["text"], role     # or told
         assert told[-1]["text"].startswith(DR.GONE_WHO[role][0]) and ("Google" if not claude else "Anthropic") in told[-1]["text"]
+
+
+# ---------------------------------------------------------------- F2
+def test_f2_a_sheet_without_the_card_tab_reads_no_rule_and_any_other_fault_says_its_words(monkeypatch):
+    """Run line 413 "short card text not read: RuntimeError": the Short's writer prompt reads the card's rule (tab Card_Text) on the live Sheet. A Sheet
+    made before the tab existed answers Google's 400 "Unable to parse range" - there is no rule to read, so "" (BROKEN: RuntimeError). Any other fault
+    still reaches the writer's guard, and its line now carries the fault's words, not its type only."""
+    from whatifs.org import learning as LRN
+    from whatifs import shorts2 as SH2
+    core.set_setting("OPTIMIZER_ON", "TRUE"); st = core.store(); real = st.rows
+    why = {"e": RuntimeError('Sheets 400: {"error": {"code": 400, "message": "Unable to parse range: Card_Text", "status": "INVALID_ARGUMENT"}}')}
+    def rows(tab):
+        if tab == "Card_Text": raise why["e"]
+        return real(tab)
+    monkeypatch.setattr(st, "rows", rows)
+    assert LRN.card_prompt("short") == "" and LRN.card_prompt("hook") == ""
+    why["e"] = RuntimeError("Sheets busy after retries")
+    with pytest.raises(RuntimeError, match="busy"): LRN.card_text("short")
+    lines = []; monkeypatch.setattr(SH2, "log", lambda m, *a, **k: lines.append(str(m)))
+    class Stop(Exception): pass
+    def stop(*a, **k): raise Stop()
+    monkeypatch.setattr(M, "ask_many", stop)
+    with pytest.raises(Stop): SH2.write({"premise": "a cave hotter than blood"}, "S3", "", "SHF2", [])
+    assert "short card text not read: RuntimeError: Sheets busy after retries" in lines, lines

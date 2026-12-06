@@ -273,7 +273,7 @@ def write(topic, fmt, hook, ep, hist):
     try:
         from whatifs.org import learning as LRN0
         system += LRN0.card_prompt("short")      # v12 B8 step 14b: the card's rule text, "" while it has none
-    except Exception as e: log(f"short card text not read: {type(e).__name__}", "WARN", ep)
+    except Exception as e: log(f"short card text not read: {type(e).__name__}: {scrub(e)[:160]}", "WARN", ep)      # SHORT_FIXES F2: the fault's own words, not its type only
     base = f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n" + (f"EARLIER SHORTS (format: opener): {' | '.join(before)}\n" if before else "")
     if topic.get("origin") == "breakout":                              # v12 V2c-b: the follow-up of a winner continues it - a repeat would be held by short_kept
         base += ("THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. Write the NEXT Short for those viewers: the next consequence, or the question it left open - "

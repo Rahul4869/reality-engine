@@ -89,7 +89,7 @@ def _generate(script, spine, n, avoid, ask_fn, episode, stake=False, role="hooks
     try:
         from whatifs.org import learning as LRN
         av += LRN.card_prompt("hook")      # v12 B8 step 14b: the card's rule text, "" while it has none (learning.card_text is its only reader)
-    except Exception as e: __import__("whatifs.core", fromlist=["log"]).log(f"hook card text not read: {type(e).__name__}", "WARN", episode)
+    except Exception as e: __import__("whatifs.core", fromlist=["log"]).log(f"hook card text not read: {type(e).__name__}: {__import__('whatifs.core', fromlist=['scrub']).scrub(e)[:160]}", "WARN", episode)      # SHORT_FIXES F2: its words too
     out = ask_fn(role, P.fill(P.HOOKS, n=n, script=_script_text(script)[:24000], spine=json.dumps(spine or {}, ensure_ascii=False)[:2500], avoid=av),
                  "Write the opening lines now.", episode=episode, fake_key=fake_key, temperature=0.9, max_tokens=3000)
     res = []
