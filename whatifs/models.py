@@ -654,7 +654,17 @@ def _gem_prices(answered, mid):
     except Exception as e:
         log(f"the price row of {mid} could not be read ({type(e).__name__}) - the {'Pro' if pro else 'Flash'} cells price this call", "WARN")
     if pro: return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float), pro
-    return S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float), pro
+    fi, fo = _flash_cells(); return fi, fo, pro
+
+def _flash_cells(now=None):
+    """PR11 G3a: (USD a million in, out) of a Flash text call by the Settings cells: from 1 Jan 2027 PRICE_GEM_FLASH_IN_2027 / _OUT_2027 when both hold a
+    number (Google's listed step), else PRICE_GEM_FLASH_IN / _OUT. The date test is the voice's own (tts_gemini.price_out)."""
+    import datetime as dt
+    from whatifs.core import now_utc
+    if (now or now_utc()).date() >= dt.date(2027, 1, 1):
+        try: return float(S("PRICE_GEM_FLASH_IN_2027")), float(S("PRICE_GEM_FLASH_OUT_2027"))
+        except (TypeError, ValueError): pass
+    return S("PRICE_GEM_FLASH_IN", float), S("PRICE_GEM_FLASH_OUT", float)
 
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
     mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")

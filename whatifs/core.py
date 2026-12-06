@@ -526,6 +526,8 @@ DEFAULTS = {
  "BUDGET_MAIL_MONTH": ("", "auto - month for which the budget-reached email was sent"),
  "PRICE_GEM_PRO_IN": ("2", "USD per million input tokens, Gemini Pro class (Gemini 3.1 Pro list price; verify on Google's price page, it changes; logged to Cost_Log)"), "PRICE_GEM_PRO_OUT": ("12", "USD per million output tokens (thinking tokens count as output)"),
  "PRICE_GEM_FLASH_IN": ("0.75", "USD per million input tokens, Gemini Flash class (the Flash price is listed to rise on 1 Jan 2027: re-check then)"), "PRICE_GEM_FLASH_OUT": ("3.75", "USD per million output tokens"),
+ "PRICE_GEM_FLASH_IN_2027": ("1.5", "PR11 G3: the Flash text input price from 1 Jan 2027, USD a million tokens (Google's price page read 6 Dec 2026); the code switches by itself on that date, as the voice does (PRICE_GEM_TTS_OUT_2027); empty = no step"),
+ "PRICE_GEM_FLASH_OUT_2027": ("7.5", "PR11 G3: the same for output tokens"),
  # v8.2: budget tiers, reactions, render QC, hold + one-click fix, checkpoints, pre-flight
  "REACTION_MAX": ("6", "most reaction moments (sound + pop-up + punch-in) in one video"),
  "REACTION_GAP_SEC": ("35", "minimum seconds between two reaction moments, so they never feel like a broken record"),
@@ -783,7 +785,7 @@ DEFAULTS = {
  "BUDGET_EARMARK_INR": ("200", "v9.4a: the owner's extra ₹200 for consistent faces + the dashboard: production can never use it (Standard and Growth)"),
  "BUDGET_EARMARK_ITEMS": ("faces,thumb_eye,owner_chat,dashboard", "v9.4a: Cost_Log role/item prefixes that count against the earmark"),
  "GROWTH_ALLOWANCE_INR": ("700", "v9.4a: monthly cap for growth extras (Shorts Lab, research, Outlier Lab, Advisor...); they pause first, production is never squeezed"),
- "GROWTH_ITEMS": ("shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay", "v9.4a: Cost_Log role/item prefixes that count as growth extras"),      # RUL-GJ J12-7: + optimizer; FX-E (MG-E CR 3 / SF 6): + card_replay
+ "GROWTH_ITEMS": ("shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift,optimizer,card_replay", "v9.4a: Cost_Log role/item prefixes that count as growth extras; price_watch: no code spends under this name today; it is kept so older Sheets still match"),      # RUL-GJ J12-7: + optimizer; FX-E (MG-E CR 3 / SF 6): + card_replay
  "V94A_FLIPS_ON": ("TRUE", "v9.4a: ONE time, BUDGET_FLOOR_INR / BUDGET_CEILING_INR move to 4700 when they hold 4500 or less"),
  "V94A_FLIPS_DONE": ("", "auto - when the one-time v9.4a cap move ran"),
  # v9.4a (K125): owner messages, no-spam tiers

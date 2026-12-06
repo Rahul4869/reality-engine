@@ -201,3 +201,21 @@ def test_t6_fix_workflow_can_be_started_by_the_tick_and_keeps_its_owner_clause()
     assert tick["permissions"] == {"contents": "read", "actions": "write", "issues": "read"}
     from whatifs import manage as MG
     src = open(MG.__file__, encoding="utf-8").read(); assert src.count("FINA.arrivals(); fix_sweep()") == 2
+
+
+# ------------------------------------------------------------------ T3: the Flash text price steps on 1 Jan 2027 by itself
+DEC31, JAN1 = dt.datetime(2026, 12, 31, 23, 59, tzinfo=dt.timezone.utc), dt.datetime(2027, 1, 1, 0, 0, tzinfo=dt.timezone.utc)
+
+def test_t3_the_flash_price_steps_on_the_first_of_january(monkeypatch, setting):
+    from whatifs import models as M
+    for now, want in ((DEC31, (0.75, 3.75, False)), (JAN1, (1.5, 7.5, False))):
+        monkeypatch.setattr(core, "now_utc", lambda now=now: now); assert M._gem_prices("gem_flash", "x-flash") == want, now
+        assert M._flash_cells(now) == want[:2]
+    setting("PRICE_GEM_FLASH_IN_2027", ""); setting("PRICE_GEM_FLASH_OUT_2027", "")
+    assert M._flash_cells(JAN1) == (0.75, 3.75)                                                                  # both cells empty: no step
+
+def test_t3_a_model_price_row_still_wins_on_both_days(monkeypatch, setting):
+    from whatifs import models as M
+    setting("DRIFT_ON", "TRUE"); setting("MODEL_PRICES", json.dumps({"x-flash": {"in": 0.3, "out": 2.5}}))
+    for now in (DEC31, JAN1):
+        monkeypatch.setattr(core, "now_utc", lambda now=now: now); assert M._gem_prices("gem_flash", "x-flash") == (0.3, 2.5, False), now
