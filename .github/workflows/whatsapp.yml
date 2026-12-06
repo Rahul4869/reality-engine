@@ -10,7 +10,7 @@ permissions:
   actions: write
 jobs:
   inbound:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
       group: owner-actions

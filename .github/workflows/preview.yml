@@ -13,7 +13,7 @@ permissions:
 jobs:
   preview:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
       group: preview
@@ -57,7 +57,7 @@ jobs:
           retention-days: 3
   decide:
     if: github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner && (startsWith(github.event.issue.title, 'APPROVE DRAFT') || startsWith(github.event.issue.title, 'REJECT DRAFT') || startsWith(github.event.issue.title, 'PICK EP') || startsWith(github.event.issue.title, 'APPROVE SHEET') || startsWith(github.event.issue.title, 'REDO SHEET') || startsWith(github.event.issue.title, 'MODE ') || startsWith(github.event.issue.title, 'ACT A'))
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}

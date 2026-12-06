@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   signin:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     env:
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
       G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}

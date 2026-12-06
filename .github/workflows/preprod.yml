@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   preprod:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 330
     concurrency:
       group: preprod
