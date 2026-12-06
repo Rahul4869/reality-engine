@@ -40,5 +40,5 @@ def test_the_controls_tab_shows_the_refusal(monkeypatch, setting, tmp_path):
     from tests.test_v12_owner_face import _full, _render
     s = _full(monkeypatch, setting)
     s["health"] = {"expiring": [], "last_runs": [], "read": "ok", "note": "", "expiry_read": True, "wa_refused": "WhatsApp: Meta refused the message template 1 time in 48 hours."}
-    ctl = _render(s, tmp_path, "refused")["controls"]
+    ctl = _render(s, tmp_path, "refused")["more"]
     assert "WhatsApp: Meta refused the message template 1 time in 48 hours." in ctl and 'tag neg">Refused<' in ctl, ctl[-900:]
