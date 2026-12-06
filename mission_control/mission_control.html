@@ -18,42 +18,45 @@
 <style>
 /* glass look (his item 580): warm near-black and cream with a clay accent, soft red and clay light behind frosted cards. The hex tokens are the
    solid surfaces (the fallback and the reduced-transparency look); --glass* are the frosted ones. Every text was measured against the worst spot
-   behind it (a card's glass over both lights at their peak): 5.07:1 or more in both themes. */
+   behind it (the field where its lights are strongest, under a pane): 4.73:1 or more dark, 4.85:1 or more light. */
 :root {
   --ink: #141413; --panel: #1F1C1A; --panel-2: #2B2724; --line: #3B3531;
-  --chalk: #F5F1EA; --muted: #B5AEA3; --accent: #EE9A78; --accent-soft: #3B2219; --on-accent: #1A0D07;
+  --chalk: #F5F1EA; --muted: #C2BBAF; --accent: #EE9A78; --accent-soft: #3B2219; --on-accent: #1A0D07;
   --brass: #F2B84B; --brass-soft: #2B2312; --on-brass: #1A1203;
   --vale: #4FD49B; --vale-soft: #0F2A1E; --on-vale: #03160D;
   --grimm: #FF8C82; --grimm-soft: #321819;
   --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 16px 32px -24px rgba(0,0,0,.9);
-  --glass: rgba(31,28,26,.62); --glass-solid: rgba(31,28,26,.92); --glass-nav: rgba(31,28,26,.72); --glass-line: rgba(255,240,228,.11); --glass-hi: rgba(255,255,255,.07);
-  --glow-red: rgba(255,0,51,.20); --glow-clay: rgba(217,119,87,.22);
+  --glass: rgba(20,18,17,.42); --glass-solid: rgba(31,28,26,.92); --glass-nav: rgba(20,18,17,.55); --glass-line: rgba(255,240,228,.11); --glass-hi: rgba(255,255,255,.07);
+  --field-1: #820A20; --field-2: #6C2C1C; --field-3: #5C0A1C; --edge-hi: rgba(255,255,255,.26); --edge-lo: rgba(255,255,255,.07);
+  --sheen: linear-gradient(135deg, rgba(255,255,255,.06), rgba(255,255,255,0) 45%); --pane-shadow: 0 18px 36px -18px rgba(0,0,0,.65);
   --lit: linear-gradient(135deg, rgba(238,154,120,.30), rgba(255,0,51,.22)); --lit-line: rgba(238,154,120,.45);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     --ink: #F4EFE6; --panel: #FFFFFF; --panel-2: #F3EDE4; --line: #E3D9CB;
-    --chalk: #1A1714; --muted: #5A534A; --accent: #A8461F; --accent-soft: #FBE5DA; --on-accent: #FFFFFF;
+    --chalk: #1A1714; --muted: #554E46; --accent: #A8461F; --accent-soft: #FBE5DA; --on-accent: #FFFFFF;
     --brass: #8A5300; --brass-soft: #FFF1D6; --on-brass: #FFFFFF;
     --vale: #0B7346; --vale-soft: #E0F4EA; --on-vale: #FFFFFF;
     --grimm: #B3261E; --grimm-soft: #FCE8E6;
     --shadow: 0 1px 0 rgba(26,23,20,.04), 0 16px 32px -26px rgba(80,40,20,.35);
-    --glass: rgba(255,255,255,.60); --glass-solid: rgba(255,255,255,.92); --glass-nav: rgba(255,255,255,.70); --glass-line: rgba(255,255,255,.85); --glass-hi: rgba(255,255,255,.9);
-    --glow-red: rgba(255,0,51,.08); --glow-clay: rgba(217,119,87,.16);
+    --glass: rgba(255,255,255,.52); --glass-solid: rgba(255,255,255,.92); --glass-nav: rgba(255,255,255,.62); --glass-line: rgba(255,255,255,.85); --glass-hi: rgba(255,255,255,.9);
+    --field-1: #F6C9CB; --field-2: #F1D0BD; --field-3: #F4D6D2; --edge-hi: rgba(255,255,255,.95); --edge-lo: rgba(255,255,255,.45);
+  --sheen: linear-gradient(135deg, rgba(255,255,255,.35), rgba(255,255,255,0) 45%); --pane-shadow: 0 18px 36px -20px rgba(120,50,30,.30);
     --lit: linear-gradient(135deg, rgba(168,70,31,.14), rgba(255,0,51,.10)); --lit-line: rgba(168,70,31,.35);
     color-scheme: light;
   }
 }
 :root[data-theme="light"] {
   --ink: #F4EFE6; --panel: #FFFFFF; --panel-2: #F3EDE4; --line: #E3D9CB;
-  --chalk: #1A1714; --muted: #5A534A; --accent: #A8461F; --accent-soft: #FBE5DA; --on-accent: #FFFFFF;
+  --chalk: #1A1714; --muted: #554E46; --accent: #A8461F; --accent-soft: #FBE5DA; --on-accent: #FFFFFF;
   --brass: #8A5300; --brass-soft: #FFF1D6; --on-brass: #FFFFFF;
   --vale: #0B7346; --vale-soft: #E0F4EA; --on-vale: #FFFFFF;
   --grimm: #B3261E; --grimm-soft: #FCE8E6;
   --shadow: 0 1px 0 rgba(26,23,20,.04), 0 16px 32px -26px rgba(80,40,20,.35);
-  --glass: rgba(255,255,255,.60); --glass-solid: rgba(255,255,255,.92); --glass-nav: rgba(255,255,255,.70); --glass-line: rgba(255,255,255,.85); --glass-hi: rgba(255,255,255,.9);
-  --glow-red: rgba(255,0,51,.08); --glow-clay: rgba(217,119,87,.16);
+  --glass: rgba(255,255,255,.52); --glass-solid: rgba(255,255,255,.92); --glass-nav: rgba(255,255,255,.62); --glass-line: rgba(255,255,255,.85); --glass-hi: rgba(255,255,255,.9);
+  --field-1: #F6C9CB; --field-2: #F1D0BD; --field-3: #F4D6D2; --edge-hi: rgba(255,255,255,.95); --edge-lo: rgba(255,255,255,.45);
+  --sheen: linear-gradient(135deg, rgba(255,255,255,.35), rgba(255,255,255,0) 45%); --pane-shadow: 0 18px 36px -20px rgba(120,50,30,.30);
   --lit: linear-gradient(135deg, rgba(168,70,31,.14), rgba(255,0,51,.10)); --lit-line: rgba(168,70,31,.35);
   color-scheme: light;
 }
@@ -337,24 +340,24 @@ nav.tabs .dot { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 
 .lock p { color: var(--muted); margin: 0 0 16px; }
 .lock .pin { width: 100%; min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); text-align: center; font-size: 24px; letter-spacing: .4em; }
 .lock .err { color: var(--grimm); min-height: 24px; margin-top: 8px; font-size: 14px; }
-/* the glass look (his item 580): soft red and clay light behind frosted cards, larger corners, the jump bar floating with its view lit */
+/* the glass look (his item 580): a field of red and clay light fixed behind frosted panes, larger corners, the jump bar floating with its view lit.
+   The field's colours are opaque, so no spot of it is brighter (dark) or darker (light) than its brightest or darkest colour - the worst spot measured. */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(110% 55% at 0% 0%, var(--glow-red), transparent 62%), radial-gradient(110% 60% at 100% 100%, var(--glow-clay), transparent 62%),
-              radial-gradient(80% 45% at 100% 20%, var(--glow-clay), transparent 70%); }
-.card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn, nav.tabs { background: var(--glass-solid); box-shadow: inset 0 1px 0 var(--glass-hi), var(--shadow); }
-.card, .glance, .lrow, .tile, details.fold, .icon-btn, nav.tabs { border-color: var(--glass-line); }
-article.case, .nrow { border-top-color: var(--glass-line); border-right-color: var(--glass-line); border-bottom-color: var(--glass-line); }
+  background: radial-gradient(85% 55% at 8% 4%, var(--field-1), transparent 72%), radial-gradient(95% 62% at 100% 48%, var(--field-2), transparent 72%),
+              radial-gradient(90% 55% at 0% 100%, var(--field-3), transparent 72%), var(--ink); }
+.card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn, nav.tabs { background: var(--glass-solid); box-shadow: inset 0 1px 0 var(--glass-hi), var(--pane-shadow); }
+.card, .glance, .lrow, .tile, details.fold, .icon-btn, nav.tabs { border-color: var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi); }
+article.case, .nrow { border-top-color: var(--edge-hi); border-right-color: var(--edge-lo); border-bottom-color: var(--edge-lo); }
 .glance.hot { border-color: var(--accent); } .glance.warn { border-color: var(--brass); }
 .card, article.case, .glance, details.fold { border-radius: 22px; }
 .tile { border-radius: 20px; } .nrow, .lrow { border-radius: 16px; } .icon-btn { border-radius: 14px; }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn { background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }
-  nav.tabs { background: var(--glass-nav); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
+  .card, article.case, .glance, .nrow, .lrow, .tile, details.fold, .icon-btn { background: var(--sheen), var(--glass); -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%); }
+  nav.tabs { background: var(--sheen), var(--glass-nav); -webkit-backdrop-filter: blur(28px) saturate(190%); backdrop-filter: blur(28px) saturate(190%); }
 }
-nav.tabs { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 536px; margin: 0 auto; padding: 6px;
-  border: 1px solid var(--glass-line); border-radius: 28px; }
-nav.tabs button { border-radius: 22px; }
-nav.tabs button[aria-current="true"] { color: var(--chalk); background: var(--lit); box-shadow: inset 0 0 0 1px var(--lit-line); }
+nav.tabs { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 536px; margin: 0 auto; padding: 6px; border-width: 1px; border-style: solid; border-radius: 28px; }
+nav.tabs button { border-radius: 22px; color: var(--chalk); }
+nav.tabs button[aria-current="true"] { color: var(--chalk); background: var(--lit); box-shadow: inset 0 0 0 1px var(--lit-line), 0 6px 18px -6px rgba(255,0,51,.45); }
 nav.tabs button[aria-current="true"] svg { color: var(--accent); }
 .sheet { border-radius: 28px 28px 0 0; }
 @media (prefers-reduced-transparency: reduce) {
