@@ -24,8 +24,7 @@ const harness = js.replace(/\bload\(\);?\s*$/m, "") + `
       render(); dumped[t] = html + document.querySelector("#" + t).innerHTML;
     } catch (e) { errors.push(t + ": " + e.message); }
   }
-  console.log(errors.length ? "RENDER ERRORS:\\n" + errors.join("\\n") : "ALL TABS RENDERED");
-  if (${dump}) console.log(JSON.stringify(dumped));
-  process.exit(0);
+  const out = (errors.length ? "RENDER ERRORS:\\n" + errors.join("\\n") : "ALL TABS RENDERED") + "\\n" + (${dump} ? JSON.stringify(dumped) + "\\n" : "");
+  process.stdout.write(out, () => process.exit(0));      // the exit waits for the last byte: a pipe on Linux takes stdout asynchronously, and process.exit() drops what is still queued (the dump stopped at 64 KB, 6 Dec)
 })();`;
 globalThis.process = process; try { new Function(harness)(); } catch (e) { console.log("SCRIPT ERROR: " + e.message); }

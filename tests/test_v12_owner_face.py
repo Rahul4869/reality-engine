@@ -111,6 +111,17 @@ def _render(snap, tmp_path, name):
     assert tuple(dumped) == TABS
     return dumped
 
+def test_a_dump_many_times_a_pipes_64_kb_reaches_the_test_whole(monkeypatch, setting, tmp_path):
+    """PR 11's paid run (6 Dec): on Linux node writes to a pipe asynchronously, and render_check's process.exit() left its dump at 64 KB. The exit
+    now waits for the last byte. A snapshot padded to about six times 64 KB comes back whole and parses (on Linux this is red without the fix;
+    a Windows pipe is written at once, so there the source line holds it)."""
+    s = _full(monkeypatch, setting)
+    pad = "PAD-START " + " ".join(f"w{i:05d}" for i in range(50000)) + " PAD-END"          # 350,017 characters
+    s["health"]["wa_refused"] = pad
+    d = _render(s, tmp_path, "pipe")
+    assert sum(len(v) for v in d.values()) > 6 * 65536 and d["more"].count(pad) == 2, sum(len(v) for v in d.values())     # each view is dumped twice: as it shows, then opened
+    assert "process.stdout.write(out, () => process.exit(0))" in open("mission_control/render_check.mjs", encoding="utf-8").read()
+
 # ---------------- F3 ONE TAP, AND A FINGER CAN HIT IT
 TARGETS = (".btn", "nav.tabs button", ".toggle", ".thumb", ".icon-btn", ".say button")
 VERBS = ("data-verb", "data-rule", "data-chosen", "data-say", "data-input", "data-pick", "data-mode", "data-pause", "data-toggle", "data-step", "data-undo")
