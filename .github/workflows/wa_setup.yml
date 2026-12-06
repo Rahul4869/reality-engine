@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   setup:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}

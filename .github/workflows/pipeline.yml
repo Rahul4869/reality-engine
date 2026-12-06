@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   tick:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: write    # v11.1: ONLY the tick may start the Shorts / Case Files jobs (least privilege)
@@ -56,7 +56,7 @@ jobs:
   owner_inbox:                          # CH-4 (OE2-2): a kept input whose dispatch GitHub refused is handled at the next tick, not only at his next tap
     needs: tick
     if: always()
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: write
@@ -94,7 +94,7 @@ jobs:
   produce:
     needs: tick
     if: needs.tick.outputs.slot != ''
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 340
     concurrency:
       group: produce
@@ -158,7 +158,7 @@ jobs:
   release:
     needs: tick
     if: startsWith(needs.tick.outputs.action, 'release')
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
       group: release

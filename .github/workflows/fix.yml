@@ -11,7 +11,7 @@ permissions:
 jobs:
   fix:
     if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'FIX EP')
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 340
     concurrency:
       group: produce            # shares the lock with normal production: never two renders at once

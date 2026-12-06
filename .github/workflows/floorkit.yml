@@ -38,7 +38,7 @@ permissions:
 jobs:
   floorkit:
     if: ${{ inputs.task == 'floorkit' }}      # the one added line of this job: a first-run pick must not also file a kit from an empty link
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
       group: floorkit            # never two kit runs at once; NOT the group produce (behind a render the run would wait with his file shared)
@@ -82,7 +82,7 @@ jobs:
   # written to a summary or an artifact: the keys sit in the job env exactly as in the kit job above, and the step prints only what the code prints.
   firstrun:
     if: ${{ inputs.task != 'floorkit' }}
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
       group: firstrun            # never two first-run steps at once; NOT the group floorkit (a kit run holds his file shared for up to two hours) and NOT the group produce
