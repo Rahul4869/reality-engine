@@ -9,6 +9,7 @@ from whatifs.core import S, store, log, iso, parse_iso, now_utc, set_setting, st
 from whatifs import prompts as P
 from whatifs.models import ask, discover_models
 from whatifs import publish as PUB
+from whatifs import machine_time as MT          # PR10 R5 (M3): outside every try - an import that fails is a fault, never an open gate
 from whatifs import notify as NT          # v12 B-OWNER: every mail to him goes through notify.mail (one road: e-mail is the copy, both screens carry it)
 from whatifs import governor as G
 from whatifs import growth as GR
@@ -507,8 +508,7 @@ def _produce_slot(eps):
                       "or raise BUDGET_FLOOR_INR / BUDGET_CEILING_INR in Settings if you want to spend more. Nothing else is needed.</p>")
             set_setting("BUDGET_MAIL_MONTH", mk)
         return None
-    try:                                                        # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
-        from whatifs import machine_time as MT; ok_m, why_m = MT.room("produce")
+    try: ok_m, why_m = MT.room("produce")                       # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
     except Exception: ok_m, why_m = True, ""                    # a room check that fails never holds anything
     if not ok_m: log(f"machine time: not starting a new episode - {why_m}", "WARN"); MT.held("produce", why_m); return None
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE", "HELD", "HOLD_QC", "SKIPPED")}      # v8.10: a skipped slot stays skipped

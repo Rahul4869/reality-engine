@@ -2,6 +2,7 @@
 import os, re, sys, subprocess, json, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from whatifs import prompts as P
+from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try
 
 SECRET_ENVS = ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY",
                "SHEET_ID", "GH_TOKEN", "GITHUB_TOKEN", "OWNER_EMAIL",
@@ -87,8 +88,7 @@ def main():
     if not re.fullmatch(r"(?:whatifs|tools)/[\w/]+\.py", rel): print("not a repo file name, refused:", rel[:120]); return 0
     if not os.path.exists(rel): print("file not found", rel); return 0
     src = open(rel).read()
-    try:                                                                                        # PR10: a repair starts only when the month's machine time carries it
-        from whatifs import machine_time as MT; ok_m, why_m = MT.room("repair")
+    try: ok_m, why_m = MT.room("repair")                                                        # PR10: a repair starts only when the month's machine time carries it
     except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
     if not ok_m: print("no machine time for a repair this month:", why_m); MT.held("repair", why_m); return 0
     if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs on the owner's plan

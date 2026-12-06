@@ -376,3 +376,27 @@ def test_r3_a_count_that_cannot_be_made_is_mailed_once_a_day_not_each_tick(monke
     assert core.S("MACHINE_WARN_SENT") == "2026-12:50,2026-12:75,2026-12:blind:2026-12-21"          # the month's own tags stay; an old day's blind tag is let go
     MT.each_tick(T20 + dt.timedelta(hours=49))
     assert mails.count("Machine time could not be counted") == 2                                    # the next UTC day: told once more
+
+def _room_raises(monkeypatch):
+    def room(*a, **k): raise RuntimeError("the count's cell is unreadable")
+    monkeypatch.setattr(MT, "room", room)
+
+def test_r5_manage_a_room_check_that_raises_leaves_the_long_video_gate_open(monkeypatch, setting):
+    from whatifs import manage as MG
+    _screens(monkeypatch, setting); _shut(setting); _room_raises(monkeypatch)
+    assert MG.MT is MT                                                                              # R5 (M3): imported at the module's top, outside every try
+    def reached(n): raise RuntimeError("the slots were read")
+    monkeypatch.setattr(MG, "next_slots", reached)
+    with pytest.raises(RuntimeError, match="the slots were read"): MG._produce_slot([])            # no NameError, nothing held: the slots are read
+    assert _rows("machine_time") == [] and _rows("pipeline_stop") == []
+
+def test_r5_builds_a_room_check_that_raises_starts_the_change(monkeypatch, setting):
+    from whatifs import builds as BLD
+    _screens(monkeypatch, setting); _shut(setting); _room_raises(monkeypatch); went = []
+    monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": went.append((wf, inputs)) or True)
+    assert BLD.MT is MT and BLD.request_build("make the title bigger", "tweak") is True
+    assert [w[0] for w in went] == ["claude-build.yml"] and json.loads(core.S("MACHINE_HELD_BUILDS") or "[]") == [] and _rows("machine_time") == []
+
+def test_r5_repair_a_room_check_that_raises_lets_the_repair_run(monkeypatch, tmp_path, setting):
+    RP, calls, asked = _repair_bench(monkeypatch, tmp_path, '[{"status": "completed", "conclusion": "success"}]'); _shut(setting); _room_raises(monkeypatch)
+    assert RP.MT is MT and RP.main() == 0 and len(asked) == 1 and _starts(calls, ["gh", "pr", "create"]) and _rows("machine_time") == []
