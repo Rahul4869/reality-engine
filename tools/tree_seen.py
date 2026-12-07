@@ -12,18 +12,30 @@ def _t(s):
 
 def seen(repo, sha, own_run, get, now):
     """(True, run id) when a successful Checks run of the last DAYS days tested this commit's own tree (the same tree id: the tests and checks.yml are
-    part of it): a push or a start by hand tested its head commit's tree; a pull request run into main (its pull_requests name base main; an empty list
-    answers no) tested the merge with main, which is the branch's own tree only when the branch held all of this commit's parent (behind_by 0).
-    Anything else: (False, "")."""
+    part of it): a push or a start by hand tested its head commit's tree; a pull request run into main (its pull_requests name base main; once the pull
+    request is closed GitHub empties that list, and then it counts only when merged_into_main finds it merged into main as this very commit) tested the
+    merge with main, which is the branch's own tree only when the branch held all of this commit's parent (behind_by 0). Anything else: (False, "")."""
     c = get(f"/repos/{repo}/git/commits/{sha}"); tree = c["tree"]["sha"]; parent = ((c.get("parents") or [{}])[0] or {}).get("sha", "")
     for run in get(f"/repos/{repo}/actions/workflows/checks.yml/runs?status=success&per_page=100")["workflow_runs"]:
         if str(run.get("id")) == str(own_run) or (run.get("head_commit") or {}).get("tree_id") != tree: continue
         t = _t(run.get("created_at"))
         if not t or now - t > dt.timedelta(days=DAYS): continue
         if run.get("event") in ("push", "workflow_dispatch"): return True, str(run["id"])
-        into_main = any(((p or {}).get("base") or {}).get("ref") == "main" for p in run.get("pull_requests") or [])      # R4 (M2): a pull request into another branch tested that branch's commits too
+        prs = run.get("pull_requests") or []
+        into_main = any(((p or {}).get("base") or {}).get("ref") == "main" for p in prs)      # R4 (M2): a pull request into another branch tested that branch's commits too
+        if run.get("event") == "pull_request" and parent and not prs: into_main = merged_into_main(repo, sha, run, get)      # PR12: the list a closed pull request leaves empty
         if run.get("event") == "pull_request" and parent and into_main and get(f"/repos/{repo}/compare/{parent}...{run['head_sha']}").get("behind_by") == 0: return True, str(run["id"])
     return False, ""
+
+
+def merged_into_main(repo, sha, run, get):
+    """A pull request run whose pull_requests list is empty: its pull requests found by the run's head commit (GET /repos/{repo}/commits/{head_sha}/pulls;
+    the workflow token needs "Pull requests" read). True only when one of them has base main, is merged and its merge_commit_sha is `sha`; any error
+    or other reply answers False."""
+    try: prs = get(f"/repos/{repo}/commits/{run['head_sha']}/pulls")
+    except Exception: return False
+    return isinstance(prs, list) and any(isinstance(p, dict) and ((p.get("base") or {}).get("ref") == "main") and bool(p.get("merged_at")) and p.get("merge_commit_sha") == sha
+                                         for p in prs)
 
 
 def _get(path):

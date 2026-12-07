@@ -21,6 +21,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read          # PR12: a pull request run whose pull request is closed (GitHub empties its list) is found by its head commit: GET /repos/{repo}/commits/{sha}/pulls
     outputs:
       seen: ${{ steps.seen.outputs.seen }}
     steps:
