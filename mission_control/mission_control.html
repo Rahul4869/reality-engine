@@ -188,6 +188,9 @@ article.case.done { opacity: .7; }
 .nmain b { font-size: 15px; line-height: 1.35; }
 .nmain small { font-size: 13px; color: var(--muted); }
 .nrow .btn { flex: none; min-height: 44px; padding: 0 12px; font-size: 14px; }
+.nrow.two { flex-wrap: wrap; padding: 0; }                       /* finish-7dec 13 (ONE TAP): a card's two answers under its title, side by side, each half the row */
+.nrow .nbtns { display: flex; gap: 8px; width: 100%; padding: 0 8px 8px 12px; }
+.nrow .nbtns .btn { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opened { display: flex; flex-direction: column; gap: 8px; }
 .lrow { min-height: 56px; width: 100%; display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; text-align: left; cursor: pointer; box-shadow: var(--shadow); }
 .lrow .lt { flex: 1; min-width: 0; }
@@ -828,10 +831,12 @@ function needRow(it) {
   const vs = Object.entries(c.verbs || {}), links = (c.links || []).filter(u => /^https:\/\//.test(u));
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
   const sub = deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";
-  const one = c.kind === "merge" || vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's main answer sits on the row
-  const main = c.kind === "pick" ? "" : one ? `<button class="btn ${c.kind === "merge" ? "good" : "primary"}" data-verb="${esc(one[1])}" data-case="${esc(c.id)}" data-label="${esc(one[0])}">${esc(one[0])}</button>`
+  const one = vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's answer sits on the row
+  const two = c.kind !== "pick" && vs.length === 2;      // finish-7dec 13 (ONE TAP): a card with two answers (Approve, Remake; Merge now, Reject) shows both on its row
+  const main = c.kind === "pick" ? "" : two ? `<div class="nbtns">${verbButtons(c)}</div>`
+    : one ? `<button class="btn ${c.kind === "merge" ? "good" : "primary"}" data-verb="${esc(one[1])}" data-case="${esc(c.id)}" data-label="${esc(one[0])}">${esc(one[0])}</button>`
     : !vs.length && links.length === 1 ? linkButtons(c) : "";
-  return nrow(c.id, c.kind === "held" || c.kind === "expiry" ? "urgent" : "", headOf(c)[0], sub, main, ruled[c.id]);
+  return nrow(c.id, (c.kind === "held" || c.kind === "expiry" ? "urgent" : "") + (two && !ruled[c.id] ? " two" : ""), headOf(c)[0], sub, main, ruled[c.id]);
 }
 function alarmPart() {
   const al = S.alarms || [];

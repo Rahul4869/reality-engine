@@ -1,7 +1,8 @@
 """finish-7dec-b (BRIEF2, desk e60af892, 7 Dec 2026; 02 item 596 "I don't have any card on dashboard"): the owner's card, the rest of it.
 11 a card that asks him is on his dashboard in the run that made it - every job that can write one carries the dashboard's three lines and
 publishes right after the card (the tick once, at its own end); 12 an e-mail subject is cut at a sentence or a word, never into the
-opposite, and a special's subject names the thing and his tap first; 15 preview.yml closes his issue with true words for the kind it answered."""
+opposite, and a special's subject names the thing and his tap first; 15 preview.yml closes his issue with true words for the kind it answered;
+13 a Needs-you row shows one or two answers on the row itself."""
 import os, re, sys
 import yaml
 import pytest
@@ -176,3 +177,47 @@ def test_15_cli_previewdecide_writes_the_closing_words_to_the_steps_outputs(monk
     out = tmp_path / "gh_out"; monkeypatch.setenv("GITHUB_OUTPUT", str(out)); monkeypatch.setattr(sys, "argv", ["whatifs.cli", "previewdecide", "APPROVE DRAFT20261207"])
     cli.main()
     assert out.read_text(encoding="utf-8") == "close=Recorded. The Script_Previews tab shows the decision.\n"
+
+
+# ------------------------------------------------------------------ items 13 and 14: the page shows his taps where the row is
+def _views(snap, tmp_path, name):
+    """Each view's HTML as the page draws it from `snap` (mission_control/render_check.mjs --dump, as tests/test_dash_panel.py reads it)."""
+    import json, shutil, subprocess
+    if not shutil.which("node"): pytest.skip("node not installed")
+    p = tmp_path / f"{name}.json"; p.write_text(json.dumps(snap, default=str), encoding="utf-8")
+    run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], capture_output=True, text=True,
+                         encoding="utf-8", timeout=60, cwd=ROOT)
+    lines = run.stdout.strip().splitlines()
+    assert run.returncode == 0 and lines and lines[0] == "ALL TABS RENDERED", (run.stdout[-600:], run.stderr[-300:])
+    return json.loads(lines[-1])
+
+
+def _snap(monkeypatch):
+    import json
+    from whatifs import dash as DS, caretaker as CT
+    monkeypatch.setattr(CT, "last_runs", lambda: [])
+    return json.loads(json.dumps(DS.build_snapshot(), default=str))
+
+
+def _taps(html, cid):
+    """The answers drawn for row or card `cid` (its data-label words, in order)."""
+    return re.findall(r'data-verb="[^"]*" data-case="%s" data-label="([^"]+)"' % re.escape(cid), html)
+
+
+def _row(home, cid):
+    i = home.index(f'id="row-{cid}"'); ends = [j for j in (home.find('class="nrow', i + 10), home.find('<div class="blk', i)) if j > 0]
+    return home[home.rindex("<div", 0, i):min(ends) if ends else len(home)]
+
+
+def test_13_a_needs_you_row_shows_one_or_two_answers_on_the_row(monkeypatch, setting, tmp_path):
+    """BROKEN (item 596's card): a card with two answers (the Short's Approve, Remake) showed none on its row - two taps to answer. MENDED: one or
+    two answers sit on the row itself (two: side by side under the title); three or more open the card, as before; the cover pick stays a picker."""
+    setting("TWO_SCREENS_ON", "TRUE")
+    two = NT.send("special_ready", "Your new Short waits for your Approve (nothing is posted yet).", TWO, tier="week", episode="SPD1",
+                  default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key="special|SPD1")
+    one = NT.send("creative_review", "A film waits for your review.", [("Approve", "APPROVE EPD1")], tier="week", episode="EPD1", default="held", expires_h=24)
+    three = NT.send("creative_review", "Another film waits.", [("Approve", "APPROVE EPD2"), ("Hold", "HOLDREVIEW EPD2"), ("Remake", "REMAKE EPD2")],
+                    tier="week", episode="EPD2", default="held", expires_h=24)
+    home = _views(_snap(monkeypatch), tmp_path, "t13")["home"]
+    assert _taps(_row(home, two), two) == ["Approve", "Remake"] and re.search(r'class="nrow[^"]*\btwo\b[^"]*" id="row-%s"' % two, home), _row(home, two)
+    assert _taps(_row(home, one), one) == ["Approve"] and _taps(_row(home, three), three) == [], (_row(home, one), _row(home, three))
