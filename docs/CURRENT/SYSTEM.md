@@ -405,7 +405,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Look_Fingerprints | 4 | ts, episode_id, kind, sig |  |
 | Duties | 9 | date, what, where, cells, done, told ... |  |
 | Owner_Verdicts | 17 | ref, kind, title, url, topic, asked ... |  |
-| Scoreboard | 5 | date, subs, hours, shorts_90, src |  |
+| Scoreboard | 7 | date, subs, hours, shorts_90, src, views_28 ... |  |
 | Docket | 19 | id, kind, ref, claim, metric, direction ... |  |
 | Snapshots | 6 | ts, yt_id, video_key, kind, age_min, views |  |
 | Line_Marks | 12 | episode_id, yt_id, ts, start, end, units ... |  |
