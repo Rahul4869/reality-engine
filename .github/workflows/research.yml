@@ -26,5 +26,5 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"          # numpy: the department runner reads whatifs/enforce.py (tests/test_job_imports.py)
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"          # numpy: the department runner reads whatifs/enforce.py; PIL: a 'not found' lists the models again and a new picture model's test reads its frame (drift._draw; tests/test_job_imports.py)
       - run: python -m whatifs.cli research
