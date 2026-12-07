@@ -2,7 +2,7 @@
 11 a card that asks him is on his dashboard in the run that made it - every job that can write one carries the dashboard's three lines and
 publishes right after the card (the tick once, at its own end); 12 an e-mail subject is cut at a sentence or a word, never into the
 opposite, and a special's subject names the thing and his tap first; 15 preview.yml closes his issue with true words for the kind it answered;
-13 a Needs-you row shows one or two answers on the row itself."""
+13 a Needs-you row shows one or two answers on the row itself; 14 the money and plan rows keep their taps on the page."""
 import os, re, sys
 import yaml
 import pytest
@@ -221,3 +221,23 @@ def test_13_a_needs_you_row_shows_one_or_two_answers_on_the_row(monkeypatch, set
     home = _views(_snap(monkeypatch), tmp_path, "t13")["home"]
     assert _taps(_row(home, two), two) == ["Approve", "Remake"] and re.search(r'class="nrow[^"]*\btwo\b[^"]*" id="row-%s"' % two, home), _row(home, two)
     assert _taps(_row(home, one), one) == ["Approve"] and _taps(_row(home, three), three) == [], (_row(home, one), _row(home, three))
+
+
+def test_14_machine_times_budget_taps_and_the_plan_groups_rows_are_on_the_page(monkeypatch, setting, tmp_path):
+    """BROKEN: (a) a machine_time row (Budget +5 USD / Budget -5 USD in his e-mail; rows 64-65 OPEN on 7 Dec) showed on the page as text with no
+    button; (b) the plan group's rows (`notify.GROUPS` "plan": a department's budget used, a build held ...) were in the snapshot and drawn nowhere.
+    MENDED: an open money row with taps shows them (More about money); the plan group's rows are under The plan (a card that asks is in Needs you
+    already, not twice); the page's tap finds both. The taps are the e-mail's own: Budget +5 USD moves the pipeline's counted limit, spends nothing."""
+    from whatifs import dash as DS, machine_time as MT
+    setting("TWO_SCREENS_ON", "TRUE")
+    mt = NT.send("machine_time", "Machine time: 75% of this month's USD 12 used.", MT.BUTTONS, tier="week", dedupe_key="machine_time|2026-12|75")
+    pl = NT.send("org_cap", "Research has used its thinking budget for this month (Rs 300). Urgent work continues.", tier="week", dedupe_key="org_cap|research|2026-12")
+    snap = _snap(monkeypatch); views = _views(snap, tmp_path, "t14")
+    assert _taps(views["money"], mt) == ["Budget +5 USD", "Budget -5 USD"] * 2, views["money"][-1500:]      # the dump holds the view twice (as it shows, every card opened)
+    assert "Research has used its thinking budget" in views["more"] and pl in [r["id"] for r in snap["groups"]["plan"]], snap["groups"]["plan"]
+    page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read()
+    tap = next(x for x in page.splitlines() if "async function tapVerb" in x); body = page[page.index(tap):page.index(tap) + 600]
+    assert "g.money" in body and "g.plan" in body, body
+    before = core.S("MACHINE_LIMIT_USD", float)
+    verb = snap["groups"]["money"][[r["id"] for r in snap["groups"]["money"]].index(mt)]["verbs"]["Budget +5 USD"]
+    ok, said = DS.route(verb); assert ok and core.S("MACHINE_LIMIT_USD", float) == before + 5, (ok, said)
