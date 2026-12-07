@@ -6,7 +6,8 @@ dashboard and on WhatsApp (Resume, Pause, an Approve tap, a Hold tap, a Fix tap,
 and the dashboard snapshot a job publishes. Any blocked import - raised, or caught and only logged - is red. A job the test cannot run is named
 in NOT_RUN with its reason; a new job with a hand-written line and neither is red.
 6 Dec: the first un-paused tick on GitHub crashed on "No module named 'cv2'" (manage._produce_slot -> governor -> costguard.lines -> scenes ->
-drawn), a path the paused tick never reached."""
+drawn), a path the paused tick never reached. 6 Dec 23:21 UTC: the Pre-production look crashed the same way once his Sheet armed the launch
+flagship (preprod.due -> salvo.part2_fits -> governor.month_fit -> costguard.lines -> scenes -> drawn), so the looks also run armed, both ways."""
 import glob, json, os, re, shlex, subprocess, sys
 import yaml
 
@@ -17,7 +18,7 @@ PIP_IMPORTS = {"requests": ["requests", "urllib3", "certifi", "charset_normalize
                "pytest": ["pytest", "pluggy", "iniconfig", "packaging"], "pyyaml": ["yaml"], "python-docx": ["docx", "lxml", "typing_extensions"],
                "skia-python": ["skia"]}
 SYSTEM = ["tzdata"]          # the system's time zones: Ubuntu has them; on Windows the tzdata package stands in for them
-LOOK = ["look"]
+LOOK = ["look", "look_armed_this_month", "look_armed_next_month"]          # the flagship not armed; armed with Part 2's slot in this month / the next
 SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may_start", "short_due", "snapshot"],
              ("pipeline.yml", "owner_inbox"): ["resume", "pause", "approve", "hold", "fix", "typed", "whatsapp", "snapshot"],
              ("dash.yml", "act"): ["resume", "pause", "approve", "hold", "fix", "typed", "snapshot"],
@@ -83,6 +84,22 @@ def cards():
     review = NT.send("creative_review", "A test film is ready for your review.", [("Approve", "APPROVE EP1"), ("Hold", "HOLDREVIEW EP1")], tier="now")
     hold = NT.send("contract_hold", "A test film is held by its checks.", [("Fix", "CONTRACT FIX EP1")], tier="now")
     return {"resume": "RESUME", "pause": "PAUSE", "approve": f"ACT|{review}|0", "hold": f"ACT|{review}|1", "fix": f"ACT|{hold}|0"}
+PRICED = []
+def armed_look(scenario, look):
+    """His Sheet since 6 Dec: the launch flagship ARMED (salvo._ready() true), so the look prices Part 2 (salvo.part2_fits) on a clock in the
+    scenario's month - the 1st at noon (Part 2's Saturday slot in this month) or the last day at noon (in the next). PRICED names the branch run."""
+    import datetime as dt
+    from whatifs import governor as G
+    from whatifs.org import salvo as SAL
+    for k, v in (("SALVO_ON", "TRUE"), ("SALVO_FLAGSHIP", "ARMED"), ("FORMATS_ON", "TRUE"), ("FORMAT_FORCE", ""), ("HOOKS_ON", "TRUE"), ("ENDINGS_ON", "TRUE"),
+                 ("TWO_SCREENS_ON", "TRUE"), ("CONTRACT_OFF", "")): core.set_setting(k, v)
+    os.environ.pop("WI_FORMAT", None)
+    first = now.replace(day=1, hour=12, minute=0, second=0, microsecond=0); last = (first + dt.timedelta(days=32)).replace(day=1) - dt.timedelta(days=1)
+    t = first if scenario == "look_armed_this_month" else last
+    fit, clock = G.month_fit, SAL.now_utc
+    SAL.now_utc = lambda: t; G.month_fit = lambda *a, **k: (PRICED.append("next month" if "extra_inr" in k else "this month"), fit(*a, **k))[1]
+    try: sys.argv = ["whatifs.cli", *look]; runpy.run_module("whatifs.cli", run_name="__main__")
+    finally: G.month_fit, SAL.now_utc = fit, clock
 
 for scenario in SCEN:
     if (WF, JOB) == ("pipeline.yml", "tick"):
@@ -121,8 +138,10 @@ for scenario in SCEN:
         verbs = globals().setdefault("VERBS", cards())
         m = {"resume": {"text": "resume"}, "status": {"text": "status"}, "approve": {"payload": verbs["approve"]}, "typed": {"text": "More wonder in the first minute, please."}}[scenario]
         os.environ["WA_PAYLOAD"] = sealed({"messages": [dict(m, id=f"wamid.{scenario}", ts=int(now.timestamp()))]}); cli(scenario, "wa_inbound")
-    elif scenario == "look":
-        cli(scenario, *(["special", "--kind", "special", "--if-due", "--check"] if WF == "special.yml" else ["preprod", "--check"]))
+    elif scenario.startswith("look"):
+        look = ["special", "--kind", "special", "--if-due", "--check"] if WF == "special.yml" else ["preprod", "--check"]
+        if scenario == "look": cli(scenario, *look)
+        else: del PRICED[:]; _record(scenario, lambda s=scenario, lk=look: armed_look(s, lk)); results[-1]["action"] = ",".join(PRICED)
     elif scenario == "plan_guard_imports":                  # the guard loads whatifs/truth.py by path, as tools/plan_guard.py does (a whole run takes a minute)
         def go():
             import importlib.util
@@ -204,6 +223,9 @@ def test_every_job_imports_only_its_own_pip_line(tmp_path):
             acts = {r["scenario"]: r["action"] for r in results}
             assert acts["paused"] == "paused" and acts["nothing_to_start"] == "busy" and acts["video_may_start"] == "produce", acts      # each path was really run
             assert acts["short_due"] == "short started", acts
+        if wf_job[0] == "preprod.yml":                      # the armed looks really priced Part 2, both ways (salvo.part2_fits -> governor.month_fit)
+            acts = {r["scenario"]: r["action"] for r in results}
+            assert acts["look_armed_this_month"] == "this month" and acts["look_armed_next_month"] == "next month", (wf_job, acts)
     assert not red, red
 
 
