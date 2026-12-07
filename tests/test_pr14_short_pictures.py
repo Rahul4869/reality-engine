@@ -252,3 +252,25 @@ def test_a_views_or_payoff_reason_the_writer_already_had_never_costs_the_challen
     assert out["beats"][0]["line"] == line[0] and [i.split(":")[0] for i in SEAT.script_issues(out, "S1")] == ["THE PAYOFF"]      # the line is taken; the remake still repairs the payoff
     line[0] = "Your arms fog. You step in."
     out = SH._first_line_contest(sc, "S1", [], {"premise": "x"}, "SHPR14C2"); assert out["beats"][0]["line"] == "Step inside, and your arms fog."      # two sentences, one sight and one view: refused
+
+# ------------------------------------------------------------------ PR14 step 4: an offline Short picture has detail where the long video's opening shows it
+def test_an_offline_short_picture_has_detail_where_the_long_videos_opening_window_shows_it(tmp_path, monkeypatch):
+    """PR14 step 4: a long video about a promoted Short opens on that Short's footage through a window that cuts the middle of an upright picture
+    and enlarges it 1.78 times (opening.fit); a moving still pushes deeper still. The offline picture's large shapes alone can leave that window
+    bare (SH209901010900|2, pushed: detail 2.3 - check opening_shown then read the film's grade, alike 0.04, though the film showed the footage);
+    a real picture moved and cut so has 22.7 to 34.1. An offline SHORT picture now carries fine detail; a long video's is byte for byte as before."""
+    import cv2
+    from whatifs import opening as OP
+    def window(p):            # the middle of the upright picture as the opening shows it once a push has gone 1.33 times deeper
+        fr = cv2.resize(cv2.imread(p), (360, 640), interpolation=cv2.INTER_AREA); fr = cv2.resize(fr[79:560, 45:315], (360, 640))
+        cw, ch = OP.fit(360, 640, 640, 360)["crop"]; y = max(0, min(640 - ch, int(round(640 * core.S("OPENING_WINDOW_Y", float) - ch / 2))))
+        return float(OP.detail(cv2.resize(fr[y:y + ch, :cw], (640, 360), interpolation=cv2.INTER_LANCZOS4)).std())
+    for k in (2, 18, 24, 26):                                                                       # the four bare ones among seeds 0..39
+        a, b = str(tmp_path / f"a{k}.png"), str(tmp_path / f"b{k}.png")
+        MD.fake_image(a, 1040, 1872, f"SH209901010900|{k}", "x"); MD.fake_image(b, 1040, 1872, f"SH209901010900|{k}", "x", fine=True)
+        assert window(a) < 6 and window(b) >= 12, (k, window(a), window(b))      # bare before (1.2 to 5.2); 12.9 to 16.2 now
+        assert abs(SEAT.light_of(b)["luma"] - SEAT.light_of(a)["luma"]) < 5, k                    # the same picture to the eye: its light is kept
+    got, real = [], MD.fake_image
+    monkeypatch.setattr(MD, "fake_image", lambda path, w, h, seed, label="", fine=False: (got.append(fine), real(path, w, h, seed, label, fine))[1])
+    MD.still("a sight", str(tmp_path / "s.png"), "SHPR14", seed="s", w=104, h=187); MD.still("a sight", str(tmp_path / "e.png"), "EPPR14", seed="s", w=187, h=104)
+    assert got == [True, False]                                                                       # a Short's picture is fine; a long video's as before

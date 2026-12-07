@@ -62,7 +62,12 @@ def _paid_dl(url, path):
     raise last
 
 # ---------------- fake assets (rehearsal) ----------------
-def fake_image(path, w, h, seed, label=""):
+FAKE_FINE = (500, 200, 60, 24, 40)   # PR14 step 4: an offline SHORT picture's fine detail - this many small spots, h/200 to h/60 across, each 24 to 40 grey levels lighter or darker than what lies under it
+
+def fake_image(path, w, h, seed, label="", fine=False):
+    """An offline picture: a gradient and 18 large soft shapes. fine = True (a Short's picture, PR14 step 4): small spots on top as well, so that
+    any part of it has detail as a real picture does - the long video's opening window cuts the middle of a Short's upright picture and enlarges
+    it 1.78 times, and the large shapes alone can leave that window almost bare (check opening_shown then reads the film's grade, not the picture)."""
     rng = random.Random(seed); img = Image.new("RGB", (w, h))
     d = ImageDraw.Draw(img)
     c1 = (rng.randint(0, 60), rng.randint(20, 90), rng.randint(60, 140)); c2 = (rng.randint(150, 255), rng.randint(80, 180), rng.randint(20, 90))
@@ -71,6 +76,11 @@ def fake_image(path, w, h, seed, label=""):
     for _ in range(18):
         x, y, r = rng.randint(0, w), rng.randint(0, h), rng.randint(h // 30, h // 6)
         d.ellipse([x - r, y - r, x + r, y + r], fill=(rng.randint(0, 255), rng.randint(0, 255), rng.randint(0, 255)))
+    if fine:                                                   # drawn after the shapes from the same seed: the shapes and the gradient are as before
+        px = img.load(); n, a, b, k0, k1 = FAKE_FINE
+        for _ in range(n):
+            x, y, r = rng.randrange(w), rng.randrange(h), rng.randint(max(2, h // a), max(3, h // b)); k = rng.choice((-1, 1)) * rng.randint(k0, k1)
+            d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(max(0, min(255, v + k)) for v in px[x, y]))
     img = img.filter(ImageFilter.GaussianBlur(2))
     if label: ImageDraw.Draw(img).text((20, 20), label[:60], fill=(255, 255, 255))
     img.save(path, quality=92); return path
@@ -140,7 +150,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
             prompt = with_directive(prompt, S("IMAGE_PROMPT_MAX_CHARS", int) - (len(lock_) + 2 if lock_ and not premium else 0) - sw_len, vertical=h > w, keep=_nb)
     if FAKE:
         cost("image_premium" if premium else "image", "fal", 1, 0.0, episode)      # v12 V2d: offline, what WOULD be paid is on record without a rupee - the estimate is checked against it (costguard.reconcile)
-        return fake_image(path, w, h, seed or prompt, prompt), None
+        return fake_image(path, w, h, seed or prompt, prompt, fine=str(episode or "").startswith("SH")), None      # PR14 step 4: a Short's picture carries fine detail; a long video's is byte for byte as before
     if not fal_allowed(): raise RuntimeError("fal credit exhausted")
     watched = model is None and S("MODEL_STEWARD_ON", bool)         # AF-L4 (audit e): a picture model's failure is told to the Model Steward like a clip's; never the bake-off's explicit model
     model = model or (S("FAL_PREMIUM_MODEL") if premium else S("FAL_STILL_MODEL"))      # v10: an explicit model only for the bake-off
