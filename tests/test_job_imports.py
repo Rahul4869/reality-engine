@@ -24,9 +24,9 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("dash.yml", "act"): ["resume", "pause", "approve", "hold", "fix", "typed", "snapshot"],
              ("whatsapp.yml", "inbound"): ["resume", "status", "approve", "typed", "snapshot"],
              ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK, ("special.yml", "due"): LOOK,
-             ("checks.yml", "ready_mail"): ["prready"], ("claude-build.yml", "report"): ["build_ready", "build_used"],
-             ("preview.yml", "decide"): ["previewdecide"], ("research.yml", "run"): ["research", "research_new_models"], ("sheets.yml", "sheets"): ["sheets"],
-             ("upload_check.yml", "check"): ["upload_check"], ("wa_setup.yml", "setup"): ["wa_templates"],
+             ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "snapshot"],
+             ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
+             ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"]}
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there"}
@@ -102,6 +102,8 @@ def armed_look(scenario, look):
     finally: G.month_fit, SAL.now_utc = fit, clock
 
 for scenario in SCEN:
+    if scenario == "snapshot" and (WF, JOB) not in (("pipeline.yml", "tick"), ("pipeline.yml", "owner_inbox"), ("dash.yml", "act"), ("whatsapp.yml", "inbound")):
+        snapshot(); continue                                # finish-7dec 11: a job that writes a card that asks publishes the snapshot in its own run
     if (WF, JOB) == ("pipeline.yml", "tick"):
         if scenario == "paused": core.set_setting("PAUSED", "TRUE")
         if scenario == "nothing_to_start":

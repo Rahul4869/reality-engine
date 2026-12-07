@@ -1,0 +1,101 @@
+"""finish-7dec-b (BRIEF2, desk e60af892, 7 Dec 2026; 02 item 596 "I don't have any card on dashboard"): the owner's card, the rest of it.
+11 a card that asks him is on his dashboard in the run that made it - every job that can write one carries the dashboard's three lines and
+publishes right after the card (the tick once, at its own end)."""
+import os, re, sys
+import yaml
+import pytest
+from whatifs import core, notify as NT, publish as PUB
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CF = ("CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN")
+TWO = [("Approve", "SPECIAL APPROVE SPB1"), ("Remake", "SPECIAL REMAKE short")]
+
+
+def _wf(name): return yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8"))
+
+
+@pytest.fixture
+def cf(monkeypatch):
+    """The dashboard set up (the three Cloudflare lines a job carries) and its publish recorded: each call notes the open rows that ask him."""
+    from whatifs import dash as DS
+    for k in CF: monkeypatch.setenv(k, "planted")
+    seen = []; monkeypatch.setattr(DS, "publish", lambda: seen.append([r["id"] for r in NT.needs()]) or True)
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    del NT._ASKED[:]; yield seen; del NT._ASKED[:]
+
+
+# ------------------------------------------------------------------ item 11: the card is on his dashboard in the run that made it
+def test_11_a_card_that_asks_is_published_right_after_it_is_written_and_an_inform_row_is_not(cf, setting):
+    """BROKEN (02 item 596): the Short's run wrote its card and ended; the dashboard showed it only at the next tick (up to 50 minutes). MENDED: the
+    row that asks him (`notify.needs`) is written, then the snapshot is published once - with the row in it."""
+    setting("TWO_SCREENS_ON", "TRUE")
+    aid = NT.send("special_ready", "Your new Short waits for your Approve (nothing is posted yet).", TWO, tier="now", urgent=True, episode="SPB1",
+                  default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key="special|SPB1")
+    assert cf == [[aid]], cf
+    NT.send("special_ready", "the same card again", TWO, tier="now", urgent=True, episode="SPB1", default="x", expires_h=72, dedupe_key="special|SPB1")
+    NT.send("scheduled", "A video is scheduled.", tier="week", episode="EPB1")                       # an inform row: nothing to tap, no publish
+    assert cf == [[aid]], cf                                                                     # the same open card is not written twice: no second publish
+
+
+def test_11_the_special_runs_card_reaches_the_dashboard_in_its_own_run(cf, setting, monkeypatch):
+    """The Short's real call (`specials._await_review`, from `shorts2._hand_over`): its card is on the published snapshot of the same run."""
+    from whatifs import specials as SP
+    setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(PUB, "drive_upload", lambda path, name, public=False: ("FID", None))
+    SP._await_review("x/SPB2.mp4", {"title": "T"}, "short", "SPB2", [{"who": "GUIDE", "line": "What if the Moon stopped?"}], checks="pass")
+    card = [r["id"] for r in core.store().rows("Owner_Actions") if r.get("episode_id") == "SPB2"]
+    assert len(card) == 1 and cf == [card], (card, cf)
+
+
+def test_11_a_failed_publish_never_fails_the_job_and_no_dashboard_means_no_publish(cf, setting, monkeypatch):
+    """Its own try: a publish that raises is one WARN line and the card's id is returned (the tick publishes it). A job without the three lines
+    publishes nothing (the dashboard is not set up there)."""
+    from whatifs import dash as DS
+    said = []; monkeypatch.setattr(NT, "log", lambda m, level="INFO", *a, **k: said.append((level, str(m))))
+    def down(): raise RuntimeError("Cloudflare answered 503")
+    monkeypatch.setattr(DS, "publish", down)
+    aid = NT.send("creative_review", "A film waits for your review.", [("Approve", "APPROVE EPB3"), ("Hold", "HOLDREVIEW EPB3")], tier="week",
+                  episode="EPB3", default="held", expires_h=24)
+    assert aid and [l for l, m in said if "dashboard" in m and "503" in m] == ["WARN"], said
+    for k in CF: monkeypatch.delenv(k)
+    calls = []; monkeypatch.setattr(DS, "publish", lambda: calls.append(1))
+    NT.send("creative_review", "Another film waits.", [("Approve", "APPROVE EPB4")], tier="week", episode="EPB4", default="held", expires_h=24)
+    assert calls == [] and NT._ASKED == [], calls
+
+
+def test_11_the_tick_publishes_once_at_its_end(cf, monkeypatch, tmp_path):
+    """The tick publishes the snapshot itself (manage.tick); a card it writes after that step is published once when the tick returns - never one
+    publish a card inside the tick (the 1-core machine, 15 minutes)."""
+    from whatifs import cli, manage as MG, dash as DS
+    def tick():
+        for n in (1, 2): NT.send("creative_review", f"Film {n} waits.", [("Approve", f"APPROVE EPT{n}")], tier="week", episode=f"EPT{n}", default="held", expires_h=24)
+        assert cf == [] and NT.DEFER[0], cf                                                     # inside the tick: no publish yet
+        return {"action": "idle"}
+    monkeypatch.setattr(MG, "tick", tick); monkeypatch.setattr(DS, "kept", lambda: 0)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out")); monkeypatch.setattr(sys, "argv", ["whatifs.cli", "tick"])
+    cli.main()
+    assert len(cf) == 1 and len(cf[0]) == 2 and not NT.DEFER[0], cf
+
+
+ASKS = {"tick", "dash_drain", "dash_action", "wa_inbound", "produce", "$RELEASE_ACTION", "special", "learn", "trends", "research", "bakeoff", "voices",
+        "sheets", "fixheld", "preview", "previewdecide", "build_ready", "prready", "floorkit", "$CMD", "upload_check"}
+NEVER = {"brief": "the monthly brief is an inform row (nothing to tap)", "preprod": "drafts only; preprod.py writes no owner row",
+         "setup": "writes the Sheet's tabs; no owner row", "wa_templates": "WhatsApp's templates; no owner row",
+         "build_used": "a build's minutes on its ticket (an inform row)", "rehearsal": "fake mode in Checks: no key, no dashboard"}
+
+
+def test_11_every_job_that_can_write_a_card_that_asks_carries_the_dashboards_three_lines():
+    """BROKEN: special.yml (and produce, release, learn, preview, the build's report ...) held no Cloudflare line, so their dashboard publish was a
+    quiet no-op. MENDED: every step that runs a command that can write a row that asks him carries CF_ACCOUNT_ID, CF_KV_NAMESPACE_ID and
+    CF_KV_TOKEN (its own env or its job's); every command a workflow runs is in ASKS or NEVER (a new one is classified, never missed)."""
+    bad, unknown = [], []
+    for f in sorted(os.listdir(os.path.join(ROOT, ".github", "workflows"))):
+        for jn, job in (_wf(f).get("jobs") or {}).items():
+            for s in job.get("steps") or []:
+                for line in str(s.get("run") or "").splitlines():
+                    for cmd in re.findall(r"python -m whatifs\.cli\s+\"?(\$?\w+)", line):
+                        if "--check" in line: continue                                          # the 1-core looks make nothing
+                        if cmd not in ASKS and cmd not in NEVER: unknown.append((f, jn, cmd)); continue
+                        env = dict(job.get("env") or {}, **(s.get("env") or {}))
+                        if cmd in ASKS and any(env.get(k) != "${{ secrets.%s }}" % k for k in CF): bad.append((f, jn, cmd))
+    assert not unknown and not bad, (unknown, bad)
+    sp = _wf("special.yml")["jobs"]; assert not any(k in sp["due"]["env"] for k in CF)          # the look keeps the heavy job's env (tests/test_pr10_machine_time.py)

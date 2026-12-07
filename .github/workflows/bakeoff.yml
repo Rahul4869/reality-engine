@@ -36,3 +36,7 @@ jobs:
       - run: |
           pip install -q -r requirements.txt
       - run: python -m whatifs.cli bakeoff
+        env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
