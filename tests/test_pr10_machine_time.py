@@ -183,7 +183,7 @@ def test_t6_the_workflows():
     ck = _wf("checks.yml"); on = ck[True]                                                           # yaml reads the key `on` as True
     assert on["push"] == {"branches": ["main"]} and "pull_request" in on and "workflow_dispatch" in on
     ag = ck["jobs"]["already_green"]
-    assert ag["runs-on"] == "ubuntu-slim" and ag["continue-on-error"] is True and ag["permissions"] == {"contents": "read", "actions": "read"} and ck["permissions"] == {"contents": "read"}
+    assert ag["runs-on"] == "ubuntu-slim" and ag["continue-on-error"] is True and ag["permissions"] == {"contents": "read", "actions": "read", "pull-requests": "read"} and ck["permissions"] == {"contents": "read"}      # PR12 (a test changed BY DESIGN): the closed pull request's lookup
     assert len(ag["steps"]) == 3 and all(s.get("if") == MAIN_ONLY for s in ag["steps"]) and "secrets." not in json.dumps(ag)
     assert ag["outputs"] == {"seen": "${{ steps.seen.outputs.seen }}"} and ag["steps"][-1]["run"] == "python tools/tree_seen.py || true"
     g = ck["jobs"]["guard_and_rehearsal"]
@@ -242,6 +242,35 @@ def test_t7_a_tree_is_seen_only_when_a_successful_run_tested_exactly_it(monkeypa
     fresh = dict(_run7(7, "push"), created_at=core.iso(core.now_utc() - dt.timedelta(hours=1)))      # main reads the real clock
     monkeypatch.setattr(TS, "_get", _gh7([fresh])[0])
     assert TS.main() == 0 and out.read_text(encoding="utf-8").splitlines()[-1] == "seen=yes" and "run 7" in capsys.readouterr().out
+
+def _gh7b(runs, pulls, behind=0):
+    """_gh7 that also answers GET /repos/{repo}/commits/{sha}/pulls with `pulls` (an exception: the lookup raises it)."""
+    get0, asked = _gh7(runs, behind)
+    def get(path):
+        if not path.endswith("/pulls"): return get0(path)
+        asked.append(path)
+        if isinstance(pulls, Exception): raise pulls
+        return pulls
+    return get, asked
+
+def _pr7(base="main", merged=True, merge_sha="S1"):
+    return {"number": 11, "base": {"ref": base}, "merged_at": core.iso(NOW7 - dt.timedelta(hours=1)) if merged else None, "merge_commit_sha": merge_sha}
+
+def test_t7_a_closed_pull_request_is_found_by_its_head_commit():
+    """PR12: GitHub empties a pull request run's pull_requests once the pull request is closed (PR 11's run 47706357220, read for the push run
+    47713447154 on main after the Merge): the pull request is found by the run's head commit and counts only when merged into main AS this commit."""
+    closed = _run7(9, "pull_request", base="", head="H9")                                          # base "" = the list GitHub emptied
+    seen = lambda pulls, behind=0: TS.seen("o/r", "S1", "99", _gh7b([closed], pulls, behind)[0], NOW7)
+    assert seen([_pr7()]) == (True, "9")                                                            # merged into main as S1: the push run on main is its twin
+    assert seen([_pr7(base="v12-organisation")]) == (False, "")                                     # a pull request into another branch
+    assert seen([_pr7(merge_sha="S0")]) == (False, "")                                              # merged into main, but as another merge commit
+    assert seen([_pr7(merged=False)]) == (False, "") and seen([]) == (False, "")                    # not merged; no pull request found
+    assert seen(OSError("GitHub does not answer")) == (False, "") and seen({"message": "Not Found"}) == (False, "")      # the lookup raising; a reply that is no list
+    assert seen([_pr7()], behind=1) == (False, "")                                                  # the branch lacked a commit of main: the compare still decides
+    get, asked = _gh7b([closed], [_pr7(base="v12-organisation"), _pr7()]); assert TS.seen("o/r", "S1", "99", get, NOW7) == (True, "9")
+    assert asked[-2:] == ["/repos/o/r/commits/H9/pulls", "/repos/o/r/compare/P1...H9"], asked
+    get, asked = _gh7b([_run7(9, "pull_request", head="H9")], OSError("not asked")); assert TS.seen("o/r", "S1", "99", get, NOW7) == (True, "9")
+    assert not any(p.endswith("/pulls") for p in asked), asked                                      # a list GitHub kept is read as before: no lookup
 
 
 # ------------------------------------------------------------------ T8: green only once the suite's own check ran
