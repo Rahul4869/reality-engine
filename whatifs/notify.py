@@ -249,6 +249,16 @@ def whole(text, n):
     if len(text) > n and s >= 0 and s + len(re.match(r"\S+", text[s:]).group(0)) > n: return text[:s].rstrip()
     return text[:n]
 
+def subject(text, n=70):
+    """finish-7dec 12 (02 item 596): an e-mail subject from a row's words, at most `n` characters: the whole sentences that fit; when the first one
+    alone is longer, its whole words that fit and "..." - never a cut inside a word (the cut at 70 made "If you do nothing" read "If you do not": the
+    opposite of the card)."""
+    t = " ".join(str(text).split())
+    if len(t) <= n: return t
+    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", t) if m.end() <= n]
+    if ends: return t[:ends[-1]]
+    return t[:n - 3].rsplit(" ", 1)[0].rstrip(" ,;:-") + "..."
+
 def _screen_text(subject, html, buttons=()):
     """R1-52 (4), inside PART 2 (item 149: the screens are the road, the mail the copy): a mail's words as its row shows them. A link he must follow is
     written out as the memo writes one in a row - "<the link's words>: <address>" - before the tags go: only https, never an address with a query or a
@@ -309,7 +319,7 @@ def _alarm(kind, text, buttons, episode, default, expires_h, key, mailed=False, 
     if not mailed:                                                     # R17 (5 c): an alarm that came through notify.mail is mailed once
         try:
             from whatifs import publish as PUB
-            head = str(row["text"])[:70]
+            head = subject(row["text"])                                # finish-7dec 12: a whole sentence or whole words, never a cut inside one
             went = bool(PUB.email(head if head.upper().startswith("URGENT") else "URGENT: " + head, _email_body(row)))      # never "URGENT: URGENT: ..."
         except Exception as e: log(f"the alarm's e-mail failed: {scrub(e)[:120]}", "WARN")
     if WA.configured() or FAKE: _tell(row, now)
@@ -372,7 +382,7 @@ def _deliver_now(row):
     sent = False
     try:
         from whatifs import publish as PUB
-        sent = bool(PUB.email(("URGENT: " if urgent else "") + str(row["text"])[:70], _email_body(row)))
+        sent = bool(PUB.email(("URGENT: " if urgent else "") + subject(row["text"]), _email_body(row)))      # finish-7dec 12: never cut into the opposite
     except Exception as e: log(f"owner message email failed: {scrub(e)[:120]}", "WARN")
     try:                                                          # v9.4b hook: WhatsApp when configured
         from whatifs import wa as WA
