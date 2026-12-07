@@ -2,7 +2,8 @@
 11 a card that asks him is on his dashboard in the run that made it - every job that can write one carries the dashboard's three lines and
 publishes right after the card (the tick once, at its own end); 12 an e-mail subject is cut at a sentence or a word, never into the
 opposite, and a special's subject names the thing and his tap first; 15 preview.yml closes his issue with true words for the kind it answered;
-13 a Needs-you row shows one or two answers on the row itself; 14 the money and plan rows keep their taps on the page."""
+13 a Needs-you row shows one or two answers on the row itself; 14 the money and plan rows keep their taps on the page; 19 a picture on
+each Recent row (the jobs store it once where the Worker serves it)."""
 import os, re, sys
 import yaml
 import pytest
@@ -241,3 +242,85 @@ def test_14_machine_times_budget_taps_and_the_plan_groups_rows_are_on_the_page(m
     before = core.S("MACHINE_LIMIT_USD", float)
     verb = snap["groups"]["money"][[r["id"] for r in snap["groups"]["money"]].index(mt)]["verbs"]["Budget +5 USD"]
     ok, said = DS.route(verb); assert ok and core.S("MACHINE_LIMIT_USD", float) == before + 5, (ok, said)
+
+
+# ------------------------------------------------------------------ item 19: thumbnails on the Recent rows
+class _KV:
+    """Cloudflare KV as the jobs write it (`dash._CFKV`): every put recorded; nothing else held."""
+    def __init__(s): s.puts = []
+    def put(s, key, data, ctype="text/plain"): s.puts.append((key, data, ctype)); return 200
+    def get(s, key): return None
+    def keys(s, prefix): return []
+    def delete(s, key): pass
+
+
+def test_19_put_thumb_stores_one_small_jpeg_where_the_worker_serves_it(monkeypatch, tmp_path):
+    """BROKEN (item 9b): no job stored a picture for the Worker's /api/thumb route, so every Recent row was a grey box. MENDED (`dash.put_thumb`):
+    the picture as KV `thumb:<id>:A`, a JPEG at most 480 px on its long side; nothing for an id the Worker does not serve, a file that is not
+    there, or a job without the dashboard; a Cloudflare error is one WARN line, never a failed video."""
+    import io
+    from PIL import Image
+    from whatifs import dash as DS
+    kv = _KV(); monkeypatch.setattr(DS, "_kv", lambda: kv)
+    p = tmp_path / "thumb.jpg"; Image.new("RGB", (1280, 720), (200, 40, 40)).save(p)
+    f0 = tmp_path / "f0.png"; Image.new("RGB", (1080, 1920), (20, 40, 200)).save(f0)
+    assert DS.put_thumb("EP202612121400", str(p)) is True and DS.put_thumb("SH202612070132", str(f0)) is True
+    assert [(k, c, Image.open(io.BytesIO(d)).size) for k, d, c in kv.puts] == [("thumb:EP202612121400:A", "image/jpeg", (480, 270)),
+                                                                                ("thumb:SH202612070132:A", "image/jpeg", (270, 480))], kv.puts
+    assert DS.put_thumb("S1", str(p)) is False and DS.put_thumb("EP202612121401", str(tmp_path / "none.jpg")) is False and len(kv.puts) == 2
+    monkeypatch.setattr(DS, "_kv", lambda: None); assert DS.put_thumb("EP202612121400", str(p)) is False
+    class Down(_KV):
+        def put(s, *a, **k): raise RuntimeError("Cloudflare answered 503")
+    said = []; monkeypatch.setattr(DS, "log", lambda m, level="INFO", *a, **k: said.append((level, str(m))))
+    monkeypatch.setattr(DS, "_kv", lambda: Down()); assert DS.put_thumb("EP202612121400", str(p)) is False
+    assert [l for l, _ in said] == ["WARN"] and "503" in said[0][1], said
+
+
+def test_19_the_worker_serves_the_ids_the_jobs_store_a_shorts_too():
+    """worker.js's /api/thumb route takes exactly the ids `dash.THUMB_RX` stores - a Short's SH and BRK ids too (live after the Worker's deploy)."""
+    from whatifs import dash as DS
+    js = open(os.path.join(ROOT, "mission_control", "worker.js"), encoding="utf-8").read()
+    line = next(x for x in js.splitlines() if "const thumb = rel.match(" in x)
+    ids = line.split("thumb\\/(", 1)[1].split(")\\/([ABC])", 1)[0]
+    assert ids == DS.THUMB_RX.pattern[2:-2] and "SH[0-9]{6,14}" in ids and "BRK[0-9]{6,14}" in ids, (ids, DS.THUMB_RX.pattern)
+    assert DS.THUMB_RX.match("SH202612070132") and DS.THUMB_RX.match("BRK202612070132") and not DS.THUMB_RX.match("S1")
+    import shutil, subprocess
+    if not shutil.which("node"): pytest.skip("node not installed")
+    r = subprocess.run(["node", "--test", "--test-reporter=tap", "--test-name-pattern", "thumb route", "mission_control/test_worker.mjs"], capture_output=True,
+                       text=True, encoding="utf-8", timeout=120, cwd=ROOT)
+    assert r.returncode == 0 and "# pass 1" in r.stdout and "# fail 0" in r.stdout, r.stdout[-800:]      # the Worker itself answers a Short's id (its node test)
+
+
+def test_19_the_recent_rows_carry_the_picture_and_the_page_draws_it_or_nothing(tmp_path):
+    """`dash._videos`: a Recent row of an id the Worker serves carries `api/thumb/<id>/A`; the page draws it, and draws nothing for a row without
+    one; a picture that is not there is dropped by the page (its data-thumb error handler), never shown broken."""
+    import datetime as dt, json, shutil, subprocess
+    from whatifs import dash as DS
+    now = core.now_utc(); st = core.store()
+    st.append("Episodes", [{"episode_id": "EP202612011930", "yt_id": "v1", "slot_et": core.iso(now - dt.timedelta(hours=5)), "status": "LIVE", "title": "Long one"}])
+    st.append("Specials", [{"ts": core.iso(now - dt.timedelta(hours=2)), "id": "SH202612070132", "kind": "short", "title": "Moon", "yt_id": "s1"},
+                           {"ts": core.iso(now - dt.timedelta(hours=3)), "id": "S1", "kind": "short", "title": "An old id", "yt_id": "s2"}])
+    vids = DS._videos(); rec = {r["id"]: r["thumb"] for r in vids["recent"]}
+    assert rec == {"EP202612011930": "api/thumb/EP202612011930/A", "SH202612070132": "api/thumb/SH202612070132/A", "S1": ""}, rec
+    page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read()
+    assert 'querySelectorAll("img[data-thumb]").forEach(i => i.addEventListener("error", () => i.remove(), { once: true }))' in page
+    if not shutil.which("node"): pytest.skip("node not installed")
+    p = tmp_path / "snap.json"; p.write_text(json.dumps({"videos": json.loads(json.dumps(vids, default=str))}), encoding="utf-8")
+    run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], capture_output=True, text=True,
+                         encoding="utf-8", timeout=60, cwd=ROOT)
+    views = json.loads(run.stdout.strip().splitlines()[-1]); html = "".join(views.values())
+    assert '<img src="api/thumb/SH202612070132/A"' in html and '<img src="api/thumb/EP202612011930/A"' in html and "api/thumb/S1" not in html, run.stdout[-600:]
+
+
+def test_19_each_job_stores_its_videos_picture_once(monkeypatch, setting):
+    """The Short's job: one write of its cover right after its master is kept (a whole offline Short, `shorts2.run`). The long video's job: one
+    write of the thumbnail YouTube just took (episode.py, the line after `PUB.yt_thumbnail`)."""
+    from whatifs import dash as DS, shorts2 as SH2
+    kv = _KV(); monkeypatch.setattr(DS, "_kv", lambda: kv)
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    core.store().append("Premise_Bench", [{"bench_id": "B0", "premise": "What if the Moon left tonight?", "status": "READY", "combined": 9}])
+    r = SH2.run(force=True); assert r["ok"], r
+    assert [k for k, _d, c in kv.puts if k.startswith("thumb:")] == [f"thumb:{r['id']}:A"], kv.puts
+    src = open(os.path.join(ROOT, "whatifs", "episode.py"), encoding="utf-8").read()
+    i = src.index("PUB.yt_thumbnail(vid, thumb)"); j = src.index("_DS.put_thumb(ep, thumb)")
+    assert 0 < j - i < 300 and src.count("put_thumb(") == 1, (i, j)

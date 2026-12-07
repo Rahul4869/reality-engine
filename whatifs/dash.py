@@ -592,6 +592,25 @@ class _CFKV:
     def delete(s, key):
         import requests; from urllib.parse import quote; requests.delete(s.base + "/values/" + quote(key, safe=""), headers=s.h, timeout=30)
 
+THUMB_RX = re.compile(r"^(EP[0-9]{6,14}|DRAFT[0-9]{6,14}|SH[0-9]{6,14}|BRK[0-9]{6,14})$")      # finish-7dec 19: the ids worker.js serves a picture for (/api/thumb/<id>/<A|B|C>)
+
+def put_thumb(vid, path, key="A"):
+    """finish-7dec 19 (02 item 596, 9b): the video's picture where the Worker serves it - KV `thumb:<id>:A`, the route /api/thumb/<id>/A of
+    worker.js: the long video's chosen thumbnail, the Short's own cover (else its first frame). One write a video, at most 480 px on its long side,
+    JPEG. Quiet where the dashboard is not set up (no Cloudflare lines, fake mode); never raises - a picture is never worth a video. True when
+    Cloudflare took it."""
+    kv = _kv()
+    if kv is None or not THUMB_RX.match(str(vid or "")) or not path: return False
+    try:
+        import io, os
+        if not os.path.exists(path): return False
+        from PIL import Image
+        im = Image.open(path).convert("RGB"); im.thumbnail((480, 480)); buf = io.BytesIO(); im.save(buf, "JPEG", quality=82, optimize=True)
+        code = kv.put(f"thumb:{vid}:{key}", buf.getvalue(), "image/jpeg")
+        if code >= 300: log(f"the picture of {vid} was not stored for the dashboard ({code}): its Recent row shows no picture", "WARN"); return False
+        return True
+    except Exception as e: log(f"the picture of {vid} was not stored for the dashboard ({scrub(e)[:120]}): its Recent row shows no picture", "WARN"); return False
+
 def _kv():
     acc, ns, tok = env("CF_ACCOUNT_ID"), env("CF_KV_NAMESPACE_ID"), env("CF_KV_TOKEN")
     return None if (FAKE or not (acc and ns and tok)) else _CFKV(acc, ns, tok)
@@ -839,7 +858,8 @@ def _videos():
                  for i, n in enumerate(_STEPS)] if at is not None else []
         nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
-    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]), thumb="")
+    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]),
+                              thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
     return {"month": {"long": {"done": G.long_videos_this_month(now), "plan": G.max_long_videos()}, "shorts": {"done": sp["made"], "plan": sp["plan"]},
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH"},

@@ -11,7 +11,7 @@
  *                                            20 misses from all addresses together lock every address for 15 minutes; the login cookie
  *                                            is bound to the PIN hash: deleting KV key "pin_hash" ends every session, the next login sets a new PIN
  *        GET  /app/<APP_PATH>/api/snapshot  the latest snapshot JSON (KV key "snapshot")
- *        GET  /app/<APP_PATH>/api/thumb/<episode>/<A|B|C>   a thumbnail preview (KV key "thumb:<episode>:<key>")
+ *        GET  /app/<APP_PATH>/api/thumb/<episode>/<A|B|C>   a thumbnail preview (KV key "thumb:<episode>:<key>"; a long video's EP id, a draft, a Short's SH or BRK id)
  *        POST /app/<APP_PATH>/api/action    {verb}  encrypted and forwarded to GitHub as repository_dispatch "dash_action"
  *        POST /app/<APP_PATH>/api/input     {text, card}  v12 B-OWNER: his typed words (1 to 2,000 characters after trim; card empty or a card's id),
  *                                            encrypted and forwarded as "dash_action" {id, verb: "INPUT", text, card, ts, src: "dash"}; never logged
@@ -219,7 +219,7 @@ async function app(req, env, url, root) {
     return snap ? new Response(snap, { headers: { ...secHeaders, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } })
                 : json({ error: "No snapshot yet. The pipeline writes one on its next run." }, 404);
   }
-  const thumb = rel.match(/^\/api\/thumb\/(EP[0-9]{6,14}|DRAFT[0-9]{6,14})\/([ABC])$/);
+  const thumb = rel.match(/^\/api\/thumb\/(EP[0-9]{6,14}|DRAFT[0-9]{6,14}|SH[0-9]{6,14}|BRK[0-9]{6,14})\/([ABC])$/);      // finish-7dec 19: a Short's id too (dash.THUMB_RX)
   if (thumb && req.method === "GET") {
     const img = await env.RE_KV.get(`thumb:${thumb[1]}:${thumb[2]}`, { type: "arrayBuffer" });
     return img ? new Response(img, { headers: { ...secHeaders, "content-type": "image/jpeg", "cache-control": "private, max-age=300" } })
