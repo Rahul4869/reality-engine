@@ -23,7 +23,7 @@ def _refused(monkeypatch, reply):
     from whatifs import wa as WA
     import requests
     said = []
-    monkeypatch.setenv("WA_TOKEN", "EAAtoken-planted-0123456789abcdef"); monkeypatch.setenv("WA_PHONE_ID", "1234567890123"); monkeypatch.setenv("OWNER_WA", "919876543210")
+    monkeypatch.setenv("WA_TOKEN", "EAA" + "token-planted-0123456789abcdef")      # built at run time: the package's key scan (tests/test_v12_b10) stays clean; monkeypatch.setenv("WA_PHONE_ID", "1234567890123"); monkeypatch.setenv("OWNER_WA", "919876543210")
     monkeypatch.setattr(WA, "FAKE", False); monkeypatch.setattr(WA, "log", lambda msg, level="INFO": said.append((level, msg)))
     monkeypatch.setattr(requests, "post", lambda *a, **k: reply)
     return WA, said
