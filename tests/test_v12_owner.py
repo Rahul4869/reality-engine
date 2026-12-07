@@ -957,7 +957,20 @@ def test_a_planted_secret_and_a_planted_script_do_not_show(monkeypatch, setting)
     snap = DS.build_snapshot(); text = json.dumps(snap)
     assert key not in text and "GRIMM: the jar opens" not in text, text[:400]
     docket = {c["id"]: c for c in snap["docket"]}
-    assert docket[b]["title"] == "A special is ready: the text is in WhatsApp and your e-mail." and list(docket[b]["verbs"]) == ["Approve"] and "***" in docket[a]["why"]
+    assert docket[b]["title"] == DS.SPECIAL_LINE.format(what="special")[:90] and list(docket[b]["verbs"]) == ["Approve"] and "***" in docket[a]["why"]
+
+def test_the_card_of_a_short_says_short_and_approve(monkeypatch, setting):
+    """Item 596 (7 Dec, "I don't have any card on dashboard"): the card of a Short that waits for him named neither the Short nor his Approve - it read
+    "A special is ready: the text is in WhatsApp and your e-mail." (no WhatsApp on his number). PLANTED: the Short's card as specials._await_review
+    sends it - the row's first words on both the docket and Needs you say "Your new Short waits for your Approve.", its two taps stay, its script never shows."""
+    setting("TWO_SCREENS_ON", "TRUE"); _mailbox(monkeypatch)
+    c = NT.send("special_ready", "New short ready for your review (nothing is posted yet). Watch: https://drive.google.com/file/d/F1/view  Script: GRIMM: the jar opens",
+                [("Approve", "SPECIAL APPROVE SH1"), ("Remake", "SPECIAL REMAKE short")], tier="now", urgent=True, episode="SH1",
+                default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key="special|SH1")
+    snap = DS.build_snapshot(); card = next(x for x in snap["docket"] if x["id"] == c)
+    assert card["title"].startswith("Your new Short waits for your Approve.") and list(card["verbs"]) == ["Approve", "Remake"], card
+    assert next(x for x in snap["groups"]["needs"] if x["id"] == c)["text"].startswith("Your new Short waits for your Approve.")
+    assert "GRIMM: the jar opens" not in json.dumps(snap) and card["links"] == []
 
 # ------------------------------------------------------------------ FINISHED BY FABLE: the corrections of the finishing pass (steps 0 to 3)
 def test_a_paused_tick_retries_an_alarm(monkeypatch, setting):

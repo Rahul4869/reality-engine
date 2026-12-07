@@ -90,7 +90,7 @@ def test_a_429_sent_again_is_still_two_requests_on_the_count(monkeypatch):
     # f (guard): the retry rule and the count are unchanged - a 429 sent again is a second request, and the retry waits 5 s
     answers = [_Resp(429, {"error": "quota"}), _Resp(200, {"values": [["a"]]})]; sh, sent, slept, clock = _stub(monkeypatch, lambda m, u, kw: answers.pop(0))
     assert sh._req("GET", "u") == {"values": [["a"]]}
-    assert core.sheet_calls() == {"n": 2, "quota": 1, "busiest_minute": 2} and slept == [5], (core.sheet_calls(), slept)
+    assert core.sheet_calls() == {"n": 2, "quota": 1, "busiest_minute": 2, "failed": 0} and slept == [5], (core.sheet_calls(), slept)
 
 def test_a_subclass_that_skips_init_reads_twice_and_shares_nothing(monkeypatch):
     # f (guard): the per-instance state is made on first use; a second instance asks Google itself

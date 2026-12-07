@@ -188,6 +188,9 @@ article.case.done { opacity: .7; }
 .nmain b { font-size: 15px; line-height: 1.35; }
 .nmain small { font-size: 13px; color: var(--muted); }
 .nrow .btn { flex: none; min-height: 44px; padding: 0 12px; font-size: 14px; }
+.nrow.two { flex-wrap: wrap; padding: 0; }                       /* finish-7dec 13 (ONE TAP): a card's two answers under its title, side by side, each half the row */
+.nrow .nbtns { display: flex; gap: 8px; width: 100%; padding: 0 8px 8px 12px; }
+.nrow .nbtns .btn { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opened { display: flex; flex-direction: column; gap: 8px; }
 .lrow { min-height: 56px; width: 100%; display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; text-align: left; cursor: pointer; box-shadow: var(--shadow); }
 .lrow .lt { flex: 1; min-width: 0; }
@@ -499,8 +502,10 @@ const DEMO = {
   acks: [], whatsapp: "",
   alarms: [],
   groups: { needs: [], posted: [ { id: "g1", kind: "scheduled", text: "Video scheduled: What If Your Phone Weighed 400 Kilos? goes public on Sat 12 Dec at 19:30.", at: iso(now - 3 * H), verbs: {} } ],
-            learned: [], research: [], plan: [], inputs: [], decided: [],
-            money: [ { id: "g2", kind: "budget_pct", text: "Budget: 40% of this month's money is used.", at: iso(now - 20 * H), verbs: {} } ] },
+            learned: [], research: [], inputs: [], decided: [],
+            plan: [ { id: "g4", kind: "org_cap", text: "Research has used its thinking budget for this month (Rs 300). Urgent work continues; the rest waits for next month.", at: iso(now - 30 * H), verbs: {} } ],
+            money: [ { id: "g2", kind: "budget_pct", text: "Budget: 40% of this month's money is used.", at: iso(now - 20 * H), verbs: {} },
+                     { id: "g3", kind: "machine_time", text: "Machine time: 75% of this month's USD 12 used.", at: iso(now - 6 * H), verbs: { "Budget +5 USD": "ACT|g3|0", "Budget -5 USD": "ACT|g3|1" } } ] },
   inputs: [ { n: 3, at: iso(now - 2 * H), text: "More wonder, less lecture please, especially in the first minute.", verdict: "TAKEN",
               answer: "Kept word for word as your standing wish for the writers; it leads every brief from the next script.", channel: "whatsapp" } ],
   learning: { lessons: [], research: { topics: [ { topic: "Phones that survive a fall", why: "Rising searches this week.", kind: "search", src: "Trend_Brief", date: day(now - 2 * D) } ], outliers: [], observations: [], empty: "" },
@@ -828,10 +833,12 @@ function needRow(it) {
   const vs = Object.entries(c.verbs || {}), links = (c.links || []).filter(u => /^https:\/\//.test(u));
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
   const sub = deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";
-  const one = c.kind === "merge" || vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's main answer sits on the row
-  const main = c.kind === "pick" ? "" : one ? `<button class="btn ${c.kind === "merge" ? "good" : "primary"}" data-verb="${esc(one[1])}" data-case="${esc(c.id)}" data-label="${esc(one[0])}">${esc(one[0])}</button>`
+  const one = vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's answer sits on the row
+  const two = c.kind !== "pick" && vs.length === 2;      // finish-7dec 13 (ONE TAP): a card with two answers (Approve, Remake; Merge now, Reject) shows both on its row
+  const main = c.kind === "pick" ? "" : two ? `<div class="nbtns">${verbButtons(c)}</div>`
+    : one ? `<button class="btn ${c.kind === "merge" ? "good" : "primary"}" data-verb="${esc(one[1])}" data-case="${esc(c.id)}" data-label="${esc(one[0])}">${esc(one[0])}</button>`
     : !vs.length && links.length === 1 ? linkButtons(c) : "";
-  return nrow(c.id, c.kind === "held" || c.kind === "expiry" ? "urgent" : "", headOf(c)[0], sub, main, ruled[c.id]);
+  return nrow(c.id, (c.kind === "held" || c.kind === "expiry" ? "urgent" : "") + (two && !ruled[c.id] ? " two" : ""), headOf(c)[0], sub, main, ruled[c.id]);
 }
 function alarmPart() {
   const al = S.alarms || [];
@@ -996,6 +1003,7 @@ function balancesBlock() {
       ${funding === b.id ? fundBox(b) : ""}</div>`;
   return `<div class="card"><p class="sub" style="margin:0 0 16px">Balances</p><div>${rows.map(row).join("")}</div>
     <p class="small muted" style="margin:16px 0 0">${esc(B.final || "What the pipeline counts. The provider's own page is the final word.")}</p>
+    ${B.credit && B.credit.line ? `<p class="small muted" style="margin:8px 0 0">${esc(B.credit.line)}<br><small>${esc(B.credit.src || "")}</small></p>` : ""}
     ${"auto_reload" in (S.switches || {}) ? `<div class="switch-row" style="margin-top:8px"><p>Automatic recharge<small>Switch on only after you turned on automatic recharge on fal's and Claude's own pages: the reminders then stop.</small></p>
       <button class="toggle" role="switch" aria-checked="${!!(S.settings || {}).auto_reload}" data-toggle="auto_reload" aria-label="Automatic recharge"></button></div>` : ""}</div>`;
 }
@@ -1040,7 +1048,8 @@ function moneyMore(m) {       // WhatsApp's line, the money group's rows, the Cl
     ${cl.length ? `<div class="li"><p><b>Claude credit</b><br><small>${esc(cr.daily || "")}</small></p><span></span></div>${cl.map(l => `<div class="li"><p>Claude credit until ${esc(l.until || "")}: ${inr(l.spent_inr || 0)} of ${inr(l.amount_inr || 0)}<br><small>${esc(l.src || cr.src || "")}</small></p><b class="num">${inr(l.will_lapse_inr || 0)} will lapse</b></div>`).join("")}` : ""}
     ${m.machine && m.machine.line ? `<div class="li"><p>${esc(m.machine.line)}<br><small>${esc(m.machine.src || "")}</small></p>${m.machine.tag ? `<span class="tag neg">${ICON.alert}${esc(m.machine.tag)}</span>` : "<span></span>"}</div>` : ""}
     ${m.savings && m.savings.line ? `<div class="li"><p>${esc(m.savings.line)}<br><small>${esc(m.savings.src || "")}</small></p><span></span></div>` : ""}
-    ${gr.map(r => `<div class="li"><p>${esc(r.text)}<br><small>${r.at ? esc(ago(r.at)) : ""}</small></p><span></span></div>`).join("")}</div>
+    ${gr.filter(r => !Object.keys(r.verbs || {}).length).map(r => `<div class="li"><p>${esc(r.text)}<br><small>${r.at ? esc(ago(r.at)) : ""}</small></p><span></span></div>`).join("")}</div>
+    ${gr.filter(r => Object.keys(r.verbs || {}).length).map(openRow).join("")}
     ${m.treasury && m.treasury.note ? `<p class="note-line">${esc(m.treasury.note)}</p>` : ""}`;
   return fold("moneymore", "More about money", gr.length ? plural(gr.length, "note") : "", inner);
 }
@@ -1137,10 +1146,11 @@ function labFold() {
     <p class="sub">What keeps viewers and what loses them</p>${listOr(rows(L.boosters, "high").concat(rows(L.killers, "neg")), "The retention microscope speaks after a few long videos.")}`);
 }
 function planFold() {
-  const P = S.plan || {};
+  const P = S.plan || {}, dk = new Set((S.docket || []).map(c => c.id)), pg = ((S.groups || {}).plan || []).filter(r => !dk.has(r.id));      // finish-7dec 14 (b): the plan group's open rows (a card that asks is in Needs you already)
   const lines = (P.lines || []).map(l => `<div class="li"><p>${esc(l)}</p></div>`);
   const slots = (P.slots || []).map(s => `<div class="li"><p>${esc(when(s.at))}<br><small>in ${esc(left(s.at))}</small></p><span class="tag">Slot</span></div>`);
-  return fold("plan", "The plan", plural(lines.length, "line"), `${listOr(lines, "The plan is written at the pipeline's next run.")}
+  return fold("plan", "The plan", plural(lines.length, "line") + (pg.length ? DOT + plural(pg.length, "note") : ""), `${listOr(lines, "The plan is written at the pipeline's next run.")}
+    ${pg.length ? `<p class="sub">Notes from the pipeline</p>${pg.map(openRow).join("")}` : ""}
     <p class="sub">Calendar (India time)</p>${listOr(slots, "No slot is planned yet.")}${noteLines(P)}`);
 }
 function inputsFold() {
@@ -1221,7 +1231,7 @@ async function rule(caseId, label, verb, note) {
   render();
 }
 async function tapVerb(caseId, verb, label) {
-  const c = (S.docket || []).concat(S.decided || [], S.alarms || [], ((S.groups || {}).inputs || []).map(r => ({ ...r, title: r.text }))).find(x => x.id === caseId);
+  const g = S.groups || {}, c = (S.docket || []).concat(S.decided || [], S.alarms || [], (g.inputs || []).concat(g.money || [], g.plan || []).map(r => ({ ...r, title: r.text }))).find(x => x.id === caseId);      // finish-7dec 14: the money and plan rows' taps too
   if (!c) return;
   if (/^DISCUSS\|/.test(verb)) {
     if (S.whatsapp) window.open("https://wa.me/" + encodeURIComponent(S.whatsapp) + "?text=" + encodeURIComponent("Discuss: " + c.title), "_blank", "noopener");

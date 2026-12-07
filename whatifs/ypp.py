@@ -25,6 +25,24 @@ def progress(now=None):
     uploads = len([e for e in store().rows("Episodes") if e.get("yt_id") and str(e.get("slot_et", "")) >= d(90)])
     return {"subs": subs, "hours": round(hours, 1), "shorts_views_90d": shorts, "uploads_90d": uploads, "at": iso()}
 
+def views_28(now=None):
+    """The channel's views a day over its last 28 PROCESSED days: ONE request of YouTube Analytics' channel report "User activity ... for
+    specific time periods" (dimension day, metric views) - one unit of the Analytics API's own quota ("Each API request that you make counts as
+    one unit", its Data Model page, read 7 Dec 2026), never the Data API's 10,000 units. Analytics is 48 to 72 hours late, so the window ends at
+    the last day YouTube has processed. {"total", "days": [[YYYY-MM-DD, views], ...] oldest first, "to"}; None when YouTube refused or sent no
+    day - an unknown is never 0 (v12 B8, MISS 204)."""
+    now = now or now_utc(); d = lambda n: (now - dt.timedelta(days=n)).strftime("%Y-%m-%d")
+    q = _query(d(31), d(0), "views", dims="day")
+    if q is None: return None
+    days = {}
+    for row in q.get("rows") or []:
+        try: day, v = dt.date.fromisoformat(str(row[0])[:10]), int(float(row[1]))
+        except (TypeError, ValueError, IndexError): continue
+        days[day] = v
+    if not days: return None
+    to = max(days); keep = sorted((k, v) for k, v in days.items() if k > to - dt.timedelta(days=28))
+    return {"total": sum(v for _, v in keep), "days": [[k.isoformat(), v] for k, v in keep], "to": to.isoformat()}
+
 def check(now=None):
     if not S("YPP_WATCH_ON", bool): return None
     try: p = progress(now)

@@ -26,5 +26,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"          # numpy: the department runner reads whatifs/enforce.py (tests/test_job_imports.py)
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"          # numpy: the department runner reads whatifs/enforce.py; PIL: a 'not found' lists the models again and a new picture model's test reads its frame (drift._draw); cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11) (tests/test_job_imports.py)
       - run: python -m whatifs.cli research
+        env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}

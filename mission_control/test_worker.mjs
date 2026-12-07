@@ -118,6 +118,11 @@ test("thumb route and wrong path", async () => {
   await e.RE_KV.put("thumb:EP202611140:A", new Uint8Array([255, 216, 255]).buffer);
   let r = await worker.fetch(req(root(e) + "/api/thumb/EP202611140/A", { headers: { cookie: c } }), e);
   assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/jpeg");
+  await e.RE_KV.put("thumb:SH202612070132:A", new Uint8Array([255, 216, 255]).buffer);      // finish-7dec 19: a Short's picture (dash.put_thumb), live after this Worker's deploy
+  r = await worker.fetch(req(root(e) + "/api/thumb/SH202612070132/A", { headers: { cookie: c } }), e);
+  assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/jpeg");
+  r = await worker.fetch(req(root(e) + "/api/thumb/SH202612070133/A", { headers: { cookie: c } }), e);
+  assert.equal(r.status, 404);                                                              // none stored: the page drops the picture
   r = await worker.fetch(req("https://w.example/app/wrongpath/api/snapshot", { headers: { cookie: c } }), e);
   assert.equal(r.status, 404);
 });
