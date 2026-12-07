@@ -187,7 +187,8 @@ def preflight_red():
 
 # ---------------- S2 (v12 DRIFT steps 4-7): discovery by the provider's own fields (sweep G1, G1b, G2, G5, G7)
 MAX_PAGES = 20             # a model list is read page by page to its end, at most this many pages
-GEM_BAD = ("vision", "tts", "image", "embedding", "live", "audio", "lite", "thinking", "learnlm", "gemma")   # not a text tier; previews: preview_ok
+GEM_BAD = ("vision", "tts", "image", "embedding", "live", "audio", "lite", "thinking", "learnlm", "gemma",   # not a text tier; previews: preview_ok
+           "tools")       # a tools-only endpoint of a tier (Google's "-customtools": tuned to prefer custom tools, its quality "may fluctuate" without them) is never a role nor a walk's id
 _GEMV = re.compile("gem" + r"ini-(\d+(?:\.\d+)*)")
 
 def on():
