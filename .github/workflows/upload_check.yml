@@ -34,5 +34,9 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
       - run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"          # cv2 and PIL: the dashboard snapshot a card publishes (finish-7dec 11; tests/test_job_imports.py)
       - run: python -m whatifs.cli upload_check --force
+        env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}

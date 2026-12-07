@@ -150,6 +150,10 @@ jobs:
       - name: Produce the episode
         env:
           SLOT: ${{ needs.tick.outputs.slot }}
+          # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
         run: python -m whatifs.cli produce "$SLOT"
       - if: failure()
         uses: actions/upload-artifact@v6
@@ -214,6 +218,10 @@ jobs:
         env:
           RELEASE_ACTION: ${{ needs.tick.outputs.action }}
           RELEASE_EPISODE: ${{ needs.tick.outputs.episode }}
+          # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
         run: python -m whatifs.cli "$RELEASE_ACTION" "$RELEASE_EPISODE"
       - if: failure()
         uses: actions/upload-artifact@v6

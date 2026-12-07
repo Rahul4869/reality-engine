@@ -76,6 +76,10 @@ jobs:
           pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
       - name: File the canary's kit
+        env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
         run: python -m whatifs.cli floorkit
   # The first-run job (row FR-1b). It runs only when the pick above is not floorkit. The pick and the episode id reach the shell only through env, never inside
   # the script text; an unknown pick or a malformed episode id is refused in the job's first step, before anything is installed, and the job then ends red. No key is printed, traced or
@@ -131,6 +135,10 @@ jobs:
         env:
           CMD: ${{ inputs.task }}
           EP: ${{ inputs.episode }}
+          # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
         run: |
           set -eu
           case "$CMD" in

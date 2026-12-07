@@ -48,6 +48,10 @@ jobs:
           pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
       - name: Write the preview (no pictures, no voice, nothing published)
+        env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
         run: python -m whatifs.cli preview
       - if: failure()
         uses: actions/upload-artifact@v6
@@ -83,6 +87,10 @@ jobs:
           python-version: "3.11"
       - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
       - name: Record the decision
+        env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
         run: python -m whatifs.cli previewdecide "$ISSUE_TITLE"
       - name: Close the request
         if: always()

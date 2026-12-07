@@ -185,7 +185,25 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
            "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE" if urgent else ""}
     st.append("Owner_Actions", [row])
     if tier == "now": _deliver_now(row)
+    if env("CF_KV_TOKEN") and needs([row]):                         # finish-7dec 11 (02 item 596): a row that asks him is on his dashboard in the run that wrote it
+        _ASKED.append(aid)
+        if not DEFER[0]: show()
     return aid
+
+
+_ASKED = []          # finish-7dec 11: ids of rows that ask him, written in this process since the dashboard was last published from here
+DEFER = [False]      # True while the tick runs: it publishes the snapshot itself, and `show` once more when it returns (cli tick) - never once a card
+
+def show():
+    """finish-7dec 11 (02 item 596): the dashboard's snapshot published now when a row that asks him (`needs`) was written since the last call - the
+    card is on his dashboard in the run that made it, not at the next tick. Its own try: a publish that fails never fails the job (WARN; the next
+    tick publishes). True when Cloudflare took it."""
+    if not _ASKED: return False
+    del _ASKED[:]
+    try:
+        from whatifs import dash as DS
+        return bool(DS.publish())
+    except Exception as e: log(f"the dashboard was not updated after a card that asks - the next tick shows it: {scrub(e)[:120]}", "WARN"); return False
 
 
 def said_key(kind, thing, value):
