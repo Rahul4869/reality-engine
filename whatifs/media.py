@@ -76,14 +76,29 @@ def fake_image(path, w, h, seed, label=""):
     img.save(path, quality=92); return path
 
 FAKE_DRIFT_S = 16.0          # an offline clip crosses its picture once in this many seconds (longer than the longest clip any model sells)
+FAKE_ZOOM = 1.3              # an offline clip shows its picture this much larger than its frame (the room it travels in)
 
 def fake_clip(path, w, h, seed, sec=5):
     """An offline clip: one made picture under a camera that never stops. v12 V2d-b: it travels at ONE steady speed (before: a slow swing that stood
-    still twice in five seconds - a rule about what really moves could not tell such a clip from a frozen one)."""
-    img = fake_image(path + ".jpg", w, h, seed)
+    still twice in five seconds - a rule about what really moves could not tell such a clip from a frozen one). PR14: `seed` may be a picture FILE -
+    then the clip is made from that picture file (it is kept); else from a picture drawn from `seed`, as always."""
+    own = not (isinstance(seed, str) and os.path.isfile(seed))
+    img = fake_image(path + ".jpg", w, h, seed) if own else seed
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", img, "-t", str(sec), "-vf",
-                    f"scale={w*1.3:.0f}:-2,crop={w}:{h}:'(iw-ow)*min(1,t/{FAKE_DRIFT_S})':'(ih-oh)*(0.5+0.4*min(1,t/{FAKE_DRIFT_S}))',format=yuv420p", "-r", "30", path], check=True)
-    os.remove(img); return path
+                    f"scale={w*FAKE_ZOOM:.0f}:-2,crop={w}:{h}:'(iw-ow)*min(1,t/{FAKE_DRIFT_S})':'(ih-oh)*(0.5+0.4*min(1,t/{FAKE_DRIFT_S}))',format=yuv420p", "-r", "30", path], check=True)
+    if own: os.remove(img)
+    return path
+
+def _fake_start(pic, w, h, out):
+    """PR14: the first picture of an offline Short clip, in the offline clip's own w x h frame: the given picture WHOLE, at the full height of the
+    clip's first frame and under its middle (fake_clip's camera starts at the left edge, half way down, FAKE_ZOOM larger), so an upright window cut
+    from the middle of frame 1 is that picture; around it the same picture, blurred, for the camera to travel over."""
+    with Image.open(pic) as im: im = im.convert("RGB")
+    k = max(w / im.width, h / im.height); bw, bh = max(w, round(im.width * k)), max(h, round(im.height * k))
+    bg = im.resize((bw, bh), Image.LANCZOS).crop(((bw - w) // 2, (bh - h) // 2, (bw - w) // 2 + w, (bh - h) // 2 + h)).filter(ImageFilter.GaussianBlur(max(2, h // 40)))
+    fh = round(h / FAKE_ZOOM); fw = round(im.width * fh / im.height)
+    bg.paste(im.resize((fw, fh), Image.LANCZOS), (round(w / 2 / FAKE_ZOOM - fw / 2), round(h / 2 - fh / 2)))
+    bg.save(out, quality=95); return out
 
 # ---------------- images ----------------
 def still_usd(w, h):
@@ -175,6 +190,12 @@ def animate(image_url, image_path, prompt, path, episode, hero=False, model=None
     n = CL.buy(seconds)[1] if hero else (CL.secs(lr, CL.SCENE_S if seconds is None else seconds) if lr else int(CL.OLD_CLIP_S))
     if FAKE:
         cost("hero_clip" if hero else "living_clip", "fal", n if (hero or lr) else 1, 0.0, episode)      # offline: the seconds that WOULD be paid, without a rupee (costguard.reconcile reads them)
+        if str(episode).startswith("SH") and image_path and os.path.isfile(image_path):      # PR14: an offline SHORT clip starts on the picture it is given (frame 1 is the picture
+            with Image.open(image_path) as im: lo, hi = im.convert("L").getextrema()           # measured before the buy), in the offline clip's own frame as before; a one-grey card
+            if hi - lo > 8:                                                                       # has nothing a camera could move: it keeps a drawn picture. Long videos: as always.
+                w, h = S("STILL_W", int), S("STILL_H", int); start = _fake_start(image_path, w, h, path + ".start.jpg")
+                try: return fake_clip(path, w, h, start, n)
+                finally: os.remove(start)
         return fake_clip(path, S("STILL_W", int), S("STILL_H", int), prompt, n)
     if not image_url:              # v8.9.1 (fix): a missing URL in production used to return the offline TEST clip; now the real picture is sent, or it fails loudly
         if not image_path or not os.path.exists(image_path): raise RuntimeError("no picture to animate (no URL and no file)")

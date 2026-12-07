@@ -161,3 +161,27 @@ def test_the_real_production_makes_a_short_of_sights_that_passes_both_new_checks
     led = {x["feature"]: x for x in core.store().rows("Feature_Ledger") if x["episode_id"] == r["id"]}
     assert led["short_sights"]["status"] == CON.PASS and led["short_first"]["status"] == CON.PASS and led["short_moving"]["status"] == CON.PASS, {k: (v["status"], v["evidence"][:90]) for k, v in led.items()}
     assert all(v["status"] in (CON.PASS, CON.NA) for v in led.values()), {k: (v["status"], v["evidence"][:90]) for k, v in led.items() if v["status"] not in (CON.PASS, CON.NA)}
+
+def test_an_offline_short_clip_starts_on_the_picture_it_is_given(tmp_path):
+    """PR14 short-pictures 2: a real clip starts on the picture it is given, so frame 1 of a Short is the picture make() measured before the buy.
+    Offline, every clip drew a picture of its own from its motion words: the Short showed a picture no gate had measured. Now an offline SHORT
+    clip starts on its picture, in the offline clip's own frame as before; a long video's offline clip is the old one; a one-grey card keeps a drawn one."""
+    import cv2, numpy as np
+    from PIL import Image
+    W, H = core.S("STILL_W", int), core.S("STILL_H", int)
+    def first(p):
+        cap = cv2.VideoCapture(p); ok, fr = cap.read(); size = (int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))); cap.release(); assert ok; return fr, size
+    pic = MD.fake_image(str(tmp_path / "f0.png"), 1040, 1872, "pic"); before = open(pic, "rb").read()
+    fr, size = first(MD.animate(None, pic, "a slow first-person move forward", str(tmp_path / "c0.mp4"), "SHPR14", hero=True, seconds=2.6))
+    assert size == (W, H) and open(pic, "rb").read() == before and not os.path.exists(str(tmp_path / "c0.mp4.start.jpg"))      # the clip's frame as before; the picture kept
+    ww = round(H * 9 / 16); x0 = (W - ww) // 2; win = fr[:, x0:x0 + ww]                                                # the upright window the Short cuts from frame 1
+    want = cv2.resize(cv2.imread(pic), (ww, H), interpolation=cv2.INTER_AREA); e = ww // 25
+    assert float(np.mean(np.abs(win[:, e:-e].astype(np.float32) - want[:, e:-e].astype(np.float32)))) < 6.0                  # ... is the picture it was given
+    g = cv2.cvtColor(win, cv2.COLOR_BGR2GRAY); r, m = SEAT.light(g), SEAT.light(cv2.cvtColor(want, cv2.COLOR_BGR2GRAY))
+    assert abs(r["contrast"] - m["contrast"]) < 3 and abs(r["luma"] - m["luma"]) < 3, (r, m)                                 # the floor reads on the file what make() read on the picture
+    old, _ = first(MD.fake_clip(str(tmp_path / "o.mp4"), W, H, "a slow first-person move forward", 3))
+    lv, size = first(MD.animate(None, pic, "a slow first-person move forward", str(tmp_path / "e.mp4"), "EPPR14", hero=True, seconds=2.6))
+    assert size == (W, H) and float(np.mean(np.abs(lv.astype(np.float32) - old.astype(np.float32)))) < 0.5                    # a long video's offline clip: the old one
+    card = str(tmp_path / "card.jpg"); Image.new("RGB", (1280, 720), (36, 36, 36)).save(card)                              # a one-grey placeholder: nothing a camera could move
+    c = MD.animate(None, card, "a slow first-person move forward", str(tmp_path / "c2.mp4"), "SHPR14", hero=True, seconds=2.6); fr2, dur2 = MOT._read(c, MOT.REGION)
+    assert min(x for _, x in MOT._cells(fr2, 0.0, dur2, MOT.GAP_SHORT)) > core.S("SHORT_CHANGE_MIN", float)                  # it keeps a drawn picture, and moves
