@@ -1,5 +1,5 @@
 """The last open code points of 7 Dec 2026 (NOTES/PR13_FINISH/BRIEF.md): one test group an item. No keys, no network, no paid call."""
-import os
+import json, os
 import pytest
 from whatifs import core
 
@@ -90,3 +90,28 @@ def test_a_gemini_price_read_on_googles_moved_price_page_is_kept(monkeypatch):
         assert row and row["out"] == 12, url                                                     # BROKEN: the moved page's row was thrown away
     assert DR.verify_price(mid, {"in": 2, "out": 12, "url": "https://pricing.example.com/gemini", "quote": "x"}, fetch=lambda u: PAGE) is None      # still the provider's own hosts only
     assert "aistudio.google.com" in {h for r in DR.BOOK for h in r["hosts"]} and "aistudio.google.com" not in DR.NOT_A_DEPENDENCY      # a host the code now reads is booked
+
+# ---------------- 4: the card when the judge model (gem_pro) is gone says what really happens: the critic chain's backup checks the scripts; the
+# judged floor (chain board_g: gem_pro alone, no backup) cannot run, so with the floor on each long video waits for his eye and his silence posts it
+STILL = "Its backup model still checks the scripts, and the code's own checks on every video run as before."
+FLOOR_EYE = ("The first-minute viewer check needs this judge: until it is back each long video comes to you to watch first, and if you do nothing "
+             "it goes public on its slot.")
+
+def _dead_card(monkeypatch, setting, floor):
+    import datetime as dt
+    DR = _drift_on(monkeypatch); setting("VIEW_FLOOR_ON", "TRUE" if floor else "FALSE"); setting("VIEWER_SEAT_ON", "TRUE")
+    DR.gone("gem_pro", G + "2.5-pro", dt.datetime(2026, 1, 10, 6, 0, tzinfo=dt.timezone.utc))
+    return [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_dead"]
+
+def test_the_gone_judge_card_says_long_videos_wait_for_his_eye_while_the_floor_is_on(monkeypatch, setting):
+    from whatifs import models as M
+    from whatifs.org import floor as FL
+    assert M.CHAINS["board_g"] == [("g", "gem_pro")] and M.route("floor_gemini")[0] == "board_g" and M.CHAINS["critic"][0] == ("g", "gem_pro")
+    told = _dead_card(monkeypatch, setting, True); assert FL.on() and len(told) == 1, told
+    t = told[0]["text"]
+    assert f"{STILL} {FLOOR_EYE} Nothing to do; the pipeline looks for the replacement at every run." in t, t
+    assert "Videos are still checked" not in t and not json.loads(told[0]["buttons"] or "[]"), t      # BROKEN: "Videos are still checked."
+
+def test_the_gone_judge_card_without_the_floor_names_no_wait(monkeypatch, setting):
+    t = _dead_card(monkeypatch, setting, False)[0]["text"]
+    assert f"{STILL} Nothing to do;" in t and FLOOR_EYE not in t, t

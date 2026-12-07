@@ -449,12 +449,14 @@ def _emergency(role, old, cand):
 # ---------------- SHORT_FIXES F1 (first real Short, 6 Dec 2026): a text model its maker LISTS but no longer SERVES ("no longer available to new users")
 TEXT_ROLES = ("opus", "sonnet", "haiku", "fable", "gem_pro", "gem_flash")      # every text model cell of tab Models (gem_tts / gem_image take mechanical_only)
 TIER_WORD = {"gem_pro": "Pro", "gem_flash": "Flash"}
-GONE_WHO = {"gem_pro": ("The judge that checks your videos", "Videos are still checked."),
+GONE_WHO = {"gem_pro": ("The judge that checks your videos", "Its backup model still checks the scripts, and the code's own checks on every video run as before."),
             "gem_flash": ("The quick Google model (Flash) that reads and checks smaller things", "That work still goes on."),
             "opus": ("The model that writes your scripts (Claude Opus)", "Scripts are still written."),
             "fable": ("The script writer (Claude Fable)", "Scripts are still written."),
             "sonnet": ("The model that edits your scripts (Claude Sonnet)", "That work still goes on."),
             "haiku": ("The small helper model (Claude Haiku)", "That work still goes on.")}
+GONE_FLOOR = ("The first-minute viewer check needs this judge: until it is back each long video comes to you to watch first, and if you do nothing "
+              "it goes public on its slot.")      # finish-7dec 4: the floor's Gemini viewer (chain board_g) is gem_pro alone - void floor = episode.py's floor_eye card
 _REVIVED = {}             # (role, failed id) -> the id that answered, or "" (none did): the canary walk runs once per job, a later 404 of the same id only tells
 _PROBING = [False]        # True during revive's one-token call: price_missing sends no card for it (its cost row is still written, at the dearest price)
 
@@ -510,6 +512,9 @@ def gone(role, failed, now=None):
     key = f"drift|gone|{role}|{failed}|{now.astimezone(IST):%Y-%m-%d}"
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
     who, still = GONE_WHO.get(role, (f"The model {role}", "That work still goes on."))
+    if role == "gem_pro":                                                    # finish-7dec 4: what he gets while the judged floor cannot run
+        from whatifs.org import floor as FLOOR
+        if FLOOR.on(): still += " " + GONE_FLOOR
     maker = "Google" if role.startswith("gem_") else "Anthropic"
     return NT.send("model_dead", f"{who} is running on its backup model since {since.astimezone(IST):%d %b %H:%M} (India time): {maker} no longer serves {failed}. "
                    f"{still} Nothing to do; the pipeline looks for the replacement at every run.", tier="now",

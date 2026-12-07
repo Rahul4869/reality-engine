@@ -106,7 +106,8 @@ def test_f1_no_id_of_the_tier_answers_the_backup_stays_and_he_is_told_once_a_day
     told = _cards("model_dead"); assert len(told) == 1 and told[0]["tier"] == "now", told                  # BROKEN: nothing - degraded in silence
     t = told[0]["text"]
     assert t.startswith("The judge that checks your videos is running on its backup model since ") and t.endswith(
-        f": Google no longer serves {GONE}. Videos are still checked. Nothing to do; the pipeline looks for the replacement at every run."), t
+        f": Google no longer serves {GONE}. Its backup model still checks the scripts, and the code's own checks on every video run as before. Nothing to do; "
+        "the pipeline looks for the replacement at every run."), t      # finish-7dec 4: true to the code (the floor is off in this file: OLD_VIEW)
     assert not json.loads(told[0]["buttons"] or "[]") and told[0]["default_action"], told                   # nothing to tap; his silence changes nothing
     n = said.count(G + "3.1-pro"); M.ask("jury", "s", "p", want_json=False); assert said.count(G + "3.1-pro") == n     # one walk a job ...
     assert len(_cards("model_dead")) == 1                                                                      # ... and one message a day
