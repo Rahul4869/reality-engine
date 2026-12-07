@@ -98,7 +98,9 @@ def _g3(st, out):
     try: c = json.loads(last[len("sheet calls: "):]) if last else None
     except ValueError: c = None
     if c is None: out.append(_row(3, "the last tick's Sheet count", True, "the last tick's Sheet calls: not in the log yet (no tick has run since this check came in)", "Run_Log", "message"))      # a READING: a new channel has no tick
-    else: out.append(_row(3, "the last tick's Sheet count", int(c.get("quota") or 0) == 0, f"the last tick: calls {c.get('n')}, busiest minute {c.get('busiest_minute')}, quota errors {c.get('quota')}", "Run_Log", "message"))
+    else:      # finish-7dec 17: red only for a quota answer the tick could NOT wait out ("failed"); a line from before it has no "failed": every answer counts
+        q = int(c.get("quota") or 0); f = int(c.get("failed", q) or 0); waited = f", quota answers waited out {q - f}" if q > f else ""
+        out.append(_row(3, "the last tick's Sheet count", f == 0, f"the last tick: calls {c.get('n')}, busiest minute {c.get('busiest_minute')}, quota errors {f}{waited}", "Run_Log", "message"))
     try: bad = [r for r in st.rows("Run_Log")[-LOG_ROWS:] if any(w in str(r.get("message") or "") for w in QUOTA_WORDS)]
     except Exception as e:
         out.append(_row(3, "no quota error in the log", False, f"Run_Log: cannot be read ({type(e).__name__} {scrub(e)[:100]})", "Run_Log", "message")); return

@@ -279,3 +279,29 @@ def test_setup_tries_no_upload_for_a_cast_sample_that_was_not_made(monkeypatch, 
     assert len(tried) == 2 and all(os.path.isfile(p) for p in tried) and not any("cast_" in p for p in tried), tried      # BROKEN: 3 uploads of no file
     one = [m for m in said if "cast sample" in m]
     assert len(one) == 1 and "3 cast samples were not made again" in one[0] and "unchanged" in one[0], said
+
+# ---------------- 17: a Sheets quota answer (429) is waited out for as long as Google's per-minute quota needs to refill ("Sheets API has
+# per-minute quotas, and they're refilled every minute" - developers.google.com/workspace/sheets/api/limits): a job that only had to wait
+# goes on; only one still refused after SHEET_QUOTA_WAIT_S fails, and only that failure turns the first-run check red
+def test_a_job_that_meets_a_quota_minute_waits_it_out_and_goes_on(monkeypatch):
+    from tests.test_sheet_reads import _stub, _Resp
+    answers = [_Resp(429, {"error": "quota"})] * 4 + [_Resp(200, {"values": [["a"]]})]
+    sh, sent, slept, clock = _stub(monkeypatch, lambda m, u, kw: answers.pop(0))
+    assert sh._req("GET", "u") == {"values": [["a"]]} and slept == [5, 10, 20, 40], slept          # BROKEN: 75 s in all, then "Sheets busy after retries"
+    assert core.sheet_calls()["quota"] == 4 and core.sheet_calls()["failed"] == 0, core.sheet_calls()
+
+def test_a_quota_that_never_refills_fails_after_the_wait_and_is_counted(monkeypatch):
+    from tests.test_sheet_reads import _stub, _Resp
+    sh, sent, slept, clock = _stub(monkeypatch, lambda m, u, kw: _Resp(429, {"error": "quota"}))
+    with pytest.raises(RuntimeError, match="Sheets busy after retries"): sh._req("GET", "u")
+    assert sum(slept) >= core.SHEET_QUOTA_WAIT_S >= 120 and max(slept) <= 60 and core.sheet_calls()["failed"] == 1, slept
+
+def test_the_first_run_check_is_red_only_for_a_tick_that_failed_on_the_quota(tmp_path):
+    from whatifs import firstrun as FR
+    from tests.test_v12_b10 import _green_store, N10, SINCE8, _reds
+    st = _green_store(tmp_path, "q17", chain=False); st.d["Run_Log"] = []
+    row = lambda: next(r for r in FR.check(st, now=N10) if r["what"] == "the last tick's Sheet count")
+    st.append("Run_Log", [{"ts": SINCE8, "job": "tick", "level": "INFO", "message": 'sheet calls: {"n": 90, "quota": 2, "busiest_minute": 60, "failed": 0}'}])
+    assert row()["ok"] and "waited out 2" in row()["line"] and not _reds(FR.check(st, now=N10)), row()
+    st.append("Run_Log", [{"ts": SINCE8, "job": "tick", "level": "INFO", "message": 'sheet calls: {"n": 95, "quota": 9, "busiest_minute": 60, "failed": 1}'}])
+    assert not row()["ok"] and "quota errors 1" in row()["line"], row()
