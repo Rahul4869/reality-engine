@@ -36,8 +36,20 @@ def wire_raw(version, body):
     import requests
     url = f"https://graph.facebook.com/{version}/{env('WA_PHONE_ID')}/messages"
     r = requests.post(url, headers={"Authorization": f"Bearer {env('WA_TOKEN')}"}, json={"messaging_product": "whatsapp", "to": env("OWNER_WA"), **body}, timeout=30)
-    if r.status_code >= 300: log(f"WhatsApp send failed {r.status_code}", "WARN"); return ""
+    if r.status_code >= 300: log(f"WhatsApp send failed {r.status_code}: {meta_why(r)}", "WARN"); return ""
     try: return r.json()["messages"][0]["id"]
+    except Exception: return ""
+
+def meta_why(r):
+    """Meta's own reason for a refused call, short: "code 131047/2494010: <details>" from the Graph error body (its `details`, else its message).
+    Never a token (core.scrub) and never a phone number whole: in the reason a run of seven or more digits keeps only its last two. '' when Meta
+    sent no error body."""
+    try:
+        er = (r.json() or {}).get("error") or {}
+        if not er: return ""
+        said = str((er.get("error_data") or {}).get("details") or er.get("error_user_msg") or er.get("message") or "")
+        said = re.sub(r"\+?\d[\d \-]{5,}\d", lambda m: "***" + re.sub(r"\D", "", m.group())[-2:], scrub(said))
+        return scrub(f"code {er.get('code')}/{er.get('error_subcode') or '-'}: {said}")[:200]
     except Exception: return ""
 
 def _go(body, kind=None, now=None):
@@ -92,7 +104,7 @@ def send_image(path, caption=""):
     import requests
     up = requests.post(f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/media", headers={"Authorization": f"Bearer {env('WA_TOKEN')}"},
                        data={"messaging_product": "whatsapp", "type": "image/png"}, files={"file": (os.path.basename(path), open(path, "rb"), "image/png")}, timeout=60)
-    if up.status_code >= 300: log(f"WhatsApp image upload failed {up.status_code}", "WARN"); return ""
+    if up.status_code >= 300: log(f"WhatsApp image upload failed {up.status_code}: {meta_why(up)}", "WARN"); return ""
     return _post({"type": "image", "image": {"id": up.json().get("id"), "caption": _plain(caption)[:1000]}})
 
 def send_menu(text="What do you want to see?"):
