@@ -25,10 +25,10 @@ def run(need_voice=True):
                 ts = WA.template_status(); add("whatsapp", ts == "APPROVED", f"the Open template is {ts or 'not readable'} at Meta", critical=False)
             else: add("whatsapp", False, "WhatsApp is not set up: the dashboard and e-mail carry everything", critical=False)
         except Exception as e: add("whatsapp", False, scrub(e)[:120], critical=False)
-    try:                                               # v12 DRAWN-b L1b: the look bar's kit (his reference sheets, cell LOOK_REFS, filed once by `python -m whatifs.cli look_kit`); a warning, never a block
+    try:                                               # v12 DRAWN-b L1b: the look bar's kit (his pictures, cell LOOK_REFS; filed online by the Floor kit task lookkit, finish-7dec 8b); a warning, never a block
         import json; from whatifs.core import S; from whatifs.org import look as LOOK
         ks = json.loads(str(S("LOOK_REFS") or "").strip() or "[]"); n = sum(1 for e in ks if e.get("file") and e.get("sha")) if isinstance(ks, list) else 0
-        lwhy = f"{n} reference sheet(s) filed" if n else ("offline: two stand-in sheets" if LOOK.FAKE else "no look kit: the look bar is void on every real film until `python -m whatifs.cli look_kit` files his sheets")
+        lwhy = f"{n} reference sheet(s) filed" if n else ("offline: two stand-in sheets" if LOOK.FAKE else "no look kit: the look bar is void on every real film until his pictures are filed online: GitHub, Actions, Floor kit, Run workflow, task lookkit, up to 4 picture links in the link box")
         add("look kit", n > 0 or LOOK.FAKE, lwhy, critical=False)
     except Exception as e: add("look kit", False, f"the look kit cannot be read ({scrub(e)[:100]})", critical=False)
     try:                                               # v12 DRIFT S10 step 29: a red outside check whose book row is looked at here is a WARNING row, never a block

@@ -211,3 +211,52 @@ def test_stale_or_missing_views_show_nothing_in_their_place():
     from whatifs import dash as DS
     _plant_views(stale=True); ch = DS.build_snapshot()["channel"]          # the newest row carrying views is 3 days older than the newest row
     assert [x["id"] for x in ch["tiles"]] == ["subs", "hours", "best"] and "views_series" not in ch, ch["tiles"]
+
+# ---------------- 8b: the look kit filed ONLINE from his phone - workflow "Floor kit", task lookkit, up to 4 picture links in its link box
+def _pics(tmp_path, n, kind="png"):
+    from PIL import Image
+    out = []
+    for i in range(n):
+        p = tmp_path / f"p{i}.{kind}"
+        if kind == "txt": p.write_text("not a picture")
+        else: Image.new("RGB", (64, 48), (40 * i, 90, 160)).save(p)
+        out.append(p)
+    return out
+
+def _door(tmp_path, links, files):
+    from whatifs.org import look as LOOK
+    import shutil
+    by = dict(zip(links, files))
+    return LOOK, (lambda text: LOOK.door(text, fetch=lambda src, dst: shutil.copyfile(by[src], dst)))
+
+def test_four_picture_links_file_the_look_kit_and_say_what_the_bar_now_does(tmp_path):
+    links = [f"https://drive.google.com/file/d/{'A' * 25}{i}/view" for i in range(4)]
+    LOOK, door = _door(tmp_path, links, _pics(tmp_path, 4))
+    line = door(" ".join(links)); refs = json.loads(core.S("LOOK_REFS"))
+    assert LOOK.filed() == 4 and all(e["grid"] == [1, 1] and e["sha"] and e["file"] for e in refs), refs
+    assert "Rs 13" in line and "at most Rs 30 a film" in line and "one free colour regrade" in line and "the last 2 films" in line and "final gate is held" in line, line
+    assert not any(x in line for x in links)                                                   # the links are never printed
+
+def test_a_filed_kit_is_replaced_only_when_he_says_replace(tmp_path):
+    links = [f"https://example.org/pic{i}.png" for i in range(2)]
+    LOOK, door = _door(tmp_path, links, _pics(tmp_path, 2)); door(links[0]); before = core.S("LOOK_REFS")
+    with pytest.raises(SystemExit, match="already filed.*replace"): door(links[1])
+    assert core.S("LOOK_REFS") == before
+    door("replace " + links[1]); assert core.S("LOOK_REFS") != before and LOOK.filed() == 1
+
+def test_a_bad_link_a_file_that_is_no_picture_or_five_links_are_refused_and_nothing_filed(tmp_path):
+    links = [f"https://example.org/p{i}" for i in range(5)]
+    files = _pics(tmp_path, 4) + _pics(tmp_path, 1, "txt")
+    LOOK, door = _door(tmp_path, links, files)
+    with pytest.raises(SystemExit, match="5 links were given; the look kit takes at most 4"): door(" ".join(links))
+    with pytest.raises(SystemExit, match="link 2 does not begin with https://"): door(links[0] + " drive.google.com/x")
+    with pytest.raises(SystemExit, match="link 2 is not a picture"): door(links[0] + " " + links[4])
+    with pytest.raises(SystemExit, match="picture 1 could not be fetched"): LOOK.door("https://example.org/none", fetch=lambda s, d: (_ for _ in ()).throw(RuntimeError("404")))
+    with pytest.raises(SystemExit, match="no picture link"): door("  ")
+    assert LOOK.filed() == 0 and not str(core.S("LOOK_REFS") or "").strip()
+
+def test_the_floor_kit_workflow_offers_the_task_and_the_preflight_names_it():
+    wf = open(os.path.join(ROOT, ".github", "workflows", "floorkit.yml"), encoding="utf-8").read()
+    assert "          - lookkit\n" in wf and wf.count("firstrun|salvo|lookkit)") == 2
+    src = open(os.path.join(ROOT, "whatifs", "preflight.py"), encoding="utf-8").read()
+    assert "task lookkit, up to 4 picture links in the link box" in src and "until `python -m whatifs.cli look_kit` files" not in src

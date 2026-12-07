@@ -219,6 +219,14 @@ def main():
             parts = [a.rsplit("|", 2) for a in sys.argv[2:]]
             if not parts or any(len(x) != 3 for x in parts): raise SystemExit('usage: python -m whatifs.cli look_kit "<path>|<name>|<key,key,...>" ...')
             LOOK.make_kit([(p, n, ks.split(",")) for p, n, ks in parts])
+        elif cmd == "lookkit":                                          # finish-7dec 8b: the look kit filed online from his phone (workflow "Floor kit", task lookkit)
+            from whatifs.org import look as LOOK
+            from whatifs import notify as NT
+            if len(sys.argv) > 2: said = " ".join(sys.argv[2:])        # the tests and an offline run
+            else: said = json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"].get("link") or ""      # the links are read from the event file - never printed
+            line = LOOK.door(said); print(line)
+            from whatifs.core import iso as _iso
+            NT.send("floor_kit", line + " You can stop sharing the pictures now.", tier="now", expires_h=72, dedupe_key=f"lookkit|{LOOK.filed()}|{_iso()[:13]}")
         elif cmd == "abtest":
             from whatifs.tableread import abtest_main; abtest_main()
         elif cmd == "fixheld":
