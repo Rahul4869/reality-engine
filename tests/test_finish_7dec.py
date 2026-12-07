@@ -260,3 +260,22 @@ def test_the_floor_kit_workflow_offers_the_task_and_the_preflight_names_it():
     assert "          - lookkit\n" in wf and wf.count("firstrun|salvo|lookkit)") == 2
     src = open(os.path.join(ROOT, "whatifs", "preflight.py"), encoding="utf-8").read()
     assert "task lookkit, up to 4 picture links in the link box" in src and "until `python -m whatifs.cli look_kit` files" not in src
+
+# ---------------- 16: Setup's voice step never tries to upload a cast sample that was not made on this run (a sample kept because its voices,
+# styles and words are unchanged - VOICE_SAMPLES_REUSE - is listed by an earlier run's local path, which a fresh online machine does not have)
+def test_setup_tries_no_upload_for_a_cast_sample_that_was_not_made(monkeypatch, tmp_path):
+    from whatifs import voice_lab as VL, publish as PUB, notify as NT
+    monkeypatch.chdir(tmp_path); monkeypatch.setattr(VL, "FAKE", False); monkeypatch.setattr(VL, "BLENDS", {"C": VL.BLENDS["C"]})
+    class R: voiceprint = "vp"
+    def narr(text, blend, base, **k):
+        r = R(); r.wav_path = base + ".wav"; open(r.wav_path, "wb").close(); return r
+    monkeypatch.setattr(VL, "narrate", narr); monkeypatch.setattr(VL.subprocess, "run", lambda cmd, **k: open(cmd[-1], "wb").close())
+    kept = [(f"E1+G{i}", f"voice_samples/cast_E1_G{i}.mp3", f"A + G{i} (unchanged, kept)") for i in (1, 2, 3)]
+    monkeypatch.setattr(VL, "cast_samples", lambda out: list(kept))
+    tried, said = [], []
+    monkeypatch.setattr(PUB, "drive_upload", lambda p, name, public=False: (tried.append(p), ("id", "https://drive.example/" + name))[1])
+    monkeypatch.setattr(NT, "mail", lambda *a, **k: None); monkeypatch.setattr(VL, "log", lambda m, level="INFO": said.append(m), raising=False)
+    VL.main()
+    assert len(tried) == 2 and all(os.path.isfile(p) for p in tried) and not any("cast_" in p for p in tried), tried      # BROKEN: 3 uploads of no file
+    one = [m for m in said if "cast sample" in m]
+    assert len(one) == 1 and "3 cast samples were not made again" in one[0] and "unchanged" in one[0], said
