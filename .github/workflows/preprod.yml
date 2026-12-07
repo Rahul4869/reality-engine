@@ -40,7 +40,7 @@ jobs:
       - name: Is anything due? (no AI call; the 1-core machine)
         id: check
         run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
           set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
           d=$(python -m whatifs.cli preprod --check | tail -n 1)
           echo "due=$d" >> "$GITHUB_OUTPUT"
@@ -80,7 +80,7 @@ jobs:
       - name: Is anything due? (no AI call)
         id: check
         run: |
-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1"
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # cv2, PIL: the look with the launch flagship armed prices Part 2 (salvo.part2_fits -> governor -> costguard.lines -> scenes -> drawn; tests/test_job_imports.py)
           set -o pipefail                                   # R7 (S2): a look that crashes fails the step (a $( ) inside echo hid its exit code)
           d=$(python -m whatifs.cli preprod --check | tail -n 1)
           echo "due=$d" >> "$GITHUB_OUTPUT"
