@@ -1,6 +1,7 @@
 """finish-7dec-b (BRIEF2, desk e60af892, 7 Dec 2026; 02 item 596 "I don't have any card on dashboard"): the owner's card, the rest of it.
 11 a card that asks him is on his dashboard in the run that made it - every job that can write one carries the dashboard's three lines and
-publishes right after the card (the tick once, at its own end)."""
+publishes right after the card (the tick once, at its own end); 12 an e-mail subject is cut at a sentence or a word, never into the
+opposite, and a special's subject names the thing and his tap first."""
 import os, re, sys
 import yaml
 import pytest
@@ -99,3 +100,43 @@ def test_11_every_job_that_can_write_a_card_that_asks_carries_the_dashboards_thr
                         if cmd in ASKS and any(env.get(k) != "${{ secrets.%s }}" % k for k in CF): bad.append((f, jn, cmd))
     assert not unknown and not bad, (unknown, bad)
     sp = _wf("special.yml")["jobs"]; assert not any(k in sp["due"]["env"] for k in CF)          # the look keeps the heavy job's env (tests/test_pr10_machine_time.py)
+
+
+# ------------------------------------------------------------------ item 12: the e-mail's subject says the thing
+OLD = ("New short ready for your review (nothing is posted yet). If you do nothing it stays unposted for good: while the line TWO_SCREENS_ON in your "
+       "Sheet's Settings tab is FALSE, your silence posts nothing.")
+
+
+def test_12_a_subject_is_cut_at_a_sentence_or_a_word_never_inside_one():
+    """BROKEN (02 item 596): the 70-character cut made "If you do nothing" read "If you do not" - the opposite. MENDED (`notify.subject`): the whole
+    sentences that fit; a first sentence longer than the room ends at its last whole word, with "..."; a short text is kept as it is."""
+    assert OLD[:70].endswith("If you do not")                                                     # the cut of today, the opposite of the card
+    assert NT.subject(OLD) == "New short ready for your review (nothing is posted yet)."
+    long = "The fal balance runs out in about nine days at the pace of this month's videos and pictures, recharge it."
+    s = NT.subject(long); assert len(s) <= 70 and s.endswith("...") and long.startswith(s[:-3]) and long[len(s) - 3] == " ", s
+    assert NT.subject("YouTube marked a video as made for kids") == "YouTube marked a video as made for kids"
+    assert NT.subject("A Short was made and is HELD - nothing is posted. Its finished file failed a check: loud.") == "A Short was made and is HELD - nothing is posted."
+    assert NT.subject("Version 4.5 of the model is out: https://example.com/a.b is its page and the price is lower than before today.").endswith("...")
+
+
+def test_12_a_specials_subject_names_the_short_and_his_tap_first(setting, monkeypatch):
+    """The Short's card as he gets it in his inbox: "[Reality Engine] URGENT: Your new Short waits for your Approve (nothing is posted yet)." - the
+    thing and his tap in its first words, whole, on both settings of TWO_SCREENS_ON."""
+    from whatifs import specials as SP
+    box = []; monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": box.append(str(subj)) or True)
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False); monkeypatch.setattr(PUB, "drive_upload", lambda path, name, public=False: ("FID", None))
+    for i, on in enumerate(("TRUE", "FALSE")):
+        setting("TWO_SCREENS_ON", on)
+        SP._await_review(f"x/SPC{i}.mp4", {"title": "T"}, "short", f"SPC{i}", [{"who": "GUIDE", "line": "What if the Moon stopped?"}], checks="pass")
+    assert box == ["URGENT: Your new Short waits for your Approve (nothing is posted yet)."] * 2, box
+    assert PUB.email_mime("me@example.com", box[0], "<p>x</p>")["Subject"] == "[Reality Engine] URGENT: Your new Short waits for your Approve (nothing is posted yet)."
+    SP._await_review("x/SPC9.mp4", {"title": "T"}, "cast_intro", "SPC9", [{"who": "GRIMM", "line": "Hello"}], checks="pass")
+    assert box[-1] == "URGENT: Your new cast intro waits for your Approve (nothing is posted yet).", box
+
+
+def test_12_an_alarms_subject_is_cut_the_same_way(setting, monkeypatch):
+    """The alarm's mail (TWO_SCREENS_ON: `notify._alarm`) took the row's first 70 characters too: it is cut by the same rule."""
+    box = []; monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": box.append(str(subj)) or True)
+    setting("TWO_SCREENS_ON", "TRUE")
+    NT.send("pipeline_stop", "The pipeline stopped: the Sheet did not answer three times in a row. Nothing is posted until it answers again.", tier="now")
+    assert box == ["URGENT: The pipeline stopped: the Sheet did not answer three times in a row."], box
