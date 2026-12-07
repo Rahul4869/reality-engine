@@ -1053,7 +1053,7 @@ def _stub_sheet(monkeypatch, answers):
 def test_the_store_counts_its_calls_and_its_quota_errors(monkeypatch):
     sh = _stub_sheet(monkeypatch, [_Resp(429, {"error": "quota"}), _Resp(200, {"values": [["a"]]})])
     assert sh._req("GET", "u") == {"values": [["a"]]}
-    assert core.sheet_calls() == {"n": 2, "quota": 1, "busiest_minute": 2}, core.sheet_calls()      # RULING_B10D D2: the 429 sent again is a second request
+    assert core.sheet_calls() == {"n": 2, "quota": 1, "busiest_minute": 2, "failed": 0}, core.sheet_calls()      # RULING_B10D D2: the 429 sent again is a second request
     # SheetStore.header (REV3 27): the row 1 the Sheet holds, short or empty (no test builds a SheetStore on a fake service elsewhere: the stub above is the fake)
     short = core.TABS["Floor_Log"][:-1]
     sh = _stub_sheet(monkeypatch, [_Resp(200, {"values": [short, ["x"]]}), _Resp(200, {})])
@@ -1084,7 +1084,7 @@ def test_the_tick_command_logs_its_sheet_calls_on_every_way_out(monkeypatch, tmp
     counted = lambda: [r["message"] for r in core.store().rows("Run_Log") if str(r.get("message") or "").startswith("sheet calls: {")]
     core.flush_log(); before = len(counted())
     monkeypatch.setattr(manage, "tick", lambda: {"action": "none"}); cli.main(); core.flush_log()
-    assert len(counted()) == before + 1 and set(json.loads(counted()[-1][len("sheet calls: "):])) == {"n", "quota", "busiest_minute"}, counted()
+    assert len(counted()) == before + 1 and set(json.loads(counted()[-1][len("sheet calls: "):])) == {"n", "quota", "busiest_minute", "failed"}, counted()
     def boom(): raise RuntimeError("planted tick failure")
     monkeypatch.setattr(manage, "tick", boom)
     with pytest.raises(RuntimeError, match="planted"): cli.main()

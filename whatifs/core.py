@@ -270,8 +270,13 @@ class LocalStore:
                 r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]}); self.save(); return True
         return False
 
-_SHEET_CALLS = {"n": 0, "quota": 0, "minute": {}}      # v12 B10: the store's own count - firstrun group 3 reads it
+_SHEET_CALLS = {"n": 0, "quota": 0, "minute": {}, "failed": 0}      # v12 B10: the store's own count - firstrun group 3 reads it
 SHEET_READ_KEEP_S = 10      # seconds one tab's values, once read from Google, are reused inside this process: one tick re-read one tab up to 21 times
+SHEET_QUOTA_WAIT_S = 180   # finish-7dec 17: a quota answer (429) is waited out this long in all (waits 5, 10, 20, 40, 60, 60 s: at most 60 s each, Google's
+                            # backoff), so two refilled quota minutes pass ("Sheets API has per-minute quotas, and they're refilled every minute" - Google,
+                            # developers.google.com/workspace/sheets/api/limits): a job that only had to wait goes on. The 60 a minute are per user per project,
+                            # so two jobs in one minute share them; the pace per job is NOT lowered - one job alone (most minutes) would then run slower every
+                            # time, while an overlap (the tick and the daily learning loop) only waits here.
 SHEET_PER_MIN = 50          # the most requests of ONE kind (read = GET, write = any other) this process sends in any 60 s: Google allows a user 60 of each a minute
 
 class SheetStore:
@@ -293,17 +298,24 @@ class SheetStore:
         sent = self._sheet_state()["sent"]["read" if method == "GET" else "write"]      # Google counts reads and writes apart
         if method != "GET": self._forget(url)      # a write: its tab's kept copy is forgotten BEFORE it is sent ...
         try:
-            for a in range(5):
+            tries = 0; quota_s = 0
+            while True:
                 now = time.monotonic(); live = [t for t in sent if now - t < 60]; sent[:] = live      # this instance's sends of this kind in the last 60 s
                 if len(live) >= SHEET_PER_MIN: time.sleep(60 - (now - live[0]))      # pacing: wait ONCE until the oldest is 60 s old, never a loop on the clock - above 60 a minute Google answers 429
                 sent.append(time.monotonic())      # a retry is one more request: every attempt is paced and counted
                 _SHEET_CALLS["n"] += 1; k10 = int(time.time() // 60); _SHEET_CALLS["minute"][k10] = _SHEET_CALLS["minute"].get(k10, 0) + 1      # v12 B10 step 10: every request the quota counts - a retry is one more
                 r = requests.request(method, url, headers=gheaders(), timeout=60, **kw)
-                if r.status_code == 429: _SHEET_CALLS["quota"] += 1
-                if r.status_code in (429, 500, 503): time.sleep(5 * (a + 1)); continue
+                if r.status_code == 429:
+                    _SHEET_CALLS["quota"] += 1
+                    if quota_s >= SHEET_QUOTA_WAIT_S:      # still refused after two refilled minutes: a real quota failure, counted apart (firstrun group 3)
+                        _SHEET_CALLS["failed"] = _SHEET_CALLS.get("failed", 0) + 1; raise RuntimeError(f"Sheets busy after retries (a quota answer for {quota_s:.0f} s)")
+                    s = min(60, 5 * 2 ** tries); tries += 1; time.sleep(s); quota_s += s; continue
+                if r.status_code in (500, 503):
+                    tries += 1
+                    if tries >= 5: raise RuntimeError("Sheets busy after retries")
+                    time.sleep(5 * tries); continue
                 if r.status_code >= 400: raise RuntimeError(f"Sheets {r.status_code}: {r.text[:300]}")
                 return r.json() if r.text else {}
-            raise RuntimeError("Sheets busy after retries")
         finally:
             if method != "GET": self._forget(url)      # ... and again AFTER it returned or raised
     def ensure_tabs(self):
@@ -404,7 +416,7 @@ class SheetStore:
                 return True
         return False
 
-def sheet_calls(): return {"n": _SHEET_CALLS["n"], "quota": _SHEET_CALLS["quota"], "busiest_minute": max(_SHEET_CALLS["minute"].values(), default=0)}      # v12 B10 step 10: the store's own count
+def sheet_calls(): return {"n": _SHEET_CALLS["n"], "quota": _SHEET_CALLS["quota"], "busiest_minute": max(_SHEET_CALLS["minute"].values(), default=0), "failed": _SHEET_CALLS.get("failed", 0)}      # v12 B10 step 10: the store's own count
 
 def grid_columns(n):
     """Columns a tab needs: its schema plus room for a few owner-added columns, never below Google's default 26."""
