@@ -17,9 +17,10 @@ on:
       # v12 launch pack (row FR-1b): the first-run commands are started by hand from this same page, so that no key ever has to sit on the owner's
       # laptop. The default, floorkit, is today's behaviour exactly (the two boxes above are read as before). Any other pick skips the kit job and
       # runs the job named firstrun below: firstrun (the first-run verification), nativetest (YouTube's Test and Compare marker for one episode:
-      # also type its id in the box below) or salvo (arms the launch flagship, once, at launch). Nothing else can be run.
+      # also type its id in the box below), salvo (arms the launch flagship, once, at launch) or lookkit (finish-7dec 8b: his look kit filed online -
+      # up to 4 picture links in the link box above, separated by spaces; the word replace first to put new pictures over a filed kit). Nothing else.
       task:
-        description: "What to run: floorkit (the default: the kit from the link above), or firstrun, nativetest (needs the episode id below) or salvo"
+        description: "What to run: floorkit (the default: the kit from the link above), firstrun, nativetest (needs the episode id below), salvo, or lookkit (up to 4 picture links in the link box)"
         required: false
         default: floorkit
         type: choice
@@ -28,6 +29,7 @@ on:
           - firstrun
           - nativetest
           - salvo
+          - lookkit
       episode:
         description: "The episode id for nativetest (EP...); leave empty for everything else"
         required: false
@@ -118,7 +120,7 @@ jobs:
         run: |
           set -eu
           case "$CMD" in
-            firstrun|salvo) [ -z "$EP" ] || { echo "::error::refused before install: only nativetest takes an episode id"; exit 2; } ;;
+            firstrun|salvo|lookkit) [ -z "$EP" ] || { echo "::error::refused before install: only nativetest takes an episode id"; exit 2; } ;;
             nativetest) [[ "$EP" =~ ^EP[A-Za-z0-9_]+$ ]] || { echo "::error::refused before install: nativetest needs an episode id such as EP..."; exit 2; } ;;
             *) echo "::error::refused before install: unknown command"; exit 2 ;;
           esac
@@ -142,7 +144,7 @@ jobs:
         run: |
           set -eu
           case "$CMD" in
-            firstrun|salvo)
+            firstrun|salvo|lookkit)
               [ -z "$EP" ] || { echo "::error::refused: only nativetest takes an episode id"; exit 2; }
               python -m whatifs.cli "$CMD" ;;
             nativetest)
