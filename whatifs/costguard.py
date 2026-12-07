@@ -84,6 +84,9 @@ def short_shots(fmt):
     import math
     from whatifs import formats as FMT, clips as CL
     lo, hi = FMT.short_len(fmt); sec = (lo + hi) / 2; beats = max(2, len(FMT.SHORTS[fmt]["beats"])); cut = FMT.SHORTS[fmt]["camera"] == "cut"
+    from whatifs.org import shortseat as SEAT
+    if SEAT.sights_on(fmt):                                               # PR14: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest, a picture for every sight and one remake of frame 1
+        return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(math.ceil(hi / max(0.5, S("SHORT_SIGHT_S", float)) - 1e-6)) + 1, sec      # the pictures of the LONGEST Short of the format: it may only err upward
     if CL.hero(): per = sec / beats; nb = beats
     else: nb = beats - 1; per = max(0.0, sec - CL.OLD_CLIP_S) / nb      # the older way: 5-second clips, the loop is one of them and the last beat is free
     each = max(1, math.ceil(per / CL.longest() - 1e-6))
@@ -199,7 +202,8 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if kind == "short":
         from whatifs import shorts2 as SH
         if shots is not None:
-            paid = [s for s in shots if s.get("src") != "loop"]; n_clips = len(paid); pics = sum(1 for s in paid if s.get("src") == "picture") or (1 if paid else 0)
+            paid = [s for s in shots if s.get("src") != "loop" and s.get("type") != "still"]; n_clips = len(paid); pics = sum(1 for s in paid if s.get("src") == "picture") or (1 if paid else 0)
+            if any(s.get("sight") for s in shots): pics = sum(1 for s in shots if s.get("src") == "picture") + 1      # PR14: every sight is a made picture (a clip's start or a moving still) and frame 1 may be made once more
             hero_s = sum(int(s.get("buy") or CL.buy(float(s["end"]) - float(s["start"]))[1]) for s in paid)
             sec = float(seconds or (shots[-1]["end"] if shots else 0))
         else:

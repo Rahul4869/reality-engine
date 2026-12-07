@@ -329,6 +329,14 @@ SHORT_BRIEF = {
 }
 SHORT_JSON = ("JSON only: {{\"title\": \"<= 60 characters\", \"promise\": \"the promise in at most {pw} words, shown as text on the first frame\", \"beats\": [{{\"role\": "
               "\"<the beat's name from the format>\", \"line\": \"what the guide says\", \"picture\": \"what the viewer sees\"}}]}}")
+SHORT_SIGHTS = ("SIGHTS. The camera is the viewer's own eyes and it TRAVELS and LOOKS: it walks in, looks up, looks at the thing the words name, looks down "
+                "at his own hands or body ONLY when the sentence is about them, turns, stumbles out. Give EVERY sentence of a beat its own sight - what his eyes see "
+                "while that sentence is said, in the field \"sights\" (one entry per sentence, in order). The FIRST sight is the most arresting sight of the "
+                "topic, the thing itself, in light a phone screen shows in daylight. Never the same thing twice in a row. No faces of people, no text or logo in a "
+                "picture, no courtroom.")      # PR14: the PICTURES paragraph of SHORT_HOUSE for a format whose camera is cut, with SHORT_SIGHTS_ON
+SHORT_JSON_SIGHTS = ("JSON only: {{\"title\": \"<= 60 characters\", \"promise\": \"the promise in at most {pw} words, shown as text on the first frame\", \"beats\": [{{\"role\": "
+                     "\"<the beat's name from the format>\", \"line\": \"what the guide says\", \"picture\": \"the beat's first sight\", \"sights\": [\"what the viewer's eyes "
+                     "see during the line's first sentence\", \"... its second sentence\"]}}]}}")
 SHORT_RUBRIC = ("Rank these scripts for a vertical Short of a first-person science what-if channel, best first, as a viewer swiping a feed. Judge ONLY what a viewer would "
                 "feel: (1) would you stop on the first sentence; (2) does it happen to YOU; (3) one clear idea a stranger gets on one listen; (4) does every beat give the "
                 "eye something new; (5) does the last line make you want to see the first picture again; (6) is it true to the science; (7) does it sound like a person talking, not like an AI or an advert. Scripts are anonymous; never guess "
@@ -387,6 +395,8 @@ def short_brief(key, hook="", avoid=()):
     arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook, '')}." if hook else ""
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")
+    if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
+        return house.split("\nPICTURES.")[0] + "\n" + SHORT_SIGHTS + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
     return house + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + SHORT_JSON.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
 
 def short_rubric(key=None): return SHORT_RUBRIC

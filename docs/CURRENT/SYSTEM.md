@@ -6,11 +6,11 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 ## 1. Facts (read from the code)
 - Channel: "Reality on Trial" (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
 - Money: hard cap Rs 5,350 a month, everything included (`BUDGET_CEILING_INR`); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
-- Quality: 94 HARD contract checks (52 at the script stage and 28 on the final video of an episode, 6 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
+- Quality: 96 HARD contract checks (52 at the script stage and 28 on the final video of an episode, 7 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 168 code modules, 1243 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 168 code modules, 1252 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -152,6 +152,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | short_open | short | a Short opens on the moving promise picture, its hook has at most SHORT_HOOK_WORDS_MAX words and ends inside SHORT_HOOK_BY_S seconds of the real voice, the promise text is on screen in the first second (the viewer's seat for a Short) |
 | short_plain | short | a Short a layman follows on one listen: one number at most, no expert word (the viewer's seat for a Short) |
 | short_shape | short | a Short has its format's length, hands its last line back to the first, asks for nothing, is an animated clip in every second and loops into its first frame, captions above the buttons (the viewer's seat for a Short) |
+| short_sights | short | a Short shows a new sight every few seconds, each planned from the sentence it is under: at least SHORT_SIGHTS_MIN different pictures per 30 s, none longer than SHORT_HOLD_MAX_S, at most SHORT_REPEAT_MAX_PCT replayed (the loop included), no two neighbours of the same subject and framing, the viewer's body only where a line is about it (PR14) |
 | short_kept | short | a Short is what its Short format says and is not like the last ten Shorts (Short formats as data) |
 | short_contract | short | every department that worked on a Short (the Shorts Studio, Sound, Audience) ran under the department contract before the short gate |
 | short_psyche | short | every Short carries its drives: one tag of psyche.DRIVES for the premise, the title, the hook and each line, the lead never the house constant - checked before anything is made |
@@ -159,6 +160,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | compilation_shape | compilation | the month's compilation runs at least COMPILATION_MIN_S seconds, holds at least COMPILATION_CASES_MIN cases, shows none twice and frames each by a comment before and after |
 | compilation_words | compilation | the month's compilation was judged before its voice was bought: its new words repeat no earlier compilation, no claim is judged wrong, and every look of two strong models put them above the cases' own words and above a fixed frame |
 | short_moving | short_file | a Short moves in every second: every half second of its finished file changes (the motion ladder) |
+| short_first | short_file | frame 1 of a Short reads on a phone in daylight: at least SHORT_FIRST_LUMA_MIN bright and SHORT_FIRST_CONTRAST_MIN spread of grey in the band that never carries words, measured on the finished file (PR14) |
 | short_sound | short_file | a Short sounds from its first frame: its place's own sound inside SHORT_SOUND_BY_S seconds at full level, the guide's first word inside SHORT_VOICE_BY_S seconds - measured on the finished file |
 | short_variety | short_file | the Short's pictures are not mostly near-copies of the pictures of one of our last ten Shorts |
 | short_look | short_file | the look bar for a Short: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the Short's own flattened picture did not; a Short below the bar twice - the second time after its free re-grade - is kept and waits for his tap, never more than LOOK_HOLDS_MAX_RUN Shorts in a row; a call that cannot be calibrated holds nothing |
@@ -745,7 +747,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | build_request | D12 | D12 | ask | 24 / 72 | merged_verified, owner_answer | a code change that no lever can make: the spec, the files, the tests to add and the acceptance |
 | takeaway | any | L | record | 0 / 0 | - | one atomic learning from one department run (kept in the Takeaways tab, proposed to the Palace when it is new) |
 
-**Who owns each contract check** (a failed check becomes a problem memo to that department): D0: owner_memos_honoured; D1: appetite_plan, breakout_bar, strategy_live; D2: aspect_map, research, research_cadence; D4: audience_asks, canon_in_brief, cliffhanger, cold_open, depth_frozen, emotion_beat, end_tease, evidence_first, exhibits, format_ending, format_kept, grimm_prototype, hook_lab, idea_evidence, joke_density, no_retired, originality, owners_cut, palace_cited, palace_injected, psyche_tags, retention, send_and_awe, short_psyche, time_ladder, verdict_line, verdict_style; D5: chapters, one_story, thumbnails, titles; D6: aliveness, animation, camera_path, camera_shown, drawn_plan, drawn_shown, impact_map, living_characters, look_variety, moving_share, no_frozen_frames, opening_footage, opening_shown, promise_paid, real_motion, short_moving, short_variety, slop_guard, stock_share, visual_change; D7: designed_voices, makers_line, music_bed, short_sound; D8: dept_contract, problem_loop_closed, self_review, short_contract, takeaways_written; D9: compilation_new, compilation_shape, compilation_words, release_sheet; D10: brain_playbook, card_fields, doctor_learned, learning_due, topic_ladder; D12: docs_current, lever_verified; D13: look_bar, short_look, short_open, short_plain, short_shape, viewer_breath, viewer_floor, viewer_inside, viewer_numbers, viewer_plain, viewer_probe, viewer_promise; D14: short_kept; C: council_held, decisions_executed; L: palace_health.
+**Who owns each contract check** (a failed check becomes a problem memo to that department): D0: owner_memos_honoured; D1: appetite_plan, breakout_bar, strategy_live; D2: aspect_map, research, research_cadence; D4: audience_asks, canon_in_brief, cliffhanger, cold_open, depth_frozen, emotion_beat, end_tease, evidence_first, exhibits, format_ending, format_kept, grimm_prototype, hook_lab, idea_evidence, joke_density, no_retired, originality, owners_cut, palace_cited, palace_injected, psyche_tags, retention, send_and_awe, short_psyche, time_ladder, verdict_line, verdict_style; D5: chapters, one_story, thumbnails, titles; D6: aliveness, animation, camera_path, camera_shown, drawn_plan, drawn_shown, impact_map, living_characters, look_variety, moving_share, no_frozen_frames, opening_footage, opening_shown, promise_paid, real_motion, short_moving, short_variety, slop_guard, stock_share, visual_change; D7: designed_voices, makers_line, music_bed, short_sound; D8: dept_contract, problem_loop_closed, self_review, short_contract, takeaways_written; D9: compilation_new, compilation_shape, compilation_words, release_sheet; D10: brain_playbook, card_fields, doctor_learned, learning_due, topic_ladder; D12: docs_current, lever_verified; D13: look_bar, short_first, short_look, short_open, short_plain, short_shape, short_sights, viewer_breath, viewer_floor, viewer_inside, viewer_numbers, viewer_plain, viewer_probe, viewer_promise; D14: short_kept; C: council_held, decisions_executed; L: palace_health.
 
 ## 12. The Execution Engine: from a decision to a change that runs (`whatifs/org/levers.py`, `execute.py`)
 - A ticket is ONE change: lever class, target, value. The engine compiles it into a typed operation with a registered way to verify and to undo it,
@@ -974,25 +976,25 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 28 s | 1.98 | 55.44 |
-| the start picture of each beat | 4 | 0.594 | 2.38 |
+| every second of the Short but the loop's: clips of the hero model | 25 s | 1.98 | 49.5 |
+| the start picture of each beat | 15 | 0.594 | 8.91 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
 | the guide's voice, by the second | 1 | 1.2619 | 1.26 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 113.08 |
+| one video | | | 113.67 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 36 s | 1.98 | 71.28 |
-| the start picture of each beat | 4 | 0.594 | 2.38 |
+| every second of the Short but the loop's: clips of the hero model | 25 s | 1.98 | 49.5 |
+| the start picture of each beat | 19 | 0.594 | 11.29 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
 | the guide's voice, by the second | 1 | 1.4913 | 1.49 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 129.15 |
+| one video | | | 116.28 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1008,12 +1010,12 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 687.29 | 2749.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 119.15 | 1548.95 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 114.24 | 1485.09 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 399.99 |
-| one month | | | 4887.8 |
+| one month | | | 4823.94 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 5350 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

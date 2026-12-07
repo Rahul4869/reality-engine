@@ -257,7 +257,11 @@ def _fake_short(prompt):
     em = re.search(r"EARLIER SHORTS \(format: opener\): (.*)", str(prompt)); before = [x for x in (em.group(1).split(" | ") if em else []) if x.startswith(fmt + ":")]
     title, promise, beats = _SHORT_FAKE[fmt][len(before) % len(_SHORT_FAKE[fmt])]
     f = lambda t: t.replace("{W}", w.title()).replace("{w}", w)
-    return json.dumps({"title": f(title), "promise": f(promise), "beats": [{"role": r, "line": f(l), "picture": f(pc)} for r, l, pc in beats]})
+    from whatifs.voice import parse_script
+    def sights(line, pc):                                                     # PR14: a sight for every sentence - the beat's picture first, then what each sentence names
+        from whatifs.org.shortseat import body_words as bw                    # the beat's picture only where its body agrees with its sentence's (hands only where a line is about them)
+        return [pc if not j and bool(bw(pc)) == bool(bw(u.text)) else "looking at what the words name: " + u.text.rstrip(".?!") for j, u in enumerate(parse_script("[DIRECTOR] " + line))]
+    return json.dumps({"title": f(title), "promise": f(promise), "beats": [{"role": r, "line": f(l), "picture": f(pc), "sights": sights(f(l), f(pc))} for r, l, pc in beats]})
 
 def _keep_given_asks(body, prompt):
     """v12 V1c repair (red round 2): a writer asked to rewrite a NARRATION keeps what it was not asked to change - the audience asks in it (cta.is_ask; a

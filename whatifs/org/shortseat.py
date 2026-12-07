@@ -24,6 +24,74 @@ ASK_RX = re.compile(r"\b(subscrib\w*|follow (?:us|me|for more|the channel|this c
 _STOP3 = frozenset("the and you for are but not its was has had all can her his him she out now who how why too any our off own yet did got get let may nor one two if".split())
 GREET_RX = re.compile(r"^\W*(?:hi|hey|hello|welcome|what'?s up|good (?:morning|evening))\b|\b(?:welcome (?:back )?to|in this (?:video|short)|today we|my name is)\b", re.I)
 
+# PR14: what code can RECOGNISE as the viewer's own body in a sentence or a sight (hands are a sight like any other: only where a line is about them)
+BODY_RX = re.compile(r"\b(hands?|arms?|fingers?|fingertips?|palms?|wrists?|fists?|knuckles?|forearms?|elbows?|skin|feet|foot|toes?|legs?|knees?|shoulders?|chest|body)\b", re.I)
+STILL_MOVES = ("push_parallax", "orbit")      # PR14: the moves of a Short's moving still - strong, first-person (path.MOVES), moving in every half second (never whip_settle: it settles still)
+
+def sights_on(fmt=None):
+    """PR14: does a Short of this format get a sight for every sentence (SHORT_SIGHTS_ON and a format whose camera is 'cut')? A 'one_shot' format keeps
+    its one continuous camera move."""
+    return S("SHORT_SIGHTS_ON", bool) and (fmt is None or str((FMT.SHORTS.get(str(fmt)) or {}).get("camera") or "") == "cut")
+
+def body_words(text):
+    """The words of `text` that name the viewer's body, lower case, in order ([] = none)."""
+    return [m.group(0).lower() for m in BODY_RX.finditer(str(text or ""))]
+
+def clip_count():
+    """PR14: how many hero clips one Short buys under the sights: SHORT_CLIP_S_MAX seconds / the hero's shortest clip (at least one)."""
+    from whatifs import clips as CL
+    shortest = max(1, int(CL.buy(0.1)[1]))
+    return max(1, int(S("SHORT_CLIP_S_MAX", float) // shortest))
+
+def light(gray):
+    """PR14: {luma, contrast, ok} of one picture (a 2-D grey array), measured in the band of the picture that never carries words (motion.BAND): its
+    mean grey and its spread against SHORT_FIRST_LUMA_MIN and SHORT_FIRST_CONTRAST_MIN - can a phone in daylight show it?"""
+    import numpy as np
+    from whatifs import motion as MOT
+    g = np.asarray(gray, dtype=np.float32); h = g.shape[0]; band = g[int(h * MOT.BAND[2]):max(int(h * MOT.BAND[2]) + 1, int(h * MOT.BAND[3]))]
+    lo, co = S("SHORT_FIRST_LUMA_MIN", float), S("SHORT_FIRST_CONTRAST_MIN", float); y, c = float(band.mean()), float(band.std())
+    return {"luma": round(y, 1), "contrast": round(c, 1), "luma_min": lo, "contrast_min": co, "ok": y >= lo - 1e-9 and c >= co - 1e-9}
+
+def light_of(path):
+    """light() of a picture file, or of the FIRST frame of a video file."""
+    import cv2
+    im = cv2.imread(str(path)) if str(path).lower().endswith((".png", ".jpg", ".jpeg")) else None
+    if im is None:
+        cap = cv2.VideoCapture(str(path)); ok, im = cap.read(); cap.release()
+        if not ok: raise RuntimeError(f"no first frame in {path}")
+    return light(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY))
+
+def sights_report(plan, fmt, units=None):
+    """PR14: {sights, seconds, per_30s, hold_s, repeat_pct, alike, off_line, problems} of a Short's picture PLAN, before any money: the different
+    pictures per 30 seconds (SHORT_SIGHTS_MIN), the longest any one stays (SHORT_HOLD_MAX_S), the share that replays a picture already shown - the
+    loop included (SHORT_REPEAT_MAX_PCT), neighbouring sights of the same subject and framing (two sights of the viewer's body, or one picture twice),
+    a body sight under a sentence that names no body part, and frame 1 showing the body when the first sentence does not. {'na': why} when the
+    sights do not apply."""
+    if not S("SHORT_SIGHTS_ON", bool): return {"na": "a Short gets a sight for every sentence only with SHORT_SIGHTS_ON"}
+    if not sights_on(fmt): return {"na": f"format {fmt} is one continuous camera move: its pictures are not cut into sights"}
+    shots = [x for x in (plan or {}).get("shots") or [] if isinstance(x, dict)]; p = []
+    sec = float((plan or {}).get("seconds") or (shots[-1].get("end") if shots else 0) or 0)
+    if not shots or sec <= 0: return {"sights": 0, "seconds": 0, "per_30s": 0, "hold_s": 0, "repeat_pct": 0, "alike": 0, "off_line": 0, "problems": ["there is no picture plan"]}
+    def key(x): return (" ".join(str(x.get("picture") or "").lower().split()), str(x.get("frame") or "wide"))
+    seen, rep, new = set(), 0.0, 0
+    for x in shots:
+        d = float(x.get("end") or 0) - float(x.get("start") or 0)
+        if x.get("loop") or x.get("src") == "loop" or key(x) in seen: rep += d
+        else: new += 1; seen.add(key(x))
+    hold = max(float(x.get("end") or 0) - float(x.get("start") or 0) for x in shots)
+    alike = sum(1 for a, b in zip(shots, shots[1:]) if (a.get("body") and b.get("body")) or key(a) == key(b))
+    off = sum(1 for x in shots if x.get("body") and not body_words(x.get("said")))
+    per = round(new * 30.0 / sec, 1); rpct = round(100.0 * rep / sec, 1)
+    mn, hx, rx = S("SHORT_SIGHTS_MIN", float), S("SHORT_HOLD_MAX_S", float), S("SHORT_REPEAT_MAX_PCT", float)
+    if per < mn - 1e-9: p.append(f"{new} different pictures in {sec:.1f} s = {per:g} per 30 s (at least {mn:g})")
+    if hold > hx + 0.05: p.append(f"one picture stays {hold:.1f} s (at most {hx:g} s)")
+    if rpct > rx + 1e-9: p.append(f"{rpct:g}% of the Short replays a picture already shown (at most {rx:g}%)")
+    if alike: p.append(f"{alike} pair(s) of neighbouring sights show the same subject and framing (the viewer's own body twice, or one picture twice)")
+    if off: p.append(f"{off} sight(s) show the viewer's own body under a sentence that names no part of it")
+    hook_said = str((units or [{}])[0].get("text") or shots[0].get("said") or "") if units else str(shots[0].get("said") or "")
+    if shots[0].get("body") and not body_words(hook_said): p.append("frame 1 shows the viewer's own body while the first sentence is not about it")
+    return {"sights": new, "seconds": round(sec, 1), "per_30s": per, "hold_s": round(hold, 1), "repeat_pct": rpct, "alike": alike, "off_line": off, "problems": p}
+
 def on():
     """Is the viewer's seat for a Short switched on (SHORT_SEAT_ON, and the viewer's seat itself)? Off = nothing is repaired and its checks say NA."""
     return AUD.on() and S("SHORT_SEAT_ON", bool)
@@ -137,7 +205,7 @@ def shape_report(sc, fmt, units=None, plan=None):
         for s in shots:
             a, b = float(s.get("start") or 0), float(s.get("end") or 0)
             if s.get("type") == "stock": p.append(f"stock footage at {a:.0f} s: a Short is made of our own animated pictures")
-            elif s.get("type") not in ANIMATED: p.append(f"a {s.get('type')} at {a:.0f} s is not animated")
+            elif s.get("type") not in ANIMATED and not _moving_still(s): p.append(f"a {s.get('type')} at {a:.0f} s is not animated")
             if a - at > 0.05: p.append(f"nothing is on screen from {at:.1f} to {a:.1f} s")
             if b - a > clip_max() + 0.05: p.append(f"one clip is asked to cover {b - a:.1f} s (one clip covers at most {clip_max():g} s)")
             at = max(at, b)
@@ -163,9 +231,25 @@ def script_issues(sc, fmt, last=()):
     sp = list(sh["problems"]); wlo, whi = int(lo * wps * 0.8), int(hi * wps)
     if sh["words"] < wlo or sh["words"] > whi: sp.append(f"the Short has {sh['words']} words, about {sh['words'] / wps:.0f} s of speech (format {fmt}: {lo:g} to {hi:g} s, about {wlo} to {whi} words)")
     if sp: out.append("THE SHAPE: " + "; ".join(sp) + ". No ask of any kind; let a word of the first sentence return in the last line so that the Short loops; keep the length")
+    if sights_on(fmt):                                                                                                   # PR14
+        sp2 = sight_issues(sc)
+        if sp2: out.append("THE SIGHTS: " + "; ".join(sp2) + ". Give every sentence its own sight - what the viewer's eyes see while it is said - the first one the most "
+                           "arresting sight of the topic in clear light; the viewer's own hands or body only in a sight whose sentence is about them")
     tr = tells_report(sc)
     if tr["problems"]: out.append("HUMAN VOICE: " + "; ".join(tr["problems"]) + ". Say it as a person would to a friend, in other words; none of these phrases")      # v12 V4b step 1
     return out + FMT.short_kept_issues(sc, fmt, last)
+
+def sight_issues(sc):
+    """PR14: what a rewrite can repair about the sights ([] = none): a beat without a sight for every sentence of its line, a sight of the viewer's
+    body under a sentence that names no part of it."""
+    from whatifs.voice import parse_script                                       # the voice's own parser: one sight for each unit the voice job will speak
+    out = []; beats = [b for b in ((sc or {}).get("beats") or []) if isinstance(b, dict)]
+    for i, b in enumerate(beats):
+        line = str(b.get("line") or "").strip(); sents = [u.text for u in parse_script(f"[{FMT.SHORT_VOICE}] {line}")] if line else []; got = [str(x).strip() for x in (b.get("sights") or []) if str(x).strip()] if isinstance(b.get("sights"), list) else []
+        if len(got) != len(sents): out.append(f"beat {i + 1} has {len(sents)} sentence(s) and {len(got)} sight(s)")
+        for t, g in zip(sents, got):
+            if body_words(g) and not body_words(t): out.append(f"beat {i + 1} shows the viewer's {body_words(g)[0]} under '{t[:50]}'")
+    return out[:6]
 
 # ------------------------------------------------------------------ the plan: repaired by code before any picture is paid
 def shape(plan, sc, fmt):
@@ -177,7 +261,7 @@ def shape(plan, sc, fmt):
     if not on() or not shots: return out
     fixed = []
     for s in shots:
-        if s.get("type") not in ANIMATED:
+        if s.get("type") not in ANIMATED and not _moving_still(s):
             fixed.append(f"a {s.get('type')} made an animated picture"); s.update(type="kling", src="picture" if s.get("src") not in SOURCES else s["src"])
     if float(shots[0].get("start") or 0) > 0.05: fixed.append("the first picture moved to the first frame"); shots[0]["start"] = 0.0
     if shots[0].get("src") != "picture": fixed.append("the first clip made from the promise picture"); shots[0]["src"] = "picture"; shots[0].pop("loop", None)
@@ -198,9 +282,14 @@ def shape(plan, sc, fmt):
     if fixed: log(f"viewer's seat (Short): {len(fixed)} repair(s) by code before any picture is paid: " + ", ".join(fixed))
     return out
 
+def _moving_still(s):
+    """PR14: a sight between paid clips - a made picture moved by the camera library, planned under SHORT_SIGHTS_ON (never a still of another kind)."""
+    return s.get("type") == "still" and bool(s.get("sight")) and s.get("move") in STILL_MOVES and S("SHORT_SIGHTS_ON", bool)
+
 def m_shape(plan):
     """Measures of D13's run for a Short (they become its takeaway)."""
     shots = (plan or {}).get("shots") or []
     return {"shots": len(shots), "repaired": len((plan or {}).get("seat") or []), "seconds": round(float((plan or {}).get("seconds") or 0), 1),
-            "paid_clips": sum(1 for s in shots if s.get("src") != "loop"), "pictures": sum(1 for s in shots if s.get("src") == "picture"),
+            "paid_clips": sum(1 for s in shots if s.get("src") != "loop" and s.get("type") != "still"), "pictures": sum(1 for s in shots if s.get("src") == "picture"),
+            "stills": sum(1 for s in shots if s.get("type") == "still"),
             "loop": int(bool(shots) and bool(shots[-1].get("loop")))}

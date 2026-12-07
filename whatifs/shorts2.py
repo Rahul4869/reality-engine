@@ -373,7 +373,8 @@ def plan(sc, tl, fmt):
     each is one clip of the hero model (CLIP_S seconds, played up to STRETCH_MAX slower when its shot is a little longer); the first clip of a beat
     starts on the beat's own picture (camera 'cut') or on the last frame of the clip before (inside a beat, and everywhere in a 'one_shot' format);
     the last beat - or its last seconds when it is long - is the FIRST clip played backwards, so the last frame is the first frame (the loop, free).
-    No plate, no stock."""
+    No plate, no stock. PR14: a format whose camera is 'cut' with SHORT_SIGHTS_ON gets a sight for every sentence (_plan_sights)."""
+    if SEAT.sights_on(fmt): return _plan_sights(sc, tl, fmt)
     from whatifs.voice import parse_script
     units = tl.get("units") or []; lines = FMT.short_lines(sc); beats = [b for b in sc.get("beats") or [] if isinstance(b, dict)]
     total = round(float(tl.get("duration") or (float(units[-1]["end"]) + 0.6 if units else 0)), 2)
@@ -407,8 +408,86 @@ def plan(sc, tl, fmt):
     return {"format": fmt, "seconds": total, "shots": shots, "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float)},
             "promise": {"text": " ".join(str(sc.get("promise") or "").split()), "at": 0.0}}
 
+def _sights_of(sc):
+    """PR14: [(beat, sentence, sight)] for every sentence the guide speaks, in the order the voice job speaks them (its own parser): the writer's
+    sight for each sentence (the beat's 'sights'), else the beat's picture for its first sentence and the sentence itself for the others."""
+    from whatifs.voice import parse_script
+    out = []
+    for bi, b in enumerate(x for x in sc.get("beats") or [] if isinstance(x, dict)):
+        line = str(b.get("line") or "").strip()
+        if not line: continue
+        given = [str(x).strip() for x in b.get("sights") if str(x).strip()] if isinstance(b.get("sights"), list) else []
+        for j, u in enumerate(parse_script(f"[{FMT.SHORT_VOICE}] {line}")):
+            out.append((bi, u.text, given[j] if j < len(given) else (str(b.get("picture") or u.text).strip() if j == 0 else u.text)))
+    return out
+
+FRAMES = (("wide", ""), ("closer", ", seen closer: the eyes move to one detail of it"), ("turn", ", the eyes turning to what is right beside it"),
+          ("up", ", the eyes looking up above it"))      # PR14: the parts of a long sentence's sight - the same sight, each part in another framing
+
+def _plan_sights(sc, tl, fmt):
+    """PR14 (by code, no model, nothing paid): THE SCREEN SHOWS WHAT THE VOICE SAYS. One sight for every sentence on the REAL voice timeline (the
+    first from 0.0); a sentence longer than 1.3 x SHORT_SIGHT_S is split at its word starts into parts of about SHORT_SIGHT_S, none over
+    SHORT_HOLD_MAX_S (each later part: the same sight in another framing, FRAMES). SHORT_CLIP_S_MAX seconds of hero clips (seat.clip_count) go on the first sight
+    and are spread evenly over the rest; every other sight is its own made picture moved by the long video's camera library. A sight shows the
+    viewer's body only where its sentence names a part of it, never twice in a row. The loop is the first clip played backwards for at most
+    SHORT_LOOP_S. Same script and timeline, same plan."""
+    from whatifs import clips as CL
+    units = tl.get("units") or []; sights = _sights_of(sc)
+    total = round(float(tl.get("duration") or (float(units[-1]["end"]) + 0.6 if units else 0)), 2)
+    target, hold = max(0.5, S("SHORT_SIGHT_S", float)), max(1.0, S("SHORT_HOLD_MAX_S", float))
+    first_end = float(units[1]["start"]) if len(units) > 1 else total
+    back = float(CL.buy(min(first_end, hold))[1]) if CL.hero() else SEAT.CLIP_S
+    loop_at = round(max(0.5, total - min(max(0.0, S("SHORT_LOOP_S", float)), back, total)), 2)
+    rows = []
+    for k, u in enumerate(units):
+        a = 0.0 if k == 0 else float(u["start"]); e = min(float(units[k + 1]["start"]) if k + 1 < len(units) else loop_at, loop_at)
+        if e - a < 0.05: continue
+        L = e - a; n = max(1, round(L / target)) if L > target * 1.3 else 1; n = max(n, math.ceil(L / hold - 1e-6))
+        ws = sorted(float(w["s"]) for w in (u.get("words") or []) if isinstance(w, dict) and w.get("s") is not None)
+        tol = max(0.0, min(0.35, hold - L / n)); cuts = []
+        for j in range(1, n):
+            want = a + L * j / n; near = [t for t in ws if abs(t - want) <= tol and a + 0.5 <= t <= e - 0.5]
+            cuts.append(round(min(near, key=lambda t: abs(t - want)) if near else want, 2))
+        edges = [round(a, 2)] + cuts + [round(e, 2)]
+        bi, said, sight = sights[min(k, len(sights) - 1)] if sights else (0, str(u.get("text") or ""), str(u.get("text") or ""))
+        for q in range(len(edges) - 1):
+            fr = FRAMES[q] if q < len(FRAMES) else (f"part {q + 1}", f", the eyes moving on to a part of it not yet seen ({q + 1})")
+            rows.append({"beat": bi, "said": said, "picture": sight + fr[1], "frame": fr[0], "start": edges[q], "end": edges[q + 1], "part": q})
+    n_clip = min(len(rows), SEAT.clip_count())
+    at = {0} | {round(j * len(rows) / n_clip) for j in range(1, n_clip)}
+    shots, before = [], False
+    for r in rows:
+        body = bool(SEAT.body_words(r["said"]) and SEAT.body_words(r["picture"]) and not r["part"] and not before); before = body
+        sec = r["end"] - r["start"]; base = {"i": len(shots), "beat": r["beat"], "src": "picture", "start": r["start"], "end": r["end"], "picture": r["picture"], "said": r["said"],
+                                             "frame": r["frame"], "body": body, "sight": True}
+        if len(shots) in at: n = CL.buy(sec)[1]; shots.append(dict(base, type="kling", buy=n, slow=round(max(1.0, sec / n), 4)))
+        else: shots.append(dict(base, type="still", move=SEAT.STILL_MOVES[sum(1 for x in shots if x["type"] == "still") % len(SEAT.STILL_MOVES)], buy=0, slow=1.0))
+    if shots:
+        shots.append({"i": len(shots), "beat": shots[-1]["beat"], "type": "kling", "src": "loop", "loop": True, "start": shots[-1]["end"], "end": total, "picture": shots[0]["picture"],
+                      "said": "", "frame": "wide", "body": False, "sight": True, "buy": 0, "slow": round(max(1.0, (total - shots[-1]["end"]) / max(0.1, min(total - shots[-1]["end"], float(shots[0]["buy"])))), 4)})
+    return {"format": fmt, "seconds": total, "shots": shots, "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float)},
+            "promise": {"text": " ".join(str(sc.get("promise") or "").split()), "at": 0.0}, "sights": True}
+
 # ------------------------------------------------------------------ D14 make: the pictures, the clips, the loop, the captions, the sound
 def _picture_prompt(text): return f"{text}. First person, eye level, vertical 9:16 frame, one place, real light. No text, no logo, no faces of people."
+
+def _sight_prompt(text, body=False):
+    """PR14: the picture of one sight - what the viewer's own eyes see while its sentence is said; the body only where the plan allows it."""
+    return (f"{text}. Seen through the viewer's own eyes, vertical 9:16 frame, real light, bright and clear enough to read on a phone screen in daylight. "
+            + ("" if body else "The viewer's own hands, arms and body are out of the frame. ") + "No text, no logo, no faces of people.")
+
+FIRST_LIGHT = " The scene is lit brightly and clearly, so that a phone screen in sunlight shows the thing plainly."      # PR14: the one remake of a frame 1 under the floor
+
+def _sight_motion(text):
+    """PR14: how a sight's paid clip moves - the thing alive, the camera the viewer's eyes moving as they would there (no fixed 'slow move forward')."""
+    from whatifs import anim as ANIM
+    return f"The thing in this picture is alive from the first frame; the camera is the viewer's own eyes and moves as they would here - stepping in, looking up, turning toward it. {text}. {ANIM.AVOID}."
+
+def _sight_still(img, out, s, ep):
+    """PR14: a sight between paid clips - its made picture moved by the long video's own camera library at the Short's upright size (nothing paid)."""
+    from whatifs import render as RN, path as PTH, specials as SP
+    sec = float(s["end"]) - float(s["start"])
+    return RN.parallax_segment(img, out, max(2, int(round(sec * FPS)) + 1), f"{ep}|{s['i']}", energy="high", move=s.get("move"), pool=PTH.MOVES, size=SP._vsize())
 
 def _motion_prompt(text, src):
     from whatifs import anim as ANIM
@@ -522,16 +601,22 @@ def make(sc, v, pl, ep, wd):
     loop shot is the first clip played backwards (free); captions and the promise text are burned in; no plate at either end. Returns
     {path, seconds, clips, pictures, loop_diff, cover}."""
     from whatifs import specials as SP, media as MD
-    W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0
+    W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
     for s in shots:
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s["end"]) - float(s["start"])
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
-            if s.get("src") == "picture" or not clips: MD.still(_picture_prompt(s.get("picture") or ""), img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh); pics += 1
+            pp = _sight_prompt(s.get("picture") or "", s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")
+            if s.get("src") == "picture" or not clips: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh); pics += 1
             else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
-            MD.animate(None, img, _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
-            paid_s += int(s.get("buy") or SEAT.CLIP_S)
+            if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor it is made ONCE more in clear light
+                first = SEAT.light_of(img)
+                if not first["ok"]: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh); pics += 1; first = dict(SEAT.light_of(img), remade=True)
+            if s.get("type") == "still": _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code
+            else:
+                MD.animate(None, img, _sight_motion(s.get("picture") or "") if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
+                paid_s += int(s.get("buy") or SEAT.CLIP_S)
         clips.append(clip)
     tl = v["timeline"]; total = float(pl["seconds"])
     vw = pl.get("viewer") or {}
@@ -555,7 +640,7 @@ def make(sc, v, pl, ep, wd):
     cov = ""
     try: cov = cover(os.path.join(wd, "f0.png"), str((pl.get("promise") or {}).get("text") or sc.get("title") or ""), os.path.join(wd, "cover.jpg"))
     except Exception as e: log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
-    return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind,
+    return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
             "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total}}      # v12 DRAWN-b (L2): what `regrade` joins again
 
 def regrade(made, shots):
@@ -741,7 +826,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                                 if fx == "grade": made.update(regrade(made, pl["shots"]))
                                 lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))
                             except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
-                fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound")}, "look": lk}
+                fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt}, "look": lk}
                 gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
         out = made["path"]
         footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn

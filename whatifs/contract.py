@@ -969,6 +969,20 @@ def p_short_moving(ctx):
                                  f"nothing changes at {', '.join(f'{t:g}' for t in r['still'][:6])} s")
     return PASS, f"every one of the {r['cells']} half seconds of the {r['duration']:g} s Short changes on the finished file (100% moves)"
 
+def p_short_first(ctx):
+    """PR14 (D13): FRAME 1 READS ON A PHONE IN DAYLIGHT - the first frame of the finished file, in the band that never carries words, is at least
+    SHORT_FIRST_LUMA_MIN bright with SHORT_FIRST_CONTRAST_MIN spread of grey (make() measures its picture before its clip is bought and makes it
+    once more in clear light when it is under the floor)."""
+    from whatifs.org import shortseat as SEAT
+    f, out = _short_file(ctx)
+    if f is None: return out
+    if not S("SHORT_SIGHTS_ON", bool): return NA, "frame 1 is measured only with SHORT_SIGHTS_ON"
+    try: r = SEAT.light_of(f["path"])
+    except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
+    if not r["ok"]: return FAIL, (f"frame 1 is too dark or too flat for a phone in daylight: mean grey {r['luma']:g} (at least {r['luma_min']:g}), spread {r['contrast']:g} "
+                                  f"(at least {r['contrast_min']:g})")
+    return PASS, f"frame 1: mean grey {r['luma']:g} (at least {r['luma_min']:g}), spread {r['contrast']:g} (at least {r['contrast_min']:g})"
+
 def p_short_sound(ctx):
     """v12 V2d-b (Sound, D7): A SHORT SOUNDS FROM ITS FIRST FRAME - measured on its finished file: its level passes the floor inside SHORT_SOUND_BY_S
     seconds, the first fifth of a second is at least SHORT_SOUND_MIN_DB loud (no fade-in from silence), nothing clips, and the guide's first
@@ -1074,6 +1088,19 @@ def p_short_shape(ctx):
     m = SEAT.m_shape(s["plan"])
     return PASS, (f"{r['seconds']} s (format {s.get('format')}: {r['band'][0]:g} to {r['band'][1]:g} s); the last line hands back ('{', '.join(r['handback'][:3])}'); no ask; "
                   f"{m['shots']} clips cover every second ({m['paid_clips']} made, the last is the first clip returning); captions on")
+
+def p_short_sights(ctx):
+    """PR14 (D13): A NEW SIGHT EVERY FEW SECONDS, THE SCREEN SHOWING WHAT THE VOICE SAYS - on the picture plan, before any money: the different
+    pictures per 30 s, the longest one picture stays, the share that replays a picture (the loop included), neighbouring sights of the same subject
+    and framing, the viewer's body only where a line is about it, frame 1 not the body unless the first sentence is."""
+    from whatifs.org import shortseat as SEAT
+    s, out = _short_seat(ctx)
+    if s is None: return out
+    r = SEAT.sights_report(s["plan"], s.get("format"), s["units"])
+    if r.get("na"): return NA, r["na"]
+    if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
+    return PASS, (f"{r['sights']} sights in {r['seconds']:g} s = {r['per_30s']:g} per 30 s (at least {S('SHORT_SIGHTS_MIN', float):g}); the longest picture {r['hold_s']:g} s "
+                  f"(at most {S('SHORT_HOLD_MAX_S', float):g}); {r['repeat_pct']:g}% replayed (at most {S('SHORT_REPEAT_MAX_PCT', float):g}%); no neighbours alike; the body only under its words")
 
 def p_short_kept(ctx):
     """v12 V2c (the Shorts Studio, D14): the Short is what its FORMAT says (its beats, its ending, one guide voice, no courtroom) and is not like the
@@ -1231,6 +1258,7 @@ FEATURES = [
     ("short_open",    "short",  p_short_open,   "a Short opens on the moving promise picture, its hook has at most SHORT_HOOK_WORDS_MAX words and ends inside SHORT_HOOK_BY_S seconds of the real voice, the promise text is on screen in the first second (the viewer's seat for a Short)"),
     ("short_plain",   "short",  p_short_plain,  "a Short a layman follows on one listen: one number at most, no expert word (the viewer's seat for a Short)"),
     ("short_shape",   "short",  p_short_shape,  "a Short has its format's length, hands its last line back to the first, asks for nothing, is an animated clip in every second and loops into its first frame, captions above the buttons (the viewer's seat for a Short)"),
+    ("short_sights",  "short",  p_short_sights, "a Short shows a new sight every few seconds, each planned from the sentence it is under: at least SHORT_SIGHTS_MIN different pictures per 30 s, none longer than SHORT_HOLD_MAX_S, at most SHORT_REPEAT_MAX_PCT replayed (the loop included), no two neighbours of the same subject and framing, the viewer's body only where a line is about it (PR14)"),
     ("short_kept",    "short",  p_short_kept,   "a Short is what its Short format says and is not like the last ten Shorts (Short formats as data)"),
     ("short_contract", "short", p_short_contract, "every department that worked on a Short (the Shorts Studio, Sound, Audience) ran under the department contract before the short gate"),
     ("short_psyche", "short", p_short_psyche, "every Short carries its drives: one tag of psyche.DRIVES for the premise, the title, the hook and each line, the lead never the house constant - checked before anything is made"),          # v12 V4b step 7 (memo 3.7 (b), DQ 4)
@@ -1240,6 +1268,7 @@ FEATURES = [
     ("compilation_words", "compilation", p_compilation_words, "the month's compilation was judged before its voice was bought: its new words repeat no earlier compilation, no claim is judged wrong, and every look of two strong models put them above the cases' own words and above a fixed frame"),
     # v12 V2d-b: stage "short_file" = the gate of a Short's FINISHED FILE (whatifs/shorts2.py), after it is made and before it is handed to Publishing; a Short that fails is kept and waits for the owner's tap
     ("short_moving",  "short_file", p_short_moving, "a Short moves in every second: every half second of its finished file changes (the motion ladder)"),
+    ("short_first",   "short_file", p_short_first, "frame 1 of a Short reads on a phone in daylight: at least SHORT_FIRST_LUMA_MIN bright and SHORT_FIRST_CONTRAST_MIN spread of grey in the band that never carries words, measured on the finished file (PR14)"),
     ("short_sound",   "short_file", p_short_sound, "a Short sounds from its first frame: its place's own sound inside SHORT_SOUND_BY_S seconds at full level, the guide's first word inside SHORT_VOICE_BY_S seconds - measured on the finished file"),
     ("short_variety", "short_file", p_short_variety, "the Short's pictures are not mostly near-copies of the pictures of one of our last ten Shorts"),      # v12 V5 step 11 (miss 275; RUL-J2: the look bar's row `short_look` stays DRAWN-b's)
     ("short_look",    "short_file", p_short_look, "the look bar for a Short: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the Short's own flattened picture did not; a Short below the bar twice - the second time after its free re-grade - is kept and waits for his tap, never more than LOOK_HOLDS_MAX_RUN Shorts in a row; a call that cannot be calibrated holds nothing"),      # v12 DRAWN-b (L1a)

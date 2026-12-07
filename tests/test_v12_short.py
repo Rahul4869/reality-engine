@@ -247,18 +247,19 @@ def test_a_clean_script_needs_no_fix_and_only_clean_scripts_reach_the_jury(monke
     with pytest.raises(RuntimeError, match="no Short script had the shape asked for"): SH.write({"premise": MOON}, "S1", "you_pov", "SHT3", [])
 
 # ------------------------------------------------------------------ the short gate
-def test_the_short_gate_judges_six_checks_before_any_picture(setting):
-    stage = {f[0]: f[1] for f in CON.FEATURES}; mine = ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche")          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): + short_psyche, the Short's drives at the short gate (a pin moved BY DESIGN)
+def test_the_short_gate_judges_seven_checks_before_any_picture(setting):
+    stage = {f[0]: f[1] for f in CON.FEATURES}; mine = ("short_open", "short_plain", "short_shape", "short_sights", "short_kept", "short_contract", "short_psyche")      # PR14: + short_sights          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): + short_psyche, the Short's drives at the short gate (a pin moved BY DESIGN)
     assert [k for k, v in stage.items() if v == "short"] == list(mine) and all(FMT.rule(c, "F1") == "must" and FMT.rule(c, "") == "must" for c in mine)
-    g = led(gate(good())); assert [g[c][0] for c in mine] == ["PASS"] * 4 + [CON.NA] * 2 and g["short_psyche"] == (CON.NA, "PSYCHE_TAGS_ON is FALSE"), g                    # no department run in this unit test: the organisation's check steps aside
+    g = led(gate(good())); assert [g[c][0] for c in mine] == ["PASS"] * 3 + [CON.NA] + ["PASS"] + [CON.NA] * 2 and g["short_psyche"] == (CON.NA, "PSYCHE_TAGS_ON is FALSE"), g                    # no department run in this unit test: the organisation's check steps aside
     assert "ends at" in g["short_open"][1] and "0 number(s) heard" in g["short_plain"][1] and "the last is the first clip returning" in g["short_shape"][1] and "format S1" in g["short_kept"][1]
     bad = with_line(with_line(good(), 1, "By breakfast two cups and three plates slide a quark away. Subscribe for more."), 3, "So tonight, do you sleep?")
     g = led(gate(bad)); assert g["short_plain"][0] == "FAIL" and g["short_shape"][0] == "FAIL" and g["short_open"][0] == "PASS" and g["short_kept"][0] == "PASS"
     g = led(gate(good(), fmt="S2")); assert g["short_kept"][0] == "FAIL" and "the beats are" in g["short_kept"][1]
     g = led(gate(good(), units=tl(good(), pace=0.55)["units"])); assert g["short_open"][0] == "FAIL" and "the hook ends at 3.6 s of the voice" in g["short_open"][1]      # judged on the REAL voice
-    g = led(gate(good(), units=[])); assert [g[c][0] for c in mine[:4]] == ["FAIL"] * 4 and "without its real voice timeline" in g["short_open"][1]
+    four = ("short_open", "short_plain", "short_shape", "short_kept")          # PR14: the four seat checks by name (short_sights is NA with SHORT_SIGHTS_ON off)
+    g = led(gate(good(), units=[])); assert [g[c][0] for c in four] == ["FAIL"] * 4 and "without its real voice timeline" in g["short_open"][1]
     g = led({"ep": "SHT1"}); assert g["short_open"] == ("FAIL", "no Short script reached the short gate")
-    setting("SHORT_SEAT_ON", "FALSE"); g = led(gate(bad)); assert [g[c][0] for c in mine[:4]] == [CON.NA] * 4; setting("SHORT_SEAT_ON", "TRUE")
+    setting("SHORT_SEAT_ON", "FALSE"); g = led(gate(bad)); assert [g[c][0] for c in four] == [CON.NA] * 4; setting("SHORT_SEAT_ON", "TRUE")
     setting("CONTRACT_OFF", "short_plain"); assert "short_plain" not in led(gate(bad))
 
 # ------------------------------------------------------------------ wiring, levers, the one-time move
@@ -303,7 +304,7 @@ def test_the_real_production_makes_a_short_in_every_format(monkeypatch, setting)
         kinds, dur = _made(r); lo, hi = FMT.short_len(fmt)
         assert kinds >= {"video", "audio"} and lo <= dur <= hi and abs(dur - float(r["sec"])) < 0.2
         led_ = {x["feature"]: x for x in st.rows("Feature_Ledger") if x["episode_id"] == r["id"]}
-        assert {k: v["status"] for k, v in led_.items()} == dict({c: "PASS" for c in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract")}, short_psyche=CON.NA) and led_["short_psyche"]["evidence"] == "PSYCHE_TAGS_ON is FALSE", led_          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): the sixth check of the short gate, N/A under the older tests' switch (a pin moved BY DESIGN)
+        assert {k: v["status"] for k, v in led_.items()} == dict({c: "PASS" for c in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract")}, short_psyche=CON.NA, short_sights=CON.NA) and led_["short_psyche"]["evidence"] == "PSYCHE_TAGS_ON is FALSE", led_          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): the sixth check of the short gate, N/A under the older tests' switch (a pin moved BY DESIGN)
         assert all(v["stage"] == "short" for v in led_.values()) and "3 department run(s) complete" in led_["short_contract"]["evidence"]
         ses = [(s["dept"], s["trigger"], s["status"]) for s in st.rows("Sessions") if s["episode_id"] == r["id"]]
         assert ses == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok")], ses

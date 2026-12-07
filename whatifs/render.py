@@ -34,9 +34,11 @@ _OVL = {"obj": None, "start": 0}
 def set_overlay(o): _OVL["obj"] = o; _OVL["start"] = 0
 def set_cursor(frame_index): _OVL["start"] = int(frame_index)
 
-def _pipe(path, frames_iter, nframes, ww, wh):
-    W, H = out_size(); ovl, g0 = _OVL["obj"], _OVL["start"]
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{ww}x{wh}", "-r", str(fps()), "-i", "-"] + _enc_args(W, H) + ["-frames:v", str(nframes), path]
+def _pipe(path, frames_iter, nframes, ww, wh, plain=False):
+    """plain (PR14, a Short's moving still): encoded at its own size with no grade, no grain and no overlay - a Short has neither (its grade is the SHORT_GRADE_ON arm)."""
+    W, H = (ww, wh) if plain else out_size(); ovl, g0 = (None, 0) if plain else (_OVL["obj"], _OVL["start"])
+    enc = (["-vf", "format=yuv420p", "-r", str(fps()), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-an"] if plain else _enc_args(W, H))
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{ww}x{wh}", "-r", str(fps()), "-i", "-"] + enc + ["-frames:v", str(nframes), path]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     n = 0
     for fr in frames_iter:
@@ -237,15 +239,16 @@ class Particles:
         inv = cv2.multiply(cv2.bitwise_not(fr), cv2.bitwise_not(over), scale=1.0 / 255.0)     # screen blend in 8-bit: 255 - (255-a)(255-b)/255
         return cv2.bitwise_not(inv)
 
-def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, focus=None, look=None, energy="calm", move=None, world=None, sign=None, pool=None):
+def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, focus=None, look=None, energy="calm", move=None, world=None, sign=None, pool=None, size=None):
     """v8.9: one cinematic camera move per shot (push-in + depth parallax, pull, drift, subtle orbit, controlled handheld, rack-focus, variable-speed Ken Burns
     with a 1-2.5 degree roll, whip-and-settle). energy='high' (opening window, the shot before a reaction) = the strongest moves, ~45 % bigger.
     Never the same move twice in a row. Settings CAMERA_MOTION = gentle restores the v8.7 moves exactly. v12 V2b: with a `pool` (the camera path) the
-    move comes from it and follows `sign`, and 'gentle' draws it from this library at calm energy (the v8.7 mover knows no direction and records nothing)."""
+    move comes from it and follows `sign`, and 'gentle' draws it from this library at calm energy (the v8.7 mover knows no direction and records nothing).
+    PR14: `size` (w, h) = a Short's moving still - drawn at that upright size and encoded plain (_pipe); None = the long video's work size, as always."""
     if str(S("CAMERA_MOTION") or "dynamic").strip().lower() == "gentle":
-        if pool is None: return _parallax_v87(img_path, path, nframes, seed, detail=detail, depth=depth, focus=focus, look=look)
+        if pool is None and size is None: return _parallax_v87(img_path, path, nframes, seed, detail=detail, depth=depth, focus=focus, look=look)
         energy = "calm"
-    ww, wh = work_size(); rng = random.Random(seed)
+    ww, wh = (int(size[0]), int(size[1])) if size else work_size(); rng = random.Random(seed)
     detail = detail or (focus in _FOCUS); pad = 1.3 if not detail else 1.6
     src = _look(_load(img_path, ww, wh, pad), look)
     sh, sw = src.shape[:2]
@@ -282,7 +285,7 @@ def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, fo
                 fr = (fr.astype(np.float32) * (1 - w) + b.astype(np.float32) * w).astype(np.uint8)
             if parts is not None: fr = parts.apply(fr, k)
             yield fr
-    return _pipe(path, frames(), nframes, ww, wh)
+    return _pipe(path, frames(), nframes, ww, wh, plain=size is not None)
 
 # ---------------- v8.10 first-person camera EFFECTS (free; owner rule: every shot type - stills, living stills, Kling, stock, graphics) ----------------
 POV_FX = ("pov_rush", "impact_shake", "debris")
