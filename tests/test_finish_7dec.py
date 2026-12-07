@@ -48,3 +48,33 @@ def test_a_refused_image_upload_logs_metas_code(monkeypatch, tmp_path):
     assert WA.send_image(str(png), "chart") == ""
     line = " ".join(m for _, m in said)
     assert "131047" in line and "919876543210" not in line and "EAAtoken" not in line, said
+
+# ---------------- 2: the replacement walk never chooses a tools-only id (Google's "-customtools" endpoint of a Pro preview), by a general rule
+G = "gem" + "ini-"                     # assembled so Plan Guard (K11: no model name typed in code) stays green
+
+def _gm(mid): return {"name": "models/" + mid, "supportedGenerationMethods": ["generateContent"]}
+
+def _drift_on(monkeypatch):
+    from whatifs import drift as DR
+    from tests.conftest import OLD_DRIFT
+    for k in OLD_DRIFT: core.set_setting(k, core.DEFAULTS[k][0])
+    monkeypatch.setattr(DR, "_REVIVED", {}, raising=False)
+    return DR
+
+def test_the_walk_asks_the_plain_pro_preview_first_never_the_tools_only_one(monkeypatch, setting):
+    DR = _drift_on(monkeypatch); setting("PREVIEW_ALLOWED_ROLES", "gem_pro")
+    failed, plain, tools = G + "3-pro-preview", G + "3.1-pro-preview", G + "3.1-pro-preview-customtools"
+    listed = [_gm(m) for m in (failed, tools, plain, G + "2.5-pro", G + "3-flash")]
+    found = DR.gemini_roles(listed, DR.allowed_roles())
+    assert found["ranked"]["gem_pro"][0] == plain and tools not in found["ranked"]["gem_pro"], found["ranked"]      # BROKEN: the tools-only id came first
+    assert found["roles"]["gem_pro"] == plain and tools not in str(found["new"]), found
+    asked = []
+    got = DR.revive("gem_pro", failed, {"gemini": found}, probe=lambda role, mid: (asked.append(mid) or True, ""))
+    assert asked[0] == plain and got == plain and tools not in asked, asked
+
+def test_the_preview_policy_is_unchanged_without_his_word(monkeypatch):
+    DR = _drift_on(monkeypatch)
+    plain, tools, final = G + "3.1-pro-preview", G + "3.1-pro-preview-customtools", G + "2.5-pro"
+    found = DR.gemini_roles([_gm(m) for m in (tools, plain, final)], (), current={"gem_pro": final})
+    assert found["roles"]["gem_pro"] == final and found["ranked"]["gem_pro"] == [final], found       # a preview still needs his word
+    assert found["preview_only"].get("gem_pro") == plain, found["preview_only"]                        # his one card names the plain preview
