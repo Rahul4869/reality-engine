@@ -337,6 +337,19 @@ SHORT_SIGHTS = ("SIGHTS. The camera is the viewer's own eyes and it TRAVELS and 
 SHORT_JSON_SIGHTS = ("JSON only: {{\"title\": \"<= 60 characters\", \"promise\": \"the promise in at most {pw} words, shown as text on the first frame\", \"beats\": [{{\"role\": "
                      "\"<the beat's name from the format>\", \"line\": \"what the guide says\", \"picture\": \"the beat's first sight\", \"sights\": [\"what the viewer's eyes "
                      "see during the line's first sentence\", \"... its second sentence\"]}}]}}")
+SHORT_SIGHTS_VIEWS = ("SIGHTS. Give EVERY sentence of a beat its own sight - the picture on screen while that sentence is said - in the field \"sights\" "
+                      "(one entry per sentence, in order), and give every sight a VIEW in the field \"views\" (one per sight, in order), chosen for what makes a "
+                      "stranger stop and watch: \"close\" = an outside camera close on the thing the sentence is about, the thing fills the frame (the usual "
+                      "view); \"unseen\" = inside the thing or a cutaway of it, what eyes cannot see; \"eyes\" = through the viewer's own eyes, ONLY "
+                      "where that is the stronger picture. The FIRST sight shows the thing the promise names, close and bright - never \"eyes\", never an empty "
+                      "room or a dark place. At least one of the first three sights is \"unseen\". Never the same thing twice in a row. No faces of people, no "
+                      "text or logo in a picture, no courtroom.")      # PR14 step 3 (owner's item 606): the SIGHTS paragraph with SHORT_VIEWS_ON - first person is not a rule
+SHORT_PAYOFF = ("PROMISE AND PAYOFF. The promise now stands at the top of the screen for seconds, until the payoff is said: write it for the screen - "
+                "a plain question or claim of at most {pw} words with the viewer in it (you, your), about a thing the viewer knows from their own life "
+                "(their body, food, home, a street, the weather, an animal they have met); no place name, no word a twelve-year-old would not know. "
+                "Then give the Short a \"payoff\": at most {n} words shown big at the top of the screen once it is said - the answer in the viewer's "
+                "terms, with the number when the film has one, never the promise again - and \"payoff_at\": the number of the sentence that says it (counting every "
+                "sentence of every beat, 1 = the first; never the first).")      # PR14 step 3: with SHORT_PAYOFF_ON
 SHORT_RUBRIC = ("Rank these scripts for a vertical Short of a first-person science what-if channel, best first, as a viewer swiping a feed. Judge ONLY what a viewer would "
                 "feel: (1) would you stop on the first sentence; (2) does it happen to YOU; (3) one clear idea a stranger gets on one listen; (4) does every beat give the "
                 "eye something new; (5) does the last line make you want to see the first picture again; (6) is it true to the science; (7) does it sound like a person talking, not like an AI or an advert. Scripts are anonymous; never guess "
@@ -396,7 +409,11 @@ def short_brief(key, hook="", avoid=()):
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
-        return house.split("\nPICTURES.")[0] + "\n" + SHORT_SIGHTS + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
+        views, pay = S("SHORT_VIEWS_ON", bool), S("SHORT_PAYOFF_ON", bool); j = SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))      # PR14 step 3: the views, the payoff
+        if views: j = j.replace("what the viewer's eyes see during", "what the screen shows during").replace('"... its second sentence"]', '"... its second sentence"], "views": ["close, unseen or eyes: the first sight\'s view", "... the second\'s"]')
+        if pay: j = j[:-1] + ', "payoff": "at most ' + str(S("SHORT_PAYOFF_WORDS_MAX", int)) + ' words", "payoff_at": "<the number of the sentence that says it>"}'
+        return (house.split("\nPICTURES.")[0] + "\n" + (SHORT_SIGHTS_VIEWS if views else SHORT_SIGHTS) + ("\n" + SHORT_PAYOFF.format(n=S("SHORT_PAYOFF_WORDS_MAX", int), pw=min(8, S("SHORT_PROMISE_WORDS_MAX", int))) if pay else "")
+                + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + j)
     return house + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + SHORT_JSON.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
 
 def short_rubric(key=None): return SHORT_RUBRIC

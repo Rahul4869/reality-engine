@@ -185,3 +185,70 @@ def test_an_offline_short_clip_starts_on_the_picture_it_is_given(tmp_path):
     card = str(tmp_path / "card.jpg"); Image.new("RGB", (1280, 720), (36, 36, 36)).save(card)                              # a one-grey placeholder: nothing a camera could move
     c = MD.animate(None, card, "a slow first-person move forward", str(tmp_path / "c2.mp4"), "SHPR14", hero=True, seconds=2.6); fr2, dur2 = MOT._read(c, MOT.REGION)
     assert min(x for _, x in MOT._cells(fr2, 0.0, dur2, MOT.GAP_SHORT)) > core.S("SHORT_CHANGE_MIN", float)                  # it keeps a drawn picture, and moves
+
+# ------------------------------------------------------------------ PR14 step 3: the top words turn into the payoff; the best view for every sight
+def viewed(views=(("close", "unseen", "close"), ("close", "eyes"), ("close",), ("unseen", "close")), payoff="Hotter than your blood", at=2):
+    """The film with a view for every sight and a payoff said at its second sentence."""
+    sc = film()
+    for b, v in zip(sc["beats"], views): b["views"] = list(v)
+    if payoff is not None: sc.update(payoff=payoff, payoff_at=at)
+    return sc
+
+def test_the_top_words_turn_into_the_payoff_when_its_sentence_starts(setting, tmp_path):
+    on(setting); tl = film_tl(); u = tl["units"]
+    pl = SH._plan_sights(viewed(), tl, "S1"); pay = pl["payoff"]
+    assert pay == {"text": "Hotter than your blood", "at": round(u[1]["start"], 2), "until": pl["shots"][-1]["start"]} and pl["shots"][-1]["loop"]
+    def ts(t): return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
+    a = open(SH._ass(tl, str(tmp_path / "a.ass"), "YOUR SKIN FOGS UP", 1080, 1920, 0.2, payoff=pay), encoding="utf-8").read()
+    assert [x for x in a.splitlines() if ",Hook,,0,0,0,," in x] == [f"Dialogue: 1,0:00:00.00,{ts(pay['at'])},Hook,,0,0,0,,YOUR SKIN FOGS UP",
+                                                                  f"Dialogue: 1,{ts(pay['at'])},{ts(pay['until'])},Hook,,0,0,0,,HOTTER THAN YOUR BLOOD"]      # one after the other, never both
+    b = open(SH._ass(tl, str(tmp_path / "b.ass"), "YOUR SKIN FOGS UP", 1080, 1920, 0.2), encoding="utf-8").read()
+    c = open(SH._ass(tl, str(tmp_path / "c.ass"), "YOUR SKIN FOGS UP", 1080, 1920, 0.2, payoff=None), encoding="utf-8").read()
+    assert b == c and "Dialogue: 1,0:00:00.00,0:00:02.60,Hook,,0,0,0,,YOUR SKIN FOGS UP\n" in b                       # no payoff: today's caption file, byte for byte
+    assert "payoff" not in SH._plan_sights(viewed(payoff=None), tl, "S1") and not [i for i in SEAT.script_issues(viewed(), "S1") if i.startswith("THE PAYOFF")]
+    for bad, why in ((dict(payoff="one two three four five six"), "6 words"), (dict(payoff="Your skin fogs up"), "repeats the promise"),
+                     (dict(payoff_at=1), "names no sentence"), (dict(payoff_at=99), "names no sentence"), (dict(payoff=""), "no payoff")):
+        sc = viewed(); sc.update(bad); iss = [i for i in SEAT.script_issues(sc, "S1") if i.startswith("THE PAYOFF")]
+        assert len(iss) == 1 and why in iss[0] and "payoff" not in SH._plan_sights(sc, tl, "S1"), (bad, iss)              # one more reason in the one remake; still missing: no payoff
+    b = FMT.short_brief("S1", "you_pov"); assert "PAYOFF." in b and '"payoff_at"' in b and "at most 6 words with the viewer in it" in b and "twelve-year-old" in b      # 1a: the promise written for the screen (the tighter 6 stands)
+    setting("SHORT_PAYOFF_ON", "FALSE"); assert "payoff" not in SH._plan_sights(viewed(), tl, "S1") and "PAYOFF." not in FMT.short_brief("S1", "you_pov")
+    assert not [i for i in SEAT.script_issues(viewed(payoff=None), "S1") if i.startswith("THE PAYOFF")]
+
+def test_every_sight_gets_its_best_view_and_the_first_unseen_holds_a_paid_clip(setting):
+    on(setting); tl = film_tl(); t = "the fog rolling over the crystal beams"
+    ps = {v: SH._view_prompt(t, v) for v in ("close", "unseen", "eyes")}
+    assert len(set(ps.values())) == 3 and ps["eyes"] == SH._sight_prompt(t) == SH._view_prompt(t)
+    assert all("viewer's own eyes" not in ps[v] and "9:16" in ps[v] and "daylight" in ps[v] and "No text, no logo, no faces of people" in ps[v] for v in ("close", "unseen"))
+    old, new = SH._plan_sights(film(), tl, "S1"), SH._plan_sights(viewed(), tl, "S1")
+    sights = [s for s in new["shots"] if not s.get("loop")]
+    un = next(s for s in sights if s.get("view") == "unseen")
+    assert un["type"] == "kling" and un["said"] == tl["units"][1]["text"] and sights[0]["view"] == "close" and sights[0]["type"] == "kling"      # sight 1 and the first unseen are paid clips
+    paid = lambda p: [s for s in p["shots"] if s["type"] == "kling" and not s.get("loop")]
+    assert len(paid(new)) == len(paid(old)) == SEAT.clip_count() and SEAT.sights_report(new, "S1", tl["units"])["problems"] == []
+    L = lambda p: [(x["key"], x["n"], round(x["inr"], 2)) for x in CG.lines("short", fmt="S1", shots=p["shots"], seconds=p["seconds"])]
+    assert L(new) == L(old), (L(new), L(old))                                                                                # the cost guard's own lines, equal to the paisa
+    assert all("view" not in s for s in old["shots"])                                                                         # a Short without views: today's plan
+    for views, why in (((("eyes", "unseen", "close"), ("close", "eyes"), ("close",), ("unseen", "close")), "sight 1 is through the viewer's eyes"),
+                       (((("close", "close", "close"), ("close", "eyes"), ("close",), ("unseen", "close"))), "no unseen sight among the first three"),
+                       (((("close", "sideways", "close"), ("close", "eyes"), ("close",), ("unseen", "close"))), "sight 2 has no view")):
+        iss = [i for i in SEAT.script_issues(viewed(views=views), "S1") if i.startswith("THE VIEWS")]; assert len(iss) == 1 and why in iss[0], (why, iss)
+    assert not [i for i in SEAT.script_issues(viewed(), "S1") if i.startswith("THE VIEWS")]
+    b = FMT.short_brief("S1", "you_pov"); assert '"views"' in b and '"unseen"' in b and "The camera is the viewer's own eyes" not in b
+    setting("SHORT_VIEWS_ON", "FALSE"); assert SH._plan_sights(viewed(), tl, "S1")["shots"] == old["shots"] and "The camera is the viewer's own eyes" in FMT.short_brief("S1", "you_pov")
+    assert not [i for i in SEAT.script_issues(viewed(), "S1") if i.startswith("THE VIEWS")]
+
+def test_a_views_or_payoff_reason_the_writer_already_had_never_costs_the_challengers_first_line(setting, monkeypatch):
+    """PR14 step 3 (item 557: no feature bites another): the challenger's first line is refused only for a reason it ADDS; a views or payoff reason the
+    writer's script already had (the one remake that follows repairs it) never costs it the line; a line that breaks the sights or views still loses."""
+    from whatifs import models as MDL, room2 as R2
+    on(setting); line = ["Your arms fog up in here."]
+    monkeypatch.setattr(MDL, "challenger", lambda card, key, now=None: card == "short")
+    monkeypatch.setattr(MDL, "ask", lambda role, system, prompt, *a, **k: {"line": line[0]})
+    monkeypatch.setattr(R2, "jury", lambda items, rubric, ctx, ep, stage, **k: (1, {}))
+    sc = viewed(views=(("close",), ("unseen", "eyes"), ("close",), ("unseen", "close")), payoff=None)
+    sc["beats"][0] = dict(sc["beats"][0], line="Step inside, and your arms fog.", sights=sc["beats"][0]["sights"][:1])
+    assert [i.split(":")[0] for i in SEAT.script_issues(sc, "S1")] == ["THE PAYOFF"], SEAT.script_issues(sc, "S1")      # the writer's script: only its payoff missing
+    out = SH._first_line_contest(sc, "S1", [], {"premise": "What if the air was hotter than you?"}, "SHPR14C1")
+    assert out["beats"][0]["line"] == line[0] and [i.split(":")[0] for i in SEAT.script_issues(out, "S1")] == ["THE PAYOFF"]      # the line is taken; the remake still repairs the payoff
+    line[0] = "Your arms fog. You step in."
+    out = SH._first_line_contest(sc, "S1", [], {"premise": "x"}, "SHPR14C2"); assert out["beats"][0]["line"] == "Step inside, and your arms fog."      # two sentences, one sight and one view: refused

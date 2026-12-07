@@ -241,7 +241,8 @@ def valid(sc):
 def _first_line_contest(sc, fmt, hist, topic, ep):
     """v12 V4b step 8b (memo 3.8 B5, CARD SHORT): a Short's FIRST LINE, never its script. When the card is drawn for this episode, ONE challenger line; the
     second jury (R2.jury of [the writer's first line, the challenger's]) picks; the challenger's line replaces the first line ONLY when SEAT.script_issues of
-    the changed script is empty (the hook's length and the hand-back still hold), else the writer's line stays. ONE Contests row; nothing else changes."""
+    the changed script is empty (the hook's length and the hand-back still hold), else the writer's line stays. ONE Contests row; nothing else changes.
+    PR14 step 3: a views or payoff reason the writer's script already had does not count against the challenger's line (the one remake repairs it)."""
     from whatifs import models as M, room2 as R2
     from whatifs.org import salvo as SAL
     if not M.challenger("short", ep): return sc
@@ -257,7 +258,8 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     took = False
     if win == 1:
         ch = dict(sc); ch["beats"] = [dict(b) if isinstance(b, dict) else b for b in beats]; ch["beats"][0]["line"] = new
-        if not SEAT.script_issues(ch, fmt, hist): sc, took = ch, True
+        was = {i for i in SEAT.script_issues(sc, fmt, hist) if i.startswith(("THE VIEWS", "THE PAYOFF"))}      # PR14 step 3 (item 557): a views or payoff reason the writer's script already had (the one remake repairs it) never costs the challenger's line
+        if not [i for i in SEAT.script_issues(ch, fmt, hist) if i not in was]: sc, took = ch, True
     try: SAL.contest("short", ep, 2, 1, took, "family: " + ("challenger" if took else "writer") + " won")
     except Exception as e: log(f"short contest not written: {scrub(e)}", "WARN", ep)
     try:                                   # v12 B8b step 2 point 3 (CARD SHORT): the duel of the two chains; `win` = the jury's index when ITS line was applied (the writer's stays when it won; the challenger's only when `took`)
@@ -301,7 +303,7 @@ def write(topic, fmt, hook, ep, hist):
     left = SEAT.script_issues(sc, fmt, hist)
     if left:
         fx = ask("short_writer", system, base + "REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left)
-                 + "\nThe Short:\n" + json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")}, ensure_ascii=False), episode=ep, fake_key="short_fix", max_tokens=1500)
+                 + "\nThe Short:\n" + json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")} | {k: sc[k] for k in ("payoff", "payoff_at") if k in sc}, ensure_ascii=False), episode=ep, fake_key="short_fix", max_tokens=1500)
         if not valid(fx): sc = dict(fx); fixed = 1
         left = SEAT.script_issues(sc, fmt, hist)
     sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
@@ -432,7 +434,8 @@ def _plan_sights(sc, tl, fmt):
     viewer's body only where its sentence names a part of it, never twice in a row. The loop is the first clip played backwards for at most
     SHORT_LOOP_S. Same script and timeline, same plan."""
     from whatifs import clips as CL
-    units = tl.get("units") or []; sights = _sights_of(sc)
+    units = tl.get("units") or []; sights = _sights_of(sc); views = SEAT.views_of(sc) if SEAT.views_on(fmt) else []      # PR14 step 3: the writer's view of every sight
+    views = views if any(views) else []                                                    # ... a script with no view at all is planned as before
     total = round(float(tl.get("duration") or (float(units[-1]["end"]) + 0.6 if units else 0)), 2)
     target, hold = max(0.5, S("SHORT_SIGHT_S", float)), max(1.0, S("SHORT_HOLD_MAX_S", float))
     first_end = float(units[1]["start"]) if len(units) > 1 else total
@@ -450,23 +453,30 @@ def _plan_sights(sc, tl, fmt):
             cuts.append(round(min(near, key=lambda t: abs(t - want)) if near else want, 2))
         edges = [round(a, 2)] + cuts + [round(e, 2)]
         bi, said, sight = sights[min(k, len(sights) - 1)] if sights else (0, str(u.get("text") or ""), str(u.get("text") or ""))
+        view = (views[min(k, len(views) - 1)] or "close") if views else None                  # PR14 step 3: a sight with no view counts as close
         for q in range(len(edges) - 1):
             fr = FRAMES[q] if q < len(FRAMES) else (f"part {q + 1}", f", the eyes moving on to a part of it not yet seen ({q + 1})")
-            rows.append({"beat": bi, "said": said, "picture": sight + fr[1], "frame": fr[0], "start": edges[q], "end": edges[q + 1], "part": q})
+            rows.append({"beat": bi, "said": said, "picture": sight + fr[1], "frame": fr[0], "start": edges[q], "end": edges[q + 1], "part": q, "k": k, "view": view})
     n_clip = min(len(rows), SEAT.clip_count())
     at = {0} | {round(j * len(rows) / n_clip) for j in range(1, n_clip)}
+    un = next((j for j, r in enumerate(rows) if r["view"] == "unseen" and not r["part"] and r["k"] < 3), None)      # PR14 step 3: the first unseen sight holds a paid clip -
+    if un is not None and un not in at and len(at) > 1: at.discard(min((x for x in at if x), key=lambda x: (abs(x - un), x))); at.add(un)      # the nearest spread clip moves to it
     shots, before = [], False
     for r in rows:
         body = bool(SEAT.body_words(r["said"]) and SEAT.body_words(r["picture"]) and not r["part"] and not before); before = body
         sec = r["end"] - r["start"]; base = {"i": len(shots), "beat": r["beat"], "src": "picture", "start": r["start"], "end": r["end"], "picture": r["picture"], "said": r["said"],
-                                             "frame": r["frame"], "body": body, "sight": True}
+                                             "frame": r["frame"], "body": body, "sight": True, **({"view": r["view"]} if r["view"] else {})}
         if len(shots) in at: n = CL.buy(sec)[1]; shots.append(dict(base, type="kling", buy=n, slow=round(max(1.0, sec / n), 4)))
         else: shots.append(dict(base, type="still", move=SEAT.STILL_MOVES[sum(1 for x in shots if x["type"] == "still") % len(SEAT.STILL_MOVES)], buy=0, slow=1.0))
     if shots:
         shots.append({"i": len(shots), "beat": shots[-1]["beat"], "type": "kling", "src": "loop", "loop": True, "start": shots[-1]["end"], "end": total, "picture": shots[0]["picture"],
                       "said": "", "frame": "wide", "body": False, "sight": True, "buy": 0, "slow": round(max(1.0, (total - shots[-1]["end"]) / max(0.1, min(total - shots[-1]["end"], float(shots[0]["buy"])))), 4)})
-    return {"format": fmt, "seconds": total, "shots": shots, "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float)},
-            "promise": {"text": " ".join(str(sc.get("promise") or "").split()), "at": 0.0}, "sights": True}
+    out = {"format": fmt, "seconds": total, "shots": shots, "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float)},
+           "promise": {"text": " ".join(str(sc.get("promise") or "").split()), "at": 0.0}, "sights": True}
+    pay = SEAT.payoff_of(sc) if SEAT.payoff_on(fmt) else None                               # PR14 step 3: the top words turn into the payoff when its sentence starts
+    if pay and shots and pay["at"] <= len(units):
+        out["payoff"] = {"text": pay["text"], "at": round(float(units[pay["at"] - 1]["start"]), 2), "until": round(float(shots[-1]["start"] if shots[-1].get("loop") else total), 2)}
+    return out
 
 # ------------------------------------------------------------------ D14 make: the pictures, the clips, the loop, the captions, the sound
 def _picture_prompt(text): return f"{text}. First person, eye level, vertical 9:16 frame, one place, real light. No text, no logo, no faces of people."
@@ -476,11 +486,23 @@ def _sight_prompt(text, body=False):
     return (f"{text}. Seen through the viewer's own eyes, vertical 9:16 frame, real light, bright and clear enough to read on a phone screen in daylight. "
             + ("" if body else "The viewer's own hands, arms and body are out of the frame. ") + "No text, no logo, no faces of people.")
 
+VIEW_FRAME = {"close": "A camera close on the thing itself, the thing fills the frame",
+              "unseen": "What eyes cannot see: inside the thing or a clear cutaway of it"}      # PR14 step 3 (owner's item 606): the views that are not the viewer's eyes
+
+def _view_prompt(text, view=None, body=False):
+    """PR14 step 3: the picture of one sight in its VIEW - close (an outside camera close on the thing) or unseen (inside it or a cutaway); "eyes", or no
+    view, is `_sight_prompt` as part 1 wrote it."""
+    if view not in VIEW_FRAME: return _sight_prompt(text, body)
+    return f"{text}. {VIEW_FRAME[view]}, vertical 9:16 frame, bright and clear enough to read on a phone screen in daylight. No text, no logo, no faces of people."
+
 FIRST_LIGHT = " The scene is lit brightly and clearly, so that a phone screen in sunlight shows the thing plainly."      # PR14: the one remake of a frame 1 under the floor
 
-def _sight_motion(text):
-    """PR14: how a sight's paid clip moves - the thing alive, the camera the viewer's eyes moving as they would there (no fixed 'slow move forward')."""
+def _sight_motion(text, view=None):
+    """PR14: how a sight's paid clip moves - the thing alive, the camera the viewer's eyes moving as they would there (no fixed 'slow move forward').
+    PR14 step 3: a close view keeps the camera close on the thing; an unseen view travels through it."""
     from whatifs import anim as ANIM
+    if view == "close": return f"The thing in this picture is alive from the first frame; the camera stays close on it and moves around it. {text}. {ANIM.AVOID}."
+    if view == "unseen": return f"The thing in this picture is alive from the first frame; the camera travels through it, showing what eyes cannot see. {text}. {ANIM.AVOID}."
     return f"The thing in this picture is alive from the first frame; the camera is the viewer's own eyes and moves as they would here - stepping in, looking up, turning toward it. {text}. {ANIM.AVOID}."
 
 def _sight_still(img, out, s, ep):
@@ -524,7 +546,7 @@ def _accent():
     r, g, b = DRAWN.PALETTE["b"]
     return (r, g, b), "&H00%02X%02X%02X" % (b, g, r)
 
-def _ass(tl, path, promise, W, H, margin, lead=""):
+def _ass(tl, path, promise, W, H, margin, lead="", payoff=None):
     """Captions word by word (the spoken word lights up) `margin` of the height above the bottom edge, and the promise text at the top from the first frame."""
     rgb, acc = _accent()                                       # v12 DRAWN-b L4: the kit's accent, never a colour of its own
     fs = int(H * 0.042); hs = int(H * 0.05)
@@ -536,7 +558,12 @@ def _ass(tl, path, promise, W, H, margin, lead=""):
     def ts(t): h, m = int(t // 3600), int(t % 3600 // 60); return f"{h}:{m:02d}:{t % 60:05.2f}"
     promise = re.sub(r"\{[^}]*\}|[{}\\]", "", str(promise or ""))      # CR-PKMS SF10: a viewer question never carries an ASS override block or a control code
     nl = (lead + "\\N") if lead else ""                         # v12 PK3: a viewer Short's card has a first line; "\N" is the ASS line break (an f-string cannot hold a backslash before Python 3.12)
-    ev = [f"Dialogue: 1,{ts(0)},{ts(2.6)},Hook,,0,0,0,,{nl}{promise.upper()}"] if promise else []
+    pay = payoff if isinstance(payoff, dict) and str(payoff.get("text") or "").strip() else None
+    ev = [f"Dialogue: 1,{ts(0)},{ts(2.6)},Hook,,0,0,0,,{nl}{promise.upper()}"] if promise and not pay else []
+    if pay:                                                    # PR14 step 3: the promise stands until the payoff's sentence starts, then the payoff to the end of the body - never both
+        at = max(0.1, float(pay.get("at") or 0)); until = max(at + 0.5, float(pay.get("until") or 0)); words = re.sub(r"\{[^}]*\}|[{}\\]", "", str(pay["text"]))
+        if promise: ev.append(f"Dialogue: 1,{ts(0)},{ts(at)},Hook,,0,0,0,,{nl}{promise.upper()}")
+        ev.append(f"Dialogue: 1,{ts(at)},{ts(until)},Hook,,0,0,0,,{words.upper()}")
     for u in tl.get("units") or []:
         ws = u.get("words") or []
         if not ws:
@@ -607,7 +634,7 @@ def make(sc, v, pl, ep, wd):
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
-            pp = _sight_prompt(s.get("picture") or "", s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")
+            pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
             if s.get("src") == "picture" or not clips: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh); pics += 1
             else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
             if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor it is made ONCE more in clear light
@@ -615,13 +642,15 @@ def make(sc, v, pl, ep, wd):
                 if not first["ok"]: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh); pics += 1; first = dict(SEAT.light_of(img), remade=True)
             if s.get("type") == "still": _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code
             else:
-                MD.animate(None, img, _sight_motion(s.get("picture") or "") if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
+                MD.animate(None, img, _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
                 paid_s += int(s.get("buy") or SEAT.CLIP_S)
         clips.append(clip)
     tl = v["timeline"]; total = float(pl["seconds"])
     vw = pl.get("viewer") or {}
     ass = _ass(tl, os.path.join(wd, "captions.ass"), str(vw.get("question") or (pl.get("promise") or {}).get("text") or ""), W, H, float((pl.get("captions") or {}).get("margin") or SEAT.CAPTION_MIN),
-               lead=str(vw.get("lead") or ""))
+               lead=str(vw.get("lead") or ""), payoff=pl.get("payoff"))
+    if pl.get("sights") and SEAT.payoff_on(pl.get("format")) and not pl.get("payoff"): log(f"Short {ep}: no payoff after the one remake - its promise stands alone for 2.6 s", "INFO", ep)
+    if pl.get("sights") and SEAT.views_on(pl.get("format")) and not any(s.get("view") == "unseen" for s in shots): log(f"Short {ep}: no unseen sight after the one remake - it goes on with the views it has", "INFO", ep)
     beat_secs = []
     for s in shots:
         if beat_secs and s["beat"] == last_beat: beat_secs[-1] += float(s["end"]) - float(s["start"])

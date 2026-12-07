@@ -235,9 +235,64 @@ def script_issues(sc, fmt, last=()):
         sp2 = sight_issues(sc)
         if sp2: out.append("THE SIGHTS: " + "; ".join(sp2) + ". Give every sentence its own sight - what the viewer's eyes see while it is said - the first one the most "
                            "arresting sight of the topic in clear light; the viewer's own hands or body only in a sight whose sentence is about them")
+    if views_on(fmt):                                                                                                    # PR14 step 3
+        vi = view_issues(sc)
+        if vi: out.append("THE VIEWS: " + "; ".join(vi) + ". Give every sight a view - close, unseen or eyes - the first close and bright on the thing the promise names, "
+                          "one unseen among the first three, the viewer's eyes only where that is the stronger picture")
+    if payoff_on(fmt):
+        pi = payoff_issues(sc)
+        if pi: out.append("THE PAYOFF: " + "; ".join(pi) + f". Give a payoff of at most {S('SHORT_PAYOFF_WORDS_MAX', int)} words - the answer in the viewer's terms, with the number "
+                          "when there is one, not the promise again - and payoff_at, the number of the sentence that says it (not the first)")
     tr = tells_report(sc)
     if tr["problems"]: out.append("HUMAN VOICE: " + "; ".join(tr["problems"]) + ". Say it as a person would to a friend, in other words; none of these phrases")      # v12 V4b step 1
     return out + FMT.short_kept_issues(sc, fmt, last)
+
+VIEWS = ("close", "unseen", "eyes")      # PR14 step 3 (owner's item 606): close = an outside camera close on the thing; unseen = inside it or a cutaway; eyes = the viewer's own eyes
+
+def views_on(fmt=None):
+    """PR14 step 3: does a Short of `fmt` get a view for every sight (SHORT_VIEWS_ON, with sights on)?"""
+    return sights_on(fmt) and S("SHORT_VIEWS_ON", bool)
+
+def payoff_on(fmt=None):
+    """PR14 step 3: do the top words of a Short of `fmt` turn into its payoff (SHORT_PAYOFF_ON, with sights on)?"""
+    return sights_on(fmt) and S("SHORT_PAYOFF_ON", bool)
+
+def views_of(sc):
+    """PR14 step 3: the writer's view of every sight, one per sentence in the order the voice speaks them (None where none of the three is given)."""
+    from whatifs.voice import parse_script
+    out = []
+    for b in (x for x in (sc or {}).get("beats") or [] if isinstance(x, dict)):
+        line = str(b.get("line") or "").strip()
+        if not line: continue
+        got = [str(v).strip().lower() for v in b.get("views")] if isinstance(b.get("views"), list) else []
+        out += [got[j] if j < len(got) and got[j] in VIEWS else None for j in range(len(parse_script(f"[{FMT.SHORT_VOICE}] {line}")))]
+    return out
+
+def view_issues(sc):
+    """PR14 step 3: what a rewrite can repair about the views ([] = none): a sight with none of the three, sight 1 through the viewer's eyes, no unseen
+    sight among the first three."""
+    v = views_of(sc); out = [f"sight {k + 1} has no view (close, unseen or eyes)" for k, x in enumerate(v) if x is None][:3]
+    if v and v[0] == "eyes": out.append("sight 1 is through the viewer's eyes: it must show the thing the promise names, close and bright")
+    if v and "unseen" not in v[:3]: out.append("no unseen sight among the first three")
+    return out
+
+def payoff_issues(sc):
+    """PR14 step 3: what a rewrite can repair about the payoff ([] = it can stand): 1 to SHORT_PAYOFF_WORDS_MAX words, not the promise again, said at an
+    existing sentence after the first (payoff_at, 1 = the first)."""
+    sc = sc or {}; t = " ".join(str(sc.get("payoff") or "").split()); n = len(t.split()); mx = S("SHORT_PAYOFF_WORDS_MAX", int)
+    if not n: return ["no payoff"]
+    out = [f"the payoff has {n} words (at most {mx})"] if n > mx else []
+    norm = lambda x: re.sub(r"[^a-z0-9 ]", "", str(x or "").lower()).split()
+    if norm(t) == norm(sc.get("promise")): out.append("the payoff repeats the promise")
+    try: at = int(sc.get("payoff_at"))
+    except (TypeError, ValueError): at = 0
+    total = len(views_of(sc))
+    if not 2 <= at <= total: out.append(f"payoff_at {sc.get('payoff_at')!r} names no sentence after the first (the Short has {total})")
+    return out
+
+def payoff_of(sc):
+    """PR14 step 3: {text, at} of a payoff that can stand (`at` = its sentence, 1 = the first), else None."""
+    return None if payoff_issues(sc) else {"text": " ".join(str(sc.get("payoff")).split()), "at": int(sc.get("payoff_at"))}
 
 def sight_issues(sc):
     """PR14: what a rewrite can repair about the sights ([] = none): a beat without a sight for every sentence of its line, a sight of the viewer's
