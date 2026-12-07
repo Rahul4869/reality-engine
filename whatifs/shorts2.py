@@ -750,6 +750,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         BR.forecast(ep, "short", hook=arch)
         reviewed = sum(1 for r in _rows() if not _unmade(r))
         rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
+        from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
         store().append("Specials", [rec])                          # on record at once: whatever happens to an upload, the Short was made, counts and can still go out
         from whatifs import opening as OPN                     # v12 V2b (issue 129): the row keeps the Short's SPOKEN first line, as the opening defines its hook
         LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
