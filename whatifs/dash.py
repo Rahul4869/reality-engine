@@ -875,7 +875,8 @@ def _balances():
         rem = {"id": b["id"], "state": b["state"], "by": b["until"],
                "text": f"{b['name']} ({b['what']}) " + ("has run out." if b["state"] == "EMPTY" else f"runs out first: recharge by {_dword(b['until'])}." if b["until"] else "runs low: recharge it.")}
     ok = sorted([b for b in rows if b["state"] == "OK" and b["until"]], key=lambda b: b["until"])
-    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem,
+    from whatifs import costguard as CG
+    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem, "credit": _section(CG.credit_line),      # finish-7dec 7: the launch pack's step 90
             "next": f"The first to run out is {ok[0]['name']}, about {_dword(ok[0]['until'])}." if ok and not due else "",
             "keys": _section(_keys)}
 

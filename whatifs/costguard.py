@@ -130,6 +130,22 @@ def _credit_lines():
             "explore": "the explore rounds: a premise bench round on his credit"}
     return [_line(k, what[k], n, S(v["est"], float), "ai_writing", "", None, {"text:" + k: n}) for k, v in FIN.LANES.items() for n in [FIN.wide_count(k)]]
 
+def credit_line(now=None):
+    """The launch pack's step 90: the month's figure of the credit's wide lanes - `total(lines("credit"))`, the one cost model the governor's estimates
+    sum - with the day it was read. {date, inr (None when the lines could not be read: never 0 for an unknown), line, src}. The first-run report
+    prints `line` (firstrun group 7) and the dashboard's balances show it (dash._balances)."""
+    now = now or now_utc(); day = f"{now:%d %b %Y}"
+    try: inr = total(lines("credit"))
+    except Exception as e: log(f"the wide lanes' figure could not be read: {str(e)[:120]}", "WARN"); inr = None
+    head = "The wide lanes are paid from your API credit, not the month's money: "
+    line = head + (f"{day}, Rs {inr:,.0f} (the figure moves with the days left of the month)." if inr is not None else f"{day}, the figure could not be read.")
+    try:
+        from whatifs.org import finance as FIN
+        why = FIN.wide_why(now)                                   # the lanes run only while open (finance.wide_why): a closed lane pays nothing today
+    except Exception as e: why = f"their state could not be read ({str(e)[:80]})"
+    if why: line += f" Today they are closed ({why}): nothing is paid for them until they open."
+    return {"date": day, "inr": inr, "line": line, "src": "the cost model's credit lines (Settings: the wide lanes' cells)"}
+
 def _org_lines():
     """v12 V4c step 7: the lines of the organisation's own questions - never part of a video's estimate or of month_fit."""
     out = []
