@@ -140,6 +140,24 @@ def decide(title):
     st.update("Script_Previews", "draft_id", draft, {"status": "APPROVED" if act == "APPROVE" else "REJECTED", "approved_at": iso() if act == "APPROVE" else ""})
     log(f"preview {draft} {act.lower()}d by the owner"); flush_log(); return act
 
+def closing(title, out):
+    """finish-7dec 15: the words preview.yml closes his one-tap issue with - true for the kind he answered (every issue said "The Script_Previews
+    tab shows the decision", a Short's Approve included). A record step that failed before writing them closes with the workflow's own words,
+    which never say "Recorded"."""
+    t, o = str(title or "").strip(), scrub(" ".join(str(out or "").split()))[:200].rstrip(".")
+    if re.match(r"^(APPROVE|REJECT) DRAFT", t): return "Recorded. The Script_Previews tab shows the decision."
+    if re.match(r"^(APPROVE|REDO) SHEET ", t): return f"Recorded: {o}. The Character_Sheets tab shows it."
+    if t.upper().startswith("MODE "): return f"Recorded. Your budget mode is now {o.title()}."
+    ma = re.match(r"^ACT (A\d{17,24}) (.+)$", t)
+    if not ma: return f"Recorded: {o}."
+    aid, verb = ma.group(1), ma.group(2).strip()
+    if o.startswith(f"{aid} already"):
+        return f"Not recorded again: this question was already answered or closed ({o.split()[-1].lower()}). Your dashboard shows what was decided."
+    row = next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), {})
+    try: label = next((str(l) for l, v in json.loads(row.get("buttons") or "[]") if str(v) == verb), verb)
+    except Exception: label = verb
+    return f'Recorded: {label} on "{NT.name(row.get("kind"))}".' + ("" if o.lower() in ("", "recorded") else f" What happened: {o}.")
+
 def _palace_in_prompts():
     """Do the creative runs put the Palace into the model prompts right now (organisation on, ORG_PROMPT_INJECT)?"""
     try:

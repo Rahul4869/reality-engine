@@ -1,7 +1,7 @@
 """finish-7dec-b (BRIEF2, desk e60af892, 7 Dec 2026; 02 item 596 "I don't have any card on dashboard"): the owner's card, the rest of it.
 11 a card that asks him is on his dashboard in the run that made it - every job that can write one carries the dashboard's three lines and
 publishes right after the card (the tick once, at its own end); 12 an e-mail subject is cut at a sentence or a word, never into the
-opposite, and a special's subject names the thing and his tap first."""
+opposite, and a special's subject names the thing and his tap first; 15 preview.yml closes his issue with true words for the kind it answered."""
 import os, re, sys
 import yaml
 import pytest
@@ -140,3 +140,39 @@ def test_12_an_alarms_subject_is_cut_the_same_way(setting, monkeypatch):
     setting("TWO_SCREENS_ON", "TRUE")
     NT.send("pipeline_stop", "The pipeline stopped: the Sheet did not answer three times in a row. Nothing is posted until it answers again.", tier="now")
     assert box == ["URGENT: The pipeline stopped: the Sheet did not answer three times in a row."], box
+
+
+# ------------------------------------------------------------------ item 15: preview.yml closes his issue with true words
+def test_15_the_closing_words_are_true_for_the_kind_he_answered(setting):
+    """BROKEN: every issue preview.yml closed - a Short's Approve included - said "Recorded. The Script_Previews tab shows the decision.", and said
+    it even when the record step had failed. MENDED (`preview.closing`): the words name what he answered and what happened."""
+    from whatifs import preview as PV
+    assert PV.closing("APPROVE DRAFT20261207", "APPROVE") == "Recorded. The Script_Previews tab shows the decision."
+    assert PV.closing("REDO SHEET GRIMM happy", "cleared; the next sheets run remakes it") == "Recorded: cleared; the next sheets run remakes it. The Character_Sheets tab shows it."
+    assert PV.closing("mode runway", "runway") == "Recorded. Your budget mode is now Runway."
+    assert PV.closing("PICK EP1 B", "EP1: variant B applied") == "Recorded: EP1: variant B applied."
+    setting("TWO_SCREENS_ON", "TRUE")
+    aid = NT.send("special_ready", "Your new Short waits for your Approve (nothing is posted yet).", TWO, tier="week", episode="SPB1",
+                  default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key="special|SPB1")
+    out = NT.answer(aid, "SPECIAL APPROVE SPB1")
+    words = PV.closing(f"ACT {aid} SPECIAL APPROVE SPB1", out)
+    assert words.startswith(f'Recorded: Approve on "{NT.name("special_ready")}".') and "Script_Previews" not in words, words
+    again = PV.closing(f"ACT {aid} SPECIAL APPROVE SPB1", NT.answer(aid, "SPECIAL APPROVE SPB1"))
+    assert again.startswith("Not recorded again: this question was already answered") and "Recorded:" not in again, again
+
+
+def test_15_preview_yml_closes_with_the_words_of_the_run_and_a_failed_run_never_says_recorded():
+    """The record step writes `close` to its outputs (cli previewdecide); the close step comments those words, and when the step failed before
+    writing them, words that do not say "Recorded"."""
+    job = _wf("preview.yml")["jobs"]["decide"]; steps = {s.get("name"): s for s in job["steps"]}
+    rec, close = steps["Record the decision"], steps["Close the request"]
+    assert rec["id"] == "rec" and close["if"] == "always()" and close["run"] == 'gh issue close "$ISSUE_NUMBER" --repo "$GH_REPO" --comment "$CLOSE_WORDS" || true'
+    m = re.fullmatch(r"\$\{\{ steps\.rec\.outputs\.close \|\| '([^']+)' \}\}", close["env"]["CLOSE_WORDS"]); assert m and "Recorded" not in m.group(1), close["env"]
+
+
+def test_15_cli_previewdecide_writes_the_closing_words_to_the_steps_outputs(monkeypatch, tmp_path):
+    from whatifs import cli
+    core.store().append("Script_Previews", [{"draft_id": "DRAFT20261207", "status": "DRAFT"}])
+    out = tmp_path / "gh_out"; monkeypatch.setenv("GITHUB_OUTPUT", str(out)); monkeypatch.setattr(sys, "argv", ["whatifs.cli", "previewdecide", "APPROVE DRAFT20261207"])
+    cli.main()
+    assert out.read_text(encoding="utf-8") == "close=Recorded. The Script_Previews tab shows the decision.\n"

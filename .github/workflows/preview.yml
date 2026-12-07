@@ -87,6 +87,7 @@ jobs:
           python-version: "3.11"
       - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
       - name: Record the decision
+        id: rec
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
@@ -94,4 +95,6 @@ jobs:
         run: python -m whatifs.cli previewdecide "$ISSUE_TITLE"
       - name: Close the request
         if: always()
-        run: gh issue close "$ISSUE_NUMBER" --repo "$GH_REPO" --comment "Recorded. The Script_Previews tab shows the decision." || true
+        env:                              # finish-7dec 15: the record step's own words for the kind he answered; a step that failed before writing them never says "Recorded"
+          CLOSE_WORDS: ${{ steps.rec.outputs.close || 'Not recorded - the robot could not apply this answer. What still waits for you is on your dashboard.' }}
+        run: gh issue close "$ISSUE_NUMBER" --repo "$GH_REPO" --comment "$CLOSE_WORDS" || true
