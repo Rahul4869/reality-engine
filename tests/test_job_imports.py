@@ -25,7 +25,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("whatsapp.yml", "inbound"): ["resume", "status", "approve", "typed", "snapshot"],
              ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK, ("special.yml", "due"): LOOK,
              ("checks.yml", "ready_mail"): ["prready"], ("claude-build.yml", "report"): ["build_ready", "build_used"],
-             ("preview.yml", "decide"): ["previewdecide"], ("research.yml", "run"): ["research"], ("sheets.yml", "sheets"): ["sheets"],
+             ("preview.yml", "decide"): ["previewdecide"], ("research.yml", "run"): ["research", "research_new_models"], ("sheets.yml", "sheets"): ["sheets"],
              ("upload_check.yml", "check"): ["upload_check"], ("wa_setup.yml", "setup"): ["wa_templates"],
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"]}
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
@@ -142,6 +142,12 @@ for scenario in SCEN:
         look = ["special", "--kind", "special", "--if-due", "--check"] if WF == "special.yml" else ["preprod", "--check"]
         if scenario == "look": cli(scenario, *look)
         else: del PRICED[:]; _record(scenario, lambda s=scenario, lk=look: armed_look(s, lk)); results[-1]["action"] = ",".join(PRICED)
+    elif scenario == "research_new_models":                 # finish-7dec 6: the brief's model call meets a 'not found' - models.ask then runs _refresh_models
+        from whatifs import models as M                      # (models.py: discover_models(dead=...)), and an older picture and voice model on tab Models
+        st.replace("Models", [{"role": r, "provider": "google", "model": f"fake-{w}-0", "chosen_at": "t"} for r, w in (("gem_image", "image"), ("gem_tts", "tts"))])
+        def go(): M._models = None; M._refresh_models("sonnet")      # drift.propose gives the new picture model its mechanical test (mechanical_only -> _draw: PIL)
+        _record(scenario, go)
+        results[-1]["action"] = ",".join(sorted({r["role"] for r in st.rows("Model_Changes") if r.get("kind") == "candidate"}))
     elif scenario == "plan_guard_imports":                  # the guard loads whatifs/truth.py by path, as tools/plan_guard.py does (a whole run takes a minute)
         def go():
             import importlib.util
@@ -226,6 +232,8 @@ def test_every_job_imports_only_its_own_pip_line(tmp_path):
         if wf_job[0] == "preprod.yml":                      # the armed looks really priced Part 2, both ways (salvo.part2_fits -> governor.month_fit)
             acts = {r["scenario"]: r["action"] for r in results}
             assert acts["look_armed_this_month"] == "this month" and acts["look_armed_next_month"] == "next month", (wf_job, acts)
+        if wf_job == ("research.yml", "run"):               # finish-7dec 6: the new picture model's test really ran (drift._draw imports PIL)
+            assert "gem_image" in {r["scenario"]: r["action"] for r in results}["research_new_models"].split(","), results
     assert not red, red
 
 
