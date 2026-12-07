@@ -15,7 +15,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("G1", "Claude text model per family: the newest id by its name", ("api.anthropic.com",), "fn:whatifs.manage.trend_scout", "weekly", "S2"),
     ("G1b", "Gemini text model picked by the words in its id", ("generativelanguage.googleapis.com",), "fn:whatifs.manage.trend_scout", "weekly", "S2"),
     ("G2", "Preview models for text, pictures and voice", ("generativelanguage.googleapis.com",), "fn:whatifs.models.discover_models", "weekly", "S2"),
-    ("G3a", "Text-model prices by family, not by model id", ("api.anthropic.com", "generativelanguage.googleapis.com", "platform.claude.com", "ai.google.dev"), None, "call", "S3"),
+    ("G3a", "Text-model prices by family, not by model id", ("api.anthropic.com", "generativelanguage.googleapis.com", "platform.claude.com", "ai.google.dev", "aistudio.google.com"), None, "call", "S3"),
     ("G3b", "A text-model switch has no quality test", ("api.anthropic.com", "generativelanguage.googleapis.com"), "fn:whatifs.models.selftest", "weekly", "S4"),
     ("G4", "The web-search price per search", ("api.anthropic.com",), None, "call", "S3"),
     ("G5", "The Gemini voice model pick", ("generativelanguage.googleapis.com",), "fn:whatifs.preflight.run", "weekly", "S2"),
@@ -71,11 +71,11 @@ BOOK = tuple({"id": i, "what": w, "hosts": h, "probe": PROBES.get(i, (None, None
 UNWATCHED_MAX = 8          # ratchet: V7, V11, V12, V13, O1, O3, R1, R2 (review change 15) - lower it with every row that gets a watch, never raise it
 
 # hosts in the code that are words in notes, test data or links shown to him - never called (counted from the 48 hosts of 27 Nov 2026); + blog.youtube, re-counted on the U3 union 1 Dec 2026 (RUL-U3A): B6b's council.py POLICY_PAGES names it as a class of YouTube's own pages - never called
-NOT_A_DEPENDENCY = ("...", "...workers.dev", "aistudio.google.com", "arxiv.org", "blog.youtube", "drive.google.com", "example.com", "example.invalid",
+NOT_A_DEPENDENCY = ("...", "...workers.dev", "arxiv.org", "blog.youtube", "drive.google.com", "example.com", "example.invalid",
                     "feeds.simonwillison.net", "github.com", "images.nasa.gov", "json-schema.org", "kurzgesagt.org", "made-up-study.invalid",
                     "ppc.land", "studio.youtube.com", "www.creator-retention-notes.com", "www.pexels.com", "www.youtube.com",
                     "x.y", "youtu.be", "ytgrowth.io")
-NOT_A_DEPENDENCY_MAX = 22          # ratchet: the list may only shrink (21 on DRIFT's tree + blog.youtube of B6b, re-counted on the union - RUL-U3A)
+NOT_A_DEPENDENCY_MAX = 21          # ratchet: the list may only shrink (21 on DRIFT's tree + blog.youtube of B6b, re-counted on the union - RUL-U3A; - aistudio.google.com, Google's price page since 7 Dec 2026: row G3a)
 _HOST = re.compile(r"https?://([A-Za-z0-9.-]+)")
 
 def hosts(root=None):
@@ -622,7 +622,8 @@ def answer_new(row, choice):
 
 
 # ---------------- S3 (v12 DRIFT steps 8-9): prices by model id (sweep G3a, G4, G6, G7)
-PRICE_HOSTS = ("platform.claude.com", "ai.google.dev")      # the two providers' own documentation hosts: a found price is kept only from their pages
+PRICE_HOSTS = ("platform.claude.com", "ai.google.dev", "aistudio.google.com")      # the providers' own documentation hosts: a found price is kept only from their pages
+# (7 Dec 2026: Google's ai.google.dev/gemini-api/docs/pricing answers 301 to aistudio.google.com/docs/pricing, "Gemini Developer API pricing")
 TEXT_KEYS = ("in", "out", "read", "w5", "w1h")              # a complete text row: USD per million in / out, the cache shares of the input price
 SEARCH_EST = (4000, 500, 2)      # the price finder's one search call: input and output tokens at the Sonnet cells, web searches (about Rs 3)
 PRICE_RETRY_DAYS = 28            # PATCH1 C5: a candidate whose found price was not verified (its card sent) is searched again after this many days

@@ -78,3 +78,15 @@ def test_the_preview_policy_is_unchanged_without_his_word(monkeypatch):
     found = DR.gemini_roles([_gm(m) for m in (tools, plain, final)], (), current={"gem_pro": final})
     assert found["roles"]["gem_pro"] == final and found["ranked"]["gem_pro"] == [final], found       # a preview still needs his word
     assert found["preview_only"].get("gem_pro") == plain, found["preview_only"]                        # his one card names the plain preview
+
+# ---------------- 3: Google's Gemini price list stands on aistudio.google.com (read 7 Dec 2026: ai.google.dev/gemini-api/docs/pricing answers
+# 301 Moved Permanently to https://aistudio.google.com/docs/pricing, "Gemini Developer API pricing") - a price found there is the provider's own
+PAGE = "Gemini Developer API pricing\n" + G + "3.1-pro-preview\nInput price | $2.00, prompts <= 200k tokens | Output price | $12.00, prompts <= 200k tokens\n"
+
+def test_a_gemini_price_read_on_googles_moved_price_page_is_kept(monkeypatch):
+    DR = _drift_on(monkeypatch); mid = G + "3.1-pro-preview"
+    for url in ("https://aistudio.google.com/docs/pricing", "https://ai.google.dev/gemini-api/docs/pricing"):
+        row = DR.verify_price(mid, {"in": 2, "out": 12, "url": url, "quote": "x"}, fetch=lambda u: PAGE)
+        assert row and row["out"] == 12, url                                                     # BROKEN: the moved page's row was thrown away
+    assert DR.verify_price(mid, {"in": 2, "out": 12, "url": "https://pricing.example.com/gemini", "quote": "x"}, fetch=lambda u: PAGE) is None      # still the provider's own hosts only
+    assert "aistudio.google.com" in {h for r in DR.BOOK for h in r["hosts"]} and "aistudio.google.com" not in DR.NOT_A_DEPENDENCY      # a host the code now reads is booked
