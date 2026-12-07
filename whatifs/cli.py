@@ -238,7 +238,10 @@ def main():
             else:
                 from whatifs.sheets import run as sh; print(json.dumps(sh(), default=str))
         elif cmd == "previewdecide":
-            from whatifs.preview import decide; print(decide(sys.argv[2] if len(sys.argv) > 2 else ""))
+            from whatifs.preview import decide, closing
+            t15 = sys.argv[2] if len(sys.argv) > 2 else ""; out15 = decide(t15); print(out15)
+            gh15 = os.environ.get("GITHUB_OUTPUT")                       # finish-7dec 15: the words preview.yml closes his issue with (true for the kind he answered)
+            if gh15: open(gh15, "a", encoding="utf-8").write("close=" + closing(t15, out15).replace("\n", " ") + "\n")
         elif cmd == "voicecheck":                                         # v8.10: which Gemini voices this key can use
             from whatifs.tts_gemini import voice_check; print(voice_check())
         elif cmd == "models":
