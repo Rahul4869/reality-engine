@@ -996,6 +996,7 @@ function balancesBlock() {
       ${funding === b.id ? fundBox(b) : ""}</div>`;
   return `<div class="card"><p class="sub" style="margin:0 0 16px">Balances</p><div>${rows.map(row).join("")}</div>
     <p class="small muted" style="margin:16px 0 0">${esc(B.final || "What the pipeline counts. The provider's own page is the final word.")}</p>
+    ${B.credit && B.credit.line ? `<p class="small muted" style="margin:8px 0 0">${esc(B.credit.line)}<br><small>${esc(B.credit.src || "")}</small></p>` : ""}
     ${"auto_reload" in (S.switches || {}) ? `<div class="switch-row" style="margin-top:8px"><p>Automatic recharge<small>Switch on only after you turned on automatic recharge on fal's and Claude's own pages: the reminders then stop.</small></p>
       <button class="toggle" role="switch" aria-checked="${!!(S.settings || {}).auto_reload}" data-toggle="auto_reload" aria-label="Automatic recharge"></button></div>` : ""}</div>`;
 }

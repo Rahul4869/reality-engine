@@ -115,3 +115,39 @@ def test_the_gone_judge_card_says_long_videos_wait_for_his_eye_while_the_floor_i
 def test_the_gone_judge_card_without_the_floor_names_no_wait(monkeypatch, setting):
     t = _dead_card(monkeypatch, setting, False)[0]["text"]
     assert f"{STILL} Nothing to do;" in t and FLOOR_EYE not in t, t
+
+# ---------------- 7: step 90's figure - the credit's wide lanes for the month, printed by the first-run report and shown on the dashboard's balances,
+# from costguard.lines("credit") and costguard.total (the one cost model the governor's estimates sum); an unknown figure is never shown as 0
+def test_the_first_run_report_prints_the_wide_lanes_line_from_the_cost_model():
+    from whatifs import costguard as CG, firstrun as FR
+    c = CG.credit_line(); inr = CG.total(CG.lines("credit"))
+    assert c["inr"] == inr and c["src"] and c["line"].startswith("The wide lanes are paid from your API credit, not the month's money: "), c
+    assert f"Rs {inr:,.0f}" in c["line"] and core.now_utc().strftime("%d %b %Y") in c["line"], c
+    from whatifs.org import finance as FIN
+    assert (f"Today they are closed ({FIN.wide_why()})" in c["line"]) == bool(FIN.wide_why()), c        # the figure is the allowance; a closed lane pays nothing
+    rows = FR.check(); mine = [r for r in rows if r["what"] == "the credit's wide lanes"]
+    assert len(mine) == 1 and mine[0]["ok"] and mine[0]["group"] == 7 and mine[0]["line"] == c["line"], mine      # a reading: never red
+    assert sorted({r["group"] for r in rows}) == [1, 2, 3, 4, 5, 6, 7]
+
+def test_an_unreadable_wide_lanes_figure_is_never_zero(monkeypatch):
+    from whatifs import costguard as CG
+    real = CG.lines
+    monkeypatch.setattr(CG, "lines", lambda kind="long", **k: (_ for _ in ()).throw(RuntimeError("planted")) if kind == "credit" else real(kind, **k))
+    c = CG.credit_line(); assert c["inr"] is None and "Rs 0" not in c["line"] and "could not be read" in c["line"], c
+
+def test_the_dashboard_balances_show_the_wide_lanes_line_with_its_source(tmp_path):
+    import json, shutil, subprocess
+    from whatifs import dash as DS, costguard as CG
+    snap = json.loads(json.dumps(DS.build_snapshot())); cr = (snap.get("balances") or {}).get("credit") or {}
+    assert cr.get("line") == CG.credit_line()["line"] and cr.get("src") and DS.unsourced(snap) == [], cr
+    if not shutil.which("node"): pytest.skip("node not installed")
+    snap["balances"]["rows"] = snap["balances"].get("rows") or [{"id": "fal", "name": "fal", "what": "pictures and clips", "state": "OK", "v": 5.0, "inr": None,
+                                                                 "until": "", "url": "https://fal.ai/dashboard/billing", "src": "Cost_Log"}]
+    p = tmp_path / "s.json"; p.write_text(json.dumps(snap), encoding="utf-8")
+    run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], cwd=ROOT, capture_output=True,
+                         text=True, encoding="utf-8", timeout=60)
+    lines = run.stdout.strip().splitlines(); assert lines and lines[0] == "ALL TABS RENDERED", run.stdout[-600:]
+    money = json.loads(lines[-1])["money"]
+    import html
+    esc = lambda s: html.escape(s).replace("&#x27;", "&#39;")                                         # the page's own esc()
+    assert esc(cr["line"]) in money and esc(cr["src"]) in money, money[-800:]
