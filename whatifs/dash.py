@@ -18,6 +18,7 @@ def _two():
     return S("TWO_SCREENS_ON", bool)
 
 PRIVATE_LINE = "{name}: the text is in WhatsApp and your e-mail."      # v12 B-OWNER (PART 6): a row whose text holds a script or an unreleased premise
+SPECIAL_LINE = "Your new {what} waits for your Approve. Watch it from the link in your e-mail; Remake makes a new one."      # item 596: a special's card names the thing and his tap, never its script
 NOTES = {"department_line": "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.",          # R5-5 (4): where a row's batch has not landed the section says so
          "treasury": "The savings line, the two pockets and the monthly recharge advice come with the treasury batch after the launch. Building it needs nothing from you; until then the top-up reminders reach you as they do today.",
          "features": "The feature watch comes after the launch. It needs nothing from you.",
@@ -26,12 +27,20 @@ SOURCE_KEYS = ("v", "value", "views", "inr", "pct")      # a number under one of
 
 def _text(r, n=None):
     """v12 B-OWNER (PART 6): what a row of Owner_Actions shows on the dashboard - its text without tags, or, for a kind whose text holds a script or an
-    unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name; its buttons still show. PATCH1 R2-M9b: an idea row shows up to 1,500
+    unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name (a special's card: `SPECIAL_LINE`); its buttons still show. PATCH1 R2-M9b: an idea row shows up to 1,500
     characters (the words its BUILD tap builds, `route`), every other row 400, unless the caller names a length."""
     from whatifs import notify as NT
     n = (1500 if r.get("kind") == "idea" else 400) if n is None else n
+    if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r))
     if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind")))
     return re.sub(r"<[^>]+>", "", str(r.get("text", "")))[:n]
+
+def _special_what(r):
+    """Item 596: what a special's card is, from its own Remake verb ("SPECIAL REMAKE <kind>", specials._await_review): "Short", "cast intro" or "special"."""
+    try: verbs = [str(v) for _l, v in json.loads(r.get("buttons") or "[]")]
+    except Exception: verbs = []
+    kind = next((v.split()[2] for v in verbs if v.upper().startswith("SPECIAL REMAKE ") and len(v.split()) > 2), "")
+    return {"short": "Short", "cast_intro": "cast intro"}.get(kind.lower(), "special")
 
 def _builds(r):
     """PATCH2 O2: the words an idea row's "Build it" tap builds where the page sends it - ACT|<id>|<i>, the road WhatsApp's own card shares (wa.py
