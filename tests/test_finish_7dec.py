@@ -151,3 +151,63 @@ def test_the_dashboard_balances_show_the_wide_lanes_line_with_its_source(tmp_pat
     import html
     esc = lambda s: html.escape(s).replace("&#x27;", "&#39;")                                         # the page's own esc()
     assert esc(cr["line"]) in money and esc(cr["src"]) in money, money[-800:]
+
+# ---------------- 9a: the channel's views over 28 days - ONE Analytics request a day (channel report, dimension day, metric views) kept on the
+# day's Scoreboard row; the dashboard's views tile and daily line come from it; refused or unknown -> no tile, never 0 (desk ruling R-A)
+def _views_reply(end, n=30, refuse=False):
+    import datetime as dt
+    def q(start, stop, metrics, dims="creatorContentType"):
+        if dims != "day": return {"rows": [["videoOnDemand", 600.0, 3, 1], ["shorts", 60.0, 2, 0]]} if "Minutes" in metrics else {"rows": [["shorts", 900]]}
+        return None if refuse else {"rows": [[(end - dt.timedelta(days=i)).isoformat(), 100 + i] for i in range(n)]}
+    return q
+
+def _keep_day(monkeypatch, setting, reply):
+    import datetime as dt
+    from whatifs import ypp, scoreboard as SBD
+    setting("STRATEGY_ON", "TRUE"); monkeypatch.setattr(ypp, "_query", reply); monkeypatch.setattr(SBD, "_subs", lambda: 120)
+    return SBD.keep(dt.datetime(2026, 12, 7, 6, 0, tzinfo=dt.timezone.utc))
+
+def test_the_daily_reading_keeps_the_channels_views_of_28_days(monkeypatch, setting):
+    import datetime as dt
+    row = _keep_day(monkeypatch, setting, _views_reply(dt.date(2026, 12, 4))); days = json.loads(row["views_days"])
+    assert row["views_28"] == 28 * 100 + sum(range(28)) and len(days) == 28, row                 # the last 28 PROCESSED days (Analytics is 2-3 days late)
+    assert days[-1] == ["2026-12-04", 100] and days[0] == ["2026-11-07", 127] and row["subs"] == 120, days
+    assert core.TABS["Scoreboard"] == ["date", "subs", "hours", "shorts_90", "src", "views_28", "views_days"]      # two columns at the END (append-only)
+
+def test_a_refused_views_read_keeps_the_days_row_and_never_writes_zero(monkeypatch, setting):
+    import datetime as dt
+    from whatifs import ypp
+    row = _keep_day(monkeypatch, setting, _views_reply(dt.date(2026, 12, 4), refuse=True))
+    assert row["views_28"] == "" and row["views_days"] == "" and row["subs"] == 120 and row["shorts_90"] == 900, row
+    monkeypatch.setattr(ypp, "_query", _views_reply(dt.date(2026, 12, 4), n=0)); assert ypp.views_28() is None      # no processed day: unknown, not 0
+
+def _plant_views(stale=False):
+    import datetime as dt
+    today = core.now_utc().date(); rows = []
+    for k in range(10, -1, -1):
+        d = today - dt.timedelta(days=k); to = d - dt.timedelta(days=3)
+        pts = [[(to - dt.timedelta(days=27 - i)).isoformat(), 1000 + k] for i in range(28)]
+        carry = not (stale and k < 3)
+        rows.append({"date": d.isoformat(), "subs": 200 - k, "hours": 50, "shorts_90": 900, "src": "test",
+                     "views_28": sum(v for _, v in pts) if carry else "", "views_days": json.dumps(pts) if carry else ""})
+    core.store().append("Scoreboard", rows); return today
+
+def test_the_dashboard_shows_the_views_tile_and_daily_line_from_the_scoreboard(tmp_path):
+    import datetime as dt, shutil, subprocess
+    from whatifs import dash as DS
+    today = _plant_views(); snap = json.loads(json.dumps(DS.build_snapshot())); ch = snap["channel"]; t = ch["tiles"][0]
+    assert [x["id"] for x in ch["tiles"]] == ["views_28", "subs", "hours", "best"] and t["v"] == 28000 and t["change_7d"] == -7 * 28, ch["tiles"]
+    assert t["src"].startswith("YouTube Analytics") and ch["views_series"]["src"] == t["src"] and DS.unsourced(snap) == [], t
+    assert ch["views_series"]["points"][-1] == [(today - dt.timedelta(days=3)).isoformat(), 1000] and len(ch["views_series"]["points"]) == 28
+    if not shutil.which("node"): pytest.skip("node not installed")
+    p = tmp_path / "s.json"; p.write_text(json.dumps(snap), encoding="utf-8")
+    run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], cwd=ROOT, capture_output=True,
+                         text=True, encoding="utf-8", timeout=60)
+    lines = run.stdout.strip().splitlines(); assert lines and lines[0] == "ALL TABS RENDERED", run.stdout[-600:]
+    d = json.loads(lines[-1])
+    assert "Views, 28 days" in d["home"] and "28,000" in d["home"] and "Views, last 28 days" in d["videos"] and "Views a day, last 28 days" in d["videos"]
+
+def test_stale_or_missing_views_show_nothing_in_their_place():
+    from whatifs import dash as DS
+    _plant_views(stale=True); ch = DS.build_snapshot()["channel"]          # the newest row carrying views is 3 days older than the newest row
+    assert [x["id"] for x in ch["tiles"]] == ["subs", "hours", "best"] and "views_series" not in ch, ch["tiles"]

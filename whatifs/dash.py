@@ -789,14 +789,26 @@ def _channel():
     day0 = rows[-1]["date"] if rows else ""
     pts = [[str(r["date"])[:10], SBD._num(r.get("subs"), int)] for r in rows if SBD._num(r.get("subs"), int) is not None
            and str(r["date"])[:10] >= (dt.date.fromisoformat(str(day0)[:10]) - dt.timedelta(days=27)).isoformat()] if day0 else []
-    # no "views_28" tile and no daily views line: the pipeline does not read the channel's views (desk ruling R-A, 6 Dec); the page draws
-    # them only when the snapshot carries the number, as with a row's `thumb`
-    return {"name": channel_name(), "src": "Scoreboard, Analytics",
-            "tiles": [{"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
+    views, line = _views(SBD, rows, day0)
+    return {"name": channel_name(), "src": "Scoreboard, Analytics", **line,
+            "tiles": views + [{"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "hours", "label": "Watch hours, 12 months", "v": last["hours"], "change_7d": _change_7d(rows, "hours"), "unit": " h", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "best", "label": "Best video this month", "v": best["views"] if best else None, "unit": " views", "title": best["title"] if best else "",
                        "empty": "Shows when a video of this month has its 72-hour views", "src": "Analytics (72-hour views)"}],
             "series": {"label": "Subscribers, last 28 days", "src": "Scoreboard", "points": pts}}
+
+def _views(SBD, rows, day0):
+    """finish-7dec 9a: the "views_28" tile and the daily views line, from the Scoreboard's views columns (scoreboard.keep -> ypp.views_28, one
+    Analytics request a day). Only the newest row that carries them and is at most 2 days older than the newest row; else ([], {}): the page then
+    draws nothing in their place (desk ruling R-A, 6 Dec) - an unknown is never shown as 0."""
+    have = [r for r in rows if SBD._num(r.get("views_28"), int) is not None]
+    if not have or not day0 or str(have[-1]["date"])[:10] < (dt.date.fromisoformat(str(day0)[:10]) - dt.timedelta(days=2)).isoformat(): return [], {}
+    r = have[-1]
+    try: pts = [[str(a)[:10], int(b)] for a, b in json.loads(str(r.get("views_days") or "[]"))]
+    except (ValueError, TypeError): pts = []
+    src = "YouTube Analytics" + (f", days to {dt.date.fromisoformat(pts[-1][0]):%d %b}" if pts else "")
+    tile = {"id": "views_28", "label": "Views, last 28 days", "v": SBD._num(r["views_28"], int), "change_7d": _change_7d(have, "views_28"), "unit": "", "src": src}
+    return [tile], ({"views_series": {"label": "Views a day, last 28 days", "src": src, "points": pts}} if pts else {})
 
 def _goal():
     SBD, rows, last = _sb(); bar = SBD.bars(); allb = SBD._bars(); until = str(bar.get("until") or "")[:10]
