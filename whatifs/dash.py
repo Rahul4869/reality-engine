@@ -18,6 +18,7 @@ def _two():
     return S("TWO_SCREENS_ON", bool)
 
 PRIVATE_LINE = "{name}: the text is in WhatsApp and your e-mail."      # v12 B-OWNER (PART 6): a row whose text holds a script or an unreleased premise
+SPECIAL_LINE = "Your new {what} waits for your Approve. Watch it from the link in your e-mail; Remake makes a new one."      # item 596: a special's card names the thing and his tap, never its script
 NOTES = {"department_line": "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.",          # R5-5 (4): where a row's batch has not landed the section says so
          "treasury": "The savings line, the two pockets and the monthly recharge advice come with the treasury batch after the launch. Building it needs nothing from you; until then the top-up reminders reach you as they do today.",
          "features": "The feature watch comes after the launch. It needs nothing from you.",
@@ -26,12 +27,20 @@ SOURCE_KEYS = ("v", "value", "views", "inr", "pct")      # a number under one of
 
 def _text(r, n=None):
     """v12 B-OWNER (PART 6): what a row of Owner_Actions shows on the dashboard - its text without tags, or, for a kind whose text holds a script or an
-    unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name; its buttons still show. PATCH1 R2-M9b: an idea row shows up to 1,500
+    unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name (a special's card: `SPECIAL_LINE`); its buttons still show. PATCH1 R2-M9b: an idea row shows up to 1,500
     characters (the words its BUILD tap builds, `route`), every other row 400, unless the caller names a length."""
     from whatifs import notify as NT
     n = (1500 if r.get("kind") == "idea" else 400) if n is None else n
+    if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r))
     if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind")))
     return re.sub(r"<[^>]+>", "", str(r.get("text", "")))[:n]
+
+def _special_what(r):
+    """Item 596: what a special's card is, from its own Remake verb ("SPECIAL REMAKE <kind>", specials._await_review): "Short", "cast intro" or "special"."""
+    try: verbs = [str(v) for _l, v in json.loads(r.get("buttons") or "[]")]
+    except Exception: verbs = []
+    kind = next((v.split()[2] for v in verbs if v.upper().startswith("SPECIAL REMAKE ") and len(v.split()) > 2), "")
+    return {"short": "Short", "cast_intro": "cast intro"}.get(kind.lower(), "special")
 
 def _builds(r):
     """PATCH2 O2: the words an idea row's "Build it" tap builds where the page sends it - ACT|<id>|<i>, the road WhatsApp's own card shares (wa.py
@@ -583,6 +592,25 @@ class _CFKV:
     def delete(s, key):
         import requests; from urllib.parse import quote; requests.delete(s.base + "/values/" + quote(key, safe=""), headers=s.h, timeout=30)
 
+THUMB_RX = re.compile(r"^(EP[0-9]{6,14}|DRAFT[0-9]{6,14}|SH[0-9]{6,14}|BRK[0-9]{6,14})$")      # finish-7dec 19: the ids worker.js serves a picture for (/api/thumb/<id>/<A|B|C>)
+
+def put_thumb(vid, path, key="A"):
+    """finish-7dec 19 (02 item 596, 9b): the video's picture where the Worker serves it - KV `thumb:<id>:A`, the route /api/thumb/<id>/A of
+    worker.js: the long video's chosen thumbnail, the Short's own cover (else its first frame). One write a video, at most 480 px on its long side,
+    JPEG. Quiet where the dashboard is not set up (no Cloudflare lines, fake mode); never raises - a picture is never worth a video. True when
+    Cloudflare took it."""
+    kv = _kv()
+    if kv is None or not THUMB_RX.match(str(vid or "")) or not path: return False
+    try:
+        import io, os
+        if not os.path.exists(path): return False
+        from PIL import Image
+        im = Image.open(path).convert("RGB"); im.thumbnail((480, 480)); buf = io.BytesIO(); im.save(buf, "JPEG", quality=82, optimize=True)
+        code = kv.put(f"thumb:{vid}:{key}", buf.getvalue(), "image/jpeg")
+        if code >= 300: log(f"the picture of {vid} was not stored for the dashboard ({code}): its Recent row shows no picture", "WARN"); return False
+        return True
+    except Exception as e: log(f"the picture of {vid} was not stored for the dashboard ({scrub(e)[:120]}): its Recent row shows no picture", "WARN"); return False
+
 def _kv():
     acc, ns, tok = env("CF_ACCOUNT_ID"), env("CF_KV_NAMESPACE_ID"), env("CF_KV_TOKEN")
     return None if (FAKE or not (acc and ns and tok)) else _CFKV(acc, ns, tok)
@@ -780,14 +808,26 @@ def _channel():
     day0 = rows[-1]["date"] if rows else ""
     pts = [[str(r["date"])[:10], SBD._num(r.get("subs"), int)] for r in rows if SBD._num(r.get("subs"), int) is not None
            and str(r["date"])[:10] >= (dt.date.fromisoformat(str(day0)[:10]) - dt.timedelta(days=27)).isoformat()] if day0 else []
-    # no "views_28" tile and no daily views line: the pipeline does not read the channel's views (desk ruling R-A, 6 Dec); the page draws
-    # them only when the snapshot carries the number, as with a row's `thumb`
-    return {"name": channel_name(), "src": "Scoreboard, Analytics",
-            "tiles": [{"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
+    views, line = _views(SBD, rows, day0)
+    return {"name": channel_name(), "src": "Scoreboard, Analytics", **line,
+            "tiles": views + [{"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "hours", "label": "Watch hours, 12 months", "v": last["hours"], "change_7d": _change_7d(rows, "hours"), "unit": " h", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "best", "label": "Best video this month", "v": best["views"] if best else None, "unit": " views", "title": best["title"] if best else "",
                        "empty": "Shows when a video of this month has its 72-hour views", "src": "Analytics (72-hour views)"}],
             "series": {"label": "Subscribers, last 28 days", "src": "Scoreboard", "points": pts}}
+
+def _views(SBD, rows, day0):
+    """finish-7dec 9a: the "views_28" tile and the daily views line, from the Scoreboard's views columns (scoreboard.keep -> ypp.views_28, one
+    Analytics request a day). Only the newest row that carries them and is at most 2 days older than the newest row; else ([], {}): the page then
+    draws nothing in their place (desk ruling R-A, 6 Dec) - an unknown is never shown as 0."""
+    have = [r for r in rows if SBD._num(r.get("views_28"), int) is not None]
+    if not have or not day0 or str(have[-1]["date"])[:10] < (dt.date.fromisoformat(str(day0)[:10]) - dt.timedelta(days=2)).isoformat(): return [], {}
+    r = have[-1]
+    try: pts = [[str(a)[:10], int(b)] for a, b in json.loads(str(r.get("views_days") or "[]"))]
+    except (ValueError, TypeError): pts = []
+    src = "YouTube Analytics" + (f", days to {dt.date.fromisoformat(pts[-1][0]):%d %b}" if pts else "")
+    tile = {"id": "views_28", "label": "Views, last 28 days", "v": SBD._num(r["views_28"], int), "change_7d": _change_7d(have, "views_28"), "unit": "", "src": src}
+    return [tile], ({"views_series": {"label": "Views a day, last 28 days", "src": src, "points": pts}} if pts else {})
 
 def _goal():
     SBD, rows, last = _sb(); bar = SBD.bars(); allb = SBD._bars(); until = str(bar.get("until") or "")[:10]
@@ -818,7 +858,8 @@ def _videos():
                  for i, n in enumerate(_STEPS)] if at is not None else []
         nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
-    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]), thumb="")
+    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]),
+                              thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
     return {"month": {"long": {"done": G.long_videos_this_month(now), "plan": G.max_long_videos()}, "shorts": {"done": sp["made"], "plan": sp["plan"]},
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH"},
@@ -875,7 +916,8 @@ def _balances():
         rem = {"id": b["id"], "state": b["state"], "by": b["until"],
                "text": f"{b['name']} ({b['what']}) " + ("has run out." if b["state"] == "EMPTY" else f"runs out first: recharge by {_dword(b['until'])}." if b["until"] else "runs low: recharge it.")}
     ok = sorted([b for b in rows if b["state"] == "OK" and b["until"]], key=lambda b: b["until"])
-    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem,
+    from whatifs import costguard as CG
+    return {"final": "What the pipeline counts. The provider's own page is the final word.", "rows": rows, "reminder": rem, "credit": _section(CG.credit_line),      # finish-7dec 7: the launch pack's step 90
             "next": f"The first to run out is {ok[0]['name']}, about {_dword(ok[0]['until'])}." if ok and not due else "",
             "keys": _section(_keys)}
 

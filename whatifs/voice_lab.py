@@ -2,7 +2,7 @@
 import os, subprocess
 from whatifs.voice import Blend, narrate
 from whatifs.episode import BLENDS
-from whatifs.core import set_setting, iso, FAKE, WORK, S
+from whatifs.core import set_setting, iso, FAKE, WORK, S, log
 from whatifs import notify as NT
 
 DEMO = """[calm] Right now, about eight billion people have fingernails. And every week... we cut a little bit off.
@@ -25,8 +25,11 @@ def main(backend=None):
     if not FAKE:
         from whatifs import publish as PUB
         html = ["<p>Listen on your phone with earphones. Then open the Sheet, Settings tab, and type A, B, C or D in the VOICE cell (or A+C to mix two).</p><ul>"]
+        gone = [k for k, path, _vp in links if path and not os.path.isfile(path)]      # finish-7dec 16: a cast sample kept unchanged (VOICE_SAMPLES_REUSE) is
+        if gone: log(f"voices: {len(gone)} cast samples were not made again - their voices, styles and words are unchanged since an earlier Setup "      # listed by an
+                     "(VOICE_SAMPLES_REUSE), and that run's files are not on this machine: no upload is tried for them", "INFO")      # earlier run's local path
         for k, path, vp in links:
-            if not path: html.append(f"<li>{k}: {vp}</li>"); continue
+            if not path or k in gone: html.append(f"<li>{k}: {vp}</li>"); continue
             try: _, url = PUB.drive_upload(path, os.path.basename(path), public=True); html.append(f"<li><a href='{url}'>Voice {k}</a> ({vp})</li>")
             except Exception as e: html.append(f"<li>Voice {k}: see GitHub artifact ({e})</li>")
         html.append("</ul><p>E is voice C with the human pacing switched off, for comparison. If you don't choose within 72 hours, A is used.</p>")

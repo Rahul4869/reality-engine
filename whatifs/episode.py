@@ -1036,6 +1036,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     except Exception as e: log(f"brain tag skipped: {scrub(e)}", "WARN", ep)
     try:
         PUB.yt_thumbnail(vid, thumb); PUB.yt_captions(vid, srt); PUB.yt_playlist(vid, _playlist(d.get("family") or d["ptype"]))
+        from whatifs import dash as _DS; _DS.put_thumb(ep, thumb)      # finish-7dec 19: the chosen thumbnail on his Recent row (one KV write; never raises)
         rel = {"title": title, "pinned": pkg.get("pinned_comment", "") + (f"\n\nWatch next: {nxt['title']} {nxt['url']}" if nxt else ""),
                "title_b": _title_b(pkg, title), "thumb_b": os.path.basename(thumb_b) if thumb_b else ""}
         json.dump(rel, open(os.path.join(out, "release.json"), "w"))

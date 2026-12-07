@@ -54,6 +54,10 @@ jobs:
           pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
       - run: python -m whatifs.cli voices
+        env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
       - uses: actions/upload-artifact@v6
         if: always()
         with:

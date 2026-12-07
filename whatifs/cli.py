@@ -155,9 +155,10 @@ def main():
             from whatifs.voice_lab import main as vl; vl()
         elif cmd == "tick":
             from whatifs.manage import tick
-            from whatifs import core as _core
-            try: a = tick()
-            finally: log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
+            from whatifs import core as _core, notify as _NT
+            _NT.DEFER[0] = True                                         # finish-7dec 11: a card the tick writes is published once, when it returns - never once a card
+            try: a = tick(); _NT.show()
+            finally: _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
             print("ACTION", json.dumps(a))
             try:                                                        # PR10: how many inputs of his the Worker keeps - the owner_inbox job is skipped only on a counted 0
                 from whatifs import dash as _dash; inbox = _dash.kept()
@@ -218,6 +219,14 @@ def main():
             parts = [a.rsplit("|", 2) for a in sys.argv[2:]]
             if not parts or any(len(x) != 3 for x in parts): raise SystemExit('usage: python -m whatifs.cli look_kit "<path>|<name>|<key,key,...>" ...')
             LOOK.make_kit([(p, n, ks.split(",")) for p, n, ks in parts])
+        elif cmd == "lookkit":                                          # finish-7dec 8b: the look kit filed online from his phone (workflow "Floor kit", task lookkit)
+            from whatifs.org import look as LOOK
+            from whatifs import notify as NT
+            if len(sys.argv) > 2: said = " ".join(sys.argv[2:])        # the tests and an offline run
+            else: said = json.load(open(os.environ["GITHUB_EVENT_PATH"]))["inputs"].get("link") or ""      # the links are read from the event file - never printed
+            line = LOOK.door(said); print(line)
+            from whatifs.core import iso as _iso
+            NT.send("floor_kit", line + " You can stop sharing the pictures now.", tier="now", expires_h=72, dedupe_key=f"lookkit|{LOOK.filed()}|{_iso()[:13]}")
         elif cmd == "abtest":
             from whatifs.tableread import abtest_main; abtest_main()
         elif cmd == "fixheld":
@@ -237,7 +246,10 @@ def main():
             else:
                 from whatifs.sheets import run as sh; print(json.dumps(sh(), default=str))
         elif cmd == "previewdecide":
-            from whatifs.preview import decide; print(decide(sys.argv[2] if len(sys.argv) > 2 else ""))
+            from whatifs.preview import decide, closing
+            t15 = sys.argv[2] if len(sys.argv) > 2 else ""; out15 = decide(t15); print(out15)
+            gh15 = os.environ.get("GITHUB_OUTPUT")                       # finish-7dec 15: the words preview.yml closes his issue with (true for the kind he answered)
+            if gh15: open(gh15, "a", encoding="utf-8").write("close=" + closing(t15, out15).replace("\n", " ") + "\n")
         elif cmd == "voicecheck":                                         # v8.10: which Gemini voices this key can use
             from whatifs.tts_gemini import voice_check; print(voice_check())
         elif cmd == "models":

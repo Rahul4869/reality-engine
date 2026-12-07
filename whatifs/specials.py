@@ -431,7 +431,7 @@ def _await_review(path, c, kind, episode, beats, checks=""):
     fid, _ = PUB.drive_upload(path, f"{episode}.mp4", public=False)
     script = " | ".join(f"{b.get('who')}: {b.get('line', '')}" for b in beats if b.get("line"))
     btn = [("Approve", f"SPECIAL APPROVE {episode}"), ("Remake", f"SPECIAL REMAKE {kind}")]
-    head = f"New {kind.replace('_', ' ')} ready for your review (nothing is posted yet)."
+    head = f"Your new {'Short' if kind == 'short' else kind.replace('_', ' ')} waits for your Approve (nothing is posted yet)."      # finish-7dec 12: the thing and his tap first - the e-mail's subject is this sentence
     tail = f" Watch: https://drive.google.com/file/d/{fid}/view  Script: {script[:600]}"; text = head + tail
     if not S("TWO_SCREENS_ON", bool):                              # RUL-U1f 3: his silence holds it for good - the card says so, before the script any cut meets first
         NT.send("special_review", head + " If you do nothing it stays unposted for good: while the line TWO_SCREENS_ON in your Sheet's Settings tab is FALSE, your silence posts nothing. Tap Approve to post it." + tail,

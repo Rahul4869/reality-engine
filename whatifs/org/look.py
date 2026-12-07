@@ -90,7 +90,7 @@ def stand_bad(base):
     return _save(im, base, N_PICS)
 
 # ------------------------------------------------------------------ the kit: his reference sheets (cell LOOK_REFS), and the rejected video's look
-def make_kit(specs):
+def make_kit(specs, grid=(4, 3)):
     """File his reference sheets once (cell LOOK_REFS; `python -m whatifs.cli look_kit`): each (path, name, keys) re-saved as a JPEG with its long side at
     most 1280, its SHA-256 taken from that very file, uploaded privately to Drive. Prints the names, ids and hashes, never a link. Returns the cell's entries."""
     from PIL import Image
@@ -102,10 +102,49 @@ def make_kit(specs):
         if odd: print(f"look kit: {name}: {', '.join(odd)} is not a question of the rubric - the judge will not ask it ({', '.join(k for k, _q, _l in RUBRIC)})")
         p = os.path.join(d, f"ref{i}.jpg"); im = Image.open(path).convert("RGB"); im.thumbnail((1280, 1280)); im.save(p, "JPEG", quality=92)
         sha = REL.sha(p); fid = PUB.drive_upload(p, f"look_ref_{name}.jpg", public=False)[0]
-        out.append({"name": str(name), "file": fid, "sha": sha, "keys": keys, "grid": [4, 3], "made": iso()[:10]})
+        out.append({"name": str(name), "file": fid, "sha": sha, "keys": keys, "grid": [int(grid[0]), int(grid[1])], "made": iso()[:10]})
         print(f"look kit filed: {name}: Drive id {fid}, SHA-256 {sha}, asks {','.join(keys)}")
     set_setting("LOOK_REFS", json.dumps(out))
     return out
+
+DOOR_SAYS = ("The look kit is filed: {n} picture(s) of yours. From the next film the look bar compares every film with them. One look costs about "
+             "Rs {est:.0f}, at most Rs {cap:.0f} a film, inside the month's money. A Short that falls below the bar gets one free colour regrade and is "
+             "looked at again; if it still falls below, it is held for your tap - unless the last {runs} films were already held: then you are told "
+             "and it is not held. A long video that falls below the bar at the final gate is held for your tap.")
+
+def filed():
+    """How many sheets the cell LOOK_REFS holds (each with a Drive file and its hash); 0 when none."""
+    try: ks = json.loads(str(S("LOOK_REFS") or "").strip() or "[]")
+    except ValueError: return 0
+    return sum(1 for e in ks if isinstance(e, dict) and e.get("file") and e.get("sha")) if isinstance(ks, list) else 0
+
+def door(text, fetch=None):
+    """finish-7dec 8b: the look kit filed ONLINE, from his phone (the hand-started job "Floor kit", task lookkit; its link box holds up to
+    LOOK_REFS_MAX picture links separated by spaces, and the word replace to put new pictures over a filed kit). Each picture is fetched by the
+    floor kit's own fetch (a Drive share link or an https address; never printed), checked to be a picture, and filed by make_kit as one reference
+    (grid 1 x 1) asked every question of the rubric. A bad link, a file that is no picture, more links than the kit takes, or a kit already filed
+    without "replace": SystemExit with a plain refusal that names it, and nothing filed. Returns the line that says what the bar now does."""
+    from PIL import Image
+    from whatifs.core import WORK
+    words = str(text or "").split(); replace = any(w.lower() == "replace" for w in words); links = [w for w in words if w.lower() != "replace"]
+    most = S("LOOK_REFS_MAX", int); n = filed()
+    if not links: raise SystemExit(f"refused: no picture link was given. Paste up to {most} links in the link box, separated by spaces. Nothing was filed.")
+    if len(links) > most: raise SystemExit(f"refused: {len(links)} links were given; the look kit takes at most {most}. Nothing was filed.")
+    bad = [str(i) for i, x in enumerate(links, 1) if not x.startswith("https://")]
+    if bad: raise SystemExit(f"refused: link {', '.join(bad)} does not begin with https:// - copy it again with Drive's Share button. Nothing was filed.")
+    if n and not replace: raise SystemExit(f"refused: a look kit of {n} picture(s) is already filed. To put new pictures in its place, type the word replace "
+                                           "before the links. Nothing was changed.")
+    d = os.path.join(WORK, "look_door"); os.makedirs(d, exist_ok=True); got = []
+    for i, x in enumerate(links, 1):
+        p = os.path.join(d, f"picture{i}")
+        try: (fetch or FL.fetch)(x, p)
+        except Exception as e: raise SystemExit(f"refused: picture {i} could not be fetched ({scrub(str(e))[:120]}). Nothing was filed.") from None
+        try:
+            with Image.open(p) as im: im.verify()
+        except Exception: raise SystemExit(f"refused: link {i} is not a picture (a JPEG, PNG or WebP). Nothing was filed.") from None
+        got.append(p)
+    make_kit([(p, f"picture {i}", [k for k, _q, _l in RUBRIC]) for i, p in enumerate(got, 1)], grid=(1, 1))
+    return DOOR_SAYS.format(n=len(got), est=S("LOOK_EST_INR", float), cap=S("LOOK_CAP_PER_FILM_INR", float), runs=S("LOOK_HOLDS_MAX_RUN", int))
 
 def kit(out):
     """(refs, why): refs = [{name, pics, keys}] - the first LOOK_REFS_MAX sheets of the kit whose file still has its filed hash

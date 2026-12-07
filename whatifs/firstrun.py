@@ -98,7 +98,9 @@ def _g3(st, out):
     try: c = json.loads(last[len("sheet calls: "):]) if last else None
     except ValueError: c = None
     if c is None: out.append(_row(3, "the last tick's Sheet count", True, "the last tick's Sheet calls: not in the log yet (no tick has run since this check came in)", "Run_Log", "message"))      # a READING: a new channel has no tick
-    else: out.append(_row(3, "the last tick's Sheet count", int(c.get("quota") or 0) == 0, f"the last tick: calls {c.get('n')}, busiest minute {c.get('busiest_minute')}, quota errors {c.get('quota')}", "Run_Log", "message"))
+    else:      # finish-7dec 17: red only for a quota answer the tick could NOT wait out ("failed"); a line from before it has no "failed": every answer counts
+        q = int(c.get("quota") or 0); f = int(c.get("failed", q) or 0); waited = f", quota answers waited out {q - f}" if q > f else ""
+        out.append(_row(3, "the last tick's Sheet count", f == 0, f"the last tick: calls {c.get('n')}, busiest minute {c.get('busiest_minute')}, quota errors {f}{waited}", "Run_Log", "message"))
     try: bad = [r for r in st.rows("Run_Log")[-LOG_ROWS:] if any(w in str(r.get("message") or "") for w in QUOTA_WORDS)]
     except Exception as e:
         out.append(_row(3, "no quota error in the log", False, f"Run_Log: cannot be read ({type(e).__name__} {scrub(e)[:100]})", "Run_Log", "message")); return
@@ -141,11 +143,16 @@ def _g7(st, now, out):
         if not str(r.get("done") or "").strip() and DUT._day(d) is None and not DUT._AFTER.match(d): out.append(_row(7, "the dates", True, f"a duty whose date cannot be read: {d} - {r.get('what')}", "Duties"))
     if not rows: out.append(_row(7, "the dates", True, "the dates: no duty is due in the next 14 days", "Duties"))
 
+def _credit(now, out):
+    """The launch pack's step 90 (a READING, never red): the credit's wide lanes for the month, from costguard.credit_line - the cost model's own lines."""
+    from whatifs import costguard as CG
+    out.append(_row(7, "the credit's wide lanes", True, CG.credit_line(now)["line"], "Settings", "CLAUDE_CREDIT_LINES"))
+
 def check(st=None, now=None):
     """Only reads. Returns the rows of groups 1 to 7, in order; a group that cannot run gives ONE red row naming it."""
     st = st or store(); now = now or now_utc(); out = []
     _g0(out)                                                          # PATCH1 E6 (iv): no SHEET_ID outside fake mode - red before any group reads
-    for n, fn in ((1, lambda: _g1(st, now, out)), (2, lambda: _g2(st, out)), (3, lambda: _g3(st, out)), (4, lambda: _g4(st, out)), (5, lambda: _g5(out)), (6, lambda: _g6(st, out)), (7, lambda: _g7(st, now, out))):
+    for n, fn in ((1, lambda: _g1(st, now, out)), (2, lambda: _g2(st, out)), (3, lambda: _g3(st, out)), (4, lambda: _g4(st, out)), (5, lambda: _g5(out)), (6, lambda: _g6(st, out)), (7, lambda: (_g7(st, now, out), _credit(now, out)))):
         try: fn()
         except Exception as e: out.append(_row(n, f"group {n}", False, f"group {n} could not run: {type(e).__name__} {scrub(e)[:100]}"))
     return out
