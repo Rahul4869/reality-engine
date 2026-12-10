@@ -422,6 +422,23 @@ def due(now=None):
     return not any(str(r.get("ts", "")).startswith(now.strftime("%Y-%m-%d")) and r.get("kind") == "special" for r in store().rows("Specials"))
 
 # ---------------------------------------------------------------- v10.2: owner review before any special goes public
+SHORT_CHECK_WORDS = {      # item 619 (JOB 4): each check of a Short (contract.FEATURES) as he reads it on a held Short's card
+    "short_open": "its opening (the promise picture and a quick hook)", "short_plain": "easy to follow on one listen", "short_shape": "its length and its loop",
+    "short_sights": "a new picture every few seconds", "short_kept": "it fits its format and is not a repeat", "short_contract": "every team's own checklist",
+    "short_psyche": "what pulls the viewer in", "short_moving": "movement in every second", "short_first": "a first frame that reads on a phone",
+    "short_sound": "sound from the very first second", "short_variety": "pictures not copied from our recent Shorts", "short_look": "the look of its pictures"}
+
+def held_words(why):
+    """item 619: why a Short is held (shorts2._not_checked's words) in plain words - never the code's name of a check."""
+    import re
+    w = str(why or "").strip()
+    m = re.search(r"\(([^()]*)\)\s*$", w)
+    if m and m.group(1).strip():
+        names = [n.strip() for n in m.group(1).split(",") if n.strip()]
+        return "These checks did not pass: " + "; ".join(SHORT_CHECK_WORDS.get(n, n.replace("_", " ")) for n in names)
+    if "gate" in w or not w or "no check" in w: return "Not all of its checks ran"
+    return w[:1].upper() + w[1:]
+
 def _await_review(path, c, kind, episode, beats, checks=""):
     """v12 B-OWNER (PART 7, R18 (7 c)): with TWO_SCREENS_ON a special whose check result recorded at making is "pass" is a `special_ready` card that
     is posted by his silence after 72 hours (`_ready_silence`); every other one is `special_review` - a hold with no expiry that waits for his tap.
@@ -440,6 +457,12 @@ def _await_review(path, c, kind, episode, beats, checks=""):
         h = max(1.0, S("CREATIVE_REVIEW_WAIT_H", float))           # LIVE_AUDIT M2 (item 223): the pipeline's own cell for how long a checked video waits for his tap (never under 1 hour, as the cell says)
         NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
                 btn, tier="now", urgent=True, episode=episode, default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{episode}")
+    elif kind == "short":                                          # item 619 (the desk, JOB 4): a Short whose checks did not all run and pass is never put to him with an Approve
+        why = str(checks or "").strip() or "it has no check on record"
+        log(f"Short {episode} is made and HELD, no tap put to the owner: {why}", "WARN", episode)
+        NT.send("special_held", f"Your new Short is made and kept; it is not posted. {held_words(why)}. Nothing for you to do."
+                + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=episode, dedupe_key=f"special|{episode}")
+        return {"status": "HELD", "file": f"drive:{fid}"}
     else:                                                          # A SPECIAL WITH NO RECORDED CHECK RESULT IS NOT POSTED BY SILENCE (no expiry, no renewal)
         why = str(checks or "").strip() or "it has no check on record"      # LIVE_AUDIT M2: a Short whose checks did not all run and pass says which
         NT.send("special_review", (head + f" Your silence does not post it: {why}." + tail) if checks else text, btn, tier="now", urgent=True, episode=episode,

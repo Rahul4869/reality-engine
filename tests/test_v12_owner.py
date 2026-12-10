@@ -2104,17 +2104,18 @@ def test_m2_a_checked_short_is_released_by_his_silence_after_the_pipelines_own_w
 def test_m2_a_short_with_a_void_missing_or_failed_check_is_never_released_by_his_silence(monkeypatch, setting):
     """LIVE_AUDIT M2 as the desk changed it (10 Dec ~18:57 UTC, after he judged SH202612100222 unwatchable): his silence releases a held Short ONLY
     when every check of both its gates truly ran and passed, the look bar included. The two Shorts made so far (SH202612070132, SH202612100222)
-    both had 'look bar: void (no look kit)': such a Short is NOT a checked video - it stays AWAITING_APPROVAL on a card with no clock, whatever the wait."""
-    for n, (gates, named) in enumerate(((_gates8(short_look=(CON.NA, "no look kit")), "short_look"),                       # the void look of both real Shorts
-                                        (_gates8(short_psyche=(CON.NA, "switched off")), "short_psyche"),                   # a check that did not run
-                                        (_gates8(short_sound=(CON.WAIVED, "waived")), "short_sound"),                       # not a pass that ran
-                                        ((_GATES8[0], None), "not every gate"), (None, "not every gate"))):                   # a gate missing, no gates at all
+    both had 'look bar: void (no look kit)': such a Short is NOT a checked video. JOB 4 (the desk's item 619): it is HELD and never put to him with an
+    Approve - its card says in plain words which check did not pass and asks nothing (tests/test_job4_face.py); nothing posts it, whatever the wait."""
+    for n, (gates, named) in enumerate(((_gates8(short_look=(CON.NA, "no look kit")), "the look of its pictures"),         # the void look of both real Shorts
+                                        (_gates8(short_psyche=(CON.NA, "switched off")), "what pulls the viewer in"),       # a check that did not run
+                                        (_gates8(short_sound=(CON.WAIVED, "waived")), "sound from the very first second"),  # not a pass that ran
+                                        ((_GATES8[0], None), "Not all of its checks ran"), (None, "Not all of its checks ran"))):      # a gate missing, no gates at all
         SH, SP, sid, posted = _short8(monkeypatch, setting, sid=f"SH20991120091{n}")
         upd = SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=gates)
-        c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_review" and not c[0]["expires_at"], c                  # a hold: no clock, never a default
-        assert named in c[0]["default_action"] and named in c[0]["text"] and "checks" not in upd and not _sp_row(sid).get("checks"), (c, upd)
+        c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_held" and not NT.asks(c[0]), c                     # item 619: no tap, no clock that posts
+        assert named in c[0]["text"] and "Approve" not in c[0]["text"] and "checks" not in upd and not _sp_row(sid).get("checks"), (c, upd)
         NT.expire_defaults(now=_later(24 * 365)); SP.ready_sweep()
-        assert posted == [] and _sp_row(sid)["status"] == "AWAITING_APPROVAL" and _row(c[0]["id"])["status"] == "OPEN", (posted, _sp_row(sid))
+        assert posted == [] and _sp_row(sid)["status"] == "HELD", (posted, _sp_row(sid))
     SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209911200919")                                                  # every check ran and passed: released by his silence
     SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_gates8(short_variety=(CON.NA, "not part of format S2 (What would you do?)")))
     assert _cards8(sid)[0]["kind"] == "special_ready"; NT.expire_defaults(now=_later(73)); assert posted == [sid]                # a check not part of its format is no check of it
