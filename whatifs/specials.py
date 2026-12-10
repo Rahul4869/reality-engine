@@ -437,8 +437,9 @@ def _await_review(path, c, kind, episode, beats, checks=""):
         NT.send("special_review", head + " If you do nothing it stays unposted for good: while the line TWO_SCREENS_ON in your Sheet's Settings tab is FALSE, your silence posts nothing. Tap Approve to post it." + tail,
                 btn, tier="now", urgent=True, episode=episode, default="not posted", expires_h=72, dedupe_key=f"special|{episode}")
     elif str(checks or "").lower() == "pass":                      # he is told what his silence does, and what no button can take back afterwards (item 150: an Undo wherever undoing is possible)
-        NT.send("special_ready", head + " If you do nothing for 72 hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
-                btn, tier="now", urgent=True, episode=episode, default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key=f"special|{episode}")
+        h = max(1.0, S("CREATIVE_REVIEW_WAIT_H", float))           # LIVE_AUDIT M2 (item 223): the pipeline's own cell for how long a checked video waits for his tap (never under 1 hour, as the cell says)
+        NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
+                btn, tier="now", urgent=True, episode=episode, default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{episode}")
     else:                                                          # A SPECIAL WITH NO RECORDED CHECK RESULT IS NOT POSTED BY SILENCE (no expiry, no renewal)
         NT.send("special_review", text, btn, tier="now", urgent=True, episode=episode, default="not posted: it has no check on record, so it waits for your tap",
                 dedupe_key=f"special|{episode}")

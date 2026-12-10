@@ -2080,6 +2080,22 @@ def test_a_passed_short_of_the_first_three_is_posted_by_his_silence(monkeypatch,
     upd2 = SH2._hand_over({"id": sid2}, _SC8, "x.mp4", None, 0, core.now_utc()); o = _cards8(sid2)
     assert [(x["kind"], x["default_action"]) for x in o] == [("special_review", "not posted")] and o[0]["expires_at"] and "checks" not in upd2 and not _sp_row(sid2).get("checks")
 
+def test_m2_a_checked_short_is_released_by_his_silence_after_the_pipelines_own_wait_cell(monkeypatch, setting):
+    """LIVE_AUDIT M2 (list 2; his item 223: "a checked video he has not answered goes public"; run 48455788308: SH202612100222 -> AWAITING_APPROVAL
+    10 Dec 02:31, no release by 17:23). The Short's `special_ready` card closed after a 72 typed in the code, not after the pipeline's existing cell
+    for how long a checked video waits for his tap (CREATIVE_REVIEW_WAIT_H). MENDED: the card's clock, its default and its words read that cell;
+    no number of the mend's own. Silence past it posts the Short; before it nothing is posted."""
+    SH, SP, sid, posted = _short8(monkeypatch, setting)
+    setting("CREATIVE_REVIEW_WAIT_H", "20")
+    SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc())
+    c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_ready", c
+    left = (core.parse_iso(c[0]["expires_at"]) - core.now_utc()).total_seconds() / 3600.0; assert 19.9 < left <= 20.0, left
+    assert c[0]["default_action"] == "posted after 20 hours when its checks passed" and "If you do nothing for 20 hours it is posted by your silence" in c[0]["text"]
+    NT.expire_defaults(now=_later(19)); assert posted == [] and _row(c[0]["id"])["status"] == "OPEN"
+    NT.expire_defaults(now=_later(21)); assert posted == [sid] and _row(c[0]["id"])["status"] == "DEFAULTED"      # his silence released it
+    setting("CREATIVE_REVIEW_WAIT_H", "72"); SH2, _s, sid2, _p = _short8(monkeypatch, setting, sid="SH209911200902")
+    SH2._hand_over({"id": sid2}, _SC8, "x.mp4", None, 0, core.now_utc()); assert _cards8(sid2)[0]["default_action"] == "posted after 72 hours when its checks passed"      # the shipped cell: today's words
+
 def test_the_tick_asks_both_silences_again(monkeypatch, setting):
     """R17 (7 a) and G8-1 (the family of CA-1: a call inside a try whose test never asked whether it RAN). The real `manage.tick` calls
     `contract.review_sweep` and `specials.ready_sweep`, each once, in that order."""
