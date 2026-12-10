@@ -102,3 +102,17 @@ code-made motion).
     kept ready for YouTube's own A/B test (desktop Studio only; Shorts are not eligible); a ready reply for the first comments.
 (d) The voice: read which provider, voice and settings the code uses. Change nothing. Write DUET/VOICE_NOTE.md: what a better
     voice would need; public price pages may be read; no key, no sample generated.
+
+## ADDED TO JOB 3 on 10 Dec, 19:00 UTC - THE OWNER'S VERDICT ON THE PRESENT SHORTS: UNWATCHABLE
+He watched the newest Short the present pipeline made (36.7 s) and judged it unwatchable: no sense, no look, no sound.
+What the desk saw on its frames: the top line and the captions are far too small to read on a phone; the first six seconds are
+one almost still picture; the scenes do not follow from the title's question (a fork in a sink drain, then a hand under a tap,
+steam at a window, curtains); nothing is at stake for "you". So job 3 also brings, for BOTH formats:
+ 1. TYPE SIZE: the top line and the captions large enough to read at a glance on a phone (as in WINNERS.md rows 1, 11, 13:
+    big bold type, one word or a word pair at a time).
+ 2. THE FIRST 3 SECONDS MOVE (camera push or motion in the picture) and show the whole promise of the title.
+ 3. EVERY SCENE FOLLOWS from the title's question, in order; the TIME PASSED or DAY label carries the order.
+ 4. SOUND: a music bed under the voice and a short accent on every scene change, made only from what the repository already
+    holds or what code can synthesize. If nothing fit exists, list exactly what is missing. Download nothing.
+ 5. A CHECK THAT READS THE MADE FILE for each of 1 to 4 (text height against frame height; motion in seconds 0-3; the scene
+    count; the bed's loudness against the voice). A Short that fails it is not a checked video.
