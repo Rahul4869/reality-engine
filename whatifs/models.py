@@ -27,6 +27,7 @@ def discover_models(write=True, dead=()) -> dict:
         chosen = {"gem_image": "fake-image", "opus": "fake-opus", "sonnet": "fake-sonnet", "haiku": "fake-haiku", "fable": "fake-fable", "gem_pro": "fake-pro", "gem_flash": "fake-flash", "gem_tts": "fake-tts"}
     elif DR.on():                                                   # v12 DRIFT S2: the lists to their last page, the providers' own fields
         found = DR.discover(dead=dead); chosen = dict(found["chosen"])
+        for k in [k for k, v in chosen.items() if DR.not_found(k, v)]: chosen.pop(k)      # JOB 2B N3 (LIVE_AUDIT C9): an id that answered 'not found' is never picked again (a role missing keeps its row)
     else:
         try:
             r = requests.get(ANTH + "models?limit=100", headers=AH(), timeout=30); r.raise_for_status()
@@ -53,8 +54,10 @@ def discover_models(write=True, dead=()) -> dict:
         try: old = {r["role"]: r for r in store().rows("Models") if r.get("model")}
         except Exception: old = {}
         done = set()                                                # SHORT_FIXES F1: a text model that answered 'not found' and the list gave no PRICED newer id
+        if DR.on() and found: dead = tuple(dead) + tuple(k for k in sorted(old) if k not in dead and DR.not_found(k, old[k].get("model")))      # JOB 2B N3: a role left on such an id is walked now
         for k in (dead if DR.on() and found else ()):               # for (the listed-but-not-served case): the newest id of its own tier that ANSWERS one token
             was = (old.get(k) or {}).get("model")
+            if k in DR.TEXT_ROLES and was: DR.mark_not_found(k, was)      # JOB 2B N3 (LIVE_AUDIT C9): remembered, so no later refresh picks it again
             if k not in DR.TEXT_ROLES or not was or (chosen.get(k) and chosen[k] != was and DR.price_known(chosen[k])): continue      # a priced newer id: step 14's emergency below, as before
             chosen[k] = DR.revive(k, was, found) or was; done.add(k)
         for k, v in list(chosen.items()):                           # v12 DRIFT S2: no model is switched silently - a changed one is a candidate

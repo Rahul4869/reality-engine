@@ -784,6 +784,8 @@ def learn():
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
     try: m8_watch_upgrade(st)                                    # LIVE_AUDIT M8: four YouTube Help pages join the weekly page watch (after the drift move)
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
+    try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
+    except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
@@ -1090,6 +1092,28 @@ def m8_watch_upgrade(st):
     if done: set_setting("FACTS_WATCH_URLS", DRIFT_FLIPS[1][2] + "," + ",".join(M8_PAGES))
     set_setting("LIVE_AUDIT_M8_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("LIVE_AUDIT M8: the weekly page watch now reads the four YouTube Help pages of the monetisation policies")
+    return done
+
+# JOB 2B N3 (LIVE_AUDIT M9 item 11, rows C9/F3): the two live Gemini ids with no MODEL_PRICES row, read on Google's own pricing page on 10 Dec 2026
+# (ai.google.dev/gemini-api/docs/pricing, served at aistudio.google.com/docs/pricing; Standard, paid tier, USD a million tokens; "read" = the cache
+# price as a share of the input price). The Flash's page gives two dated prices: to 31 Dec 2026 and from 1 Jan 2027 ("then", drift._mrows).
+N3_PAGE = "https://aistudio.google.com/docs/pricing"
+N3_PRICES = {"gem" + "ini-3.8-flash": {"in": 0.75, "out": 3.75, "read": 0.1, "then": {"from": "2027-01-01", "in": 1.5, "out": 7.5, "read": 0.1}},
+             "gem" + "ini-3.1-pro-preview": {"in": 2.0, "out": 12.0, "read": 0.1}}      # prompts up to 200k tokens (above: 4.00 / 18.00)
+
+def n3_price_rows(st):
+    """ONE time (JOB 2B N3): MODEL_PRICES gains the rows of N3_PRICES that it does not hold (a row he typed or the drift verified is never touched).
+    Returns the ids written. Never runs twice."""
+    if str(S("LIVE_AUDIT_N3_DONE") or "").strip(): return []
+    try: rows = json.loads(S("MODEL_PRICES") or "{}")
+    except ValueError: rows = None
+    if not isinstance(rows, dict): log("JOB 2B N3: the cell MODEL_PRICES is not readable - the two price rows were not written", "WARN"); return []
+    done = sorted(k for k in N3_PRICES if k not in rows)
+    if done:
+        for k in done: rows[k] = {**N3_PRICES[k], "url": N3_PAGE, "at": "2026-12-10"}
+        set_setting("MODEL_PRICES", json.dumps(rows, sort_keys=True))
+    set_setting("LIVE_AUDIT_N3_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log(f"JOB 2B N3: price rows written from Google's pricing page: {', '.join(done)}")
     return done
 
 def drift_upgrade(st):
@@ -1842,6 +1866,8 @@ def setup():
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
     try: m8_watch_upgrade(st)                                    # LIVE_AUDIT M8: four YouTube Help pages join the weekly page watch (after the drift move)
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
+    try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
+    except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)

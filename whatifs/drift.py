@@ -486,7 +486,7 @@ def revive(role, failed, found=None, probe=None, now=None):
         return _REVIVED[(role, failed)] or None
     key = "gemini" if role.startswith("gem_") else "claude"
     ranked = ((((found or {}).get(key) or {}).get("ranked") or {}).get(role)) or []
-    skip = set((_tstate().get(role) or {}).get("rejected") or ()) | {failed}
+    skip = set((_tstate().get(role) or {}).get("rejected") or ()) | set((_tstate().get(role) or {}).get("not_found") or ()) | {failed}      # JOB 2B N3: never an id that answered 'not found'
     for mid in [m for m in ranked if m not in skip]:
         ok, why = (probe or _answers)(role, mid)
         if not ok: log(f"drift: {mid} does not answer for {role} either ({str(why)[:160]})", "WARN"); continue
@@ -501,6 +501,15 @@ def revive(role, failed, found=None, probe=None, now=None):
     _REVIVED[(role, failed)] = ""
     gone(role, failed, now)
     return None
+
+def not_found(role, mid):
+    """JOB 2B N3 (LIVE_AUDIT C9, run 47875228775): did `mid` answer 'not found' for the role? Remembered by mark_not_found; the refresh never picks it again."""
+    return bool(mid) and str(mid) in ((_tstate().get(role) or {}).get("not_found") or ())
+
+def mark_not_found(role, mid):
+    """JOB 2B N3: `mid` answered 'not found' for the role (models.discover_models, after the 404 of a call) - written once into TEXT_MODEL_STATE."""
+    have = (_tstate().get(role) or {}).get("not_found") or []
+    if mid and str(mid) not in have: _put(role, not_found=sorted(set(have) | {str(mid)}))
 
 def gone(role, failed, now=None):
     """F1 (c): no id of the role's tier answered - the backup model carries on as before and he is told ONCE a day (the drift alarms' road, alarm_kind:
@@ -640,7 +649,10 @@ def _mrows():
     """The cell MODEL_PRICES: {model id: {"in", "out", "read", "w5", "w1h"}} (voice {"out"}, pictures {"usd"}); an unreadable cell is empty."""
     try: rows = json.loads(S("MODEL_PRICES") or "{}")
     except ValueError: rows = {}
-    return rows if isinstance(rows, dict) else {}
+    rows = rows if isinstance(rows, dict) else {}
+    day = now_utc().date().isoformat()                                   # JOB 2B N3: a row's "then" {"from": day, ...} - the price its page gives from that day on
+    return {k: ({**r, **{x: y for x, y in r["then"].items() if x != "from"}} if isinstance(r, dict) and isinstance(r.get("then"), dict)
+                and str(r["then"].get("from") or "9999") <= day else r) for k, r in rows.items()}
 
 def _row_of(mid, fam=None):
     """MODEL_PRICES[mid] as numbers (None = no usable row); a text row without the cache shares takes its family's (they are shares of the input price)."""
