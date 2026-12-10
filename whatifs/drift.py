@@ -512,12 +512,13 @@ def gone(role, failed, now=None):
     key = f"drift|gone|{role}|{failed}|{now.astimezone(IST):%Y-%m-%d}"
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
     who, still = GONE_WHO.get(role, (f"The model {role}", "That work still goes on."))
+    asks = False                                                             # JOB 2B N2 (LIVE_AUDIT G6, run 47729475097): does the card ask anything of him?
     if role == "gem_pro":                                                    # finish-7dec 4: what he gets while the judged floor cannot run
         from whatifs.org import floor as FLOOR
-        if FLOOR.on(): still += " " + GONE_FLOOR
+        if FLOOR.on(): still += " " + GONE_FLOOR; asks = True               # each long video comes to him to watch: told at once
     maker = "Google" if role.startswith("gem_") else "Anthropic"
     return NT.send("model_dead", f"{who} is running on its backup model since {since.astimezone(IST):%d %b %H:%M} (India time): {maker} no longer serves {failed}. "
-                   f"{still} Nothing to do; the pipeline looks for the replacement at every run.", tier="now",
+                   f"{still} Nothing to do; the pipeline looks for the replacement at every run.", tier="now" if asks or not S("OWNER_ACT_ONLY_ON", bool) else "week",      # the backup carries it: on his list, no ping
                    default="the backup model answers; the replacement is looked for at every run", expires_h=24, dedupe_key=key)
 
 def tier_high(pro, cells):

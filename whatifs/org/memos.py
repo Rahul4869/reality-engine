@@ -370,6 +370,13 @@ def sweep_episodes(st=None, now=None, rs=None):
         except MemoError as e: log(f"memo {m['id']} not closed with its episode: {e}", "WARN")
     return n
 
+PRODUCING = ("PLANNING", "VOICING", "VISUALS", "UPLOADED")      # JOB 2B N2: a long video in the making (manage._produce_slot's busy statuses)
+
+def _in_production(st):
+    """JOB 2B N2: is a long video in the making now? A read that fails holds nothing back: the ladder climbs as before."""
+    try: return any(r.get("status") in PRODUCING for r in st.rows("Episodes"))
+    except Exception as e: log(f"watchdog: the videos in the making were not read, the ladder climbs as before: {scrub(e)[:120]}", "WARN"); return True
+
 def watchdog(st=None, now=None):
     """Every tick: a memo whose acknowledge or resolve clock ran out (or that failed more often than its type allows) climbs one level; an unread
     informing memo becomes a problem; the owner hears about a stuck item ONCE per reminder, a few per pass at most. Returns what it did."""
@@ -377,6 +384,13 @@ def watchdog(st=None, now=None):
     rep = {"checked": 0, "escalated": [], "unread": [], "owner": [], "reminded": [], "swept": 0}
     def late(ts):
         t = parse_iso(ts); return bool(t and now > t)
+    quiet = []
+    def stays(m):
+        """JOB 2B N2 (LIVE_AUDIT G5, run 48455670239): while no long video is in the making a clock never lifts a department memo to him - it
+        stays where it is and climbs at the first pass after one is; his own words (owner_memo) and a P0 climb as before (cell OWNER_ACT_ONLY_ON)."""
+        if m["type"] == "owner_memo" or m["urgency"] == "P0" or _next_level(m["level"], m["type"]) < 2 or not S("OWNER_ACT_ONLY_ON", bool): return False
+        if not quiet: quiet.append(not _in_production(st))
+        return quiet[0]
     for m in rs:
         if m["status"] not in LIVE: continue
         rep["checked"] += 1; d = TYPES.get(m["type"])
@@ -385,6 +399,7 @@ def watchdog(st=None, now=None):
             if d["mode"] == "inform":
                 if late(m["sla_due"]): _close_unread(m, st, now); rep["unread"].append(m["id"])
             elif m["level"] >= 2: pass                                   # the owner's level is handled below, after this pass has finished climbing
+            elif (late(m["ack_due"]) or late(m["sla_due"]) or (d.get("recurring") and m["attempt"] > d.get("max_attempts", 99))) and stays(m): pass      # JOB 2B N2
             elif d.get("recurring") and m["attempt"] > d.get("max_attempts", 99) and m["level"] == 0:
                 escalate(m["id"], f"failed {m['attempt']} times (more than {d['max_attempts']} automatic attempts)", "clock", st, now); rep["escalated"].append(m["id"])
             elif m["status"] in ("open", "escalated") and late(m["ack_due"]):
