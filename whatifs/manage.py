@@ -372,6 +372,10 @@ def tick():
         from whatifs import packaging as PK
         PK.ab_ready()
     except Exception as x: log(f"the A/B test row was not written: {scrub(x)}", "WARN")
+    try:                                                        # JOB 4B F3: an optional title pick for a new Short - never waits
+        from whatifs import packaging as PK
+        PK.short_title_ready()
+    except Exception as x: log(f"the Short's title row was not written: {scrub(x)}", "WARN")
     try:                                                        # v9.4a (WP4): queued owner messages, silence = default, the digest (NT: the module's own import - a local one here hides it from the paused branch)
         NT.tick()
         try:                                                    # v12 V1c (D13): one verdict ask a release - his tap is the label the judged floor is scored against
