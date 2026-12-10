@@ -581,7 +581,9 @@ def yt_views(vid):
     if FAKE: return None
     try:
         r = requests.get(YT + f"videos?part=statistics&id={vid}", headers=gheaders(), timeout=30).json()
-        return int((r.get("items") or [{}])[0].get("statistics", {}).get("viewCount"))
+        c = (r.get("items") or [{}])[0].get("statistics", {}).get("viewCount")
+        if c is None: log(f"no public view count for {vid} (YouTube gave none: private, removed or hidden) - skipped"); return None      # LIVE_AUDIT M5 (D3): skipped, never a crash
+        return int(c)
     except Exception as e: log(f"view count failed for {vid}: {e}", "WARN"); return None
 
 def yt_set_title(vid, title):
