@@ -82,3 +82,49 @@ def test_a_short_of_format_a_is_planned_one_picture_a_scene_inside_today_s_clip_
     rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short", {"ep": "SHJ3", "short": {"script": sc, "format": "A", "hook": "you_pov", "units": u, "plan": pl, "last": []}}, "SHJ3", write=False)["rows"]}
     for f in ("short_open", "short_plain", "short_shape", "short_kept", "short_story"): assert rows[f][0] == CON.PASS, (f, rows[f])
     assert rows["short_sights"][0] == CON.NA and rows["short_sights"][1].startswith("not part of format A"), rows["short_sights"]      # sights are no check of a scenes Short
+
+
+# ------------------------------------------------------------------ A3: the made file - big words, the first seconds moving, the scenes, the bed
+def made_a(tmp_path, setting, ep="SHJ3A"):
+    import os
+    live(setting); setting("MOTION_LADDER_ON", "TRUE")
+    sc = script(); wd = str(tmp_path / ep); os.makedirs(wd)
+    v = SH.voice(sc, ep, wd); pl = SEAT.shape(SH.plan(sc, v["timeline"], "A"), sc, "A"); m = SH.make(sc, v, pl, ep, wd)
+    return sc, v, pl, m, wd
+
+
+def again(m, pl, out, ass=None, snd=None):
+    """The same made parts joined again with other captions or another sound (nothing bought)."""
+    p = m["parts"]; return SH._assemble(pl["shots"], p["clips"], snd or p["snd"], ass or p["ass"], p["fd"], out, p["total"])
+
+
+def q(path):
+    import os
+    return ("'" + path.replace("\\", "/").replace(":", "\\:") + "'") if os.name == "nt" else path      # as `make` quotes a path on a Windows laptop
+
+
+def test_a_made_short_of_format_a_has_big_words_moves_at_once_shows_its_scenes_and_a_bed_under_the_voice(tmp_path, setting):
+    import os, subprocess
+    from whatifs import specials as SP
+    sc, v, pl, m, wd = made_a(tmp_path, setting); u = v["timeline"]["units"]
+    tr = AB.type_report(m["path"], pl, u); assert tr["problems"] == [] and min(tr["cap_pct"], tr["top_pct"]) >= core.S("SHORT_TYPE_MIN_PCT", float), tr
+    op = AB.open_report(m["path"]); assert op["problems"] == [] and op["moving"] == op["cells"] >= 5, op
+    sr = AB.scenes_report(m["path"], pl, "A"); assert sr["problems"] == [] and sr["found"] == sr["planned"] == 8, sr
+    br = AB.bed_report(m["path"], u, pl); assert br["problems"] == [] and br["accents"] == br["changes"] == 7 and AB.BED_UNDER[0] <= br["under_db"] <= AB.BED_UNDER[1], br
+    assert m["sound"] == "music" and m["loop_diff"] <= SH.LOOP_MAX, m
+    fctx = {"ep": "SHJ3A", "short_file": {"path": m["path"], "units": u, "sound": m["sound"], "format": "A", "plan": pl}}
+    rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short_file", fctx, "SHJ3A", write=False)["rows"]}
+    for f in ("short_type", "short_open_move", "short_scenes", "short_bed", "short_moving", "short_first", "short_sound"): assert rows[f][0] == CON.PASS, (f, rows[f])
+    s1 = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short_file", {"ep": "X", "short_file": dict(fctx["short_file"], format="S1")}, "X", write=False)["rows"]}
+    assert all(s1[f][0] == CON.NA and s1[f][1].startswith("not part of format S1") for f in ("short_type", "short_open_move", "short_scenes", "short_bed")), s1
+    # each point broken on the same made parts, and the file's check sees it
+    small = SH._ass(v["timeline"], os.path.join(wd, "small.ass"), pl["promise"]["text"], *SP._vsize(), 0.38)                  # the present Shorts' words
+    r = AB.type_report(again(m, pl, os.path.join(wd, "small.mp4"), ass=q(small)), pl, u); assert r["cap_pct"] < core.S("SHORT_TYPE_MIN_PCT", float) and any("captions are" in x for x in r["problems"]), r
+    held = os.path.join(wd, "held.mp4"); W, H = SP._vsize()                                                                     # six still seconds (the owner's verdict)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", os.path.join(wd, "f0.png"), "-t", "6", "-vf", f"scale={W}:{H},format=yuv420p", "-r", "30", held], check=True)
+    r = AB.open_report(held); assert r["moving"] == 0 and any("do not move" in x for x in r["problems"]) and any("no push" in x for x in r["problems"]), r
+    r = AB.scenes_report(m["path"], dict(pl, scenes=pl["scenes"][:-1]), "A"); assert any("8 scenes found on the file, the plan holds 7" in x for x in r["problems"]), r
+    loud = AB.mix(os.path.join(wd, "bed.wav"), v["wav"], os.path.join(wd, "loud.wav"), under_db=0)                         # a bed as loud as the voice
+    r = AB.bed_report(again(m, pl, os.path.join(wd, "loud.mp4"), snd=loud), u, pl); assert r["under_db"] < AB.BED_UNDER[0] and any("under the voice" in x for x in r["problems"]), r
+    flat, _ = AB.music_bed(float(pl["seconds"]), [], "SHJ3A", os.path.join(wd, "flat.wav"))                                  # no accent on a scene change
+    r = AB.bed_report(again(m, pl, os.path.join(wd, "flat.mp4"), snd=AB.mix(flat, v["wav"], os.path.join(wd, "flatmix.wav"))), u, pl); assert r["accents"] < 7 and any("accent on" in x for x in r["problems"]), r

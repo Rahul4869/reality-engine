@@ -594,7 +594,7 @@ def test_check_cliffhanger_holds_a_false_cliff_an_owed_flagship_and_a_part2_that
         s, ev = CON.p_cliffhanger(p2(opens)); assert s == CON.FAIL and "cliff note" in ev, ev
     finally: SAL.use(None)
     assert {f[0]: f[1] for f in CON.FEATURES}["cliffhanger"] == "script" and REG.CHECK_OWNER["cliffhanger"] == "D4"
-    assert "cliffhanger" not in RND.ORG_CHECKS and "cliffhanger" in RND.metrics() and RND.SHOW_CHECKS == 75          # a promise about the show (RB-U1-c: re-counted on the U1 stack - 62 + 2 of DRAWN-b + 3 of V4b)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)
+    assert "cliffhanger" not in RND.ORG_CHECKS and "cliffhanger" in RND.metrics() and RND.SHOW_CHECKS == 80          # a promise about the show (RB-U1-c: re-counted on the U1 stack - 62 + 2 of DRAWN-b + 3 of V4b)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)  # JOB 3: 75 -> 80 BY DESIGN (+ short_story, short_type, short_open_move, short_scenes, short_bed)
 
 def test_three_wrong_shape_sequel_replies_fail_owed_at_the_script_gate_and_no_picture_is_paid(monkeypatch, setting):
     """3b (R15 TO CORRECT 13; R23 change 3 (a)): the flagship's sequel reply of the wrong shape three times leaves no Part 2 written down - check

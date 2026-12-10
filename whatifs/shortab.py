@@ -1,18 +1,38 @@
 """JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. See docs/CURRENT/SYSTEM.md."""
 # JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. See docs/CURRENT/SYSTEM.md.
 # JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. See docs/CURRENT/SYSTEM.md.
+# JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. See docs/CURRENT/SYSTEM.md.
+# JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. See docs/CURRENT/SYSTEM.md.
+# JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. See docs/CURRENT/SYSTEM.md.
 # JOB 3 (Fable desk e60af892, 10 Dec 2026; NOTES/STEP1_WHAT_WINS/DECISION.md): the Short formats whose camera is "scenes" - FORMAT A "If this
 # happened to you" with a clock (anchor: WINNERS.md row 1). Built on the Short's own road (shorts2, shortseat, contract), nothing of S1/S2/S3 changed:
 # one made picture a SCENE on the real voice (the first and as many more as SHORT_CLIP_S_MAX buys are paid clips, the rest moving stills), every
 # scene showing the thing the title asks about under a label that climbs (the time passed), big words (the top line, the label, word-pair
 # captions), a music bed made by code with an accent on every scene change - and four checks that read the MADE file (the type's height, the
 # first three seconds moving, the scene count, the bed under the voice) beside one on the script (every scene follows from the title's question).
-import re
+from __future__ import annotations
+import math, re, subprocess
+import numpy as np
 from whatifs import formats as FMT
 from whatifs.core import S
 
+TYPE_TOP = (0.02, 0.30)          # the share of the height the top line and the labels stand in (above the band that never carries words)
+TYPE_CAP = (0.45, 0.80)          # the share of the height the captions stand in (above the platform's buttons)
+CAP_FS = 0.080                   # the captions' font size, as a share of the frame height (S1/S2/S3: 0.042 - the owner's verdict of 10 Dec: far too small)
+TOP_FS = 0.068                   # the top line's font size (it wraps to a second line, never runs off the frame)
+LABEL_FS = 0.058                 # the scene label's font size (the time passed)
+STAMP_FS = 0.075                 # the verdict's stamp
+PAIR_CHARS = 12                  # a word pair longer than this is shown a word at a time (one line, never wrapped into the picture's band)
+OPEN_S = 3.0                     # the first seconds that must move (camera push or motion in the picture) - the owner's verdict: six still seconds
+OPEN_TRAVEL_MIN = 0.02           # the least mean change (share of 255 grey levels) between the first frame and the frame at OPEN_S
+CUT_MIN = 0.06                   # a scene change on the file: the mean change between two neighbouring frames (share of 255) at least this ...
+CUT_RATIO = 3.0                  # ... and this many times the change around it (a camera move changes every frame a little, a cut once a lot)
+BED_UNDER = (6.0, 26.0)          # the music bed sits this many dB under the voice: under 6 it fights the words, over 26 nobody hears it
+ACCENT_DB = 6.0                  # an accent on a scene change is at least this many dB above the bed
+BED_RMS = 0.1                    # the bed's own level before the mix (accents excluded)
 _STOP = set("the a an and or of to in on at by for with from into onto over under your you yours this that these those what if it its is are was were be "
             "been happened happens happen appeared appears appear just than then there their they them his her our out up down very one".split())
+
 
 def on(fmt):
     """Is `fmt` a Short format whose camera is 'scenes' (A, B)?"""
@@ -146,3 +166,242 @@ def plan(sc, tl, fmt):
 
 
 # ------------------------------------------------------------------ the words on screen: big, one pair (A) at a time
+def _clean(text): return re.sub(r"\{[^}]*\}|[{}\\]", "", str(text or ""))
+
+
+def _ts(t):
+    t = max(0.0, float(t)); h, m = int(t // 3600), int(t % 3600 // 60); return f"{h}:{m:02d}:{t % 60:05.2f}"
+
+
+def caption_groups(units, n):
+    """[(start, end, words)] of the captions: `n` words at a time (a pair longer than PAIR_CHARS is shown a word at a time), each from its first word
+    until the next group starts (inside its sentence) or its last word ends."""
+    out = []
+    for u in units or []:
+        ws = [w for w in (u.get("words") or []) if isinstance(w, dict) and str(w.get("w") or "").strip()]
+        if not ws:
+            parts = str(u.get("text") or "").split(); d = (float(u["end"]) - float(u["start"])) / max(1, len(parts))
+            ws = [{"w": p, "s": float(u["start"]) + i * d, "e": float(u["start"]) + (i + 1) * d} for i, p in enumerate(parts)]
+        gs, i = [], 0
+        while i < len(ws):
+            g = ws[i:i + max(1, n)]
+            if len(g) > 1 and len(" ".join(str(x["w"]) for x in g)) > PAIR_CHARS: g = g[:1]
+            gs.append(g); i += len(g)
+        for j, g in enumerate(gs):
+            end = float(gs[j + 1][0]["s"]) if j + 1 < len(gs) else float(g[-1]["e"]) + 0.12
+            out.append((float(g[0]["s"]), max(float(g[0]["s"]) + 0.08, end), " ".join(_clean(x["w"]).upper() for x in g)))
+    return out
+
+
+def ass(tl, path, pl, W, H):
+    """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
+    from the second scene on, the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
+    `captions.words` words at a time, one line. Returns `path`."""
+    from whatifs.shorts2 import _accent
+    _rgb, acc = _accent()
+    cap, top, lab, stp = (int(H * x) for x in (CAP_FS, TOP_FS, LABEL_FS, STAMP_FS)); margin = float((pl.get("captions") or {}).get("margin") or 0.38)
+    style = "Style: %s,Anton,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
+    head = ("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n"
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n" % (W, H)
+            + style % ("Cap", cap, "&H00FFFFFF", max(3, cap // 9), 3, 2, int(H * margin))
+            + style % ("Top", top, "&H00FFFFFF", max(3, top // 9), 3, 8, int(H * 0.07))
+            + style % ("Label", lab, "&H00FFFFFF", max(3, lab // 9), 3, 8, int(H * 0.07))
+            + style % ("Stamp", stp, acc, max(3, stp // 9), 4, 8, int(H * 0.15))
+            + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    ev = []; top_s = float(pl.get("top_s") or 3.0); scenes = pl.get("scenes") or []; loop_at = float(pl.get("loop_at") or pl.get("seconds") or 0)
+    pr = _clean((pl.get("promise") or {}).get("text")).upper()
+    if pr: ev.append(f"Dialogue: 2,{_ts(0)},{_ts(top_s)},Top,,{int(W * 0.04)},{int(W * 0.04)},{int(H * 0.035)},,{{\q1}}{pr}")      # wrapped (up to three lines), above the band that never carries words
+    pop = "{\\fscx125\\fscy125\\t(0,180,\\fscx100\\fscy100)}"
+    for k, s in enumerate(scenes):
+        a = max(float(s["start"]), top_s if pr else 0.0); e = loop_at if k == len(scenes) - 1 else float(s["end"])
+        if s.get("label") and e - a > 0.1: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{pop}{_clean(s['label']).upper()}")
+    vd = _clean(pl.get("verdict")).upper()
+    if vd and scenes:
+        a = float(scenes[-1]["start"]) + 0.3
+        if loop_at - a > 0.3: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{{\\fscx160\\fscy160\\t(0,220,\\fscx100\\fscy100)}}{vd}")
+    for a, e, words in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1)):
+        ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{words}")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
+    return path
+
+
+# ------------------------------------------------------------------ the sound: a music bed made by code, an accent on every scene change
+def music_bed(total, cuts, seed, path, sr=48000):
+    """THE MUSIC UNDER A SCENES SHORT, synthesized (nothing downloaded, nothing bought): a minor four-chord pad (i, VI, III, VII) in a key and tempo
+    of the Short's own id, a bass note on every beat and a soft pulse, sounding from the first sample; an accent (a knock a phone plays and a low
+    body) on the first frame and on every scene change (`cuts`). The bed is BED_RMS loud before the mix (shortab.mix sets it under the voice).
+    Returns (path, 'music')."""
+    import hashlib, soundfile as sf
+    h = int(hashlib.md5(f"{seed}|music".encode()).hexdigest()[:8], 16); rng = np.random.default_rng(h)
+    n = max(2, int(float(total) * sr)); t = np.arange(n) / sr
+    root = (57, 52, 55, 50, 53)[h % 5]; bpm = (96, 100, 104, 108)[(h // 5) % 4]; beat = 60.0 / bpm; bar = 4 * beat
+    prog = ((0, 3, 7), (-4, 0, 3), (3, 7, 10), (-2, 2, 5))
+    def hz(m): return 440.0 * 2 ** ((m - 69) / 12.0)
+    pad = np.zeros(n); bass = np.zeros(n); kick = np.zeros(n); hat = np.zeros(n)
+    for b in range(int(math.ceil(total / bar)) + 1):
+        i0, i1 = int(b * bar * sr), min(n, int((b + 1) * bar * sr))
+        if i1 <= i0: break
+        tt = t[i0:i1] - t[i0]; env = (np.minimum(1.0, tt / 0.03) if b else np.ones(len(tt))) * (0.75 + 0.25 * np.exp(-tt * 1.5))
+        for st in prog[b % 4]:
+            f0 = hz(root + st)
+            for hm, w in ((1, 1.0), (2, 0.45), (3, 0.22), (4, 0.12)): pad[i0:i1] += w * env * (np.sin(2 * np.pi * f0 * hm * t[i0:i1]) + 0.6 * np.sin(2 * np.pi * f0 * hm * 1.004 * t[i0:i1]))
+        for q in range(4):
+            j0 = i0 + int(q * beat * sr); j1 = min(i1, j0 + int(beat * sr))
+            if j1 <= j0: continue
+            u = t[j0:j1] - t[j0]; fb = hz(root + prog[b % 4][0] - 12)
+            bass[j0:j1] += np.sin(2 * np.pi * fb * u) * np.exp(-u * 5) + 0.3 * np.sin(4 * np.pi * fb * u) * np.exp(-u * 8)
+            if q in (0, 2): kick[j0:j1] += np.sin(2 * np.pi * (45 + 50 * np.exp(-u * 25)) * u) * np.exp(-u * 9)
+            k0 = j0 + int(beat * sr / 2); k1 = min(i1, k0 + int(0.05 * sr))
+            if k1 > k0: hat[k0:k1] += np.diff(rng.standard_normal(k1 - k0 + 1)) * np.exp(-(t[k0:k1] - t[k0]) * 80)
+    pad /= np.sqrt(np.mean(pad ** 2)) + 1e-9
+    bed = 0.55 * pad + 0.35 * bass + 0.3 * kick + 0.05 * hat
+    bed *= BED_RMS / (np.sqrt(np.mean(bed ** 2)) + 1e-9)
+    def accent(at):
+        m = int(0.16 * sr); u = np.arange(m) / sr
+        s = 0.55 * np.sin(2 * np.pi * 900 * u) * np.exp(-u * 40) + 0.35 * rng.standard_normal(m) * np.exp(-u * 70) + 0.45 * np.sin(2 * np.pi * 70 * u) * np.exp(-u * 20)
+        i0 = int(at * sr); e = min(n, i0 + m)
+        if e > i0: bed[i0:e] += s[:e - i0] * 1.2
+    for at in [0.0] + [float(c) for c in cuts or []]: accent(at)
+    ramp = max(1, int(0.004 * sr)); bed[:ramp] *= np.linspace(0, 1, ramp)
+    tail = min(n, int(0.25 * sr)); bed[-tail:] *= np.linspace(1, 0.2, tail)
+    sf.write(path, np.stack([bed, bed], 1).astype(np.float32), sr); return path, "music"
+
+
+def mix(bed, voice, out, under_db=None):
+    """The voice over the bed: the bed set `under_db` (SHORT_BED_UNDER_DB) under the voice's speaking level and held there (no pumping), the
+    voice placed at 0.0 as the voice job made it; the sum scaled down only if it would clip. Returns `out`."""
+    import soundfile as sf
+    x, r = sf.read(bed, dtype="float64")
+    if x.ndim > 1: x = x.mean(1)
+    v, vr = sf.read(voice, dtype="float64")
+    if v.ndim > 1: v = v.mean(1)
+    if vr != r: v = np.interp(np.linspace(0, len(v) - 1, int(len(v) * r / vr)), np.arange(len(v)), v)
+    loud = np.abs(v) > 0.02 * (np.max(np.abs(v)) + 1e-9); vr_ = float(np.sqrt(np.mean(v[loud] ** 2))) if loud.any() else 0.1
+    g = vr_ * 10 ** (-float(S("SHORT_BED_UNDER_DB", float) if under_db is None else under_db) / 20.0) / BED_RMS
+    y = x * g; e = min(len(y), len(v)); y[:e] += v[:e]
+    pk = float(np.max(np.abs(y))) + 1e-9
+    if pk > 0.89: y *= 0.89 / pk
+    sf.write(out, np.stack([y, y], 1).astype(np.float32), r); return out
+
+
+# ------------------------------------------------------------------ the checks that read the MADE file
+def _probe(path):
+    pr = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=120)
+    w, h = (int(x) for x in pr.stdout.strip().split(",")[:2]); return w, h
+
+
+def _frame(path, t, w, h):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120).stdout
+    return np.frombuffer(raw[:w * h * 3], np.uint8).reshape(h, w, 3) if len(raw) >= w * h * 3 else None
+
+
+def text_height(img, y0, y1):
+    """The height in pixels of the tallest line of burned-in words between rows y0 and y1: rows where at least two runs of white are edged by
+    black on both sides (the words' fill and their thick edge), joined over gaps of two rows. 0 = no words found."""
+    if img is None: return 0
+    sub = img[y0:y1].astype(np.int16); white = sub.min(2) >= 215; black = sub.max(2) <= 60
+    d = max(3, int(img.shape[0] * 0.012)); hh, ww = white.shape
+    cb = np.cumsum(np.pad(black, ((0, 0), (d + 1, d + 1))).astype(np.int32), axis=1)
+    idx = np.arange(ww)
+    left = cb[:, idx + d] - cb[:, idx]; right = cb[:, idx + 2 * d + 1] - cb[:, idx + d + 1]
+    prev = np.pad(white, ((0, 0), (1, 0)))[:, :-1]; nxt = np.pad(white, ((0, 0), (0, 1)))[:, 1:]
+    starts = (white & ~prev & (left > 0)).sum(1); ends = (white & ~nxt & (right > 0)).sum(1)
+    rows = np.minimum(starts, ends) >= 2
+    best = run = gap = 0
+    for r in rows:
+        if r: run += gap + 1; gap = 0; best = max(best, run)
+        elif run:
+            gap += 1
+            if gap > 2: run = gap = 0
+    return int(best)
+
+
+def type_report(path, pl, units):
+    """POINT 1 ON THE MADE FILE: {top_pct, cap_pct, problems} - the height of the top line (inside the format's first seconds) and of the captions (the
+    middle of up to five caption groups, the median taken) as a share of the frame height; each at least SHORT_TYPE_MIN_PCT."""
+    w, h = _probe(path); mn = S("SHORT_TYPE_MIN_PCT", float); p = []
+    top_s = float((pl or {}).get("top_s") or 3.0)
+    top = text_height(_frame(path, min(1.0, top_s / 2), w, h), int(h * TYPE_TOP[0]), int(h * TYPE_TOP[1]))
+    gs = caption_groups(units, int(((pl or {}).get("captions") or {}).get("words") or 1)); pick = gs[1:6] if len(gs) > 2 else gs
+    caps = sorted(text_height(_frame(path, (a + e) / 2, w, h), int(h * TYPE_CAP[0]), int(h * TYPE_CAP[1])) for a, e, _ in pick)
+    cap = caps[len(caps) // 2] if caps else 0
+    tp, cp = round(100.0 * top / h, 1), round(100.0 * cap / h, 1)
+    if tp < mn - 1e-9: p.append(f"the top line is {tp:g}% of the frame height (at least {mn:g}%)")
+    if cp < mn - 1e-9: p.append(f"the captions are {cp:g}% of the frame height (at least {mn:g}%)")
+    return {"top_pct": tp, "cap_pct": cp, "min_pct": mn, "problems": p}
+
+
+def open_report(path):
+    """POINT 2 ON THE MADE FILE: {cells, moving, least, travel, problems} - every half second of the first OPEN_S seconds changes (SHORT_CHANGE_MIN,
+    the motion ladder's own measure, in the band that never carries words) and the frame at OPEN_S is at least OPEN_TRAVEL_MIN away from frame 1
+    (a camera push or motion in the picture, not a shimmer)."""
+    from whatifs import motion as MOT
+    fr, dur = MOT._read(path, MOT.BAND); cells = MOT._cells(fr, 0.0, min(OPEN_S, dur), MOT.GAP_SHORT); lim = S("SHORT_CHANGE_MIN", float); p = []
+    still = [c for c, ch in cells if ch < lim]
+    k = min(len(fr) - 1, max(1, int(round(OPEN_S * MOT.READ_FPS)) - 1)) if len(fr) else 0
+    travel = round(float(np.mean(np.abs(fr[k] - fr[0]))) / 255.0, 3) if len(fr) > 1 else 0.0
+    if not cells: p.append("the first seconds of the file cannot be measured")
+    if still: p.append(f"{len(still)} of {len(cells)} half seconds of the first {OPEN_S:g} s do not move (at {', '.join(f'{c:g}' for c in still[:6])} s)")
+    if travel < OPEN_TRAVEL_MIN: p.append(f"the frame at {OPEN_S:g} s is only {travel:g} away from frame 1 (at least {OPEN_TRAVEL_MIN:g}): no push, no motion in the picture")
+    return {"cells": len(cells), "moving": len(cells) - len(still), "least": round(min((ch for _, ch in cells), default=0.0), 3), "travel": travel, "problems": p}
+
+
+def cuts_of(path, until):
+    """The scene changes of a made file before second `until`: the moments the band that never carries words jumps (CUT_MIN and CUT_RATIO)."""
+    fps = 30.0; w, h = 64, 24
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-t", f"{max(0.1, until):.3f}", "-i", path, "-vf", f"fps={fps:g},crop=iw:ih*0.22:0:ih*0.30,scale={w}:{h}:flags=area,format=gray",
+                          "-f", "rawvideo", "-"], capture_output=True, timeout=600).stdout
+    n = len(raw) // (w * h)
+    if n < 3: return []
+    fr = np.frombuffer(raw[:n * w * h], np.uint8).reshape(n, h, w).astype(np.float32) / 255.0
+    d = np.mean(np.abs(np.diff(fr, axis=0)), axis=(1, 2)); out = []
+    for k in range(len(d)):
+        near = np.concatenate([d[max(0, k - 6):k], d[k + 1:k + 7]])
+        if d[k] >= CUT_MIN and d[k] >= CUT_RATIO * (float(np.median(near)) if len(near) else 0.0): out.append(round((k + 1) / fps, 2))
+    return out
+
+
+def scenes_report(path, pl, fmt):
+    """POINT 3 ON THE MADE FILE: {found, planned, cuts, problems} - the scenes counted on the file (its cuts before the loop, plus one) are the scenes
+    the plan holds, and their count is inside the format's range."""
+    sc = (pl or {}).get("scenes") or []; loop_at = float((pl or {}).get("loop_at") or (pl or {}).get("seconds") or 0); lo, hi = FMT.SHORTS[fmt]["scenes"]
+    cuts = [c for c in cuts_of(path, loop_at - 0.1) if c > 0.15]; found = len(cuts) + 1; p = []
+    if found != len(sc): p.append(f"{found} scenes found on the file, the plan holds {len(sc)} (cuts at {', '.join(f'{c:g}' for c in cuts[:12])} s)")
+    if not lo <= found <= hi: p.append(f"{found} scenes (format {fmt}: {lo} to {hi})")
+    return {"found": found, "planned": len(sc), "cuts": cuts, "problems": p}
+
+
+def _db(x): return round(20 * math.log10(max(1e-6, float(np.sqrt(np.mean(x ** 2))) if len(x) else 1e-6)), 1)
+
+
+def bed_report(path, units, pl, sr=16000):
+    """POINT 4 ON THE MADE FILE: {voice_db, bed_db, under_db, accents, changes, problems} - the file's level while the guide speaks against its level
+    in the pauses away from a scene change (the bed alone): the bed BED_UNDER dB under the voice; and on every scene change an accent at least
+    ACCENT_DB above the bed. Decoded from the file itself (ffmpeg), the whole band."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True, timeout=600).stdout
+    x = np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0; p = []
+    cuts = [float(s["start"]) for s in ((pl or {}).get("scenes") or [])[1:]]
+    def seg(a, b): return x[max(0, int(a * sr)):max(0, int(b * sr))]
+    us = [(float(u["start"]), float(u["end"])) for u in units or []]
+    voice = np.concatenate([seg(a + 0.08, b - 0.08) for a, b in us if b - a > 0.2] or [np.zeros(0)])
+    quiet = []
+    gaps = [(0.0, us[0][0])] + [(us[i][1], us[i + 1][0]) for i in range(len(us) - 1)] if us else []
+    for a, b in gaps:
+        a += 0.03; b -= 0.03; marks = [0.0] + cuts
+        for c in marks:
+            if a <= c + 0.18 and c - 0.03 <= b:
+                if c - 0.03 - a > 0.04: quiet.append(seg(a, c - 0.03))
+                a = max(a, c + 0.18)
+        if b - a > 0.04: quiet.append(seg(a, b))
+    bed = np.concatenate(quiet or [np.zeros(0)]); vdb, bdb = _db(voice), _db(bed); under = round(vdb - bdb, 1)
+    hits = 0
+    for c in cuts:
+        w = seg(c - 0.04, c + 0.12); step = int(0.03 * sr)
+        top = max((_db(w[i:i + step]) for i in range(0, max(1, len(w) - step), step // 2)), default=-120.0)
+        if top >= bdb + ACCENT_DB: hits += 1
+    if not len(voice): p.append("no voice was measured on the file")
+    if not len(bed): p.append("no pause without a scene change to measure the bed in")
+    elif bdb <= -60: p.append(f"no bed: the pauses are {bdb:g} dBFS")
+    elif not BED_UNDER[0] <= under <= BED_UNDER[1]: p.append(f"the bed is {under:g} dB under the voice (from {BED_UNDER[0]:g} to {BED_UNDER[1]:g} dB)")
+    if hits < len(cuts): p.append(f"an accent on {hits} of {len(cuts)} scene changes (every one)")
+    return {"voice_db": vdb, "bed_db": bdb, "under_db": under, "accents": hits, "changes": len(cuts), "problems": p}

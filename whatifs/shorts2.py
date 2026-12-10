@@ -658,8 +658,10 @@ def make(sc, v, pl, ep, wd):
         clips.append(clip)
     tl = v["timeline"]; total = float(pl["seconds"])
     vw = pl.get("viewer") or {}
-    ass = _ass(tl, os.path.join(wd, "captions.ass"), str(vw.get("question") or (pl.get("promise") or {}).get("text") or ""), W, H, float((pl.get("captions") or {}).get("margin") or SEAT.CAPTION_MIN),
-               lead=str(vw.get("lead") or ""), payoff=pl.get("payoff"))
+    from whatifs import shortab as AB
+    if pl.get("scenes"): ass = AB.ass(tl, os.path.join(wd, "captions.ass"), pl, W, H)      # JOB 3: the top line, the scene's label, the verdict, big captions
+    else: ass = _ass(tl, os.path.join(wd, "captions.ass"), str(vw.get("question") or (pl.get("promise") or {}).get("text") or ""), W, H, float((pl.get("captions") or {}).get("margin") or SEAT.CAPTION_MIN),
+                     lead=str(vw.get("lead") or ""), payoff=pl.get("payoff"))
     if pl.get("sights") and SEAT.payoff_on(pl.get("format")) and not pl.get("payoff"): log(f"Short {ep}: no payoff after the one remake - its promise stands alone for 2.6 s", "INFO", ep)
     if pl.get("sights") and SEAT.views_on(pl.get("format")) and not any(s.get("view") == "unseen" for s in shots): log(f"Short {ep}: no unseen sight after the one remake - it goes on with the views it has", "INFO", ep)
     beat_secs = []
@@ -668,10 +670,12 @@ def make(sc, v, pl, ep, wd):
         else: beat_secs.append(float(s["end"]) - float(s["start"]))
         last_beat = s["beat"]
     from whatifs import motion as MOT, sound as SD
-    if MOT.on():                                               # v12 V2d-b: the place's own sound from the first sample, a colour of its own for every Short (before: a drone that rose out of silence)
+    if pl.get("scenes"):                                       # JOB 3 (the owner's verdict: no sound): a music bed made by code under the voice, an accent on every scene change
+        bed, sound_kind = AB.music_bed(total, [float(x["start"]) for x in pl["scenes"][1:]], ep, os.path.join(wd, "bed.wav"))
+    elif MOT.on():                                             # v12 V2d-b: the place's own sound from the first sample, a colour of its own for every Short (before: a drone that rose out of silence)
         bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"))
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
-    snd = SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"))
+    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav")) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"))
     fd = os.path.abspath("fonts") if os.path.isdir("fonts") else "/usr/share/fonts"
     if os.name == "nt": ass, fd = ("'" + p.replace("\\", "/").replace(":", "\\:") + "'" for p in (ass, fd))      # Windows dev laptops only: a drive colon breaks ffmpeg filter arguments
     out = os.path.join(wd, f"{ep}.mp4")
@@ -880,7 +884,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                                 if fx == "grade": made.update(regrade(made, pl["shots"]))
                                 lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))
                             except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
-                fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt}, "look": lk}
+                fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt, "plan": pl}, "look": lk}      # JOB 3: the plan, for the checks of a scenes Short
                 gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
         out = made["path"]
         footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
