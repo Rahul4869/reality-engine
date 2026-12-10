@@ -35,7 +35,7 @@ KINDS = {
     **_kinds(HOLD, "needs", "contract_hold", "floor_hold", "look_hold", "special_review", "hd_blocked", "org_lever", "api_audit", "ypp_tier"),
     # CARD, a decision with a deadline and a default
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
-             "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "script_preview",
+             "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview",
              "sheets_review", "voice_pick", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
     **_kinds(CARD, "needs", "duty"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price"),
@@ -75,7 +75,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link the winning Shorts",
     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
     "floor_eye": "Watch before it posts", "special_ready": "A special is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
-    "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "script_preview": "A script preview",
+    "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
     "sheets_review": "Character pictures", "voice_pick": "Voice samples", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
     "duty": "A dated duty of yours", "budget_guard": "Budget guard", "split": "Shorts this month", "clip_price": "A clip price changed", "scout_price": "A price changed",
     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",

@@ -278,7 +278,11 @@ def main():
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
-                print(json.dumps({k: v for k, v in SH2.run(force="--force" in sys.argv, skip_wait="--skip-wait" in sys.argv).items() if k != "path"}, default=str)); return      # SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
+                out_s = SH2.run(force="--force" in sys.argv, skip_wait="--skip-wait" in sys.argv)
+                if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
+                    try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
+                    except Exception as x: log(f"the Short's title row was not written: {str(x)[:160]}", "WARN")
+                print(json.dumps({k: v for k, v in out_s.items() if k != "path"}, default=str)); return      # SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
             else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(res10[-1])
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)

@@ -339,5 +339,63 @@ def _ab_answer(row, choice):
         return f"noted: the pipeline changes nothing of this video for {S('PKG_TEST_DAYS', float):g} days" if native_test(p[1]) else "that video is not on record"
     return "recorded"
 
+# ---------------------------------------------------------------- JOB 4B F3: his optional title pick for a Short (switch SHORT_TITLE_PICK_ON)
+SHORT_TITLE_STATES = ("MADE", "AWAITING_APPROVAL", "APPROVED", "QUEUED", "POSTED", "UPLOAD_WAITING")      # a Short on its way out or out (never a held one)
+
+def short_titles(row):
+    """Up to three titles of a Short from what its record already holds (no paid call): 1 its own title (it goes out with it), then its premise and
+    its first spoken line where each reads as a title (at most 60 characters - the Short's own title rule - natural, not the same as another)."""
+    first = " ".join(str(row.get("title") or "").split())
+    if not first: return []
+    lines = [l.strip() for l in str(row.get("script") or "").splitlines() if l.strip()]
+    seen = {first.lower()}; out = [first]
+    cands = [" ".join(str(x or "").split()) for x in (row.get("premise"), lines[0] if lines else "")]
+    for t in rank_titles([c for c in cands if c and len(c) <= 60 and not natural_issues(c)]):
+        if t.lower() not in seen: seen.add(t.lower()); out.append(t)
+    return out[:3]
+
+def short_title_ready(now=None):
+    """Every tick and after each Short job: ONE optional card for a Short made in the last SHORT_TITLE_PICK_HOURS with two or three titles at hand -
+    Keep 1 / Use 2 / Use 3. The Short goes out with title 1 and waits for nothing; his silence keeps it. Returns how many were told."""
+    if not S("SHORT_TITLE_PICK_ON", bool): return 0
+    now = now or now_utc(); st = store(); n = 0; hrs = S("SHORT_TITLE_PICK_HOURS", float)
+    told = {r.get("episode_id") for r in st.rows("Owner_Actions") if r.get("kind") == "short_title"}
+    for r in st.rows("Specials"):
+        sid = r.get("id"); t0 = parse_iso(r.get("made"))
+        if r.get("kind") != "short" or not sid or sid in told or not t0 or (now - t0).total_seconds() > hrs * 3600: continue
+        if not str(r.get("status") or "").upper().startswith(SHORT_TITLE_STATES): continue
+        ts = short_titles(r)
+        if len(ts) < 2: continue
+        left = max(0.01, hrs - (now - t0).total_seconds() / 3600)
+        NT.send("short_title", f'Title 1 "{ts[0]}", or tap 2 "{ts[1]}".' + (f' Or 3 "{ts[2]}".' if len(ts) > 2 else "")      # on his phone: two lines carry the three
+                + " It goes out with 1 and nothing waits for you; a later tap switches it.",
+                [("Keep 1", f"STITLE {sid} 1")] + [(f"Use {k}", f"STITLE {sid} {k}") for k in range(2, len(ts) + 1)],
+                episode=sid, tier="now", default="title 1 stays", expires_h=left, dedupe_key=f"short_title|{sid}")
+        n += 1
+    return n
+
+def apply_short_title(sid, k, now=None):
+    """His tap Use 2 / Use 3: the Short's record carries the title (the upload reads it); a Short already on YouTube gets it there too."""
+    st = store(); r = next((x for x in st.rows("Specials") if x.get("id") == sid), None)
+    if not r: return f"{sid} is not on record"
+    ts = short_titles(r)
+    try: t = ts[int(k) - 1]
+    except (ValueError, IndexError): return f"no title {k} for this Short"
+    if int(k) == 1: return "kept: the Short keeps its title"
+    t0 = parse_iso(r.get("made")); now = now or now_utc()
+    if not t0 or (now - t0).total_seconds() > S("SHORT_TITLE_PICK_HOURS", float) * 3600: return "too late: the Short keeps its first title"
+    vid = str(r.get("yt_id") or "")
+    if vid:
+        from whatifs import publish as PUB
+        if not PUB.yt_set_title(vid, t): return "YouTube did not take the new title: the Short keeps its first title"
+    st.update("Specials", "id", sid, {"title": t})
+    return f'done: the Short\'s title is now "{t}"'
+
+def _short_title_answer(row, choice):
+    p = str(choice).split()
+    if len(p) == 3 and p[0].upper() == "STITLE": return apply_short_title(p[1], p[2])
+    return "recorded"
+
 def register():
     NT.register("ab_ready", on_answer=_ab_answer)
+    NT.register("short_title", on_answer=_short_title_answer)
