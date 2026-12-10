@@ -11,6 +11,7 @@ from whatifs.core import S, store, now_utc, parse_iso, scrub
 SHEET_TABS = ("Release_Sheet", "Specials", "Floor_Log", "Owner_Verdicts", "Owner_Actions")      # group 3 (i): the verdicts' tab and the eye sweep's tab (floor.eye_sweep reads Owner_Actions) beside three
 TRAIL = (("Memos", "created"), ("Sessions", "started"), ("Takeaways", "ts"), ("Org_Audit", "ts"))      # group 3 (ii): the tab and its time cell
 QUOTA_WORDS = ("Sheets busy after retries", "Sheets 429", "Quota exceeded for quota metric")      # what a Google Sheets quota error says in the Run_Log (core.SheetStore._req; Google's own text)
+QUOTA_WINDOW = __import__("datetime").timedelta(hours=24)      # LIVE_AUDIT M9 item 10 (G10): only a quota error of the last 24 hours keeps the line red
 LOG_ROWS = 300                                                                                 # "the tick's log rows": the newest rows of Run_Log
 
 def _row(group, what, ok, line, tab="", cell=""): return {"group": group, "what": what, "tab": tab, "cell": cell, "ok": bool(ok), "line": str(line)}
@@ -101,10 +102,11 @@ def _g3(st, out):
     else:      # finish-7dec 17: red only for a quota answer the tick could NOT wait out ("failed"); a line from before it has no "failed": every answer counts
         q = int(c.get("quota") or 0); f = int(c.get("failed", q) or 0); waited = f", quota answers waited out {q - f}" if q > f else ""
         out.append(_row(3, "the last tick's Sheet count", f == 0, f"the last tick: calls {c.get('n')}, busiest minute {c.get('busiest_minute')}, quota errors {f}{waited}", "Run_Log", "message"))
-    try: bad = [r for r in st.rows("Run_Log")[-LOG_ROWS:] if any(w in str(r.get("message") or "") for w in QUOTA_WORDS)]
+    day = now_utc() - QUOTA_WINDOW                                   # LIVE_AUDIT M9 item 10 (G10): a quota error days old is not counted
+    try: bad = [r for r in st.rows("Run_Log")[-LOG_ROWS:] if any(w in str(r.get("message") or "") for w in QUOTA_WORDS) and (parse_iso(r.get("ts")) or day) > day]
     except Exception as e:
         out.append(_row(3, "no quota error in the log", False, f"Run_Log: cannot be read ({type(e).__name__} {scrub(e)[:100]})", "Run_Log", "message")); return
-    out.append(_row(3, "no quota error in the log", not bad, "Run_Log: no Sheets quota error" if not bad else f"Run_Log: a Sheets quota error at {bad[-1].get('ts')} - the tick sent too many calls", "Run_Log", "message"))
+    out.append(_row(3, "no quota error in the log", not bad, "Run_Log: no Sheets quota error in the last 24 hours" if not bad else f"Run_Log: a Sheets quota error at {bad[-1].get('ts')} - the tick sent too many calls", "Run_Log", "message"))
 
 def _g4(st, out):
     from whatifs.org import cycle as CY

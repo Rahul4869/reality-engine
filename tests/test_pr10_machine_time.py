@@ -573,6 +573,31 @@ def test_m3_the_tick_restores_its_python_and_packages_and_installs_only_on_a_mis
     assert steps[i_py]["with"] == {"python-version": "3.11"}
     assert steps[i_pip]["if"] == "steps.pycache.outputs.cache-hit != 'true'"
     assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"')
-    assert steps[-1] == {"id": "t", "run": "python -m whatifs.cli tick"}
+    assert steps[i_pip + 1] == {"id": "t", "run": "python -m whatifs.cli tick"}          # the tick right after the install (M9 item 9 adds only its failure upload after it)
     pl = _wf("pipeline.yml")["jobs"]
     for j in ("owner_inbox", "produce", "release"): assert not any(str(s.get("with", {}).get("path", "")).endswith("/Python") for s in pl[j]["steps"]), j      # nothing else changed
+
+
+# ------------------------------------------------------------------ LIVE_AUDIT M9 item 10 (G10): firstrun's quota line reads only the last 24 hours
+def test_m9_10_firstrun_counts_only_the_quota_errors_of_the_last_24_hours():
+    """LIVE_AUDIT M9 item 10 (G10): one Sheets quota error days old kept firstrun's 'no quota error in the log' red on every later run. MENDED:
+    only a quota error of the last 24 hours makes it red; an older one is not counted (the line says so); a fresh one still is."""
+    from whatifs import firstrun as FR
+    now = core.now_utc(); st = core.store()
+    def line(): out = []; FR._g3(st, out); return next(r for r in out if r["what"] == "no quota error in the log")
+    st.append("Run_Log", [{"ts": core.iso(now - dt.timedelta(hours=30)), "job": "tick", "level": "ERROR", "message": "tick crashed: Sheets busy after retries"}])
+    r = line(); assert r["ok"] is True and r["line"] == "Run_Log: no Sheets quota error in the last 24 hours", r
+    st.append("Run_Log", [{"ts": core.iso(now - dt.timedelta(hours=2)), "job": "tick", "level": "ERROR", "message": "Sheets 429: busy"}])
+    r = line(); assert r["ok"] is False and r["line"].startswith("Run_Log: a Sheets quota error at ") and "the tick sent too many calls" in r["line"], r
+
+
+# ------------------------------------------------------------------ LIVE_AUDIT M9 item 9 (G9): a failing tick leaves its error for the Repair Bot
+def test_m9_9_a_failing_tick_uploads_its_last_error_before_it_exits():
+    """LIVE_AUDIT M9 item 9 (G9; repair runs 47639055902, 47647969208 after the tick's cv2 crash: 'no valid artifacts found to download'). The tick
+    wrote its crash nowhere and uploaded nothing. MENDED: the tick writes its crash to last_error.txt (WI_CRASH_FILE, as produce and release) and a
+    failed tick uploads it as error-<run id> - the artifact repair.yml downloads - before the job ends; a tick that passed uploads nothing."""
+    wf = _wf("pipeline.yml")["jobs"]; tick = wf["tick"]
+    assert tick["env"]["WI_CRASH_FILE"] == "last_error.txt"
+    last = tick["steps"][-1]; prod = wf["produce"]["steps"][-1]
+    assert last == prod and last["if"] == "failure()" and last["uses"] == "actions/upload-artifact@v6", (last, prod)
+    assert last["with"] == {"name": "error-${{ github.run_id }}", "path": "last_error.txt", "retention-days": 3}

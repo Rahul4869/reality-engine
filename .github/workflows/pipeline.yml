@@ -19,6 +19,7 @@ jobs:
       cancel-in-progress: false
     timeout-minutes: 15
     env:
+      WI_CRASH_FILE: last_error.txt       # LIVE_AUDIT M9 item 9 (G9): a tick's crash is written where the Repair Bot reads it
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
       G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
@@ -61,6 +62,12 @@ jobs:
         run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py)
       - id: t
         run: python -m whatifs.cli tick
+      - if: failure()                   # LIVE_AUDIT M9 item 9 (G9): the failed tick's error goes up before the job ends (repair.yml downloads error-<run id>)
+        uses: actions/upload-artifact@v6
+        with:
+          name: error-${{ github.run_id }}
+          path: last_error.txt
+          retention-days: 3
   owner_inbox:                          # CH-4 (OE2-2): a kept input whose dispatch GitHub refused is handled at the next tick, not only at his next tap
     needs: tick
     if: always() && needs.tick.outputs.inbox != '0'          # PR10: skipped only when the tick counted no kept input (empty or "?" = not counted: it runs)
