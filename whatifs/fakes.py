@@ -257,6 +257,22 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("clock", "By now boats are rowing past the roofs of your whole town.", "boats rowing past roofs, the {w} glowing under the water", "4 days"),
             ("clock", "The sea comes in to meet it and the coast starts to vanish.", "the coast under water, the {w} shining at the bottom", "3 weeks"),
             ("verdict", "And the warm bathtub that started all of this is just...", "a whole city under water above the {w} in the bathtub", "2 years")])],
+    "B": [("Your First Days Without the {W}", "Day 1", "the missing {w}", "PANIC",
+           [("arrive", "The {w} is gone this morning.", "a bedroom window at dawn, the sky where the {w} used to be", ""),
+            ("hour", "Outside, your whole street is quiet, everyone looking up.", "people on your street looking up for the {w}", "07:00"),
+            ("hour", "The radio says nobody knows where the {w} went.", "a kitchen radio by the window, the empty sky where the {w} was", "08:30"),
+            ("hour", "At the beach the water lies strangely low and still.", "a still, low sea under a sky without the {w}", "10:00"),
+            ("hour", "Fishing boats lie on their sides where the sea was.", "fishing boats on wet sand, no {w} above the bay", "11:30"),
+            ("wrong", "Most people walk out on the wet sand to look.", "people walking out on the wet sand under a sky without the {w}", "12:00"),
+            ("right", "You climb to the high road, because the water comes back.", "the high road above the bay, the sky without the {w}", "12:05"),
+            ("hour", "A long, slow wave rolls in and covers all the sand.", "a long wave rolling over the sand, no {w} in the sky", "13:30"),
+            ("hour", "Birds circle over the town and do not know where to land.", "birds circling a town under a sky without the {w}", "15:00"),
+            ("hour", "Your dog will not stop staring at the empty sky.", "a dog staring at the sky where the {w} used to be", "16:30"),
+            ("hour", "The sun goes down and the night comes darker than ever.", "a dark evening street, no {w} rising over the roofs", "18:00"),
+            ("hour", "Without the {w}, the whole night sky is only cold stars.", "a black night sky full of stars, no {w} anywhere", "19:30"),
+            ("hour", "You cannot see your own hand on the path home.", "a dark garden path under the stars, no {w} to light it", "21:00"),
+            ("hour", "Everyone in town leaves a light on, just to feel safer.", "houses with every window lit, no {w} above them", "22:30"),
+            ("next", "And tomorrow, without the {w}, the sea will rise even higher.", "the sea under starlight, no {w} above it, waiting for tomorrow", "23:30")])],
 }
 
 def _short_word(premise):
@@ -279,8 +295,11 @@ def _fake_short(prompt):
     if fmt in _SCENES_FAKE:                                                   # JOB 3: one sentence a scene, the label of each scene, the subject, the verdict
         title, promise, subj, verdict, beats = _SCENES_FAKE[fmt][len(before) % len(_SCENES_FAKE[fmt])]
         g = lambda t: t.replace("{W}", w.title()).replace("{w}", w)
-        return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "verdict": verdict,
-                           "beats": [dict({"role": r, "line": g(l), "picture": g(pc)}, **({"label": lb} if lb else {})) for r, l, pc, lb in beats]})
+        bs = [dict({"role": r, "line": g(l), "picture": g(pc)}, **({"label": lb} if lb else {})) for r, l, pc, lb in beats]
+        if fmt == "B":                                                        # a part of a series: its stem, the day the prompt names, the word that fills
+            dm = re.search(r"SERIES DAY: (\d+)", str(prompt)); day = int(dm.group(1)) if dm else 1
+            return json.dumps({"title": f"{g(title)} (Day {day})", "series": g(title), "subject": g(subj), "promise": f"Day {day}", "bar": verdict, "beats": bs})
+        return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "verdict": verdict, "beats": bs})
     title, promise, beats = _SHORT_FAKE[fmt][len(before) % len(_SHORT_FAKE[fmt])]
     f = lambda t: t.replace("{W}", w.title()).replace("{w}", w)
     from whatifs.voice import parse_script

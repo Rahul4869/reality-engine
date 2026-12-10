@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 169 code modules, 1264 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 169 code modules, 1267 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -730,7 +730,7 @@ By kind: audience_insight 8, failure_lesson 7, owner_preference 27, plan 2, poli
 | D11 | Finance | daily | watch (whatifs/cli.py) | brief | - | BUDGET_GUARD_PCT, BREAKOUT_FUND_CAP_INR, AUTO_FIX_PAID_INR, MONTH_RESERVE_INR, AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, BUILD_CAPS |
 | D12 | Operations | tick | operate (whatifs/org/execute.py) | brief | - | PREFLIGHT_ON |
 | D13 | Audience | episode | seat (whatifs/episode.py), probe (whatifs/episode.py), short_seat (whatifs/shorts2.py), floor (whatifs/episode.py), verdict (whatifs/org/verdicts.py), short_look (whatifs/shorts2.py), look (whatifs/episode.py), repair (whatifs/org/repairs.py) | brief | - | NUMBERS_PER_MIN_MAX, GRAPHICS_MAX_LONG, GRAPHICS_FREE_SEC, BREATH_EVERY_S, PLAIN_HARD_PER_MIN_MAX, PLAIN_OPENING_HARD_MAX, PLAIN_HARD_PER_SENTENCE_MAX, SHORT_HOOK_WORDS_MAX, SHORT_HOOK_BY_S, SHORT_NUMBERS_MAX, SHORT_EXPERT_MAX, SHORT_PROMISE_WORDS_MAX, SHORT_TELLS_MAX, INSIDE_MIN_PCT_F1, INSIDE_MIN_PCT_F2, INSIDE_MIN_PCT_F3, LECTURE_MAX_F1, LECTURE_MAX_F2, LECTURE_MAX_F3, ENDING_FREE_S, VIEW_FLOOR_WATCH_S, VIEW_FLOOR_EYE_WAIT_H, VIEW_FLOOR_REFS_MAX, VIEW_FLOOR_DOWNS_MAX, LOOK_BAR_PCT |
-| D14 | Shorts Studio | episode | write (whatifs/shorts2.py), make (whatifs/shorts2.py), special (whatifs/cli.py), casefiles (whatifs/cli.py) | brief | - | SHORT_SHARE_S1, SHORT_SHARE_S2, SHORT_SHARE_S3, SHORT_SHARE_A, SHORT_MIN_S, SHORT_MAX_S_S1, SHORT_MAX_S_S2, SHORT_MAX_S_S3, SHORTS_BREAKOUT_X, FOLLOWUP_WITHIN_H, CHALLENGER_SHARE_HOOK, CHALLENGER_SHARE_TITLE, CHALLENGER_SHARE_SHORT |
+| D14 | Shorts Studio | episode | write (whatifs/shorts2.py), make (whatifs/shorts2.py), special (whatifs/cli.py), casefiles (whatifs/cli.py) | brief | - | SHORT_SHARE_S1, SHORT_SHARE_S2, SHORT_SHARE_S3, SHORT_SHARE_A, SHORT_SHARE_B, SHORT_MIN_S, SHORT_MAX_S_S1, SHORT_MAX_S_S2, SHORT_MAX_S_S3, SHORTS_BREAKOUT_X, FOLLOWUP_WITHIN_H, CHALLENGER_SHARE_HOOK, CHALLENGER_SHARE_TITLE, CHALLENGER_SHARE_SHORT |
 | C | The Council | weekly | session (whatifs/cli.py) | brief | 150 | ORG_SLA_HOURS, PROMISE_MIN_PCT |
 | L | The Librarian | weekly | librarian (whatifs/cli.py) | brief | 40 | PALACE_PLAYBOOK_TOKENS, PALACE_PLAYBOOK_TOKENS_BY_DEPT, PALACE_LIMITS_SHARE, PALACE_REVIEW_DAYS, PALACE_KIND_CAPS |
 | A | The Independent Auditor | monthly | audit (whatifs/manage.py) | brief | - | - |
@@ -903,6 +903,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | SHORT_SHARE_S2 | D14 | int | 0 to 100 | 20 | - | the next complete run |
 | SHORT_SHARE_S3 | D14 | int | 0 to 100 | 20 | - | the next complete run |
 | SHORT_SHARE_A | D14 | int | 0 to 100 | 20 | - | the next complete run |
+| SHORT_SHARE_B | D14 | int | 0 to 100 | 20 | - | the next complete run |
 | SHORT_MIN_S | D14 | int | 10 to 40 | 5 | down: it weakens a quality gate | short_shape |
 | SHORT_MAX_S_S1 | D14 | int | 20 to 60 | 5 | up: it weakens a quality gate | short_shape |
 | SHORT_MAX_S_S2 | D14 | int | 20 to 60 | 5 | up: it weakens a quality gate | short_shape |

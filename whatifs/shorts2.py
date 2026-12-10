@@ -283,10 +283,15 @@ def write(topic, fmt, hook, ep, hist):
     if topic.get("origin") == "breakout":                              # v12 V2c-b: the follow-up of a winner continues it - a repeat would be held by short_kept
         base += ("THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. Write the NEXT Short for those viewers: the next consequence, or the question it left open - "
                  "the same premise from a new side, never the same lines again.\n" + (f"THE WINNER SAID: {' / '.join(str(topic.get('said')).splitlines())[:600]}\n" if topic.get("said") else ""))
+    from whatifs import shortab as AB
+    day = AB.day_of(topic["premise"]) if AB.on(fmt) and FMT.SHORTS[fmt].get("ending") == "next_day" else 0      # JOB 3: a Short of format B tells one day of its premise's series
+    if day: base += f"SERIES DAY: {day}\n"
     from whatifs.org import finance as FIN
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
                           fake_key="short_script", max_tokens=1500) for k in range(n)])
+    for o in outs:
+        if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
     good = [o for o in outs if not valid(o, fmt)]
     if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
     clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
@@ -305,6 +310,7 @@ def write(topic, fmt, hook, ep, hist):
         fx = ask("short_writer", system, base + "REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left)
                  + "\nThe Short:\n" + json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")} | {k: sc[k] for k in ("payoff", "payoff_at", "subject", "verdict") if k in sc}, ensure_ascii=False), episode=ep, fake_key="short_fix", max_tokens=1500)
         if not valid(fx, fmt): sc = dict(fx); fixed = 1
+        if day: sc["day"] = day
         left = SEAT.script_issues(sc, fmt, hist)
     sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
     return sc

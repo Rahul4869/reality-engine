@@ -135,11 +135,11 @@ def test_setup_switches_the_shorts_to_format_a_once_and_the_strategy_can_judge_i
     from whatifs import manage as MG
     from whatifs.org import strategy as STR, levers as LV
     st = core.store()
-    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A"] and FMT.short_shares() == {"A": 50} and core.S("JOB3_SHORTS_DONE").endswith(" was S1=40,S2=40,S3=20")
-    assert {FMT.short_pick(f"SH{i}") for i in range(20)} == {"A"} and FMT.short_pick("SH9", ["A", "A"]) == "A"
-    setting("SHORT_SHARE_S2", "30"); assert MG.j3_short_formats(st) == [] and FMT.short_shares() == {"S2": 30, "A": 50}      # never twice: a share moved after it stays
+    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A", "SHORT_SHARE_B"] and FMT.short_shares() == {"A": 50, "B": 50} and core.S("JOB3_SHORTS_DONE").endswith(" was S1=40,S2=40,S3=20")
+    assert {FMT.short_pick(f"SH{i}") for i in range(20)} == {"A", "B"} and FMT.short_pick("SH9", ["A"]) == "B" and FMT.short_pick("SH9", ["B", "A"]) == "A"      # turn by turn
+    setting("SHORT_SHARE_S2", "30"); assert MG.j3_short_formats(st) == [] and FMT.short_shares() == {"S2": 30, "A": 50, "B": 50}      # never twice: a share moved after it stays
     assert set(FMT.SHORTS) >= {"S1", "S2", "S3"} and all(FMT.SHORTS[k]["status"] == "on" for k in ("S1", "S2", "S3"))      # S1-S3 stay in the code, behind their cells
-    assert "SHORT_SHARE_A" in STR.rule_of("SHORT_SHARE_A")["keys"] and LV.owner_of("SHORT_SHARE_A") == "D14" and "Short format A: 25%" in STR.WORDS["SHORT_SHARE_A"].format(new=25, old=50)
+    assert "SHORT_SHARE_A" in STR.rule_of("SHORT_SHARE_A")["keys"] and LV.owner_of("SHORT_SHARE_A") == LV.owner_of("SHORT_SHARE_B") == "D14" and "Short format A: 25%" in STR.WORDS["SHORT_SHARE_A"].format(new=25, old=50)
 
 
 def test_the_long_video_opens_on_no_more_of_an_a_short_than_the_clip_seconds_of_a_short_of_s1():
@@ -149,3 +149,56 @@ def test_the_long_video_opens_on_no_more_of_an_a_short_than_the_clip_seconds_of_
     assert max(OPEN.lay(units, man)) == 9                                                    # the footage of a Short of clips: the opening runs to its end, as today
     lay = OPEN.lay(units, dict(man, scenes=True))                                             # a Short of scenes hands over no more seconds than a Short of S1 (its clips)
     assert max(lay) == 7 and 3.0 * max(lay) + 3.0 <= core.S("SHORT_CLIP_S_MAX", float), lay
+
+
+# ------------------------------------------------------------------ B1: format B is data - a numbered series told to you, a bar, one wrong way / right way
+def test_format_b_is_a_numbered_series_with_a_bar_a_wrong_and_a_right_way_and_the_next_day(setting):
+    b = FMT.SHORTS["B"]
+    assert (b["camera"], b["scenes"], b["caption_words"], b["ending"], b["label"], b["turn"], b["top_s"]) == ("scenes", (12, 16), 1, "next_day", "hour", ("wrong", "right"), 2.0)
+    assert FMT.short_len("B") == (50.0, 64.0)
+    br = FMT.short_brief("B")
+    for want in ("SERIES DAY", '"series"', "wrong", "right", '"bar"', "tomorrow", "07:00"): assert want in br, want
+    sc = script("B")
+    assert 12 <= len(sc["beats"]) <= 16 and sc["title"].endswith("(Day 1)") and SH.valid(sc, "B") == [] and FMT.short_kept_report(sc, "B")["problems"] == []
+    assert AB.story_report(sc, "B")["problems"] == [] and SEAT.script_issues(sc, "B") == [], (AB.story_report(sc, "B"), SEAT.script_issues(sc, "B"))
+    assert json.loads(FK.fake_reply("short_script", "PREMISE: What if the Moon left tonight?\nSHORT FORMAT: B\nSERIES DAY: 2\n"))["title"].endswith("(Day 2)")
+    st, ev = story(sc, "B"); assert st == CON.PASS and "15 scenes" in ev, ev
+    def broken(fn):
+        s = json.loads(json.dumps(sc)); fn(s); return s
+    for s, needle in ((broken(lambda s: s["beats"][4].update(label="06:00")), "clock of the day does not climb"),
+                      (broken(lambda s: s.update(title="The Moon Is Gone")), "naming its part, Day 1"),
+                      (broken(lambda s: s.update(day=2)), "naming its part, Day 2"),
+                      (broken(lambda s: s["beats"][-1].update(line="And the night goes on, quiet and dark without the moon.")), "what tomorrow brings"),
+                      (broken(lambda s: s.pop("bar")), "no bar")):
+        st, ev = story(s, "B"); assert st == CON.FAIL and needle in ev, (needle, ev)
+    two = broken(lambda s: s["beats"][9].update(role="wrong"))                               # a second wrong way: the format holds ONE turn
+    assert any("with wrong then right once" in p for p in FMT.short_kept_report(two, "B")["problems"])
+    assert AB.day_min("07:00") == 420 and AB.day_min("9:30 pm") == 1290 and AB.day_min("dusk") is None
+
+
+def test_the_day_of_a_series_follows_the_b_shorts_made_on_its_premise():
+    st = core.store(); p = "What if the Moon left tonight?"
+    assert AB.day_of(p) == 1
+    st.append("Specials", [{"id": "SHB1", "kind": "short", "format": "B", "premise": p, "status": "MADE", "made": "2026-12-01T00:00:00Z", "yt_id": "x"},
+                           {"id": "SHA1", "kind": "short", "format": "A", "premise": p, "status": "MADE", "made": "2026-12-01T00:00:00Z", "yt_id": "y"}])
+    assert AB.day_of(p) == 2 and AB.day_of("What if rain fell upward?") == 1                  # the A Short on the premise is no part of the series
+
+
+# ------------------------------------------------------------------ B2: B made and checked on its file
+def test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_passes_every_check_of_its_file(tmp_path, setting):
+    import os
+    live(setting); setting("MOTION_LADDER_ON", "TRUE")
+    sc = script("B"); wd = str(tmp_path / "b"); os.makedirs(wd)
+    v = SH.voice(sc, "SHJ3B", wd); u = v["timeline"]["units"]; pl = SEAT.shape(SH.plan(sc, v["timeline"], "B"), sc, "B")
+    assert pl["promise"]["text"] == "DAY 1" and pl["bar"] == "PANIC" and len(pl["scenes"]) == 15 and FMT.short_len("B")[0] <= pl["seconds"] <= FMT.short_len("B")[1], pl["seconds"]
+    paid = sum(float(s["buy"]) for s in pl["shots"] if s["type"] == "kling" and s["src"] != "loop"); assert 0 < paid <= core.S("SHORT_CLIP_S_MAX", float)
+    today = {f: SH.est_inr(f) for f in ("S1", "S2", "S3")}; shares = {f: float(core.DEFAULTS["SHORT_SHARE_" + f][0]) for f in today}
+    assert SH.est_inr("B", pl) <= SH.est_inr("B") <= max(today.values()), (SH.est_inr("B", pl), SH.est_inr("B"), today)      # no Short dearer than today's dearest
+    assert (SH.est_inr("A") + SH.est_inr("B")) / 2 <= sum(today[f] * shares[f] for f in today) / sum(shares.values()), (SH.est_inr("A"), SH.est_inr("B"), today)      # A and B turn by turn: no dearer a Short than today's mix
+    m = SH.make(sc, v, pl, "SHJ3B", wd)
+    text = open(os.path.join(wd, "captions.ass"), encoding="utf-8").read()
+    assert "PANIC 100%" in text and "WRONG WAY" in text and "RIGHT WAY" in text and any(",Top," in ln and ln.endswith("}DAY 1") for ln in text.splitlines())
+    fctx = {"ep": "SHJ3B", "short_file": {"path": m["path"], "units": u, "sound": m["sound"], "format": "B", "plan": pl}}
+    rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short_file", fctx, "SHJ3B", write=False)["rows"]}
+    for f in ("short_type", "short_open_move", "short_scenes", "short_bed", "short_moving", "short_first", "short_sound"): assert rows[f][0] == CON.PASS, (f, rows[f])
+    assert "15 scenes counted" in rows["short_scenes"][1] and "an accent on 14 of 14" in rows["short_bed"][1], rows

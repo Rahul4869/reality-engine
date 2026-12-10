@@ -309,6 +309,10 @@ SHORTS = {
     # (as many as "scenes" allows), then the last beat; big words, a music bed and the checks of the made file (whatifs/shortab.py)
     "A": {"name": "If this happened to you", "status": "on", "share": "SHORT_SHARE_A", "max_s": "SHORT_MAX_S_A", "min_s": "SHORT_MIN_S_A", "camera": "scenes",
           "beats": ("shock", "clock", "verdict"), "ending": "unfinished", "scenes": (7, 10), "caption_words": 2, "top_s": 3.0, "label": "clock"},
+    # JOB 3 (DECISION.md, anchor WINNERS.md row 13, row 11's wrong way / right way): a numbered series told to you, one word at a time, a bar that fills
+    "B": {"name": "Your first day", "status": "on", "share": "SHORT_SHARE_B", "max_s": "SHORT_MAX_S_B", "min_s": "SHORT_MIN_S_B", "camera": "scenes",
+          "beats": ("arrive", "hour", "next"), "turn": ("wrong", "right"), "ending": "next_day", "scenes": (12, 16), "caption_words": 1, "top_s": 2.0, "label": "hour",
+          "bar": True},
 }
 SHORT_VOICE = "DIRECTOR"                                   # one guide speaks to "you"; nobody is on screen
 SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel <<CHANNEL>>: one law of nature is different and it happens to "
@@ -338,6 +342,14 @@ SHORT_BRIEF = {
           "label, and \"verdict\": the answer to the title's question in exactly two words, stamped on the last scene; its line is left unfinished, ending in '...', "
           "so that the end runs into the start. Every scene's picture shows the subject in the viewer's world at that moment: every scene follows from the "
           "title's question, in order. The numbers live in the labels, never in the spoken lines."),
+    "B": ("FORMAT B \"YOUR FIRST DAY ...\", A NUMBERED SERIES TOLD TO YOU. The premise becomes a place the viewer lives in for a day (your first day on Mars, "
+          "4,000 m under the sea, with no gravity): give the series its stem in \"series\" (at most 40 characters, beginning with 'Your'); the title is the stem "
+          "and the day of the series as the prompt names it (SERIES DAY), e.g. 'Your First Days on Mars (Day 1)'. Name the place or thing of the premise in "
+          "\"subject\" (at most four words): every scene's picture shows it. 12 to 16 SCENES, one beat each, each ONE sentence of about 8 to 11 words (about four "
+          "seconds), in this order: (1) arrive - the viewer arrives, a person-height view of the place; (2) hour - one scene for each moment of the day, each "
+          "with \"label\": the clock of the day (07:00, 09:30), climbing; exactly once, two scenes in a row are wrong - the wrong way most people would do it - and "
+          "right - the right way (each with its own label); (3) next - the evening, its line says what tomorrow brings. Give \"bar\": ONE word for what fills "
+          "through the day (OXYGEN, HEAT, LOAD); the screen shows it filling. The numbers live in the labels, never in the spoken lines."),
 }
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright, in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. No faces of people, no text or logo in a picture, no "
@@ -398,6 +410,7 @@ def short_len(key):
 
 def scenes_cells(key):
     """JOB 3: (share, shortest s, longest s) of a format whose camera is "scenes", each read from its own cell by name (levers of D14)."""
+    if key == "B": return S("SHORT_SHARE_B", int), S("SHORT_MIN_S_B", float), S("SHORT_MAX_S_B", float)
     return S("SHORT_SHARE_A", int), S("SHORT_MIN_S_A", float), S("SHORT_MAX_S_A", float)
 
 def short_shares():
@@ -476,8 +489,11 @@ def short_kept_report(sc, fmt, hook="", last=()):
     beats = [b for b in ((sc or {}).get("beats") or []) if isinstance(b, dict)]; want = list(SHORTS[fmt]["beats"])
     roles = [str(b.get("role") or "").strip().lower() for b in beats]; text = short_text(sc); lines = short_lines(sc)
     if SHORTS[fmt]["camera"] == "scenes":                                   # JOB 3: the first beat, the middle beat once a scene, the last beat
-        if not roles or roles[0] != want[0] or roles[-1] != want[-1] or any(r != want[1] for r in roles[1:-1]) or len(roles) < 3:
-            p.append(f"the beats are {', '.join(roles) or 'missing'}; format {fmt} is {want[0]}, then {want[1]} once a scene, then {want[-1]}, in this order")
+        turn = list(SHORTS[fmt].get("turn") or ()); mid = roles[1:-1]; pairs = sum(1 for a, b in zip(mid, mid[1:]) if [a, b] == turn) if turn else 0
+        if (not roles or roles[0] != want[0] or roles[-1] != want[-1] or any(r != want[1] and r not in turn for r in mid) or len(roles) < 3
+                or (turn and (pairs != 1 or mid.count(turn[0]) != 1 or mid.count(turn[1]) != 1))):
+            p.append(f"the beats are {', '.join(roles) or 'missing'}; format {fmt} is {want[0]}, then {want[1]} once a scene"
+                     + (f" with {turn[0]} then {turn[1]} once, side by side" if turn else "") + f", then {want[-1]}, in this order")
     elif roles != want: p.append(f"the beats are {', '.join(roles) or 'missing'}; format {fmt} is {', '.join(want)}, in this order")
     end = (lines[-1] if lines else "").rstrip(" \"')")
     if SHORTS[fmt]["ending"] == "question" and not end.endswith("?"): p.append("the last line is not a question to the viewer")

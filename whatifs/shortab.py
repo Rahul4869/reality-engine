@@ -5,7 +5,7 @@
 # JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. See docs/CURRENT/SYSTEM.md.
 # JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. See docs/CURRENT/SYSTEM.md.
 # JOB 3 (Fable desk e60af892, 10 Dec 2026; NOTES/STEP1_WHAT_WINS/DECISION.md): the Short formats whose camera is "scenes" - FORMAT A "If this
-# happened to you" with a clock (anchor: WINNERS.md row 1). Built on the Short's own road (shorts2, shortseat, contract), nothing of S1/S2/S3 changed:
+# happened to you" with a clock (anchor: WINNERS.md row 1) and FORMAT B "Your first day", a numbered series told to you (row 13). Built on the Short's own road (shorts2, shortseat, contract), nothing of S1/S2/S3 changed:
 # one made picture a SCENE on the real voice (the first and as many more as SHORT_CLIP_S_MAX buys are paid clips, the rest moving stills), every
 # scene showing the thing the title asks about under a label that climbs (the time passed), big words (the top line, the label, word-pair
 # captions), a music bed made by code with an accent on every scene change - and four checks that read the MADE file (the type's height, the
@@ -69,6 +69,21 @@ def clock_s(label):
     return None
 
 
+def day_min(label):
+    """The clock of the day a scene label of format B names, in minutes ('07:00', '9:30 pm'); None = no clock in it."""
+    m = re.match(r"^\s*(\d{1,2})[:.](\d{2})\s*(am|pm)?\s*$", str(label or "").lower())
+    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59: return None
+    h = int(m.group(1)) % 12 + (12 if m.group(3) == "pm" else 0) if m.group(3) else int(m.group(1))
+    return h * 60 + int(m.group(2))
+
+
+def day_of(premise):
+    """The day of format B's series a new Short of `premise` tells: one more than the Shorts of format B already made on that premise."""
+    from whatifs import shorts2 as SH
+    p = " ".join(str(premise or "").split()).lower()
+    return 1 + sum(1 for r in SH._rows() if r.get("format") == "B" and SH._made(r) and " ".join(str(r.get("premise") or "").split()).lower() == p)
+
+
 def beats_of(sc):
     return [b for b in ((sc or {}).get("beats") or []) if isinstance(b, dict)]
 
@@ -91,6 +106,17 @@ def story_report(sc, fmt):
         bad = [str(i + 2) for i, x in enumerate(secs) if x is None]
         if bad: p.append(f"scene(s) {', '.join(bad[:6])} carry no time passed as their label (a number and a unit: 0.3 seconds, 3 minutes, 6 days)")
         elif any(b <= a for a, b in zip(secs, secs[1:])): p.append("the time passed does not climb from scene to scene: " + " -> ".join(labels[:10]))
+    if f.get("label") == "hour":
+        mins = [day_min(x) for x in labels]
+        bad = [str(i + 2) for i, x in enumerate(mins) if x is None]
+        if bad: p.append(f"scene(s) {', '.join(bad[:6])} carry no clock of the day as their label (07:00, 09:30)")
+        elif any(b <= a for a, b in zip(mins, mins[1:])): p.append("the clock of the day does not climb from scene to scene: " + " -> ".join(labels[:16]))
+    if f.get("ending") == "next_day":
+        n = int((sc or {}).get("day") or 1); title = " ".join(str((sc or {}).get("title") or "").split())
+        if not title.lower().startswith("your") or not re.search(rf"\bday {n}\b", title, re.I): p.append(f"the title '{title[:60]}' is not the series' stem ('Your ...') naming its part, Day {n}")
+        if len(str((sc or {}).get("bar") or "").split()) != 1: p.append("no bar: one word for what fills through the day (OXYGEN, HEAT, LOAD)")
+        last = str(beats[-1].get("line") or "").lower() if beats else ""
+        if "tomorrow" not in last and f"day {n + 1}" not in last: p.append("the last line does not say what tomorrow brings")
     verdict = " ".join(str((sc or {}).get("verdict") or "").split())
     if f.get("ending") == "unfinished":
         if len(verdict.split()) != 2: p.append(f"the verdict is {len(verdict.split())} words ('{verdict[:40]}'); it is the answer to the title's question in exactly two words")
@@ -162,7 +188,9 @@ def plan(sc, tl, fmt):
     return {"format": fmt, "seconds": total, "shots": shots, "scenes": scenes, "loop_at": shots[-1]["start"] if shots else total, "top_s": float(f.get("top_s") or 3.0),
             "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float), "words": int(f.get("caption_words") or 1)},
             "promise": {"text": " ".join(str((sc or {}).get("promise") or "").split()), "at": 0.0},
-            "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") == "unfinished" else ""}
+            "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") == "unfinished" else "",
+            **({"promise": {"text": f"DAY {int((sc or {}).get('day') or 1)}", "at": 0.0}, "bar": " ".join(str((sc or {}).get("bar") or "").split()[:1]).upper()}
+               if f.get("ending") == "next_day" else {})}
 
 
 # ------------------------------------------------------------------ the words on screen: big, one pair (A) at a time
@@ -207,6 +235,9 @@ def ass(tl, path, pl, W, H):
             + style % ("Top", top, "&H00FFFFFF", max(3, top // 9), 3, 8, int(H * 0.07))
             + style % ("Label", lab, "&H00FFFFFF", max(3, lab // 9), 3, 8, int(H * 0.07))
             + style % ("Stamp", stp, acc, max(3, stp // 9), 4, 8, int(H * 0.15))
+            + style % ("Bar", int(H * 0.034), "&H00FFFFFF", max(2, int(H * 0.034) // 9), 2, 8, int(H * 0.165))
+            + "Style: Box,Anton,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n"
+            + "Style: Badge,Anton,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,40,40,%d,1\n" % (int(H * 0.042), max(4, int(H * 0.012)), int(H * 0.245))
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     ev = []; top_s = float(pl.get("top_s") or 3.0); scenes = pl.get("scenes") or []; loop_at = float(pl.get("loop_at") or pl.get("seconds") or 0)
     pr = _clean((pl.get("promise") or {}).get("text")).upper()
@@ -219,6 +250,18 @@ def ass(tl, path, pl, W, H):
     if vd and scenes:
         a = float(scenes[-1]["start"]) + 0.3
         if loop_at - a > 0.3: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{{\\fscx160\\fscy160\\t(0,220,\\fscx100\\fscy100)}}{vd}")
+    bar = _clean(pl.get("bar")).upper()
+    if bar and scenes:                                         # format B: the word that fills, its share climbing every half second, and the bar under it
+        x0, bw, bh, y = int(W * 0.2), int(W * 0.6), max(6, int(H * 0.018)), int(H * 0.215); t, end = 0.0, loop_at
+        while t < end - 0.05:
+            e = min(end, t + 0.5); pct = int(round(100 * min(1.0, e / max(0.5, end))))
+            ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Bar,,0,0,0,,{bar} {pct}%")
+            ev.append(f"Dialogue: 0,{_ts(t)},{_ts(e)},Box,,0,0,0,,{{\\an7\\pos({x0},{y})\\1c&H202020&\\p1}}m 0 0 l {bw} 0 {bw} {bh} 0 {bh}{{\\p0}}")
+            ev.append(f"Dialogue: 1,{_ts(t)},{_ts(e)},Box,,0,0,0,,{{\\an7\\pos({x0},{y})\\1c{acc}\\p1}}m 0 0 l {max(2, int(bw * pct / 100))} 0 {max(2, int(bw * pct / 100))} {bh} 0 {bh}{{\\p0}}")
+            t = e
+    for k, s in enumerate(scenes):                             # format B: the one wrong way and right way, as a badge on its scene
+        tag = {"wrong": ("WRONG WAY", "&H002020D0"), "right": ("RIGHT WAY", "&H0030A030")}.get(str(s.get("role") or ""))
+        if tag: ev.append(f"Dialogue: 3,{_ts(s['start'])},{_ts(s['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
     for a, e, words in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1)):
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{words}")
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")

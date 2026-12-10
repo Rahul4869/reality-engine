@@ -53,7 +53,7 @@ DEPTS = {
                        "VIEW_FLOOR_WATCH_S", "VIEW_FLOOR_EYE_WAIT_H", "VIEW_FLOOR_REFS_MAX", "VIEW_FLOOR_DOWNS_MAX", "LOOK_BAR_PCT"), "takes": ()},      # v12 V1c: the judged floor's minute, the owner's eye, his references and down-canaries
     "D14": {"scoreboard": "views", "mission": "the short video as a product of its own: its formats, its brief, three scripts judged blind, every second animated, the loop - built to win alone, never a cut-down", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/shorts2.py",),
-            "levers": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_SHARE_A", "SHORT_MIN_S", "SHORT_MAX_S_S1", "SHORT_MAX_S_S2", "SHORT_MAX_S_S3",
+            "levers": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_MIN_S", "SHORT_MAX_S_S1", "SHORT_MAX_S_S2", "SHORT_MAX_S_S3",
                        "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CHALLENGER_SHARE_HOOK", "CHALLENGER_SHARE_TITLE", "CHALLENGER_SHARE_SHORT"), "takes": ()},      # v12 V2c-b: the cadence and the double-down line
     "C":   {"scoreboard": "watch hours", "mission": "bring research, creative, owner, performance and problem memos together, decide, issue tickets - five jobs: the monthly plan with D1, medium decisions (DO, TEST FIRST, LATER, NO), act or explain, the company line and scorecard, answering the auditor", "cadence": "weekly", "cap_inr": 150, "inject": "brief",
             "wraps": ("whatifs/org/council.py",), "levers": ("ORG_SLA_HOURS", "PROMISE_MIN_PCT"), "takes": ("assessment_memo", "creative_memo")},
