@@ -784,6 +784,8 @@ def learn():
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
     try: m8_watch_upgrade(st)                                    # LIVE_AUDIT M8: four YouTube Help pages join the weekly page watch (after the drift move)
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
+    try: j3_short_formats(st)                                    # JOB 3: the Shorts are made in the formats of scenes from now on (once)
+    except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
@@ -1093,6 +1095,17 @@ def m8_watch_upgrade(st):
     set_setting("LIVE_AUDIT_M8_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("LIVE_AUDIT M8: the weekly page watch now reads the four YouTube Help pages of the monetisation policies")
     return done
+
+def j3_short_formats(st):
+    """ONE time (JOB 3, NOTES/STEP1_WHAT_WINS/DECISION.md; the desk's call under item 605): from here on the Shorts are made in the formats of scenes,
+    turn by turn - SHORT_SHARE_A to 50, SHORT_SHARE_S1/S2/S3 to 0 (S1, S2 and S3 stay in the code behind their cells). Never runs twice: a share moved
+    after it (by the strategy or by hand) stays. The shares it found are kept in its DONE cell."""
+    if str(S("JOB3_SHORTS_DONE") or "").strip(): return []
+    was = ",".join(f"{k[len('SHORT_SHARE_'):]}={S(k)}" for k in ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3"))
+    set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0"); set_setting("SHORT_SHARE_A", "50")
+    set_setting("JOB3_SHORTS_DONE", iso() + " was " + was)
+    log("JOB 3: the Shorts are made in format A from now on (" + was + " before)")
+    return ["SHORT_SHARE_A"]
 
 # JOB 2B N3 (LIVE_AUDIT M9 item 11, rows C9/F3): the two live Gemini ids with no MODEL_PRICES row, read on Google's own pricing page on 10 Dec 2026
 # (ai.google.dev/gemini-api/docs/pricing, served at aistudio.google.com/docs/pricing; Standard, paid tier, USD a million tokens; "read" = the cache
@@ -1866,6 +1879,8 @@ def setup():
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
     try: m8_watch_upgrade(st)                                    # LIVE_AUDIT M8: four YouTube Help pages join the weekly page watch (after the drift move)
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
+    try: j3_short_formats(st)                                    # JOB 3: the Shorts are made in the formats of scenes from now on (once)
+    except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)

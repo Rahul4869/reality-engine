@@ -128,3 +128,24 @@ def test_a_made_short_of_format_a_has_big_words_moves_at_once_shows_its_scenes_a
     r = AB.bed_report(again(m, pl, os.path.join(wd, "loud.mp4"), snd=loud), u, pl); assert r["under_db"] < AB.BED_UNDER[0] and any("under the voice" in x for x in r["problems"]), r
     flat, _ = AB.music_bed(float(pl["seconds"]), [], "SHJ3A", os.path.join(wd, "flat.wav"))                                  # no accent on a scene change
     r = AB.bed_report(again(m, pl, os.path.join(wd, "flat.mp4"), snd=AB.mix(flat, v["wav"], os.path.join(wd, "flatmix.wav"))), u, pl); assert r["accents"] < 7 and any("accent on" in x for x in r["problems"]), r
+
+
+# ------------------------------------------------------------------ A4: from the merge on the Shorts are made in format A; S1-S3 stay behind their cells
+def test_setup_switches_the_shorts_to_format_a_once_and_the_strategy_can_judge_it(setting):
+    from whatifs import manage as MG
+    from whatifs.org import strategy as STR, levers as LV
+    st = core.store()
+    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A"] and FMT.short_shares() == {"A": 50} and core.S("JOB3_SHORTS_DONE").endswith(" was S1=40,S2=40,S3=20")
+    assert {FMT.short_pick(f"SH{i}") for i in range(20)} == {"A"} and FMT.short_pick("SH9", ["A", "A"]) == "A"
+    setting("SHORT_SHARE_S2", "30"); assert MG.j3_short_formats(st) == [] and FMT.short_shares() == {"S2": 30, "A": 50}      # never twice: a share moved after it stays
+    assert set(FMT.SHORTS) >= {"S1", "S2", "S3"} and all(FMT.SHORTS[k]["status"] == "on" for k in ("S1", "S2", "S3"))      # S1-S3 stay in the code, behind their cells
+    assert "SHORT_SHARE_A" in STR.rule_of("SHORT_SHARE_A")["keys"] and LV.owner_of("SHORT_SHARE_A") == "D14" and "Short format A: 25%" in STR.WORDS["SHORT_SHARE_A"].format(new=25, old=50)
+
+
+def test_the_long_video_opens_on_no_more_of_an_a_short_than_the_clip_seconds_of_a_short_of_s1():
+    from whatifs import opening as OPEN
+    units = [{"text": f"Line {i}.", "start": 3.0 * i, "end": 3.0 * i + 2.6} for i in range(12)]
+    man = {"short": "SHA", "seconds": 30.0, "track": [{"clip": f"c{i}.mp4", "start": 3.75 * i, "end": 3.75 * (i + 1), "slow": 1.0} for i in range(8)]}      # eight scenes, 30 s
+    assert max(OPEN.lay(units, man)) == 9                                                    # the footage of a Short of clips: the opening runs to its end, as today
+    lay = OPEN.lay(units, dict(man, scenes=True))                                             # a Short of scenes hands over no more seconds than a Short of S1 (its clips)
+    assert max(lay) == 7 and 3.0 * max(lay) + 3.0 <= core.S("SHORT_CLIP_S_MAX", float), lay

@@ -210,7 +210,7 @@ def ass(tl, path, pl, W, H):
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     ev = []; top_s = float(pl.get("top_s") or 3.0); scenes = pl.get("scenes") or []; loop_at = float(pl.get("loop_at") or pl.get("seconds") or 0)
     pr = _clean((pl.get("promise") or {}).get("text")).upper()
-    if pr: ev.append(f"Dialogue: 2,{_ts(0)},{_ts(top_s)},Top,,{int(W * 0.04)},{int(W * 0.04)},{int(H * 0.035)},,{{\q1}}{pr}")      # wrapped (up to three lines), above the band that never carries words
+    if pr: ev.append(f"Dialogue: 2,{_ts(0)},{_ts(top_s)},Top,,{int(W * 0.04)},{int(W * 0.04)},{int(H * 0.035)},,{{\\q1}}{pr}")      # wrapped (up to three lines), above the band that never carries words
     pop = "{\\fscx125\\fscy125\\t(0,180,\\fscx100\\fscy100)}"
     for k, s in enumerate(scenes):
         a = max(float(s["start"]), top_s if pr else 0.0); e = loop_at if k == len(scenes) - 1 else float(s["end"])

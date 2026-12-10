@@ -969,6 +969,7 @@ DEFAULTS = {
  "MONTH_CAP_OVERRIDES": ("", "v11: one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 5,350 as shipped, his item 395; the live Sheet holds Rs 5,800, his items 548 and 560))"),
  "V11_FLIPS_DONE": ("", "auto"), "V12_FLIPS_DONE": ("", "auto"),
  "LIVE_AUDIT_N3_DONE": ("", "auto - when the one-time JOB 2B N3 move ran (the two live Gemini ids got their MODEL_PRICES rows from Google's pricing page)"),
+ "JOB3_SHORTS_DONE": ("", "auto - when Setup's one-time JOB 3 switch ran (from then on the Shorts are made in the formats of scenes: SHORT_SHARE_S1/S2/S3 to 0, SHORT_SHARE_A to 50; the shares it found are kept here)"),
  "LIVE_AUDIT_M8_DONE": ("", "auto - when the one-time LIVE_AUDIT M8 move ran (four YouTube Help pages joined the weekly page watch)"),
  "BREAKOUT_FUND_ON": ("TRUE", "v11 (owner-approved): last month's unspent money carries in as a breakout fund, only for breakout follow-ups and extra episodes on proven topics"),
  "BREAKOUT_FUND_CAP_INR": ("1000", "v11: the most that carries over"),

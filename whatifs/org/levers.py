@@ -41,7 +41,7 @@ LEVERS = {
     "MAKER_LINE_MAX_WORDS": _n("int", 20, 60, 5, "up", "a longer line of yours makes a longer ending of every film that carries one", ("makers_line",)),      # v12 V1c: the maker's line (D7)
     "ACT_MIN_S": _n("float", 6, 30, 2, "", "", ("camera_path",)), "PLACE_CHANGES_PER_MIN_MAX": _n("float", 0.5, 3, 0.25, "up", GATE, ("camera_path",)),      # v12 V2b: the camera path's acts (D6; DESIGN QUESTION 13 of V2b: ACT_MIN_S has no direction that needs the owner)
     "FORMAT_SHARE_F1": _n("int", 0, 100, 20), "FORMAT_SHARE_F2": _n("int", 0, 100, 20), "FORMAT_SHARE_F3": _n("int", 0, 100, 20),      # v12 V2a: Strategy moves the mix by small steps
-    "SHORT_SHARE_S1": _n("int", 0, 100, 20), "SHORT_SHARE_S2": _n("int", 0, 100, 20), "SHORT_SHARE_S3": _n("int", 0, 100, 20),         # v12 V2c: the Shorts Studio moves its own mix by small steps
+    "SHORT_SHARE_S1": _n("int", 0, 100, 20), "SHORT_SHARE_S2": _n("int", 0, 100, 20), "SHORT_SHARE_S3": _n("int", 0, 100, 20), "SHORT_SHARE_A": _n("int", 0, 100, 20),         # v12 V2c: the Shorts Studio moves its own mix by small steps
     "CHALLENGER_SHARE_HOOK": _n("int", 0, 100, 50), "CHALLENGER_SHARE_TITLE": _n("int", 0, 100, 50), "CHALLENGER_SHARE_SHORT": _n("int", 0, 100, 50),      # v12 V4b step 8b: the challenger's three share levers (100 -> 50 -> 0)
     "SHORT_MIN_S": _n("int", 10, 40, 5, "down", GATE, ("short_shape",)), "SHORT_MAX_S_S1": _n("int", 20, 60, 5, "up", GATE, ("short_shape",)),
     "SHORT_MAX_S_S2": _n("int", 20, 60, 5, "up", GATE, ("short_shape",)), "SHORT_MAX_S_S3": _n("int", 20, 60, 5, "up", GATE, ("short_shape",)),

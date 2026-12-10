@@ -53,7 +53,7 @@ def manifest(meta, wd):
         if b - a >= 0.05: track.append({"clip": name, "start": round(a, 3), "end": round(b, 3), "slow": round(SH.slow_of(s), 4)})      # v12 V2d: how the Short really played it - on its own plan since clips are bought by the second
     if not track: raise RuntimeError("the archive holds no clip of the Short's plan")
     first = sorted(shots, key=lambda x: float(x.get("start") or 0))[0]          # v12 V1c (one story, D5): the words the Short's first clip was REALLY drawn from - its PLAN (shorts2 writes `picture` on every shot), never the script's first beat
-    return {"hook": hook_of((meta.get("timeline") or {}).get("units") or []), "seconds": track[-1]["end"], "clips": clips, "track": track,
+    return {"hook": hook_of((meta.get("timeline") or {}).get("units") or []), "seconds": track[-1]["end"], "clips": clips, "track": track, "scenes": bool((meta.get("plan") or {}).get("scenes")),
             "picture": str(first.get("picture") or "").strip()}
 
 def hook_of(units):
@@ -109,6 +109,7 @@ def lay(units, man):
     (and inside OPENING_SHORT_MAX_S). from / to are seconds of the clip as made. Pure: same units and manifest, same answer."""
     if not units or not man or man.get("none") or not man.get("track"): return {}
     L = min(float(man.get("seconds") or 0), max(0.0, S("OPENING_SHORT_MAX_S", float))); b = bounds(units); out = {}
+    if man.get("scenes"): L = min(L, max(0.0, S("SHORT_CLIP_S_MAX", float)))      # JOB 3: a Short of scenes hands over no more seconds than a Short of S1 (its clips)
     for i in range(len(units)):
         a, e = b[i], b[i + 1]
         if e > L + 1e-6: break
