@@ -48,3 +48,37 @@ def test_every_scene_follows_from_the_title_and_the_clock_climbs_or_the_short_ga
     assert SH._not_checked([{"rows": rows + [{"feature": "short_open", "status": CON.PASS, "evidence": "ok"}]}, {"rows": [{"feature": "short_moving", "status": CON.PASS, "evidence": "ok"}]}]) == ""
     assert ("short_story", "short") in [(f[0], f[1]) for f in CON.FEATURES]
     assert AB.clock_s("0.3 ms") == 0.0003 and AB.clock_s("3 minutes") == 180 and AB.clock_s("6 days") == 518400 and AB.clock_s("2 million years") > AB.clock_s("40 days") and AB.clock_s("soon") is None
+
+
+# ------------------------------------------------------------------ A2: one picture a scene on the real voice, the clip seconds of today, no dearer
+def live(setting):
+    """The clip market as it runs live (as tests/test_pr14_short_pictures.py sets it): the hero model of the table, bought by the second."""
+    for k in ("CLIP_VALUE_ON", "SPLIT_ON", "FAL_HERO_MODEL", "PRICE_KLING_USD"): setting(k, core.DEFAULTS[k][0])
+    setting("SHORT_SIGHTS_ON", "TRUE")
+
+
+def tl_of(sc, pace=0.33, lead=0.12, gap=0.42):
+    """A voice timeline as the voice job makes it: one unit per sentence, a time for every word, `pace` seconds a word, `gap` between sentences."""
+    from whatifs.voice import parse_script
+    units, t = [], lead
+    for line in FMT.short_lines(sc):
+        for u in parse_script(f"[DIRECTOR] {line}"):
+            ws = []
+            for w in u.text.split(): ws.append({"w": w, "s": round(t, 3), "e": round(t + pace - 0.03, 3)}); t += pace
+            units.append({"text": u.text, "start": ws[0]["s"], "end": ws[-1]["e"], "speaker": "DIRECTOR", "words": ws}); t += gap
+    return {"units": units, "duration": round(t - gap + 0.6, 2)}
+
+
+def test_a_short_of_format_a_is_planned_one_picture_a_scene_inside_today_s_clip_seconds_and_costs_no_more(setting):
+    live(setting); sc = script(); t = tl_of(sc); u = t["units"]; pl = SEAT.shape(SH.plan(sc, t, "A"), sc, "A")
+    shots = [s for s in pl["shots"] if s["src"] != "loop"]; keys = AB._content(sc["subject"])
+    assert len(shots) == len(sc["beats"]) == len(pl["scenes"]) == 8 and pl["shots"][-1]["loop"] and pl["shots"][-1]["src"] == "loop", pl["shots"]
+    assert shots[0]["start"] == 0.0 and shots[0]["type"] == "kling" and all(s["type"] in ("kling", "still") for s in shots)      # the first scene is a paid, moving clip
+    assert all(u[i - 1]["end"] < shots[i]["start"] < u[i]["start"] for i in range(1, 8))                     # a scene changes in the pause before its sentence
+    assert [s["label"] for s in shots] == [""] + [b["label"] for b in sc["beats"][1:]] and all(keys & AB._content(s["picture"]) for s in shots)
+    paid = sum(float(s["buy"]) for s in shots if s["type"] == "kling"); assert 0 < paid <= core.S("SHORT_CLIP_S_MAX", float), paid      # the clip seconds of a Short of S1
+    assert SEAT.shape_report(sc, "A", u, pl)["problems"] == [] and max(s["end"] - s["start"] for s in shots) <= 6.0
+    assert SH.est_inr("A") <= SH.est_inr("S1") and SH.est_inr("A", pl) <= SH.est_inr("S1"), (SH.est_inr("A"), SH.est_inr("A", pl), SH.est_inr("S1"))      # no Short dearer than today's
+    rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short", {"ep": "SHJ3", "short": {"script": sc, "format": "A", "hook": "you_pov", "units": u, "plan": pl, "last": []}}, "SHJ3", write=False)["rows"]}
+    for f in ("short_open", "short_plain", "short_shape", "short_kept", "short_story"): assert rows[f][0] == CON.PASS, (f, rows[f])
+    assert rows["short_sights"][0] == CON.NA and rows["short_sights"][1].startswith("not part of format A"), rows["short_sights"]      # sights are no check of a scenes Short

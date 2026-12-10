@@ -375,7 +375,10 @@ def plan(sc, tl, fmt):
     each is one clip of the hero model (CLIP_S seconds, played up to STRETCH_MAX slower when its shot is a little longer); the first clip of a beat
     starts on the beat's own picture (camera 'cut') or on the last frame of the clip before (inside a beat, and everywhere in a 'one_shot' format);
     the last beat - or its last seconds when it is long - is the FIRST clip played backwards, so the last frame is the first frame (the loop, free).
-    No plate, no stock. PR14: a format whose camera is 'cut' with SHORT_SIGHTS_ON gets a sight for every sentence (_plan_sights)."""
+    No plate, no stock. PR14: a format whose camera is 'cut' with SHORT_SIGHTS_ON gets a sight for every sentence (_plan_sights). JOB 3: a format whose
+    camera is 'scenes' gets one picture a scene (shortab.plan)."""
+    from whatifs import shortab as AB
+    if AB.on(fmt): return AB.plan(sc, tl, fmt)
     if SEAT.sights_on(fmt): return _plan_sights(sc, tl, fmt)
     from whatifs.voice import parse_script
     units = tl.get("units") or []; lines = FMT.short_lines(sc); beats = [b for b in sc.get("beats") or [] if isinstance(b, dict)]
