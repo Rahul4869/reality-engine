@@ -226,12 +226,12 @@ def est_inr(fmt, pl=None):
     return round(CG.total(CG.lines("short", fmt=fmt, shots=(pl or {}).get("shots"), seconds=(pl or {}).get("seconds"))), 1)
 
 # ------------------------------------------------------------------ D14 write: three scripts in the format, judged blind, one fix
-def valid(sc):
-    """Has the reply the SHAPE that was asked for (code needs it to measure anything)? [] = yes."""
+def valid(sc, fmt=None):
+    """Has the reply the SHAPE that was asked for (code needs it to measure anything)? [] = yes. JOB 3: a format of scenes has up to its most scenes."""
     if not isinstance(sc, dict): return ["not an object"]
-    beats = sc.get("beats"); p = []
+    beats = sc.get("beats"); p = []; hi = FMT.SHORTS[fmt]["scenes"][1] if fmt in FMT.SHORTS and FMT.SHORTS[fmt].get("scenes") else 6
     if not str(sc.get("title") or "").strip(): p.append("no title")
-    if not isinstance(beats, list) or not 3 <= len(beats) <= 6: return p + [f"{len(beats) if isinstance(beats, list) else 0} beats"]
+    if not isinstance(beats, list) or not 3 <= len(beats) <= hi: return p + [f"{len(beats) if isinstance(beats, list) else 0} beats"]
     for i, b in enumerate(beats):
         if not isinstance(b, dict) or len(str(b.get("line") or "").split()) < 3: p.append(f"beat {i + 1} has no spoken line")
         elif not str(b.get("picture") or "").strip(): p.append(f"beat {i + 1} names no picture")
@@ -287,8 +287,8 @@ def write(topic, fmt, hook, ep, hist):
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
                           fake_key="short_script", max_tokens=1500) for k in range(n)])
-    good = [o for o in outs if not valid(o)]
-    if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o)) for o in outs)[:200])
+    good = [o for o in outs if not valid(o, fmt)]
+    if not good: raise RuntimeError("no Short script had the shape asked for: " + "; ".join(", ".join(valid(o, fmt)) for o in outs)[:200])
     clean = [g for g in good if not SEAT.script_issues(g, fmt, hist)]; pool = clean or good
     win, _info = R2.jury(["\n".join(FMT.short_lines(g)) for g in pool], FMT.short_rubric(fmt), f"Premise: {topic['premise']}", ep, "short")
     try:                                   # v12 B8 step 14: the blind judge's verdict is logged once (ONE maker here, so it counts as no gap; the challenger names two makers)
@@ -303,8 +303,8 @@ def write(topic, fmt, hook, ep, hist):
     left = SEAT.script_issues(sc, fmt, hist)
     if left:
         fx = ask("short_writer", system, base + "REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left)
-                 + "\nThe Short:\n" + json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")} | {k: sc[k] for k in ("payoff", "payoff_at") if k in sc}, ensure_ascii=False), episode=ep, fake_key="short_fix", max_tokens=1500)
-        if not valid(fx): sc = dict(fx); fixed = 1
+                 + "\nThe Short:\n" + json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")} | {k: sc[k] for k in ("payoff", "payoff_at", "subject", "verdict") if k in sc}, ensure_ascii=False), episode=ep, fake_key="short_fix", max_tokens=1500)
+        if not valid(fx, fmt): sc = dict(fx); fixed = 1
         left = SEAT.script_issues(sc, fmt, hist)
     sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
     return sc

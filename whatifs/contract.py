@@ -1089,6 +1089,19 @@ def p_short_shape(ctx):
     return PASS, (f"{r['seconds']} s (format {s.get('format')}: {r['band'][0]:g} to {r['band'][1]:g} s); the last line hands back ('{', '.join(r['handback'][:3])}'); no ask; "
                   f"{m['shots']} clips cover every second ({m['paid_clips']} made, the last is the first clip returning); captions on")
 
+def p_short_story(ctx):
+    """JOB 3 (D14; the owner's verdict of 10 Dec, point 3): EVERY SCENE FOLLOWS FROM THE TITLE'S QUESTION - on the script of a Short whose camera is
+    scenes, before any money: the scene count of its format, the subject the title asks about in every scene's picture, the label of the time
+    passed climbing, the verdict in two words, the last line unfinished. A Short of another format: not part of its format (no check of it)."""
+    from whatifs import shortab as AB
+    s = _short(ctx)
+    if s is None: return FAIL, "no Short script reached the short gate"
+    fmt = str(s.get("format") or "")
+    if not AB.on(fmt): return NA, AB.not_part(fmt)
+    r = AB.story_report(s["script"], fmt)
+    if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
+    return PASS, (f"{r['scenes']} scenes, every one showing '{r['subject']}'; the time passed climbs " + " -> ".join(r["labels"][:10]) + f"; the verdict '{r['verdict']}'")[:380]
+
 def p_short_sights(ctx):
     """PR14 (D13): A NEW SIGHT EVERY FEW SECONDS, THE SCREEN SHOWING WHAT THE VOICE SAYS - on the picture plan, before any money: the different
     pictures per 30 s, the longest one picture stays, the share that replays a picture (the loop included), neighbouring sights of the same subject
@@ -1260,6 +1273,7 @@ FEATURES = [
     ("short_shape",   "short",  p_short_shape,  "a Short has its format's length, hands its last line back to the first, asks for nothing, is an animated clip in every second and loops into its first frame, captions above the buttons (the viewer's seat for a Short)"),
     ("short_sights",  "short",  p_short_sights, "a Short shows a new sight every few seconds, each planned from the sentence it is under: at least SHORT_SIGHTS_MIN different pictures per 30 s, none longer than SHORT_HOLD_MAX_S, at most SHORT_REPEAT_MAX_PCT replayed (the loop included), no two neighbours of the same subject and framing, the viewer's body only where a line is about it (PR14)"),
     ("short_kept",    "short",  p_short_kept,   "a Short is what its Short format says and is not like the last ten Shorts (Short formats as data)"),
+    ("short_story",   "short",  p_short_story,  "a Short of format A follows from its title's question: its format's count of scenes, the subject the title asks about in every scene's picture, the label of the time passed climbing, the verdict in two words, the last line unfinished (JOB 3; another format: not part of it)"),
     ("short_contract", "short", p_short_contract, "every department that worked on a Short (the Shorts Studio, Sound, Audience) ran under the department contract before the short gate"),
     ("short_psyche", "short", p_short_psyche, "every Short carries its drives: one tag of psyche.DRIVES for the premise, the title, the hook and each line, the lead never the house constant - checked before anything is made"),          # v12 V4b step 7 (memo 3.7 (b), DQ 4)
     # v12 F301: stage "compilation" = the gate of the month's compilation FILE (whatifs/spinoff.py compile_month), after it is made and before it is uploaded; a film that fails is kept and not uploaded

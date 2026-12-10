@@ -207,7 +207,7 @@ def test_a_clip_of_another_shape_than_its_start_picture_is_a_failed_clip(market,
 
 # ------------------------------------------------------------------ a Short: one clip as long as its shot
 def test_a_short_buys_each_shot_one_clip_as_long_as_the_shot_and_slows_nothing(market):
-    for fmt in FMT.SHORTS:
+    for fmt in [f for f in FMT.SHORTS if FMT.SHORTS[f]["camera"] != "scenes"]:          # JOB 3: a Short of scenes buys clips for some scenes only (at most SHORT_CLIP_S_MAX s): tests/test_job3_short_formats.py
         sc = good(fmt); t = tl(sc); pl = SH.plan(sc, t, fmt); shots = pl["shots"]; paid = shots[:-1]; loop = shots[-1]
         for s in paid:
             ln = s["end"] - s["start"]; assert s["buy"] == CL.secs(CL.row(HEY), ln) >= ln and s["slow"] == 1.0 and ln <= 10.01, (fmt, s)

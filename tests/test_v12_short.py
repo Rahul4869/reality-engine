@@ -10,6 +10,7 @@ from tools import sweep as SW
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 T0 = dt.datetime(2026, 12, 2, 6, 0, tzinfo=dt.timezone.utc)
 MOON = "What if the Moon left tonight?"
+OLD = ("S1", "S2", "S3")          # JOB 3: the formats of clips; A (camera "scenes") has its own tests in tests/test_job3_short_formats.py
 
 def good(fmt="S1", premise=MOON, before=""):
     """The offline writer's own Short in a format (the second script of the format when `before` names an earlier Short of it)."""
@@ -53,7 +54,7 @@ def _writer(monkeypatch, first=None, fix=None):
 # ------------------------------------------------------------------ Short formats are data
 def test_short_formats_are_rows_of_data_and_the_pick_keeps_the_shares(setting, monkeypatch):
     ids = {f[0] for f in CON.FEATURES}
-    assert set(FMT.SHORTS) == {"S1", "S2", "S3"} and all(len(f["beats"]) == 4 and f["camera"] in ("cut", "one_shot") for f in FMT.SHORTS.values())
+    assert set(FMT.SHORTS) == set(OLD) | {"A"} and all(len(FMT.SHORTS[k]["beats"]) == 4 and FMT.SHORTS[k]["camera"] in ("cut", "one_shot") for k in OLD)
     assert not any(set(f) & ids for f in FMT.SHORTS.values()) and not any("devices" in f for f in FMT.SHORTS.values())     # a Short format can loosen no check
     assert "object_on_trial" not in FMT.SHORT_HOOKS and set(FMT.SHORT_HOOKS) <= set(__import__("whatifs.brain", fromlist=["x"]).HOOK_ARCHETYPES)
     assert FMT.short_shares() == {"S1": 40, "S2": 40, "S3": 20} and FMT.short_len("S1") == (20.0, 35.0) and FMT.short_len("S2") == (20.0, 45.0) and FMT.short_len("S3") == (20.0, 35.0)
@@ -76,7 +77,7 @@ def test_the_offline_writer_passes_its_own_seat_in_every_format():
         for before in ("", f"{fmt}: something else here"):
             for prem in SW.SHORT_PREMISES + (MOON, "What if two million bees moved in?", "What if the sea froze?", "What if the sky fell?", "What if ice was hot?"):      # every premise the sweep uses, and short words
                 sc = good(fmt, prem, before)
-                assert SH.valid(sc) == [] and SEAT.script_issues(sc, fmt) == [], (fmt, before, prem, SEAT.script_issues(sc, fmt))
+                assert SH.valid(sc, fmt) == [] and SEAT.script_issues(sc, fmt) == [], (fmt, before, prem, SEAT.script_issues(sc, fmt))
     assert FK._short_word("What if photosynthesis stopped at noon?") == "stopped" and FK._short_word("What if two million bees moved in?") == "bees"      # never an expert word, never a number word
     assert good("S1")["beats"][0]["line"] != good("S1", before="S1: your moon just")["beats"][0]["line"]                # a second Short of a format is another script
 
@@ -140,7 +141,7 @@ def test_the_shape_of_a_short_length_hand_back_and_no_ask(setting):
         assert not any("an ask" in p for p in SEAT.shape_report(with_line(sc, 2, "By evening the street is quiet. " + fine), "S1", t["units"])["problems"]), fine
 
 def test_the_plan_is_an_animated_clip_in_every_second_and_ends_on_the_first_clip():
-    for fmt in FMT.SHORTS:
+    for fmt in OLD:
         sc = good(fmt); t = tl(sc); pl = SH.plan(sc, t, fmt); shots = pl["shots"]
         assert shots[0]["start"] == 0.0 and shots[0]["src"] == "picture" and shots[-1]["end"] == pl["seconds"] == t["duration"]
         assert all(abs(a["end"] - b["start"]) < 0.011 for a, b in zip(shots, shots[1:])) and all(s["type"] == "kling" for s in shots)
@@ -248,9 +249,9 @@ def test_a_clean_script_needs_no_fix_and_only_clean_scripts_reach_the_jury(monke
 
 # ------------------------------------------------------------------ the short gate
 def test_the_short_gate_judges_seven_checks_before_any_picture(setting):
-    stage = {f[0]: f[1] for f in CON.FEATURES}; mine = ("short_open", "short_plain", "short_shape", "short_sights", "short_kept", "short_contract", "short_psyche")      # PR14: + short_sights          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): + short_psyche, the Short's drives at the short gate (a pin moved BY DESIGN)
+    stage = {f[0]: f[1] for f in CON.FEATURES}; mine = ("short_open", "short_plain", "short_shape", "short_sights", "short_kept", "short_story", "short_contract", "short_psyche")      # JOB 3: + short_story (N/A on S1, a pin moved BY DESIGN). PR14: + short_sights          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): + short_psyche, the Short's drives at the short gate (a pin moved BY DESIGN)
     assert [k for k, v in stage.items() if v == "short"] == list(mine) and all(FMT.rule(c, "F1") == "must" and FMT.rule(c, "") == "must" for c in mine)
-    g = led(gate(good())); assert [g[c][0] for c in mine] == ["PASS"] * 3 + [CON.NA] + ["PASS"] + [CON.NA] * 2 and g["short_psyche"] == (CON.NA, "PSYCHE_TAGS_ON is FALSE"), g                    # no department run in this unit test: the organisation's check steps aside
+    g = led(gate(good())); assert [g[c][0] for c in mine] == ["PASS"] * 3 + [CON.NA] + ["PASS"] + [CON.NA] * 3 and g["short_psyche"] == (CON.NA, "PSYCHE_TAGS_ON is FALSE"), g                    # no department run in this unit test: the organisation's check steps aside
     assert "ends at" in g["short_open"][1] and "0 number(s) heard" in g["short_plain"][1] and "the last is the first clip returning" in g["short_shape"][1] and "format S1" in g["short_kept"][1]
     bad = with_line(with_line(good(), 1, "By breakfast two cups and three plates slide a quark away. Subscribe for more."), 3, "So tonight, do you sleep?")
     g = led(gate(bad)); assert g["short_plain"][0] == "FAIL" and g["short_shape"][0] == "FAIL" and g["short_open"][0] == "PASS" and g["short_kept"][0] == "PASS"
@@ -304,7 +305,7 @@ def test_the_real_production_makes_a_short_in_every_format(monkeypatch, setting)
         kinds, dur = _made(r); lo, hi = FMT.short_len(fmt)
         assert kinds >= {"video", "audio"} and lo <= dur <= hi and abs(dur - float(r["sec"])) < 0.2
         led_ = {x["feature"]: x for x in st.rows("Feature_Ledger") if x["episode_id"] == r["id"]}
-        assert {k: v["status"] for k, v in led_.items()} == dict({c: "PASS" for c in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract")}, short_psyche=CON.NA, short_sights=CON.NA) and led_["short_psyche"]["evidence"] == "PSYCHE_TAGS_ON is FALSE", led_          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): the sixth check of the short gate, N/A under the older tests' switch (a pin moved BY DESIGN)
+        assert {k: v["status"] for k, v in led_.items()} == dict({c: "PASS" for c in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract")}, short_psyche=CON.NA, short_sights=CON.NA, short_story=CON.NA) and led_["short_psyche"]["evidence"] == "PSYCHE_TAGS_ON is FALSE" and led_["short_story"]["evidence"].startswith("not part of format"), led_          # JOB 3: + short_story, N/A on S1-S3 (a pin moved BY DESIGN)          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): the sixth check of the short gate, N/A under the older tests' switch (a pin moved BY DESIGN)
         assert all(v["stage"] == "short" for v in led_.values()) and "3 department run(s) complete" in led_["short_contract"]["evidence"]
         ses = [(s["dept"], s["trigger"], s["status"]) for s in st.rows("Sessions") if s["episode_id"] == r["id"]]
         assert ses == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok")], ses

@@ -238,6 +238,27 @@ _SHORT_FAKE = {
              ("return", "Back at your table, the {w} is still there, and now you can feel it working.", "the same move arriving back at the coffee cup on the table")])],
 }
 
+_SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is scenes - (title, promise, subject, verdict, [(role, line, picture, label)])
+    "A": [("What If a Tiny {W} Appeared on Your Table?", "If this appeared on your table", "a tiny {w}", "Earth gone",
+           [("shock", "A tiny {w} landed on your table.", "a tiny glowing {w} resting on a wooden kitchen table in morning light", ""),
+            ("clock", "The cups beside it slide toward it and crack into pieces.", "cups sliding across the table into the tiny {w}", "0.3 seconds"),
+            ("clock", "Your whole table bends down into it with a long, low groan.", "the kitchen table bending and splitting around the tiny {w}", "5 minutes"),
+            ("clock", "Then it sinks through the floor and keeps on falling down.", "the tiny {w} falling through a broken kitchen floor", "30 minutes"),
+            ("clock", "Your street folds in toward it like paper pulled down a drain.", "the street outside folding in toward the tiny {w}", "5 hours"),
+            ("clock", "The whole town slides toward that bright spot.", "a whole town sliding toward the bright tiny {w}", "2 days"),
+            ("clock", "The sea pulls back from every beach and rushes toward it now.", "the sea pulling away from a beach toward the tiny {w}", "6 days"),
+            ("verdict", "And the kitchen table where all of this began is just...", "the planet folding into the tiny {w}, seen from high above", "40 days")]),
+          ("What If a {W} Fell Into Your Bathtub?", "If this fell in your bath", "a {w} in your bathtub", "City underwater",
+           [("shock", "A {w} dropped into your warm bathtub.", "a {w} splashing down into a full white bathtub", ""),
+            ("clock", "The water jumps out of the tub and soaks the whole floor.", "water bursting out of the bathtub around the {w}", "0.5 seconds"),
+            ("clock", "The bathtub cracks and the water keeps pouring out of it.", "the cracked bathtub pouring water around the {w}", "2 minutes"),
+            ("clock", "It runs down the stairs and fills your kitchen.", "the kitchen flooded under the {w} glowing in the bathtub upstairs", "20 minutes"),
+            ("clock", "Your neighbours wake up to water running down the street.", "the street flooded from your house, the {w} shining in the window", "3 hours"),
+            ("clock", "By now boats are rowing past the roofs of your whole town.", "boats rowing past roofs, the {w} glowing under the water", "4 days"),
+            ("clock", "The sea comes in to meet it and the coast starts to vanish.", "the coast under water, the {w} shining at the bottom", "3 weeks"),
+            ("verdict", "And the warm bathtub that started all of this is just...", "a whole city under water above the {w} in the bathtub", "2 years")])],
+}
+
 def _short_word(premise):
     """One plain word of the premise for the offline Short: a name inside the sentence first, else its first plain word - never a number word and never a
     word the layman test would count as expert."""
@@ -252,9 +273,14 @@ def _short_word(premise):
 def _fake_short(prompt):
     """The offline writer of a standalone Short: the script of the Short format named in the prompt, about the premise named in the prompt; the second
     script of a format when a Short of that format was made before (so that two Shorts in a row are not alike)."""
-    m = re.search(r"SHORT FORMAT: (S\d)", str(prompt)); fmt = m.group(1) if m and m.group(1) in _SHORT_FAKE else "S1"
+    m = re.search(r"SHORT FORMAT: (S\d|A|B)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
     pm = re.search(r"PREMISE: (.*)", str(prompt)); w = _short_word(pm.group(1) if pm else "")
     em = re.search(r"EARLIER SHORTS \(format: opener\): (.*)", str(prompt)); before = [x for x in (em.group(1).split(" | ") if em else []) if x.startswith(fmt + ":")]
+    if fmt in _SCENES_FAKE:                                                   # JOB 3: one sentence a scene, the label of each scene, the subject, the verdict
+        title, promise, subj, verdict, beats = _SCENES_FAKE[fmt][len(before) % len(_SCENES_FAKE[fmt])]
+        g = lambda t: t.replace("{W}", w.title()).replace("{w}", w)
+        return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "verdict": verdict,
+                           "beats": [dict({"role": r, "line": g(l), "picture": g(pc)}, **({"label": lb} if lb else {})) for r, l, pc, lb in beats]})
     title, promise, beats = _SHORT_FAKE[fmt][len(before) % len(_SHORT_FAKE[fmt])]
     f = lambda t: t.replace("{W}", w.title()).replace("{w}", w)
     from whatifs.voice import parse_script

@@ -67,6 +67,8 @@ def sights_report(plan, fmt, units=None):
     loop included (SHORT_REPEAT_MAX_PCT), neighbouring sights of the same subject and framing (two sights of the viewer's body, or one picture twice),
     a body sight under a sentence that names no body part, and frame 1 showing the body when the first sentence does not. {'na': why} when the
     sights do not apply."""
+    from whatifs import shortab as AB
+    if AB.on(fmt): return {"na": AB.not_part(fmt) + "; its scenes are checked by short_story and short_scenes"}      # JOB 3: one picture a scene, not a sight a sentence
     if not S("SHORT_SIGHTS_ON", bool): return {"na": "a Short gets a sight for every sentence only with SHORT_SIGHTS_ON"}
     if not sights_on(fmt): return {"na": f"format {fmt} is one continuous camera move: its pictures are not cut into sights"}
     shots = [x for x in (plan or {}).get("shots") or [] if isinstance(x, dict)]; p = []
@@ -243,6 +245,8 @@ def script_issues(sc, fmt, last=()):
         pi = payoff_issues(sc)
         if pi: out.append("THE PAYOFF: " + "; ".join(pi) + f". Give a payoff of at most {S('SHORT_PAYOFF_WORDS_MAX', int)} words - the answer in the viewer's terms, with the number "
                           "when there is one, not the promise again - and payoff_at, the number of the sentence that says it (not the first)")
+    from whatifs import shortab as AB
+    out += AB.story_issues(sc, fmt)                                                                                      # JOB 3: a format of scenes
     tr = tells_report(sc)
     if tr["problems"]: out.append("HUMAN VOICE: " + "; ".join(tr["problems"]) + ". Say it as a person would to a friend, in other words; none of these phrases")      # v12 V4b step 1
     return out + FMT.short_kept_issues(sc, fmt, last)
