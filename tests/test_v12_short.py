@@ -345,6 +345,29 @@ def test_the_loop_is_closed_on_the_finished_file_and_an_open_loop_is_seen(monkey
         assert out[(fmt, "closed")]["loop_diff"] <= SH.LOOP_MAX < out[(fmt, "open")]["loop_diff"], {k: v["loop_diff"] for k, v in out.items()}
         assert SH.make_lessons(out[(fmt, "closed")]) == [] and SH.make_lessons(out[(fmt, "open")])[0][0] == "loop_open"          # an open loop is reported to the organisation
 
+def test_the_loop_stays_closed_when_shot_edges_fall_between_frames(tmp_path):
+    """DUET job 1 (run 47960822187: S1, 23.65 s, loop 0.013 against 0.01 on GitHub's ffmpeg 8): a shot's edges are hundredths of a second, not frames.
+    Cut by time, the shots drifted by whole frames and the file's closing `-t` cut the loop's last frames. Here every edge falls between two frames
+    and rounds up, on clips that move every frame and carry texture (as real footage does): the file must keep its planned frames and loop."""
+    def moving(path, hue):
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=30:duration=5", "-vf", f"hue=h={hue},scroll=vertical=0.004",
+                        "-pix_fmt", "yuv420p", path], check=True)
+        return path
+    shots, t = [], 0.0
+    for i in range(8): shots.append({"i": i, "src": "picture", "start": round(t, 2), "end": round(t + 2.72, 2), "slow": 1.0}); t = round(t + 2.72, 2)      # 81.6 frames each
+    total = round(t + 1.5, 2); shots.append({"i": 8, "src": "loop", "loop": True, "start": t, "end": total, "slow": 1.0})
+    clips = [moving(str(tmp_path / f"c{i}.mp4"), 47 * (i + 1)) for i in range(8)]
+    clips.append(SH._reverse(clips[0], str(tmp_path / "c8.mp4"), 1.5))
+    snd = str(tmp_path / "s.wav"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{total}", snd], check=True)
+    ass = str(tmp_path / "c.ass"); open(ass, "w").write("[Script Info]\nScriptType: v4.00+\nPlayResX: 360\nPlayResY: 640\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    out = SH._assemble(shots, clips, snd, ass, "/usr/share/fonts", str(tmp_path / "o.mp4"), total)
+    got = int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", out],
+                             capture_output=True, text=True, check=True).stdout.strip())
+    assert got == round(total * SH.FPS) == sum(SH._frames(s) for s in shots), (got, total)          # every planned frame, none cut, none added
+    assert SH._loop_diff(out) <= SH.LOOP_MAX, SH._loop_diff(out)                                         # the last frame is the first frame again
+    open_out = str(tmp_path / "open.mp4"); clips[-1] = clips[0]                                        # a loop shot that is NOT the first clip reversed is still seen
+    assert SH._loop_diff(SH._assemble(shots, clips, snd, ass, "/usr/share/fonts", open_out, total)) > SH.LOOP_MAX
+
 def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(monkeypatch, setting):
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?"); st = core.store(); setting("SHORT_FORMAT_FORCE", "S1")
     flawed = with_line(with_line(good(), 1, "By breakfast two cups and three plates have slid off the table. Subscribe for more."), 3, "So tonight, do you sleep?")

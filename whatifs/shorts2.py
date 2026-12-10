@@ -606,17 +606,25 @@ def cover(frame, text, path):
             w = d.textlength(line, font=f); d.text(((W - w) / 2 + 3, y + 3), line, font=f, fill=(0, 0, 0)); d.text(((W - w) / 2, y), line, font=f, fill=_accent()[0]); y += int(f.size * 1.15)
     im.save(path, "JPEG", quality=92); return path
 
+def _frames(shot):
+    """DUET job 1: how many frames a shot is on screen - its start and end put on the FPS grid, so the frames of all shots add up to round(total x FPS)."""
+    return max(1, int(round(float(shot["end"]) * FPS)) - int(round(float(shot["start"]) * FPS)))
+
 def _assemble(shots, clips, snd, ass, fd, out, total, grade=""):
-    """v12 DRAWN-b (L2): the Short's clips, sound and captions joined into its file - `make`'s own lines, moved word for word; `grade` (the house
-    grade, `render.GRADE`) stands UNDER the captions, never over them. `ass` and `fd` as `make` quoted them."""
+    """v12 DRAWN-b (L2): the Short's clips, sound and captions joined into its file; `grade` (the house grade, `render.GRADE`) stands UNDER the
+    captions, never over them. `ass` and `fd` as `make` quoted them. DUET job 1: every shot is cut by its FRAME count (`_frames`), so the joined
+    picture is round(total x FPS) frames on every ffmpeg and the closing `-t` never cuts into the loop; the loop shot keeps its LAST frames, so the
+    file ends on the frame its reversed clip ends on. Cut by time, the shots drifted by whole frames and the `-t` cut the loop's last frames."""
     from whatifs import specials as SP
     W, H = SP._vsize()
     inputs, filt = [], []
     for k, (s, c) in enumerate(zip(shots, clips)):
         inputs += ["-i", c]
-        sec = float(s["end"]) - float(s["start"])
-        filt.append(f"[{k}:v]setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,"
-                    f"trim=0:{sec:.3f},setpts=PTS-STARTPTS,format=yuv420p[v{k}]")
+        n = _frames(s)
+        keep = (f"reverse,tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n},reverse" if s.get("src") == "loop"
+                else f"tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}")
+        filt.append(f"[{k}:v]setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},{keep},"
+                    f"setpts=PTS-STARTPTS,format=yuv420p[v{k}]")
     filt.append("".join(f"[v{k}]" for k in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[body]")
     filt.append(f"[body]{grade + ',' if grade else ''}ass={ass}:fontsdir={fd}[vout]")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
