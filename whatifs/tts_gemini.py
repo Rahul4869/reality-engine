@@ -38,6 +38,10 @@ def pick_tts(names, allow_preview=False):
 def price_out():
     return S("PRICE_GEM_TTS_OUT_2027", float) if now_utc().date() >= dt.date(2027, 1, 1) else S("PRICE_GEM_TTS_OUT", float)
 
+def price_in():
+    """JOB 4B F2: the text input price switches on 1 Jan 2027 the way the output price does (USD a million tokens)."""
+    return S("PRICE_GEM_TTS_IN_2027", float) if now_utc().date() >= dt.date(2027, 1, 1) else S("PRICE_GEM_TTS_IN", float)
+
 def est_inr(seconds):
     """Rupees for this many seconds of narration (audio output dominates; input text is about 2 % of it)."""
     return seconds * TOK_PER_SEC * price_out() / 1e6 * S("USD_INR", float) * 1.03
@@ -293,7 +297,7 @@ def synth(turns, voices, episode=None):
                 try: r = requests.post(GEM + "interactions", headers={"x-goog-api-key": env("GEMINI_KEY"), "content-type": "application/json"}, json=body, timeout=300)
                 except requests.exceptions.ReadTimeout:                     # PATCH1 A2 (M5): the request was sent - its input side is on record (units 0), then the retry loop goes on
                     in_e = _in_estimate(turns)
-                    cost("gemini_tts", "google", 0, in_e * S("PRICE_GEM_TTS_IN", float) / 1e6, episode, in_tok=in_e, out_tok=0, basis="timeout_unread"); raise
+                    cost("gemini_tts", "google", 0, in_e * price_in() / 1e6, episode, in_tok=in_e, out_tok=0, basis="timeout_unread"); raise
                 if r.status_code in (429, 500, 502, 503, 504):
                     ra = r.headers.get("Retry-After"); wait = float(ra) if ra and ra.replace(".", "", 1).isdigit() else 8 * (2 ** a)
                     last = RuntimeError(f"Gemini TTS {r.status_code}: {r.text[:200]}"); log(f"TTS busy ({r.status_code}), waiting {wait:.0f}s (try {a + 1})", "WARN", episode)
@@ -303,10 +307,10 @@ def synth(turns, voices, episode=None):
             out_t, in_t = _usage_out(j)                                     # PATCH1 A2 (M5): the usage is read BEFORE the audio is decoded ...
             try: audio = wav_bytes_to_array(_audio_of(j)); sec = len(audio) / SR
             except Exception:                                               # ... so an answer whose audio cannot be read still leaves its cost row, then the retry loop goes on
-                cost("gemini_tts", "google", out_t or 0, ((out_t or 0) * price_out() + (in_t if in_t is not None else _in_estimate(turns)) * S("PRICE_GEM_TTS_IN", float)) / 1e6,
+                cost("gemini_tts", "google", out_t or 0, ((out_t or 0) * price_out() + (in_t if in_t is not None else _in_estimate(turns)) * price_in()) / 1e6,
                      episode, basis="unreadable_audio"); raise
             if out_t is None: out_t, in_t = int(sec * TOK_PER_SEC), _in_estimate(turns)
-            cost("gemini_tts", "google", out_t, (out_t * price_out() + (in_t or 0) * S("PRICE_GEM_TTS_IN", float)) / 1e6, episode)
+            cost("gemini_tts", "google", out_t, (out_t * price_out() + (in_t or 0) * price_in()) / 1e6, episode)
             return audio, sec
         except Exception as e:
             last = e
