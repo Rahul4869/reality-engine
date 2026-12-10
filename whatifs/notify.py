@@ -12,7 +12,7 @@ DEFAULTS = {}          # kind -> callable(row) run when the row expires unanswer
 
 def _ensure_handlers():
     """Every feature's answer/default handlers are known before an answer or a default runs (any entry point: email, dashboard, WhatsApp, tick)."""
-    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register")):
+    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.community", "register")):
         try: getattr(__import__(mod, fromlist=[fn]), fn)()
         except Exception as e: log(f"handlers from {mod} not loaded: {scrub(e)[:80]}", "WARN")
 
@@ -44,7 +44,7 @@ KINDS = {
     # INFORM, what was done - by group
     **_kinds(INFORM, "decided", "strategy", "decided_post", "pick_ack", "sheets_locked", "special_held", "appetite", "dept_line"),      # v12 V4b step 6c: "appetite" - the early release told, its Undo and Bring it back
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift"),
-    **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss"),      # RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
+    **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "research", "comments_digest", "region", "similar_script", "slop"),
     **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "repair_waiting", "org_cap", "org_build_held", "occasion_dates", "card_rule"),
     **_kinds(INFORM, "money", "budget_pct", "cost_overrun", "cost_check", "headroom", "topup", "mode_ack", "wa_cap", "advice", "credit_expiry", "credit_window", "machine_time", "credit_line"),
@@ -171,6 +171,8 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of
     the ALARM list is an incident (`_alarm`): it can never be muted, and a repeat is counted on it."""
     tier = tier if tier in TIERS else "week"
+    if phone_on() and kind in TECH_KINDS:                         # JOB 4 (a): a technical note that needs no act of his never reaches him - the desk reads it in the log
+        log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
     if _on(): buttons, default, expires_h, dedupe_key = _shape(kind, episode, buttons, default, expires_h, dedupe_key)
     st = store(); key = dedupe_key or f"{kind}|{episode or ''}"
@@ -365,12 +367,54 @@ def alarm_retry(now=None):
     return n
 
 
+# ------------------------------------------------------------------ JOB 4 (a): every message reads on a phone (cell PHONE_SHAPE_ON)
+PHONE_LINES = 3            # a message on his phone: a headline, at most this many lines, one action
+PHONE_LINE_CHARS = 160     # a line longer than this ends with its whole words that fit and " ..." (an https address is never cut)
+TECH_KINDS = ("card_rule", "org_cap")      # technical notes that need no act of his: the desk's log line, never a message to him
+PHONE_HEADS = {"special_held": "Kept, not posted", "ab_ready": "A/B test is ready", "comment_reply": "A reply is ready"}      # the headline of a row that asks nothing (NAMES names the kinds that ask)
+
+def phone_on(): return _on() and S("PHONE_SHAPE_ON", bool)
+
+def phone_lines(text, n=PHONE_LINES, width=PHONE_LINE_CHARS):
+    """A row's words as at most `n` lines for a phone: its first sentences, each whole when it fits `width` characters, else its whole words that
+    fit and " ..." - an https address is whole or not there. Returns (lines, cut): cut = some words were left out."""
+    t = " ".join(_plain(str(text or "")).split())
+    if n <= 0 or not t: return [], bool(t)
+    out = []
+    cuts = [m for m in re.finditer(r"(?<=[.!?])\s+|(?<=[.!?]\")\s+", t) if t[:m.start()].count('"') % 2 == 0]      # never inside quotes
+    sents = [t[a:b].strip() for a, b in zip([0] + [m.end() for m in cuts], [m.start() for m in cuts] + [len(t)])]
+    for s in [x for x in sents if x][:n]:
+        if len(s) > width:
+            keep = ""
+            for w in s.split(" "):
+                if keep and len(keep) + 1 + len(w) > width:
+                    if w.startswith("https://"): keep += " " + w
+                    break
+                keep = f"{keep} {w}".strip()
+            s = keep.rstrip(" ,;:-") + " ..."
+        out.append(s)
+    return out, " ".join(out) != t
+
+def phone(row, tail=None):
+    """His WhatsApp words of a row: the headline (its plain name), at most PHONE_LINES lines - what his silence does (`tail`; by default its
+    default_action) is the last - and, where words were left out, where the whole text is (the dashboard; the e-mail for a kind no screen shows)."""
+    d = str(row.get("default_action") or "")
+    tail = (f"If you do nothing: {d}." if d else "") if tail is None else tail
+    lines, cut = phone_lines(row.get("text"), PHONE_LINES - (1 if tail else 0))
+    if cut and lines: lines[-1] += " (whole text: " + ("your e-mail" if row.get("kind") in DASH_PRIVATE else "your dashboard") + ")"
+    return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or name(row.get('kind'))}*"] + lines + ([tail] if tail else []))
+
 def _email_body(row):
     btns = json.loads(row.get("buttons") or "[]")
     links = " ".join(f"<a href='{link(v, row['id'])}'>{l}</a>" for l, v in btns if link(v, row["id"]))      # dashboard redesign: the mail template makes the first answer its one button
     d = str(row.get("default_action") or ""); said = next((l for l, v in btns if v == d), "")      # the default in his words: the answer it stands for
     dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (at {row['expires_at'][:16].replace('T', ' ')} UTC)" if row.get("expires_at") else "") + ".</i></p>") if d else ""
-    return f"<p>{row['text']}</p>" + (f"<p data-answers='1'>{links}</p>" if links else "") + dflt
+    words = row["text"]
+    if phone_on() and row.get("kind") not in DASH_PRIVATE:        # JOB 4 (a): three lines and one button; the e-mail of a kind no screen shows keeps every word
+        lines, cut = phone_lines(words, PHONE_LINES - (1 if d else 0))
+        from html import escape
+        words = "<br>".join(escape(x, quote=False) for x in lines) + (" <i>(whole text: your dashboard)</i>" if cut else "")
+    return f"<p>{words}</p>" + (f"<p data-answers='1'>{links}</p>" if links else "") + dflt
 
 
 def _deliver_now(row):

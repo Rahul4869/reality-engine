@@ -2109,7 +2109,7 @@ def test_m2_a_short_with_a_void_missing_or_failed_check_is_never_released_by_his
     for n, (gates, named) in enumerate(((_gates8(short_look=(CON.NA, "no look kit")), "the look of its pictures"),         # the void look of both real Shorts
                                         (_gates8(short_psyche=(CON.NA, "switched off")), "what pulls the viewer in"),       # a check that did not run
                                         (_gates8(short_sound=(CON.WAIVED, "waived")), "sound from the very first second"),  # not a pass that ran
-                                        ((_GATES8[0], None), "Not all of its checks ran"), (None, "Not all of its checks ran"))):      # a gate missing, no gates at all
+                                        ((_GATES8[0], None), "not all of its checks ran"), (None, "not all of its checks ran"))):      # a gate missing, no gates at all
         SH, SP, sid, posted = _short8(monkeypatch, setting, sid=f"SH20991120091{n}")
         upd = SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=gates)
         c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_held" and not NT.asks(c[0]), c                     # item 619: no tap, no clock that posts

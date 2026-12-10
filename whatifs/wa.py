@@ -192,7 +192,8 @@ def push(kind, row=None, now=None, text=""):
 def _push_alarm(row, now):
     """The alarm (item 180): its text with its buttons, or the template with the whole text. It reads NO quiet hours, NO daily cap, NO WhatsApp
     money cap, NO lever, NO Palace item and calls no model."""
-    text = str(row.get("text") or "") + (f" If you do nothing: {row['default_action']}." if row.get("default_action") else "")
+    from whatifs import notify as NT
+    text = NT.phone(row) if NT.phone_on() else str(row.get("text") or "") + (f" If you do nothing: {row['default_action']}." if row.get("default_action") else "")      # JOB 4 (a): a headline, three lines
     if in_window(now):
         btns = json.loads(row.get("buttons") or "[]")
         pairs = [(str(lbl), f"ACT|{row['id']}|{i}") for i, (lbl, _v) in enumerate(btns)]
@@ -266,7 +267,9 @@ def send_card(aid):
     row = next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), None)
     if not row: send_text("That message is no longer open."); return "(no such row)"
     btns = json.loads(row.get("buttons") or "[]"); at = _hhmm(row.get("expires_at"))
-    text = str(row.get("text") or "") + (f"\nIf you do nothing: {row['default_action']}" + (f" (from {at})" if at else "") + "." if row.get("default_action") else "")
+    tail = f"If you do nothing: {row['default_action']}" + (f" (from {at})" if at else "") + "." if row.get("default_action") else ""
+    from whatifs import notify as NT                                     # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
+    text = NT.phone(row, tail) if NT.phone_on() else str(row.get("text") or "") + ("\n" + tail if tail else "")
     pairs = [(str(lbl), f"ACT|{aid}|{i}") for i, (lbl, _v) in enumerate(btns)] if row.get("status") in ("OPEN", "QUEUED") else []
     if len(pairs) > 3: send_list(text, "Choose", [(p, lbl, "") for lbl, p in pairs])
     elif pairs: send_buttons(text, pairs)
