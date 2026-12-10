@@ -435,9 +435,9 @@ def held_words(why):
     m = re.search(r"\(([^()]*)\)\s*$", w)
     if m and m.group(1).strip():
         names = [n.strip() for n in m.group(1).split(",") if n.strip()]
-        return "These checks did not pass: " + "; ".join(SHORT_CHECK_WORDS.get(n, n.replace("_", " ")) for n in names)
-    if "gate" in w or not w or "no check" in w: return "Not all of its checks ran"
-    return w[:1].upper() + w[1:]
+        return "it did not pass these checks: " + "; ".join(SHORT_CHECK_WORDS.get(n, n.replace("_", " ")) for n in names)
+    if "gate" in w or not w or "no check" in w: return "not all of its checks ran"
+    return w[:1].lower() + w[1:]
 
 def _await_review(path, c, kind, episode, beats, checks=""):
     """v12 B-OWNER (PART 7, R18 (7 c)): with TWO_SCREENS_ON a special whose check result recorded at making is "pass" is a `special_ready` card that
@@ -460,8 +460,8 @@ def _await_review(path, c, kind, episode, beats, checks=""):
     elif kind == "short":                                          # item 619 (the desk, JOB 4): a Short whose checks did not all run and pass is never put to him with an Approve
         why = str(checks or "").strip() or "it has no check on record"
         log(f"Short {episode} is made and HELD, no tap put to the owner: {why}", "WARN", episode)
-        NT.send("special_held", f"Your new Short is made and kept; it is not posted. {held_words(why)}. Nothing for you to do."
-                + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=episode, dedupe_key=f"special|{episode}")
+        NT.send("special_held", f"Your new Short is kept, not posted - {held_words(why)}. Nothing for you to do."
+                + (f" Watch it: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=episode, dedupe_key=f"special|{episode}")
         return {"status": "HELD", "file": f"drive:{fid}"}
     else:                                                          # A SPECIAL WITH NO RECORDED CHECK RESULT IS NOT POSTED BY SILENCE (no expiry, no renewal)
         why = str(checks or "").strip() or "it has no check on record"      # LIVE_AUDIT M2: a Short whose checks did not all run and pass says which

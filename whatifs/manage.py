@@ -368,6 +368,10 @@ def tick():
         from whatifs import packaging as PK
         PK.rotate_tick()
     except Exception as x: log(f"packaging rotation skipped: {scrub(x)}", "WARN")
+    try:                                                        # JOB 4 (c): YouTube's own A/B test kept ready for him - optional, never waits
+        from whatifs import packaging as PK
+        PK.ab_ready()
+    except Exception as x: log(f"the A/B test row was not written: {scrub(x)}", "WARN")
     try:                                                        # v9.4a (WP4): queued owner messages, silence = default, the digest (NT: the module's own import - a local one here hides it from the paused branch)
         NT.tick()
         try:                                                    # v12 V1c (D13): one verdict ask a release - his tap is the label the judged floor is scored against
@@ -823,6 +827,8 @@ def learn():
             if not plan9: continue
             CM.post_jury_comment(e9, plan9)
             tl9 = CM.process_comments(e9, plan9)
+            try: CM.reply_ready(e9)                             # JOB 4 (c): a ready reply for the first comments - his optional one tap
+            except Exception as x9: log(f"ready replies not offered: {scrub(x9)}", "WARN", e9.get("episode_id"))
             if tl9 is not None:
                 try: cups9 = json.loads(e9.get("teacup_json") or "[]")
                 except Exception: cups9 = []

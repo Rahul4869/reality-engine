@@ -309,3 +309,35 @@ def shock_score(title):
 def rank_titles(titles):
     """Natural first, then the highest stop-scrolling score; ties keep the packager's order."""
     return sorted([t for t in titles if str(t or "").strip()], key=lambda t: (bool(natural_issues(t)), -shock_score(t)))
+
+# ---------------------------------------------------------------- JOB 4 (c): his optional one-tap - YouTube's own A/B test, kept ready (switch NATIVE_TEST_REMINDER_ON)
+def ab_ready(now=None):
+    """Every tick: once a long video with two or more title and thumbnail pairs (Packaging_Tests) is out (its slot passed), ONE optional row tells
+    him YouTube's own Test & Compare is ready (Studio on a computer; Shorts are not eligible): the Studio link, each title and its thumbnail in his
+    Drive. His tap "I started it" marks the test (`native_test`), so code edits nothing of the video inside it (`may_edit`). Nothing waits for him.
+    Returns how many were told."""
+    if not S("NATIVE_TEST_REMINDER_ON", bool): return 0
+    now = now or now_utc(); st = store(); n = 0
+    told = {r.get("episode_id") for r in st.rows("Owner_Actions") if r.get("kind") == "ab_ready"}
+    by = {}
+    for r in st.rows("Packaging_Tests"): by.setdefault(r.get("episode_id"), []).append(r)
+    for e in st.rows("Episodes"):
+        ep = e.get("episode_id"); rows = sorted(by.get(ep, []), key=lambda r: str(r.get("variant") or "")); rel = parse_iso(e.get("slot_et"))
+        if ep in told or not e.get("yt_id") or len(rows) < 2 or not rel or rel > now: continue
+        pairs = " ".join(f"{r.get('variant')}: {str(r.get('title') or '')[:100]}" + (f" (thumbnail https://drive.google.com/file/d/{str(r.get('thumb_file'))[6:]}/view)"
+                         if str(r.get("thumb_file") or "").startswith("drive:") else "") + "." for r in rows)
+        NT.send("ab_ready", f"Optional: YouTube's own A/B test is ready for \"{str(e.get('title') or ep)[:80]}\" - {len(rows)} titles and thumbnails. "
+                f"On a computer, open https://studio.youtube.com/video/{e['yt_id']}/edit and choose Test & Compare. "
+                f"Tap I started it and the pipeline changes nothing of this video while the test runs. {pairs}",
+                [("I started it", f"NATIVETEST {ep}"), ("Leave it", "OK")], episode=ep, tier="week", dedupe_key=f"ab_ready|{ep}")
+        n += 1
+    return n
+
+def _ab_answer(row, choice):
+    p = str(choice).split()
+    if len(p) >= 2 and p[0].upper() == "NATIVETEST":
+        return f"noted: the pipeline changes nothing of this video for {S('PKG_TEST_DAYS', float):g} days" if native_test(p[1]) else "that video is not on record"
+    return "recorded"
+
+def register():
+    NT.register("ab_ready", on_answer=_ab_answer)

@@ -7,7 +7,7 @@ MODE_IDS = {"lean": "runway", "runway": "runway", "standard": "standard", "growt
 SETTINGS_MAP = {"shorts_per_week": ("SHORTS_PER_WEEK", "week"), "localizations": ("LOCALIZATIONS_ON", "bool"), "affiliate_block": ("AFFILIATE_ON", "bool"),   # v12 V2c-b: standalone Shorts a week, 1 to 5 (the owner's own tap); v12 B9 (issue 102): the two entries the comment had swallowed
                 "native_test_reminder": ("NATIVE_TEST_REMINDER_ON", "bool"), "visual_lab": ("VISUAL_LAB_ON", "bool"), "facts_watch": ("FACTS_WATCH_ON", "bool"),
                 "shorts_series": ("SHORTS_SERIES_ON", "bool"), "hype_ask": ("HYPE_ASK_ON", "bool")}      # v12 B9 (step 8, miss 312): his two Partner Program switches - a tap is kept; nothing in production reads them yet
-LATER = ("native_test_reminder",)      # v12 B9 (RULINGS_U3b 1): the entries of SETTINGS_MAP whose cell is not in core.DEFAULTS yet - a tap answers "that switch arrives with a later release"; a name leaves this list the day its cell arrives (the list only shrinks)
+LATER = ()      # v12 B9 (RULINGS_U3b 1): the entries of SETTINGS_MAP whose cell is not in core.DEFAULTS yet - a tap answers "that switch arrives with a later release"; a name leaves this list the day its cell arrives (the list only shrinks)
 
 # ------------------------------------------------------------------ snapshot
 def _f(v, d=0.0):

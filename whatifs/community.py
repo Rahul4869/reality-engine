@@ -269,3 +269,34 @@ def variety_issues(plan, hist):
     except Exception: prev = []
     if prev and prev == [e["kind"] for e in plan.get("exhibits", [])] and len(prev) >= 3: out.append("the same exhibit sequence as last episode")
     return out
+
+# ---------------------------------------------------------------- JOB 4 (c): his optional one-tap - a ready reply for the first comments
+FIRST_REPLIES = 3      # the first comments of a video whose ready reply (Comment_Queue `draft`) is put to him, each once
+
+def reply_ready(e):
+    """Daily, after `process_comments`: each of the first FIRST_REPLIES comments of the video that has a ready reply and still waits (QUEUED) comes
+    to him once as a row he may answer with one tap - "Send this reply" posts it under the comment (`_reply_answer`). Nothing waits for him and
+    nothing is posted without his tap. With TWO_SCREENS_ON only. Returns how many were told."""
+    if not S("TWO_SCREENS_ON", bool): return 0
+    st = store(); ep = e.get("episode_id"); n = 0
+    told = {str(r.get("dedupe_key") or "") for r in st.rows("Owner_Actions") if r.get("kind") == "comment_reply"}
+    for r in [x for x in st.rows("Comment_Queue") if x.get("episode_id") == ep and x.get("draft")][:FIRST_REPLIES]:
+        key = f"comment_reply|{r.get('comment_id')}"
+        if key in told or r.get("status") != "QUEUED": continue
+        NT.send("comment_reply", f"A viewer wrote: \"{str(r.get('text') or '').replace(chr(34), chr(39))[:200]}\". A reply is ready: \"{str(r.get('draft')).replace(chr(34), chr(39))[:200]}\". Optional: tap Send this reply to post it.",
+                [("Send this reply", f"REPLY {r.get('comment_id')}"), ("Leave it", "OK")], episode=ep, tier="week", dedupe_key=key)
+        n += 1
+    return n
+
+def _reply_answer(row, choice):
+    p = str(choice).split()
+    if len(p) < 2 or p[0].upper() != "REPLY": return "recorded"
+    st = store(); r = next((x for x in st.rows("Comment_Queue") if x.get("comment_id") == p[1]), None)
+    if not r or not r.get("draft"): return "that comment is not on record"
+    if r.get("status") != "QUEUED": return f"already {str(r.get('status')).lower()}"
+    from whatifs import publish as PUB
+    if not PUB.yt_reply(p[1], r["draft"]): return "the reply could not be posted: try again later"
+    st.update("Comment_Queue", "comment_id", p[1], {"status": "REPLIED", "replied_at": iso()}); return "your reply is posted"
+
+def register():
+    NT.register("comment_reply", on_answer=_reply_answer)
