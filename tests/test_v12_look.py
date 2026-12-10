@@ -512,7 +512,7 @@ def test_10_the_house_grade_stands_under_the_captions_and_one_source_grades_the_
     for g in ("", RN.GRADE): SH._assemble(shots, ["a.mp4", "b.mp4"], "m.wav", "c.ass", "F", "o.mp4", 3.5, grade=g)
     W, H = SP._vsize()
     today = ";".join([f"[{k}:v]setpts={SH.slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={SH.FPS},tpad=stop_mode=clone:stop_duration=6,"
-                      f"trim=0:{float(s['end']) - float(s['start']):.3f},setpts=PTS-STARTPTS,format=yuv420p[v{k}]" for k, s in enumerate(shots)]
+                      f"trim=end_frame={n},setpts=PTS-STARTPTS,format=yuv420p[v{k}]" for k, (s, n) in enumerate(zip(shots, (60, 45)))]          # DUET job 1: cut by frames (2.0 s and 1.5 s at 30)
                      + ["[v0][v1]concat=n=2:v=1:a=0[body]", "[body]ass=c.ass:fontsdir=F[vout]"])          # today's `make`, built by hand
     assert seen[0] == today, seen[0]                                                                         # no grade: the filter of today, byte for byte
     assert seen[1] == today.replace("[body]ass=", f"[body]{RN.GRADE},ass="), seen[1]                          # the grade UNDER the captions, never over them
