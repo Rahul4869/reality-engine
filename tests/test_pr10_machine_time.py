@@ -553,3 +553,26 @@ def test_r9_a_ticks_code_crash_is_repaired_and_a_sheets_quota_error_is_skipped()
             .replace("ModuleNotFoundError: No module named 'cv2'", "RuntimeError: Sheets busy after retries").replace('"quota": 0', '"quota": 5'))
     google = real.replace("ModuleNotFoundError: No module named 'cv2'", "RuntimeError: Sheets 403: Quota exceeded for quota metric 'Read requests' and limit 'Read requests per minute per user'")
     assert (_skip_step_reads(real), _skip_step_reads(busy), _skip_step_reads(google)) == ("repaired", "skipped", "skipped")
+
+
+# ------------------------------------------------------------------ LIVE_AUDIT M3 (A2/A3): a no-op tick does not download Python and its packages again
+def test_m3_the_tick_restores_its_python_and_packages_and_installs_only_on_a_miss():
+    """LIVE_AUDIT M3 (A2/A3; run 48602839556 'ACTION {"action": "idle"}', 160 s = 3 billed minutes). MEASURED from the 81 saved idle ticks of 8-10 Dec
+    (medians): set up 1.5 s, checkout 4.0 s, setup-python 21.0 s (it downloads Python 3.11 on ubuntu-slim every tick), pip 18.6 s (the same four
+    packages every tick), the app 87.6 s; total 137.3 s = 3 billed minutes. MENDED: the tick restores the runner's Python folder - Python and the
+    four packages already installed - from GitHub's cache, keyed by the workflow's own text, BEFORE setup-python (which then finds it); pip runs only
+    on a miss. A due tick runs the same Python 3.11, the same pip line and the same command; the produce and release jobs are untouched."""
+    tick = _wf("pipeline.yml")["jobs"]["tick"]; steps = tick["steps"]
+    uses = [s.get("uses", "") for s in steps]
+    i_cache = next(i for i, s in enumerate(steps) if s.get("uses", "").startswith("actions/cache@"))
+    i_py = uses.index("actions/setup-python@v6")
+    i_pip = next(i for i, s in enumerate(steps) if str(s.get("run", "")).startswith("pip install"))
+    assert uses[0] == "actions/checkout@v6" and 0 < i_cache < i_py < i_pip, uses
+    c = steps[i_cache]; assert c["uses"] == "actions/cache@v5" and c["with"]["path"] == "${{ runner.tool_cache }}/Python" and c.get("id") == "pycache"
+    assert c["with"]["key"] == "tick-python-${{ runner.os }}-${{ hashFiles('.github/workflows/pipeline.yml') }}" and "restore-keys" not in c["with"]      # an exact hit only: the pip line is in the key
+    assert steps[i_py]["with"] == {"python-version": "3.11"}
+    assert steps[i_pip]["if"] == "steps.pycache.outputs.cache-hit != 'true'"
+    assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"')
+    assert steps[-1] == {"id": "t", "run": "python -m whatifs.cli tick"}
+    pl = _wf("pipeline.yml")["jobs"]
+    for j in ("owner_inbox", "produce", "release"): assert not any(str(s.get("with", {}).get("path", "")).endswith("/Python") for s in pl[j]["steps"]), j      # nothing else changed

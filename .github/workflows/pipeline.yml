@@ -49,10 +49,16 @@ jobs:
       inbox: ${{ steps.t.outputs.inbox }}
     steps:
       - uses: actions/checkout@v6
+      - id: pycache                     # LIVE_AUDIT M3: Python and the four packages, installed once, restored on every later tick (measured: setup-python 21 s + pip 18.6 s of an idle tick's 137 s)
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.tool_cache }}/Python
+          key: tick-python-${{ runner.os }}-${{ hashFiles('.github/workflows/pipeline.yml') }}
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py)
+      - if: steps.pycache.outputs.cache-hit != 'true'
+        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py)
       - id: t
         run: python -m whatifs.cli tick
   owner_inbox:                          # CH-4 (OE2-2): a kept input whose dispatch GitHub refused is handled at the next tick, not only at his next tap
