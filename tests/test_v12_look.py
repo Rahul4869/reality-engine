@@ -935,3 +935,23 @@ def test_a_lost_second_look_with_no_lever_that_can_act_says_no_fix_ran_and_rende
         assert any("the film stays as rendered" in w for w in warns) and not any("rendered again" in w or "fixed film stands" in w for w in warns), warns
         assert r.get("ok"), r
     finally: _gone(ep)
+
+
+# ---------------------------------------------------------------- LIVE_AUDIT M6 (C3): a look that was not judged as a pass is never counted as passed
+def test_m6_a_void_look_check_counts_as_not_passed_in_the_summary(monkeypatch):
+    """LIVE_AUDIT M6 (C3; run 48455788308: 'look bar: void (no look kit) - the film is not held for its look' then 'contract short_file: 4/4 pass').
+    MENDED: the gate's summary counts a look row as passed only when its status is PASS - a void session, no session, a first fail or a switched-off
+    bar is named NOT PASSED and never counted in the passes. What holds a film is unchanged (a void look holds nothing, as the owner's rule says)."""
+    from whatifs import contract as CON
+    lines = []; monkeypatch.setattr(CON, "log", lambda m, *a, **k: lines.append(str(m)))
+    monkeypatch.setattr(CON, "FEATURES", [("short_moving", "short_file", lambda c: (CON.PASS, "every half second moves"), "moves"),
+                                          ("short_look", "short_file", CON._look, "the look bar")])
+    monkeypatch.setattr(LOOK, "on", lambda: True)
+    g = CON.run("short_file", {"look": {"status": "void", "why": "no look kit"}}, "SHM6A", write=False)
+    assert g["ok"] is True and g["failed"] == [] and [r["status"] for r in g["rows"]] == [CON.PASS, CON.NA]          # nothing held, as before
+    assert lines[0] == "contract short_file: 1/2 pass; NOT PASSED: short_look (no look kit)", lines
+    lines.clear(); g = CON.run("short_file", {}, "SHM6B", write=False)
+    assert lines[0] == "contract short_file: 1/2 pass; NOT PASSED: short_look (not judged)", lines                   # no session at all
+    lines.clear(); monkeypatch.setattr(CON, "_look", lambda c: (CON.PASS, "8 of 8 look points"))
+    monkeypatch.setattr(CON, "FEATURES", [(f, s, (CON._look if f == "short_look" else p), w) for f, s, p, w in CON.FEATURES])
+    CON.run("short_file", {}, "SHM6C", write=False); assert lines[0] == "contract short_file: 2/2 pass", lines        # a judged pass is a pass

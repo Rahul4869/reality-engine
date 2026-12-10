@@ -1310,9 +1310,13 @@ def run(stage, ctx, ep, write=True, only=None):
         try: store().append("Feature_Ledger", rows)
         except Exception as e: log(f"ledger not written: {scrub(e)}", "WARN", ep)
     ok = not held or not S("CONTRACT_ON", bool)
-    log(f"contract {stage}: {len(rows) - len(held)}/{len(rows)} pass" + (f"; FAILED: {', '.join(f for f, _ in held)}" if held else ""), "INFO" if not held else "WARN", ep)
+    unjudged = [(r["feature"], r["evidence"]) for r in rows if r["feature"] in LOOK_ROWS and r["status"] == NA]      # LIVE_AUDIT M6 (C3): a look not judged as a pass is never counted as passed (it holds nothing, as before)
+    log(f"contract {stage}: {len(rows) - len(held) - len(unjudged)}/{len(rows)} pass" + (f"; FAILED: {', '.join(f for f, _ in held)}" if held else "")
+        + (f"; NOT PASSED: {', '.join(f'{f} ({str(e)[:80]})' for f, e in unjudged)}" if unjudged else ""), "INFO" if not held else "WARN", ep)
     for f_, ev_ in held: log(f"contract {stage} {f_}: {str(ev_)[:240]}", "WARN", ep)          # v11.1: the reason, not just the name
     return {"ok": ok, "failed": held, "rows": rows}
+
+LOOK_ROWS = ("short_look", "look_bar")      # LIVE_AUDIT M6: the look bar's two rows - counted passed in a gate's summary only when their status is PASS
 
 def failed(rows):
     """v12 B-OWNER (PART 7): the (feature, evidence) of every ledger row whose status is FAIL - the ONE expression that holds a video, asked by `run`
