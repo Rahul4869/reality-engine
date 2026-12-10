@@ -10,7 +10,7 @@ ROOT = TRU.ROOT
 PACKED = ("whatifs/", "tools/", "tests/", ".github/workflows/", ".github/actions/", "mission_control/", "docs/CURRENT/", "requirements.txt", "README.md", "PRIVACY.md",
           "CLAUDE.md", ".gitignore", "LICENSE.txt")
 # WHAT STAYS OUT, by name: a tracked top-level entry that is in neither list stops the build, so a new folder is a decision, never an accident.
-NEVER = ("handoff_v12/", "voice_samples/", "docs/ARCHIVE/", "archive/", "last_error.txt", ".keepalive")
+NEVER = ("handoff_v12/", "voice_samples/", "docs/ARCHIVE/", "archive/", "last_error.txt", ".keepalive", "DUET/")      # DUET/: the build desk's jobs and reports, never part of the product
 LEDGER = "docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md"
 LEDGER_STUB = ("your own requirements ledger starts here\n"
                "\n"
