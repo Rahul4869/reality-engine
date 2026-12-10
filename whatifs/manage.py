@@ -776,6 +776,8 @@ def learn():
     except Exception as x: log(f"v12 DRAWN-b flips skipped: {scrub(x)}", "WARN")
     try: drift_upgrade(st)                                       # v12 DRIFT (review 7 (c)): the drift calls count as growth extras
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
+    try: m8_watch_upgrade(st)                                    # LIVE_AUDIT M8: four YouTube Help pages join the weekly page watch (after the drift move)
+    except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
@@ -1068,6 +1070,21 @@ DRIFT_FLIPS = (("GROWTH_ITEMS", "shorts_lab,pilot,outlier,advisor,price_watch,re
                 "shorts_lab,pilot,outlier,advisor,price_watch,research_card,engagement,drift"),
                ("FACTS_WATCH_URLS", "https://developers.google.com/youtube/v3/revision_history,https://developers.google.com/youtube/analytics/revision_history,https://support.google.com/youtube/answer/72851,https://docs.claude.com/en/release-notes/api,https://ai.google.dev/gemini-api/docs/changelog,https://developers.cloudflare.com/workers/platform/limits/",
                 "https://developers.google.com/youtube/v3/revision_history,https://developers.google.com/youtube/analytics/revision_history,https://support.google.com/youtube/answer/72851,https://docs.claude.com/en/release-notes/api,https://ai.google.dev/gemini-api/docs/changelog,https://developers.cloudflare.com/workers/platform/limits/,https://platform.claude.com/docs/en/about-claude/model-deprecations,https://ai.google.dev/gemini-api/docs/deprecations,https://developers.facebook.com/documentation/development/graph-api/changelog,https://fal.ai/docs/changelog"))      # S9 (rule 6): four pages join the watch - a written cell that still holds the old default gets them
+
+# LIVE_AUDIT M8 (list 4, E): the YouTube Help pages of the monetisation policies join the weekly page watch (channel monetisation policies,
+# 14328491, 12504220 and the Partner Programme's bar). Moved once, after the drift move, only where the cell still holds the default it left.
+M8_PAGES = tuple(f"https://support.google.com/youtube/answer/{n}" for n in (1311392, 14328491, 12504220, 12843009))
+
+def m8_watch_upgrade(st):
+    """ONE time (LIVE_AUDIT M8): FACTS_WATCH_URLS gains M8_PAGES where the cell still holds the default the drift move left (a list he typed is
+    never touched). Never runs twice."""
+    if str(S("LIVE_AUDIT_M8_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = ["FACTS_WATCH_URLS"] if have.get("FACTS_WATCH_URLS") == DRIFT_FLIPS[1][2] else []
+    if done: set_setting("FACTS_WATCH_URLS", DRIFT_FLIPS[1][2] + "," + ",".join(M8_PAGES))
+    set_setting("LIVE_AUDIT_M8_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("LIVE_AUDIT M8: the weekly page watch now reads the four YouTube Help pages of the monetisation policies")
+    return done
 
 def drift_upgrade(st):
     """ONE time: GROWTH_ITEMS gains drift where the cell still holds the old default. Never runs twice."""
@@ -1817,6 +1834,8 @@ def setup():
     except Exception as x: log(f"v12 DRAWN-b flips skipped: {scrub(x)}", "WARN")
     try: drift_upgrade(st)                                       # v12 DRIFT (review 7 (c)): the drift calls count as growth extras
     except Exception as x: log(f"v12 DRIFT flips skipped: {scrub(x)}", "WARN")
+    try: m8_watch_upgrade(st)                                    # LIVE_AUDIT M8: four YouTube Help pages join the weekly page watch (after the drift move)
+    except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
