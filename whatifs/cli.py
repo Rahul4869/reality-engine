@@ -282,6 +282,8 @@ def main():
                 if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
                     try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
                     except Exception as x: log(f"the Short's title row was not written: {str(x)[:160]}", "WARN")
+                    try: from whatifs import voice_trial as VL; VL.trial()      # F4: the one voice trial (VOICE_TRIAL_ON, once)
+                    except Exception as x: log(f"the voice trial was not made: {str(x)[:160]}", "WARN")
                 print(json.dumps({k: v for k, v in out_s.items() if k != "path"}, default=str)); return      # SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
             else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(res10[-1])

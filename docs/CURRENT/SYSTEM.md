@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 169 code modules, 1272 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 170 code modules, 1276 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -550,6 +550,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/visual_lab.py | Visual Lab: weekly ranking of picture treatments by how viewers held during them, proposed at the same cost. |
 | whatifs/voice.py | Narration voice and pacing: the TTS engine with its fallback, human-style timing, markers and the master chain. |
 | whatifs/voice_lab.py | Voice samples and the voice check: samples emailed, uploaded to Drive and kept as a GitHub artifact. |
+| whatifs/voice_trial.py | JOB 4B F4: the one voice trial - the same lines of a Short in three voices, one tap each; his pick goes to SHORT_GUIDE_VOICE, his silence keeps today's voice. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
 | whatifs/ypp.py | The North-Star tracker: weekly YouTube Analytics progress toward the Partner Program thresholds. |
@@ -1069,6 +1070,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | A script preview | script_preview | card | needs | nothing changes; it is reported in the morning message |
 | Character pictures | sheets_review | card | needs | nothing changes; it is reported in the morning message |
 | Voice samples | voice_pick | card | needs | nothing changes; it is reported in the morning message |
+| Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it is reported in the morning message |
 | Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
 | A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |

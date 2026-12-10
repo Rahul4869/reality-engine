@@ -295,9 +295,24 @@ class NarrationResult:
     voiceprint: str
     style: str
 
+def short_pick(blend: Blend, speaker_blends: dict | None, seed: str):
+    """JOB 4B F4: his pick from the voice trial (cell SHORT_GUIDE_VOICE 'Voice|style'; empty = today's voice) for the guide of a Short - the one
+    narration whose seed ends '|short' (shorts2.voice). Returns (blend, speaker_blends): new objects when his pick applies, else the same ones."""
+    if not str(seed or "").endswith("|short"): return blend, speaker_blends
+    try:
+        from whatifs.core import S
+        v = str(S("SHORT_GUIDE_VOICE") or "").strip()
+    except Exception: return blend, speaker_blends
+    gv, _, gs = v.partition("|")
+    if not gv.strip(): return blend, speaker_blends
+    from dataclasses import replace
+    nb = replace(blend, gvoice=gv.strip(), gstyle=gs.strip())
+    return nb, {k: (replace(b, gvoice=gv.strip(), gstyle=gs.strip()) if (b is blend or k == "DIRECTOR") else b) for k, b in (speaker_blends or {}).items()}
+
 def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             seed: str = "lab", humanize: bool = True, breaths: bool = True,
             backend=None, speaker_blends: dict[str, Blend] | None = None, unit_hook=None, line_beats=None) -> NarrationResult:
+    blend, speaker_blends = short_pick(blend, speaker_blends, seed)      # JOB 4B F4: the guide of a Short speaks in his pick (SHORT_GUIDE_VOICE)
     rng = random.Random(hashlib.md5(f"{seed}|{style}".encode()).hexdigest())
     try:
         from whatifs.core import S
