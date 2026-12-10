@@ -165,6 +165,10 @@ article.case.done { opacity: .7; }
 .calm p { margin: 0; }
 /* Home: the glance tiles, the rows that wait, the two video lines */
 .glance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.glance.wide { grid-column: 1 / -1; }      /* JOB 4 (b): Published, the width of the grid */
+.glance .prow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.glance .prow .pt { display: flex; flex-direction: column; min-width: 0; } .glance .prow .pt b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glance .prow .pv { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
 .glance { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; box-shadow: var(--shadow); }
 .glance.hot { border-color: var(--accent); }
 .glance.warn { border-color: var(--brass); }
@@ -873,18 +877,15 @@ function glancePart() {      // four tiles, each one tap from its view
   const chan = `<div class="glance" data-go="videos" data-anchor="channel">${head("videos", "channel", "Channel")}
     ${known(vw.v) ? `<span class="gline muted">Views, 28 days</span><b class="gbig" style="font-size:20px">${short(vw.v)}</b>${delta(vw.change_7d)}` : ""}
     <span class="gline muted">Subscribers</span><b class="gbig" style="font-size:20px">${known(sb.v) ? num(sb.v) : `<span class="muted" style="font-size:15px">no data yet</span>`}</b>${known(sb.v) ? delta(sb.change_7d) : ""}</div>`;
-  return `<div class="blk b-glance"><div class="glance-grid">${needs}${goal}${money}${chan}</div></div>`;
+  return `<div class="blk b-glance"><div class="glance-grid">${needs}${money}${publishedTile(head)}${goal}${chan}</div></div>`;      // JOB 4 (b): what waits for a tap and the month's money first
 }
-function homeLines() {       // one row "Next up", one row "Last video"
+function homeLines() {       // one row "Next up" (JOB 4 (b): what went out is the Published block at the top of Home)
   const v = S.videos || {}, nx = v.next, nr = (S.engine || {}).next_release || {};
   const n = nx || (nr.slot_iso ? { title: nr.title, slot: nr.slot_iso, steps: [] } : null);
   const stage = n && Array.isArray(n.steps) ? ((n.steps.find(x => x && (x.state === "now" || x.state === "held")) || {}).name || "") : "";
-  const last = (Array.isArray(v.recent) ? v.recent : []).filter(r => r && r.at).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
-  const vt = { Strong: "high", Good: "high", Below: "med" };
   return `<div class="blk b-lines">
     <button class="lrow" data-go="videos" data-anchor="nextup"><span class="lt"><small class="lk">Next up${n && n.slot ? DOT + esc(when(n.slot)) : ""}</small>${n ? `<b>${esc(n.title || "The next video")}</b><small>${stage ? "Now: " + esc(stage) : n.kind === "short" ? "Short" : "Long video"}</small>` : `<b>Nothing scheduled yet</b><small>The pipeline plans the next slot</small>`}</span>${ICON.right}</button>
-    <button class="lrow" data-go="videos" data-anchor="recent"><span class="lt"><small class="lk">Last video${last ? DOT + esc(ago(last.at)) : ""}</small>${last ? `<b>${esc(last.title || "Untitled")}</b><small>${last.kind === "short" ? "Short" : "Long video"}</small>` : `<b>No video is public yet</b><small>The first shows here with its views</small>`}</span>
-      ${last ? `<span class="views"><b>${known(last.views) ? short(last.views) : "-"}</b>${last.verdict ? `<span class="tag ${vt[last.verdict] || ""}">${esc(last.verdict)}</span>` : ""}</span>` : ""}</button></div>`;
+</div>`;
 }
 function delta(n, unit = "") {
   if (!known(n)) return "";
@@ -946,6 +947,14 @@ function channelPart() {
     ${vl ? `<div class="card"><div class="row"><span class="small muted">${esc(c.views_series.label || "Views, last 28 days")}</span><span class="small muted">${esc(c.views_series.src || "")}</span></div>${vl}</div>` : ""}
     ${spark(se) ? `<div class="card"><div class="row"><span class="small muted">${esc(se.label)}</span><span class="small muted">${esc(se.src || "")}</span></div>${spark(se)}</div>` : ""}
     ${kp ? fold("kpis", "How viewers respond", Object.keys(k).length + " numbers", `<div class="kpis">${kp}</div>`) : ""}</div>`;
+}
+function publishedTile(head) {   // JOB 4 (b): what went out and how it did - the newest three, each with its views and its word against his usual
+  const v = S.videos || {}, vt = { Strong: "high", Good: "high", Below: "med" };
+  const rows = (Array.isArray(v.recent) ? v.recent : []).filter(r => r && r.at).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 3);
+  const row = r => `<div class="prow"><span class="pt"><small class="muted">${r.kind === "short" ? "Short" : "Long video"}${DOT}${esc(ago(r.at))}</small><b>${esc(r.title || "Untitled")}</b></span>
+      <span class="pv"><b>${known(r.views) ? short(r.views) : "-"}</b>${r.verdict ? `<span class="tag ${vt[r.verdict] || ""}">${esc(r.verdict === "Waiting" ? "Not read yet" : r.verdict)}</span>` : ""}</span></div>`;
+  return `<div class="glance wide" id="published" data-go="videos" data-anchor="recent">${head("videos", "recent", "Published")}
+    ${rows.length ? rows.map(row).join("") : `<span class="gline muted">Nothing is public yet. The first video shows here with its views.</span>`}</div>`;
 }
 function partHome() { return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines(); }
 
