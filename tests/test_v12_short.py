@@ -360,13 +360,15 @@ def test_the_loop_stays_closed_when_shot_edges_fall_between_frames(tmp_path):
     clips.append(SH._reverse(clips[0], str(tmp_path / "c8.mp4"), 1.5))
     snd = str(tmp_path / "s.wav"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{total}", snd], check=True)
     ass = str(tmp_path / "c.ass"); open(ass, "w").write("[Script Info]\nScriptType: v4.00+\nPlayResX: 360\nPlayResY: 640\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
-    out = SH._assemble(shots, clips, snd, ass, "/usr/share/fonts", str(tmp_path / "o.mp4"), total)
+    fd = "/usr/share/fonts"
+    if os.name == "nt": ass, fd = ("'" + p.replace("\\", "/").replace(":", "\\:") + "'" for p in (ass, fd))      # as `make` quotes them on a Windows laptop: a drive colon breaks ffmpeg's ass= argument
+    out = SH._assemble(shots, clips, snd, ass, fd, str(tmp_path / "o.mp4"), total)
     got = int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", out],
                              capture_output=True, text=True, check=True).stdout.strip())
     assert got == round(total * SH.FPS) == sum(SH._frames(s) for s in shots), (got, total)          # every planned frame, none cut, none added
     assert SH._loop_diff(out) <= SH.LOOP_MAX, SH._loop_diff(out)                                         # the last frame is the first frame again
     open_out = str(tmp_path / "open.mp4"); clips[-1] = clips[0]                                        # a loop shot that is NOT the first clip reversed is still seen
-    assert SH._loop_diff(SH._assemble(shots, clips, snd, ass, "/usr/share/fonts", open_out, total)) > SH.LOOP_MAX
+    assert SH._loop_diff(SH._assemble(shots, clips, snd, ass, fd, open_out, total)) > SH.LOOP_MAX
 
 def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(monkeypatch, setting):
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?"); st = core.store(); setting("SHORT_FORMAT_FORCE", "S1")
