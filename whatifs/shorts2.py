@@ -884,7 +884,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
         if brk: LAD.order_done(topic["follow_of"], ep, now)     # the order is closed with the Short that paid it (an approved long-video breakout has two)
         if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing: it waits for the owner's one tap
-        elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now))
+        elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now, gates=(g, gf)))
         log(f"Short {ep} ({fmt} '{FMT.short_name(fmt)}', hook {arch}{', holdout' if choice.get('holdout') else ''}; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): "
             f"{sc['title']} -> {rec['status']}", episode=ep)
         return dict(rec, ok=True, path=out)
@@ -935,16 +935,30 @@ def _keep_master(ep, out, cov, now):
         except Exception as e: log(f"the {key} of Short {ep} was not kept in Drive ({scrub(e)[:100]}): it can only go out from this job", "WARN", ep)
     return rec
 
-def _hand_over(rec, sc, out, cov, reviewed, now):
+def _not_checked(gates):
+    """LIVE_AUDIT M2 (the desk's change of 10 Dec): '' when every check of the Short truly ran and passed at BOTH its gates (the script's and the
+    finished file's, the look bar included); else why it is NOT a checked video - a gate that did not run, or the checks by name whose row is not
+    PASS (void, not run, waived or failed). A row the gate wrote for a check that is not part of the Short's format ('not part of format ...',
+    `contract.run`) is no check of this Short."""
+    from whatifs import contract as CON
+    gs = list(gates or ())
+    if len(gs) < 2 or any(not isinstance(x, dict) or not x.get("rows") for x in gs): return "not every gate of the Short ran"
+    bad = [str(r.get("feature")) for x in gs for r in x["rows"] if r.get("status") != CON.PASS and not str(r.get("evidence") or "").startswith("not part of format")]
+    return ("not every check ran and passed (" + ", ".join(bad) + ")") if bad else ""
+
+def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
     """A Short is made and on record; now where it goes. The first SHORTS_REVIEW_FIRST_N wait for the owner's Approve (one message with the film).
     Every other one is handed to Publishing: D9's run `short_publish` - three native uploads of the one master, every row of the release sheet
-    read back (`whatifs/release.py`). Never raises: the Short is made whatever happens here. Returns what changed on its record."""
+    read back (`whatifs/release.py`). Never raises: the Short is made whatever happens here. Returns what changed on its record.
+    gates = (the short gate, the finished file's gate) as `contract.run` returned them (LIVE_AUDIT M2: only a Short all of whose checks ran and
+    passed carries the pass his silence posts; any other waits for his tap, with no clock)."""
     from whatifs import specials as SP, release as REL, ladder as LAD
     ep = rec["id"]; st = store()
     try:
         if reviewed < S("SHORTS_REVIEW_FIRST_N", int):
-            ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1): only a Short whose script gate and whose finished file held nothing is handed over (`run`: a held one is not made, a failed file goes to `_file_hold`) - it carries that pass, so his silence posts it
-            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck)
+            two = S("TWO_SCREENS_ON", bool); why = _not_checked(gates) if two else ""
+            ck = "pass" if two and not why else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts is carried only when every check of both gates ran and passed
+            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck or why)
             if ck: upd["checks"] = ck
         elif REL.on():
             REL.queue(ep, now); REL.short(ep, path=out, cover_path=cov, now=now)

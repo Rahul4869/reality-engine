@@ -441,8 +441,9 @@ def _await_review(path, c, kind, episode, beats, checks=""):
         NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
                 btn, tier="now", urgent=True, episode=episode, default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{episode}")
     else:                                                          # A SPECIAL WITH NO RECORDED CHECK RESULT IS NOT POSTED BY SILENCE (no expiry, no renewal)
-        NT.send("special_review", text, btn, tier="now", urgent=True, episode=episode, default="not posted: it has no check on record, so it waits for your tap",
-                dedupe_key=f"special|{episode}")
+        why = str(checks or "").strip() or "it has no check on record"      # LIVE_AUDIT M2: a Short whose checks did not all run and pass says which
+        NT.send("special_review", (head + f" Your silence does not post it: {why}." + tail) if checks else text, btn, tier="now", urgent=True, episode=episode,
+                default=f"not posted: {why}, so it waits for your tap", dedupe_key=f"special|{episode}")
     return {"status": "AWAITING_APPROVAL", "file": f"drive:{fid}"}
 
 def _ready_silence(row):

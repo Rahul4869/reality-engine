@@ -2044,6 +2044,11 @@ def _short8(monkeypatch, setting, on="TRUE", sid="SH209911200900"):
 def _sp_row(sid): return next(r for r in core.store().rows("Specials") if r.get("id") == sid)
 def _cards8(sid): return [r for r in core.store().rows("Owner_Actions") if r.get("episode_id") == sid]
 _SC8 = {"title": "You wake up at noon", "beats": [{"line": "You wake up at noon."}]}
+def _gates8(**odd):
+    """LIVE_AUDIT M2: the Short's two gates as `contract.run` returns them - every row PASS unless `odd` gives a check another (status, evidence)."""
+    def gate(names): return {"ok": True, "failed": [], "rows": [{"feature": f, "status": odd.get(f, (CON.PASS, "ok"))[0], "evidence": odd.get(f, (CON.PASS, "ok"))[1]} for f in names]}
+    return (gate(["short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche"]), gate(["short_moving", "short_sound", "short_variety", "short_look"]))
+_GATES8 = _gates8()
 
 def test_what_ran_by_default_says_what_his_silence_really_did(monkeypatch, setting):
     """PART 6 ("Decided for you": "ran by default") with PART 7 (FN2-6-2, the second finisher's). FOUND AT THE FINISH: `expire_defaults` writes the
@@ -2066,7 +2071,7 @@ def test_a_passed_short_of_the_first_three_is_posted_by_his_silence(monkeypatch,
     while uploads were closed is asked again at every tick (the pattern of `contract.review_sweep`). The card says what it cannot take back."""
     from whatifs import launch as LA
     SH, SP, sid, posted = _short8(monkeypatch, setting)
-    upd = SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc())
+    upd = SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_GATES8)      # LIVE_AUDIT M2: every check of both gates ran and passed
     c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_ready" and c[0]["expires_at"] and c[0]["default_action"] == "posted after 72 hours when its checks passed", c
     assert "it is posted by your silence" in c[0]["text"] and "only your own hand in each app takes it down" in c[0]["text"] and "no check on record" not in str(c[0])
     assert upd["checks"] == "pass" and _sp_row(sid)["checks"] == "pass" and _sp_row(sid)["status"] == "AWAITING_APPROVAL"
@@ -2077,7 +2082,7 @@ def test_a_passed_short_of_the_first_three_is_posted_by_his_silence(monkeypatch,
     assert _row(c[0]["id"])["answer"] == "posted after 72 hours when its checks passed"
     setting("TWO_SCREENS_ON", "FALSE"); assert SP.ready_sweep() == 0
     SH2, _SP2, sid2, _p2 = _short8(monkeypatch, setting, on="FALSE", sid="SH209911200901")         # the switch off: today's card and record, word for word
-    upd2 = SH2._hand_over({"id": sid2}, _SC8, "x.mp4", None, 0, core.now_utc()); o = _cards8(sid2)
+    upd2 = SH2._hand_over({"id": sid2}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_GATES8); o = _cards8(sid2)
     assert [(x["kind"], x["default_action"]) for x in o] == [("special_review", "not posted")] and o[0]["expires_at"] and "checks" not in upd2 and not _sp_row(sid2).get("checks")
 
 def test_m2_a_checked_short_is_released_by_his_silence_after_the_pipelines_own_wait_cell(monkeypatch, setting):
@@ -2087,14 +2092,32 @@ def test_m2_a_checked_short_is_released_by_his_silence_after_the_pipelines_own_w
     no number of the mend's own. Silence past it posts the Short; before it nothing is posted."""
     SH, SP, sid, posted = _short8(monkeypatch, setting)
     setting("CREATIVE_REVIEW_WAIT_H", "20")
-    SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc())
+    SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_GATES8)
     c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_ready", c
     left = (core.parse_iso(c[0]["expires_at"]) - core.now_utc()).total_seconds() / 3600.0; assert 19.9 < left <= 20.0, left
     assert c[0]["default_action"] == "posted after 20 hours when its checks passed" and "If you do nothing for 20 hours it is posted by your silence" in c[0]["text"]
     NT.expire_defaults(now=_later(19)); assert posted == [] and _row(c[0]["id"])["status"] == "OPEN"
     NT.expire_defaults(now=_later(21)); assert posted == [sid] and _row(c[0]["id"])["status"] == "DEFAULTED"      # his silence released it
     setting("CREATIVE_REVIEW_WAIT_H", "72"); SH2, _s, sid2, _p = _short8(monkeypatch, setting, sid="SH209911200902")
-    SH2._hand_over({"id": sid2}, _SC8, "x.mp4", None, 0, core.now_utc()); assert _cards8(sid2)[0]["default_action"] == "posted after 72 hours when its checks passed"      # the shipped cell: today's words
+    SH2._hand_over({"id": sid2}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_GATES8); assert _cards8(sid2)[0]["default_action"] == "posted after 72 hours when its checks passed"      # the shipped cell: today's words
+
+def test_m2_a_short_with_a_void_missing_or_failed_check_is_never_released_by_his_silence(monkeypatch, setting):
+    """LIVE_AUDIT M2 as the desk changed it (10 Dec ~18:57 UTC, after he judged SH202612100222 unwatchable): his silence releases a held Short ONLY
+    when every check of both its gates truly ran and passed, the look bar included. The two Shorts made so far (SH202612070132, SH202612100222)
+    both had 'look bar: void (no look kit)': such a Short is NOT a checked video - it stays AWAITING_APPROVAL on a card with no clock, whatever the wait."""
+    for n, (gates, named) in enumerate(((_gates8(short_look=(CON.NA, "no look kit")), "short_look"),                       # the void look of both real Shorts
+                                        (_gates8(short_psyche=(CON.NA, "switched off")), "short_psyche"),                   # a check that did not run
+                                        (_gates8(short_sound=(CON.WAIVED, "waived")), "short_sound"),                       # not a pass that ran
+                                        ((_GATES8[0], None), "not every gate"), (None, "not every gate"))):                   # a gate missing, no gates at all
+        SH, SP, sid, posted = _short8(monkeypatch, setting, sid=f"SH20991120091{n}")
+        upd = SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=gates)
+        c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_review" and not c[0]["expires_at"], c                  # a hold: no clock, never a default
+        assert named in c[0]["default_action"] and named in c[0]["text"] and "checks" not in upd and not _sp_row(sid).get("checks"), (c, upd)
+        NT.expire_defaults(now=_later(24 * 365)); SP.ready_sweep()
+        assert posted == [] and _sp_row(sid)["status"] == "AWAITING_APPROVAL" and _row(c[0]["id"])["status"] == "OPEN", (posted, _sp_row(sid))
+    SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209911200919")                                                  # every check ran and passed: released by his silence
+    SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_gates8(short_variety=(CON.NA, "not part of format S2 (What would you do?)")))
+    assert _cards8(sid)[0]["kind"] == "special_ready"; NT.expire_defaults(now=_later(73)); assert posted == [sid]                # a check not part of its format is no check of it
 
 def test_the_tick_asks_both_silences_again(monkeypatch, setting):
     """R17 (7 a) and G8-1 (the family of CA-1: a call inside a try whose test never asked whether it RAN). The real `manage.tick` calls
