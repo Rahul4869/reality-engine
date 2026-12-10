@@ -966,7 +966,8 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         return (_rtap(role, parse_json(txt)) if REPLY_TAPS else parse_json(txt)) if want_json else txt
     try:
         body, headers, info, room, mid, eff = _claude_body(fam, system, prompt, max_tokens, temperature, False, effort_for(role, ecls))
-        if mid in _NO_SAMPLING: body.pop("temperature", None)
+        from whatifs import drift as DR
+        if mid in _NO_SAMPLING or f"sampling|{mid}" in DR._known(): body.pop("temperature", None)      # LIVE_AUDIT M4 (F4): a batch has no 400 to fall back on - the drift book's known refusal is applied before it is sent
         r = requests.post(ANTH + "messages/batches", headers=headers, json={"requests": [{"custom_id": "r1", "params": body}]}, timeout=60)
         if r.status_code >= 300: raise RuntimeError(f"batch create {r.status_code}: {r.text[:200]}")
         bid = r.json()["id"]; t0 = time.time()
@@ -980,7 +981,11 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
             read = True; return _use(shut)
         res = requests.get(st["results_url"], headers=headers, timeout=120).text.strip().splitlines(); read = True
         item = json.loads(res[0])["result"]
-        if item.get("type") != "succeeded": raise RuntimeError(f"batch result {item.get('type')}")
+        if item.get("type") != "succeeded":
+            why = _batch_error(item)                                         # LIVE_AUDIT M4 (F4): the errored result's own words, in the log line
+            if "temperature" in body and re.search(r"temperature|top_p|top_k|sampling", why, re.I):
+                _NO_SAMPLING.add(mid); DR.fell_back("sampling", mid, episode)      # learned as the direct call learns it: the next batch goes without it
+            raise RuntimeError(f"batch result {item.get('type')}" + (f": {why}" if why else ""))
         return _use(item)
     except Exception as e:
         log(f"batch path not used for {role} ({str(e)[:140]}) - normal call instead", "WARN", episode)
@@ -997,7 +1002,16 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         log(f"batch {bid} for {role} did not end after its cancel - it may still be billed: Rs {usd * S('USD_INR', float):.2f} is on the ledger as batch_unread", "WARN", episode)
     return out
 
-BATCH_CLOSE_LOOKS = 18          # AF-L3: _batch_close reads the status at most this many times, BATCH_CLOSE_GAP_S apart (about three minutes)
+def _batch_error(item):
+    """LIVE_AUDIT M4: the words of an errored batch result ({"type": "errored", "error": {"type": "error", "error": {"type": ..., "message": ...}}}):
+    '<error type>: <message>' of the innermost error that has a message; '' when it has none."""
+    e = item.get("error") if isinstance(item, dict) else None; out = ""
+    while isinstance(e, dict):
+        if e.get("message"): out = f"{e.get('type') or 'error'}: {e['message']}"
+        e = e.get("error")
+    return out[:300]
+
+BATCH_CLOSE_LOOKS = 18         # AF-L3: _batch_close reads the status at most this many times, BATCH_CLOSE_GAP_S apart (about three minutes)
 BATCH_CLOSE_GAP_S = 10
 
 def _batch_close(bid, headers, episode=None):
