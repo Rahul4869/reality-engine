@@ -65,7 +65,7 @@ def _count_since(st, tab, col, since):
         if t and t >= t0: n += 1
     return n
 
-def _g3(st, out):
+def _g3(st, out, now=None):
     for tab in SHEET_TABS:
         try:
             hdr = st.header(tab); miss = [c for c in core.TABS[tab] if c not in hdr]; st.rows(tab)
@@ -102,8 +102,8 @@ def _g3(st, out):
     else:      # finish-7dec 17: red only for a quota answer the tick could NOT wait out ("failed"); a line from before it has no "failed": every answer counts
         q = int(c.get("quota") or 0); f = int(c.get("failed", q) or 0); waited = f", quota answers waited out {q - f}" if q > f else ""
         out.append(_row(3, "the last tick's Sheet count", f == 0, f"the last tick: calls {c.get('n')}, busiest minute {c.get('busiest_minute')}, quota errors {f}{waited}", "Run_Log", "message"))
-    day = now_utc() - QUOTA_WINDOW                                   # LIVE_AUDIT M9 item 10 (G10): a quota error days old is not counted
-    try: bad = [r for r in st.rows("Run_Log")[-LOG_ROWS:] if any(w in str(r.get("message") or "") for w in QUOTA_WORDS) and (parse_iso(r.get("ts")) or day) > day]
+    day = (now or now_utc()) - QUOTA_WINDOW                          # LIVE_AUDIT M9 item 10 (G10): a quota error days old is not counted; read against the caller's clock (check(now=...))
+    try: bad = [r for r in st.rows("Run_Log")[-LOG_ROWS:] if any(w in str(r.get("message") or "") for w in QUOTA_WORDS) and (parse_iso(r.get("ts")) or day - QUOTA_WINDOW) >= day]      # an error exactly 24 hours old is still of the last 24 hours; a row with no time is not counted (as before)
     except Exception as e:
         out.append(_row(3, "no quota error in the log", False, f"Run_Log: cannot be read ({type(e).__name__} {scrub(e)[:100]})", "Run_Log", "message")); return
     out.append(_row(3, "no quota error in the log", not bad, "Run_Log: no Sheets quota error in the last 24 hours" if not bad else f"Run_Log: a Sheets quota error at {bad[-1].get('ts')} - the tick sent too many calls", "Run_Log", "message"))
@@ -154,7 +154,7 @@ def check(st=None, now=None):
     """Only reads. Returns the rows of groups 1 to 7, in order; a group that cannot run gives ONE red row naming it."""
     st = st or store(); now = now or now_utc(); out = []
     _g0(out)                                                          # PATCH1 E6 (iv): no SHEET_ID outside fake mode - red before any group reads
-    for n, fn in ((1, lambda: _g1(st, now, out)), (2, lambda: _g2(st, out)), (3, lambda: _g3(st, out)), (4, lambda: _g4(st, out)), (5, lambda: _g5(out)), (6, lambda: _g6(st, out)), (7, lambda: (_g7(st, now, out), _credit(now, out)))):
+    for n, fn in ((1, lambda: _g1(st, now, out)), (2, lambda: _g2(st, out)), (3, lambda: _g3(st, out, now)), (4, lambda: _g4(st, out)), (5, lambda: _g5(out)), (6, lambda: _g6(st, out)), (7, lambda: (_g7(st, now, out), _credit(now, out)))):
         try: fn()
         except Exception as e: out.append(_row(n, f"group {n}", False, f"group {n} could not run: {type(e).__name__} {scrub(e)[:100]}"))
     return out
