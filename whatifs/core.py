@@ -250,6 +250,7 @@ class LocalStore:
         self.save()
     def rows(self, tab): return [dict(r) for r in self.d.get(tab, [])]
     def header(self, tab): return list(TABS.get(tab, []))      # v12 B10 step 10: it keeps no header row - the columns it writes are TABS'
+    def hold(self, tabs, keep_s): return 0      # JOB 2B N1: the tick's one batch read - this store reads its own file, it keeps nothing
     def headers(self, tabs): return {t: list(TABS.get(t, [])) for t in tabs}      # PATCH1 E1: row 1 of many tabs at once (firstrun group 3) - here TABS' columns
     def append(self, tab, rows):
         cols = TABS[tab]; self.d.setdefault(tab, [])
@@ -277,6 +278,7 @@ SHEET_QUOTA_WAIT_S = 180   # finish-7dec 17: a quota answer (429) is waited out 
                             # developers.google.com/workspace/sheets/api/limits): a job that only had to wait goes on. The 60 a minute are per user per project,
                             # so two jobs in one minute share them; the pace per job is NOT lowered - one job alone (most minutes) would then run slower every
                             # time, while an overlap (the tick and the daily learning loop) only waits here.
+TICK_READ_KEEP_S = 60      # JOB 2B N1: inside the tick (SheetStore.hold) a tab read once is reused this long - the tick's first minute; a write of its own still forgets it
 SHEET_PER_MIN = 50          # the most requests of ONE kind (read = GET, write = any other) this process sends in any 60 s: Google allows a user 60 of each a minute
 
 class SheetStore:
@@ -356,10 +358,24 @@ class SheetStore:
         return True
     def _all(self, tab, fresh=False):
         st = self._sheet_state(); kept = st["tabs"]; got = kept.get(tab)
-        if not fresh and got is not None and time.monotonic() - got[0] < SHEET_READ_KEEP_S: return got[1]      # read once, reused for SHEET_READ_KEEP_S: no request, not counted
+        if not fresh and got is not None and time.monotonic() - got[0] < st.get("keep", SHEET_READ_KEEP_S): return got[1]      # read once, reused for SHEET_READ_KEEP_S: no request, not counted
         gen = st["gen"]; v = self._req("GET", self.API + self.id + f"/values/{tab}").get("values", [])      # the forget count BEFORE the GET ...
         if st["gen"] == gen: kept[tab] = (time.monotonic(), v)      # ... kept only if no write of this store came meanwhile (worker threads write Cost_Log, Run_Log); a read that raised keeps nothing
         return v
+    def hold(self, tabs, keep_s):
+        """JOB 2B N1 (LIVE_AUDIT A2/A3: the idle tick inside its first minute): the tabs a tick reads, in ONE request (values:batchGet, one range per whole
+        tab) through `_req`, kept in this store's read memory; from now on a tab read once is reused for keep_s (never less than SHEET_READ_KEEP_S).
+        Only reads are served from the memory: a write of this store still forgets its tab before and after it is sent, and update(), update_where()
+        and header() still read Google fresh. A batch answered while a write of this store was in flight keeps nothing. Returns the tabs kept."""
+        st = self._sheet_state(); st["keep"] = max(SHEET_READ_KEEP_S, float(keep_s)); tabs = list(tabs)
+        if not tabs: return 0
+        gen = st["gen"]
+        got = self._req("GET", self.API + self.id + "/values:batchGet", params={"ranges": [f"'{t}'" for t in tabs], "majorDimension": "ROWS"})
+        vrs = (got or {}).get("valueRanges") or []
+        if st["gen"] != gen or len(vrs) != len(tabs): return 0
+        now = time.monotonic()
+        for t, vr in zip(tabs, vrs): st["tabs"][t] = (now, (vr or {}).get("values", []))
+        return len(tabs)
     def header(self, tab): v = self._all(tab, fresh=True); return list(v[0]) if v else []      # v12 B10 step 10: row 1 as the Sheet holds it NOW (firstrun reads it; ensure_tabs is the writer) - fresh: its one caller (firstrun.py line 70) reads rows(tab) right after, which the memory then serves
     def headers(self, tabs):
         """PATCH1 E1: row 1 of many tabs in ONE request (values:batchGet, one range '<tab>'!1:1 per tab) through `_req` - the same retries and quota words
