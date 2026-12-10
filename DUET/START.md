@@ -68,3 +68,37 @@ They will be added below, on branch duet-jobs, by the desk (the owner's messages
 live audit finds wrong; the optional one-tap steps). After job 1: if you can wake yourself, read this file again on branch
 duet-jobs every 3 hours until 17 Dec 2026 18:00 UTC and do any new job; stop for good when this file says END or that time has
 passed. If you cannot wake yourself, end after job 1 with the line: READY FOR THE NEXT JOB.
+
+## THE LINE (added 10 Dec, after the live audit): one line of work, no side lines
+The line is branch week-10dec (cut from short-pictures 4cb7996). Before every job: fetch, and cut your duet/ branch from the
+newest head of week-10dec. The desk's own builder is doing JOB 2 on that line now; the desk puts your finished job onto the line.
+While JOB 2 is marked TAKEN, do JOB 1 and touch ONLY whatifs/shorts2.py, whatifs/media.py, tools/rehearsal.py and their tests.
+Papers for the jobs, in this folder: DECISION.md (the two formats), WINNERS.md, YOUTUBE_PAGES.md, LIVE_AUDIT_RESULT.md.
+
+## JOB 2 - THE MENDS OF THE LIVE AUDIT: TAKEN by the desk's own builder. Do not do it.
+
+## JOB 3 - THE TWO SHORT FORMATS (after job 1; read DECISION.md, WINNERS.md rows 1, 11, 13, YOUTUBE_PAGES.md point 2)
+The pipeline has three Short formats S1, S2, S3 (whatifs/formats.py, whatifs/shorts2.py, whatifs/org/shortseat.py). Bring
+formats A and B of DECISION.md into them as the writer's and the picture-maker's RULES, changing as little structure as
+possible: no feature removed, the cost of a Short unchanged (the same count of paid clips; added scenes are stills with
+code-made motion).
+ A "IF THIS HAPPENED TO YOU" with a clock: 30-35 s; the top line for the first 3 s; word-pair captions; about 8 scenes of 3-4 s,
+   each under a TIME PASSED label that climbs; the payoff the largest consequence; the last line unfinished so the end runs into
+   the start; the verdict in two words stamped on the last scene.
+ B "YOUR FIRST DAY ..." a numbered series: about 60 s; the card DAY n at the top for 2 s; one word at a time captions; about 15
+   scenes; a bar or count that fills; one "wrong way / right way" moment; ends on what the next day brings; the parts of one
+   series share a title stem and name their part.
+ For both: something changes on screen at least every second (caption, label or camera move), counted by a check that reads
+ the MADE file, not the plan. First write DUET/REPORT_JOB_3_PLAN.md (one page: which of S1/S2/S3 each maps onto, what changes),
+ then build without waiting, then every checks.yml step green as in job 1.
+
+## JOB 4 - HIS MESSAGES, HIS DASHBOARD, THE ONE-TAPS, THE VOICE (after job 3)
+(a) Messages (WhatsApp, e-mail): find every text the pipeline sends him. Make each short and plain for a phone: a headline, three
+    lines at most, one action. Technical alarms that need no act of his do not reach him. Write DUET/MESSAGES_BEFORE_AFTER.md.
+(b) Dashboard: list what it shows now; mark each line ACT (he can act or decide on it) or NAMESAKE. Make the first screen: what
+    was published and how it did; what waits for a tap; the month's money against the ceiling. Render the page locally on fake
+    data and save pictures into DUET/pictures/ (he sees a picture before anything goes live).
+(c) One-taps, all OPTIONAL, the pipeline never waits for him: one of three titles; for long videos three titles and thumbnails
+    kept ready for YouTube's own A/B test (desktop Studio only; Shorts are not eligible); a ready reply for the first comments.
+(d) The voice: read which provider, voice and settings the code uses. Change nothing. Write DUET/VOICE_NOTE.md: what a better
+    voice would need; public price pages may be read; no key, no sample generated.
