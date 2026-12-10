@@ -183,10 +183,12 @@ def _f3(monkeypatch, retry_line=SHORTER, on="TRUE", money=None):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     core.store().append("Premise_Bench", [{"bench_id": "B0", "premise": MOON, "status": "READY", "combined": 9}])
     first = _good(); first["beats"][0]["line"] = LONG + " You reach out, and it answers a moment late."
-    spy = {"asks": [], "voices": [], "gates": [], "paid": []}; real_fr = FK.fake_reply
+    spy = {"asks": [], "voices": [], "gates": [], "paid": [], "prompts": []}; real_fr = FK.fake_reply
     def fr(key, prompt):
         if key in ("short_script", "short_fix"): return json.dumps(first)
-        if key == "short_open_line": spy["prompt"] = prompt; return json.dumps({"line": retry_line})
+        if key == "short_open_line":      # LIVE_AUDIT M1: a list = the writer's line at each try, in order
+            spy["prompt"] = prompt; spy["prompts"].append(prompt)
+            return json.dumps({"line": retry_line[len(spy["prompts"]) - 1] if isinstance(retry_line, list) else retry_line})
         return real_fr(key, prompt)
     monkeypatch.setattr(FK, "fake_reply", fr); real_ask = M.ask
     def ask(role, system, prompt, *a, **k):
@@ -236,17 +238,40 @@ def test_f3_held_for_its_opening_line_alone_the_writer_shortens_it_once_and_the_
     row = _specials(ep); assert len(row) == 1 and row[0]["script"].split("\n")[0] == SHORTER and row[0]["script"].split("\n")[1:] == [b["line"] for b in _good()["beats"][1:]]
 
 
+TOO_LONG = ["Tonight your moon slowly changed its whole mind about you and told nobody at all.",
+            "Tonight your moon slowly changed its mind about you and told nobody at all.",
+            "Tonight the moon slowly changed its whole mind about you and told no one."]      # three rewrites whose hooks all still end after 3 s
+
+
 def test_f3_a_retry_that_fails_any_line_is_held_exactly_as_today_and_counted_once(monkeypatch):
-    """The retry's line still ends too late: HELD with today's words and row, ONE Specials row for the id (the held count, the three-in-a-row stop and
-    the 24 h wait count it once), no picture paid, and the id is never tried a third time."""
+    """The retries' lines still end too late: HELD with today's words and row, ONE Specials row for the id (the held count, the three-in-a-row stop and
+    the 24 h wait count it once), no picture paid, and the id is never tried a fifth time (LIVE_AUDIT M1: up to 3 rewrites, then the hold)."""
     from whatifs import shorts2 as SH
-    spy = _f3(monkeypatch, retry_line="Tonight your moon slowly changed its whole mind about you and told nobody at all."); ep = "SH" + T0.strftime("%Y%m%d%H%M")
+    spy = _f3(monkeypatch, retry_line=TOO_LONG); ep = "SH" + T0.strftime("%Y%m%d%H%M")
     r = SH.run(force=True, now=T0)
-    assert r["held"] and r["failed"] == ["short_open"] and spy["paid"] == [] and spy["gates"] == [("short", ["short_open"]), ("short", ["short_open"])]
+    assert r["held"] and r["failed"] == ["short_open"] and spy["paid"] == [] and spy["gates"] == [("short", ["short_open"])] * 4, spy["gates"]
     row = _specials(ep); assert len(row) == 1 and row[0]["status"] == "HELD (short_open)"
     assert [l for l in spy["log"] if l.startswith(f"Short {ep} (S1) HELD at the short gate, not made, no picture paid: short_open: the hook ")], spy["log"]
     ok, why = SH.cadence(T0 + dt.timedelta(hours=1)); assert not ok and "held or failed 1 hours ago" in why
-    assert ep in SH._OPEN_RETRIED and [k for k, _, _ in spy["asks"]].count("short_open_line") == 1
+    assert ep in SH._OPEN_RETRIED and [k for k, _, _ in spy["asks"]].count("short_open_line") == 3 == SH.OPEN_RETRY_TRIES
+    assert SH._open_retry("SC", "V", "PL", {"ok": False, "failed": [("short_open", "x")]}, ep, "S1", "", [], "", {}, False)[0] == "SC"      # never a second round for the id
+
+
+def test_m1_the_rewrite_is_told_the_measured_overrun_and_tried_up_to_three_times(monkeypatch):
+    """LIVE_AUDIT M1 (A5/C2; run 48207076601: 'the hook ended at 3.34 s, now at 3.29 s (limit 3 s) -> held: short_open'): ONE rewrite that shaved 0.05 s
+    held half the Shorts. MENDED: each rewrite is told the MEASURED overrun (the seconds over the limit and about how many words to drop), measured
+    again on the newest voice, and the line gets up to 3 rewrites before the hold. The limit is not changed."""
+    from whatifs import shorts2 as SH
+    spy = _f3(monkeypatch, retry_line=TOO_LONG[:2] + [SHORTER]); ep = "SH" + T0.strftime("%Y%m%d%H%M")
+    r = SH.run(force=True, now=T0)
+    assert spy["gates"] == [("short", ["short_open"])] * 3 + [("short", [])], spy["gates"]                          # two rewrites still late, the third passes
+    assert spy["paid"] == ["still"] and r["ok"] is False and "picture paid" in r["why"] and core.S("SHORT_HOOK_BY_S", float) == 3.0
+    assert len(spy["prompts"]) == 3 and SH.OPEN_RETRY_TRIES == 3
+    for i, p in enumerate(spy["prompts"]):
+        assert "s over the limit" in p and "drop about" in p and "(limit 3 s)" in p and f"try {i + 1} of 3" in p, p
+    assert LONG in spy["prompts"][0] and TOO_LONG[0] in spy["prompts"][1] and TOO_LONG[1] in spy["prompts"][2]          # each try shortens the NEWEST line
+    said = [l for l in spy["log"] if "the whole road ran again" in l]; assert len(said) == 3 and "-> passed" in said[2] and "held: short_open" in said[0], said
+    row = _specials(ep); assert len(row) == 1 and row[0]["script"].split("\n")[0] == SHORTER
 
 
 def test_f3_off_is_todays_road_byte_for_byte_and_only_short_open_alone_is_retried(monkeypatch):
