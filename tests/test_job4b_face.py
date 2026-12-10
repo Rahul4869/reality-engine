@@ -70,3 +70,34 @@ def test_f3_a_short_gets_an_optional_three_title_pick_and_his_silence_keeps_its_
     assert PK.short_title_ready() == 0                                                       # a held Short, an old one, one with no title: nothing
     setting("SHORT_TITLE_PICK_ON", "FALSE"); _made_short("SH209912110937"); assert PK.short_title_ready() == 0      # his switch off: nothing
     assert "short_title_ready()" in inspect.getsource(MG.tick) and "short_title_ready()" in inspect.getsource(CLI)
+
+
+# ------------------------------------------------------------------ F4: ONE voice trial - three samples of the same lines, one tap each; his silence keeps today's voice
+def test_f4_one_voice_trial_three_samples_one_tap_each_and_his_silence_keeps_todays_voice(monkeypatch, setting):
+    import datetime as dt, inspect
+    from whatifs import voice_trial as VL, voice as VO, tts_gemini as TG, shorts2 as SH2, cli as CLI
+    setting("TWO_SCREENS_ON", "TRUE"); setting("PHONE_SHAPE_ON", "TRUE"); setting("VOICE_TRIAL_ON", "TRUE"); setting("VOICE_TRIAL_AT", ""); setting("SHORT_GUIDE_VOICE", "")
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    calls = []; real = TG.synth
+    monkeypatch.setattr(TG, "synth", lambda turns, voices, episode=None: calls.append((turns, voices)) or real(turns, voices, episode))      # the fake voice (WI_FAKE)
+    _made_short("SH209912110941", yt="vidV", status="POSTED")
+    out = VL.trial()
+    assert len(calls) == 3 and VL.trial() == {} and len(calls) == 3                         # fired once
+    voices = [list(v.values())[0] for _t, v in calls]; words = {t[0][1] for t, _v in calls}
+    assert len(set(voices)) == 3 and voices[0] == VL.todays_voice()[0] and len(words) == 1, (voices, words)      # today's voice first, the same lines three times
+    assert words == {"In ten seconds the Moon touches the sea. You feel the floor tilt under you. The tide never comes back."}, words
+    row = _rows_of("voice_trial")[0]; t = row["text"]
+    assert json.loads(row["buttons"]) == [["Use voice 1", "VOICETRIAL KEEP"], ["Use voice 2", f"VOICETRIAL {voices[1]}"], ["Use voice 3", f"VOICETRIAL {voices[2]}"]]
+    assert t.count("https://example.invalid/") == 4 and "today's voice" in row["default_action"] and "https://example.invalid/" in NT.phone(row), t
+    assert out["inr"] == round(TG.est_inr(out["seconds"]), 2) and f"Rs {out['inr']:.2f}" in t and out["seconds"] > 0, out      # its cost from the price cells
+    NT.answer(row["id"], f"VOICETRIAL {voices[1]}"); pick = core.S("SHORT_GUIDE_VOICE")
+    assert pick.startswith(voices[1] + "|"), pick                                            # his tap is written to the cell the Short's voice reads
+    d = VO.Blend("director", {"am_puck": 1.0}, gvoice="Gacrux", gstyle="")
+    b, spk = VO.short_pick(d, {"DIRECTOR": d}, "SH1|short"); assert b.gvoice == voices[1] and spk["DIRECTOR"].gvoice == voices[1]
+    b, spk = VO.short_pick(d, {"DIRECTOR": d}, "EP1"); assert b is d and spk["DIRECTOR"] is d      # a long video keeps its own voices
+    assert 'seed=f"{ep}|short"' in inspect.getsource(SH2.voice) and "short_pick(" in inspect.getsource(VO.narrate)
+    setting("SHORT_GUIDE_VOICE", ""); setting("VOICE_TRIAL_AT", ""); VL.trial()                  # silence
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=core.S("VOICE_WAIT_HOURS", float) + 1))
+    assert [r["status"] for r in _rows_of("voice_trial")][-1] == "DEFAULTED" and core.S("SHORT_GUIDE_VOICE") == ""      # today's voice stays
+    setting("VOICE_TRIAL_ON", "FALSE"); setting("VOICE_TRIAL_AT", ""); n = len(calls); assert VL.trial() == {} and len(calls) == n      # his switch off: nothing
+    assert "VL.trial()" in inspect.getsource(CLI)
