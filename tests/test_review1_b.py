@@ -128,7 +128,12 @@ def _looks(monkeypatch, replies):
     monkeypatch.setattr(STRG, "FAKE", False); monkeypatch.setattr(M, "FAKE", False)
     monkeypatch.setattr(G, "monthly_cap_reached", lambda maintenance=False: False)
     monkeypatch.setattr(STRG, "small_copy", lambda path, out, seconds=None: (open(out, "wb").write(b"\0" * 64), out)[1])
-    slept, calls = [], []; monkeypatch.setattr(STRG.time, "sleep", slept.append)
+    slept, calls = [], []
+    class _Clock:                                              # JOIN5 (PR 15, Linux): STRG.time IS the time module - patched there, the list caught subprocess's own wait-loop sleeps;
+        sleep = staticmethod(slept.append)                     # a stand-in for the stranger's own `time` records ONLY the stranger's waits, everything else passes through
+        def __getattr__(self, k): return getattr(_time, k)
+    import time as _time
+    monkeypatch.setattr(STRG, "time", _Clock())
     def gem(role, system, prompt, mt, t, s, j, **k):
         calls.append(role); r = replies[min(len(calls), len(replies)) - 1]
         if isinstance(r, Exception): raise r
