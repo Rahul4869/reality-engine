@@ -83,6 +83,27 @@ def _inside_brief():
     from whatifs.org import inside as INS
     return INS.brief()
 
+_PKG_STOP = {"what", "when", "where", "which", "would", "could", "should", "every", "just", "with", "from", "that", "this", "your", "yours", "have", "there",
+             "their", "into", "about", "after", "before", "then", "than", "them", "they", "will", "were", "been", "does", "happen", "happens", "happened", "really",
+             "only", "still", "over", "under", "more", "most", "some", "like", "make", "made", "here", "away"}
+
+def _pkg_words(t):
+    return {w for w in re.findall(r"[a-z]{4,}", str(t or "").lower()) if w not in _PKG_STOP}
+
+def forced_packaging(spine, tz):
+    """MEND2 M2 ruling 7 (Fable desk, 11 Dec): when the ladder forces the pitch, the spine's packaging speaks of THAT premise. The Showrunner may still
+    return the titles of another pitch (an AUDIENCE RESEARCH candidate): a headline or the promise's title that shares no word of weight with the
+    premise (or the Short's headline) becomes the Short's headline, and such a title candidate is dropped - so the packager and the writer never get
+    it. Titles that speak of the premise are kept as the Showrunner wrote them. Returns the spine."""
+    if not (tz and tz.get("ladder")): return spine
+    own = _pkg_words(spine.get("premise")) | _pkg_words(tz.get("headline")); fits = lambda t: bool(_pkg_words(t) & own)
+    head = tz.get("headline") or tz["premise"]
+    if not fits(spine.get("headline")): spine["headline"] = head
+    if isinstance(spine.get("title_candidates"), list): spine["title_candidates"] = [t for t in spine["title_candidates"] if fits(t)]
+    pr = spine.get("promise")
+    if isinstance(pr, dict) and str(pr.get("title") or "").strip() and not fits(pr["title"]): spine["promise"] = dict(pr, title=head)
+    return spine
+
 def first_line_brief(spine):
     """v12 V2b (issue 129): the Short's hook HANDED to the writer - when the room's forced pitch is a promoted Short whose ladder row keeps its spoken first
     line (`hook_line`), the writer begins with it word for word. '' otherwise (a row made before this batch, an override, no ladder): the opening's
@@ -144,14 +165,16 @@ def scout_and_pick(draw, ctx, episode):
         """The Showrunner chooses among vetted pitches and sets the spine. None when it returns no premise."""
         tz_note = (SAL.PITCH_NOTE if tz and tz is p2 else                # v12 V4b (step 4, 3.4 THE PITCH): Part 2 is no Short real viewers stayed for
                    "THE OWNER'S DECISION (discussed and locked with him): the FIRST pitch. Choose it and keep its premise." if tz and tz.get("owner") else
-                   "PROVEN WITH REAL VIEWERS: the FIRST pitch is the topic of our Short that real viewers stayed for. Choose it and keep its premise word for word; "
+                   "PROVEN WITH REAL VIEWERS: the FIRST pitch is the topic of our Short that real viewers stayed for. Its premise stays word for word; "
                    "the other pitches are only candidates for the tease of the next case." if tz and tz.get("ladder") else
                    "TEASED AT THE END OF OUR LAST VIDEO (viewers were promised it): the FIRST pitch. Choose it and keep its premise unless it breaks a channel rule." if tz else "")
-        spine = ask("showrunner", FE.inject(GR.insert_before_json(P.fill(P.SHOWRUNNER, pitches=_j(good[:5]), draw=_j(draw), defs=_j({k: ctx["defs"].get(v, "") for k, v in draw["strategies"].items()}),
-                    trends=ctx["trends"], lessons=ctx["lessons"], research=ctx.get("research", "")[:3000]), "\n".join(x for x in (PB.text_for("showrunner", draw.get("playbook")), tz_note, CR.brief("showrunner"), _show_block(), _format_block("showrunner"), _psyche_block(episode)) if x)), "showrunner"), "Choose and set the spine.", episode=episode, fake_key="showrunner")
+        forced = bool(tz and tz.get("ladder"))                     # MEND2 M2 ruling 7: a pitch the ladder forces is not chosen
+        spine = ask("showrunner", FE.inject(GR.insert_before_json(P.fill(P.SHOWRUNNER_SET if tz and tz.get("ladder") else P.SHOWRUNNER, pitches=_j(good[:5]), draw=_j(draw), defs=_j({k: ctx["defs"].get(v, "") for k, v in draw["strategies"].items()}),
+                    trends=ctx["trends"], lessons=ctx["lessons"], research=ctx.get("research", "")[:3000]), "\n".join(x for x in (PB.text_for("showrunner", draw.get("playbook")), tz_note, CR.brief("showrunner"), _show_block(), _format_block("showrunner"), _psyche_block(episode)) if x)), "showrunner"), "Set the spine." if forced else "Choose and set the spine.", episode=episode, fake_key="showrunner")
         if not spine.get("premise"): return None
         if tz and tz.get("ladder"):                                 # v12 V2c-b: the promoted Short's premise is kept word for word BY CODE (check topic_ladder compares them)
             spine["premise"] = tz["premise"]; spine["ladder"] = tz["ladder"]; spine["headline"] = spine.get("headline") or tz.get("headline") or tz["premise"]
+            spine = forced_packaging(spine, tz)                     # MEND2 M2 ruling 7: no title of another pitch reaches the packager or the writer
         from whatifs import show as SHOW
         spine = SHOW.apply_to_spine(spine, episode)                # v9: Show Plan validated + logged (shadow in stage 1); off = no-op
         from whatifs import formats as FMT
@@ -301,8 +324,8 @@ def _run_room(draw, episode):
     bible = ask("bible", FE.inject(GR.insert_before_json(P.fill(P.BIBLE, spine=_j(spine), memos=_j(memo_by_role, 8000), draw=_j(d), objections=objections), "\n".join(x for x in (_craft_extra(), _format_block("bible")) if x)), "bible"),
                 "Write the bible.", episode=episode, fake_key="bible")
     wmin, wmax = int(d["words"] * 0.93), int(d["words"] * 1.07)
-    wbrief = P.fill(P.WRITER, words=d["words"], wmin=wmin, wmax=wmax, story=stg["story"], storydef=defs.get(stg["story"], ""),
-                    hook=stg["hook"], hookdef=defs.get(stg["hook"], ""), hooksec=d["hook_sec"], humour=stg["humour"], voice=stg["voice"], bible=_j(bible, 9000),
+    wbrief = P.fill(P.WRITER, words=d["words"], wmin=wmin, wmax=wmax, story=stg["story"], storydef=FMT.story_def(defs.get(stg["story"], "")),
+                    hook=stg["hook"], hookdef=defs.get(stg["hook"], ""), hooksec=d["hook_sec"], humour=stg["humour"], voice=stg["voice"], bible=_j(FMT.asks_only(bible), 9000),
                     banter="none (one voice)" if FE.one_voice() else (defs.get(stg.get("banter") or "", "") or "natural"), budget=budget_brief(d), asks=FMT.asks_brief())      # v12 V2b: F3 has one voice
     from whatifs import enforce as EN                        # v11.1 (K166): the markers rule + the channel's own evidence, in every brief
     wbrief = GR.insert_before_json(wbrief, EN.writer_rules("long"))
@@ -313,7 +336,8 @@ def _run_room(draw, episode):
     d["brain_block_in_brief"] = bool(d["brain_block"]) and d["brain_block"] in wbrief
     if d.get("deep_trial"):                                  # v11 (K163): the monthly ~20-minute special
         from whatifs import deeptrial as DT; wbrief = GR.insert_before_json(wbrief, DT.NOTE)
-    wbrief += f"\nHUMOUR SHARE: at most {int(round(S('HUMOUR_SHARE', float) * 100))}% of lines may be wit (setting HUMOUR_SHARE)."
+    # MEND2 M2 ruling 4 (Fable desk, 11 Dec): one humour number per format - the punchline clock the gate judges (enforce.writer_rules) or the format's own
+    # count of asides (formats.block) - so the line of the share of wit is no longer sent beside them (its cell HUMOUR_SHARE retired)
     wbrief = FE.inject(wbrief, "writer")
     wbrief += ("\nRETENTION RULES: " + CRAFT["retention"] +                       # v8.6: the writer itself gets the retention rules and its own lessons
                "\nLESSONS FROM OUR OWN VIDEOS (opening, holding, hooks, reactions; follow them unless they contradict the bible): " + ctx["lessons_writer"])

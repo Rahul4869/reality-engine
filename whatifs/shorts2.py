@@ -236,6 +236,8 @@ def pick_topic(order=None, now=None):
         return {"premise": b["premise"], "origin": "viewer", "bench_id": b.get("bench_id"), "comment_id": why}
     return None
 
+NUMBER_HOOKS = ("impossible_number", "countdown")      # MEND2 M2 ruling 6: hooks that open on a number - never for a format whose numbers live in its labels (A, B: at most one spoken number)
+
 def hook_for(fmt, hist, ep=None):
     """The hook archetype of the next Short: the learning core picks among the archetypes a Short may open on, never one that made the same pair
     (format, hook) as either of the last two Shorts - so formats and hooks rotate by code, whatever the learning core prefers. The draw is seeded
@@ -243,7 +245,8 @@ def hook_for(fmt, hist, ep=None):
     from whatifs import brain as BR
     import hashlib
     taken = {(str(h.get("format")), str(h.get("hook"))) for h in hist[:2]}
-    opts = [h for h in FMT.SHORT_HOOKS if (fmt, h) not in taken] or list(FMT.SHORT_HOOKS)
+    hooks = [h for h in FMT.SHORT_HOOKS if not (FMT.SHORTS.get(fmt, {}).get("camera") == "scenes" and h in NUMBER_HOOKS)]      # MEND2 M2 ruling 6: A and B keep their numbers in the labels
+    opts = [h for h in hooks if (fmt, h) not in taken] or list(hooks)
     seed = int(hashlib.sha1(str(ep).encode()).hexdigest()[:8], 16) if ep else None
     c = BR.choose("hook", "short", options=opts, seed=seed) if S("BRAIN_ON", bool) else {"level": S("BRAIN_DEFAULT_HOOK"), "holdout": False}
     if c.get("level") not in opts: c = dict(c, level=opts[0], holdout=False)          # the control hook was taken (or is the trial's own): the first free one
@@ -933,7 +936,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
     brk = topic.get("origin") == "breakout"
     ep = str(episode_id or f"{'BRK' if brk else 'SH'}{now:%Y%m%d%H%M}")                # BRK ids: every cost of a follow-up is charged to the breakout fund
-    hist = history(); fmt = FMT.short_pick(ep, [h["format"] for h in hist]); choice = hook_for(fmt, hist, ep); arch = choice["level"]
+    hist = history(); fmt = FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"]); choice = hook_for(fmt, hist, ep); arch = choice["level"]
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind="breakout") if brk else _budget_ok(est)
     if not ok:

@@ -68,3 +68,118 @@ def test_m3_the_research_job_reads_github_with_its_own_read_only_token_and_holds
     monkeypatch.setenv("GH_ACTIONS_TOKEN", "run-token-read-only")
     assert BLD._h()["Authorization"] == "Bearer run-token-read-only"
 
+
+
+# ------------------------------------------------------------------ M2: the seven rulings on what job 5 left open (its section 5)
+# The principle: where two lines of a prompt contradict, the line that the seat or a gate JUDGES wins; a format's own rule beats a general one; a
+# proven first line beats an archetype.
+def _writer_prompts(monkeypatch):
+    from whatifs import models as M
+    sent, real = [], M.ask_many
+    monkeypatch.setattr(M, "ask_many", lambda reqs, *a, **k: (sent.extend(r["prompt"] for r in reqs if r.get("role") == "writer"), real(reqs, *a, **k))[1])
+    return sent
+
+
+def test_m2_1_a_fixed_first_line_stays_first_and_no_cold_open_archetype_is_sent_beside_it(monkeypatch, setting):
+    from whatifs import room as ROOM, room2 as R2
+    sent = _writer_prompts(monkeypatch)
+    d = {}; R2.write({"premise": "What if the Moon vanished?", "promise": {}}, "BRIEF", d, "EPM21A")
+    assert len(sent) == 3 and all("COLD-OPEN ARCHETYPE (mandatory" in p for p in sent) and d["hook_archetype"] in d["room_v2"]["drafts"]      # no fixed line: as today
+    sent.clear(); monkeypatch.setattr(ROOM, "proven_line", lambda spine: "Something is wrong with the rain." if (spine or {}).get("ladder") else "")
+    d = {}; R2.write({"premise": "What if rain fell upward for an hour?", "promise": {}, "ladder": "SHM21"}, "BRIEF", d, "EPM21B")
+    assert len(sent) == 3 and not [p for p in sent if "ARCHETYPE" in p] and all("FIRST LINE" in p for p in sent), sent
+    assert d["hook_archetype"] == "" and len(set(d["room_v2"]["drafts"])) == 3                  # no archetype was sent, so none is recorded as chosen
+
+
+def test_m2_2_names_and_the_charge_are_asked_for_only_in_the_trial(setting):
+    from whatifs import growth as GR
+    setting("COLD_OPEN_YOU_ON", "TRUE")
+    lines, _ = GR.script_lines("[DIRECTOR] The court of Dr. Grimm opens on the charge.\n[SKEPTIC] Order in the court.", 150.0)
+    seen = {}
+    for f in ("F1", "F3", "F2", ""):
+        with FMT.using(f): seen[f] = " ".join(GR.cold_open_issues(lines))
+    assert all("lore before" in v for v in seen.values()), seen
+    assert "the charge come after" not in seen["F1"] + seen["F3"] and "names and the charge come after" in seen["F2"] and "names and the charge come after" in seen[""]
+
+
+def test_m2_3_one_ending_rule_per_format_and_no_second_ask(setting):
+    from whatifs.data import CRAFT
+    setting("ENDINGS_ON", "TRUE")                                                                    # as shipped
+    cta = {"cta": {"like": "Tap like.", "subscribe": "Subscribe for the next one.", "share": "Send it to the friend who..."}, "look": "x"}
+    for f, keep in (("F1", {"subscribe"}), ("F3", set()), ("F2", {"like", "subscribe", "share"}), ("", {"like", "subscribe", "share"})):
+        with FMT.using(f): b = FMT.asks_only(cta)
+        assert set(b["cta"]) == keep and b["look"] == "x" and len(cta["cta"]) == 3, f               # ONE_ASK wins: the writer's bible holds no line of a second ask
+    assert not [k for k in ("retention", "writer", "humanize") if "share ask" in CRAFT[k]]      # ONE_ASK / NO_ASK formats were told of a share ask at the end
+    s6 = "Each answer opens a stranger question. 5-7 linked questions. Final answer loops to the first."
+    s1 = "Ordinary moment, then each beat raises scale or stakes; end on the biggest consequence and one human-sized image."
+    for f in ("F1", "F2", "F3"):
+        with FMT.using(f):
+            assert FMT.story_def(s6) == "Each answer opens a stranger question. 5-7 linked questions." and FMT.story_def(s1) == "Ordinary moment, then each beat raises scale or stakes.", f
+    with FMT.using(""): assert FMT.story_def(s6) == s6 and FMT.story_def(s1) == s1             # without a format: the trial as before formats, byte for byte
+    src = open(os.path.join(ROOT, "whatifs", "room.py"), encoding="utf-8").read()
+    assert 'storydef=FMT.story_def(defs.get(stg["story"], ""))' in src and "bible=_j(FMT.asks_only(bible), 9000)" in src      # the writer's brief: no second ending, no second ask
+
+
+def test_m2_4_one_humour_number_per_format():
+    from whatifs import prompts as P, enforce as EN
+    count = re.compile(r"max \d+ spots|~?\d+% (?:dry )?(?:relatable )?wit|\d+% of lines may be wit|at most (?:one|two|three|four|\d+) dry asides?|punchline every \d+ seconds")
+    for f in ("F1", "F2", "F3", ""):
+        with FMT.using(f):
+            found = count.findall(P.WRITER + "\n" + EN.writer_rules("long") + "\n" + FMT.block("writer"))
+        assert len(found) == 1, (f, found)                                                         # the one the gate judges (F2, the trial) or the format's own (F1, F3)
+    src = open(os.path.join(ROOT, "whatifs", "room.py"), encoding="utf-8").read(); assert "HUMOUR SHARE" not in src
+
+
+def test_m2_5_the_stale_short_items_are_superseded_by_the_pipeline_and_the_trial_limit_leaves_the_formats_it_does_not_fit(setting):
+    from whatifs.org import palace as PAL
+    setting("CORE_PIN_ON", "TRUE"); setting("PALACE_STALE_OUT_ON", "TRUE")                     # as shipped: his core and his concept pinned, the ruling on
+    out = PAL.maintain(); rows = {r["id"]: r for r in PAL.rows()}
+    stale = [PAL.item_id("seed:" + k) for k in PAL.STALE_KEYS]
+    assert len(stale) == 4 and out["supersede"]["superseded"] == stale, out.get("supersede")
+    for i in stale:
+        new = rows[rows[i]["superseded_by"]]
+        assert rows[i]["status"] == "superseded" and new["status"] == "accepted" and new["supersedes"] == i and new["kind"] == rows[i]["kind"], i
+    d14 = PAL.playbook("D14", "writing", record=False)["text"].lower()
+    assert "every second is animated" not in d14 and "every second animated" not in d14 and "20 to 35 or 45" not in d14
+    d4 = PAL.playbook("D4", "writing", record=False)["text"].lower(); assert "every 15 seconds" not in d4       # ruling 4: no second humour number from the Palace
+    concept = PAL.item_id("seed:owner.concept"); assert rows[concept]["status"] == "accepted" and not rows[concept]["superseded_by"]      # his pinned words untouched
+    for f, out_ in (("F1", True), ("F3", True), ("F2", False), ("", False)):
+        with FMT.using(f):
+            assert (concept in PAL.trial_left_out("D4")) is out_ and (concept in PAL.trial_left_out("D6")) is out_, f
+    n = len(PAL.rows()); again = PAL.maintain(); assert again["supersede"]["superseded"] == [] and len(PAL.rows()) == n            # once: never twice
+    assert PAL.health()["ok"], PAL.health()["problems"]                                            # the Palace stays fit to feed every department
+    setting("PALACE_STALE_OUT_ON", "FALSE")
+    with FMT.using("F1"): assert PAL.trial_left_out("D4") == set()                                 # the switch puts both back as they were
+    from whatifs.org import runner as RUN
+    src = open(RUN.__file__, encoding="utf-8").read(); assert "leave_out=CANON.cast_left_out(dept) | PAL.trial_left_out(dept)" in src
+
+
+def test_m2_6_the_pick_gives_b_only_a_place_or_a_day_and_a_or_b_no_number_hook(setting):
+    from whatifs import shorts2 as SH
+    for k, v in (("S1", "0"), ("S2", "0"), ("S3", "0"), ("A", "50"), ("B", "50")): setting("SHORT_SHARE_" + k, v)
+    hist = ["A"] * 5                                                                                 # B is furthest below its share
+    assert FMT.short_pick("SHM26", hist) == "B"                                                      # no premise given: as before
+    assert FMT.short_pick("SHM26", hist, premise="What if you spent your first day on Mars?") == "B"
+    assert FMT.short_pick("SHM26", hist, premise="What if you lived a week with twice Earth's gravity?") == "B"
+    for p in ("What if you fell into a pool of mercury?", "What if your shadow arrived one second late?", "What if the oxygen in your room doubled for a minute?"):
+        assert FMT.short_pick("SHM26", hist, premise=p) == "A", p                                    # not a place or a day: B is skipped
+    setting("SHORT_FORMAT_FORCE", "B"); assert FMT.short_pick("SHM26", hist, premise="What if you fell into a pool of mercury?") == "B"; setting("SHORT_FORMAT_FORCE", "")
+    numbers = {"impossible_number", "countdown"}
+    for fmt in ("A", "B"):
+        assert not {SH.hook_for(fmt, [], f"SH{i}")["level"] for i in range(30)} & numbers, fmt
+        assert not {SH.hook_for(fmt, [{"format": fmt, "hook": "you_pov"}, {"format": fmt, "hook": "verdict_first"}], f"SH{i}")["level"] for i in range(10)} & numbers
+    assert {SH.hook_for("S1", [], f"SH{i}")["level"] for i in range(40)} <= set(FMT.SHORT_HOOKS)      # S1 to S3 keep every hook
+    src = open(SH.__file__, encoding="utf-8").read(); assert 'FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"])' in src
+
+
+def test_m2_7_a_forced_pitch_is_not_chosen_and_its_package_speaks_of_its_own_premise():
+    from whatifs import prompts as P, room as ROOM
+    assert "Choose ONE pitch" in P.SHOWRUNNER and "Choose ONE pitch" not in P.SHOWRUNNER_SET and "The pitch is decided" in P.SHOWRUNNER_SET
+    tz = {"premise": "What if rain fell upward for an hour?", "headline": "The Morning the Rain Let Go", "ladder": "SHM27"}
+    sp = ROOM.forced_packaging({"premise": tz["premise"], "headline": "Every Pillow Just Left Earth", "title_candidates": ["What If Every Pillow Floated Away?", "The Hour Rain Fell Up"],
+                                "promise": {"title": "What If Every Pillow Floated Away?", "thumb_text": "UP"}}, tz)
+    assert sp["headline"] == "The Morning the Rain Let Go" and sp["title_candidates"] == ["The Hour Rain Fell Up"] and sp["promise"]["title"] == "The Morning the Rain Let Go"
+    kept = ROOM.forced_packaging({"premise": tz["premise"], "headline": "Rain Falls Up", "title_candidates": ["Rain Falls Up"], "promise": {"title": "When Rain Falls Up"}}, tz)
+    assert kept["headline"] == "Rain Falls Up" and kept["promise"]["title"] == "When Rain Falls Up"   # the showrunner's own words for THIS premise stay
+    src = open(ROOM.__file__, encoding="utf-8").read()
+    assert "P.SHOWRUNNER_SET if tz and tz.get(\"ladder\") else P.SHOWRUNNER" in src and "spine = forced_packaging(spine, tz)" in src

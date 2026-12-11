@@ -30,13 +30,13 @@ ASKS_ALL = ("AUDIENCE ASKS (like, subscribe, share): write exactly three short m
 ASKS3 = "the three audience asks (like, subscribe, share)"          # the words the rewrite orders HUMANIZE and FACTFIX keep (formats.asks_keep)
 
 HOUSE = """You work in the writers' room of REALITY ENGINE, a faceless YouTube channel for a US audience (18-34, curious, phone + TV).
-Product = dread, wonder and scale, with ~20% dry relatable wit. Science is the mechanism; the feeling is the product.
+Product = dread, wonder and scale, with dry relatable wit. Science is the mechanism; the feeling is the product.
 Hard rules: original story; real physics/biology reasoning with numbers; no medical/financial/legal advice; no real people;
 no real tragedies; no politics; never claim fiction is real; American English; short spoken sentences.
 EVERYDAY WORDS: a viewer who never studied science must follow every sentence. Say what a thing does, looks like or feels like instead of its
 expert name; an expert word only when the story cannot lose it, never two in one sentence, none in the first 30 seconds - and those 30 seconds
 say plainly what is about to happen to YOU.
-Humour: deadpan, relatable (emails, group chats, Mondays, rent), max 3 spots: cold-open aside, relief after the peak, end callback.
+Humour: deadpan, relatable (emails, group chats, Mondays, rent); how much is the ONE humour rule of the format in the writer's brief.
 Never joke during a death or peak moment. The channel is Science & Technology, never a comedy channel.
 ADVERTISER-SAFE (every line, title and picture): danger is implied through stakes, sound, scale and the clock, never shown - no blood, injury detail, gore, corpses
 or profanity, and no cruelty aimed at the viewer. Prefer objects and places from an adult viewer's everyday life in the
@@ -82,6 +82,12 @@ Return JSON: {"premise":"","headline":"","family":"","ptype":"","viewer_question
 "thumb_concept":"","risks":"",
 "promise":{"title":"<=60 chars, key words first","thumb_text":"1-4 words that ADD to the title","thumb_scene":"the ONE impossible image on the thumbnail","first_30s":"what the viewer SEES and HEARS in the first 30 s that pays off the click"},
 "next_tease":{"premise":"a DIFFERENT pitch from the list, another family, made as the NEXT episode","headline":"","family":"","ptype":"","line":"<=20 spoken words that make viewers want the next video, a question or a stake, no weekday"}}"""
+
+# MEND2 M2 ruling 7 (Fable desk, 11 Dec): when the ladder forces the pitch (a Short real viewers stayed for), the Showrunner is not asked to choose one
+SHOWRUNNER_SET = SHOWRUNNER.replace("ROLE: SHOWRUNNER. Choose ONE pitch for maximum clicks + retention. Then set the episode's spine.",
+                                    "ROLE: SHOWRUNNER. The pitch is decided: the FIRST pitch below, proven with real viewers; its premise stays word for word. "
+                                    "Set the episode's spine for it - its title, headline and promise speak of THIS premise.")
+assert SHOWRUNNER_SET != SHOWRUNNER
 
 MEMO = HOUSE + """
 ROLE: @@ROLE@@ department head. Read the spine and write a short memo: your big idea, exact needs from other departments, your biggest risk.

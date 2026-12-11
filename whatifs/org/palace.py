@@ -1013,12 +1013,64 @@ def stats(rs, now=None, st=None):
             "limits_due": sum(1 for r in rs if r["status"] in SERVABLE and is_limit(r) and overdue(r, now)),
             "inline_bodies": sum(1 for r in rs if r["body_ref"].startswith("inline:") and r["actor"] not in ("D10", "librarian")), "version": v["version"], "palace_hash": v["palace_hash"]}
 
+# ------------------------------------------------------------------ MEND2 M2 ruling 5 (Fable desk e60af892, 11 Dec 2026; NOTES/LIVE_AUDIT/MEND2_BRIEF.md)
+# Founding items written before the Short formats of scenes (A, B) and before the formats of the long video told the writers what no longer holds for
+# every format they are served to (Duet's table-read, DUET/REPORT_JOB_5.md row 12 and row 16). The Palace's own upkeep supersedes each ONCE (actor
+# "build", palace.supersede) with a text that holds for every format; nothing is done by hand on the Sheet. v2c.loop_by_code still holds for A and B
+# (whatifs/shortab.py: the loop is the first clip played backwards) and stays. His pinned words (owner.concept, the LIMIT of the trial's world) are
+# never moved by the pipeline (K4, item 147): they leave the playbook of a format that is no trial (trial_left_out) and stay for the trial.
+STALE = {
+    "v2c.short_is_a_product": ("A Short is a product of its own: built to win alone, never a cut-down and never a courtroom in miniature",
+                               "The old standalone Short opened on a still title plate, ended on an ask and had four courtroom voices. A swiping viewer does not "
+                               "know what comes next: the first sentence and the first picture are everything. So a Short has its own format, one guide voice "
+                               "speaking to you, no plate at either end; how it moves and how its last line lands are its format's own rules."),
+    "v2c.length_is_a_lever": ("The length of a Short is a lever, not a belief: two studies disagree",
+                              "One study of 16,537 Shorts found the highest median views at 16-30 seconds and says it is not causal; another of 5,400 Shorts found "
+                              "longer ones did better; inside one channel the shorter band won on 57% of channels only. So each Short format has its own length "
+                              "band in Settings as a starting value and the Shorts Studio moves it by small steps when our own viewers say so."),
+    "v2c.no_two_alike": ("No two Shorts alike: templated storylines and slideshows lose a channel its money",
+                         "YouTube does not pay for 'templated storylines' with minimal variation, for 'image slideshows' or for AI content 'made with generic or "
+                         "unoriginal templates'; a series is paid when each video has 'a distinct storyline, focus, or concept'. So the Short formats rotate, "
+                         "format and hook never repeat as a pair within two Shorts, a script too like one of the last ten is held, every scene moves."),
+    "feel.laugh_density": ("Laugh density, chosen by a joke tournament",
+                           "How often a laugh comes is the format's own rule: the one number in the writer's brief (the trial's punchline clock, or the "
+                           "asides of a format that is no trial). Jokes come from a tournament of 20-40 candidates that strong judges see in full; the "
+                           "punch word comes last."),
+}
+STALE_KEYS = tuple(STALE)
+STALE_EVIDENCE = {"source": "Fable desk e60af892, MEND2 ruling 5 (NOTES/LIVE_AUDIT/MEND2_BRIEF.md; Duet's table-read, DUET/REPORT_JOB_5.md)", "date": "2026-12-11",
+                  "type": "build record", "finding": "the founding text contradicted the format it was served to; replaced by one that holds for every format"}
+
+def stale_on():
+    return S("PALACE_STALE_OUT_ON", bool)
+
+def supersede_stale(st=None, now=None):
+    """MEND2 M2 ruling 5: each founding item of STALE still served is superseded once by its text above (same kind, departments, stages, tags and
+    code); an item already superseded, retired or pinned is left as it is. {'superseded': [old ids]}; off = {'superseded': [], 'off': True}."""
+    if not stale_on(): return {"superseded": [], "off": True}
+    st = st or store(); now = now or now_utc(); have = {r["id"]: r for r in rows(st)}; seeds = {it["seed_key"]: it for it in seed_items()[0]}; done = []
+    for key, (title, summary) in STALE.items():
+        old = have.get(item_id("seed:" + key)); it = seeds.get(key)
+        if not old or not it or old.get("superseded_by") or is_pinned(old) or "build" not in (MOVES.get((old["status"], "superseded")) or ()): continue
+        new = {"key": "mend2:" + key, "kind": it["kind"], "title": title, "summary": summary, "departments": it["departments"], "stages": it["stages"],
+               "topic_tags": it["topic_tags"], "applied_in": it["applied_in"], "priority": it["priority"], "evidence": list(it["evidence"]) + [STALE_EVIDENCE]}
+        supersede(old["id"], new, "build", "MEND2 ruling 5: the text no longer held for every format it was served to", st=st, now=now); done.append(old["id"])
+    return {"superseded": done}
+
+def trial_left_out(dept, fmt=None):
+    """MEND2 M2 ruling 5: his pinned concept (the trial's world: a courtroom) in a run of a format that is no trial is left out of the playbook - his
+    words are never moved, only not served where they do not fit; the trial (and a run with no format) gets it as before. A set of Palace ids."""
+    from whatifs import formats as FMT
+    k = FMT.current() if fmt is None else str(fmt or "")
+    if not stale_on() or k not in FMT.FORMATS or FMT.FORMATS[k]["show"]: return set()
+    return {item_id("seed:owner.concept")}
+
 def maintain(st=None, now=None):
     """Upkeep in a fixed order: audit trail (first, before any step here records a change of its own), founding knowledge, the clock, self-repair,
     size caps. Never raises - a step that fails is logged and named in the report, and the health check then judges what is really in the index."""
     if not S("PALACE_ON", bool): return {"status": "off"}
     st = st or store(); out = {}
-    for name, fn in (("audit", reconcile), ("seed", ensure_seed), ("expire", expire), ("tidy", tidy), ("caps", enforce_caps)):
+    for name, fn in (("audit", reconcile), ("seed", ensure_seed), ("supersede", supersede_stale), ("expire", expire), ("tidy", tidy), ("caps", enforce_caps)):
         try: out[name] = fn(st=st, now=now)
         except Exception as e:
             log(f"palace {name} failed: {scrub(e)[:160]}", "WARN"); out[name] = None

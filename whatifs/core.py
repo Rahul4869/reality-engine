@@ -474,7 +474,6 @@ DEFAULTS = {
  # format
  "RUNTIME_MIN_SEC": ("490", "8:10 (mid-roll ads need 8 minutes)"), "RUNTIME_MAX_SEC": ("540", "9:00 (v12 V1: was 10:00; the first live video ran 13 minutes - shorter until retention earns more)"), "RUNTIME_HARD_MAX_SEC": ("600", "NOT ACTIVE (no code reads this cell): the ceiling the code enforces is RUNTIME_MAX_SEC. Was meant as: the learning loop may not stretch videos beyond this"),
  "WPM_ESTIMATE": ("150", "narration words per minute"),
- "HUMOUR_SHARE": ("0.2", "max share of wit"),
  "OUTPUT_HEIGHT": ("1440", "1440 or 1080"),
  "FPS": ("30", ""),
  # visuals and money
@@ -1384,6 +1383,7 @@ DEFAULTS = {
  "SHORT_BED_UNDER_DB": ("14", "JOB 3 (the owner's verdict: no sound): the music bed of a Short of format A or B is mixed this many dB under the guide's speaking level (check short_bed reads it on the made file: 6 to 26 dB passes)"),
  "SHORT_HOOK_WORDS_MAX": ("12", "v12 V2c: the first spoken sentence of a Short (the hook) has at most this many words"),
  "SHORT_HOOK_BY_S": ("3", "v12 V2c: the hook must END inside this many seconds of the real voice (about 6 in 10 viewers swipe away inside 3 seconds)"),
+ "PALACE_STALE_OUT_ON": ("TRUE", "MEND2 ruling 5 (11 Dec): TRUE = the Palace's upkeep supersedes, once, the founding items that no longer hold for every format they are served to (palace.STALE), and his concept of the trial's world is not served to a format that is no trial; FALSE = as before"),
  "SHORT_SIGHTS_ON": ("TRUE", "PR14 (D14/D13): TRUE = a Short of a format whose camera is cut (S1, S2) gets a SIGHT for every spoken sentence: the writer names it, code plans one picture about every SHORT_SIGHT_S seconds on the real voice, SHORT_CLIP_S_MAX seconds of paid clips on the first sight and spread between, the sights between them made pictures moved by the long video's camera library, a loop of SHORT_LOOP_S, frame 1 measured before its clip is bought; checks short_sights and short_first. FALSE = one clip a beat and the whole last beat as the loop (before 7 Dec)"),
  "SHORT_SIGHT_S": ("2.6", "PR14: the length a sight of a Short is planned at (a sentence longer than 1.3 times this is split into new pictures at its word starts); a starting value"),
  "SHORT_HOLD_MAX_S": ("3.5", "PR14: the longest one picture of a Short may stay on screen (check short_sights; SH202612070132 held its first picture 8.5 s and its replay 9.3 s)"),
