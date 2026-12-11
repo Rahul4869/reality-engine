@@ -569,6 +569,14 @@ def tick():
     if prod: return {"action": "produce", "slot": prod}
     return {"action": "idle"}
 
+def _makeup_slots(eps):
+    """ROLES B3 (item 636): the make-up slot of a long video this month lost (makeup.long_slots: on a day that is not a publishing day, while the
+    month's money holds it); [] when off or on a failed read."""
+    try:
+        from whatifs import makeup as MU
+        return MU.long_slots(eps)
+    except Exception as e: log(f"make-up: no make-up slot ({scrub(e)[:100]})", "WARN"); return []
+
 def _produce_slot(eps):
     busy = [e for e in eps if e.get("status") in ("PLANNING", "VOICING", "VISUALS", "UPLOADED")]
     stale = [e for e in busy if (now_utc() - (parse_iso(e.get("updated")) or now_utc())).total_seconds() > 6 * 3600]
@@ -615,7 +623,7 @@ def _produce_slot(eps):
         taken |= {e.get("slot_et") for e in eps if e.get("status") in ("AWAITING_APPROVAL", "HELD_BY_OWNER", "STUCK_PRIVATE")}
         pair = {str(S(c) or "").strip() for c in ("SALVO_FLAGSHIP", "SALVO_PART2")}      # R23 (1): an uploaded film of the pair is never made and paid twice; R24: after his KILL its slot is offered again
         taken |= {e.get("slot_et") for e in eps if e.get("episode_id") and e.get("episode_id") in pair and e.get("yt_id") and e.get("status") != "KILLED"}
-    for slot in next_slots(4):
+    for slot in sorted(next_slots(4) + _makeup_slots(eps)):      # ROLES B3 (item 636): a long video lost this month (or carried into its first week) has its make-up slot
         s = slot.strftime("%Y-%m-%dT%H:%M:%SZ")
         if s in taken: continue
         hours = (slot - now_utc()).total_seconds() / 3600

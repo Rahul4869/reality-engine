@@ -586,9 +586,19 @@ def long_videos_per_week():
     """How many long-video slots a week the current mode publishes (= the number of publishing days)."""
     return max(1, len([d for d in str(publish_days() or "").split(",") if d.strip()]))
 
+def _makeup_room():
+    """ROLES B3 (item 636): the long videos above the month's maximum its make-ups may hold (makeup.long_room: its held places, its carry); 0 when
+    off or on a failed read - the month's maximum as before. The money door below still asks for every one."""
+    try:
+        from whatifs import makeup as MU
+        return MU.long_room()
+    except Exception as e:
+        from whatifs.core import scrub
+        log(f"make-up: its room could not be read ({scrub(e)[:100]}) - the month's maximum as before", "WARN"); return 0
+
 def can_start_episode():
     """(ok, reason). False = do not start paid work for a new episode this month; already scheduled videos still publish."""
-    if long_videos_this_month() >= max_long_videos():
+    if long_videos_this_month() >= max_long_videos() + _makeup_room():
         return False, f"{budget_mode()} mode makes at most {max_long_videos()} long videos a month (this month's are done)"
     need = min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float); rem = production_room_inr()
     return rem >= need, f"Rs {rem:.0f} left for production this month (Rs {S('BUDGET_MAINT_RESERVE_INR', float):.0f} of the cap is kept for maintenance), a minimum episode needs about Rs {need:.0f}"
