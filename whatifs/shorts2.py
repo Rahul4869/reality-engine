@@ -125,7 +125,9 @@ def order_due(now=None):
     for q in LAD.open_orders():
         plan = str(q.get("plan") or ""); tried = parse_iso(plan.split("last try ", 1)[1][:20]) if "last try " in plan else None
         if tried and (now - tried).total_seconds() < ORDER_WAIT_H * 3600: continue
-        if str(_order_premise(q)).strip().lower() in dropped: continue          # held twice: the follow-up is left, nothing is paid a third time
+        p = str(_order_premise(q)).strip().lower()
+        if p in dropped: continue          # held twice: the follow-up is left, nothing is paid a third time
+        if sum(1 for r in _rows() if (_held(r) or _kept(r)) and str(r.get("premise", "")).strip().lower() == p) > max(0, S("SHORT_HOLD_RETRIES", int)): continue      # REVIEW1 S1: a try made and KEPT counts as a held one - never a whole new Short every ORDER_WAIT_H hours
         return q
     return None
 
