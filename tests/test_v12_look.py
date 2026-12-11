@@ -538,9 +538,9 @@ def test_12_still_below_after_its_free_fix_the_short_is_kept_and_held_and_with_t
     _judge(monkeypatch, films, "fail", "fail", "fail", "fail"); free = _regrades(monkeypatch)
     try:
         r, rows, led, rec = _whole(eps[0], publish=True)
-        assert rec.get("status") == "AWAITING_APPROVAL" and [x["fix"] for x in rows] == ["", "grade"] and free == [True], (rec.get("status"), rows, free)      # held: its card waits for his tap
+        assert rec.get("status") == "FILE_HELD (short_look)" and [x["fix"] for x in rows] == ["", "grade"] and free == [True], (rec.get("status"), rows, free)      # held and kept: J4 (item 619) - no tap is put to him
         assert led["short_look"][0] == CON.FAIL and led["short_look"][1].endswith(" - after its free fix"), led["short_look"]
-        cards = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_review" and x.get("episode_id") == eps[0]]
+        cards = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_held" and x.get("episode_id") == eps[0]]
         assert len(cards) == 1 and "below your look bar" in str(cards[0].get("text")), cards                   # ONE card, the check's own words
         assert "after its free fix" in str(cards[0].get("text")), cards[0].get("text")                      # RULINGS_U2c 2 (b): the card says what was tried
         bar("SHORT_GRADE_ON", "TRUE")                                                                          # the arm: `make` graded it already
@@ -552,7 +552,7 @@ def test_12_still_below_after_its_free_fix_the_short_is_kept_and_held_and_with_t
         assert led["short_look"][0] == CON.FAIL and led["short_look"][1].endswith(" - a second look agreed; no free fix exists for these points"), led["short_look"]
         assert rec.get("status") == "FILE_HELD (short_look)", rec.get("status")
         real_hold({"id": eps[1]}, held[0], True)                                                              # the same words on his card (memo 815: "and the card carries them")
-        cards = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_review" and x.get("episode_id") == eps[1]]
+        cards = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_held" and x.get("episode_id") == eps[1]]
         assert len(held) == 1 and len(cards) == 1 and NONE_FORM.lstrip(" -") in str(cards[0].get("text")), (held, cards)
     finally: _gone(*eps)
 
@@ -711,7 +711,7 @@ def test_the_hold_card_keeps_the_end_of_a_checks_words(monkeypatch):
     sent = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: sent.append((kind, text)))
     gf = {"ok": False, "failed": [("short_moving", "m" * 200), ("short_sound", "s" * 200), ("short_look", "w" * 300 + NONE_FORM)]}
     SH2._file_hold({"id": "SHX9", "file": "drive:f9"}, gf, True)                                                    # three checks with their names: 493 characters
-    assert [k for k, _ in sent] == ["special_review"] and NONE_FORM.lstrip(" -") in sent[0][1], sent                # ONE card; short_look is the LAST, its end kept
+    assert [k for k, _ in sent] == ["special_held"] and NONE_FORM.lstrip(" -") in sent[0][1], sent                # ONE row (J4: no tap); short_look is the LAST, its end kept
 
 def test_the_look_bar_keeps_its_form_whole_when_the_why_is_long(monkeypatch):
     w = "below your look bar: " + "q" * 379                                                                         # a why of 400 characters

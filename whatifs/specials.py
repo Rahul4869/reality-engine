@@ -426,7 +426,9 @@ SHORT_CHECK_WORDS = {      # item 619 (JOB 4): each check of a Short (contract.F
     "short_open": "its opening (the promise picture and a quick hook)", "short_plain": "easy to follow on one listen", "short_shape": "its length and its loop",
     "short_sights": "a new picture every few seconds", "short_kept": "it fits its format and is not a repeat", "short_contract": "every team's own checklist",
     "short_psyche": "what pulls the viewer in", "short_moving": "movement in every second", "short_first": "a first frame that reads on a phone",
-    "short_sound": "sound from the very first second", "short_variety": "pictures not copied from our recent Shorts", "short_look": "the look of its pictures"}
+    "short_sound": "sound from the very first second", "short_variety": "pictures not copied from our recent Shorts", "short_look": "the look of its pictures",
+    "short_story": "every scene follows from its title's question", "short_type": "words big enough to read on a phone",      # J4 (the join): job 3's checks
+    "short_open_move": "movement in its first three seconds", "short_scenes": "every planned scene on screen", "short_bed": "music under the voice"}
 
 def held_words(why):
     """item 619: why a Short is held (shorts2._not_checked's words) in plain words - never the code's name of a check."""

@@ -904,7 +904,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         from whatifs import opening as OPN                     # v12 V2b (issue 129): the row keeps the Short's SPOKEN first line, as the opening defines its hook
         LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
         if brk: LAD.order_done(topic["follow_of"], ep, now)     # the order is closed with the Short that paid it (an approved long-video breakout has two)
-        if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing: it waits for the owner's one tap
+        if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing; J4: no Approve is put to him (item 619)
         elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now, gates=(g, gf)))
         log(f"Short {ep} ({fmt} '{FMT.short_name(fmt)}', hook {arch}{', holdout' if choice.get('holdout') else ''}; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): "
             f"{sc['title']} -> {rec['status']}", episode=ep)
@@ -923,21 +923,20 @@ def _ev(e, n=150, tail=70):
 
 def _file_hold(rec, gf, publish):
     """v12 V2d-b: a finished Short whose FILE failed a check (a second that does not move, no sound in its first frame). Its clips are paid, so it is
-    MADE and kept on its record - and it is NOT handed to Publishing. The owner gets ONE message with the film and the reason; his Approve sends
-    it out through the same door as any approved Short (specials.approve -> release.approved); without his tap it stays unposted. The department
-    that owns the failed check has its problem memo from the gate. Never raises. Returns what changed on the record."""
+    MADE and kept on its record - and it is NOT handed to Publishing. J4 (the join; his item 619, job 4's gap): it is never put to the owner with an
+    Approve - as a Short not fully checked is not (specials._await_review): he gets ONE row that asks nothing (`special_held`), the failed checks
+    in plain words (specials.held_words), what each found and the film; nothing posts it. Every check of the finished file (job 3's short_type,
+    short_open_move, short_scenes, short_bed among them) holds this way. The department that owns the failed check has its problem memo from the
+    gate. Never raises. Returns what changed on the record."""
     ep = rec["id"]; failed = [f for f, _ in gf["failed"]]; why = "; ".join(f"{f}: {_ev(e)}" for f, e in gf["failed"])[:500]
     upd = {"status": ("FILE_HELD (" + ", ".join(failed) + ")")[:120]}
-    log(f"Short {ep} is made and HELD by the gate of its finished file, not handed to Publishing: {why}", "WARN", ep)
+    log(f"Short {ep} is made and HELD by the gate of its finished file, not handed to Publishing, no tap put to the owner: {why}", "WARN", ep)
     if publish:
         try:
-            from whatifs import notify as NT
-            fid = str(rec.get("file") or "").replace("drive:", ""); two = S("TWO_SCREENS_ON", bool)      # v12 B-OWNER (PART 7): the held Short WAITS for him - no expiry closes its card
-            NT.send("special_review", f"A Short was made and is HELD - nothing is posted. Its finished file failed a check: {why}. "
-                    + (f"Watch: https://drive.google.com/file/d/{fid}/view  " if fid else "") + "Approve posts it as it is; without your tap it stays unposted.",
-                    [("Approve", f"SPECIAL APPROVE {ep}"), ("Leave it", "OK")], tier="now", urgent=True, episode=ep,
-                    default="not posted: its finished file failed a check, so it waits for your tap" if two else "not posted", expires_h=None if two else 72, dedupe_key=f"special|{ep}")
-            upd["status"] = "AWAITING_APPROVAL"
+            from whatifs import notify as NT, specials as SP
+            fid = str(rec.get("file") or "").replace("drive:", ""); found = "; ".join(_ev(e) for _, e in gf["failed"])[:500]
+            NT.send("special_held", f"Your new Short is made and kept; it is not posted. {SP.held_words('(' + ', '.join(failed) + ')')}. What they found: {found}. "
+                    "Nothing for you to do." + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=ep, dedupe_key=f"special|{ep}")
         except Exception as e: log(f"the owner was not told about the held Short {ep}: {scrub(e)[:120]}", "WARN", ep)
     try: store().update("Specials", "id", ep, upd)
     except Exception as e: log(f"the hold of Short {ep} was not written to its record: {scrub(e)[:120]}", "WARN", ep)

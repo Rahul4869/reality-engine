@@ -146,3 +146,28 @@ def test_the_first_comments_come_with_a_ready_reply_he_may_send_with_one_tap(mon
     NT.answer(rows[0]["id"], "REPLY c0"); assert sent == [("c0", "Noted for the record, @v0.")]
     assert next(r for r in st.rows("Comment_Queue") if r["comment_id"] == "c0")["status"] == "REPLIED"
     setting("TWO_SCREENS_ON", "FALSE"); assert CM.reply_ready({"episode_id": "EPJ4C", "yt_id": "vidJ4C"}) == 0
+
+
+# ------------------------------------------------------------------ J4 (the join; his item 619, job 4's gap): no Approve for a Short whose FILE failed a check
+def test_j4_a_short_whose_made_file_failed_a_check_is_kept_and_told_in_plain_words_with_no_button(monkeypatch, setting):
+    """J4: shorts2._file_hold put a Short whose made file failed a check to him with an Approve. Such a Short is kept as 967eba7 keeps one not fully
+    checked: one row, no button, the check named in plain words (and what it found), nothing that posts it - on both switches. Every check of
+    job 3 has its plain words; short_story is a check of the script (a Short it fails is not made, so nothing reaches him)."""
+    from whatifs import specials as SP
+    from whatifs import contract as CON2
+    job3 = ("short_story", "short_type", "short_open_move", "short_scenes", "short_bed")
+    short_checks = [f[0] for f in CON2.FEATURES if f[1] in ("short", "short_file")]
+    assert set(job3) <= set(short_checks) and [f for f in short_checks if f not in SP.SHORT_CHECK_WORDS] == [], short_checks
+    for n, (on, name, found) in enumerate((("TRUE", "short_type", "the captions are 2.5% of the frame height (at least 4%)"),
+                                           ("FALSE", "short_open_move", "the first three seconds do not move"),
+                                           ("TRUE", "short_bed", "no music bed under the voice"),
+                                           ("TRUE", "short_scenes", "5 of 8 planned scenes counted on the file"))):
+        SH, _SP, sid, posted = _short8(monkeypatch, setting, on=on, sid=f"SH20991211092{n}")
+        upd = SH._file_hold({"id": sid, "file": "drive:f8c"}, {"ok": False, "failed": [(name, found)]}, True)
+        c = _cards8(sid); assert len(c) == 1, c
+        row = c[0]; text = row["text"]
+        assert row["kind"] == "special_held" and json.loads(row["buttons"]) == [] and not NT.asks(row) and NT.klass(row["kind"]) == NT.INFORM, row      # no tap is put to him
+        assert row["id"] not in {r["id"] for r in NT.needs()} and "Approve" not in text and "Nothing for you to do" in text, text
+        assert SP.SHORT_CHECK_WORDS[name] in text and name not in text and found in text and "drive.google.com/file/d/f8c" in text, text      # the check in plain words, what it found, the film
+        assert upd == {"status": f"FILE_HELD ({name})"} and _sp_row(sid)["status"] == f"FILE_HELD ({name})", (upd, _sp_row(sid))      # one row, kept
+        NT.expire_defaults(now=_later(24 * 365)); _SP.ready_sweep(); assert posted == [], posted                                       # never posted by anything

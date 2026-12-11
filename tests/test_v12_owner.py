@@ -2129,22 +2129,22 @@ def test_the_tick_asks_both_silences_again(monkeypatch, setting):
     MG.tick(); assert ran == ["review", "ready"], ran
 
 def test_the_held_short_still_waits(monkeypatch, setting):
-    """PART 7 ("The held Short keeps `special_review` and waits for him: its file failed a check"; left untyped by step 8b). A Short whose FINISHED FILE
-    failed a check is a hold with its reason; no silence posts it, no sweep takes it, it carries no pass - and with the switch on its card has NO
-    expiry (FOUND AT THE FINISH: after 72 hours the card closed, and a Short that was paid for could no longer be approved from either screen)."""
+    """PART 7 ("The held Short keeps `special_review` and waits for him: its file failed a check"; left untyped by step 8b) - CHANGED BY HIS ITEM
+    619 (J4 of the join, job 4's gap): a Short whose FINISHED FILE failed a check is a hold with its reason that is never put to him with an Approve,
+    as a Short not fully checked is not (tests/test_job4_face.py): ONE row that asks nothing, the check in plain words, and nothing posts it - no
+    silence, no sweep, no clock, on either switch; it carries no pass. (Before: a `special_review` card with Approve and no expiry.)"""
     SH, SP, sid, posted = _short8(monkeypatch, setting)
     gf = {"ok": False, "failed": [("short_sound", "the first sound comes at 0.4 s")]}
-    seen = []; real_send = NT.send                                                                   # R1-291 (4): the caller's own None is CC-3's line - notify._shape drops a HOLD's expiry as well
-    monkeypatch.setattr(NT, "send", lambda kind, *a, **k: seen.append((kind, k.get("expires_h", "none given"))) or real_send(kind, *a, **k))
+    seen = []; real_send = NT.send
+    monkeypatch.setattr(NT, "send", lambda kind, *a, **k: seen.append(kind) or real_send(kind, *a, **k))
     upd = SH._file_hold({"id": sid, "file": "drive:f8c"}, gf, True)
-    c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_review" and NT.klass(c[0]["kind"]) == NT.HOLD and "short_sound" in c[0]["text"], c
-    assert not c[0]["expires_at"] and c[0]["default_action"] == "not posted: its finished file failed a check, so it waits for your tap"
-    assert upd == {"status": "AWAITING_APPROVAL"} and not _sp_row(sid).get("checks") and any(r["id"] == c[0]["id"] for r in NT.needs())
-    NT.expire_defaults(now=core.now_utc() + dt.timedelta(days=30)); assert _row(c[0]["id"])["status"] == "OPEN" and SP.ready_sweep() == 0 and posted == []
-    assert "posted" in NT.answer(c[0]["id"], f"SPECIAL APPROVE {sid}") and posted == [sid]          # his one tap still sends it out, as it is
-    SH2, _SP2, sid2, _p2 = _short8(monkeypatch, setting, on="FALSE", sid="SH209911200901")         # the switch off: today's card, word for word
-    SH2._file_hold({"id": sid2}, gf, True); o = _cards8(sid2)[0]; assert o["default_action"] == "not posted" and o["expires_at"]
-    assert [e for e in seen if e[0] == "special_review"] == [("special_review", None), ("special_review", 72)], seen
+    c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_held" and NT.klass(c[0]["kind"]) == NT.INFORM and not NT.asks(c[0]), c
+    assert "sound from the very first second" in c[0]["text"] and "the first sound comes at 0.4 s" in c[0]["text"] and "Approve" not in c[0]["text"], c[0]["text"]
+    assert upd == {"status": "FILE_HELD (short_sound)"} and not _sp_row(sid).get("checks") and not any(r["id"] == c[0]["id"] for r in NT.needs())
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(days=30)); assert SP.ready_sweep() == 0 and posted == []
+    SH2, _SP2, sid2, _p2 = _short8(monkeypatch, setting, on="FALSE", sid="SH209911200901")         # the switch off: the same row, no Approve either
+    SH2._file_hold({"id": sid2}, gf, True); o = _cards8(sid2); assert len(o) == 1 and o[0]["kind"] == "special_held" and not NT.asks(o[0]), o
+    assert seen == ["special_held", "special_held"], seen
 
 def test_a_take_down_that_youtube_refused_is_never_reported_as_done(monkeypatch, setting):
     """PART 7, UNDO (item 150). FOUND AT THE FINISH: `publish.yt_set_privacy` answers False when YouTube refuses the change (it does not raise), and

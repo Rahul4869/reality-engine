@@ -618,12 +618,12 @@ def test_a_whole_short_passes_the_gate_of_its_file_and_one_with_a_held_second_wa
     real = MD._fake_push
     monkeypatch.setattr(MD, "_fake_push", lambda path, w, h, start, sec: real(path, w, h, start, max(1, sec - 2)))      # the model returns every clip two seconds shorter than it was bought (J2: a Short's offline clip is _fake_push's)
     r2 = SH.run(force=True, publish=True, now=DEC + dt.timedelta(days=3), episode_id=bad); row = next(x for x in core.store().rows("Specials") if x["id"] == bad)
-    assert r2.get("ok") and row["made"] and row["status"] == "AWAITING_APPROVAL" and not row.get("yt_id") and REL.records(bad) == [], (r2, row)      # MADE, kept - and not handed to Publishing
+    assert r2.get("ok") and row["made"] and row["status"] == "FILE_HELD (short_moving)" and not row.get("yt_id") and REL.records(bad) == [], (r2, row)      # MADE, kept - and not handed to Publishing
     led2 = _led(bad); assert led2["short_moving"][0] == "FAIL" and "do not move" in led2["short_moving"][1] and "release_sheet" not in led2
-    msg = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_review" and bad in str(x)]; assert len(msg) == 1 and "HELD" in msg[0]["text"] and "short_moving" in msg[0]["text"]
+    msg = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_held" and bad in str(x)]; assert len(msg) == 1 and "kept; it is not posted" in msg[0]["text"] and "movement in every second" in msg[0]["text"]      # J4 (item 619): told in plain words, no tap
     memo = MEM.find(type="problem_memo", stage="short_file"); assert len(memo) == 1 and memo[0]["to_depts"] == ["D6"] and memo[0]["body"]["check"] == "short_moving"
     assert LAD.row(bad) and SH._made(row) and SH.made_this_month(DEC + dt.timedelta(days=4)) == 2                 # it was paid: it counts as made, and the cadence does not pay for it again
-    said = SP.approve(bad); row = next(x for x in core.store().rows("Specials") if x["id"] == bad); assert str(said).startswith("posted") and row["status"] == "POSTED" and row["yt_id"], said      # his one tap sends it out through the same door
+    said = SP.approve(bad); row = next(x for x in core.store().rows("Specials") if x["id"] == bad); assert str(said).startswith("posted") and row["status"] == "POSTED" and row["yt_id"], said      # no tap is put to him (J4); approved by code it goes out through the same door
     monkeypatch.setattr(MD, "_fake_push", real)
     r3 = SH.run(force=True, publish=False, now=DEC + dt.timedelta(days=6), episode_id=again); assert r3.get("ok") and _led(again)["short_moving"][0] == "PASS"
     assert MEM.find(type="problem_memo", stage="short_file") == []                                                # the next Short whose file passes closes the memo
