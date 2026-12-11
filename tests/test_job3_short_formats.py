@@ -120,6 +120,29 @@ def again(m, pl, out, ass=None, snd=None):
     p = m["parts"]; return SH._assemble(pl["shots"], p["clips"], snd or p["snd"], ass or p["ass"], p["fd"], out, p["total"])
 
 
+def moment_sounds(m, v, pl, wd, ep):
+    """COMPANY C5 (audit S-d): the moment's sounds the plan names (shortab.moments) reach the made bed - each hit is in bed.wav and not in the same bed
+    made without them - and the file's check short_bed still fails a Short with no bed, and one with the hits and the rise alone (the bed is measured
+    where it is meant to sound). Returns the check's levels of the made file."""
+    import os, numpy as np, soundfile as sf
+    sd = pl["sounds"]; total = float(pl["seconds"]); cuts = [float(x["start"]) for x in pl["scenes"][1:]]
+    made, sr = sf.read(os.path.join(wd, "bed.wav")); plain = sf.read(AB.music_bed(total, cuts, ep, os.path.join(wd, "plain.wav"))[0])[0]
+    rms = lambda x: float(np.sqrt(np.mean(np.square(x)))) if len(x) else 0.0
+    for h in sd["hits"]:
+        a, b = int((h["at"] + 0.15) * sr), int((h["at"] + 0.9) * sr)
+        assert rms(made[a:b, 0] - plain[a:b, 0]) >= 0.05, (h, rms(made[a:b, 0] - plain[a:b, 0]))      # the hit is in the made bed (0 without the hand-over)
+    assert sd["textures"] and rms(made[:, 0] - plain[:, 0]) > 0.01, sd                                   # ... and the place's texture under the scenes
+    u = v["timeline"]["units"]; n = len(made)
+    nobed = os.path.join(wd, "nobed.wav"); sf.write(nobed, np.zeros((n, 2), np.float32), sr)
+    fx = AB._layers(n, dict(sd, textures=[]), ep, sr)[1]; only = os.path.join(wd, "moments.wav"); sf.write(only, np.stack([fx, fx], 1).astype(np.float32), sr)
+    for bed, name in ((nobed, "nobed"), (only, "moments")):
+        r = AB.bed_report(again(m, pl, os.path.join(wd, name + ".mp4"), snd=AB.mix(bed, v["wav"], os.path.join(wd, name + "mix.wav"))), u, pl)
+        assert r["problems"] and r["under_db"] > AB.BED_UNDER[1], (name, r)
+    lv = AB.bed_report(m["path"], u, pl)
+    json.dump({k: lv[k] for k in ("voice_db", "bed_db", "under_db", "accent_db", "rise_db", "hit_db")}, open(os.path.join(wd, "levels.json"), "w"))      # the levels the desk reads
+    return lv
+
+
 def q(path):
     import os
     return ("'" + path.replace("\\", "/").replace(":", "\\:") + "'") if os.name == "nt" else path      # as `make` quotes a path on a Windows laptop
@@ -151,6 +174,9 @@ def test_a_made_short_of_format_a_has_big_words_moves_at_once_shows_its_scenes_a
     r = AB.bed_report(again(m, pl, os.path.join(wd, "loud.mp4"), snd=loud), u, pl); assert r["under_db"] < AB.BED_UNDER[0] and any("under the voice" in x for x in r["problems"]), r
     flat, _ = AB.music_bed(float(pl["seconds"]), [], "SHJ3A", os.path.join(wd, "flat.wav"))                                  # no accent on a scene change
     r = AB.bed_report(again(m, pl, os.path.join(wd, "flat.mp4"), snd=AB.mix(flat, v["wav"], os.path.join(wd, "flatmix.wav"))), u, pl); assert r["accents"] < 7 and any("accent on" in x for x in r["problems"]), r
+    lv = moment_sounds(m, v, pl, wd, "SHJ3A")                                                                                 # COMPANY C5: a hit on the verdict, a rise into it
+    assert [h["why"] for h in pl["sounds"]["hits"]] == ["verdict"] and pl["sounds"]["hits"][0]["at"] == pl["scenes"][-1]["start"] and pl["sounds"]["rise"][1] < pl["scenes"][-1]["start"], pl["sounds"]
+    print("COMPANY C5 levels, made A:", {k: lv[k] for k in ("voice_db", "bed_db", "under_db", "accent_db", "rise_db", "hit_db")}, pl["sounds"])
 
 
 # ------------------------------------------------------------------ A4: from the merge on the Shorts are made in format A; S1-S3 stay behind their cells
@@ -232,6 +258,9 @@ def test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_pa
     tr = AB.type_report(m["path"], pl, u); assert tr["problems"] == [] and tr["bar_pct"] >= core.S("SHORT_TYPE_MIN_PCT", float) and "the label over its bar" in rows["short_type"][1], (tr, rows["short_type"])      # J3
     assert "15 scenes counted" in rows["short_scenes"][1] and "an accent on 14 of 14" in rows["short_bed"][1], rows
     bad, r = fills(m["path"]); assert bad == [] and len(r) >= 50, (bad, r)                                          # J2: the picture fills the frame, every second
+    lv = moment_sounds(m, v, pl, wd, "SHJ3B"); turn = next(s for s in pl["shots"] if s.get("role") == "wrong")              # COMPANY C5: a hit where the day turns, a rise into tomorrow
+    assert [h["why"] for h in pl["sounds"]["hits"]] == ["turn"] and pl["sounds"]["hits"][0]["at"] == turn["start"] and pl["sounds"]["rise"][1] == pl["scenes"][-1]["start"], pl["sounds"]
+    print("COMPANY C5 levels, made B:", {k: lv[k] for k in ("voice_db", "bed_db", "under_db", "accent_db", "rise_db", "hit_db")}, pl["sounds"])
 
 
 # ------------------------------------------------------------------ COMPANY C3 (audit S6): the hook fits the format
