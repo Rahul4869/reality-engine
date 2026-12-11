@@ -119,7 +119,9 @@ def send_section(name, demo=False):
     if chart: send_image(chart, OV.TITLES.get(name, name) + (" (DEMO)" if demo else ""))
     nxt = {"today": "numbers", "numbers": "observations", "observations": "recommendations", "recommendations": "hot_topics", "hot_topics": "strategy",
            "strategy": "experiments", "experiments": "money", "money": "today"}.get(name, "today")
-    send_buttons(txt, [("Menu", "MENU|menu"), (OV.TITLES[nxt][:20], f"MENU|{nxt}"), ("Pause" if not S("PAUSED", bool) else "Resume", "PAUSE" if not S("PAUSED", bool) else "RESUME")])
+    from whatifs.manage import paused                                     # FACE2 F3: the true state - a timed pause (PAUSED_UNTIL) offers Resume too
+    held = paused()
+    send_buttons(txt, [("Menu", "MENU|menu"), (OV.TITLES[nxt][:20], f"MENU|{nxt}"), ("Pause" if not held else "Resume", "PAUSE" if not held else "RESUME")])
     return txt + (f"\n[chart: {os.path.basename(chart)}]" if chart else "")
 
 def send_template(text, options, payloads):
