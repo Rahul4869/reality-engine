@@ -158,7 +158,7 @@ def test_metadata_is_cleaned_before_it_can_cause_a_400_after_the_money_is_spent(
 def test_a_retried_upload_resumes_the_same_session_and_never_makes_a_second_video(monkeypatch, tmp_path):
     f = tmp_path / "m.mp4"; f.write_bytes(b"x" * 2000)
     monkeypatch.setattr(core, "FAKE", False); monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda: {"Authorization": "Bearer t"})
-    monkeypatch.setattr(PUB, "retry", lambda fn, tries=3, wait=1, what="": _retry2(fn))
+    monkeypatch.setattr(PUB, "retry", lambda fn, tries=3, wait=1, what="", stop=(): _retry2(fn))
     calls = {"post": 0, "put": 0}
     class R:
         def __init__(s, code, js=None, hdr=None): s.status_code = code; s._j = js or {}; s.headers = hdr or {}; s.text = ""
