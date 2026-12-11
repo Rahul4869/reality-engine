@@ -48,9 +48,11 @@ def cadence(now=None, skip_wait=False):
         from whatifs.org import repairs as RP
         if RP.on(): RP.short_clear(now)
     week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400); month = sum(1 for t in made if t.strftime("%Y-%m") == now.strftime("%Y-%m"))
+    from whatifs import makeup as MU                         # ROLES B3 (item 636): a Short lost this month is made up while the month cannot reach its count; a carried one rides the first week
+    per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month)
     if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
-    apart = float(gap_h())
+    apart = float(gap_h()) if gap is None else min(float(gap_h()), gap)      # ROLES B3: a make-up shortens the gap, never under HELD_WAIT_H
     if S("SPLIT_ON", bool):                                  # v12 V2d: the month's split - when the money pays fewer Shorts than SHORTS_PER_MONTH asks, that many are made,
         from whatifs import governor as G                    # spread over the days left (before: three a week until the long slots' money would be touched, then none)
         sp = G.split(now)
