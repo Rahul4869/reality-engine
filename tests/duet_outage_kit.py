@@ -46,10 +46,16 @@ def install(monkeypatch, answer):
     return net
 
 
-def waits(monkeypatch):
-    """Every time.sleep from here on is counted (seconds), never slept. Returns the list of waits."""
+def waits(monkeypatch, clock=False):
+    """Every time.sleep from here on is counted (seconds), never slept. Returns the list of waits. clock=True: time.time moves by every wait too
+    (a loop that runs until a time limit ends at once instead of spinning on the real clock), and by one second at each reading."""
     got = []
     monkeypatch.setattr(time, "sleep", lambda s: got.append(float(s)))
+    if clock:
+        t0 = time.time(); ticks = [0]
+        def now():
+            ticks[0] += 1; return t0 + sum(got) + ticks[0]
+        monkeypatch.setattr(time, "time", now)
     return got
 
 
