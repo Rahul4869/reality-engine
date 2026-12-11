@@ -364,6 +364,10 @@ def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
                     from whatifs import anim as ANIM
                     path, how = ANIM.start_frame(s, p, ep, out); s["anim"]["frame"] = how; return i, path, None
                 path, url = M.still(s.get("prompt") or units[i]["text"], p, ep, seed=f"{ep}{i}{attempt}"); return i, path, url
+            except M.FalUnsettled as e:                          # JOB 19 (4): fal took the job and may bill it - asked again, never bought anew
+                got = M.settled(e)
+                if got: return i, got[0], got[1]
+                log(f"image {i}: fal took the job but its picture could not be read - not bought again ({e})", "WARN"); return i, None, None
             except Exception as e: last = e; time.sleep(2)
         log(f"image {i} failed twice: {last}", "WARN"); return i, None, None
     todo = [i for i in sorted(set(anchors) | {k for k, s in enumerate(shots) if s.get("anim")}) if i not in img_paths]      # v8.9.1: a restored picture without its URL is animated from the file itself (media.animate), never paid for again
@@ -380,6 +384,10 @@ def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
                     mp = __import__("whatifs.anim", fromlist=["x"]).clip_request(s, units[i]["text"]) if s.get("anim") else motion_prompt(s, units[i]["text"], i in opening)      # v12 V1c: one function says what a scene's clip is asked with
                     return i, M.animate(img_urls.get(i), img_paths[i], mp, p, ep, hero=s["type"] == "kling", seconds=s.get("buy") if s["type"] == "living" else None)      # v12 V2d-b: a living clip is bought as long as its line
                 return i, None
+            except M.FalUnsettled as e:                          # JOB 19 (4): fal took the clip and may bill it - asked again, never bought anew
+                got = M.settled(e)
+                if got: return i, got
+                log(f"clip {i}: fal took the job but its clip could not be read - not bought again ({e}) -> still", "WARN"); return i, None
             except Exception as e: log(f"clip {i} failed ({s['type']}, try {attempt + 1}/{tries}): {e}", "WARN"); time.sleep(3)
         log(f"clip {i} gave up ({s['type']}) -> still", "WARN"); return i, None
     need_clip = [i for i, s in enumerate(shots) if s["type"] in ("stock", "living", "kling") and i not in clips]

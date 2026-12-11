@@ -159,6 +159,37 @@ def _assets(monkeypatch, tmp_path, shots, have=None):
     return EP._assets(shots, units, str(out), "EPOUT1", have=have)
 
 
+def test_an_unsettled_picture_is_bought_a_second_time(monkeypatch, tmp_path):
+    """FAULT (paid twice): a picture fal took and may bill (FalUnsettled: a time-out with the job queued, or a finished job whose result could not be
+    read) is bought AGAIN by the asset step - episode.py get_img (`for attempt in range(2)` ... `except Exception`) treats it like a refusal. Two
+    pictures, four purchases on record."""
+    from whatifs import episode as EP
+    bought = []
+    def still(prompt, path, ep, **k):
+        bought.append(prompt); core.cost("image", "fal", 1, 0.003, ep, basis="unsettled")
+        raise MD.FalUnsettled("fal timeout: the job stays in fal's queue and is billed when it finishes")
+    monkeypatch.setattr(EP.M, "still", still); K.waits(monkeypatch)
+    files = _assets(monkeypatch, tmp_path, [{"type": "still", "prompt": "a"}, {"type": "still", "prompt": "b"}])
+    print(f"JOB15 fal unsettled pictures: {len(bought)} purchases for 2 pictures; missing {files.get('missing')}")
+    assert len(bought) == 2, f"{len(bought)} purchases of 2 pictures whose first purchase fal may bill"
+
+
+def test_an_unsettled_hero_clip_is_bought_again(monkeypatch, tmp_path):
+    """FAULT (paid twice, the costliest item): a hero clip fal took and may bill (FalUnsettled) is bought again 1 + KLING_RETRY_MAX times by the
+    asset step - episode.py get_clip (`for attempt in range(tries)` ... `except Exception`)."""
+    from whatifs import episode as EP
+    pic = tmp_path / "p.jpg"; MD.fake_image(str(pic), 64, 36, "s")
+    bought = []
+    def animate(url, path, prompt, out, ep, **k):
+        bought.append(k.get("hero")); core.cost("hero_clip", "fal", 5, 0.42, ep, basis="unsettled")
+        raise MD.FalUnsettled("fal timeout: the job stays in fal's queue and is billed when it finishes")
+    monkeypatch.setattr(EP.M, "animate", animate); K.waits(monkeypatch)
+    monkeypatch.setattr(EP, "fits", lambda stage: True)
+    _assets(monkeypatch, tmp_path, [{"type": "kling", "prompt": "a"}], have={"img": {0: str(pic)}, "clips": {}, "urls": {0: "https://v3.fal.media/files/p.jpg"}})
+    print(f"JOB15 fal unsettled hero clip: {len(bought)} purchases (KLING_RETRY_MAX={S('KLING_RETRY_MAX', int)})")
+    assert len(bought) == 1, f"{len(bought)} purchases of one hero clip whose first purchase fal may bill"
+
+
 def test_a_refused_picture_is_tried_twice_then_left_to_the_checks(monkeypatch, tmp_path):
     """A picture fal refuses (not billed) is tried twice and then reported missing - the final checks judge the film; no storm."""
     from whatifs import episode as EP
