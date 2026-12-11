@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 172 code modules, 1293 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 172 code modules, 1294 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -1092,6 +1092,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
 | Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
 | A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
+| A balance ran out | recharge | card | money | nothing changes; it is reported in the morning message |
 | A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
 | A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
 | A model was switched | model_switch | card | plan | nothing changes; it is reported in the morning message |

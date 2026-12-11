@@ -935,7 +935,9 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 if parse_fails >= 3: raise RuntimeError(f"all models failed for {task}: {last}")
                 time.sleep(3 + 5 * attempt)
             except Exception as e:
-                last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode); time.sleep(3 + 5 * attempt)
+                last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
+                from whatifs import steward as STW; STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
+                time.sleep(3 + 5 * attempt)
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
