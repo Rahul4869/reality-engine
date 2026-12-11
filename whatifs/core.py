@@ -1075,6 +1075,7 @@ DEFAULTS = {
  "SHORT_OFFER_CHARS": ("320", "ROLES R2: the most characters of the offer to the Short's writers - the occasions ahead and this week's rising angles of the trend scout, never a tragedy (0 = no offer: today's prompts byte for byte)"),
  "OCCASION_HEADSUP_IF_MADE": ("TRUE", "ROLES R2: the occasion heads-up card goes to the owner only when the special will really be made (SPECIALS_ON); FALSE = sent whatever SPECIALS_ON says (the old behaviour)"),
  "SHORT_DRIVES_ON": ("TRUE", "ROLES R3 (item 636): a Short's psyche tags (bought by its one tag call) are kept in Video_Features.drives so the learning core learns per drive for Shorts as for long videos (FALSE = dropped, the old row)"),
+ "SUBS_EVIDENCE_WEIGHT": ("0.3", "ROLES R4 (item 636): subscribers gained per 1,000 views as a second evidence line beside engaged views - in the Short's hook choice (the learning core) and in the SHORT_ARMS judgement of the Short formats' shares; used only on at least the minimum sample (BRAIN_MIN_VIDEOS, SHORT_ARM_MIN); 0 = today's choice byte for byte"),
  "RESULTS_DIGEST_N": ("6", "ROLES R1: how many of our newest public videos the results digest names (a video YouTube has not measured yet is named as not measured)"),
  "CONTRACT_ON": ("TRUE", "v10.2 (K151): every promised feature is a mandatory check; a failure HOLDS the video (never uploaded) with an owner card"),
  "CONTRACT_OFF": ("", "v10.2: comma-separated feature ids switched off (owner decision only; shown in the ledger as not checked)"),

@@ -62,12 +62,13 @@ def link_yt(video_key, yt_id):
 
 # ------------------------------------------------------------------ outcomes (YouTube Analytics only)
 def outcomes():
-    """{yt_id: {'views', 'engaged', 'avp'}} from the newest Analytics pull per video (rows with engaged views only)."""
+    """{yt_id: {'views', 'engaged', 'avp', 'subs'}} from the newest Analytics pull per video (rows with engaged views only); subs = subscribers gained, None
+    when the pull has no reading (ROLES R4)."""
     out = {}
     for r in _rows("Analytics"):
         y = r.get("yt_id")
         if not y or r.get("engaged_views") in (None, ""): continue
-        out[y] = {"views": _f(r.get("views")), "engaged": _f(r.get("engaged_views")), "avp": _f(r.get("avg_view_pct"), None)}
+        out[y] = {"views": _f(r.get("views")), "engaged": _f(r.get("engaged_views")), "avp": _f(r.get("avg_view_pct"), None), "subs": _f(r.get("subs"), None)}
     return out
 
 def _obs(fmt):
@@ -131,8 +132,26 @@ def update_library(now=None, fmt="short"):
     return result
 
 # ------------------------------------------------------------------ choices: Thompson sampling with a holdout
-def choose(family="hook", fmt="short", options=None, seed=None):
-    """Pick a level for the next video. Returns {'level', 'holdout', 'p_draws'}. Retired levels are never picked; BRAIN_HOLDOUT keep the default."""
+def _subs_lift(family, fmt, levels, seed=None):
+    """ROLES R4 (item 636): {level: a draw of its subscribers per view / the channel's rate} for each level with at least BRAIN_MIN_VIDEOS videos whose
+    subscribers YouTube has read (Beta posterior, prior BRAIN_PRIOR_STRENGTH views centred on the channel's rate); {} while the channel has fewer such
+    videos or no subscriber yet. Its own random stream: the engaged-view draws are never moved by it."""
+    mn = S("BRAIN_MIN_VIDEOS", int); rows = [r for r in _obs(fmt) if r.get("subs") is not None]
+    if len(rows) < mn: return {}
+    s_all = sum(min(r["subs"], r["views"]) for r in rows); n_all = sum(r["views"] for r in rows)
+    if s_all <= 0 or n_all <= 0: return {}
+    base = s_all / n_all; k = S("BRAIN_PRIOR_STRENGTH", float); rng = np.random.default_rng(None if seed is None else int(seed) + 7919); out = {}
+    for lvl in levels:
+        rs = [r for r in rows if str(r.get(family) or "") == lvl]
+        if len(rs) < mn: continue
+        s = sum(min(r["subs"], r["views"]) for r in rs); n = sum(r["views"] for r in rs)
+        out[lvl] = float(rng.beta(1 + k * base + s, 1 + k * (1 - base) + (n - s))) / base
+    return out
+
+def choose(family="hook", fmt="short", options=None, seed=None, subs_w=0.0):
+    """Pick a level for the next video. Returns {'level', 'holdout', 'p_draws'}. Retired levels are never picked; BRAIN_HOLDOUT keep the default.
+    ROLES R4 (item 636): with subs_w > 0 subscribers per view are a second evidence line - each level's engaged draw times its subscriber lift to the
+    power subs_w (only levels with the minimum sample get a lift; 0 = today's choice byte for byte)."""
     rng = np.random.default_rng(seed)
     options = list(options or (HOOK_ARCHETYPES if family == "hook" else []))
     if not options: return {"level": None, "holdout": False}
@@ -147,7 +166,12 @@ def choose(family="hook", fmt="short", options=None, seed=None):
         draws[o] = float(rng.beta(a, b))
     if not draws: return {"level": default, "holdout": False, "p_draws": {}}
     best = max(draws, key=draws.get)
-    return {"level": best, "holdout": False, "p_draws": {k: round(v, 3) for k, v in draws.items()}}
+    out = {"level": best, "holdout": False, "p_draws": {k: round(v, 3) for k, v in draws.items()}}
+    w = min(1.0, max(0.0, _f(subs_w)))
+    lift = _subs_lift(family, fmt, list(draws), seed) if w > 0 else {}
+    if not lift: return out
+    score = {o: draws[o] * lift.get(o, 1.0) ** w for o in draws}
+    return dict(out, level=max(score, key=score.get), subs_lift={k: round(v, 3) for k, v in lift.items()}, subs_w=w)
 
 # ------------------------------------------------------------------ forecasts and their calibration
 def forecast(video_key, fmt, hook=None, now=None):

@@ -191,3 +191,61 @@ def test_r3_cell_false_keeps_the_old_row(monkeypatch):
     core.set_setting("SHORT_DRIVES_ON", "FALSE")
     vf = _whole_short(monkeypatch, "SHRD2", dt.datetime(2026, 12, 16, 7, 0, tzinfo=dt.timezone.utc))
     assert vf["drives"] == ""
+
+# ------------------------------------------------------------------ R4: subscribers count - a second evidence line
+def _hook_world(levels, subs_by_level, n=5):
+    core.set_setting("BRAIN_HOLDOUT", "0")
+    for lvl in levels:
+        st().append("Technique_Evidence", [{"technique_id": f"short:hook:{lvl}", "format": "short", "family": "hook", "level": lvl, "alpha": 500, "beta": 500, "status": "testing"}])
+        for k in range(n):
+            y = f"y{lvl}{k}"
+            st().append("Video_Features", [{"video_key": f"vk{lvl}{k}", "yt_id": y, "format": "short", "hook": lvl}])
+            st().append("Analytics", [{"episode_id": y, "yt_id": y, "views": 1000, "engaged_views": 500, "avg_view_pct": 70, "subs": subs_by_level.get(lvl, 0)}])
+
+def test_r4_subscribers_lean_the_hook_choice_only_by_their_weight_and_0_is_todays_choice_byte_for_byte():
+    from whatifs import brain as BR
+    _hook_world(["you_pov", "cold_open"], {"cold_open": 20})
+    old = [BR.choose("hook", "short", options=["you_pov", "cold_open"], seed=s) for s in range(200)]
+    assert [BR.choose("hook", "short", options=["you_pov", "cold_open"], seed=s, subs_w=0) for s in range(200)] == old      # 0 = byte for byte
+    assert 60 <= sum(c["level"] == "cold_open" for c in old) <= 140                                                   # engaged views alone: a coin
+    new = [BR.choose("hook", "short", options=["you_pov", "cold_open"], seed=s, subs_w=0.3) for s in range(200)]
+    assert all(c["level"] == "cold_open" for c in new) and [c["p_draws"] for c in new] == [c["p_draws"] for c in old]   # the engaged draws are not moved
+    assert new[0]["subs_lift"]["cold_open"] > 1 > new[0]["subs_lift"]["you_pov"] and new[0]["subs_w"] == 0.3
+
+def test_r4_never_on_fewer_videos_than_the_minimum_sample():
+    from whatifs import brain as BR
+    _hook_world(["you_pov", "cold_open"], {"cold_open": 20}, n=4)                                                     # 4 videos a level: under BRAIN_MIN_VIDEOS (5)
+    assert all("subs_lift" not in BR.choose("hook", "short", options=["you_pov", "cold_open"], seed=s, subs_w=0.3) for s in range(20))
+    assert BR._subs_lift("hook", "short", ["you_pov", "cold_open"], 1) == {}
+
+def test_r4_the_shorts_hook_choice_reads_the_weight_cell():
+    from whatifs import shorts2 as SH, formats as FMT
+    opts = list(FMT.short_hooks("S1")); assert len(opts) >= 2
+    _hook_world(opts, {opts[-1]: 20})
+    core.set_setting("SUBS_EVIDENCE_WEIGHT", "0.3")
+    assert {SH.hook_for("S1", [], f"SHW{i}")["level"] for i in range(30)} == {opts[-1]}
+    core.set_setting("SUBS_EVIDENCE_WEIGHT", "0")
+    assert len({SH.hook_for("S1", [], f"SHW{i}")["level"] for i in range(30)}) > 1
+
+def _ladder(fmt, i, engaged, subs, views=1000):
+    st().append("Ladder", [{"id": f"L{fmt}{i}", "format": fmt, "posted": iso(dt.datetime(2026, 11, 1, tzinfo=dt.timezone.utc) + dt.timedelta(hours=i)), "state": "READ",
+                            "evidence": "measured", "first": json.dumps({"days": 3, "engaged": engaged, "views": views, "subs": subs})}])
+
+def _verdicts():
+    from whatifs.org import strategy as STR
+    return {r["key"]: json.loads(r["numbers"])["verdict"] for r in st().rows(STR.TAB) if r.get("rule") == "SHORT_ARMS" and r["state"] == "judged"}
+
+@pytest.mark.parametrize("w, want", [("0", {"SHORT_SHARE_S1": "not below", "SHORT_SHARE_S2": "below"}), ("0.3", {"SHORT_SHARE_S1": "below", "SHORT_SHARE_S2": "not below"})])
+def test_r4_the_format_share_judgement_weighs_subscribers_beside_engaged_views(w, want):
+    from whatifs.org import strategy as STR
+    core.set_setting("SUBS_EVIDENCE_WEIGHT", w)
+    for i in range(8): _ladder("S1", i, 100, 0); _ladder("S2", i, 90, 10)                                               # S1 holds more, S2 earns the subscribers
+    STR.judge(dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc))
+    assert {k: v for k, v in _verdicts().items() if k in want} == want
+    assert STR._first_days(dt.datetime(2026, 11, 20, tzinfo=dt.timezone.utc)) == 95.0                                 # the scoreboard's measure stays engaged views
+
+def test_r4_the_format_share_needs_the_minimum_sample_of_subscriber_readings():
+    from whatifs.org import strategy as STR
+    core.set_setting("SUBS_EVIDENCE_WEIGHT", "0.3")
+    for i in range(8): _ladder("S1", i, 100, 0, views=0 if i else 1000); _ladder("S2", i, 90, 10, views=0 if i > 5 else 1000)      # 7 items with a reading: under SHORT_ARM_MIN
+    assert STR.short_arm_items() == STR.short_items()
