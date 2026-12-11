@@ -108,7 +108,7 @@ def _resumable(slot_iso):
     """A failed attempt for this slot that left a checkpoint: a retry resumes from it (the AI writing and the paid pictures are not paid for twice).
     LONG L2 (B2): when none is for this slot, the try adopts the failed row whose slot has passed (adopted())."""
     for e in reversed(store().rows("Episodes")):
-        if e.get("slot_et") == slot_iso and e.get("status") == "FAILED" and not e.get("yt_id") and CK.has(e) and CK.attempts(e) < 2: return e
+        if e.get("slot_et") == slot_iso and e.get("status") in ("FAILED", RESUMING) and not e.get("yt_id") and CK.has(e) and CK.attempts(e) < 2: return e      # LONG L5: a clean stop is resumed the same way
     return adopted()
 
 MOVED = "moved=1"        # LONG L2 (B2): the notes mark of a row adopted by a later slot - it is adopted once, never moved again
@@ -124,7 +124,7 @@ def _adoptable(eps=None, now=None):
     for e in reversed(rows):
         if e.get("status") in ("DROPPED", "SKIPPED", "KILLED"): continue
         t = parse_iso(str(e.get("slot_et") or ""))
-        if e.get("status") != "FAILED" or e.get("yt_id") or not t or t > now: return None       # a film made (or in the making) after it: the try is not the next one
+        if e.get("status") not in ("FAILED", RESUMING) or e.get("yt_id") or not t or t > now: return None       # a film made (or in the making) after it: the try is not the next one (LONG L5: a clean stop is a failed try here)
         if not CK.has(e): continue
         return e if (CK.attempts(e) < 2 and not _moved(e) and e.get("episode_id") not in pair) else None
     return None
@@ -137,6 +137,37 @@ def adopted(eps=None):
         return e if e and not (SAL.flagship_due() or SAL.owed(eps)) else None
     except Exception as x:
         log(f"the failed try could not be read for a resume ({type(x).__name__}: {scrub(x)[:100]}) - a new episode is made", "WARN"); return None
+
+STOP = "stop"                  # LONG L5: what a clip the clock did not start returns
+RESUMING = "RESUMING"          # LONG L5 (G2): a try the job clock stopped cleanly - not FAILED, its try not used; the next tick resumes it from its checkpoint
+CLOCK = {"stops": 0}           # the clean stops the episode in the making had before this job (its notes' "stops=N")
+
+class Resume(Exception):
+    """LONG L5 (G2): a stage cannot finish in the job's time left: the try stops cleanly before it (produce saves nothing new to buy twice)."""
+
+def _stops(row):
+    m = re.search(r"stops=(\d+)", str((row or {}).get("notes") or "")); return int(m.group(1)) if m else 0
+
+def time_left_min():
+    """LONG L5 (G2): minutes this produce job still has for its stages - PRODUCE_JOB_MIN from the job's start (PRODUCE_T0, written by the first step of
+    pipeline.yml's produce job). None where no job clock is set (another workflow, a laptop, a test): nothing is stopped there."""
+    t0 = env("PRODUCE_T0")
+    try: return S("PRODUCE_JOB_MIN", float) - (time.time() - float(t0)) / 60 if t0 else None
+    except ValueError: return None
+
+def stage_min(stage):
+    """LONG L5: the bound of one stage in minutes, from PRODUCE_STAGE_MIN ("assets=20,clip=30,finish=120"); 0 when it names none."""
+    for part in str(S("PRODUCE_STAGE_MIN") or "").split(","):
+        k, _, v = part.partition("=")
+        if k.strip() == stage:
+            try: return float(v)
+            except ValueError: return 0.0
+    return 0.0
+
+def fits(stage):
+    """LONG L5 (G2): does the stage fit in the job's time left? A try stopped twice already (stops=2) is never stopped again (no loop of resumes)."""
+    left = time_left_min()
+    return left is None or CLOCK["stops"] >= 2 or left >= stage_min(stage)
 
 def _stage_plan(ep, out, eps_left, slot_iso):
     """Steps 1-3 of an episode. Returns a JSON-able state dict (this is what the 'plan' checkpoint stores)."""
@@ -341,6 +372,7 @@ def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
             if p: img_paths[i] = p; img_urls[i] = u
     def get_clip(i):
         s = shots[i]; p = os.path.join(out, f"clip{i:03d}.mp4"); tries = 1 + (S("KLING_RETRY_MAX", int) if s["type"] == "kling" else 1)
+        if s["type"] in ("living", "kling") and not fits("clip"): return i, STOP      # LONG L5 (G2): a paid clip is not started when it cannot come back in the job's time
         for attempt in range(tries):
             try:
                 if s["type"] == "stock": return i, M.stock(s.get("search", "space"), p, ep, need_s=(float(units[i + 1]["start"]) - float(units[i]["start"])) if i + 1 < len(units) else None)
@@ -352,7 +384,7 @@ def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
         log(f"clip {i} gave up ({s['type']}) -> still", "WARN"); return i, None
     need_clip = [i for i, s in enumerate(shots) if s["type"] in ("stock", "living", "kling") and i not in clips]
     from whatifs import stock as STK                            # v12 V2d-b: where every clip of real footage came from (its record is written beside the file when it is fetched)
-    got, kept = {}, {"n": None}
+    got, kept = {}, {"n": None}; stop_ = False
     def keep_():                                                # LONG L3 (B3): what is bought is saved as it arrives - a job cut after a clip never buys it again
         cl = {**clips, **got}; n = len(img_paths) + len(cl)
         st_ = {i: STK.record_of(c) for i, c in cl.items() if i < len(shots) and shots[i]["type"] == "stock"}
@@ -362,11 +394,13 @@ def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
         if any(i in img_paths for i in todo): keep_()           # the pictures just bought, saved while the clips are made
         for f_ in cf.as_completed(futs):
             i, c = f_.result()
+            if c is STOP: stop_ = True; continue
             if c:
                 got[i] = c
                 if shots[i]["type"] in ("living", "kling"): keep_()      # a paid clip, saved the moment it returns
     for i in need_clip:                                         # the clips in the order they were asked (as before)
         if got.get(i): clips[i] = got[i]
+    if stop_: raise Resume(f"a paid clip needs up to {stage_min('clip'):.0f} min and the job has {time_left_min():.0f} min left - {len(got)} clip(s) of this job are saved")      # LONG L5
     delivered = {"kling": sum(1 for i, s in enumerate(shots) if s["type"] == "kling" and i in clips), "living": sum(1 for i, s in enumerate(shots) if s["type"] == "living" and i in clips)}
     stock = {i: STK.record_of(c) for i, c in clips.items() if i < len(shots) and shots[i]["type"] == "stock"}
     return {"img": img_paths, "clips": clips, "anchors": anchors, "missing": [i for i in anchors if i not in img_paths], "delivered": delivered, "urls": img_urls, "opening": oc.get("opening") or {}, "stock": stock,
@@ -748,6 +782,7 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         log(f"episode {ep} was started in this same minute - a second one is not started (nothing spent; the next tick starts it)", "WARN")
         return {"ok": False, "skipped": "same_minute", "why": f"episode {ep} exists"}
     JOB["episode"] = ep; out = os.path.join(WORK, ep); os.makedirs(out, exist_ok=True)
+    CLOCK["stops"] = _stops(prev) if prev else 0                                # LONG L5: the clean stops this episode had before this job
     try: refresh_spend()           # v8.3: spend made by other jobs since this one started counts before any new paid step
     except Exception as e: log(f"spend refresh skipped: {scrub(e)}", "WARN")
     if prev and not fix and prev.get("slot_et") != slot_iso:                  # LONG L2 (B2): adopted by a later slot - the slot keeps its own two tries; the row is marked moved (once)
@@ -829,6 +864,7 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
             if _hc: CON.owner_card(ep, "script", g["failed"], _hc[0], default=_hc[1], expires_h=_hc[2])
             else: extra_, rw_ = RP.card(ep, g["failed"], S_.get("opening")); CON.owner_card(ep, "script", g["failed"], extra_, rewrite=rw_)      # v12 B7 step 2: the base card (No picture money was spent.) and its Rewrite button, said by one function
             return {"ok": False, "held": True, "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
+        if not fits("assets"): raise Resume(f"the pictures need up to {stage_min('assets'):.0f} min and the job has {time_left_min():.0f} min left")      # LONG L5 (G2): before the picture money
         st.update("Episodes", "episode_id", ep, {"status": "VISUALS", "updated": iso()})
         # ---- assets (only what is missing is made on a resume)
         have = _load_assets(out) if stage in ("assets", "hold") else None
@@ -847,9 +883,16 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
             raise RuntimeError(f"act {shots[first_miss[0]]['path']['act']}'s first picture could not be made - not rendering a film that opens an act on another act's picture; will retry (the pictures that worked are saved)")
         if (stage not in ("assets", "hold") or (have and len(files["img"]) + len(files["clips"]) > len(have["img"]) + len(have["clips"]))) and files.get("saved") != len(files["img"]) + len(files["clips"]):
             CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})      # LONG L3: not again when the step saved it all as it arrived
+        if not fits("finish"): raise Resume(f"the render to the upload needs up to {stage_min('finish'):.0f} min and the job has {time_left_min():.0f} min left")      # LONG L5 (G2): every picture and clip is saved above
         res = _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage)
         _cleanup_work(out)
         return res
+    except Resume as e:                                         # LONG L5 (G2): a clean stop - RESUMING (not FAILED), its try not used; the next tick resumes it from its checkpoint
+        cur_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {})
+        st.update("Episodes", "episode_id", ep, {"status": RESUMING, "notes": CK.set_attempts(f"stopped by the job clock: {scrub(e)[:200]} | stops={_stops(cur_) + 1}" + (f" | {MOVED}" if _moved(cur_) else ""),
+                                                                                         max(0, CK.attempts(cur_) - 1)), "updated": iso()})
+        log(f"the job clock stopped this try cleanly: {e}; it is resumed at the next tick from its checkpoint (nothing is bought again)", "WARN", ep)
+        return {"ok": False, "skipped": "resume", "why": str(e), "episode": ep}
     except Exception as e:
         from whatifs import premise as PR, craft as CR
         if isinstance(e, (PR.SkipSlot, CR.BelowBar)):           # v8.10: below the quality bar = a skipped slot + an email, never a crash (no Repair Bot, no retry)

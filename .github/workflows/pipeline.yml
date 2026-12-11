@@ -136,6 +136,8 @@ jobs:
       GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
       AA_API_KEY: ${{ secrets.AA_API_KEY }}
     steps:
+      - name: Job clock (LONG L5 - the code plans each stage against the job's own start, PRODUCE_JOB_MIN)
+        run: echo "PRODUCE_T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
