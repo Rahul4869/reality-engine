@@ -113,3 +113,17 @@ def test_f8_a_card_with_no_button_closes_after_336_hours(setting):
     assert aid not in {r["id"] for r in NT.open_rows()}                                                              # closed by time, never for ever
     w = NT.send("org_stuck", "A department is stuck.", dedupe_key="org_stuck|f8|0")                                 # a WAITS card keeps no clock, as before
     assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == w)["expires_at"] == ""
+
+
+# ------------------------------------------------------------------ F9: no cover-pick card for a dead film; never two for one film
+def test_f9_no_cover_pick_for_a_dead_film_and_one_card_a_film(setting):
+    st = core.store(); now = core.now_utc(); slot = (now + dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    st.append("Episodes", [{"episode_id": e, "slot_et": slot, "status": s, "title": t, "yt_id": "y" + e}
+                           for e, s, t in (("EPDROP", "DROPPED", "Dropped Film"), ("EPKILL", "KILLED", "Killed Film"), ("EPFAIL", "FAILED", "Failed Film"),
+                                           ("EPOK", "SCHEDULED", "Good Film"))])
+    pt = lambda ep, v, t, y: {"episode_id": ep, "yt_id": y, "variant": v, "title": t, "thumb_text": "", "status": "READY", "picked_by": ""}
+    st.append("Packaging_Tests", [pt(ep, v, f"{ep} {v}", "y1") for ep in ("EPDROP", "EPKILL", "EPFAIL", "EPOK") for v in "ABC"]
+              + [pt("EPOK", v, f"EPOK {v} again", "y2") for v in "ABC"])                                              # a re-upload wrote a second set
+    picks = [c for c in DS._docket() if c["kind"] == "pick"]
+    assert [c["id"] for c in picks] == ["pick-EPOK"], picks
+    assert [o["label"] for o in picks[0]["options"]] == ["EPOK A again", "EPOK B again", "EPOK C again"], picks[0]["options"]
