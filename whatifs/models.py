@@ -954,7 +954,7 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
     if FAKE or not (S("BATCH_ON", bool) or force) or chain_key not in CHAINS or CHAINS[chain_key][0][0] != "c":
         return ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
     from whatifs.governor import claude_allowed, monthly_cap_reached, opus_allowed
-    if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()):
+    if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()) or (PREPROD["on"] and PREPROD["deadline"] and PREPROD["deadline"] - BATCH_CLOSE_LOOKS * BATCH_CLOSE_GAP_S <= time.time() + 60):      # REVIEW1 B8: a job whose guard leaves under a minute of waiting never creates a batch only to cancel it
         return ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
     fam = CHAINS[chain_key][0][1]; bid = None; headers = {}; info = {}; mid = ""; read = False; shut = False      # AF-L3: `read` = the batch's results were read; `shut` = what _batch_close found (False until it ran: it returns an item, None or "open")
     def _use(item):                                                         # a succeeded result item -> its cost row, then the answer (the same lines for a batch that ended and one closed after a timeout or a failed read)
