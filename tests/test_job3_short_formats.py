@@ -2,7 +2,7 @@
 Short that win at this channel's size. FORMAT A "If this happened to you", with a clock: about eight scenes, each under the time passed, every
 scene showing the thing the title asks about, big words, a music bed with an accent on every scene change, and a check that reads the MADE file
 for each point. Every rule is proven both ways: it passes when kept and fails when broken. S1, S2 and S3 are untouched (their tests are theirs)."""
-import json
+import json, re
 from whatifs import core, contract as CON, formats as FMT, shorts2 as SH, fakes as FK, shortab as AB
 from whatifs.org import shortseat as SEAT
 
@@ -14,6 +14,7 @@ def script(fmt="A", premise="What if the Moon left tonight?", before=""):
 
 def story(sc, fmt="A"):
     return CON.p_short_story({"ep": "SHJ3", "short": {"script": sc, "format": fmt}})
+
 
 
 # ------------------------------------------------------------------ A1: format A is data; its writer is told the clock; the story check
@@ -202,3 +203,20 @@ def test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_pa
     rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short_file", fctx, "SHJ3B", write=False)["rows"]}
     for f in ("short_type", "short_open_move", "short_scenes", "short_bed", "short_moving", "short_first", "short_sound"): assert rows[f][0] == CON.PASS, (f, rows[f])
     assert "15 scenes counted" in rows["short_scenes"][1] and "an accent on 14 of 14" in rows["short_bed"][1], rows
+
+
+# ------------------------------------------------------------------ J1 (the join): the first sentence of A and B speaks to 'you'
+def test_the_first_sentence_of_a_and_b_speaks_to_you_so_its_long_video_keeps_it_and_runs_no_hook_lab():
+    """J1: a long video that opens on its Short's footage takes the Short's first sentence as its own first line only when that sentence holds a
+    question or a 'you' (hooks.stake, V4's repair C25); otherwise it runs the hook lab - one call a long video did not make before this week. The
+    writers of A and B are told so, each offline script keeps it, and a script that misses it is told in the writer's one fix - never held for it."""
+    from whatifs import hooks as HK
+    for fmt in ("A", "B"):
+        assert "speaks to 'you'" in FMT.SHORT_BRIEF[fmt] and "speaks to 'you'" in FMT.short_brief(fmt), fmt
+        for before in ("", f"{fmt}: this tiny moon"):
+            sc = script(fmt, before=before); assert HK.stake(sc["beats"][0]["line"]), (fmt, sc["beats"][0]["line"])
+        sc = script(fmt); sc["beats"][0]["line"] = re.sub(r"\byour\b", "the", sc["beats"][0]["line"], flags=re.I).capitalize()      # the same sentence, not said to 'you'
+        assert not HK.stake(sc["beats"][0]["line"]), sc["beats"][0]["line"]
+        assert AB.story_report(sc, fmt)["problems"] == [] and story(sc, fmt)[0] == CON.PASS, fmt            # never held for it
+        iss = SEAT.script_issues(sc, fmt); assert len(iss) == 1 and iss[0].startswith("THE FIRST SENTENCE: ") and "'you'" in iss[0], iss
+    assert AB.story_issues(script("S1"), "S1") == []                                                      # S1-S3 as before

@@ -336,7 +336,7 @@ SHORT_BRIEF = {
            "where it started and the last line says what the viewer now sees differently. No question is needed."),
     "A": ("FORMAT A \"IF THIS HAPPENED TO YOU\", WITH A CLOCK. The title asks ONE plain question - 'What if <the thing> appeared on your table?' (or in your bath, "
           "on your street): name that thing in \"subject\" (at most four words) and let the title ask about it. 7 to 10 SCENES, one beat each, each ONE sentence of "
-          "about 8 to 11 words (3 to 4 seconds), in this order: (1) shock - the thing already there in the viewer's own place at second 0; the promise on top of the "
+          "about 8 to 11 words (3 to 4 seconds), in this order: (1) shock - the thing already there in the viewer's own place at second 0, its sentence spoken to the viewer: it speaks to 'you' (your table, your bath); the promise on top of the "
           "screen is \"IF THIS ...\" in at most six words; (2) clock - one scene for each moment after it, each bigger than the last, each with \"label\": the TIME "
           "PASSED since second 0 as a number and a unit (0.3 seconds, 5 minutes, 6 days), climbing from scene to scene; (3) verdict - the largest consequence, with its "
           "label, and \"verdict\": the answer to the title's question in exactly two words, stamped on the last scene; its line is left unfinished, ending in '...', "
@@ -346,7 +346,7 @@ SHORT_BRIEF = {
           "4,000 m under the sea, with no gravity): give the series its stem in \"series\" (at most 40 characters, beginning with 'Your'); the title is the stem "
           "and the day of the series as the prompt names it (SERIES DAY), e.g. 'Your First Days on Mars (Day 1)'. Name the place or thing of the premise in "
           "\"subject\" (at most four words): every scene's picture shows it. 12 to 16 SCENES, one beat each, each ONE sentence of about 8 to 11 words (about four "
-          "seconds), in this order: (1) arrive - the viewer arrives, a person-height view of the place; (2) hour - one scene for each moment of the day, each "
+          "seconds), in this order: (1) arrive - the viewer arrives, a person-height view of the place, its sentence spoken to the viewer: it speaks to 'you' (you step out, your window); (2) hour - one scene for each moment of the day, each "
           "with \"label\": the clock of the day (07:00, 09:30), climbing; exactly once, two scenes in a row are wrong - the wrong way most people would do it - and "
           "right - the right way (each with its own label); (3) next - the evening, its line says what tomorrow brings. Give \"bar\": ONE word for what fills "
           "through the day (OXYGEN, HEAT, LOAD); the screen shows it filling. The numbers live in the labels, never in the spoken lines."),

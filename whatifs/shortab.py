@@ -126,12 +126,19 @@ def story_report(sc, fmt):
 
 
 def story_issues(sc, fmt):
-    """For the writers' one fix: the story's problems as one instruction ([] = none, or not a scenes format)."""
+    """For the writers' one fix: the story's problems as one instruction ([] = none, or not a scenes format). J1 (the join): a first sentence that
+    holds no question and no 'you' (hooks.stake) is one more instruction of the fix, never a hold - a long video that opens on this Short keeps the
+    Short's first sentence as its own first line only when it holds one; without it that long video runs the hook lab (V4's repair C25)."""
     if not on(fmt): return []
-    r = story_report(sc, fmt)
-    if not r["problems"]: return []
-    return ["THE STORY: " + "; ".join(r["problems"]) + ". Name the subject the title asks about, show it in every scene's picture, give every scene after the first "
-            "its label (the time passed, climbing), the verdict in two words, and leave the last line unfinished"]
+    from whatifs import hooks as HK
+    r = story_report(sc, fmt); out = []
+    if r["problems"]:
+        out.append("THE STORY: " + "; ".join(r["problems"]) + ". Name the subject the title asks about, show it in every scene's picture, give every scene after "
+                   "the first its label (the time passed, climbing), the verdict in two words, and leave the last line unfinished")
+    beats = beats_of(sc); first = str(beats[0].get("line") or "").strip() if beats else ""
+    if first and not HK.stake(first):
+        out.append(f"THE FIRST SENTENCE: '{first[:80]}' does not speak to the viewer. Say it to 'you' (your table, you step out), the same picture and the same length")
+    return out
 
 
 def scene_picture(sc, b):

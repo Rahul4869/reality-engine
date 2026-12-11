@@ -258,7 +258,7 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("clock", "The sea comes in to meet it and the coast starts to vanish.", "the coast under water, the {w} shining at the bottom", "3 weeks"),
             ("verdict", "And the warm bathtub that started all of this is just...", "a whole city under water above the {w} in the bathtub", "2 years")])],
     "B": [("Your First Days Without the {W}", "Day 1", "the missing {w}", "PANIC",
-           [("arrive", "The {w} is gone this morning.", "a bedroom window at dawn, the sky where the {w} used to be", ""),
+           [("arrive", "Your {w} is gone this morning.", "a bedroom window at dawn, the sky where the {w} used to be", ""),
             ("hour", "Outside, your whole street is quiet, everyone looking up.", "people on your street looking up for the {w}", "07:00"),
             ("hour", "The radio says nobody knows where the {w} went.", "a kitchen radio by the window, the empty sky where the {w} was", "08:30"),
             ("hour", "At the beach the water lies strangely low and still.", "a still, low sea under a sky without the {w}", "10:00"),
