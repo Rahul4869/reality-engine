@@ -142,6 +142,8 @@ def _stage_plan(ep, out, eps_left, slot_iso):
                         adopt=(took[1] or {}).get("org_session") if took else None, legacy=(took[1] or {}).get("_legacy_draft") if took else None)      # v12: an approved Script Preview is adopted as written - with its D4 draft run's proof (B6a); an owner-approved draft from before B6a is recorded as such
     FMT.use(d.get("format") or ""); SAL.use(d)              # v12 V2a: everything after the room (voice, package, shots) is made in the episode's format
     if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))          # v12 B6a: D4's continuity takeaway - the case record (canon once it is on air)
+    from whatifs.org import repairs as RP                   # ROLES B1 (item 636): what went INTO the video is judged BEFORE the voice is paid and repairs itself once
+    room = RP.before_voice(ep, d, room, took, lambda: ORG.work("D4", "write", ep, lambda b: ROOM.run_room(d, ep), measure=WR.m_room, topic=str(d.get("ptype") or "")))
     from whatifs import ladder as LAD                       # v12 V2c-b: where this video's topic comes from - its promoted Short, else the override on record ('' = neither: check topic_ladder holds it)
     d["ladder"] = str(room["spine"].get("ladder") or (d.get("ladder") if took else "") or LAD.claim() or "")
     d["ptype"] = room["spine"].get("ptype", d["ptype"])
