@@ -346,7 +346,8 @@ def fix_sweep(now=None):
 
 TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk", "Owner_Verdicts", "WA_Outbox", "Specials", "Appetite", "Appetite_Plans",
              "Breakout_Queue", "Monitor48", "Ladder", "Release_Sheet", "HD_Wait", "Revenue_Log", "Cost_Log", "Memos", "Tickets", "Org_Audit", "Duties",
-             "Sessions", "Pilots", "Video_Features", "Character_Sheets", "Localizations")      # JOB 2B N1: the 26 tabs every idle tick reads (tests/test_job2b_tick.py)
+             "Sessions", "Pilots", "Video_Features", "Character_Sheets", "Localizations",
+             "Packaging_Tests")      # JOB 2B N1: the 27 tabs every idle tick reads (tests/test_job2b_tick.py); JOIN4 J2: Packaging_Tests, read alone by PK.ab_ready (a461974) in every tick
 
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
