@@ -761,12 +761,12 @@ def cover(frame, text, path):
     im.save(path, "JPEG", quality=92); return path
 
 def _frames(shot):
-    """DUET job 1: how many frames a shot is on screen - its start and end put on the FPS grid, so the frames of all shots add up to round(total x FPS)."""
+    """The short-repair job (10 Dec): how many frames a shot is on screen - its start and end put on the FPS grid, so the frames of all shots add up to round(total x FPS)."""
     return max(1, int(round(float(shot["end"]) * FPS)) - int(round(float(shot["start"]) * FPS)))
 
 def _assemble(shots, clips, snd, ass, fd, out, total, grade=""):
     """v12 DRAWN-b (L2): the Short's clips, sound and captions joined into its file; `grade` (the house grade, `render.GRADE`) stands UNDER the
-    captions, never over them. `ass` and `fd` as `make` quoted them. DUET job 1: every shot is cut by its FRAME count (`_frames`), so the joined
+    captions, never over them. `ass` and `fd` as `make` quoted them. The short-repair job (10 Dec): every shot is cut by its FRAME count (`_frames`), so the joined
     picture is round(total x FPS) frames on every ffmpeg and the closing `-t` never cuts into the loop; the loop shot keeps its LAST frames, so the
     file ends on the frame its reversed clip ends on. Cut by time, the shots drifted by whole frames and the `-t` cut the loop's last frames."""
     from whatifs import specials as SP
