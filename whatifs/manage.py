@@ -628,7 +628,10 @@ def release(ep_id, which="release1"):
     if e.get("status") != "SCHEDULED": log(f"{which} skipped: status is {e.get('status')} (already done or closed)"); return
     if S("KILL_CHECK", bool) and str(e.get("kill", "")).upper().startswith("KILL"):
         PUB.yt_set_privacy(e["yt_id"], "private"); st.update("Episodes", "episode_id", ep_id, {"status": "KILLED", "updated": iso()}); log("killed by owner"); return
-    if PUB.yt_status(e["yt_id"]) != "public":
+    try: seen = PUB.yt_status(e["yt_id"])
+    except Exception as x:                                       # JOB 19 (12, desk 8): YouTube's answer unreadable (an HTML error page) - the release waits, the tick goes on
+        log(f"{which}: YouTube's answer about the video could not be read ({type(x).__name__}) - waiting", "WARN"); return
+    if seen != "public":
         t = parse_iso(e.get("slot_et")); pa = parse_iso(e.get("public_at"))
         if t and pa and pa > t: t = pa                           # v12 B-OWNER (PART 9): counted from max(slot, public_at) - the HD gate's own wait is never an alarm
         if t and now_utc() > t + dt.timedelta(hours=S("PRIVATE_ALERT_HOURS", float)) and "private alert sent" not in str(e.get("notes", "")):
