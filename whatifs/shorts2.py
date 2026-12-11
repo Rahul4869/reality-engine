@@ -387,7 +387,7 @@ def opt_write(brief, text, ep):
 def opt_gates(draft):
     """The names of the code gates a draft breaks: its shape (`valid`), else the viewer's seat on it (`SEAT.script_issues`: the words before the ':' of each instruction). [] = clean.
     The earlier Shorts it meets are every made Short but those of the draft's own premise (RUL-GJ2)."""
-    bad = valid(draft)
+    bad = valid(draft, draft.get("_fmt") if isinstance(draft, dict) else None)      # COMPANY C4 (audit S7): judged by its own format (an A draft has up to 10 scenes, never S1's 6)
     if bad: return bad
     p = str(draft.get("_premise") or "").strip().lower()
     mine = {str(r.get("id")) for r in _rows() if p and str(r.get("premise") or "").strip().lower() == p}      # RUL-GJ2 L4-b: production never writes a spent premise again, so its history never holds a Short of the draft's own premise - nor does the optimizer's
