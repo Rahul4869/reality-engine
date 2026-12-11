@@ -54,3 +54,35 @@ def test_c2_the_clock_lock_closes_the_card_and_a_card_with_a_portrait_still_a_dr
     assert SH.auto_lock() == 1
     assert faces(aid) == [] and counts()["needs"] == 0, (faces(aid), counts())
     assert NT.answer(aid, "APPROVE SHEET GRIMM").startswith(NT.ALREADY)                            # an old tap on it says it was settled, in plain words
+
+
+# ------------------------------------------------------------------ GAP C6: a duty past its day stands as two cards
+def test_gap_c6_a_duty_past_its_day_is_one_card_not_two(monkeypatch, setting):
+    """duties.sweep (whatifs/org/duties.py:105-126) tells a duty 7 days before its day (key duty|<date>|<what>, no clock: notify.WAITS) and,
+    when the day passed undone, sends a SECOND card (key duty_late|<date>|<what>) and leaves the first open: one duty is two rows on WhatsApp's
+    list, two in the morning count, two on the dashboard (his Done on either closes both, duties._close). MUST CHANGE: duties.py:120-122 (the
+    late card replaces the first, as memos._tell_owner does with _clear_cards)."""
+    from whatifs.org import duties as DUT
+    live(monkeypatch, setting); setting("DUTIES_ON", "TRUE")
+    day = (core.now_utc() + dt.timedelta(days=3)).date().isoformat()
+    core.store().append("Duties", [{"date": day, "what": "Re-read the fal price page", "where": "fal.ai", "cells": "", "done": "", "told": "", "late": "", "was": "", "every": ""}])
+    DUT.sweep(core.now_utc())
+    DUT.sweep(core.now_utc() + dt.timedelta(days=5))
+    rows = _open("duty")
+    assert len(rows) == 1, f"one duty stands as {len(rows)} open cards: {[r['dedupe_key'] for r in rows]}"
+    assert counts()["needs"] == 1, counts()
+
+
+def test_c6_his_done_on_the_first_card_still_closes_the_duty(monkeypatch, setting):
+    """JOB 19 (12, C6): the first card is replaced by the late one, but his Done on the first (an old WhatsApp message) still closes the duty and
+    every card of it - never "nothing was changed" while the duty stays open."""
+    from whatifs.org import duties as DUT
+    live(monkeypatch, setting); setting("DUTIES_ON", "TRUE")
+    day = (core.now_utc() + dt.timedelta(days=3)).date().isoformat()
+    core.store().append("Duties", [{"date": day, "what": "Re-read the fal price page", "where": "fal.ai", "cells": "", "done": "", "told": "", "late": "", "was": "", "every": ""}])
+    DUT.sweep(core.now_utc())
+    first = _open("duty")[0]["id"]
+    DUT.sweep(core.now_utc() + dt.timedelta(days=5))
+    NT.answer(first, "DONE")
+    assert not _open("duty") and counts()["needs"] == 0, [r["dedupe_key"] for r in _open("duty")]
+    assert str(next(r for r in core.store().rows("Duties") if r["what"] == "Re-read the fal price page").get("done") or "").strip()

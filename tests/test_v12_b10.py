@@ -1191,9 +1191,9 @@ def test_a_duty_first_seen_after_its_day_is_told_late_once_with_its_snapshot(tmp
 def test_a_duty_card_has_no_clock_and_is_still_open_after_the_inform_keep_time(tmp_path):                 # RULING_B10D B18 (READER_RD-B10M-B-TG F13)
     assert "duty" in NT11.WAITS, "a duty card is a card with no clock: it waits on his list until he taps Done"
     st = _duty_store(tmp_path, "d13"); assert DUT.sweep(_d(2026, 12, 25), st) == 1 and DUT.sweep(_d(2027, 1, 2), st) == 1
-    m = _msgs(st); assert len(m) == 2 and all(r["status"] == "OPEN" and not r["expires_at"] for r in m), m
+    m = _msgs(st); assert len(m) == 2 and [r["status"] for r in m] == ["ANSWERED", "OPEN"] and not any(r["expires_at"] for r in m), m      # JOB 19 (12, job 16 C6): the late card replaces the first
     NT11.expire_defaults(dt.datetime(2100, 1, 1, tzinfo=dt.timezone.utc))                                  # a day long after INFORM_KEEP_H (and after any 72 h default): the clock is the test's own, never today's
-    assert [r["status"] for r in _msgs(st)] == ["OPEN", "OPEN"], "a duty card is never closed by time (not by INFORM_KEEP_H, not by a 72 h card default)"
+    assert [r["status"] for r in _msgs(st)] == ["ANSWERED", "OPEN"], "a duty card is never closed by time (not by INFORM_KEEP_H, not by a 72 h card default)"
 
 
 # ------------------------------------------------------------------ K8 patch P1 (RULING_K8 M0, M5): the Council is refused what the engine refuses; a refused ticket nobody was told of is a problem
