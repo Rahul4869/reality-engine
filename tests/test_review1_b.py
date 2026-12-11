@@ -195,6 +195,28 @@ def test_b4_the_strangers_verdict_is_kept_by_the_masters_hash_and_a_retry_of_the
     master.write_bytes(b"film three"); EP._stranger_look(str(master), "P", "T", ep); EP._stranger_look(str(master), "P", "T", ep)
     assert looks == ["long"] * 4, looks                                                                                     # could not look: never kept, asked again
 
+
+# ------------------------------------------------------------------ B5 (area 2 no. 7) and B6 (area 2 no. 8): what the long video's stranger is sent and read
+def test_b5_the_long_ear_sends_a_file_whose_container_matches_its_type(monkeypatch, tmp_path):
+    """Review 1 area 2 no. 7: the long video's ear clip was written .m4a (an MP4 container) and sent as audio/aac. Google's audio page (read
+    11 Dec 2026) lists "WAV - audio/wav" and "M4A - audio/m4a". MENDED: a 16 kHz mono WAV sent as audio/wav; an .m4a is named audio/m4a.
+    Real mode, no real call: the request is captured (as test_k11)."""
+    import base64, subprocess
+    from whatifs import stranger as STRG, models as M, governor as G
+    src = str(tmp_path / "voice.wav")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=330:duration=3", "-ar", "24000", src], check=True)
+    sent = []; monkeypatch.setattr(STRG, "FAKE", False); monkeypatch.setattr(M, "FAKE", False)
+    monkeypatch.setattr(M, "_gemini", lambda role, system, prompt, mt, t, s, j, **k: sent.append(k) or json.dumps(STRG.fake_answer(_PREM, _TITLE, picture=False)))
+    monkeypatch.setattr(G, "monthly_cap_reached", lambda maintenance=False: False)
+    r = STRG.hear_long(src, _PREM, _TITLE, "EP209912119501", str(tmp_path))
+    assert len(sent) == 1 and r["status"] in ("pass", "fail"), r
+    part = sent[0]["parts"][0]["inlineData"]; data = base64.b64decode(part["data"])
+    assert part["mimeType"] == "audio/wav" and data[:4] == b"RIFF" and data[8:12] == b"WAVE", (part["mimeType"], data[:12])      # the container is the type it is called
+    o = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels", "-of", "json", str(tmp_path / "stranger_ear.wav")], capture_output=True, text=True).stdout)
+    assert [(s["codec_name"], s["sample_rate"], s["channels"]) for s in o["streams"]] == [("pcm_s16le", "16000", 1)], o
+    m4a = tmp_path / "x.m4a"; m4a.write_bytes(b"\0" * 32); sent.clear()
+    M.ask_video("s", "p", str(m4a), role="gem_pro"); assert sent[0]["parts"][0]["inlineData"]["mimeType"] == "audio/m4a"          # Google's own name for M4A
+
 def test_b6_a_long_openings_answer_needs_no_mismatch_list_and_a_shorts_does():
     """Review 1 area 2 no. 8: the answer for a long video had to include the scene mismatch list the long bars never use; an answer without it was
     COULD NOT LOOK. MENDED: required only for a finished Short."""

@@ -160,9 +160,9 @@ def hear_long(wav, premise, title, ep, wd):
     """The join (K14b): the same ear HEARS the OPENING of a long video's voice take - its first LONG_STRANGER_S seconds, a small mono copy sent
     inline (a whole narration would pass the 20 MB a request) - before any picture is paid, at the long video's bars. {status, why, line, answer}.
     Never raises."""
-    def cut():
-        out = os.path.join(wd, "stranger_ear.m4a")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-t", f"{S('LONG_STRANGER_S', float):.2f}", "-vn", "-c:a", "aac", "-b:a", "48k", "-ac", "1", out],
+    def cut():      # REVIEW1 B5: a WAV (16 kHz mono PCM) sent as audio/wav - its container matches its type (Google's audio page, read 11 Dec 2026: WAV - audio/wav); it was an .m4a sent as audio/aac
+        out = os.path.join(wd, "stranger_ear.wav")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-t", f"{S('LONG_STRANGER_S', float):.2f}", "-vn", "-c:a", "pcm_s16le", "-ar", "16000", "-ac", "1", out],
                        check=True, timeout=300, capture_output=True)
         return out
     return _judge("ear_long", wav, premise, title, ep, small=cut)

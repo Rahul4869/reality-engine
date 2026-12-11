@@ -1068,7 +1068,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
         if os.path.isfile(str(youtube_url)):
             if os.path.getsize(youtube_url) + len(str(system)) + len(str(prompt)) > INLINE_MAX * 3 // 4:      # base64 grows the file by a third: the request stays under 20 MB
                 log(f"video look: {os.path.basename(str(youtube_url))} is too large to send inline - not sent", "WARN", episode); return None
-            ext = os.path.splitext(str(youtube_url))[1].lower(); mime = {".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/aac", ".aac": "audio/aac"}.get(ext, "video/mp4")
+            ext = os.path.splitext(str(youtube_url))[1].lower(); mime = {".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/m4a", ".aac": "audio/aac"}.get(ext, "video/mp4")      # REVIEW1 B5: the types Google's audio page lists (read 11 Dec 2026): M4A is audio/m4a, never audio/aac
             parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
             return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
                                       video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
