@@ -111,8 +111,10 @@ def _docket():
     eps = {e.get("episode_id"): e for e in st.rows("Episodes")}
     by = {}
     for r in st.rows("Packaging_Tests"): by.setdefault(r.get("episode_id"), []).append(r)
+    asked = {r.get("episode_id") for r in NT.open_rows() if r.get("kind") == "title_pick"}      # JOB 19 (12, job 16 C5): a cover he was asked to pick - one card on every face
     for ep, rows in by.items():
         if any(r.get("picked_by") == "owner" for r in rows): continue
+        if two and ep not in asked: continue                                           # JOB 19 (12, C5): never asked (THUMB_APPROVAL_ON off, or its card closed) - not counted here alone
         e = eps.get(ep) or {}
         if str(e.get("status") or "").upper() in DEAD: continue                       # FACE2 F9: no cover to pick for a film that is killed, dropped or failed
         rows = list({r.get("variant"): r for r in rows}.values())                      # FACE2 F9: one card a film, each variant once - the newest set (a re-upload adds a set)
