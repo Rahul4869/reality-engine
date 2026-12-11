@@ -194,3 +194,19 @@ def test_a6_the_old_screens_keep_the_log_line_only(setting):
     from whatifs import manage as MG
     setting("TWO_SCREENS_ON", "FALSE")
     assert MG.j3_short_formats(core.store()) and core.store().rows("Owner_Actions") == []
+
+
+# ------------------------------------------------------------------ A7: one count of the month's long videos, told in two parts
+def test_a7_the_month_shows_out_and_in_the_making_of_the_plan(setting, tmp_path):
+    import shutil, subprocess
+    from whatifs import governor as G
+    now = core.now_utc(); slot = now.strftime("%Y-%m-%dT%H:%M:%SZ"); setting("STANDARD_MAX_LONG_PER_MONTH", "4")
+    core.store().append("Episodes", [{"episode_id": f"EP{i}", "slot_et": slot, "status": s} for i, s in enumerate(("LIVE", "SCHEDULED", "VOICING", "HOLD_QC", "DROPPED"))])
+    m = DS._videos()["month"]["long"]
+    assert (m["done"], m["making"]) == (2, 2) and m["done"] + m["making"] == G.long_videos_this_month(now), m      # the money door's count, in two parts
+    if not shutil.which("node"): return
+    snap = json.loads(json.dumps(DS.build_snapshot())); snap["videos"]["month"]["long"]["plan"] = 4
+    p = tmp_path / "s.json"; p.write_text(json.dumps(snap), encoding="utf-8")
+    run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    videos = json.loads(run.stdout.strip().splitlines()[-1])["videos"]
+    assert '<span>Long videos</span><span><b>2</b> <span class="of"> out, 2 in the making, of 4</span>' in videos, videos[:600]
