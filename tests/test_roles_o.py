@@ -271,6 +271,29 @@ def test_o3_the_first_shorts_keep_their_longer_wait(monkeypatch, setting):
     sid = "SH209912140601"; _SH, _SP, _p, c = _eye(monkeypatch, setting, sid, reviewed=0)
     assert len(c) == 1 and "If you do nothing for 72 hours" in c[0]["text"] and json.loads(c[0]["buttons"])[1][0] == "Don't publish", c
 
+def test_join_his_line_is_asked_once_when_an_eye_short_is_public_by_good_or_silence_never_when_refused(monkeypatch, setting):
+    """TOOLS JOIN (the desk's ruling on V1c against O3, his item 557): the eye card makes the Short's verdict row at the card, so verdicts.sync's
+    ask - and V1c's second message with it, his own last words - never came. With SHORT_EYE_ON his line is asked ONCE when the Short is public,
+    by his Good or by his silence; never for a Short he refused; never twice. The row gets the public Short's url and topic (maker.for_draw
+    finds his line by topic), so the long video of that topic can end on it."""
+    from whatifs.org import verdicts as VER
+    setting("MAKER_LINE_ON", "TRUE"); core.set_setting("OWNER_VERDICT_SINCE", core.iso(core.now_utc() - dt.timedelta(days=1)))
+    lines = lambda sid: [r for r in _acts() if r.get("episode_id") == sid and r.get("kind") == "maker_line"]
+    public = lambda sid, topic: core.store().append("Ladder", [{"id": sid, "yt_id": f"y{sid[-2:]}", "posted": core.iso(), "state": "POSTED", "topic": topic}])
+    good = "SH209912150600"; _SH, _SP, posted, c = _eye(monkeypatch, setting, good)
+    assert str(NT.answer(c[0]["id"], f"SPECIAL GOOD {good}", who="dash")).startswith("posted") and posted == [good]
+    VER.sync(); assert lines(good) == []                                                                   # not public yet: nothing is asked before it is out
+    public(good, "noon"); VER.sync(); VER.sync()
+    assert len(lines(good)) == 1 and [r["kind"] for r in _acts() if r.get("episode_id") == good] == ["special_ready", "maker_line"], _acts()      # ONCE: the eye card + his line, as before O3 (verdict ask + line)
+    assert VER._row(good)["topic"] == "noon" and VER._row(good)["url"] == "https://youtu.be/y00", VER._row(good)
+    quiet = "SH209912150601"; _SH, _SP, posted, c = _eye(monkeypatch, setting, quiet)
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=25)); assert posted == [quiet], posted      # his silence posts it ...
+    public(quiet, "rain"); VER.sync(); VER.sync(); assert len(lines(quiet)) == 1 and VER._row(quiet)["topic"] == "rain"      # ... and his line is asked once
+    no = "SH209912150602"; _SH, _SP, posted, c = _eye(monkeypatch, setting, no)
+    NT.answer(c[0]["id"], f"SPECIAL STOP {no}", who="dash"); VER.sync(); VER.sync()
+    assert lines(no) == [] and posted == [], (lines(no), posted)                                           # refused: never asked
+    setting("SHORT_EYE_ON", "FALSE"); VER.sync(); assert len(lines(good)) == len(lines(quiet)) == 1 and lines(no) == []      # the switch off later: nothing twice
+
 def test_o3_dont_publish_keeps_it_off_and_one_tap_says_why(monkeypatch, setting):
     from whatifs.org import verdicts as VER
     sid = "SH209912140602"; SH, SP, posted, c = _eye(monkeypatch, setting, sid)

@@ -288,7 +288,7 @@ def eye_card(ep, title, h, tail, seen=""):
                   default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{ep}")
     from whatifs.org import verdicts as VER
     if VER.on() and VER._row(ep) is None:
-        store().append(VER.TAB, [dict(VER.EMPTY, ref=ep, kind="short", title=title, url="", topic="", floor="", asked=iso(), action_id=aid, via="eye")])
+        VER.eye_row(ep, title, aid)                                  # TOOLS JOIN: written by verdicts.py, the tab's one writer (test_v12_floor)
     return aid
 
 def eye_good(ep):
@@ -325,8 +325,7 @@ def eye_why(row, choice):
     ep, k = p[2], p[3]; w = next((w for _l, kk, w in WHY if kk == k), None)
     if not w: return "recorded"
     from whatifs.org import verdicts as VER
-    r = VER._row(ep)
-    if r is not None and not str(r.get("text") or "").strip(): store().update(VER.TAB, "ref", ep, {"text": f"Not published by him: {w}"})
+    VER.eye_why(ep, f"Not published by him: {w}")                  # TOOLS JOIN: written by verdicts.py, the tab's one writer (test_v12_floor)
     return f"Kept: {w}. The writers read it beside the numbers."
 
 def wa_follow(payload):

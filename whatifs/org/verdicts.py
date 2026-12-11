@@ -40,6 +40,19 @@ def _js_list(v):
 def _row(ref, rows=None):
     return next((r for r in (store().rows(TAB) if rows is None else rows) if str(r.get("ref")) == str(ref)), None)
 
+def eye_row(ref, title, action_id):
+    """PART O O3: the row of a Short put to his eye (touches.eye_card), made at the card - so the verdict ask after publication never comes for it;
+    its url and topic are filled when it is public (sync). Written here, where tab Owner_Verdicts is written (TOOLS JOIN: test_v12_floor pins one
+    writer). Nothing when the row exists."""
+    if _row(ref) is None:
+        store().append(TAB, [dict(EMPTY, ref=ref, kind="short", title=title, url="", topic="", floor="", asked=iso(), action_id=action_id, via="eye")])
+
+def eye_why(ref, words):
+    """PART O O3: his one tap of why a Short was not published (touches.eye_why), kept as the text of his verdict - never over words he typed.
+    Written here, the tab's one writer (TOOLS JOIN: test_v12_floor)."""
+    r = _row(ref)
+    if r is not None and not str(r.get("text") or "").strip(): store().update(TAB, "ref", ref, {"text": words})
+
 # ------------------------------------------------------------------ what the floor said of a long video (computed again, through floor.again alone)
 def _sessions(ep):
     """The floor sessions of one episode on tab Floor_Log, oldest first: [(session_id, rows)]."""
@@ -151,6 +164,16 @@ def sync(now=None):
         row = dict(EMPTY, **base, asked=iso(now), action_id=aid); st.append(TAB, [row])
         asked += 1; n += 1; log(f"owner verdicts: asked about the {kind} '{row['title'][:60]}' ({row['ref']})")
         if kind == "short" and MAKER.on(): MAKER.ask(row["ref"], row["title"])      # v12 V1c (3.3): the second message - his own last words for this topic
+    if MAKER.on():                                                  # TOOLS JOIN (the desk's ruling on V1c against O3, his item 557): a Short his eye saw (touches.eye_card made its
+        eye = {x.get("id") for x in st.rows("Owner_Actions") if x.get("kind") == "special_ready"}      # row at the card, so the ask above never comes) gets its public url and topic
+        pub = {str(x.get("id")): x for x in st.rows("Ladder") if x.get("yt_id") and x.get("state") != "MADE"}      # (his line is found by topic) and his line is asked ONCE once it is
+        sent = {str(x.get("episode_id")) for x in st.rows("Owner_Actions") if x.get("kind") == "maker_line"}      # public - by his Good or his silence; a Short he refused is never public
+        for r in st.rows(TAB):
+            src = pub.get(str(r.get("ref")))
+            if r.get("kind") != "short" or not src or not (r.get("via") == "eye" or r.get("action_id") in eye): continue
+            base = _short_row(src); fill = {k: base[k] for k in ("url", "topic") if not str(r.get(k) or "").strip() and base[k]}
+            if fill: st.update(TAB, "ref", r["ref"], fill)
+            if str(r["ref"]) not in sent: MAKER.ask(r["ref"], r.get("title") or base["title"]); sent.add(str(r["ref"]))
     for r in st.rows(TAB):                                          # (3) a verdict he typed in the Sheet
         if r.get("seen") or not str(r.get("verdict") or "").strip(): continue
         v = read(r["verdict"])
