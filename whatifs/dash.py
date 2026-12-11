@@ -784,12 +784,16 @@ def _released_long(now=None):
     now = now or now_utc(); st = store(); views = {}
     for r in st.rows("Analytics"):
         if str(r.get("views") or "").strip() != "": views[r.get("episode_id")] = _f(r.get("views"))
-    eps = [e for e in st.rows("Episodes") if e.get("yt_id") and parse_iso(e.get("slot_et")) and parse_iso(e.get("slot_et")) <= now]
+    eps = [e for e in st.rows("Episodes") if e.get("yt_id") and parse_iso(e.get("slot_et")) and parse_iso(e.get("slot_et")) <= now
+           and str(e.get("status") or "").upper() in PUBLIC_LONG]                      # FACE2 F4: only a film that is really public (never killed, held, taken down or stuck private)
     return [{"id": e.get("episode_id"), "kind": "long", "title": str(e.get("title") or "")[:90], "at": e.get("slot_et"), "views": views.get(e.get("episode_id")),
              "src": "Analytics (72-hour views)"} for e in sorted(eps, key=lambda e: str(e.get("slot_et")), reverse=True)]
 
+PUBLIC_LONG = ("LIVE", "LIVE1")      # FACE2 F4: a long video's statuses once its release step saw it public (manage.release, recover_stuck, _give_up_stuck)
+
 def _released_shorts():
-    rows = [r for r in store().rows("Specials") if str(r.get("kind") or "").lower() == "short" and r.get("yt_id")]
+    rows = [r for r in store().rows("Specials") if str(r.get("kind") or "").lower() == "short" and r.get("yt_id")
+            and str(r.get("status") or "").upper().startswith("POSTED")]      # FACE2 F4: a Short by its posted status (release.py writes POSTED with its YouTube id)
     return [{"id": r.get("id"), "kind": "short", "title": str(r.get("title") or "")[:90], "at": r.get("ts"),
              "views": _f(r.get("views_7d")) if str(r.get("views_7d") or "").strip() != "" else None, "src": "Specials (7-day views)"}
             for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True)]

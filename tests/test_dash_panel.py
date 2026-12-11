@@ -37,7 +37,7 @@ def _rows(monkeypatch):
     st.append("Episodes", [{"episode_id": "EP1", "yt_id": "v1", "slot_et": _iso(now - dt.timedelta(minutes=1)), "status": "LIVE", "title": "Your Phone Weighs 400 Kilos"},
                            {"episode_id": "EP2", "slot_et": _iso(now + dt.timedelta(hours=30)), "status": "VOICING", "title": "Rain That Falls Up"}])
     st.append("Analytics", [{"episode_id": "EP1", "yt_id": "v1", "views": "5200"}])
-    st.append("Specials", [{"ts": _iso(now - dt.timedelta(days=1)), "id": "S1", "kind": "short", "title": "A Short That Is Public", "yt_id": "s1", "views_7d": ""},
+    st.append("Specials", [{"ts": _iso(now - dt.timedelta(days=1)), "id": "S1", "kind": "short", "title": "A Short That Is Public", "yt_id": "s1", "views_7d": "", "status": "POSTED"},
                            {"ts": _iso(now - dt.timedelta(hours=2)), "id": "S2", "kind": "short", "title": "Glass that bends", "yt_id": ""}])
     st.append("Dash_Acks", [{"ts": _iso(now - dt.timedelta(minutes=2)), "id": "k1", "verb": "PAUSE", "ok": "TRUE", "note": ""}])
     monkeypatch.setattr(CT, "last_runs", lambda: [{"workflow": "tick", "ok": True, "at": _iso(now - dt.timedelta(minutes=10))},

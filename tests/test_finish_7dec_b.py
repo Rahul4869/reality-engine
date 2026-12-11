@@ -298,8 +298,8 @@ def test_19_the_recent_rows_carry_the_picture_and_the_page_draws_it_or_nothing(t
     from whatifs import dash as DS
     now = core.now_utc(); st = core.store()
     st.append("Episodes", [{"episode_id": "EP202612011930", "yt_id": "v1", "slot_et": core.iso(now - dt.timedelta(hours=5)), "status": "LIVE", "title": "Long one"}])
-    st.append("Specials", [{"ts": core.iso(now - dt.timedelta(hours=2)), "id": "SH202612070132", "kind": "short", "title": "Moon", "yt_id": "s1"},
-                           {"ts": core.iso(now - dt.timedelta(hours=3)), "id": "S1", "kind": "short", "title": "An old id", "yt_id": "s2"}])
+    st.append("Specials", [{"ts": core.iso(now - dt.timedelta(hours=2)), "id": "SH202612070132", "kind": "short", "title": "Moon", "yt_id": "s1", "status": "POSTED"},
+                           {"ts": core.iso(now - dt.timedelta(hours=3)), "id": "S1", "kind": "short", "title": "An old id", "yt_id": "s2", "status": "POSTED"}])
     vids = DS._videos(); rec = {r["id"]: r["thumb"] for r in vids["recent"]}
     assert rec == {"EP202612011930": "api/thumb/EP202612011930/A", "SH202612070132": "api/thumb/SH202612070132/A", "S1": ""}, rec
     page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read()
