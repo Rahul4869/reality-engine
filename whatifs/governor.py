@@ -132,8 +132,24 @@ def cap_inr():
     if ov is not None: base = ov                                                              # v11: the owner's one-month cap
     mode = budget_mode()
     if mode == "runway": return min(base, S("RUNWAY_CAP_INR", float))
-    if mode == "growth": return base + max(0.0, rec) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()   # revenue funds extra on top of the cap
-    return base + breakout_fund_inr()                                                         # v11: the carried-in breakout fund (breakout use only)
+    if mode == "growth": return _push_clamp(base + max(0.0, rec) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr())   # revenue funds extra on top of the cap
+    return _push_clamp(base + breakout_fund_inr())                                                         # v11: the carried-in breakout fund (breakout use only)
+
+def _push_clamp(c):
+    """ROLES B5 (item 639): a month the push gives an all-in limit (PUSH_MONEY 'limit') never has a cap above it - the breakout fund and the revenue
+    share inside it. Push off, or a month without a limit: as before."""
+    try:
+        from whatifs import push as PU
+        lim = PU.limit_all_in()
+    except Exception as e: log(f"push: its limit could not be read ({str(e)[:100]}) - the cap as before", "WARN"); lim = None
+    return c if lim is None else min(c, lim)
+
+def _push_winner_left():
+    """ROLES B5: the push's winner part not yet spent this month - never production money; 0 when the push is off or on a failed read."""
+    try:
+        from whatifs import push as PU
+        return PU.winner_left()
+    except Exception as e: log(f"push: its winner part could not be read ({str(e)[:100]})", "WARN"); return 0.0
 
 def month_spend_of(prefixes):
     """v9.4a: this month's spend on Cost_Log rows whose role or item starts with one of the prefixes (earmarked lines, growth extras)."""
@@ -201,6 +217,9 @@ def extras_allowed(est_inr, kind="extra", ref=None):
         if not won: return False, "a quality spend needs a change that won its experiment"
         if est_inr <= quality_fund_left_inr(): return True, "quality pocket"
         return False, f"the quality pocket has Rs {quality_fund_left_inr():.0f} left"
+    if kind == "push":                                                                        # ROLES B5 (item 639): the push's daily Short on a winner - ONLY its part pays it
+        left = _push_winner_left()
+        return (True, "the push's winner part") if est_inr <= left else (False, f"the push's winner part has Rs {left:.0f} left")
     if kind == "breakout":                                                                    # v11: breakout follow-ups first use the carried-in fund
         if est_inr <= breakout_fund_left_inr(): return True, "breakout fund"
     if own_spend_inr() + est_inr > S("BUDGET_GUARD_PCT", float) / 100.0 * cap_inr():          # v11: the 90% guard pauses extras (never production); v12 V4: of his own money. P2-M2 (audit MONEY L7): `if`, not `elif` - a breakout extra its fund cannot pay meets the guard like every other extra
@@ -302,6 +321,7 @@ def production_room_inr():
             - breakout_fund_left_inr()                                                                                     # v11: nor is the breakout fund
             - quality_fund_left_inr()                                                                                      # v12 V4c step 14: nor the quality pocket
             - org_left_inr()                                                                                               # v12 B5: nor the organisation's thinking caps
+            - _push_winner_left()                                                                                          # ROLES B5 (item 639): nor the push's winner part
             - FLR.pilot_left_inr())                                                                                        # code review C18 (8), RULINGS_U1c 4.2: nor what is left for a pilot still owed
 
 def episodes_left_this_month(now=None):

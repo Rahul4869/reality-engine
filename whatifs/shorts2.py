@@ -57,7 +57,7 @@ def _kept(r):
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
-def _followup(r): return str(r.get("id") or "").startswith("BRK")
+def _followup(r): return str(r.get("id") or "").startswith(("BRK", "PSH"))      # ROLES B5: PSH = the push's daily Short on a winner (outside the cadence too)
 
 def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
@@ -79,11 +79,12 @@ def cadence(now=None, skip_wait=False):
             from whatifs import notify as NT                 # REVIEW1 S11: a Short made after a run of kept ones closes that run's card at once
             NT.close_key(f"{BREAKER}|", "a new Short was made and is on its way out", prefix=True)
     week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400); month = sum(1 for t in made if t.strftime("%Y-%m") == now.strftime("%Y-%m"))
-    from whatifs import makeup as MU                         # ROLES B3 (item 636): a Short lost this month is made up while the month cannot reach its count; a carried one rides the first week
+    from whatifs import makeup as MU, push as PU            # ROLES B3 (item 636): a Short lost this month is made up while the month cannot reach its count; a carried one rides the first week
+    per_w, per_m, g5 = PU.terms(now, per_w, per_m)            # ROLES B5 (item 639): while the push runs, its rate and the month's count that follows it
     per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month)
     if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
-    apart = float(gap_h()) if gap is None else min(float(gap_h()), gap)      # ROLES B3: a make-up shortens the gap, never under HELD_WAIT_H
+    apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (never under HELD_WAIT_H / a day)
     if S("SPLIT_ON", bool):                                  # v12 V2d: the month's split - when the money pays fewer Shorts than SHORTS_PER_MONTH asks, that many are made,
         from whatifs import governor as G                    # spread over the days left (before: three a week until the long slots' money would be touched, then none)
         sp = G.split(now)
@@ -189,7 +190,8 @@ def due(now=None, skip_wait=False):
     if S("SHORTS_NEED_MASTERS", bool) and not masters_ready(): return False
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
-    return bool(order_due(now)) or cadence(now, skip_wait)[0]
+    from whatifs import push as PU                                                  # ROLES B5 (item 639): the push's daily Short on a winner is due too
+    return bool(order_due(now) or PU.order_due(now)) or cadence(now, skip_wait)[0]
 
 def _budget_ok(est):
     """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected."""
@@ -994,7 +996,8 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
     if not first: return None
     psy = PSY.on(); est = S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psy else 0.0) + CG.voice_inr(float(v.get("seconds") or 0))
     rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
-    ok, why = G.extras_allowed(est + rest, kind="breakout") if brk else _budget_ok(est + rest)
+    from whatifs import push as PU
+    ok, why = G.extras_allowed(est + rest, kind=PU.kind(ep)) if brk else _budget_ok(est + rest)      # ROLES B5: a push Short's retry is paid from the winner's part too
     if not ok:
         log(f"Short {ep}: its opening line is not tried again - the month's money refused the retry (Rs {est:.0f}, the pictures Rs {rest:.0f} after it; {why})", "WARN", ep)
         return None
@@ -1106,17 +1109,20 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
     order = order_due(now)                                                        # v12 V2c-b: a winner's follow-up comes before the cadence (its clock is running)
+    from whatifs import push as PU
+    if not order and not episode_id: order = PU.order_due(now)                   # ROLES B5 (item 639): while the push runs, a winner's daily Short (paid only from its part)
     if not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     brk = bool(order)                                                             # COMPANY C1: an order is the one breakout topic (pick_topic's first rule)
-    ep = str(episode_id or f"{'BRK' if brk else 'SH'}{now:%Y%m%d%H%M}")                # BRK ids: every cost of a follow-up is charged to the breakout fund
+    ep = str(episode_id or f"{(PU.EP_PREFIX if order.get('push') else 'BRK') if brk else 'SH'}{now:%Y%m%d%H%M}")      # BRK ids: every cost of a follow-up is charged to the breakout fund (PSH: to the push's winner part)
     hist = history(); topic = pick_topic(order, now) if order else None          # JOIN4 J4 (MEND2 ruling 6): an order carries its premise, fixed BEFORE the format -
     fmt = (FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"]) if topic   # the pick is told it (B is skipped for a premise with no place and no day)
            else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
+    if brk and order.get("push") and order.get("format") in FMT.SHORTS: fmt = order["format"]      # ROLES B5: the push's Short on a winner keeps the winner's format
     topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
     if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
     choice = hook_for(fmt, hist, ep); arch = choice["level"]
     est = est_inr(fmt)
-    ok, why = G.extras_allowed(est, kind="breakout") if brk else _budget_ok(est)
+    ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
     if not ok:
         if brk: LAD.order_tried(topic["follow_of"], f"no money ({str(why)[:100]})", now)
         log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
@@ -1153,7 +1159,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
             est2 = est_inr(fmt, pl)                                  # v12 V2d: the plan exists - the exact seconds its clips will buy are known BEFORE any picture is paid
             if est2 > est + 0.05:
-                ok, why = G.extras_allowed(est2, kind="breakout") if brk else _budget_ok(est2)
+                ok, why = G.extras_allowed(est2, kind=PU.kind(ep)) if brk else _budget_ok(est2)
                 if not ok:
                     _put(dict(rec, status=("FAILED (money: " + str(why)[:80] + ")")[:120]))
                     if brk: LAD.order_tried(topic["follow_of"], f"no money for its plan ({str(why)[:100]})", now)
