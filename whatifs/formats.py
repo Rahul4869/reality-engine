@@ -385,8 +385,8 @@ SHORT_PAYOFF = ("PROMISE AND PAYOFF. The promise now stands at the top of the sc
                 "terms, with the number when the film has one, never the promise again - and \"payoff_at\": the number of the sentence that says it (counting every "
                 "sentence of every beat, 1 = the first; never the first).")      # PR14 step 3: with SHORT_PAYOFF_ON
 SHORT_RUBRIC = ("Rank these scripts for a vertical Short of a first-person science what-if channel, best first, as a viewer swiping a feed. Judge ONLY what a viewer would "
-                "feel: (1) would you stop on the first sentence; (2) does it happen to YOU; (3) one clear idea a stranger gets on one listen; (4) does every beat give the "
-                "eye something new; (5) does the last line make you want to see the first picture again; (6) is it true to the science; (7) does it sound like a person talking, not like an AI or an advert. Scripts are anonymous; never guess "
+                "feel: (1) would you stop on the first sentence; (2) does it happen to YOU; (3) one clear idea a stranger gets on one listen; (4) does every line bring "
+                "something new; (5) does the last line make you want to hear the first line again; (6) is it true to the science; (7) does it sound like a person talking, not like an AI or an advert. Scripts are anonymous; never guess "
                 "who wrote them.")
 _SCUR = {"key": ""}          # the Short format of the Short being made in this process
 _W3 = re.compile(r"[a-z']+")
