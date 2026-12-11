@@ -487,6 +487,23 @@ def flush():
     return n
 
 
+SETTLED = "That was already settled: "      # REVIEW1 A11: the first words of the answer to a late or second tap
+
+def settled(row):
+    """REVIEW1 A11: what a late or second tap is told, in plain words - what happened to the message (never its id, never "already ANSWERED")."""
+    st, a = str(row.get("status") or ""), str(row.get("answer") or "").strip().rstrip(".")
+    try: label = next((str(l) for l, v in json.loads(row.get("buttons") or "[]") if str(v) == a), "")
+    except Exception: label = ""
+    if st == "DEFAULTED": what = f"it ran by default ({a or row.get('default_action') or 'nothing changed'})"
+    elif st == "EXPIRED": what = "it closed by itself; nothing was needed"
+    elif a.startswith(SELF_CLOSED): what = "it " + a
+    elif a.startswith("done: "): what = a[len("done: "):]
+    elif a == "cleared": what = "a newer message took its place"
+    elif label: what = f'you tapped "{label}"'
+    elif not a or re.match(r"^[A-Z]{2,}(\s|\||$)", a): what = "it was answered"      # a verb no button names is never shown to him
+    else: what = a
+    return SETTLED + what.rstrip(".") + "."
+
 def answer(aid, choice, who="owner"):
     """The owner's tap. Verbs the old flows understand (PICK..., MODE..., APPROVE DRAFT...) are passed to preview.decide; others are recorded + handled."""
     _ensure_handlers()
@@ -496,7 +513,7 @@ def answer(aid, choice, who="owner"):
         pre = str(row.get("dedupe_key") or "").rsplit("|", 1)[0] + "|"
         new = next((r for r in open_rows() if r.get("kind") == row["kind"] and str(r.get("dedupe_key") or "").startswith(pre)), None)
         if new: return answer(new["id"], choice, who)
-    if row.get("status") not in ("OPEN", "QUEUED"): return f"{aid} already {row.get('status')}"
+    if row.get("status") not in ("OPEN", "QUEUED"): return settled(row)
     st.update("Owner_Actions", "id", aid, {"status": "ANSWERED", "answered_at": iso(), "answer": str(choice)[:120], "channel": who})
     _default_alarms_gone()                                        # REVIEW1 A9: his tap settles the card - an alarm of its failed default leaves now
     out = ""
