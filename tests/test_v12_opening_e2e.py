@@ -13,6 +13,18 @@ def _start(monkeypatch, setting):
     monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C"); setting("LADDER_ON", "TRUE")
     monkeypatch.setattr(EP, "_cleanup_work", lambda out: None)                                     # the working folder is read by the test
 
+def climb_shipped(ep, setting):
+    """THE JOIN (the MEND list's release rule K1 meets the ladder): only a FULLY CHECKED Short goes out, and the ladder promotes only a public one. The
+    Short of the climb is made on the SHIPPED clip and motion cells (its file gate runs, as tests/test_v12_release.py's _shipped_cells); the long video
+    under test keeps this test's own cells. True = climbed (tools.sweep.climb)."""
+    from tools.sweep import climb
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    keys = list(OLD_CLIPS) + list(OLD_MOTION); was = {k: str(core.S(k) or "") for k in keys}
+    for k in keys: setting(k, core.DEFAULTS[k][0])
+    try: return climb(core, ep)
+    finally:
+        for k, v in was.items(): setting(k, v)
+
 def _new_sheet(tmp_path, name):
     """Another channel Sheet inside one test (the offline writers write one script: a second video on the same Sheet is a copy by construction and is held for it)."""
     from whatifs import models as M, fakes as F, formats as FM
@@ -47,11 +59,10 @@ def _render_log(monkeypatch):
     return seen
 
 def test_a_long_video_opens_on_its_shorts_footage_and_one_under_an_override_on_its_own_pictures(monkeypatch, setting, tmp_path):
-    from tools.sweep import climb
     _start(monkeypatch, setting); seen = _render_log(monkeypatch); A, B, sid = "EP209902010900", "EP209902080900", "SH209902010900"
     found = EP.RX.find_events                                                                      # a reaction moment is planted on the SECOND sentence: inside the opening (the sweep found one there on 1 id in 14)
     monkeypatch.setattr(EP.RX, "find_events", lambda units: [e for e in found(units) if e["i"] != 1] + [{"i": 1, "t": round(float(units[1]["start"]), 2), "end": round(float(units[1]["end"]), 2), "kind": "shock", "word": "WAIT", "line": str(units[1]["text"])[:80]}])
-    assert climb(core, A) is True and LAD.row(sid)["footage"]
+    assert climb_shipped(A, setting) is True and LAD.row(sid)["footage"]
     paid = watch(monkeypatch); r = EP.produce(_slot(10), episode_id=A); a = dict(paid); assert r.get("ok"), r
     led = _ledger(A); assert not [k for k, v in led.items() if v[0] == "FAIL"], led
     assert led["opening_footage"][0] == "PASS" and sid in led["opening_footage"][1] and led["opening_shown"][0] == "PASS" and "frames of the finished film compared" in led["opening_shown"][1]
@@ -81,9 +92,8 @@ def test_a_long_video_opens_on_its_shorts_footage_and_one_under_an_override_on_i
     assert a.get("image", 0) <= bcount.get("image", 0) and a.get("clip", 0) <= bcount.get("clip", 0)                                     # and nothing else got dearer
 
 def test_a_long_video_whose_footage_is_gone_is_held_before_any_picture_and_goes_on_with_the_owners_approve(monkeypatch, setting):
-    from tools.sweep import climb
     _start(monkeypatch, setting); ep, sid = "EP209903010900", "SH209903010900"
-    assert climb(core, ep) is True
+    assert climb_shipped(ep, setting) is True
     PUB.drive_delete(LAD.row(sid)["footage"])                                                      # the archive is gone from Drive
     paid = watch(monkeypatch); r = EP.produce(_slot(10), episode_id=ep)
     assert r.get("held") and r["problems"] == ["contract:opening_footage"], r
@@ -100,9 +110,8 @@ def test_a_long_video_whose_footage_is_gone_is_held_before_any_picture_and_goes_
     assert paid.get("clip_kling") == 4
 
 def test_a_retry_on_another_machine_fetches_the_footage_again_and_does_not_pay_the_writing_twice(monkeypatch, setting):
-    from tools.sweep import climb
     from whatifs import checkpoint as CK
-    _start(monkeypatch, setting); ep, sid = "EP209904010900", "SH209904010900"; assert climb(core, ep) is True
+    _start(monkeypatch, setting); ep, sid = "EP209904010900", "SH209904010900"; assert climb_shipped(ep, setting) is True
     real = EP._assets; slot = _slot(10)
     def died(*a, **k): raise RuntimeError("the runner died before the pictures")
     monkeypatch.setattr(EP, "_assets", died); paid = watch(monkeypatch)

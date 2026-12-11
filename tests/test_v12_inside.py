@@ -913,9 +913,8 @@ def test_a_real_offline_short_keeps_its_spoken_first_line_and_the_long_videos_wr
     right after the room. The writer is handed the Short's spoken first sentence, never its archetype's name; a script that begins with it does not
     carry it twice."""
     from tests import test_v12_opening_e2e as E2E
-    from tools.sweep import climb
     E2E._start(monkeypatch, setting); ep = OWN_IDS[4]; sid = "SH" + ep[2:]
-    assert climb(core, ep) is True
+    assert E2E.climb_shipped(ep, setting) is True          # the join: the climbed Short is made on the shipped cells (K1: only a fully checked Short goes out)
     row = LAD.row(sid); man = OPEN.fetch({"ladder": sid}, str(tmp_path))
     assert row["hook_line"] and row["hook_line"] == man["hook"] and row["hook"] in FMT.SHORT_HOOKS and row["hook"] not in row["hook_line"], (row.get("hook_line"), row.get("hook"), man.get("hook"))
     wp = _writer_prompts(monkeypatch)
