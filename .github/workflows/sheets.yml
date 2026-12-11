@@ -19,6 +19,8 @@ jobs:
       G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       FAL_KEY: ${{ secrets.FAL_KEY }}
+      # JOB 6: every sheet image is drawn by anim.gemini_image (sheets.py:154; tests/test_workflow_installs.py)
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
       GH_REPO: ${{ github.repository }}
       WA_TOKEN: ${{ secrets.WA_TOKEN }}
       WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
