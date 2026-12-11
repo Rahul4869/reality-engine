@@ -498,6 +498,7 @@ def answer(aid, choice, who="owner"):
         if new: return answer(new["id"], choice, who)
     if row.get("status") not in ("OPEN", "QUEUED"): return f"{aid} already {row.get('status')}"
     st.update("Owner_Actions", "id", aid, {"status": "ANSWERED", "answered_at": iso(), "answer": str(choice)[:120], "channel": who})
+    _default_alarms_gone()                                        # REVIEW1 A9: his tap settles the card - an alarm of its failed default leaves now
     out = ""
     try:
         if re.match(r"^(PICK |MODE |APPROVE DRAFT|REJECT DRAFT|APPROVE SHEET|REDO SHEET)", str(choice).upper()):
@@ -532,6 +533,25 @@ def expire_defaults(now=None):
                 except Exception as x: log(f"the alarm for the failed default of {r['id']} was not sent: {scrub(x)[:120]}", "WARN")
                 continue
         n += 1
+    _default_alarms_gone(now)
+    return n
+
+def _default_alarms_gone(now=None):
+    """REVIEW1 A9 (Duet job 16 A4): the alarm "A default stopped with an error" (key pipeline_stop|default|<card>) closes by itself once its card is no
+    longer open - the default ran at a later try, his tap answered the card, or its sender closed it: status ANSWERED, channel "self", "closed by
+    itself: ..." (both screens show it 48 hours as the other self-closed alarms). Never raises. Returns how many closed."""
+    n = 0
+    try:
+        rows = store().rows("Owner_Actions"); by = {r.get("id"): r for r in rows}; pre = "pipeline_stop|default|"
+        for a in rows:
+            k = str(a.get("dedupe_key") or "")
+            if a.get("status") not in ("OPEN", "QUEUED") or not k.startswith(pre): continue
+            c = by.get(k[len(pre):])
+            if not c or c.get("status") in ("OPEN", "QUEUED"): continue      # a card not on record is never closed by a guess; an open card keeps its alarm
+            why = ("the default ran at a later try" if c.get("status") == "DEFAULTED" else "you answered the message" if c.get("channel") not in ("", "self", None)
+                   and not str(c.get("answer") or "").startswith("done: ") else "the message was settled")
+            store().update("Owner_Actions", "id", a["id"], {"status": "ANSWERED", "answered_at": iso(now), "answer": (SELF_CLOSED + ": " + why)[:120], "channel": "self"}); n += 1
+    except Exception as e: log(f"the alarms of failed defaults were not closed: {scrub(e)[:120]}", "WARN")
     return n
 
 

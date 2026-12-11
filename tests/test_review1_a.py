@@ -49,3 +49,32 @@ def test_a2_one_wording_for_what_he_types_and_the_box_takes_the_balance(monkeypa
     assert DS.funded("fal", "40")[0] and abs(G._balance("fal") - 40.0) < 0.01             # a later one too: the page's balance, never added to the old count
     lim = core.S("MACHINE_LIMIT_USD", float)
     assert DS.funded("github", "3")[0] and core.S("MACHINE_LIMIT_USD", float) == lim + 3     # "I raised it": GitHub's limit still adds the raise
+
+
+# ------------------------------------------------------------------ A9: the alarm of a default that failed leaves once its card is settled
+def _failing_card(monkeypatch, kind, fail):
+    from whatifs import publish as PUB
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
+    def dflt(row):
+        if fail[0]: raise RuntimeError("planted: the default's call failed")
+    monkeypatch.setitem(NT.DEFAULTS, kind, dflt)
+    aid = NT.send(kind, "Pick one", [("A", "PICK A"), ("B", "PICK B")], tier="week", default="A is used", expires_h=1)
+    alarm = lambda: next(r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"pipeline_stop|default|{aid}")
+    return aid, alarm
+
+def test_a9_the_alarm_of_a_failed_default_closes_when_the_default_runs_later(monkeypatch, setting):
+    setting("TWO_SCREENS_ON", "TRUE"); fail = [True]; later = core.now_utc() + dt.timedelta(hours=2)
+    aid, alarm = _failing_card(monkeypatch, "a9_card", fail)
+    assert NT.expire_defaults(later) == 0 and alarm()["status"] == "OPEN"                          # the default raised: ONE alarm, the card open again
+    assert NT.expire_defaults(later) == 0 and alarm()["status"] == "OPEN"                          # it raised again: the alarm stands
+    fail[0] = False
+    assert NT.expire_defaults(later) == 1
+    a = alarm(); assert (a["status"], a["channel"]) == ("ANSWERED", "self") and a["answer"] == "closed by itself: the default ran at a later try", a
+    assert not [r for r in NT.needs() if r["kind"] == "pipeline_stop"] and a["id"] in [r["id"] for r in NT.group_rows("decided")]      # gone from Needs you; told 48 hours under Decided
+
+def test_a9_his_tap_on_the_card_closes_its_failed_defaults_alarm(monkeypatch, setting):
+    fail = [True]; later = core.now_utc() + dt.timedelta(hours=2)                              # the switch off (as shipped): the alarm is a "now" row
+    aid, alarm = _failing_card(monkeypatch, "a9_card2", fail)
+    NT.expire_defaults(later); assert alarm()["status"] == "OPEN"
+    NT.answer(aid, "PICK B")
+    a = alarm(); assert a["status"] == "ANSWERED" and a["answer"] == "closed by itself: you answered the message", a
