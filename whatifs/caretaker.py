@@ -171,15 +171,23 @@ def advisor(now=None):
     return NT.send("advisor", text, [("Discuss", "DISCUSS advisor"), ("OK", "OK")], tier="week", default="noted", expires_h=24 * 6, dedupe_key=f"advisor|{now:%G-W%V}")
 
 # ------------------------------------------------------------------ Health (dashboard)
+RUN_GAP_MIN = 20      # FACE2 F10: Run_Log has no run id - a job's lines more than this many minutes apart belong to different runs
+
 def last_runs():
-    out = {}
+    """Each job of the last 400 Run_Log rows, judged on its NEWEST run only (FACE2 F10): its newest lines, each within RUN_GAP_MIN minutes of
+    the next; one ERROR of an older run no longer keeps the health tile red after good runs."""
+    by = {}
     for r in store().rows("Run_Log")[-400:]:
-        j = r.get("job") or ""
-        if not j: continue
-        o = out.setdefault(j, {"workflow": j, "ok": True, "at": r.get("ts")})
-        o["at"] = r.get("ts")
-        if str(r.get("level", "")).upper() == "ERROR": o["ok"] = False
-    return list(out.values())[-8:]
+        if r.get("job"): by.setdefault(r["job"], []).append(r)
+    out = []
+    for j, rows in by.items():
+        run = [rows[-1]]
+        for r in reversed(rows[:-1]):
+            a, b = parse_iso(r.get("ts")), parse_iso(run[-1].get("ts"))
+            if not a or not b or (b - a).total_seconds() > RUN_GAP_MIN * 60: break
+            run.append(r)
+        out.append({"workflow": j, "ok": not any(str(x.get("level", "")).upper() == "ERROR" for x in run), "at": rows[-1].get("ts")})
+    return out[-8:]
 
 def expiring():
     out = []

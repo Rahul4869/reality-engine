@@ -127,3 +127,17 @@ def test_f9_no_cover_pick_for_a_dead_film_and_one_card_a_film(setting):
     picks = [c for c in DS._docket() if c["kind"] == "pick"]
     assert [c["id"] for c in picks] == ["pick-EPOK"], picks
     assert [o["label"] for o in picks[0]["options"]] == ["EPOK A again", "EPOK B again", "EPOK C again"], picks[0]["options"]
+
+
+# ------------------------------------------------------------------ F10: health is judged on the newest run
+def test_f10_one_old_error_does_not_keep_the_tile_red_after_good_runs(setting):
+    from whatifs import caretaker as CT
+    now = core.now_utc(); t = lambda h: (now - dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    core.store().append("Run_Log", [{"ts": t(9), "job": "tick", "level": "INFO", "message": "a"}, {"ts": t(9), "job": "tick", "level": "ERROR", "message": "b"},
+                                    {"ts": t(5), "job": "tick", "level": "INFO", "message": "c"}, {"ts": t(5), "job": "tick", "level": "INFO", "message": "d"},
+                                    {"ts": t(6), "job": "learn", "level": "INFO", "message": "e"}, {"ts": t(1), "job": "learn", "level": "ERROR", "message": "f"},
+                                    {"ts": t(1), "job": "learn", "level": "INFO", "message": "g"}])
+    runs = {r["workflow"]: r["ok"] for r in CT.last_runs()}
+    assert runs == {"tick": True, "learn": False}, runs                                                                # the newest run decides, both ways
+    texts = [e["text"] for e in DS._events([])["rows"]]
+    assert not any(x.startswith("The") and "check" in x and "had an error" in x for x in texts), texts
