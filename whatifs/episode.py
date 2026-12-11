@@ -351,13 +351,26 @@ def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
             except Exception as e: log(f"clip {i} failed ({s['type']}, try {attempt + 1}/{tries}): {e}", "WARN"); time.sleep(3)
         log(f"clip {i} gave up ({s['type']}) -> still", "WARN"); return i, None
     need_clip = [i for i, s in enumerate(shots) if s["type"] in ("stock", "living", "kling") and i not in clips]
-    with cf.ThreadPoolExecutor(max_workers=3) as ex:
-        for i, c in ex.map(get_clip, need_clip):
-            if c: clips[i] = c
-    delivered = {"kling": sum(1 for i, s in enumerate(shots) if s["type"] == "kling" and i in clips), "living": sum(1 for i, s in enumerate(shots) if s["type"] == "living" and i in clips)}
     from whatifs import stock as STK                            # v12 V2d-b: where every clip of real footage came from (its record is written beside the file when it is fetched)
+    got, kept = {}, {"n": None}
+    def keep_():                                                # LONG L3 (B3): what is bought is saved as it arrives - a job cut after a clip never buys it again
+        cl = {**clips, **got}; n = len(img_paths) + len(cl)
+        st_ = {i: STK.record_of(c) for i, c in cl.items() if i < len(shots) and shots[i]["type"] == "stock"}
+        if CK.save(out, ep, "assets", {"assets.json": _assets_state({"img": img_paths, "clips": cl, "anchors": anchors, "urls": img_urls, "opening": oc.get("opening") or {}, "stock": st_})}): kept["n"] = n
+    with cf.ThreadPoolExecutor(max_workers=3) as ex:
+        futs = [ex.submit(get_clip, i) for i in need_clip]
+        if any(i in img_paths for i in todo): keep_()           # the pictures just bought, saved while the clips are made
+        for f_ in cf.as_completed(futs):
+            i, c = f_.result()
+            if c:
+                got[i] = c
+                if shots[i]["type"] in ("living", "kling"): keep_()      # a paid clip, saved the moment it returns
+    for i in need_clip:                                         # the clips in the order they were asked (as before)
+        if got.get(i): clips[i] = got[i]
+    delivered = {"kling": sum(1 for i, s in enumerate(shots) if s["type"] == "kling" and i in clips), "living": sum(1 for i, s in enumerate(shots) if s["type"] == "living" and i in clips)}
     stock = {i: STK.record_of(c) for i, c in clips.items() if i < len(shots) and shots[i]["type"] == "stock"}
-    return {"img": img_paths, "clips": clips, "anchors": anchors, "missing": [i for i in anchors if i not in img_paths], "delivered": delivered, "urls": img_urls, "opening": oc.get("opening") or {}, "stock": stock}
+    return {"img": img_paths, "clips": clips, "anchors": anchors, "missing": [i for i in anchors if i not in img_paths], "delivered": delivered, "urls": img_urls, "opening": oc.get("opening") or {}, "stock": stock,
+            "saved": kept["n"]}
 
 class Job:
     """The finishing stage's working state: what the render needs and what the QC fixes act on."""
@@ -832,8 +845,8 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if first_miss:
             CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})        # keep what was made: the retry only makes the rest
             raise RuntimeError(f"act {shots[first_miss[0]]['path']['act']}'s first picture could not be made - not rendering a film that opens an act on another act's picture; will retry (the pictures that worked are saved)")
-        if stage not in ("assets", "hold") or (have and len(files["img"]) + len(files["clips"]) > len(have["img"]) + len(have["clips"])):
-            CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})
+        if (stage not in ("assets", "hold") or (have and len(files["img"]) + len(files["clips"]) > len(have["img"]) + len(have["clips"]))) and files.get("saved") != len(files["img"]) + len(files["clips"]):
+            CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})      # LONG L3: not again when the step saved it all as it arrived
         res = _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage)
         _cleanup_work(out)
         return res
