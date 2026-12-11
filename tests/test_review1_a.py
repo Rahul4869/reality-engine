@@ -1,0 +1,51 @@
+"""REVIEW1 LIST A (NOTES/LIVE_AUDIT/REVIEW1_MEND_BRIEF.md, 11 Dec 2026): what the owner sees and taps - WhatsApp cards, e-mail, the phone dashboard.
+One test (or more) per item, each through the real code path, each red on ec6203f before its mend."""
+import datetime as dt, json
+from whatifs import core, notify as NT, dash as DS
+
+
+def _cost(provider, inr, ts="2026-12-01T00:00:00Z"):
+    r = {c: "" for c in core.TABS["Cost_Log"]}; r.update(ts=ts, item="probe", role="probe", provider=provider, inr=str(inr), basis="measured")
+    core.store().append("Cost_Log", [r]); core.refresh_spend()
+
+def _open(kind=None):
+    return [r for r in NT.open_rows() if kind is None or r.get("kind") == kind]
+
+
+# ------------------------------------------------------------------ A2: no balance from a shipped default; one wording for what he types
+def test_a2_no_balance_runway_or_stop_is_built_from_a_shipped_default(monkeypatch, setting):
+    from whatifs import governor as G, manage as MG, publish as PUB
+    from whatifs.org import finance as FIN
+    setting("USD_INR", "99"); setting("AUTO_RELOAD_ON", "FALSE"); setting("STRATEGY_ON", "FALSE")
+    assert not any(r.get("key") in ("FAL_FUNDED_USD", "ANTHROPIC_FUNDED_USD") for r in core.store().rows("Settings"))      # nothing he loaded is on record
+    _cost("fal", 12 * 99); _cost("anthropic", 30 * 99)                                     # USD 12 and 30 spent: above the shipped 10 and 25
+    assert G._balance("fal") is None and G._balance("anthropic") is None                  # never 10 - 12 or 25 - 30
+    assert G.fal_allowed() and G.claude_allowed()                                         # a number nobody typed never stops a picture or a Claude call
+    assert G.runway_days("fal") == 999 and G.runway_days("anthropic") == 999
+    mails = []; monkeypatch.setattr(PUB, "email", lambda subject, html, *a, **k: (mails.append((str(subject), str(html))), True)[1])
+    MG.money_check()
+    assert not [h for s, h in mails if "days</b> of credit left" in h or "Top-up" in s], mails     # no "runs out in N days" from a shipped default
+    provs = {p["provider"]: p for p in FIN._providers()}
+    assert provs["fal"].get("untold") and provs["fal"]["balance_usd"] is None, provs
+    text = FIN.advice(core.now_utc())
+    assert "fal: not counted yet" in text and "fal: Rs" not in text and "anthropic: Rs" not in text, text
+    rows = {r["id"]: r for r in DS._balance_rows()}
+    assert (rows["fal"]["state"], rows["fal"]["v"]) == ("UNTRACKED", None)                 # the dashboard and the advice agree
+
+
+def test_a2_one_wording_for_what_he_types_and_the_box_takes_the_balance(monkeypatch, setting):
+    from whatifs import governor as G, manage as MG
+    setting("USD_INR", "99"); setting("AUTO_RELOAD_ON", "FALSE"); setting("STRATEGY_ON", "FALSE")
+    one = "type the balance fal's own page shows now, in US dollars"
+    assert one in {r["id"]: r for r in DS._balance_rows()}["fal"]["note"]                   # the dashboard's note
+    html = MG._recharge_html([(3.0, "fal", "pictures and clips", "https://fal.ai/dashboard/billing", "about 3 days of credit left.")], [])
+    assert "type the balance its own page shows now, in US dollars." in html and "type the amount" not in html, html      # the top-up mail
+    page = open("mission_control/mission_control.html", encoding="utf-8").read()
+    assert "USD you added" not in page and "Record USD ${v.toFixed(2)} added to" not in page                   # the box asks for the same thing
+    assert "Balance its page shows, USD" in page and "Type the balance ${b.name}'s own page shows now, in US dollars: 1 to 1,000." in page
+    _cost("fal", 12 * 99)
+    assert DS.funded("fal", "30")[0] and abs(G._balance("fal") - 30.0) < 0.01             # first recharge: what he typed is what is left
+    _cost("fal", 5 * 99)
+    assert DS.funded("fal", "40")[0] and abs(G._balance("fal") - 40.0) < 0.01             # a later one too: the page's balance, never added to the old count
+    lim = core.S("MACHINE_LIMIT_USD", float)
+    assert DS.funded("github", "3")[0] and core.S("MACHINE_LIMIT_USD", float) == lim + 3     # "I raised it": GitHub's limit still adds the raise

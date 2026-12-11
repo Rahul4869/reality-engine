@@ -741,8 +741,9 @@ RECHARGE = {"fal": ("fal", "pictures and clips", "https://fal.ai/dashboard/billi
             "google": ("Google", "voice", "https://aistudio.google.com/usage"),                       # RECHARGE_URLS ("fal=https://...,github=https://...")
             "claude": ("Claude", "writing and checking", "https://platform.claude.com/settings/billing"),      # replaces any of them
             "github": ("GitHub", "the online machines", "https://github.com/settings/billing")}      # fal, Google, Claude: the addresses the reminders carry; GitHub: the brief's
-FUND_CELLS = {"fal": "FAL_FUNDED_USD", "google": "GEMINI_FUNDED_USD", "claude": "ANTHROPIC_FUNDED_USD", "github": "MACHINE_LIMIT_USD"}      # "I have recharged" adds to these
+FUND_CELLS = {"fal": "FAL_FUNDED_USD", "google": "GEMINI_FUNDED_USD", "claude": "ANTHROPIC_FUNDED_USD", "github": "MACHINE_LIMIT_USD"}      # "I have recharged" sets these from the balance he types (REVIEW1 A2); "I raised it" adds to GitHub's
 FUND_MAX_USD = 1000.0
+FUND_WORDS = "type the balance {whose} own page shows now, in US dollars"      # REVIEW1 A2: the ONE wording of what he types after a recharge (dashboard, top-up mail)
 SETTINGS_MAP.update({"auto_reload": ("AUTO_RELOAD_ON", "bool"), "upload_lock": ("UPLOAD_LOCK", "onoff"),      # the switches the e-mails name (the desk's P1b notes)
                      "skip_below_bar": ("SKIP_IF_BELOW_BAR", "bool"), "character_theater": ("CHARACTER_THEATER_ON", "bool")})
 _JOB_WORDS = {"tick": "The regular check", "learn": "The daily learning", "money": "The money check", "release": "Publishing", "trends": "The weekly trend scout",
@@ -897,11 +898,12 @@ def _balance_rows():
         lane = prov == "anthropic" and FIN.lane()
         if not lane and not _fund_told(FUND_CELLS[k]):                                # FACE2 F13: never a balance built from the shipped default of an absent cell
             out.append(row(k, None, None, "UNTRACKED", "not counted: no recharge recorded yet", f"How much is loaded on {RECHARGE[k][0]} is not told yet. "
-                           f"Tap I have recharged and type the balance {RECHARGE[k][0]}'s own page shows.")); continue
+                           "Tap I have recharged and " + FUND_WORDS.format(whose=f"{RECHARGE[k][0]}'s") + ".")); continue
         if S(FUND_CELLS[k], float) <= 0 and not lane: out.append(row(k, None, None, "UNTRACKED", "not counted: no recharge recorded yet")); continue
         bal, days = G._balance(prov), G.runway_days(prov)
         st = "OK" if auto and bal > 0 else state(bal, days <= warn)
-        out.append(row(k, bal, days, st, f"the recharges recorded for {RECHARGE[k][0]}, minus its spending in Cost_Log" + (", plus the open Claude credit line" if lane else "")))
+        out.append(row(k, bal, days, st, (f"the recharges recorded for {RECHARGE[k][0]}, minus its spending in Cost_Log" + (", plus the open Claude credit line" if lane else ""))
+                       if G.fund_told(FUND_CELLS[k]) else f"the open Claude credit line only: no {RECHARGE[k][0]} recharge recorded yet"))      # REVIEW1 A2: never a shipped default beside the line
     left = G.gemini_left_usd()
     out.insert(1, row("google", left, MG._pace_days("google", left), state(left, left is not None and left < S("GEMINI_LOW_USD", float)), "the recharges recorded for Google, minus its spending in Cost_Log"))
     try:
@@ -959,16 +961,17 @@ def panel(snap):
             "events": _section(_events, snap.get("acks")), "switches": _section(_switches)}
 
 def funded(svc, amount):
-    """The tap FUNDED|<service>|<USD> ("I have recharged", "I raised it"): the amount he added is counted - added to the service's cell. A service
-    not counted yet (its cell 0) starts from what was spent so far, so what he added is what is left. (ok, note)."""
+    """The tap FUNDED|<service>|<USD> ("I have recharged", "I raised it"). REVIEW1 A2: for fal, Google and Claude the amount is the BALANCE the
+    provider's own page shows now (FUND_WORDS): the cell becomes what was spent so far plus it, so what is left is what he typed - every time, the
+    first recharge and every later one (never added to a shipped default or to an older count). GitHub: the USD he raised the budget by, added to
+    its limit. (ok, note)."""
     from whatifs.core import lifetime_spend_usd
     cell = FUND_CELLS.get(str(svc))
     if not cell: return False, "unknown service"
     try: usd = round(float(amount), 2)
     except ValueError: return False, "not a number"
     if not (1 <= usd <= FUND_MAX_USD): return False, "the amount must be 1 to 1,000 US dollars"
-    old = S(cell, float) if svc == "github" or _fund_told(cell) else 0.0      # FACE2 F13: a first recharge SETS the amount - never added to a shipped default
-    if old <= 0 and svc != "github": old = lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
+    old = S(cell, float) if svc == "github" else lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
     set_setting(cell, f"{old + usd:.2f}")
     if svc != "github": _close_topups(svc)
     return True, f"{RECHARGE[svc][0]}: USD {usd:.2f} counted"

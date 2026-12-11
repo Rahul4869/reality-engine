@@ -1807,6 +1807,10 @@ def _pace_days(provider, left_usd):
     per_day = G.lifetime_spend_usd(provider) / days
     return None if per_day <= 0 else max(0.0, left_usd) / per_day
 
+def _fund_words(whose):
+    from whatifs.dash import FUND_WORDS
+    return FUND_WORDS.format(whose=whose)
+
 def _recharge_html(due, notes, tail=""):
     """Dashboard redesign (the desk's P1b order): the top-up mail's words. The headline says the fact and the date ("fal runs out in about 9 days -
     recharge by 15 Dec"); one line and ONE BUTTON per service, the most urgent first (fewest days left; a pace not measured yet comes last);
@@ -1822,7 +1826,7 @@ def _recharge_html(due, notes, tail=""):
     rows = "".join(f"<li><b>{n}</b> ({w}): {words}</li>" for _d, n, w, _u, words in due) + "".join(notes)
     buttons = " ".join(f"<a data-b='1' href='{u}'>Recharge {n}</a>" for _d, n, _w, u, _x in due)
     return ((f"<p data-head='1'>{head}</p>" if head else "") + (f"<ul>{rows}</ul>" if rows else "") + (f"<p data-buttons='1'>{buttons}</p>" if buttons else "")
-            + ("<p>After you recharge, tap \"I have recharged\" on your dashboard's Money tab and type the amount.</p>" if due else "") + tail)
+            + ("<p>After you recharge, tap \"I have recharged\" on your dashboard's Money tab and " + _fund_words("its") + ".</p>" if due else "") + tail)      # REVIEW1 A2: the one wording
 
 def money_check():
     JOB["name"] = "money"; msgs = []; due = []; advised = S("RECHARGE_ADVICE_ON", bool) and str(S("ADVICE_MONTH") or "") == now_utc().strftime("%Y-%m")      # v12 V4c step 15 (CR-H15 R-A): the reminder stops only once this month's advice was told

@@ -696,6 +696,7 @@ def _providers():
     for prov in ("fal", "anthropic"):
         try: bal = G._balance(prov); days = G.runway_days(prov)
         except Exception as e: log(f"finance: the advice could not read {prov}: {scrub(e)[:100]}", "WARN"); out.append({"provider": prov, "balance_usd": 0.0, "runway_days": None, "unread": True}); continue
+        if bal is None: out.append({"provider": prov, "balance_usd": None, "runway_days": None, "untold": True}); continue      # REVIEW1 A2: no recharge told - never a balance from a shipped default
         out.append({"provider": prov, "balance_usd": round(bal, 2), "runway_days": None if days >= 999 else float(days), "burn_usd_day": _burn_usd_day(prov)})
     try: left = G.gemini_left_usd()
     except Exception as e: left = None; log(f"finance: the advice could not read gemini: {scrub(e)[:100]}", "WARN")
@@ -715,6 +716,9 @@ def advice(now=None, fuel=False):
     parts = []; pick = None
     for p in _providers():
         if p.get("unread"): parts.append(f"{p['provider']}: the balance could not be read today"); continue
+        if p.get("untold"):
+            from whatifs.dash import FUND_WORDS
+            parts.append(f"{p['provider']}: not counted yet (after a recharge, tap I have recharged on your dashboard and {FUND_WORDS.format(whose='its')})"); continue
         run = "no spend to measure by yet" if p["runway_days"] is None else ("empty now" if p["runway_days"] <= 0 or p["balance_usd"] <= 0 else f"about {p['runway_days']:.0f} days")
         exp = f", the credit line ends {near}" if p["provider"] == "anthropic" and near else ""
         parts.append(f"{p['provider']}: Rs {p['balance_usd'] * rate:,.0f} left, runway {run}{exp}")

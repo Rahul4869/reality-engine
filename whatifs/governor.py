@@ -363,13 +363,20 @@ def plan_for_episode(est_full_inr, eps_left, living_s=None, floor_s=None):
                     + (f"{p.get('living_s')} living seconds (the floor)" if living_s is not None else f"{chosen[3]} living stills") + f", {requested_kling} Kling clips kept")
     return p
 
+def fund_told(cell):
+    """REVIEW1 A2 (FACE2 F13): his Sheet holds the funded cell with an amount above 0 (his own number, or one his "I have recharged" wrote). Absent,
+    empty or 0: not told - S() would read core.DEFAULTS (10 and 25 USD), an amount nobody loaded."""
+    return any(r.get("key") == cell and str(r.get("value") or "").strip() for r in store().rows("Settings")) and S(cell, float) > 0
+
 def _balance(provider):
-    funded = S("FAL_FUNDED_USD" if provider == "fal" else "ANTHROPIC_FUNDED_USD", float)
-    bal = funded - lifetime_spend_usd(provider)
+    """USD left with the provider: his recorded recharges minus its Cost_Log spending (plus the open Claude credit line). REVIEW1 A2: None when no
+    recharge is told (`fund_told`) and no line is open - never a balance built from a shipped default; the provider's own page is then the word."""
+    cell = "FAL_FUNDED_USD" if provider == "fal" else "ANTHROPIC_FUNDED_USD"
+    bal = S(cell, float) - lifetime_spend_usd(provider) if fund_told(cell) else None
     if provider == "anthropic":                                                               # v12 V4: the router knows the Claude credit while its lane is open
         from whatifs.org import finance as FIN
         c = FIN.lane()
-        if c: bal += c["left_inr"] / (S("USD_INR", float) or 99.0)
+        if c: bal = (bal or 0.0) + c["left_inr"] / (S("USD_INR", float) or 99.0)
     return bal
 def monthly_cap_reached(maintenance=False):
     """Stop starting new paid generations once logged/active-session costs hit the monthly cap.
@@ -554,13 +561,17 @@ def can_start_episode():
     need = min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float); rem = production_room_inr()
     return rem >= need, f"Rs {rem:.0f} left for production this month (Rs {S('BUDGET_MAINT_RESERVE_INR', float):.0f} of the cap is kept for maintenance), a minimum episode needs about Rs {need:.0f}"
 
+def _left_ok(provider):
+    """REVIEW1 A2: more than USD 0.40 left with the provider - or a balance not told (`_balance` None), which never stops a paid call by itself."""
+    b = _balance(provider); return b is None or b > 0.4
+
 def fal_allowed():
     # Do not start new image/video jobs once the monthly budget is exhausted.
-    return not monthly_cap_reached() and (S("AUTO_RELOAD_ON", bool) or _balance("fal") > 0.4)
+    return not monthly_cap_reached() and (S("AUTO_RELOAD_ON", bool) or _left_ok("fal"))
 
 def claude_allowed():
     # When the cap is reached, model routing should prefer non-Claude fallback providers.
-    return not monthly_cap_reached() and (S("AUTO_RELOAD_ON", bool) or _balance("anthropic") > 0.4)
+    return not monthly_cap_reached() and (S("AUTO_RELOAD_ON", bool) or _left_ok("anthropic"))
 
 def opus_allowed(): return claude_allowed() and production_room_inr() > 150
 
@@ -574,6 +585,6 @@ def runway_days(provider):
     first = min(str(r["ts"]) for r in rows)
     try: days = max(1.0, (now_utc() - dt.datetime.strptime(first, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)).days or 1)
     except Exception: days = 30
-    per_day = usd / days
-    return 999 if per_day <= 0 else _balance(provider) / per_day
+    per_day = usd / days; bal = _balance(provider)
+    return 999 if per_day <= 0 or bal is None else bal / per_day      # REVIEW1 A2: no runway from a balance not told - no "runs out in N days" built on a shipped default
 
