@@ -71,7 +71,8 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: ~/.cache/huggingface
-          key: models-v1
+          key: models-${{ hashFiles('.github/hf-models.txt') }}        # LONG L7 (G5): a new list of models is a new cache
+          restore-keys: models-
       - name: Python packages
         run: |
           pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
