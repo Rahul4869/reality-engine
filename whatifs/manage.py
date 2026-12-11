@@ -541,6 +541,10 @@ def _produce_slot(eps):
             except Exception as x: log(f"could not make {e['yt_id']} private: {x}", "WARN")
         mv_ = " | moved=1" if "moved=1" in str(e.get("notes") or "") else ""      # LONG L2 (B2): a try cut by the clock keeps its count and its mark (never a free extra try)
         store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "notes": _CK.set_attempts("timed out" + mv_, _attempts(e)), "updated": iso()})
+    for e in eps:                                               # LONG L5 (G2): a clean stop not resumed before its slot passed (6 h) takes the failed try's road
+        t_ = parse_iso(e.get("slot_et"))                        # (adopted by the next slot, or the launch pair's own) - never RESUMING for ever
+        if e.get("status") == "RESUMING" and t_ and now_utc() > t_ + dt.timedelta(hours=6):
+            store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "updated": iso()}); e["status"] = "FAILED"
     if [e for e in busy if e not in stale]: return "busy"
     held = [e for e in eps if e.get("status") == "HOLD_QC"]
     if held and len(held) < max(1, S("HOLD_BLOCK_AFTER", int)):
