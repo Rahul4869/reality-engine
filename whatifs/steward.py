@@ -26,8 +26,43 @@ def _log(role, frm, to, why):
 def usable(mid, today=None):
     if mid == CODE_MOTION: return True
     h = health().get(mid) or {}
+    if h.get("status") == "failing" and account_fault(h.get("note")): return True      # JOB 19 (1): a mark that was the ACCOUNT's (no money, a refused key) is tried again by itself
     return h.get("status") not in ("dead", "failing")         # v10.1b: a retirement DATE never blocks a model by itself (it plans a switch;
                                                                # a model that really stops is caught by runtime failover the same minute)
+
+# JOB 19 (1): A PROVIDER'S MONEY RUNS OUT. A refusal of the ACCOUNT - no money left, or a key it will not take - is never the model's fault: it is never
+# counted against the model, never a step down the ladder, and an empty balance is ONE "recharge" card per provider (switch ACCOUNT_FAULT_ON).
+_MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "insufficient credit", "insufficient funds", "top up your balance",
+                "payment required", "out of credit", "balance is too low", "balance too low")
+_KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
+_EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up.",
+           "claude": "The writing and checking move to Google's models until it is topped up.",
+           "google": "The narration uses the free stand-in voice until it is topped up."}
+
+def account_fault(err):
+    """"money" (the provider says the balance or credit ran out, or HTTP 402), "key" (HTTP 401 or 403, or a refused key) or None (anything else:
+    the model's own failure). The switch ACCOUNT_FAULT_ON FALSE: always None (every failure is the model's, as before)."""
+    if not S("ACCOUNT_FAULT_ON", bool) or not err: return None
+    t = " " + str(err).lower()
+    if any(w in t for w in _MONEY_WORDS) or re.search(r"\b402\b", t): return "money"
+    if re.search(r"\b40[13]\b", t) or any(w in t for w in _KEY_WORDS): return "key"
+    return None
+
+def tell_account(provider, err):
+    """ONE card per provider when its balance ran out (`account_fault` "money"): what stops, the provider's recharge page (dash.recharge_urls) and what
+    his silence does. A second refusal while the card is open is the same card (its key). Never raises. Returns True when the refusal was the money's."""
+    try:
+        if account_fault(err) != "money": return False
+        from whatifs import notify as NT
+        from whatifs.dash import RECHARGE, recharge_urls
+        name = RECHARGE[provider][0]
+        NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {_EFFECT.get(provider, '')} Recharge {name}: {recharge_urls()[provider]}",
+                [("Seen", "SEEN")], tier="now", default=f"nothing changes: every run tries {name} again by itself and goes on once it answers",
+                expires_h=72, dedupe_key=f"recharge|{provider}")
+        log(f"{name}'s balance ran out: the owner is told once ({scrub(err)[:120]})", "WARN")
+        return True
+    except Exception as e:
+        log(f"the recharge card was not written: {scrub(e)[:120]}", "WARN"); return False
 
 def price_of(role, mid):
     for e in ladders().get(role, []):
@@ -93,9 +128,41 @@ def report_success(mid):
         if e.get("status") == "failing":                           # PATCH1 C1 (E2): one success heals a short outage; "dead" is never cleared here
             e.update(status="ok", note="worked again", checked=iso()); e.pop("noreplace", None)
         _save(h)
+    _account_back()
+
+def _entry(role, mid):
+    """The ladder entry of `mid` for `role`, with its price the way the switch away from it was priced (the clip market's row for a hero or living clip)."""
+    usd = None
+    if role in ("hero", "living"):
+        try:
+            from whatifs import clips as CL
+            r = CL.row(mid) if (CL.on() if role == "hero" else CL.ladder()) else None
+            if r is not None: usd = CL.usd(r, CL.SCENE_S)
+        except Exception: usd = None
+    return {"id": mid, "usd": usd if usd is not None else price_of(role, mid)}
+
+def _account_back():
+    """JOB 19 (1): a fal call just worked, so fal's account answers again. A role the Steward moved off a model only because the ACCOUNT refused (an
+    older switch: its Model_Changes `why` reads as an account fault) goes back to that model - no permanent downgrade after he recharges. Read only
+    while some model still carries such an account mark."""
+    h = health()
+    marked = {m for m, e in h.items() if e.get("status") == "failing" and account_fault(e.get("note"))}      # "dead" is never cleared here
+    if not marked: return
+    rows = store().rows("Model_Changes")
+    for role in ROLE_SETTINGS:
+        mine = [r for r in rows if r.get("role") == role and not r.get("kind")]
+        if not mine: continue
+        last = mine[-1]; frm = last.get("from")
+        if frm in marked and last.get("to") == current(role) and account_fault(last.get("why")):
+            switch(role, _entry(role, frm), f"{frm}: the account answers again")
+    for m in marked:
+        h[m].update(status="ok", fails=0, note="the account answers again", checked=iso())
+    _save(h)
 
 def report_failure(role, mid, err):
     """Returns the replacement model id (already switched) or None."""
+    if account_fault(err):                                     # JOB 19 (1): the account's refusal is not the model's failure - never counted, never a step down
+        log(f"{role} model {mid}: the account was refused, not the model ({scrub(err)[:120]})", "WARN"); return None
     text = " " + str(err).lower(); h = health(); e = h.setdefault(mid, {})
     if any(s in text for s in DEAD_SIGNS): e.update(status="dead", note=str(err)[:160], checked=iso())
     else:

@@ -15,7 +15,10 @@ class FalUnsettled(RuntimeError):
 def fal_run(model_id, args, timeout=900):
     try: r = requests.post(FAL + model_id, headers=FH(), json=args, timeout=60)
     except requests.exceptions.ReadTimeout as e: raise FalUnsettled(f"fal submit unread: the job was sent and may be queued and billed ({str(e)[:120]})")      # PATCH2 P2: the buyer writes its row, marked unsettled
-    if r.status_code >= 400: raise RuntimeError(f"fal submit {r.status_code}: {r.text[:300]}")
+    if r.status_code >= 400:
+        err = RuntimeError(f"fal submit {r.status_code}: {r.text[:300]}")
+        from whatifs import steward as STW; STW.tell_account("fal", err)      # JOB 19 (1): fal's balance ran out - one recharge card, never a model's fault
+        raise err
     try: j = r.json(); st_url, res_url = j.get("status_url"), j.get("response_url")
     except (ValueError, AttributeError) as e: raise FalUnsettled(f"fal submit answer unreadable: fal took the job and bills it ({str(e)[:120]})")      # PATCH2 P2: a 2xx answer that cannot be read
     t0 = time.time()
