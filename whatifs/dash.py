@@ -81,6 +81,8 @@ def _low_master(ch):
             if sc is not None and sc < floor: return f" The judge scored this master {sc:.0f}/10 against your portrait, under {floor:.0f}/10: Redo remakes it."
     return ""
 
+DEAD = ("KILLED", "DROPPED", "FAILED")      # FACE2 F9: the statuses of a film that never goes out
+
 def _docket():
     from whatifs import packaging as PK, notify as NT
     st = store(); cards = []; two = _two()
@@ -108,9 +110,11 @@ def _docket():
     for r in st.rows("Packaging_Tests"): by.setdefault(r.get("episode_id"), []).append(r)
     for ep, rows in by.items():
         if any(r.get("picked_by") == "owner" for r in rows): continue
+        e = eps.get(ep) or {}
+        if str(e.get("status") or "").upper() in DEAD: continue                       # FACE2 F9: no cover to pick for a film that is killed, dropped or failed
+        rows = list({r.get("variant"): r for r in rows}.values())                      # FACE2 F9: one card a film, each variant once - the newest set (a re-upload adds a set)
         dl = PK.pick_deadline(ep)
         if not dl or now_utc() >= dl: continue
-        e = eps.get(ep) or {}
         cards.append({"id": f"pick-{ep}", "kind": "pick", "title": "Pick the cover for " + str(e.get("title") or ep)[:60],
                       "why": "Three title and thumbnail pairs are ready. A is scheduled; your pick switches it before release.",
                       "default_label": "A goes out", "default_at": dl.strftime("%Y-%m-%dT%H:%M:%SZ"), "window_h": 34,
