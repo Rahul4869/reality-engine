@@ -66,3 +66,18 @@ def test_a_slot_whose_two_tries_failed_in_an_outage_is_given_up_with_a_day_left(
     print(f"JOB15 month: slot {s}, 24 h ahead, two failed tries -> {got!r}")
     assert got == s, f"the slot {s} is given up 24 hours before it after two failed tries in an outage (returned {got!r})"
 
+
+def test_the_failed_tries_note_says_what_failed(monkeypatch):
+    """FAULT (he is told that something stopped, never what): three failed tries in a row bring ONE mail in three days (manage.failure_watch) - but
+    its lines are only 'A video: stopped before it was finished' (manage.py _failed_words, FACE2 T6): not that Anthropic refused the key or that fal
+    ran out of money, and no Recharge or key link to tap. He cannot act on it."""
+    for i in range(3):
+        core.store().append("Episodes", [{"episode_id": f"EPF{i}", "slot_et": f"2026-12-1{i}T14:00:00Z", "status": "FAILED", "title": f"Video {i}",
+                                          "notes": "all models failed for bench: Claude 401: invalid x-api-key | attempts=2", "updated": core.iso()}])
+    mails = []
+    monkeypatch.setattr(MG.NT, "mail", lambda kind, subject, html=None, **k: mails.append((kind, subject, html or k.get("html"))) or "A1")
+    MG.failure_watch(); MG.failure_watch()
+    print(f"JOB15 failed tries note: {mails}")
+    assert len(mails) == 1, f"{len(mails)} mails for one run of failures"
+    body = str(mails[0][2]).lower()
+    assert any(w in body for w in ("anthropic", "claude", "key", "recharge")), f"the note does not say what failed: {mails[0][2]}"

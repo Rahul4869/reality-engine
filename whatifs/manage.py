@@ -1794,10 +1794,17 @@ def failure_watch():
                 set_setting("FAIL_MAIL_AT", iso())                      # READERS_B7bc_sf 2: the 3-day gap starts only on a mail that went - a False answer is tried again at the next watch
 
 def _failed_words(e):
-    """FACE2 T6: a failed try as he reads it - its title and when it stopped (India time), never its raw notes."""
+    """FACE2 T6: a failed try as he reads it - its title and when it stopped (India time), never its raw notes. JOB 19 (8): and, when an OUTSIDE
+    service stopped it, the cause in plain words ("fal's balance ran out", steward.outside_cause; switch FAIL_CAUSE_ON)."""
     from whatifs.contract import _ist
     t = str(e.get("title") or "").strip(); at = e.get("updated") or e.get("slot_et")
-    return f"{t or 'A video'}: stopped before it was finished" + (f" ({_ist(at)})." if parse_iso(at) else ".")
+    why = None
+    if S("FAIL_CAUSE_ON", bool):
+        try:
+            from whatifs.steward import outside_cause
+            why = outside_cause(re.sub(r"\s*\|?\s*(attempts|outside)=\d+", "", str(e.get("notes") or "")))
+        except Exception: why = None
+    return f"{t or 'A video'}: stopped before it was finished" + (f" ({_ist(at)})" if parse_iso(at) else "") + (f": {why}." if why else ".")
 
 def settings_keys():
     return {r["key"] for r in store().rows("Settings")}
