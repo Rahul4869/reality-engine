@@ -194,3 +194,12 @@ def test_b4_the_strangers_verdict_is_kept_by_the_masters_hash_and_a_retry_of_the
     out[0] = {"status": "unread", "why": "503", "line": "", "answer": None}
     master.write_bytes(b"film three"); EP._stranger_look(str(master), "P", "T", ep); EP._stranger_look(str(master), "P", "T", ep)
     assert looks == ["long"] * 4, looks                                                                                     # could not look: never kept, asked again
+
+def test_b6_a_long_openings_answer_needs_no_mismatch_list_and_a_shorts_does():
+    """Review 1 area 2 no. 8: the answer for a long video had to include the scene mismatch list the long bars never use; an answer without it was
+    COULD NOT LOOK. MENDED: required only for a finished Short."""
+    from whatifs import stranger as STRG
+    a = _ans(); a.pop("mismatch")
+    assert STRG.verdict(a, _PREM, _TITLE, "long")[0] == "pass"
+    assert STRG.verdict(a, _PREM, _TITLE, "short")[0] == "unread"
+    assert STRG.verdict(_ans(), _PREM, _TITLE, "short")[0] == "pass"
