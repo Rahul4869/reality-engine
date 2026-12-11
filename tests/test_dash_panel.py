@@ -76,7 +76,7 @@ def test_a_section_that_fails_says_so_and_the_snapshot_still_builds(monkeypatch,
     def boom(*a): raise RuntimeError("planted")
     monkeypatch.setattr(DS, "_channel", boom); monkeypatch.setattr(DS, "_balance_rows", boom)
     snap = DS.build_snapshot()
-    assert snap["channel"] == {"empty": "Not available right now (RuntimeError)."} and snap["goal"]["bars"] and snap["videos"]["next"]
+    assert snap["channel"] == {"empty": "Not available right now."} and snap["goal"]["bars"] and snap["videos"]["next"]
     assert snap["balances"]["rows"] == [] and snap["balances"]["reminder"] is None
 
 def test_the_page_renders_with_any_section_missing_or_empty(monkeypatch, setting, tmp_path):

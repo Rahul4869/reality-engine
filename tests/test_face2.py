@@ -194,3 +194,21 @@ def test_t1_a_held_films_card_names_its_checks_in_plain_words(setting):
     assert t.startswith("Rain That Falls Up is held at the script check: nothing goes public. It did not pass: a fresh hook every few seconds"), t
     assert "that Short's own footage" in t and not any(w in t for w in ("retention", "opening_footage", "REHOOK", "KeyError", "41.2", "EPT1", "Failed:")), t
     assert any("retention: gap 41.2 s" in str(r.get("message")) for r in core._logbuf), core._logbuf                 # the evidence is kept for the repair, in the log
+
+
+# ------------------------------------------------------------------ T2: no exception class name in what he reads
+def test_t2_no_exception_class_name_reaches_his_page_or_his_alarm(monkeypatch, setting):
+    setting("TWO_SCREENS_ON", "TRUE")
+    def boom(*a): raise KeyError("planted")
+    assert DS._section(boom) == {"empty": "Not available right now."}
+    NT.send("face2_probe", "Pick one.", [("A", "PICK_A"), ("B", "PICK_B")], default="A wins", expires_h=1, dedupe_key="face2_probe|t2")
+    NT.register("face2_probe", on_default=boom)                                                                      # a kind no feature registers: nothing else is touched
+    try: NT.expire_defaults(core.now_utc() + dt.timedelta(hours=2))
+    finally: NT.DEFAULTS.pop("face2_probe", None)
+    stop = [r for r in NT.open_rows() if r["kind"] == "pipeline_stop"]
+    assert len(stop) == 1 and "KeyError" not in stop[0]["text"] and "may not have been applied." in stop[0]["text"], stop
+    monkeypatch.setattr(DS, "decrypt", lambda p: {"id": "t2tap", "verb": "PAUSE"}); monkeypatch.setattr(DS, "route", boom)
+    monkeypatch.setattr(DS, "publish", lambda: False)
+    assert DS.handle_action("{}") is False
+    ack = next(r for r in core.store().rows("Dash_Acks") if r["id"] == "t2tap")
+    assert ack["note"] == "not done: it stopped on an error" and "KeyError" not in ack["note"], ack

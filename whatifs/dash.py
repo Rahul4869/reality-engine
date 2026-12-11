@@ -310,7 +310,7 @@ def _section(fn, *a):
     """One part of the learning or the plan; a part that fails says so and never stops the snapshot."""
     try: return fn(*a)
     except Exception as e:
-        log(f"dashboard: a part of the snapshot is not available ({type(e).__name__})", "WARN"); return {"empty": f"Not available right now ({type(e).__name__})."}
+        log(f"dashboard: a part of the snapshot is not available ({type(e).__name__})", "WARN"); return {"empty": "Not available right now."}      # FACE2 T2: the error's name is the log's
 
 def _learning(two, learned):
     """What the channel learns: lessons (the snapshot's `learned`), research and observations with their source and date, experiments, and the notes of
@@ -578,7 +578,7 @@ def handle_action(payload_json):
     aid, verb = str(msg.get("id") or ""), str(msg.get("verb") or "")
     if any(r.get("id") == aid for r in store().rows("Dash_Acks")): log("dashboard action already handled"); return True
     try: ok, note = _input(msg, aid) if verb == "INPUT" and _two() else route(verb)
-    except Exception as e: ok, note = False, f"failed: {scrub(e)[:120]}"
+    except Exception as e: ok, note = False, "not done: it stopped on an error"; log(f"dashboard action failed: {scrub(e)[:160]}", "WARN")      # FACE2 T2: the error is the log's, never his note
     _ack(aid, verb, ok, note); log(f"dashboard action handled ({'ok' if ok else 'not done'})")
     try: publish()
     except Exception: pass
@@ -712,11 +712,11 @@ def drain(kv=None, now=None):
                 log(f"a kept input was not handled ({type(e).__name__}); it and the later ones stay for the next run", "WARN"); break
             if k_ > DRAIN_TRIES:                                           # U1b finding 3 (i): told already - passed over with no alarm, the cell unchanged, no write
                 log(f"a kept input is passed over again ({type(e).__name__}); its alarm was sent", "WARN"); continue
-            log(f"a kept input failed {k_} runs ({type(e).__name__}); it stays kept and is passed over, the later ones are handled", "WARN")
-            try:                                                           # ONE alarm names its key - never a word of his
+            log(f"a kept input failed {k_} runs ({key}, {type(e).__name__}); it stays kept and is passed over, the later ones are handled", "WARN")      # FACE2 T2: its key and the error's name are the log's
+            try:                                                           # ONE alarm - never a word of his, never a code name
                 from whatifs import notify as NT
                 aid = NT.send("input_unread", "One message you sent could not be read by the pipeline three runs in a row. It is kept, not lost, and your later messages "      # U1 J 237: the one
-                              f"are handled. If it mattered today, send it again in other words. ({key}, {type(e).__name__})", tier="now", urgent=True,                    # thing he can do; the key
+                              "are handled. If it mattered today, send it again in other words.", tier="now", urgent=True,                                                   # thing he can do; the key
                               dedupe_key=f"input_unread|{key}")                                                                                                            # stays for the repair; U1b finding 4: its own kind
                 if _told(aid, f"input_unread|{key}"): tries[key] = DRAIN_TRIES      # U1b finding 2: the count reaches DRAIN_TRIES only when the alarm was SENT (PATCH2 O4: known to have reached him)
                 else: log("the kept input's alarm was neither written nor pushed; it is owed, tried again at the next run", "WARN")
