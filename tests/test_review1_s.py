@@ -216,6 +216,25 @@ def test_s10_a_long_label_verdict_or_bar_word_is_set_smaller_and_a_short_one_kee
         assert small[st] and all(fs(l) is None for l in small[st]), (st, small[st][:2])                                         # a short one keeps the style's own size
 
 
+# ------------------------------------------------------------------ S6: one reading of a scene's time, right for thousands, plurals and the big units
+def test_s6_the_time_a_label_names_is_read_right_and_the_voice_reads_it_the_same_way():
+    """Review 1 area 1 no. 6: shortab.clock_s read "1,000 years" as 1.0 year (a right ladder then failed "does not climb" after the writing and the
+    voice were paid); "hrs", "yrs", "trillion" were not read; shortvoice.clock_s read "milliseconds" as 60 s and "decades" as one day; "6 AM" was no
+    clock of the day. MENDED: thousands commas, the missing units, one parser (shortvoice reuses shortab's)."""
+    from whatifs import shortab as AB, shortvoice as SV
+    Y = 31557600.0
+    for label, want in (("1,000 years", 1000 * Y), ("10,000 years", 1e4 * Y), ("1,000,000 years", 1e6 * Y), ("0,3 ms", 0.3 * 0.001), ("1.5 hours", 5400.0),
+                        ("3 hrs", 3 * 3600.0), ("5 yrs", 5 * Y), ("2 trillion years", 2e12 * Y), ("40 milliseconds", 0.04), ("3 decades", 3 * 315576000.0),
+                        ("2 centuries", 2 * 3155760000.0), ("10 mins", 600.0), ("6 weeks", 6 * 604800.0), ("After 3 days", 3 * 86400.0), ("2 wks", 2 * 604800.0)):
+        assert abs(AB.clock_s(label) - want) <= 1e-9 * max(1.0, want), (label, AB.clock_s(label), want)
+        assert SV.clock_s(label) == AB.clock_s(label), label                                                    # the voice's levels read the same clock
+    for label in ("soon", "6 AM", "Day 2", ""): assert AB.clock_s(label) is None and SV.clock_s(label) is None, label
+    ladder = ["10 years", "100 years", "1,000 years", "10,000 years"]; secs = [AB.clock_s(x) for x in ladder]
+    assert all(b > a for a, b in zip(secs, secs[1:])), secs                                                       # a right ladder climbs (was: 1,000 years < 100 years)
+    assert AB.day_min("6 AM") == 360 and AB.day_min("6am") == 360 and AB.day_min("9 PM") == 21 * 60 and AB.day_min("12 am") == 0 and AB.day_min("07:00") == 420
+    assert AB.day_min("6") is None and AB.day_min("13 pm") is None                                                # a bare number or a wrong hour is no clock
+
+
 # ------------------------------------------------------------------ S7: a pause set while a Short is written stops its paid pictures
 def test_s7_a_pause_set_while_the_short_is_written_stops_it_before_any_picture_is_bought(monkeypatch, setting):
     """Review 1 area 1 no. 7: the pause was asked only at the start (due): a pause he set while the script was written still let make() pay for every
