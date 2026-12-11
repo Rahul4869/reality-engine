@@ -154,6 +154,29 @@ def test_s3_the_kept_shorts_card_offers_post_it_only_when_a_judgement_kept_the_l
     SP._kept_answer({}, "SHORTS KEPT POST SH209912120601"); assert posted == [("SH209912120601", True)]                                  # a judgement: his word posts it
 
 
+# ------------------------------------------------------------------ S4: a kept Short is told and kept even when Drive fails at the hand-over
+def test_s4_a_kept_short_is_not_uploaded_twice_and_a_drive_failure_never_makes_it_upload_waiting(monkeypatch, setting):
+    """Review 1 area 1 no. 4: keep_short was called without the Drive file the Short already has - the master was uploaded a second time, and when
+    Drive failed there the Short became "UPLOAD_WAITING (the hand-over failed)": never told kept, counted as made, a title card for it, a breakout
+    order closed as done. MENDED: the file on its record is passed; a Drive failure in keep_short leaves the card without its link, never a raise."""
+    from tests.test_v12_owner import _short8, _cards8, _sp_row, _gates8, _SC8
+    from whatifs import publish as PUB, contract as CON
+    up = []
+    def boom(path, name, public=False): up.append(name); raise RuntimeError("Drive is down")
+    for sid, rec in (("SH209912120801", {"file": "drive:fKEEP"}), ("SH209912120802", {})):
+        SH, SP, sid, posted = _short8(monkeypatch, setting, sid=sid); monkeypatch.setattr(PUB, "drive_upload", boom); up.clear()
+        upd = SH._hand_over(dict(rec, id=sid), _SC8, "x.mp4", None, 5, core.now_utc(), gates=_gates8(short_look=(CON.NA, "the look bar could not run")))
+        c = _cards8(sid)
+        assert upd["status"] == "HELD (short_look)" and _sp_row(sid)["status"] == "HELD (short_look)" and SH._kept(_sp_row(sid)), (sid, upd)      # kept: costs him no Short
+        assert len(c) == 1 and c[0]["kind"] == "special_held" and "the look of its pictures" in c[0]["text"], c                                   # he is told it is kept
+        if rec: assert up == [] and "https://drive.google.com/file/d/fKEEP/view" in c[0]["text"]                                              # the file it has: never a second upload
+        else: assert up == [f"{sid}.mp4"] and "drive.google.com" not in c[0]["text"]                                                          # no file yet: tried once, told without a link
+    def down(*a, **k): raise RuntimeError("the Sheet did not answer")
+    SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209912120803"); monkeypatch.setattr(SP, "keep_short", down)
+    upd = SH._hand_over({"id": sid, "file": "drive:fK3"}, _SC8, "x.mp4", None, 5, core.now_utc(), gates=_gates8(short_sound=(CON.FAIL, "no sound in its first frame")))
+    assert upd == {"status": "HELD (short_sound)"} and SH._kept(_sp_row(sid)), upd                                                         # any other failure: still kept, never UPLOAD_WAITING
+
+
 # ------------------------------------------------------------------ S7: a pause set while a Short is written stops its paid pictures
 def test_s7_a_pause_set_while_the_short_is_written_stops_it_before_any_picture_is_bought(monkeypatch, setting):
     """Review 1 area 1 no. 7: the pause was asked only at the start (due): a pause he set while the script was written still let make() pay for every
