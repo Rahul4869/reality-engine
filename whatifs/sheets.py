@@ -192,8 +192,22 @@ def auto_lock(now=None):
                       "To switch them off, use \"Characters on screen\" in your dashboard (More, Controls). "
                       "To remake one image: REDO SHEET VALE smug.</p>")
         except Exception: pass
-    if n: log(f"character sheets: {n} image(s) locked by default after {int(h)} h")
+    if n: log(f"character sheets: {n} image(s) locked by default after {int(h)} h"); settle_review()      # JOB 19 (12, C2): locked by the clock, the card leaves too
     return n
+
+def settle_review():
+    """JOB 19 (12, job 16 C2, C2b): an open "character pictures" card closes on every face once no portrait it asks about is still a draft - however
+    they were locked (the dashboard's Lock these, the e-mail's link, the clock). Returns the cards closed. Never raises."""
+    try:
+        drafts = {r.get("character") for r in store().rows("Character_Sheets") if str(r.get("status") or "").startswith("DRAFT")}
+        n = 0
+        for r in NT.open_rows():
+            if r.get("kind") != "sheets_review": continue
+            chars = set(re.findall(r"(?:APPROVE|REDO) SHEET ([A-Z]+)", str(r.get("buttons") or "")))
+            if chars & drafts or (not chars and drafts): continue
+            store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "portraits locked", "channel": "self"}); n += 1
+        return n
+    except Exception as x: log(f"character sheets: the review cards were not settled ({type(x).__name__})", "WARN"); return 0
 
 def decide(title):
     """'APPROVE SHEET <ID>' locks that character's images; 'REDO SHEET <ID> <expression>' clears ONE image so the next run remakes it (cap still counts)."""
@@ -204,6 +218,7 @@ def decide(title):
         for r in st.rows("Character_Sheets"):
             if r.get("character") == m.group(1) and str(r.get("status") or "").startswith("DRAFT"):      # FINISHED BY FABLE (CA2-4): a scored master is "DRAFT (identity N/10)"
                 st.update_where("Character_Sheets", {"hash": r["hash"]}, {"status": "LOCKED", "approved_at": iso()}); n += 1
+        settle_review()                                                  # JOB 19 (12, C2b)
         return f"{n} image(s) locked"
     m = re.match(r"^REDO SHEET ([A-Z]+) ([a-z]+)$", t)
     if m:

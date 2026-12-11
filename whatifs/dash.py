@@ -546,6 +546,7 @@ def route(verb):
         for r in store().rows("Character_Sheets"):
             if r.get("character") == parts[1] and str(r.get("status") or "").startswith("DRAFT"):
                 store().update_where("Character_Sheets", {"hash": r["hash"]}, {"status": "LOCKED", "approved_at": iso() + " (dashboard)"}); n += 1
+        from whatifs import sheets as SH; SH.settle_review()             # JOB 19 (12, job 16 C2): the card leaves WhatsApp and the counts too
         return n > 0, f"{n} portrait(s) locked"
     if head == "REDOSHEETS" and len(parts) == 2:
         if S("MASTER_FLOOR_ON", bool) and any(r.get("character") == parts[1] and r.get("expression") == "master" and str(r.get("status") or "").startswith("DRAFT") for r in store().rows("Character_Sheets")):
