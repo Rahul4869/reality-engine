@@ -1,7 +1,7 @@
 """Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import os, json
-from whatifs.core import S, log, env, iso, store, scrub, FAKE
+from whatifs.core import S, log, env, iso, store, scrub, FAKE, now_utc
 from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try (machine_time imports builds only inside each_tick: no circle)
 
 API = "https://api.github.com"
@@ -82,11 +82,69 @@ def close_pr(n):
     r = requests.patch(f"{API}/repos/{env('GH_REPO')}/pulls/{n}", headers=_h(), json={"state": "closed"}, timeout=30)
     return r.status_code < 300
 
+# ------------------------------------------------------------------ K12 (MEND list; his item 625): a Merge card lives exactly as long as its pull request is open
+def _plain(msg):
+    """GitHub's reason for a refused merge, in plain words."""
+    m = str(msg or "")
+    if "checks are pending" in m: return "its checks are still running"
+    if "checks are red" in m: return "a check failed"
+    if "another repository" in m: return "its branch lives in another repository (a fork)"
+    if "GitHub said" in m: return "GitHub refused it (" + m.split("GitHub said", 1)[1].strip()[:80] + ")"
+    return m[:100] or "GitHub did not say why"
+
+def _cards(n):
+    """The open Merge cards of pull request n - the WHOLE number (#1 never matches #10 to #19)."""
+    from whatifs import notify as NT
+    return [r for r in NT.open_rows() if r.get("kind") == "build_ready" and (str(r.get("text_ref") or "").strip() or _pr_of(r)) == str(n)]
+
+def _keep_open(row, why=None, hours="keep"):
+    """The card stays (or is open again), with GitHub's reason on it when `why` is given. `hours`: "keep" = its clock as it was; a number = its default
+    is tried again then; 0 = no clock (it waits while its pull request is open; the tick's sweep closes it when GitHub merged or closed it)."""
+    import re, datetime as dt
+    upd = {"status": "OPEN", "answered_at": "", "answer": ""}
+    if why: upd["text"] = re.sub(r" Not merged yet: [^.]*\.$", "", str(row.get("text") or "")) + f" Not merged yet: {why}."
+    if hours != "keep": upd["expires_at"] = (now_utc() + dt.timedelta(hours=float(hours))).strftime("%Y-%m-%dT%H:%M:%SZ") if hours else ""
+    store().update("Owner_Actions", "id", row["id"], upd)
+
+def _close(row, said, channel="self"):
+    store().update("Owner_Actions", "id", row["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": str(said)[:120], "channel": channel})
+
+def tap(n, head, channel="dash"):
+    """His Merge / Reject on pull request n from any screen: the card closes ONLY when GitHub really merged (or closed) it; refused = every card of
+    that number stays open with GitHub's reason. Returns (ok, message)."""
+    if str(head).upper() == "MERGE": ok, msg = merge_pr(n, f"{channel} tap")
+    else: ok = bool(close_pr(n)); msg = f"closed #{n}" if ok else f"#{n} could not be closed"
+    for r in _cards(n):
+        if ok: _close(r, str(head).upper(), channel)
+        else: _keep_open(r, _plain(msg))
+    return bool(ok), msg if ok else f"#{n} is not merged: {_plain(msg)} - the card stays open"
+
+def sweep():
+    """K12: at every tick each open Merge card asks GitHub once (pr_state): a pull request merged or closed on GitHub closes its card with one plain
+    line; an open one keeps it; GitHub unread = the card stays (could not look). Free: one GitHub read per open pull request. Returns cards closed."""
+    seen, n_ = {}, 0
+    for r in _cards_all():
+        n = str(r.get("text_ref") or "").strip() or _pr_of(r)
+        if not n: continue
+        if n not in seen:
+            try: seen[n] = pr_state(n)
+            except Exception as e: log(f"#{n}: GitHub not read ({scrub(e)[:100]}) - its card stays", "WARN"); seen[n] = None
+        s = seen[n] or {}
+        if s.get("merged"): _close(r, "merged on GitHub"); n_ += 1
+        elif str(s.get("state") or "").lower() == "closed": _close(r, "closed on GitHub"); n_ += 1
+    return n_
+
+def _cards_all():
+    from whatifs import notify as NT
+    return [r for r in NT.open_rows() if r.get("kind") == "build_ready"]
+
 def _on_answer(row, choice):
     n = str(row.get("text_ref") or "").strip() or _pr_of(row)
     c = str(choice).upper()
-    if c.startswith("MERGE"): ok, msg = merge_pr(n, "owner tap"); return msg
-    if c.startswith("REJECT"): return f"closed #{n}" if close_pr(n) else f"could not close #{n}"
+    if c.startswith(("MERGE", "REJECT")):                            # K12: closed only when it really happened; refused = open again with GitHub's reason (the pattern of contract._ran)
+        ok, msg = tap(n, "MERGE" if c.startswith("MERGE") else "REJECT", str(row.get("channel") or "self"))
+        if not ok: _keep_open(next((r for r in store().rows("Owner_Actions") if r.get("id") == row.get("id")), row), msg.split(" is not merged: ", 1)[-1].rsplit(" - the card", 1)[0])
+        return msg
     return "recorded"
 
 def _pr_of(row):
@@ -112,6 +170,15 @@ def _on_default(row):
                     [("Merge", f"MERGE #{n}"), ("Reject", f"REJECT #{n}")], tier="now", urgent=False, default="waits; expires after 7 days", expires_h=24 * 7, dedupe_key=f"build|{n}|held")
             return
         ok, msg = merge_pr(n, "auto-merge after 24 h green (decision 11)"); log(msg)
+        from whatifs import notify as NT
+        if ok: NT.outcome(row, f"merged #{n} by itself after 24 h green"); return
+        _keep_open(row, _plain(msg), hours=24); return               # K12: a merge GitHub refused never reads "ran by default" - the card is open again with the reason, tried again in 24 h
+    from whatifs import notify as NT
+    try: s = pr_state(_pr_of(row))                                    # K12: a card never expires while its pull request is open
+    except Exception: s = None
+    if s and s.get("merged"): NT.outcome(row, "merged on GitHub")
+    elif s and str(s.get("state") or "").lower() == "closed": NT.outcome(row, "closed on GitHub")
+    else: _keep_open(row, hours=0)                                   # open (or GitHub unread): it waits, with no clock, for his tap or the sweep
 
 def build_ready(pr, kind, branch="", request="", note="", minutes="", stopped=""):
     """Called by claude-build.yml once the pull request exists: one owner message with Merge / Reject (notify, 'now' tier). A build the organisation

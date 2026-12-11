@@ -348,6 +348,9 @@ def tick():
             try:                                                       # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
                 from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
             except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
+            try:                                                       # K12 (MEND list): a Merge card whose pull request GitHub merged or closed is closed before the docket is drawn
+                from whatifs import builds as BDS; BDS.sweep()
+            except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
             try:
                 from whatifs import dash as DS; DS.publish()
             except Exception as x: log(f"dashboard snapshot skipped: {scrub(x)}", "WARN")
@@ -399,6 +402,9 @@ def tick():
         try:                                                    # v12 B-OWNER (G8-1): a passed special or Short whose card defaulted while uploads were closed or the engine paused - asked again
             from whatifs import specials as SPCR; SPCR.ready_sweep()
         except Exception as x: log(f"ready sweep skipped: {scrub(x)}", "WARN")
+        try:                                                    # K12 (MEND list): every open Merge card asks GitHub once - merged or closed there closes it (unread: it stays)
+            from whatifs import builds as BDS; BDS.sweep()
+        except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))

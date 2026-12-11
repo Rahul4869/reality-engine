@@ -48,9 +48,9 @@ def cadence(now=None, skip_wait=False):
     (his hand start, special.yml skip_wait "true") leaves out ONLY the two time questions - the gap since the last Short and the HELD_WAIT_H wait after a
     held one; every other door (the week, the month, the money split, the stop after held ones in a row) still asks and refuses."""
     now = now or now_utc(); per_w, per_m = max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int))
-    mine = [(parse_iso(r.get("ts")), _unmade(r)) for r in _rows() if not _followup(r)]; mine = [(t, h) for t, h in mine if t]
-    made = [t for t, h in mine if not h]
-    if made and not any(h and t > max(made) for t, h in mine):      # CR-B7 10: a Short made after the stop clears its memo at once - before the week, the month and the spacing answer
+    mine = [(parse_iso(r.get("ts")), _unmade(r) or _kept(r), r) for r in _rows() if not _followup(r)]; mine = [(t, h, r) for t, h, r in mine if t]      # K3 (MEND list): a KEPT Short is not counted - as one the short gate held
+    made = [t for t, h, _ in mine if not h]
+    if made and not any(h and t > max(made) for t, h, _ in mine):      # CR-B7 10: a Short made after the stop clears its memo at once - before the week, the month and the spacing answer
         from whatifs.org import repairs as RP
         if RP.on(): RP.short_clear(now)
     week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400); month = sum(1 for t in made if t.strftime("%Y-%m") == now.strftime("%Y-%m"))
@@ -64,20 +64,49 @@ def cadence(now=None, skip_wait=False):
             if month >= sp["fit"]: return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
-    held = [t for t, h in mine if h]
+    held = [t for t, h, _ in mine if h]
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_ = [t for t in held if not made or t > max(made)]
+    run_rows = [(t, r) for t, h, r in mine if h and (not made or t > max(made))]
+    said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
+    run_ = [t for t, _ in run_rows if not said or t > said]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
         RP.short_stop(len(run_), now)
+        _breaker([r for t, r in run_rows if t in run_])
         if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600: return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
     if held and not skip_wait and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
         return False, f"a Short was held or failed {(now - max(held)).total_seconds() / 3600:.0f} hours ago (the next try comes {HELD_WAIT_H} hours after it)"
     return True, ""
 
+BREAKER = "shorts_kept"      # K3 (c): the one card when the stop fires because Shorts are being kept
+
+def _breaker_said(run_rows):
+    """K3 (c): the newest time he answered a breaker card of this run of held or kept Shorts (a card's key names a Short of the run), else None."""
+    if not run_rows: return None
+    keys = {f"{BREAKER}|{r.get('id')}" for _, r in run_rows}
+    t = [parse_iso(r.get("answered_at")) for r in store().rows("Owner_Actions") if r.get("kind") == BREAKER and r.get("dedupe_key") in keys and r.get("status") == "ANSWERED"]
+    t = [x for x in t if x]
+    return max(t) if t else None
+
+def _breaker(rows):
+    """K3 (c) (MEND list): the stop after SHORT_STOP_AFTER Shorts in a row fired, and Shorts among them were MADE and KEPT - ONE card, once a run (its
+    key: the run's first Short): "Shorts are being kept", the check in plain words, "Watch:" the last kept one, "Post it" (posts it through the
+    existing approve path, his word over the failed check) and "Keep it". Either clears the stop. No clock: it waits on his list. Never raises."""
+    kept = [r for r in rows if _kept(r)]
+    if not kept: return None
+    try:
+        from whatifs import notify as NT, specials as SP
+        last = kept[-1]; sid = last.get("id"); fid = str(last.get("file") or "").replace("drive:", "")
+        return NT.send(BREAKER, f"Shorts are being kept: {len(kept)} of the last {len(rows)} Shorts were made and kept, not posted - the last one {SP.held_words('(' + str(last.get('status') or '').split('(', 1)[-1])}. "
+                       "Post it posts that one; Keep it keeps it. Either way the next Short is made at once."
+                       + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
+                       [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")], tier="now", episode=sid,
+                       default="the Shorts stay kept; the next one is tried when the stop's wait ends", dedupe_key=f"{BREAKER}|{min(rows, key=lambda x: str(x.get('ts')))['id']}")
+    except Exception as e: log(f"the card about kept Shorts was not sent: {scrub(e)[:120]}", "WARN"); return None
+
 def made_this_month(now=None):
     """How many Shorts of the cadence were MADE this calendar month (a follow-up of a winner is outside the cadence)."""
     now = now or now_utc(); mk = now.strftime("%Y-%m")
-    return sum(1 for r in _rows() if not _followup(r) and _made(r) and parse_iso(r.get("ts")) and parse_iso(r["ts"]).strftime("%Y-%m") == mk)
+    return sum(1 for r in _rows() if not _followup(r) and _made(r) and not _kept(r) and parse_iso(r.get("ts")) and parse_iso(r["ts"]).strftime("%Y-%m") == mk)      # K3: a kept Short is not counted
 
 def _order_premise(q):
     st = store(); key = q.get("video_key")
@@ -92,7 +121,7 @@ def order_due(now=None):
     last 7 days hold fewer than SHORTS_WEEKLY_CAP Shorts of any kind."""
     from whatifs import ladder as LAD
     now = now or now_utc(); made, dropped = _spent_premises()
-    if sum(1 for r in _rows() if not _unmade(r) and parse_iso(r.get("ts")) and 0 <= (now - parse_iso(r["ts"])).total_seconds() < 7 * 86400) >= S("SHORTS_WEEKLY_CAP", int): return None
+    if sum(1 for r in _rows() if not _unmade(r) and not _kept(r) and parse_iso(r.get("ts")) and 0 <= (now - parse_iso(r["ts"])).total_seconds() < 7 * 86400) >= S("SHORTS_WEEKLY_CAP", int): return None      # K3: a kept Short is not counted
     for q in LAD.open_orders():
         plan = str(q.get("plan") or ""); tried = parse_iso(plan.split("last try ", 1)[1][:20]) if "last try " in plan else None
         if tried and (now - tried).total_seconds() < ORDER_WAIT_H * 3600: continue
@@ -311,15 +340,30 @@ def write(topic, fmt, hook, ep, hist):
     except Exception as e: log(f"blind contest not logged: {scrub(e)[:120]}", "WARN", ep)      # RUL-MU2fix 20: the module's own log/scrub (shorts2.py:4) - a logging aid never stops a Short
     sc = dict(pool[win]); fixed = 0
     sc = _first_line_contest(sc, fmt, hist, topic, ep)                  # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean
-    left = SEAT.script_issues(sc, fmt, hist)
-    if left:
-        fx = ask("short_writer", system, base + "REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left)
-                 + "\nThe Short:\n" + json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")} | {k: sc[k] for k in ("payoff", "payoff_at", "subject", "verdict") if k in sc}, ensure_ascii=False), episode=ep, fake_key="short_fix", max_tokens=1500)
-        if not valid(fx, fmt): sc = dict(fx); fixed = 1
+    left = SEAT.script_issues(sc, fmt, hist); _BRIEF[ep] = (system, base)      # K14: the ear rewrite asks the same writer with the same brief
+    jn = [str(x) for x in dict.fromkeys(((_info or {}).get("notes") or {}).get(win, []))][:4]      # K15b (the Short audit's S4): the blind judges' weakest point of the WINNING script
+    if left or jn:
+        fx = ask("short_writer", system, base + ("REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left) if left else "REWRITE this Short once. Keep the idea and what works.")
+                 + ("\nTHE BLIND JUDGES FOUND THIS WEAKEST IN IT - mend it too:\n- " + "\n- ".join(jn) if jn else "")
+                 + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=1500)
+        fx = _carried(sc, fx)                                         # K4 (MEND list): what the writer was not asked to change is never lost (format B's bar and series)
+        if not valid(fx, fmt) and (left or not SEAT.script_issues(dict(fx, **({"day": day} if day else {})), fmt, hist)): sc = dict(fx); fixed = 1      # K15b: a fix for the judges' note alone never makes a clean script unclean
         if day: sc["day"] = day
         left = SEAT.script_issues(sc, fmt, hist)
     sc["_write"] = {"variants": len(outs), "valid": len(good), "clean": len(clean), "fixed": fixed, "left": len(left), "asked": n, "won": outs.index(pool[win])}      # v12 V4: which asked-for script the jury chose (H34)
     return sc
+
+SHOWN = ("title", "promise", "beats", "payoff", "payoff_at", "subject", "verdict", "series", "bar")      # K4: every field of a Short's script the writer writes
+
+def _shown(sc):
+    """K4 (MEND list): the Short as the writer is shown it for ONE rewrite - every field it writes (format B's series and bar too), never the code's
+    own (the day, the tags)."""
+    return json.dumps({k: sc.get(k) for k in ("title", "promise", "beats")} | {k: sc[k] for k in SHOWN[3:] if k in sc}, ensure_ascii=False)
+
+def _carried(old, fx):
+    """K4: a rewrite that leaves out a field it was shown keeps the old one (its subject, verdict, series, bar) - a fix of a line never drops them."""
+    if not isinstance(fx, dict): return fx
+    return dict(fx, **{k: old[k] for k in SHOWN[3:] if k in old and k not in fx})
 
 # ------------------------------------------------------------------ RUL-GJ J12-2: the Short's site of the optimizer (learning.OPT_SITES["short"], registered by learning._sites)
 def opt_briefs(n):
@@ -806,6 +850,62 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
         f"the hook ended at {end if end is not None else '?'} s, now at {a if a is not None else '?'} s (limit {by:g} s) -> " + ("passed" if g2["ok"] else "held: " + ", ".join(f for f, _ in g2["failed"])), episode=ep)
     return sc2, v2, pl2, g2
 
+# ------------------------------------------------------------------ K14 (MEND list; the Short audit's S-c): THE EAR TEST - the stranger hears the voice take alone, before any picture is paid
+EAR_REWRITE = "short_ear_rewrite"    # the Cost_Log mark of the ear rewrite's paid calls (core.cost_mark), episode = the Short's id
+_EAR_HEARD = set()                   # the Short ids heard in this job: at most ONE hearing and ONE ear rewrite a Short
+_BRIEF = {}                          # the writer's own brief of each Short id (write(): its system and its base) - the ear rewrite asks the same writer, the same way
+
+def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
+    """K14: after the short gate passes and BEFORE any picture or clip is paid, the stranger of K11 (whatifs.stranger: the same form, bars and code)
+    HEARS the voice take alone (its wav, inline; no title, no script). A STEP OF THE WRITING, NEVER A GATE ROW: a call that could not hear is logged
+    and the making goes on (the finished film is still judged by K11); a pass goes on. A MISS sends the stranger's OWN WORDS to the writer for ONE
+    rewrite on the existing road (the opening retry's: psyche tags again, the voice again whole in its own folder, the plan, the seat, the WHOLE
+    short gate); a rewrite the gate holds = the passing first version is kept and made. The rewrite asks the same money door as the Short. Every
+    answer is on the Short's record (rec['stranger']). Returns (sc, v, pl, g). Never raises."""
+    if not g.get("ok") or ep in _EAR_HEARD: return sc, v, pl, g
+    from whatifs import stranger as STRG
+    _EAR_HEARD.add(ep)
+    res = STRG.hear(v.get("wav"), topic["premise"], sc.get("title", ""), ep)
+    rec["stranger"] = STRG.record(rec.get("stranger"), "ear", res)
+    if res["status"] != "fail": return sc, v, pl, g          # passed, or could not hear (logged by the judge): the making goes on
+    try:
+        from whatifs import contract as CON, governor as G, costguard as CG
+        from whatifs.core import cost_mark
+        from whatifs.models import ask
+        from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
+        psy = PSY.on(); est = STRG.miss_inr(float(v.get("seconds") or 0), psy)
+        rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
+        ok, why = G.extras_allowed(est + rest, kind="breakout") if brk else _budget_ok(est + rest)
+        if not ok:
+            log(f"Short {ep}: the stranger's ear missed it, and the month's money refused its rewrite (Rs {est:.0f}; {why}) - the first version is made", "WARN", ep); return sc, v, pl, g
+        system, base = _BRIEF.get(ep) or (FMT.short_brief(fmt, arch, []), f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n")
+        a = res.get("answer") or {}; vo = a.get("voice") if isinstance(a.get("voice"), dict) else {}
+        heard = (f"WHAT A STRANGER UNDERSTOOD, hearing ONLY your voice take (no title, no pictures): \"{a.get('about')}\"; understood at "
+                 f"{a.get('understood_at_s') if a.get('understood_at_s') is not None else 'never'} s; would keep listening {a.get('watch')}/10 because \"{a.get('watch_why')}\"; "
+                 f"the voice: clear {vo.get('clear')}, like a person {vo.get('person')}, the same tone on every line {vo.get('same_tone')} - \"{vo.get('why')}\".\n"
+                 f"WHAT IT MISSED: {res.get('why')}.\n")
+        with cost_mark(EAR_REWRITE):
+            fx = ask("short_writer", system, base + heard + "REWRITE this Short once so that a stranger who only HEARS it understands its premise in the first seconds and keeps "
+                     "listening. Keep the premise, the format and what works.\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=1500)
+            fx = _carried(sc, fx)
+            if valid(fx, fmt):
+                log(f"Short {ep}: the stranger's ear missed it; the rewrite had not the shape asked for ({', '.join(valid(fx, fmt))[:120]}) - the first version is made", "WARN", ep); return sc, v, pl, g
+            sc2 = dict(fx)
+            if sc.get("day"): sc2["day"] = sc["day"]
+            if psy: sc2["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc2.get("title", ""), FMT.short_lines(sc2)))
+            v2 = ORG.work("D7", "short_voice", ep, lambda b: voice(sc2, ep, wd, "voice_ear"), measure=m_voice)
+            pl2 = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc2, v2["timeline"], fmt), sc2, fmt), measure=SEAT.m_shape)
+            ctx = {"ep": ep, "short": {"script": sc2, "format": fmt, "hook": arch, "units": v2["timeline"].get("units") or [], "plan": pl2, "last": hist}}
+            g2 = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
+    except Exception as e:
+        log(f"Short {ep}: the ear rewrite failed ({scrub(e)[:120]}) - the first version is made", "WARN", ep); return sc, v, pl, g
+    if not g2["ok"]:
+        CON.run("short", {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}, ep)      # the ledger's newest rows are the made version's again
+        log(f"Short {ep}: the stranger's ear missed it ({res.get('why')}); its rewrite was held by the short gate ({', '.join(f for f, _ in g2['failed'])}) - the passing first version is made", "WARN", ep)
+        return sc, v, pl, g
+    log(f"Short {ep}: the stranger's ear missed it ({res.get('why')}), so the writer rewrote it once from the stranger's own words; the rewrite passed the whole short gate and is made", episode=ep)
+    return sc2, v2, pl2, g2
+
 # ------------------------------------------------------------------ one Short, from the topic to the review or the upload
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
@@ -853,7 +953,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
             g = ORG.work("D8", "short_gate", ep, lambda b: CON.run("short", ctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep), settle=_gate_settle(ep))
             sc, v, pl, g = _open_retry(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk)      # SHORT_FIXES F3: held for its opening line alone -> the whole road once more on a shorter line
-            rec.update(script="\n".join(FMT.short_lines(sc)))
+            sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
+            rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")
             try:                                             # v12 B8 step 11 R1 111 (i) (miss 311): the Short's lines on its REAL voice track, the picture under each
                 from whatifs.org import learning as LRN11
@@ -896,22 +997,32 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                                 if fx == "grade": made.update(regrade(made, pl["shots"]))
                                 lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))
                             except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
+                from whatifs import stranger as STRG                 # K11 (MEND list, his item 623): ONE call sees ONLY the finished film with its sound; code decides; every answer on the record
+                sg = STRG.look(made["path"], topic["premise"], sc["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)
                 fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt, "plan": pl}, "look": lk}      # JOB 3: the plan, for the checks of a scenes Short
+                fctx["stranger"] = sg
                 gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
         out = made["path"]
         footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
         BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
-               arm=choice.get("p_draws"), holdout=choice.get("holdout"))          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
+               arm=choice.get("p_draws"), holdout=choice.get("holdout"), drives=sc.get("_drives") or None)      # K15c (the Short audit's S9): the psyche tags reach the brain's record          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
         BR.forecast(ep, "short", hook=arch)
+        if topic.get("origin") in ("bench", "viewer"):          # K15a (the Short audit's S1): a bench premise is USED once its Short is made - the refill sees the bench empty
+            try:
+                from whatifs import premise as PRM_
+                PRM_.bench_mark_used(ep, topic["premise"])
+            except Exception as x: log(f"Short {ep}: its bench premise was not marked used: {scrub(x)[:120]}", "WARN", ep)
         reviewed = sum(1 for r in _rows() if not _unmade(r) and not _kept(r))      # K1 (review 1): a kept Short never closes the window of the first SHORTS_REVIEW_FIRST_N
         rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
         from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
         store().append("Specials", [rec])                          # on record at once: whatever happens to an upload, the Short was made, counts and can still go out
         from whatifs import opening as OPN                     # v12 V2b (issue 129): the row keeps the Short's SPOKEN first line, as the opening defines its hook
         LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
-        if brk: LAD.order_done(topic["follow_of"], ep, now)     # the order is closed with the Short that paid it (an approved long-video breakout has two)
         if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing; J4: no Approve is put to him (item 619)
         elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now, gates=(g, gf)))
+        if brk:                                                 # K3 (a) (MEND list): the order is closed only by a Short that goes out (an approved long-video breakout has two); a kept one is a try
+            if _kept(rec): LAD.order_tried(topic["follow_of"], "made and kept, not posted: " + str(rec.get("status"))[:100], now)
+            else: LAD.order_done(topic["follow_of"], ep, now)
         log(f"Short {ep} ({fmt} '{FMT.short_name(fmt)}', hook {arch}{', holdout' if choice.get('holdout') else ''}; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): "
             f"{sc['title']} -> {rec['status']}", episode=ep)
         return dict(rec, ok=True, path=out)
@@ -983,10 +1094,12 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
     ep = rec["id"]; st = store()
     try:
         why = _not_checked(gates)                      # K1 (MEND list, review 1 and 2): the release rule holds for EVERY Short, whatever `reviewed` and TWO_SCREENS_ON say
-        if why: upd = SP.keep_short(out, ep, why)      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619)
+        from whatifs import stranger as STRG
+        seen = STRG.seen((gates[1] or {}).get("rows") if gates and len(gates) > 1 and gates[1] else [])      # K11: the stranger's one line on his card
+        if why: upd = SP.keep_short(out, ep, why, seen=seen)      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619)
         elif reviewed < S("SHORTS_REVIEW_FIRST_N", int):
             ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
-            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck)
+            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck, seen=seen)
             upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)
         elif REL.on():
             st.update("Specials", "id", ep, {"checks": "pass"})      # K13: on record before Publishing takes it

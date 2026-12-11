@@ -31,9 +31,11 @@ def _text(r, n=None):
     characters (the words its BUILD tap builds, `route`), every other row 400, unless the caller names a length."""
     from whatifs import notify as NT
     n = (1500 if r.get("kind") == "idea" else 400) if n is None else n
-    if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r))
-    if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind")))
-    return re.sub(r"<[^>]+>", "", str(r.get("text", "")))[:n]
+    film = NT.watch(r.get("text"))[1]; w = f" Watch: {film}" if film else ""      # K5 (MEND list): a card about a made film always shows its link - whole, after the words
+    if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r)) + w
+    if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind"))) + w
+    t = re.sub(r"<[^>]+>", "", str(r.get("text", "")))
+    return (NT.watch(t)[0][:n] + w) if film else t[:n]
 
 def _special_what(r):
     """Item 596: what a special's card is, from its own Remake verb ("SPECIAL REMAKE <kind>", specials._await_review): "Short", "cast intro" or "special"."""
@@ -490,11 +492,7 @@ def route(verb):
         if m == "growth": return False, "Growth switches on by itself when revenue arrives"
         return True, str(PV.decide(f"MODE {m.upper()}"))
     if head in ("MERGE", "REJECT") and len(parts) == 2 and parts[1].isdigit():
-        ok, msg = BD.merge_pr(parts[1], "dashboard tap") if head == "MERGE" else (BD.close_pr(parts[1]), f"closed #{parts[1]}")
-        for r in NT.open_rows():
-            if r.get("kind") == "build_ready" and f"#{parts[1]}" in r.get("text", ""):
-                store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": head, "channel": "dash"})
-        return bool(ok), msg
+        return BD.tap(parts[1], head, "dash")      # K12 (MEND list): the card closes only when GitHub really merged or closed it; #1 never closes #10 to #19
     if head == "ACT" and len(parts) == 3:
         row = next((r for r in store().rows("Owner_Actions") if r.get("id") == parts[1]), None)
         if not row: return False, "that card is gone"

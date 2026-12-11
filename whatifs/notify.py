@@ -37,7 +37,7 @@ KINDS = {
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview",
              "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
-    **_kinds(CARD, "needs", "duty"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
+    **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price"),
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
@@ -55,7 +55,7 @@ DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
-WAITS = ("org_stuck", "duty")       # v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+WAITS = ("org_stuck", "duty", "shorts_kept")       # v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
 ALARM_REGROUP_H = 24         # an open alarm fired again is pushed again only this many hours after the push he was given (S8's grouping window); a repeat is counted, never dropped
 
 def klass(kind):
@@ -77,7 +77,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "floor_eye": "Watch before it posts", "special_ready": "A special is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
     "sheets_review": "Character pictures", "voice_pick": "Voice samples", "voice_trial": "Pick the Shorts' voice", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
-    "duty": "A dated duty of yours", "budget_guard": "Budget guard", "split": "Shorts this month", "clip_price": "A clip price changed", "scout_price": "A price changed",
+    "duty": "A dated duty of yours", "shorts_kept": "Shorts are being kept", "budget_guard": "Budget guard", "split": "Shorts this month", "clip_price": "A clip price changed", "scout_price": "A price changed",
     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
@@ -371,6 +371,7 @@ def alarm_retry(now=None):
 PHONE_LINES = 3            # a message on his phone: a headline, at most this many lines, one action
 PHONE_LINE_CHARS = 160     # a line longer than this ends with its whole words that fit and " ..." (an https address is never cut)
 TECH_KINDS = ("card_rule", "org_cap")      # technical notes that need no act of his: the desk's log line, never a message to him
+OUTSIDE_WORDS = ("comment_reply",)      # K8: kinds whose text carries words written by someone outside (a viewer's comment): escaped in every e-mail body
 PHONE_HEADS = {"special_held": "Kept, not posted", "ab_ready": "A/B test is ready", "comment_reply": "A reply is ready"}      # the headline of a row that asks nothing (NAMES names the kinds that ask)
 
 def phone_on(): return _on() and S("PHONE_SHAPE_ON", bool)
@@ -395,14 +396,24 @@ def phone_lines(text, n=PHONE_LINES, width=PHONE_LINE_CHARS):
         out.append(s)
     return out, " ".join(out) != t
 
+WATCH_RE = re.compile(r"\bWatch[^:.<]{0,40}: (https://[^\s<>\"']+?)(?=[.,;]?(?:\s|$|<))")      # K5: 'Watch: <link>', 'Watch it (private): <link>', 'Watch that minute: <link>'
+
+def watch(text):
+    """K5 (MEND list): (the text without its Watch phrase, the film's link or "") - a card about a made film shows 'Watch: <link>' on a line of its
+    own, on WhatsApp, in the e-mail and on the dashboard, never cut and never counted in the PHONE_LINES."""
+    t = str(text or ""); m = WATCH_RE.search(t)
+    if not m: return t, ""
+    return (t[:m.start()].rstrip() + " " + t[m.end():].lstrip(".,; ")).strip(), m.group(1)
+
 def phone(row, tail=None):
     """His WhatsApp words of a row: the headline (its plain name), at most PHONE_LINES lines - what his silence does (`tail`; by default its
     default_action) is the last - and, where words were left out, where the whole text is (the dashboard; the e-mail for a kind no screen shows)."""
     d = str(row.get("default_action") or "")
     tail = (f"If you do nothing: {d}." if d else "") if tail is None else tail
-    lines, cut = phone_lines(row.get("text"), PHONE_LINES - (1 if tail else 0))
+    words, film = watch(row.get("text"))                          # K5: the film's link is a line of its own, outside the PHONE_LINES
+    lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0))
     if cut and lines: lines[-1] += " (whole text: " + ("your e-mail" if row.get("kind") in DASH_PRIVATE else "your dashboard") + ")"
-    return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or name(row.get('kind'))}*"] + lines + ([tail] if tail else []))
+    return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or name(row.get('kind'))}*"] + lines + ([f"Watch: {film}"] if film else []) + ([tail] if tail else []))
 
 def _email_body(row):
     btns = json.loads(row.get("buttons") or "[]")
@@ -410,10 +421,14 @@ def _email_body(row):
     d = str(row.get("default_action") or ""); said = next((l for l, v in btns if v == d), "")      # the default in his words: the answer it stands for
     dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (at {row['expires_at'][:16].replace('T', ' ')} UTC)" if row.get("expires_at") else "") + ".</i></p>") if d else ""
     words = row["text"]
+    if row.get("kind") in OUTSIDE_WORDS and not (phone_on() and row.get("kind") not in DASH_PRIVATE):
+        from html import escape                                   # K8 (MEND list, review 12): a viewer's words are text, never mark-up, on this path too
+        words = escape(str(words or ""), quote=False)
     if phone_on() and row.get("kind") not in DASH_PRIVATE:        # JOB 4 (a): three lines and one button; the e-mail of a kind no screen shows keeps every word
+        words, film = watch(words)                                # K5: the film's link on a line of its own, outside the three lines
         lines, cut = phone_lines(words, PHONE_LINES - (1 if d else 0))
         from html import escape
-        words = "<br>".join(escape(x, quote=False) for x in lines) + (" <i>(whole text: your dashboard)</i>" if cut else "")
+        words = "<br>".join(escape(x, quote=False) for x in lines) + (" <i>(whole text: your dashboard)</i>" if cut else "") + (f"<br>Watch: <a href='{escape(film)}'>{escape(film)}</a>" if film else "")
     return f"<p>{words}</p>" + (f"<p data-answers='1'>{links}</p>" if links else "") + dflt
 
 

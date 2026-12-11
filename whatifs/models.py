@@ -1050,14 +1050,28 @@ def ask_vision(system, prompt, images, episode=None):
         except Exception as e: log(f"vision check via {role} failed: {e}", "WARN", episode); time.sleep(8)
     return None
 
-def ask_video(system, prompt, youtube_url, seconds=60, episode=None):
-    """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises)."""
+INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
+
+def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None):
+    """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
+    K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
+    INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
+    the model that watches (gem_pro: the strongest that takes a video with its sound); `fake` = the offline answer (a dict) in fake mode."""
     if FAKE:
+        if fake is not None: return fake
         from whatifs.fakes import fake_reply
         return parse_json(fake_reply("outlier_video", prompt))
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=False): return None
-    try: return parse_json(_gemini("gem_flash", system, prompt, 2000, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
+    try:
+        if os.path.isfile(str(youtube_url)):
+            if os.path.getsize(youtube_url) + len(str(system)) + len(str(prompt)) > INLINE_MAX * 3 // 4:      # base64 grows the file by a third: the request stays under 20 MB
+                log(f"video look: {os.path.basename(str(youtube_url))} is too large to send inline - not sent", "WARN", episode); return None
+            ext = os.path.splitext(str(youtube_url))[1].lower(); mime = {".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/aac", ".aac": "audio/aac"}.get(ext, "video/mp4")
+            parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
+            return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
+                                      video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
+        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
     except Exception as e: log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
 
 def ask_sheet(system, prompt, youtube_url, seconds=60):

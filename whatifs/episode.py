@@ -968,6 +968,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     cctx["ledger_rows"] = pre["rows"]; cctx["critique"] = CON.critique(cctx, ep)
     from whatifs.org import floor as FLOOR, verdicts as VER     # v12 V1c (D13): the judged floor - only a film every measured check passed is paid a jury; his approved films are its references
     if FLOOR.on() and not pre["failed"] and not CON.run("final", cctx, ep, write=False, only=(CON.p_critique, CON.p_breakout_bar))["failed"]: cctx["floor"] = FLOOR.plain(ORG.work("D13", "floor", ep, lambda b: FLOOR.run(b, ep, master, out, VER.references(ep), VER.downs(ep)), measure=FLOOR.m_run))
+    from whatifs import stranger as STRG                        # K11b (MEND list): the stranger sees ONLY the first LONG_STRANGER_S s of the finished film - one call, and only for a film every measured check passed
+    if not pre["failed"]: cctx["stranger"] = STRG.look(master, room["spine"].get("premise", ""), title, ep, os.path.dirname(str(master)) or ".", "long")
     g = ORG.work("D8", "final_gate", ep, lambda b: CON.run("final", cctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "final"), settle=WR.gate_settle(ep, "final"))
     if CON.floor_waived(cctx.get("floor"), g.get("rows")): cctx["floor"] = dict(cctx["floor"], waived=True)      # RUL-U1p2: only HIS waiver of THIS refusal ("Publish anyway") silences the report - never a waiver of another check, an integrity or a crash FAIL
     try:                                                         # v11 (K158): the Breakout Score - ranks and alerts, never holds by itself
@@ -977,11 +979,11 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         if b.get("score") is not None:
             log(f"Breakout Score {b['score']} ({b['grade']}; weakest: {b.get('weakest')}; no evidence for: {', '.join(b.get('missing') or []) or 'none'})", episode=ep)
     except Exception as e: log(f"breakout score skipped: {scrub(e)}", "WARN", ep)
-    if not g["ok"]:
-        if [f for f, _ in g["failed"]] == ["viewer_floor"]:        # v12 V1c: held by the floor alone - its own card (watch the minute; publish anyway or drop it), ONE message, no mail
+    if [f for f, _ in g["failed"] if f != STRG.KEY_LONG]:      # K11b: the stranger's miss never holds the upload and never starts a repair (the review road below); every other failure holds as before
+        if [f for f, _ in g["failed"] if f != STRG.KEY_LONG] == ["viewer_floor"]:        # v12 V1c: held by the floor alone - its own card (watch the minute; publish anyway or drop it), ONE message, no mail
             FLOOR.hold_card(ep, title, cctx.get("floor"))
             return _hold(st, ep, out, {"problems": [{"code": "contract:" + f, "detail": str(ev)} for f, ev in g["failed"]]}, notes, fix, mail=False)
-        if [f for f, _ in g["failed"]] == ["look_bar"]:            # v12 DRAWN-b (L3): held by the look alone - its own card (publish anyway or drop it), ONE message, no mail
+        if [f for f, _ in g["failed"] if f != STRG.KEY_LONG] == ["look_bar"]:            # v12 DRAWN-b (L3): held by the look alone - its own card (publish anyway or drop it), ONE message, no mail
             LOOK.hold_card(ep, title, cctx.get("look"))
             return _hold(st, ep, out, {"problems": [{"code": "contract:" + f, "detail": str(ev)} for f, ev in g["failed"]]}, notes, fix, mail=False)
         held = _hold(st, ep, out, {"problems": [{"code": "contract:" + f, "detail": str(ev)} for f, ev in g["failed"]]}, notes, fix)   # AFB F2 (the B-OWNER audit): the hold first, as CA3-1's quality hold - a `hold_sweep` in the gap never closes the card of a video still read VISUALS
@@ -997,6 +999,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         except Exception as y: log(f"line map not cleared: {str(y)[:160]}", "WARN")
     try: rev = bool(_pair or CON.review_needed("long", plus=1) or CON._channel_lock())      # AF-L2 (audit ruling 1b step 1 + rider M1): the review is decided BEFORE the upload and fails closed; a video finished during a pause or a lock goes up private too
     except Exception as e: rev = True; log(f"review need not read - the video goes up private and waits for his review: {scrub(e)[:160]}", "WARN", ep)
+    _sg = STRG.long_card(cctx)                                   # K11b: a miss or a call that could not look - private, no clock, his review card; his silence cannot post it (clear_to_post)
+    if _sg: rev = True
     _ssha = PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))      # PATCH1 B4 (M7-cut): the same words the upload line below hashes
     vid = PUB.orphan(_ssha)                                      # PATCH1 B4: an upload of this script that went through and no row holds - adopted, never uploaded again (a read error raises: nothing is uploaded)
     if vid:
@@ -1125,7 +1129,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         summ_ = (f"'{title}'. Self-review: " + ", ".join(f"{k} {cr.get(k)}" for k in CON.CRIT_KEYS if k in cr) +
                  f". {cr.get('notes', '')} Checks: {sum(1 for r in g['rows'] if r['status'] != 'FAIL')}/{len(g['rows'])} pass.")
         if rev:                                                   # AF-L2 (audit ruling 1b step 2): the answer read before the upload, never a second read | v12 V4b step 6a (memo 995): EVERY PAIR VIDEO TAKES THE REVIEW ROAD, whatever CREATIVE_REVIEW_FIRST_N says
-            CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_)
+            CON.await_approval(ep, vid, slot_iso, _sg + FLOOR.report_line(cctx.get("floor")) + summ_,
+                               **({"default": "stays private: the stranger's eye did not pass it", "expires_h": S("CREATIVE_REVIEW_WAIT_H", float)} if _sg else {}))      # K11b: no line on it promises his silence posts it
         elif FLOOR.report_line(cctx.get("floor")):                # audit F10, the report state: a film the unmeasured jury refused goes to his eye with the clock, as a void does
             CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_, kind="floor_eye", default="goes public by itself", expires_h=FLOOR.eye_hours(slot_iso))
         elif FLOOR.on() and (cctx.get("floor") or {}).get("status") not in ("pass", "fail"):      # v12 V1c: the floor could not judge it - his eye, with a clock (silence = it goes public)

@@ -13,6 +13,14 @@ H = dt.timedelta(hours=1)
 def _no_faults():
     PUB.FAKE_FAULTS.clear(); yield; PUB.FAKE_FAULTS.clear()
 
+@pytest.fixture(autouse=True)
+def _checked_shorts(setting):
+    """K1 (MEND list, review 1): only a Short whose every gate ran and passed reaches Publishing - and the gate of the finished file runs only on the
+    motion ladder. These tests are Publishing's, so their Shorts are made on the SHIPPED clip and motion cells (as tests/test_v12_motion.py makes
+    them): the file gate runs and passes. The release rule itself has its own tests (tests/test_mend_11dec.py K1, K13)."""
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])
+
 def _quiet(monkeypatch):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
 
@@ -155,7 +163,8 @@ def test_a_short_goes_out_as_three_native_uploads_of_one_master_and_every_row_ha
     hook = row["script"].splitlines()[0]; assert ig["caption"].startswith(hook[:20]) and yt["snippet"]["description"].startswith(hook[:20])
     fake = PUB._fake_get("youtube", row["yt_id"]); assert fake["thumbnail"] == "cover.jpg" and fake["playlist"] and _rc(sid, "youtube", "thumbnail")[0] == REL.SENT
     assert _rc(sid, "instagram", "trial")[0] == REL.SENT and _rc(sid, "instagram", "audio")[0] == REL.SENT and "no field to read it back" in _rc(sid, "instagram", "trial")[1]
-    assert _runs(sid) == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"), ("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")]
+    assert _runs(sid) == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"),
+                          ("D13", "short_look", "ok"), ("D8", "short_file_gate", "ok"), ("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")]      # K1 (MEND list): made on the shipped motion cells, its file gate runs (as the rehearsal's)
     led = _led(sid); assert [(x["feature"], x["status"]) for x in led] == [("release_sheet", "PASS")] and "YouTube Shorts: 12 kept, 2 sent without a read-back" in led[0]["evidence"] and "2 rows are not the machine's to set" in led[0]["evidence"]
     lr = LAD.row(sid); assert lr["state"] == "POSTED" and lr["yt_id"] == row["yt_id"] and lr["posted"] == core.iso(NOW)
     monkeypatch.setattr(M, "ask", lambda *a, **k: paid.append("text")); monkeypatch.setattr(MD, "still", lambda *a, **k: paid.append("image")); monkeypatch.setattr(MD, "animate", lambda *a, **k: paid.append("clip"))
@@ -433,12 +442,12 @@ def test_the_release_is_wired_into_the_contract_the_registry_the_levers_and_the_
     from whatifs.org import registry as REG, levers as LV, rnd as RND
     import tools.repair as REP
     stage = {f[0]: f[1] for f in CON.FEATURES}; assert stage["release_sheet"] == "release" and REG.check_owner("release_sheet") == "D9"
-    assert "release_sheet" not in RND.ORG_CHECKS and "release_sheet" in RND.metrics() and RND.SHOW_CHECKS == 80     # RB-U1-c: 62 + 2 (DRAWN-b: short_look, look_bar) + 3 (V4b: cliffhanger, psyche_tags, short_psyche) = 67 on the U1 stack. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V1c step 4: + one_story; step 3: + makers_line; step 1: + viewer_floor (a pin moved BY DESIGN). a promise about the show: researchable (49: the two checks of the cut-down reels left in V2c-b2b2)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)  # JOB 3: 75 -> 80 BY DESIGN (+ short_story, short_type, short_open_move, short_scenes, short_bed)
+    assert "release_sheet" not in RND.ORG_CHECKS and "release_sheet" in RND.metrics() and RND.SHOW_CHECKS == 82     # K11 (MEND list): + short_stranger, film_stranger = 82. RB-U1-c: 62 + 2 (DRAWN-b: short_look, look_bar) + 3 (V4b: cliffhanger, psyche_tags, short_psyche) = 67 on the U1 stack. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V1c step 4: + one_story; step 3: + makers_line; step 1: + viewer_floor (a pin moved BY DESIGN). a promise about the show: researchable (49: the two checks of the cut-down reels left in V2c-b2b2)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)  # JOB 3: 75 -> 80 BY DESIGN (+ short_story, short_type, short_open_move, short_scenes, short_bed)
     assert ("whatifs/release.py", "short_publish") in REG.ENTRY["D9"] and ("whatifs/release.py", "release_gate") in REG.ENTRY["D8"] and REG.entry_issues() == [] and REG.data_issues() == []
     assert REG.EPISODE_RUNS["release"] == (("D9", "short_publish"),) and REG.GATE_RUNS["release"] == ("D8", "release_gate") and "whatifs/release.py" in REG.DEPTS["D9"]["wraps"]
     for k in ("IG_TRIAL_REELS_ON", "SHORT_THUMB_ON"):
         assert REG.may_change("D9", k) and LV.LEVERS[k]["kind"] == "bool" and LV.LEVERS[k]["checks"] == ("release_sheet",) and not LV.LEVERS[k]["owner"]
-    assert "whatifs/release.py" in REP.PROTECTED and core.TABS["Release_Sheet"][:6] == ["ts", "id", "platform", "kind", "native_id", "state"] and core.TABS["Specials"][-5:] == ["made", "sha", "cover", "checks", "line_map"]
+    assert "whatifs/release.py" in REP.PROTECTED and core.TABS["Release_Sheet"][:6] == ["ts", "id", "platform", "kind", "native_id", "state"] and core.TABS["Specials"][-6:] == ["made", "sha", "cover", "checks", "line_map", "stranger"]      # K11 (MEND list): the stranger's answers, a column at the end
     for k in ("RELEASE_SHEET_ON", "IG_TRIAL_REELS_ON", "IG_AUDIO_NAME", "SHORT_THUMB_ON", "SHORT_THUMB_WAIT_S", "SHORT_HASHTAGS", "RELEASE_TRIES_MAX", "RELEASE_SETTLE_H"): assert k in core.DEFAULTS, k
     src = open(MG.__file__, encoding="utf-8").read(); assert "RELW.settle()" in src                     # the tick finishes what waits
     sh = open(SH.__file__, encoding="utf-8").read(); assert "SP._publish(" not in sh and "SP._held(ep, what=" in sh      # v12 B10 (REV1 6): no older door - behind the switch a Short is made and HELD

@@ -15,6 +15,13 @@ ALL = {"youtube": 1, "instagram": 1, "facebook": 1}
 def _no_faults():
     PUB.FAKE_FAULTS.clear(); yield; PUB.FAKE_FAULTS.clear()
 
+@pytest.fixture(autouse=True)
+def _checked_shorts(setting):
+    """K1 (MEND list, review 1): only a Short whose every gate ran and passed reaches Publishing or his Approve - and the gate of the finished
+    file runs only on the motion ladder. These Shorts are made on the SHIPPED clip and motion cells (as tests/test_v12_motion.py makes them)."""
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])
+
 def _quiet(monkeypatch):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
 

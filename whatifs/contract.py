@@ -1118,6 +1118,25 @@ def p_short_look(ctx):
     f, bad = _short_file(ctx)
     return bad if bad else _look(ctx, short=True)
 
+def _stranger(ctx):
+    """K11 (MEND list, his item 623): the stranger's verdict (whatifs.stranger: one call sees ONLY the finished film; CODE decides) as the row says it -
+    PASS / FAIL with its one line; no verdict or an unread answer = COULD NOT LOOK (N/A and part of the run: it keeps a Short (K2), and keeps a
+    long video from his silence - clear_to_post)."""
+    r = ctx.get("stranger")
+    if not isinstance(r, dict): return NA, "could not look: the stranger did not see the film"
+    if r.get("status") in ("pass", "fail"): return (PASS if r["status"] == "pass" else FAIL), str(r.get("line") or "")[:380]
+    return NA, ("could not look: " + str(r.get("why") or "the stranger's answer could not be read"))[:380]
+
+def p_short_stranger(ctx):
+    """K11: THE STRANGER'S EYE AND EAR ON A FINISHED SHORT (every format): the made file, with its sound, is all it was given."""
+    f, bad = _short_file(ctx)
+    return bad if bad else _stranger(ctx)
+
+def p_film_stranger(ctx):
+    """K11b: THE SAME EYE ON A LONG VIDEO'S OPENING (its first LONG_STRANGER_S seconds). A FAIL alone never holds the upload (episode.py takes the
+    review road: private, no clock) and never starts a repair; with any status but PASS his silence cannot post it (clear_to_post)."""
+    return _stranger(ctx)
+
 def _short_seat(ctx):
     """(the Short at the gate, None) or (None, the (status, evidence) to return): the seat switched off = NA, nothing at the gate = FAIL."""
     from whatifs.org import shortseat as SEAT
@@ -1338,6 +1357,7 @@ FEATURES = [
     ("moving_share",  "final",  p_moving_share, "the share of the finished film that really moves - measured on the file where the renderer played a clip made by a model - is at least MOVING_SHARE_MIN_LONG, and the seconds of clip the video paid for are on screen and moving (the motion ladder)"),
     ("stock_share",   "final",  p_stock_share,  "real footage (NASA, Pexels) is a short anchor: STOCK_SHARE_MAX_PCT of the film at most, never the first picture, never two in a row, changed, no clip whose title names a person, every credit in the description"),
     ("viewer_floor",  "final",  p_viewer_floor, "the judged floor: two strong first-time viewers of two model families named the first minute of this film over the video the owner rejected in every look, and kept the planted ladder - a film they cannot tell from it is held (the judged floor)"),
+    ("film_stranger", "final",  p_film_stranger, "a stranger who sees ONLY the first LONG_STRANGER_S seconds of the finished long video, with its sound (one call), says what it is about, understood it by LONG_GET_IT_BY_S, heard a clear voice and would keep watching at least LONG_WATCH_MIN of 10 - a miss or a call that could not look keeps the film from his silence (private, his review card); never a hold of the upload, never a repair (K11b)"),
     ("look_bar",      "final",  p_look_bar,     "the look bar for a long video: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the film's own flattened picture did not; its free fix is one more render with more light, a livelier place and more changes of framing; a long video still below the bar after it is kept and waits for his tap on its own card, never more than LOOK_HOLDS_MAX_RUN in a row"),      # v12 DRAWN-b (L3): the look bar for a long video (D13)
     ("makers_line",   "final",  p_makers_line,  "the maker's line: a film that carries his line ends on it word for word after its lead-in, over the film's last picture, with the line on his record and in the description that is sent; a film without one speaks and writes none (the maker's line)"),
     ("takeaways_written", "final", p_takeaways_written, "every department run of this episode finished its six steps and wrote a valid takeaway"),
@@ -1363,6 +1383,7 @@ FEATURES = [
     ("short_type",    "short_file", p_short_type, "the top line and the captions of a Short of format A read at a glance on a phone: each at least SHORT_TYPE_MIN_PCT of the frame height, measured on the made file (JOB 3; another format: not part of it)"),
     ("short_open_move", "short_file", p_short_open_move, "the first three seconds of a Short of format A move: every half second changes and the frame at 3 s has travelled from frame 1, measured on the made file (JOB 3)"),
     ("short_scenes",  "short_file", p_short_scenes, "a Short of format A shows its planned scenes: the scenes counted on the made file are the plan's, inside the format's range (JOB 3)"),
+    ("short_stranger", "short_file", p_short_stranger, "a stranger who sees ONLY the finished Short, with its sound (one call), says in one sentence its premise's subject and event, understood it by SHORT_GET_IT_BY_S, found at most SHORT_MISMATCH_MAX scenes whose picture does not show what the voice says, heard a clear voice and would watch again at least SHORT_WATCH_MIN of 10 - code decides (K11, his item 623)"),
     ("short_bed",     "short_file", p_short_bed, "a Short of format A sounds a music bed 6 to 26 dB under the voice and an accent on every scene change, measured on the made file (JOB 3)"),
     # v12 V2c-b2: stage "release" = the release gate of a standalone Short (whatifs/release.py), judged AFTER the uploads from the platforms' own answers; the Short is public by then: nothing is held
     ("release_sheet", "release", p_release_sheet, "every setting of a Short's release sheet that code sets was kept by YouTube, Instagram and Facebook as each platform itself answers (or was repaired once), and each got the one master file (the release sheet)"),
@@ -1442,6 +1463,8 @@ def clear_to_post(ep, scheduled=False):
     newest = {}
     for r in st.rows("Feature_Ledger"):
         if r.get("episode_id") == ep and r.get("stage") == "final" and str(r.get("ts") or "") >= str((newest.get(r.get("feature")) or {}).get("ts") or ""): newest[r.get("feature")] = r
+    sg = newest.get("film_stranger")                                 # K11b (MEND list): the stranger's eye did not pass it (a miss, or it could not look) - his silence never posts it; his Approve does
+    if sg and sg.get("status") != PASS: return False, ("the stranger's eye did not pass it: " + str(sg.get("evidence") or ""))[:400]
     bad = failed(list(newest.values()))
     if bad: return False, f"a check of the finished video failed ({bad[0][0]})"
     if "True" in str(e.get("kids_check") or ""): return False, "YouTube marked it made for kids"

@@ -1,0 +1,147 @@
+"""K11 + K14 (MEND list, his item 623 of 11 Dec: of the last Short "Literally nothing made sense ... not even the topic was understandable"):
+THE STRANGER - one judge, two moments, one form, one set of bars, one code that decides.
+  - the EYE (K11): the finished film, with its sound, is all it is given (a Short whole: check short_stranger; a long video's first
+    LONG_STRANGER_S seconds: check film_stranger). A call that failed or an answer that cannot be read = COULD NOT LOOK.
+  - the EAR (K14): the voice take alone, BEFORE any picture is paid: a step of the writing, never a gate row; a miss sends the stranger's
+    own words to the writer for one rewrite on the existing road (shorts2._ear); a call that could not hear holds nothing.
+Nothing is uploaded anywhere for it: the file (a small copy of a film, or the voice's wav) is sent INLINE in the one request (Google's pages
+on video and audio understanding, read 11 Dec 2026: a request is at most 20 MB in all; models.ask_video refuses a larger one)."""
+from __future__ import annotations
+import json, os, subprocess
+from whatifs.core import S, log, FAKE, scrub
+
+IN_TOK = 900                # the fixed form and its few words
+THINK = 1800                # the thinking room of the one call
+OUT_TOK = 2500              # its answer (about 700) and its thinking room: the most one call can be billed for its output
+SMALL_W = 360               # the small copy's width; its sound is kept
+KEY = "short_stranger"      # the check's name on a Short's made file (stage short_file)
+KEY_LONG = "film_stranger"  # the check's name on a long video's opening (stage final)
+
+_VOICE = ('"voice": {"clear": "yes|no", "natural": "yes|no", "same_tone": "yes|no (yes = every line is said in the same tone; no = the delivery changes with what happens)", '
+          '"person": "yes|no (does it sound like a person)", "fits": "yes|no (does it fit what is told)", "why": "<one sentence>"}')
+
+def _form(picture=True, long=False):
+    """THE ONE FORM: the eye's (with the picture questions) and the ear's (without them) are the same fields, the same names."""
+    keep = "keep watching it" if long else ("watch it to the end and again" if picture else "keep listening to the end")
+    return ('{"about": "<one sentence: what is this about>", "happens": ["<what happens, in order>"], '
+            '"understood_at_s": <the second at which you understood what it is about; null if you never did>, '
+            + ('"mismatch": [<the numbers of the scenes (1 = the first) whose picture does not show what the voice says>], ' if picture else "")
+            + _VOICE + ", "
+            + ('"music": {"present": "yes|no", "effect": "fits|distracts|none", "why": "<one sentence>"}, ' if picture else "")
+            + f'"watch": <1 to 10: would you {keep}>, "watch_why": "<the one reason>"}}')
+
+def system(picture=True, long=False):
+    what = ("the OPENING of a video" if long else "ONE video") if picture else "ONE voice recording (the narration of a short video, without its pictures)"
+    how = "Watch it with its sound" if picture else "Listen to it"
+    return (f"You are a stranger scrolling a phone. You are given {what} and nothing else: no title, no description, no script. {how}, as it is, and answer "
+            "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long))
+
+def inr(seconds, picture=True):
+    """The most ONE stranger call costs, in rupees, from the price cells: the seconds at STRANGER_VIDEO_TOK_S tokens (a film: its frames at low
+    resolution and its sound) or STRANGER_AUDIO_TOK_S (the voice alone), the form in, its answer and thinking out - at the Pro cells
+    (PRICE_GEM_PRO_IN / _OUT; Google's price page, read 11 Dec 2026, lists no separate audio price for 3.1 Pro) and USD_INR."""
+    tok_s = S("STRANGER_VIDEO_TOK_S" if picture else "STRANGER_AUDIO_TOK_S", float)
+    usd = ((float(seconds or 0) * tok_s + IN_TOK) * S("PRICE_GEM_PRO_IN", float) + OUT_TOK * S("PRICE_GEM_PRO_OUT", float)) / 1e6
+    return round(usd * S("USD_INR", float), 2)
+
+
+def _stems(text):
+    from whatifs import shortab as AB
+    return {w[:5] for w in AB._content(text)}
+
+def fake_answer(premise, title, picture=True):
+    """The offline answer (fake mode): a stranger who understood it at 2 s - the code still judges it."""
+    a = {"about": f"A video about {str(premise or title).strip().rstrip('?.!')}.", "happens": ["it opens on the idea", "it shows what follows"], "understood_at_s": 2,
+         "voice": {"clear": "yes", "natural": "yes", "same_tone": "no", "person": "yes", "fits": "yes", "why": "a fake voice"}, "watch": 7, "watch_why": "the offline answer"}
+    if picture: a.update(mismatch=[], music={"present": "yes", "effect": "fits", "why": "a fake bed"})
+    return a
+
+def verdict(ans, premise, title, kind="short"):
+    """CODE decides, never the model. (status, why, line): 'pass', 'fail' (what it missed) or 'unread' (the answer cannot be read = COULD NOT LOOK).
+    kind 'short' (a finished Short), 'long' (a long video's opening) or 'ear' (a Short's voice take alone: no picture questions). PASS only when
+    the sentence names the subject and the event of the premise (two content words of the premise or the title; one when the premise holds only
+    one), the topic was understood by SHORT_GET_IT_BY_S (a long video: LONG_GET_IT_BY_S), at most SHORT_MISMATCH_MAX scenes do not match (a
+    finished Short), the voice is clear, and the watch score is at least SHORT_WATCH_MIN (LONG_WATCH_MIN). The rest is stored and shown."""
+    if not isinstance(ans, dict) or not str(ans.get("about") or "").strip(): return "unread", "the stranger's answer could not be read", ""
+    try:
+        at = None if ans.get("understood_at_s") in (None, "") else float(ans["understood_at_s"]); k = float(ans.get("watch"))
+        v = ans.get("voice") if isinstance(ans.get("voice"), dict) else None
+        mm = ans.get("mismatch") if isinstance(ans.get("mismatch"), list) else ([] if kind == "ear" else None)
+        if mm is None or v is None: raise ValueError("form")
+    except (TypeError, ValueError): return "unread", "the stranger's answer is not the form that was asked", ""
+    long = kind == "long"; about = " ".join(str(ans["about"]).split())[:200]
+    by = S("LONG_GET_IT_BY_S" if long else "SHORT_GET_IT_BY_S", float); wmin = S("LONG_WATCH_MIN" if long else "SHORT_WATCH_MIN", float)
+    want = _stems(premise) | _stems(title); need = min(2, max(1, len(_stems(premise))))
+    p = []
+    if len(want & _stems(about)) < need: p.append("it did not say what it is about")
+    if at is None: p.append("it never understood the topic")
+    elif at > by + 1e-6: p.append(f"it understood the topic only at {at:g} s (by {by:g} s)")
+    if kind == "short" and len(mm) > S("SHORT_MISMATCH_MAX", int): p.append(f"{len(mm)} scenes do not show what the voice says (at most {S('SHORT_MISMATCH_MAX', int)})")
+    if str(v.get("clear") or "").strip().lower() != "yes": p.append("the voice is not clear")
+    if k < wmin - 1e-6: p.append(f"it would {'keep listening' if kind == 'ear' else 'keep watching' if long else 'watch again'} only {k:g}/10 (at least {wmin:g})")
+    who = "heard only the voice" if kind == "ear" else "saw only the film" if not long else "saw only the opening"
+    head = (f'A stranger who {who}: "{about}" - ' + (f"understood at {at:g} s" if at is not None else "never understood")
+            + f", would {'keep listening' if kind == 'ear' else 'keep watching' if long else 'watch again'} {k:g}/10.")
+    return ("fail" if p else "pass"), "; ".join(p), head + (f" It missed: {'; '.join(p)}." if p else "")
+
+def small_copy(path, out, seconds=None):
+    """The small copy the stranger sees: SMALL_W wide, its sound kept (mono AAC), `seconds` from the start (None = the whole film). Nothing is uploaded."""
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path)] + (["-t", f"{float(seconds):.2f}"] if seconds else []) +
+                   ["-vf", f"scale={SMALL_W}:-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", "32", "-c:a", "aac", "-b:a", "48k", "-ac", "1", str(out)],
+                   check=True, timeout=300, capture_output=True)
+    return out
+
+def _ask(kind, path, premise, title, ep):
+    from whatifs import models as M
+    pic = kind != "ear"
+    ask = "The " + ("video" if pic else "recording") + " is attached: fill in the form."
+    return M.ask_video(system(pic, kind == "long"), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
+                       max_tokens=OUT_TOK - THINK, think=THINK)
+
+def _judge(kind, path, premise, title, ep, small=None):
+    ans = None
+    try:
+        if small and not FAKE: path = small()
+        ans = _ask(kind, path, premise, title, ep)
+    except Exception as e: log(f"the stranger could not {'hear' if kind == 'ear' else 'look at'} {ep}: {scrub(e)[:160]}", "WARN", ep)
+    st, why, line = verdict(ans, premise, title, kind)
+    log(f"{ep}: the stranger's {'ear' if kind == 'ear' else 'eye'} - {st}" + (f" ({why})" if why else "") + (f": {line}" if line else ""), "INFO" if st == "pass" else "WARN", ep)
+    return {"status": st, "why": why, "line": line, "answer": ans if isinstance(ans, dict) else None}
+
+def look(path, premise, title, ep, wd, kind="short"):
+    """K11: ONE call (models.ask_video on the Pro route, which takes a video WITH its sound; the small copy of the MADE file sent inline) is given
+    ONLY the finished film - no title, no script, no premise. kind 'long' = the first LONG_STRANGER_S seconds of a finished long video. Returns
+    {status, why, line, answer}; status 'unread' = COULD NOT LOOK. Never raises."""
+    secs = S("LONG_STRANGER_S", float) if kind == "long" else None
+    return _judge(kind, path, premise, title, ep, small=lambda: small_copy(path, os.path.join(wd, "stranger.mp4"), secs))
+
+def hear(wav, premise, title, ep):
+    """K14: the same judge HEARS the voice take alone (its wav, inline) before any picture is paid. {status, why, line, answer}. Never raises."""
+    return _judge("ear", wav, premise, title, ep)
+
+def long_card(cctx):
+    """K11b: "" when the stranger passed a long video's opening; else the first sentences of his review card - its one line (or why it could not
+    look), the Watch link follows on the card, and his two answers: Approve posts it, Hold keeps it. His silence never posts it."""
+    r = (cctx or {}).get("stranger")
+    if isinstance(r, dict) and r.get("status") == "pass": return ""
+    said = (r or {}).get("line") if isinstance(r, dict) and r.get("line") else "The stranger's eye could not look at its opening (" + str((r or {}).get("why") or "it did not run") + ")."
+    return f"{said} Your silence does not post it: Approve posts it, Hold keeps it private. "
+
+def miss_inr(seconds, psyche=True):
+    """K14: what one ear MISS costs beyond the hearing (the rewrite on the opening retry's road): one writer's call, the psyche tags again, the voice again."""
+    from whatifs import costguard as CG
+    return round(S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psyche else 0.0) + CG.voice_inr(float(seconds or 0)), 2)
+
+def record(rec_field, moment, res):
+    """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars
+    from real views later."""
+    try: d = json.loads(rec_field) if rec_field else {}
+    except ValueError: d = {}
+    d[moment] = {"status": res.get("status"), "why": res.get("why"), "answer": res.get("answer")}
+    return json.dumps(d, separators=(",", ":"), ensure_ascii=True)
+
+def seen(rows):
+    """The stranger's one line on a gate's rows (its check's evidence), "" when it has none."""
+    for r in rows or []:
+        if r.get("feature") in (KEY, KEY_LONG) and str(r.get("evidence") or "").startswith("A stranger"): return str(r["evidence"])
+    return ""

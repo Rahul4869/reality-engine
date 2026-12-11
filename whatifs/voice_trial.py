@@ -35,6 +35,12 @@ def _lines():
 def trial(now=None):
     """ONE card, once: three samples of the same lines and one tap each. Returns {voices, seconds, inr, links}; {} when off, done before, or failed."""
     if not S("VOICE_TRIAL_ON", bool) or str(S("VOICE_TRIAL_AT") or "").strip(): return {}
+    from whatifs.manage import paused                            # K7 (MEND list): never in a pause ...
+    if paused(): return {}
+    from whatifs import governor as G, tts_gemini as TG          # ... and through the money door: three takes of the lines, at the price cells, before anything is stamped or paid
+    est = round(3 * TG.est_inr(len(" ".join(_lines()).split()) / max(1.0, S("WPM_ESTIMATE", float)) * 60.0), 2)
+    ok, why = G.extras_allowed(est)
+    if not ok: log(f"voice trial waits: the month's money refused it (Rs {est:.2f}; {why})", "WARN"); return {}
     set_setting("VOICE_TRIAL_AT", iso())                         # a one-time move: stamped before any paid call, so a failure never repeats its cost
     try: return _trial()
     except Exception as e:

@@ -428,7 +428,8 @@ SHORT_CHECK_WORDS = {      # item 619 (JOB 4): each check of a Short (contract.F
     "short_psyche": "what pulls the viewer in", "short_moving": "movement in every second", "short_first": "a first frame that reads on a phone",
     "short_sound": "sound from the very first second", "short_variety": "pictures not copied from our recent Shorts", "short_look": "the look of its pictures",
     "short_story": "every scene follows from its title's question", "short_type": "words big enough to read on a phone",      # J4 (the join): job 3's checks
-    "short_open_move": "movement in its first three seconds", "short_scenes": "every planned scene on screen", "short_bed": "music under the voice"}
+    "short_open_move": "movement in its first three seconds", "short_scenes": "every planned scene on screen", "short_bed": "music under the voice",
+    "short_stranger": "a stranger who saw only the film understood it"}
 
 def held_words(why):
     """item 619: why a Short is held (shorts2._not_checked's words) in plain words - never the code's name of a check."""
@@ -448,7 +449,7 @@ def kept_status(why):
     w = str(why or "").strip(); m = re.search(r"\(([^()]*)\)\s*$", w)
     return ("HELD (" + (m.group(1).strip() if m and m.group(1).strip() else "not every gate ran" if "gate" in w else "not checked") + ")")[:120]
 
-def keep_short(path, episode, why, fid=None):
+def keep_short(path, episode, why, fid=None, seen=""):
     """K1 (MEND list, review 1 and 2; item 619): a Short whose checks did not ALL run and pass is KEPT - whatever SHORTS_REVIEW_FIRST_N and TWO_SCREENS_ON
     say: one row (`special_held`) that asks nothing, the checks in plain words (`held_words`), the film's link; no button, no clock, nothing posts it.
     `fid` = its Drive file when the caller has it already, else `path` is kept in his Drive (private). Returns what changes on its record."""
@@ -456,11 +457,11 @@ def keep_short(path, episode, why, fid=None):
     if fid is None: fid = PUB.drive_upload(path, f"{episode}.mp4", public=False)[0] if path else ""
     why = str(why or "").strip() or "it has no check on record"
     log(f"Short {episode} is made and HELD, no tap put to the owner: {why}", "WARN", episode)
-    NT.send("special_held", f"Your new Short is kept, not posted - {held_words(why)}. Nothing for you to do."
+    NT.send("special_held", f"Your new Short is kept, not posted - {held_words(why)}." + (f" {seen}" if seen else "") + " Nothing for you to do."      # K11: the stranger's line, when it looked
             + (f" Watch it: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=episode, dedupe_key=f"special|{episode}")
     return {"status": kept_status(why), **({"file": f"drive:{fid}"} if fid else {})}
 
-def _await_review(path, c, kind, episode, beats, checks=""):
+def _await_review(path, c, kind, episode, beats, checks="", seen=""):
     """v12 B-OWNER (PART 7, R18 (7 c)): with TWO_SCREENS_ON a special whose check result recorded at making is "pass" is a `special_ready` card that
     is posted by his silence after 72 hours (`_ready_silence`); every other one is `special_review` - a hold with no expiry that waits for his tap.
     RUL-U1f 3: with the switch off every special is a `special_review` of 72 hours that closes "not posted" and is never sent again, and the card
@@ -470,6 +471,7 @@ def _await_review(path, c, kind, episode, beats, checks=""):
     script = " | ".join(f"{b.get('who')}: {b.get('line', '')}" for b in beats if b.get("line"))
     btn = [("Approve", f"SPECIAL APPROVE {episode}"), ("Remake", f"SPECIAL REMAKE {kind}")]
     head = f"Your new {'Short' if kind == 'short' else kind.replace('_', ' ')} waits for your Approve (nothing is posted yet)."      # finish-7dec 12: the thing and his tap first - the e-mail's subject is this sentence
+    if seen: head += f" {seen}"                                    # K11 (MEND list): the stranger's one line, right after the thing and his tap
     tail = f" Watch: https://drive.google.com/file/d/{fid}/view  Script: {script[:600]}"; text = head + tail
     if not S("TWO_SCREENS_ON", bool):                              # RUL-U1f 3: his silence holds it for good - the card says so, before the script any cut meets first
         NT.send("special_review", head + " If you do nothing it stays unposted for good: while the line TWO_SCREENS_ON in your Sheet's Settings tab is FALSE, your silence posts nothing. Tap Approve to post it." + tail,
@@ -548,6 +550,13 @@ def _answer(row, choice):
         except Exception as e: return f"remake could not start: {scrub(e)[:80]}"
     return "recorded"
 
+def _kept_answer(row, choice):
+    """K3 (c): his answer to the breaker card. "Post it" posts the last kept Short through the existing approve path (his word over its failed
+    check: release.approved(kept_ok=True)); "Keep it" keeps it. Either clears the stop (shorts2._breaker_said reads the answered card)."""
+    p = str(choice).split()
+    if len(p) >= 4 and p[0].upper() == "SHORTS" and p[1].upper() == "KEPT" and p[2].upper() == "POST": return approve(p[3], kept=True)
+    return "kept: nothing is posted; the next Short is made at once"
+
 def approve(sid, replace=False, kept=False):
     """v12 B10 (REV1 6): an approved SHORT goes out through the release sheet (`release.approved`). Code posts no special, and no Short by the
     older door: a tap on a card sent before B10 gets the plain line and changes nothing - no file is fetched, no earlier intro is hidden."""
@@ -564,4 +573,5 @@ def register():
     from whatifs import notify as NT
     NT.register("special_review", on_answer=_answer)
     NT.register("special_ready", on_answer=_answer, on_default=_ready_silence)      # v12 B-OWNER (R17 (7 d)): his Approve on the turned card posts it
+    NT.register("shorts_kept", on_answer=_kept_answer)                              # K3 (c): the breaker card - Post it / Keep it
 

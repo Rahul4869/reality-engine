@@ -207,7 +207,7 @@ def shape_report(sc, fmt, units=None, plan=None):
         for s in shots:
             a, b = float(s.get("start") or 0), float(s.get("end") or 0)
             if s.get("type") == "stock": p.append(f"stock footage at {a:.0f} s: a Short is made of our own animated pictures")
-            elif s.get("type") not in ANIMATED and not _moving_still(s): p.append(f"a {s.get('type')} at {a:.0f} s is not animated")
+            elif s.get("type") not in ANIMATED and not _moving_still(s, fmt): p.append(f"a {s.get('type')} at {a:.0f} s is not animated")
             if a - at > 0.05: p.append(f"nothing is on screen from {at:.1f} to {a:.1f} s")
             if b - a > clip_max() + 0.05: p.append(f"one clip is asked to cover {b - a:.1f} s (one clip covers at most {clip_max():g} s)")
             at = max(at, b)
@@ -320,7 +320,7 @@ def shape(plan, sc, fmt):
     if not on() or not shots: return out
     fixed = []
     for s in shots:
-        if s.get("type") not in ANIMATED and not _moving_still(s):
+        if s.get("type") not in ANIMATED and not _moving_still(s, fmt):
             fixed.append(f"a {s.get('type')} made an animated picture"); s.update(type="kling", src="picture" if s.get("src") not in SOURCES else s["src"])
     if float(shots[0].get("start") or 0) > 0.05: fixed.append("the first picture moved to the first frame"); shots[0]["start"] = 0.0
     if shots[0].get("src") != "picture": fixed.append("the first clip made from the promise picture"); shots[0]["src"] = "picture"; shots[0].pop("loop", None)
@@ -341,9 +341,12 @@ def shape(plan, sc, fmt):
     if fixed: log(f"viewer's seat (Short): {len(fixed)} repair(s) by code before any picture is paid: " + ", ".join(fixed))
     return out
 
-def _moving_still(s):
-    """PR14: a sight between paid clips - a made picture moved by the camera library, planned under SHORT_SIGHTS_ON (never a still of another kind)."""
-    return s.get("type") == "still" and bool(s.get("sight")) and s.get("move") in STILL_MOVES and S("SHORT_SIGHTS_ON", bool)
+def _moving_still(s, fmt=None):
+    """PR14: a sight between paid clips - a made picture moved by the camera library, planned under SHORT_SIGHTS_ON (never a still of another kind).
+    K6 (MEND list): a format whose camera is SCENES (A and B: shortab plans its scenes as moving stills by design) never needs the lever - with it
+    FALSE the seat must not turn those stills into paid clips (the same paid clips and the same cost either way)."""
+    scenes = str((FMT.SHORTS.get(str(fmt)) or {}).get("camera") or "") == "scenes"
+    return s.get("type") == "still" and bool(s.get("sight")) and s.get("move") in STILL_MOVES and (scenes or S("SHORT_SIGHTS_ON", bool))
 
 def m_shape(plan):
     """Measures of D13's run for a Short (they become its takeaway)."""

@@ -311,6 +311,9 @@ def rank_titles(titles):
     return sorted([t for t in titles if str(t or "").strip()], key=lambda t: (bool(natural_issues(t)), -shock_score(t)))
 
 # ---------------------------------------------------------------- JOB 4 (c): his optional one-tap - YouTube's own A/B test, kept ready (switch NATIVE_TEST_REMINDER_ON)
+AB_READY_DAYS = 14        # K8 (MEND list): YouTube's Test & Compare is told only for a long video out in the last this many days
+AB_FIRST_TICK_MAX = 2     # K8: the first tick (no A/B row ever told) tells at most this many, the newest - never a flood of old videos
+
 def ab_ready(now=None):
     """Every tick: once a long video with two or more title and thumbnail pairs (Packaging_Tests) is out (its slot passed), ONE optional row tells
     him YouTube's own Test & Compare is ready (Studio on a computer; Shorts are not eligible): the Studio link, each title and its thumbnail in his
@@ -319,11 +322,16 @@ def ab_ready(now=None):
     if not S("NATIVE_TEST_REMINDER_ON", bool): return 0
     now = now or now_utc(); st = store(); n = 0
     told = {r.get("episode_id") for r in st.rows("Owner_Actions") if r.get("kind") == "ab_ready"}
-    by = {}
+    by = {}; due = []
     for r in st.rows("Packaging_Tests"): by.setdefault(r.get("episode_id"), []).append(r)
     for e in st.rows("Episodes"):
         ep = e.get("episode_id"); rows = sorted(by.get(ep, []), key=lambda r: str(r.get("variant") or "")); rel = parse_iso(e.get("slot_et"))
         if ep in told or not e.get("yt_id") or len(rows) < 2 or not rel or rel > now: continue
+        if (now - rel).total_seconds() > AB_READY_DAYS * 86400: continue      # K8 (MEND list, review 10): a long video out in the last AB_READY_DAYS only
+        due.append((rel, e, rows))
+    due.sort(key=lambda x: x[0], reverse=True)
+    for rel, e, rows in (due if told else due[:AB_FIRST_TICK_MAX]):           # K8: its first tick tells at most AB_FIRST_TICK_MAX, the newest
+        ep = e.get("episode_id")
         pairs = " ".join(f"{r.get('variant')}: {str(r.get('title') or '')[:100]}" + (f" (thumbnail https://drive.google.com/file/d/{str(r.get('thumb_file'))[6:]}/view)"
                          if str(r.get("thumb_file") or "").startswith("drive:") else "") + "." for r in rows)
         NT.send("ab_ready", f"Optional: YouTube's own A/B test is ready for \"{str(e.get('title') or ep)[:80]}\" - {len(rows)} titles and thumbnails. "
@@ -340,7 +348,7 @@ def _ab_answer(row, choice):
     return "recorded"
 
 # ---------------------------------------------------------------- JOB 4B F3: his optional title pick for a Short (switch SHORT_TITLE_PICK_ON)
-SHORT_TITLE_STATES = ("MADE", "AWAITING_APPROVAL", "APPROVED", "QUEUED", "POSTED", "UPLOAD_WAITING")      # a Short on its way out or out (never a held one)
+SHORT_TITLE_STATES = ("AWAITING_APPROVAL", "APPROVED", "QUEUED", "POSTED", "UPLOAD_WAITING")      # a Short on its way out or out (never a held one); K8 (MEND list, review 11): never "MADE" - a Short not handed over, or kept, never goes out with title 1
 
 def short_titles(row):
     """Up to three titles of a Short from what its record already holds (no paid call): 1 its own title (it goes out with it), then its premise and
