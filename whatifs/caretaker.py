@@ -87,6 +87,7 @@ def expiry_check(now=None):
         try: d = dt.date.fromisoformat(str(r.get("expires") or ""))
         except ValueError: sent += _undated(st, r, NT); continue
         left = (d - now.date()).days; done = str(r.get("reminded") or "")
+        if renewed(r): continue                                                # FACE2 F6: his Done on this date's card - no further card for this date
         for days, tier, tag in ((14, "week", "14"), (3, "now", "3")):
             if 0 <= left <= days and tag not in done.split(","):
                 NT.send("expiry", f"{r['item']} expires on {d:%d %b %Y} ({left} days). How to renew: {r.get('renew', '')}", [("Done", "RENEWED")], tier=tier, urgent=tier == "now",
@@ -94,6 +95,24 @@ def expiry_check(now=None):
                 st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [tag])}); sent.append(f"{r['item']}:{tag}")
                 break
     return sent
+
+def renewed(r):
+    """FACE2 F6: True when his Done ("RENEWED") was given for the date this calendar row holds now (tag renewed:<date>); a new date typed in its
+    row brings its reminders back."""
+    return f"renewed:{str(r.get('expires') or '').strip()}" in str(r.get("reminded") or "").split(",")
+
+def _expiry_answer(row, choice):
+    """FACE2 F6: his "Done" on an expiry card is heard: its Expiry_Calendar row is tagged renewed for the date it showed (expiry_check sends no
+    further card for it, the urgent 3-day one included; the keys line and the health list move on) and the item's other open expiry cards close."""
+    if str(choice).strip().upper() != "RENEWED": return "recorded"
+    from whatifs import notify as NT
+    item = str(row.get("dedupe_key") or "")[len("expiry|"):].rsplit("|", 1)[0]; st = store()
+    r = next((x for x in st.rows("Expiry_Calendar") if x.get("item") == item), None)
+    if not r: return "recorded"
+    tags = [x for x in str(r.get("reminded") or "").split(",") if x]
+    if not renewed(r): st.update("Expiry_Calendar", "item", item, {"reminded": ",".join(tags + [f"renewed:{str(r.get('expires') or '').strip()}"])})
+    NT.close_key(f"expiry|{item}|", "you renewed it", prefix=True)
+    return f"noted: {item} is renewed"
 
 # ------------------------------------------------------------------ Weekly backup
 def backup(now=None):
@@ -165,9 +184,10 @@ def last_runs():
 def expiring():
     out = []
     for r in store().rows("Expiry_Calendar"):
-        if r.get("expires"): out.append({"name": r.get("item"), "date": r.get("expires")})
+        if r.get("expires") and not renewed(r): out.append({"name": r.get("item"), "date": r.get("expires")})      # FACE2 F6: a key he marked renewed is not "next to end"
     return sorted(out, key=lambda x: x["date"])[:6]
 
 def register():
     from whatifs import notify as NT
     NT.register("policy", on_answer=_policy_answer)
+    NT.register("expiry", on_answer=_expiry_answer)                          # FACE2 F6: the card's "Done" (RENEWED) had no handler

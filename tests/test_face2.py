@@ -81,3 +81,22 @@ def test_f5_the_success_point_closes_its_own_alarm_and_the_morning_stops_repeati
     assert CG.kids_check("v1", "EP1") is False and _open() == []                                                       # YouTube's own read: no longer made for kids
     assert "ALARM open" not in DG.head("daily")
     assert {r["id"]: r["answer"] for r in core.store().rows("Owner_Actions")}["A1"] == "done: the video is public now"
+
+
+# ------------------------------------------------------------------ F6: "Done" on an expiry card is heard
+def test_f6_done_on_an_expiry_card_tags_the_row_stops_the_urgent_card_and_moves_the_keys_line(setting):
+    from whatifs import caretaker as CT
+    setting("TWO_SCREENS_ON", "TRUE"); now = core.now_utc(); st = core.store()
+    end = (DS._ist_today() + dt.timedelta(days=10)).isoformat()
+    st.append("Expiry_Calendar", [{"item": "Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "expires": end, "renew": "Regenerate it", "reminded": ""},
+                                  {"item": "Google AI Pro (Jio)", "expires": "2028-03-13", "renew": "Keep the plan", "reminded": ""}])
+    assert DS._keys()["name"].startswith("Relay key")
+    assert CT.expiry_check(now) == [f"Relay key (GH_DISPATCH_TOKEN, Cloudflare):14"]
+    card = _open("expiry")[0]
+    assert NT.answer(card["id"], "RENEWED") == "noted: Relay key (GH_DISPATCH_TOKEN, Cloudflare) is renewed"
+    row = next(r for r in st.rows("Expiry_Calendar") if r["item"].startswith("Relay key"))
+    assert f"renewed:{end}" in row["reminded"].split(","), row                                                       # the row is tagged
+    assert CT.expiry_check(now + dt.timedelta(days=8)) == [] and _open("expiry") == []                               # the urgent 3-day card does not come
+    assert DS._keys()["name"] == "Google AI Pro (Jio)" and all(x["name"] != row["item"] for x in CT.expiring())          # the keys line shows the new state
+    st.update("Expiry_Calendar", "item", row["item"], {"expires": (DS._ist_today() + dt.timedelta(days=300)).isoformat()})
+    assert DS._keys()["name"].startswith("Relay key")                                                                # a new date typed: it is watched again
