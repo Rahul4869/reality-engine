@@ -238,3 +238,27 @@ def test_b9_a_job_that_runs_across_the_months_turn_reads_the_new_months_spend(mo
     core.refresh_spend(); assert core.month_spend() >= 4600 and core.month_spend("fal") >= 4600
     clock[0] = dt.datetime(2027, 2, 1, 0, 10, tzinfo=dt.timezone.utc)                                   # the same job, ten minutes into February
     assert core.month_spend() < 1 and core.month_spend("fal") < 1, core.month_spend()                   # January's spend is not February's
+
+
+# ------------------------------------------------------------------ B10 (Duet's job 6 #4 and #5, verified nos. 9 and 10): two workflows
+def _wf(name):
+    import os, yaml
+    return yaml.safe_load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "workflows", name), encoding="utf-8"))
+
+def test_b10_the_sheets_job_carries_the_google_key_its_pictures_are_drawn_with():
+    """Verified Duet no. 9: sheets.run draws every character-portrait picture through anim.gemini_image, which sends env GEMINI_KEY; sheets.yml never
+    passed it, so every paid sheet picture failed. MENDED (Duet's 3594074)."""
+    import inspect
+    from whatifs import anim as AN
+    assert 'env("GEMINI_KEY")' in inspect.getsource(AN.gemini_image) or "env('GEMINI_KEY')" in inspect.getsource(AN.gemini_image)
+    envs = [dict(j.get("env") or {}) for j in _wf("sheets.yml")["jobs"].values()]
+    assert envs and all(e.get("GEMINI_KEY") == "${{ secrets.GEMINI_KEY }}" for e in envs), envs
+
+def test_b10_the_brief_job_outlives_its_own_batch_wait():
+    """Verified Duet no. 10: brief.yml gave the job 20 minutes while the brief's batch is polled up to BATCH_MAX_WAIT_MIN (40) before one direct call:
+    GitHub would kill the job mid-wait and the month's brief would be lost. MENDED (Duet's 3f8a3ea): 60."""
+    import inspect
+    from whatifs import manage as MG
+    assert "ask_batch(" in inspect.getsource(MG.monthly_brief) and "max_wait_min" not in inspect.getsource(MG.monthly_brief)      # the default wait applies
+    for j in _wf("brief.yml")["jobs"].values():
+        assert int(j["timeout-minutes"]) >= core.S("BATCH_MAX_WAIT_MIN", float) + 15, j["timeout-minutes"]                         # the wait, the installs and the direct call
