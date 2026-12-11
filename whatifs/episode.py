@@ -1267,7 +1267,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                  f". {cr.get('notes', '')} Checks: {sum(1 for r in g['rows'] if r['status'] != 'FAIL')}/{len(g['rows'])} pass.")
         if rev:                                                   # AF-L2 (audit ruling 1b step 2): the answer read before the upload, never a second read | v12 V4b step 6a (memo 995): EVERY PAIR VIDEO TAKES THE REVIEW ROAD, whatever CREATIVE_REVIEW_FIRST_N says
             CON.await_approval(ep, vid, slot_iso, _sg + FLOOR.report_line(cctx.get("floor")) + summ_,
-                               **({"default": "stays private: the stranger's eye did not pass it", "expires_h": S("CREATIVE_REVIEW_WAIT_H", float)} if _sg else {}))      # K11b: no line on it promises his silence posts it
+                               **({"default": CON.STRANGER_DROP, "expires_h": S("CREATIVE_REVIEW_WAIT_H", float)} if _sg else {}))      # K11b: no line on it promises his silence posts it; REVIEW1 B2 (i): on his silence it is dropped, never private for ever
         elif FLOOR.report_line(cctx.get("floor")):                # audit F10, the report state: a film the unmeasured jury refused goes to his eye with the clock, as a void does
             CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_, kind="floor_eye", default="goes public by itself", expires_h=FLOOR.eye_hours(slot_iso))
         elif FLOOR.on() and (cctx.get("floor") or {}).get("status") not in ("pass", "fail"):      # v12 V1c: the floor could not judge it - his eye, with a clock (silence = it goes public)

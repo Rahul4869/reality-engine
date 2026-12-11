@@ -8,7 +8,7 @@
 # Nothing is uploaded anywhere for it: the file (a small copy of a film, or the voice's wav) is sent INLINE in the one request (Google's pages
 # on video and audio understanding, read 11 Dec 2026: a request is at most 20 MB in all; models.ask_video refuses a larger one).
 from __future__ import annotations
-import json, os, subprocess
+import json, os, subprocess, time
 from whatifs.core import S, log, FAKE, scrub
 
 IN_TOK = 900                # the fixed form and its few words
@@ -19,6 +19,7 @@ SMALL_W = 360               # the small copy's width; its sound is kept
 KEY = "short_stranger"      # the check's name on a Short's made file (stage short_file)
 KEY_LONG = "film_stranger"  # the check's name on a long video's opening (stage final)
 KEY_EAR_LONG = "film_ear"   # the join (K14b): the reason the long video's script gate sends back when the ear missed its opening (never a gate row)
+RETRY_WAIT_S = (30, 90)     # REVIEW1 B2 (ii): an eye that COULD NOT LOOK looks again after each of these waits - at most 2 more tries, each through the money door
 
 _VOICE = ('"voice": {"clear": "yes|no", "natural": "yes|no", "same_tone": "yes|no (yes = every line is said in the same tone; no = the delivery changes with what happens)", '
           '"grabs": "yes|no (did the first words grab you)", "hanging": "yes|no (did the last line leave you hanging)", '
@@ -123,9 +124,33 @@ def _judge(kind, path, premise, title, ep, small=None):
 def look(path, premise, title, ep, wd, kind="short"):
     """K11: ONE call (models.ask_video on the Pro route, which takes a video WITH its sound; the small copy of the MADE file sent inline) is given
     ONLY the finished film - no title, no script, no premise. kind 'long' = the first LONG_STRANGER_S seconds of a finished long video. Returns
-    {status, why, line, answer}; status 'unread' = COULD NOT LOOK. Never raises."""
-    secs = S("LONG_STRANGER_S", float) if kind == "long" else None
-    return _judge(kind, path, premise, title, ep, small=lambda: small_copy(path, os.path.join(wd, "stranger.mp4"), secs))
+    {status, why, line, answer}; status 'unread' = COULD NOT LOOK. Never raises.
+    REVIEW1 B2 (ii) (the desk's RULING): a stranger that could not look (the call failed, was cut off, or its answer cannot be read) is never his
+    matter by itself: it looks again after each of RETRY_WAIT_S - at most 2 more tries, each only when the money door lets the most it can cost
+    (inr) through - before a Short is kept or a card is served. A copy too large to send is never sent again."""
+    secs = S("LONG_STRANGER_S", float) if kind == "long" else None; small = os.path.join(wd, "stranger.mp4")
+    res = _judge(kind, path, premise, title, ep, small=lambda: small_copy(path, small, secs))
+    for n, w in enumerate(RETRY_WAIT_S, 2):
+        if res["status"] != "unread": break
+        ok, why = _door(small, secs)
+        if not ok: log(f"{ep}: the stranger could not look, and the money door refused one more look ({why})", "WARN", ep); break
+        log(f"{ep}: the stranger could not look ({res['why']}) - it looks again in {w} s (try {n} of {len(RETRY_WAIT_S) + 1})", "WARN", ep)
+        if not FAKE: time.sleep(w)
+        res = _judge(kind, path, premise, title, ep, small=lambda: small if os.path.isfile(small) else small_copy(path, small, secs))
+    return res
+
+def _door(small, secs):
+    """REVIEW1 B2 (ii): the money door of ONE more look - (ok, why). The most it can cost (inr: the small copy's seconds, three minutes when they
+    cannot be read) must fit the month's production room (governor); a copy too large to send inline is never sent again."""
+    from whatifs import governor as G, models as M
+    try:
+        if os.path.isfile(small) and os.path.getsize(small) > M.INLINE_MAX * 3 // 4: return False, "the copy is too large to send"
+        if secs is None:
+            try: secs = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", small], capture_output=True, text=True, timeout=60).stdout.strip())
+            except (OSError, ValueError, subprocess.SubprocessError): secs = 180.0
+        est, room = inr(secs), G.production_room_inr()
+        return (room >= est), f"Rs {est:.2f} a look, Rs {room:.0f} of production money left this month"
+    except Exception as e: return False, f"the money could not be read: {scrub(e)[:80]}"
 
 def hear(wav, premise, title, ep):
     """K14: the same judge HEARS the voice take alone (its wav, inline) before any picture is paid. {status, why, line, answer}. Never raises."""
@@ -144,11 +169,12 @@ def hear_long(wav, premise, title, ep, wd):
 
 def long_card(cctx):
     """K11b: "" when the stranger passed a long video's opening; else the first sentences of his review card - its one line (or why it could not
-    look), the Watch link follows on the card, and his two answers: Approve posts it, Hold keeps it. His silence never posts it."""
+    look), the Watch link follows on the card, and his two answers: Approve posts it, Hold keeps it. His silence never posts it.
+    REVIEW1 B2 (i): nor does it wait for ever - on his silence it is dropped (contract.STRANGER_DROP), and the card says so."""
     r = (cctx or {}).get("stranger")
     if isinstance(r, dict) and r.get("status") == "pass": return ""
     said = (r or {}).get("line") if isinstance(r, dict) and r.get("line") else "The stranger's eye could not look at its opening (" + str((r or {}).get("why") or "it did not run") + ")."
-    return f"{said} Your silence does not post it: Approve posts it, Hold keeps it private. "
+    return f"{said} Approve posts it, Hold keeps it private. If you do nothing: it is not posted, and the next long video takes its place this month. "
 
 def miss_inr(seconds, psyche=True):
     """K14: what one ear MISS costs beyond the hearing (the rewrite on the opening retry's road): one writer's call, the psyche tags again, the voice again."""

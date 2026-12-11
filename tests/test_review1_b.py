@@ -53,3 +53,79 @@ def test_b1_the_strangers_call_has_room_to_think_and_still_answer_and_inr_prices
     assert STRG.THINK >= FL.THINK and room == STRG.OUT_TOK == STRG.THINK + STRG.ANSWER and STRG.ANSWER >= 1000, (room, STRG.THINK)
     u = core.S("USD_INR", float); pin, pout = core.S("PRICE_GEM_PRO_IN", float), core.S("PRICE_GEM_PRO_OUT", float)
     assert STRG.inr(30) == round(((30 * 100 + STRG.IN_TOK) * pin + room * pout) / 1e6 * u, 2)          # the money door's figure is the room the request carries
+
+
+# ------------------------------------------------------------------ B2 (area 2 no. 2 + area 3 no. 3, by the desk's RULING)
+def _quiet(monkeypatch):
+    from whatifs import publish as PUB, notify as NT
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    sent = []; monkeypatch.setattr(PUB, "yt_set_privacy", lambda v, p: sent.append(("private", v)) or True)
+    monkeypatch.setattr(PUB, "yt_schedule", lambda v, s: sent.append(("schedule", v)) or True)
+    return sent
+
+def test_b2_i_a_long_video_the_stranger_did_not_pass_is_dropped_on_his_silence_and_frees_its_place(monkeypatch, setting):
+    """Review 1 area 2 no. 2: the card of a long video the stranger did not pass got a 72 h expiry with the default "stays private"; after it the film
+    stayed AWAITING_APPROVAL for ever, kept its place among the month's 4, and no road approved it. RULING: on his silence after its window the film is
+    DROPPED (the file kept, its place freed) and the card says so; a late tap posts nothing. An older card (its own word "stays private") keeps its old
+    behaviour."""
+    import datetime as dt, inspect
+    from whatifs import contract as CON, notify as NT, stranger as STRG, governor as G, episode as EP
+    assert '"default": CON.STRANGER_DROP, "expires_h": S("CREATIVE_REVIEW_WAIT_H", float)} if _sg' in inspect.getsource(EP._finish)      # the card _finish serves for a miss or a could-not-look
+    miss = STRG.long_card({"stranger": {"status": "fail", "line": 'A stranger who saw only the opening: "x" - never understood, would keep watching 3/10. It missed: it never understood the topic.'}})
+    blind = STRG.long_card({"stranger": {"status": "unread", "why": "the stranger's answer could not be read"}})
+    for c in (miss, blind):
+        assert "If you do nothing: it is not posted, and the next long video takes its place this month." in c and "Approve posts it" in c, c
+    for n, on in enumerate(("TRUE", "FALSE")):
+        setting("TWO_SCREENS_ON", on); sent = _quiet(monkeypatch); st = core.store()
+        now = core.now_utc(); t = now + dt.timedelta(hours=2); slot = t.strftime("%Y-%m-%dT%H:%M:%SZ"); ep = f"EP20991211B2{n}"
+        st.append("Episodes", [{"episode_id": ep, "status": "UPLOADED", "yt_id": f"vB2{n}", "slot_et": slot, "title": f"Film {n}"}])
+        n0 = G.long_videos_this_month(now=t)
+        CON.await_approval(ep, f"vB2{n}", slot, miss + "Self-review: hook 8.", default=CON.STRANGER_DROP, expires_h=72)
+        row = [r for r in st.rows("Owner_Actions") if r.get("kind") == "creative_review" and r.get("episode_id") == ep][-1]
+        assert row["default_action"] == CON.STRANGER_DROP and "If you do nothing: it is not posted, and the next long video takes its place this month." in row["text"], row
+        assert G.long_videos_this_month(now=t) == n0                                                    # while it waits it holds its place
+        NT.expire_defaults(now=now + dt.timedelta(hours=73))
+        e = next(r for r in st.rows("Episodes") if r["episode_id"] == ep); row = next(r for r in st.rows("Owner_Actions") if r["id"] == row["id"])
+        assert e["status"] == "DROPPED" and G.long_videos_this_month(now=t) == n0 - 1, (on, e)              # dropped: its place in the month is freed
+        assert row["status"] == "DEFAULTED" and row["answer"] == "it was not posted; the next long video takes its place this month", row
+        ans = NT.answer(row["id"], f"APPROVE {ep}")                                                       # a late tap
+        assert not str(ans).startswith("approved") and next(r for r in st.rows("Episodes") if r["episode_id"] == ep)["status"] == "DROPPED", ans
+        assert ("schedule", f"vB2{n}") not in sent, sent                                                  # nothing was sent to YouTube's schedule
+    ep = "EP20991211B2OLD"; core.store().append("Episodes", [{"episode_id": ep, "status": "UPLOADED", "yt_id": "vOLD", "slot_et": slot, "title": "Old"}])
+    CON.await_approval(ep, "vOLD", slot, "s", default="stays private: the stranger's eye did not pass it", expires_h=72)      # a card sent before this change
+    NT.expire_defaults(now=now + dt.timedelta(hours=73))
+    assert next(r for r in core.store().rows("Episodes") if r["episode_id"] == ep)["status"] == "AWAITING_APPROVAL"        # the old word keeps its old behaviour
+
+
+def _looks(monkeypatch, replies):
+    """The stranger's eye on the real call path (no real call): `replies` answered in turn (an Exception is raised), the last one repeated."""
+    from whatifs import stranger as STRG, models as M, governor as G
+    monkeypatch.setattr(STRG, "FAKE", False); monkeypatch.setattr(M, "FAKE", False)
+    monkeypatch.setattr(G, "monthly_cap_reached", lambda maintenance=False: False)
+    monkeypatch.setattr(STRG, "small_copy", lambda path, out, seconds=None: (open(out, "wb").write(b"\0" * 64), out)[1])
+    slept, calls = [], []; monkeypatch.setattr(STRG.time, "sleep", slept.append)
+    def gem(role, system, prompt, mt, t, s, j, **k):
+        calls.append(role); r = replies[min(len(calls), len(replies)) - 1]
+        if isinstance(r, Exception): raise r
+        return r
+    monkeypatch.setattr(M, "_gemini", gem)
+    return calls, slept
+
+def test_b2_ii_an_eye_that_could_not_look_looks_again_at_most_twice_each_through_the_money_door(monkeypatch, tmp_path):
+    """Review 1 area 2 no. 2 (ii), the desk's RULING: a stranger that COULD NOT LOOK (the call failed, cut off, unreadable) is never his matter and
+    never a kept Short by itself: it looks again, at most 2 more tries, each through the money door, before a Short is kept or a card is served.
+    On ec6203f one failed call was the verdict."""
+    from whatifs import stranger as STRG, governor as G
+    good = json.dumps(_ans())
+    calls, slept = _looks(monkeypatch, [RuntimeError("Gemini 503: unavailable"), "not the form at all", good])
+    r = STRG.look("made.mp4", _PREM, _TITLE, "SH209912119201", str(tmp_path))
+    assert r["status"] == "pass" and len(calls) == 3 and slept == list(STRG.RETRY_WAIT_S), (r, calls, slept)      # a failed call, an unreadable answer, then it looked
+    calls, slept = _looks(monkeypatch, [RuntimeError("Gemini 503: unavailable")])
+    r = STRG.look("made.mp4", _PREM, _TITLE, "SH209912119202", str(tmp_path), kind="long")
+    assert r["status"] == "unread" and len(calls) == 3 and len(slept) == 2, (r, calls)                               # at most 2 more tries; then it could not look
+    calls, slept = _looks(monkeypatch, [RuntimeError("Gemini 503: unavailable")])
+    door = []; monkeypatch.setattr(G, "production_room_inr", lambda: door.append(1) or 1.0)                       # the money door: Rs 1 of production money left
+    r = STRG.look("made.mp4", _PREM, _TITLE, "SH209912119203", str(tmp_path))
+    assert r["status"] == "unread" and len(calls) == 1 and slept == [] and door == [1], (r, calls, door)             # refused: no second paid look
+    calls, slept = _looks(monkeypatch, [good])
+    assert STRG.look("made.mp4", _PREM, _TITLE, "SH209912119204", str(tmp_path))["status"] == "pass" and len(calls) == 1 and slept == []

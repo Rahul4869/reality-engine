@@ -1533,9 +1533,28 @@ def _silence_approves(row):
     if (row or {}).get("default_action") != "approved by your silence": return None      # v12 B-OWNER (PART F, CF-2): a card that told him "stays private" (the older path, or sent while the switch was off) never posts
     return True
 
+STRANGER_DROP = "not posted: the next long video takes its place this month"      # REVIEW1 B2 (i): the default of the card of a long video the stranger's eye did not pass
+
+def _drop_unposted(ep, row):
+    """REVIEW1 B2 (i) (the desk's RULING on review 1, area 2 no. 2): a long video the stranger's eye did not pass never waits for ever. When its card
+    (default STRANGER_DROP) expires unanswered it is DROPPED: not posted, the film kept (private on YouTube, its master where it is), its place in the
+    month freed (governor.long_videos_this_month). A video that left the review by another road is left as it is. A write that fails raises:
+    notify.expire_defaults then opens the card again and tries the default at the next run."""
+    from whatifs import notify as NT
+    try:
+        st = store(); e = next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), None) or {}
+        if e.get("status") != "AWAITING_APPROVAL":
+            NT.outcome(row, f"nothing was done: it is {e.get('status') or 'not on record'}"); return f"nothing done: it is {e.get('status') or 'not on record'}"
+        st.update("Episodes", "episode_id", ep, {"status": "DROPPED", "notes": "dropped on his silence: the stranger's eye did not pass it; not posted, the film is kept private", "updated": iso()})
+        NT.outcome(row, "it was not posted; the next long video takes its place this month")
+        log(f"{ep}: dropped on his silence - the stranger's eye did not pass it; not posted, kept private, its place freed", "WARN", ep)
+        return f"dropped: {ep} is not posted"
+    except Exception as x: log(f"{ep}: the drop on his silence was not written: {scrub(x)[:120]}", "WARN", ep); raise
+
 def _review_silence(row):
     """The default of a creative_review card that expired unanswered (notify.expire_defaults): with TWO_SCREENS_ON his silence is asked; off, nothing
-    runs (today's "stays private")."""
+    runs (today's "stays private"). REVIEW1 B2 (i): a card whose own default is STRANGER_DROP drops its film (either switch)."""
+    if (row or {}).get("default_action") == STRANGER_DROP: return _drop_unposted(str(row.get("episode_id") or ""), row)
     if not _silence_approves(row): return None                      # U1 J 236 (RUL-U1g 2): the switch AND the card's own word - the rule his Discuss answer reads
     return approve_by_silence(str(row.get("episode_id") or ""), row)
 
