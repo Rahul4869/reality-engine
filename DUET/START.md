@@ -333,3 +333,25 @@ an upload cut half way. PROVE for each:
      not one on every tick;
    - the next tick recovers by itself once the service answers again; the month still reaches its count.
 REPORT: DUET/REPORT_JOB_15.md - a table service x failure -> what happened; the faults first, each with file:line.
+
+## 11 DEC 2026, 07:58 UTC - JOB 16: THE SETTLED SWEEP (branch duet/settled; fake mode; failing tests and a report; mend nothing)
+HIS WORDS (11 Dec): "when i closed the merge jobs from claude code, it appeared on dashboard and though it was addressed from
+here, it was never auto cleared from dashboard or whatsapp, which keeps piling up items. All these kind of my observations
+shows gaps and inefficiencies. Please ensure no silly gaps remains anywhere".
+ORDER: do it right after job 9's first pass, before job 15. Job 8 and job 10 part 2 still jump every queue. END now reads:
+when jobs 5 to 16 are reported.
+DO, on the newest week-10dec-join head (and again on FINAL HEAD if it differs):
+1. LIST EVERY THING THE PIPELINE CAN PUT IN FRONT OF HIM: every kind of owner action and card, every dashboard row and badge,
+   every reminder and alarm, every e-mail, every WhatsApp message and button. Find them from the code, not from a document.
+2. FOR EACH, name the REAL SOURCE that says the matter is settled: GitHub (a pull request merged or closed; a secret now set;
+   a run now green), the pipeline's own state (the video published, dropped or re-made; a balance above its line again; a
+   service answering again; a month turned), or his own tap on ANY face (dashboard, WhatsApp, e-mail link), or its time passed.
+3. PROVE, with a test for each kind and each way of settling it: (a) the next run reads that source and the item LEAVES every
+   face by itself - the dashboard, the WhatsApp reminders, the e-mail reminders - and no reminder fires after; (b) settling it
+   on one face settles it on all; (c) an old WhatsApp button or e-mail link on a settled matter answers once, plainly, "already
+   done" (what was done, when), changes nothing and starts no new card; (d) two items never stand for one matter; (e) nothing
+   settled comes back at the month's turn or after a re-run; (f) counts and badges fall with the items.
+4. ALSO LIST every other small gap of this kind you meet on the way (an item with no way to settle it, a card that names a
+   thing he cannot see, a number that disagrees between two faces, a message sent for a matter that needs nothing from him).
+REPORT: DUET/REPORT_JOB_16.md - the table kind x how it is settled x what leaves and what stays; every gap first, each with a
+failing test committed on your branch and the file:line that must change.
