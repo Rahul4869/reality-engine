@@ -311,7 +311,10 @@ def eye_stop(ep):
     st.update("Specials", "id", ep, {"status": STOPPED})
     try: VER.record(ep, "down", "", "eye")
     except Exception as e: log(f"his Don't publish on {ep} was not kept as a verdict: {scrub(e)[:120]}", "WARN", ep)
-    NT.send("short_why", "Not published: your new Short stays off every platform and does not count among the month's Shorts. If you like, one tap says why - the writers learn from it.",      # no title: an unreleased Short's words stay off the dashboard
+    from whatifs import shorts2 as SH                                # O3b: its replacement is made only through the money door any Short meets
+    nxt = (now_utc().replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+    room = "" if SH.room_for_one() else f" No further Short fits this month's limit, so none is made in its place; the next one comes in {nxt:%B}, when the new month's limit starts."
+    NT.send("short_why", "Not published: your new Short stays off every platform and does not count among the month's Shorts." + room + " If you like, one tap says why - the writers learn from it.",      # no title: an unreleased Short's words stay off the dashboard
             [(l, f"SHORT WHY {ep} {k}") for l, k, _w in WHY], tier="week", episode=ep, expires_h=S("DESK_ASK_KEEP_H", float), dedupe_key=f"short_why|{ep}")
     return "not published: it stays off every platform"
 
@@ -424,6 +427,8 @@ def register():
     NT.register("readback", on_answer=lambda row, choice: _desk()._do(row, choice))
     NT.register("short_why", on_answer=eye_why)
     NT.register("week_pick", on_answer=pick)
+    from whatifs.org import earn as EARN                             # O5n: the one line of a quiet part, its Turn back on
+    EARN.register()
 
 # ------------------------------------------------------------------ O4 (his items 641, 646): TWO MEASURES ON HIS PANEL, this month beside last month
 NOT_YET = "not measured yet"

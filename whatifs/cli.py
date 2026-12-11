@@ -114,6 +114,15 @@ def librarian_round(days=7):
         from whatifs.core import scrub
         log(f"the Librarian's week failed: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN")
 
+def parts_round():
+    """PART O O5n: every paid part earns its place - the monthly round (whatifs/org/earn.py), by code alone. Never stops the job."""
+    try:
+        from whatifs.org import earn as EARN
+        EARN.month_round()
+    except Exception as x:
+        from whatifs.core import scrub
+        log(f"the paid parts' month was not weighed: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN")
+
 def research_catch_up():
     """v12 B5: the script gate judges research_cadence, but only the daily learning job ran the round - a dropped cron, or an organisation switched
     back on after days, would HOLD a video for work any job can do. A production job that would meet a stale round runs it first (level-triggered:
@@ -181,6 +190,7 @@ def main():
             from whatifs.org import runner as ORG, wraps as WR          # v12: the daily learning job is the Growth & Learning department's run
             research_round(); council_round()                           # v12 B5: R&D and the Review Board run first; v12 B6b: then the Council
             ORG.work("D10", "daily", "", lambda b: learn(), measure=WR.m_learn); strategy_round(); librarian_round(); ORG.daily_check(); money_check()      # v12 V4: then the CEO's round
+            parts_round()                                               # PART O O5n: once a month, every paid part weighed by code alone
         elif cmd == "brief":
             from whatifs.manage import monthly_brief; monthly_brief()
         elif cmd == "research":                                          # v12 B10 (issue 44): the hand-started topic brief is an R&D run like every other

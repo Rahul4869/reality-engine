@@ -47,7 +47,7 @@ OLD_JOB2B = {"OWNER_ACT_ONLY_ON": "FALSE"}      # JOB 2B N2: the older tests cli
 OLD_FACE = {"PHONE_SHAPE_ON": "FALSE"}      # JOB 4 (a): the older tests read every message whole, as before; the phone shape has its own tests (tests/test_job4_face.py)
 OLD_MEND2 = {"PALACE_STALE_OUT_ON": "FALSE"}      # MEND2 ruling 5: the older tests count the founding items as seeded and serve his concept in every format; its own tests: tests/test_mend2_11dec.py
 OLD_SIGHTS = {"SHORT_SIGHTS_ON": "FALSE"}      # PR14: the older tests plan a Short one clip a beat with the whole last beat as its loop; the sights have their own tests (tests/test_pr14_short_pictures.py)
-OLD_ROLES_O = {"OWNER_READBACK_ON": "FALSE", "MEASURES_ON": "FALSE", "SHORT_EYE_ON": "FALSE", "WEEK_PICK_ON": "FALSE"}      # PART O: the older tests run with the desk as it was (a wish TAKEN as a standing rule, an order adopted at once); its own tests: tests/test_roles_o.py
+OLD_ROLES_O = {"OWNER_READBACK_ON": "FALSE", "MEASURES_ON": "FALSE", "SHORT_EYE_ON": "FALSE", "WEEK_PICK_ON": "FALSE", "PARTS_EARN_ON": "FALSE"}      # PART O: the older tests run with the desk as it was (a wish TAKEN as a standing rule, an order adopted at once); its own tests: tests/test_roles_o.py
 
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
