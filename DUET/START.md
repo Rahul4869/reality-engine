@@ -355,3 +355,33 @@ DO, on the newest week-10dec-join head (and again on FINAL HEAD if it differs):
    thing he cannot see, a number that disagrees between two faces, a message sent for a matter that needs nothing from him).
 REPORT: DUET/REPORT_JOB_16.md - the table kind x how it is settled x what leaves and what stays; every gap first, each with a
 failing test committed on your branch and the file:line that must change.
+
+## 11 DEC 2026, 08:33 UTC - JOBS 17 AND 18 (the owner, 11 Dec: "And best duet usage as well"; "My goal achievement IS the only results
+## that matter": a breakout on Shorts by 31 Jan 2027). The stop at USD 450 stands. END now reads: when jobs 5 to 18 are reported.
+ORDER: job 18 now, side by side with job 9 (it needs no code of ours); job 17 as soon as the two branches below have commits.
+
+## JOB 17 - THE ROLES LIST, A STRANGER'S REVIEW AND A LINUX PASS (branch duet/roles-check; report DUET/REPORT_JOB_17.md)
+Branches week-10dec-roles-r and week-10dec-roles-b (base 0d1c6f3), later week-10dec-roles-o if it appears. Their list is in
+the report's first lines below; judge each item by ONE question: does a VIEWER get a different, better video because of it, and
+is that proven by a test that fails without it? Items: R1 one results digest read by every writer; R2 trends and occasions
+reach the Shorts; R3 a Short's paid tags reach the learner; R4 subscribers gained weigh in the choices; R5 research asks the
+channel's own questions; R6 the rule optimizer judged by viewers' numbers; R7 three scripts, one winner; B1 no meeting can hold
+a video; B2 pre-mortem, auditor, monthly brief off; B3 a Short ready 24 hours before its slot and the month made whole; B4 the
+Partner Programme counted as YouTube counts it, both gates; B5 the dated push to 31 Jan (5 Shorts a week, a winner followed
+daily for 7 days, limits by month, off until his tap, ends by itself). FIND: an item that only writes a row and changes no
+video; money paid twice or past a limit (B3, B5, R7 above all); a card that needs nothing from him; a switch whose OFF is not
+the old behaviour; the month's turn and 31 Jan. Run every test file they touch on Linux. Faults first, each with file:line and
+a failing test on your branch.
+
+## JOB 18 - THE SEED: WHAT WINS IN OUR TWO FORMATS RIGHT NOW (branch duet/seed; files DUET/SEED_PLAYBOOK.md, DUET/SEED_TOPICS.md)
+The pipeline's writers learn from the channel's own numbers, and the channel starts with none: its first 35 Shorts must not be
+written cold. Using only public pages (nothing of the owner's name, channel or project typed anywhere), study Shorts published
+in the LAST 60 DAYS in the two formats DECISION.md chose, far above their own channel's usual (say how you measured it):
+at least 40, from at least 20 channels, small channels first (a new channel's breakout, not a giant's habit).
+SEED_PLAYBOOK.md: for each - link, channel size, views, date; its first line word for word (a quote under 15 words) and what
+the first 2 seconds SHOW; the turn that holds to the end; length; sound; title. Then the PATTERNS: at most 15 rules a writer
+can follow, each with the count of winners that show it and one counter-example; and at most 8 things winners never do.
+SEED_TOPICS.md: 40 topics for this channel in those formats, each with two first lines, the picture of second 1, and why it
+could travel now (name the occasion or trend and its date where one applies, 12 Dec 2026 to 31 Jan 2027); ranked; mark any
+that risks YouTube's reused or inauthentic content rules and leave it out of the top 30.
+Copy nothing: patterns and short quotes only. A claim without a counted source is marked GUESS.
