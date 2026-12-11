@@ -393,3 +393,11 @@ NEVER put a choice about the build to the OWNER: he decides only his money, his 
 what you are doing next, in two or three lines. DECIDED BY THE DESK today: the seven calls at the end of REPORT_JOB_5.md and
 the token of REPORT_JOB_6.md (the research job gets the built-in read-only token, never the merge token) - a builder of the
 desk mends them; do not mend them again.
+
+## THE FINAL HEAD IS NAMED (written by the desk, 11 Dec 2026 12:32 UTC)
+FINAL HEAD: ec6203f
+Branch week-10dec-join. Job 8 starts NOW on exactly this commit: it jumps every other job, as ORDER NOW says.
+A few small mends follow in the next hours (the picks of your own job 5 and job 6 mends among them, as ruled by the desk).
+When this file carries a line beginning FINAL HEAD 2: followed by a commit id, do job 8's step 1 again on that commit, and step 2
+only on git diff ec6203f...<that commit>; report in DUET/REPORT_JOB_8B.md on the same branch duet/final-check. Mend nothing.
+One fact for step 2: DUET/REPORT_JOB_1.md is inside this change by a slip of a pick; it is being taken out of the tree. Not a finding.
