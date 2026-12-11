@@ -973,9 +973,10 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         if mid in _NO_SAMPLING or f"sampling|{mid}" in DR._known(): body.pop("temperature", None)      # LIVE_AUDIT M4 (F4): a batch has no 400 to fall back on - the drift book's known refusal is applied before it is sent
         r = requests.post(ANTH + "messages/batches", headers=headers, json={"requests": [{"custom_id": "r1", "params": body}]}, timeout=60)
         if r.status_code >= 300: raise RuntimeError(f"batch create {r.status_code}: {r.text[:200]}")
-        bid = r.json()["id"]; t0 = time.time()
-        while time.time() - t0 < float(max_wait_min or S("BATCH_MAX_WAIT_MIN", float)) * 60:
-            time.sleep(min(60, 10 + (time.time() - t0) / 10))
+        bid = r.json()["id"]; t0 = time.time(); end_ = t0 + float(max_wait_min or S("BATCH_MAX_WAIT_MIN", float)) * 60
+        if PREPROD["on"] and PREPROD["deadline"]: end_ = min(end_, PREPROD["deadline"] - BATCH_CLOSE_LOOKS * BATCH_CLOSE_GAP_S)      # LONG L4 (G1, B4): never past the job's own guard - the close (and the direct call, the save) fit before it
+        while time.time() < end_:
+            time.sleep(max(0.0, min(60, 10 + (time.time() - t0) / 10, end_ - time.time())))
             st = requests.get(ANTH + f"messages/batches/{bid}", headers=headers, timeout=60).json()
             if st.get("processing_status") == "ended": break
         else:
