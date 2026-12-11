@@ -109,19 +109,35 @@ def _breaker_said(run_rows):
     t = [x for x in t if x]
     return max(t) if t else None
 
+JUDGED = ("short_stranger", "short_look")      # REVIEW1 S3 (the desk's ruling): the checks that are a model's JUDGEMENT of the film - his eye may overrule them
+
+def judged_only(r):
+    """REVIEW1 S3: was this kept Short kept ONLY by judgements (JUDGED) that ran and said FAIL - each named check's newest row on Feature_Ledger
+    is FAIL? Never for a fault the pipeline measured (short_type, short_scenes, short_open_move ...), never for a check that could not look or a
+    gate that did not run: only such a Short may be posted on his word."""
+    m = re.search(r"\(([^()]*)\)\s*$", str(r.get("status") or ""))
+    names = [n.strip() for n in (m.group(1) if m else "").split(",") if n.strip()]
+    if not names or any(n not in JUDGED for n in names): return False
+    last = {}
+    for x in store().rows("Feature_Ledger"):
+        if x.get("episode_id") == r.get("id") and x.get("stage") in ("short", "short_file"): last[str(x.get("feature"))] = x.get("status")
+    return all(last.get(n) == "FAIL" for n in names)
+
 def _breaker(rows):
     """K3 (c) (MEND list): the stop after SHORT_STOP_AFTER Shorts in a row fired, and Shorts among them were MADE and KEPT - ONE card, once a run (its
     key: the run's first Short): "Shorts are being kept", the check in plain words, "Watch:" the last kept one, "Post it" (posts it through the
-    existing approve path, his word over the failed check) and "Keep it". Either clears the stop. No clock: it waits on his list. Never raises."""
+    existing approve path, his word over the failed check) and "Keep it". Either clears the stop. REVIEW1 S3 (the desk's ruling): "Post it" only
+    when what kept the last one is a judgement (`judged_only`); else the card asks nothing and says a new Short is made after the wait. Never raises."""
     kept = [r for r in rows if _kept(r)]
     if not kept: return None
     try:
         from whatifs import notify as NT, specials as SP
-        last = kept[-1]; sid = last.get("id"); fid = str(last.get("file") or "").replace("drive:", "")
+        last = kept[-1]; sid = last.get("id"); fid = str(last.get("file") or "").replace("drive:", ""); post = judged_only(last)
         return NT.send(BREAKER, f"Shorts are being kept: {len(kept)} of the last {len(rows)} Shorts were made and kept, not posted - the last one {SP.held_words('(' + str(last.get('status') or '').split('(', 1)[-1])}. "
-                       "Post it posts that one; Keep it keeps it. Either way the next Short is made at once."
+                       + ("Post it posts that one; Keep it keeps it. Either way the next Short is made at once." if post else
+                          f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
-                       [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")], tier="now", episode=sid,
+                       [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
                        default="the Shorts stay kept; the next one is tried when the stop's wait ends", dedupe_key=f"{BREAKER}|{min(rows, key=lambda x: str(x.get('ts')))['id']}")
     except Exception as e: log(f"the card about kept Shorts was not sent: {scrub(e)[:120]}", "WARN"); return None
 

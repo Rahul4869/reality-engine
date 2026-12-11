@@ -554,7 +554,11 @@ def _kept_answer(row, choice):
     """K3 (c): his answer to the breaker card. "Post it" posts the last kept Short through the existing approve path (his word over its failed
     check: release.approved(kept_ok=True)); "Keep it" keeps it. Either clears the stop (shorts2._breaker_said reads the answered card)."""
     p = str(choice).split()
-    if len(p) >= 4 and p[0].upper() == "SHORTS" and p[1].upper() == "KEPT" and p[2].upper() == "POST": return approve(p[3], kept=True)
+    if len(p) >= 4 and p[0].upper() == "SHORTS" and p[1].upper() == "KEPT" and p[2].upper() == "POST":
+        from whatifs import shorts2 as SH2                          # REVIEW1 S3: his word overrules a JUDGEMENT only - never a measured fault or a check that did not run
+        row = next((r for r in store().rows("Specials") if r.get("id") == p[3]), None)
+        if not row or not SH2.judged_only(row): return "kept: it has a fault the pipeline found, so it is not posted; the next Short is made at once"
+        return approve(p[3], kept=True)
     return "kept: nothing is posted; the next Short is made at once"
 
 def approve(sid, replace=False, kept=False):
