@@ -1101,6 +1101,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             if topic.get("origin") == "viewer": pl["viewer"] = {"lead": VIEWER_LEAD, "question": " ".join(str(topic["premise"]).split()[:max(1, S("SHORT_PROMISE_WORDS_MAX", int))])}      # v12 PK3: the card the Short opens on, code-drawn - the plan's promise is model-written and never put in a viewer's mouth
             left, stop = time_left_min(), None
             if left is not None and left < MAKE_MIN: stop = ("time", f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no picture paid")      # REVIEW1 S2 (as episode.fits)
+            from whatifs.manage import paused
+            if not stop and paused(): stop = ("paused", "the engine was paused while it was written: no picture paid")      # REVIEW1 S7: a pause set mid-way stops the paid pictures too (due() asked only at the start)
             if stop:                                                 # nothing is bought for its pictures and clips: on record as a crash (the cadence waits HELD_WAIT_H)
                 _put(dict(rec, status=("FAILED (" + stop[1] + ")")[:120]))
                 if brk: LAD.order_tried(topic["follow_of"], stop[1], now)
