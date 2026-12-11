@@ -1035,10 +1035,21 @@ def _ab_file(ctx):
     if not isinstance(g.get("plan"), dict) or not g["plan"].get("scenes"): return None, (FAIL, "the Short reached the gate of its file without its plan of scenes")
     return g, None
 
+def _caption_font(ctx):
+    """JOB 19 (10): a Short drawn WITHOUT its caption font (fonts/Anton-Regular.ttf: the workflows fetch it, `|| true`) has its words in a stand-in
+    font - a FAIL of every Short's file, whatever its format, so it is held for him and never posted in a fallback font (switch SHORT_FONT_NEEDED_ON).
+    Offline (fake mode) the tests draw with the stand-in on purpose (shortab.LINE_CHARS): not judged there. None = nothing to say."""
+    if FAKE or not S("SHORT_FONT_NEEDED_ON", bool) or not isinstance(ctx.get("short_file"), dict): return None
+    from whatifs import shortab as AB
+    if os.path.isfile(AB.ANTON) and os.path.getsize(AB.ANTON) > 0: return None
+    return FAIL, "the Short was drawn without its caption font (fonts/Anton-Regular.ttf was missing), so its words are in a stand-in font"
+
 def p_short_type(ctx):
     """JOB 3 (D13; the owner's verdict of 10 Dec, point 1): THE WORDS READ AT A GLANCE ON A PHONE - on the made file, the height of the top line and of
-    the captions (the median of five caption groups) against the frame height: each at least SHORT_TYPE_MIN_PCT."""
+    the captions (the median of five caption groups) against the frame height: each at least SHORT_TYPE_MIN_PCT. JOB 19 (10): and in their own font."""
     from whatifs import shortab as AB
+    bad = _caption_font(ctx)
+    if bad: return bad
     f, out = _ab_file(ctx)
     if f is None: return out
     try: r = AB.type_report(f["path"], f["plan"], f.get("units") or [])

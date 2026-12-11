@@ -1381,6 +1381,7 @@ DEFAULTS = {
  "SHORT_SHARE_B": ("0", "JOB 3 (DECISION.md): share of Shorts in format B 'Your first day' (a numbered series told to you, about fifteen scenes, a bar that fills; of the last ten Shorts; a lever of D14)"),
  "SHORT_MIN_S_B": ("50", "JOB 3: the shortest a Short of format B may be, in seconds (the anchor, WINNERS.md row 13, ran 62 s; DECISION.md: about 60)"),
  "SHORT_MAX_S_B": ("64", "JOB 3: the longest a Short of format B may be, in seconds"),
+ "SHORT_FONT_NEEDED_ON": ("TRUE", "JOB 19 (10): a Short whose caption font (fonts/Anton-Regular.ttf) was missing when it was drawn fails check short_type, whatever its format: it is held for you, never posted in a stand-in font (offline test runs are not judged). FALSE = as before"),
  "SHORT_TYPE_MIN_PCT": ("4.0", "JOB 3 (the owner's verdict of 10 Dec: the words far too small to read on a phone): the top line and the captions of a Short of format A or B are at least this tall, in percent of the frame height, measured on the made file (check short_type; S1-S3 measured about 3)"),
  "STRANGER_VIDEO_TOK_S": ("100", "K11 (Google's page on video understanding, read 11 Dec 2026): the tokens of one second of a film the stranger sees - a frame a second at LOW media resolution and 32 a second of its sound (whatifs.stranger.inr prices the call with it)"),
  "STRANGER_AUDIO_TOK_S": ("32", "K14 (Google's page on audio understanding, read 11 Dec 2026: 32 tokens per second of audio): the tokens of one second of the voice take the stranger hears"),
