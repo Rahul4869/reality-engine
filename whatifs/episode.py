@@ -769,10 +769,16 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         g = ORG.work("D8", "script_gate", ep, lambda b: CON.run("script", {"d": d, "room": S_["room"], "hook_rec": S_.get("hook_rec"), "ep": ep, "shots": shots, "units": units, "pkg": S_.get("pkg") or {}, "probe": S_.get("probe"), "opening": S_.get("opening"),
                                                                            "plan": plan, "total": vo.duration}, ep),
                      measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "script"), settle=WR.gate_settle(ep, "script"))
+        rs_ = _script_reasons(S_, ep)                           # LONG L1 (B1): beside the gate's own failed rows, the LIST of reasons its one rewrite acts on before any picture is paid
+        if rs_: g = dict(g, ok=False, failed=list(g["failed"]) + [(f_, w_) for f_, w_, _h in rs_], held=(list(g["failed"]) if not g["ok"] else []) + [(f_, w_) for f_, w_, h_ in rs_ if h_])
         if not g["ok"]:
             from whatifs.org import salvo as SAL_                # RUL-MU2fix 21: a pair video keeps the salvo's own clock and counted tries
             if not fix and stage not in ("assets", "hold") and not SAL_.hold_card(d) and RP.rewrite(ep, slot_iso, g["failed"], _ep_cost(ep)):      # v12 B7 step 4: the viewer's seat held it - written once more, once a slot, before any card
-                return {"ok": False, "skipped": "rewrite", "why": "the viewer's seat held the script: the slot is written once more", "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
+                return {"ok": False, "skipped": "rewrite", "why": "the script gate held the script: the slot is written once more", "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
+            if rs_:                                              # LONG L1: not written once more - the hold names only what holds; a reason the final gate would pass goes on (the room's fail-forward)
+                g = dict(g, failed=g["held"])
+                if not g["failed"]: log("the room's critic asked for a revision and the slot could not be written once more - it goes on: " + "; ".join(w_ for _f, w_, _h in rs_)[:300], "WARN", ep)
+        if not g["ok"] and g["failed"]:
             st.update("Episodes", "episode_id", ep, {"status": "HOLD_QC", "notes": CK.set_attempts("contract hold (script): " + ", ".join(f for f, _ in g["failed"]), 1), "updated": iso()})
             from whatifs.org import salvo as SAL_                # v12 V4b step 6a (0b), R23 (3)/R24: a pair video's card says its clock; every other card is the base's
             _hc = SAL_.hold_card(d)
@@ -811,6 +817,22 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         except Exception as x: log(f"{ep}: uploaded-row check failed: {scrub(x)[:120]}", "WARN", ep)
         raise
     finally: FMT.use(""); SAL.use(None); flush_log()
+
+def _script_reasons(S_, ep):
+    """LONG L1 (B1): the reasons beside the script gate's own failed rows that its one rewrite acts on BEFORE any picture is paid - a LIST of
+    (check, why, holds); the room's critic verdict today (room.run_room returns it as room["critic"]; the plan checkpoint keeps it). holds = the final
+    gate would hold the film for it (check self_review reads the same stored verdict, contract.critique): when the slot cannot be written once more
+    it is held HERE, before the money; a reason the final gate would pass goes on, as the room's own fail-forward. Never raises (no reason then)."""
+    try:
+        from whatifs import contract as CON
+        room = (S_ or {}).get("room") or {}
+        v = room.get("critic") if isinstance(room, dict) else None
+        if not S("CONTRACT_ON", bool) or not isinstance(v, dict) or str(v.get("verdict") or "") != "REVISE": return []
+        cr = CON.critique({"room": room}, ep)
+        held = CON.run("final", {"d": (S_ or {}).get("d") or {}, "room": room, "critique": cr}, ep, write=False, only=(CON.p_critique,))["failed"]
+        return [("self_review", f"the room's critic asked for a revision (mean {v.get('mean')}): " + "; ".join(f"{k} {cr[k]:g}" for k in CON.CRIT_KEYS if isinstance(cr.get(k), float)), bool(held))]
+    except Exception as e:
+        log(f"the script gate's reasons could not be read ({type(e).__name__}: {scrub(e)[:120]}) - none is added", "WARN", ep); return []
 
 def _look_lever_acts(x, ep):
     """Can this lever of the look's free fix change THIS film? light: the Atmosphere pack is on and its level follows the plan (a fixed ATMOSPHERE_LEVEL
