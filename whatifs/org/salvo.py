@@ -257,7 +257,7 @@ def owed(eps=None):
     seq = _salvo_of(fid, rows).get("sequel")
     if not (isinstance(seq, dict) and str(seq.get("premise") or "").strip()): return ""
     p2 = str(S("SALVO_PART2") or "").strip()
-    if p2 and (by.get(p2) or {}).get("status") != "FAILED": return ""
+    if p2 and (by.get(p2) or {}).get("status") not in ("FAILED", "RESUMING"): return ""      # LONG L5: a Part 2 the job clock stopped cleanly is still owed
     return fid
 
 def took(ep, d):
