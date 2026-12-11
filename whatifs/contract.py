@@ -1695,6 +1695,7 @@ def register():
     for k in ("contract_hold", "creative_review"): NT.register(k, on_answer=_answer)
     NT.register("creative_review", on_answer=_answer, on_default=_review_silence)      # v12 B-OWNER (PART 7): his silence (nothing runs with TWO_SCREENS_ON FALSE)
     NT.register("decided_post", on_answer=_answer)                                     # ... and its "Take it down" (UNPOST <ep>)
+    NT.register("scheduled", on_answer=_answer)                                        # FACE2 T4: the "Video scheduled" row's own "Take it down" (UNPOST <ep>)
 
 # ------------------------------------------------------------------ creative self-review (6 points) + owner approval gate
 def critique(ctx, ep):
