@@ -180,8 +180,35 @@ def test_m2_6_the_pick_gives_b_only_a_place_or_a_day_and_a_or_b_no_number_hook(s
         assert not {SH.hook_for(fmt, [{"format": fmt, "hook": "you_pov"}, {"format": fmt, "hook": "verdict_first"}], f"SH{i}")["level"] for i in range(10)} & numbers
     assert {SH.hook_for("S1", [], f"SH{i}")["level"] for i in range(40)} <= set(FMT.SHORT_HOOKS)      # S1 to S3 keep every hook
     # JOIN3 P1 (the desk's ruling): the join's run() draws the format FIRST and the topic after it (COMPANY C1), so the source pin of the mend's run()
-    # line is not kept. By behaviour the join's run() does NOT skip B for a premise naming no place and no day (probe: B on "What if you fell into a
-    # pool of mercury?"): short_pick(premise=) above is not yet called by run() - that part of ruling 6 is stopped and told to the desk, not guessed.
+    # line is not kept. JOIN4 J4: run() now tells short_pick the premise where it is fixed before the format (an order) - the test below, by behaviour.
+
+
+def test_m2_6_run_tells_the_pick_a_premise_fixed_before_the_format_and_the_normal_road_is_unchanged(monkeypatch, setting):
+    """JOIN4 J4 (the desk's ruling on MEND2 ruling 6): an order carries its premise before the format is drawn - run() hands it to short_pick, so a
+    premise with no place and no day never gets B; one with a place or a day may; a forced format wins; B stays when it is the only format with a share.
+    Where the premise is written after the format (the normal road: no order) the pick is asked exactly as before. Red on cbff509: B for the mercury order."""
+    from whatifs import shorts2 as SH
+    class Stop(Exception): pass
+    real = FMT.short_pick; picks = []
+    monkeypatch.setattr(FMT, "short_pick", lambda ep, hist=(), **k: picks.append((real(ep, hist, **k), k.get("premise", None))) or picks[-1][0])
+    monkeypatch.setattr(SH, "history", lambda n=10: [{"id": f"SHH{i}", "format": "A", "hook": "", "script": ""} for i in range(5)])     # B is furthest below its share
+    monkeypatch.setattr(SH, "hook_for", lambda *a, **k: (_ for _ in ()).throw(Stop()))                                  # stopped right after the topic: nothing is written or paid
+    given = {"p": ""}; monkeypatch.setattr(SH, "_order_premise", lambda q: given["p"])
+
+    def run_with(order_premise, shares=(("S1", "0"), ("S2", "0"), ("S3", "0"), ("A", "50"), ("B", "50"))):
+        for k, v in shares: setting("SHORT_SHARE_" + k, v)
+        given["p"] = order_premise; picks.clear()
+        monkeypatch.setattr(SH, "order_due", lambda now=None: {"video_key": "SHW1", "plan": ""} if order_premise else None)
+        try: r = SH.run(force=True, publish=False, now=core.now_utc(), episode_id="SHJ4")
+        except Stop: r = "stopped"
+        assert len(picks) == 1, picks
+        return picks[0], r
+    assert run_with("What if you fell into a pool of mercury?") == (("A", "What if you fell into a pool of mercury?"), "stopped")       # no place, no day: B is skipped
+    assert run_with("What if you spent your first day on Mars?")[0] == ("B", "What if you spent your first day on Mars?")              # a place or a day: B may
+    assert run_with("")[0] == ("B", None)                                                                                             # the normal road: the format first, no premise
+    setting("SHORT_FORMAT_FORCE", "B"); assert run_with("What if you fell into a pool of mercury?")[0][0] == "B"; setting("SHORT_FORMAT_FORCE", "")      # a forced format wins
+    only_b = (("S1", "0"), ("S2", "0"), ("S3", "0"), ("A", "0"), ("B", "100"))
+    assert run_with("What if you fell into a pool of mercury?", only_b)[0][0] == "B"                                                 # B is the only format with a share
 
 
 def test_m2_7_a_forced_pitch_is_not_chosen_and_its_package_speaks_of_its_own_premise():
