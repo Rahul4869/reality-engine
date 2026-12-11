@@ -1,0 +1,30 @@
+"""FACE2 (his face, second list; NOTES/LIVE_AUDIT/FACE2_BRIEF.md, 11 Dec 2026): nothing stale, nothing wrong, nothing log-like on his dashboard and
+his cards. One test (or more) per find of COMPANY_AUDIT_F.md, each run through the real code path, each red before its mend."""
+import datetime as dt, json
+from whatifs import core, notify as NT, dash as DS
+
+
+def _row(aid, kind, text, created, key=None, buttons=(), **kw):
+    """One Owner_Actions row planted as notify.send writes it (status OPEN)."""
+    r = {"id": aid, "created": created, "tier": "week", "kind": kind, "episode_id": kw.pop("episode_id", ""), "text": text,
+         "buttons": json.dumps([list(b) for b in buttons]), "default_action": "", "expires_at": "", "status": "OPEN", "answered_at": "", "answer": "",
+         "channel": "", "delivered_at": "", "dedupe_key": key or f"{kind}|{aid}", "urgent": ""}
+    r.update(kw); core.store().append("Owner_Actions", [r]); return r
+
+def _open(kind=None):
+    return [r for r in NT.open_rows() if kind is None or r.get("kind") == kind]
+
+
+# ------------------------------------------------------------------ F2: a recharge closes its top-up reminders; the morning message names the newest
+def test_f2_a_recharge_closes_its_topup_reminders_and_the_morning_names_the_newest(setting):
+    from whatifs import digests as DG
+    setting("TWO_SCREENS_ON", "TRUE"); setting("FAL_FUNDED_USD", "10")
+    _row("T1", "topup", "Top-up reminder. fal runs out in about 9 days - recharge by 15 Dec.", "2026-12-01T03:00:00Z", "topup|2026-12-01")
+    _row("T2", "topup", "Top-up reminder. fal runs out in about 2 days - recharge by 13 Dec.", "2026-12-10T03:00:00Z", "topup|2026-12-10")
+    _row("T3", "topup", "Top-up reminder. Claude runs out in about 4 days - recharge by 15 Dec.", "2026-12-09T03:00:00Z", "topup|2026-12-09")
+    head = DG.head("daily")
+    assert "about 2 days" in head and "about 9 days" not in head and "Claude runs out" not in head, head      # the newest top-up line only, never the oldest
+    assert DS.funded("fal", "20")[0]
+    assert [r["id"] for r in _open("topup")] == ["T3"], _open("topup")                                        # fal's reminders closed; Claude's still stands
+    assert {r["id"]: r["answer"] for r in core.store().rows("Owner_Actions") if r["id"] in ("T1", "T2")} == {"T1": "done: you recorded a fal recharge", "T2": "done: you recorded a fal recharge"}
+    assert "fal runs out" not in DG.head("daily")
