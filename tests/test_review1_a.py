@@ -126,3 +126,26 @@ def test_a11_a_late_tap_is_told_what_happened_in_plain_words(monkeypatch, settin
     for out in (said,): assert t not in out and d not in out and "ANSWERED" not in out and "DEFAULTED" not in out
     i = next(k for k, (l, v) in enumerate(json.loads(next(r for r in core.store().rows("Owner_Actions") if r["id"] == t)["buttons"])) if v == "KEEP B11")
     assert DS.route(f"ACT|{t}|{i}") == (False, 'That was already settled: you tapped "Change it".')        # WhatsApp and the dashboard: "Not done: That was already settled: ..."
+
+
+# ------------------------------------------------------------------ A1: the title pick and the comment-reply ask ship off; no title pick for format B
+def test_a1_as_shipped_no_title_card_and_no_reply_is_asked(monkeypatch, setting):
+    from whatifs import packaging as PK, community as CM
+    from tests.test_job4b_face import _made_short
+    setting("TWO_SCREENS_ON", "TRUE"); st = core.store()
+    assert core.DEFAULTS["SHORT_TITLE_PICK_ON"][0] == "FALSE" and core.DEFAULTS["COMMENT_REPLY_ASK_ON"][0] == "FALSE"
+    _made_short("SH209912111101")
+    st.append("Comment_Queue", [{"ts": core.iso(), "episode_id": "EPA1", "comment_id": f"a1c{i}", "text": f"Guilty {i}", "draft": "Noted for the record.", "status": "QUEUED"} for i in range(3)])
+    assert PK.short_title_ready() == 0 and CM.reply_ready({"episode_id": "EPA1"}) == 0
+    assert not [r for r in st.rows("Owner_Actions") if r["kind"] in ("short_title", "comment_reply")]        # nothing put to him
+    setting("SHORT_TITLE_PICK_ON", "TRUE"); setting("COMMENT_REPLY_ASK_ON", "TRUE")                     # the old values: the old behaviour
+    assert PK.short_title_ready() == 1 and CM.reply_ready({"episode_id": "EPA1"}) == 3
+
+def test_a1_no_title_pick_for_a_format_b_short_even_when_on(setting):
+    from whatifs import packaging as PK
+    from tests.test_job4b_face import _made_short
+    setting("TWO_SCREENS_ON", "TRUE"); setting("SHORT_TITLE_PICK_ON", "TRUE"); st = core.store()
+    _made_short("SH209912111102", title="Your First Day On Mars (Day 3)"); _made_short("SH209912111103")
+    st.update("Specials", "id", "SH209912111102", {"format": "B"}); st.update("Specials", "id", "SH209912111103", {"format": "A"})
+    assert PK.short_title_ready() == 1
+    assert [r["episode_id"] for r in st.rows("Owner_Actions") if r["kind"] == "short_title"] == ["SH209912111103"]      # the B Short keeps its series title
