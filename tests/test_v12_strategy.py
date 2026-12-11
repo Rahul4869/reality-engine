@@ -1360,6 +1360,35 @@ def test_the_ceos_month_still_fails_check_a_on_two_real_decisions_beside_a_savin
     ok, said = SW.strategy_of(core, "EP209912310900", org=True)
     assert not ok and said.startswith("(a) ") and "FORMAT_SHARE_F1" in said and "SHORT_SHARE_S2" in said and "SAVING_ROW_KEY" not in said, said
 
+def _strategy_row(core, i, text, key):
+    r = {c: "" for c in core.TABS["Owner_Actions"]}
+    r.update({"id": i, "created": core.iso(core.now_utc()), "tier": "week", "kind": "strategy", "text": text, "buttons": "[]", "status": "OPEN", "dedupe_key": key})
+    return r
+
+def test_the_ceos_month_counts_only_the_decisions_own_row_beside_another_strategy_inform_row(setting):
+    """JOIN4 (the desk's ruling on the rehearsal's red at tools/rehearsal.py:353, EP202612111737): "strategy" is an INFORM kind that other parts send
+    too (REVIEW1 A6's Decided row about the two new Short shapes; org/salvo.py's lines) - check (a) counts only the rows that say "Strategy decided:"."""
+    from tools import sweep as SW
+    core.store().append("Owner_Actions", [_strategy_row(core, "A6ROW", "From today your Shorts come in two new shapes: 'If this happened to you' and "
+                                                         "'Your first day'. Nothing to do.", "strategy|job3_short_formats")])
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert ok and said.startswith("the month's decision held:"), said
+
+def test_the_ceos_month_still_fails_check_a_on_a_second_decided_row(setting):
+    """JOIN4, the over-exclusion side: still exactly ONE "Strategy decided:" row - a second one fails."""
+    from tools import sweep as SW
+    core.store().append("Owner_Actions", [_strategy_row(core, "DECX", "Strategy decided: a planted second decision.", "strategy|DEC-planted")])
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert not ok and said == "(a) the ticket or the action is missing (2 action(s))", said
+
+def test_the_ceos_month_still_fails_check_a_when_no_row_says_strategy_decided(monkeypatch, setting):
+    """JOIN4, the other side: the decision's row must say "Strategy decided:" - a strategy row that says something else is not counted, so none fails."""
+    from tools import sweep as SW
+    from whatifs.org import strategy as STR
+    monkeypatch.setattr(STR, "text_of", lambda r, st=None: "Seen: the decision's row says something else")
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert not ok and said == "(a) the ticket or the action is missing (0 action(s))", said
+
 class _StubStore:
     """Just the two tabs the judge helper `_his_undo` reads."""
     def __init__(self, decisions, tickets): self.t = {"Decisions": decisions, "Tickets": tickets}
