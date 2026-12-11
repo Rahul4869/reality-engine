@@ -796,6 +796,8 @@ def learn():
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
+    try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
+    except Exception as x: log(f"ROLES B2 move skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
@@ -1180,6 +1182,21 @@ def opt_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("OPT_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("v12 B8 14b: the optimizer's calls now count as growth extras: " + ", ".join(done))
+    return done
+
+# ROLES B2 (his item 636): runs nobody acts on step aside - the monthly pre-mortem and the monthly independent audit. Moved once, only where the cell
+# still holds the old default TRUE (a value he typed is never touched); a cell missing from his Sheet reads the new default FALSE.
+ROLES_B2_FLIPS = (("PREMORTEM_ON", "TRUE", "FALSE"), ("AUDITOR_ON", "TRUE", "FALSE"))
+
+def roles_b2_upgrade(st):
+    """ONE time: PREMORTEM_ON and AUDITOR_ON TRUE -> FALSE where the cell still holds the old default. Never runs twice. Returns the cells moved."""
+    if str(S("ROLES_B2_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, old, new in ROLES_B2_FLIPS if have.get(k) == old]
+    for k, old, new in ROLES_B2_FLIPS:
+        if k in done: set_setting(k, new)
+    set_setting("ROLES_B2_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("ROLES B2: runs nobody acts on step aside: " + ", ".join(done))
     return done
 
 # v12 DRAWN (P19, RR-43): the talking cast stays OFF until DRAWN-b's step B1 shows its 3:4 art at its own shape (today it is stretched to
@@ -1814,6 +1831,7 @@ def money_check():
 
 def monthly_brief():
     JOB["name"] = "brief"; st = store()
+    if not S("MONTHLY_BRIEF_ON", bool): log("monthly brief: steps aside (MONTHLY_BRIEF_ON FALSE) - no model call, no e-mail"); return      # ROLES B2 (item 636): nobody reads it
     rev = [dict(r, month=G.month_key(r.get("month")) or r.get("month"), inr_received=G.money_num(r.get("inr_received"))) for r in st.rows("Revenue_Log")[-3:]]
     data = {"analytics": st.rows("Analytics")[-15:], "spend_month": G.own_spend_inr(), "cap": G.cap_inr(),      # v12 V4: his own money
             "revenue": rev,
@@ -1893,6 +1911,8 @@ def setup():
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
+    try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
+    except Exception as x: log(f"ROLES B2 move skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
