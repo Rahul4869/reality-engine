@@ -293,7 +293,7 @@ def arrivals(now=None):
             if days not in ASK_DAYS: continue
             key = f"credit_line|{p['from']}|{p['until']}|{days}"
             if _told(key): continue
-            html = (f"<p>Your Claude plan's API credit of USD {p['usd']:.0f} is due from {p['from']} and counts until {p['until']}.</p>"
+            html = (f"<p>Your Claude API credit of USD {p['usd']:.0f} is due from {p['from']} and counts until {p['until']}.</p>"
                     "<p>Look at platform.claude.com, Settings, Billing. Tap It has arrived only when the page shows it. Until you tap, nothing changes: every "
                     "Claude call counts against your monthly cap as it does now.</p>")
             NT.mail("credit_line", "Has your Claude credit arrived?", html, buttons=ARRIVE_BUTTONS, dedupe_key=key); n += 1
