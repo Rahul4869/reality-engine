@@ -76,7 +76,7 @@ def verdict(ans, premise, title, kind="short"):
         at = None if ans.get("understood_at_s") in (None, "") else float(ans["understood_at_s"]); k = float(ans.get("watch"))
         v = ans.get("voice") if isinstance(ans.get("voice"), dict) else None
         ear = kind in ("ear", "ear_long")
-        mm = ans.get("mismatch") if isinstance(ans.get("mismatch"), list) else ([] if ear else None)
+        mm = ans.get("mismatch") if isinstance(ans.get("mismatch"), list) else ([] if kind != "short" else None)      # REVIEW1 B6: only a finished Short's bars read the mismatch list; a long opening's answer without it is read
         if mm is None or v is None: raise ValueError("form")
     except (TypeError, ValueError): return "unread", "the stranger's answer is not the form that was asked", ""
     long = kind in ("long", "ear_long"); about = " ".join(str(ans["about"]).split())[:200]
