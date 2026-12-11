@@ -162,3 +162,32 @@ def test_r2_the_occasion_heads_up_goes_to_him_only_when_a_special_will_really_be
     a = OCC.heads_up(t); assert a and "Halloween" in next(r for r in st().rows("Owner_Actions") if r["id"] == a)["text"]
     core.set_setting("OCCASION_HEADSUP_IF_MADE", "FALSE"); core.set_setting("SPECIALS_ON", "FALSE")
     assert OCC.heads_up(t) == a                                                                                       # FALSE = the old card whatever SPECIALS_ON says (deduped: the same card)
+
+# ------------------------------------------------------------------ R3: what a Short paid for is used - its drives reach the learning core
+def _whole_short(monkeypatch, sid, when):
+    from whatifs import shorts2 as SH, publish as PUB, notify as NT
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    st().append("Premise_Bench", [{"bench_id": f"B{sid}", "premise": f"What if the Moon left tonight {sid}?", "headline": "x", "family": "", "ptype": "collective",
+                                   "status": "READY", "claude_score": 9, "gemini_score": 9, "combined": 9, "added": iso(when)}])
+    core.set_setting("SHORTS_REVIEW_FIRST_N", "3"); core.set_setting("PSYCHE_TAGS_ON", "TRUE")
+    r = SH.run(force=True, now=when, episode_id=sid); assert r["ok"], r
+    return next(x for x in st().rows("Video_Features") if x["video_key"] == sid)
+
+def test_r3_the_drives_a_short_paid_for_reach_the_learning_core_and_it_learns_per_drive(monkeypatch):
+    from whatifs import brain as BR
+    from whatifs.org import psyche as PSY
+    core.set_setting("SHORT_DRIVES_ON", "TRUE")
+    vf = _whole_short(monkeypatch, "SHRD1", dt.datetime(2026, 12, 16, 6, 0, tzinfo=dt.timezone.utc))
+    dv = json.loads(vf["drives"]); lead = dv["lead"]
+    assert lead in PSY.DRIVES and dv["beats"]                                                                         # the paid tag call's answer, kept
+    for k in range(3):
+        st().append("Video_Features", [{"video_key": f"vkr{k}", "yt_id": f"yr{k}", "format": "short", "drives": json.dumps({"lead": lead})}])
+        st().append("Analytics", [{"episode_id": f"E{k}", "yt_id": f"yr{k}", "views": 100, "engaged_views": 60, "avg_view_pct": 50}])
+    BR.link_yt("SHRD1", "yrd1"); st().append("Analytics", [{"episode_id": "SHRD1", "yt_id": "yrd1", "views": 100, "engaged_views": 70, "avg_view_pct": 60}])
+    lib = BR.update_library(now=NOW, fmt="short"); row = next(r for r in st().rows("Technique_Evidence") if r["technique_id"] == f"short:psyche:{lead}")
+    assert f"short:psyche:{lead}" in lib and int(row["n_videos"]) == 4                                                # the made Short counted under its own drive
+
+def test_r3_cell_false_keeps_the_old_row(monkeypatch):
+    core.set_setting("SHORT_DRIVES_ON", "FALSE")
+    vf = _whole_short(monkeypatch, "SHRD2", dt.datetime(2026, 12, 16, 7, 0, tzinfo=dt.timezone.utc))
+    assert vf["drives"] == ""

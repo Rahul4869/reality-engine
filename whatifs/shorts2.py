@@ -359,6 +359,12 @@ def _company(topic, ep, rs=None):
     txt = "\n".join(out)
     return (txt[:COMPANY_MAX - 1] + "\n") if txt else ""
 
+def _drives_kw(sc):
+    """ROLES R3 (item 636): the psyche tags the Short paid for, passed to the learning core's tag so it learns per drive for Shorts as for long videos
+    ({} when SHORT_DRIVES_ON is FALSE or the Short has none: the old row byte for byte)."""
+    d = sc.get("_drives")
+    return {"drives": d} if S("SHORT_DRIVES_ON", bool) and isinstance(d, dict) and d else {}
+
 def _offer(fmt, now=None):
     """ROLES R2 (item 636): the occasions of the next OCCASION_AHEAD_DAYS days and this week's rising angles of the trend scout, OFFERED to the Short's
     writers - taken only when it fits the premise and the format, never forced ('' when SHORT_OFFER_CHARS is 0 or nothing is on offer). Never raises."""
@@ -1007,7 +1013,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         out = made["path"]
         footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
         BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
-               arm=choice.get("p_draws"), holdout=choice.get("holdout"))          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
+               arm=choice.get("p_draws"), holdout=choice.get("holdout"), **_drives_kw(sc))          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
         BR.forecast(ep, "short", hook=arch)
         reviewed = sum(1 for r in _rows() if not _unmade(r))
         rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
