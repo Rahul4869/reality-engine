@@ -81,15 +81,16 @@ def _rereads(sent):
 
 def test_an_idle_tick_reads_its_tabs_in_one_request_and_never_reads_a_tab_again_it_did_not_write(monkeypatch, setting):
     from whatifs import manage as MG
-    _live(setting); MG.tick()                                                   # the first tick of the day did its daily work: the next one is the idle tick of every half hour
+    _live(setting); setting("PRODUCE_AHEAD_HOURS", "0")                         # JOIN4 J2: no long slot inside the production window, at any hour the test runs (born at 01:26 UTC, 39 h before the next slot;
+    MG.tick()                                                                   # inside the 30-hour window the ladder's gate runs - its reads are not the idle tick's). The first tick of the day did its daily work: the next one is the idle tick of every half hour
     local = core.store(); d = copy.deepcopy(local.d)
     a, G, sent, dispatched = _tick(monkeypatch, True, local, d)
     assert a == {"action": "idle"} and dispatched == [], (a, dispatched)
     reads = [t for m, t in sent if m == "GET"]
     assert reads.count("batchGet") == 1 and _rereads(sent) == [], (reads, _rereads(sent))
-    singles = [t for t in reads if t in MG.TICK_TABS and t != "batchGet"]
+    singles = [t for t in reads if t != "batchGet"]                            # JOIN4 J2: every tab, the batch's or not - a461974's Packaging_Tests was read alone in every tick
     writes = {t for m, t in sent if m != "GET"}
-    assert not [t for t in singles if t not in writes], f"a tab of the batch was read alone though this tick never wrote it: {singles}"
+    assert not [t for t in singles if t not in writes], f"a tab was read alone though this tick never wrote it: {singles}"
     assert len(reads) <= 12 and core.sheet_calls()["busiest_minute"] < core.SHEET_PER_MIN, (len(reads), reads, core.sheet_calls())
     b, _G, sent_b, _d = _tick(monkeypatch, False, local, d)                          # the same tick without the batch: the requests it saves, measured on the same stub
     assert b == a and len([1 for m, _ in sent_b if m == "GET"]) > 2 * len(reads), (len(sent_b), len(sent))
