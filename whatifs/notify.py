@@ -243,6 +243,7 @@ def _shape(kind, episode, buttons, default, expires_h, dedupe_key):
     if k == HOLD and not buttons: buttons = [("Done", "OK")]
     if k == HOLD and kind != "org_lever": expires_h = None                              # v12 B-OWNER (DQ-CR1): a hold never closes by time - its row stays OPEN until his tap, or until contract.hold_sweep finds the video no longer held
     if kind in WAITS: expires_h = None                              # FINISHED BY FABLE (CA2-12): a card for a thing still open never closes by time, whatever its caller gave
+    if k == CARD and not buttons and kind not in WAITS and not expires_h: expires_h = INFORM_KEEP_H      # FACE2 F8: a card with no answer to give closes as an inform row does, never stays for ever
     if k == INFORM and kind not in STANDING_KINDS:
         if expires_h is None: expires_h = INFORM_KEEP_H
         if dedupe_key is None: dedupe_key = f"{kind}|{episode or ''}|{_india_day()}"
