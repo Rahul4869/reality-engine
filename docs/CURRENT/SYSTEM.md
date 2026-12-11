@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 171 code modules, 1283 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 173 code modules, 1300 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -490,6 +490,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/lookalike.py | The look guard: a fingerprint of a finished film's sampled pictures, compared with our last ten films of its kind. |
 | whatifs/machine_time.py | Machine time: the month's GitHub machine minutes counted from job times, the warnings before the monthly limit and the room check before big jobs. |
 | whatifs/maker.py | The maker's line (D7): one sentence of his own, asked at a topic's Short, spoken after a lead-in as the long video's last words and kept in its description - never cut, never mended. |
+| whatifs/makeup.py | The buffer (ROLES B3, his item 636): a Short or a long video that failed or was held does not lose the month its place - it is made up in the same month at the next free slot while the month's money holds it; what the month's end leaves is carried into the next month's first week only when that month's free money holds it, and he gets ONE line with the count. |
 | whatifs/manage.py | Scheduler and upkeep: tick, release, packaging rescue, hold/resume, trend scout, learning loop, guardian, setup, self-test and the one-time setting moves. |
 | whatifs/media.py | fal.ai images and clips, free NASA/Pexels footage, depth maps, motion graphics and fake assets for rehearsal. |
 | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
@@ -514,6 +515,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/preview.py | Script Preview: scout and writers' room only, then one email with title, hook, script, shot list and estimated cost. |
 | whatifs/prompts.py | Every role's brief (the prompt templates), packed for prompt caching; filled with fill(), never str.format. |
 | whatifs/publish.py | Publishing: YouTube upload (scheduled, verified), thumbnail, captions, playlist, AI label; Instagram and Facebook Reels; Drive archive; Gmail notices. |
+| whatifs/push.py | The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it for PUSH_WINNER_DAYS, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. |
 | whatifs/qc.py | Quality checks before anything goes public; any FAIL stops the upload of that file. |
 | whatifs/reach.py | Impressions and thumbnail click-through per video per day from the YouTube Reporting API. |
 | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
@@ -1024,8 +1026,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
-| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 399.99 |
-| one month | | | 4823.94 |
+| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
+| one month | | | 4753.94 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 5350 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
@@ -1102,3 +1104,4 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | A key has no end date | token_undated | card | needs | nothing changes; it is reported in the morning message |
 | A cast voice is gone | voice_gone | card | needs | nothing changes; it is reported in the morning message |
 | A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
+| Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
