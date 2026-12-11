@@ -103,14 +103,14 @@ def test_a_drive_download_failing_is_one_request_and_raises(drive, monkeypatch, 
                                       ("quota used up", K.Resp(429, {"error": {"code": 429}})), ("wrong shape", K.Resp(500, "<html>500</html>"))])
 def test_an_email_refused_is_one_request_and_answers_false(monkeypatch, case, ans):
     """Gmail refuses: ONE request, False to the caller (notify.mail sends the row all the same; the alarm road tries WhatsApp)."""
-    K.real(monkeypatch, PUB); monkeypatch.setattr(PUB, "gheaders", lambda: {"Authorization": "Bearer t-test"}); core.set_setting("OPERATOR_EMAIL", "owner@example.invalid")
+    K.real(monkeypatch, PUB); monkeypatch.setattr(PUB, "gheaders", lambda: {"Authorization": "Bearer t-test"}); core.set_setting("OPERATOR_EMAIL", "owner@example.com")
     net = K.install(monkeypatch, lambda m, u, kw: ans)
     assert PUB.email("A test", "<p>x</p>") is False and len(net.calls) == 1
 
 
 def test_an_email_timeout_never_stops_the_note_reaching_the_screens(monkeypatch):
     """Gmail times out (publish.email does not catch it): notify.mail catches, and the note is still a row for WhatsApp and the dashboard."""
-    K.real(monkeypatch, PUB); monkeypatch.setattr(PUB, "gheaders", lambda: {"Authorization": "Bearer t-test"}); core.set_setting("OPERATOR_EMAIL", "owner@example.invalid")
+    K.real(monkeypatch, PUB); monkeypatch.setattr(PUB, "gheaders", lambda: {"Authorization": "Bearer t-test"}); core.set_setting("OPERATOR_EMAIL", "owner@example.com")
     core.set_setting("TWO_SCREENS_ON", "TRUE")
     K.install(monkeypatch, lambda m, u, kw: K.timeout())
     aid = NT.mail("pipeline_stop", "Needs a look", "<p>A test.</p>", dedupe_key="pipeline_stop|job15")
