@@ -105,10 +105,38 @@ def _preflight_mail(why):
                   "If it says a key is missing, add it under Settings > Secrets and variables > Actions on GitHub.</p>")
 
 def _resumable(slot_iso):
-    """A failed attempt for this slot that left a checkpoint: a retry resumes from it (the AI writing and the paid pictures are not paid for twice)."""
+    """A failed attempt for this slot that left a checkpoint: a retry resumes from it (the AI writing and the paid pictures are not paid for twice).
+    LONG L2 (B2): when none is for this slot, the try adopts the failed row whose slot has passed (adopted())."""
     for e in reversed(store().rows("Episodes")):
         if e.get("slot_et") == slot_iso and e.get("status") == "FAILED" and not e.get("yt_id") and CK.has(e) and CK.attempts(e) < 2: return e
+    return adopted()
+
+MOVED = "moved=1"        # LONG L2 (B2): the notes mark of a row adopted by a later slot - it is adopted once, never moved again
+def _moved(row): return MOVED in str((row or {}).get("notes") or "")
+
+def _adoptable(eps=None, now=None):
+    """LONG L2 (B2): the NEWEST failed try whose slot has passed, when its checkpoint can still be used: no yt_id (AF-L2: an uploaded row is never
+    made twice), a checkpoint, fewer than two attempts, never moved before, not a film of the launch pair (SALVO_FLAGSHIP / SALVO_PART2 keep their
+    own road), and no film made after it. None otherwise. Reads only; checkpoint cleaning keeps this row's checkpoint."""
+    from whatifs.core import parse_iso
+    rows = store().rows("Episodes") if eps is None else eps; now = now or now_utc()
+    pair = {str(S(c) or "").strip() for c in ("SALVO_FLAGSHIP", "SALVO_PART2")} - {""}
+    for e in reversed(rows):
+        if e.get("status") in ("DROPPED", "SKIPPED", "KILLED"): continue
+        t = parse_iso(str(e.get("slot_et") or ""))
+        if e.get("status") != "FAILED" or e.get("yt_id") or not t or t > now: return None       # a film made (or in the making) after it: the try is not the next one
+        if not CK.has(e): continue
+        return e if (CK.attempts(e) < 2 and not _moved(e) and e.get("episode_id") not in pair) else None
     return None
+
+def adopted(eps=None):
+    """LONG L2 (B2): the failed row the next try adopts (its checkpoint resumed in the new slot: nothing bought twice), or None. Never while the next
+    long video is the launch pair's (flagship_due / owed): the pair's rule is unchanged."""
+    try:
+        e = _adoptable(eps)
+        return e if e and not (SAL.flagship_due() or SAL.owed(eps)) else None
+    except Exception as x:
+        log(f"the failed try could not be read for a resume ({type(x).__name__}: {scrub(x)[:100]}) - a new episode is made", "WARN"); return None
 
 def _stage_plan(ep, out, eps_left, slot_iso):
     """Steps 1-3 of an episode. Returns a JSON-able state dict (this is what the 'plan' checkpoint stores)."""
@@ -709,7 +737,10 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
     JOB["episode"] = ep; out = os.path.join(WORK, ep); os.makedirs(out, exist_ok=True)
     try: refresh_spend()           # v8.3: spend made by other jobs since this one started counts before any new paid step
     except Exception as e: log(f"spend refresh skipped: {scrub(e)}", "WARN")
-    if prev: st.update("Episodes", "episode_id", ep, {"status": "PLANNING", "slot_et": slot_iso, "notes": CK.set_attempts(prev.get("notes"), CK.attempts(prev) + 1), "updated": iso()})
+    if prev and not fix and prev.get("slot_et") != slot_iso:                  # LONG L2 (B2): adopted by a later slot - the slot keeps its own two tries; the row is marked moved (once)
+        log(f"the failed try of {prev.get('slot_et')} is resumed for this slot from its checkpoint: nothing it bought is bought again", "INFO", ep)
+        st.update("Episodes", "episode_id", ep, {"status": "PLANNING", "slot_et": slot_iso, "notes": CK.set_attempts(f"{prev.get('notes') or ''} | {MOVED}".strip(" |"), 1), "updated": iso()})
+    elif prev: st.update("Episodes", "episode_id", ep, {"status": "PLANNING", "slot_et": slot_iso, "notes": CK.set_attempts(prev.get("notes"), CK.attempts(prev) + 1), "updated": iso()})
     else: st.append("Episodes", [{"episode_id": ep, "slot_et": slot_iso, "status": "PLANNING", "notes": "attempts=1", "updated": iso()}])
     if pf_ok:                                                                  # PK1 (F4): only a check that RAN and passed, and a row that was written
         try:
@@ -810,7 +841,8 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         from whatifs import premise as PR, craft as CR
         if isinstance(e, (PR.SkipSlot, CR.BelowBar)):           # v8.10: below the quality bar = a skipped slot + an email, never a crash (no Repair Bot, no retry)
             return PR.skip_slot(str(e), ep, slot_iso)
-        log(f"episode failed: {e}", "ERROR"); st.update("Episodes", "episode_id", ep, {"status": "FAILED", "notes": CK.set_attempts(str(e)[:360], CK.attempts(next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {}))), "updated": iso()})
+        cur_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {})          # LONG L2: a moved row keeps its mark (it is never moved twice)
+        log(f"episode failed: {e}", "ERROR"); st.update("Episodes", "episode_id", ep, {"status": "FAILED", "notes": CK.set_attempts(str(e)[:360] + (f" | {MOVED}" if _moved(cur_) else ""), CK.attempts(cur_)), "updated": iso()})
         try:                                                    # AF-L2 (audit ruling 1b step 4): a row that holds a yt_id was uploaded - kept private, he is told once, its slot is owned (never made again)
             up_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep and r.get("yt_id")), None)
             if up_: _kept_private(st, ep, up_["yt_id"], up_.get("title") or ep, f"it failed after the upload ({scrub(e)[:120]})")

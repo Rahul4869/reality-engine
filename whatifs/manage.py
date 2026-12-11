@@ -245,8 +245,22 @@ def clean_dead_checkpoints(eps):
     """v8.3: the saved bundle of an episode that failed for good (its slot has passed) is deleted from Drive."""
     for e in eps:
         t = parse_iso(e.get("slot_et"))
-        if e.get("status") == "FAILED" and t and now_utc() > t + dt.timedelta(hours=6) and _CK.has(e):
+        if e.get("status") == "FAILED" and t and now_utc() > t + dt.timedelta(hours=6) and _CK.has(e) and e is not _EP_adoptable(eps):      # LONG L2 (B2): never the one the next try adopts
             _CK.clear(e["episode_id"])
+
+def _EP_adoptable(eps):
+    """LONG L2 (B2): the failed row whose checkpoint the next try can still adopt (episode._adoptable), None when it cannot be read."""
+    try:
+        from whatifs.episode import _adoptable
+        return _adoptable(eps)
+    except Exception as x: log(f"the adoptable failed try could not be read ({scrub(x)[:100]})", "WARN"); return None
+
+def _EP_adopted(eps):
+    """LONG L2 (B2): the failed row the next try adopts (episode.adopted: never while the launch pair is due), None otherwise."""
+    try:
+        from whatifs.episode import adopted
+        return adopted(eps)
+    except Exception as x: log(f"the adopted failed try could not be read ({scrub(x)[:100]})", "WARN"); return None
 
 def _gh(path):
     """PR11 G6: one read of this repository on GitHub with the tick's token (builds._h()); an answer of 300 or more raises. Fake mode reads nothing."""
@@ -525,7 +539,8 @@ def _produce_slot(eps):
         if e.get("yt_id"):
             try: PUB.yt_set_privacy(e["yt_id"], "private")    # a half-finished upload must never publish on its own
             except Exception as x: log(f"could not make {e['yt_id']} private: {x}", "WARN")
-        store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "notes": "timed out", "updated": iso()})
+        mv_ = " | moved=1" if "moved=1" in str(e.get("notes") or "") else ""      # LONG L2 (B2): a try cut by the clock keeps its count and its mark (never a free extra try)
+        store().update("Episodes", "episode_id", e["episode_id"], {"status": "FAILED", "notes": _CK.set_attempts("timed out" + mv_, _attempts(e)), "updated": iso()})
     if [e for e in busy if e not in stale]: return "busy"
     held = [e for e in eps if e.get("status") == "HOLD_QC"]
     if held and len(held) < max(1, S("HOLD_BLOCK_AFTER", int)):
@@ -566,7 +581,7 @@ def _produce_slot(eps):
         tries = sum(_attempts(e) for e in eps if e.get("slot_et") == s and e.get("status") == "FAILED")      # v8.2: a resumed attempt reuses its row, so attempts are counted, not rows
         if (hours <= S("PRODUCE_AHEAD_HOURS", float) or (SAL.flagship_due() and hours <= S("SALVO_AHEAD_H", float)) or SAL.owed(eps)) and tries < 2:      # v12 V4b (step 4): Part 2 starts in the first free tick after the flagship's upload
             from whatifs import ladder as LAD                   # v12 V2c-b: every topic starts as a Short - no promoted Short and no override = no long video (and no money)
-            if not any(LAD.used_by(e.get("episode_id")) for e in eps if e.get("slot_et") == s and e.get("status") == "FAILED"):      # a retry keeps the topic its first attempt took
+            if not any(LAD.used_by(e.get("episode_id")) for e in eps if e.get("slot_et") == s and e.get("status") == "FAILED") and not _EP_adopted(eps):      # a retry keeps the topic its first attempt took (LONG L2: and so does an adopted try)
                 ok_l, why_l, _lrow = LAD.gate(salvo=True)          # v12 V4b (step 3a): the tick answers the gate's salvo branch
                 if not ok_l:
                     log(f"ladder gate: no long video is started for {s} - {why_l}", "WARN"); LAD.refuse(s, why_l); return None
