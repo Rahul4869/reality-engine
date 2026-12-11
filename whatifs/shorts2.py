@@ -153,6 +153,22 @@ def due(now=None, skip_wait=False):
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
     return bool(order_due(now)) or cadence(now, skip_wait)[0]
 
+def room_for_one(now=None):
+    """PART O O3b: would this month still pay one more Short of the cadence? The doors cadence() and run() ask, in their order: SHORTS_PER_MONTH,
+    the month's split (SPLIT_ON), then _budget_ok at what one Short costs as the month's plan counts it (governor.short_inr). Code alone, no model;
+    never raises (an unread answer = True: nothing is said)."""
+    from whatifs import governor as G
+    now = now or now_utc()
+    try:
+        made = made_this_month(now)
+        if made >= max(1, S("SHORTS_PER_MONTH", int)): return False
+        if S("SPLIT_ON", bool):
+            sp = G.split(now)
+            if not sp["fits"] and made >= sp["fit"]: return False
+        return bool(_budget_ok(G.short_inr())[0])
+    except Exception as e:
+        log(f"Shorts: the month's room for one more was not read ({scrub(e)[:100]})", "WARN"); return True
+
 def _budget_ok(est):
     """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected."""
     from whatifs import governor as G
@@ -1229,6 +1245,8 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
         elif reviewed < S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye()):      # PART O O3: with SHORT_EYE_ON every checked Short waits for his eye, his silence posts it
             ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
             wait = None if reviewed < S("SHORTS_REVIEW_FIRST_N", int) else S("SHORT_EYE_WAIT_H", float)
+            if _followup(rec) and _eye() and S("SHORT_EYE_FOLLOW_H", float) > 0:      # PART O O3a: his eye never slows the chase of a winner - its follow-up waits SHORT_EYE_FOLLOW_H (never longer than a planned Short would)
+                wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
             upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck, seen=seen, wait_h=wait)
             upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)
         elif REL.on():

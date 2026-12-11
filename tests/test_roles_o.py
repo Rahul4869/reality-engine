@@ -247,10 +247,10 @@ def test_o4_on_his_panel_only_when_on(setting, tmp_path):
     assert any("<b>Effect.</b> To the Partner Programme:" in v and "<b>Efficiency.</b> This month:" in v for v in views.values()), run.stdout[-500:]
 
 # ------------------------------------------------------------------ O3: his eye before it is public - ONE message a Short
-def _eye(monkeypatch, setting, sid, reviewed=5):
+def _eye(monkeypatch, setting, sid, reviewed=5, eye="TRUE"):
     from tests.test_v12_owner import _short8, _GATES8, _SC8
     SH, SP, sid, posted = _short8(monkeypatch, setting, sid=sid)
-    setting("SHORT_EYE_ON", "TRUE"); setting("OWNER_VERDICT_ON", "TRUE"); setting("RELEASE_SHEET_ON", "TRUE")
+    setting("SHORT_EYE_ON", eye); setting("OWNER_VERDICT_ON", "TRUE"); setting("RELEASE_SHEET_ON", "TRUE")
     SH._hand_over({"id": sid}, _SC8, "x.mp4", None, reviewed, core.now_utc(), gates=_GATES8)
     return SH, SP, posted, [r for r in _acts() if r.get("episode_id") == sid]
 
@@ -342,3 +342,156 @@ def test_o1_the_chats_build_it_reply_carries_not_what_i_meant(monkeypatch, o1):
     WA.handle_inbound(json.dumps({"c": base64.b64encode(c).decode(), "n": base64.b64encode(nn).decode()}))
     aid = _rows()[-1]["action"]; b = sent[-1]["interactive"]["action"]["buttons"]
     assert len(sent) == 1 and [x["reply"]["title"] for x in b] == ["Build it", "Park", "Not what I meant"] and b[2]["reply"]["id"] == f"ACT|{aid}|2", sent
+
+# ------------------------------------------------------------------ O3a: his eye never slows the chase of a winner
+def _hours(c): return (core.parse_iso(c["expires_at"]) - core.parse_iso(c["created"])).total_seconds() / 3600
+
+def test_o3a_a_winners_follow_up_waits_3_hours_a_planned_short_24(monkeypatch, setting):
+    sid = "BRK209912140600"; _SH, _SP, posted, c = _eye(monkeypatch, setting, sid)
+    assert len(c) == 1 and abs(_hours(c[0]) - 3) < 0.05 and "If you do nothing for 3 hours it is posted by your silence" in c[0]["text"], c
+    assert json.loads(c[0]["buttons"]) == [["Good", f"SPECIAL GOOD {sid}"], ["Don't publish", f"SPECIAL STOP {sid}"]]
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=2.5)); assert posted == []
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=3.2)); assert posted == [sid], posted          # released by his silence after 3 hours, not 24
+    sid2 = "SH209912140610"; _SH, _SP, posted2, c2 = _eye(monkeypatch, setting, sid2)
+    assert abs(_hours(c2[0]) - 24) < 0.05 and "If you do nothing for 24 hours" in c2[0]["text"]
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=3.2)); assert posted2 == []                   # a planned Short keeps its day
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=24.2)); assert posted2 == [sid2], posted2
+
+def test_o3a_among_the_first_shorts_a_follow_up_takes_the_smaller_wait(monkeypatch, setting):
+    _SH, _SP, _p, c = _eye(monkeypatch, setting, "BRK209912140601", reviewed=0)
+    assert abs(_hours(c[0]) - 3) < 0.05 and "If you do nothing for 3 hours" in c[0]["text"], c
+    _SH, _SP, _p, c = _eye(monkeypatch, setting, "SH209912140611", reviewed=0)
+    assert abs(_hours(c[0]) - 72) < 0.05                                                                   # a planned one of the first three: 72 hours
+
+def test_o3a_good_and_dont_publish_work_the_same_on_a_follow_up(monkeypatch, setting):
+    from whatifs.org import verdicts as VER
+    sid = "BRK209912140602"; SH, SP, posted, c = _eye(monkeypatch, setting, sid)
+    NT.answer(c[0]["id"], f"SPECIAL GOOD {sid}", who="dash"); assert posted == [sid] and VER.read(VER._row(sid)["verdict"]) == "up"
+    sid2 = "BRK209912140603"; SH, SP, posted2, c2 = _eye(monkeypatch, setting, sid2)
+    said = NT.answer(c2[0]["id"], f"SPECIAL STOP {sid2}", who="dash")
+    row = next(r for r in core.store().rows("Specials") if r["id"] == sid2)
+    assert row["status"] == "HELD (his word: not published)" and posted2 == [] and [r["kind"] for r in _acts() if r.get("episode_id") == sid2] == ["special_ready", "short_why"], said
+
+def test_o3a_off_is_the_wait_of_today(monkeypatch, setting):
+    _SH, _SP, _p, c = _eye(monkeypatch, setting, "BRK209912140604", reviewed=0, eye="FALSE")       # SHORT_EYE_ON FALSE: Approve / Remake, 72 hours, as before
+    assert abs(_hours(c[0]) - 72) < 0.05 and json.loads(c[0]["buttons"])[0][0] == "Approve" and c[0]["text"].startswith("Your new Short waits for your Approve"), c
+    setting("SHORT_EYE_FOLLOW_H", "0"); _SH, _SP, _p, c = _eye(monkeypatch, setting, "BRK209912140605")
+    assert abs(_hours(c[0]) - 24) < 0.05                                                                  # 0 = a follow-up waits as a planned Short (O3)
+
+# ------------------------------------------------------------------ O3b: a refused Short's replacement goes through the money door
+def test_o3b_a_refused_short_is_replaced_only_while_the_month_pays_and_never_trips_a_stop(monkeypatch, setting):
+    """Three Shorts made and refused in a row: each replacement is asked at the doors of any Short (the month's split, _budget_ok); the third
+    refusal's why row says no further Short fits; the next tick makes nothing and moves nothing; the three never trip the stop of held Shorts."""
+    from tests.test_v11_shorts import _quiet, _bench
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    from whatifs import shorts2 as SH, governor as G
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("SHORT_EYE_ON", "TRUE"), ("OWNER_VERDICT_ON", "TRUE"), ("RELEASE_SHEET_ON", "TRUE"), ("MONTH_RESERVE_INR", "0")): setting(k, v)
+    _quiet(monkeypatch); _bench("What if the Moon left tonight?", "What if gravity doubled?", "What if the oceans froze?", "What if the Sun went out?")
+    made = lambda: sum(1 for r in core.store().rows("Specials") if r.get("made"))
+    monkeypatch.setattr(SH, "est_inr", lambda fmt, pl=None: 100.0); monkeypatch.setattr(G, "short_inr", lambda: 100.0)
+    monkeypatch.setattr(G, "max_long_videos", lambda: 0); monkeypatch.setattr(G, "production_room_inr", lambda: 350.0 - 100.0 * made())      # the month pays three Shorts
+    t, whys = dt.datetime(2026, 12, 2, 6, 0, tzinfo=dt.timezone.utc), []
+    for i in range(3):
+        r = SH.run(now=t + dt.timedelta(hours=25 * i)); assert r.get("ok") and r["status"] == "AWAITING_APPROVAL", r
+        card = next(x for x in _acts() if x["kind"] == "special_ready" and x.get("episode_id") == r["id"])
+        NT.answer(card["id"], f"SPECIAL STOP {r['id']}", who="dash")
+        whys.append(next(x for x in _acts() if x["kind"] == "short_why" and x.get("episode_id") == r["id"])["text"])
+    nxt = (core.now_utc().replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+    line = f" No further Short fits this month's limit, so none is made in its place; the next one comes in {nxt:%B}, when the new month's limit starts."
+    assert [line in w for w in whys] == [False, False, True], whys
+    assert whys[2] == "Not published: your new Short stays off every platform and does not count among the month's Shorts." + line + " If you like, one tap says why - the writers learn from it."
+    st = core.store(); before = ({r["key"]: r["value"] for r in st.rows("Settings")}, [dict(r) for r in st.rows("Specials")], len(st.rows("Episodes")))
+    r = SH.run(now=t + dt.timedelta(hours=75)); assert r == {"ok": False, "skipped": "not due"}, r          # no fourth: the month's room is spent ...
+    assert "this month's money pays 0 Shorts" in SH.cadence(t + dt.timedelta(hours=75))[1]                  # ... at the money door of any Short
+    assert ({r["key"]: r["value"] for r in st.rows("Settings")}, [dict(r) for r in st.rows("Specials")], len(st.rows("Episodes"))) == before      # nothing else reduced or moved
+    assert made() == 3 and not [x for x in _acts() if x["kind"] == "shorts_kept"]
+    monkeypatch.setattr(G, "production_room_inr", lambda: 5000.0)
+    assert SH.cadence(t + dt.timedelta(hours=75)) == (True, "")                                         # three refusals in a row are no stop: the next Short is due
+
+# ------------------------------------------------------------------ O5n: every paid part earns its place (his items 645, 646)
+UNTRACED = {"D2", "observatory", "features", "auditor", "premortem"}      # T5: this list may only SHRINK - a part leaves it only when its every route to a video is on record per video
+
+def _iso(y, m, d): return core.iso(dt.datetime(y, m, d, 9, 0, tzinfo=dt.timezone.utc))
+def _at(y, m, d): return dt.datetime(y, m, d, 6, 0, tzinfo=dt.timezone.utc)
+def _quiet_rows(): return [r for r in _acts() if r["kind"] == "part_quiet"]
+
+@pytest.fixture()
+def o5(setting):
+    from whatifs.org import earn as EARN
+    for k in ("PARTS_EARN_ON", "LIBRARIAN_ON", "ORG_ON", "COUNCIL_ON"): setting(k, "TRUE")
+    EARN.register(); return EARN
+
+def _month(y, m, dept="L", inr="6", video=True, n=1):
+    """A calendar month on record: a paid run of `dept` (Org_Audit, its own thinking money) and, with `video`, one published Short with its session."""
+    st = core.store(); st.append("Org_Audit", [{"ts": _iso(y, m, 10), "kind": "run", "dept": dept, "budget": "org", "cost_inr": inr}])
+    if video:
+        vid = f"SH{y}{m:02d}{n:02d}"
+        st.append("Specials", [{"ts": _iso(y, m, 12), "id": vid, "kind": "short", "yt_id": f"y{vid}", "made": _iso(y, m, 12), "status": "POSTED"}])
+        st.append("Sessions", [{"id": f"S{vid}", "dept": "D14", "episode_id": vid, "started": _iso(y, m, 11), "playbook_id": f"PB{vid}"}])
+
+def test_o5_a_traced_part_dry_two_measured_months_goes_quiet_and_comes_back(o5):
+    from whatifs import governor as G
+    EARN = o5
+    assert EARN.month_round(_at(2027, 1, 5)) == {"since": "2027-01"}                      # the first run judges nothing
+    caps = G._org_caps_inr(); assert caps > 0
+    _month(2027, 2); _month(2027, 3)
+    did = EARN.month_round(_at(2027, 4, 2)); assert did["quiet"] == ["L"] and core.S("LIBRARIAN_ON", bool) is False, did
+    q = _quiet_rows()
+    assert len(q) == 1 and q[0]["text"] == "The Librarian: quiet since April 2027 - it reached no video for two months; Rs 6 a month is no longer spent." and _btns(q[0]["id"]) == ["Turn back on"], q
+    assert NT.klass("part_quiet") == NT.INFORM and q[0] not in NT.needs() and not q[0]["default_action"]
+    assert G._org_caps_inr() == caps                                                      # its money stays held: unspent room, never production's
+    assert EARN.month_round(_at(2027, 4, 20)) == {} and len(_quiet_rows()) == 1           # once a month: the line is served once
+    EARN.month_round(_at(2027, 5, 2)); EARN.month_round(_at(2027, 6, 2)); assert core.S("LIBRARIAN_ON", bool) is False
+    did = EARN.month_round(_at(2027, 7, 2)); assert did["tried"] == ["L"] and core.S("LIBRARIAN_ON", bool) is True      # three quiet months: tried for one month
+    assert all(r["status"] != "OPEN" for r in _quiet_rows())                               # settled: its line leaves by itself
+    _month(2027, 7); did = EARN.month_round(_at(2027, 8, 2)); assert did["quiet"] == ["L"] and core.S("LIBRARIAN_ON", bool) is False      # its month reached nothing
+    q = [r for r in _quiet_rows() if r["status"] == "OPEN"]; assert len(q) == 1 and "quiet since August 2027" in q[0]["text"]
+    said = NT.answer(q[0]["id"], "PART ON L", who="dash")
+    assert said == "Back on: The Librarian runs again, and it is never made quiet by this rule again." and core.S("LIBRARIAN_ON", bool) is True, said
+    _month(2027, 8); _month(2027, 9); assert EARN.month_round(_at(2027, 10, 2))["quiet"] == [] and core.S("LIBRARIAN_ON", bool) is True      # his word is remembered
+
+def test_o5_a_part_that_reached_one_video_stays(o5):
+    EARN = o5; EARN.month_round(_at(2027, 1, 5)); st = core.store()
+    st.append("Palace_Items", [{"id": "pi_digest_d14", "departments": json.dumps(["D14"]), "status": "accepted"}])
+    st.append("Palace_Versions", [{"version": 1, "ts": _iso(2027, 2, 1), "actor": "librarian", "action": "add", "item_id": "pi_digest_d14"}])
+    _month(2027, 2); _month(2027, 3)
+    assert EARN.ledger("2027-02", since="2027-01")["L"] == {"inr": 6.0, "videos": 1, "measured": True}
+    assert EARN.month_round(_at(2027, 4, 2))["quiet"] == [] and core.S("LIBRARIAN_ON", bool) is True and not _quiet_rows()
+
+def test_o5_untraced_parts_holding_checks_and_the_writers_room_are_never_touched_and_the_rule_costs_nothing(o5, monkeypatch):
+    from whatifs import models as M
+    EARN = o5; EARN.month_round(_at(2027, 1, 5)); st = core.store()
+    for m in (2, 3):
+        for d in ("D2", "D3", "C"): _month(2027, m, dept=d, video=False)                # R&D (untraced), the Review Board (a holding check), the Council
+        st.append("Cost_Log", [{"ts": _iso(2027, m, 10), "item": "ai", "inr": "9", "role": r} for r in ("optimizer", "auditor", "premortem", "owner_desk")])
+        _month(2027, m, inr="0", n=2)                                                    # videos went out; the Librarian spent nothing
+    before = {r["key"]: r["value"] for r in st.rows("Settings")}; costs = len(st.rows("Cost_Log"))
+    monkeypatch.setattr(M, "ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("the rule asks no model")))
+    did = EARN.month_round(_at(2027, 4, 2)); after = {r["key"]: r["value"] for r in st.rows("Settings")}
+    assert did["quiet"] == [] and {k for k in after if after[k] != before.get(k)} == {"PARTS_EARN_STATE"}, did      # no switch of any of them moved
+    assert len(st.rows("Cost_Log")) == costs and not _quiet_rows()                         # Rs 0, and no table is put to him
+    led = json.loads(core.S("PARTS_EARN_STATE"))["ledger"]["2027-03"]
+    assert led["D2"] == [6.0, None, True] and led["C"] == [6.0, None, True] and led["optimizer"] == [9.0, None, True] and led["L"] == [0.0, 0, True], led
+
+def test_o5_nothing_goes_quiet_before_two_measured_months(o5):
+    EARN = o5; EARN.month_round(_at(2027, 1, 20))                                         # the first run, mid-January: January is no whole month
+    _month(2027, 1); _month(2027, 2); assert EARN.month_round(_at(2027, 3, 1))["quiet"] == [] and core.S("LIBRARIAN_ON", bool) is True
+    _month(2027, 3, video=False); assert EARN.month_round(_at(2027, 4, 1))["quiet"] == []   # money spent, no video published: not measured, never dry
+    _month(2027, 4); assert EARN.month_round(_at(2027, 5, 1))["quiet"] == []              # the month not measured broke the row
+    _month(2027, 5); assert EARN.month_round(_at(2027, 6, 1))["quiet"] == ["L"]
+
+def test_o5_off_weighs_nothing_and_the_learning_job_runs_it(o5, setting):
+    from whatifs import cli
+    EARN = o5; setting("PARTS_EARN_ON", "FALSE")
+    assert EARN.month_round(_at(2027, 4, 2)) == {} and not core.S("PARTS_EARN_STATE") and EARN.held("L") is False
+    cli.parts_round(); assert not core.S("PARTS_EARN_STATE")
+    setting("PARTS_EARN_ON", "TRUE"); cli.parts_round(); assert json.loads(core.S("PARTS_EARN_STATE"))["since"] == core.now_utc().strftime("%Y-%m")
+
+def test_o5_the_untraced_list_may_only_shrink_and_every_paid_part_is_in_the_trace():
+    from whatifs.org import earn as EARN, registry as REG
+    keys = {p["key"] for p in EARN.PARTS}
+    assert {p["key"] for p in EARN.PARTS if p["state"] == "untraced"} <= UNTRACED
+    assert set(REG.caps()) <= keys and {"D3", "premortem", "auditor", "optimizer", "card_replay", "features", "desk", "D1", "C", "learner", "monthly_brief"} <= keys
+    assert all(p["state"] in ("traced", "untraced", "never") and p["why"] and p["writes"] and p["taken"] for p in EARN.PARTS)
+    assert not [p["key"] for p in EARN.PARTS if p["state"] == "traced" and p["key"] in ("D3", "C", "D1", "desk", "optimizer", "card_replay", "learner")]
