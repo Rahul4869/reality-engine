@@ -298,6 +298,8 @@ def format_issues(text):
 # beats = the roles of the script's beats, in order; ending = what the last line must be; max_s = the cell that holds its longest length;
 # camera: "cut" = every beat opens on its own picture, "one_shot" = every clip starts on the last frame of the clip before (one continuous move).
 SHORT_HOOKS = ("you_pov", "verdict_first", "impossible_number", "countdown")      # the learning core's hook archetypes a Short may open on (never the trial's own)
+# COMPANY C3 (audit S6): a format names the hook kinds its writer can follow ("hooks"; none named = all of SHORT_HOOKS, as S1-S3). A and B keep
+# the numbers in the labels and the verdict last, so a number, a countdown or the verdict in the first sentence is no hook of theirs: they open on you.
 SHORTS = {
     "S1": {"name": "The second it changed", "status": "on", "share": "SHORT_SHARE_S1", "max_s": "SHORT_MAX_S_S1", "camera": "cut",
            "beats": ("picture", "consequence", "consequence", "question"), "ending": "question"},
@@ -308,11 +310,11 @@ SHORTS = {
     # JOB 3 (DECISION.md, anchor WINNERS.md row 1): a camera of "scenes" = one made picture a scene, the first beat, then the middle beat once a scene
     # (as many as "scenes" allows), then the last beat; big words, a music bed and the checks of the made file (whatifs/shortab.py)
     "A": {"name": "If this happened to you", "status": "on", "share": "SHORT_SHARE_A", "max_s": "SHORT_MAX_S_A", "min_s": "SHORT_MIN_S_A", "camera": "scenes",
-          "beats": ("shock", "clock", "verdict"), "ending": "unfinished", "scenes": (7, 10), "caption_words": 2, "top_s": 3.0, "label": "clock"},
+          "beats": ("shock", "clock", "verdict"), "ending": "unfinished", "scenes": (7, 10), "caption_words": 2, "top_s": 3.0, "label": "clock", "hooks": ("you_pov",)},
     # JOB 3 (DECISION.md, anchor WINNERS.md row 13, row 11's wrong way / right way): a numbered series told to you, a bar that fills; J3 (the join): its captions two or three words a group, as A's
     "B": {"name": "Your first day", "status": "on", "share": "SHORT_SHARE_B", "max_s": "SHORT_MAX_S_B", "min_s": "SHORT_MIN_S_B", "camera": "scenes",
           "beats": ("arrive", "hour", "next"), "turn": ("wrong", "right"), "ending": "next_day", "scenes": (12, 16), "caption_words": 2, "top_s": 2.0, "label": "hour",
-          "bar": True},
+          "bar": True, "hooks": ("you_pov",)},
 }
 SHORT_VOICE = "DIRECTOR"                                   # one guide speaks to "you"; nobody is on screen
 SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel <<CHANNEL>>: one law of nature is different and it happens to "
@@ -401,6 +403,10 @@ class short_using:
     def __exit__(self, *a): short_use(self.prev); return False
 
 def short_name(key): return SHORTS[key]["name"] if key in SHORTS else ""
+
+def short_hooks(key):
+    """COMPANY C3: the hook archetypes a Short of format `key` can open on (the format's own "hooks", else every one of SHORT_HOOKS)."""
+    return tuple((SHORTS.get(key) or {}).get("hooks") or SHORT_HOOKS)
 
 def short_len(key):
     """(shortest, longest) seconds a Short of this format may be (SHORT_MIN_S and the format's own cell: levers of D14)."""
@@ -510,7 +516,7 @@ def short_kept_report(sc, fmt, hook="", last=()):
         lk = likeness(text, other)
         if lk >= lim: alike.append(str(r.get("id") or "")); p.append(f"it reads like Short {r.get('id')}: {lk:.0%} of the three-word phrases are the same (limit {lim:.0%})")
         elif op and op == opener(other): alike.append(str(r.get("id") or "")); p.append(f"it opens with the same three words as Short {r.get('id')} ('{op}')")
-    if hook and (fmt, str(hook)) in [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]:
+    if hook and len(short_hooks(fmt)) > 1 and (fmt, str(hook)) in [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]:      # COMPANY C3: a format of ONE hook kind cannot rotate it
         p.append(f"format {fmt} with the hook '{hook}' was one of the last two Shorts: the pick must rotate")
     return {"format": fmt, "roles": roles, "trial_words": words, "alike": alike, "problems": p}
 

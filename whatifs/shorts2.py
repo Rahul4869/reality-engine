@@ -243,7 +243,8 @@ def hook_for(fmt, hist, ep=None):
     from whatifs import brain as BR
     import hashlib
     taken = {(str(h.get("format")), str(h.get("hook"))) for h in hist[:2]}
-    opts = [h for h in FMT.SHORT_HOOKS if (fmt, h) not in taken] or list(FMT.SHORT_HOOKS)
+    can = FMT.short_hooks(fmt)                                                       # COMPANY C3 (audit S6): only the hooks this format's writer can follow - so the brain learns only from those
+    opts = [h for h in can if (fmt, h) not in taken] or list(can)
     seed = int(hashlib.sha1(str(ep).encode()).hexdigest()[:8], 16) if ep else None
     c = BR.choose("hook", "short", options=opts, seed=seed) if S("BRAIN_ON", bool) else {"level": S("BRAIN_DEFAULT_HOOK"), "holdout": False}
     if c.get("level") not in opts: c = dict(c, level=opts[0], holdout=False)          # the control hook was taken (or is the trial's own): the first free one

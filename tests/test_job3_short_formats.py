@@ -234,6 +234,26 @@ def test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_pa
     bad, r = fills(m["path"]); assert bad == [] and len(r) >= 50, (bad, r)                                          # J2: the picture fills the frame, every second
 
 
+# ------------------------------------------------------------------ COMPANY C3 (audit S6): the hook fits the format
+def test_a_and_b_open_only_on_a_hook_their_writer_can_follow_and_s1_to_s3_keep_all_four(setting):
+    """COMPANY C3: hook_for drew A and B a hook from all four archetypes - a number, a countdown or the verdict in the first sentence, which their
+    brief forbids (the numbers live in the labels, the verdict is stamped last) - and the learning core then learned from a hook the writer could not
+    follow. Each format names its hooks (formats.SHORTS "hooks"); hook_for draws only from them; the brief and the brain's tag get that hook. A format of
+    one hook kind is never held for repeating it (format A and B turn by turn, the hook cannot rotate); S1-S3 rotate their four as before."""
+    assert FMT.short_hooks("A") == FMT.short_hooks("B") == ("you_pov",) and all(FMT.short_hooks(f) == FMT.SHORT_HOOKS for f in ("S1", "S2", "S3"))
+    two = [{"id": "SHB1", "format": "B", "hook": "you_pov"}, {"id": "SHA1", "format": "A", "hook": "you_pov"}]          # the last two Shorts: a B, then an A
+    for brain in ("TRUE", "FALSE"):
+        setting("BRAIN_ON", brain)
+        for fmt in ("A", "B"):
+            got = {SH.hook_for(fmt, h, f"SH20261211{i:04d}")["level"] for i in range(30) for h in ([], two)}
+            assert got == {"you_pov"}, (brain, fmt, got)
+            assert "HOOK ARCHETYPE (for the first sentence): you_pov" in FMT.short_brief(fmt, SH.hook_for(fmt, two, "SHC3")["level"])
+            assert not [p for p in FMT.short_kept_report(script(fmt), fmt, "you_pov", two)["problems"] if "must rotate" in p], fmt
+        s1 = {SH.hook_for("S1", [], f"SH20261211{i:04d}")["level"] for i in range(40)}
+        assert s1 <= set(FMT.SHORT_HOOKS) and (len(s1) > 1 or brain == "FALSE"), s1
+    assert any("must rotate" in p for p in FMT.short_kept_report(script("S1"), "S1", "you_pov", [{"id": "X", "format": "S1", "hook": "you_pov", "script": ""}])["problems"])
+
+
 # ------------------------------------------------------------------ J1 (the join): the first sentence of A and B speaks to 'you'
 def test_the_first_sentence_of_a_and_b_speaks_to_you_so_its_long_video_keeps_it_and_runs_no_hook_lab():
     """J1: a long video that opens on its Short's footage takes the Short's first sentence as its own first line only when that sentence holds a
