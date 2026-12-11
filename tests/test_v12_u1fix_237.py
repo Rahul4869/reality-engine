@@ -84,9 +84,10 @@ def test_a_key_that_always_raises_is_passed_at_the_third_try_and_named_once(monk
     assert _alarms() == []
     assert DS.drain(kv) == 1 and set(kv.d) == {"inbox:x-bad"}                                   # try 3: passed (kept), the later one handled
     assert core.S("PAUSED", bool) is True
-    a = _alarms(); assert len(a) == 1 and "inbox:x-bad" in a[0]["text"] and "my secret words" not in a[0]["text"], a
+    a = _alarms(); assert len(a) == 1 and "inbox:x-bad" not in a[0]["text"] and "my secret words" not in a[0]["text"], a      # FACE2 T2 (moved): the key and the error's name
+    assert any("inbox:x-bad" in str(r.get("message")) and "ValueError" in str(r.get("message")) for r in core._logbuf + core.store().rows("Run_Log"))      # are kept for the repair, in the log
     assert a[0]["text"] == ("One message you sent could not be read by the pipeline three runs in a row. It is kept, not lost, and your later messages are "
-                            "handled. If it mattered today, send it again in other words. (inbox:x-bad, ValueError)"), a[0]["text"]      # U1 J 237: the one thing he can do
+                            "handled. If it mattered today, send it again in other words."), a[0]["text"]      # U1 J 237: the one thing he can do
     assert a[0]["kind"] == "input_unread" and a[0]["dedupe_key"] == "input_unread|inbox:x-bad", (a[0]["kind"], a[0]["dedupe_key"])      # U1b finding 4: its own kind
     assert NT.NAMES[a[0]["kind"]] == "A message was not read" and NT.klass(a[0]["kind"]) == NT.ALARM and NT.name(a[0]["kind"]) != "Production stopped"
     assert not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "pipeline_stop"]                                   # never "Production stopped"

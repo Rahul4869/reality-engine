@@ -499,7 +499,7 @@ def expire_defaults(now=None):
                 log(f"default action failed for {r['id']}: {scrub(e)[:160]}", "WARN")
                 try: st.update("Owner_Actions", "id", r["id"], {"status": r.get("status"), "answered_at": r.get("answered_at") or "", "answer": r.get("answer") or ""})
                 except Exception as x: log(f"the card {r['id']} whose default failed was not opened again: {scrub(x)[:120]}", "WARN")
-                try: send("pipeline_stop", f"A default stopped with an error: \"{name(r.get('kind'))}\" - \"{r.get('default_action') or 'its expiry'}\" may not have been applied ({type(e).__name__}). "
+                try: send("pipeline_stop", f"A default stopped with an error: \"{name(r.get('kind'))}\" - \"{r.get('default_action') or 'its expiry'}\" may not have been applied. "      # FACE2 T2: the error's name is in the log line above
                           "The message stays open: you can still answer it, and the default is tried again at the next run.", tier="now", urgent=True,
                           episode=r.get("episode_id") or None, dedupe_key=f"pipeline_stop|default|{r['id']}")
                 except Exception as x: log(f"the alarm for the failed default of {r['id']} was not sent: {scrub(x)[:120]}", "WARN")
