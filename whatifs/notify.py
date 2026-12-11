@@ -39,6 +39,7 @@ KINDS = {
              "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget"),      # tools V5: the budget card of the new voice and sound, once
+    **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
     # INFORM, what was done - by group
@@ -81,6 +82,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
+    "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
 }
 
 def name(kind):

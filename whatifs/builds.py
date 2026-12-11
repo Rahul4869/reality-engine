@@ -1,7 +1,7 @@
 """Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import os, json
-from whatifs.core import S, log, env, iso, store, scrub, FAKE, now_utc
+import os, json, re
+from whatifs.core import S, log, env, iso, store, scrub, FAKE, set_setting, now_utc
 from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try (machine_time imports builds only inside each_tick: no circle)
 
 API = "https://api.github.com"
@@ -11,16 +11,137 @@ def _h():
     return {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
 
 def dispatch(workflow, inputs, ref="main"):
-    """Start a workflow (workflow_dispatch). Returns True when GitHub accepted it."""
-    if FAKE: log(f"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}"); return True
-    import requests
-    r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
-    if r.status_code >= 300: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); return False
-    return True
+    """Start a workflow (workflow_dispatch). Returns True when GitHub accepted it. Item 630 (TOOLS I2, AMENDMENT 1): a build (BUILD_WF) passes the
+    build money door first (_priced): held, it waits for the 1st (wait) and nothing starts; started, it carries its model and its hard cap, and its
+    Cost_Log row is written (_book). Every other workflow is started as before."""
+    est = None
+    if workflow == BUILD_WF:
+        LAST["held"] = False
+        go = _priced(inputs)
+        if go is None: return False
+        inputs, est = go
+    if FAKE: log(f"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}"); ok = True
+    else:
+        import requests
+        r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
+        ok = r.status_code < 300
+        if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN")
+    if ok and est is not None: _book(inputs, est)
+    return ok
+
+# ------------------------------------------------------------------ item 630 (TOOLS I2, AMENDMENT 1): the build's money - a maintenance job on the pay-per-use key
+BUILD_WF = "claude-build.yml"
+LAST = {"held": False}          # the last build asked was held by the money door (it waits for the 1st): the callers' words say so
+_MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\]]{0,79}$")      # a model id reaches the workflow's command line: nothing else passes
+
+def est_inr():
+    """One build's estimate in rupees, read from the one cost model (costguard.lines('build'))."""
+    from whatifs import costguard as CG
+    return CG.total(CG.lines("build"))
+
+def _model_id():
+    """BUILD_MODEL names a class (sonnet, opus, haiku, fable); its id is read from the models list (tab Models, found live as every model is).
+    '' = none found: the workflow's stand-by, Claude Code's alias sonnet."""
+    role = str(S("BUILD_MODEL") or "sonnet").strip().lower()
+    try:
+        from whatifs import models as M
+        mid = str(M.model(role) or "") if role in M.CLAUDE_FAMILIES else ""
+    except Exception as x: log(f"the build's model was not read ({scrub(x)[:120]}): the workflow's stand-by is used", "WARN"); mid = ""
+    return mid if _MODEL_ID.match(mid) else ""
+
+def _key(inputs):
+    import hashlib
+    return hashlib.sha1(json.dumps({k: str(inputs.get(k) or "") for k in ("spec", "kind", "request")}, sort_keys=True).encode()).hexdigest()[:12]
+
+def _priced(inputs):
+    """The build money door (governor.build_room_inr), BEFORE anything is dispatched. (inputs with its model and its hard cap, the estimate in rupees),
+    or None when the month's build money does not hold the estimate: then it waits for the 1st (wait). A door that cannot read holds too."""
+    try:
+        from whatifs import governor as G
+        est = est_inr(); room = G.build_room_inr(repair=str(inputs.get("kind")) == "repair")
+    except Exception as x:
+        log(f"the build money door could not read the month ({scrub(x)[:160]}): the build waits for the 1st", "WARN"); est, room = None, 0.0
+    if est is None or est > room:
+        LAST["held"] = True; wait(inputs, est); return None
+    out = dict(inputs); mid = _model_id()
+    if mid: out["model"] = mid
+    cap = min(S("BUILD_MAX_USD", float), room / max(1e-9, S("USD_INR", float)))      # the hard cap never above what the month's build money has left
+    out["max_usd"] = f"{max(0.01, int(cap * 100) / 100.0):.2f}"
+    return out, est
+
+def _book(inputs, est):
+    """The started build's Cost_Log row: item and role build_claude, provider anthropic (the key's balance falls with it), basis estimate (the action
+    reports no cost to the pipeline), flushed at once so the next door reads it. A build that was waiting leaves the waiting list."""
+    from whatifs.core import cost, flush_costs
+    from whatifs import governor as G
+    try:
+        cost(G.BUILD_ITEM, "anthropic", 1, est / max(1e-9, S("USD_INR", float)), "build", role=G.BUILD_ITEM, model=str(inputs.get("model") or "sonnet"), basis="estimate")
+        flush_costs()
+    except Exception as x: log(f"the build's cost row was not written ({scrub(x)[:160]})", "WARN")
+    _drop(_key(inputs))
+
+def waiting():
+    """The builds that wait for the 1st: [{key, month, inputs}] (BUILD_WAITING)."""
+    try: q = json.loads(S("BUILD_WAITING") or "[]")
+    except ValueError: q = []
+    return [x for x in q if isinstance(x, dict) and x.get("key")] if isinstance(q, list) else []
+
+def _drop(k):
+    q = waiting(); kept = [x for x in q if x.get("key") != k]
+    if len(kept) != len(q): set_setting("BUILD_WAITING", json.dumps(kept))
+    return len(kept) != len(q)
+
+def _first_of_next_month(now):
+    import datetime as dt
+    return (now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=32)).replace(day=1)
+
+def wait(inputs, est, now=None):
+    """A build the month's build money does not hold waits for the 1st: kept in BUILD_WAITING (newest 5; one entry a build), taken off the machine-time
+    hold (it is never started twice), and ONE card a month tells him what it is, about how many rupees, and that it will be built on the 1st:
+    Build on the 1st (also what silence does) / Drop it. There is no 'build it anyway'."""
+    from whatifs import notify as NT
+    now = now or now_utc(); m = now.strftime("%Y-%m"); k = _key(inputs)
+    q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd")}}]
+    set_setting("BUILD_WAITING", json.dumps(q[-5:]))
+    try:
+        held = json.loads(S("MACHINE_HELD_BUILDS") or "[]")
+        if isinstance(held, list) and [x for x in held if isinstance(x, dict) and _key(x) == k]:
+            set_setting("MACHINE_HELD_BUILDS", json.dumps([x for x in held if not (isinstance(x, dict) and _key(x) == k)]))
+    except ValueError: pass
+    NT.register("build_wait", on_answer=_on_wait_answer)
+    what = "A repair of a failed run" if inputs.get("kind") == "repair" else f"Your change \"{scrub(str(inputs.get('spec') or ''))[:160].strip()}\""
+    rs = f"about Rs {est:,.0f}" if est is not None else "a few hundred rupees at most"
+    hours = max(1, int((_first_of_next_month(now) - now).total_seconds() // 3600))
+    try:
+        NT.send("build_wait", f"{what} waits for the 1st. It costs {rs}, and a build never takes money a video still needs this month. It will be built on the 1st.",
+                [("Build on the 1st", f"WAIT1ST {k}"), ("Drop it", f"DROP {k}")], tier="now", urgent=False, default="built on the 1st", expires_h=hours,
+                dedupe_key=f"build_wait|{k}|{m}")
+    except Exception as x: log(f"the card of a waiting build was not sent ({scrub(x)[:160]})", "WARN")
+    log(f"a build waits for the 1st ({rs}): the month's build money does not hold it")
+
+def _on_wait_answer(row, choice):
+    c = str(choice).upper().split()
+    if c and c[0] == "DROP" and len(c) > 1:
+        return "dropped: it will not be built" if _drop(str(choice).split()[1]) else "it was no longer waiting"
+    return "it will be built on the 1st"
+
+def start_waiting(now=None):
+    """The first tick of a later month starts what waited for the 1st, each through the door again (one still held waits for the next 1st, with
+    its one card of that month). Returns the keys started."""
+    if not S("BUILDS_ON", bool): return []
+    now = now or now_utc(); m = now.strftime("%Y-%m"); out = []
+    for x in [x for x in waiting() if str(x.get("month") or "") < m]:
+        if dispatch(BUILD_WF, dict(x.get("inputs") or {})): out.append(x["key"])
+    return out
+
+def said(ok):
+    """The words for a build asked: started, waiting for the 1st (the money door), or not started."""
+    return "build started" if ok else ("it waits for the 1st: a build never takes money a video still needs this month" if LAST.get("held") else "build could not start")
 
 def request_build(spec, kind="tweak", request="", max_turns=0, max_minutes=0):
     """An owner-ordered change (kind tweak|feature), a repair, or a build the organisation asked for by ticket (request = its build request id).
     Returns True when the build workflow was started."""
+    LAST["held"] = False
     if not S("BUILDS_ON", bool): log("builds are switched off (BUILDS_ON)"); return False
     spec = str(spec).replace("<<<SPEC", "").replace("SPEC>>>", "")      # AF-L7a (audit M1 a): a spec never closes or reopens the prompt's markers
     inputs = {"spec": spec[:6000], "kind": kind if kind in ("tweak", "feature", "repair") else "tweak"}
@@ -199,4 +320,4 @@ def ensure_registered():
     global NT_REGISTERED
     if not NT_REGISTERED:
         from whatifs import notify as NT
-        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT_REGISTERED = True
+        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer); NT_REGISTERED = True

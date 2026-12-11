@@ -1355,7 +1355,7 @@ def _build_move(row, choice):
     from whatifs import builds
     ok = builds.request_build(f"Move the setting {parts[1]} from {S(parts[1])} to {parts[2]} (drift card {row.get('id', '')}): read the provider's "
                               "migration notes, change what they name, run the whole suite.", kind="tweak")
-    return f"a build to move {parts[1]} to {parts[2]} was asked" if ok else "builds are off - nothing changes"
+    return f"a build to move {parts[1]} to {parts[2]} was asked" if ok else ("a build to move " + parts[1] + " " + builds.said(False)[3:] if builds.LAST.get("held") else "builds are off - nothing changes")
 
 def _probe_inr(now=None):
     """The rupees the paid drift probes spent in the last 7 days (Cost_Log item drift_probe)."""

@@ -95,12 +95,15 @@ def main():
     try: ok_m, why_m = MT.room("repair")                                                        # PR10: a repair starts only when the month's machine time carries it
     except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
     if not ok_m: print("no machine time for a repair this month:", why_m); MT.held("repair", why_m); return 0
-    if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs on the owner's plan
+    if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs (item 630: on the pipeline's own pay-per-use key, inside the build money door)
         from whatifs.builds import request_build
         spec = (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
                 f"K-rule, add a test that would have caught it. Put this tag in the pull request body so the same error is never attempted twice: {sig}")
         if request_build(spec, "repair"):
             print("repair handed to Claude Code (claude-build.yml)"); return 0
+        from whatifs import builds as BLD
+        if BLD.LAST.get("held"):                                                                # item 630 (TOOLS I2, AMENDMENT 1): the month's build money does not hold it - it waits for
+            print("the repair waits for the 1st (the month's build money); its card tells the owner"); return 0      # the 1st with its card; the API repair would spend money a video needs
         print("Claude Code repair could not be started; falling back to the API repair")
     if rel in RUN_BY_THE_JOB: print("a file this job runs itself after the repair is written, refused on the API route:", rel); return 0      # PR10 R8 (S3)
     from whatifs.models import ask

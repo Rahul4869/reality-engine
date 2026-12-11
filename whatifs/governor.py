@@ -262,11 +262,43 @@ def own_spend_inr(now=None):
 
 def remaining_inr(): return cap_inr() - own_spend_inr()
 
+# item 630 (TOOLS I2, AMENDMENT 1): A BUILD IS A MAINTENANCE JOB AND NEVER TAKES MONEY A VIDEO NEEDS
+BUILD_ITEM = "build_claude"          # the Cost_Log item (and role) of a build (builds.dispatch writes it)
+
+def builds_spent_inr():
+    """This month's build rows (Cost_Log item build_claude), in rupees. Its own reading (month_spend_of's rule, this item only): a reader of
+    the growth or earmark lines is never asked for it."""
+    mk = now_utc().strftime("%Y-%m"); tot = 0.0
+    for r in store().rows("Cost_Log"):
+        if r.get("basis") == "summary" or not str(r.get("ts", "")).startswith(mk) or str(r.get("item") or "") != BUILD_ITEM: continue
+        try: tot += float(r.get("inr") or 0)
+        except (TypeError, ValueError): pass
+    return tot
+
+def build_reserve_used_inr():
+    """The part of BUDGET_MAINT_RESERVE_INR this month's builds used: a build is paid from the maintenance part first, so production's room
+    (production_room_inr) is the same after it. No build row = 0.0: production's room is today's to the rupee."""
+    return min(max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)), builds_spent_inr())
+
+def build_room_inr(repair=False, now=None):
+    """What a build may still spend this month - a MAINTENANCE job, never money a video needs: (1) what is left of the maintenance part
+    (BUDGET_MAINT_RESERVE_INR, which production never uses), (2) the month's money free after the videos still to be made this month are set
+    aside (the split: the long videos left with the safety margin, every Short of SHORTS_PER_MONTH still to make, the reserve of the days left),
+    (3) for a repair (never an order of his) also the reserve of the days left (MONTH_RESERVE_INR). BUILDS_MONTH_INR is only an upper stop,
+    never extra money: nothing here is above the cap."""
+    if monthly_cap_reached(maintenance=True): return 0.0
+    room = production_room_inr()
+    maint = max(0.0, max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - build_reserve_used_inr() + min(0.0, room))      # production's overshoot into the reserve is not there to spend
+    sp = split(now)
+    free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp["reserve_inr"] if repair else 0.0)      # every planned Short counts, not only those that fit
+    stop = max(0.0, S("BUILDS_MONTH_INR", float) - builds_spent_inr())
+    return round(max(0.0, min(stop, maint + max(0.0, free))), 2)
+
 def production_room_inr():
     """v8.7: what production may still spend this month. The maintenance reserve is kept INSIDE the cap (it was above it until v8.6, so a month could total
     the cap + Rs 100): production stops BUDGET_MAINT_RESERVE_INR below the cap; the last part is for maintenance jobs and an in-flight overshoot only."""
     from whatifs.org import floor as FLR                                                                              # imported here: floor imports governor
-    return (remaining_inr() - max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - earmark_left_inr() - specials_left_inr()      # v9.4a/v10: earmarks are never production money
+    return (remaining_inr() - (max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - build_reserve_used_inr()) - earmark_left_inr() - specials_left_inr()      # v9.4a/v10: earmarks are never production money; item 630 (AMENDMENT 1): a build paid from the maintenance part leaves production's room as it was
             - breakout_fund_left_inr()                                                                                     # v11: nor is the breakout fund
             - quality_fund_left_inr()                                                                                      # v12 V4c step 14: nor the quality pocket
             - org_left_inr()                                                                                               # v12 B5: nor the organisation's thinking caps
