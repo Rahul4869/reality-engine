@@ -26,6 +26,12 @@ def _failed(r): return not _made(r) and str(r.get("status") or "").startswith("F
 
 def _unmade(r): return not _made(r)
 
+def _kept(r):
+    """K1/K3 (MEND list): a Short that was MADE and is KEPT - by the release rule ('HELD (<checks>)', specials.kept_status) or by the gate of its file
+    ('FILE_HELD (<checks>)'). It is not posted, so it costs him no Short: the cadence treats it as a Short the short gate held (K3)."""
+    s = str(r.get("status") or "")
+    return _made(r) and (s.startswith("FILE_HELD") or s.startswith("HELD ("))
+
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
@@ -897,7 +903,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
                arm=choice.get("p_draws"), holdout=choice.get("holdout"))          # lead = the Short's FORMAT (nobody is on screen): the learning core compares S1, S2, S3
         BR.forecast(ep, "short", hook=arch)
-        reviewed = sum(1 for r in _rows() if not _unmade(r))
+        reviewed = sum(1 for r in _rows() if not _unmade(r) and not _kept(r))      # K1 (review 1): a kept Short never closes the window of the first SHORTS_REVIEW_FIRST_N
         rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
         from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
         store().append("Specials", [rec])                          # on record at once: whatever happens to an upload, the Short was made, counts and can still go out
@@ -958,12 +964,13 @@ def _keep_master(ep, out, cov, now):
 def _not_checked(gates):
     """LIVE_AUDIT M2 (the desk's change of 10 Dec): '' when every check of the Short truly ran and passed at BOTH its gates (the script's and the
     finished file's, the look bar included); else why it is NOT a checked video - a gate that did not run, or the checks by name whose row is not
-    PASS (void, not run, waived or failed). A row the gate wrote for a check that is not part of the Short's format ('not part of format ...',
-    `contract.run`) is no check of this Short."""
+    PASS (void, not run, waived or failed). K2 (MEND list, review 3): a row `contract.run` wrote as NOT PART OF THIS RUN (part=False: the check does not
+    belong to the format, its own switch is off, S3's one continuous move, the look bar with no kit filed) is no check of this Short; every other row
+    that is not PASS - COULD NOT LOOK (a gate or tool that did not run, a void judge, a kit filed but unread, a waived row) or FAIL - keeps it."""
     from whatifs import contract as CON
     gs = list(gates or ())
     if len(gs) < 2 or any(not isinstance(x, dict) or not x.get("rows") for x in gs): return "not every gate of the Short ran"
-    bad = [str(r.get("feature")) for x in gs for r in x["rows"] if r.get("status") != CON.PASS and not str(r.get("evidence") or "").startswith("not part of format")]
+    bad = [str(r.get("feature")) for x in gs for r in x["rows"] if r.get("status") != CON.PASS and r.get("part", True) is not False]
     return ("not every check ran and passed (" + ", ".join(bad) + ")") if bad else ""
 
 def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
@@ -975,16 +982,18 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
     from whatifs import specials as SP, release as REL, ladder as LAD
     ep = rec["id"]; st = store()
     try:
-        if reviewed < S("SHORTS_REVIEW_FIRST_N", int):
-            two = S("TWO_SCREENS_ON", bool); why = _not_checked(gates) if two else ""
-            ck = "pass" if two and not why else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts is carried only when every check of both gates ran and passed
-            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck or why)
-            if ck: upd["checks"] = ck
+        why = _not_checked(gates)                      # K1 (MEND list, review 1 and 2): the release rule holds for EVERY Short, whatever `reviewed` and TWO_SCREENS_ON say
+        if why: upd = SP.keep_short(out, ep, why)      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619)
+        elif reviewed < S("SHORTS_REVIEW_FIRST_N", int):
+            ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
+            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck)
+            upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)
         elif REL.on():
+            st.update("Specials", "id", ep, {"checks": "pass"})      # K13: on record before Publishing takes it
             REL.queue(ep, now); REL.short(ep, path=out, cover_path=cov, now=now)
-            row = next((r for r in _rows() if r.get("id") == ep), {}); return {k: row.get(k, "") for k in ("yt_id", "ig", "fb", "status")}
+            row = next((r for r in _rows() if r.get("id") == ep), {}); return {k: row.get(k, "") for k in ("yt_id", "ig", "fb", "status", "checks")}
         else:
-            upd = SP._held(ep, what="Short")
+            upd = dict(SP._held(ep, what="Short"), checks="pass")
         st.update("Specials", "id", ep, upd); return upd
     except Exception as e:
         log(f"Short {ep} is made, but it could not be handed over ({scrub(e)[:160]}): Publishing's next pass takes it up", "WARN", ep)

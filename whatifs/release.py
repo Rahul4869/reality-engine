@@ -708,10 +708,16 @@ def report(sid, now=None):
     return True, "; ".join(parts) + f"; {sum(no.values())} rows are not the machine's to set ({', '.join(f'{v} {k}' for k, v in sorted(no.items()))})"
 
 # ------------------------------------------------------------------ the pass that finishes (every tick)
-def approved(sid):
-    """The owner approved a Short: it goes out through the same run as every other Short (its own words, its master, its cover)."""
+def approved(sid, kept_ok=False):
+    """The owner approved a Short: it goes out through the same run as every other Short (its own words, its master, its cover). K13 (MEND list; the
+    face audit's F7): the release rule is asked AT THE MOMENT OF RELEASE, whatever card the tap came from - an Approve on a card of the older code
+    included: a Short whose record does not carry its pass (`checks` = "pass", written at hand-over only when every check of both its gates ran and
+    passed) is not posted. `kept_ok` = his own "Post it" on the card of kept Shorts (K3): his word posts that one Short."""
     row = _short_row(sid)
     if not row: return f"{sid} not found"
+    if not kept_ok and str(row.get("checks") or "").strip().lower() != "pass":
+        log(f"Short {sid} is not posted on a tap: its record carries no pass of every check (the release rule, K13)", "WARN", sid)
+        return f"{sid} is not posted: not every check of it ran and passed"
     store().update("Specials", "id", sid, {"status": "APPROVED"})
     out = short(sid) or {}
     return f"posted {sid}" if out.get("yt_id") else f"{sid} is approved and waits: {out.get('waiting') or 'the upload did not go through yet'}"

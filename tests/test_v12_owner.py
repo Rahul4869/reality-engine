@@ -2046,7 +2046,8 @@ def _cards8(sid): return [r for r in core.store().rows("Owner_Actions") if r.get
 _SC8 = {"title": "You wake up at noon", "beats": [{"line": "You wake up at noon."}]}
 def _gates8(**odd):
     """LIVE_AUDIT M2: the Short's two gates as `contract.run` returns them - every row PASS unless `odd` gives a check another (status, evidence)."""
-    def gate(names): return {"ok": True, "failed": [], "rows": [{"feature": f, "status": odd.get(f, (CON.PASS, "ok"))[0], "evidence": odd.get(f, (CON.PASS, "ok"))[1]} for f in names]}
+    def row(f): o = odd.get(f, (CON.PASS, "ok")); return {"feature": f, "status": o[0], "evidence": o[1], **({"part": False} if len(o) > 2 and o[2] is False else {})}      # K2: (status, evidence, False) = written not part of the run
+    def gate(names): return {"ok": True, "failed": [], "rows": [row(f) for f in names]}
     return (gate(["short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche"]), gate(["short_moving", "short_sound", "short_variety", "short_look"]))
 _GATES8 = _gates8()
 
@@ -2115,9 +2116,9 @@ def test_m2_a_short_with_a_void_missing_or_failed_check_is_never_released_by_his
         c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_held" and not NT.asks(c[0]), c                     # item 619: no tap, no clock that posts
         assert named in c[0]["text"] and "Approve" not in c[0]["text"] and "checks" not in upd and not _sp_row(sid).get("checks"), (c, upd)
         NT.expire_defaults(now=_later(24 * 365)); SP.ready_sweep()
-        assert posted == [] and _sp_row(sid)["status"] == "HELD", (posted, _sp_row(sid))
+        assert posted == [] and _sp_row(sid)["status"].startswith("HELD ("), (posted, _sp_row(sid))      # K1 (MEND list): the kept status names its checks
     SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209911200919")                                                  # every check ran and passed: released by his silence
-    SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_gates8(short_variety=(CON.NA, "not part of format S2 (What would you do?)")))
+    SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_gates8(short_variety=(CON.NA, "not part of format S2 (What would you do?)", False)))
     assert _cards8(sid)[0]["kind"] == "special_ready"; NT.expire_defaults(now=_later(73)); assert posted == [sid]                # a check not part of its format is no check of it
 
 def test_the_tick_asks_both_silences_again(monkeypatch, setting):

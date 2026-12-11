@@ -20,7 +20,7 @@ def test_619_a_held_short_is_told_in_plain_words_and_asks_nothing(monkeypatch, s
         assert row["kind"] == "special_held" and json.loads(row["buttons"]) == [] and not NT.asks(row), row          # no tap is put to him
         assert row["id"] not in {r["id"] for r in NT.needs()} and NT.klass(row["kind"]) == NT.INFORM, row          # nothing waits for him
         assert words in text and code not in text and "Approve" not in text and "Nothing for you to do" in text, text
-        assert upd["status"] == "HELD" and _sp_row(sid)["status"] == "HELD" and "checks" not in upd, upd
+        assert upd["status"].startswith("HELD (") and _sp_row(sid)["status"] == upd["status"] and "checks" not in upd, upd      # K1 (MEND list): the kept status names its checks (specials.kept_status)
         NT.expire_defaults(now=_later(24 * 365)); SP.ready_sweep(); assert posted == [], posted                     # never posted by anything
     SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209912110919")                                      # every check ran and passed
     SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_GATES8)

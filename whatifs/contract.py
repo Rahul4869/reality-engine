@@ -6,6 +6,17 @@ from whatifs.core import S, log, store, iso, now_utc, set_setting, FAKE, scrub
 
 PASS, FAIL, WAIVED, NA = "PASS", "FAIL", "WAIVED", "N/A"
 
+class _Off(tuple):
+    """K2 (MEND list, review 3): an N/A that is NOT PART OF THIS RUN - the check does not belong to the format, its own switch is off, or its optional kit
+    was never filed. It is still the pair (NA, why) to every reader; `run` writes it on its row as part=False. Every other N/A is COULD NOT LOOK."""
+    part = False
+
+def off(why):
+    """K2: the answer of a probe whose check is not part of this run (shorts2._not_checked never counts such a row; the summary leaves it out)."""
+    return _Off((NA, why))
+
+LOOK_OFF = "the look check is off: no reference pictures are filed"      # K2 (the desk's ruling on the look kit): the look bar with no kit (cell LOOK_REFS blank)
+
 # ------------------------------------------------------------------ helpers
 def _script_text(ctx):
     sc = (ctx.get("room") or {}).get("script")
@@ -213,8 +224,8 @@ def _pictures_alike(ctx, kind, path):
     it is held once LOOK_HOLD_ON is TRUE; before the pairs are measured the share is measured, stored and said. A guard that could not look FAILS the film."""
     from whatifs.core import FAKE
     from whatifs import lookalike as LIKE
-    if not S("LOOK_GUARD_ON", bool): return NA, "the look guard is switched off (LOOK_GUARD_ON)"
-    if FAKE: return NA, "fake pictures: the look is judged on real films"
+    if not S("LOOK_GUARD_ON", bool): return (off if kind == "short" else lambda w: (NA, w))("the look guard is switched off (LOOK_GUARD_ON)")          # K2 (a) for a Short (a long video's rows are not changed)
+    if FAKE: return (off if kind == "short" else lambda w: (NA, w))("fake pictures: the look is judged on real films")
     try: best, who = LIKE.check(LIKE.signature(path), ctx.get("ep", ""), kind)
     except Exception as e: return FAIL, f"the look guard did not run ({str(e)[:80]})"
     if best > S("LOOK_SIMILAR_MAX", float) and S("LOOK_HOLD_ON", bool): return FAIL, f"{best:.0%} of its pictures are near-copies of {who}'s (limit {S('LOOK_SIMILAR_MAX', float):.0%})"
@@ -663,7 +674,7 @@ def p_short_psyche(ctx):
     """v12 V4b step 7 (memo 3.7 (b); DQ 4: a check id serves one stage): a Short's tags, checked at the SHORT gate where nothing is paid yet - FAIL when
     a tag is missing or unknown after the one retry or the lead is the house constant; a Short has no variety floor. N/A with PSYCHE_TAGS_ON FALSE."""
     from whatifs.org import psyche as PSY
-    if not PSY.on(): return NA, "PSYCHE_TAGS_ON is FALSE"
+    if not PSY.on(): return off("PSYCHE_TAGS_ON is FALSE")          # K2 (a): its own switch is off
     sh = ctx.get("short") if isinstance(ctx.get("short"), dict) else {}
     sc = sh.get("script") if isinstance(sh.get("script"), dict) else {}
     bad = PSY.problems(sc.get("_drives"), ctx.get("ep"), long=False)
@@ -976,7 +987,7 @@ def p_short_first(ctx):
     from whatifs.org import shortseat as SEAT
     f, out = _short_file(ctx)
     if f is None: return out
-    if not S("SHORT_SIGHTS_ON", bool): return NA, "frame 1 is measured only with SHORT_SIGHTS_ON"
+    if not S("SHORT_SIGHTS_ON", bool): return off("frame 1 is measured only with SHORT_SIGHTS_ON")          # K2 (a): its own switch is off
     try: r = SEAT.light_of(f["path"])
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
     if not r["ok"]: return FAIL, (f"frame 1 is too dark or too flat for a phone in daylight: mean grey {r['luma']:g} (at least {r['luma_min']:g}), spread {r['contrast']:g} "
@@ -1017,7 +1028,7 @@ def _ab_file(ctx):
     from whatifs import shortab as AB
     f = ctx.get("short_file") if isinstance(ctx.get("short_file"), dict) else {}
     fmt = str(f.get("format") or "")
-    if not AB.on(fmt): return None, (NA, AB.not_part(fmt))
+    if not AB.on(fmt): return None, off(AB.not_part(fmt))          # K2 (a): not a check of this format
     g, out = _short_file(ctx)
     if g is None: return None, out
     if not isinstance(g.get("plan"), dict) or not g["plan"].get("scenes"): return None, (FAIL, "the Short reached the gate of its file without its plan of scenes")
@@ -1075,13 +1086,13 @@ def p_short_bed(ctx):
 def _short(ctx):
     s = ctx.get("short"); return s if isinstance(s, dict) and isinstance(s.get("script"), dict) else None
 
-def _look(ctx):
+def _look(ctx, short=False):
     """v12 DRAWN-b (D13): THE LOOK BAR - the verdict of the film's newest look session is computed AGAIN here by code from its own stored answers and
     its stored bar (`look.again`), never taken as stored. A void session holds nothing; below the bar once holds nothing (no free fix has run). L2: below it
     after its free fix (or a second look that agreed, "none") FAILS - unless `look.held_run` says the last films of its kind were all held, asked here
     from the log: then it is reported, not held."""
     from whatifs.org import look as LOOK
-    if not LOOK.on(): return NA, "the look bar is switched off (LOOK_BAR_ON / VIEWER_SEAT_ON)"
+    if not LOOK.on(): return (off if short else lambda w: (NA, w))("the look bar is switched off (LOOK_BAR_ON / VIEWER_SEAT_ON)")          # K2 (a) for a Short
     res = ctx.get("look")
     if not isinstance(res, dict) or not res.get("status"): return NA, "not judged"
     st, why = str(res.get("status") or ""), str(res.get("why") or "")
@@ -1095,6 +1106,7 @@ def _look(ctx):
         form_ = " - a second look agreed; no free fix exists for these points" if res["fix"] == "none" else " - after its free fix"
         return FAIL, why[:380 - len(form_)] + form_
     if st == "fail": return NA, "below the bar once: no free fix has run, so nothing is held"
+    if short and st == "void" and res.get("kit") == LOOK.NO_KIT: return off(LOOK_OFF)          # K2 (the desk's ruling): no kit filed = the look is not part of the run (optional; nothing waits on him)
     return NA, (why or st)[:380]          # a void session (the judge could not be calibrated) holds nothing
 
 def p_look_bar(ctx):
@@ -1104,12 +1116,12 @@ def p_look_bar(ctx):
 def p_short_look(ctx):
     """v12 DRAWN-b (D13): THE LOOK BAR FOR A SHORT - on its finished file (the gate of the Short's file), the verdict of `look.run` computed again."""
     f, bad = _short_file(ctx)
-    return bad if bad else _look(ctx)
+    return bad if bad else _look(ctx, short=True)
 
 def _short_seat(ctx):
     """(the Short at the gate, None) or (None, the (status, evidence) to return): the seat switched off = NA, nothing at the gate = FAIL."""
     from whatifs.org import shortseat as SEAT
-    if not SEAT.on(): return None, (NA, "the viewer's seat for a Short is switched off (SHORT_SEAT_ON / VIEWER_SEAT_ON)")
+    if not SEAT.on(): return None, off("the viewer's seat for a Short is switched off (SHORT_SEAT_ON / VIEWER_SEAT_ON)")          # K2 (a): its own switch is off
     s = _short(ctx)
     if s is None: return None, (FAIL, "no Short script reached the short gate")
     if not s.get("units") or not isinstance(s.get("plan"), dict): return None, (FAIL, "the Short reached the gate without its real voice timeline or its picture plan")
@@ -1157,7 +1169,7 @@ def p_short_story(ctx):
     s = _short(ctx)
     if s is None: return FAIL, "no Short script reached the short gate"
     fmt = str(s.get("format") or "")
-    if not AB.on(fmt): return NA, AB.not_part(fmt)
+    if not AB.on(fmt): return off(AB.not_part(fmt))          # K2 (a): not a check of this format
     r = AB.story_report(s["script"], fmt)
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
     return PASS, (f"{r['scenes']} scenes, every one showing '{r['subject']}'; the time passed climbs " + " -> ".join(r["labels"][:10]) + f"; the verdict '{r['verdict']}'")[:380]
@@ -1170,7 +1182,7 @@ def p_short_sights(ctx):
     s, out = _short_seat(ctx)
     if s is None: return out
     r = SEAT.sights_report(s["plan"], s.get("format"), s["units"])
-    if r.get("na"): return NA, r["na"]
+    if r.get("na"): return off(r["na"])          # K2 (a): a scenes format, SHORT_SIGHTS_ON FALSE, or S3's one continuous move
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
     return PASS, (f"{r['sights']} sights in {r['seconds']:g} s = {r['per_30s']:g} per 30 s (at least {S('SHORT_SIGHTS_MIN', float):g}); the longest picture {r['hold_s']:g} s "
                   f"(at most {S('SHORT_HOLD_MAX_S', float):g}); {r['repeat_pct']:g}% replayed (at most {S('SHORT_REPEAT_MAX_PCT', float):g}%); no neighbours alike; the body only under its words")
@@ -1189,7 +1201,9 @@ def p_short_kept(ctx):
     return PASS, (f"format {fmt} ({FMT.short_name(fmt)}): beats {', '.join(r['roles'])}; one guide voice, no courtroom word; unlike the last "
                   f"{len([x for x in (s.get('last') or ()) if isinstance(x, dict)][:10])} Short(s); hook '{s.get('hook')}'")
 
-def p_short_contract(ctx): return _org_gate(ctx, "short")
+def p_short_contract(ctx):
+    st, why = _org_gate(ctx, "short")
+    return off(why) if st == NA and why == "organisation switched off" else (st, why)          # K2 (a): its own switch is off; a run not on record = could not look
 
 def p_release_sheet(ctx):
     """v12 V2c-b2 (Publishing, D9): the release sheet of a Short, judged AFTER its uploads from what each platform itself answered - every row code
@@ -1375,22 +1389,25 @@ def run(stage, ctx, ep, write=True, only=None):
     fmt = str((ctx.get("d") or {}).get("format") or "") if isinstance(ctx.get("d"), dict) else ""      # v12 V2a: the three-tier contract - a DEVICE is judged by the episode's format
     for fid, stg, probe, what in FEATURES:
         if stg != stage or not enabled(fid) or (only is not None and probe not in only): continue
-        rule = FMT.rule(fid, fmt)
+        rule = FMT.rule(fid, fmt); part = True
         if rule == "never": status, ev = NA, f"not part of format {fmt} ({FMT.name(fmt)})"
         else:
-            try: status, ev = probe(ctx)
+            try: res = probe(ctx); status, ev = res; part = getattr(res, "part", True)      # K2: `off(why)` = not part of this run
             except Exception as e: status, ev = FAIL, f"check crashed: {scrub(e)[:120]}"
             if rule == "advisory" and status == FAIL: status, ev = NA, f"optional in format {fmt}, not held: {ev}"
         if status == FAIL and _waived(ep, fid): status, ev = WAIVED, f"waived by the owner ({ev})"
         rows.append({"ts": iso(), "episode_id": ep, "stage": stage, "feature": fid, "status": status, "evidence": str(ev)[:300], "promise": what})
+        if status == NA and not part: rows[-1]["part"] = False       # K2 (MEND list): told apart where the row is WRITTEN (the ledger keeps its columns; the gate's caller reads it)
         if failed(rows[-1:]): held.append((fid, ev))                 # v12 B-OWNER (PART 7): the one expression (wrap, never copy); the evidence keeps its length
     if write:
         try: store().append("Feature_Ledger", rows)
         except Exception as e: log(f"ledger not written: {scrub(e)}", "WARN", ep)
     ok = not held or not S("CONTRACT_ON", bool)
-    unjudged = [(r["feature"], r["evidence"]) for r in rows if r["feature"] in LOOK_ROWS and r["status"] == NA]      # LIVE_AUDIT M6 (C3): a look not judged as a pass is never counted as passed (it holds nothing, as before)
-    log(f"contract {stage}: {len(rows) - len(held) - len(unjudged)}/{len(rows)} pass" + (f"; FAILED: {', '.join(f for f, _ in held)}" if held else "")
-        + (f"; NOT PASSED: {', '.join(f'{f} ({str(e)[:80]})' for f, e in unjudged)}" if unjudged else ""), "INFO" if not held else "WARN", ep)
+    mine = [r for r in rows if r.get("part", True)]                  # K2: the summary counts only the checks that are part of this run
+    unjudged = [(r["feature"], r["evidence"]) for r in mine if r["feature"] in LOOK_ROWS and r["status"] == NA]      # LIVE_AUDIT M6 (C3): a look not judged as a pass is never counted as passed (it holds nothing, as before)
+    offs = [str(r["evidence"]) for r in rows if not r.get("part", True) and r["feature"] in LOOK_ROWS]      # K2: the look bar not part of the run says why in plain words
+    log(f"contract {stage}: {len(mine) - len(held) - len(unjudged)}/{len(mine)} pass" + (f"; FAILED: {', '.join(f for f, _ in held)}" if held else "")
+        + (f"; NOT PASSED: {', '.join(f'{f} ({str(e)[:80]})' for f, e in unjudged)}" if unjudged else "") + "".join(f"; {w}" for w in offs), "INFO" if not held else "WARN", ep)
     for f_, ev_ in held: log(f"contract {stage} {f_}: {str(ev_)[:240]}", "WARN", ep)          # v11.1: the reason, not just the name
     return {"ok": ok, "failed": held, "rows": rows}
 
