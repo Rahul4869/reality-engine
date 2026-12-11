@@ -8,6 +8,10 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
+    permissions:                  # MEND2 M3: this job reads web pages through models, so its own token only READS - the pull request, its checks, the code
+      contents: read
+      pull-requests: read         # builds.pr_state: GET /repos/{repo}/pulls/{n}
+      checks: read                # builds.commit_state: GET /repos/{repo}/commits/{sha}/check-runs (GitHub's permission table: Checks, read)
     concurrency:
       group: sheet-heavy          # v9.4a (ORCHESTRA): one Sheet-heavy job at a time (queue, never cancel)
       cancel-in-progress: false
@@ -24,6 +28,8 @@ jobs:
       # JOB 6: the departments' run reaches notify.send (runner._cap_message: WhatsApp first, notify.link names the run by GH_REPO) and the Execution
       # Engine's build check (execute._verify_build -> builds.pr_state) - MEND2: never the merge token here (tests/test_mend2_11dec.py)
       GH_REPO: ${{ github.repository }}
+      # MEND2 M3: the token builds._h reads when no merge token is passed - this job's own, read only (permissions above)
+      GH_ACTIONS_TOKEN: ${{ github.token }}
       WA_TOKEN: ${{ secrets.WA_TOKEN }}
       WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
       OWNER_WA: ${{ secrets.OWNER_WA }}

@@ -48,3 +48,23 @@ def test_m1_the_one_fix_never_tells_b_to_end_like_a_and_names_the_hook_words(set
 def test_m1_the_short_jury_is_asked_only_about_what_it_hears():
     r = FMT.short_rubric()
     assert "eye" not in r and "picture" not in r and "does every line bring something new" in r and "hear the first line again" in r
+
+
+# ------------------------------------------------------------------ M1 (Duet job 6: 049f189 without the merge token, cb78130, fd04a5b) and M3
+def test_m1_an_approve_tap_releases_with_the_meta_page_key_in_all_three_jobs_that_take_it():
+    for wf, job in (("dash.yml", "act"), ("whatsapp.yml", "inbound"), ("pipeline.yml", "owner_inbox")):
+        assert _wf(wf)["jobs"][job]["env"].get("META_PAGE_KEY") == "${{ secrets.META_PAGE_KEY }}", (wf, job)
+
+
+def test_m3_the_research_job_reads_github_with_its_own_read_only_token_and_holds_no_merge_token(monkeypatch):
+    assert "GH_MERGE_TOKEN" not in open(os.path.join(ROOT, ".github", "workflows", "research.yml"), encoding="utf-8").read()
+    job = _wf("research.yml")["jobs"]["run"]; env = job["env"]
+    assert job["permissions"] == {"contents": "read", "pull-requests": "read", "checks": "read"}, job.get("permissions")      # read only, nothing more
+    assert env.get("GH_ACTIONS_TOKEN") == "${{ github.token }}" and env.get("GH_REPO") == "${{ github.repository }}", env
+    assert all(env.get(k) == "${{ secrets.%s }}" % k for k in ("WA_TOKEN", "WA_PHONE_ID", "OWNER_WA"))      # a cap message reaches WhatsApp
+    assert int(job["timeout-minutes"]) >= core.S("ORG_BATCH_WAIT_MIN", int) + 10                            # one overhead batch wait fits
+    from whatifs import builds as BLD                                                                          # the variable is the one pr_state reads
+    for k in ("GH_MERGE_TOKEN", "GH_TOKEN"): monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("GH_ACTIONS_TOKEN", "run-token-read-only")
+    assert BLD._h()["Authorization"] == "Bearer run-token-read-only"
+
