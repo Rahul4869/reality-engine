@@ -129,3 +129,26 @@ def test_b2_ii_an_eye_that_could_not_look_looks_again_at_most_twice_each_through
     assert r["status"] == "unread" and len(calls) == 1 and slept == [] and door == [1], (r, calls, door)             # refused: no second paid look
     calls, slept = _looks(monkeypatch, [good])
     assert STRG.look("made.mp4", _PREM, _TITLE, "SH209912119204", str(tmp_path))["status"] == "pass" and len(calls) == 1 and slept == []
+
+
+# ------------------------------------------------------------------ B3 (area 2 no. 3, by the desk's RULING)
+def test_b3_a_film_with_no_stored_verdict_gets_the_self_review_once_and_one_that_cannot_run_is_not_checked(monkeypatch):
+    """Review 1 area 2 no. 3: a self-review not on record read N/A, and N/A posts (before LONG L1 a self-review that could not run was FAIL).
+    RULING: no stored verdict -> the self-review runs once as before the change (one paid call through models.ask, the money door); if it cannot
+    run -> not checked (FAIL), never N/A."""
+    from whatifs import contract as CON, models as M
+    asked = []; real = M.ask
+    def ask(role, system, prompt, **k): asked.append(role); return real(role, system, prompt, **k)
+    monkeypatch.setattr(M, "ask", ask)
+    for room in ({}, {"critic": {}}, {"critic": {"verdict": "REVISE"}}, None):
+        asked.clear(); cr = CON.critique({"room": room, "title": "T"}, "EPB3")
+        assert asked == ["critic"] and CON.p_critique({"critique": cr})[0] == CON.PASS, (room, asked, cr)          # it ran once; the offline critic scores 7 and 8
+    monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: asked.append(role) or {"hook": 3, "clarity": 8, "humour": 8, "visual_variety": 8, "audio": 8, "accuracy": 8})
+    assert CON.p_critique({"critique": CON.critique({"room": {}}, "EPB3")})[0] == CON.FAIL                       # its own bar still holds a weak film
+    def down(*a, **k): raise RuntimeError("monthly budget cap reached; no new paid model calls will be started")
+    for bad in (down, lambda *a, **k: {"notes": "no scores"}, lambda *a, **k: "not json"):
+        monkeypatch.setattr(M, "ask", bad); s, why = CON.p_critique({"critique": CON.critique({"room": {}}, "EPB3")})
+        assert s == CON.FAIL and "did not run" in why, (s, why)                                                    # could not run = not checked, never N/A
+    assert CON.p_critique({"critique": {"verdict": "", "notes": "No critic verdict is on record for this script."}})[0] == CON.FAIL
+    asked.clear(); monkeypatch.setattr(M, "ask", ask); from tests.test_long_l1 import _verdict
+    assert CON.p_critique({"critique": CON.critique({"room": {"critic": _verdict(8)}}, "EPB3")})[0] == CON.PASS and asked == []      # a stored verdict: no call, as LONG L1
