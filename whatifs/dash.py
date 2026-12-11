@@ -547,6 +547,8 @@ def route(verb):
             try: val = str(max(1, min(5, int(float(val))))) if kind == "week" else str(max(0, min(4, int(float(val)))))
             except ValueError: return False, "not a number"
         set_setting(key, val)
+        if key == "UPLOAD_LOCK" and val == "off":                                               # FACE2 F5: his switch opened the uploads - the lock's alarms leave with it
+            NT.close_key("risk_lock|", "you opened the uploads", prefix=True); NT.close_key("uploads_private", "you opened the uploads")
         try:                                                                                     # v12 V4: his own tap on a portfolio key is a hand: the key is frozen
             from whatifs.org import strategy as STR
             if STR.on() and key in STR.PORTFOLIO: STR.hand(key, val)

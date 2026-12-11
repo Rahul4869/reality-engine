@@ -107,7 +107,8 @@ def go_public(vid, now=None, why="public"):
                      tier="now", urgent=True, dedupe_key=f"kids|{vid}")
         except Exception as e: log(f"the made-for-kids alarm of {vid} was not sent: {scrub(e)[:120]}", "WARN")
         return False, "blocked: " + block(vid, "YouTube marked it made for kids", got, now)
-    asked = (str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool)
+    if got.get("kids") is False: NT.close_key(f"kids|{vid}", "YouTube no longer marks it made for kids")      # FACE2 F5: the door's own read closes the made-for-kids alarm
+    asked =(str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool)
     if asked and got.get("ai") is False:                                            # None = YouTube left the field out: no failure (as verify_upload reads it)
         PUB.yt_set_label(vid, True); again = PUB.yt_read(vid)
         if not again: _unread(vid, now); return False, "not read"
