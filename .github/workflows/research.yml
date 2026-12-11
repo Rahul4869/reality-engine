@@ -22,9 +22,8 @@ jobs:
       GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       # JOB 6: the departments' run reaches notify.send (runner._cap_message: WhatsApp first, notify.link names the run by GH_REPO) and the Execution
-      # Engine's build check (execute._verify_build -> builds.pr_state reads GitHub with GH_MERGE_TOKEN) - tests/test_workflow_installs.py
+      # Engine's build check (execute._verify_build -> builds.pr_state) - MEND2: never the merge token here (tests/test_mend2_11dec.py)
       GH_REPO: ${{ github.repository }}
-      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
       WA_TOKEN: ${{ secrets.WA_TOKEN }}
       WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
       OWNER_WA: ${{ secrets.OWNER_WA }}
