@@ -895,6 +895,9 @@ def _balance_rows():
     for k, prov in (("fal", "fal"), ("claude", "anthropic")):
         from whatifs.org import finance as FIN
         lane = prov == "anthropic" and FIN.lane()
+        if not lane and not _fund_told(FUND_CELLS[k]):                                # FACE2 F13: never a balance built from the shipped default of an absent cell
+            out.append(row(k, None, None, "UNTRACKED", "not counted: no recharge recorded yet", f"How much is loaded on {RECHARGE[k][0]} is not told yet. "
+                           f"Tap I have recharged and type the balance {RECHARGE[k][0]}'s own page shows.")); continue
         if S(FUND_CELLS[k], float) <= 0 and not lane: out.append(row(k, None, None, "UNTRACKED", "not counted: no recharge recorded yet")); continue
         bal, days = G._balance(prov), G.runway_days(prov)
         st = "OK" if auto and bal > 0 else state(bal, days <= warn)
@@ -964,11 +967,16 @@ def funded(svc, amount):
     try: usd = round(float(amount), 2)
     except ValueError: return False, "not a number"
     if not (1 <= usd <= FUND_MAX_USD): return False, "the amount must be 1 to 1,000 US dollars"
-    old = S(cell, float)
+    old = S(cell, float) if svc == "github" or _fund_told(cell) else 0.0      # FACE2 F13: a first recharge SETS the amount - never added to a shipped default
     if old <= 0 and svc != "github": old = lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
     set_setting(cell, f"{old + usd:.2f}")
     if svc != "github": _close_topups(svc)
     return True, f"{RECHARGE[svc][0]}: USD {usd:.2f} counted"
+
+def _fund_told(cell):
+    """FACE2 F13: True when his Sheet holds the funded cell with a value (his own number, or one a recharge wrote); False when the cell is absent
+    or empty - S() would then read core.DEFAULTS (10 and 25 USD), an amount nobody loaded."""
+    return any(r.get("key") == cell and str(r.get("value") or "").strip() for r in store().rows("Settings"))
 
 def _close_topups(svc):
     """FACE2 F2: his recorded recharge closes the open top-up reminders that name this service (the success point closes its own rows, as

@@ -169,3 +169,16 @@ def test_f12_after_the_pause_the_cards_name_the_new_time(monkeypatch, setting):
     assert CON._ist(new) in text["D1"] and CON._ist(old) not in text["D1"], text["D1"]
     assert new in text["S1"] and old not in text["S1"], text["S1"]
     assert CON._ist(old) in text["X1"]                                                                               # another film's card is not touched
+
+
+# ------------------------------------------------------------------ F13: no invented balance - a shipped default is never shown as money loaded
+def test_f13_an_absent_funded_cell_shows_not_told_and_a_first_recharge_sets_the_amount(setting):
+    assert core.DEFAULTS["FAL_FUNDED_USD"][0] == "10" and not any(r.get("key") == "FAL_FUNDED_USD" for r in core.store().rows("Settings"))
+    rows = {r["id"]: r for r in DS._balance_rows()}
+    for k, name in (("fal", "fal"), ("claude", "Claude")):
+        assert (rows[k]["state"], rows[k]["v"]) == ("UNTRACKED", None), rows[k]                                       # never USD 10 or 25 nobody loaded
+        assert rows[k]["note"].startswith(f"How much is loaded on {name} is not told yet.") and "I have recharged" in rows[k]["note"], rows[k]
+    assert DS.funded("fal", "20") == (True, "fal: USD 20.00 counted") and core.S("FAL_FUNDED_USD", float) == 20.0      # set, not 10 + 20
+    r = {x["id"]: x for x in DS._balance_rows()}["fal"]
+    assert r["state"] != "UNTRACKED" and r["v"] == 20.0, r
+    assert DS.funded("fal", "5")[0] and core.S("FAL_FUNDED_USD", float) == 25.0                                       # a later recharge adds, as before
