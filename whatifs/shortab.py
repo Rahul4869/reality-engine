@@ -302,7 +302,7 @@ def _sentence_groups(ws, n, fits=None):
         if fits is not None:
             r = fits(t.upper())
             if r > 1.0: c += 100.0 + 1000.0 * (r - 1.0)              # the more it overruns, the dearer: a word alone overruns least
-            if len(g) < n and i + len(g) < L: c += 20.0
+            if len(g) < n and i + len(g) < L: c += 20.0 + 3.0 / max(1, ch)      # of two places for a word alone, the longer word ("STOPPED", never "A")
         return c
     for i in range(L - 1, -1, -1):
         ks = {n, n + 1, L - i} if L - i < n else {n, n + 1}
