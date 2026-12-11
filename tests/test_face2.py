@@ -183,7 +183,7 @@ def test_f13_an_absent_funded_cell_shows_not_told_and_a_first_recharge_sets_the_
     assert DS.funded("fal", "20") == (True, "fal: USD 20.00 counted") and core.S("FAL_FUNDED_USD", float) == 20.0      # set, not 10 + 20
     r = {x["id"]: x for x in DS._balance_rows()}["fal"]
     assert r["state"] != "UNTRACKED" and r["v"] == 20.0, r
-    assert DS.funded("fal", "5")[0] and core.S("FAL_FUNDED_USD", float) == 25.0                                       # a later recharge adds, as before
+    assert DS.funded("fal", "5")[0] and core.S("FAL_FUNDED_USD", float) == 5.0                                        # REVIEW1 A2: a later recharge SETS the balance the page shows too (was: adds, 25)
 
 
 # ------------------------------------------------------------------ T1: a held film's card in plain words - no code name of a check, no raw evidence

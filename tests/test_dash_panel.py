@@ -237,10 +237,10 @@ def test_the_page_draws_a_recharge_link_only_when_it_is_https(monkeypatch, setti
 # ---------------- the taps: "I have recharged" and the switches the e-mails name
 def test_i_have_recharged_adds_the_amount_to_its_cell(monkeypatch, setting):
     setting("FAL_FUNDED_USD", "10")
-    assert DS.route("FUNDED|fal|25.00") == (True, "fal: USD 25.00 counted") and core.S("FAL_FUNDED_USD", float) == 35.0
+    assert DS.route("FUNDED|fal|25.00") == (True, "fal: USD 25.00 counted") and core.S("FAL_FUNDED_USD", float) == 25.0      # REVIEW1 A2: the balance fal's page shows (nothing spent: the cell is it; was 10 + 25)
     for bad in ("FUNDED|fal|0.5", "FUNDED|fal|1001", "FUNDED|fal|abc", "FUNDED|nope|5"):
         assert DS.route(bad)[0] is False, bad
-    assert core.S("FAL_FUNDED_USD", float) == 35.0
+    assert core.S("FAL_FUNDED_USD", float) == 25.0
     setting("GEMINI_FUNDED_USD", "0"); monkeypatch.setattr(core, "lifetime_spend_usd", lambda p: 4.5 if p == "google" else 0.0)
     assert DS.route("FUNDED|google|10")[0] and core.S("GEMINI_FUNDED_USD", float) == 14.5                                    # not counted yet: what was spent is the start
     worker = open("mission_control/worker.js", encoding="utf-8").read()
