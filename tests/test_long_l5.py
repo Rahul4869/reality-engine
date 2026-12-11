@@ -47,3 +47,15 @@ def test_without_a_job_clock_nothing_is_stopped_and_a_twice_stopped_try_is_never
     monkeypatch.delenv("PRODUCE_T0", raising=False); assert EP.time_left_min() is None and EP.fits("finish")
     monkeypatch.setenv("PRODUCE_T0", str(time.time() - 330 * 60)); assert not EP.fits("finish")
     monkeypatch.setitem(EP.CLOCK, "stops", 2); assert EP.fits("finish")                             # no loop of resumes: the old limit decides as before
+
+
+def test_a_clean_stop_whose_slot_passed_takes_the_failed_trys_road(monkeypatch):
+    """Never RESUMING for ever: 6 hours after its slot a clean stop is a failed try (its count, its stops and its checkpoint kept) - adopted by the next
+    slot (L2), or, for a film of the launch pair, the pair's own road (its checkpoint cleared, a dead try)."""
+    monkeypatch.setattr(MG, "audit_gate", lambda eps: (False, "stop here"))
+    now = core.now_utc(); t = lambda h: (now + dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    core.store().append("Episodes", [{"episode_id": "EPR1", "slot_et": t(-7), "status": "RESUMING", "notes": "stopped by the job clock: x | stops=1 | attempts=0", "updated": t(-8)},
+                                     {"episode_id": "EPR2", "slot_et": t(20), "status": "RESUMING", "notes": "stopped by the job clock: x | stops=1 | attempts=0", "updated": t(-1)}])
+    MG._produce_slot(core.store().rows("Episodes")); by = {e["episode_id"]: e for e in core.store().rows("Episodes")}
+    assert by["EPR1"]["status"] == "FAILED" and "stops=1" in by["EPR1"]["notes"] and CK.attempts(by["EPR1"]) == 0, by["EPR1"]
+    assert by["EPR2"]["status"] == "RESUMING"                                                       # its slot is ahead: the next tick resumes it
