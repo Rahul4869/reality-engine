@@ -93,7 +93,7 @@ def test_f2_a_tick_in_the_gap_never_closes_the_final_gates_card(monkeypatch, set
     finally: shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True)
     assert next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep)["status"] == "HOLD_QC"
     cards = [r for r in NT.needs() if r["kind"] == "contract_hold" and r["episode_id"] == ep]
-    assert [c["dedupe_key"] for c in cards] == [f"contract|{ep}|final"] and "aliveness" in cards[0]["text"], (cards, swept)
+    assert [c["dedupe_key"] for c in cards] == [f"contract|{ep}|final"] and CON.check_words("aliveness") in cards[0]["text"] and "aliveness" not in cards[0]["text"], (cards, swept)      # JOIN4: FACE2 T1 (82aae88, his item 570) - the check in his words, never its code name (was: "aliveness" in the text)
     assert swept == [0], swept                                                                              # the sweep ran in the gap and closed nothing
 
 # ------------------------------------------------------------------ F3: the pre-flight names the silent hold of TWO_SCREENS_ON FALSE

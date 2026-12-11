@@ -1137,7 +1137,7 @@ def test_the_done_tap_closes_a_duty_through_the_answer_door_and_a_row_with_every
     rows = st.rows("Duties"); closed = _duty(st, date="2027-01-01"); assert closed["done"] and len(rows) == 2, rows
     day = dt.date.fromisoformat(closed["done"][:10]); nxt = _duty(st, date=(day + dt.timedelta(days=90)).isoformat())
     assert nxt["every"] == "90" and not nxt["done"] and not nxt["told"], "ONE new row, dated the closing day + every"
-    assert NT11.answer(aid, "DONE", who="owner").startswith(aid) and len(st.rows("Duties")) == 2 and _duty(st, date="2027-01-01") == closed, "the closed row is never edited again"
+    assert NT11.answer(aid, "DONE", who="owner") == 'That was already settled: you tapped "Done".' and len(st.rows("Duties")) == 2 and _duty(st, date="2027-01-01") == closed, "the closed row is never edited again"      # JOIN4: REVIEW1 A11's plain words for a second tap (was: "<id> already ANSWERED")
     assert DUT._close(st, "2027-01-01", WHAT11, _d(2027, 3, 1), "again") is False and len(st.rows("Duties")) == 2
 
 def test_a_row_waiting_for_an_event_is_dated_once_and_never_told_before(tmp_path):
