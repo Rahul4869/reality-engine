@@ -31,6 +31,7 @@ BAR_BOX_Y = 0.212                # J3: the top of the bar itself, under its labe
 FONT = "Anton"                   # JOIN5: the ASS Fontname of every style of words a scenes Short burns in (a test names another INSTALLED font to prove the measuring)
 RATIO_SAFE = 0.47                # JOIN5: the capitals' height per ASS size when the measurement cannot be made (below every figure GitHub measured for Anton, 0.485)
 PROBE = "HOME WATER"             # JOIN5: the capitals the measurement draws (round and flat letters, as a caption has)
+TABLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?%'-:;&$/+#()"     # JOIN5: the letters whose widths _table measures (a lower-case letter counts as its capital)
 PITCH_GAP = 0.004                # JOIN5: the gap between the edges of two lines of one block, a share of the height (libass would step a whole ASS size: twice the capitals in Anton)
 TOP_LINES = 2                    # JOIN5 (the desk): the top line is at most two lines at a time; a longer promise is shown in pages of two lines inside the format's first seconds
 _TYPE = {}                       # JOIN5: the measurement, once per run for a font, a fonts folder and a frame height
@@ -379,9 +380,38 @@ def measure(H):
         if os.path.exists(ANTON):
             pil = _pil_len(PROBE)
             if pil > 0: out["k"] = round(max(ws) / pil, 4)
+        try: out["w"] = _table(fd)
+        except Exception as e: out["why"] = ("letter widths not measured: " + re.sub(r"\s+", " ", str(e)))[:160]
     except Exception as e:
         out["why"] = re.sub(r"\s+", " ", str(e))[:160]
     _TYPE[key] = out; return out
+
+
+def _table(fd):
+    """JOIN5: {letter: its width per ASS size} as libass draws FONT in bold (its own shaping and emboldening, no letter spacing): one frame, each
+    letter of TABLE six times in a cell of its own, the space from 'H H H H H H' less 'HHHHHH'. _width adds them up for a line."""
+    import tempfile
+    s, cw, rh, nc = 60, 400, 110, 5
+    cells = [c * 6 for c in TABLE] + ["H H H H H H"]; Wt, Ht = cw * nc, rh * ((len(cells) + nc - 1) // nc)
+    with tempfile.TemporaryDirectory() as td:
+        a = os.path.join(td, "table.ass")
+        with open(a, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n" % (Wt, Ht) + _STYLE_FMT
+                     + "Style: T,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % (FONT, s)
+                     + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+                     + "".join("Dialogue: 0,0:00:00.00,0:00:01.00,T,,0,0,0,,{\\an7\\pos(%d,%d)}%s\n" % ((i % nc) * cw + 20, (i // nc) * rh + 15, t)
+                               for i, t in enumerate(cells)))
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=c=black:s={Wt}x{Ht}:d=0.1", "-vf", f"ass={_q(a)}:fontsdir={_q(fd)}",
+                              "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120).stdout
+    if len(raw) < Wt * Ht * 3: raise RuntimeError("ffmpeg drew no frame")
+    ink = np.frombuffer(raw[:Wt * Ht * 3], np.uint8).reshape(Ht, Wt, 3).max(2) >= 128; wd = []
+    for i in range(len(cells)):
+        cols = np.where(ink[(i // nc) * rh:(i // nc + 1) * rh, (i % nc) * cw:(i % nc + 1) * cw].any(0))[0]
+        wd.append(int(cols[-1]) - int(cols[0]) + 1 if len(cols) else 0)
+    w = {c: round(wd[i] / 6.0 / s, 4) for i, c in enumerate(TABLE) if wd[i]}
+    if len(w) < 30 or "H" not in w or not wd[-1]: raise RuntimeError("letters missing from the frame")
+    w[" "] = round(max(0.0, (wd[-1] - wd[TABLE.index("H")]) / 5.0 / s), 4)
+    return w
 
 
 def _pil_font():
@@ -413,8 +443,12 @@ def least_size(H, m):
 def _width(text, s, W, H, m):
     """JOIN5: the pixels one line of `text` takes at ASS size `s`, its edge and shadow included: the film's font file's own widths (PIL) scaled by
     the measurement (PIL's em is not libass's) where that file is here; else the measured width of a letter; unmeasured, LINE_CHARS letters at
-    the captions' designed size (J3's stand-in rule)."""
-    o = 2 * max(3, int(s) // 9) + 3
+    the captions' designed size (J3's stand-in rule). First of all, where measure made it: libass's own width of each letter (_table), added up,
+    with the styles' 1 px letter spacing (a letter it did not measure counts as the widest)."""
+    o = 2 * max(3, int(s) // 9) + 3; w = m.get("w")
+    if w:
+        wide = max(w.values())
+        return (sum(w.get(c, w.get(c.upper(), wide)) for c in text) * s + len(text)) * 1.04 + o
     if os.path.exists(ANTON):
         try: return _pil_len(text) * s * float(m.get("k") or 1.0) * 1.04 + o
         except Exception: pass
@@ -553,7 +587,7 @@ def ass(tl, path, pl, W, H):
             + "Style: Box,%s,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % FONT
             + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,40,40,%d,1\n" % (FONT, int(H * 0.042), max(4, int(H * 0.012)), badge_y)
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
-    pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "measured", "why") if m.get(k) is not None}, sizes=sz, least=least_size(H, m), H=H, **({"bar_band": band} if band else {}))
+    pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=sz, least=least_size(H, m), H=H, **({"bar_band": band} if band else {}))
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 

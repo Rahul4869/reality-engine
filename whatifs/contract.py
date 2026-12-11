@@ -1044,7 +1044,7 @@ def p_short_type(ctx):
     try: r = AB.type_report(f["path"], f["plan"], f.get("units") or [])
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
     ty = r.get("type") or {}                                   # JOIN5: what the font measured, on the Short's record (the first real run shows the real font)
-    font = (f"; drawn in {ty.get('font')}: capitals {ty.get('ratio')} of the font size, a letter {ty.get('adv')} wide" + (f" (PIL x{ty.get('k')})" if ty.get("k") else "")
+    font = (f"; the font named {ty.get('font')}, as libass drew it here: capitals {ty.get('ratio')} of the font size, a letter {ty.get('adv')} wide" + (f" (PIL x{ty.get('k')})" if ty.get("k") else "")
             + ("" if ty.get("measured") else f" - NOT MEASURED ({str(ty.get('why') or '')[:60]}): the cautious ratio")) if ty else ""
     if r["problems"]: return FAIL, ("; ".join(r["problems"])[:300] + font)[:380]
     bar = f", the label over its bar {r['bar_pct']:g}%" if "bar_pct" in r else ""      # J3: B's "PANIC n%" is measured too
