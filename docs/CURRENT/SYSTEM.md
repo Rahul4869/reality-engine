@@ -1088,7 +1088,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
 | A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
-| Shorts are being kept | shorts_kept | card | needs | it waits on your list |
+| Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
 | Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
 | A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
