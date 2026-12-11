@@ -100,3 +100,16 @@ def test_f6_done_on_an_expiry_card_tags_the_row_stops_the_urgent_card_and_moves_
     assert DS._keys()["name"] == "Google AI Pro (Jio)" and all(x["name"] != row["item"] for x in CT.expiring())          # the keys line shows the new state
     st.update("Expiry_Calendar", "item", row["item"], {"expires": (DS._ist_today() + dt.timedelta(days=300)).isoformat()})
     assert DS._keys()["name"].startswith("Relay key")                                                                # a new date typed: it is watched again
+
+
+# ------------------------------------------------------------------ F8: a card with no answer to give never stays for ever (the 336 h rule of inform rows)
+def test_f8_a_card_with_no_button_closes_after_336_hours(setting):
+    setting("TWO_SCREENS_ON", "TRUE"); now = core.now_utc()
+    aid = NT.send("watch_blind", "The dated-duties step could not run this time.", tier="week", dedupe_key="watch_blind|duties|f8")
+    row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+    assert NT.klass(row["kind"]) == NT.CARD and json.loads(row["buttons"]) == [] and row["expires_at"], row
+    assert abs((core.parse_iso(row["expires_at"]) - now).total_seconds() - NT.INFORM_KEEP_H * 3600) < 120, row["expires_at"]
+    NT.expire_defaults(now + dt.timedelta(hours=NT.INFORM_KEEP_H + 1))
+    assert aid not in {r["id"] for r in NT.open_rows()}                                                              # closed by time, never for ever
+    w = NT.send("org_stuck", "A department is stuck.", dedupe_key="org_stuck|f8|0")                                 # a WAITS card keeps no clock, as before
+    assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == w)["expires_at"] == ""
