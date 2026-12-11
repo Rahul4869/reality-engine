@@ -56,6 +56,36 @@ def test_c2_the_clock_lock_closes_the_card_and_a_card_with_a_portrait_still_a_dr
     assert NT.answer(aid, "APPROVE SHEET GRIMM").startswith(NT.ALREADY)                            # an old tap on it says it was settled, in plain words
 
 
+# ------------------------------------------------------------------ GAP C5: the dashboard counts cover picks WhatsApp and the mail never show
+def test_gap_c5_a_cover_pick_the_dashboard_counts_is_counted_on_every_face(monkeypatch, setting):
+    """The dashboard builds a "Pick the cover" card for EVERY episode with Packaging_Tests rows before its pick deadline (dash.py:107-120), while
+    a title_pick row - the one WhatsApp, the morning message and the evening mail count - is sent only for the first THUMB_APPROVAL_FIRST_N
+    videos (packaging.py:112). His dashboard says 1 waits, his phone says 0 (and WhatsApp's 'status' reply, wa.py:426, says 1). MUST CHANGE:
+    dash.py:107-120 (build the card only where a title_pick row stands) or packaging.py:112."""
+    live(monkeypatch, setting)
+    slot = (core.now_utc() + dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    core.store().append("Episodes", [{"episode_id": "EP202612110003", "status": "SCHEDULED", "title": "A case", "slot_et": slot, "yt_id": "vidX"}])
+    core.store().append("Packaging_Tests", [{"episode_id": "EP202612110003", "yt_id": "vidX", "variant": k, "title": f"Title {k}", "thumb_text": k, "status": "LIVE" if k == "A" else "READY",
+                                             "picked_by": "", "created": core.iso()} for k in "ABC"])
+    c = counts()
+    assert c["docket"] == c["needs"] == c["morning"] == c["menu"], f"the faces count differently: {c}"
+
+
+def test_c5_a_cover_pick_he_was_asked_is_one_card_on_every_face_and_leaves_with_his_pick(monkeypatch, setting):
+    """JOB 19 (12, C5): where the pick card was sent (a title_pick row stands) the dashboard still shows its cover card - one on every face - and
+    his pick on the dashboard settles all of them."""
+    from whatifs import packaging as PK
+    live(monkeypatch, setting)
+    slot = (core.now_utc() + dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    core.store().append("Episodes", [{"episode_id": "EP202612110004", "status": "SCHEDULED", "title": "A case", "slot_et": slot, "yt_id": "vidY"}])
+    PK.record("EP202612110004", "vidY", [{"key": k, "title": f"Title {k}", "thumb_text": k} for k in "ABC"], {})
+    assert any(c["id"] == "pick-EP202612110004" for c in DS._docket())
+    c = counts(); assert c == {"needs": 1, "morning": 1, "menu": 1, "docket": 1}, c
+    monkeypatch.setattr(PK, "_switch", lambda row: None)
+    assert DS.route("PICK|EP202612110004|B")[0]
+    c = counts(); assert c == {"needs": 0, "morning": 0, "menu": 0, "docket": 0}, c
+
+
 # ------------------------------------------------------------------ GAP C6: a duty past its day stands as two cards
 def test_gap_c6_a_duty_past_its_day_is_one_card_not_two(monkeypatch, setting):
     """duties.sweep (whatifs/org/duties.py:105-126) tells a duty 7 days before its day (key duty|<date>|<what>, no clock: notify.WAITS) and,
