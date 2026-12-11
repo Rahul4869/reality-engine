@@ -177,7 +177,7 @@ def test_the_long_video_opens_on_no_more_of_an_a_short_than_the_clip_seconds_of_
 # ------------------------------------------------------------------ B1: format B is data - a numbered series told to you, a bar, one wrong way / right way
 def test_format_b_is_a_numbered_series_with_a_bar_a_wrong_and_a_right_way_and_the_next_day(setting):
     b = FMT.SHORTS["B"]
-    assert (b["camera"], b["scenes"], b["caption_words"], b["ending"], b["label"], b["turn"], b["top_s"]) == ("scenes", (12, 16), 1, "next_day", "hour", ("wrong", "right"), 2.0)
+    assert (b["camera"], b["scenes"], b["caption_words"], b["ending"], b["label"], b["turn"], b["top_s"]) == ("scenes", (12, 16), 2, "next_day", "hour", ("wrong", "right"), 2.0)
     assert FMT.short_len("B") == (50.0, 64.0)
     br = FMT.short_brief("B")
     for want in ("SERIES DAY", '"series"', "wrong", "right", '"bar"', "tomorrow", "07:00"): assert want in br, want
@@ -224,6 +224,7 @@ def test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_pa
     fctx = {"ep": "SHJ3B", "short_file": {"path": m["path"], "units": u, "sound": m["sound"], "format": "B", "plan": pl}}
     rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short_file", fctx, "SHJ3B", write=False)["rows"]}
     for f in ("short_type", "short_open_move", "short_scenes", "short_bed", "short_moving", "short_first", "short_sound"): assert rows[f][0] == CON.PASS, (f, rows[f])
+    tr = AB.type_report(m["path"], pl, u); assert tr["problems"] == [] and tr["bar_pct"] >= core.S("SHORT_TYPE_MIN_PCT", float) and "the label over its bar" in rows["short_type"][1], (tr, rows["short_type"])      # J3
     assert "15 scenes counted" in rows["short_scenes"][1] and "an accent on 14 of 14" in rows["short_bed"][1], rows
     bad, r = fills(m["path"]); assert bad == [] and len(r) >= 50, (bad, r)                                          # J2: the picture fills the frame, every second
 
@@ -243,3 +244,39 @@ def test_the_first_sentence_of_a_and_b_speaks_to_you_so_its_long_video_keeps_it_
         assert AB.story_report(sc, fmt)["problems"] == [] and story(sc, fmt)[0] == CON.PASS, fmt            # never held for it
         iss = SEAT.script_issues(sc, fmt); assert len(iss) == 1 and iss[0].startswith("THE FIRST SENTENCE: ") and "'you'" in iss[0], iss
     assert AB.story_issues(script("S1"), "S1") == []                                                      # S1-S3 as before
+
+
+# ------------------------------------------------------------------ J3 (the join; the desk's call, his item 619 "understandable"): words in groups
+def _unit(text, t0):
+    ws = text.split(); return {"text": text, "start": t0, "end": t0 + 0.4 * len(ws), "words": [{"w": w, "s": t0 + 0.4 * i, "e": t0 + 0.4 * (i + 1)} for i, w in enumerate(ws)]}
+
+
+def test_captions_of_a_and_b_come_in_groups_of_two_or_three_words_and_one_word_only_ends_a_sentence(tmp_path):
+    """J3: B showed ONE word at a time ("TO", "ON,"); A two, but a long pair a word at a time. Both formats: two or three words a group; a group of
+    one word only as the last of its sentence; a group longer than the line is set smaller to fit it, never split into single words."""
+    for fmt in ("A", "B"):
+        assert FMT.SHORTS[fmt]["caption_words"] == 2, fmt
+        units, t = [], 0.0
+        for ln in [str(b["line"]) for b in script(fmt)["beats"]] + ["Gone. It is just gone, and everything everywhere disappears tonight."]:
+            units.append(_unit(ln, t)); t = units[-1]["end"] + 0.3
+        gs = AB.caption_groups(units, FMT.SHORTS[fmt]["caption_words"])
+        assert [w for _, _, g in gs for w in g.split()] == [AB._clean(w).upper() for u in units for w in u["text"].split()], fmt      # every word, in order, once
+        for a, e, g in gs:
+            assert 1 <= len(g.split()) <= 3 and a < e, (fmt, g)
+            if len(g.split()) == 1: assert re.search(r"[.!?]$", g), (fmt, g, [x[2] for x in gs])                     # one word only at the end of a sentence
+    W, H = 1080, 1920
+    text = open(AB.ass({"units": [_unit("Everything everywhere disappears tonight.", 0.0)]}, str(tmp_path / "c.ass"), {"captions": {"words": 2}}, W, H), encoding="utf-8").read()
+    caps = [ln.split(",,", 1)[1].split(",,", 1)[1] for ln in text.splitlines() if ",Cap," in ln]
+    assert [re.sub(r"\{[^}]*\}", "", c) for c in caps] == ["EVERYTHING EVERYWHERE", "DISAPPEARS TONIGHT."], caps      # two long words stay one group ...
+    assert caps[0].startswith(r"{\fs") and int(caps[0][4:caps[0].index("}")]) < int(H * AB.CAP_FS), caps              # ... set smaller to fit the line
+
+
+def test_the_label_over_bs_bar_is_as_tall_as_the_words_and_short_type_measures_it(tmp_path):
+    """J3: the "PANIC n%" label over B's bar was about 2.5% of the frame height (the least for words is SHORT_TYPE_MIN_PCT, 4); it is set as large
+    as the top line, under the clock of the day and above its bar, and short_type measures it on the made file (the made B test reads it)."""
+    import inspect
+    assert AB.BAR_FS >= AB.TOP_FS and AB.LABEL_FS + 0.07 < AB.BAR_Y and AB.BAR_Y + AB.BAR_FS < AB.BAR_BOX_Y, (AB.BAR_FS, AB.BAR_Y, AB.BAR_BOX_Y)
+    pl = {"captions": {"words": 2}, "scenes": [{"start": 0.0, "end": 4.0, "label": "", "role": "arrive"}], "seconds": 4.0, "loop_at": 4.0, "bar": "PANIC", "top_s": 2.0}
+    text = open(AB.ass({"units": []}, str(tmp_path / "b.ass"), pl, 1080, 1920), encoding="utf-8").read()
+    bar = [ln for ln in text.splitlines() if ln.startswith("Style: Bar,")][0]; assert int(bar.split(",")[2]) == int(1920 * AB.BAR_FS), bar
+    assert "bar_pct" in inspect.getsource(AB.type_report) and "bar_pct" in inspect.getsource(CON.p_short_type)

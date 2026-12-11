@@ -309,9 +309,9 @@ SHORTS = {
     # (as many as "scenes" allows), then the last beat; big words, a music bed and the checks of the made file (whatifs/shortab.py)
     "A": {"name": "If this happened to you", "status": "on", "share": "SHORT_SHARE_A", "max_s": "SHORT_MAX_S_A", "min_s": "SHORT_MIN_S_A", "camera": "scenes",
           "beats": ("shock", "clock", "verdict"), "ending": "unfinished", "scenes": (7, 10), "caption_words": 2, "top_s": 3.0, "label": "clock"},
-    # JOB 3 (DECISION.md, anchor WINNERS.md row 13, row 11's wrong way / right way): a numbered series told to you, one word at a time, a bar that fills
+    # JOB 3 (DECISION.md, anchor WINNERS.md row 13, row 11's wrong way / right way): a numbered series told to you, a bar that fills; J3 (the join): its captions two or three words a group, as A's
     "B": {"name": "Your first day", "status": "on", "share": "SHORT_SHARE_B", "max_s": "SHORT_MAX_S_B", "min_s": "SHORT_MIN_S_B", "camera": "scenes",
-          "beats": ("arrive", "hour", "next"), "turn": ("wrong", "right"), "ending": "next_day", "scenes": (12, 16), "caption_words": 1, "top_s": 2.0, "label": "hour",
+          "beats": ("arrive", "hour", "next"), "turn": ("wrong", "right"), "ending": "next_day", "scenes": (12, 16), "caption_words": 2, "top_s": 2.0, "label": "hour",
           "bar": True},
 }
 SHORT_VOICE = "DIRECTOR"                                   # one guide speaks to "you"; nobody is on screen

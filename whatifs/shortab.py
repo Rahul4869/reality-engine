@@ -11,7 +11,7 @@
 # captions), a music bed made by code with an accent on every scene change - and four checks that read the MADE file (the type's height, the
 # first three seconds moving, the scene count, the bed under the voice) beside one on the script (every scene follows from the title's question).
 from __future__ import annotations
-import math, re, subprocess
+import math, os, re, subprocess
 import numpy as np
 from whatifs import formats as FMT
 from whatifs.core import S
@@ -22,7 +22,12 @@ CAP_FS = 0.080                   # the captions' font size, as a share of the fr
 TOP_FS = 0.068                   # the top line's font size (it wraps to a second line, never runs off the frame)
 LABEL_FS = 0.058                 # the scene label's font size (the time passed)
 STAMP_FS = 0.075                 # the verdict's stamp
-PAIR_CHARS = 12                  # a word pair longer than this is shown a word at a time (one line, never wrapped into the picture's band)
+PAIR_CHARS = 12                  # J3: the letters a caption group should keep under when it is chosen (_sentence_groups); each group is fitted to its one line by _fit, never wrapped into the picture's band
+LINE_CHARS = 10                  # J3: the letters a caption line holds at CAP_FS without the film's own font (the stand-in font is wider than Anton)
+ANTON = os.path.join("fonts", "Anton-Regular.ttf")      # the font of the burned-in words, as make() hands libass its folder (shorts2.make)
+BAR_FS = 0.070                  # J3: the label over B's bar ("PANIC 40%"), as tall as the top line - it was 0.034 (2.5% of the frame measured, the least is 4)
+BAR_Y = 0.135                    # J3: the top of that label (under the clock of the day, which ends near 0.13)
+BAR_BOX_Y = 0.212                # J3: the top of the bar itself, under its label
 OPEN_S = 3.0                     # the first seconds that must move (camera push or motion in the picture) - the owner's verdict: six still seconds
 OPEN_TRAVEL_MIN = 0.02           # the least mean change (share of 255 grey levels) between the first frame and the frame at OPEN_S
 CUT_MIN = 0.06                   # a scene change on the file: the mean change between two neighbouring frames (share of 255) at least this ...
@@ -208,24 +213,55 @@ def _ts(t):
     t = max(0.0, float(t)); h, m = int(t // 3600), int(t % 3600 // 60); return f"{h}:{m:02d}:{t % 60:05.2f}"
 
 
+_END = re.compile(r"(\.\.\.|[.!?])[\"')\]]*$")
+
+
+def _sentence_groups(ws, n):
+    """J3 (the desk's call, his item 619 "understandable"): the words of ONE sentence in groups of n or n + 1 words (two or three); a shorter group
+    only as the sentence's last. Of the splits that keep that rule, the cheapest: a letter over the one-line length (PAIR_CHARS, the group then set
+    that much smaller) costs 1, a group of three 0.5, a last group of one 1.5 - so "THIS MORNING." is one group, set a little smaller."""
+    L = len(ws); best = [None] * L + [(0.0, [])]
+    def cost(g):
+        ch = len(" ".join(_clean(x["w"]) for x in g)); return 1.0 * max(0, ch - PAIR_CHARS) + (0.5 if len(g) > n else 0.0) + (1.5 if len(g) < n else 0.0)
+    for i in range(L - 1, -1, -1):
+        for k in sorted({n, n + 1, L - i} if L - i < n else {n, n + 1}):
+            if i + k > L or best[i + k] is None: continue
+            c = cost(ws[i:i + k]) + best[i + k][0]
+            if best[i] is None or c < best[i][0] - 1e-9: best[i] = (c, [ws[i:i + k]] + best[i + k][1])
+    return best[0][1] if best[0] else [ws[i:i + 1] for i in range(L)]
+
+
 def caption_groups(units, n):
-    """[(start, end, words)] of the captions: `n` words at a time (a pair longer than PAIR_CHARS is shown a word at a time), each from its first word
-    until the next group starts (inside its sentence) or its last word ends."""
+    """[(start, end, words)] of the captions: J3 - two or three words a group (n = the format's caption_words), a group of one word only at the end
+    of a sentence (_sentence_groups), each group from its first word until the next group starts (inside its unit) or its last word ends."""
     out = []
     for u in units or []:
         ws = [w for w in (u.get("words") or []) if isinstance(w, dict) and str(w.get("w") or "").strip()]
         if not ws:
             parts = str(u.get("text") or "").split(); d = (float(u["end"]) - float(u["start"])) / max(1, len(parts))
             ws = [{"w": p, "s": float(u["start"]) + i * d, "e": float(u["start"]) + (i + 1) * d} for i, p in enumerate(parts)]
-        gs, i = [], 0
-        while i < len(ws):
-            g = ws[i:i + max(1, n)]
-            if len(g) > 1 and len(" ".join(str(x["w"]) for x in g)) > PAIR_CHARS: g = g[:1]
-            gs.append(g); i += len(g)
+        gs, cur = [], []
+        for w in ws:
+            cur.append(w)
+            if _END.search(str(w["w"]).strip()): gs += _sentence_groups(cur, max(1, n)); cur = []
+        if cur: gs += _sentence_groups(cur, max(1, n))
         for j, g in enumerate(gs):
             end = float(gs[j + 1][0]["s"]) if j + 1 < len(gs) else float(g[-1]["e"]) + 0.12
             out.append((float(g[0]["s"]), max(float(g[0]["s"]) + 0.08, end), " ".join(_clean(x["w"]).upper() for x in g)))
     return out
+
+
+def _fit(words, size, W):
+    """J3: the share of `size` at which one caption group fits its one line (the frame less the style's margins and edges): measured on the font the
+    film is drawn with (fonts/Anton-Regular.ttf, which the workflows fetch; PIL's size is at least libass's, so the fit errs small); without that
+    file, LINE_CHARS letters a line (the wider stand-in font a laptop or the test run draws with)."""
+    avail = W - 80 - 2 * max(3, int(size) // 9)
+    try:
+        if os.path.exists(ANTON):
+            from PIL import ImageFont
+            return min(1.0, avail / max(1.0, float(ImageFont.truetype(ANTON, max(1, int(size))).getlength(words))))
+    except Exception: pass
+    return min(1.0, LINE_CHARS / max(1, len(words)))
 
 
 def ass(tl, path, pl, W, H):
@@ -242,7 +278,7 @@ def ass(tl, path, pl, W, H):
             + style % ("Top", top, "&H00FFFFFF", max(3, top // 9), 3, 8, int(H * 0.07))
             + style % ("Label", lab, "&H00FFFFFF", max(3, lab // 9), 3, 8, int(H * 0.07))
             + style % ("Stamp", stp, acc, max(3, stp // 9), 4, 8, int(H * 0.15))
-            + style % ("Bar", int(H * 0.034), "&H00FFFFFF", max(2, int(H * 0.034) // 9), 2, 8, int(H * 0.165))
+            + style % ("Bar", int(H * BAR_FS), "&H00FFFFFF", max(3, int(H * BAR_FS) // 9), 3, 8, int(H * BAR_Y))
             + "Style: Box,Anton,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n"
             + "Style: Badge,Anton,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,40,40,%d,1\n" % (int(H * 0.042), max(4, int(H * 0.012)), int(H * 0.245))
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
@@ -259,7 +295,7 @@ def ass(tl, path, pl, W, H):
         if loop_at - a > 0.3: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{{\\fscx160\\fscy160\\t(0,220,\\fscx100\\fscy100)}}{vd}")
     bar = _clean(pl.get("bar")).upper()
     if bar and scenes:                                         # format B: the word that fills, its share climbing every half second, and the bar under it
-        x0, bw, bh, y = int(W * 0.2), int(W * 0.6), max(6, int(H * 0.018)), int(H * 0.215); t, end = 0.0, loop_at
+        x0, bw, bh, y = int(W * 0.2), int(W * 0.6), max(6, int(H * 0.018)), int(H * BAR_BOX_Y); t, end = 0.0, loop_at
         while t < end - 0.05:
             e = min(end, t + 0.5); pct = int(round(100 * min(1.0, e / max(0.5, end))))
             ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Bar,,0,0,0,,{bar} {pct}%")
@@ -270,7 +306,8 @@ def ass(tl, path, pl, W, H):
         tag = {"wrong": ("WRONG WAY", "&H002020D0"), "right": ("RIGHT WAY", "&H0030A030")}.get(str(s.get("role") or ""))
         if tag: ev.append(f"Dialogue: 3,{_ts(s['start'])},{_ts(s['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
     for a, e, words in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1)):
-        ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{words}")
+        k = _fit(words, cap, W); fs = f"{{\\fs{max(1, int(cap * k))}}}" if k < 1.0 else ""      # J3: a group wider than the line is set smaller to fit it
+        ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{words}")
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -378,7 +415,12 @@ def type_report(path, pl, units):
     tp, cp = round(100.0 * top / h, 1), round(100.0 * cap / h, 1)
     if tp < mn - 1e-9: p.append(f"the top line is {tp:g}% of the frame height (at least {mn:g}%)")
     if cp < mn - 1e-9: p.append(f"the captions are {cp:g}% of the frame height (at least {mn:g}%)")
-    return {"top_pct": tp, "cap_pct": cp, "min_pct": mn, "problems": p}
+    out = {"top_pct": tp, "cap_pct": cp, "min_pct": mn, "problems": p}
+    if (pl or {}).get("bar"):                                  # J3: the label over B's bar ("PANIC 40%"), in the same frames as the captions
+        bars = sorted(text_height(_frame(path, (a + e) / 2, w, h), int(h * (BAR_Y - 0.006)), int(h * (BAR_Y + BAR_FS + 0.004))) for a, e, _ in pick)
+        out["bar_pct"] = bp = round(100.0 * (bars[len(bars) // 2] if bars else 0) / h, 1)
+        if bp < mn - 1e-9: p.append(f"the label over its bar is {bp:g}% of the frame height (at least {mn:g}%)")
+    return out
 
 
 def open_report(path):

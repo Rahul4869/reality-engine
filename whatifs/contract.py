@@ -1032,7 +1032,8 @@ def p_short_type(ctx):
     try: r = AB.type_report(f["path"], f["plan"], f.get("units") or [])
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
-    return PASS, f"on the made file the top line is {r['top_pct']:g}% and the captions {r['cap_pct']:g}% of the frame height (at least {r['min_pct']:g}%)"
+    bar = f", the label over its bar {r['bar_pct']:g}%" if "bar_pct" in r else ""      # J3: B's "PANIC n%" is measured too
+    return PASS, f"on the made file the top line is {r['top_pct']:g}% and the captions {r['cap_pct']:g}%{bar} of the frame height (at least {r['min_pct']:g}%)"
 
 def p_short_open_move(ctx):
     """JOB 3 (D13; point 2): THE FIRST THREE SECONDS MOVE - on the made file, every half second of the first three seconds changes (the motion
