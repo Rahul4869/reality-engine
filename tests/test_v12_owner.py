@@ -319,7 +319,7 @@ ROAD = [
     (18, "manage.py release", "uploads_private", "Video not public yet", "row", "uploads_private|EPROW18", {}, _r18),
     (19, "manage.py release", "live", "We're live", "row", None, {}, _r19),
     (20, "manage.py pr_ready", "build_ready", "Change ready to merge: #7", "row", "build|7",
-     {"buttons": [["Merge", "MERGE #7"], ["Reject", "REJECT #7"]], "default_action": "it waits; it closes after 7 days"}, _r20),
+     {"buttons": [["Merge", "MERGE #7"], ["Reject", "REJECT #7"]], "default_action": "it waits while the change is open"}, _r20),      # JOB 19 (12, job 16 M8): the card never closed after 7 days while the change was open (K12) - its words say what it does
     (21, "manage.py guardian", "policy", "Paused for 7 days (policy watch)", "row", "policy|{utc_day}", {}, _r21),
     (22, "manage.py failure_watch", "pipeline_stop", "Needs a look (3 failed tries)", "row", "pipeline_stop|fails", {}, _r22),
     (23, "manage.py money_check", "headroom", "Budget headroom: room for a 4th Kling clip", "row", None, {}, _r23),

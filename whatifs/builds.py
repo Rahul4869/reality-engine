@@ -68,6 +68,7 @@ def merge_pr(n, why="owner"):
     """Squash-merge pull request n when every check is green. Returns (ok, message)."""
     st = pr_state(n)
     if st.get("merged"): return True, f"#{n} was already merged"
+    if str(st.get("state") or "").lower() == "closed": return False, f"#{n} was already closed on GitHub, nothing merged"      # JOB 19 (12, job 16 M3): never a merge of a closed change
     if st.get("cross"): return False, f"#{n} not merged: its branch lives in another repository (a fork); open it and read it yourself"      # AF-L7a (audit M2)
     if st.get("checks") != "green": return False, f"#{n} not merged: checks are {st.get('checks')}"
     if FAKE: log(f"FAKE merge #{n} ({why})"); return True, f"merged #{n} (fake)"
@@ -111,7 +112,14 @@ def _close(row, said, channel="self"):
 
 def tap(n, head, channel="dash"):
     """His Merge / Reject on pull request n from any screen: the card closes ONLY when GitHub really merged (or closed) it; refused = every card of
-    that number stays open with GitHub's reason. Returns (ok, message)."""
+    that number stays open with GitHub's reason. Returns (ok, message). JOB 19 (12, job 16 M3, M3b, M4): a change already merged or closed on GitHub
+    answers so, in plain words, and closes what is still open of its cards - nothing is merged or closed again, no card "stays open"."""
+    try: s = pr_state(n)
+    except Exception: s = None
+    if s and (s.get("merged") or str(s.get("state") or "").lower() == "closed"):
+        done = "merged" if s.get("merged") else "closed"
+        for r in _cards(n): _close(r, f"{done} on GitHub")
+        return False, f"Change #{n} was already {done} on GitHub" + (", so nothing was merged." if done == "closed" else ", so nothing was closed.")
     if str(head).upper() == "MERGE": ok, msg = merge_pr(n, f"{channel} tap")
     else: ok = bool(close_pr(n)); msg = f"closed #{n}" if ok else f"#{n} could not be closed"
     for r in _cards(n):
@@ -167,7 +175,7 @@ def _on_default(row):
             from whatifs import notify as NT
             log(f"#{n} is not merged by itself: it changes {', '.join(held[:3])}", "WARN")
             NT.send("build_ready", f"Change #{n} changes {', '.join(held[:3])} (workflows, tools or a guarded file), so it never merges by itself. Tap Merge when you want it live.",
-                    [("Merge", f"MERGE #{n}"), ("Reject", f"REJECT #{n}")], tier="now", urgent=False, default="waits; expires after 7 days", expires_h=24 * 7, dedupe_key=f"build|{n}|held")
+                    [("Merge", f"MERGE #{n}"), ("Reject", f"REJECT #{n}")], tier="now", urgent=False, default="waits while the change is open", expires_h=24 * 7, dedupe_key=f"build|{n}|held")      # JOB 19 (12, M8): it never closes by itself while the change is open
             return
         ok, msg = merge_pr(n, "auto-merge after 24 h green (decision 11)"); log(msg)
         from whatifs import notify as NT
@@ -192,7 +200,7 @@ def build_ready(pr, kind, branch="", request="", note="", minutes="", stopped=""
     tweak = kind == "tweak" and S("AUTO_MERGE_TWEAKS_ON", bool) and not note
     text = f"Change #{pr} ({kind}) is built and its checks are running. " + ("It merges by itself 24 h after every check is green unless you stop it." if tweak else "Tap Merge when you want it live.") + (f" {note}" if note else "")
     return NT.send("build_ready", text, [("Merge", f"MERGE #{pr}"), ("Reject", f"REJECT #{pr}")], tier="now", urgent=False,
-                   default="auto-merge after 24 h green" if tweak else "waits; expires after 7 days", expires_h=24 if tweak else 24 * 7, dedupe_key=f"build|{pr}")
+                   default="auto-merge after 24 h green" if tweak else "waits while the change is open", expires_h=24 if tweak else 24 * 7, dedupe_key=f"build|{pr}")
 
 NT_REGISTERED = False
 def ensure_registered():

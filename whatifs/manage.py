@@ -681,7 +681,7 @@ def pr_ready():
     html = (f"<p><b>A code change passed every check</b> (Plan Guard, all unit tests, the full offline rehearsal):<br>#{n} {title}</p>"
             f"<p><a href='{merge}'>Merge it: click, then press the green <b>Submit new issue</b></a></p><p><a href='{url}'>Review it on GitHub first</a> "
             "(the green Merge button there works too).</p><p>After the merge the next half-hourly run uses the new pipeline by itself. To drop the change, close the pull request.</p>")
-    try: NT.mail("build_ready", f"Change ready to merge: #{n}", html, buttons=[("Merge", f"MERGE #{n}"), ("Reject", f"REJECT #{n}")], default="it waits; it closes after 7 days", expires_h=168, dedupe_key=f"build|{n}"); return merge
+    try: NT.mail("build_ready", f"Change ready to merge: #{n}", html, buttons=[("Merge", f"MERGE #{n}"), ("Reject", f"REJECT #{n}")], default="it waits while the change is open", expires_h=168, dedupe_key=f"build|{n}"); return merge
     except Exception as x: log(f"change-ready email failed: {scrub(x)}", "WARN"); return None
 
 # ---------------- trend scout (weekly) ----------------
