@@ -81,14 +81,24 @@ def _writer_prompts(monkeypatch):
 
 
 def test_m2_1_a_fixed_first_line_stays_first_and_no_cold_open_archetype_is_sent_beside_it(monkeypatch, setting):
-    from whatifs import room as ROOM, room2 as R2
+    from whatifs import room as ROOM, room2 as R2, manage as MG, models as M, enforce as EN
+    from whatifs.sampler import draw as DRAW
     sent = _writer_prompts(monkeypatch)
     d = {}; R2.write({"premise": "What if the Moon vanished?", "promise": {}}, "BRIEF", d, "EPM21A")
     assert len(sent) == 3 and all("COLD-OPEN ARCHETYPE (mandatory" in p for p in sent) and d["hook_archetype"] in d["room_v2"]["drafts"]      # no fixed line: as today
-    sent.clear(); monkeypatch.setattr(ROOM, "proven_line", lambda spine: "Something is wrong with the rain." if (spine or {}).get("ladder") else "")
-    d = {}; R2.write({"premise": "What if rain fell upward for an hour?", "promise": {}, "ladder": "SHM21"}, "BRIEF", d, "EPM21B")
-    assert len(sent) == 3 and not [p for p in sent if "ARCHETYPE" in p] and all("FIRST LINE" in p for p in sent), sent
-    assert d["hook_archetype"] == "" and len(set(d["room_v2"]["drafts"])) == 3                  # no archetype was sent, so none is recorded as chosen
+    # JOIN3 P5 (the desk): the REAL brief, as the room builds it (room.first_line_brief inside the writer's brief), so the test fails the day the proven
+    # line's own words stop reaching the writer - "FIRST LINE" alone is met by the new prompt's own words
+    line = "Something is wrong with the rain."; seen, inner = [], M.ask_many
+    monkeypatch.setattr(M, "ask_many", lambda reqs, *a, **k: (seen.extend(r for r in reqs if r.get("role") == "writer"), inner(reqs, *a, **k))[1])
+    monkeypatch.setattr(ROOM, "proven_line", lambda spine: line); fixed = []
+    def fix(script, wbrief, spine, episode, fmt="long", reserve_s=0.0, ps=None): fixed.append(script); return script, None
+    monkeypatch.setattr(EN, "fix_all", fix)          # the last measured fix: its fake stand-in never sees the line (fakes._punch_to_rule); hooks.run_hooks re-places it later
+    dr = DRAW("EPM21B", "collective"); MG.setup(); ROOM.run_room(dr, "EPM21B")
+    want = f'begin the narration with exactly this line, word for word: "{line}"'
+    assert len(seen) == 3 and all(want in str(r["system"]) for r in seen), [str(r["system"])[-300:] for r in seen]      # its own words reach every writer
+    assert not [r for r in seen if "ARCHETYPE" in r["prompt"]] and dr["hook_archetype"] == ""                          # no archetype beside it, none recorded
+    first = next(x for x in str(fixed[-1]["script"]).splitlines() if re.match(r"\s*\[[A-Z]", x))                     # the first spoken line (beat headings are not said)
+    assert len(fixed) == 1 and re.sub(r"^\s*(\[[^\]]*\]\s*)+", "", first).startswith(line), first                     # ... and the room puts it first before the last fix
 
 
 def test_m2_2_names_and_the_charge_are_asked_for_only_in_the_trial(setting):
@@ -169,7 +179,9 @@ def test_m2_6_the_pick_gives_b_only_a_place_or_a_day_and_a_or_b_no_number_hook(s
         assert not {SH.hook_for(fmt, [], f"SH{i}")["level"] for i in range(30)} & numbers, fmt
         assert not {SH.hook_for(fmt, [{"format": fmt, "hook": "you_pov"}, {"format": fmt, "hook": "verdict_first"}], f"SH{i}")["level"] for i in range(10)} & numbers
     assert {SH.hook_for("S1", [], f"SH{i}")["level"] for i in range(40)} <= set(FMT.SHORT_HOOKS)      # S1 to S3 keep every hook
-    src = open(SH.__file__, encoding="utf-8").read(); assert 'FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"])' in src
+    # JOIN3 P1 (the desk's ruling): the join's run() draws the format FIRST and the topic after it (COMPANY C1), so the source pin of the mend's run()
+    # line is not kept. By behaviour the join's run() does NOT skip B for a premise naming no place and no day (probe: B on "What if you fell into a
+    # pool of mercury?"): short_pick(premise=) above is not yet called by run() - that part of ruling 6 is stopped and told to the desk, not guessed.
 
 
 def test_m2_7_a_forced_pitch_is_not_chosen_and_its_package_speaks_of_its_own_premise():
