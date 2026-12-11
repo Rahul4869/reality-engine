@@ -28,3 +28,17 @@ def test_f2_a_recharge_closes_its_topup_reminders_and_the_morning_names_the_newe
     assert [r["id"] for r in _open("topup")] == ["T3"], _open("topup")                                        # fal's reminders closed; Claude's still stands
     assert {r["id"]: r["answer"] for r in core.store().rows("Owner_Actions") if r["id"] in ("T1", "T2")} == {"T1": "done: you recorded a fal recharge", "T2": "done: you recorded a fal recharge"}
     assert "fal runs out" not in DG.head("daily")
+
+
+# ------------------------------------------------------------------ F3: Resume resumes every pause (the timed one too); WhatsApp's menu shows the true state
+def test_f3_resume_ends_a_timed_pause_and_whatsapp_offers_resume_during_it(monkeypatch, setting):
+    from whatifs import manage as MG, wa as WA
+    later = (core.now_utc() + dt.timedelta(days=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    setting("PAUSED", "FALSE"); setting("PAUSED_UNTIL", later); assert MG.paused()                                  # his "Pause 7 days"
+    said = []
+    monkeypatch.setattr(WA, "send_buttons", lambda text, pairs, kind=None, now=None: said.append(pairs) or "wamid.b")
+    monkeypatch.setattr(WA, "send_image", lambda path, caption="": "")
+    WA.send_section("today"); assert ("Resume", "RESUME") in said[-1], said                                          # the menu tells the truth: paused
+    assert DS.route("RESUME") == (True, "resumed") and not MG.paused() and not core.S("PAUSED_UNTIL"), core.S("PAUSED_UNTIL")
+    WA.send_section("today"); assert ("Pause", "PAUSE") in said[-1], said
+    assert DS.route("PAUSE") == (True, "paused") and MG.paused()                                                     # Pause is as before

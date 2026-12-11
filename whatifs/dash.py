@@ -534,7 +534,10 @@ def route(verb):
         from whatifs import contract as CON
         said = CON.unpost(parts[1]); return "is private again" in said, said
     if head in ("PAUSE", "RESUME") and len(parts) == 1:
-        set_setting("PAUSED", "TRUE" if head == "PAUSE" else "FALSE"); return True, "paused" if head == "PAUSE" else "resumed"
+        if head == "RESUME":                                                 # FACE2 F3: Resume ends EVERY pause (his "Pause 7 days" too) - the one road of the policy card's Resume
+            from whatifs import caretaker as CT
+            return True, str(CT._policy_answer({}, "RESUME"))
+        set_setting("PAUSED", "TRUE"); return True, "paused"
     if head == "SET" and len(parts) == 3 and parts[1] in SETTINGS_MAP:
         key, kind = SETTINGS_MAP[parts[1]]
         from whatifs.core import DEFAULTS
