@@ -108,7 +108,7 @@ def _resumable(slot_iso):
     """A failed attempt for this slot that left a checkpoint: a retry resumes from it (the AI writing and the paid pictures are not paid for twice).
     LONG L2 (B2): when none is for this slot, the try adopts the failed row whose slot has passed (adopted())."""
     for e in reversed(store().rows("Episodes")):
-        if e.get("slot_et") == slot_iso and e.get("status") in ("FAILED", RESUMING) and not e.get("yt_id") and CK.has(e) and CK.attempts(e) < 2: return e      # LONG L5: a clean stop is resumed the same way
+        if e.get("slot_et") == slot_iso and e.get("status") in ("FAILED", RESUMING) and not e.get("yt_id") and CK.has(e) and CK.counted(e) < 2: return e      # LONG L5: a clean stop is resumed the same way; JOB 19 (2): a try an outside service failed is not counted
     return adopted()
 
 MOVED = "moved=1"        # LONG L2 (B2): the notes mark of a row adopted by a later slot - it is adopted once, never moved again
@@ -126,7 +126,7 @@ def _adoptable(eps=None, now=None):
         t = parse_iso(str(e.get("slot_et") or ""))
         if e.get("status") not in ("FAILED", RESUMING) or e.get("yt_id") or not t or t > now: return None       # a film made (or in the making) after it: the try is not the next one (LONG L5: a clean stop is a failed try here)
         if not CK.has(e): continue
-        return e if (CK.attempts(e) < 2 and not _moved(e) and e.get("episode_id") not in pair) else None
+        return e if (CK.counted(e) < 2 and not _moved(e) and e.get("episode_id") not in pair) else None      # JOB 19 (2): outside failures not counted
     return None
 
 def adopted(eps=None):
@@ -898,7 +898,9 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if isinstance(e, (PR.SkipSlot, CR.BelowBar)):           # v8.10: below the quality bar = a skipped slot + an email, never a crash (no Repair Bot, no retry)
             return PR.skip_slot(str(e), ep, slot_iso)
         cur_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {})          # LONG L2: a moved row keeps its mark (it is never moved twice)
-        log(f"episode failed: {e}", "ERROR"); st.update("Episodes", "episode_id", ep, {"status": "FAILED", "notes": CK.set_attempts(str(e)[:360] + (f" | {MOVED}" if _moved(cur_) else ""), CK.attempts(cur_)), "updated": iso()})
+        from whatifs.steward import outside_cause                 # JOB 19 (2): a try an OUTSIDE service failed is marked (outside=N): it does not use up the slot's two tries
+        n_out = CK.outside(dict(cur_, status="FAILED")) + (1 if outside_cause(str(e)) else 0)
+        log(f"episode failed: {e}", "ERROR"); st.update("Episodes", "episode_id", ep, {"status": "FAILED", "notes": CK.set_attempts(CK.set_outside(str(e)[:360] + (f" | {MOVED}" if _moved(cur_) else ""), n_out), CK.attempts(cur_)), "updated": iso()})
         try:                                                    # AF-L2 (audit ruling 1b step 4): a row that holds a yt_id was uploaded - kept private, he is told once, its slot is owned (never made again)
             up_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep and r.get("yt_id")), None)
             if up_: _kept_private(st, ep, up_["yt_id"], up_.get("title") or ep, f"it failed after the upload ({scrub(e)[:120]})")

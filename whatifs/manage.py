@@ -552,6 +552,8 @@ def tick():
     if prod: return {"action": "produce", "slot": prod}
     return {"action": "idle"}
 
+SLOT_MAKE_H = 6.0          # JOB 19 (2): a production job runs at most 340 minutes (pipeline.yml): a try started this close to its slot cannot be counted on to finish before it
+
 def _produce_slot(eps):
     busy = [e for e in eps if e.get("status") in ("PLANNING", "VOICING", "VISUALS", "UPLOADED")]
     stale = [e for e in busy if (now_utc() - (parse_iso(e.get("updated")) or now_utc())).total_seconds() > 6 * 3600]
@@ -602,7 +604,7 @@ def _produce_slot(eps):
         s = slot.strftime("%Y-%m-%dT%H:%M:%SZ")
         if s in taken: continue
         hours = (slot - now_utc()).total_seconds() / 3600
-        tries = sum(_attempts(e) for e in eps if e.get("slot_et") == s and e.get("status") == "FAILED")      # v8.2: a resumed attempt reuses its row, so attempts are counted, not rows
+        tries = sum((_CK.counted(e) if hours >= SLOT_MAKE_H else _attempts(e)) for e in eps if e.get("slot_et") == s and e.get("status") == "FAILED")      # v8.2: a resumed attempt reuses its row, so attempts are counted, not rows; JOB 19 (2): a try an outside service failed is not counted while the slot can still be made
         if (hours <= S("PRODUCE_AHEAD_HOURS", float) or (SAL.flagship_due() and hours <= S("SALVO_AHEAD_H", float)) or SAL.owed(eps)) and tries < 2:      # v12 V4b (step 4): Part 2 starts in the first free tick after the flagship's upload
             from whatifs import ladder as LAD                   # v12 V2c-b: every topic starts as a Short - no promoted Short and no override = no long video (and no money)
             if not any(LAD.used_by(e.get("episode_id")) for e in eps if e.get("slot_et") == s and e.get("status") in ("FAILED", "RESUMING")) and not _EP_adopted(eps):      # a retry keeps the topic its first attempt took (LONG L2: and so does an adopted try)
