@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 172 code modules, 1293 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 173 code modules, 1303 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -425,7 +425,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Card_Text | 5 | card, version, text, state, ts |  |
 | Candidates | 11 | id, ts, kind, title, how, sources ... |  |
 | Owner_Input | 1 | input |  |
-| Owner_Desk | 15 | n, ts, sha, verbatim, verdict, how ... |  |
+| Owner_Desk | 16 | n, ts, sha, verbatim, verdict, how ... |  |
 | HD_Wait | 10 | vid, kind, uploaded, cap_min, ai, state ... |  |
 | Upload_Hashes | 6 | ts, yt_id, kind, file_sha, script_sha, public_at |  |
 | Appetite_Plans | 12 | ts, ep, role, yt_id, plan, sha ... |  |
@@ -547,6 +547,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/story.py | One story (D5): the thumbnail a viewer taps is the picture the long video opens on - the first picture of the promoted Short whose footage opens it - and its runner-up is another look at the same scene. |
 | whatifs/stranger.py | The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. |
 | whatifs/tableread.py | The optional table read of writers' room v1 (off by default; room v2 does not use it) and its with/without comparison. |
+| whatifs/touches.py | His touches (PART O): his words read back before they act, and every tap of his optional - no tap, no reminder, the pipeline's own choice stands. |
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
 | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
 | whatifs/v91.py | Feature switchboard: on(flag) and the fail-safe guard(feature, episode) wrapper for flag-gated features. |
