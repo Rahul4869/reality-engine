@@ -141,3 +141,13 @@ def test_f10_one_old_error_does_not_keep_the_tile_red_after_good_runs(setting):
     assert runs == {"tick": True, "learn": False}, runs                                                                # the newest run decides, both ways
     texts = [e["text"] for e in DS._events([])["rows"]]
     assert not any(x.startswith("The") and "check" in x and "had an error" in x for x in texts), texts
+
+
+# ------------------------------------------------------------------ F11: "long videos this month" on his page counts made films only
+def test_f11_the_dashboards_long_count_is_made_films_only_and_the_money_door_is_untouched(setting):
+    from whatifs import governor as G
+    now = core.now_utc(); slot = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    core.store().append("Episodes", [{"episode_id": f"EP{i}", "slot_et": slot, "status": s} for i, s in
+                                     enumerate(("LIVE", "SCHEDULED", "DROPPED", "VOICING", "HOLD_QC", "KILLED"))])
+    assert DS._videos()["month"]["long"]["done"] == 2                                                                # LIVE and SCHEDULED are made; dropped, in progress, held are not
+    assert G.long_videos_this_month(now) == 5                                                                        # the money door counts DROPPED and in-progress rows too: reported, not changed
