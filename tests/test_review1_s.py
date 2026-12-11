@@ -193,6 +193,29 @@ def test_s5_a_kept_part_of_a_series_is_not_a_day_viewers_saw(monkeypatch, settin
     assert AB.day_of(P) == 3 and SH._series(set())["series_of"] == "SH209912120904"                         # a part on its way out (waits for his Approve) is a day
 
 
+# ------------------------------------------------------------------ S10: the labels, the verdict stamp and the bar's word fit the picture, as the captions do
+def test_s10_a_long_label_verdict_or_bar_word_is_set_smaller_and_a_short_one_keeps_its_size(tmp_path):
+    """Review 1 area 1 no. 10: only the captions went through _fit - a long scene label, the verdict stamp (popped to 160%) and the bar's word could
+    run off both edges. MENDED: each is fitted to its line at its largest moment (the label's pop at 125%, the stamp's at 160%, the bar at 100%)."""
+    import re as _re
+    from whatifs import shortab as AB
+    W, H = 1080, 1920
+    def lines(label, verdict, bar):
+        pl = {"scenes": [{"start": 0.0, "end": 3.0, "label": ""}, {"start": 3.0, "end": 9.0, "label": label}], "verdict": verdict, "bar": bar, "seconds": 9.0, "loop_at": 9.0}
+        txt = open(AB.ass({"units": []}, str(tmp_path / "c.ass"), pl, W, H), encoding="utf-8").read()
+        return {st: [l for l in txt.splitlines() if l.startswith("Dialogue:") and f",{st}," in l] for st in ("Label", "Stamp", "Bar")}
+    def fs(l):
+        m = _re.search(r"\\fs(\d+)", l); return int(m.group(1)) if m else None
+    big = lines("THREE HUNDRED AND SIXTY FIVE DAYS LATER", "COMPLETELY UNSURVIVABLE", "OVERWHELMING PANIC")
+    small = lines("3 DAYS", "DOOMED", "PANIC")
+    for st, size, peak, text in (("Label", int(H * AB.LABEL_FS), 1.25, "THREE HUNDRED AND SIXTY FIVE DAYS LATER"), ("Stamp", int(H * AB.STAMP_FS), 1.60, "COMPLETELY UNSURVIVABLE"),
+                                 ("Bar", int(H * AB.BAR_FS), 1.0, "OVERWHELMING PANIC 100%")):
+        assert big[st] and all(fs(l) is not None and fs(l) < size for l in big[st]), (st, big[st][:2])                          # was: no size of its own - it ran off the edges
+        n = fs(big[st][0]); assert len({fs(l) for l in big[st]}) == 1                                                                # one size for the whole run of a bar
+        assert len(text) <= AB.LINE_CHARS * (AB.CAP_FS * H) / (n * peak) + 1e-6, (st, n)                                          # at its largest moment it holds inside the line
+        assert small[st] and all(fs(l) is None for l in small[st]), (st, small[st][:2])                                         # a short one keeps the style's own size
+
+
 # ------------------------------------------------------------------ S7: a pause set while a Short is written stops its paid pictures
 def test_s7_a_pause_set_while_the_short_is_written_stops_it_before_any_picture_is_bought(monkeypatch, setting):
     """Review 1 area 1 no. 7: the pause was asked only at the start (due): a pause he set while the script was written still let make() pay for every

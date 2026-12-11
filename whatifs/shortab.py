@@ -322,6 +322,14 @@ def _fit(words, size, W):
     return min(1.0, LINE_CHARS / max(1, len(words)))
 
 
+def _fit_tag(text, size, W, H, peak=1.0):
+    """REVIEW1 S10: '' when `text`, in a style of `size`, fits its one line at its largest moment (`peak`: a pop of 125% or 160%); else the size tag
+    that makes it fit - measured as `_fit` measures a caption (on the film's font; without it, LINE_CHARS letters at the captions' size, scaled)."""
+    s = float(size) * peak
+    k = _fit(text, s, W) if os.path.exists(ANTON) else min(1.0, LINE_CHARS * (CAP_FS * H) / max(1.0, s) / max(1, len(text)))
+    return f"{{\\fs{max(1, int(size * k))}}}" if k < 1.0 else ""
+
+
 def ass(tl, path, pl, W, H):
     """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
     from the second scene on, the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
@@ -346,17 +354,19 @@ def ass(tl, path, pl, W, H):
     pop = "{\\fscx125\\fscy125\\t(0,180,\\fscx100\\fscy100)}"
     for k, s in enumerate(scenes):
         a = max(float(s["start"]), top_s if pr else 0.0); e = loop_at if k == len(scenes) - 1 else float(s["end"])
-        if s.get("label") and e - a > 0.1: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{pop}{_clean(s['label']).upper()}")
+        lb = _clean(s.get("label")).upper()
+        if lb and e - a > 0.1: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{_fit_tag(lb, lab, W, H, 1.25)}{pop}{lb}")      # REVIEW1 S10: fitted at its pop
     vd = _clean(pl.get("verdict")).upper()
     if vd and scenes:
         a = float(scenes[-1]["start"]) + 0.3
-        if loop_at - a > 0.3: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{{\\fscx160\\fscy160\\t(0,220,\\fscx100\\fscy100)}}{vd}")
+        if loop_at - a > 0.3: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{_fit_tag(vd, stp, W, H, 1.6)}{{\\fscx160\\fscy160\\t(0,220,\\fscx100\\fscy100)}}{vd}")      # REVIEW1 S10: fitted at 160%
     bar = _clean(pl.get("bar")).upper()
     if bar and scenes:                                         # format B: the word that fills, its share climbing every half second, and the bar under it
         x0, bw, bh, y = int(W * 0.2), int(W * 0.6), max(6, int(H * 0.018)), int(H * BAR_BOX_Y); t, end = 0.0, loop_at
+        bfs = _fit_tag(f"{bar} 100%", int(H * BAR_FS), W, H)       # REVIEW1 S10: one size for the whole run, fitted at its widest
         while t < end - 0.05:
             e = min(end, t + 0.5); pct = int(round(100 * min(1.0, e / max(0.5, end))))
-            ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Bar,,0,0,0,,{bar} {pct}%")
+            ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Bar,,0,0,0,,{bfs}{bar} {pct}%")
             ev.append(f"Dialogue: 0,{_ts(t)},{_ts(e)},Box,,0,0,0,,{{\\an7\\pos({x0},{y})\\1c&H202020&\\p1}}m 0 0 l {bw} 0 {bw} {bh} 0 {bh}{{\\p0}}")
             ev.append(f"Dialogue: 1,{_ts(t)},{_ts(e)},Box,,0,0,0,,{{\\an7\\pos({x0},{y})\\1c{acc}\\p1}}m 0 0 l {max(2, int(bw * pct / 100))} 0 {max(2, int(bw * pct / 100))} {bh} 0 {bh}{{\\p0}}")
             t = e
