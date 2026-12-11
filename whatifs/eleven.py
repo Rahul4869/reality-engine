@@ -450,11 +450,14 @@ def _need(total, sounds):
     return [("music", _bucket("music", total))] + ([("rise", _bucket("rise", float(r[1]) - float(r[0])))] if len(r) == 2 else []) + ([("hit", _bucket("hit", AB.HIT_S))] if sd.get("hits") else [])
 
 def sound_inr(fmt, seconds):
-    """Rupees of the pieces a Short of `fmt` would still buy (the library holds fewer than ELEVEN_SOUND_VARIANTS of a kind): its line in the cost model."""
+    """A Short's line in the cost model while the library still buys (it holds fewer than ELEVEN_SOUND_VARIANTS of a kind): the pieces it would buy,
+    at most its share of the month's sound money (ELEVEN_SOUND_USD_MONTH over SHORTS_PER_MONTH) - the month never buys more than that cap, so twelve
+    Shorts are never counted as twelve minutes of music. 0 once the library holds what this Short needs."""
     if not sound_on() or fmt not in MOOD: return 0.0
     from whatifs import shortab as AB
     need = [("music", _bucket("music", seconds)), ("rise", _bucket("rise", AB.RISE_S)), ("hit", _bucket("hit", AB.HIT_S))]
-    return sum(_price(k, b) for k, b in need if len(_rows(k, fmt, b)) < S("ELEVEN_SOUND_VARIANTS", int)) * S("USD_INR", float)
+    usd = sum(_price(k, b) for k, b in need if len(_rows(k, fmt, b)) < S("ELEVEN_SOUND_VARIANTS", int))
+    return min(usd, S("ELEVEN_SOUND_USD_MONTH", float) / max(1, S("SHORTS_PER_MONTH", int))) * S("USD_INR", float)
 
 def _load(row, sr):
     p = os.path.join(WORK, "_sound_lib", os.path.basename(str(row["file"]).replace("drive:", "")))

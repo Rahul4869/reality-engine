@@ -91,7 +91,7 @@ def _sound_line(fmt, sec):
     purchase may happen, else none (the base's lines, key for key)."""
     from whatifs import eleven as EL, formats as FMT
     inr = EL.sound_inr(fmt or FMT.short_current(), float(sec or 0))
-    return [_line("sound", "the Short's music bed, rise and hit from ElevenLabs, bought once and kept in the library", 1, inr, "sound", "", "eleven_sound", None)] if inr > 0 else []
+    return [_line("sound", "the Short's share of the month's ElevenLabs sound: music bed, rise and hit, bought once and kept in the library", 1, inr, "sound", "", "eleven_sound", None)] if inr > 0 else []
 
 def short_shots(fmt):
     """(paid hero clips, seconds each clip covers, pictures, seconds of the Short) for a Short of this format BEFORE it is written: the middle of the
