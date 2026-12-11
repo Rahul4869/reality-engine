@@ -107,3 +107,22 @@ def test_a10_a_card_written_before_the_mend_leaves_too(monkeypatch, setting):
         NT.send("contract_hold", f"A fix request did not run to its end. Your fix request FIX {ep} was started again 3 times and did not run to its end.", dedupe_key=f"fix_lost|{n}")
     MG.fix_sweep()
     assert sorted(r["dedupe_key"] for r in _open("contract_hold")) == ["fix_lost|62", "fix_lost|63"]      # still held, and a video not on record: never closed by a guess
+
+
+# ------------------------------------------------------------------ A11: a late or second tap is answered in plain words
+def test_a11_a_late_tap_is_told_what_happened_in_plain_words(monkeypatch, setting):
+    from whatifs import publish as PUB
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
+    later = core.now_utc() + dt.timedelta(hours=2)
+    d = NT.send("a11_card", "Pick one", [("Keep it", "KEEP A11"), ("Change it", "CHANGE A11")], default="it stays as it is", expires_h=1)
+    NT.expire_defaults(later)
+    said = NT.answer(d, "CHANGE A11")
+    assert said == "That was already settled: it ran by default (it stays as it is).", said           # never "A2026... already DEFAULTED"
+    t = NT.send("a11_card", "Pick again", [("Keep it", "KEEP B11"), ("Change it", "CHANGE B11")], default="it stays", expires_h=5, dedupe_key="a11|b")
+    NT.answer(t, "CHANGE B11")
+    assert NT.answer(t, "KEEP B11") == 'That was already settled: you tapped "Change it".'
+    c = NT.send("a11_card", "Pick a third", [("OK", "OK")], default="x", expires_h=5, dedupe_key="a11|c"); NT.close_key("a11|c", "you recorded a fal recharge")
+    assert NT.answer(c, "OK") == "That was already settled: you recorded a fal recharge."
+    for out in (said,): assert t not in out and d not in out and "ANSWERED" not in out and "DEFAULTED" not in out
+    i = next(k for k, (l, v) in enumerate(json.loads(next(r for r in core.store().rows("Owner_Actions") if r["id"] == t)["buttons"])) if v == "KEEP B11")
+    assert DS.route(f"ACT|{t}|{i}") == (False, 'That was already settled: you tapped "Change it".')        # WhatsApp and the dashboard: "Not done: That was already settled: ..."

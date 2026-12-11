@@ -151,6 +151,8 @@ def closing(title, out):
     ma = re.match(r"^ACT (A\d{17,24}) (.+)$", t)
     if not ma: return f"Recorded: {o}."
     aid, verb = ma.group(1), ma.group(2).strip()
+    if o.startswith(NT.SETTLED.strip()):      # REVIEW1 A11: a late tap is answered "That was already settled: <what happened>"
+        return f"Not recorded again: this question was already answered or closed ({o[len(NT.SETTLED):]}). Your dashboard shows what was decided."
     if o.startswith(f"{aid} already"):
         return f"Not recorded again: this question was already answered or closed ({o.split()[-1].lower()}). Your dashboard shows what was decided."
     row = next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), {})

@@ -1691,8 +1691,8 @@ def test_a_hold_raised_again_says_what_failed_now(setting):
     first, new = holds()
     assert first["status"] == "ANSWERED" and first["answer"] == "held again - a newer card took its place" and new["status"] == "OPEN", (first, new)
     assert CON.check_words("exhibits") in new["text"] and CON.check_words("aliveness") not in new["text"] and "CONTRACT WAIVE EPDQ5 exhibits" in [v for _l, v in json.loads(new["buttons"])]
-    gone = f"{first['id']} already ANSWERED"                                                          # "Approve anyway" on the FIRST message, still on his phone
-    assert NT.answer(first["id"], "CONTRACT WAIVE EPDQ5 aliveness") == gone and DS.route(f"ACT|{first['id']}|1") == (True, gone)
+    gone = "That was already settled: held again - a newer card took its place."                     # "Approve anyway" on the FIRST message, still on his phone; REVIEW1 A11: plain words (was "<id> already ANSWERED")
+    assert NT.answer(first["id"], "CONTRACT WAIVE EPDQ5 aliveness") == gone and DS.route(f"ACT|{first['id']}|1") == (False, gone)      # a late tap did nothing: "Not done: ..." (was True)
     assert "EPDQ5" not in json.loads(core.S("CONTRACT_WAIVERS") or "{}")                               # it waived nothing
     CON.owner_card("EPDQ5", "final", [("exhibits", "second")])                                         # held again with the SAME failures: still that one card
     assert [r["status"] for r in holds()] == ["ANSWERED", "OPEN"], [(r["status"], r["text"][:50]) for r in holds()]
