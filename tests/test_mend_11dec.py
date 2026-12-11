@@ -222,6 +222,12 @@ def test_k11_k14_the_cost_of_one_call_from_the_price_cells_and_the_money_door_co
 
 
 # ------------------------------------------------------------------ K11b: the same eye on a long video's opening - his silence never posts a miss
+def test_k11_the_new_module_names_no_retired_concept_so_the_long_videos_script_gate_passes():
+    """FOUND in the wide run: 'K11' in whatifs/stranger.py's module docstring is a retired kernel-rule number to the docs_current check of the
+    long video's script gate - every long video was held at its script. The module now names no retired concept."""
+    from whatifs import truth as T
+    assert [h for h in T.scan() if h["file"] == "whatifs/stranger.py"] == []
+
 def test_k11b_his_silence_never_posts_a_long_video_the_stranger_did_not_pass(monkeypatch):
     from whatifs import stranger as STRG, episode as EP
     import inspect
@@ -232,6 +238,10 @@ def test_k11b_his_silence_never_posts_a_long_video_the_stranger_did_not_pass(mon
         ok, why = CON.clear_to_post(ep); assert not ok and why.startswith("the stranger's eye did not pass it: ") and ev[:40] in why, why
     st.append("Feature_Ledger", [{"ts": core.iso(), "episode_id": ep, "stage": "final", "feature": "film_stranger", "status": CON.PASS, "evidence": "A stranger ..."}])
     assert "stranger" not in CON.clear_to_post(ep)[1]
+    st.append("Feature_Ledger", [{"ts": core.iso(), "episode_id": ep, "stage": "final", "feature": "film_stranger", "status": CON.FAIL, "evidence": "A stranger ... It missed: x."}])
+    assert not CON.clear_to_post(ep)[0] and "stranger" not in CON.clear_to_post(ep, his=True)[1]                              # his Approve on the silence row: his word over the eye
+    assert "clear_to_post(parts[1], his=True)" in inspect.getsource(CON._answer)
+    s, ev = CON.p_film_stranger({}); assert s == CON.NA and getattr(CON.p_film_stranger({}), "part", True) is False and ev.startswith("not asked")      # never asked = not part of the run
     assert STRG.long_card({"stranger": {"status": "pass", "line": "x"}}) == ""
     c = STRG.long_card({"stranger": {"status": "fail", "line": "A stranger who saw only the opening: \"y\" - understood at 20 s, would keep watching 4/10. It missed: z."}})
     assert c.startswith("A stranger who saw only the opening") and "Your silence does not post it: Approve posts it, Hold keeps it private." in c

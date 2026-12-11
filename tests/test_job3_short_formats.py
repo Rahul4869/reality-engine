@@ -215,9 +215,14 @@ def test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_pa
     v = SH.voice(sc, "SHJ3B", wd); u = v["timeline"]["units"]; pl = SEAT.shape(SH.plan(sc, v["timeline"], "B"), sc, "B")
     assert pl["promise"]["text"] == "DAY 1" and pl["bar"] == "PANIC" and len(pl["scenes"]) == 15 and FMT.short_len("B")[0] <= pl["seconds"] <= FMT.short_len("B")[1], pl["seconds"]
     paid = sum(float(s["buy"]) for s in pl["shots"] if s["type"] == "kling" and s["src"] != "loop"); assert 0 < paid <= core.S("SHORT_CLIP_S_MAX", float)
-    today = {f: SH.est_inr(f) for f in ("S1", "S2", "S3")}; shares = {f: float(core.DEFAULTS["SHORT_SHARE_" + f][0]) for f in today}
-    assert SH.est_inr("B", pl) <= SH.est_inr("B") <= max(today.values()), (SH.est_inr("B", pl), SH.est_inr("B"), today)      # no Short dearer than today's dearest
-    assert (SH.est_inr("A") + SH.est_inr("B")) / 2 <= sum(today[f] * shares[f] for f in today) / sum(shares.values()), (SH.est_inr("A"), SH.est_inr("B"), today)      # A and B turn by turn: no dearer a Short than today's mix
+    from whatifs import costguard as CG                       # K11/K14 (MEND list): the stranger's eye and ear are priced BY THE SECOND of every Short (the one rise the
+    def est(f, pl=None):                                      # bar allows): B, the longest, pays a little more for them - the rule compares the making
+        ls = CG.lines("short", fmt=f, shots=(pl or {}).get("shots"), seconds=(pl or {}).get("seconds"))
+        return round(CG.total(ls) - sum(l["inr"] for l in ls if l["key"] in ("stranger", "stranger_ear")), 1)
+    today = {f: est(f) for f in ("S1", "S2", "S3")}; shares = {f: float(core.DEFAULTS["SHORT_SHARE_" + f][0]) for f in today}
+    assert est("B", pl) <= est("B") <= max(today.values()), (est("B", pl), est("B"), today)      # no Short dearer to MAKE than today's dearest
+    assert (est("A") + est("B")) / 2 <= sum(today[f] * shares[f] for f in today) / sum(shares.values()), (est("A"), est("B"), today)      # A and B turn by turn: no dearer a Short than today's mix
+    assert SH.est_inr("B", pl) <= SH.est_inr("B")                                       # its real plan never dearer than its estimate (the stranger lines in both)
     m = SH.make(sc, v, pl, "SHJ3B", wd)
     text = open(os.path.join(wd, "captions.ass"), encoding="utf-8").read()
     assert "PANIC 100%" in text and "WRONG WAY" in text and "RIGHT WAY" in text and any(",Top," in ln and ln.endswith("}DAY 1") for ln in text.splitlines())

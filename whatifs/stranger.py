@@ -1,8 +1,8 @@
-"""K11 + K14 (MEND list, his item 623 of 11 Dec: of the last Short "Literally nothing made sense ... not even the topic was understandable"):
+"""The stranger's eye and ear (the mend list after the review, his item 623 of 11 Dec: of the last Short "Literally nothing made sense ... not even the topic was understandable"):
 THE STRANGER - one judge, two moments, one form, one set of bars, one code that decides.
-  - the EYE (K11): the finished film, with its sound, is all it is given (a Short whole: check short_stranger; a long video's first
+  - the EYE: the finished film, with its sound, is all it is given (a Short whole: check short_stranger; a long video's first
     LONG_STRANGER_S seconds: check film_stranger). A call that failed or an answer that cannot be read = COULD NOT LOOK.
-  - the EAR (K14): the voice take alone, BEFORE any picture is paid: a step of the writing, never a gate row; a miss sends the stranger's
+  - the EAR: the voice take alone, BEFORE any picture is paid: a step of the writing, never a gate row; a miss sends the stranger's
     own words to the writer for one rewrite on the existing road (shorts2._ear); a call that could not hear holds nothing.
 Nothing is uploaded anywhere for it: the file (a small copy of a film, or the voice's wav) is sent INLINE in the one request (Google's pages
 on video and audio understanding, read 11 Dec 2026: a request is at most 20 MB in all; models.ask_video refuses a larger one)."""

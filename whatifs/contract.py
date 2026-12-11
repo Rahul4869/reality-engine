@@ -1134,7 +1134,9 @@ def p_short_stranger(ctx):
 
 def p_film_stranger(ctx):
     """K11b: THE SAME EYE ON A LONG VIDEO'S OPENING (its first LONG_STRANGER_S seconds). A FAIL alone never holds the upload (episode.py takes the
-    review road: private, no clock) and never starts a repair; with any status but PASS his silence cannot post it (clear_to_post)."""
+    review road: private, no clock) and never starts a repair; a miss or COULD NOT LOOK - his silence cannot post it (clear_to_post). Never asked
+    (another measured check held the film first, so episode.py paid no call) = not part of the run."""
+    if "stranger" not in ctx: return off("not asked: the stranger looks only at a film every measured check passed")
     return _stranger(ctx)
 
 def _short_seat(ctx):
@@ -1449,7 +1451,7 @@ def _channel_lock():
     if paused(): return "the pipeline is paused"
     return ""
 
-def clear_to_post(ep, scheduled=False):
+def clear_to_post(ep, scheduled=False, his=False):
     """v12 B-OWNER (PART 7, A DEFAULT NEVER SKIPS A CHECK): (ok, why) - pure reads. The video waits for approval (v12 V4b step 6c, memo 3.6 act a:
     with `scheduled=True` a "SCHEDULED" row is taken too - one function with a keyword, never a copy; every other read is the same); no open HOLD row of it (its own
     `silence|` report aside); the newest final-gate row of each feature holds no failure (`failed`); YouTube did not mark it made for kids; uploads are
@@ -1463,9 +1465,10 @@ def clear_to_post(ep, scheduled=False):
     newest = {}
     for r in st.rows("Feature_Ledger"):
         if r.get("episode_id") == ep and r.get("stage") == "final" and str(r.get("ts") or "") >= str((newest.get(r.get("feature")) or {}).get("ts") or ""): newest[r.get("feature")] = r
-    sg = newest.get("film_stranger")                                 # K11b (MEND list): the stranger's eye did not pass it (a miss, or it could not look) - his silence never posts it; his Approve does
-    if sg and sg.get("status") != PASS: return False, ("the stranger's eye did not pass it: " + str(sg.get("evidence") or ""))[:400]
-    bad = failed(list(newest.values()))
+    sg = newest.get("film_stranger")                                 # K11b (MEND list): the stranger's eye did not pass it (a miss, or it could not look) - his silence never posts it; his Approve does (his=True)
+    if not his and sg and (sg.get("status") == FAIL or str(sg.get("evidence") or "").startswith("could not look")):
+        return False, ("the stranger's eye did not pass it: " + str(sg.get("evidence") or ""))[:400]
+    bad = failed([r for f, r in newest.items() if not (his and f == "film_stranger")])      # K11b: his Approve is his word over the stranger's miss, never over another check
     if bad: return False, f"a check of the finished video failed ({bad[0][0]})"
     if "True" in str(e.get("kids_check") or ""): return False, "YouTube marked it made for kids"
     held = _channel_lock()                                           # U1 J 239 (RUL-U1g 4): the channel's two locks - one function, both roads
@@ -1647,7 +1650,7 @@ def _answer(row, choice):
         if kept.startswith("Not kept") and (row or {}).get("id"): store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})      # RUL-U1c A2: his card is open again, as every road that did not act
         if kept: return kept
     if len(parts) >= 2 and parts[0].upper() == "APPROVE" and str((row or {}).get("dedupe_key") or "").startswith("silence|"):      # v12 B-OWNER (PART F, CF-5 (a)): his Approve on the
-        ok, why = clear_to_post(parts[1])                                                                                          # "not approved by your silence" row asks the checks again
+        ok, why = clear_to_post(parts[1], his=True)                                                                                # "not approved by your silence" row asks the checks again (K11b: his Approve is his word over the stranger's eye)
         if not ok: _silence_no(parts[1], why); return f"Not approved: {why}. Needs you says why."
         return approve(parts[1])
     if len(parts) >= 2 and parts[0].upper() == "APPROVE" and str((row or {}).get("dedupe_key") or "").startswith(f"decided|{parts[1]}|down|"):      # U1 J 239: his Approve after his

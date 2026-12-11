@@ -46,17 +46,17 @@ def _phone(monkeypatch, setting, on="TRUE"):
 def test_a_card_on_whatsapp_is_a_headline_three_lines_and_its_answers(monkeypatch, setting):
     WA, said, _m = _phone(monkeypatch, setting)
     aid = NT.send("creative_review", LONG, [("Approve", "APPROVE EP1"), ("Hold", "HOLDREVIEW EP1")], episode="EP1", default="it goes out at its slot", expires_h=24)
-    WA.send_card(aid); text, pairs = said[-1]; lines = text.split("\n")
-    assert lines[0] == "*" + NT.name("creative_review") + "*" and len(lines) <= 4, text                  # the headline, then three lines at most
-    assert lines[-1].startswith("If you do nothing: it goes out at its slot") and "(whole text: your dashboard)" in lines[-2], text
+    WA.send_card(aid); text, pairs = said[-1]; lines = text.split("\n"); body = [x for x in lines if not x.startswith("Watch: ")]      # K5 (MEND list): the film's link is a line of its own, outside the three
+    assert lines[0] == "*" + NT.name("creative_review") + "*" and len(body) <= 4 and "Watch: https://studio.youtube.com/video/abc123/edit" in lines, text      # the headline, then three lines at most
+    assert lines[-1].startswith("If you do nothing: it goes out at its slot") and "(whole text: your dashboard)" in body[-2], text
     assert "sixth sentence" not in text and [p[0] for p in pairs] == ["Approve", "Hold"], (text, pairs)    # every answer of his is still there
     assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"] == LONG              # the row keeps every word
 
 def test_an_alarm_push_and_its_mail_read_on_a_phone(monkeypatch, setting):
     WA, said, mails = _phone(monkeypatch, setting)
     aid = NT.send("pipeline_stop", LONG, dedupe_key="pipeline_stop|job4")
-    text = next(t for t, _p in said); lines = text.split("\n")
-    assert lines[0] == "*" + NT.name("pipeline_stop") + "*" and len(lines) <= 4 and "sixth sentence" not in text, text
+    text = next(t for t, _p in said); lines = text.split("\n"); body = [x for x in lines if not x.startswith("Watch: ")]      # K5: the link outside the three lines
+    assert lines[0] == "*" + NT.name("pipeline_stop") + "*" and len(body) <= 4 and "sixth sentence" not in text, text
     subj, html = mails[-1]; assert subj.startswith("URGENT") and "sixth sentence" not in html and "whole text: your dashboard" in html, html
     row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid); assert row["text"] == LONG      # the row keeps every word for the dashboard
 
@@ -84,7 +84,7 @@ def test_a_quoted_comment_is_never_split_and_the_held_short_fits_three_lines(mon
     SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209912110930")
     SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_gates8(short_look=(CON.NA, "no look kit")))
     setting("PHONE_SHAPE_ON", "TRUE"); text = NT.phone(_cards8(sid)[0])
-    assert text.splitlines()[0] == "*Kept, not posted*" and "Watch it: https://drive.google.com/file/d/f8c/view" in text and "whole text" not in text, text
+    assert text.splitlines()[0] == "*Kept, not posted*" and "\nWatch: https://drive.google.com/file/d/f8c/view" in text and "whole text" not in text, text      # K5: "Watch: <link>", a line of its own
 
 # ------------------------------------------------------------------ JOB 4 (b): the dashboard's first screen - what was published and how it did, what waits for a tap, the month's money
 def test_the_first_screen_says_what_went_out_how_it_did_what_waits_and_the_money(monkeypatch, setting, tmp_path):

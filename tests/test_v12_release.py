@@ -164,7 +164,7 @@ def test_a_short_goes_out_as_three_native_uploads_of_one_master_and_every_row_ha
     fake = PUB._fake_get("youtube", row["yt_id"]); assert fake["thumbnail"] == "cover.jpg" and fake["playlist"] and _rc(sid, "youtube", "thumbnail")[0] == REL.SENT
     assert _rc(sid, "instagram", "trial")[0] == REL.SENT and _rc(sid, "instagram", "audio")[0] == REL.SENT and "no field to read it back" in _rc(sid, "instagram", "trial")[1]
     assert _runs(sid) == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"),
-                          ("D13", "short_look", "ok"), ("D8", "short_file_gate", "ok"), ("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")]      # K1 (MEND list): made on the shipped motion cells, its file gate runs (as the rehearsal's)
+                          ("D8", "short_file_gate", "ok"), ("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")]      # K1 (MEND list): made on the shipped motion cells, its file gate runs (no look kit filed here: no look session)
     led = _led(sid); assert [(x["feature"], x["status"]) for x in led] == [("release_sheet", "PASS")] and "YouTube Shorts: 12 kept, 2 sent without a read-back" in led[0]["evidence"] and "2 rows are not the machine's to set" in led[0]["evidence"]
     lr = LAD.row(sid); assert lr["state"] == "POSTED" and lr["yt_id"] == row["yt_id"] and lr["posted"] == core.iso(NOW)
     monkeypatch.setattr(M, "ask", lambda *a, **k: paid.append("text")); monkeypatch.setattr(MD, "still", lambda *a, **k: paid.append("image")); monkeypatch.setattr(MD, "animate", lambda *a, **k: paid.append("clip"))
