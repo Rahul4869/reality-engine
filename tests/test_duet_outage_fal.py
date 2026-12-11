@@ -131,6 +131,21 @@ def test_a_submit_timeout_is_on_record_once(live, monkeypatch):
     assert net.count(FAL, "POST") == 1 and [r.get("basis") for r in _paid()] == ["unsettled"]
 
 
+def test_a_submit_answer_of_the_wrong_shape_does_not_poll_for_fifteen_minutes(live, monkeypatch):
+    """FAULT (a slow storm): a 2xx submit whose JSON names no status address (the wrong shape) is read as a job: fal_run then asks the status of
+    `None` (requests raises at once) every 5 s until its time limit (media.py:20-26, `except (requests.RequestException, ValueError)` ... continue) -
+    about 180 failed reads and 15 minutes of the job's clock for a still, 25 for a clip, before it gives up."""
+    def answer(method, url, kw):
+        if method == "POST": return K.Resp(200, {"request_id": "1"})
+        if url in ("None", "", None): raise requests.exceptions.MissingSchema("Invalid URL 'None': No scheme supplied")
+        raise AssertionError(url)
+    net = K.install(monkeypatch, answer); slept = K.waits(monkeypatch, clock=True)
+    with pytest.raises(RuntimeError):
+        _still(live)
+    print(f"JOB15 fal wrong-shape submit: {len(net.calls)} requests, {sum(slept):.0f} s of waits")
+    assert len(net.calls) <= 5 and sum(slept) <= 60, f"{len(net.calls)} requests and {sum(slept):.0f} s of waits on a submit answer with no status address"
+
+
 def test_a_result_of_the_wrong_shape_is_paid_once_and_raises(live, monkeypatch):
     """A COMPLETED job whose result holds no picture: one paid row (it was billed), then an error - the picture is not taken from nowhere."""
     net = K.install(monkeypatch, _fal(K.Resp(200, QUEUED), result=K.Resp(200, {"images": []}))); K.waits(monkeypatch, clock=True)
