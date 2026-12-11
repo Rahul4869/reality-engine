@@ -871,7 +871,7 @@ def make(sc, v, pl, ep, wd):
         bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"))
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
     snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav")) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"))
-    fd = os.path.abspath("fonts") if os.path.isdir("fonts") else "/usr/share/fonts"
+    fd = AB.fonts_dir()                                         # JOIN5: the folder shortab.measure measured the font in
     if os.name == "nt": ass, fd = ("'" + p.replace("\\", "/").replace(":", "\\:") + "'" for p in (ass, fd))      # Windows dev laptops only: a drive colon breaks ffmpeg filter arguments
     out = os.path.join(wd, f"{ep}.mp4")
     from whatifs import render as RN

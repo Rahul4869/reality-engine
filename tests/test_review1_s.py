@@ -196,24 +196,38 @@ def test_s5_a_kept_part_of_a_series_is_not_a_day_viewers_saw(monkeypatch, settin
 # ------------------------------------------------------------------ S10: the labels, the verdict stamp and the bar's word fit the picture, as the captions do
 def test_s10_a_long_label_verdict_or_bar_word_is_set_smaller_and_a_short_one_keeps_its_size(tmp_path):
     """Review 1 area 1 no. 10: only the captions went through _fit - a long scene label, the verdict stamp (popped to 160%) and the bar's word could
-    run off both edges. MENDED: each is fitted to its line at its largest moment (the label's pop at 125%, the stamp's at 160%, the bar at 100%)."""
+    run off both edges. MENDED: each is fitted to its line at its largest moment (the label's pop at 125%, the stamp's at 160%, the bar at 100%).
+    JOIN5 (PR 15, the real Anton: the words under the floor): the sizes come from the measured font; a label or the stamp wraps onto two lines
+    rather than shrink under shortab.least_size, its pop gives way to the line; B's one-word bar label stays one line (shrunk only to fit)."""
     import re as _re
     from whatifs import shortab as AB
     W, H = 1080, 1920
-    def lines(label, verdict, bar):
-        pl = {"scenes": [{"start": 0.0, "end": 3.0, "label": ""}, {"start": 3.0, "end": 9.0, "label": label}], "verdict": verdict, "bar": bar, "seconds": 9.0, "loop_at": 9.0}
-        txt = open(AB.ass({"units": []}, str(tmp_path / "c.ass"), pl, W, H), encoding="utf-8").read()
-        return {st: [l for l in txt.splitlines() if l.startswith("Dialogue:") and f",{st}," in l] for st in ("Label", "Stamp", "Bar")}
+    def lines(label, verdict, bar):                            # JOIN5: the label and the verdict (format A) apart from the bar (format B), as the formats make them
+        out, ty = {}, {}
+        for pl in ({"scenes": [{"start": 0.0, "end": 3.0, "label": ""}, {"start": 3.0, "end": 9.0, "label": label}], "verdict": verdict, "seconds": 9.0, "loop_at": 9.0},
+                   {"scenes": [{"start": 0.0, "end": 3.0, "label": ""}, {"start": 3.0, "end": 9.0, "label": "08:30"}], "bar": bar, "seconds": 9.0, "loop_at": 9.0}):
+            txt = open(AB.ass({"units": []}, str(tmp_path / "c.ass"), pl, W, H), encoding="utf-8").read(); ty = pl["type"]
+            for st in ("Label", "Stamp", "Bar") if "verdict" in pl else ("Bar",): out[st] = [l for l in txt.splitlines() if l.startswith("Dialogue:") and f",{st}," in l]
+        return out, ty
     def fs(l):
         m = _re.search(r"\\fs(\d+)", l); return int(m.group(1)) if m else None
-    big = lines("THREE HUNDRED AND SIXTY FIVE DAYS LATER", "COMPLETELY UNSURVIVABLE", "OVERWHELMING PANIC")
-    small = lines("3 DAYS", "DOOMED", "PANIC")
-    for st, size, peak, text in (("Label", int(H * AB.LABEL_FS), 1.25, "THREE HUNDRED AND SIXTY FIVE DAYS LATER"), ("Stamp", int(H * AB.STAMP_FS), 1.60, "COMPLETELY UNSURVIVABLE"),
-                                 ("Bar", int(H * AB.BAR_FS), 1.0, "OVERWHELMING PANIC 100%")):
-        assert big[st] and all(fs(l) is not None and fs(l) < size for l in big[st]), (st, big[st][:2])                          # was: no size of its own - it ran off the edges
-        n = fs(big[st][0]); assert len({fs(l) for l in big[st]}) == 1                                                                # one size for the whole run of a bar
-        assert len(text) <= AB.LINE_CHARS * (AB.CAP_FS * H) / (n * peak) + 1e-6, (st, n)                                          # at its largest moment it holds inside the line
+    def scale(l):
+        m = _re.search(r"\\fscx(\d+)", l); return int(m.group(1)) / 100.0 if m else 1.0
+    (big, m), (small, _m) = lines("NINE YEARS LATER", "SEALED FOREVER", "OVERWHELMING"), lines("3 DAYS", "DOOMED", "PANIC")
+    lo = AB.least_size(H, m)
+    huge, _m = lines("THREE HUNDRED AND SIXTY FIVE DAYS LATER", "COMPLETELY UNSURVIVABLE", "OVERWHELMING")      # JOIN5: past two lines at least_size (or one word past the line): the size that holds them
+    for st in ("Label", "Stamp", "Bar"):
+        assert huge[st] and len({_re.search(r"\\pos\(\d+,(\d+)\)", l).group(1) for l in huge[st]}) <= 2, huge[st][:3]               # two lines at most ...
+        assert all(AB._width(_re.sub(r"\{[^}]*\}", "", l.split(",,", 1)[1].split(",,", 1)[1]), (fs(l) or m["sizes"][st]) * scale(l), W, H, m) <= AB.avail_of(W) for l in huge[st])      # ... never off the frame
+    for st, size, peak in (("Label", m["sizes"]["Label"], 1.25), ("Stamp", m["sizes"]["Stamp"], 1.60), ("Bar", m["sizes"]["Bar"], 1.0)):
+        assert big[st] and size >= int(H * {"Label": AB.LABEL_FS, "Stamp": AB.STAMP_FS, "Bar": AB.BAR_FS}[st]), (st, big[st][:2])    # never under the designed size
+        assert len({fs(l) for l in big[st]}) == 1, big[st][:3]                                                                       # one size for the whole run of a bar
+        for l in big[st]:                                                                                                          # was: no size of its own - it ran off the edges
+            body = _re.sub(r"\{[^}]*\}", "", l.split(",,", 1)[1].split(",,", 1)[1]); s = fs(l) or size
+            assert (s >= lo if st != "Bar" else s < size) and scale(l) <= peak and AB._width(body, s * scale(l), W, H, m) <= AB.avail_of(W), (st, l, lo)              # JOIN5: at its largest moment inside the line, never under least_size
         assert small[st] and all(fs(l) is None for l in small[st]), (st, small[st][:2])                                         # a short one keeps the style's own size
+    for st in ("Label", "Stamp"):                                                                                                  # JOIN5: too long for one line at least_size - two lines
+        assert len(big[st]) == 2 or AB._width(_re.sub(r"\{[^}]*\}", "", big[st][0].split(",,", 1)[1].split(",,", 1)[1]), lo, W, H, m) <= AB.avail_of(W), big[st]
 
 
 # ------------------------------------------------------------------ S6: one reading of a scene's time, right for thousands, plurals and the big units
