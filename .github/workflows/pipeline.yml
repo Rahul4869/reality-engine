@@ -58,8 +58,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - if: steps.pycache.outputs.cache-hit != 'true'
-        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py)
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py); REVIEW1 B14: on every tick - on a hit the packages are found installed (a few seconds), and a newer Python 3.11 patch the runner may carry, with no packages, gets them
       - id: t
         run: python -m whatifs.cli tick
       - if: failure()                   # LIVE_AUDIT M9 item 9 (G9): the failed tick's error goes up before the job ends (repair.yml downloads error-<run id>)
