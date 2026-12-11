@@ -90,7 +90,7 @@ def test_a_long_video_whose_footage_is_gone_is_held_before_any_picture_and_goes_
     assert not paid.get("image") and not paid.get("clip_kling") and not paid.get("clip") and not paid.get("image_ref") and not paid.get("image_premium"), dict(paid)      # written and judged; no picture and no clip was paid
     e = next(x for x in core.store().rows("Episodes") if x["episode_id"] == ep); assert e["status"] == "HOLD_QC" and "opening_footage" in e["notes"]
     led = _ledger(ep); assert led["opening_footage"][0] == "FAIL" and "could not be read" in led["opening_footage"][1] and "other pictures" in led["opening_footage"][1]
-    card = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "contract_hold" and x.get("episode_id") == ep]; assert card and "opening_footage" in card[-1]["text"]
+    card = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "contract_hold" and x.get("episode_id") == ep]; assert card and "that Short's own footage" in card[-1]["text"]      # FACE2 T1 (moved): the card names the check in plain words, never its code name
     assert "waived opening_footage" in CON._answer({}, f"CONTRACT WAIVE {ep} opening_footage")       # his one tap: Approve anyway
     r2 = EP.produce(_slot(10), episode_id=ep, fix=True); assert r2.get("ok"), r2
     rows = [x for x in core.store().rows("Feature_Ledger") if x.get("episode_id") == ep]

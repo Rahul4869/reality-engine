@@ -1603,16 +1603,35 @@ def unpost(ep, verdict=True):
         return f"{title} is private again. Nothing was deleted. To put it back: Decided for you, Approve."
     return f"{title} is private again. Nothing was deleted. To publish it later: YouTube Studio, Visibility, Public."
 
+STAGE_WORDS = {"script": "script", "final": "finished film", "quality": "final quality"}      # FACE2 T1: the stage of a held film as he reads it
+CHECK_WORDS = {"retention": "a fresh hook every few seconds and every opened question answered", "viewer_promise": "the thumbnail's promise on screen early",
+               "viewer_breath": "a real pause in the voice every few seconds", "idea_evidence": "an idea backed by a video that broke out",
+               "joke_density": "a punchline every few seconds", "visual_change": "a new picture every few seconds", "breakout_bar": "a high enough breakout score",
+               "moving_share": "enough of the film really moving", "stock_share": "only a little real stock footage", "look_bar": "the look of its pictures",
+               "strategy_live": "the plan reviewed on time"}      # FACE2 T1: the checks whose own description names a Settings cell
+
+def check_words(code):
+    """FACE2 T1: a check as he reads it on a held film's card - never the code's name: CHECK_WORDS, a Short's words (specials.SHORT_CHECK_WORDS),
+    else the first clause of its FEATURES description; "one of its checks" when none reads plainly."""
+    from whatifs.specials import SHORT_CHECK_WORDS
+    if code in CHECK_WORDS: return CHECK_WORDS[code]
+    if code in SHORT_CHECK_WORDS: return SHORT_CHECK_WORDS[code]
+    d = re.split(r"[:;,]| \(| - ", next((f[3] for f in FEATURES if f[0] == code), ""))[0].strip()
+    return d if d and not re.search(r"[A-Z0-9]+_[A-Z0-9_]+|[<>]=", d) else "one of its checks"
+
 def owner_card(ep, stage, failed, extra="", default="stays held", expires_h=48, rewrite=True):      # v12 V4b step 6a (0b), R23 (3): the card says its clock (one function, never a copy)      # v12 B7 step 2: rewrite=False leaves the Rewrite button out
     from whatifs import notify as NT
     lines = "; ".join(f"{f}: {str(ev)[:90]}" for f, ev in failed[:5])
+    log(f"{ep} held at the {stage} check: {lines}", "WARN", ep)                    # FACE2 T1: the codes and the evidence are for the repair (the log), never his card
+    said = "; ".join(dict.fromkeys(check_words(f) for f, _ev in failed[:5]))
+    e_ = next((r for r in store().rows("Episodes") if r.get("episode_id") == ep), {}); name_ = str(e_.get("title") or "").strip() or "The next long video"
     btn = [("Rewrite" if stage == "script" else "Fix", f"CONTRACT FIX {ep} {stage}"), ("Approve anyway", f"CONTRACT WAIVE {ep} {','.join(f for f, _ in failed)}"), ("Discuss", f"DISCUSS contract {ep}")]
     if stage == "quality": btn = [b for b in btn if not b[1].startswith("CONTRACT WAIVE")]      # FINISHED BY FABLE (CA2-1): the final QC reads no waiver - "Approve anyway" would only start the fix and hold it again
     if not rewrite: btn = [b for b in btn if not b[1].startswith("CONTRACT FIX")]      # v12 B7 step 2: a Rewrite would meet the same archive - the card leaves it out
-    text = f"{ep} is HELD at the {stage} check (nothing goes public). Failed: {lines}. {extra}".strip()
+    text = f"{name_} is held at the {STAGE_WORDS.get(stage, stage)} check: nothing goes public. It did not pass: {said}. {extra}".strip()
     old = next((r for r in NT.open_rows() if r.get("dedupe_key") == f"contract|{ep}|{stage}"), None)      # FINISHED BY FABLE (CA2-11 re-cut as CA3-6; R1-94 (3), R1-104 (2)): held again with other failures - a NEW card says what failed now
     if old and old.get("text") != text[:1500]: store().update("Owner_Actions", "id", old["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "held again - a newer card took its place"})
-    NT.send("contract_hold", f"{ep} is HELD at the {stage} check (nothing goes public). Failed: {lines}. {extra}".strip(), btn, tier="now", urgent=True,
+    NT.send("contract_hold", text, btn, tier="now", urgent=True,
             episode=ep, default=default, expires_h=expires_h, dedupe_key=f"contract|{ep}|{stage}")
 
 def _kept(ep):
