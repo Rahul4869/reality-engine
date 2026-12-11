@@ -21,6 +21,25 @@ def set_attempts(notes, n):
     t = re.sub(r"\s*\|?\s*attempts=\d+", "", str(notes or "")).strip(" |")
     return (t + " | " if t else "") + f"attempts={n}"
 
+def outside(row):
+    """JOB 19 (2): how many of this row's tries failed on an OUTSIDE service (an outage, a provider's empty balance or refused key): the mark
+    'outside=N' its failures write, or, on a failed row written before the mark, 1 when its failure reads as an outside one (steward.outside_cause)."""
+    n = str((row or {}).get("notes") or ""); m = re.search(r"outside=(\d+)", n)
+    if m: return int(m.group(1))
+    if (row or {}).get("status") != "FAILED": return 0
+    from whatifs.steward import outside_cause
+    return 1 if outside_cause(re.sub(r"\s*\|?\s*attempts=\d+", "", n)) else 0
+
+def set_outside(notes, n):
+    t = re.sub(r"\s*\|?\s*outside=\d+", "", str(notes or "")).strip(" |")
+    return (t + " | " if t else "") + f"outside={n}" if n else t
+
+def counted(row):
+    """JOB 19 (2): the tries that count against the slot's two: every try but those an outside service failed (switch OUTAGE_FREE_TRIES_ON; FALSE =
+    `attempts`, as before)."""
+    if not S("OUTAGE_FREE_TRIES_ON", bool): return attempts(row)
+    return max(0, attempts(row) - outside(row))
+
 def _assets_of(row):
     a = row.get("assets") or {}
     return a if isinstance(a, dict) else json.loads(a or "{}")

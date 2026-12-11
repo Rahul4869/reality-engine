@@ -181,6 +181,24 @@ def report_failure(role, mid, err):
         except Exception: pass
     return None
 
+_WHO = ((r"\byoutube\b", "YouTube"), (r"\bfal\b", "fal"), (r"\banthropic\b", "Claude"), (r"\bclaude\b", "Claude"), (r"\bgemini\b", "Google"),
+        (r"generativelanguage", "Google"), (r"\bdrive\b", "Google Drive"), (r"\bsheets?\b", "the Google Sheet"), (r"\bwhatsapp\b", "WhatsApp"),
+        (r"all models failed", "the writing models"))
+_NO_ANSWER = re.compile(r"\b5\d\d\b|\b429\b|timed out|timeout|time-out|connection|unavailable|overloaded|rate limit|resource_exhausted|quota", re.I)
+
+def outside_cause(text):
+    """JOB 19 (2, 8): the plain words of a failure that was an OUTSIDE service's - "fal's balance ran out", "Claude refused the pipeline's key",
+    "YouTube did not answer" - or None (our own failure: a check, a bug, the job's clock). A service must be named: "timed out" alone is our own job."""
+    t = str(text or "")
+    if not t or "stopped by the job clock" in t: return None
+    low = t.lower(); who = next((w for k, w in _WHO if re.search(k, low)), None)
+    if who is None: return None
+    kind = account_fault(t)
+    if kind == "money": return f"{who}'s balance ran out"
+    if kind == "key": return f"{who} refused the pipeline's key"
+    if _NO_ANSWER.search(t): return f"{who} did not answer"
+    return None
+
 # ------------------------------------------------------------------ weekly watch
 MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"], 1)}
 
