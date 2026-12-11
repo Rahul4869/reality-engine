@@ -11,7 +11,7 @@ jobs:
     concurrency:
       group: sheet-heavy          # v9.4a (ORCHESTRA): one Sheet-heavy job at a time (queue, never cancel)
       cancel-in-progress: false
-    timeout-minutes: 20
+    timeout-minutes: 60          # JOB 6: the brief is a batch polled up to BATCH_MAX_WAIT_MIN (40) then one direct call (manage.py:1834; tests/test_workflow_installs.py)
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
