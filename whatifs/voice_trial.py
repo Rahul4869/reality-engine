@@ -54,6 +54,8 @@ def per_short(fmt=""):
 def trial(now=None, short=None):
     """ONE card, once: three samples of the same lines and one tap each. short = the Short job's record (cli): the card is made only when that job
     really made a Short. Returns {voices, models, seconds, inr, links}; {} when off, done before, in a pause, no Short made, or failed."""
+    from whatifs import eleven as EL
+    if EL.picked(): return blind(short=short)                    # tools V2: ElevenLabs on fal is in use - the blind card (its own stamp) instead
     if not S("VOICE_TRIAL_ON", bool) or str(S("VOICE_TRIAL_AT") or "").strip(): return {}
     from whatifs.manage import paused                            # K7 (MEND list): never in a pause ...
     if paused(): return {}
@@ -70,8 +72,9 @@ def trial(now=None, short=None):
     except Exception as e:
         log(f"voice trial not made ({scrub(e)[:160]}): clear the cell VOICE_TRIAL_AT to try it once more", "WARN"); return {}
 
-def _say(lines, fmt, voice, style, model, wd, name):
-    """One sample: the Short's own voice road (narrate: every line directed, one take, levelled whole, the clarity chain). (wav, paid seconds, model)."""
+def _say(lines, fmt, voice, style, model, wd, name, engine="gemini"):
+    """One sample: the Short's own voice road (narrate: every line directed, one take, levelled whole, the clarity chain). (wav, paid seconds, model).
+    tools V2: engine = the engine the sample must be voiced by (eleven.forcing chooses it around the call)."""
     import os, json
     from whatifs import shortvoice as SV, formats as FMT
     from whatifs.voice import narrate, Blend
@@ -79,8 +82,9 @@ def _say(lines, fmt, voice, style, model, wd, name):
     vo = narrate("\n".join(f"[{FMT.SHORT_VOICE}] {l}" for l in lines), b, os.path.join(wd, name), style="conversational", seed=f"voice_trial|{name}",
                  speaker_blends={FMT.SHORT_VOICE: b}, unit_hook=SV.lines_hook(lines, fmt), take=True, model=model)
     with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
-    if tl.get("engine") != "gemini": raise RuntimeError(f"sample {name} was not voiced by Gemini ({str(tl.get('engine_note') or '')[:100]})")
+    if tl.get("engine") != engine: raise RuntimeError(f"sample {name} was not voiced by {'Gemini' if engine == 'gemini' else engine} ({str(tl.get('engine_note') or '')[:100]})")
     st = tl.get("tts_stats") or {}
+    if engine == "eleven": return vo.wav_path, float(st.get("characters") or 0), st.get("model")      # ElevenLabs is paid by the character
     return vo.wav_path, float(st.get("seconds") or 0.0), (None if str(st.get("model") or "").startswith("fallback:") else model)
 
 def _trial(row):
@@ -119,9 +123,89 @@ def _trial(row):
     log(f"voice trial sent: {one[0]} (today's model{', ' + str(pro) if pro else ''}), {other[0]}; {secs:.1f} s of speech, about Rs {inr:.2f}")
     return {"voices": [w[0][0] for w in ways], "models": models, "seconds": secs, "inr": inr, "links": links, "per_short": {"seconds": sec1, "today": rs1, "pro": rs2}}
 
+# ------------------------------------------------------------------ tools V2 (AMENDMENT 1 e): the BLIND card while ElevenLabs on fal is in use
+def month_inr(engine, model=None):
+    """Rupees a month of the voice on `engine` ('eleven' with model 'v4' | 'turbo'; 'gemini' with model None | the Pro id) for the month's plan:
+    the long videos of this spending mode and SHORTS_PER_MONTH Shorts, at the cost model's length of each (re-takes included)."""
+    from whatifs import eleven as EL, governor as G, formats as FMT, tts_gemini as TG
+    sh = FMT.short_shares(); tot = sum(sh.values()) or 1
+    secs = [(S("RUNTIME_MAX_SEC", float), G.max_long_videos())] + [((sum(FMT.short_len(f)) / 2.0), S("SHORTS_PER_MONTH", int) * w / tot) for f, w in sh.items()]
+    def one(s, short):
+        if engine == "eleven": return EL.voice_inr(s, EL.model_id(model))
+        return TG.est_inr(s, model if short else None)                  # Google's Pro model voices the Shorts only (K12 V4)
+    return round(sum(one(s, k > 0) * n for k, (s, n) in enumerate(secs)) * (1 + max(0, S("TTS_RETAKES", int))), 0)
+
+def blind(short=None):
+    """ONE blind card, once (ELEVEN_TRIAL_AT, stamped before anything is paid): the same lines with the same direction three ways - 1 Eleven v4,
+    2 Eleven v4 Turbo (its page lists the tags and the timestamps; else Eleven v4 in a second voice), 3 Google's newest voice, directed - and
+    "Use 1" / "Use 2" / "Use 3" with no brand. His silence keeps 1 (the shipped pick)."""
+    if not S("VOICE_TRIAL_ON", bool) or str(S("ELEVEN_TRIAL_AT") or "").strip(): return {}
+    from whatifs.manage import paused
+    if paused(): return {}
+    if short is not None and not ((short or {}).get("ok") and str((short or {}).get("made") or "").strip()): return {}
+    row = _newest()
+    if row is None: return {}
+    set_setting("ELEVEN_TRIAL_AT", iso())
+    try: return _blind(row)
+    except Exception as e:
+        log(f"the blind voice card was not made ({scrub(e)[:160]}): clear the cell ELEVEN_TRIAL_AT to try it once more", "WARN"); return {}
+
+def _blind(row):
+    import os, subprocess
+    from whatifs import eleven as EL, tts_gemini as TG, publish as PUB, formats as FMT
+    fmt = str(row.get("format") or "").strip(); lines = _lines(row)
+    v1 = str((S("ELEVEN_VOICE_A") if fmt == "A" else S("ELEVEN_VOICE_B")) or "").strip() or EL.DEFAULT_VOICE
+    if EL.turbo_ok(): two = ("eleven", "turbo", v1, "ELEVEN turbo")
+    else:
+        v2 = str((S("ELEVEN_VOICE_B") if fmt == "A" else S("ELEVEN_VOICE_A")) or "").strip() or EL.DEFAULT_VOICE
+        two = ("eleven", "v4", v2, f"ELEVEN v4 {v2} {'A' if fmt == 'A' else 'B'}")
+    gv, gs = todays_voice(fmt)
+    if not gv: raise RuntimeError("no Google voice for the guide of a Short")
+    pro = TG.find_pro()
+    ways = [("eleven", "v4", v1, "ELEVEN v4"), two, ("gemini", pro, gv, "GOOGLE PRO" if pro else "GOOGLE")]
+    wd = os.path.join(WORK, "voice_trial"); os.makedirs(wd, exist_ok=True)
+    def up(w):
+        m = w[:-4] + ".mp3"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", w, "-b:a", "160k", m], check=True, timeout=120)
+        return PUB.drive_upload(m, os.path.basename(m), public=True)[1]
+    links, inr = [], 0.0
+    with FMT.short_using(fmt if fmt in FMT.SHORTS else FMT.short_current()):
+        for k, (eng, mdl, voice, _ans) in enumerate(ways, 1):
+            name = f"voice_blind_{k}"
+            if eng == "eleven":
+                with EL.forcing("eleven", mdl, voice): w, n, used = _say(lines, fmt, gv, gs, None, wd, name, engine="eleven")
+                inr += n / 1000.0 * EL.usd_1k(used or EL.model_id(mdl)) * S("USD_INR", float)
+            else:
+                with EL.forcing("google"): w, s, used = _say(lines, fmt, gv, gs, pro, wd, name)
+                inr += TG.est_inr(s, used)
+            links.append(up(w))
+    text = (f"Your videos' voice: the same lines, said the same way, three times. Listen and pick the one you like best. 1 {links[0]} 2 {links[1]} "
+            f"3 {links[2]} Making these cost about Rs {inr:.2f}.")
+    buttons = [("Use 1", f"VOICETRIAL {ways[0][3]}"), ("Use 2", f"VOICETRIAL {ways[1][3]}"), ("Use 3", f"VOICETRIAL {ways[2][3]}")]
+    NT.send("voice_trial", text, buttons, tier="now", default="voice 1 stays", expires_h=S("VOICE_WAIT_HOURS", float), dedupe_key="voice_blind|" + iso())
+    log(f"blind voice card sent: 1 Eleven v4 {v1}, 2 {two[3]}, 3 Google {gv}{' (Pro)' if pro else ''}; about Rs {inr:.2f}")
+    return {"ways": [w[3] for w in ways], "links": links, "inr": round(inr, 2)}
+
+def _blind_answer(what):
+    """His tap on the blind card: the pick, then ONE line - which it was and its cost a month."""
+    from whatifs import eleven as EL
+    w = what.split()
+    if w[0] == "ELEVEN":
+        mdl = "turbo" if len(w) > 1 and w[1].lower() == "turbo" else "v4"
+        set_setting("VOICE_ENGINE_PICK", "eleven"); set_setting("ELEVEN_MODEL", mdl)
+        if len(w) > 3 and w[2] in EL.DOC_VOICES + (EL.DEFAULT_VOICE,):      # take 2 in a second voice: the Shorts of the card's format speak in it
+            set_setting("ELEVEN_VOICE_A" if w[3] == "A" else "ELEVEN_VOICE_B", w[2])
+        name = "ElevenLabs Eleven v4 Turbo" if mdl == "turbo" else "ElevenLabs Eleven v4" + (f" (voice {w[2]})" if len(w) > 2 else "")
+        return f"done: that was {name}. Your videos' voice costs about Rs {month_inr('eleven', mdl):,.0f} a month."
+    pro = w[-1] == "PRO"
+    set_setting("VOICE_ENGINE_PICK", "google"); set_setting("SHORT_VOICE_PRO_ON", "TRUE" if pro else "FALSE")
+    rs = month_inr("gemini", "pro-tts" if pro else None)
+    return f"done: that was Google's {'Pro ' if pro else ''}voice. Your videos' voice costs about Rs {rs:,.0f} a month."
+
 def _answer(row, choice):
     p = str(choice).split(None, 1)
     if len(p) < 2 or p[0].upper() != "VOICETRIAL": return "recorded"
+    if p[1].split()[0].upper() in ("ELEVEN", "GOOGLE"): return _blind_answer(p[1].strip())      # tools V2: the blind card's three answers
     if p[1].strip().upper() == "KEEP": return "kept: your Shorts keep the new voice 1"
     if p[1].strip().upper() == "PRO":
         set_setting("SHORT_VOICE_PRO_ON", "TRUE"); return "done: your next Shorts speak on Google's Pro voice model"
@@ -132,3 +216,4 @@ def _answer(row, choice):
 
 def register():
     NT.register("voice_trial", on_answer=_answer)
+    from whatifs import eleven as EL; EL.register()                # tools V5: the budget card's answer (registered with the voice card's)

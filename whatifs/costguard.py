@@ -70,13 +70,28 @@ def table_read_runs(arm_on=None):
     if str(S("ROOM_MODE") or "v1").strip().lower() == "v2": return False
     return str(S("TABLE_READ_MODE") or "").strip().lower() in ("on", "true", "yes", "1") if arm_on is None else bool(arm_on)
 
-def voice_inr(seconds, short=False):
+def voice_inr(seconds, short=False, google=False):
     """The voice of `seconds` of narration at the price of the day, the re-takes of TTS_RETAKES included (0 when the engine is not the paid one).
-    K12 V4: short=True (a Short's guide) is priced on the Pro voice model while his tap has it on (SHORT_VOICE_PRO_ON)."""
+    K12 V4: short=True (a Short's guide) is priced on the Pro voice model while his tap has it on (SHORT_VOICE_PRO_ON).
+    tools V1: while ElevenLabs on fal speaks (eleven.picked) the narration is priced by ITS characters; google=True = a voice only Google speaks."""
+    from whatifs import eleven as EL
+    if not google and EL.picked(): return EL.voice_inr(float(seconds)) * (1 + max(0, S("TTS_RETAKES", int)))
     if str(S("TTS_ENGINE") or "").strip().lower() != "gemini": return 0.0
     from whatifs import tts_gemini as T
     pro = "pro-tts" if short and S("SHORT_VOICE_PRO_ON", bool) else None
     return T.est_inr(float(seconds), pro) * (1 + max(0, S("TTS_RETAKES", int)))
+
+def _voice_item():
+    """tools V4: the Cost_Log item that pays the voice line - eleven_tts (provider fal) while ElevenLabs speaks, else gemini_tts as before."""
+    from whatifs import eleven as EL
+    return "eleven_tts" if EL.picked() else "gemini_tts"
+
+def _sound_line(fmt, sec):
+    """tools V3: a Short's music bed and moment sounds still to buy from ElevenLabs on fal (the library re-uses what it holds) - a line only when a
+    purchase may happen, else none (the base's lines, key for key)."""
+    from whatifs import eleven as EL, formats as FMT
+    inr = EL.sound_inr(fmt or FMT.short_current(), float(sec or 0))
+    return [_line("sound", "the Short's music bed, rise and hit from ElevenLabs, bought once and kept in the library", 1, inr, "sound", "", "eleven_sound", None)] if inr > 0 else []
 
 def short_shots(fmt):
     """(paid hero clips, seconds each clip covers, pictures, seconds of the Short) for a Short of this format BEFORE it is written: the middle of the
@@ -183,7 +198,7 @@ def _compilation_lines(seconds, cases):
     n = max(1, int(cases or 1)); t_in, t_out = (n * 9000 + 3000) / 3.0, 5000
     txt = (t_in * S("PRICE_SONNET_IN", float) + t_out * S("PRICE_SONNET_OUT", float)) / 1e6 * S("USD_INR", float)
     return [_line("compilation_text", "the month's commentary: one writer's call over every case's captions", 1, txt, "ai_writing", "", None, {"text:punchup": 1}),
-            _line("compilation_voice", "the guide's new commentary, by the second", float(seconds or 0), voice_inr(1.0), "tts", "s", "gemini_tts", None),
+            _line("compilation_voice", "the guide's new commentary, by the second", float(seconds or 0), voice_inr(1.0, google=True), "tts", "s", "gemini_tts", None),
             _line("compilation_judge", "the judges of the new words: one fact check, four blind looks", 1, S("COMPILATION_JUDGE_EST_INR", float), "ai_writing", "", None, {"text:research": 1, "text:jury": 2,
                   "text:jury_claude": 2})]
 
@@ -219,7 +234,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         _short_L = [_line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips}),
                 _line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics}),
                 _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, S("REPLAN_SHORT_INR", float), "ai_writing", "", None, {"text:short_writer": n_var + 1}),
-                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", "gemini_tts", {"voice_job": 1})] +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing"), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing")]
+                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(), {"voice_job": 1})] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing"), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing")]
         from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
         from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
@@ -241,7 +256,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
          _line("stills", "pictures", st_n, MD.still_usd(S("STILL_W", int), S("STILL_H", int)) * u, "visuals", "", "image", {"image": st_n}),
          live,
          _line("key_art", "the thumbnail and its runner-up", G.premium_images(), S("PRICE_THUMB_USD", float) * u, "visuals", "", "image_premium", {"image_premium": G.premium_images()}),
-         _line("voice", "the narration, by the second", 1, voice_inr(S("RUNTIME_MAX_SEC", float)), "tts", "", "gemini_tts", {"voice_job": 1}),
+         _line("voice", "the narration, by the second", 1, voice_inr(S("RUNTIME_MAX_SEC", float)), "tts", "", _voice_item(), {"voice_job": 1}),
          _line("writing", "the writers' room, the juries and every edit of the script", 1, max(0.0, S("LLM_EST_INR", float) - S("HOOK_LAB_EST_INR", float)), "ai_writing", "", None, {t: None for t in TEXT}),
          _line("thinking", "thinking tokens of the text models", 1, S("THINK_EST_INR", float), "thinking"),
          _line("room_extras", "the premise judges, the Immersion Director, the Owner's Cut", 1, S("ROOM_EXTRA_EST_INR", float), "ai_writing")]
@@ -343,7 +358,8 @@ def v91_lines():
 def stage_of(item, provider=""):
     i = str(item or "")
     if i.startswith(("claude_", "gemini_pro", "gemini_flash")): return "ai_writing"
-    if i == "gemini_tts": return "tts"
+    if i in ("gemini_tts", "eleven_tts"): return "tts"                  # tools V1: ElevenLabs' voice is bought on fal, but it is a voice, never a picture
+    if i.startswith("eleven_sound"): return "sound"                     # tools V3: a Short's bed and moment sounds from ElevenLabs on fal
     if i.startswith(("comment_", "community")): return "community"
     if i.startswith(("kling", "fal", "image", "still", "living", "premium", "thumb")) or provider == "fal": return "visuals"
     return "other"
