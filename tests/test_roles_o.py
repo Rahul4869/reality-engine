@@ -1,0 +1,344 @@
+"""PART O (his items 636, 641, 645, 646): his touches - O1 his words read back before they act. Every tap is optional: no tap, no reminder,
+the pipeline's own choice stands. No keys, no network: the weigher's labels are planted (the model LABELS; code decides)."""
+import datetime as dt, json, os
+import pytest
+from whatifs import core, notify as NT
+from whatifs.org import desk as DESK
+
+T0 = dt.datetime(2026, 12, 14, 6, 0, tzinfo=dt.timezone.utc)
+LABELS = {"kind": "preference", "restated": "open every Short on the moving picture", "department": "D14", "raises_breakout": True, "why": "a wish about the opening",
+          "needs_code": False, "new_arm": False}
+
+@pytest.fixture()
+def o1(setting):
+    setting("TWO_SCREENS_ON", "TRUE"); setting("STRATEGY_ON", "TRUE"); setting("OWNER_READBACK_ON", "TRUE")
+
+def _labels(monkeypatch, **w):
+    calls = []; monkeypatch.setattr(DESK, "weigh", lambda text: calls.append(text) or {**LABELS, **w}); return calls
+
+def _rows(): return core.store().rows("Owner_Desk")
+def _acts(): return core.store().rows("Owner_Actions")
+def _act(aid): return next((r for r in _acts() if r["id"] == aid), None)
+def _btns(aid): return [l for l, _v in json.loads(_act(aid)["buttons"])]
+def _tap(aid, label):
+    v = dict(json.loads(_act(aid)["buttons"]))[label]; return NT.answer(aid, v, who="dash")
+
+# ------------------------------------------------------------------ O1: the read-back
+def test_o1_off_is_the_desk_of_today(monkeypatch, setting):
+    """OWNER_READBACK_ON FALSE: a preference is TAKEN as a standing rule with its "Take it back" row, word for word as before."""
+    setting("TWO_SCREENS_ON", "TRUE"); setting("STRATEGY_ON", "TRUE"); setting("OWNER_READBACK_ON", "FALSE"); _labels(monkeypatch)
+    n, line = DESK.take("Open every Short on the moving picture, never on a title card.", "dashboard", ref="o1-off")
+    r = _rows()[-1]; a = _act(r["action"])
+    assert r["verdict"] == "TAKEN" and r["how"].startswith("kept word for word as your standing preference") and not r.get("use"), r
+    assert a["kind"] == "desk" and a["dedupe_key"] == f"desk|taken|{n}" and _btns(a["id"]) == ["Take it back"], a
+    assert core.DEFAULTS["OWNER_READBACK_ON"][0] == "TRUE" and core.DEFAULTS["DESK_ASK_KEEP_H"][0] == "72"
+
+def test_o1_a_wish_is_read_back_and_kept_for_one_video(monkeypatch, o1):
+    """What was understood in one plain line, what is done with it, ONE row with Always and Not what I meant that leaves by itself; the Palace item is
+    his word, live for the next Short only."""
+    from whatifs.org import palace as PAL
+    _labels(monkeypatch)
+    n, line = DESK.take("Open every Short on the moving picture, never on a title card.", "dashboard", ref="o1-a")
+    r = _rows()[-1]; a = _act(r["action"])
+    assert r["verdict"] == "TAKEN" and r["use"] == "once", r
+    assert line == f"Your input {n}: TAKEN - I read it as: open every Short on the moving picture. What I will do: a note for the writers of the next Short, used once - tap Always to keep it for every one.", line
+    assert a["kind"] == "readback" and _btns(a["id"]) == ["Always", "Not what I meant"] and a["expires_at"] and not a["default_action"], a
+    assert NT.klass("readback") == NT.INFORM and NT.group("readback") == "inputs" and a not in NT.needs(), a
+    assert len([x for x in _acts() if x["status"] == "OPEN"]) == 1                                    # ONE card for one input, never a second
+    assert PAL.get(PAL.item_id(f"owner_input|{n}"))["status"] == "accepted"
+
+def _used(n, dept="D14", when=None, ep="SH202612140600"):
+    """A creative run of `dept` that finished with his item in its playbook (the doorway's own records: Sessions -> Palace_Playbooks)."""
+    from whatifs.org import palace as PAL
+    st = core.store(); iid = PAL.item_id(f"owner_input|{n}"); t = core.iso(when or T0 + dt.timedelta(hours=2))
+    st.append("Palace_Playbooks", [{"playbook_id": "PL-O1", "ts": t, "dept": dept, "item_ids": json.dumps([f"{iid}@1"])}])
+    st.append("Sessions", [{"id": "S-O1", "dept": dept, "trigger": "write", "episode_id": ep, "status": "ok", "started": t, "ended": t, "playbook_id": "PL-O1", "inject": "prompt"}])
+
+def test_o1_a_wish_is_used_once_then_leaves(monkeypatch, o1):
+    from whatifs.org import palace as PAL
+    _labels(monkeypatch)
+    n, _l = DESK.take("Open every Short on the moving picture, never on a title card.", "dashboard", ref="o1-b", now=T0)
+    aid = _rows()[-1]["action"]; DESK._tick_two(T0 + dt.timedelta(hours=1))
+    assert _rows()[-1]["use"] == "once" and PAL.get(PAL.item_id(f"owner_input|{n}"))["status"] == "accepted"      # not used yet: it stays
+    _used(n); DESK._tick_two(T0 + dt.timedelta(hours=3))
+    r = _rows()[-1]
+    assert r["use"] == "used" and "used once: in the video SH202612140600" in r["how"] and PAL.get(PAL.item_id(f"owner_input|{n}"))["status"] == "retired", r
+    assert _act(aid)["status"] == "ANSWERED"                                                          # the matter is settled: its row leaves by itself
+
+def test_o1_always_keeps_it_for_every_video(monkeypatch, o1):
+    from whatifs.org import palace as PAL
+    _labels(monkeypatch)
+    n, _l = DESK.take("Open every Short on the moving picture, never on a title card.", "dashboard", ref="o1-c", now=T0)
+    said = _tap(_rows()[-1]["action"], "Always")
+    assert _rows()[-1]["use"] == "always" and "every Short" in said, (said, _rows()[-1])
+    _used(n); DESK._tick_two(T0 + dt.timedelta(hours=3))
+    assert _rows()[-1]["use"] == "always" and PAL.get(PAL.item_id(f"owner_input|{n}"))["status"] == "accepted"
+    back = [x for x in _acts() if x["status"] == "OPEN"]
+    assert len(back) == 1 and _btns(back[0]["id"]) == ["Take it back"], back                      # a standing word keeps its way back
+
+def test_o1_not_what_i_meant_takes_it_back(monkeypatch, o1):
+    from whatifs.org import palace as PAL
+    _labels(monkeypatch)
+    n, _l = DESK.take("Open every Short on the moving picture, never on a title card.", "dashboard", ref="o1-d", now=T0)
+    said = _tap(_rows()[-1]["action"], "Not what I meant")
+    r = _rows()[-1]
+    assert r["verdict"] == "WITHDRAWN" and r["use"] == "withdrawn" and PAL.get(PAL.item_id(f"owner_input|{n}"))["status"] == "retired", r
+    assert said == f"Taken back: nothing is done with your input {n}. Send it again in other words if you like.", said
+    assert not [x for x in _acts() if x["status"] == "OPEN"]
+
+def test_o1_an_order_for_a_count_waits_for_his_do_it(monkeypatch, o1, setting):
+    """Nothing he sends moves a count by itself: the order is read back with Do it; only his tap writes the ticket."""
+    tickets = []
+    monkeypatch.setattr(DESK, "verdict", lambda key, value, now=None, force=False: ("ADOPTED", f"{key} 8 -> {value} as a ticket now", value))
+    monkeypatch.setattr(DESK, "_ticket", lambda n, key, new, old, now, dedupe: tickets.append((key, new)) or {"id": f"TK{n}"})
+    calls = _labels(monkeypatch)
+    n, line = DESK.take("Make 12 Shorts a month", "dashboard", ref="o1-e")
+    r = _rows()[-1]
+    assert r["verdict"] == "PARKED" and not r["ticket"] and tickets == [] and calls == [], r
+    assert line.startswith(f"Your input {n}: PARKED - I read it as: an order for 12 Shorts a month. Nothing changes by itself: tap Do it to make it so"), line
+    assert "SHORTS_PER_MONTH" not in line and _btns(r["action"]) == ["Do it", "Not what I meant"]
+    said = _tap(r["action"], "Do it")
+    r = _rows()[-1]; assert tickets == [("SHORTS_PER_MONTH", 12)] and r["verdict"] == "ADOPTED" and r["ticket"] == f"TK{n}" and said.startswith("done"), (said, r)
+
+def test_o1_a_topic_is_the_next_shorts_and_its_video_says_so(monkeypatch, o1, setting):
+    from whatifs import shorts2 as SH
+    _labels(monkeypatch, kind="video_idea", restated="what if the Moon stopped turning", department="none")
+    n, line = DESK.take("A Short about the Moon stopping its turn", "whatsapp", ref="o1-f", now=T0)
+    r = _rows()[-1]; day = SH.owner_day(0, T0)
+    assert r["verdict"] == "TAKEN" and r["use"] == "topic" and f"it is the topic of the Short of about {day:%a %d %b}" in line, (line, r)
+    b = [x for x in core.store().rows("Premise_Bench") if x.get("src") == "owner"]
+    assert len(b) == 1 and b[0]["premise"] == "what if the Moon stopped turning" and b[0]["source"] == f"owner_input|{n}" and b[0]["status"] == "READY", b
+    t = SH.pick_topic(None, T0, None)
+    assert t["premise"] == "what if the Moon stopped turning" and t["origin"] == "bench" and t["owner_input"] == n, t
+    from whatifs import premise as PRM
+    PRM.bench_mark_used("SH202612150600", t["premise"])
+    core.store().append("Specials", [{"ts": core.iso(T0), "id": "SH202612150600", "kind": "short", "title": "The Moon stops", "premise": t["premise"], "status": "POSTED", "made": core.iso(T0)}])
+    from whatifs import touches as TO
+    assert TO.idea_of("SH202612150600") == n and TO.idea_line("SH202612150600") == f" Made from your idea (input {n})."
+    DESK._tick_two(T0 + dt.timedelta(hours=30))
+    r = _rows()[-1]; assert r["use"] == "made:SH202612150600" and "made: the Short 'The Moon stops'" in r["how"] and _act(r["action"])["status"] == "ANSWERED", r
+    core.store().update("Specials", "id", "SH202612150600", {"views_7d": "1234"}); DESK._tick_two(T0 + dt.timedelta(days=8))
+    r = _rows()[-1]; assert r["use"] == "shown:SH202612150600" and "what came of it: 1,234 views in its first 7 days" in r["how"] and r["briefed"] == "", r
+
+def test_o1_a_word_against_an_earlier_one_is_asked_never_guessed(monkeypatch, o1):
+    from whatifs.org import palace as PAL
+    _labels(monkeypatch)
+    n1, _l = DESK.take("Open every Short on the moving picture, never on a title card.", "dashboard", ref="o1-g1", now=T0)
+    _labels(monkeypatch, restated="open every Short on a title card", contradicts=str(n1))
+    n2, line = DESK.take("Open the Shorts on a big title card", "dashboard", ref="o1-g2", now=T0)
+    from whatifs import touches as TO
+    assert f'HIS EARLIER WORDS: {n1}: "Open every Short on the moving picture' in TO.weigh_extra()
+    r2 = _rows()[-1]; a = r2["action"]
+    assert r2["verdict"] == "PARKED" and f"It goes against your input {n1}" in line and _btns(a) == ["The new one", "The earlier one", "Not what I meant"], (line, r2)
+    assert PAL.get(PAL.item_id(f"owner_input|{n1}"))["status"] == "accepted" and not PAL.get(PAL.item_id(f"owner_input|{n2}"))      # nothing guessed
+    _tap(a, "The new one")
+    rows = {int(r["n"]): r for r in _rows()}
+    assert rows[n1]["verdict"] == "WITHDRAWN" and PAL.get(PAL.item_id(f"owner_input|{n1}"))["status"] == "retired", rows[n1]
+    assert rows[n2]["verdict"] == "TAKEN" and rows[n2]["use"] == "once" and PAL.get(PAL.item_id(f"owner_input|{n2}"))["status"] == "accepted", rows[n2]
+
+DESK_SYS = []
+
+@pytest.fixture(autouse=True)
+def _keep_system(monkeypatch):
+    """The weigher's system prompt as `desk.weigh` would send it, kept for the tests that read it (no model is called)."""
+    from whatifs import models as M
+    real = M.ask
+    def ask(role, system, *a, **k):
+        if role == "owner_desk": DESK_SYS.append(str(system))
+        return real(role, system, *a, **k)
+    monkeypatch.setattr(M, "ask", ask); del DESK_SYS[:]
+
+def test_o1_the_earlier_words_reach_the_weigher_only_when_on(monkeypatch, o1, setting):
+    """The weigher is asked for two more labels (an order; which earlier word it goes against) with his live words - and OFF, its prompt is today's."""
+    DESK.take("Open every Short on the moving picture, never on a title card.", "dashboard", ref="o1-h1", now=T0)
+    assert '"order": true' in DESK_SYS[-1] and "HIS EARLIER WORDS: none" in DESK_SYS[-1], DESK_SYS[-1][-400:]
+    setting("OWNER_READBACK_ON", "FALSE"); DESK.take("Fewer numbers on screen in the Shorts.", "dashboard", ref="o1-h2", now=T0)
+    assert DESK_SYS[-1] == DESK.WEIGH_SYSTEM
+
+def test_o1_an_order_in_words_is_a_confirm_card(monkeypatch, o1):
+    from whatifs.org import palace as PAL
+    _labels(monkeypatch, order=True, restated="spend less on the pictures of the long videos", department="D6")
+    n, line = DESK.take("Spend less on pictures in the long videos.", "dashboard", ref="o1-i")
+    r = _rows()[-1]; a = _act(r["action"])
+    assert r["verdict"] == "PARKED" and a["kind"] == "idea" and _btns(a["id"]) == ["Build it", "Not now", "Not what I meant"], (r, a)
+    assert "nothing changes by itself" in line and not PAL.get(PAL.item_id(f"owner_input|{n}")), line
+    said = _tap(a["id"], "Not what I meant"); assert _rows()[-1]["verdict"] == "WITHDRAWN", said
+
+def test_o1_a_link_is_a_reference_never_copied(monkeypatch, o1):
+    _labels(monkeypatch, restated="open the Shorts like the linked video does")
+    n, line = DESK.take("Open the Shorts like this one https://www.youtube.com/watch?v=abc123 does", "dashboard", ref="o1-j")
+    assert "The link itself is not opened by the pipeline: the writers get your words, with the link named as a reference never to copy (not its words, title or pictures)." in line, line
+    from whatifs.org import palace as PAL
+    it = PAL.get(PAL.item_id(f"owner_input|{n}"))
+    assert "https://" not in it["summary"] and "never copy" in it["summary"], it["summary"]
+
+def test_o1_a_wish_for_the_voice_is_told_honestly(monkeypatch, o1):
+    _labels(monkeypatch, department="D7", restated="a calmer voice in the Shorts")
+    n, line = DESK.take("A calmer voice in the Shorts please", "dashboard", ref="o1-k")
+    assert _rows()[-1]["verdict"] == "PARKED" and "The voice and the publishing take no written notes yet, so it changes nothing" in line, line
+    assert _btns(_rows()[-1]["action"]) == ["Not what I meant"]
+
+def test_o1_the_whatsapp_reply_carries_the_button(monkeypatch, o1):
+    import base64
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from whatifs import wa as WA
+    _labels(monkeypatch); sent = []
+    monkeypatch.setattr(WA, "_wire", lambda body: sent.append(body) or "wamid.X")
+    monkeypatch.setattr(WA, "chat", lambda text, deep=False: ("Noted.", "", "feature"))
+    key = base64.b64encode(bytes(range(32))).decode(); monkeypatch.setenv("WA_RELAY_KEY", key); nn = os.urandom(12)
+    c = AESGCM(base64.b64decode(key)).encrypt(nn, json.dumps({"messages": [{"id": "wamid.O1", "type": "text", "text": "Open every Short on the moving picture, never on a title card."}]}).encode(), None)
+    WA.handle_inbound(json.dumps({"c": base64.b64encode(c).decode(), "n": base64.b64encode(nn).decode()}))
+    body = sent[-1]; aid = _rows()[-1]["action"]
+    assert len(sent) == 1 and body["type"] == "interactive", sent
+    assert [b["reply"]["title"] for b in body["interactive"]["action"]["buttons"]] == ["Always", "Not what I meant"]
+    assert [b["reply"]["id"] for b in body["interactive"]["action"]["buttons"]] == [f"ACT|{aid}|0", f"ACT|{aid}|1"] and "I read it as:" in body["interactive"]["body"]["text"]
+
+# ------------------------------------------------------------------ O4: two measures on his panel
+T4 = dt.datetime(2026, 12, 20, 6, 0, tzinfo=dt.timezone.utc)
+
+def _o4_rows():
+    st = core.store()
+    st.append("Scoreboard", [{"date": "2026-11-01", "subs": "100", "hours": "500", "shorts_90": "100000", "src": "YouTube Analytics"},
+                             {"date": "2026-11-22", "subs": "200", "src": "YouTube Analytics"},
+                             {"date": "2026-11-30", "subs": "260", "hours": "900", "shorts_90": "2000000", "src": "YouTube Analytics", "views_28": "5000",
+                              "views_days": json.dumps([["2026-11-01", 4000], ["2026-11-29", 999]])},
+                             {"date": "2026-12-19", "subs": "400", "hours": "1100", "shorts_90": "3000000", "src": "YouTube Analytics", "views_28": "6000",
+                              "views_days": json.dumps([["2026-11-29", 500], ["2026-11-30", 500], ["2026-12-01", 2000], ["2026-12-02", 3000]])}])
+    st.append("Specials", [{"ts": "2026-11-05T06:00:00Z", "id": "SA", "kind": "short", "status": "POSTED", "yt_id": "a", "views_7d": "1000"},
+                           {"ts": "2026-11-12T06:00:00Z", "id": "SB", "kind": "short", "status": "POSTED", "yt_id": "b", "views_7d": "3000"},
+                           {"ts": "2026-12-03T06:00:00Z", "id": "SC", "kind": "short", "status": "POSTED", "yt_id": "c", "views_7d": "5000"},
+                           {"ts": "2026-12-15T06:00:00Z", "id": "SD", "kind": "short", "status": "POSTED", "yt_id": "d", "views_7d": ""}])
+    st.append("Cost_Log", [{"ts": "2026-12-02T06:00:00Z", "role": "writer", "item": "short", "inr": "300", "provider": "anthropic"},
+                           {"ts": "2026-12-09T06:00:00Z", "role": "repair", "item": "fix", "inr": "200", "provider": "anthropic"},
+                           {"ts": "2026-12-10T06:00:00Z", "role": "x", "item": "x", "inr": "9999", "basis": "summary"},
+                           {"ts": "2026-11-09T06:00:00Z", "role": "voice", "item": "long", "inr": "900", "provider": "google"}])
+    core.set_setting("MACHINE_TIME_STATE", json.dumps({"m": "2026-12", "day": "2026-12-01", "usd": {"base": 1.0, "prod": 1.0, "test": 0.0},
+                                                       "last": {"base": 2.0, "prod": 1.0, "test": 0.0}, "done": {}, "days": {}, "avg": {}}))
+
+def test_o4_a_measure_without_a_number_says_so_never_0(setting):
+    from whatifs import touches as TO
+    m = TO.measures(T4)
+    assert m["effect"]["text"] == ("To the Partner Programme: not measured yet. Views per Short (first 7 days) this month: not measured yet, last month: not measured yet,"
+                                   " the channel's usual: not measured yet."), m
+    assert m["efficiency"]["text"] == "This month: per 1,000 views not measured yet, per subscriber gained not measured yet. Last month: per 1,000 views not measured yet, per subscriber gained not measured yet.", m
+    assert " 0 " not in json.dumps(m) and m["effect"]["src"] and m["efficiency"]["src"]
+
+def test_o4_effect_and_efficiency_this_month_beside_last(setting):
+    from whatifs import touches as TO
+    _o4_rows(); m = TO.measures(T4); fx = core.S("USD_INR", float)
+    assert m["effect"]["text"] == ("To the Partner Programme: 3,000,000 of 10,000,000 Shorts views in 90 days (the nearer gate), at this pace about 17 weeks;"
+                                   " this month down on last month. Views per Short (first 7 days) this month: 5,000, last month: 2,000, the channel's usual: 3,000."), m["effect"]
+    dec, nov = 500 + 2 * fx, 900 + 3 * fx
+    assert m["efficiency"]["text"] == (f"This month: {TO._rs(dec / 5)} per 1,000 views, {TO._rs(dec / 140)} per subscriber gained. "
+                                       f"Last month: {TO._rs(nov / 5)} per 1,000 views, {TO._rs(nov / 160)} per subscriber gained."), m["efficiency"]
+
+def test_o4_on_his_panel_only_when_on(setting, tmp_path):
+    from whatifs import dash as DS
+    import shutil, subprocess
+    assert "measures" not in DS.panel({})["goal"]                           # MEASURES_ON FALSE (the older tests): the panel as before
+    setting("MEASURES_ON", "TRUE"); _o4_rows(); p = DS.panel({})
+    assert set(p) == {"channel", "goal", "videos", "balances", "events", "switches"} and set(p["goal"]["measures"]) == {"effect", "efficiency"}, p
+    assert all(x["src"] for x in p["goal"]["measures"].values()), p["goal"]["measures"]
+    page = open("mission_control/mission_control.html", encoding="utf-8").read(); assert len(page.encode("utf-8")) < 150_000 and "measuresPart()" in page
+    if not shutil.which("node"): pytest.skip("node not installed")
+    snap = DS.build_snapshot(); f = tmp_path / "o4.json"; f.write_text(json.dumps(snap), encoding="utf-8")
+    run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(f), "--dump"], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    views = json.loads(run.stdout.strip().splitlines()[-1])
+    assert any("<b>Effect.</b> To the Partner Programme:" in v and "<b>Efficiency.</b> This month:" in v for v in views.values()), run.stdout[-500:]
+
+# ------------------------------------------------------------------ O3: his eye before it is public - ONE message a Short
+def _eye(monkeypatch, setting, sid, reviewed=5):
+    from tests.test_v12_owner import _short8, _GATES8, _SC8
+    SH, SP, sid, posted = _short8(monkeypatch, setting, sid=sid)
+    setting("SHORT_EYE_ON", "TRUE"); setting("OWNER_VERDICT_ON", "TRUE"); setting("RELEASE_SHEET_ON", "TRUE")
+    SH._hand_over({"id": sid}, _SC8, "x.mp4", None, reviewed, core.now_utc(), gates=_GATES8)
+    return SH, SP, posted, [r for r in _acts() if r.get("episode_id") == sid]
+
+def test_o3_a_ready_short_is_one_message_and_silence_posts_it(monkeypatch, setting):
+    from whatifs.org import verdicts as VER
+    sid = "SH209912140600"; SH, SP, posted, c = _eye(monkeypatch, setting, sid)
+    assert len(c) == 1 and c[0]["kind"] == "special_ready" and json.loads(c[0]["buttons"]) == [["Good", f"SPECIAL GOOD {sid}"], ["Don't publish", f"SPECIAL STOP {sid}"]], c
+    t = c[0]["text"]; h = (core.parse_iso(c[0]["expires_at"]) - core.parse_iso(c[0]["created"])).total_seconds() / 3600
+    assert t.startswith("Your new Short 'You wake up at noon' is ready, nothing is posted yet: Good posts it, Don't publish keeps it off every platform.") and abs(h - 24) < 0.05, (t, h)
+    assert "If you do nothing for 24 hours it is posted by your silence" in t and "drive.google.com/file/d/f8c" in t
+    v = VER._row(sid); assert v["via"] == "eye" and v["action_id"] == c[0]["id"] and not v["verdict"], v
+    core.set_setting("OWNER_VERDICT_SINCE", core.iso(core.now_utc() - dt.timedelta(days=1)))
+    core.store().append("Ladder", [{"id": sid, "yt_id": "y8", "posted": core.iso(), "state": "POSTED", "topic": "noon"}])
+    VER.sync(); assert [r["kind"] for r in _acts() if r.get("episode_id") == sid] == ["special_ready"]          # never a second message for one Short
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=25)); assert posted == [sid], posted        # his silence posts it (item 223)
+
+def test_o3_the_first_shorts_keep_their_longer_wait(monkeypatch, setting):
+    sid = "SH209912140601"; _SH, _SP, _p, c = _eye(monkeypatch, setting, sid, reviewed=0)
+    assert len(c) == 1 and "If you do nothing for 72 hours" in c[0]["text"] and json.loads(c[0]["buttons"])[1][0] == "Don't publish", c
+
+def test_o3_dont_publish_keeps_it_off_and_one_tap_says_why(monkeypatch, setting):
+    from whatifs.org import verdicts as VER
+    sid = "SH209912140602"; SH, SP, posted, c = _eye(monkeypatch, setting, sid)
+    said = NT.answer(c[0]["id"], f"SPECIAL STOP {sid}", who="dash")
+    row = next(r for r in core.store().rows("Specials") if r["id"] == sid)
+    assert row["status"] == "HELD (his word: not published)" and SH._kept(row) and SH._refused(row), (said, row)
+    assert VER.read(VER._row(sid)["verdict"]) == "down"
+    why = [r for r in _acts() if r["kind"] == "short_why"]
+    assert len(why) == 1 and _btns(why[0]["id"]) == ["First line weak", "Confusing", "Voice", "Pictures", "Dull"] and why[0] not in NT.needs(), why
+    assert NT.klass("short_why") == NT.INFORM and why[0]["expires_at"] and not why[0]["default_action"]
+    NT.answer(why[0]["id"], f"SHORT WHY {sid} voice", who="dash")
+    assert VER._row(sid)["text"] == "Not published by him: the voice"
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(days=30)); SP.ready_sweep(); assert posted == [], posted      # never posted by anything
+
+def test_o3_on_whatsapp_the_answer_to_dont_publish_is_the_why_list(monkeypatch, setting):
+    import base64
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from whatifs import wa as WA
+    sid = "SH209912140603"; SH, SP, posted, c = _eye(monkeypatch, setting, sid)
+    sent = []; monkeypatch.setattr(WA, "_wire", lambda body: sent.append(body) or "wamid.Y"); monkeypatch.setattr(WA, "in_window", lambda now=None: True)
+    key = base64.b64encode(bytes(range(32))).decode(); monkeypatch.setenv("WA_RELAY_KEY", key); nn = os.urandom(12)
+    msg = {"messages": [{"id": "wamid.O3", "type": "interactive", "payload": f"ACT|{c[0]['id']}|1"}]}
+    ct = AESGCM(base64.b64decode(key)).encrypt(nn, json.dumps(msg).encode(), None)
+    WA.handle_inbound(json.dumps({"c": base64.b64encode(ct).decode(), "n": base64.b64encode(nn).decode()}))
+    assert len(sent) == 1 and sent[0]["interactive"]["type"] == "list", sent
+    rows = [r["title"] for s in sent[0]["interactive"]["action"]["sections"] for r in s["rows"]]
+    assert rows == ["First line weak", "Confusing", "Voice", "Pictures", "Dull"] and "Not published" in sent[0]["interactive"]["body"]["text"], sent
+
+# ------------------------------------------------------------------ O2: one weekly pick
+def _bench(n=10):
+    core.store().append("Premise_Bench", [{"bench_id": f"B{i}", "added": core.iso(), "status": "READY", "premise": f"what if premise {i} happened", "headline": f"Headline {i}",
+                                           "combined": f"{9.0 - 0.1 * i:.2f}", "src": "", "family": ""} for i in range(n)]
+                         + [{"bench_id": "BOWN", "added": core.iso(), "status": "READY", "premise": "his own", "combined": "", "src": "owner"},      # as O1 writes his topic: no judges' score
+                            {"bench_id": "BCOM", "added": core.iso(), "status": "READY", "premise": "a viewer's question", "combined": "1.0", "src": "comment"}])
+
+def test_o2_one_row_a_week_with_the_coming_topics(setting):
+    from whatifs import touches as TO
+    setting("TWO_SCREENS_ON", "TRUE"); setting("WEEK_PICK_ON", "TRUE"); _bench()
+    aid = TO.week_pick(T0); a = _act(aid)
+    assert a["kind"] == "week_pick" and _btns(aid) == [f"Topic {i + 1}" for i in range(8)] and "week_pick" in NT.DASH_PRIVATE, a
+    assert [v for _l, v in json.loads(a["buttons"])] == [f"WATCH B{i}" for i in range(8)] and "\n1. Headline 0" in a["text"] and "BOWN" not in a["buttons"]
+    assert a["text"].startswith("The Short topics coming up - tap any you would watch (optional: with no tap the pipeline chooses).")
+    assert NT.klass("week_pick") == NT.INFORM and a not in NT.needs() and a["expires_at"] and not a["default_action"], a
+    assert TO.week_pick(T0 + dt.timedelta(days=1)) is None and TO.week_pick(T0 + dt.timedelta(days=7))      # once a week
+    assert core.S("WEEK_PICK_WEEK") == TO._week(T0 + dt.timedelta(days=7))                              # the week it looked: no tab is read again that week
+    setting("WEEK_PICK_ON", "FALSE"); assert TO.week_pick(T0 + dt.timedelta(days=14)) is None
+
+def test_o2_his_pick_weighs_the_choice_and_no_tap_is_the_pipelines(setting):
+    from whatifs import touches as TO, shorts2 as SH
+    setting("TWO_SCREENS_ON", "TRUE"); setting("WEEK_PICK_ON", "TRUE"); _bench()
+    assert SH.pick_topic(None, T0, None)["bench_id"] == "B0"                                       # no tap: the pipeline's own choice
+    aid = TO.week_pick(T0); said = NT.answer(aid, "WATCH B3", who="dash")
+    assert "B3" in TO.picks() and said == "Kept: you would watch 'Headline 3' - it weighs in the choice of the next Shorts.", said
+    nxt = [r for r in _acts() if r["kind"] == "week_pick" and r["status"] == "OPEN"]
+    assert len(nxt) == 1 and len(_btns(nxt[0]["id"])) == 7 and "WATCH B3" not in nxt[0]["buttons"] and nxt[0]["text"].startswith("Kept: you would watch 'Headline 3'. Any other?"), nxt
+    assert SH.pick_topic(None, T0, None)["bench_id"] == "B3"                                       # his pick weighs (1.5 points on the judges' 0-10)
+    setting("OWNER_PICK_WEIGHT", "0"); assert SH.pick_topic(None, T0, None)["bench_id"] == "B0"
+    b = core.store().rows("Premise_Bench"); assert next(x for x in b if x["bench_id"] == "B3")["combined"] == "8.70"      # the bench itself is never written
+
+def test_o1_the_chats_build_it_reply_carries_not_what_i_meant(monkeypatch, o1):
+    import base64
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from whatifs import wa as WA
+    _labels(monkeypatch, order=True, kind="change_request", department="none"); sent = []
+    monkeypatch.setattr(WA, "_wire", lambda body: sent.append(body) or "wamid.Z")
+    monkeypatch.setattr(WA, "chat", lambda text, deep=False: ("I can build that.", "a countdown clock on every cold open", "feature"))
+    key = base64.b64encode(bytes(range(32))).decode(); monkeypatch.setenv("WA_RELAY_KEY", key); nn = os.urandom(12)
+    c = AESGCM(base64.b64decode(key)).encrypt(nn, json.dumps({"messages": [{"id": "wamid.O1b", "type": "text", "text": "Add a countdown clock to every cold open."}]}).encode(), None)
+    WA.handle_inbound(json.dumps({"c": base64.b64encode(c).decode(), "n": base64.b64encode(nn).decode()}))
+    aid = _rows()[-1]["action"]; b = sent[-1]["interactive"]["action"]["buttons"]
+    assert len(sent) == 1 and [x["reply"]["title"] for x in b] == ["Build it", "Park", "Not what I meant"] and b[2]["reply"]["id"] == f"ACT|{aid}|2", sent

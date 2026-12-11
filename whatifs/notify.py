@@ -43,15 +43,15 @@ KINDS = {
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
     # INFORM, what was done - by group
     **_kinds(INFORM, "decided", "strategy", "decided_post", "pick_ack", "sheets_locked", "special_held", "appetite", "dept_line"),      # v12 V4b step 6c: "appetite" - the early release told, its Undo and Bring it back
-    **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift"),
-    **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
+    **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback"),      # PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
+    **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "research", "comments_digest", "region", "similar_script", "slop"),
-    **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "repair_waiting", "org_cap", "org_build_held", "occasion_dates", "card_rule"),
+    **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "repair_waiting", "org_cap", "org_build_held", "occasion_dates", "card_rule", "week_pick"),      # PART O O2: "week_pick" - the topics coming up, his optional taps
     **_kinds(INFORM, "money", "budget_pct", "cost_overrun", "cost_check", "headroom", "topup", "mode_ack", "wa_cap", "advice", "credit_expiry", "credit_window", "machine_time", "credit_line"),
 }
 ALARM_KINDS = tuple(k for k, v in KINDS.items() if v[0] == ALARM)
 HOLD_KINDS = tuple(k for k, v in KINDS.items() if v[0] == HOLD)
-DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "occasion")      # kinds whose text holds a script or an unreleased premise: the dashboard shows their plain name only
+DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "occasion", "week_pick")      # kinds whose text holds a script or an unreleased premise: the dashboard shows their plain name only (PART O O2: + the weekly pick's coming topics)
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")

@@ -104,6 +104,9 @@ def _ask(ref, kind, title, url, key=None):
     from whatifs import notify as NT
     text = (f"Your verdict on the new {'Short' if kind == 'short' else 'video'} '{title}': {url} - one tap. If you want to say why: tab Owner_Verdicts, row {ref}, "
             f"column text - your Sheet is private; the mail link's title is a public page, never type the why there.")
+    if kind == "short":                                            # PART O O1: a Short made from his idea says so on its card
+        from whatifs import touches as TO
+        text = TO.idea_line(ref).strip() + (" " if TO.idea_line(ref) else "") + text
     return NT.send("owner_verdict", text, [("Good", f"VERDICT {ref} UP"), ("Not good", f"VERDICT {ref} DOWN")], episode=ref, tier="now",
                    expires_h=S("OWNER_VERDICT_EXPIRES_H", float), dedupe_key=key or f"verdict|{ref}",
                    default="no verdict is recorded" if S("TWO_SCREENS_ON", bool) else None)      # v12 B-OWNER (PART 7): a card says what his silence does

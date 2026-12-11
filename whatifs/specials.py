@@ -461,7 +461,7 @@ def keep_short(path, episode, why, fid=None, seen=""):
             + (f" Watch it: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=episode, dedupe_key=f"special|{episode}")
     return {"status": kept_status(why), **({"file": f"drive:{fid}"} if fid else {})}
 
-def _await_review(path, c, kind, episode, beats, checks="", seen=""):
+def _await_review(path, c, kind, episode, beats, checks="", seen="", wait_h=None):
     """v12 B-OWNER (PART 7, R18 (7 c)): with TWO_SCREENS_ON a special whose check result recorded at making is "pass" is a `special_ready` card that
     is posted by his silence after 72 hours (`_ready_silence`); every other one is `special_review` - a hold with no expiry that waits for his tap.
     RUL-U1f 3: with the switch off every special is a `special_review` of 72 hours that closes "not posted" and is never sent again, and the card
@@ -472,13 +472,18 @@ def _await_review(path, c, kind, episode, beats, checks="", seen=""):
     btn = [("Approve", f"SPECIAL APPROVE {episode}"), ("Remake", f"SPECIAL REMAKE {kind}")]
     head = f"Your new {'Short' if kind == 'short' else kind.replace('_', ' ')} waits for your Approve (nothing is posted yet)."      # finish-7dec 12: the thing and his tap first - the e-mail's subject is this sentence
     if seen: head += f" {seen}"                                    # K11 (MEND list): the stranger's one line, right after the thing and his tap
+    if kind == "short":                                            # PART O O1: a Short made from his idea says so on its card
+        from whatifs import touches as TO
+        head += TO.idea_line(episode)
     tail = f" Watch: https://drive.google.com/file/d/{fid}/view  Script: {script[:600]}"; text = head + tail
     if not S("TWO_SCREENS_ON", bool):                              # RUL-U1f 3: his silence holds it for good - the card says so, before the script any cut meets first
         NT.send("special_review", head + " If you do nothing it stays unposted for good: while the line TWO_SCREENS_ON in your Sheet's Settings tab is FALSE, your silence posts nothing. Tap Approve to post it." + tail,
                 btn, tier="now", urgent=True, episode=episode, default="not posted", expires_h=72, dedupe_key=f"special|{episode}")
     elif str(checks or "").lower() == "pass":                      # he is told what his silence does, and what no button can take back afterwards (item 150: an Undo wherever undoing is possible)
-        h = max(1.0, S("CREATIVE_REVIEW_WAIT_H", float))           # LIVE_AUDIT M2 (item 223): the pipeline's own cell for how long a checked video waits for his tap (never under 1 hour, as the cell says)
-        NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
+        h = max(1.0, float(wait_h or 0) or S("CREATIVE_REVIEW_WAIT_H", float))      # LIVE_AUDIT M2 (item 223): the pipeline's own cell for how long a checked video waits for his tap (never under 1 hour, as the cell says); PART O O3: a Short past the first ones waits SHORT_EYE_WAIT_H
+        from whatifs import touches as TO
+        if kind == "short" and TO.eye_on(): TO.eye_card(episode, str(c.get("title") or ""), h, tail, seen)      # PART O O3: the same ONE row, reworked to Good / Don't publish
+        else: NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
                 btn, tier="now", urgent=True, episode=episode, default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{episode}")
     elif kind == "short":                                          # item 619 (the desk, JOB 4): a Short whose checks did not all run and pass is never put to him with an Approve
         return keep_short(None, episode, checks, fid=fid)
@@ -542,6 +547,9 @@ def ready_sweep():
 
 def _answer(row, choice):
     p = str(choice).split()
+    if len(p) >= 3 and p[0].upper() == "SPECIAL" and p[1].upper() in ("GOOD", "STOP"):      # PART O O3: his eye on a ready Short
+        from whatifs import touches as TO
+        return TO.eye_good(p[2]) if p[1].upper() == "GOOD" else TO.eye_stop(p[2])
     if len(p) >= 3 and p[0].upper() == "SPECIAL" and p[1].upper() == "APPROVE":
         return approve(p[2], replace=len(p) > 3 and p[3].upper() == "REPLACE")
     if len(p) >= 3 and p[0].upper() == "SPECIAL" and p[1].upper() == "REMAKE":

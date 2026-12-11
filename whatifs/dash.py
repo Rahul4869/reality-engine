@@ -955,8 +955,12 @@ def _switches():
 
 def panel(snap):
     """The panel's six sections for the snapshot `snap` (its acks are re-worded as events)."""
-    return {"channel": _section(_channel), "goal": _section(_goal), "videos": _section(_videos), "balances": _balances(),
-            "events": _section(_events, snap.get("acks")), "switches": _section(_switches)}
+    out = {"channel": _section(_channel), "goal": _section(_goal), "videos": _section(_videos), "balances": _balances(),
+           "events": _section(_events, snap.get("acks")), "switches": _section(_switches)}
+    if S("MEASURES_ON", bool) and isinstance(out["goal"], dict):   # PART O O4: the two measures on the goal card, one line each, this month beside last month (whatifs/touches.py)
+        from whatifs import touches as TO
+        out["goal"]["measures"] = _section(TO.measures)
+    return out
 
 def funded(svc, amount):
     """The tap FUNDED|<service>|<USD> ("I have recharged", "I raised it"): the amount he added is counted - added to the service's cell. A service

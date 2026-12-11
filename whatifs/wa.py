@@ -349,6 +349,9 @@ def _idea_spec(row):
     return meta.get("spec") or row.get("text", ""), meta.get("kind", "feature")
 
 def _idea_answer(row, choice):
+    if str(choice).upper().startswith("DESK "):                     # PART O O1: "Not what I meant" on the desk's idea row is the desk's tap
+        from whatifs.org import desk as DESK
+        return DESK._do(row, choice)
     if str(choice).upper().startswith("BUILD"):
         from whatifs.builds import request_build
         spec = json.loads(row.get("buttons") or "[]")
@@ -454,13 +457,27 @@ def handle_inbound(payload_json):
                                           expires_h=None if never_parked else 24 * 7, dedupe_key="idea|" + mid + "|" + json.dumps({"spec": spec, "kind": kind}))
                         tail = f"\n\nBuild this? {shown}\n\nBuild it ({kind}, on your Claude plan, ₹0 API)?"      # PATCH1 R2-M9b: his tap shows the very words it builds
                         keep = min(560, 1000 - len(tail))                 # the whole message stays under WhatsApp's 1,024 characters
-                        send_buttons((out[-keep:] if keep > 0 else "") + tail, [("Build it", f"ACT|{aid}|0"), ("Park", f"ACT|{aid}|1")])
+                        from whatifs import touches as TO      # PART O O1: the desk's idea row carries Not what I meant as its third tap
+                        send_buttons((out[-keep:] if keep > 0 else "") + tail, [("Build it", f"ACT|{aid}|0"), ("Park", f"ACT|{aid}|1")] + TO.meant_button(aid))
                         st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}]); continue
         except Exception as e:                                   # FINISHED BY FABLE (CA5-2, R1-128): once the desk took his line, never "Nothing was changed"
             out = f"Something failed on my side ({type(e).__name__}). " + (f"Your words are kept as input {_n}." if _n else "Nothing was changed.")
         st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}])
-        _reply(out)
+        if not ((_n and _readback(out, _n)) or (payload and _follow(payload))): _reply(out)      # PART O O1: a read-back goes out with its own buttons as the ONE reply; O3: Don't publish -> the why row
     log(f"WhatsApp: {n} message(s) handled"); return n
+
+def _follow(payload):
+    """PART O O3 / O2: True when the answer to his tap went out as its follow-up row (Don't publish -> the why row; a weekly pick -> the rest)."""
+    from whatifs import touches as TO
+    aid = TO.wa_follow(payload)
+    if aid: send_card(aid)
+    return bool(aid)
+
+def _readback(text, n):
+    """PART O O1: True when his typed line's read-back went out with its row's buttons (Not what I meant, Always, Do it)."""
+    from whatifs import touches as TO
+    r = TO.wa_reply(text, n)
+    return bool(r and send_buttons(*r))
 
 def ensure_templates():
     """Create the utility template once (Meta approves it in minutes to hours). Returns True when it exists or was submitted."""
