@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 171 code modules, 1283 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 172 code modules, 1305 settings, 119 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -431,6 +431,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Contests | 7 | ts, card, video_key, n, k, won ... |  |
 | Cards | 11 | card, version, ts, by, expert_move, raw_material ... |  |
 | Replays | 9 | ts, card, case, a, b, a_value ... |  |
+| Sound_Library | 9 | ts, kind, mood, bucket, file, seconds ... |  |
 
 ## 9. Modules
 | module | purpose |
@@ -467,6 +468,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/doctor.py | v12 V4c step 4: the script doctor reads a finished long script once on the credit, offers single-line edits and keeps one only when code and a blind pair agree; it never holds a video. |
 | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
 | whatifs/drift.py | Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. |
+| whatifs/eleven.py | ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the stand-by, whole. |
 | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
 | whatifs/engage.py | Engagement engine and emotion beats: typed, in-character audience prompts and one earned emotion beat in the writer brief. |
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
@@ -1077,6 +1079,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | A dated duty of yours | duty | card | needs | it waits on your list |
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
 | Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
+| Budget for new voice | voice_budget | card | money | nothing changes; it is reported in the morning message |
 | A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
 | A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
 | A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
