@@ -94,5 +94,5 @@ def test_the_repair_bot_starts_only_on_our_own_failed_runs_of_main():
 def test_the_owners_number_and_every_workflow_key_are_scrubbed(monkeypatch):
     monkeypatch.setenv("OWNER_WA", "919800000000")
     assert core.scrub("send to 919800000000 now") == "send to *** now"
-    for k in ("WA_TOKEN", "GH_MERGE_TOKEN", "CF_KV_TOKEN", "CC_OAUTH_TOKEN"):
+    for k in ("WA_TOKEN", "GH_MERGE_TOKEN", "CF_KV_TOKEN", "CC_OAUTH_TOKEN", "ANTHROPIC_KEY"):      # item 630 (TOOLS I3): the list only grows
         monkeypatch.setenv(k, "VALUE_OF_" + k); assert "VALUE_OF_" + k not in core.scrub("x VALUE_OF_" + k + " y"), k

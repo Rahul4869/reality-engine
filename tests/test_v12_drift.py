@@ -1046,7 +1046,7 @@ def test_an_undated_key_alarms_once_and_a_readable_one_gets_its_date(monkeypatch
     CT.ensure_expiry_seed(); cal = lambda: {r["item"]: r for r in core.store().rows("Expiry_Calendar")}
     assert {"Meta Page key (META_PAGE_KEY)", PF.SIGNIN_ITEM} <= set(cal()) and CT.row_key("Relay key (GH_DISPATCH_TOKEN, Cloudflare)") == "GH_DISPATCH_TOKEN"
     t0 = dt.datetime(2026, 12, 1, 9, 0, tzinfo=UTC); sent = CT.expiry_check(t0); und = _cards("token_undated")
-    assert "Claude Code key (CC_OAUTH_TOKEN):nodate" in sent and len(und) == len([x for x in sent if x.endswith(":nodate")]), (sent, und)
+    assert "Relay key (GH_DISPATCH_TOKEN, Cloudflare):nodate" in sent and not [x for x in sent if "CC_OAUTH_TOKEN" in x] and len(und) == len([x for x in sent if x.endswith(":nodate")]), (sent, und)
     assert all(c["default_action"] and c["expires_at"] for c in und) and not [c for c in und if "Meta Graph" in c["text"]], und     # a noend row is never asked
     for c in und: core.store().update("Owner_Actions", "id", c["id"], {"status": "ANSWERED"})
     assert [x for x in CT.expiry_check(t0 + dt.timedelta(days=1)) if x.endswith(":nodate")] == [] and len(_cards("token_undated")) == len(und)   # ONE card ever
