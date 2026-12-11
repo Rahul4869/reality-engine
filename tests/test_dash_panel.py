@@ -64,7 +64,7 @@ def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
     assert [r["id"] for r in snap["balances"]["rows"]] == ["fal", "google", "claude", "github"]
     assert [e["text"] for e in snap["events"]["rows"]] == ["You tapped Pause: done.", "The daily learning had an error. It is tried again at its next run.",
                                                            "The half-hourly check ran fine."]
-    assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False}
+    assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False, "clip_sound": False}      # TOOLS S1: his clip-sound switch (off in the older tests: tests/conftest.py)
 
 def test_three_readings_make_a_verdict_against_his_own_usual():
     assert DS._verdict(None, [1, 2, 3]) == "Waiting" and DS._verdict(100, [100, 200]) == ""                                # too few read: no word

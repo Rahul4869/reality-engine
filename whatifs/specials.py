@@ -176,7 +176,7 @@ def _voice_line(who, text, style, path, episode):
     a, sec = TG.synth([(spk, text, style)], {spk: gv}, episode)
     sf.write(path, a, TG.SR); return path, float(sec)
 
-def _mix(bed, voices, out, sr=48000):
+def _mix(bed, voices, out, sr=48000, clips=None):
     """The code-made bed with each voice line placed at its beat start; the bed ducks under speech (about -10 dB)."""
     import soundfile as sf
     x, r = sf.read(bed, dtype="float32")
@@ -197,6 +197,15 @@ def _mix(bed, voices, out, sr=48000):
         if vr != r: v = np.interp(np.linspace(0, len(v) - 1, int(len(v) * r / vr)), np.arange(len(v)), v).astype(np.float32)
         k = int(at * r); e = min(len(x), k + len(v))
         if e > k: x[k:e] += np.stack([v[:e - k], v[:e - k]], 1) * 0.68
+    if clips:                                                    # TOOLS S1: each clip's own sound under the voice, ducked under its words (clipsound.layer)
+        from whatifs import clipsound as CS
+        vs = np.zeros(len(x))
+        for vp, at in voices:
+            v, vr = sf.read(vp, dtype="float32"); v = v.mean(1) if v.ndim > 1 else v
+            if vr != r: v = np.interp(np.linspace(0, len(v) - 1, int(len(v) * r / vr)), np.arange(len(v)), v)
+            k = int(at * r); e = min(len(x), k + len(v))
+            if e > k: vs[k:e] += v[:e - k] * 0.984                # as the two passes above leave it: 0.95 x 0.32 + 0.68
+        x += CS.layer(len(x), r, clips, vs)[:, None]
     x = x / (np.max(np.abs(x)) + 1e-9) * 0.89
     sf.write(out, x, r); return out
 

@@ -461,7 +461,7 @@ def concat(segs, path):
 
 # ---------------- original score + SFX (no licensing risk) ----------------
 SR = 48000
-def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=None):
+def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=None, clips=None):
     rng = np.random.default_rng(int(hashlib.md5(seed.encode()).hexdigest()[:8], 16)); n = int(duration * SR)
     t = np.arange(n, dtype=np.float32) / SR
     pal = float(rng.uniform(0.86, 1.22)); riser_rate = float(rng.uniform(450, 800)); pop_shift = float(rng.uniform(0.9, 1.12))      # v8.3: every episode gets its own boom / riser / pop colour
@@ -478,19 +478,23 @@ def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=
         noise = cv2.GaussianBlur(noise.reshape(1, -1), (0, 0), sigmaX=40).ravel() * 6
         ch += noise * 0.05
     bed = np.stack([L, Rr], 1); bed /= (np.abs(bed).max() + 1e-6); bed *= 10 ** (bed_db / 20)
+    kp_ = None
+    if clips:                       # TOOLS S1: a clip's own sound takes the place texture's seconds (clipsound.keep); None = today's mix, sample for sample
+        from whatifs import clipsound as CS
+        kp_ = CS.keep(n, SR, clips).astype(np.float32)
     if design:                      # v8.7: the bed moves (arc, section changes, near-silence before peaks, hush under [close]) and carries code-made textures
         from whatifs import sound as SD
         bed *= SD.bed_gain(t, duration, design, seed)[:, None]
         for kind, a, b in design.get("sensory", []):
             i0 = int(a * SR); i1 = min(n, int(b * SR))
             if i1 - i0 < int(0.4 * SR): continue
-            tex = SD.texture(kind, (i1 - i0) / SR, f"{seed}{i0}", SR); bed[i0:i0 + len(tex)] += tex[: n - i0] * SD.LEVEL
+            tex = SD.texture(kind, (i1 - i0) / SR, f"{seed}{i0}", SR); bed[i0:i0 + len(tex)] += tex[: n - i0] * SD.LEVEL if kp_ is None else tex[: n - i0] * SD.LEVEL * kp_[i0:i0 + len(tex)][:, None]
         # v8.10 immersive layers (ducked under the voice like the bed): ambient beds per scene, close-mic textures, and the impact's near-silence + hole
         for key, lvl in (("ambience", SD.AMB_LEVEL), ("close", SD.CLOSE_LEVEL)):
             for kind, a, b in design.get(key, []):
                 i0 = int(a * SR); i1 = min(n, int(b * SR))
                 if i1 - i0 < int(0.4 * SR): continue
-                tex = SD.texture(kind, (i1 - i0) / SR, f"{seed}{key}{i0}", SR); bed[i0:i0 + len(tex)] += tex[: n - i0] * lvl
+                tex = SD.texture(kind, (i1 - i0) / SR, f"{seed}{key}{i0}", SR); bed[i0:i0 + len(tex)] += tex[: n - i0] * lvl if (kp_ is None or key != "ambience") else tex[: n - i0] * lvl * kp_[i0:i0 + len(tex)][:, None]
         if design.get("impacts"): bed *= SD.impact_gain(t, design["impacts"])[:, None]
     sfx = np.zeros(n, np.float32); sfx2 = np.zeros((n, 2), np.float32)       # v8.10: stereo effects (Doppler pass, impact, foley)
     def put2(at, a2, lvl):
@@ -548,6 +552,11 @@ def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=
         g = 1 - (1 - 10 ** (-duck_db / 20)) * np.clip(env / (env.max() * 0.15 + 1e-6), 0, 1)
         mix *= g[:, None]
         mix += v[:, None]
+    if clips:                       # TOOLS S1: the clips' own sounds under the voice, ducked under its words, hushed with the bed before an impact
+        from whatifs import sound as SD
+        lay = CS.layer(n, SR, clips, v if voice_wav is not None else None)
+        if design and design.get("impacts"): lay = lay * SD.impact_gain(t, design["impacts"]).astype(np.float32)
+        mix += lay[:, None]
     mix += sfx[:, None] + sfx2
     return mix
 

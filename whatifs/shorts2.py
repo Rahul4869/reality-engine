@@ -770,13 +770,15 @@ def make(sc, v, pl, ep, wd):
         if beat_secs and s["beat"] == last_beat: beat_secs[-1] += float(s["end"]) - float(s["start"])
         else: beat_secs.append(float(s["end"]) - float(s["start"]))
         last_beat = s["beat"]
-    from whatifs import motion as MOT, sound as SD
+    from whatifs import motion as MOT, sound as SD, clipsound as CS
+    cs_ = CS.short_pieces(shots, clips, pl, tl.get("units") or [], wd, ep) if CS.on() else []      # TOOLS S1: each paid clip's own sound (none = today's sound, call for call)
+    kp_ = {"keep": CS.keep(max(2, int(float(total) * CS.SR)), CS.SR, cs_)} if cs_ else {}; cl_ = {"clips": cs_} if cs_ else {}
     if pl.get("scenes"):                                       # JOB 3 (the owner's verdict: no sound): a music bed made by code under the voice, an accent on every scene change
-        bed, sound_kind = AB.music_bed(total, [float(x["start"]) for x in pl["scenes"][1:]], ep, os.path.join(wd, "bed.wav"), sounds=pl.get("sounds"))      # COMPANY C5: the moment's sounds the plan chose
+        bed, sound_kind = AB.music_bed(total, [float(x["start"]) for x in pl["scenes"][1:]], ep, os.path.join(wd, "bed.wav"), sounds=pl.get("sounds"), **kp_)      # COMPANY C5: the moment's sounds the plan chose
     elif MOT.on():                                             # v12 V2d-b: the place's own sound from the first sample, a colour of its own for every Short (before: a drone that rose out of silence)
-        bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"))
+        bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"), **kp_)
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
-    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav")) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"))
+    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {})) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), **cl_)
     fd = os.path.abspath("fonts") if os.path.isdir("fonts") else "/usr/share/fonts"
     if os.name == "nt": ass, fd = ("'" + p.replace("\\", "/").replace(":", "\\:") + "'" for p in (ass, fd))      # Windows dev laptops only: a drive colon breaks ffmpeg filter arguments
     out = os.path.join(wd, f"{ep}.mp4")
@@ -786,7 +788,7 @@ def make(sc, v, pl, ep, wd):
     try: cov = cover(os.path.join(wd, "f0.png"), str((pl.get("promise") or {}).get("text") or sc.get("title") or ""), os.path.join(wd, "cover.jpg"))
     except Exception as e: log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
     return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
-            "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total}}      # v12 DRAWN-b (L2): what `regrade` joins again
+            "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total}, **({"clip_sounds": len(cs_)} if cs_ else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
 
 def regrade(made, shots):
     """The look bar's free fix of a Short: the SAME paid clips, sound and captions joined again with the house grade under the captions. Buys nothing."""
