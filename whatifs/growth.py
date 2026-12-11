@@ -246,7 +246,10 @@ def cold_open_issues(lines, opening_text=""):
     sec = max(5.0, S("COLD_OPEN_LORE_FREE_SEC", float)); out = []
     etext = " ".join(l["text"] for l in lines if l["t"] < sec)
     lore = sorted({m.group(0).lower() for m in LORE_RX.finditer(etext)})
-    if lore: out.append(f"cold open: lore before {sec:.0f} s ({', '.join(lore[:4])}); open on YOU inside the scene (second person, present tense, a physical stake) - names and the charge come after")
+    if lore:
+        from whatifs import formats as FMT                      # MEND2 M2 ruling 2: names and a charge exist only in the trial - a format that is no trial is not asked for them
+        out.append(f"cold open: lore before {sec:.0f} s ({', '.join(lore[:4])}); open on YOU inside the scene (second person, present tense, a physical stake)"
+                   + (" - names and the charge come after" if FMT.show_allowed() else ""))
     n_you = len(YOU_RX.findall(etext))
     if n_you < S("COLD_OPEN_YOU_MIN", int): out.append(f"cold open: the first {sec:.0f} s say 'you/your' {n_you} time(s); put the viewer's own body in the scene (what you see, hear, feel)")
     if lines[0]["words"] > 14: out.append(f"cold open: the first line has {lines[0]['words']} words; cut it to 14 or fewer and lead with the stake")

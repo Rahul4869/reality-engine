@@ -1566,7 +1566,7 @@ def test_the_variety_floor_is_told_first_repaired_once_and_every_tag_reaches_the
     EP.produce((core.now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ"), episode_id="EP209912270600")
     assert keys.count("psyche_tags") == 2, keys.count("psyche_tags")                            # the early tag inside the room + the ONE plan-stage tag
     assert any(line in s and p == "Choose and set the spine." for s, p in seen)                  # the Showrunner told first
-    assert any(line in s and "HUMOUR SHARE" in s for s, p in seen)                               # ... and the writers' brief
+    assert any(line in s and "ROLE: WRITER. Write the full narration" in s for s, p in seen)     # ... and the writers' brief (MEND2 M2 ruling 4: its HUMOUR SHARE line is gone)
     fx = [p for s, p in seen if p.startswith("MANDATORY FIX (") and "FEELING FIX" in p]
     assert len(fx) == 1 and "Lead on another feeling than " + PSY.DRIVES["awe_scale"] in fx[0] and PSY.DRIVES["unfinished_loop"] in fx[0], len(fx)
     vf = [r for r in core.store().rows("Video_Features") if r.get("video_key") == "EP209912270600"]; assert len(vf) == 1, vf

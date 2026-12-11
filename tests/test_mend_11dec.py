@@ -534,7 +534,7 @@ def test_k9_a_short_is_made_told_and_its_memo_waits_with_the_three_cells_as_ship
     setting("MONTH_CAP_OVERRIDES", "")
     assert all(core.S(k, bool) for k in three) and not any(k in SW.TEST_SETTINGS or f'"{k}"' in inspect.getsource(RH) for k in three)
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
-    monkeypatch.setattr(FMT, "short_pick", lambda ep, hist: "S1"); _bench2("What if the Moon left Earth tonight?")
+    monkeypatch.setattr(FMT, "short_pick", lambda ep, hist, premise="": "S1"); _bench2("What if the Moon left Earth tonight?")
     r = SH.run(force=True, publish=True, episode_id="SH209912111101")
     led = {x["feature"]: x["status"] for x in core.store().rows("Feature_Ledger") if x.get("episode_id") == "SH209912111101"}
     assert r.get("ok") and led.get("short_sights") == "PASS" and led.get("short_first") == "PASS" and led.get("short_stranger") == "PASS", led

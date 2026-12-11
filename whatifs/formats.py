@@ -116,6 +116,22 @@ def ending(fmt=None):
     k = current() if fmt is None else str(fmt or "")
     return FORMATS[k]["ending"] if k in FORMATS else "tease"
 
+_STORY_ENDS = (re.compile(r";\s*end on [^.;]*"), re.compile(r"\s*Final answer loops to the first\.?"))
+
+def story_def(text):
+    """MEND2 M2 ruling 3 (Fable desk, 11 Dec): a story strategy's definition as the writer gets it - without a last line of its own when a format is in
+    force, because the format's ending (ending(): the question, the tease, the arrival) is the ONE ending rule; no format = byte for byte as before."""
+    t = str(text or "")
+    if current() not in FORMATS: return t
+    for rx in _STORY_ENDS: t = rx.sub("", t)
+    return t.strip()
+
+def asks_only(bible):
+    """MEND2 M2 ruling 3 (no second ask): the bible as the WRITER reads it - its "cta" lines only for the kinds of ask the format carries (asks():
+    F1 subscribe, F3 none, the trial all three); the bible itself stays whole (cta.ensure starts from its lines). Anything else is returned as it is."""
+    if not isinstance(bible, dict) or not isinstance(bible.get("cta"), dict): return bible
+    keep = set(asks()); return dict(bible, cta={k: v for k, v in bible["cta"].items() if k in keep})
+
 def asks(fmt=None):
     """v12 V2b: the kinds of audience ask a format carries (its row's data); all three when no format or ENDINGS_ON is FALSE."""
     k = current() if fmt is None else str(fmt or "")
@@ -424,12 +440,23 @@ def short_shares():
     """{format: share} of the Short formats that can be picked now (switched on, share above 0)."""
     return {k: v for k, v in ((k, max(0, scenes_cells(k)[0] if f.get("camera") == "scenes" else S(f["share"], int))) for k, f in SHORTS.items() if f["status"] == "on") if v}
 
-def short_pick(episode, history=()):
+# MEND2 M2 ruling 6: format B ("Your first day": you arrive, hour by hour, the next day) is made only of a premise that names a place you arrive at or
+# a span of a day or more; "mercury" is not in the list (a pool of the metal is no place to spend a day; the planet is said with "planet")
+B_PREMISE = re.compile(r"\b(day|days|week|weeks|weekend|month|months|year|years|night|nights|morning|planet|planets|moon|moons|mars|venus|jupiter|saturn|titan|"
+                       r"europa|pluto|neptune|uranus|orbit|space\s+station|spaceship|ocean|oceans|sea|seabed|seafloor|island|desert|jungle|antarctica|arctic|"
+                       r"city|cities|town|village)\b", re.I)
+
+def short_pick(episode, history=(), premise=""):
     """The format of a new Short. SHORT_FORMAT_FORCE (or the env var WI_SHORT_FORMAT) wins. Otherwise the format furthest below its share among the last
-    ten Shorts (`history`: their formats, newest first), so 40 / 40 / 20 is 4, 4 and 2 of ten and never a coin; the first Short of a Sheet is drawn by its id."""
+    ten Shorts (`history`: their formats, newest first), so 40 / 40 / 20 is 4, 4 and 2 of ten and never a coin; the first Short of a Sheet is drawn by its id.
+    MEND2 M2 ruling 6: a premise (given) that names no place and no day (B_PREMISE) skips B - unless B is the only format with a share."""
     force = str(os.environ.get("WI_SHORT_FORMAT") or S("SHORT_FORMAT_FORCE") or "").strip().upper()
     if force in SHORTS and SHORTS[force]["status"] == "on": return force
-    sh = short_shares(); total = sum(sh.values())
+    sh = short_shares()
+    if premise and "B" in sh and not B_PREMISE.search(str(premise)):
+        alt = {k: v for k, v in sh.items() if k != "B"}
+        if sum(alt.values()): sh = alt
+    total = sum(sh.values())
     if not total: return "S1"
     hist = [h for h in history if h in SHORTS][:10]
     if not hist:
