@@ -250,7 +250,7 @@ def test_k11b_his_silence_never_posts_a_long_video_the_stranger_did_not_pass(mon
     assert c.startswith("A stranger who saw only the opening") and "Approve posts it, Hold keeps it private. If you do nothing: it is not posted, and the next long video takes its place this month." in c      # REVIEW1 B2 (i): was "Your silence does not post it: ..." - on his silence it is now dropped, and the card says so
     assert "could not look at its opening (it did not run)" in STRG.long_card({})
     src = inspect.getsource(EP._finish)
-    assert 'if [f for f, _ in g["failed"] if f != STRG.KEY_LONG]:' in src and "if _sg: rev = True" in src and src.index("if not pre[\"failed\"]: cctx[\"stranger\"] = STRG.look(") < src.index('g = ORG.work("D8", "final_gate"')
+    assert 'if [f for f, _ in g["failed"] if f != STRG.KEY_LONG]:' in src and "if _sg: rev = True" in src and src.index("cctx[\"stranger\"] = _stranger_look(") < src.index('g = ORG.work("D8", "final_gate"')      # REVIEW1 B4: was STRG.look( under `if not pre["failed"]` - now the floor's condition and the verdict kept by the master's hash
 
 
 # ------------------------------------------------------------------ K14 the ear test, K15 the three hand-overs - through a whole fake Short
