@@ -215,6 +215,7 @@ TABS = {
  "Card_Contests":       ["id", "ts", "card", "episode_id", "maker_win", "maker_lose", "judge", "reason", "gold"],      # v12 B8 step 14 (miss 311): every blind contest - one row; a gap is counted only between two makers (learning.contest, learning.gap)
  "Optimizer":      ["id", "ts", "card", "round", "old_hash", "new_hash", "wins_new", "wins_old", "state", "reason", "cost_inr"],      # v12 B8 step 14b (MISS3 (c); org/learning.py optimize ONLY): one row a round of the optimizer - adopted | refused | skipped, with its reason
  "Card_Text":      ["card", "version", "text", "state", "ts"],      # v12 B8 step 14b: the rule text of a contest card (hook, title, short); learning.card_set is its ONE writer, learning.card_text its reader; state live | old
+ "Results_Digest": ["ts", "text", "hash", "measured", "videos", "json"],      # ROLES R1 (item 636): "what our last videos did" - one row a changed digest (learning.results_refresh, the daily learning job, is its ONE writer; the newest row is served)
  "Candidates":      ["id", "ts", "kind", "title", "how", "sources", "policy", "filed_by", "state", "ticket", "note"],
  # v12 V4 (the owner's desk, whatifs/org/desk.py, until B9): HE types an idea into Owner_Input (one column); THE MACHINE writes Owner_Desk - the input word
  # for word, the verdict by code (ADOPTED only for a request code recognises, else PARKED), its memo and ticket, and `briefed` once a brief carried the answer
@@ -1068,6 +1069,9 @@ DEFAULTS = {
  "BRAIN_RULE_DAYS": ("60", "v11: a rule expires unless re-confirmed within this many days"),
  "BRAIN_SHORT_AGE_H": ("48", "v11: a Short's numbers are first asked for this many hours after it goes public. v12 V2c-b: YouTube's numbers arrive 48 to 72 hours late, so the reading is repeated daily until it covers LADDER_READ_DAYS processed days, then weekly to 28 days"),
  "BRAIN_SCORE_MIN_VIEWS": ("100", "v11: a forecast is scored only once its video has this many views"),
+ # ROLES PART R (his item 636): results reach the next video. Each cell's old value gives today's behaviour byte for byte.
+ "RESULTS_DIGEST_CHARS": ("800", "ROLES R1 (item 636): the most characters of 'what our last videos did' - each recent video's format, first line, engaged-view share, share watched and subscribers per 1,000 views, the best and the worst with the measured difference - written by the daily learning job and given to the creative runs of D4, D5, D6 and D14 inside their playbook block (0 = no digest: today's prompts byte for byte)"),
+ "RESULTS_DIGEST_N": ("6", "ROLES R1: how many of our newest public videos the results digest names (a video YouTube has not measured yet is named as not measured)"),
  "CONTRACT_ON": ("TRUE", "v10.2 (K151): every promised feature is a mandatory check; a failure HOLDS the video (never uploaded) with an owner card"),
  "CONTRACT_OFF": ("", "v10.2: comma-separated feature ids switched off (owner decision only; shown in the ledger as not checked)"),
  "CONTRACT_WAIVERS": ("", "auto - per-episode waivers written only by the owner's 'Approve anyway' tap"),

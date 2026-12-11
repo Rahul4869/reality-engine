@@ -1014,6 +1014,9 @@ def learn():
     if rows: st.append("Analytics", rows)
     try: ripe(st)                                               # v12 V4 (rule ARMS): the RIPE reading of a long video, once, ARM_RIPE_DAYS + 3 days after its slot
     except Exception as x: log(f"ripe readings skipped: {scrub(x)}", "WARN")
+    try:                                                        # ROLES R1 (item 636): what our last videos did - the digest the creative runs read, after the day's readings above
+        from whatifs.org import learning as LRNR; LRNR.results_refresh(st)
+    except Exception as x: log(f"results digest skipped: {scrub(x)}", "WARN")
     try: _reaction_learning([r for r in rows if r.get("data_note") == "ok"])
     except Exception as x: log(f"reaction learning skipped: {scrub(x)}", "WARN")
     _evolve()

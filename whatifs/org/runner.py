@@ -149,6 +149,20 @@ if _ask_tap not in M.ASK_TAPS: M.ASK_TAPS.append(_ask_tap)
 if _reply_tap not in M.REPLY_TAPS: M.REPLY_TAPS.append(_reply_tap)
 if _cost_tap not in core.COST_TAPS: core.COST_TAPS.append(_cost_tap)
 
+def _results(dept, trigger, mode):
+    """ROLES R1 (item 636): the results digest a creative run (a run of registry.PROMPT in prompt mode: D4 write and draft, D5 package, D6 plan, D14 write)
+    gets at the end of its playbook block - '' for every other run, when the cell is 0 or before the learning job wrote one. Never raises."""
+    if mode != "prompt" or trigger not in REG.PROMPT.get(dept, {}): return ""
+    try:
+        from whatifs.org import learning as LRN
+        return LRN.results_text()
+    except Exception as e:
+        log(f"{dept} {trigger}: the results digest was not read: {scrub(e)[:120]}", "WARN"); return ""
+
+def _results_hash(text):
+    from whatifs.org import learning as LRN
+    return LRN.results_hash(text)
+
 def run_cost():
     """v12 B10 (issue 44): the rupees of EVERY cost row written since the run in flight began - each billed attempt, failed or not; 0.0 outside a run."""
     return float(_ACTIVE[-1].cost) if _ACTIVE else 0.0
@@ -276,11 +290,13 @@ def run(dept, trigger, act, *, episode="", topic="", stage=None, context=None, m
         pb = PAL.playbook(dept, stage, topic, rs=rs, st=st, now=t0, leave_out=CANON.cast_left_out(dept) | PAL.trial_left_out(dept))      # v12 V2b (issue 77): no cast in a writer's playbook of a format that is not a trial
         if not pb["playbook_id"]: raise ContractBreach("LOAD", f"the Palace has no servable knowledge for {dept} at stage {stage}")
         R.pb_text = pb["text"]; brief = Brief(dept, trigger, episode, stage, topic, pb, inbound, sid, context)
+        dg = _results(dept, trigger, R.mode)                                       # ROLES R1 (item 636): what our last videos did - inside the playbook block, through the same doorway
+        if dg: R.pb_text = R.pb_text + "\n" + dg
         limits = {r["id"] for r in rs if r["id"] in set(pb["items"]) and PAL.is_limit(r)}
         if R.mode == "prompt": R.must = CANON.must_cite(dept, pb["items"], rs, t0)                # v12 B6a: the continuity debt of this run
         R.receipt("LOAD", dict({"playbook_id": pb["playbook_id"], "items": len(pb["items"]), "tokens": pb["tokens"], "palace_hash": pb["palace_hash"],
                                 "inbound": [m["id"] for m in inbound], "tickets": [m["id"] for m in tickets], "overdue": overdue},
-                               **({"must": R.must, "citable": len(pb["items"]) - len(limits)} if R.mode == "prompt" else {})))
+                               **({"must": R.must, "citable": len(pb["items"]) - len(limits)} if R.mode == "prompt" else {}), **({"results": _results_hash(dg)} if dg else {})))
     except CapReached: raise
     except Exception as e:
         why = e.why if isinstance(e, ContractBreach) else f"{type(e).__name__}: {scrub(e)[:200]}"

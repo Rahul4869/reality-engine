@@ -1484,3 +1484,120 @@ def _note_lines(st, now):
     out = [f"doctor note {t}: on {n[t]} scripts, not filed - no reading of a YouTube policy page stands in the Palace" for t in waiting]
     if n.get("other"): out.append(f"doctor notes of a type the list cannot name: on {n['other']} scripts of the last {S('DOCTOR_NOTE_DAYS', int)} days")
     return out
+
+
+# ------------------------------------------------------------------ ROLES R1 (his item 636): what our last videos did - ONE short digest the writers read
+DIGEST_TAB = "Results_Digest"
+DIGEST_HEAD = "WHAT OUR LAST VIDEOS DID"
+LINE_CHARS = 60          # the most characters of a video's first line in the digest
+
+
+def _dict(x):
+    if isinstance(x, dict): return x
+    try: v = json.loads(x or "{}")
+    except (TypeError, ValueError): return {}
+    return v if isinstance(v, dict) else {}
+
+
+def _public(st, n):
+    """The newest `n` videos of ours that have a YouTube id, newest first: {key, yt, kind, fmt, line, ts}. A Short is a Specials row of kind short (its format, its
+    first spoken line from its script); a long video an Episodes row (its format from its draw, its first line on the voice track, else its title)."""
+    out = []
+    for r in st.rows("Specials"):
+        y = str(r.get("yt_id") or "").strip()
+        if r.get("kind") != "short" or not y: continue
+        said = [x.strip() for x in str(r.get("script") or "").splitlines() if x.strip()]
+        out.append({"key": str(r.get("id") or y), "yt": y, "kind": "short", "fmt": str(r.get("format") or ""), "line": said[0] if said else str(r.get("title") or ""),
+                    "ts": parse_iso(r.get("ts"))})
+    for e in st.rows("Episodes"):
+        y = str(e.get("yt_id") or "").strip()
+        if not y: continue
+        d = _dict(e.get("draw_json")); lm = d.get("line_map") or []
+        first = str(lm[0][5]) if lm and isinstance(lm[0], (list, tuple)) and len(lm[0]) > 5 else ""
+        out.append({"key": str(e.get("episode_id") or y), "yt": y, "kind": "long", "fmt": str(d.get("format") or e.get("presentation_format") or ""),
+                    "line": first or str(e.get("title") or ""), "ts": parse_iso(e.get("public_at") or e.get("slot_et"))})
+    zero = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+    return sorted(out, key=lambda v: v["ts"] or zero, reverse=True)[:max(0, int(n))]
+
+
+def _measured(a):
+    """{views, engaged, watched, subs_k} of a video's Analytics row - engaged = the share of its views YouTube counts as engaged, watched = its average share
+    watched, subs_k = subscribers gained per 1,000 views; None while YouTube has given no number for it (never a zero)."""
+    a = a or {}; v = _num(a.get("views"), 0.0); e = a.get("engaged_views")
+    if v <= 0 or e in (None, ""): return None
+    w = _num(a.get("avg_view_pct"), None); s = _num(a.get("subs"), None)
+    return {"views": int(v), "engaged": round(min(1.0, max(0.0, _num(e, 0.0) / v)), 4), "watched": None if w is None else round(w, 1),
+            "subs_k": None if s is None else round(s * 1000.0 / v, 2)}
+
+
+def _said(line, n=LINE_CHARS):
+    t = " ".join(str(line or "").split()).replace('"', "'")
+    return t if len(t) <= n else t[:n - 3].rstrip() + "..."
+
+
+def results(st=None, now=None):
+    """ROLES R1: (text, data) of the digest of our newest RESULTS_DIGEST_N public videos, at most RESULTS_DIGEST_CHARS characters. Each video: its kind and
+    format, its first line, its engaged-view share, share watched and subscribers per 1,000 views (YouTube's own numbers, never invented); the best and the
+    worst of each kind with two or more measured, with the difference; with no real number yet ONE line says so. Pure: reads tabs, writes nothing."""
+    st = st or store(); now = now or now_utc(); cap = max(0, S("RESULTS_DIGEST_CHARS", int))
+    an = {}
+    for a in st.rows("Analytics"):
+        y = str(a.get("yt_id") or "").strip()
+        if y: an[y] = a                                                   # the newest pull of a video is its last row
+    vids = _public(st, S("RESULTS_DIGEST_N", int)); data = {"read": iso(now), "videos": [], "best": {}, "worst": {}, "measured": 0}
+    for v in vids:
+        m = _measured(an.get(v["yt"]))
+        data["videos"].append({k: v[k] for k in ("key", "yt", "kind", "fmt")} | {"line": _said(v["line"], 200), "m": m})
+    got = [x for x in data["videos"] if x["m"]]; data["measured"] = len(got)
+    if not got:
+        n = len(vids)
+        text = f"{DIGEST_HEAD}: no real number yet - " + (f"{n} of our videos is public and YouTube has measured none of them." if n == 1 else
+                                                          f"{n} of our videos are public and YouTube has measured none of them." if n else "none of our videos is public yet.")
+        return text[:cap], data
+    day = max((str(an[x["yt"]].get("pulled") or "")[:10] for x in got), default="") or iso(now)[:10]
+    word = {"short": "Short", "long": "long video"}
+    def vl(x):
+        m = x["m"]; head = f"- {word[x['kind']]} {x['fmt']}".rstrip() + f": \"{_said(x['line'])}\" - "
+        if not m: return head + "not measured yet (YouTube has given no number)"
+        return head + (f"engaged {m['engaged'] * 100:.0f}%, " + (f"watched {m['watched']:.0f}%, " if m["watched"] is not None else "watched not read, ")
+                       + (f"{m['subs_k']:.1f} subscribers per 1,000 views" if m["subs_k"] is not None else "subscribers not read"))
+    top = []
+    for kind in ("short", "long"):
+        ks = [x for x in got if x["kind"] == kind]
+        if len(ks) < 2: continue
+        b = max(ks, key=lambda x: x["m"]["engaged"]); w = min(ks, key=lambda x: x["m"]["engaged"])
+        data["best"][kind], data["worst"][kind] = b["key"], w["key"]
+        top.append(f"Best {word[kind]}: \"{_said(b['line'], 40)}\" kept {b['m']['engaged'] * 100:.0f}% (engaged views); worst: \"{_said(w['line'], 40)}\" "
+                   f"{w['m']['engaged'] * 100:.0f}% - {round((b['m']['engaged'] - w['m']['engaged']) * 100):.0f} points apart.")
+    lines = [f"{DIGEST_HEAD} (YouTube's own numbers, read to {day}; facts about our own videos, never orders):"] + top
+    for x in data["videos"]:                                              # newest first: what does not fit is the oldest
+        ln = vl(x)
+        if len("\n".join(lines + [ln])) > cap: break
+        lines.append(ln)
+    return "\n".join(lines)[:cap], data
+
+
+def results_hash(text): return hashlib.sha1(str(text).encode("utf-8")).hexdigest()[:12]
+
+
+def results_refresh(st=None, now=None):
+    """ROLES R1: the daily learning job's ONE write of the digest - a row of tab Results_Digest when the text changed. Returns the text ('' when the cell is 0:
+    nothing is written)."""
+    if S("RESULTS_DIGEST_CHARS", int) <= 0: return ""
+    st = st or store(); now = now or now_utc()
+    text, data = results(st, now); h = results_hash(text)
+    rows = st.rows(DIGEST_TAB)
+    if rows and str(rows[-1].get("hash") or "") == h: return text
+    st.append(DIGEST_TAB, [{"ts": iso(now), "text": text, "hash": h, "measured": data["measured"], "videos": len(data["videos"]),
+                            "json": json.dumps(data, ensure_ascii=False, default=str)[:45000]}])
+    return text
+
+
+def results_text(st=None):
+    """ROLES R1: the newest digest as the doorway serves it ('' when the cell is 0, before the first one, or when the tab cannot be read)."""
+    cap = S("RESULTS_DIGEST_CHARS", int)
+    if cap <= 0: return ""
+    try: rows = (st or store()).rows(DIGEST_TAB)
+    except Exception as e: log(f"the results digest was not read: {scrub(e)[:120]}", "WARN"); return ""
+    return str(rows[-1].get("text") or "")[:cap] if rows else ""
+
