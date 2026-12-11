@@ -1,0 +1,449 @@
+{
+ "A1_oxygen": {
+  "fmt": "A",
+  "script": {
+   "title": "What If the Oxygen in Your Room Doubled?",
+   "subject": "oxygen in your room",
+   "promise": "IF YOUR AIR DOUBLED",
+   "beats": [
+    {
+     "role": "shock",
+     "line": "The oxygen in your room just doubled.",
+     "picture": "the oxygen in your room doubles: the air bright and clear, a candle on your desk"
+    },
+    {
+     "role": "clock",
+     "line": "Your candle flame jumps a hand taller.",
+     "picture": "oxygen-rich room: the desk candle flame leaping tall and white",
+     "label": "0.5 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "Every breath tastes cold and sharp, like fresh mint.",
+     "picture": "oxygen-rich air in your bright room, you breathing in by the window",
+     "label": "5 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "The candle roars, and hot wax floods across your desk.",
+     "picture": "oxygen feeding the candle, hot wax pouring off your wooden desk",
+     "label": "10 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "A spark leaps from your phone charger, and the rug ignites.",
+     "picture": "in the oxygen-rich room a spark from a phone charger sets a wool rug alight",
+     "label": "20 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "The curtains burn faster than you can pull them.",
+     "picture": "fire racing up the curtains of your oxygen-rich room",
+     "label": "40 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "The air turns normal, but the fire keeps going.",
+     "picture": "the oxygen back to normal, your room still burning, smoke under the ceiling",
+     "label": "1 minute"
+    },
+    {
+     "role": "verdict",
+     "line": "And the room you lit a candle in is still...",
+     "picture": "your room blackened, the little candle still burning on the scorched desk",
+     "label": "2 minutes"
+    }
+   ],
+   "verdict": "Fire wins"
+  }
+ },
+ "A2_mercury": {
+  "fmt": "A",
+  "script": {
+   "title": "What If You Fell Into a Pool of Mercury?",
+   "subject": "pool of mercury",
+   "promise": "IF YOU FELL IN THIS",
+   "beats": [
+    {
+     "role": "shock",
+     "line": "You fall in and bounce off mercury.",
+     "picture": "you dropping onto a pool of mercury, its silver surface throwing you back up, bright sun"
+    },
+    {
+     "role": "clock",
+     "line": "You do not sink; you float like a cork.",
+     "picture": "you lying on top of the silver pool of mercury, high and dry",
+     "label": "0.5 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "Push your arm down and the silver shoves it back up.",
+     "picture": "your arm pressing into the pool of mercury, the metal pushing it up",
+     "label": "5 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "It is cold and heavy, like lying on liquid steel.",
+     "picture": "your hand flat on the pool of mercury, a cold mirror shine",
+     "label": "30 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "You crawl out, and silver beads roll off your skin.",
+     "picture": "mercury beads rolling off your arm onto the tiles beside the pool",
+     "label": "2 minutes"
+    },
+    {
+     "role": "clock",
+     "line": "A vapor you cannot see rises off the pool.",
+     "picture": "the pool of mercury in warm sunlight, a faint shimmer of air above it",
+     "label": "10 minutes"
+    },
+    {
+     "role": "clock",
+     "line": "Your head aches and your gums start to feel sore.",
+     "picture": "you sitting by the pool of mercury holding your head",
+     "label": "1 hour"
+    },
+    {
+     "role": "verdict",
+     "line": "And the mercury you bounced on is quietly...",
+     "picture": "the still pool of mercury, a mirror under an empty sky",
+     "label": "1 day"
+    }
+   ],
+   "verdict": "Get out"
+  }
+ },
+ "A3_gravity": {
+  "fmt": "A",
+  "script": {
+   "title": "What If Your Street Had Twice Earth's Gravity?",
+   "subject": "twice Earth's gravity",
+   "promise": "IF THIS HIT YOUR STREET",
+   "beats": [
+    {
+     "role": "shock",
+     "line": "Gravity on your street just doubled.",
+     "picture": "twice Earth's gravity hits your sunny street: people and bags sagging toward the pavement"
+    },
+    {
+     "role": "clock",
+     "line": "Your knees buckle and your phone smashes.",
+     "picture": "twice Earth's gravity: your knees hitting the pavement, your phone shattering beside them",
+     "label": "0.5 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "Your cheeks sag and your arms hang like shopping bags.",
+     "picture": "twice Earth's gravity: your arms hanging heavy, the pavement close",
+     "label": "5 seconds"
+    },
+    {
+     "role": "clock",
+     "line": "Standing up feels like climbing stairs that never end.",
+     "picture": "twice Earth's gravity: you pushing up from the pavement, shaking",
+     "label": "1 minute"
+    },
+    {
+     "role": "clock",
+     "line": "Blood pools in your feet and the street starts to spin.",
+     "picture": "twice Earth's gravity: your street tilting and blurring",
+     "label": "10 minutes"
+    },
+    {
+     "role": "clock",
+     "line": "A pigeon flaps hard, then drops onto a parked car.",
+     "picture": "twice Earth's gravity: a pigeon falling onto a car roof on your street",
+     "label": "1 hour"
+    },
+    {
+     "role": "clock",
+     "line": "Your heart pounds all night just keeping you still.",
+     "picture": "twice Earth's gravity: you lying flat on your street under streetlights",
+     "label": "1 day"
+    },
+    {
+     "role": "verdict",
+     "line": "And the street you walked every morning is now...",
+     "picture": "twice Earth's gravity: your empty street in morning light, everyone lying down",
+     "label": "6 days"
+    }
+   ],
+   "verdict": "You crawl"
+  }
+ },
+ "B1_oxygen": {
+  "fmt": "B",
+  "day": 1,
+  "script": {
+   "title": "Your First Days With Double Oxygen (Day 1)",
+   "subject": "double oxygen",
+   "beats": [
+    {
+     "role": "arrive",
+     "line": "You step into air with double oxygen.",
+     "picture": "double oxygen: you stepping out of your front door into bright morning air, person height"
+    },
+    {
+     "role": "hour",
+     "line": "Your match flares up like a torch.",
+     "picture": "double oxygen: a match flaring huge in your hand on your front step",
+     "label": "07:10"
+    },
+    {
+     "role": "hour",
+     "line": "Your morning run feels easy, your lungs light and full.",
+     "picture": "double oxygen: your street at dawn, you running fast",
+     "label": "07:30"
+    },
+    {
+     "role": "hour",
+     "line": "The toaster's orange glow grows into a tall, hungry flame.",
+     "picture": "double oxygen: a toaster with a tall flame in your sunny kitchen",
+     "label": "08:15"
+    },
+    {
+     "role": "hour",
+     "line": "Every lighter on your street spits a long blue jet.",
+     "picture": "double oxygen: a lighter jetting a long blue flame on your street",
+     "label": "09:40"
+    },
+    {
+     "role": "hour",
+     "line": "A dropped cigarette turns a whole hedge into a bonfire.",
+     "picture": "double oxygen: a garden hedge blazing on your street",
+     "label": "11:00"
+    },
+    {
+     "role": "wrong",
+     "line": "Most people light the grill for lunch like any other day.",
+     "picture": "double oxygen: a grill flaring into a fireball in a backyard",
+     "label": "12:00"
+    },
+    {
+     "role": "right",
+     "line": "You leave the grill cold and eat your lunch uncooked.",
+     "picture": "double oxygen: a cold grill beside a plate of salad on your table",
+     "label": "12:05"
+    },
+    {
+     "role": "hour",
+     "line": "Your neighbor's barbecue roars up past the roof gutter.",
+     "picture": "double oxygen: flames climbing a neighbor's wall to the gutter",
+     "label": "13:30"
+    },
+    {
+     "role": "hour",
+     "line": "Fire trucks race by, sirens bending round every corner.",
+     "picture": "double oxygen: red fire trucks racing down your street",
+     "label": "15:00"
+    },
+    {
+     "role": "hour",
+     "line": "The park's dry grass catches from one spark off a bike.",
+     "picture": "double oxygen: a line of fire running through park grass",
+     "label": "17:20"
+    },
+    {
+     "role": "hour",
+     "line": "You blow on your birthday candles and they only grow.",
+     "picture": "double oxygen: birthday candles flaring taller as you blow",
+     "label": "19:00"
+    },
+    {
+     "role": "hour",
+     "line": "After a whole day of it, your throat feels raw.",
+     "picture": "double oxygen: you at your window at dusk, hand at your throat",
+     "label": "21:00"
+    },
+    {
+     "role": "next",
+     "line": "Tomorrow the air stays rich, and you hide every match.",
+     "picture": "double oxygen: you locking a box of matches in a drawer at night",
+     "label": "22:30"
+    }
+   ],
+   "series": "Your First Days With Double Oxygen",
+   "bar": "FIRE"
+  }
+ },
+ "B2_mercury": {
+  "fmt": "B",
+  "day": 1,
+  "script": {
+   "title": "Your First Days on a Mercury Pool (Day 1)",
+   "subject": "mercury pool",
+   "beats": [
+    {
+     "role": "arrive",
+     "line": "You fall onto mercury and bounce.",
+     "picture": "mercury pool: you landing on the silver surface and bouncing, person height"
+    },
+    {
+     "role": "hour",
+     "line": "You lie on top of it like a toy on a mirror.",
+     "picture": "mercury pool: you lying on the shining surface",
+     "label": "08:00"
+    },
+    {
+     "role": "hour",
+     "line": "Your phone slips from your pocket and floats beside you.",
+     "picture": "mercury pool: your phone floating on the silver beside your hand",
+     "label": "08:30"
+    },
+    {
+     "role": "hour",
+     "line": "Even a brick would bob on this silver like a duck.",
+     "picture": "mercury pool: a brick floating high on the silver",
+     "label": "09:15"
+    },
+    {
+     "role": "wrong",
+     "line": "Most people try to swim and thrash their arms hard.",
+     "picture": "mercury pool: arms splashing silver droplets everywhere",
+     "label": "10:00"
+    },
+    {
+     "role": "right",
+     "line": "You lie flat and roll to the edge like a log.",
+     "picture": "mercury pool: you rolling across the surface toward the edge",
+     "label": "10:05"
+    },
+    {
+     "role": "hour",
+     "line": "The metal is cold, and your fingers go numb fast.",
+     "picture": "mercury pool: your pale fingers resting on the cold silver",
+     "label": "11:30"
+    },
+    {
+     "role": "hour",
+     "line": "Silver beads cling to your sleeves and roll into your shoes.",
+     "picture": "mercury pool: silver beads on your sleeve and in your shoe",
+     "label": "13:00"
+    },
+    {
+     "role": "hour",
+     "line": "The sun warms the pool, and the air above it shimmers.",
+     "picture": "mercury pool: hot sun, air shimmering over the silver",
+     "label": "15:00"
+    },
+    {
+     "role": "hour",
+     "line": "That shimmer is a vapor you breathe without smelling anything.",
+     "picture": "mercury pool: you breathing beside the shimmering silver",
+     "label": "17:00"
+    },
+    {
+     "role": "hour",
+     "line": "By evening your head throbs and your gums feel sore.",
+     "picture": "mercury pool at dusk: you sitting at the edge, head in hands",
+     "label": "19:30"
+    },
+    {
+     "role": "hour",
+     "line": "You strip off everything that touched the silver and seal it.",
+     "picture": "mercury pool: your clothes sealed in a plastic bag at the edge",
+     "label": "21:00"
+    },
+    {
+     "role": "next",
+     "line": "Tomorrow you meet the vapor of the mercury you bounced on.",
+     "picture": "mercury pool at night: the silver still, a faint shimmer above it",
+     "label": "22:00"
+    }
+   ],
+   "series": "Your First Days on a Mercury Pool",
+   "bar": "POISON"
+  }
+ },
+ "B3_gravity": {
+  "fmt": "B",
+  "day": 1,
+  "script": {
+   "title": "Your First Days at Twice Earth's Gravity (Day 1)",
+   "subject": "twice Earth's gravity",
+   "beats": [
+    {
+     "role": "arrive",
+     "line": "Here, your own body weighs double.",
+     "picture": "twice Earth's gravity: you at the top of a lander ladder above flat red ground, person height"
+    },
+    {
+     "role": "wrong",
+     "line": "Most people jump down the last rungs of the ladder.",
+     "picture": "twice Earth's gravity: a boot slamming into the ground at the ladder's foot",
+     "label": "07:05"
+    },
+    {
+     "role": "right",
+     "line": "You climb down slowly, one heavy rung at a time.",
+     "picture": "twice Earth's gravity: your gloved hands gripping each rung",
+     "label": "07:10"
+    },
+    {
+     "role": "hour",
+     "line": "Your backpack feels like someone filled it with wet sand.",
+     "picture": "twice Earth's gravity: your backpack straps cutting into your shoulders",
+     "label": "08:00"
+    },
+    {
+     "role": "hour",
+     "line": "Lifting your arm to wave takes all your breath.",
+     "picture": "twice Earth's gravity: your arm half raised, shaking",
+     "label": "09:00"
+    },
+    {
+     "role": "hour",
+     "line": "A dropped wrench hits the ground before you can blink.",
+     "picture": "twice Earth's gravity: a wrench already on the ground at your feet",
+     "label": "10:30"
+    },
+    {
+     "role": "hour",
+     "line": "The mountains here are short, wide, and flat on top.",
+     "picture": "twice Earth's gravity: low flat mountains on the horizon",
+     "label": "12:00"
+    },
+    {
+     "role": "hour",
+     "line": "Your heart pounds just from standing still in the sun.",
+     "picture": "twice Earth's gravity: you standing still in hard sunlight",
+     "label": "13:30"
+    },
+    {
+     "role": "hour",
+     "line": "Water poured from a cup falls in a hard straight line.",
+     "picture": "twice Earth's gravity: water dropping straight from your cup",
+     "label": "15:00"
+    },
+    {
+     "role": "hour",
+     "line": "Your feet swell inside your boots as the blood sinks.",
+     "picture": "twice Earth's gravity: your tight boots, laces straining",
+     "label": "17:00"
+    },
+    {
+     "role": "hour",
+     "line": "Lying down is the best part of your whole day.",
+     "picture": "twice Earth's gravity: you lying flat on your cot",
+     "label": "19:00"
+    },
+    {
+     "role": "hour",
+     "line": "Even breathing in feels like lifting a blanket off your chest.",
+     "picture": "twice Earth's gravity: your chest rising slowly under the cot light",
+     "label": "21:00"
+    },
+    {
+     "role": "next",
+     "line": "Tomorrow your sore body tries to climb that flat mountain.",
+     "picture": "twice Earth's gravity: the flat mountain under the night sky",
+     "label": "22:00"
+    }
+   ],
+   "series": "Your First Days at Twice Earth's Gravity",
+   "bar": "LOAD"
+  }
+ }
+}

@@ -1,0 +1,18 @@
+"""JOB 5 scratch: what the product's own code says about a hand-written Short script (no model, nothing paid).
+Usage (from the checkout): WI_FAKE=1 WI_SMALL=1 WI_WORK=<dir> python /home/claude/job5/seat.py <scripts.json>
+The file holds {"<name>": {"fmt": "A"|"B", "day": 1, "script": {...}}}."""
+import json, sys, os
+sys.path.insert(0, os.getcwd())
+from whatifs.org import shortseat as SEAT, audience as AUD
+from whatifs import formats as FMT, shortab as AB, hooks as HK
+
+for name, x in json.load(open(sys.argv[1])).items():
+    sc = dict(x["script"]); fmt = x["fmt"]
+    if x.get("day"): sc["day"] = x["day"]
+    lines = FMT.short_lines(sc); words = len(AUD.spoken(FMT.short_text(sc)).split())
+    print(f"== {name} (format {fmt}): {len(lines)} scenes, {words} words (~{words / 2.5:.0f} s at 150 wpm), hook '{SEAT.hook(sc)}' = {len(SEAT.hook(sc).split())} words,"
+          f" spoken numbers {AUD.count_numbers(FMT.short_text(sc))}, stake in line 1: {bool(HK.stake(lines[0]) if lines else False)}")
+    iss = SEAT.script_issues(sc, fmt)
+    print("   seat (the writer's ONE fix would be asked to repair):", "CLEAN" if not iss else "")
+    for i in iss: print("   -", i)
+    print("   format/likeness check short_kept problems:", FMT.short_kept_report(sc, fmt)["problems"] or "none")

@@ -1,0 +1,18 @@
+== A1_oxygen (format A): 8 scenes, 72 words (~29 s at 150 wpm), hook 'The oxygen in your room just doubled.' = 7 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): CLEAN
+   format/likeness check short_kept problems: none
+== A2_mercury (format A): 8 scenes, 74 words (~30 s at 150 wpm), hook 'You fall in and bounce off mercury.' = 7 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): CLEAN
+   format/likeness check short_kept problems: none
+== A3_gravity (format A): 8 scenes, 71 words (~28 s at 150 wpm), hook 'Gravity on your street just doubled.' = 6 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): CLEAN
+   format/likeness check short_kept problems: none
+== B1_oxygen (format B): 14 scenes, 134 words (~54 s at 150 wpm), hook 'You step into air with double oxygen.' = 7 words, spoken numbers 1, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): CLEAN
+   format/likeness check short_kept problems: none
+== B2_mercury (format B): 13 scenes, 134 words (~54 s at 150 wpm), hook 'You fall onto mercury and bounce.' = 6 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): CLEAN
+   format/likeness check short_kept problems: none
+== B3_gravity (format B): 13 scenes, 127 words (~51 s at 150 wpm), hook 'Here, your own body weighs double.' = 6 words, spoken numbers 1, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): CLEAN
+   format/likeness check short_kept problems: none

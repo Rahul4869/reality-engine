@@ -1,0 +1,31 @@
+== A1_oxygen (format A): 8 scenes, 72 words (~29 s at 150 wpm), hook 'Your candle just turned into a roaring torch, and you did nothing.' = 12 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): 
+   - THE HOOK: the hook would take about 5.1 s to say (limit 3 s). The first sentence must have at most 12 words, be said inside 3 seconds and state the impossible thing the first picture shows - no greeting, no introduction
+   format/likeness check short_kept problems: none
+== A2_mercury (format A): 8 scenes, 80 words (~32 s at 150 wpm), hook 'You jump into your bath and bounce off the mercury.' = 10 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): 
+   - THE HOOK: the hook would take about 4.3 s to say (limit 3 s). The first sentence must have at most 12 words, be said inside 3 seconds and state the impossible thing the first picture shows - no greeting, no introduction
+   format/likeness check short_kept problems: none
+== A3_gravity (format A): 8 scenes, 82 words (~33 s at 150 wpm), hook 'Your knees fold and your phone smashes on the pavement.' = 10 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): 
+   - THE HOOK: the hook would take about 4.3 s to say (limit 3 s). The first sentence must have at most 12 words, be said inside 3 seconds and state the impossible thing the first picture shows - no greeting, no introduction
+   - THE SHAPE: the last line does not hand back to the first picture: no word of the opening line returns in it. No ask of any kind; let a word of the first sentence return in the last line so that the Short loops; keep the length
+   format/likeness check short_kept problems: none
+== B1_oxygen (format B): 14 scenes, 141 words (~56 s at 150 wpm), hook 'You step outside and your match flares like a firework.' = 10 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): 
+   - THE HOOK: the hook would take about 4.3 s to say (limit 3 s). The first sentence must have at most 12 words, be said inside 3 seconds and state the impossible thing the first picture shows - no greeting, no introduction
+   - THE SHAPE: the last line does not hand back to the first picture: no word of the opening line returns in it. No ask of any kind; let a word of the first sentence return in the last line so that the Short loops; keep the length
+   - NOT THE FORMAT, OR TOO MUCH LIKE AN EARLIER SHORT: this Short is format B "Your first day" - the beats are arrive, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, next; format B is arrive, then hour once a scene with wrong then right once, side by side, then next, in this order. Keep exactly the beats arrive, hour, next with that ending, one guide voice, no courtroom, and write it in other words than the earlier Shorts
+   format/likeness check short_kept problems: ['the beats are arrive, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, next; format B is arrive, then hour once a scene with wrong then right once, side by side, then next, in this order']
+== B2_mercury (format B): 13 scenes, 138 words (~55 s at 150 wpm), hook 'You fall in, and the mercury throws you straight back up.' = 11 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): 
+   - THE HOOK: the hook would take about 4.8 s to say (limit 3 s). The first sentence must have at most 12 words, be said inside 3 seconds and state the impossible thing the first picture shows - no greeting, no introduction
+   - THE SHAPE: the last line does not hand back to the first picture: no word of the opening line returns in it. No ask of any kind; let a word of the first sentence return in the last line so that the Short loops; keep the length
+   - NOT THE FORMAT, OR TOO MUCH LIKE AN EARLIER SHORT: this Short is format B "Your first day" - the beats are arrive, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, next; format B is arrive, then hour once a scene with wrong then right once, side by side, then next, in this order. Keep exactly the beats arrive, hour, next with that ending, one guide voice, no courtroom, and write it in other words than the earlier Shorts
+   format/likeness check short_kept problems: ['the beats are arrive, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, next; format B is arrive, then hour once a scene with wrong then right once, side by side, then next, in this order']
+== B3_gravity (format B): 13 scenes, 131 words (~52 s at 150 wpm), hook 'You step off the lander and your knees nearly snap.' = 10 words, spoken numbers 0, stake in line 1: True
+   seat (the writer's ONE fix would be asked to repair): 
+   - THE HOOK: the hook would take about 4.3 s to say (limit 3 s). The first sentence must have at most 12 words, be said inside 3 seconds and state the impossible thing the first picture shows - no greeting, no introduction
+   - THE SHAPE: the last line does not hand back to the first picture: no word of the opening line returns in it. No ask of any kind; let a word of the first sentence return in the last line so that the Short loops; keep the length
+   - NOT THE FORMAT, OR TOO MUCH LIKE AN EARLIER SHORT: this Short is format B "Your first day" - the beats are arrive, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, next; format B is arrive, then hour once a scene with wrong then right once, side by side, then next, in this order. Keep exactly the beats arrive, hour, next with that ending, one guide voice, no courtroom, and write it in other words than the earlier Shorts
+   format/likeness check short_kept problems: ['the beats are arrive, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, hour, next; format B is arrive, then hour once a scene with wrong then right once, side by side, then next, in this order']
