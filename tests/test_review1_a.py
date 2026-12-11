@@ -149,3 +149,17 @@ def test_a1_no_title_pick_for_a_format_b_short_even_when_on(setting):
     st.update("Specials", "id", "SH209912111102", {"format": "B"}); st.update("Specials", "id", "SH209912111103", {"format": "A"})
     assert PK.short_title_ready() == 1
     assert [r["episode_id"] for r in st.rows("Owner_Actions") if r["kind"] == "short_title"] == ["SH209912111103"]      # the B Short keeps its series title
+
+
+# ------------------------------------------------------------------ A3: the A/B-test note only for a film that is really public; words for his phone
+def test_a3_the_ab_note_only_for_a_public_film_and_in_phone_words(setting):
+    from whatifs import packaging as PK
+    setting("NATIVE_TEST_REMINDER_ON", "TRUE"); st = core.store(); now = core.now_utc()
+    for ep, status in (("EPA3LIVE", "LIVE"), ("EPA3KILL", "KILLED"), ("EPA3HOLD", "HOLD_QC"), ("EPA3PRIV", "STUCK_PRIVATE"), ("EPA3DOWN", "UNPOSTED")):
+        st.append("Episodes", [{"episode_id": ep, "yt_id": f"v{ep}", "slot_et": (now - dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"), "status": status, "title": ep}])
+        st.append("Packaging_Tests", [{"episode_id": ep, "yt_id": f"v{ep}", "variant": k, "title": f"T {k}", "thumb_file": ""} for k in "AB"])
+    PK.ab_ready(now); PK.ab_ready(now); PK.ab_ready(now)
+    rows = [r for r in st.rows("Owner_Actions") if r.get("kind") == "ab_ready"]
+    assert [r["episode_id"] for r in rows] == ["EPA3LIVE"], [r["episode_id"] for r in rows]              # never a dead, held, private or taken-down film
+    t = rows[0]["text"]
+    assert "On your phone: open https://studio.youtube.com/video/vEPA3LIVE/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare" in t and not t.count("On a computer"), t

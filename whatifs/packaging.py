@@ -320,6 +320,7 @@ def ab_ready(now=None):
     Drive. His tap "I started it" marks the test (`native_test`), so code edits nothing of the video inside it (`may_edit`). Nothing waits for him.
     Returns how many were told."""
     if not S("NATIVE_TEST_REMINDER_ON", bool): return 0
+    from whatifs.dash import PUBLIC_LONG                                      # REVIEW1 A3: the one list of a long video's statuses once it is public
     now = now or now_utc(); st = store(); n = 0
     told = {r.get("episode_id") for r in st.rows("Owner_Actions") if r.get("kind") == "ab_ready"}
     by = {}; due = []
@@ -327,6 +328,7 @@ def ab_ready(now=None):
     for e in st.rows("Episodes"):
         ep = e.get("episode_id"); rows = sorted(by.get(ep, []), key=lambda r: str(r.get("variant") or "")); rel = parse_iso(e.get("slot_et"))
         if ep in told or not e.get("yt_id") or len(rows) < 2 or not rel or rel > now: continue
+        if str(e.get("status") or "").upper() not in PUBLIC_LONG: continue      # REVIEW1 A3: only a film that is really public (never killed, held, taken down or stuck private)
         if (now - rel).total_seconds() > AB_READY_DAYS * 86400: continue      # K8 (MEND list, review 10): a long video out in the last AB_READY_DAYS only
         due.append((rel, e, rows))
     due.sort(key=lambda x: x[0], reverse=True)
@@ -335,7 +337,7 @@ def ab_ready(now=None):
         pairs = " ".join(f"{r.get('variant')}: {str(r.get('title') or '')[:100]}" + (f" (thumbnail https://drive.google.com/file/d/{str(r.get('thumb_file'))[6:]}/view)"
                          if str(r.get("thumb_file") or "").startswith("drive:") else "") + "." for r in rows)
         NT.send("ab_ready", f"Optional: YouTube's own A/B test is ready for \"{str(e.get('title') or ep)[:80]}\" - {len(rows)} titles and thumbnails. "
-                f"On a computer, open https://studio.youtube.com/video/{e['yt_id']}/edit and choose Test & Compare. "
+                f"On your phone: open https://studio.youtube.com/video/{e['yt_id']}/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare (or open it on a computer). "
                 f"Tap I started it and the pipeline changes nothing of this video while the test runs. {pairs}",
                 [("I started it", f"NATIVETEST {ep}"), ("Leave it", "OK")], episode=ep, tier="week", dedupe_key=f"ab_ready|{ep}")
         n += 1
