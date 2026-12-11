@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 171 code modules, 1283 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 171 code modules, 1294 settings, 119 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -398,7 +398,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Lever_Changes | 12 | ts, change_id, ticket_id, lever_class, dept, target ... |  |
 | Watch_Pages | 3 | url, hashes, ts |  |
 | Features | 9 | id, week, url, class, what, claim ... |  |
-| Research_Agenda | 17 | id, ts, updated, source, ref, signature ... |  |
+| Research_Agenda | 18 | id, ts, updated, source, ref, signature ... |  |
 | Gold | 9 | id, card, flaw, good, bad, source_ref ... |  |
 | Exams | 13 | id, card, judge, chain, pairs, right_both ... |  |
 | Doctor | 9 | id, episode, line, edits_offered, edits_taken, refused ... |  |
@@ -418,9 +418,10 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Line_Marks | 12 | episode_id, yt_id, ts, start, end, units ... |  |
 | Traffic | 7 | yt_id, kind, window, source, views, share ... |  |
 | Decisions | 18 | id, ts, rule, key, old, new ... |  |
-| Card_Contests | 9 | id, ts, card, episode_id, maker_win, maker_lose ... |  |
+| Card_Contests | 10 | id, ts, card, episode_id, maker_win, maker_lose ... |  |
 | Optimizer | 11 | id, ts, card, round, old_hash, new_hash ... |  |
 | Card_Text | 5 | card, version, text, state, ts |  |
+| Results_Digest | 6 | ts, text, hash, measured, videos, json |  |
 | Candidates | 11 | id, ts, kind, title, how, sources ... |  |
 | Owner_Input | 1 | input |  |
 | Owner_Desk | 15 | n, ts, sha, verbatim, verdict, how ... |  |
