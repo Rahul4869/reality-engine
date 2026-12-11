@@ -644,7 +644,7 @@ def test_18_a_void_look_of_a_long_video_holds_nothing_and_the_check_is_wired(bar
     st, ev = CON.p_look_bar({"look": void}); assert (st, ev) == (CON.NA, void["why"]) and CON.failed([{"feature": "look_bar", "status": st, "evidence": ev}]) == []
     assert CON.p_look_bar({}) == (CON.NA, "not judged")
     names = [f[0] for f in CON.FEATURES]; f = {x[0]: x for x in CON.FEATURES}
-    assert f["look_bar"][1:3] == ("final", CON.p_look_bar) and names.index("look_bar") == names.index("viewer_floor") + 1
+    assert f["look_bar"][1:3] == ("final", CON.p_look_bar) and names.index("film_stranger") == names.index("viewer_floor") + 1 and names.index("look_bar") == names.index("viewer_floor") + 2      # JOIN4: 8bec652 (the MEND list K-items) put film_stranger right after viewer_floor on purpose
     assert RG.CHECK_OWNER["look_bar"] == "D13" and ("whatifs/episode.py", "look") in RG.ENTRY["D13"] and ("whatifs/episode.py", "look_fix") in RG.ENTRY["D6"]
 
 def test_22_l3_the_sweep_also_asks_look_bar_of_every_long_video_and_the_rehearsal_asserts_it(bar):
