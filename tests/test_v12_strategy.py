@@ -467,7 +467,7 @@ def test_the_ticket_is_told_once_it_exists_and_the_brief_carries_the_whole_text_
     assert STR.tell(JAN) == 0 and not [a for a in core.store().rows("Owner_Actions") if a.get("kind") == "strategy"]     # the ticket write failed: nothing is said
     MEMO.write(memo); assert STR.tell(JAN) == 1 and STR.tell(JAN) == 0
     a = next(a for a in core.store().rows("Owner_Actions") if a.get("kind") == "strategy")
-    assert a["text"] == STR.text_of(decisions()[0]) and a["text"].startswith("Strategy decided: 5 long videos a month instead of 4 (STANDARD_MAX_LONG_PER_MONTH 4 -> 5). Why: ")
+    assert a["text"] == STR.text_of(decisions()[0]) and a["text"].startswith("Strategy decided: 5 long videos a month instead of 4. Why: ")      # REVIEW1 A8: no cell name or "4 -> 5" line
     assert a["text"].endswith(" free). It should move the long watch hours: the watch hours a long video earns in its first 28 days up. Nothing to do - tap Undo to take it back."), a["text"]      # audit F10: the sentence typed out, word for word
     assert "Nothing to do - tap Undo to take it back." in a["text"] and json.loads(a["buttons"]) == [["Undo", f"STRATEGY UNDO {row['id']}"]] and not a["expires_at"]
     b = STR.brief(JAN + dt.timedelta(hours=20))
@@ -1932,6 +1932,6 @@ def test_a_slots_decision_is_told_in_these_exact_words(monkeypatch, setting):
     planted SLOTS decision is held here as literal words (V4's own break at "tap Undo" stands in proving/breaks/V4.json; no break of its own)."""
     ceo(setting); plant_target(monkeypatch, "STANDARD_MAX_LONG_PER_MONTH", 5, why="January has five Saturdays and the money holds five")
     c, _ = STR.next_move(JAN); row, _memo = STR.decide(c, JAN); assert row["rule"] == "SLOTS", row
-    assert STR.text_of(row) == ("Strategy decided: 5 long videos a month instead of 4 (STANDARD_MAX_LONG_PER_MONTH 4 -> 5). Why: January has five Saturdays and "
+    assert STR.text_of(row) == ("Strategy decided: 5 long videos a month instead of 4. Why: January has five Saturdays and "      # REVIEW1 A8: no "(STANDARD_MAX_LONG_PER_MONTH 4 -> 5)"
                                 "the money holds five. It should move the long watch hours: the watch hours a long video earns in its first 28 days up. "
                                 "Nothing to do - tap Undo to take it back."), STR.text_of(row)

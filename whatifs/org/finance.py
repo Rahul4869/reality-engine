@@ -726,7 +726,7 @@ def advice(now=None, fuel=False):
     if not parts: return ""
     try: m = re.search(r"cost per 1,000 engaged views (unknown|Rs [\d,\.]+)", STR.company_line(now)); per_k = m.group(1) if m else "unknown"
     except Exception as e: per_k = "unknown"; log(f"finance: the advice's cost per 1,000 views was not read: {scrub(e)[:100]}", "WARN")
-    try: plan = "; ".join(f"{k} {v.get('target')}" for k, v in list(STR.targets(now).items())[:4]) or "the targets in force are unchanged"
+    try: plan = "; ".join([STR.plain(k, S(k), v.get("target")) for k, v in STR.targets(now).items() if str(v.get("target")) != str(S(k))][:4]) or "the targets in force are unchanged"      # REVIEW1 A8: in words, only what moves
     except Exception as e: plan = "the targets in force are unchanged"; log(f"finance: the advice's plan was not read: {scrub(e)[:100]}", "WARN")
     text = "Recharge advice for the month - " + "; ".join(parts) + f". Cost per 1,000 engaged views {per_k}. Next month's plan: {plan}. "
     if pick:

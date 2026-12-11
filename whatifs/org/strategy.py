@@ -351,6 +351,9 @@ WORDS = {"STANDARD_MAX_LONG_PER_MONTH": "{new} long videos a month instead of {o
 def rule_of(key): return next((r for r in RULES if key in r["keys"]), None)
 
 def plain(key, old, new):
+    if str(key).startswith("playbook:") and key not in WORDS:                 # REVIEW1 A8: a playbook rule in words, never "playbook:<role> from empty to ..."
+        role = str(key).split(":", 1)[1].replace("_", " ")
+        return f"a new rule for the {role}: {new}" if not old else f"the {role}'s rule now reads: {new} (it read: {old})"
     return WORDS.get(key, "{key} from {old} to {new}").format(key=key, old=old or "empty", new=new or "empty")
 
 def targets(now=None):
@@ -524,7 +527,7 @@ def text_of(r, st=None):
         cand = next((c for c in (st or store()).rows(CAND) if c.get("id") == cid), None) if cid else None          # FIX-V5b (CR 16): the caller's own Sheet
         if (cand or {}).get("filed_by") == "observatory": return OBS.seen_line(cand, r)
     p = _js(r.get("prediction"), {}); up = "up" if p.get("direction") == "up" else "down"
-    return (f"Strategy decided: {plain(r['key'], r['old'], r['new'])} ({r['key']} {r['old']} -> {r['new']}). Why: {r['why']}. It should move "
+    return (f"Strategy decided: {plain(r['key'], r['old'], r['new'])}. Why: {r['why']}. It should move "      # REVIEW1 A8: no cell name, no "old -> new" code line
             f"{BOARD_WORDS.get(p.get('board'), p.get('board'))}: {METRIC_WORDS.get(p.get('metric'), p.get('metric'))} {up}. Nothing to do - tap Undo to take it back.")
 
 def tell(now=None, st=None):
