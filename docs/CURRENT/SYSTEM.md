@@ -146,7 +146,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | moving_share | final | the share of the finished film that really moves - measured on the file where the renderer played a clip made by a model - is at least MOVING_SHARE_MIN_LONG, and the seconds of clip the video paid for are on screen and moving (the motion ladder) |
 | stock_share | final | real footage (NASA, Pexels) is a short anchor: STOCK_SHARE_MAX_PCT of the film at most, never the first picture, never two in a row, changed, no clip whose title names a person, every credit in the description |
 | viewer_floor | final | the judged floor: two strong first-time viewers of two model families named the first minute of this film over the video the owner rejected in every look, and kept the planted ladder - a film they cannot tell from it is held (the judged floor) |
-| film_stranger | final | a stranger who sees ONLY the first LONG_STRANGER_S seconds of the finished long video, with its sound (one call), says what it is about, understood it by LONG_GET_IT_BY_S, heard a clear voice and would keep watching at least LONG_WATCH_MIN of 10 - a miss or a call that could not look keeps the film from his silence (private, his review card); never a hold of the upload, never a repair (K11b) |
+| film_stranger | final | a stranger who sees ONLY the first LONG_STRANGER_S seconds of the finished long video, with its sound (one call), says what it is about, understood it by LONG_GET_IT_BY_S, heard a clear voice and would keep watching at least LONG_WATCH_MIN of 10 - a miss or a call that could not look keeps the film from his silence (private, his review card); never a hold of the upload, never a repair |
 | look_bar | final | the look bar for a long video: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the film's own flattened picture did not; its free fix is one more render with more light, a livelier place and more changes of framing; a long video still below the bar after it is kept and waits for his tap on its own card, never more than LOOK_HOLDS_MAX_RUN in a row |
 | makers_line | final | the maker's line: a film that carries his line ends on it word for word after its lead-in, over the film's last picture, with the line on his record and in the description that is sent; a film without one speaks and writes none (the maker's line) |
 | takeaways_written | final | every department run of this episode finished its six steps and wrote a valid takeaway |
@@ -169,7 +169,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | short_type | short_file | the top line and the captions of a Short of format A read at a glance on a phone: each at least SHORT_TYPE_MIN_PCT of the frame height, measured on the made file (JOB 3; another format: not part of it) |
 | short_open_move | short_file | the first three seconds of a Short of format A move: every half second changes and the frame at 3 s has travelled from frame 1, measured on the made file (JOB 3) |
 | short_scenes | short_file | a Short of format A shows its planned scenes: the scenes counted on the made file are the plan's, inside the format's range (JOB 3) |
-| short_stranger | short_file | a stranger who sees ONLY the finished Short, with its sound (one call), says in one sentence its premise's subject and event, understood it by SHORT_GET_IT_BY_S, found at most SHORT_MISMATCH_MAX scenes whose picture does not show what the voice says, heard a clear voice and would watch again at least SHORT_WATCH_MIN of 10 - code decides (K11, his item 623) |
+| short_stranger | short_file | a stranger who sees ONLY the finished Short, with its sound (one call), says in one sentence its premise's subject and event, understood it by SHORT_GET_IT_BY_S, found at most SHORT_MISMATCH_MAX scenes whose picture does not show what the voice says, heard a clear voice and would watch again at least SHORT_WATCH_MIN of 10 - code decides (his item 623) |
 | short_bed | short_file | a Short of format A sounds a music bed 6 to 26 dB under the voice and an accent on every scene change, measured on the made file (JOB 3) |
 | release_sheet | release | every setting of a Short's release sheet that code sets was kept by YouTube, Instagram and Facebook as each platform itself answers (or was repaired once), and each got the one master file (the release sheet) |
 
@@ -953,7 +953,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
-| a stranger who sees only the opening of the finished film, with its sound: one call (K11b) | 1 | 4.93 | 4.93 |
+| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
@@ -979,7 +979,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
-| a stranger who sees only the opening of the finished film, with its sound: one call (K11b) | 1 | 4.93 | 4.93 |
+| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
@@ -997,8 +997,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.2619 | 1.26 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| a stranger who sees only the finished film, with its sound: one call (K11, his item 623) | 1 | 3.69 | 3.69 |
-| the same stranger hears only the voice take, before any picture is paid: one call (K14) | 1 | 3.32 | 3.32 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.69 | 3.69 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | one video | | | 120.68 |
 ### short S2
@@ -1010,8 +1010,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.4913 | 1.49 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| a stranger who sees only the finished film, with its sound: one call (K11, his item 623) | 1 | 3.79 | 3.79 |
-| the same stranger hears only the voice take, before any picture is paid: one call (K14) | 1 | 3.35 | 3.35 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.79 | 3.79 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.35 | 3.35 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | one video | | | 123.42 |
 ### short S3
@@ -1023,8 +1023,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.2619 | 1.26 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| a stranger who sees only the finished film, with its sound: one call (K11, his item 623) | 1 | 3.69 | 3.69 |
-| the same stranger hears only the voice take, before any picture is paid: one call (K14) | 1 | 3.32 | 3.32 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.69 | 3.69 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | one video | | | 118.3 |
 ### the month at the shipped settings
