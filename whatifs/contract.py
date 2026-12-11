@@ -1042,7 +1042,7 @@ def _caption_font(ctx):
     if FAKE or not S("SHORT_FONT_NEEDED_ON", bool) or not isinstance(ctx.get("short_file"), dict): return None
     from whatifs import shortab as AB
     if os.path.isfile(AB.ANTON) and os.path.getsize(AB.ANTON) > 0: return None
-    return FAIL, "the Short was drawn without its caption font (fonts/Anton-Regular.ttf was missing), so its words are in a stand-in font"
+    return FAIL, "its caption font was missing when it was drawn, so its words are in a stand-in font"      # his words (the held card's "What they found"): no file path
 
 def p_short_type(ctx):
     """JOB 3 (D13; the owner's verdict of 10 Dec, point 1): THE WORDS READ AT A GLANCE ON A PHONE - on the made file, the height of the top line and of
