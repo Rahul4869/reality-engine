@@ -74,7 +74,10 @@ def cadence(now=None, skip_wait=False):
     made = [t for t, h, _ in mine if not h]
     if made and not any(h and t > max(made) for t, h, _ in mine):      # CR-B7 10: a Short made after the stop clears its memo at once - before the week, the month and the spacing answer
         from whatifs.org import repairs as RP
-        if RP.on(): RP.short_clear(now)
+        if RP.on():
+            RP.short_clear(now)
+            from whatifs import notify as NT                 # REVIEW1 S11: a Short made after a run of kept ones closes that run's card at once
+            NT.close_key(f"{BREAKER}|", "a new Short was made and is on its way out", prefix=True)
     week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400); month = sum(1 for t in made if t.strftime("%Y-%m") == now.strftime("%Y-%m"))
     if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
@@ -138,7 +141,8 @@ def _breaker(rows):
                           f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
                        [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
-                       default="the Shorts stay kept; the next one is tried when the stop's wait ends", dedupe_key=f"{BREAKER}|{min(rows, key=lambda x: str(x.get('ts')))['id']}")
+                       default="the Shorts stay kept; the next one is tried when the stop's wait ends", expires_h=S("SHORT_STOP_WAIT_H", float),      # REVIEW1 S11: it leaves his list when the stop's wait ends
+                       dedupe_key=f"{BREAKER}|{min(rows, key=lambda x: str(x.get('ts')))['id']}")
     except Exception as e: log(f"the card about kept Shorts was not sent: {scrub(e)[:120]}", "WARN"); return None
 
 def made_this_month(now=None):
