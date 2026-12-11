@@ -354,8 +354,8 @@ def run(ep_id=None):
         dec4 = next(x for x in st.rows("Decisions") if x.get("key") == "SHORT_SHARE_S2" and x.get("state") == "undone")
         act4 = next(a for a in st.rows("Owner_Actions") if a.get("kind") == "strategy" and dec4["id"] in str(a.get("buttons")))
         assert act4["text"] == STR4.text_of(dec4), ("the owner was not told the decision word for word", act4["text"][:200], STR4.text_of(dec4)[:200])
-        assert act4["text"].startswith("Strategy decided: ") and f" ({dec4['key']} {dec4['old']} -> {dec4['new']}). Why: " in act4["text"] and act4["text"].endswith(STRATEGY_TOLD_TAIL), \
-            ("the decision was not told against the words typed here (V4 audit F10: text_of compared with itself)", act4["text"][-220:])      # U1Q-256: an independent source
+        assert act4["text"].startswith("Strategy decided: Short format S2: 20% of the Shorts instead of 40%. Why: ") and dec4["key"] not in act4["text"] and "->" not in act4["text"] and act4["text"].endswith(STRATEGY_TOLD_TAIL), \
+            ("the decision was not told against the words typed here (V4 audit F10: text_of compared with itself)", act4["text"][-220:])      # U1Q-256: an independent source. JOIN4: REVIEW1 A8's words typed here - no cell name, no old -> new
         n4 = sum(1 for x in st.rows("Decisions") if x.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and x.get("state") not in ("judged", "hand", "watch"))
         u4 = sum(1 for x in st.rows("Decisions") if x.get("state") == "undone")
         STRATEGY_SAID[:] = [said4]                                                           # the sweep's rehearsal branch takes these words (a second walk would plant twice)
