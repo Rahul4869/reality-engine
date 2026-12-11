@@ -1373,6 +1373,7 @@ DEFAULTS = {
  "SHORT_MIN_S_B": ("50", "JOB 3: the shortest a Short of format B may be, in seconds (the anchor, WINNERS.md row 13, ran 62 s; DECISION.md: about 60)"),
  "SHORT_MAX_S_B": ("64", "JOB 3: the longest a Short of format B may be, in seconds"),
  "SHORT_TYPE_MIN_PCT": ("4.0", "JOB 3 (the owner's verdict of 10 Dec: the words far too small to read on a phone): the top line and the captions of a Short of format A or B are at least this tall, in percent of the frame height, measured on the made file (check short_type; S1-S3 measured about 3)"),
+ "SHORT_SERIES_DAYS_MAX": ("3", "COMPANY C1: a series of format B goes on day by day on the same premise up to this many parts (it ends sooner when its last part was read below the channel's usual); a starting value, no benchmark"),
  "SHORT_BED_UNDER_DB": ("14", "JOB 3 (the owner's verdict: no sound): the music bed of a Short of format A or B is mixed this many dB under the guide's speaking level (check short_bed reads it on the made file: 6 to 26 dB passes)"),
  "SHORT_HOOK_WORDS_MAX": ("12", "v12 V2c: the first spoken sentence of a Short (the hook) has at most this many words"),
  "SHORT_HOOK_BY_S": ("3", "v12 V2c: the hook must END inside this many seconds of the real voice (about 6 in 10 viewers swipe away inside 3 seconds)"),
