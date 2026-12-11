@@ -226,7 +226,9 @@ def test_v4_the_cost_model_prices_the_voice_by_the_engine_in_use_before_and_afte
     sec = (FMT.short_len("A")[0] + FMT.short_len("A")[1]) / 2
     assert L["voice"]["item"] == "eleven_tts" and L["voice"]["inr"] == pytest.approx(EL.chars(sec) / 1000 * 0.08 * u * rt, abs=0.01), L["voice"]
     assert LL["voice"]["item"] == "eleven_tts" and LL["voice"]["inr"] == pytest.approx(EL.chars(core.S("RUNTIME_MAX_SEC", float)) / 1000 * 0.08 * u * rt, abs=0.01)
-    assert L["sound"]["stage"] == "sound" and L["sound"]["inr"] == pytest.approx((60 / 60 * 0.6 + 2.0 * 0.002 + 1.5 * 0.002) * u, abs=0.01), L["sound"]      # an empty library: one minute of music, a rise and a hit
+    share = core.S("ELEVEN_SOUND_USD_MONTH", float) / core.S("SHORTS_PER_MONTH", int)      # an empty library: a minute of music, a rise and a hit - at most the Short's share of the month's cap
+    assert L["sound"]["stage"] == "sound" and L["sound"]["inr"] == pytest.approx(min(60 / 60 * 0.6 + 2.0 * 0.002 + 1.5 * 0.002, share) * u, abs=0.01), L["sound"]
+    assert 12 * L["sound"]["inr"] <= core.S("ELEVEN_SOUND_USD_MONTH", float) * u * 12 / core.S("SHORTS_PER_MONTH", int) + 0.01
     assert "sound" not in LL                                                                 # a long video keeps its code-made bed
     assert CG.stage_of("eleven_tts", "fal") == "tts" and CG.stage_of("eleven_sound_music", "fal") == "sound" and CG.stage_of("kling", "fal") == "visuals"
     setting("ELEVEN_MODEL", "turbo"); assert CG.voice_inr(100) == pytest.approx(EL.chars(100) / 1000 * 0.04 * u * rt)
