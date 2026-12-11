@@ -296,3 +296,20 @@ def test_b7_the_ear_rewrite_estimate_prices_the_shorts_own_voice(setting):
     want = round(core.S("SHORT_VARIANT_EST_INR", float) + core.S("PSYCHE_EST_INR", float) + CG.voice_inr(30.0, short=True), 2)
     assert CG.voice_inr(30.0, short=True) > CG.voice_inr(30.0) and STRG.miss_inr(30.0) == want, (STRG.miss_inr(30.0), want)
     setting("SHORT_VOICE_PRO_ON", "FALSE"); assert STRG.miss_inr(30.0, psyche=False) == round(core.S("SHORT_VARIANT_EST_INR", float) + CG.voice_inr(30.0), 2)      # off: as before
+
+
+# ------------------------------------------------------------------ B8 (area 2 no. 10): no batch is created that the job's guard would cancel at once
+def test_b8_a_batch_is_not_created_when_the_jobs_guard_leaves_no_time_to_wait_for_it(monkeypatch):
+    """Review 1 area 2 no. 10: with the job's guard under BATCH_CLOSE_LOOKS x BATCH_CLOSE_GAP_S (180 s) away, ask_batch created a batch and then
+    cancelled it at once (its wait ends before it starts), then asked directly. MENDED: the deadline is read first - the direct call, no batch."""
+    import time
+    from whatifs import models as M, governor as G
+    posted, direct = [], []
+    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(G, "claude_allowed", lambda: True); monkeypatch.setattr(G, "monthly_cap_reached", lambda maintenance=False: False)
+    monkeypatch.setattr(G, "opus_allowed", lambda: True); monkeypatch.setattr(M, "_claude_body", lambda *a, **k: ({"model": "fake-sonnet", "temperature": 0.8}, {}, {}, 0, "fake-sonnet", None))
+    monkeypatch.setattr(M.requests, "post", lambda url, **k: posted.append(url) or _R(500, {}, "refused"))
+    monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: direct.append(role) or {"ok": 1})
+    monkeypatch.setattr(M, "PREPROD", {"on": True, "deadline": time.time() + 150})
+    assert M.ask_batch("sonnet", "s", "p", force=True) == {"ok": 1} and direct == ["sonnet"] and posted == [], posted      # no batch made only to be cancelled
+    monkeypatch.setattr(M, "PREPROD", {"on": True, "deadline": time.time() + 3600}); direct.clear()
+    M.ask_batch("sonnet", "s", "p", force=True); assert any("messages/batches" in u for u in posted) and direct == ["sonnet"], posted      # time to wait: the batch is tried as before
