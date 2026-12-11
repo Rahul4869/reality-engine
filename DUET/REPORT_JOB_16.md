@@ -67,7 +67,7 @@ A passing test proves an old tap changes nothing and starts no card on every roa
 - A4 test_gap_a4_the_alarm_of_a_failed_default_closes_when_the_default_runs_at_the_next_tick: expire_defaults
   (notify.py:486-509) raises pipeline_stop|default|<id>; the default runs next tick and the alarm stays. Change notify.py:498-508, :514.
 
-### Cards (tests/test_duet_settled_cards.py)
+### Cards (tests/test_duet_settled_rows.py)
 - C1 test_gap_c1_the_top_up_reminder_is_one_row_for_one_matter: one low balance is 3 open rows over 3 days (key carries the
   India date, notify.py:55, :233-235); the morning message (digests.py:100) repeats old numbers. Change manage.py:1813, :1819.
 - C1b test_gap_c1b_his_i_have_recharged_tap_settles_the_top_up_reminder_on_every_face: FUNDED (dash.funded, dash.py:941-953)
@@ -146,7 +146,7 @@ Command: cd /home/claude/settled && WI_FAKE=1 timeout 600 python -m pytest tests
 | merge | 1 | 9 failed in 1.42s |
 | stale_taps | 1 | 4 failed, 1 passed in 0.86s |
 | alarms | 1 | 4 failed, 1 passed in 1.14s |
-| cards | 1 | 9 failed in 1.17s |
+| rows (was cards) | 1 | 9 failed in 1.17s |
 
 Totals: 26 failing (gaps), 9 passing (kinds that work).
 
