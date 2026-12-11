@@ -58,8 +58,7 @@ def test_b1_the_strangers_call_has_room_to_think_and_still_answer_and_inr_prices
 
 
 # ------------------------------------------------------------------ B1a (the desk's ruling on B1): the call keeps its room, the plan prices a planned look
-@pytest.mark.usefixtures("market")
-def test_b1a_the_plan_prices_a_planned_look_while_the_call_keeps_its_whole_room_and_the_hero_clip_still_fits(monkeypatch, setting, tmp_path):
+def test_b1a_the_plan_prices_a_planned_look_while_the_call_keeps_its_whole_room_and_the_hero_clip_still_fits(monkeypatch, setting, tmp_path, market):      # noqa: F811 - JOIN4: the fixture as an argument - the proof's serial runner (shim/minitest.py) gives no pytest.mark.usefixtures (tests/test_v12_floor.py)
     """The desk's ruling B1a: B1 priced each stranger look at its 9,000-token ceiling, so the month's line for a second of hero clip fell (on the
     joined head below the cheapest ranked hero clip: the rehearsal's clip pick did not fit). MENDED: the call still carries its whole room (a look is
     never cut); inr() - the plan lines, the estimates and the door - prices the answer room plus STRANGER_PLAN_THINK_TOK (1,500): the 2,500 output
