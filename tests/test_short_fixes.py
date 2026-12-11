@@ -358,7 +358,7 @@ def test_f4_run_with_skip_wait_still_stops_at_the_upload_lock_and_the_long_slots
     monkeypatch.setattr(SH, "due", lambda now=None, skip_wait=False: True); monkeypatch.setattr(SH, "cadence", lambda now=None, skip_wait=False: (True, ""))
     monkeypatch.setattr(LA, "due_check", lambda: False); monkeypatch.setattr(LA, "lock_state", lambda: "on")
     assert SH.run(now=NOW4, skip_wait=True) == {"ok": False, "skipped": "upload_lock"}
-    monkeypatch.setattr(LA, "lock_state", lambda: "off"); monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None: {"premise": MOON, "origin": "ai"})
+    monkeypatch.setattr(LA, "lock_state", lambda: "off"); monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None, fmt=None: {"premise": MOON, "origin": "ai"})
     monkeypatch.setattr(SH, "_budget_ok", lambda est: (False, "Rs 5 left after this, Rs 900 kept for 1 long slot(s)"))
     r = SH.run(now=NOW4, skip_wait=True); assert r["skipped"] == "budget" and "kept for 1 long slot" in r["why"]
 
