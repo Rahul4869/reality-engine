@@ -103,11 +103,13 @@ def line(now=None):
     if later and str(bar.get("until") or ""):
         rise = dt.date.fromisoformat(str(bar["until"])) + dt.timedelta(days=1)
         R = f" The bars rise on {rise:%d %b %Y}: {int(later['hours']):,} hours or {int(later['shorts']):,} Shorts views."
+    D = ("" if str(r.get("date") or "") == now.date().isoformat() else
+         (f" (the numbers of {r.get('date')}: today's reading comes with the daily learning job)" if str(r.get("date") or "") == (now.date() - dt.timedelta(days=1)).isoformat()
+          else f" (the numbers of {r.get('date')}: today's could not be read)"))
+    fb = first_bar(now)                                                          # ROLES B4 (item 636): both gates, each as have / need with its pace in weeks
+    if fb is not None: return f"Scoreboard: {_gate('first tier', fb, rows)} | {_gate('full gate', bar, rows)}{E}.{R}" + D
     return (f"Scoreboard: {head} | Shorts views that count: {shorts:,} of {bar_s:,} in 90 days - {shorts / 90:,.0f} a day, the bar needs {bar_s / 90:,.0f}"
-            f" | long watch hours: {hours:.1f} of {bar_h:,} in 12 months - {hours / 365:.2f} a day, the bar needs {bar_h / 365:.1f}{E}.{R}"
-            + ("" if str(r.get("date") or "") == now.date().isoformat() else
-               (f" (the numbers of {r.get('date')}: today's reading comes with the daily learning job)" if str(r.get("date") or "") == (now.date() - dt.timedelta(days=1)).isoformat()
-                else f" (the numbers of {r.get('date')}: today's could not be read)")))      # RUL-MU2fix 28 + CR-MU2fix 4: he judges what he sees - yesterday's number is never shown as today's, and the brief normally leaves before the day's job
+            f" | long watch hours: {hours:.1f} of {bar_h:,} in 12 months - {hours / 365:.2f} a day, the bar needs {bar_h / 365:.1f}{E}.{R}" + D)      # RUL-MU2fix 28 + CR-MU2fix 4: he judges what he sees - yesterday's number is never shown as today's, and the brief normally leaves before the day's job
 
 def met(r, bar):
     """v12 B9 (step 8b): one Scoreboard row meets the Partner Program's bar - its subscribers AND (its long watch hours OR its Shorts views). A row with
@@ -121,6 +123,8 @@ def apply_now(now=None):
     rows = _rows() if on() else []
     if not rows: return None
     r = rows[-1]; today = bars(now)
+    fb = first_bar(now)                                                          # ROLES B4 (item 636): one card the day EITHER gate is met
+    if fb is not None: return _apply_both(r, today, fb)
     if not met(r, today): return None
     subs, hours, shorts = _num(r.get("subs"), int), _num(r.get("hours"), float) or 0.0, _num(r.get("shorts_90"), int) or 0
     road = (f"{hours:,.1f} of {int(today['hours']):,} long watch hours in 12 months" if hours >= int(today["hours"])
@@ -133,6 +137,76 @@ def apply_now(now=None):
     old = next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == key), None)      # FIX-B9a (CR-B9 item 5): the bar is told ONCE, open or closed - with TWO_SCREENS_ON off too (notify's once-rule runs only while it is on)
     if old: return old["id"]
     return NT.send("ypp_tier", text, tier="now", urgent=True, dedupe_key=key)
+
+# ------------------------------------------------------------------ ROLES B4 (his item 636): both gates, as YouTube counts them as near as the API allows
+def first_bar(now=None):
+    """The first tier of today (cell YPP_FIRST_BARS: the first entry whose `until` is empty or not yet past); None when the cell is empty - the
+    one-bar line and its cards as before."""
+    try: b = [x for x in json.loads(S("YPP_FIRST_BARS") or "[]") if isinstance(x, dict)]
+    except Exception: b = []
+    if not b: return None
+    today = _day(now).isoformat()
+    return next((x for x in b if not str(x.get("until") or "") or str(x["until"]) >= today), b[-1])
+
+def _pace(rows, key, cast):
+    """One number's change a day at the newest reading, against the newest row dated at least PACE_DAYS before it; None without both."""
+    have = [r for r in rows if _num(r.get(key), cast) is not None]
+    if not have: return None
+    c = have[-1]; day = dt.date.fromisoformat(str(c["date"]))
+    old = [r for r in have if str(r.get("date")) <= (day - dt.timedelta(days=PACE_DAYS)).isoformat()]
+    if not old: return None
+    o = old[-1]; return (_num(c[key], cast) - _num(o[key], cast)) / (day - dt.date.fromisoformat(str(o["date"]))).days
+
+def gate_days(rows, bar):
+    """Days to a gate at this pace: its subscribers AND the faster of its two roads (long watch hours or Shorts views), each from the newest
+    reading's change over at least PACE_DAYS (the hours and the Shorts views are rolling windows: their own drift, never a promise). 0 = met;
+    None = no pace yet (or no subscriber reading); math.inf = not at this pace."""
+    r = rows[-1]
+    if _num(r.get("subs"), int) is None: return None
+    if met(r, bar): return 0
+    paces = {k: _pace(rows, k, c) for k, c in (("subs", int), ("hours", float), ("shorts_90", int))}
+    if all(p is None for p in paces.values()): return None
+    def d(key, cast, need):
+        v = _num(r.get(key), cast) or 0; p = paces[key]
+        if v >= need: return 0
+        return math.inf if p is None or p <= 0 else math.ceil((need - v) / p)
+    return max(d("subs", int, int(bar["subs"])), min(d("hours", float, int(bar["hours"])), d("shorts_90", int, int(bar["shorts"]))))
+
+def _gate(name, bar, rows):
+    """One gate as he reads it: have / need of each number, then its pace in weeks - "met", "not at this pace", never a promise."""
+    r = rows[-1]; subs = _num(r.get("subs"), int); hours = _num(r.get("hours"), float) or 0.0; shorts = _num(r.get("shorts_90"), int) or 0
+    bs, bh, bsh = int(bar["subs"]), int(bar["hours"]), int(bar["shorts"]); n = gate_days(rows, bar)
+    if subs is None: P = "no pace without a subscriber reading"
+    elif n == 0: P = "met"
+    elif n is None: P = "no pace yet: 28 days of readings are needed"
+    elif n > TEN_YEARS: P = "not at this pace"
+    else: P = f"at this pace: about {math.ceil(n / 7):,} weeks"
+    return (f"{name} ({bs:,} subscribers and {bh:,} long watch hours or {bsh:,} Shorts views): {'no reading' if subs is None else f'{subs:,}'} / {bs:,} subscribers, "
+            f"{hours:,.1f} / {bh:,} hours, {shorts:,} / {bsh:,} Shorts views - {P}")
+
+def _road(r, bar):
+    hours, shorts = _num(r.get("hours"), float) or 0.0, _num(r.get("shorts_90"), int) or 0
+    return (f"{hours:,.1f} of {int(bar['hours']):,} long watch hours in 12 months" if hours >= int(bar["hours"])
+            else f"{shorts:,} of {int(bar['shorts']):,} Shorts views in 90 days")
+
+def _apply_both(r, full, first):
+    """ONE card the day EITHER gate is met: each gate is told once, open or closed (a full gate's card tells the first tier too); both met the same
+    day are one card. Returns the card's id, the id of the card that told it, or None."""
+    keys = {str(x.get("dedupe_key") or ""): x for x in store().rows("Owner_Actions")}
+    fkey = f"ypp_first:{first['subs']}:{first['hours']}:{first['shorts']}"; key = f"ypp_bar:{full['subs']}:{full['hours']}:{full['shorts']}"
+    told_full = keys.get(key); told_first = keys.get(fkey) or next((x for k, x in keys.items() if k.startswith("ypp_bar:")), None)
+    want = [g for g, m, t in (("first tier", met(r, first), told_first), ("full gate", met(r, full), told_full)) if m and not t]
+    if not want:
+        old = told_full if met(r, full) else (told_first if met(r, first) else None)
+        return old["id"] if old else None
+    subs = _num(r.get("subs"), int)
+    part = {"first tier": f"first tier ({subs:,} of {int(first['subs']):,} subscribers and {_road(r, first)})",
+            "full gate": f"full gate ({subs:,} of {int(full['subs']):,} subscribers and {_road(r, full)})"}
+    text = (f"Reached by our reading of {r['date']}: the Partner Programme's {' and its '.join(part[g] for g in want)}. "
+            "YouTube also asks for 3 public uploads in the last 90 days - this card does not count them. "
+            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card.")
+    from whatifs import notify as NT
+    return NT.send("ypp_tier", text, tier="now", urgent=True, dedupe_key=key if "full gate" in want else fkey)
 
 def can_tell():
     """v12 B9 (step 8b): the Scoreboard can look - STRATEGY_ON and its newest row has a subscriber reading; then its daily rule (apply_now) is the ONE
