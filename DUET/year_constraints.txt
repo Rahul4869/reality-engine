@@ -1,0 +1,38 @@
+# JOB 14 (c): the exact package versions of the Linux run that made the JOB 14 tests green (duet/year, 11 Dec 2026).
+# Machine: Ubuntu 24.04.5 LTS, x86_64, CPython 3.11.18, ffmpeg 6.1.1-3ubuntu5, node v22.23.5.
+# These are the packages the Checks workflow's test job installs (checks.yml:62 and :67) and what they pulled in.
+# Each is also the newest version inside the range the workflows ask for, as read from PyPI on 11 Dec 2026.
+# NOT APPLIED ANYWHERE: no workflow, action or requirements file reads this file. It is a record to compare
+# against, and the base of a lock if the desk decides to pin (pip install -c DUET/year_constraints.txt ...).
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+cryptography==45.0.7
+idna==3.21
+iniconfig==2.3.1
+lxml==6.2.1
+numpy==2.0.2
+opencv-python-headless==4.14.0.94
+packaging==26.4
+pillow==12.3.0
+pluggy==1.7.0
+pybind11==3.1.0
+pycparser==3.12
+pygments==2.21.0
+pytest==9.2.0
+python-docx==1.2.0
+pyyaml==6.0.4
+requests==2.34.2
+skia-python==144.1
+soundfile==0.13.1
+typing-extensions==4.16.0
+urllib3==2.8.0
+#
+# Not from a green run - the production-only packages no test installs (requirements.txt and the torch line of
+# every production workflow). What their ranges resolve to on PyPI today, for CPython 3.11, binary wheels:
+#   torch==2.15.0          (range >=2.2,<3; installed from the PyTorch CPU index, whose build may differ)
+#   kokoro==0.9.4          (range >=0.9.4,<1.0)
+#   misaki==0.9.4          (pulled in by kokoro)
+#   transformers==4.57.6   (range >=4.44,<5; 5.27.0 is out and is kept away only by the <5)
+# Newer majors already out and kept away only by the upper bounds: opencv-python-headless 5.1.0.95,
+# pillow 13.0.0, soundfile 0.14.0, cryptography 51.0.1, transformers 5.27.0.
