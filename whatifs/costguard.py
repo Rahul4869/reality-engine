@@ -142,6 +142,14 @@ def _challenger_line(kind):
         L.append(_line("short_first_line_jury", "the second jury on a Short's first line: two sentences, blind", 1, S("SHORT_LINE_JURY_EST_INR", float), "ai_writing"))
     return L
 
+def _clip_sound_line(sec):
+    """TOOLS S1: the clips' own sounds - every second of a moving clip bought from fal heard once by FAL_CLIP_SOUND_MODEL, in whole seconds (a
+    ceiling: a clip whose sound comes back from the cache or fails pays nothing). [] while CLIP_SOUND_ON is off (the lines are today's, key for key)."""
+    if not S("CLIP_SOUND_ON", bool) or float(sec or 0) <= 0: return []
+    n = int(-(-float(sec) // 1))
+    return [_line("clip_sound", "the clips' own sounds: each second of a moving clip heard once by the video-to-audio model", n,
+                  S("PRICE_CLIP_SOUND_USD_S", float) * S("USD_INR", float), "visuals", "s", "clip_sound", None)]
+
 def _credit_lines():
     """v12 V4c (step 2, memo 3.M): the credit's wide lanes as lines of the one cost model - one line a lane (the doctor, the gold pairs, the exam, the
     explore rounds), n = the month's count at the keys' present values. EVERY paid call of a wide lane is a line here: no video's estimate holds one."""
@@ -238,6 +246,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
         from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
+        _short_L += _clip_sound_line(hero_s)                             # TOOLS S1: the sound of every second of its paid clips
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)
@@ -304,6 +313,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     from whatifs.org import cite as CITE, registry as _REG                # v12 B7c (issue 52): the second ask for citations - at most one per judged run
     n_again = len(_REG.CREATIVE_RUNS) if CITE.again_on() else 0           # CR-B7c 6 (RULINGS_U3e 4): each judged run (D4 write, D5 package, D6 plan) may ask once - all are counted
     if n_again > 0: L.append(_line("cite_again", "one more ask for citations after a miss (at most one per judged run)", n_again, S("PRICE_CITE_AGAIN_INR", float), "ai_writing", "call", None, {t: None for t in TEXT}))
+    L += _clip_sound_line(CL.paid_s(CL.SCENE_S, k) + (ls if lr is not None else lv * CL.OLD_CLIP_S))      # TOOLS S1: the sound of every second of its hero and living clips
     return L + [_line(k_, "a small community line", 1, v, k_) for k_, v in v91_lines().items() if v]
 
 def estimate_lines():

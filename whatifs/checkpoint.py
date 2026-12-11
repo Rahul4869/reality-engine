@@ -10,6 +10,7 @@ _PATTERNS = {
     "assets": [r"^assets\.json$", r"^img\d+\.jpg$", r"^clip\d+\.mp4$"],
     "hold": [r"^thumb[^/]*\.jpg$", r"^cover\d(_raw)?\.jpg$", r"^reel\d\.mp4$", r"^thumb_raw\.jpg$"],
 }
+_PATTERNS["assets"].append(r"^csnd_[0-9a-f]{24}\.flac$")      # TOOLS S1: a clip's own sound (clipsound), named by the clip's hash: a resumed film never buys it again
 def _key(stage): return f"_ckpt_{stage}.zip"
 
 def attempts(row):

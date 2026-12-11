@@ -421,7 +421,7 @@ class Job:
                 "teacups": getattr(getattr(self, "show_overlay", None), "cups", None), "atmosphere": getattr(self, "atmosphere", None)}
     # ---- fixes
     def remix(self, lufs):
-        mix = RN.score(self.vo.duration, self.ep, self.events, self.vo.wav_path, design=getattr(self, "design", None)); aud = RN.write_mix(mix, os.path.join(self.out, "mix.wav"), lufs=lufs)
+        mix = RN.score(self.vo.duration, self.ep, self.events, self.vo.wav_path, design=getattr(self, "design", None), **({"clips": self.clip_sounds} if getattr(self, "clip_sounds", None) else {})); aud = RN.write_mix(mix, os.path.join(self.out, "mix.wav"), lufs=lufs)      # TOOLS S1: a remix keeps the clips' own sounds
         self.master = RN.mux(self.video, aud, os.path.join(self.out, "master.mp4")); return self.master
     def rebuild_captions(self): RN.srt(self.tl, self.srt); return self.srt
     def rebuild_video(self):
@@ -679,7 +679,9 @@ def _render(job):
     job.events = events; files["events"] = events
     job.design = SD.design(shots, units, total, getattr(job, "rhythm", None), seed=ep) if S("SOUND_DESIGN_ON", bool) else None
     if job.design is not None and S("SOUND_IMMERSIVE_ON", bool): job.design.update(SD.immersive(shots, units, total, seed=ep))
-    mix = RN.score(total, ep, events, vo.wav_path, design=job.design)
+    from whatifs import clipsound as CS
+    job.clip_sounds = CS.long_pieces(job) if CS.on() else None      # TOOLS S1: each clip's own sound where the render played it (None = today's mix)
+    mix = RN.score(total, ep, events, vo.wav_path, design=job.design, **({"clips": job.clip_sounds} if job.clip_sounds else {}))
     aud = RN.write_mix(mix, os.path.join(out, "mix.wav"))
     return RN.mux(job.video, aud, os.path.join(out, "master.mp4"))
 
@@ -872,6 +874,7 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         except Exception: pass
         files = ORG.work("D6", "assets", ep, lambda b: _assets(shots, units, out, ep, budget=d["stills"] + plan["living"] + plan["kling"], have=have, footage=S_.get("opening")),
                          measure=lambda f_: dict(WR.m_assets(f_), **OPEN.m_cut(f_)))
+        from whatifs import clipsound as CS; CS.prefetch(shots, units, files, ep)      # TOOLS S1: each bought clip's own sound, kept beside it before the checkpoint (never raises; off = nothing)
         need_img = files["anchors"]; miss = [i for i in need_img if i not in files["img"]]
         log(f"images: {len(files['img'])} for {len(shots)} shots (budget {d['stills'] + plan['living'] + plan['kling']}, Kling delivered {files['delivered']['kling']}/{plan['kling']})")
         if need_img and len(miss) / len(need_img) > 0.15:

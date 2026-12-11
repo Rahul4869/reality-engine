@@ -518,7 +518,7 @@ const DEMO = {
   plan: { lines: ["Next: a long video about the Short viewers picked most."], slots: [ { at: iso(now + 28 * H + 12 * MIN) }, { at: iso(now + 4 * D + 28 * H) }, { at: iso(now + 8 * D + 28 * H) } ],
           department_line: { note: "" }, dept_line: {}, changes: {}, scorecard: {} },
   desk: { line: "3 of 3 inputs answered", memos: "" },
-  program: { shorts_series: false, hype_ask: false }, switches: { affiliate_block: false, auto_reload: false, upload_lock: false, skip_below_bar: false, character_theater: true },
+  program: { shorts_series: false, hype_ask: false }, switches: { affiliate_block: false, auto_reload: false, upload_lock: false, skip_below_bar: false, character_theater: true, clip_sound: true },
   /* the panel's sections (whatifs/dash.py panel()) */
   channel: { name: "Your channel",
     tiles: [ { id: "views_28", label: "Views, last 28 days", v: 48200, change_7d: 6300, unit: "", src: "YouTube Analytics" },
@@ -1105,6 +1105,7 @@ function controlsCard() {
       ${"upload_lock" in st || "upload_lock" in sw ? tg("upload_lock", "Upload lock", "On while YouTube keeps uploads private: new videos wait. Switch it off once Google has approved the audit.") : ""}
       ${"skip_below_bar" in st || "skip_below_bar" in sw ? tg("skip_below_bar", "Skip a slot below the bar", "Off: the best version is always made. On: a slot whose best idea is below the quality bar is skipped.") : ""}
       ${"character_theater" in st || "character_theater" in sw ? tg("character_theater", "Characters on screen", "Your approved character portraits appear in the videos.") : ""}
+      ${"clip_sound" in st || "clip_sound" in sw ? tg("clip_sound", "Real sound under every clip", "A sound model watches each moving clip and makes the sound of what it shows, under the voice. About Rs 2.5 a Short. Off: the sound made by code.") : ""}
       ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
       ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>Every topic starts as a Short. Each one is animated in every second.</small></p>
         <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>` : ""}

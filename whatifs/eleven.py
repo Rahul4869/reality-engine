@@ -555,7 +555,7 @@ def _accents_ok(bed, cuts, sounds, sr):
         if top < bdb + AB.ACCENT_DB + 1.0: return False
     return True
 
-def short_bed(total, cuts, seed, path, sr=48000, sounds=None):
+def short_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
     """tools V3: a scenes Short's bed from ElevenLabs (shortab.music_bed asks it first): the bought music at the bed's level, the code's place textures
     and hush (shortab._layers), the bought rise and hit where the plan puts them, the code's accent on the first frame and every scene change.
     None = the code-made bed, WHOLE: off, a piece missing, or an accent the made file's check could not find."""
@@ -566,7 +566,7 @@ def short_bed(total, cuts, seed, path, sr=48000, sounds=None):
     n = max(2, int(float(total) * sr)); bed = music(pieces, n)
     if len(bed) < n: return None
     if sounds:
-        tex, _code_fx, gain = AB._layers(n, sounds, seed, sr); bed = (bed + tex) * gain + moments_fx(n, sounds, pieces, sr)
+        tex, _code_fx, gain = AB._layers(n, sounds, seed, sr, keep); bed = (bed + tex) * gain + moments_fx(n, sounds, pieces, sr)      # the tools join: TOOLS S1's keep - a clip's own sound takes the place texture's seconds here too
     rng = np.random.default_rng(int(hashlib.md5(f"{seed}|accent".encode()).hexdigest()[:8], 16))
     for at in [0.0] + [float(c) for c in cuts or []]:                     # the code's accent, as shortab.music_bed makes it
         m = int(0.16 * sr); u = np.arange(m) / sr

@@ -952,10 +952,13 @@ def _events(acks):
         out.append({"at": a.get("at") or "", "kind": "tap", "text": f"You tapped {_TAP_WORDS.get(head, 'a button')}: " + ("done." if a.get("ok") else "not done.")})
     return {"src": "Run_Log, Dash_Acks", "rows": sorted(out, key=lambda x: str(x["at"]), reverse=True)[:10]}
 
+SETTINGS_MAP.update({"clip_sound": ("CLIP_SOUND_ON", "bool")})      # TOOLS S1: his switch for the clips' own sounds (the page's row "Real sound under every clip")
+
 def _switches():
     from whatifs import launch as LA
     return {"affiliate_block": bool(S("AFFILIATE_ON", bool)), "auto_reload": bool(S("AUTO_RELOAD_ON", bool)), "upload_lock": LA.lock_state() != "off",
-            "skip_below_bar": bool(S("SKIP_IF_BELOW_BAR", bool)), "character_theater": bool(S("CHARACTER_THEATER_ON", bool))}
+            "skip_below_bar": bool(S("SKIP_IF_BELOW_BAR", bool)), "character_theater": bool(S("CHARACTER_THEATER_ON", bool)),
+            "clip_sound": bool(S("CLIP_SOUND_ON", bool))}      # TOOLS S1
 
 def panel(snap):
     """The panel's six sections for the snapshot `snap` (its acks are re-worded as events)."""
