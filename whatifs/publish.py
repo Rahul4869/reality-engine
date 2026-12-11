@@ -35,7 +35,7 @@ def _resume_point(loc, size):
     except requests.RequestException: return ("unknown", None)
     if r.status_code in (200, 201):
         try: return ("done", r.json()["id"])
-        except Exception: return None
+        except Exception: return ("done", None)          # JOB 19 (3): a finished upload whose answer holds no id is DONE, id unknown - never "start a new one"
     if r.status_code == 308:
         rng = r.headers.get("Range"); return ("at", int(rng.split("-")[1]) + 1 if rng else 0)
     return None
@@ -177,7 +177,11 @@ def _ask_unknown(st, mark):
     st.update(LEDGER, "yt_id", mark, {"yt_id": vid})
     return vid
 
-def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=None):
+class UploadIdLost(RuntimeError):
+    """JOB 19 (3): YouTube said the upload is complete (200/201) but its answer holds no readable video id: the video is there, its id unknown.
+    Never tried again and never uploaded a second time: held, with ONE alarm (`_upload_unknown`)."""
+
+def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=None, why=None):
     """PATCH2 P1: an upload gave up while its open session could not be asked - the session may hold the whole video. With the ledger on, ONE row on
     tab Upload_Hashes whose yt_id is "upload_unknown <bytes> <session>" (a long video's next run, and a Short's next release pass, asks that session first: `orphan`), then ONE alarm a
     video (pipeline_stop, key upunknown|<episode>). status = the upload body's status: PATCH2 D3 (REVIEW_P) - a copy that may be there goes public by
@@ -195,7 +199,7 @@ def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=Non
         except Exception as e: log(f"upload ledger: the row of the unknown upload of {ep} was not written ({e})", "ERROR")
     try:
         from whatifs import notify as NT
-        NT.send("pipeline_stop", f"The upload of {ep} may or may not have reached YouTube: the connection was lost while asking." + risk + " " + (
+        NT.send("pipeline_stop", (why or f"The upload of {ep} may or may not have reached YouTube: the connection was lost while asking.") + risk + " " + (
                 "Nothing is uploaded again until YouTube has been looked at - the next run checks there first." if kept else
                 "Look in YouTube Studio before the next run: nothing here checks it first, so it can be uploaded a second time."),
                 tier="now", urgent=True, episode=JOB.get("episode") or None, dedupe_key=f"upunknown|{ep}")
@@ -288,6 +292,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         if session.get("loc"):
             rp = _resume_point(session["loc"], size); session["asked"] = rp[0] if rp else ""      # PATCH2 P1: the session's last answer ("unknown" at the give-up = a ledger row and one alarm)
             if rp and rp[0] == "unknown": raise RuntimeError("the open upload session could not be asked - the same session is asked again, never a second one")      # PATCH1 B3 (M7)
+            if rp and rp[0] == "done" and not str(rp[1] or "").strip(): raise UploadIdLost("YouTube says the upload is complete but did not say the video's id")      # JOB 19 (3)
             if rp and rp[0] == "done": return rp[1]
             if rp and rp[0] == "at": sent = rp[1]
             else: session.clear()
@@ -321,11 +326,18 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                     except requests.RequestException as e:
                         log("upload chunk retry: " + re.sub(r"upload_id=[^&\s')]+", "upload_id=***", str(e)), "WARN"); time.sleep(10 * (a + 1))      # PATCH2 D5 (REVIEW_P): the session's id never reaches the public Actions log
                 else: raise RuntimeError("upload chunk failed")
-                if rr.status_code in (200, 201): return rr.json()["id"]
+                if rr.status_code in (200, 201):
+                    try: return rr.json()["id"]
+                    except Exception: raise UploadIdLost("YouTube says the upload is complete but did not say the video's id")      # JOB 19 (3): done, id unknown - never a second upload
                 if rr.status_code != 308: raise RuntimeError(f"YouTube chunk {rr.status_code}: {rr.text[:300]}")
                 rng = rr.headers.get("Range"); sent = int(rng.split("-")[1]) + 1 if rng else 0; f.seek(sent)
         raise RuntimeError("upload ended without id")
-    try: vid = retry(go, tries=3, wait=30, what="youtube upload")
+    try: vid = retry(go, tries=3, wait=30, what="youtube upload", stop=(UploadIdLost,))
+    except UploadIdLost:                                                          # JOB 19 (3): the video is on YouTube, its id unknown - held, a ledger row (the next run asks the session first) and ONE alarm
+        from whatifs.core import JOB
+        _upload_unknown(path, session.get("loc") or "", "short" if short else "long", fsha, script_sha, led, now, body["status"],
+                        why=f"The upload of {JOB.get('episode') or os.path.basename(str(path))} reached YouTube, but YouTube did not say the video's id, so it is not uploaded again.")
+        raise
     except Exception:
         if session.get("loc") and session.get("asked") == "unknown": _upload_unknown(path, session["loc"], "short" if short else "long", fsha, script_sha, led, now, body["status"])      # PATCH2 P1: the question was lost on the last try - a row and ONE alarm, never a silent give-up
         raise
