@@ -60,6 +60,10 @@ class Unit:
     events: list = None             # v8.10: vocal events from {braces} (breath, gasp, laugh...) on the FIRST piece of the line only
     show: list = None               # v9: show tags on this line ([EXHIBIT A], [METER +1 vale], [JURY], [CLIPBAIT], [/CLIPBAIT]); never spoken
     beat: int = 0                   # v12 V2b: the script's beat this unit's line belongs to (inside.line_beats; 0 when none was handed over)
+    direction: str = ""             # K12 V1: how a Short's line is said (feeling, pace, loudness), sent as the turn's style; never spoken (shortvoice.direct)
+    stress: str = ""                # K12 V1: the one word said with weight (capitals in the request only; captions keep the text)
+    pause_after: float = 0.0        # K12 V1: a directed pause after the line (s)
+    loud: int = 0                   # K12 V1: the directed loudness step (-2 whisper .. +2 projecting), kept on the timeline
 
 # ---------- script parsing ----------
 SPEAKERS = ("DIRECTOR", "SKEPTIC", "HOST_A", "HOST_B", "JUDGE", "WITNESS")      # v9: the judge and the surprise witness
@@ -311,7 +315,9 @@ def short_pick(blend: Blend, speaker_blends: dict | None, seed: str):
 
 def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             seed: str = "lab", humanize: bool = True, breaths: bool = True,
-            backend=None, speaker_blends: dict[str, Blend] | None = None, unit_hook=None, line_beats=None) -> NarrationResult:
+            backend=None, speaker_blends: dict[str, Blend] | None = None, unit_hook=None, line_beats=None, take: bool = False, model: str | None = None) -> NarrationResult:
+    """K12: take=True (a Short's guide) = one flowing take leveled as a WHOLE (a directed whisper stays a whisper) and loosely split before any line
+    is voiced alone; model = the Pro voice model (his tap) or None = today's. Long videos call it without either: unchanged."""
     blend, speaker_blends = short_pick(blend, speaker_blends, seed)      # JOB 4B F4: the guide of a Short speaks in his pick (SHORT_GUIDE_VOICE)
     rng = random.Random(hashlib.md5(f"{seed}|{style}".encode()).hexdigest())
     try:
@@ -333,7 +339,7 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             from whatifs.tts_gemini import GeminiBackend
             spk = {k: (b.gvoice, b.gstyle) for k, b in speaker_blends.items() if b.gvoice}
             if blend.gvoice: spk.setdefault("NARRATOR", (blend.gvoice, blend.gstyle))
-            g = GeminiBackend(spk, episode=seed); g.prime(_director_units(units, speaker_blends)); be, engine = g, "gemini"
+            g = GeminiBackend(spk, episode=seed, **({"model": model, "take": True} if take else {})); g.prime(_director_units(units, speaker_blends)); be, engine = g, "gemini"
         except Exception as e:
             try: from whatifs.core import log, scrub, note_degraded
             except Exception: log = scrub = note_degraded = None
@@ -360,6 +366,17 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         for u in units:
             if u.speaker == "NARRATOR": u.speaker = "DIRECTOR"     # v8.3: in the two-role format an unlabelled line is the Director's: there is never a third voice
     n = max(1, len(units))
+    take_db, took = None, []                                       # K12 V2: a Short's take is leveled as ONE (one gain for every line, then the peak rule)
+    if take and engine == "gemini":
+        try:
+            from whatifs import v91 as V91
+            if V91.on("VOICE_LEVEL_ON"):
+                from whatifs.voiceq import take_gain
+                take_db = take_gain([_trim(np.asarray(be.parts[i], np.float32)) for i in range(len(units)) if i in be.parts])
+        except Exception as e_:
+            take_db = None
+            try: from whatifs.core import log as _lg; _lg(f"take levelling not set ({str(e_)[:120]}) - every line levelled alone", "WARN")
+            except Exception: pass
     chunks, timeline, t = [], [], 0.0
     def add(a):
         nonlocal t
@@ -403,7 +420,10 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         audio, lead = _trim(audio, info=True)
         try:                                                                       # v9.2: per-line levelling + peak limiter (consistent loudness)
             from whatifs import v91 as V91
-            if V91.on("VOICE_LEVEL_ON"):
+            if take_db is not None:                                                # K12 V2: the take's one gain, then the limiter - the directed difference stays
+                from whatifs.voiceq import limiter as _lim
+                audio = _lim(audio * np.float32(10 ** (take_db / 20)), SR, S("VOICE_PEAK_DBFS", float)); took.append(audio)
+            elif V91.on("VOICE_LEVEL_ON"):
                 from whatifs.voiceq import level as _lvl
                 audio = _lvl(audio, SR)
         except Exception as e_: log(f"voice levelling skipped: {e_}", "WARN")
@@ -414,12 +434,14 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
                  "words": [{"w": x["w"], "s": round(start + x["s"], 3), "e": round(start + x["e"], 3)} for x in words],
                  "pause_before": round(pause_before, 3), "pause_before_reasons": why_before + (["breath"] if breath_here else []),
                  "pause_after": 0.0, "pause_after_reasons": [], "beat": int(getattr(u, "beat", 0) or 0)}
+        if getattr(u, "direction", ""): entry.update(direction=u.direction, stress=u.stress, loud=int(u.loud or 0))      # K12 V1: how the line was said (a Short's guide only)
         timeline.append(entry)
         if humanize:
-            tail = ga + ((pacer.hesitation() if natural else rng.uniform(0.35, 0.60)) if u.hesitate_after else 0.0)
+            pa = float(getattr(u, "pause_after", 0) or 0)
+            tail = ga + ((pacer.hesitation() if natural else rng.uniform(0.35, 0.60)) if u.hesitate_after else 0.0) + pa
             if tail:
                 add(_sil(tail)); entry["pause_after"] = round(tail, 3)
-                entry["pause_after_reasons"] = ([f"tag:{u.tag}"] if ga > 0 else []) + (["hesitation"] if u.hesitate_after else [])
+                entry["pause_after_reasons"] = ([f"tag:{u.tag}"] if ga > 0 else []) + (["hesitation"] if u.hesitate_after else []) + (["direction"] if pa > 0 else [])
     add(_sil(0.6))
     raw = np.concatenate(chunks)
     raw_path = out_base + "_raw.wav"
@@ -432,6 +454,9 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
           "humanized": humanize, "duration": dur, "units": timeline, "engine": engine, "engine_note": engine_note,
           "gemini_voices": {k: v.gvoice for k, v in speaker_blends.items() if v.gvoice} if engine == "gemini" else {},
           "align": getattr(be, "align", {}), "tts_stats": getattr(be, "stats", {})}
+    if take_db is not None and took:                                   # K12 V2: the level rule, measured on the take as levelled (before the master chain)
+        from whatifs.voiceq import stats as _vst
+        tl["level"] = dict(_vst(np.concatenate(took)), mode="take", gain_db=round(float(take_db), 2))
     tl_path = out_base + "_timeline.json"
     json.dump(tl, open(tl_path, "w"), indent=1)
     return NarrationResult(wav_path, tl_path, dur, blend.voiceprint(), style)

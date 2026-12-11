@@ -70,11 +70,13 @@ def table_read_runs(arm_on=None):
     if str(S("ROOM_MODE") or "v1").strip().lower() == "v2": return False
     return str(S("TABLE_READ_MODE") or "").strip().lower() in ("on", "true", "yes", "1") if arm_on is None else bool(arm_on)
 
-def voice_inr(seconds):
-    """The voice of `seconds` of narration at the price of the day, the re-takes of TTS_RETAKES included (0 when the engine is not the paid one)."""
+def voice_inr(seconds, short=False):
+    """The voice of `seconds` of narration at the price of the day, the re-takes of TTS_RETAKES included (0 when the engine is not the paid one).
+    K12 V4: short=True (a Short's guide) is priced on the Pro voice model while his tap has it on (SHORT_VOICE_PRO_ON)."""
     if str(S("TTS_ENGINE") or "").strip().lower() != "gemini": return 0.0
     from whatifs import tts_gemini as T
-    return T.est_inr(float(seconds)) * (1 + max(0, S("TTS_RETAKES", int)))
+    pro = "pro-tts" if short and S("SHORT_VOICE_PRO_ON", bool) else None
+    return T.est_inr(float(seconds), pro) * (1 + max(0, S("TTS_RETAKES", int)))
 
 def short_shots(fmt):
     """(paid hero clips, seconds each clip covers, pictures, seconds of the Short) for a Short of this format BEFORE it is written: the middle of the
@@ -217,7 +219,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         _short_L = [_line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips}),
                 _line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics}),
                 _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, S("REPLAN_SHORT_INR", float), "ai_writing", "", None, {"text:short_writer": n_var + 1}),
-                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec), "tts", "", "gemini_tts", {"voice_job": 1})] +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (K11, his item 623)", 1, STRG.inr(sec), "ai_writing"), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call (K14)", 1, STRG.inr(sec, picture=False), "ai_writing")]
+                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", "gemini_tts", {"voice_job": 1})] +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (K11, his item 623)", 1, STRG.inr(sec), "ai_writing"), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call (K14)", 1, STRG.inr(sec, picture=False), "ai_writing")]
         from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
         from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
