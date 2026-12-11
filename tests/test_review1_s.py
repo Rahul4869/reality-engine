@@ -117,6 +117,43 @@ def test_s2_the_job_clock_is_the_first_step_of_the_shorts_job_and_its_limit_is_t
     assert job["timeout-minutes"] == SH.SHORT_JOB_MIN == SH.MAKING_STALE_MIN and 0 < SH.MAKE_MIN < SH.SHORT_JOB_MIN
 
 
+# ------------------------------------------------------------------ S3: "Post it" only for a judgement - never a measured fault, never a check that did not run
+def _ledger(sid, stage, feature, status):
+    core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": stage, "feature": feature, "status": status, "evidence": "x"}])
+
+
+def test_s3_the_kept_shorts_card_offers_post_it_only_when_a_judgement_kept_the_last_one(monkeypatch, setting):
+    """Review 1 area 1 no. 3 by the desk's RULING: the breaker card offered "Post it" for the last kept Short whatever kept it - also a MEASURED
+    visible fault (short_type, short_scenes, short_open_move) or a check that never ran - and one tap posted it. MENDED: "Post it" only when every
+    check that kept it is a judgement (the stranger, the look bar) that ran and said FAIL; else the card asks nothing and says a new Short is made."""
+    from tests.test_mend_11dec import _kept_rows, _rp_on
+    from whatifs import shorts2 as SH, specials as SP, notify as NT
+    _rp_on(setting); SP.register(); now = core.now_utc(); posted = []
+    monkeypatch.setattr(SP, "approve", lambda sid, replace=False, kept=False: posted.append((sid, kept)) or f"posted {sid}")
+    cases = (("SH209912120101", "FILE_HELD (short_type)", [("short_file", "short_type", "FAIL")], False),                  # measured: words too small
+             ("SH209912120201", "FILE_HELD (short_scenes, short_open_move)", [("short_file", "short_scenes", "FAIL"), ("short_file", "short_open_move", "FAIL")], False),
+             ("SH209912120301", "HELD (short_look)", [("short_file", "short_look", "N/A")], False),                           # the look bar could not look
+             ("SH209912120401", "HELD (not every gate ran)", [], False),                                                     # a gate that did not run
+             ("SH209912120501", "HELD (short_look, short_type)", [("short_file", "short_look", "FAIL"), ("short_file", "short_type", "FAIL")], False),      # a judgement AND a measured fault
+             ("SH209912120601", "HELD (short_stranger)", [("short_file", "short_stranger", "FAIL")], True),                  # judgements alone: his eye may overrule them
+             ("SH209912120701", "FILE_HELD (short_look, short_stranger)", [("short_file", "short_look", "FAIL"), ("short_file", "short_stranger", "N/A"), ("short_file", "short_stranger", "FAIL")], True))
+    for sid, status, ledger, post in cases:
+        first = sid[:-1] + "0"
+        _kept_rows(now, (first, 30, "HELD (short_stranger)"), (sid, 28, status))
+        for stage, f, s in ledger: _ledger(sid, stage, f, s)
+        rows = [r for r in SH._rows() if r["id"] in (first, sid)]
+        SH._breaker(rows); c = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "shorts_kept" and r.get("episode_id") == sid]
+        assert len(c) == 1, (sid, c); btn = [b[0] for b in json.loads(c[0]["buttons"])]
+        if post: assert btn == ["Post it", "Keep it"] and "Post it posts that one" in c[0]["text"], c[0]
+        else:
+            assert btn == [] and not NT.asks(c[0]) and "Post it" not in c[0]["text"] and "not a matter of taste" in c[0]["text"] and "Nothing for you to do." in c[0]["text"], c[0]      # was: Post it on every card
+        assert SH.judged_only(rows[-1]) is post, sid
+        if not post:
+            assert "The next Short is made after a 72-hour wait." in c[0]["text"], c[0]["text"]
+            assert SP._kept_answer(c[0], f"SHORTS KEPT POST {sid}").startswith("kept: it has a fault the pipeline found") and posted == []      # a typed or old tap posts nothing
+    SP._kept_answer({}, "SHORTS KEPT POST SH209912120601"); assert posted == [("SH209912120601", True)]                                  # a judgement: his word posts it
+
+
 # ------------------------------------------------------------------ S7: a pause set while a Short is written stops its paid pictures
 def test_s7_a_pause_set_while_the_short_is_written_stops_it_before_any_picture_is_bought(monkeypatch, setting):
     """Review 1 area 1 no. 7: the pause was asked only at the start (due): a pause he set while the script was written still let make() pay for every
