@@ -148,6 +148,15 @@ def test_a_dashboard_write_refused_is_bounded_a_tick(board, monkeypatch, case, a
     assert len(net.calls) <= 2 * 5
 
 
+def test_a_dashboard_store_down_for_a_day_is_told_once(board, monkeypatch):
+    """FAULT (silent): the dashboard's store refuses every write (a revoked or expired Cloudflare token) - his dashboard, where he answers his cards,
+    stays frozen at the last good snapshot, and nothing tells him: each tick logs 'dashboard snapshot not written' (dash.py:465) and that is all."""
+    K.install(monkeypatch, lambda m, u, kw: K.Resp(401, {"success": False, "errors": [{"code": 10000, "message": "Authentication error"}]}))
+    for _ in range(48): DS.publish()
+    told = [r for r in K.owner_rows() if "dashboard" in str(r.get("text")).lower()]
+    assert len(told) == 1, f"{len(told)} notes after 48 ticks of a dashboard that cannot be written"
+
+
 def test_a_dashboard_timeout_raises_to_the_tick_which_goes_on(board, monkeypatch):
     """A time-out of the store raises out of dash.publish; the tick's own try catches it (manage.py tick, 'dashboard snapshot skipped')."""
     K.install(monkeypatch, lambda m, u, kw: K.timeout())

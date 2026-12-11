@@ -456,7 +456,25 @@ def publish():
             rp = requests.put(base + "app_html", headers={"Authorization": f"Bearer {tok}", "Content-Type": "text/html"}, data=html.encode(), timeout=30)
             if rp.status_code < 300: set_setting("DASH_APP_HASH", h)
     snap = build_snapshot()
-    return _put_snapshot(_CFKV(acc, ns, tok), snap)
+    ok = _put_snapshot(_CFKV(acc, ns, tok), snap)
+    _down(ok)
+    return ok
+
+def _down(ok):
+    """JOB 19 (9): the dashboard's store refusing every write is told to him ONCE - one row, delivered as its tier says, after DASH_DOWN_TELL_AFTER refused writes in
+    a row (cell DASH_DOWN_COUNT; 0 = never told, as before). A write that goes clears the count, so a later outage is told again. Never raises."""
+    try:
+        after = S("DASH_DOWN_TELL_AFTER", int); n = S("DASH_DOWN_COUNT", int) or 0
+        if ok or after <= 0:
+            if n: set_setting("DASH_DOWN_COUNT", "0")
+            return
+        n += 1; set_setting("DASH_DOWN_COUNT", str(n))
+        if n == after:
+            from whatifs import notify as NT
+            NT.send("dash_down", f"Your dashboard is not updating: its store refused the last {n} updates, so it still shows the last numbers it got. "
+                    "Videos and messages go on as before. If you do nothing, the dashboard stays as it is and updates again by itself once its store takes them.",
+                    tier="now", default="the dashboard updates again by itself once its store takes the updates", dedupe_key="dash_down")
+    except Exception as x: log(f"dashboard: the refused writes could not be counted ({type(x).__name__})", "WARN")
 
 def _put_snapshot(kv, snap):
     """The ONE writer of the dashboard's snapshot (KV key `snapshot`): `publish` and the alarm that needs no Google (`alarm_on_top`, v12 DRIFT S8
