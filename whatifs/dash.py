@@ -20,9 +20,10 @@ def _two():
 PRIVATE_LINE = "{name}: the text is in WhatsApp and your e-mail."      # v12 B-OWNER (PART 6): a row whose text holds a script or an unreleased premise
 SPECIAL_LINE = "Your new {what} waits for your Approve. Watch it from the link in your e-mail; Remake makes a new one."      # item 596: a special's card names the thing and his tap, never its script
 NOTES = {"department_line": "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.",          # R5-5 (4): where a row's batch has not landed the section says so
-         "treasury": "The savings line, the two pockets and the monthly recharge advice come with the treasury batch after the launch. Building it needs nothing from you; until then the top-up reminders reach you as they do today.",
+         "treasury": "The savings line is below. Once a month the recharge advice comes in your morning message: each balance, how long it lasts and one suggested top-up. It needs nothing from you.",      # FACE2 T5: the treasury has landed
          "features": "The feature watch comes after the launch. It needs nothing from you.",
-         "appetite": "The appetite readings come with batch V4b."}
+         "appetite": "Each new long video is read every hour of its first 48 hours: its views, likes, comments and the viewers asking for more. It needs nothing from you.",      # FACE2 T5: it has landed; never a batch name
+         "appetite_off": "The hourly reading of a new long video is switched off.", "treasury_off": "The monthly recharge advice is switched off; the top-up reminders reach you as before."}
 SOURCE_KEYS = ("v", "value", "views", "inr", "pct")      # a number under one of these keys needs a non-empty `src` beside it (P13's lesson)
 
 def _text(r, n=None):
@@ -316,7 +317,7 @@ def _learning(two, learned):
     """What the channel learns: lessons (the snapshot's `learned`), research and observations with their source and date, experiments, and the notes of
     what lands with a later batch."""
     out = {"lessons": [], "research": {"topics": [], "outliers": [], "observations": []}, "experiments": [],
-           "appetite": {"note": NOTES["appetite"]}, "features": {"note": NOTES["features"]}, "department_line": {"note": NOTES["department_line"]}, "register": []}
+           "appetite": {"note": NOTES["appetite" if S("APPETITE_ON", bool) else "appetite_off"]}, "features": {"note": NOTES["features"]}, "department_line": {"note": NOTES["department_line"]}, "register": []}
     if not two: return out
     from whatifs import owner_view as OV
     from whatifs.org import risk as RISK
@@ -353,7 +354,7 @@ def _plan(two, now=None):
 def _owner_money(two, now=None):
     """The Money tab's new lines: his WhatsApp month (`costguard.owner_messages`, PART 8), the treasury's note and (v12 V4b step 10) the credit's field and (V4c step 14) the monthly savings line
     and (PR10) the month's GitHub machine time (`machine_time.reading`)."""
-    out = {"whatsapp": {}, "treasury": {"note": NOTES["treasury"]}, "credit": {}, "savings": {"line": "", "src": "Cost_Log, Cache_Stats, Decisions"}, "machine": {"line": "", "tag": "", "src": ""}}
+    out = {"whatsapp": {}, "treasury": {"note": NOTES["treasury" if S("RECHARGE_ADVICE_ON", bool) else "treasury_off"]}, "credit": {}, "savings": {"line": "", "src": "Cost_Log, Cache_Stats, Decisions"}, "machine": {"line": "", "tag": "", "src": ""}}
     try:
         from whatifs.org import finance as FIN
         out["savings"]["line"] = FIN.savings_line()                                  # v12 V4c step 14: the monthly savings line (snapshot field money.savings)
