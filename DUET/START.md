@@ -288,3 +288,10 @@ REPORT: DUET/REPORT_JOB_13.md.
 - No key, no paid call, no sign-up, no pull request, no workflow run. You are never a part of the pipeline.
 - END: when jobs 5 to 13 are reported, or the credit stop is reached, or it is 17 Dec 2026 18:00 UTC: write END as the last
   line of your last report and stop for good.
+
+## 11 DEC 2026, 06:46 UTC - THE CREDIT READING IS SETTLED: THE SHORT LIST DOES NOT APPLY
+The owner showed the desk your first answer: "CREDIT: USD 16 used this week", and that you cannot see the total. A figure of USD
+USED THIS WEEK is the reading this file asks for. The total is USD 500 by the owner's own word: you do not need to see it.
+So: do EVERY open job, 5 to 13, in the order given above (job 9 at once; job 8 and job 10 part 2 jump the queue when their
+head is named). First line of every report and answer: CREDIT: USD x of 500 used. No new job once x reaches 425. ALL work stops
+at x = 450. The rule "only jobs 9, 8, 10, 6 and 5" holds only if the USD-used figure itself can no longer be read.
