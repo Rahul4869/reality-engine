@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 171 code modules, 1283 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 172 code modules, 1289 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -452,6 +452,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/checkpoint.py | Saves and restores an episode's expensive state (plan, assets) in the owner's Drive so a retry never pays twice. |
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |
 | whatifs/clips.py | The clip market (D6): the clip models as the provider's own pages state them, the rule that picks the best-ranked model the month's plan can pay, the request built from a model's row, and clips bought and priced by the second. |
+| whatifs/clipsound.py | Real sound for each moving clip: a video-to-audio model on fal makes the sound of what the clip shows, laid under the voice (CLIP_SOUND_ON). |
 | whatifs/community.py | The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. |
 | whatifs/contract.py | Feature Contract: every promised feature is a named HARD check at a stage, judged from real evidence; a FAIL holds the episode and sends the owner a decision message. |
 | whatifs/core.py | Settings, storage (Google Sheet or local rehearsal store), logging, cost log and Google sign-in. |
@@ -955,9 +956,10 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
 | the blind judge's second look at a free-written scene: another slot, a planted picture beside it | 0.5 | 10.0 | 5.0 |
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 108 s | 0.099 | 10.69 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 687.29 |
+| one video | | | 697.98 |
 ### ladder
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -980,9 +982,10 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
 | the blind judge's second look at a free-written scene: another slot, a planted picture beside it | 0.5 | 10.0 | 5.0 |
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 96 s | 0.099 | 9.5 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 656.31 |
+| one video | | | 665.81 |
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -993,7 +996,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 113.67 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 25 s | 0.099 | 2.48 |
+| one video | | | 116.15 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1004,7 +1008,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 116.28 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 25 s | 0.099 | 2.48 |
+| one video | | | 118.76 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1015,17 +1020,18 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 111.29 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 28 s | 0.099 | 2.77 |
+| one video | | | 114.06 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| long videos | 4 | 687.29 | 2749.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 114.24 | 1485.09 |
+| long videos | 4 | 697.98 | 2791.92 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 116.78 | 1518.09 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 399.99 |
-| one month | | | 4823.94 |
+| one month | | | 4899.7 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 5350 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
