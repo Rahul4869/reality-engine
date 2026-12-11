@@ -385,3 +385,11 @@ SEED_TOPICS.md: 40 topics for this channel in those formats, each with two first
 could travel now (name the occasion or trend and its date where one applies, 12 Dec 2026 to 31 Jan 2027); ranked; mark any
 that risks YouTube's reused or inauthentic content rules and leave it out of the top 30.
 Copy nothing: patterns and short quotes only. A claim without a counted source is marked GUESS.
+
+## 11 DEC 2026, 08:37 UTC - WHO DECIDES (read before your next report)
+NEVER put a choice about the build to the OWNER: he decides only his money, his limits and his own taps. A call you cannot make
+(a prompt contradiction that touches a default, a token, a design) goes to the DESK: write it in your report under the heading
+"FOR THE DESK", most important first, and carry on with your next job. In your words to the owner say only what is DONE and
+what you are doing next, in two or three lines. DECIDED BY THE DESK today: the seven calls at the end of REPORT_JOB_5.md and
+the token of REPORT_JOB_6.md (the research job gets the built-in read-only token, never the merge token) - a builder of the
+desk mends them; do not mend them again.
