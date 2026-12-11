@@ -359,6 +359,21 @@ def _company(topic, ep, rs=None):
     txt = "\n".join(out)
     return (txt[:COMPANY_MAX - 1] + "\n") if txt else ""
 
+def _offer(fmt, now=None):
+    """ROLES R2 (item 636): the occasions of the next OCCASION_AHEAD_DAYS days and this week's rising angles of the trend scout, OFFERED to the Short's
+    writers - taken only when it fits the premise and the format, never forced ('' when SHORT_OFFER_CHARS is 0 or nothing is on offer). Never raises."""
+    cap = S("SHORT_OFFER_CHARS", int)
+    if cap <= 0: return ""
+    try:
+        from whatifs import occasions as OCC
+        now = now or now_utc(); oc = OCC.ahead_line(now); tr = OCC.week_trends(now)
+    except Exception as e: log(f"the week's offer was not read for the Short's writers ({scrub(e)[:100]})", "WARN"); return ""
+    if not oc and not tr: return ""
+    parts = ([f"occasions ahead: {oc}"] if oc else []) + (["rising this week: " + " | ".join(f"'{t}'" for t in tr)] if tr else [])
+    txt = (f"AN OFFER FROM THIS WEEK (take it only if it fits this premise and the format {fmt}: an angle or a first line may use it; never force it): "
+           + "; ".join(parts) + ".")
+    return (txt if len(txt) <= cap else txt[:cap - 3].rstrip() + "...") + "\n"
+
 def write(topic, fmt, hook, ep, hist):
     """SHORTS_VARIANTS scripts in the Short's format (one call each, nobody sees another's answer). A script the viewer's seat finds clean goes to the
     blind jury (strong judges of two model families see every candidate); the winner gets ONE fix with every measured problem named."""
@@ -378,6 +393,7 @@ def write(topic, fmt, hook, ep, hist):
     day = AB.day_of(topic["premise"]) if AB.on(fmt) and FMT.SHORTS[fmt].get("ending") == "next_day" else 0      # JOB 3: a Short of format B tells one day of its premise's series
     if day: base += f"SERIES DAY: {day}\n" + (f"YESTERDAY (DAY {day - 1}) ENDED ON: '{topic['yesterday']}' - today keeps that promise.\n" if topic.get("yesterday") and day > 1 else "")      # COMPANY C1
     base += _company(topic, ep)                                         # COMPANY C2 (audit S3, S5, S8): what the company knows, capped at COMPANY_MAX characters
+    base += _offer(fmt)                                                 # ROLES R2 (item 636): this week's occasions and rising angles, an offer taken only when it fits
     from whatifs.org import finance as FIN
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
