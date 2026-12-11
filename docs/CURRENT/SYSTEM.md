@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 172 code modules, 1293 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 172 code modules, 1294 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -1074,7 +1074,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
 | Review the new video | creative_review | card | needs | what the card itself says will happen |
 | Watch before it posts | floor_eye | card | needs | what the card itself says will happen |
-| A special is ready | special_ready | card | needs | what the card itself says will happen |
+| Your new Short is ready | special_ready | card | needs | what the card itself says will happen |
 | Your line for the film | maker_line | card | needs | nothing changes; it is reported in the morning message |
 | Your verdict | owner_verdict | card | needs | nothing changes; it is reported in the morning message |
 | A department is stuck | org_stuck | card | needs | it waits on your list |
