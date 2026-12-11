@@ -20,8 +20,8 @@ def _steps(wf, job):
 
 
 def test_the_long_videos_font_step_retries_and_its_fonts_are_cached():
-    for wf, job in (("pipeline.yml", "produce"), ("fix.yml", "fix")):
-        steps = _steps(wf, job); i = next(k for k, s in enumerate(steps) if s.get("name") == "Tools")
+    for wf, job in (("pipeline.yml", "produce"), ("fix.yml", "fix"), ("special.yml", "special"), ("checks.yml", "guard_and_rehearsal")):      # REVIEW1 B11: + the Shorts' job and the rehearsal
+        steps = _steps(wf, job); i = next(k for k, s in enumerate(steps) if str(s.get("name", "")).startswith("Tools"))
         cache = [s for s in steps[:i] if str(s.get("uses", "")).startswith("actions/cache@") and (s.get("with") or {}).get("path") == "fonts"]
         assert cache and cache[0]["with"]["key"].startswith("fonts-"), (wf, "no fonts cache before the font step")
         lines = [l for l in steps[i]["run"].splitlines() if "curl" in l]

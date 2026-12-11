@@ -262,3 +262,17 @@ def test_b10_the_brief_job_outlives_its_own_batch_wait():
     assert "ask_batch(" in inspect.getsource(MG.monthly_brief) and "max_wait_min" not in inspect.getsource(MG.monthly_brief)      # the default wait applies
     for j in _wf("brief.yml")["jobs"].values():
         assert int(j["timeout-minutes"]) >= core.S("BATCH_MAX_WAIT_MIN", float) + 15, j["timeout-minutes"]                         # the wait, the installs and the direct call
+
+
+# ------------------------------------------------------------------ B11 (verified Duet no. 14, first half) and B14 (area 4 no. 8): two workflow steps
+def test_b11_the_shorts_job_and_the_rehearsal_fetch_the_font_with_retries_and_never_hide_a_failure():
+    """Verified Duet no. 14: checks.yml never fetched Anton (the rehearsal judged a Short in a fallback font); special.yml fetched it once with
+    "|| true" and no retry. MENDED: the render job's retrying step and its cache in both, and no "|| true": a font that cannot be fetched stops the
+    job before any paid step (tests/test_long_l6.py pins the step's shape in all four jobs)."""
+    for wf, job in (("special.yml", "special"), ("checks.yml", "guard_and_rehearsal")):
+        steps = _wf(wf)["jobs"][job]["steps"]; i = next(k for k, s in enumerate(steps) if str(s.get("name", "")).startswith("Tools"))
+        lines = [l for l in steps[i]["run"].splitlines() if "curl" in l]
+        assert len(lines) == 2 and any("Anton-Regular" in l for l in lines) and not any("|| true" in l for l in lines), (wf, lines)
+        assert any(str(s.get("uses", "")).startswith("actions/cache@") and (s.get("with") or {}).get("key") == "fonts-v1" for s in steps[:i]), wf
+        run = next(k for k, s in enumerate(steps) if "whatifs.cli special" in str(s.get("run", "")) or "whatifs.cli rehearsal" in str(s.get("run", "")))
+        assert i < run, (wf, i, run)                                                                    # fetched before the Short is made or rehearsed
