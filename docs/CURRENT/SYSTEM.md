@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 171 code modules, 1283 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 171 code modules, 1288 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -244,7 +244,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | setting | default | meaning |
 |---|---|---|
 | WA_ON | TRUE | WhatsApp messages and chat (only once WA_TOKEN / WA_PHONE_ID / OWNER_WA secrets exist); email always goes too |
-| BUILDS_ON | TRUE | owner-ordered changes and repairs are built by Claude Code in GitHub Actions on the owner's Claude plan (secret CC_OAUTH_TOKEN); FALSE = nothing is built automatically |
+| BUILDS_ON | TRUE | owner-ordered changes and repairs are built by Claude Code in GitHub Actions on the pipeline's own pay-per-use Claude key (secret ANTHROPIC_KEY, the key the writing uses; item 630), inside the build money door (BUILD_EST_USD, BUILD_MAX_USD, BUILDS_MONTH_INR); FALSE = nothing is built automatically |
 | DASH_ON | TRUE | the pipeline writes the dashboard snapshot to Cloudflare KV after each tick (only once CF_ACCOUNT_ID / CF_KV_NAMESPACE_ID / CF_KV_TOKEN exist) |
 
 **Knowledge Palace**
@@ -874,7 +874,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | AUDIT_EVERY_M | D11 | int | 1 to 2 | 1 | - | the next complete run |
 | FEATURES_EVERY_D | D11 | int | 7 to 14 | 7 | - | the next complete run |
 | EXAM_EVERY_D | D11 | int | 30 to 60 | 30 | - | the next complete run |
-| BUILD_CAPS | D11 | json | 0 to 600 | - | up: a larger cap lets a build use more of your Claude plan | the next complete run |
+| BUILD_CAPS | D11 | json | 0 to 600 | - | up: a larger cap lets a build use more turns and minutes of the month's build money | the next complete run |
 | PREFLIGHT_ON | D12 | bool | - | - | off: paid steps would start without the free health checks | the next complete run |
 | NUMBERS_PER_MIN_MAX | D13 | float | 1 to 8 | 1 | up: it weakens a quality gate | viewer_numbers |
 | GRAPHICS_MAX_LONG | D13 | int | 0 to 8 | 1 | up: it weakens a quality gate | viewer_numbers |
@@ -1102,3 +1102,4 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | A key has no end date | token_undated | card | needs | nothing changes; it is reported in the morning message |
 | A cast voice is gone | voice_gone | card | needs | nothing changes; it is reported in the morning message |
 | A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
+| A change waits for 1st | build_wait | card | needs | nothing changes; it is reported in the morning message |
