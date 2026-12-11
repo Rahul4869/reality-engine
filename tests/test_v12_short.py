@@ -239,7 +239,7 @@ def test_the_writers_get_one_fix_with_every_measured_problem_named(monkeypatch):
 
 def test_a_clean_script_needs_no_fix_and_only_clean_scripts_reach_the_jury(monkeypatch):
     asked = _writer(monkeypatch); sc = SH.write({"premise": MOON}, "S1", "you_pov", "SHT1", [])
-    assert asked.count("short_fix") == 1 and sc["_write"]["clean"] == 3 and sc["_write"]["fixed"] == 0      # the join: the MEND list's K15b asks the writer once to mend the blind judges' weakest point of a CLEAN winner too (was 0 asks); the fix is taken only if it stays clean
+    assert asked.count("short_fix") == 1 and sc["_write"]["clean"] == 3 and sc["_write"]["fixed"] == 1      # the join: the MEND list's K15b asks the writer once to mend the blind judges' weakest point of a CLEAN winner too (was 0 asks); the fix is taken only if it stays clean - it stays clean here, so it is taken (JOIN3 F2: fixed was 0; K15b's own test, test_mend_11dec, pins the same "taken" = fixed 1)
     clean = good(); flawed = with_line(clean, 2, "By evening the street is quiet. Subscribe for more.")
     def first(prompt): return clean if "Variant 2 of 3" in prompt else flawed
     asked = _writer(monkeypatch, first=first); sc = SH.write({"premise": MOON}, "S1", "you_pov", "SHT2", [])
@@ -306,11 +306,12 @@ def test_the_real_production_makes_a_short_in_every_format(monkeypatch, setting)
         assert r["ok"] and r["kind"] == "short" and r["format"] == fmt and r["status"] == "AWAITING_APPROVAL" and r["file"].startswith("drive:"), r
         kinds, dur = _made(r); lo, hi = FMT.short_len(fmt)
         assert kinds >= {"video", "audio"} and lo <= dur <= hi and abs(dur - float(r["sec"])) < 0.2
-        led_ = {x["feature"]: x for x in st.rows("Feature_Ledger") if x["episode_id"] == r["id"]}
+        led_all = {x["feature"]: x for x in st.rows("Feature_Ledger") if x["episode_id"] == r["id"]}; led_ = {k: v for k, v in led_all.items() if v["stage"] == "short"}
+        assert {k: v["status"] for k, v in led_all.items() if v["stage"] == "short_file"} == dict({c: "PASS" for c in ("short_moving", "short_sound", "short_stranger")}, **{c: CON.NA for c in ("short_first", "short_variety", "short_look", "short_type", "short_open_move", "short_scenes", "short_bed")}), led_all      # the join (JOIN3 F2; the MEND list's K1, bfe2d2d): made on the shipped cells, the gate of its file runs too - its ten rows are pinned here, the short gate's rows below as they were
         assert {k: v["status"] for k, v in led_.items()} == dict({c: "PASS" for c in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract")}, short_psyche=CON.NA, short_sights=CON.NA, short_story=CON.NA) and led_["short_psyche"]["evidence"] == "PSYCHE_TAGS_ON is FALSE" and led_["short_story"]["evidence"].startswith("not part of format"), led_          # JOB 3: + short_story, N/A on S1-S3 (a pin moved BY DESIGN)          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): the sixth check of the short gate, N/A under the older tests' switch (a pin moved BY DESIGN)
         assert all(v["stage"] == "short" for v in led_.values()) and "3 department run(s) complete" in led_["short_contract"]["evidence"]
         ses = [(s["dept"], s["trigger"], s["status"]) for s in st.rows("Sessions") if s["episode_id"] == r["id"]]
-        assert ses == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok")], ses
+        assert ses == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"), ("D8", "short_file_gate", "ok")], ses      # the join (JOIN3 F2, K1): + the gate of the made file
         w = next(s for s in st.rows("Sessions") if s["episode_id"] == r["id"] and s["trigger"] == "write")
         act = CITE._receipt(w, "ACT"); load = CITE._receipt(w, "LOAD")
         assert w["inject"] == "prompt" and "short_writer" in act["injected_tasks"] and load["items"] >= 5          # the Shorts Studio's knowledge was inside the writer's prompt
