@@ -98,6 +98,16 @@ def test_one_model_out_of_credit_the_next_answers(live, monkeypatch):
     assert net.count(GEM) == 1
 
 
+def test_claude_out_of_credit_is_asked_again_by_every_call_of_the_job(live, monkeypatch):
+    """FAULT (a storm of refused requests and of waits): once Anthropic has said the balance is too low, every later call of the same job asks
+    both Claude models again, twice each, with a wait after each refusal (models.py ask: no memory of a refused balance; claude_allowed reads only
+    our own estimate of the balance, governor.py:563). A production makes dozens of text calls: dozens of refused requests and many minutes of waits."""
+    net = K.install(monkeypatch, _both(NO_CREDIT, K.Resp(200, OK_GEM))); slept = K.waits(monkeypatch)
+    for _ in range(10): assert _ask() == {"ok": 1}
+    print(f"JOB15 text: 10 asks after the balance ran out: {net.count(ANTH)} refused Anthropic requests, {sum(slept):.0f} s of waits")
+    assert net.count(ANTH) <= 4, f"{net.count(ANTH)} refused Anthropic requests for 10 calls ({sum(slept):.0f} s of waits)"
+
+
 def test_claude_out_of_credit_tells_him_once_with_a_recharge_link(live, monkeypatch):
     """FAULT (no Recharge): Anthropic said the balance is too low. He should get ONE plain note with the Recharge link (dash.RECHARGE['claude']) -
     today nothing reaches him: the refusal is a WARN line (models.py ask, `except Exception`) and `note_degraded` at most."""
@@ -105,6 +115,14 @@ def test_claude_out_of_credit_tells_him_once_with_a_recharge_link(live, monkeypa
     for _ in range(3): _ask()
     told = [r for r in K.owner_rows() if "recharge" in (str(r.get("text")) + str(r.get("buttons"))).lower()]
     assert len(told) == 1, f"{len(told)} notes with a Recharge link after Anthropic refused for want of credit"
+
+
+def test_google_quota_used_up_is_asked_again_by_every_call(live, monkeypatch):
+    """FAULT (the same storm on Google's side): a critic call (Gemini first) whose quota is used up for the day asks both Gemini models twice on every call."""
+    net = K.install(monkeypatch, _both(K.Resp(200, OK_CLAUDE), GEM_QUOTA)); slept = K.waits(monkeypatch)
+    for _ in range(10): assert M.ask("critic", "You are a test.", "Say ok.", want_json=True, max_tokens=200) == {"ok": 1}
+    print(f"JOB15 text: 10 critic asks with Google's quota used up: {net.count(GEM)} refused Google requests, {sum(slept):.0f} s of waits")
+    assert net.count(GEM) <= 4, f"{net.count(GEM)} refused Google requests for 10 calls ({sum(slept):.0f} s of waits)"
 
 
 def test_the_service_back_the_next_call_answers(live, monkeypatch):

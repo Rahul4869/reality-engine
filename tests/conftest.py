@@ -60,6 +60,7 @@ def fresh_store(tmp_path):
     from whatifs.org import finance as _fin; _fin.forget()          # v12 V4: Finance's cached read of Cost_Log never leaks between tests
     from whatifs import models as _m, fakes as _f          # v8.11: cache bookkeeping and the fake cache server start empty in every test
     _m.CACHE.__init__(); _f.FAKE_ANTHROPIC.reset(); _m._models = None
+    _m._REFUSED.clear()          # JOB 19 (12): a provider's refusal remembered by one test's "job" never reaches the next test
     import shutil as _sh; _sh.rmtree(os.path.join(core.WORK, "_tts_cache"), ignore_errors=True)      # v9: the audio cache never leaks between tests
     core.set_setting("CREATIVE_REVIEW_FIRST_N", "0")
     core.set_setting("V11_FLIPS_DONE", "test")

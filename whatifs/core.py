@@ -1109,6 +1109,7 @@ DEFAULTS = {
  "MODEL_FAILS_TO_SWITCH": ("3", "v10.1: errors in a row before a model counts as failing (a 'deprecated/not found' answer switches at once)"),
  "MODEL_SWITCH_LEAD_DAYS": ("14", "v10.1: a retiring model gets its replacement announced this many days ahead (the switch is 7 days before retirement)"),
  "MODEL_MAX_PRICE_RATIO": ("1.3", "v10.1: an automatic switch never raises the clip price above this x the current price"),
+ "REFUSAL_HOLD_MIN": ("30", "JOB 19 (12): once Claude or Google says its balance (or Google its quota) ran out, the same job does not ask that provider again for this many minutes - no storm of refused requests and waits; 0 = asked again by every call, as before"),
  "ACCOUNT_FAULT_ON": ("TRUE", "JOB 19 (1): TRUE = a provider refusing the ACCOUNT (balance or credit ran out, HTTP 402; a refused key, HTTP 401/403) is never counted against a model or a step down its ladder, an empty balance is ONE recharge card per provider, and a model marked failing for such a refusal is tried again. FALSE = every failure is the model's, as before"),
  "MODEL_MAX_USD_CLIP": ("0.5", "v10.1: ...and never above this USD per clip (higher needs the owner)"),
  "MODEL_UPGRADE_SCOUT_ON": ("TRUE", "v10.1: look for newer versions of the ladder families every week"),
