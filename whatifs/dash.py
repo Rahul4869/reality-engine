@@ -952,4 +952,15 @@ def funded(svc, amount):
     old = S(cell, float)
     if old <= 0 and svc != "github": old = lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
     set_setting(cell, f"{old + usd:.2f}")
+    if svc != "github": _close_topups(svc)
     return True, f"{RECHARGE[svc][0]}: USD {usd:.2f} counted"
+
+def _close_topups(svc):
+    """FACE2 F2: his recorded recharge closes the open top-up reminders that name this service (the success point closes its own rows, as
+    manage.kill_check does); what is still due is told again by the next daily money check, in fresh numbers. Returns how many closed."""
+    from whatifs import notify as NT
+    word = re.compile(r"\b" + re.escape(RECHARGE[svc][0]) + r"\b", re.I); n = 0
+    for r in NT.open_rows():
+        if r.get("kind") == "topup" and word.search(str(r.get("text") or "")):
+            store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: you recorded a {RECHARGE[svc][0]} recharge"}); n += 1
+    return n
