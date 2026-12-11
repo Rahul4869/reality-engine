@@ -332,7 +332,9 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
     units = _AUD.breathe(units)
     if unit_hook:
         try: units = unit_hook(units) or units
-        except Exception: pass                          # a helper must never stop the narration
+        except Exception as e:                          # a helper must never stop the narration - REVIEW1 S12: but it is never silent
+            from whatifs.core import log, scrub
+            log(f"the voice direction of {seed or 'this narration'} failed ({type(e).__name__}: {scrub(e)[:120]}): its lines are voiced undirected", "WARN", seed or None)
     engine, be, engine_note = "kokoro", backend, ""
     if be is None and _gemini_wanted(blend, speaker_blends):     # v8.10: Gemini TTS; the whole narration falls back to Kokoro on failure (never a mix)
         try:
