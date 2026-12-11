@@ -304,11 +304,27 @@ def _pipeline_busy():
             if any(j.get("status") in JOB_WAITS for j in (_gh(f"/actions/runs/{r.get('id')}/jobs?per_page=50") or {}).get("jobs") or []): return True
     return False
 
+def _fix_lost_gone():
+    """REVIEW1 A10 (Duet job 16 C4): every tick - an open "A fix request did not run to its end" card (key fix_lost|<issue>) whose video is on record
+    and no longer HOLD_QC is closed: the hold ended by another road (a new request, KILL, his Approve). Its video is the card's own (a card written
+    before this mend: the "FIX EP..." its words name); a video not on record is never closed by a guess. Never raises. Returns how many closed."""
+    n = 0
+    try:
+        now_is = {str(e.get("episode_id") or ""): str(e.get("status") or "") for e in store().rows("Episodes")}
+        for r in NT.open_rows():
+            if not str(r.get("dedupe_key") or "").startswith("fix_lost|"): continue
+            ep = str(r.get("episode_id") or "") or next(iter(re.findall(r"\bFIX (EP\w+)", str(r.get("text") or ""))), "")
+            if not now_is.get(ep) or now_is[ep] == "HOLD_QC": continue
+            n += NT.close_key(r["dedupe_key"], "the video is no longer held")
+    except Exception as e: log(f"the lost fix-request cards were not checked: {scrub(e)[:120]}", "WARN")
+    return n
+
 def fix_sweep(now=None):
     """PR11 G6: start again a FIX request of his whose run was replaced while it waited. Only while a video is HOLD_QC (no call otherwise);
     one request a tick; never raises past its caller's try. An open issue "FIX EP..." of his, older than 20 minutes, with no Fix run queued or running,
     is a click GitHub replaced (fix.yml closes its issue in its own last step); it is started again at most FIX_RETRY_MAX times, 50 minutes apart,
-    then he is told once."""
+    then he is told once. REVIEW1 A10: that card names its video and leaves by itself once the video is no longer held (`_fix_lost_gone`)."""
+    _fix_lost_gone()
     if (not FAKE and not env("GH_REPO")) or not S("FIX_RETRY_ON", bool): return 0
     held = {str(e.get("episode_id") or "") for e in store().rows("Episodes") if e.get("status") == "HOLD_QC"}
     if not held: return 0
@@ -332,7 +348,7 @@ def fix_sweep(now=None):
             if not any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")):      # told once, answered or not
                 NT.mail("contract_hold", "A fix request did not run to its end", f"<p>Your fix request {_html.escape(title)} was started again {most} times and did not "
                         "run to its end. The video stays held. To try again, open a new request with the same title "
-                        "from the link in the held video's message.</p>", dedupe_key=key)
+                        "from the link in the held video's message.</p>", episode=title[4:].strip(), dedupe_key=key)      # REVIEW1 A10: the card names its video
             continue
         t_last = parse_iso(last)
         if t_last and (now - t_last).total_seconds() < 50 * 60: continue
