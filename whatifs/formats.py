@@ -532,4 +532,4 @@ def short_kept_issues(sc, fmt, last=()):
     r = short_kept_report(sc, fmt, "", last)
     if not r["problems"]: return []
     return [f"NOT THE FORMAT, OR TOO MUCH LIKE AN EARLIER SHORT: this Short is format {fmt} \"{short_name(fmt)}\" - " + "; ".join(r["problems"])
-            + f". Keep exactly the beats {', '.join(SHORTS[fmt]['beats'])} with that ending, one guide voice, no courtroom, and write it in other words than the earlier Shorts"]
+            + ". Keep exactly the format's beats and ending, one guide voice, no courtroom, and write it in other words than the earlier Shorts"]

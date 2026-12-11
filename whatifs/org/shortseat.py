@@ -226,7 +226,7 @@ def script_issues(sc, fmt, last=()):
     out = []; o = open_report(sc); pl = plain_report(sc); sh = shape_report(sc, fmt); lo, hi = sh["band"]; wps = _wps()
     hp = list(o["problems"]); est = LEAD_S + o["hook_words"] / wps
     if o["hook"] and est > o["hook_by_s"] * 1.15: hp.append(f"the hook would take about {est:.1f} s to say (limit {o['hook_by_s']:g} s)")
-    if hp: out.append("THE HOOK: " + "; ".join(hp) + f". The first sentence must have at most {o['hook_max']} words, be said inside {o['hook_by_s']:g} seconds and state the "
+    if hp: out.append("THE HOOK: " + "; ".join(hp) + f". The first sentence must have at most {o['hook_max']} words, be said inside {o['hook_by_s']:g} seconds (about {min(o['hook_max'], int((o['hook_by_s'] * 1.15 - LEAD_S) * wps))} words) and state the "
                       "impossible thing the first picture shows - no greeting, no introduction")
     if pl["problems"]: out.append("PLAIN WORDS: " + "; ".join(pl["problems"]) + f". Keep at most {pl['numbers_max']} number, turn any other into something a viewer can picture, and "
                                   "say what a thing DOES or looks like instead of its expert name")

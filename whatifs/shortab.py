@@ -145,8 +145,7 @@ def story_issues(sc, fmt):
     from whatifs import hooks as HK
     r = story_report(sc, fmt); out = []
     if r["problems"]:
-        out.append("THE STORY: " + "; ".join(r["problems"]) + ". Name the subject the title asks about, show it in every scene's picture, give every scene after "
-                   "the first its label (the time passed, climbing), the verdict in two words, and leave the last line unfinished")
+        out.append("THE STORY: " + "; ".join(r["problems"]))      # JOB 5: each problem says what to do; a tail of format A's rules told B to leave its last line unfinished
     beats = beats_of(sc); first = str(beats[0].get("line") or "").strip() if beats else ""
     if first and not HK.stake(first):
         out.append(f"THE FIRST SENTENCE: '{first[:80]}' does not speak to the viewer. Say it to 'you' (your table, you step out), the same picture and the same length")
