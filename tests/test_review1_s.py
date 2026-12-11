@@ -115,3 +115,19 @@ def test_s2_the_job_clock_is_the_first_step_of_the_shorts_job_and_its_limit_is_t
     job = yaml.safe_load(open(os.path.join(root, ".github", "workflows", "special.yml"), encoding="utf-8"))["jobs"]["special"]
     assert 'SHORT_T0=$(date +%s)' in job["steps"][0]["run"] and "GITHUB_ENV" in job["steps"][0]["run"]
     assert job["timeout-minutes"] == SH.SHORT_JOB_MIN == SH.MAKING_STALE_MIN and 0 < SH.MAKE_MIN < SH.SHORT_JOB_MIN
+
+
+# ------------------------------------------------------------------ S7: a pause set while a Short is written stops its paid pictures
+def test_s7_a_pause_set_while_the_short_is_written_stops_it_before_any_picture_is_bought(monkeypatch, setting):
+    """Review 1 area 1 no. 7: the pause was asked only at the start (due): a pause he set while the script was written still let make() pay for every
+    picture and clip. MENDED: paused() is asked again right before make(); nothing more is bought, the Short is on record as stopped."""
+    from whatifs import manage as MG
+    SH, made = _short_road(monkeypatch, setting); calls = []
+    monkeypatch.setattr(MG, "paused", lambda: calls.append(1) or len(calls) > 0)          # the pause is on by the time the pictures would be bought
+    r = SH.run(force=True, publish=False)                                                   # force: the start's own question (due) is not asked - as when the pause comes after it
+    rows = [x for x in core.store().rows("Specials") if x.get("kind") == "short"]
+    assert made == [] and r["ok"] is False and r["skipped"] == "paused" and len(rows) == 1 and rows[0]["status"].startswith("FAILED (the engine was paused"), (r, rows)
+    monkeypatch.setattr(MG, "paused", lambda: False)
+    import pytest
+    with pytest.raises(_Cut): SH.run(force=True, publish=False, now=core.now_utc() + dt.timedelta(minutes=2))      # no pause: the pictures are bought
+    assert made == [1]
