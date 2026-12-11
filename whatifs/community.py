@@ -276,8 +276,9 @@ FIRST_REPLIES = 3      # the first comments of a video whose ready reply (Commen
 def reply_ready(e):
     """Daily, after `process_comments`: each of the first FIRST_REPLIES comments of the video that has a ready reply and still waits (QUEUED) comes
     to him once as a row he may answer with one tap - "Send this reply" posts it under the comment (`_reply_answer`). Nothing waits for him and
-    nothing is posted without his tap. With TWO_SCREENS_ON only. Returns how many were told."""
-    if not S("TWO_SCREENS_ON", bool): return 0
+    nothing is posted without his tap. With TWO_SCREENS_ON only, and REVIEW1 A1 (item 636): only with COMMENT_REPLY_ASK_ON (ships FALSE - the
+    pipeline decides; no canned reply is put to him). Returns how many were told."""
+    if not S("TWO_SCREENS_ON", bool) or not S("COMMENT_REPLY_ASK_ON", bool): return 0
     st = store(); ep = e.get("episode_id"); n = 0
     told = {str(r.get("dedupe_key") or "") for r in st.rows("Owner_Actions") if r.get("kind") == "comment_reply"}
     for r in [x for x in st.rows("Comment_Queue") if x.get("episode_id") == ep and x.get("draft")][:FIRST_REPLIES]:

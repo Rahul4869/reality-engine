@@ -134,6 +134,7 @@ def test_three_titles_and_thumbnails_are_kept_ready_for_youtubes_own_test(monkey
 def test_the_first_comments_come_with_a_ready_reply_he_may_send_with_one_tap(monkeypatch, setting):
     from whatifs import community as CM, publish as PUB
     setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    setting("COMMENT_REPLY_ASK_ON", "TRUE")      # REVIEW1 A1: the ask ships OFF (item 636); TRUE is the behaviour JOB 4 (c) made, tested here as it was
     sent = []; monkeypatch.setattr(PUB, "yt_reply", lambda cid, text: sent.append((cid, text)) or True)
     st = core.store(); e = {"episode_id": "EPJ4C", "yt_id": "vidJ4C", "title": "T"}
     st.append("Comment_Queue", [{"ts": core.iso(), "episode_id": "EPJ4C", "comment_id": f"c{i}", "author": f"@v{i}", "kind": "prediction", "text": f"Guilty! {i}",

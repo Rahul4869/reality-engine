@@ -507,7 +507,7 @@ def test_k8_no_title_card_for_a_short_that_is_only_made_or_kept(setting):
 
 def test_k8_a_viewers_comment_is_escaped_in_the_mail_on_both_paths(setting):
     from whatifs import community as CM
-    setting("TWO_SCREENS_ON", "TRUE"); st = core.store()
+    setting("TWO_SCREENS_ON", "TRUE"); st = core.store(); setting("COMMENT_REPLY_ASK_ON", "TRUE")      # REVIEW1 A1: the ask ships OFF; its escaping is tested with it on
     for k, phone in enumerate(("TRUE", "FALSE")):
         setting("PHONE_SHAPE_ON", phone)
         st.append("Comment_Queue", [{"episode_id": f"EPK8M{k}", "comment_id": f"c{k}", "text": "<img src=x onerror=alert(1)> <b>wow</b> & more", "draft": "Thanks!", "status": "QUEUED"}])

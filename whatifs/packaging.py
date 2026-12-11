@@ -372,6 +372,7 @@ def short_title_ready(now=None):
         sid = r.get("id"); t0 = parse_iso(r.get("made"))
         if r.get("kind") != "short" or not sid or sid in told or not t0 or (now - t0).total_seconds() > hrs * 3600: continue
         if not str(r.get("status") or "").upper().startswith(SHORT_TITLE_STATES): continue
+        if str(r.get("format") or "").upper() == "B": continue      # REVIEW1 A1 (area 1 no. 8): a format B title carries its series and day - no other title keeps them
         ts = short_titles(r)
         if len(ts) < 2: continue
         left = max(0.01, hrs - (now - t0).total_seconds() / 3600)
