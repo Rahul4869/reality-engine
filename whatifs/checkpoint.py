@@ -68,6 +68,40 @@ def save(out, ep, stage, state=None):
     except Exception as e:
         log(f"checkpoint '{stage}' not saved ({scrub(e)[:160]}) - the episode continues without it", "WARN"); return None
 
+ART_KEY = "_ckpt_art.zip"          # JOB 19 (5): the cover art already paid for (the key art of the thumbnail and of its runner-up), kept beside the stages
+
+def save_art(out, ep, names):
+    """JOB 19 (5): the cover art already bought (`names`, paths inside `out`) zipped and kept in Drive beside the checkpoint, so a resume on another
+    machine never buys it again. Replaces the earlier art zip. Never raises; returns the Drive id or None."""
+    if not S("CHECKPOINT_ON", bool) or not S("ART_RESUME_ON", bool): return None
+    try:
+        have = [n for n in names if os.path.isfile(os.path.join(out, n))]
+        if not have: return None
+        zp = os.path.join(out, ART_KEY)
+        with zipfile.ZipFile(zp, "w", zipfile.ZIP_STORED) as z:
+            for n in have: z.write(os.path.join(out, n), n)
+        fid, _ = PUB.drive_upload(zp, f"{ep}{ART_KEY}", public=False); os.remove(zp)
+        st = store(); row = next((r for r in st.rows("Episodes") if r["episode_id"] == ep), None)
+        if row is not None:
+            a = _assets_of(row); old = a.get(ART_KEY); a[ART_KEY] = fid
+            st.update("Episodes", "episode_id", ep, {"assets": a})
+            if old and old != fid: PUB.drive_delete(old)
+        return fid
+    except Exception as e:
+        log(f"the cover art was not kept with the checkpoint ({scrub(e)[:160]}) - a resume may buy it again", "WARN"); return None
+
+def _restore_art(a, out):
+    fid = a.get(ART_KEY)
+    if not fid or not S("ART_RESUME_ON", bool): return
+    try:
+        zp = os.path.join(out, ART_KEY); PUB.drive_download(fid, zp)
+        with zipfile.ZipFile(zp) as z:
+            for n in z.namelist():
+                if n.startswith("/") or ".." in n.split("/"): continue          # only names inside the work folder
+                z.extract(n, out)
+        os.remove(zp)
+    except Exception as e: log(f"the kept cover art could not be restored ({scrub(e)[:160]})", "WARN")
+
 def restore(ep, out):
     """Download and unpack the newest checkpoint into out. Returns the stage name or None."""
     st = store(); row = next((r for r in st.rows("Episodes") if r["episode_id"] == ep), None)
@@ -80,6 +114,7 @@ def restore(ep, out):
             zp = os.path.join(out, _key(stage)); PUB.drive_download(fid, zp)
             with zipfile.ZipFile(zp) as z: z.extractall(out)
             os.remove(zp)
+            _restore_art(a, out)                           # JOB 19 (5): and the cover art already paid for
             return stage                                   # a later stage's zip already contains the earlier files
         except Exception as e: log(f"checkpoint '{stage}' could not be restored ({scrub(e)[:160]})", "WARN")
     return None
@@ -93,5 +128,7 @@ def clear(ep):
         for s in ORDER:
             fid = a.pop(_key(s), None)
             if fid: PUB.drive_delete(fid)
+        fid = a.pop(ART_KEY, None)                         # JOB 19 (5)
+        if fid: PUB.drive_delete(fid)
         st.update("Episodes", "episode_id", ep, {"assets": a})
     except Exception as e: log(f"checkpoint clean-up skipped: {scrub(e)[:120]}", "WARN")

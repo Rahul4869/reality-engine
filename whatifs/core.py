@@ -575,6 +575,7 @@ DEFAULTS = {
  "KLING_RETRY_MAX": ("1", "a failed Kling clip is retried this many times before the video is held"),
  "PREFLIGHT_ON": ("TRUE", "TRUE = free health checks (tools, disk, keys, Drive, voice engine) before any paid step; a red check skips the start instead of wasting money"),
  "CHECKPOINT_ON": ("TRUE", "TRUE = the plan (script, voice, shots) and the paid assets are saved to your private Drive, so a retry or a fix never pays for them twice"),
+ "ART_RESUME_ON": ("TRUE", "JOB 19 (5): TRUE = the cover's key art (and its runner-up's) already bought for a video is kept with its checkpoint and drawn again for free when a try of the same video is resumed - never bought again while its prompt and words are the same. FALSE = a resume buys the art again, as before"),
  "PRODUCE_JOB_MIN": ("320", "LONG L5: minutes of the produce job its stages are planned in, from the job's start - pipeline.yml's limit of 340 less a margin for a clean stop; a stage that cannot finish before it is not started: the try is saved and resumed at the next tick (RESUMING)"),
  "PRODUCE_STAGE_MIN": ("assets=20,clip=30,finish=120", "LONG L5: the most minutes each stage of a long video may take (the pictures, one paid clip, the render to the upload); checked against PRODUCE_JOB_MIN before it starts"),
  "FREE_SHOT_MAX_RUN": ("3", "most consecutive shots allowed to reuse one picture"),

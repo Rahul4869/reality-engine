@@ -1025,8 +1025,12 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     except Exception as e: log(f"render minutes not logged: {e}", "WARN", ep)
     # ---- packaging art: reuse on a one-click fix; a weak thumbnail is first redrawn from the same key art (free) and only then re-made (paid)
     have_art = fix and os.path.exists(os.path.join(out, "thumb.jpg"))
+    key_a = _art_key(pkg.get("thumb_prompt", room["spine"]["premise"]), pkg.get("thumb_text", ""))
     if have_art: thumb = os.path.join(out, "thumb.jpg"); thumb_master = thumb; phone = ART.phone_check(Image.open(thumb))
-    else: thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", room["spine"]["premise"]), pkg.get("thumb_text", ""), out, ep)
+    elif _art_same(out, "a", key_a):                             # JOB 19 (5): a resume - the key art this package already paid for is drawn again (free), never bought again
+        log("the cover's key art was bought by an earlier try of this video: drawn again from it, not bought again", "INFO", ep)
+        thumb, thumb_master, phone = ART.compose_thumbnail(os.path.join(out, "thumb_raw.jpg"), out, pkg.get("thumb_text", ""))
+    else: thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", room["spine"]["premise"]), pkg.get("thumb_text", ""), out, ep); _art_mark(out, "a", key_a)
     okt, tinfo = QC.check_thumb(thumb, phone)
     for boost in (1, 2):
         if okt or have_art: break
@@ -1036,6 +1040,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         log(f"thumbnail still weak {tinfo}, making new key art once", "WARN")
         thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", "") + ", higher contrast, brighter subject", pkg.get("thumb_text", ""), out, ep, seed=ep + "b")
     thumb_b = _thumb_b(pkg, room, out, ep, fix)          # v8.5 packaging rescue: a runner-up thumbnail with a DIFFERENT idea, used only if the video lags
+    if not fix: CK.save_art(out, ep, ["thumb_raw.jpg", ART_KEYS, "_b/thumb_raw.jpg"])      # JOB 19 (5): the art bought is kept with the checkpoint: a resume elsewhere never buys it again
     # ---- final QC of the long video: full check, free fixes, small capped paid fixes; anything left = HOLD (never uploaded)
     chk = QC.full_check(job.qc_ctx()); notes = []
     for wait in (90, 240):          # v8.3: if the ONLY problem is that the independent picture judge was unreachable, give it time to come back before holding
@@ -1323,6 +1328,23 @@ def _title_b(pkg, title):
         if t and t.lower() != str(title).strip().lower(): return t
     return ""
 
+ART_KEYS = "art_key.json"          # JOB 19 (5): which package each key art in the work folder was bought for ("a": the cover, "b": its runner-up)
+
+def _art_key(prompt, text):
+    return hashlib.sha1(f"{prompt}\n{text}".encode("utf-8")).hexdigest()[:16]
+
+def _art_same(out, side, key):
+    """JOB 19 (5): the key art of `side` in the work folder was bought for this very prompt and text (switch ART_RESUME_ON)."""
+    if not S("ART_RESUME_ON", bool): return False
+    raw = os.path.join(out, "thumb_raw.jpg") if side == "a" else os.path.join(out, "_b", "thumb_raw.jpg")
+    try: return os.path.isfile(raw) and json.load(open(os.path.join(out, ART_KEYS))).get(side) == key
+    except (OSError, ValueError): return False
+
+def _art_mark(out, side, key):
+    try: k = json.load(open(os.path.join(out, ART_KEYS)))
+    except (OSError, ValueError): k = {}
+    k[side] = key; json.dump(k, open(os.path.join(out, ART_KEYS), "w"))
+
 def _thumb_b(pkg, room, out, ep, fix):
     """v8.5: the B thumbnail (one premium image, about Rs 8). It must be a DIFFERENT idea, not a re-roll (v12 V1c: in one story it is another look at the SAME scene - story.align); any failure just means no rescue for this video."""
     if not S("PKG_RESCUE_ON", bool): return ""
@@ -1333,7 +1355,9 @@ def _thumb_b(pkg, room, out, ep, fix):
     try:
         import shutil
         b_dir = os.path.join(out, "_b"); txt = text or pkg.get("thumb_text", "")
-        up_b, _, phone = ART.thumbnail(prompt, txt, b_dir, ep, side="right", seed=ep + "B")      # v12 V2d: the same picture (its seed), booked to THIS video
+        key_b = _art_key(prompt, txt)
+        if _art_same(out, "b", key_b): up_b, _, phone = ART.compose_thumbnail(os.path.join(b_dir, "thumb_raw.jpg"), b_dir, txt, "right")      # JOB 19 (5): bought by an earlier try - drawn again, free
+        else: up_b, _, phone = ART.thumbnail(prompt, txt, b_dir, ep, side="right", seed=ep + "B"); _art_mark(out, "b", key_b)      # v12 V2d: the same picture (its seed), booked to THIS video
         ok, info = QC.check_thumb(up_b, phone)
         if not ok:                                   # v8.6: the B thumbnail passes the same phone-size check as the main one (free redraws), or is not used
             for boost in (1, 2):

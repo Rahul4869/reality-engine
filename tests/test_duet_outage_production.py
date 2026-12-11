@@ -15,6 +15,37 @@ def _clean_faults():
     PUB.FAKE_FAULTS.clear(); yield; PUB.FAKE_FAULTS.clear()
 
 
+def test_an_upload_refused_at_the_end_is_resumed_and_nothing_is_bought_twice(monkeypatch, tmp_path):
+    """YouTube refuses the upload (its start answers 503 on every try) after every picture, clip and voice was paid: the episode is not published,
+    keeps its checkpoint, and the NEXT run for the same slot - YouTube back - resumes it: it buys NO picture, clip, voice or look again, and uploads
+    ONCE. Measured: the 2 premium pictures (the thumbnail and its runner-up) are bought again - episode.py:1017 reuses the key art only on a
+    one-click fix (`have_art = fix and ...`), episode.py:1320 the same for the runner-up."""
+    from tools.rehearsal import ToneVoice
+    import whatifs.voice as V
+    from whatifs import episode as EP
+    monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C")
+    monkeypatch.setattr(EP, "now_utc", lambda: PC.FROZEN)
+    slot = (PC.FROZEN + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ups = []; real_up = PUB.yt_upload
+    def up(*a, **k): ups.append(1); return real_up(*a, **k)
+    monkeypatch.setattr(PUB, "yt_upload", up)
+    PUB.FAKE_FAULTS["youtube"] = {"fail": True}
+    c1 = PC.watch(monkeypatch)
+    try: r1 = EP.produce(slot)
+    except Exception as e: r1 = {"raised": f"{type(e).__name__}: {str(e)[:160]}"}
+    row1 = next(e for e in core.store().rows("Episodes") if e.get("slot_et") == slot)
+    first = {k: v for k, v in dict(c1).items() if k in PAID}
+    print(f"JOB15 production run 1 (YouTube refused): {r1}; row {row1.get('status')} yt_id={row1.get('yt_id')!r}; paid {first}; upload tries {len(ups)}")
+    assert not row1.get("yt_id") and row1.get("status") in ("FAILED", "RESUMING"), "a refused upload leaves the video unpublished and resumable"
+    PUB.FAKE_FAULTS.clear(); ups.clear(); c1.clear()
+    r2 = EP.produce(slot)
+    row2 = next(e for e in core.store().rows("Episodes") if e.get("slot_et") == slot)
+    again = {k: v for k, v in dict(c1).items() if k in PAID and k != "vision" and v}          # the film's look test runs again before the upload: that is right, not a second purchase
+    print(f"JOB15 production run 2 (YouTube back): ok={r2.get('ok') if isinstance(r2, dict) else r2}; row {row2.get('status')} yt_id={row2.get('yt_id')!r}; bought again {again}; text calls again {sum(v for k, v in dict(c1).items() if k.startswith('text:'))}; uploads {len(ups)}")
+    assert row2.get("episode_id") == row1.get("episode_id") and row2.get("yt_id") and len(ups) == 1
+    assert not again, f"the resumed run bought again: {again}"
+
+
 def _slot_rows(slot, n_failed):
     return [{"episode_id": f"EPF{i}", "slot_et": slot, "status": "FAILED", "notes": "all models failed for bench: Claude 401 | attempts=1", "updated": core.iso()} for i in range(n_failed)]
 
