@@ -438,3 +438,14 @@ job 6 #3, #4, #5. FOR THE DESK ONLY, a design in words, no code: job 14 F4 (Driv
 masters when NOTHING of his may be deleted without his tap).
 REPORT: DUET/REPORT_JOB_19.md - the commits in pick order, per item DONE / NOT DONE with the test's name, moved pins with causes,
 what the owner sees change (exact words), FOR THE DESK.
+
+## THE FINAL HEAD 2 IS NAMED (written by the desk, 11 Dec 2026 20:47 UTC)
+FINAL HEAD 2: bed808b
+Branch week-10dec-join. As written above, and jumping every other job: job 8's step 1 on exactly this commit, and step 2 only on
+git diff ec6203f...bed808b. Report DUET/REPORT_JOB_8B.md on branch duet/final-check. Mend nothing.
+- Step 1 includes the NEW steps of checks.yml's part 1: the fonts step (fonts/Anton-Regular.ttf and fonts/Inter-Bold.ttf fetched
+  exactly as the step fetches them), then the free rehearsal with those files present. No machine of the desk has these fonts, so
+  the FIRST LINE of your report says whether the rehearsal is green with the real fonts, and the next line the table of the six parts.
+- For step 2: the ten commits 29e8dc1..bed808b move test pins on purpose (two check scripts and eleven test files, no product
+  file); each commit message carries its cause. Say for each whether the cause holds. DUET/REPORT_JOB_1.md left the tree; not a finding.
+- Job 19 as written: the desk reads what is on origin duet/resilience at 02:00 UTC 12 Dec.
