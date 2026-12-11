@@ -235,6 +235,19 @@ def test_s6_the_time_a_label_names_is_read_right_and_the_voice_reads_it_the_same
     assert AB.day_min("6") is None and AB.day_min("13 pm") is None                                                # a bare number or a wrong hour is no clock
 
 
+# ------------------------------------------------------------------ S12: a crash of the Short's voice direction is on the log, the narration goes on
+def test_s12_a_voice_direction_that_crashes_is_logged_and_the_line_is_still_voiced(tmp_path, monkeypatch):
+    """Review 1 area 1 no. 11: a crash in the Short's voice direction (unit_hook) was swallowed with no log - the Short went out undirected and
+    nobody could know. MENDED: one WARN line names it; the narration goes on undirected (a helper never stops the voice)."""
+    from whatifs import voice as VO
+    said = []; real = core.log
+    monkeypatch.setattr(core, "log", lambda msg, level="INFO", episode=None, public=None: said.append((level, str(msg))) or real(msg, level, episode, public))
+    def boom(units): raise ValueError("a beat with no role")
+    b = VO.Blend("guide", {"af_heart": 1.0}, gvoice="Pulcherrima", gstyle="")
+    vo = VO.narrate("[DIRECTOR] The water is up to your knees now.", b, str(tmp_path / "s12"), seed="S12", speaker_blends={"DIRECTOR": b}, unit_hook=boom)
+    assert vo.wav_path and [x for x in said if x[0] == "WARN" and "voice direction" in x[1] and "a beat with no role" in x[1]], said
+
+
 # ------------------------------------------------------------------ S11: the kept-Shorts card leaves by itself; Post it closes that Short's kept row
 def test_s11_the_kept_shorts_card_leaves_with_the_stops_wait_or_when_a_short_is_made_and_post_it_closes_the_kept_row(monkeypatch, setting):
     """Review 1 area 3 no. 1: the kept-Shorts card never left his list (in WAITS: no clock; nothing closed it; each run added one), and after Post it
