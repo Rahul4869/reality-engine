@@ -1520,7 +1520,7 @@ def test_a_video_held_by_the_final_qc_is_on_both_screens(monkeypatch, setting):
     finally: shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True)
     assert next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep)["status"] == "HOLD_QC"           # the hold's own state never waits on the card
     cards = [r for r in NT.needs() if r["kind"] == "contract_hold" and r["episode_id"] == ep]
-    assert len(cards) == 1 and cards[0]["dedupe_key"] == f"contract|{ep}|quality" and "black_frames" in cards[0]["text"], cards
+    assert len(cards) == 1 and cards[0]["dedupe_key"] == f"contract|{ep}|quality" and CON.check_words("black_frames") in cards[0]["text"] and "black_frames" not in cards[0]["text"], cards      # FACE2 T1 (moved): plain words, never the code
     assert [v for _l, v in json.loads(cards[0]["buttons"])] == [f"CONTRACT FIX {ep} quality", f"DISCUSS contract {ep}"]
     assert "Approve anyway" not in [l for l, _v in json.loads(cards[0]["buttons"])]                       # R1-102: no waiver tap on a quality hold
 
@@ -1688,7 +1688,7 @@ def test_a_hold_raised_again_says_what_failed_now(setting):
     assert len(holds()) == 2, [(r["status"], r["text"][:60]) for r in holds()]
     first, new = holds()
     assert first["status"] == "ANSWERED" and first["answer"] == "held again - a newer card took its place" and new["status"] == "OPEN", (first, new)
-    assert "exhibits: second" in new["text"] and "aliveness" not in new["text"] and "CONTRACT WAIVE EPDQ5 exhibits" in [v for _l, v in json.loads(new["buttons"])]
+    assert CON.check_words("exhibits") in new["text"] and CON.check_words("aliveness") not in new["text"] and "CONTRACT WAIVE EPDQ5 exhibits" in [v for _l, v in json.loads(new["buttons"])]
     gone = f"{first['id']} already ANSWERED"                                                          # "Approve anyway" on the FIRST message, still on his phone
     assert NT.answer(first["id"], "CONTRACT WAIVE EPDQ5 aliveness") == gone and DS.route(f"ACT|{first['id']}|1") == (True, gone)
     assert "EPDQ5" not in json.loads(core.S("CONTRACT_WAIVERS") or "{}")                               # it waived nothing

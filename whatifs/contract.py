@@ -1608,7 +1608,7 @@ CHECK_WORDS = {"retention": "a fresh hook every few seconds and every opened que
                "viewer_breath": "a real pause in the voice every few seconds", "idea_evidence": "an idea backed by a video that broke out",
                "joke_density": "a punchline every few seconds", "visual_change": "a new picture every few seconds", "breakout_bar": "a high enough breakout score",
                "moving_share": "enough of the film really moving", "stock_share": "only a little real stock footage", "look_bar": "the look of its pictures",
-               "strategy_live": "the plan reviewed on time"}      # FACE2 T1: the checks whose own description names a Settings cell
+               "strategy_live": "the plan reviewed on time", "black_frames": "no black frames in the picture"}      # FACE2 T1: the checks whose own description names a Settings cell
 
 def check_words(code):
     """FACE2 T1: a check as he reads it on a held film's card - never the code's name: CHECK_WORDS, a Short's words (specials.SHORT_CHECK_WORDS),
@@ -1630,7 +1630,7 @@ def owner_card(ep, stage, failed, extra="", default="stays held", expires_h=48, 
     if not rewrite: btn = [b for b in btn if not b[1].startswith("CONTRACT FIX")]      # v12 B7 step 2: a Rewrite would meet the same archive - the card leaves it out
     text = f"{name_} is held at the {STAGE_WORDS.get(stage, stage)} check: nothing goes public. It did not pass: {said}. {extra}".strip()
     old = next((r for r in NT.open_rows() if r.get("dedupe_key") == f"contract|{ep}|{stage}"), None)      # FINISHED BY FABLE (CA2-11 re-cut as CA3-6; R1-94 (3), R1-104 (2)): held again with other failures - a NEW card says what failed now
-    if old and old.get("text") != text[:1500]: store().update("Owner_Actions", "id", old["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "held again - a newer card took its place"})
+    if old and (old.get("text") != text[:1500] or json.loads(old.get("buttons") or "[]") != [list(b) for b in btn]): store().update("Owner_Actions", "id", old["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "held again - a newer card took its place"})
     NT.send("contract_hold", text, btn, tier="now", urgent=True,
             episode=ep, default=default, expires_h=expires_h, dedupe_key=f"contract|{ep}|{stage}")
 
