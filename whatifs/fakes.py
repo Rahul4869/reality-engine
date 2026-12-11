@@ -120,7 +120,8 @@ def fake_cite(res, system):
         line = "Remember the last case: " + " ".join(re.findall(r"[A-Za-z']+", summ)[2:9]) + "."
         parts = out["script"].split("\n"); k = max(1, len(parts) // 2)
         while k < len(parts) and parts[k].startswith(("## BEAT", "[pause")): k += 1
-        parts.insert(k, "[DIRECTOR] [calm] " + line); out["script"] = "\n".join(parts); cites.append({"id": iid, "where": line})
+        if not any(x.endswith("] " + line) for x in parts): parts.insert(k, "[DIRECTOR] [calm] " + line)      # JOIN4 J1: a line it kept is not said twice
+        out["script"] = "\n".join(parts); cites.append({"id": iid, "where": line})
     tst = next((t for _i, st_, t in lines if st_ == "TESTING" and "first shot" in t.lower()), None)          # v12 B10 K8c (F-D1): told by its brief that the first shot is on trial, the director tries it - as a model told "the first shot shows it" does
     if tst and isinstance(out.get("shots"), list) and out["shots"] and isinstance(out["shots"][0], dict):
         out["shots"] = [dict(out["shots"][0], prompt=tst[:160])] + list(out["shots"][1:])
@@ -131,6 +132,7 @@ def fake_cite(res, system):
     q = _quote(out)
     if q:
         free = [(i, t) for i, _st, t in lines if i not in must]
+        if _forced_pitch(s): free = [(i, t) for i, t in free if not re.match(r"Case \d+ \(", t) or q.startswith("Remember the last case: ")]      # JOIN4 J1: a past case is cited only with its callback
         words = set(re.findall(r"[a-z]{4,}", json.dumps(out).lower()))
         near = max(free, key=lambda x: len(set(re.findall(r"[a-z]{4,}", x[1].lower())) & words), default=None)      # the line closest to what it wrote
         for iid in dict.fromkeys([x[0] for x in free[:1]] + ([near[0]] if near and set(re.findall(r"[a-z]{4,}", near[1].lower())) & words else []) + [x[0] for x in free if len(x[1]) >= 20 and x[1][:40].lower() in str(out).lower()]):          # v12 B10 K8c (F-D2): a line whose first 40 characters stand in the reply as written is a line it applied
@@ -337,6 +339,15 @@ def _forced_open(body, fz):
     say = [x for x in (fz.get("line"), fz.get("title")) if x]
     j = next((i for i, x in enumerate(body) if not x.startswith(("## BEAT", "[pause"))), len(body))
     return body[:j] + [f"[DIRECTOR] [tension] {x}" + ("" if x[-1:] in ".?!" else ".") for x in say] + body[j:]
+
+def _keep_given_callback(body, prompt):
+    """JOIN4 J1: a writer handed a forced pitch, asked to rewrite a NARRATION it was given (to length, to a checklist), keeps the show's callback line
+    in it (fake_cite's 'Remember the last case: ...', the continuity debt already paid), as a real writer told 'same structure' does."""
+    given = [x.strip() for x in str(prompt).split("\n") if re.match(r"^(\[[^\]]*\]\s*)*Remember the last case: ", x.strip())]
+    if not given or any(x.strip() == given[0] for x in body): return body
+    k = max(1, len(body) // 2)
+    while k < len(body) and body[k].startswith(("## BEAT", "[pause")): k += 1
+    return body[:k] + [given[0]] + body[k:]
 
 def _forced_titles(fz):
     """JOIN4 J1: the stand-in packager's titles for a forced pitch - the Short's headline, then its premise in title case ([] when not forced)."""
@@ -626,7 +637,7 @@ def fake_reply(key, prompt):
                 k2 = next((j for j in range(max(8, len(body) // 2), len(body)) if not re.search(r"(?i)exhibit|^## BEAT|^\[pause", body[j])), len(body) - 2)
                 tags_ = " ".join(m for m in moved if m.startswith("[")); text_ = " ".join(m for m in moved if not m.startswith("["))
                 body[k2] = (tags_ + " " if tags_ else "") + body[k2] + (" " + text_ if text_ else "")
-        if fz: body = _forced_open(body, fz)               # JOIN4 J1: before the joke rule measures it
+        if fz: body = _keep_given_callback(_forced_open(body, fz), prompt)      # JOIN4 J1: before the joke rule measures it
         if _FMT.rule("joke_density") == "must":          # v12 V1c repair (red round 2): in a format whose joke rule holds the video, the narration the gate measures is the stand-in's
             body = _punch_to_rule(_keep_given_tease(_keep_given_asks(body, prompt), prompt))
         return json.dumps({"title_working": "Pillows", "script": "\n".join(body), "facts": [{"claim": "c", "reasoning": "r"}]})
