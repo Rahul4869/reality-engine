@@ -545,6 +545,23 @@ def test_k9_a_short_is_made_told_and_its_memo_waits_with_the_three_cells_as_ship
     for row in cards:
         body = [l for l in NT.phone(row).split("\n")[1:] if not l.startswith("Watch: ")]
         assert len(body) <= NT.PHONE_LINES, NT.phone(row)
+    # REVIEW1 B12 (review 1 area 4 no. 3): NT.phone never reads PHONE_SHAPE_ON, and the switch acts only with TWO_SCREENS_ON (notify.phone_on), which
+    # the suite's conftest turns off - so the lines above held whatever the switch said. As shipped (both ON) what the switch changes is asserted:
+    # the e-mail is the phone shape (at most PHONE_LINES lines, the film's link on its own line) and a technical note never reaches him; the
+    # switch alone OFF, the e-mail carries every word and the note is sent.
+    setting("TWO_SCREENS_ON", "TRUE"); assert NT.phone_on()
+    five = {"id": "B12", "kind": "ab_ready", "buttons": "[]", "text": "One is said. Two is said. Three is said. Four is said. Five is said. Watch: https://youtu.be/b12x"}
+    on = NT._email_body(five)
+    assert "Four is said" not in on and "(whole text: your dashboard)" in on and "<br>Watch: <a href='https://youtu.be/b12x'>" in on, on
+    for row in cards:
+        words = NT._email_body(row).split("</p>")[0][3:].split("<br>")
+        assert len([w for w in words if not w.startswith("Watch: ")]) <= NT.PHONE_LINES, words
+    n0 = len(core.store().rows("Owner_Actions"))
+    assert NT.send("card_rule", "A rule of the cards changed: the desk reads it in the log.") == "" and len(core.store().rows("Owner_Actions")) == n0
+    setting("PHONE_SHAPE_ON", "FALSE"); assert not NT.phone_on()                                       # the switch alone, off: the shape and the suppression go
+    assert "Four is said" in NT._email_body(five) and "whole text" not in NT._email_body(five), NT._email_body(five)
+    assert NT.send("card_rule", "A rule of the cards changed: the desk reads it in the log.") and len(core.store().rows("Owner_Actions")) == n0 + 1
+    setting("PHONE_SHAPE_ON", "TRUE"); setting("TWO_SCREENS_ON", "FALSE")                               # the memo below runs as before
     t0 = core.now_utc(); mid = MEM.write(problem(), now=t0)["id"]
     assert MEM.watchdog(now=t0 + 3 * H)["escalated"] == [] and MEM.get(mid)["level"] == 0                        # no long video in the making: below him
 
