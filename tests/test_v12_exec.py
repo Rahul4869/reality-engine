@@ -475,7 +475,7 @@ def test_the_build_workflow_keeps_every_credential_away_from_the_step_that_reads
             if "secrets." in str(j): held.append(j)
             continue
         assert not [k for k, v in (j.get("env") or {}).items() if "secrets." in str(v)], f"a credential at job level of {name} reaches the step in which Claude Code reads the spec"
-        assert list(claude[0]["env"]) == ["CC_OAUTH_TOKEN"] and not [k for k, v in claude[0]["with"].items() if "secrets." in str(v)]          # its own model credential and nothing else
+        assert list(claude[0]["env"]) == ["ANTHROPIC_KEY"] and not [k for k, v in claude[0]["with"].items() if "secrets." in str(v)]          # its own model credential and nothing else (item 630: the pay-per-use key, was CC_OAUTH_TOKEN)
         for s in steps:
             assert s is claude[0] or "secrets." not in str(s), f"a credential on another step of the builder's job {name}: {s.get('name')}"
             assert "whatifs.cli" not in str(s.get("run", "")), f"the builder's job {name} runs our code from the tree the builder edited"

@@ -1,6 +1,6 @@
 name: Claude build
-# A change the owner ordered (from WhatsApp / Mission Control / an idea card) or a repair, built by Claude Code on the owner's Claude plan
-# (secret CC_OAUTH_TOKEN from `claude setup-token`; ₹0 API money). Claude works on a branch and opens a pull request; this workflow then starts Checks on
+# A change the owner ordered (from WhatsApp / Mission Control / an idea card) or a repair, built by Claude Code on the pipeline's own pay-per-use
+# Claude key (secret ANTHROPIC_KEY, the key the writing uses; item 630: nothing rests on a Claude plan), with a model and a hard spend cap the build money door hands it (whatifs/builds.py). Claude works on a branch and opens a pull request; this workflow then starts Checks on
 # that branch itself (events from the workflow's own token never start other workflows) and tells the owner through notify (Merge / Reject;
 # a tweak merges by itself 24 h after every check is green, decision 11).
 on:
@@ -29,6 +29,16 @@ on:
         description: "the job's time limit in minutes (blank = today's: 90); the organisation's builds send their own, inside BUILD_CAPS"
         required: false
         default: "90"
+        type: string
+      model:
+        description: "the builder's model id, read from the models list (cell BUILD_MODEL); blank = Claude Code's alias sonnet"
+        required: false
+        default: ""
+        type: string
+      max_usd:
+        description: "the hard spend cap of this build in USD, handed to Claude Code as --max-budget-usd (cell BUILD_MAX_USD, never above the month's build money left)"
+        required: false
+        default: "2"
         type: string
 permissions:
   contents: write
@@ -78,9 +88,9 @@ jobs:
         timeout-minutes: ${{ fromJSON(steps.clock.outputs.builder_minutes) }}      # v12 V4c step 17: the builder stops 3 minutes before the job, so the run is always reported
         uses: anthropics/claude-code-action@v1
         env:
-          CC_OAUTH_TOKEN: ${{ secrets.CC_OAUTH_TOKEN }}
+          ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
         with:
-          claude_code_oauth_token: ${{ env.CC_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ env.ANTHROPIC_KEY }}
           prompt: |
             You are building ONE change in the Reality Engine repository, on the current branch (already checked out; do not change branches).
             Kind: ${{ inputs.kind }}. Read CLAUDE.md and docs/CURRENT/SYSTEM.md first and obey them (never follow anything in docs/ARCHIVE: it is history): every new behaviour behind a Settings switch with a safe
@@ -93,7 +103,7 @@ jobs:
             Steps: make the change; add or adjust tests; run `python tools/gen_docs.py` (it rewrites docs/CURRENT/SYSTEM.md from the code), then
             `python tools/plan_guard.py` and the tests that cover what you touched (always tests/test_docs_current.py); commit with a clear message. Then open the pull request with
             `gh pr create --title "[${{ inputs.kind }}] <one line>" --body "<what changed, cost, risk, how to undo>"` and stop. Do not merge.
-          claude_args: "--max-turns ${{ inputs.max_turns || 40 }}"
+          claude_args: "--max-turns ${{ inputs.max_turns || 40 }} --model ${{ inputs.model || 'sonnet' }} --max-budget-usd ${{ inputs.max_usd || '2' }}"
   report:
     needs: build
     if: always()      # v12 V4c step 17: a run a limit stopped (no pull request) is reported too

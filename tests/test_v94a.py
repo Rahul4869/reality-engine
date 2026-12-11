@@ -210,7 +210,8 @@ def test_builds_switch_and_repair_engine_default():
     wf = yaml.safe_load(open(".github/workflows/claude-build.yml"))
     job = wf["jobs"]["build"]; assert job["concurrency"]["group"] == "build"
     claude = next(s for s in job["steps"] if "claude-code-action" in str(s.get("uses", "")))          # v12: the model credential goes to the Claude step only
-    assert "CC_OAUTH_TOKEN" in claude["with"]["claude_code_oauth_token"] and list(claude["env"]) == ["CC_OAUTH_TOKEN"] and "CC_OAUTH_TOKEN" not in job["env"]
+    assert "ANTHROPIC_KEY" in claude["with"]["anthropic_api_key"] and list(claude["env"]) == ["ANTHROPIC_KEY"] and "ANTHROPIC_KEY" not in job["env"]      # item 630 (TOOLS I1): moved from CC_OAUTH_TOKEN
+    assert "claude_code_oauth_token" not in claude["with"] and "CC_OAUTH_TOKEN" not in open(".github/workflows/claude-build.yml").read()      # no plan token is used anywhere in the job
     assert any("gh workflow run checks.yml" in str(s.get("run", "")) for s in wf["jobs"]["report"]["steps"])      # AF-L7a (audit H1): moved to job report BY DESIGN
 
 def test_builds_off_means_nothing_is_dispatched(setting, monkeypatch):
