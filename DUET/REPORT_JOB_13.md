@@ -172,4 +172,5 @@ What he never needs
 - python tools/plan_guard.py: PLAN GUARD: GREEN.
 - python -m pytest tests/test_docs_current.py tests/test_patch1_wf.py tests/test_v89.py -q -p no:cacheprovider: 87 passed.
 - python -m pytest tests/test_v111_enforce.py tests/test_docs_current.py: 51 passed (before the page).
-- python -m pytest tests/test_v12_b10.py tests/test_v111_enforce.py tests/test_v12_exec.py (the other tests that name docs/CURRENT): RESULT_PENDING
+- python -m pytest tests/test_v12_b10.py tests/test_v111_enforce.py tests/test_v12_exec.py (the other tests that name docs/CURRENT): 230 passed (16 min).
+- After the last two sentence edits of the page: tests/test_docs_current.py 37 passed; gen_docs no diff; plan_guard GREEN.
