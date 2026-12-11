@@ -285,7 +285,7 @@ def _series(dropped):
     channel's usual (`_below_usual`). The topic keeps origin "bench" (the brain and the ladder read it as before) and carries what yesterday ended on.
     None = no open series: a new one starts on a fitting bench premise."""
     from whatifs import shortab as AB
-    last = next((r for r in reversed(_rows()) if r.get("format") == "B" and _made(r)), None)
+    last = next((r for r in reversed(_rows()) if r.get("format") == "B" and _made(r) and not _kept(r)), None)      # REVIEW1 S5: the newest part viewers get - never a kept one
     p = str((last or {}).get("premise") or "").strip()
     if not p or p.lower() in dropped: return None
     day = AB.day_of(p)

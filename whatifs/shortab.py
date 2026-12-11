@@ -90,10 +90,11 @@ def day_min(label):
 
 
 def day_of(premise):
-    """The day of format B's series a new Short of `premise` tells: one more than the Shorts of format B already made on that premise."""
+    """The day of format B's series a new Short of `premise` tells: one more than the Shorts of format B on that premise that went out or are on
+    their way out (REVIEW1 S5: made and not kept - a kept part is a day no viewer saw)."""
     from whatifs import shorts2 as SH
     p = " ".join(str(premise or "").split()).lower()
-    return 1 + sum(1 for r in SH._rows() if r.get("format") == "B" and SH._made(r) and " ".join(str(r.get("premise") or "").split()).lower() == p)
+    return 1 + sum(1 for r in SH._rows() if r.get("format") == "B" and SH._made(r) and not SH._kept(r) and " ".join(str(r.get("premise") or "").split()).lower() == p)
 
 
 def beats_of(sc):
