@@ -428,7 +428,8 @@ def order_done(key, short_id, now=None):
     st = store(); q = next((x for x in st.rows(QUEUE) if x.get("video_key") == key and x.get("status") in ("ORDERED", "OVERDUE", "APPROVED", "FOLLOWUP 1")), None)
     if not q: return False
     left = max(0, int(_n(q.get("left"), 1)) - 1)
-    st.update(QUEUE, "video_key", key, {"left": left, "status": q["status"] if left > 0 else "DONE", "done": short_id})
+    st.update(QUEUE, "video_key", key, {"left": left, "status": q["status"] if left > 0 else "DONE", "done": short_id,
+                                        "plan": str(q.get("plan") or "").split("; last try ", 1)[0]})      # JOIN4: this try ended in a Short - its start mark (REVIEW1 S2) never makes the next follow-up wait ORDER_WAIT_H
     try:
         from whatifs.org import runner as ORG, memos as MEM
         if ORG.on():
