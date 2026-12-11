@@ -316,6 +316,34 @@ def _fake_short(prompt):
     pay = " ".join(re.sub(r"[^\w' ]", "", bs[1]["line"]).split()[:4])                    # PR14 step 3: the payoff - the first words of the second beat, said at its first sentence
     return json.dumps({"title": f(title), "promise": f(promise), "beats": bs, "payoff": pay, "payoff_at": len(parse_script("[DIRECTOR] " + bs[0]["line"])) + 1})
 
+def _forced_pitch(src):
+    """JOIN4 J1 (the desk's ruling on MEND2 ruling 7): the pitch the ladder forces on the room, as the real writer's and packager's briefs carry it -
+    the promoted Short's spoken line (room.first_line_brief: FIRST LINE, fixed), the title its packaging speaks of (room.forced_packaging: the Short's
+    headline) and its premise. Read as the room reads it (room.scout_and_pick: LAD.pitch() unless his own topic is locked; a Part 2 has its own pitch).
+    {} when not forced: the stand-ins then answer byte for byte as before."""
+    try:
+        from whatifs.core import S
+        from whatifs import ladder as _LAD
+        if "THIS IS PART 2" in src or str(S("OWNER_NEXT_PREMISE") or "").strip(): return {}
+        p = _LAD.pitch() or {}
+        if not p.get("ladder"): return {}
+        return {"line": " ".join(str((_LAD.row(p["ladder"]) or {}).get("hook_line") or "").split()), "title": " ".join(str(p.get("headline") or p.get("premise") or "").split()),
+                "premise": " ".join(str(p.get("premise") or "").split())}
+    except Exception: return {}
+
+def _forced_open(body, fz):
+    """JOIN4 J1: a writer handed a forced pitch begins on the Short's line, word for word, and pays off the promise in words within the first 30 s (its
+    title, said once) - the stand-in readers (growth.retention_issues, fakes._fake_probe) then compare the forced premise with itself, never pillows."""
+    say = [x for x in (fz.get("line"), fz.get("title")) if x]
+    j = next((i for i, x in enumerate(body) if not x.startswith(("## BEAT", "[pause"))), len(body))
+    return body[:j] + [f"[DIRECTOR] [tension] {x}" + ("" if x[-1:] in ".?!" else ".") for x in say] + body[j:]
+
+def _forced_titles(fz):
+    """JOIN4 J1: the stand-in packager's titles for a forced pitch - the Short's headline, then its premise in title case ([] when not forced)."""
+    if not fz.get("title"): return []
+    pt = " ".join(w[:1].upper() + w[1:] for w in fz.get("premise", "").split())
+    return [fz["title"]] + ([pt] if pt and pt.lower() != fz["title"].lower() else [])
+
 def _keep_given_asks(body, prompt):
     """v12 V1c repair (red round 2): a writer asked to rewrite a NARRATION keeps what it was not asked to change - the audience asks in it (cta.is_ask; a
     two-line entry stays whole) stay, each where code puts an ask back (cta.ensure's own place: POS, the share two lines from the end, cta._safe_slot), so code
@@ -570,6 +598,7 @@ def fake_reply(key, prompt):
         elif _ending() == "question": body.append("[DIRECTOR] [close] So... would you keep it?")          # v12 V2b: a writer who obeys F1's ending (DESIGN QUESTION 9)
         if _ending() == "arrival": body.append("[DIRECTOR] [close] You are home, and you see your street differently.")      # ... and F3's arrival (DESIGN QUESTION 16)
         _src = prompt + _FMT.block("writer")              # v12 V4b (step 3b, R15 (c)): told THIS IS PART 2, its first spoken line says the listed words of Part 1's cliff
+        fz = _forced_pitch(_src)                          # JOIN4 J1: a pitch the ladder forces - {} otherwise (nothing below changes then)
         _p2 = re.search(r"these words(?: of that question)?: (.+?)(?: - while|, while)", _src) if "THIS IS PART 2" in _src else None
         if _p2:
             say = ", ".join(w.strip() for w in _p2.group(1).split(",") if w.strip()).capitalize() + " - it is happening to you now. "
@@ -588,7 +617,7 @@ def fake_reply(key, prompt):
             body[L[3]] += " Behold, Prototype No. 41!"; body[L[-1]] += " Here's what's true: in a million years the tilt still wobbles."
         if "RETENTION FIX" in prompt:                                            # answered like a compliant writer: a <=14-word YOU line with the
             promise = (mt.group(1).strip().rstrip("?") + "?") if mt else "Something is wrong."     # promise first, and no exhibit/lore in the first 20 s
-            body.insert(1, f"[{'DIRECTOR' if f1 else 'WITNESS'}] [tension] YOU wake up. Your pillow floats. {promise}")
+            body.insert(1, f"[{'DIRECTOR' if f1 else 'WITNESS'}] [tension] YOU wake up.{'' if fz else ' Your pillow floats.'} {promise}")      # JOIN4 J1: no pillow in a forced pitch
             moved = []
             for j in range(2, min(len(body), 7)):                                # exhibits MOVE later (never deleted: the episode still needs them)
                 moved += re.findall(r"\[EXHIBIT[^\]]*\]", body[j]) + re.findall(r"Exhibit [A-H][^.]*\.", body[j])
@@ -597,6 +626,7 @@ def fake_reply(key, prompt):
                 k2 = next((j for j in range(max(8, len(body) // 2), len(body)) if not re.search(r"(?i)exhibit|^## BEAT|^\[pause", body[j])), len(body) - 2)
                 tags_ = " ".join(m for m in moved if m.startswith("[")); text_ = " ".join(m for m in moved if not m.startswith("["))
                 body[k2] = (tags_ + " " if tags_ else "") + body[k2] + (" " + text_ if text_ else "")
+        if fz: body = _forced_open(body, fz)               # JOIN4 J1: before the joke rule measures it
         if _FMT.rule("joke_density") == "must":          # v12 V1c repair (red round 2): in a format whose joke rule holds the video, the narration the gate measures is the stand-in's
             body = _punch_to_rule(_keep_given_tease(_keep_given_asks(body, prompt), prompt))
         return json.dumps({"title_working": "Pillows", "script": "\n".join(body), "facts": [{"claim": "c", "reasoning": "r"}]})
@@ -639,8 +669,8 @@ def fake_reply(key, prompt):
             shots.append({"unit": off + i, "type": t, "prompt": f"A floating pillow over a city, shot {i}", "motion": "slow push in", "search": "ocean waves", "camera": ["whip_settle", "drift", "spin_wildly", "kb_roll"][i % 4],
                           "graphic": {"label": "Pillows airborne", "from": 0, "to": 8000000000, "unit": ""}})
         return json.dumps({"shots": shots})
-    if key == "packager":
-        return json.dumps({"titles": ["What If Every Pillow Floated Away At Once?", "8 Billion Pillows Just Left Earth"], "thumb_text": "WHERE'D IT GO?", "thumb_prompt": "giant pillow over New York at dusk",
+    if key == "packager":                                                # JOIN4 J1: a forced pitch is titled by its own premise (the spine ruling 7 made)
+        return json.dumps({"titles": _forced_titles(_forced_pitch(prompt)) or ["What If Every Pillow Floated Away At Once?", "8 Billion Pillows Just Left Earth"], "thumb_text": "WHERE'D IT GO?", "thumb_prompt": "giant pillow over New York at dusk",
             "thumb_text_b": "LOOK UP", "thumb_prompt_b": "a single pillow drifting past the Moon",
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})

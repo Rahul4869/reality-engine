@@ -224,6 +224,28 @@ def test_m2_7_a_forced_pitch_is_not_chosen_and_its_package_speaks_of_its_own_pre
     assert "P.SHOWRUNNER_SET if tz and tz.get(\"ladder\") else P.SHOWRUNNER" in src and "spine = forced_packaging(spine, tz)" in src
 
 
+def test_m2_7_the_offline_writer_speaks_of_a_forced_pitch_and_the_probe_still_catches_a_title_of_another_subject(setting):
+    """JOIN4 J1 (the desk's ruling: ruling 7 stays; the offline stand-in is mended). Ruling 7 gives a forced pitch the Short's headline; the stand-in
+    writer narrated as for any pitch (and, asked to fix the opening, of a floating pillow), so the stand-in readers took the first long video after the
+    trial for another video (contract:viewer_probe; the rehearsal RED on cbff509, id EP202612111441). A writer handed a forced pitch begins on the Short's
+    line and says its title in the first 30 s; and the line-up still fails a title of another subject than the narration (the probe is not blinded)."""
+    from whatifs import ladder as LAD
+    from whatifs.org import layman as LAY
+    for k, v in (("LADDER_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE"), ("OWNER_NEXT_PREMISE", ""), ("LAYMAN_ON", "TRUE"), ("LAYMAN_PROBE_ON", "TRUE")): setting(k, v)
+    title, line = "What If a Tiny Rain Appeared on Your Table?", "A tiny rain landed on your table."
+    free = json.loads(FK.fake_reply("writer", "Write the narration."))["script"]                     # no forced pitch: the stand-in as before
+    core.store().append(LAD.TAB, [{"id": "SHJ41", "premise": "What if rain fell upward for an hour?", "title": title, "state": "PROMOTED", "hook_line": line}])
+    assert LAD.pitch()["ladder"] == "SHJ41"
+    forced = json.loads(FK.fake_reply("writer", "Write the narration."))["script"]
+    spoken = [re.sub(r"^\s*(\[[^\]]*\]\s*)+", "", x) for x in forced.splitlines() if x.strip() and not x.startswith(("## BEAT", "[pause"))]
+    assert spoken[:2] == [line, title] and forced.replace(f"[DIRECTOR] [tension] {line}\n[DIRECTOR] [tension] {title}\n", "") == free, spoken[:3]      # only the opening is new
+    fix = json.loads(FK.fake_reply("writer", "MANDATORY FIX (RETENTION FIX): cold open: ...\nNARRATION:\n" + forced + "\nRewrite the full narration."))["script"]
+    assert "pillow" not in fix.lower() and [x for x in fix.splitlines() if x.strip() and not x.startswith("## BEAT")][0].endswith(line), fix[:300]
+    assert LAY.probe("S-J41", title, None, forced, "EPJ41")["status"] == "pass"                       # its own title: both stand-in readers pick it
+    other = LAY.probe("S-J41", "What If Every Pillow Floated Away At Once?", None, forced, "EPJ41")    # a title of another subject than the narration ...
+    assert other["status"] == "fail" and ("could not tell" in other["why"] or "another video" in other["why"]), other      # ... is still caught offline
+
+
 # ------------------------------------------------------------------ M5 (his item 638): the research job never attempts what it cannot do
 # Its one command, `python -m whatifs.cli research`, is a D2 run (runner.work). Read 11 Dec: no road from it reaches builds.merge_pr, dispatch,
 # close_pr or request_build. Its EXECUTE step hands only D2's tickets to the engine (a ticket has exactly one addressee: memos.write), and a code
