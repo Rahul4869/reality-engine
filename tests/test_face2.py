@@ -63,7 +63,7 @@ def test_f4_only_public_films_are_recent_or_best(setting):
 
 # ------------------------------------------------------------------ F5: an alarm leaves when its cause is gone; the morning message never repeats it
 def test_f5_the_success_point_closes_its_own_alarm_and_the_morning_stops_repeating_it(monkeypatch, setting):
-    from whatifs import manage as MG, publish as PUB, costguard as CG, digests as DG
+    from whatifs import manage as MG, publish as PUB, hdgate as HD, digests as DG
     setting("TWO_SCREENS_ON", "TRUE"); setting("KIDS_GUARD_ON", "TRUE"); now = core.now_utc(); iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
     _row("A1", "uploads_private", "A video is stuck on Private. EP1 did not become public at its slot.", iso(now - dt.timedelta(days=2)), "uploads_private|EP1")
     _row("A2", "risk_lock", "The uploads are closed: YouTube rejected a video.", iso(now - dt.timedelta(days=2)), "risk_lock|v9")
@@ -77,8 +77,10 @@ def test_f5_the_success_point_closes_its_own_alarm_and_the_morning_stops_repeati
     assert [r["id"] for r in _open()] == ["A2", "A3", "A4"], _open()
     assert DS.route("SET|upload_lock|false")[0] and core.S("UPLOAD_LOCK") == "off"                                     # his switch opens the uploads
     assert [r["id"] for r in _open()] == ["A4"], _open()
-    monkeypatch.setattr(PUB, "yt_status_full", lambda vid: {"madeForKids": False})
-    assert CG.kids_check("v1", "EP1") is False and _open() == []                                                       # YouTube's own read: no longer made for kids
+    reads = iter([{"kids": False, "ai": None, "privacy": "private"}, {"kids": False, "privacy": "public", "hd": True}])      # the money door (costguard) is not changed:
+    monkeypatch.setattr(PUB, "yt_read", lambda vid: next(reads)); monkeypatch.setattr(PUB, "yt_set_privacy", lambda vid, p: True)      # THE door's own read closes it
+    HD.go_public("v1", now)
+    assert "A4" not in {r["id"] for r in _open()}, _open()                                                            # YouTube's own read: no longer made for kids
     assert "ALARM open" not in DG.head("daily")
     assert {r["id"]: r["answer"] for r in core.store().rows("Owner_Actions")}["A1"] == "done: the video is public now"
 
