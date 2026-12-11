@@ -1168,6 +1168,8 @@ def m8_watch_upgrade(st):
     if done: log("LIVE_AUDIT M8: the weekly page watch now reads the four YouTube Help pages of the monetisation policies")
     return done
 
+J3_TOLD = "From today your Shorts come in two new shapes: 'If this happened to you' and 'Your first day'. Nothing to do."      # REVIEW1 A6: what he is told of the move
+
 def j3_short_formats(st):
     """ONE time (JOB 3, NOTES/STEP1_WHAT_WINS/DECISION.md; the desk's call under item 605): from here on the Shorts are made in the formats of scenes,
     turn by turn - SHORT_SHARE_A and SHORT_SHARE_B to 50, SHORT_SHARE_S1/S2/S3 to 0 (S1, S2 and S3 stay in the code behind their cells). Never runs twice: a share moved
@@ -1177,6 +1179,9 @@ def j3_short_formats(st):
     set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0"); set_setting("SHORT_SHARE_A", "50"); set_setting("SHORT_SHARE_B", "50")
     set_setting("JOB3_SHORTS_DONE", iso() + " was " + was)
     log("JOB 3: the Shorts are made in formats A and B, turn by turn, from now on (" + was + " before)")
+    try:      # REVIEW1 A6: one Decided row (the two screens; TWO_SCREENS_ON FALSE = the log line only, as before); it leaves by itself after INFORM_KEEP_H
+        if S("TWO_SCREENS_ON", bool): NT.send("strategy", J3_TOLD, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="strategy|job3_short_formats")
+    except Exception as e: log(f"JOB 3: the Decided row was not written: {scrub(e)[:120]}", "WARN")
     return ["SHORT_SHARE_A", "SHORT_SHARE_B"]
 
 # JOB 2B N3 (LIVE_AUDIT M9 item 11, rows C9/F3): the two live Gemini ids with no MODEL_PRICES row, read on Google's own pricing page on 10 Dec 2026

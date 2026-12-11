@@ -176,3 +176,21 @@ def test_a4_the_shorts_card_is_named_your_new_short_and_the_dashboard_says_watch
     line = DS._text(row)
     assert line == "Your new Short waits for your Approve. Remake makes a new one. Watch it: https://drive.google.com/file/d/f8cA4/view", line
     assert "e-mail" not in line and "What if the Moon stopped" not in line                                                 # no pointer to e-mail; never its script
+
+
+# ------------------------------------------------------------------ A6: the first-run move of the Shorts to formats A and B is told in one Decided row
+def test_a6_the_move_to_the_two_new_shapes_is_one_decided_row_that_leaves_by_itself(setting):
+    from whatifs import manage as MG
+    setting("TWO_SCREENS_ON", "TRUE"); st = core.store()
+    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A", "SHORT_SHARE_B"] and MG.j3_short_formats(st) == []                 # once
+    rows = [r for r in st.rows("Owner_Actions") if r.get("status") in ("OPEN", "QUEUED")]
+    assert [r["text"] for r in rows] == ["From today your Shorts come in two new shapes: 'If this happened to you' and 'Your first day'. Nothing to do."], rows
+    assert rows[0]["kind"] == "strategy" and rows[0]["expires_at"] and json.loads(rows[0].get("buttons") or "[]") == []      # no tap asked; it closes by itself
+    assert [d["why"] for d in DS._decided_two()] == [rows[0]["text"]]                                                    # in "Decided for you"
+    assert NT.expire_defaults(core.parse_iso(rows[0]["expires_at"])) == 1 and DS._decided_two() == []                  # and it leaves
+
+
+def test_a6_the_old_screens_keep_the_log_line_only(setting):
+    from whatifs import manage as MG
+    setting("TWO_SCREENS_ON", "FALSE")
+    assert MG.j3_short_formats(core.store()) and core.store().rows("Owner_Actions") == []
