@@ -154,7 +154,7 @@ def test_answer_routes_known_verbs_and_handlers(monkeypatch, setting):
     NT.register("approve", on_answer=lambda row, choice: seen.append(choice) or "done")
     aid = NT.send("approve", "Raise the 4th clip?", [("Yes", "YES"), ("No", "NO")], tier="week")
     assert PV.decide(f"ACT {aid} YES") == "done" and seen == ["YES"]
-    assert NT.answer(aid, "NO").startswith(f"{aid} already")                                                   # answered once
+    out = NT.answer(aid, "NO"); assert out.startswith("That was already settled: ") and aid not in out, out                                                   # answered once - JOIN4: REVIEW1 A11 (996d8f4) answers a second tap in plain words on purpose, never the id or "already ANSWERED"
     monkeypatch.setattr(PV, "decide", lambda title: "mode-ok")
     a2 = NT.send("mode", "Switch?", tier="week"); out = NT.answer(a2, "MODE RUNWAY"); assert out == "mode-ok", out
 
