@@ -351,7 +351,8 @@ def _idea_answer(row, choice):
         from whatifs.builds import request_build
         spec = json.loads(row.get("buttons") or "[]")
         ok = request_build(*_idea_spec(row))
-        return "build started" if ok else "build could not start"
+        from whatifs.builds import said
+        return said(ok)
     return "parked"
 
 def register():
@@ -450,7 +451,8 @@ def handle_inbound(payload_json):
                         if not aid:
                             aid = NT.send("idea", f"Build this? {spec}", [("Build it", "BUILD"), ("Park", "PARK")], tier="fyi", default=None if never_parked else "parked",
                                           expires_h=None if never_parked else 24 * 7, dedupe_key="idea|" + mid + "|" + json.dumps({"spec": spec, "kind": kind}))
-                        tail = f"\n\nBuild this? {shown}\n\nBuild it ({kind}, on your Claude plan, ₹0 API)?"      # PATCH1 R2-M9b: his tap shows the very words it builds
+                        from whatifs.builds import est_inr
+                        tail = f"\n\nBuild this? {shown}\n\nBuild it ({kind}, about Rs {est_inr():,.0f} from the month's build money)?"      # PATCH1 R2-M9b: his tap shows the very words it builds; item 630 (TOOLS I3): its rupees, never a plan
                         keep = min(560, 1000 - len(tail))                 # the whole message stays under WhatsApp's 1,024 characters
                         send_buttons((out[-keep:] if keep > 0 else "") + tail, [("Build it", f"ACT|{aid}|0"), ("Park", f"ACT|{aid}|1")])
                         st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}]); continue

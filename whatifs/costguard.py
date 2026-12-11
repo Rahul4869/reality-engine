@@ -187,6 +187,14 @@ def _compilation_lines(seconds, cases):
             _line("compilation_judge", "the judges of the new words: one fact check, four blind looks", 1, S("COMPILATION_JUDGE_EST_INR", float), "ai_writing", "", None, {"text:research": 1, "text:jury": 2,
                   "text:jury_claude": 2})]
 
+def _build_lines():
+    """item 630 (TOOLS I2): ONE build of a change or a repair by Claude Code on the pipeline's own pay-per-use key, at BUILD_EST_USD (an estimate: the
+    action reports no cost to the pipeline; one build's hard cap is BUILD_MAX_USD, handed to Claude Code). A maintenance job: never a line of a video
+    or of month_fit; paid only from what governor.build_room_inr finds. Its Cost_Log item is build_claude; the paid-call counter does not see it
+    (the calls are made on GitHub's machine): its `calls` is empty."""
+    return [_line("build", "one build of a change or a repair by Claude Code (an estimate; one build's hard cap is BUILD_MAX_USD)", 1,
+                  S("BUILD_EST_USD", float) * S("USD_INR", float), "build", "", "build_claude", None)]
+
 def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
     cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
@@ -197,6 +205,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
+    if kind == "build": return _build_lines()      # item 630 (TOOLS I2): one build on the pay-per-use key - a maintenance job, never a line of a video
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
     if kind == "observatory":                                                 # v12 V5 step 9: THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE - each hit, its sibling, one video a week twice

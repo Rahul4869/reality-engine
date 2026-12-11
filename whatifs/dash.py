@@ -514,7 +514,7 @@ def route(verb):
         if row.get("kind") != "idea": NT.answer(parts[1], "BUILD", who="dash")
         elif row.get("status") in ("OPEN", "QUEUED"):                        # PATCH2 O1: ONE build a tap, of the words the card shows - the idea row is answered here as notify.answer
             store().update("Owner_Actions", "id", parts[1], {"status": "ANSWERED", "answered_at": iso(), "answer": "BUILD", "channel": "dash"})      # writes it; its handler (wa._idea_answer) would start a second build, of its key's words
-        return ok, "build started" if ok else "build could not start"
+        return ok, BD.said(ok)      # item 630 (TOOLS I2): a build the money door holds is said to wait for the 1st
     if head == "LINKED" and len(parts) == 2:
         for r in NT.open_rows():
             if r.get("kind") in ("linkpack", "link_pack") and r.get("episode_id") == parts[1]: NT.answer(r["id"], "LINKED", who="dash")

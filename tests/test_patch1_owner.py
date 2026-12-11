@@ -70,7 +70,7 @@ def _button_text(bodies):
     assert taps, bodies
     return taps[-1]["interactive"]["body"]["text"]
 
-ASK_TAIL = "on your Claude plan, ₹0 API)?"
+ASK_TAIL = "from the month's build money)?"      # item 630 (TOOLS I3): was "on your Claude plan, Rs 0 API)?" - its rupees, never a plan
 
 def test_the_whatsapp_build_card_shows_the_spec_it_builds(monkeypatch, setting):
     """The chat answers with a SPEC of 500 characters: the card keeps 300 of them, the message he taps under holds those 300 whole (and its question
