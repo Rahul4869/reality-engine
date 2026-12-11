@@ -275,7 +275,8 @@ def send_card(aid):
     pairs = [(str(lbl), f"ACT|{aid}|{i}") for i, (lbl, _v) in enumerate(btns)] if row.get("status") in ("OPEN", "QUEUED") else []
     if len(pairs) > 3: send_list(text, "Choose", [(p, lbl, "") for lbl, p in pairs])
     elif pairs: send_buttons(text, pairs)
-    else: send_text(text + ("" if row.get("status") in ("OPEN", "QUEUED") else f"\n({str(row.get('status')).lower()})"))
+    elif row.get("status") in ("OPEN", "QUEUED"): send_text(text)
+    else: text = NT.settled_line(row); send_text(text)                  # JOB 19 (12, T4): a settled card is never asked again: what was done, and when
     return text
 
 def send_menu_groups(text="What do you want to see?"):
@@ -417,7 +418,7 @@ def handle_inbound(payload_json):
                 parts = text.lower().split(); sec = parts[1] if len(parts) > 1 and parts[1] in dict((k, 1) for k, _, _ in MENU_ROWS) else "numbers"
                 out = send_section(sec, demo=True); st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}]); continue
             if payload and re.match(r"^[A-Z]{2,12}(\|[A-Za-z0-9_.:+\-]{0,80}){0,3}$", payload):
-                ok, note = DS.route(payload); out = ("Done: " if ok else "Not done: ") + str(note)
+                ok, note = DS.route(payload); out = str(note) if str(note).startswith("This was already settled") else ("Done: " if ok else "Not done: ") + str(note)      # JOB 19 (12, T1)
             elif m.get("type") in ("image", "video", "document"):
                 out = "I can read text and links here. Screenshots and videos: send the link, or describe what you liked."
             else:

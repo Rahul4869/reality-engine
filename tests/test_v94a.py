@@ -154,7 +154,7 @@ def test_answer_routes_known_verbs_and_handlers(monkeypatch, setting):
     NT.register("approve", on_answer=lambda row, choice: seen.append(choice) or "done")
     aid = NT.send("approve", "Raise the 4th clip?", [("Yes", "YES"), ("No", "NO")], tier="week")
     assert PV.decide(f"ACT {aid} YES") == "done" and seen == ["YES"]
-    assert NT.answer(aid, "NO").startswith(f"{aid} already")                                                   # answered once
+    assert NT.answer(aid, "NO").startswith(NT.ALREADY)                                                         # answered once (JOB 19 (12, job 16 T1): plain words, was "<id> already ANSWERED")
     monkeypatch.setattr(PV, "decide", lambda title: "mode-ok")
     a2 = NT.send("mode", "Switch?", tier="week"); out = NT.answer(a2, "MODE RUNWAY"); assert out == "mode-ok", out
 

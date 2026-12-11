@@ -81,7 +81,7 @@ def test_t0c_less_and_not_yet_change_nothing_and_less_is_never_asked_again(monke
     assert said.startswith("Nothing changes: every Claude call keeps counting against your cap.") and core.S("CLAUDE_CREDIT_LINES") == lines0
     assert FIN.lane(D(12, 13)) is None and [p["asked"] for p in FIN.pending()] == ["less"]
     assert FIN.arrivals(D(12, 17)) == 0 and len(_rows("credit_line")) == 2                             # day 7 after LESS: nothing
-    assert _tap(monkeypatch, _rows("credit_line")[0], "ARRIVED", D(12, 17)).endswith("already ANSWERED")
+    assert _tap(monkeypatch, _rows("credit_line")[0], "ARRIVED", D(12, 17)).startswith("This was already settled")      # JOB 19 (12, job 16 T1): plain words, was "<id> already ANSWERED"
 
 
 # ------------------------------------------------------------------ T0d: the tick asks, in a pause too; with the cell empty nobody is asked

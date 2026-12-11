@@ -1691,8 +1691,8 @@ def test_a_hold_raised_again_says_what_failed_now(setting):
     first, new = holds()
     assert first["status"] == "ANSWERED" and first["answer"] == "held again - a newer card took its place" and new["status"] == "OPEN", (first, new)
     assert CON.check_words("exhibits") in new["text"] and CON.check_words("aliveness") not in new["text"] and "CONTRACT WAIVE EPDQ5 exhibits" in [v for _l, v in json.loads(new["buttons"])]
-    gone = f"{first['id']} already ANSWERED"                                                          # "Approve anyway" on the FIRST message, still on his phone
-    assert NT.answer(first["id"], "CONTRACT WAIVE EPDQ5 aliveness") == gone and DS.route(f"ACT|{first['id']}|1") == (True, gone)
+    gone = NT.answer(first["id"], "CONTRACT WAIVE EPDQ5 aliveness")                                    # "Approve anyway" on the FIRST message, still on his phone
+    assert gone.startswith("This was already settled") and first["id"] not in gone and DS.route(f"ACT|{first['id']}|1") == (False, gone)      # JOB 19 (12, job 16 T1-T2): plain words and not an act, was "<id> already ANSWERED" and ok
     assert "EPDQ5" not in json.loads(core.S("CONTRACT_WAIVERS") or "{}")                               # it waived nothing
     CON.owner_card("EPDQ5", "final", [("exhibits", "second")])                                         # held again with the SAME failures: still that one card
     assert [r["status"] for r in holds()] == ["ANSWERED", "OPEN"], [(r["status"], r["text"][:50]) for r in holds()]
@@ -1999,7 +1999,7 @@ def test_a_hold_never_closes_by_time(setting):
     c = next(r for r in NT.open_rows() if r["kind"] == "contract_hold" and r["episode_id"] == "EPDQ1")
     assert c["expires_at"] == "" == _row(s)["expires_at"] and c["default_action"] == "stays held", (c["expires_at"], _row(s)["expires_at"])
     NT.expire_defaults(core.now_utc() + dt.timedelta(days=30))
-    assert {c["id"], s} <= {r["id"] for r in NT.needs()} and not NT.answer(c["id"], "CONTRACT WAIVE EPDQ1 x").startswith(f"{c['id']} already")
+    assert {c["id"], s} <= {r["id"] for r in NT.needs()} and not NT.answer(c["id"], "CONTRACT WAIVE EPDQ1 x").startswith(NT.ALREADY)      # JOB 19 (12, job 16 T1): the settled line's words, was "<id> already"
     setting("TWO_SCREENS_ON", "FALSE"); CON.owner_card("EPDQ2", "final", [("x", "y")])                           # the older path: 48 hours, as today
     o = next(r for r in core.store().rows("Owner_Actions") if r["episode_id"] == "EPDQ2")
     assert o["expires_at"] and NT.expire_defaults(core.now_utc() + dt.timedelta(hours=49)) >= 1 and _row(o["id"])["status"] == "DEFAULTED"

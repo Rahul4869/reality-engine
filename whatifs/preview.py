@@ -151,8 +151,8 @@ def closing(title, out):
     ma = re.match(r"^ACT (A\d{17,24}) (.+)$", t)
     if not ma: return f"Recorded: {o}."
     aid, verb = ma.group(1), ma.group(2).strip()
-    if o.startswith(f"{aid} already"):
-        return f"Not recorded again: this question was already answered or closed ({o.split()[-1].lower()}). Your dashboard shows what was decided."
+    if o.startswith(NT.ALREADY):                                     # JOB 19 (12, T3): what was done and when, in plain words
+        return "Not recorded again: this question was already answered" + o[len(NT.ALREADY):].replace(" Nothing was changed", "").rstrip(".") + "."
     row = next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), {})
     try: label = next((str(l) for l, v in json.loads(row.get("buttons") or "[]") if str(v) == verb), verb)
     except Exception: label = verb

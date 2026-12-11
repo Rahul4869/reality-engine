@@ -475,6 +475,18 @@ def flush():
     return n
 
 
+ALREADY = "This was already settled"
+
+def settled_line(row):
+    """JOB 19 (12, job 16 T1-T4): a tap on a card that is settled, as he reads it - that it was settled already, on which day, and what was done (the
+    button's own label for a tap; the closing words of a sweep), and that nothing changed now. Never its id, never a status word."""
+    d = parse_iso(row.get("answered_at"))
+    what = str(row.get("answer") or "").strip()
+    try: what = next((str(l) for l, v in json.loads(row.get("buttons") or "[]") if str(v) == what), what)
+    except Exception: pass
+    what = what or {"EXPIRED": "it ran out of time", "DEFAULTED": "it went ahead by itself"}.get(str(row.get("status") or "").upper(), "it was closed")
+    return f"{ALREADY}" + (f" on {d.day} {d:%b}" if d else "") + f": {what}. Nothing was changed."
+
 def answer(aid, choice, who="owner"):
     """The owner's tap. Verbs the old flows understand (PICK..., MODE..., APPROVE DRAFT...) are passed to preview.decide; others are recorded + handled."""
     _ensure_handlers()
@@ -484,7 +496,7 @@ def answer(aid, choice, who="owner"):
         pre = str(row.get("dedupe_key") or "").rsplit("|", 1)[0] + "|"
         new = next((r for r in open_rows() if r.get("kind") == row["kind"] and str(r.get("dedupe_key") or "").startswith(pre)), None)
         if new: return answer(new["id"], choice, who)
-    if row.get("status") not in ("OPEN", "QUEUED"): return f"{aid} already {row.get('status')}"
+    if row.get("status") not in ("OPEN", "QUEUED"): return settled_line(row)      # JOB 19 (12, T1-T3): plain words, never "<id> already ANSWERED"
     st.update("Owner_Actions", "id", aid, {"status": "ANSWERED", "answered_at": iso(), "answer": str(choice)[:120], "channel": who})
     out = ""
     try:

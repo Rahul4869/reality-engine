@@ -522,7 +522,8 @@ def route(verb):
         btns = json.loads(row.get("buttons") or "[]")
         try: choice = btns[int(parts[2])][1]
         except (ValueError, IndexError): return False, "unknown button"
-        return True, NT.answer(parts[1], choice, who="dash")
+        out = NT.answer(parts[1], choice, who="dash")
+        return not str(out).startswith(NT.ALREADY), out                  # JOB 19 (12, T2): a tap on a settled card is not an act
     if head in ("BUILD", "PARK") and len(parts) == 2:
         row = next((r for r in store().rows("Owner_Actions") if r.get("id") == parts[1]), None)
         if head == "PARK":

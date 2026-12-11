@@ -578,7 +578,7 @@ def test_undo_before_the_change_rejects_the_ticket_and_freezes_the_key(monkeypat
     out = NTF.answer(a["id"], f"STRATEGY UNDO {row['id']}"); r = decisions()[0]
     assert out == "undone: it had not been changed yet" and r["state"] == "undone" and MEMO.get(row["ticket"])["status"] == "rejected"
     assert core.S("STANDARD_MAX_LONG_PER_MONTH") == "4" and (STR.next_move(JAN + dt.timedelta(days=1))[0] or {}).get("key") != "STANDARD_MAX_LONG_PER_MONTH"            # the review the day after decides nothing on that key (V4's finish C12: SPLIT may move another key - BY DESIGN)
-    assert NTF.answer(a["id"], f"STRATEGY UNDO {row['id']}").endswith("already ANSWERED")
+    assert NTF.answer(a["id"], f"STRATEGY UNDO {row['id']}").startswith("This was already settled")      # JOB 19 (12, job 16 T1): plain words, was "<id> already ANSWERED"
 
 def test_undo_of_the_oldest_decision_takes_the_whole_stack_back_one_ticket_at_a_time(monkeypatch, setting):
     from whatifs.org import memos as MEMO, runner as RN
