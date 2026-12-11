@@ -155,7 +155,24 @@ def resume_held():
             PUB.yt_schedule(e["yt_id"], new); taken.add(new)
             st.update("Episodes", "episode_id", e["episode_id"], {"status": "SCHEDULED", "slot_et": new, "public_at": "", "notes": _note(e, f"re-scheduled {new}"), "updated": iso()})      # v12 B-OWNER (R17 (3 c)): a time set here empties public_at - the HD gate judges from the new slot
             log(f"{e['episode_id']} re-scheduled for {new}")
+            _retime(e["episode_id"], e.get("slot_et"), new)
         except Exception as x: log(f"re-schedule of {e['episode_id']} failed: {x}", "WARN")
+
+RETIMED_KINDS = ("decided_post", "scheduled")      # FACE2 F12: the rows that name a film's time to him
+
+def _retime(ep, old, new):
+    """FACE2 F12: a film the end of a pause put on a new slot - its open rows that name the old time (as he reads it, India time, or as written)
+    name the new one. Never raises."""
+    if not old or old == new: return 0
+    try:
+        from whatifs.contract import _ist
+        n = 0
+        for r in NT.open_rows():
+            if r.get("episode_id") != ep or r.get("kind") not in RETIMED_KINDS: continue
+            t = str(r.get("text") or ""); u = t.replace(_ist(old), _ist(new)).replace(str(old), str(new))
+            if u != t: store().update("Owner_Actions", "id", r["id"], {"text": u[:1500]}); n += 1
+        return n
+    except Exception as x: log(f"the rows of {ep} still name its old time: {scrub(x)[:120]}", "WARN", ep); return 0
 
 def _give_up_stuck(eps):
     """A release that keeps failing must never block new videos. After RELEASE_GIVEUP_HOURS it is closed with a note."""

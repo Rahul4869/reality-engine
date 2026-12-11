@@ -151,3 +151,21 @@ def test_f11_the_dashboards_long_count_is_made_films_only_and_the_money_door_is_
                                      enumerate(("LIVE", "SCHEDULED", "DROPPED", "VOICING", "HOLD_QC", "KILLED"))])
     assert DS._videos()["month"]["long"]["done"] == 2                                                                # LIVE and SCHEDULED are made; dropped, in progress, held are not
     assert G.long_videos_this_month(now) == 5                                                                        # the money door counts DROPPED and in-progress rows too: reported, not changed
+
+
+# ------------------------------------------------------------------ F12: a card that names a time shows the time that holds now, after a pause moved it
+def test_f12_after_the_pause_the_cards_name_the_new_time(monkeypatch, setting):
+    from whatifs import manage as MG, publish as PUB, contract as CON
+    setting("TWO_SCREENS_ON", "TRUE"); now = core.now_utc(); old = (now - dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    core.store().append("Episodes", [{"episode_id": "EPP", "yt_id": "vp", "slot_et": old, "status": "HELD", "title": "Paused Film"}])
+    monkeypatch.setattr(PUB, "yt_schedule", lambda vid, at: True)
+    _row("D1", "decided_post", f"Paused Film was approved by your silence and goes public at {CON._ist(old)}.", old, f"decided|EPP|{old}", episode_id="EPP")
+    _row("S1", "scheduled", f"Video scheduled. Paused Film. Goes live {old} (UTC).", old, "scheduled|EPP", episode_id="EPP")
+    _row("X1", "decided_post", f"Another film goes public at {CON._ist(old)}.", old, "decided|EPX|x", episode_id="EPX")
+    MG.resume_held()
+    new = next(e for e in core.store().rows("Episodes") if e["episode_id"] == "EPP")["slot_et"]
+    assert new != old and core.parse_iso(new) > now
+    text = {r["id"]: r["text"] for r in core.store().rows("Owner_Actions")}
+    assert CON._ist(new) in text["D1"] and CON._ist(old) not in text["D1"], text["D1"]
+    assert new in text["S1"] and old not in text["S1"], text["S1"]
+    assert CON._ist(old) in text["X1"]                                                                               # another film's card is not touched
