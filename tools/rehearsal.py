@@ -30,11 +30,12 @@ def eye_good(st, sid, when=None, hours=None, who="dash"):
     product's own answer route (notify.answer: the function a dashboard or WhatsApp tap reaches), Publishing's clock at `when` (the moment he taps,
     as SH.run's `now` is the moment it was made; None = now). Off, or no Short: nothing is done. Returns the answer's words ("" when nothing)."""
     from whatifs import notify as NT, release as REL, touches as TO
-    from whatifs.core import WORK
+    from whatifs.core import WORK, parse_iso
     if not sid or not TO.eye_on(): return ""
     row = next((x for x in st.rows("Specials") if x.get("id") == sid), {})
     cards = [x for x in st.rows("Owner_Actions") if x.get("episode_id") == sid and x.get("kind") == "special_ready"]
-    up = os.path.join(WORK, "_platform"); sent = [f for f in (os.listdir(up) if os.path.isdir(up) else []) if sid in f]
+    t0 = parse_iso(cards[0].get("created")) if len(cards) == 1 else None      # the uploader's files of this id written since his card (a folder shared with an earlier Sheet may hold an older one)
+    up = os.path.join(WORK, "_platform"); sent = [f for f in (os.listdir(up) if os.path.isdir(up) else []) if sid in f and (t0 is None or os.path.getmtime(os.path.join(up, f)) >= t0.timestamp())]
     line = f"If you do nothing for {float(S('SHORT_EYE_WAIT_H', float) if hours is None else hours):g} hours it is posted by your silence"
     assert row.get("status") == "AWAITING_APPROVAL" and not row.get("yt_id") and not REL.records(sid) and not sent, ("O3: the checked Short was not handed to his eye, or something of it is out already", sid, row.get("status"), row.get("yt_id"), sent)
     assert len(cards) == 1 and json.loads(cards[0].get("buttons") or "[]") == [["Good", f"SPECIAL GOOD {sid}"], ["Don't publish", f"SPECIAL STOP {sid}"]] and line in str(cards[0].get("text")), \
