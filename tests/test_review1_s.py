@@ -177,6 +177,22 @@ def test_s4_a_kept_short_is_not_uploaded_twice_and_a_drive_failure_never_makes_i
     assert upd == {"status": "HELD (short_sound)"} and SH._kept(_sp_row(sid)), upd                                                         # any other failure: still kept, never UPLOAD_WAITING
 
 
+# ------------------------------------------------------------------ S5: the day of a series counts only the parts viewers get
+def test_s5_a_kept_part_of_a_series_is_not_a_day_viewers_saw(monkeypatch, setting):
+    """Review 1 area 1 no. 5: day_of counted every MADE format-B Short - a kept part (never posted) was a day too: viewers saw Day 1 then Day 3, and
+    "yesterday ended on" a part they never saw. MENDED: a part counts when it went out or is on its way out (made and not kept)."""
+    from whatifs import shorts2 as SH, shortab as AB
+    monkeypatch.setattr(SH, "_below_usual", lambda r: False); now = core.now_utc(); P = "What if you woke up as a cat?"
+    core.store().append("Specials", [
+        {"ts": core.iso(now - dt.timedelta(hours=72)), "id": "SH209912120901", "kind": "short", "format": "B", "premise": P, "status": "POSTED", "made": core.iso(), "yt_id": "yt1", "script": "Day one.\nYou find a sunbeam."},
+        {"ts": core.iso(now - dt.timedelta(hours=48)), "id": "SH209912120902", "kind": "short", "format": "B", "premise": P, "status": "FILE_HELD (short_type)", "made": core.iso(), "script": "Day two.\nA dog appears."},
+        {"ts": core.iso(now - dt.timedelta(hours=40)), "id": "SH209912120903", "kind": "short", "format": "B", "premise": P, "status": "HELD (short_open)", "made": "", "script": "x"}])
+    assert AB.day_of(P) == 2                                                                                    # was 3: the kept part counted
+    s = SH._series(set()); assert s["series"] == 2 and s["series_of"] == "SH209912120901" and s["yesterday"] == "You find a sunbeam.", s
+    core.store().append("Specials", [{"ts": core.iso(now - dt.timedelta(hours=20)), "id": "SH209912120904", "kind": "short", "format": "B", "premise": P, "status": "AWAITING_APPROVAL", "made": core.iso(), "script": "Day two.\nThe dog is friendly."}])
+    assert AB.day_of(P) == 3 and SH._series(set())["series_of"] == "SH209912120904"                         # a part on its way out (waits for his Approve) is a day
+
+
 # ------------------------------------------------------------------ S7: a pause set while a Short is written stops its paid pictures
 def test_s7_a_pause_set_while_the_short_is_written_stops_it_before_any_picture_is_bought(monkeypatch, setting):
     """Review 1 area 1 no. 7: the pause was asked only at the start (due): a pause he set while the script was written still let make() pay for every
