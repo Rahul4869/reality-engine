@@ -848,7 +848,7 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         g = ORG.work("D8", "script_gate", ep, lambda b: CON.run("script", {"d": d, "room": S_["room"], "hook_rec": S_.get("hook_rec"), "ep": ep, "shots": shots, "units": units, "pkg": S_.get("pkg") or {}, "probe": S_.get("probe"), "opening": S_.get("opening"),
                                                                            "plan": plan, "total": vo.duration}, ep),
                      measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "script"), settle=WR.gate_settle(ep, "script"))
-        rs_ = _script_reasons(S_, ep, vo, out, stage)           # LONG L1 (B1): beside the gate's own failed rows, the LIST of reasons its one rewrite acts on before any picture is paid
+        rs_ = _script_reasons(S_, ep, vo if g["ok"] else None, out, stage)      # LONG L1 (B1): beside the gate's own failed rows, the LIST of reasons its one rewrite acts on before any picture is paid; REVIEW1 B4: the ear only for a script the gate passed
         if rs_: g = dict(g, ok=False, failed=list(g["failed"]) + [(f_, w_) for f_, w_, _h in rs_], held=(list(g["failed"]) if not g["ok"] else []) + [(f_, w_) for f_, w_, h_ in rs_ if h_])
         if not g["ok"]:
             from whatifs.org import salvo as SAL_                # RUL-MU2fix 21: a pair video keeps the salvo's own clock and counted tries
@@ -910,6 +910,26 @@ def _script_reasons(S_, ep, vo=None, out=None, stage=None):
     """LONG L1 (B1) + the join (K14b): the LIST of reasons beside the script gate's own failed rows - the room critic's verdict, then the stranger's
     ear on the film's opening."""
     return _critic_reasons(S_, ep) + _ear_reasons(S_, ep, vo, out, stage)
+
+def _stranger_look(master, premise, title, ep):
+    """REVIEW1 B4 (review 1 area 2 no. 6): the stranger's look at a long video's opening (stranger.look, kind long), its verdict kept by the master's
+    SHA-256 on the Episodes row (assets["_stranger"]: a name with "_" is no release file): a _finish of the SAME master (a resume, a retry) reads it
+    and pays nothing; a changed master, or a look that could not look, is asked again. Never raises (stranger.look never does)."""
+    from whatifs import stranger as STRG, release as REL
+    try: sha = REL.sha(master)
+    except OSError: sha = ""
+    try: c = CK._assets_of(next((r for r in store().rows("Episodes") if r.get("episode_id") == ep), {})).get("_stranger")
+    except Exception: c = None
+    if sha and isinstance(c, dict) and c.get("sha") == sha and isinstance(c.get("res"), dict) and c["res"].get("status") in ("pass", "fail"):
+        log(f"{ep}: the stranger already looked at this very film ({c['res']['status']}) - its verdict is read, nothing is paid again", "INFO", ep)
+        return dict(c["res"], answer=None)
+    res = STRG.look(master, premise, title, ep, os.path.dirname(str(master)) or ".", "long")
+    if sha and res.get("status") in ("pass", "fail"):
+        try:
+            st = store(); row = next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), None)
+            if row is not None: st.update("Episodes", "episode_id", ep, {"assets": dict(CK._assets_of(row), _stranger={"sha": sha, "res": {k: res.get(k) for k in ("status", "why", "line")}})})
+        except Exception as e: log(f"{ep}: the stranger's verdict was not kept for a retry ({scrub(e)[:120]}) - a retry asks again", "WARN", ep)
+    return res
 
 _EAR_HEARD = set()
 def _ear_reasons(S_, ep, vo, out, stage):
@@ -1104,7 +1124,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     from whatifs.org import floor as FLOOR, verdicts as VER     # v12 V1c (D13): the judged floor - only a film every measured check passed is paid a jury; his approved films are its references
     if FLOOR.on() and not pre["failed"] and not CON.run("final", cctx, ep, write=False, only=(CON.p_critique, CON.p_breakout_bar))["failed"]: cctx["floor"] = FLOOR.plain(ORG.work("D13", "floor", ep, lambda b: FLOOR.run(b, ep, master, out, VER.references(ep), VER.downs(ep)), measure=FLOOR.m_run))
     from whatifs import stranger as STRG                        # K11b (MEND list): the stranger sees ONLY the first LONG_STRANGER_S s of the finished film - one call, and only for a film every measured check passed
-    if not pre["failed"]: cctx["stranger"] = STRG.look(master, room["spine"].get("premise", ""), title, ep, os.path.dirname(str(master)) or ".", "long")
+    if not pre["failed"] and not CON.run("final", cctx, ep, write=False, only=(CON.p_critique, CON.p_breakout_bar))["failed"]: cctx["stranger"] = _stranger_look(master, room["spine"].get("premise", ""), title, ep)      # REVIEW1 B4: the floor's condition - never paid for a film the self-review or the Breakout bar holds
     g = ORG.work("D8", "final_gate", ep, lambda b: CON.run("final", cctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "final"), settle=WR.gate_settle(ep, "final"))
     if CON.floor_waived(cctx.get("floor"), g.get("rows")): cctx["floor"] = dict(cctx["floor"], waived=True)      # RUL-U1p2: only HIS waiver of THIS refusal ("Publish anyway") silences the report - never a waiver of another check, an integrity or a crash FAIL
     try:                                                         # v11 (K158): the Breakout Score - ranks and alerts, never holds by itself

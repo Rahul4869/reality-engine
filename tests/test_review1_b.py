@@ -152,3 +152,45 @@ def test_b3_a_film_with_no_stored_verdict_gets_the_self_review_once_and_one_that
     assert CON.p_critique({"critique": {"verdict": "", "notes": "No critic verdict is on record for this script."}})[0] == CON.FAIL
     asked.clear(); monkeypatch.setattr(M, "ask", ask); from tests.test_long_l1 import _verdict
     assert CON.p_critique({"critique": CON.critique({"room": {"critic": _verdict(8)}}, "EPB3")})[0] == CON.PASS and asked == []      # a stored verdict: no call, as LONG L1
+
+
+# ------------------------------------------------------------------ B4 (area 2 no. 6): the long video's stranger is paid only when it can matter, once a film
+def test_b4_the_look_is_not_paid_for_a_film_the_self_review_holds(monkeypatch, setting):
+    """Review 1 area 2 no. 6: the look at a long video was gated on a fake all-10s pre-critique, so it was paid even when the real self-review then held
+    the film. MENDED: the floor's condition (the measured checks, the self-review and the Breakout bar) before the look."""
+    from tests.test_long_l1 import _start, _made
+    from whatifs import contract as CON, stranger as STRG
+    _start(monkeypatch, setting, 8)
+    looks = []; real = STRG.look; monkeypatch.setattr(STRG, "look", lambda *a, **k: looks.append(a[3]) or real(*a, **k))
+    monkeypatch.setattr(CON, "critique", lambda ctx, ep: {"hook": 2.0, "humour": 8.0, "accuracy": 8.0, "verdict": "PASS", "notes": "weak"})
+    r = _made("EP209906110900")
+    assert r.get("held") and looks == [], (r, looks)                                                     # held by the self-review: no look paid
+
+def test_b4_the_ear_is_not_paid_for_a_script_the_gate_failed(monkeypatch, setting):
+    """Review 1 area 2 no. 6: _ear_reasons heard the long opening even when the script gate had failed. MENDED: the ear only when the gate passed."""
+    from tests.test_long_l1 import _start, _made
+    from whatifs import contract as CON, stranger as STRG
+    _start(monkeypatch, setting, 8, rewrite=False)
+    ears = []; monkeypatch.setattr(STRG, "hear_long", lambda wav, premise, title, ep, wd: ears.append(ep) or {"status": "pass", "why": "", "line": "", "answer": None})
+    real = CON.run
+    monkeypatch.setattr(CON, "run", lambda stage, ctx, e, **k: {"ok": False, "failed": [("hook_plain", "the hook is not plain")], "rows": []} if stage == "script" else real(stage, ctx, e, **k))
+    r = _made("EP209906120900")
+    assert not r.get("ok") and ears == [], (r, ears)
+
+def test_b4_the_strangers_verdict_is_kept_by_the_masters_hash_and_a_retry_of_the_same_film_pays_nothing(monkeypatch, tmp_path):
+    """Review 1 area 2 no. 6: the look was paid again on every _finish of the same master (a resume, a retry). MENDED: the verdict is kept by the
+    master's SHA-256 on the Episodes row; the same film reads it, a changed film or a look that could not look is asked again."""
+    from whatifs import episode as EP, stranger as STRG
+    ep = "EP209906130900"; core.store().append("Episodes", [{"episode_id": ep, "status": "PRODUCING", "assets": {"_ckpt_plan.zip": "f1"}}])
+    master = tmp_path / "master.mp4"; master.write_bytes(b"film one")
+    looks = []; out = [{"status": "fail", "why": "x", "line": "A stranger who saw only the opening: ...", "answer": {"about": "a"}}]
+    monkeypatch.setattr(STRG, "look", lambda path, premise, title, e, wd, kind="short": looks.append(kind) or dict(out[0]))
+    r1 = EP._stranger_look(str(master), "P", "T", ep); r2 = EP._stranger_look(str(master), "P", "T", ep)
+    assert looks == ["long"] and r1["status"] == r2["status"] == "fail" and r2["line"] == r1["line"], (looks, r2)        # the same film: read, not paid again
+    from whatifs import checkpoint as CK
+    a = CK._assets_of(next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep))                         # the store keeps the dict as JSON text
+    assert a["_ckpt_plan.zip"] == "f1" and a["_stranger"]["res"]["status"] == "fail", a                                   # the checkpoint ids are kept
+    master.write_bytes(b"film two, made again"); EP._stranger_look(str(master), "P", "T", ep); assert looks == ["long", "long"]      # a changed film: asked again
+    out[0] = {"status": "unread", "why": "503", "line": "", "answer": None}
+    master.write_bytes(b"film three"); EP._stranger_look(str(master), "P", "T", ep); EP._stranger_look(str(master), "P", "T", ep)
+    assert looks == ["long"] * 4, looks                                                                                     # could not look: never kept, asked again
