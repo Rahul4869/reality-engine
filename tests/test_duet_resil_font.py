@@ -11,7 +11,7 @@ def test_a_short_drawn_without_its_caption_font_fails_its_type_check(monkeypatch
     monkeypatch.setattr(CON, "FAKE", False); monkeypatch.setattr(AB, "ANTON", str(tmp_path / "fonts" / "Anton-Regular.ttf"))
     for fmt in ("S1", "A", "B"):
         verdict, why = CON.p_short_type(_ctx(fmt))
-        assert verdict == CON.FAIL and "caption font" in why, (fmt, verdict, why)
+        assert verdict == CON.FAIL and "caption font" in why and "/" not in why and ".ttf" not in why, (fmt, verdict, why)      # his words: no file path
 
 
 def test_an_empty_font_file_is_no_font(monkeypatch, tmp_path):
