@@ -651,7 +651,7 @@ DEFAULTS = {
  "SOUND_IMMERSIVE_ON": ("TRUE", "TRUE = ambient beds per scene, close-mic textures under key lines, tactile foley, the impact recipe and stereo movement in POV scenes (all code-generated, free) [FALSE = v8.9 sound]"),
  "CONSTITUTION": ("", "the Creative Constitution (blank = the built-in one in data.CONSTITUTION). Type your own text here to replace it; every department reads it"),
  "CRAFT_NOTEBOOK_ON": ("TRUE", "TRUE = active rows of the Craft_Notebook tab are top-priority creative input for the scout and every writer"),
- "TECHNIQUE_RESEARCH_ON": ("TRUE", "TRUE = the weekly scout reads titles, descriptions and top comments of top niche videos (YouTube API quota, about 120 units) and files technique observations"),
+ "TECHNIQUE_RESEARCH_ON": ("TRUE", "TRUE = the weekly scout reads titles, descriptions and top comments of top niche videos, long and short (YouTube API quota, about 210 units) and files technique observations"),
  "TECHNIQUE_MAX_VIDEOS": ("6", "top videos studied per week for the Technique Library"),
  "OWNERS_CUT_ON": ("TRUE", "TRUE = the Owner's Cut critic scores the script 1-10 (inside the scene, weirdness hook, emotional peaks, payoff, originality) before any picture money; below the bar = rewrite"),
  "OWNERS_CUT_MIN": ("7.5", "lowest mean (and no single score below 6) the Owner's Cut accepts"),

@@ -181,6 +181,12 @@ def _lean_order(bench):
     for i, b in zip(inside, firsts): out[i] = b
     return out
 
+def _demand(row):
+    """COMPANY C2 (c): the demand evidence a bench row carries (premise.bench_pitches reads the same cell): {video_id, multiple, ...}, {} when none."""
+    try: d = json.loads(row.get("demand_json") or "{}") if str(row.get("demand_json") or "").strip().startswith("{") else {}
+    except ValueError: d = {}
+    return d if isinstance(d, dict) else {}
+
 def pick_topic(order=None, now=None):
     """The topic of the next Short: the winner's follow-up when one is ordered (with what the winner said, so the writers continue it), else the
     best premise on the bench that no Short has used. v12 PK4: the premise families that grow the channel lean the order inside the judges' band. v12 PK3:
@@ -193,7 +199,7 @@ def pick_topic(order=None, now=None):
     bench = [b for b in PRM.bench_rows(mark_stale=False) if b.get("premise") and b["premise"].strip().lower() not in (made | dropped)]
     week = None
     for b in _lean_order(bench):
-        if str(b.get("src") or "") != "comment": return {"premise": b["premise"], "origin": "bench", "bench_id": b.get("bench_id")}
+        if str(b.get("src") or "") != "comment": return {"premise": b["premise"], "origin": "bench", "bench_id": b.get("bench_id"), **({"demand": _demand(b)} if _demand(b) else {})}      # COMPANY C2 (c): its demand reaches the writer
         if week is None: week = _viewer_week(now)
         if week >= S("VIEWER_SHORT_PER_WEEK", int): continue            # the question waits: not marked used, not stale
         ok, why = _viewer_ok(b)
@@ -269,6 +275,46 @@ def _first_line_contest(sc, fmt, hist, topic, ep):
     except Exception as e: log(f"short duel not written: {scrub(e)}", "WARN", ep)
     return sc
 
+COMPANY_MAX = 1000          # COMPANY C2: the most characters what the company knows adds to a Short writer's prompt (about 250 tokens: at most Rs 0.40 a Short on Opus, three scripts and the fix)
+
+def _company(topic, ep, rs=None):
+    """COMPANY C2 (audit S3, S5, S8): what the company knows, told to the Short's writers in a few capped lines ('' = nothing known): (a) what viewers
+    did with the lines of the last two Shorts that have line marks (learning.teach_lines: the line they lost most on and the one they held best); (b)
+    while a hold is open, what held recent Shorts at the short gate (the problem memos _gate_settle closes); (c) the owner's notebook, the technique
+    cards that fit this premise (craft) and the premise's own demand evidence. A part that cannot be read is left out; never raises."""
+    def cap(x, n): x = " ".join(str(x or "").split()); return x if len(x) <= n else x[:n - 3].rstrip() + "..."
+    out = []
+    try:
+        from whatifs.org import learning as LRN
+        st = store(); marked = {str(r.get("yt_id") or "") for r in st.rows(LRN.MARK_TAB)} - {""}
+        ys = []
+        for r in reversed(_rows()):
+            y = str(r.get("yt_id") or "")
+            if y in marked and y not in ys: ys.append(y)
+            if len(ys) >= 2: break
+        said = []
+        for y in ys:
+            ls = LRN.teach_lines(y, st); said += [x for x in (next((l for l in ls if l.startswith(k)), "") for k in ("lost", "held")) if x]
+        said = [re.sub(r"^(lost|held) (most|best) at ", r"\1 at ", l).replace(" times this video's usual loss", "x its usual loss") for l in said]      # the memo's words, shorter
+        if said: out.append(cap("WHAT VIEWERS DID WITH THE LINES OF THE LAST SHORTS (data): " + " | ".join(said), 320))
+    except Exception as e: log(f"Short {ep}: the line marks were not read for its writers ({scrub(e)[:100]})", "WARN", ep)
+    try:
+        from whatifs.org import memos as MEM
+        held = [cap(m["body"].get("what_failed"), 110) for m in MEM.find(rs=rs, type="problem_memo", from_dept="D8", stage="short")][:2]
+        if held: out.append(cap("WHY RECENT SHORTS WERE HELD (still open; do not repeat it): " + " | ".join(held), 200))
+    except Exception as e: log(f"Short {ep}: the open holds were not read for its writers ({scrub(e)[:100]})", "WARN", ep)
+    try:
+        from whatifs import craft as CR
+        nb = CR.notebook(limit=600)
+        if nb: out.append(cap("THE OWNER'S CRAFT NOTEBOOK (follow it): " + nb, 160))
+        tq = CR.techniques_text(topic=str(topic.get("premise") or "")).split("\n", 1)
+        if len(tq) > 1 and tq[1].strip(): out.append(cap("TECHNIQUES THAT FIT THIS PREMISE (observed in top videos; a tool, never a rule; never copy a scene): " + tq[1], 200))
+        d = topic.get("demand") or {}
+        if str(d.get("multiple") or "").strip(): out.append(f"DEMAND: a video on this premise drew {float(d['multiple']):.1f} times its channel's usual views: viewers already want it.")
+    except Exception as e: log(f"Short {ep}: the craft notes were not read for its writers ({scrub(e)[:100]})", "WARN", ep)
+    txt = "\n".join(out)
+    return (txt[:COMPANY_MAX - 1] + "\n") if txt else ""
+
 def write(topic, fmt, hook, ep, hist):
     """SHORTS_VARIANTS scripts in the Short's format (one call each, nobody sees another's answer). A script the viewer's seat finds clean goes to the
     blind jury (strong judges of two model families see every candidate); the winner gets ONE fix with every measured problem named."""
@@ -287,6 +333,7 @@ def write(topic, fmt, hook, ep, hist):
     from whatifs import shortab as AB
     day = AB.day_of(topic["premise"]) if AB.on(fmt) and FMT.SHORTS[fmt].get("ending") == "next_day" else 0      # JOB 3: a Short of format B tells one day of its premise's series
     if day: base += f"SERIES DAY: {day}\n"
+    base += _company(topic, ep)                                         # COMPANY C2 (audit S3, S5, S8): what the company knows, capped at COMPANY_MAX characters
     from whatifs.org import finance as FIN
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
