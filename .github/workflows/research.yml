@@ -11,7 +11,7 @@ jobs:
     concurrency:
       group: sheet-heavy          # v9.4a (ORCHESTRA): one Sheet-heavy job at a time (queue, never cancel)
       cancel-in-progress: false
-    timeout-minutes: 15
+    timeout-minutes: 30          # JOB 6: an overhead call of this job (costguard.BATCH_JOBS) is a batch polled up to ORG_BATCH_WAIT_MIN (20; palace.py:572; tests/test_workflow_installs.py)
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
