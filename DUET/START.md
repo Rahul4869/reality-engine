@@ -210,3 +210,81 @@ REPORT: DUET/REPORT_JOB_8.md, findings first, the most serious first.
 - You are never a part of the pipeline: nothing you write may make the product call you, need you or name you.
 - Never push to week-10dec, week-10dec-voice, week-10dec-face or duet-jobs; never to a branch you did not create.
 - After job 7: read this file again every 2 hours (if you can wake yourself) until it names the FINAL HEAD; do job 8; then END.
+
+## 11 DEC 2026, 06:41 UTC - THE OWNER'S ORDER ON YOUR CREDIT, AND FIVE MORE JOBS (9 TO 13)
+HIS WORDS (11 Dec): "Use it the best. Make sure we don't exceed 500$ for duet, otherwise it will take from pool quota. But don't
+hold back on using it. Use it best you can to ensure the complete best thing you can build and deliver me on time".
+THE CREDIT STOP (it replaces "four fifths" everywhere above): the week's credit is USD 500. Start NO new job once USD 425 is
+used. STOP ALL WORK at USD 450 used, and say so. Never go on into the plan's own limits. The FIRST LINE of every report and of
+every answer to the owner is: CREDIT: USD x of 500 used (as your app shows it). If you cannot see that number, your first line
+says exactly that; then you do ONLY jobs 9, 8, 10, 6 and 5, in that order, and stop: the owner reads the meter himself.
+ORDER NOW: job 9 AT ONCE. Job 8 the moment FINAL HEAD is named, and job 10 part 2 the moment TOOLS HEAD is named: those two jump
+every queue. Then 6, 5, 7, 10 part 1, 12, 11, 13. Run side by side wherever you can. Every rule above still binds.
+
+## JOB 9 - THE LINE ON LINUX, NOW AND EACH TIME IT MOVES (branch duet/line-pass; report only, mend nothing)
+WHY: the desk's laptop is slow this week (a film test of 3 minutes takes 25 there). You are the fast machine. The desk needs the
+name of every red BEFORE the one paid online check.
+DO: (a) on branch week-10dec-join at its newest head (while it still equals b570d4f, that IS the line as the mend builder left
+it): EVERY step of .github/workflows/checks.yml as GitHub would run it (the node test, the plan guard, every shard of the suite
+with WI_NO_SKIPS=1, the free rehearsal). (b) every red run ALONE, its cause in one line, classed PRODUCT FAULT (file:line and the
+case that goes wrong) / STALE TEST (what it still expects, and since which commit) / YOUR MACHINE (why). (c) fetch every hour;
+when week-10dec-join has moved, do (a) and (b) again on the new head: the suite files whose sources changed, every earlier red,
+then the rehearsal. Go on until FINAL HEAD is named; then job 8.
+REPORT: DUET/REPORT_JOB_9.md, PUSHED AFTER EVERY PASS (the desk reads it from your branch): the head's commit id and the time,
+then the reds, the most serious first, then the table as in job 1.
+
+## JOB 10 - THE TOOLS LIST: A SECOND REVIEW AND THE LINUX PASS (branch duet/tools-check; tests and reports only, no product change)
+WHAT IT IS: a second, separate pull request. Three builders work on branches week-10dec-tools-v (a new voice engine bought per use
+through fal with Google's voice as the whole-video stand-by, a blind voice card, a Short's music and moment sounds, one budget
+card), week-10dec-tools-s (real sound for each moving clip from a video-to-audio model on fal) and week-10dec-tools-i (the job
+that builds repairs and ordered changes moves from the owner's Claude plan token to the pay-per-use key, as maintenance money
+only). All three start from commit 0d1c6f3. You never push to them.
+PART 1, for each of the three once it has moved past 0d1c6f3 (fetch hourly): read `git diff 0d1c6f3...<its head>` as a stranger,
+for faults only:
+   (a) a paid call (a voice, a sound, music, a build) outside the money door, or paid twice for one thing (a resumed or re-run
+       film; a cache keyed too loosely or too tightly);
+   (b) a failure of a new tool that can fail or delay a video, or leave ONE video with two voices mixed (the law: the WHOLE
+       narration falls back to Google's voice; a clip keeps the code-made sound);
+   (c) a switch that, off, is not today's behaviour byte for byte (the voice pick = google; CLIP_SOUND_ON false);
+   (d) a key or token printed, logged, or reachable by a step that runs model-written code; the Claude step of
+       .github/workflows/claude-build.yml holding more than ONE credential;
+   (e) any word to the owner that asks him to sign up somewhere, to renew a token, or names a Claude plan or a subscription;
+   (f) a build that can take money the month's videos need, or carry the month past its cap;
+   (g) a check lowered, a test loosened or skipped, a number in a test changed to agree with the code;
+   (h) a cost missing from the one cost model (whatifs/costguard.py), or a price not held in a cell.
+   Then run that branch's new tests and every step of checks.yml on Linux. Each finding: file:line, the concrete case, how sure
+   you are; where you can, a failing test that shows it, committed on duet/tools-check.
+PART 2: when this file carries a line beginning TOOLS HEAD: followed by a commit id, do job 8's steps 1 and 2 on that commit
+(the diff against origin/main; if main does not yet hold the FINAL HEAD, against the FINAL HEAD).
+REPORT: DUET/REPORT_JOB_10.md, pushed after each branch and after part 2, findings first, the most serious first.
+
+## JOB 11 - THE TOOLS SOAK (after job 10 part 1; branch duet/tools-check)
+A whole month in fake mode with the new tools ON: 4 long videos and 12 Shorts, and each failure put in, one at a time: the voice
+service down, slow, or answering without timings; the month's voice stop reached in mid-month; the clip-sound call failing,
+timing out, or returning silence; the money door refusing; a film stopped and resumed. PROVE for each: no video failed or
+delayed; the stand-by whole; nothing paid twice (count the fake calls); the month's total inside its cap; the note the owner
+gets says in plain words what happened. REPORT: DUET/REPORT_JOB_11.md.
+
+## JOB 12 - THE OWNER'S FACE, READ AS THE OWNER (after job 8; branch duet/face-read; report only)
+HIS WORDS: "Observe how banks and all give nice services. Like best optimized clear cut compact management tool for me, not
+namesake things. Same for dashboard."; his few taps must be "compact and simple and clear cut and hand served". On the FINAL
+HEAD, in fake mode, render EVERY message, card, e-mail and dashboard state the code can show him (every kind of owner action,
+every notice, every dashboard panel: empty, normal, a low balance, a held video, a failed service), at a phone's width. For
+each: the exact words and buttons; is it plain what happened, what he gets, and what (if anything) he taps; every raw code
+word (a status name, a cell name, a file name, an id); every message that can arrive twice; anything that can wait on him for
+ever. REPORT: DUET/REPORT_JOB_12.md, the worst first, each with the plain words you would put in its place. Mend nothing.
+
+## JOB 13 - THE PAPERS ARE TRUE, AND ONE PAGE FOR HIM (after job 8; branch duet/papers; documents only)
+(a) Every sentence a person wrote in the documents under docs/CURRENT (not the generated SYSTEM.md), checked against the FINAL
+HEAD: true / false (the code line that contradicts it) / cannot tell. (b) Write docs/CURRENT/AFTER_DELIVERY.md: ONE page, plain
+words, no code words: what runs by itself and when; every card he can get and what each button does; what his silence does;
+how he orders a change or a repair from the dashboard and what it may cost; what each balance row means and where its
+Recharge leads; what happens when a service fails; what he never needs (a laptop, Claude Code, any subscription). Every
+sentence must be true on the FINAL HEAD: give the code line for each in your report, not in the page.
+REPORT: DUET/REPORT_JOB_13.md.
+
+## ALSO NEVER (11 Dec, added to the list above)
+- Never push to week-10dec-join, week-10dec-tools-v, week-10dec-tools-s, week-10dec-tools-i, or any branch you did not create.
+- No key, no paid call, no sign-up, no pull request, no workflow run. You are never a part of the pipeline.
+- END: when jobs 5 to 13 are reported, or the credit stop is reached, or it is 17 Dec 2026 18:00 UTC: write END as the last
+  line of your last report and stop for good.
