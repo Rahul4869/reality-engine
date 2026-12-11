@@ -45,7 +45,9 @@ def test_f3_resume_ends_a_timed_pause_and_whatsapp_offers_resume_during_it(monke
 
 
 # ------------------------------------------------------------------ F4: only films that are really public count as released (Recent, Best video, the word beside them)
-def test_f4_only_public_films_are_recent_or_best(setting):
+def test_f4_only_public_films_are_recent_or_best(setting, monkeypatch):
+    fixed = dt.datetime(2026, 12, 15, 12, 0, tzinfo=dt.timezone.utc)      # REVIEW1 B13: the clock is fixed mid-month, so the Best-video line runs on every day (it was skipped in a month's first 80 hours)
+    monkeypatch.setattr(core, "now_utc", lambda: fixed); monkeypatch.setattr(DS, "now_utc", lambda: fixed)
     st = core.store(); now = core.now_utc(); past = lambda h: (now - dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
     st.append("Episodes", [{"episode_id": "EPLIVE", "yt_id": "v1", "slot_et": past(80), "status": "LIVE", "title": "A Public One"},
                            {"episode_id": "EPKILL", "yt_id": "v2", "slot_et": past(70), "status": "KILLED", "title": "A Killed One"},
@@ -58,7 +60,7 @@ def test_f4_only_public_films_are_recent_or_best(setting):
     rec = DS._videos()["recent"]
     assert [r["id"] for r in rec] == ["SHPOST", "EPLIVE"], rec                                                       # a KILLED row with a yt_id is not released
     best = next(t for t in DS._channel()["tiles"] if t["id"] == "best")
-    if now.strftime("%Y-%m") == past(80)[:7]: assert (best["v"], best["title"]) == (100.0, "A Public One"), best   # never a film nobody can watch
+    assert now.strftime("%Y-%m") == past(80)[:7] and (best["v"], best["title"]) == (100.0, "A Public One"), best   # never a film nobody can watch (REVIEW1 B13: no date guard)
 
 
 # ------------------------------------------------------------------ F5: an alarm leaves when its cause is gone; the morning message never repeats it
