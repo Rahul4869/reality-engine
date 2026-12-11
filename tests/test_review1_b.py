@@ -276,3 +276,14 @@ def test_b11_the_shorts_job_and_the_rehearsal_fetch_the_font_with_retries_and_ne
         assert any(str(s.get("uses", "")).startswith("actions/cache@") and (s.get("with") or {}).get("key") == "fonts-v1" for s in steps[:i]), wf
         run = next(k for k, s in enumerate(steps) if "whatifs.cli special" in str(s.get("run", "")) or "whatifs.cli rehearsal" in str(s.get("run", "")))
         assert i < run, (wf, i, run)                                                                    # fetched before the Short is made or rehearsed
+
+
+# ------------------------------------------------------------------ B7 (area 2 no. 9, first half): the ear's rewrite is priced as a Short's voice
+def test_b7_the_ear_rewrite_estimate_prices_the_shorts_own_voice(setting):
+    """Review 1 area 2 no. 9: the estimate of an ear miss's rewrite priced its new voice take without short=True, so with the Pro voice on for Shorts
+    (SHORT_VOICE_PRO_ON) the money door was asked for the cheaper voice. MENDED: priced as the Short's guide is (costguard.voice_inr(short=True))."""
+    from whatifs import stranger as STRG, costguard as CG
+    setting("TTS_ENGINE", "gemini"); setting("SHORT_VOICE_PRO_ON", "TRUE")
+    want = round(core.S("SHORT_VARIANT_EST_INR", float) + core.S("PSYCHE_EST_INR", float) + CG.voice_inr(30.0, short=True), 2)
+    assert CG.voice_inr(30.0, short=True) > CG.voice_inr(30.0) and STRG.miss_inr(30.0) == want, (STRG.miss_inr(30.0), want)
+    setting("SHORT_VOICE_PRO_ON", "FALSE"); assert STRG.miss_inr(30.0, psyche=False) == round(core.S("SHORT_VARIANT_EST_INR", float) + CG.voice_inr(30.0), 2)      # off: as before
