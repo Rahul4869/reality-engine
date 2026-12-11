@@ -772,7 +772,7 @@ def make(sc, v, pl, ep, wd):
         last_beat = s["beat"]
     from whatifs import motion as MOT, sound as SD
     if pl.get("scenes"):                                       # JOB 3 (the owner's verdict: no sound): a music bed made by code under the voice, an accent on every scene change
-        bed, sound_kind = AB.music_bed(total, [float(x["start"]) for x in pl["scenes"][1:]], ep, os.path.join(wd, "bed.wav"))
+        bed, sound_kind = AB.music_bed(total, [float(x["start"]) for x in pl["scenes"][1:]], ep, os.path.join(wd, "bed.wav"), sounds=pl.get("sounds"))      # COMPANY C5: the moment's sounds the plan chose
     elif MOT.on():                                             # v12 V2d-b: the place's own sound from the first sample, a colour of its own for every Short (before: a drone that rose out of silence)
         bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"))
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""

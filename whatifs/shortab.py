@@ -35,6 +35,13 @@ CUT_RATIO = 3.0                  # ... and this many times the change around it 
 BED_UNDER = (6.0, 26.0)          # the music bed sits this many dB under the voice: under 6 it fights the words, over 26 nobody hears it
 ACCENT_DB = 6.0                  # an accent on a scene change is at least this many dB above the bed
 BED_RMS = 0.1                    # the bed's own level before the mix (accents excluded)
+TEXTURE_UNDER_DB = 9.0           # COMPANY C5: the place's texture under a scene (sound.texture) sits this many dB under the music (BED_RMS), whatever its kind
+RISE_S = 2.0                     # COMPANY C5: the rise into the payoff (sound.impact_run_up) climbs this many seconds ...
+RISE_PEAK = 0.60                 # ... to this peak before the mix (its last half second about 6 dB over the music)
+HIT_PEAK = 1.00                  # COMPANY C5: the hit on the verdict and on the scene that turns (the impact's boom and the long video's gavel), its peak before the mix (its first half second about 9 dB over the music)
+HIT_S = 1.4                      # ... and how long it rings
+HUSH_S = 0.30                    # COMPANY C5: the short silence before a hit (the impact recipe's near-silence, at a Short's length): the music drops to HUSH_GAIN
+HUSH_GAIN = 0.12
 _STOP = set("the a an and or of to in on at by for with from into onto over under your you yours this that these those what if it its is are was were be "
             "been happened happens happen appeared appears appear just than then there their they them his her our out up down very one".split())
 
@@ -198,11 +205,62 @@ def plan(sc, tl, fmt):
                       "slow": round(max(1.0, ln / max(0.1, min(ln, float(shots[0]["buy"] or 1)))), 4)})
     scenes = [{"start": s["start"], "end": s["end"], "label": s["label"], "role": s["role"]} for s in shots if s.get("src") != "loop"]
     return {"format": fmt, "seconds": total, "shots": shots, "scenes": scenes, "loop_at": shots[-1]["start"] if shots else total, "top_s": float(f.get("top_s") or 3.0),
+            "sounds": moments(shots, fmt, total, (sc or {}).get("subject")),      # COMPANY C5: make() renders them beside the bed, short_bed measures the bed outside them
             "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float), "words": int(f.get("caption_words") or 1)},
             "promise": {"text": " ".join(str((sc or {}).get("promise") or "").split()), "at": 0.0},
             "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") == "unfinished" else "",
             **({"promise": {"text": f"DAY {int((sc or {}).get('day') or 1)}", "at": 0.0}, "bar": " ".join(str((sc or {}).get("bar") or "").split()[:1]).upper()}
                if f.get("ending") == "next_day" else {})}
+
+
+def moments(shots, fmt, total, subject=""):
+    """COMPANY C5 (audit S-d; his item 623: "background and moment enhancing sounds"): what whatifs/sound.py makes for long videos, chosen by code from
+    what each scene says and where it stands in the story (nothing downloaded, nothing paid). {"textures": [[kind, start, end]] - the place's texture
+    from the scene's words (sound.guess), else the scene before's, else the subject's, one run a kind; "rise": [start, end] - a rise into the payoff (A:
+    the verdict; B: the evening that says what tomorrow brings); "hits": [{"at", "why"}] - a hit on A's verdict and on the scene where B turns (its
+    wrong way), the music hushed for HUSH_S before it; "skip": the spans where the bed is not meant to sound (the rise, the hush and the ring) - the
+    bed is measured outside them (bed_report)}. {} for fewer than two scenes."""
+    from whatifs import sound as SD
+    f = FMT.SHORTS[fmt]; sc = [s for s in shots or [] if s.get("src") != "loop"]
+    if len(sc) < 2: return {}
+    starts = [float(s["start"]) for s in sc]; runs, last = [], SD.guess(subject)
+    for i, s in enumerate(sc):
+        k = SD.guess(f"{s.get('said') or ''} {s.get('picture') or ''}") or last or ""; last = k or last
+        if runs and runs[-1][0] == k: continue
+        if runs: runs[-1][2] = starts[i]
+        runs.append([k, starts[i], float(total)])
+    pay = len(sc) - 1; hits = []
+    if f.get("ending") == "unfinished": hits.append({"at": starts[pay], "why": "verdict"})
+    turn = next((i for i, s in enumerate(sc) if f.get("turn") and s.get("role") == f["turn"][0]), None)
+    if turn is not None: hits.append({"at": starts[turn], "why": "turn"})
+    end = starts[pay] - (HUSH_S if any(h["at"] == starts[pay] for h in hits) else 0.0); a = max(starts[pay - 1] + 0.2, end - RISE_S)
+    rise = [round(a, 2), round(end, 2)] if end - a >= 0.5 else []
+    skip = ([[rise[0], round(starts[pay], 2)]] if rise else []) + [[round(h["at"] - HUSH_S - 0.05, 2), round(h["at"] + HIT_S, 2)] for h in hits]
+    return {"textures": [[k, round(a_, 2), round(b_, 2)] for k, a_, b_ in runs if k], "rise": rise, "hits": hits, "skip": skip}
+
+
+def _layers(n, sounds, seed, sr=48000):
+    """COMPANY C5: (texture, moments, gain) - the samples of the plan's sounds (`moments`) for a bed of n samples: the textures TEXTURE_UNDER_DB under the music, the
+    rise at RISE_PEAK, each hit at HIT_PEAK, and the gain that hushes the music HUSH_S before each hit."""
+    from whatifs import sound as SD
+    tex, fx, gain = np.zeros(n), np.zeros(n), np.ones(n); t = np.arange(n) / sr; sd = sounds or {}
+    for k, (kind, a, b) in enumerate(sd.get("textures") or []):
+        i0, i1 = int(float(a) * sr), min(n, int(float(b) * sr))
+        if i1 - i0 < int(0.3 * sr): continue
+        x = SD.texture(kind, (i1 - i0) / sr, f"{seed}|scene{k}", sr).mean(1)[:i1 - i0]; x *= BED_RMS * 10 ** (-TEXTURE_UNDER_DB / 20) / (np.sqrt(np.mean(x ** 2)) + 1e-9)
+        tex[i0:i0 + len(x)] += x * min(1.0, 0.5 / (np.abs(x).max() + 1e-9))      # a sparse texture (a tick, a heartbeat) never peaks over 0.5
+    r = sd.get("rise") or []
+    if len(r) == 2 and float(r[1]) - float(r[0]) > 0.1:
+        x = SD.impact_run_up(float(r[1]) - float(r[0]), f"{seed}|rise", sr)[:, 0]; i0 = int(float(r[0]) * sr); e = min(n, i0 + len(x)); fx[i0:e] += x[:e - i0] * RISE_PEAK
+    for h in sd.get("hits") or []:
+        at = float(h["at"]); m = int(HIT_S * sr); key = f"{seed}|{h.get('why')}"
+        gain *= np.interp(t, [at - HUSH_S - 0.05, at - HUSH_S, at - 0.01, at], [1.0, HUSH_GAIN, HUSH_GAIN, 1.0])
+        boom = SD.impact_layers(key, sr)[:m, 0]; gav = SD.foley("gavel", key, sr)[:m, 0]
+        x = 0.8 * boom / (np.abs(boom).max() + 1e-9); x[:len(gav)] += gav / (np.abs(gav).max() + 1e-9)
+        x *= np.minimum(1.0, (m - np.arange(m)) / (0.3 * sr)); x *= HIT_PEAK / (np.abs(x).max() + 1e-9)
+        i0 = int(at * sr); e = min(n, i0 + m)
+        if e > i0: fx[i0:e] += x[:e - i0]
+    return tex, fx, gain
 
 
 # ------------------------------------------------------------------ the words on screen: big, one pair (A) at a time
@@ -313,11 +371,12 @@ def ass(tl, path, pl, W, H):
 
 
 # ------------------------------------------------------------------ the sound: a music bed made by code, an accent on every scene change
-def music_bed(total, cuts, seed, path, sr=48000):
+def music_bed(total, cuts, seed, path, sr=48000, sounds=None):
     """THE MUSIC UNDER A SCENES SHORT, synthesized (nothing downloaded, nothing bought): a minor four-chord pad (i, VI, III, VII) in a key and tempo
     of the Short's own id, a bass note on every beat and a soft pulse, sounding from the first sample; an accent (a knock a phone plays and a low
     body) on the first frame and on every scene change (`cuts`). The bed is BED_RMS loud before the mix (shortab.mix sets it under the voice).
-    Returns (path, 'music')."""
+    COMPANY C5: with `sounds` (the plan's `moments`) the place's texture under each scene, the rise into the payoff and the hits, beside the music
+    (the music alone keeps BED_RMS). Returns (path, 'music')."""
     import hashlib, soundfile as sf
     h = int(hashlib.md5(f"{seed}|music".encode()).hexdigest()[:8], 16); rng = np.random.default_rng(h)
     n = max(2, int(float(total) * sr)); t = np.arange(n) / sr
@@ -343,6 +402,8 @@ def music_bed(total, cuts, seed, path, sr=48000):
     pad /= np.sqrt(np.mean(pad ** 2)) + 1e-9
     bed = 0.55 * pad + 0.35 * bass + 0.3 * kick + 0.05 * hat
     bed *= BED_RMS / (np.sqrt(np.mean(bed ** 2)) + 1e-9)
+    if sounds:                                                  # COMPANY C5: the moment's sounds beside the music (the hush dims the music and the texture only)
+        tex, fx, gain = _layers(n, sounds, seed, sr); bed = (bed + tex) * gain + fx
     def accent(at):
         m = int(0.16 * sr); u = np.arange(m) / sr
         s = 0.55 * np.sin(2 * np.pi * 900 * u) * np.exp(-u * 40) + 0.35 * rng.standard_normal(m) * np.exp(-u * 70) + 0.45 * np.sin(2 * np.pi * 70 * u) * np.exp(-u * 20)
@@ -468,7 +529,7 @@ def _db(x): return round(20 * math.log10(max(1e-6, float(np.sqrt(np.mean(x ** 2)
 
 def bed_report(path, units, pl, sr=16000):
     """POINT 4 ON THE MADE FILE: {voice_db, bed_db, under_db, accents, changes, problems} - the file's level while the guide speaks against its level
-    in the pauses away from a scene change (the bed alone): the bed BED_UNDER dB under the voice; and on every scene change an accent at least
+    in the pauses away from a scene change and outside the plan's rise, hush and hits (COMPANY C5: the bed alone): the bed BED_UNDER dB under the voice; and on every scene change an accent at least
     ACCENT_DB above the bed. Decoded from the file itself (ffmpeg), the whole band."""
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True, timeout=600).stdout
     x = np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0; p = []
@@ -476,24 +537,30 @@ def bed_report(path, units, pl, sr=16000):
     def seg(a, b): return x[max(0, int(a * sr)):max(0, int(b * sr))]
     us = [(float(u["start"]), float(u["end"])) for u in units or []]
     voice = np.concatenate([seg(a + 0.08, b - 0.08) for a, b in us if b - a > 0.2] or [np.zeros(0)])
-    quiet = []
+    spans = []
     gaps = [(0.0, us[0][0])] + [(us[i][1], us[i + 1][0]) for i in range(len(us) - 1)] if us else []
     for a, b in gaps:
         a += 0.03; b -= 0.03; marks = [0.0] + cuts
         for c in marks:
             if a <= c + 0.18 and c - 0.03 <= b:
-                if c - 0.03 - a > 0.04: quiet.append(seg(a, c - 0.03))
+                if c - 0.03 - a > 0.04: spans.append((a, c - 0.03))
                 a = max(a, c + 0.18)
-        if b - a > 0.04: quiet.append(seg(a, b))
+        if b - a > 0.04: spans.append((a, b))
+    sd = (pl or {}).get("sounds") or {}
+    for x0, x1 in sd.get("skip") or []:                         # COMPANY C5: the bed is measured where it is meant to sound - never in a rise, a hit's short silence or its ring
+        spans = [q for a, b in spans for q in ((a, min(b, float(x0))), (max(a, float(x1)), b)) if q[1] - q[0] > 0.04]
+    quiet = [seg(a, b) for a, b in spans]
     bed = np.concatenate(quiet or [np.zeros(0)]); vdb, bdb = _db(voice), _db(bed); under = round(vdb - bdb, 1)
-    hits = 0
+    hits = 0; tops = []
     for c in cuts:
         w = seg(c - 0.04, c + 0.12); step = int(0.03 * sr)
-        top = max((_db(w[i:i + step]) for i in range(0, max(1, len(w) - step), step // 2)), default=-120.0)
+        top = max((_db(w[i:i + step]) for i in range(0, max(1, len(w) - step), step // 2)), default=-120.0); tops.append(top)
         if top >= bdb + ACCENT_DB: hits += 1
     if not len(voice): p.append("no voice was measured on the file")
     if not len(bed): p.append("no pause without a scene change to measure the bed in")
     elif bdb <= -60: p.append(f"no bed: the pauses are {bdb:g} dBFS")
     elif not BED_UNDER[0] <= under <= BED_UNDER[1]: p.append(f"the bed is {under:g} dB under the voice (from {BED_UNDER[0]:g} to {BED_UNDER[1]:g} dB)")
     if hits < len(cuts): p.append(f"an accent on {hits} of {len(cuts)} scene changes (every one)")
-    return {"voice_db": vdb, "bed_db": bdb, "under_db": under, "accents": hits, "changes": len(cuts), "problems": p}
+    r = sd.get("rise") or []
+    return {"voice_db": vdb, "bed_db": bdb, "under_db": under, "accents": hits, "changes": len(cuts), "problems": p, "accent_db": tops,
+            "hit_db": [_db(seg(float(h["at"]), float(h["at"]) + 0.5)) for h in sd.get("hits") or []], "rise_db": _db(seg(float(r[0]), float(r[1]))) if len(r) == 2 else None}
