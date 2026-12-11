@@ -21,6 +21,8 @@ def fal_run(model_id, args, timeout=900):
         raise err
     try: j = r.json(); st_url, res_url = j.get("status_url"), j.get("response_url")
     except (ValueError, AttributeError) as e: raise FalUnsettled(f"fal submit answer unreadable: fal took the job and bills it ({str(e)[:120]})")      # PATCH2 P2: a 2xx answer that cannot be read
+    if not all(isinstance(u, str) and u.startswith("http") for u in (st_url, res_url)):      # JOB 19 (12, job 15 F8): no job address - never 15 minutes of asking the status of nothing
+        raise FalUnsettled("fal submit answer names no job address: fal took the job and may bill it")
     t0 = time.time()
     while time.time() - t0 < timeout:
         try: s = requests.get(st_url, headers=FH(), timeout=30).json()
