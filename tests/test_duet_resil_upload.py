@@ -12,7 +12,7 @@ def test_done_without_an_id_is_held_with_one_alarm_and_never_uploaded_again(live
     with pytest.raises(PUB.UploadIdLost): _up(live)
     assert net.count(UPL, "POST") == 1 and net.count(SESSION, "PUT") == 1, net.calls
     alarms = [r for r in K.owner_rows() if r.get("kind") == "pipeline_stop"]
-    assert len(alarms) == 1 and "did not say the video's id" in alarms[0]["text"] and "not uploaded again" in alarms[0]["text"], alarms
+    assert len(alarms) == 1 and "did not say which video it is" in alarms[0]["text"] and "not uploaded again" in alarms[0]["text"], alarms
     rows = [r for r in core.store().rows("Upload_Hashes") if str(r.get("yt_id")).startswith(PUB.UNKNOWN_UP)]
     assert len(rows) == 1 and SESSION in rows[0]["yt_id"], rows
     # the next run: the session is asked first; it still says done with no id - nothing is uploaded, it raises
@@ -37,3 +37,12 @@ def test_resume_point_reads_done_without_an_id_as_done(monkeypatch):
     monkeypatch.setattr(PUB, "gheaders", lambda: {"Authorization": "x"})
     monkeypatch.setattr(PUB.requests, "put", lambda url, **k: K.Resp(200, {"kind": "youtube#video"}))
     assert PUB._resume_point("https://up.example/s", 10) == ("done", None)
+
+
+def test_the_alarm_names_the_video_by_its_title_never_by_an_id(live, monkeypatch):
+    """JOB 19 (3): the words he reads name the video as he knows it - its title - never the episode id or the file's name."""
+    monkeypatch.setitem(core.JOB, "episode", "EP202612130900")
+    K.install(monkeypatch, _yt(put=lambda kw: K.Resp(200, {"kind": "youtube#video"}))); K.waits(monkeypatch)
+    with pytest.raises(PUB.UploadIdLost): _up(live)
+    text = [r for r in K.owner_rows() if r.get("kind") == "pipeline_stop"][0]["text"]
+    assert text.startswith('The upload of "What if the tide stopped" reached YouTube') and "EP2026" not in text and "master.mp4" not in text, text
