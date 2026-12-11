@@ -574,7 +574,7 @@ def _produce_slot(eps):
         last = parse_iso(S("HOLD_MAIL_AT"))
         if not last or now_utc() - last > dt.timedelta(days=1):
             from whatifs.episode import _fix_link
-            NT.mail("contract_hold", "Reminder: a video is waiting for your fix click", screens=False, html="".join(f"<p>{e['episode_id']}: <a href='{_fix_link(e['episode_id'])}'>click to fix</a> (or type KILL in its kill cell). New videos are paused until then.</p>" for e in held))
+            NT.mail("contract_hold", "Reminder: a video is waiting for your fix click", screens=False, html="".join(f"<p>{e['episode_id']}: <a href='{_fix_link(e['episode_id'])}'>click to fix</a> (or tap Drop it on its card). New videos are paused until then.</p>" for e in held))
             set_setting("HOLD_MAIL_AT", iso())
         log(f"{len(held)} video(s) held by final QC - not starting a new episode", "WARN"); return None
     ok_a, why_a = audit_gate(eps)

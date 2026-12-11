@@ -152,7 +152,7 @@ def test_f11_the_dashboards_long_count_is_made_films_only_and_the_money_door_is_
     core.store().append("Episodes", [{"episode_id": f"EP{i}", "slot_et": slot, "status": s} for i, s in
                                      enumerate(("LIVE", "SCHEDULED", "DROPPED", "VOICING", "HOLD_QC", "KILLED"))])
     assert DS._videos()["month"]["long"]["done"] == 2                                                                # LIVE and SCHEDULED are made; dropped, in progress, held are not
-    assert G.long_videos_this_month(now) == 5                                                                        # the money door counts DROPPED and in-progress rows too: reported, not changed
+    assert G.long_videos_this_month(now) == 4                                                                        # the join (F11 mended, item 547): a dropped film frees its place; in-progress rows still count
 
 
 # ------------------------------------------------------------------ F12: a card that names a time shows the time that holds now, after a pause moved it

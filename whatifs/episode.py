@@ -848,7 +848,7 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         g = ORG.work("D8", "script_gate", ep, lambda b: CON.run("script", {"d": d, "room": S_["room"], "hook_rec": S_.get("hook_rec"), "ep": ep, "shots": shots, "units": units, "pkg": S_.get("pkg") or {}, "probe": S_.get("probe"), "opening": S_.get("opening"),
                                                                            "plan": plan, "total": vo.duration}, ep),
                      measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "script"), settle=WR.gate_settle(ep, "script"))
-        rs_ = _script_reasons(S_, ep)                           # LONG L1 (B1): beside the gate's own failed rows, the LIST of reasons its one rewrite acts on before any picture is paid
+        rs_ = _script_reasons(S_, ep, vo, out, stage)           # LONG L1 (B1): beside the gate's own failed rows, the LIST of reasons its one rewrite acts on before any picture is paid
         if rs_: g = dict(g, ok=False, failed=list(g["failed"]) + [(f_, w_) for f_, w_, _h in rs_], held=(list(g["failed"]) if not g["ok"] else []) + [(f_, w_) for f_, w_, h_ in rs_ if h_])
         if not g["ok"]:
             from whatifs.org import salvo as SAL_                # RUL-MU2fix 21: a pair video keeps the salvo's own clock and counted tries
@@ -856,7 +856,7 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
                 return {"ok": False, "skipped": "rewrite", "why": "the script gate held the script: the slot is written once more", "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
             if rs_:                                              # LONG L1: not written once more - the hold names only what holds; a reason the final gate would pass goes on (the room's fail-forward)
                 g = dict(g, failed=g["held"])
-                if not g["failed"]: log("the room's critic asked for a revision and the slot could not be written once more - it goes on: " + "; ".join(w_ for _f, w_, _h in rs_)[:300], "WARN", ep)
+                if not g["failed"]: log("the script gate's reasons asked for a revision and the slot could not be written once more - it goes on: " + "; ".join(w_ for _f, w_, _h in rs_)[:300], "WARN", ep)
         if not g["ok"] and g["failed"]:
             st.update("Episodes", "episode_id", ep, {"status": "HOLD_QC", "notes": CK.set_attempts("contract hold (script): " + ", ".join(f for f, _ in g["failed"]), 1), "updated": iso()})
             from whatifs.org import salvo as SAL_                # v12 V4b step 6a (0b), R23 (3)/R24: a pair video's card says its clock; every other card is the base's
@@ -906,7 +906,31 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         raise
     finally: FMT.use(""); SAL.use(None); flush_log()
 
-def _script_reasons(S_, ep):
+def _script_reasons(S_, ep, vo=None, out=None, stage=None):
+    """LONG L1 (B1) + the join (K14b): the LIST of reasons beside the script gate's own failed rows - the room critic's verdict, then the stranger's
+    ear on the film's opening."""
+    return _critic_reasons(S_, ep) + _ear_reasons(S_, ep, vo, out, stage)
+
+_EAR_HEARD = set()
+def _ear_reasons(S_, ep, vo, out, stage):
+    """The join (K14b): the stranger's ear (whatifs.stranger, the judge that hears a Short's take) HEARS the OPENING of the film's voice take BEFORE any
+    picture is paid - once a film, on a fresh plan (a resumed film was heard on its first try: nothing is paid twice). A miss is one more reason of the
+    list (check film_ear, holds False): the gate's one rewrite sends the script back; when the slot cannot be written once more the film goes on - never
+    a held or failed film, the same rule as a Short. A pass, or an ear that could not hear, adds nothing. Its cost is the cost model's line
+    stranger_ear. Never raises."""
+    if vo is None or stage is not None or ep in _EAR_HEARD: return []
+    try:
+        from whatifs import stranger as STRG
+        _EAR_HEARD.add(ep)
+        d = (S_ or {}).get("d") or {}; room = (S_ or {}).get("room") or {}; spine = (room.get("spine") or {}) if isinstance(room, dict) else {}
+        title = (d.get("promise") or {}).get("title") or spine.get("headline") or ""
+        res = STRG.hear_long(vo.wav_path, spine.get("premise") or d.get("premise") or "", title, ep, out or os.path.dirname(str(vo.wav_path)) or ".")
+        S_["ear"] = {"status": res.get("status"), "why": res.get("why"), "answer": res.get("answer")}
+        return [(STRG.KEY_EAR_LONG, str(res.get("line") or res.get("why") or "")[:400], False)] if res.get("status") == "fail" else []
+    except Exception as e:
+        log(f"the stranger's ear on the opening was not asked ({type(e).__name__}: {scrub(e)[:120]}) - the making goes on", "WARN", ep); return []
+
+def _critic_reasons(S_, ep):
     """LONG L1 (B1): the reasons beside the script gate's own failed rows that its one rewrite acts on BEFORE any picture is paid - a LIST of
     (check, why, holds); the room's critic verdict today (room.run_room returns it as room["critic"]; the plan checkpoint keeps it). holds = the final
     gate would hold the film for it (check self_review reads the same stored verdict, contract.critique): when the slot cannot be written once more
@@ -1323,13 +1347,13 @@ def _hold(st, ep, out, chk, notes, fix, mail=True):
     st.update("Episodes", "episode_id", ep, {"status": "HOLD_QC", "notes": CK.set_attempts("QC hold: " + probs, 1), "updated": iso()})
     if not mail: return {"ok": False, "held": True, "episode": ep, "problems": [p["code"] for p in chk["problems"]]}
     link = _fix_link(ep)
-    items = "".join(f"<li><b>{p['code']}</b>: {p['detail']}</li>" for p in chk["problems"]) + "".join(f"<li>degraded: {x}</li>" for x in take_degraded())
+    items = "".join(f"<li><b>{p['code']}</b>: {p['detail']}</li>" for p in chk["problems"]) + "".join(f"<li>{NT.plain_notes('degraded: ' + x)}</li>" for x in take_degraded())      # the join: plain words
     act = (f"<p><a href='{link}'>Click here, then press the green <b>Submit new issue</b> button</a>. A robot repairs the video "
            "(re-makes failed pictures within a Rs " + str(int(S('FIX_MAX_PAID_INR', float))) + " limit), checks it again, and schedules it only if it passes.</p>") if link else \
           "<p>Open GitHub, Actions, 'Fix held video', and run it with this episode id.</p>"
     NT.mail("contract_hold", "Video held: the final check failed (one click to fix)" if not fix else "Fix attempt failed: video still held", screens=False, html=
               f"<p>Episode <b>{ep}</b> was NOT uploaded.</p><ul>{items}</ul><p>Already tried automatically: {', '.join(notes) or 'nothing applied'}.</p>{act}"
-              "<p>To drop this video instead, type KILL in its kill cell in the Episodes tab. New videos wait until you decide.</p>")
+              "<p>To drop this video instead, tap Drop it on its card. New videos wait until you decide.</p>")      # the join (FACE2 T4): a button, never a typed KILL
     return {"ok": False, "held": True, "episode": ep, "problems": [p["code"] for p in chk["problems"]]}
 
 def _fix_slot(slot_iso):

@@ -1626,6 +1626,7 @@ def owner_card(ep, stage, failed, extra="", default="stays held", expires_h=48, 
     said = "; ".join(dict.fromkeys(check_words(f) for f, _ev in failed[:5]))
     e_ = next((r for r in store().rows("Episodes") if r.get("episode_id") == ep), {}); name_ = str(e_.get("title") or "").strip() or "The next long video"
     btn = [("Rewrite" if stage == "script" else "Fix", f"CONTRACT FIX {ep} {stage}"), ("Approve anyway", f"CONTRACT WAIVE {ep} {','.join(f for f, _ in failed)}"), ("Discuss", f"DISCUSS contract {ep}")]
+    if stage in ("final", "quality"): btn = btn[:-1] + [("Drop it", f"FLOOR DROP {ep}")] + btn[-1:]      # the join (FACE2 T4): his drop is a button (the floor's own FLOOR DROP), never a typed KILL
     if stage == "quality": btn = [b for b in btn if not b[1].startswith("CONTRACT WAIVE")]      # FINISHED BY FABLE (CA2-1): the final QC reads no waiver - "Approve anyway" would only start the fix and hold it again
     if not rewrite: btn = [b for b in btn if not b[1].startswith("CONTRACT FIX")]      # v12 B7 step 2: a Rewrite would meet the same archive - the card leaves it out
     text = f"{name_} is held at the {STAGE_WORDS.get(stage, stage)} check: nothing goes public. It did not pass: {said}. {extra}".strip()
@@ -1651,6 +1652,9 @@ def _bible_bad():
 
 def _answer(row, choice):
     parts = str(choice).split()
+    if len(parts) >= 2 and " ".join(parts[:2]).upper() == "FLOOR DROP":                   # the join (FACE2 T4): Drop it on a held film's card - the floor's own handler
+        from whatifs.org import floor as FL
+        return FL._answer(row, choice)
     if len(parts) >= 3 and parts[0].upper() == "CONTRACT" and parts[1].upper() == "WAIVE":
         if str(row.get("dedupe_key") or "").endswith("|quality"):                    # FINISHED BY FABLE (CA2-1b, R1-102): the final QC reads no waiver - nothing is waived or started
             store().update("Owner_Actions", "id", row["id"], {"status": "OPEN", "answered_at": "", "answer": ""})

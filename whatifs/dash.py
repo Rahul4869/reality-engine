@@ -751,7 +751,8 @@ _TAP_WORDS = {"PAUSE": "Pause", "RESUME": "Resume", "PICK": "a cover", "MODE": "
               "SET": "a switch", "FUNDED": "I have recharged", "BUILD": "Build it", "PARK": "Park", "LINKED": "Mark as done", "LOCKSHEETS": "Lock these",
               "REDOSHEETS": "Redo", "UNPOST": "Take it down", "UNDO": "Undo", "INPUT": "Send"}
 _STEPS = ("Written", "Voiced", "Pictures", "Uploaded", "Scheduled", "Public")
-_STAGE = {"PLANNING": 0, "VOICING": 1, "VISUALS": 2, "UPLOADED": 3, "AWAITING_APPROVAL": 3, "HELD": 3, "HOLD_QC": 3, "STUCK_PRIVATE": 3, "SCHEDULED": 4, "LIVE1": 5, "LIVE": 5}
+_STAGE = {"PLANNING": 0, "VOICING": 1, "VISUALS": 2, "RESUMING": 2, "UPLOADED": 3,      # the join (LONG L5): a try the clock stopped cleanly is at its pictures
+           "AWAITING_APPROVAL": 3, "HELD": 3, "HOLD_QC": 3, "STUCK_PRIVATE": 3, "SCHEDULED": 4, "LIVE1": 5, "LIVE": 5}
 
 def recharge_urls():
     """The recharge page of each paid service: the table's address unless the cell RECHARGE_URLS names another https one for it."""

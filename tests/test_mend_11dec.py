@@ -158,7 +158,7 @@ def _ans(**k):
 def test_k11_code_decides_pass_each_way_to_fail_and_could_not_look():
     from whatifs import stranger as STRG
     st, why, line = STRG.verdict(_ans(), _PREM, _TITLE)
-    assert (st, why) == ("pass", "") and line == 'A stranger who saw only the film: "A video about the Moon leaving Earth tonight and what the tides do next." - understood at 2 s, would watch again 7/10.', line
+    assert (st, why) == ("pass", "") and line == 'A stranger who saw only the film: "A video about the Moon leaving Earth tonight and what the tides do next." - understood at 2 s, would watch again 7/10. The voice fitted.', line      # the join (V6): his line says whether the voice fitted
     for odd, said in ((dict(about="A cat plays the piano in a kitchen."), "it did not say what it is about"),
                       (dict(understood_at_s=8), "it understood the topic only at 8 s (by 5 s)"), (dict(understood_at_s=None), "it never understood the topic"),
                       (dict(mismatch=[2, 4]), "2 scenes do not show what the voice says (at most 1)"), (dict(clear="no"), "the voice is not clear"),

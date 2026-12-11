@@ -423,8 +423,9 @@ def _close(st, pick, answer):
 
 def _checks(r):
     """The last failed checks a dead row names (its notes, the attempts mark taken out; its status when it has none)."""
+    from whatifs import notify as NT
     t = re.sub(r"\s*\|?\s*attempts=\d+", "", str(r.get("notes") or "")).strip(" |")
-    return (t.split(": ", 1)[1] if t.startswith("contract hold") and ": " in t else t) or str(r.get("status") or "unknown").lower()
+    return NT.plain_notes(t.split(": ", 1)[1] if t.startswith("contract hold") and ": " in t else t) or str(r.get("status") or "unknown").lower()      # the join: plain words
 
 
 def _dead(r, role, st, now):

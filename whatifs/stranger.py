@@ -17,13 +17,16 @@ OUT_TOK = 2500              # its answer (about 700) and its thinking room: the 
 SMALL_W = 360               # the small copy's width; its sound is kept
 KEY = "short_stranger"      # the check's name on a Short's made file (stage short_file)
 KEY_LONG = "film_stranger"  # the check's name on a long video's opening (stage final)
+KEY_EAR_LONG = "film_ear"   # the join (K14b): the reason the long video's script gate sends back when the ear missed its opening (never a gate row)
 
 _VOICE = ('"voice": {"clear": "yes|no", "natural": "yes|no", "same_tone": "yes|no (yes = every line is said in the same tone; no = the delivery changes with what happens)", '
-          '"person": "yes|no (does it sound like a person)", "fits": "yes|no (does it fit what is told)", "why": "<one sentence>"}')
+          '"grabs": "yes|no (did the first words grab you)", "hanging": "yes|no (did the last line leave you hanging)", '
+          '"odd_stress": "<a word said with an odd stress, or none>", "too_quiet": "<a line too quiet to hear, or none>", '
+          '"person": "yes|no (does it sound like a person, not a machine)", "fits": "yes|no (does it fit what is told and the scene)", "why": "<one sentence>"}')      # the join (V6): the voice builder's questions, the same call
 
 def _form(picture=True, long=False):
     """THE ONE FORM: the eye's (with the picture questions) and the ear's (without them) are the same fields, the same names."""
-    keep = "keep watching it" if long else ("watch it to the end and again" if picture else "keep listening to the end")
+    keep = ("keep watching it" if long else "watch it to the end and again") if picture else "keep listening to the end"
     return ('{"about": "<one sentence: what is this about>", "happens": ["<what happens, in order>"], '
             '"understood_at_s": <the second at which you understood what it is about; null if you never did>, '
             + ('"mismatch": [<the numbers of the scenes (1 = the first) whose picture does not show what the voice says>], ' if picture else "")
@@ -32,7 +35,8 @@ def _form(picture=True, long=False):
             + f'"watch": <1 to 10: would you {keep}>, "watch_why": "<the one reason>"}}')
 
 def system(picture=True, long=False):
-    what = ("the OPENING of a video" if long else "ONE video") if picture else "ONE voice recording (the narration of a short video, without its pictures)"
+    what = (("the OPENING of a video" if long else "ONE video") if picture else
+            ("the OPENING of one video's narration, without its pictures" if long else "ONE voice recording (the narration of a short video, without its pictures)"))
     how = "Watch it with its sound" if picture else "Listen to it"
     return (f"You are a stranger scrolling a phone. You are given {what} and nothing else: no title, no description, no script. {how}, as it is, and answer "
             "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long))
@@ -53,13 +57,15 @@ def _stems(text):
 def fake_answer(premise, title, picture=True):
     """The offline answer (fake mode): a stranger who understood it at 2 s - the code still judges it."""
     a = {"about": f"A video about {str(premise or title).strip().rstrip('?.!')}.", "happens": ["it opens on the idea", "it shows what follows"], "understood_at_s": 2,
-         "voice": {"clear": "yes", "natural": "yes", "same_tone": "no", "person": "yes", "fits": "yes", "why": "a fake voice"}, "watch": 7, "watch_why": "the offline answer"}
+         "voice": {"clear": "yes", "natural": "yes", "same_tone": "no", "grabs": "yes", "hanging": "yes", "odd_stress": "none", "too_quiet": "none", "person": "yes", "fits": "yes",
+                   "why": "a fake voice"}, "watch": 7, "watch_why": "the offline answer"}
     if picture: a.update(mismatch=[], music={"present": "yes", "effect": "fits", "why": "a fake bed"})
     return a
 
 def verdict(ans, premise, title, kind="short"):
     """CODE decides, never the model. (status, why, line): 'pass', 'fail' (what it missed) or 'unread' (the answer cannot be read = COULD NOT LOOK).
-    kind 'short' (a finished Short), 'long' (a long video's opening) or 'ear' (a Short's voice take alone: no picture questions). PASS only when
+    kind 'short' (a finished Short), 'long' (a long video's opening), 'ear' (a Short's voice take alone: no picture questions) or 'ear_long' (the
+    opening of a long video's voice take alone, the long video's bars). His line ends with whether the voice fitted (V6). PASS only when
     the sentence names the subject and the event of the premise (two content words of the premise or the title; one when the premise holds only
     one), the topic was understood by SHORT_GET_IT_BY_S (a long video: LONG_GET_IT_BY_S), at most SHORT_MISMATCH_MAX scenes do not match (a
     finished Short), the voice is clear, and the watch score is at least SHORT_WATCH_MIN (LONG_WATCH_MIN). The rest is stored and shown."""
@@ -67,10 +73,11 @@ def verdict(ans, premise, title, kind="short"):
     try:
         at = None if ans.get("understood_at_s") in (None, "") else float(ans["understood_at_s"]); k = float(ans.get("watch"))
         v = ans.get("voice") if isinstance(ans.get("voice"), dict) else None
-        mm = ans.get("mismatch") if isinstance(ans.get("mismatch"), list) else ([] if kind == "ear" else None)
+        ear = kind in ("ear", "ear_long")
+        mm = ans.get("mismatch") if isinstance(ans.get("mismatch"), list) else ([] if ear else None)
         if mm is None or v is None: raise ValueError("form")
     except (TypeError, ValueError): return "unread", "the stranger's answer is not the form that was asked", ""
-    long = kind == "long"; about = " ".join(str(ans["about"]).split())[:200]
+    long = kind in ("long", "ear_long"); about = " ".join(str(ans["about"]).split())[:200]
     by = S("LONG_GET_IT_BY_S", float) if long else S("SHORT_GET_IT_BY_S", float)
     wmin = S("LONG_WATCH_MIN", float) if long else S("SHORT_WATCH_MIN", float)
     want = _stems(premise) | _stems(title); need = min(2, max(1, len(_stems(premise))))
@@ -80,10 +87,12 @@ def verdict(ans, premise, title, kind="short"):
     elif at > by + 1e-6: p.append(f"it understood the topic only at {at:g} s (by {by:g} s)")
     if kind == "short" and len(mm) > S("SHORT_MISMATCH_MAX", int): p.append(f"{len(mm)} scenes do not show what the voice says (at most {S('SHORT_MISMATCH_MAX', int)})")
     if str(v.get("clear") or "").strip().lower() != "yes": p.append("the voice is not clear")
-    if k < wmin - 1e-6: p.append(f"it would {'keep listening' if kind == 'ear' else 'keep watching' if long else 'watch again'} only {k:g}/10 (at least {wmin:g})")
-    who = "heard only the voice" if kind == "ear" else "saw only the film" if not long else "saw only the opening"
+    if k < wmin - 1e-6: p.append(f"it would {'keep listening' if ear else 'keep watching' if long else 'watch again'} only {k:g}/10 (at least {wmin:g})")
+    who = (("heard only the opening" if long else "heard only the voice") if ear else ("saw only the opening" if long else "saw only the film"))
     head = (f'A stranger who {who}: "{about}" - ' + (f"understood at {at:g} s" if at is not None else "never understood")
-            + f", would {'keep listening' if kind == 'ear' else 'keep watching' if long else 'watch again'} {k:g}/10.")
+            + f", would {'keep listening' if ear else 'keep watching' if long else 'watch again'} {k:g}/10.")
+    fit = str(v.get("fits") or "").strip().lower(); vwhy = " ".join(str(v.get("why") or "").split())[:120].rstrip(". ")      # V6 (the join): did the voice fit
+    if fit in ("yes", "no"): head += " The voice fitted." if fit == "yes" else (f" The voice did not fit: {vwhy}." if vwhy else " The voice did not fit.")
     return ("fail" if p else "pass"), "; ".join(p), head + (f" It missed: {'; '.join(p)}." if p else "")
 
 def small_copy(path, out, seconds=None):
@@ -95,9 +104,9 @@ def small_copy(path, out, seconds=None):
 
 def _ask(kind, path, premise, title, ep):
     from whatifs import models as M
-    pic = kind != "ear"
+    pic = kind not in ("ear", "ear_long")
     ask = "The " + ("video" if pic else "recording") + " is attached: fill in the form."
-    return M.ask_video(system(pic, kind == "long"), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
+    return M.ask_video(system(pic, kind in ("long", "ear_long")), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
                        max_tokens=OUT_TOK - THINK, think=THINK)
 
 def _judge(kind, path, premise, title, ep, small=None):
@@ -105,9 +114,9 @@ def _judge(kind, path, premise, title, ep, small=None):
     try:
         if small and not FAKE: path = small()
         ans = _ask(kind, path, premise, title, ep)
-    except Exception as e: log(f"the stranger could not {'hear' if kind == 'ear' else 'look at'} {ep}: {scrub(e)[:160]}", "WARN", ep)
+    except Exception as e: log(f"the stranger could not {'hear' if kind in ('ear', 'ear_long') else 'look at'} {ep}: {scrub(e)[:160]}", "WARN", ep)
     st, why, line = verdict(ans, premise, title, kind)
-    log(f"{ep}: the stranger's {'ear' if kind == 'ear' else 'eye'} - {st}" + (f" ({why})" if why else "") + (f": {line}" if line else ""), "INFO" if st == "pass" else "WARN", ep)
+    log(f"{ep}: the stranger's {'ear' if kind in ('ear', 'ear_long') else 'eye'} - {st}" + (f" ({why})" if why else "") + (f": {line}" if line else ""), "INFO" if st == "pass" else "WARN", ep)
     return {"status": st, "why": why, "line": line, "answer": ans if isinstance(ans, dict) else None}
 
 def look(path, premise, title, ep, wd, kind="short"):
@@ -120,6 +129,17 @@ def look(path, premise, title, ep, wd, kind="short"):
 def hear(wav, premise, title, ep):
     """K14: the same judge HEARS the voice take alone (its wav, inline) before any picture is paid. {status, why, line, answer}. Never raises."""
     return _judge("ear", wav, premise, title, ep)
+
+def hear_long(wav, premise, title, ep, wd):
+    """The join (K14b): the same ear HEARS the OPENING of a long video's voice take - its first LONG_STRANGER_S seconds, a small mono copy sent
+    inline (a whole narration would pass the 20 MB a request) - before any picture is paid, at the long video's bars. {status, why, line, answer}.
+    Never raises."""
+    def cut():
+        out = os.path.join(wd, "stranger_ear.m4a")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-t", f"{S('LONG_STRANGER_S', float):.2f}", "-vn", "-c:a", "aac", "-b:a", "48k", "-ac", "1", out],
+                       check=True, timeout=300, capture_output=True)
+        return out
+    return _judge("ear_long", wav, premise, title, ep, small=cut)
 
 def long_card(cctx):
     """K11b: "" when the stranger passed a long video's opening; else the first sentences of his review card - its one line (or why it could not

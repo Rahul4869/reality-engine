@@ -11,6 +11,7 @@ BOOK = {"opening_footage": {"act": "refetch", "tries": 1, "paid": False, "fix": 
 
 REWRITE = ("viewer_promise", "viewer_breath", "viewer_numbers", "viewer_plain", "viewer_probe", "viewer_inside")      # v12 B7 step 4: the viewer's seat - what his Rewrite tap does, once a slot (canon_in_brief NEVER: a rewrite cannot change tab Characters)
 BOOK.update({f: {"act": "rewrite", "tries": 1, "paid": True, "fix": "the slot was written once more: a fresh episode takes it at the next tick"} for f in REWRITE})
+BOOK["film_ear"] = dict(BOOK[REWRITE[0]])      # the join (K14b): the stranger's ear missed the long video's opening - the same one rewrite, before any picture is paid
 BOOK["self_review"] = dict(BOOK[REWRITE[0]])      # LONG L1 (B1): the room's critic asked for a revision - the script gate's one rewrite acts on it before any picture is paid (episode._script_reasons)
 
 def row(fid): return BOOK.get(str(fid)) or {}

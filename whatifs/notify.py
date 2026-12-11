@@ -570,6 +570,31 @@ def _digest_due(now=None):
     return str(S("DIGEST_SENT_AT") or "")[:10] != now.date().isoformat()
 
 
+STATUS_WORDS = {"RESUMING": "the job's time ran out mid-way; it carries on from where it stopped at the next run, nothing is bought again - nothing to do"}      # the join (LONG L5)
+
+def plain_status(status):
+    """The join: a long video's status as he reads it - STATUS_WORDS, else the status as it is."""
+    return STATUS_WORDS.get(str(status or "").strip().upper(), str(status or ""))
+
+def plain_notes(text):
+    """The join (LONG L2, L5, L6): an Episodes note as he reads it - never "attempts=N", "moved=1", "stops=N" or "degraded: ..."; each says what happened
+    and what he gets, with nothing for him to do."""
+    out = []
+    for part in [x.strip() for x in str(text or "").split(" | ") if x.strip()]:
+        low = part.lower()
+        if re.fullmatch(r"attempts=\d+", low): continue
+        if low == "moved=1": out.append("It was moved once to the next free slot."); continue
+        m = re.fullmatch(r"stops=(\d+)", low)
+        if m: out.append(f"The job's clock stopped it cleanly {m.group(1)} time(s); each time it went on from where it stopped."); continue
+        if low.startswith("stopped by the job clock: "):
+            out.append(f"The job's time ran out ({part[len('stopped by the job clock: '):].strip()}): it carries on at the next run, nothing is bought again."); continue
+        if low.startswith("degraded: "):
+            said = [("its on-screen words used a plain font (the house font could not be fetched)" if x.strip().lower().startswith("plain font") else x.strip())
+                    for x in part[len("degraded: "):].split("; ") if x.strip()]
+            out.append("Made with a stand-in: " + "; ".join(said) + ". Nothing to do."); continue
+        out.append(part if part.endswith(".") else part + ".")
+    return " ".join(out)
+
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
     if not force and not _digest_due(now): return False
@@ -598,7 +623,7 @@ def digest(now=None, force=False):
         lines.append(f"<p><b>Mode:</b> {G.budget_mode()} · Your money this month: Rs {spent:.0f} of Rs {G.cap_inr():.0f}." + (f" Claude credit paid another Rs {cover:.0f}." if cover > 0 else "") + "</p>")
     else: lines.append(f"<p><b>Mode:</b> {G.budget_mode()} · <b>spend this month:</b> Rs {spent:.0f} of Rs {G.cap_inr():.0f}"
                        + (f" (about Rs {cover:.0f} of it covered by free credits)" if cover > 0 else "") + "</p>")
-    lines.append("<p><b>This week:</b> " + (", ".join(f"{str(e.get('title') or e.get('episode_id'))[:50]} [{e.get('status')}]" for e in recent) or "no videos yet") + "</p>")
+    lines.append("<p><b>This week:</b> " + (", ".join(f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent) or "no videos yet") + "</p>")
     if _on():                                                                              # PK1: every self-close since the previous digest, once
         try:
             from html import escape as _esc

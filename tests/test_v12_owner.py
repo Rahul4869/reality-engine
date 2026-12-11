@@ -1521,7 +1521,7 @@ def test_a_video_held_by_the_final_qc_is_on_both_screens(monkeypatch, setting):
     assert next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep)["status"] == "HOLD_QC"           # the hold's own state never waits on the card
     cards = [r for r in NT.needs() if r["kind"] == "contract_hold" and r["episode_id"] == ep]
     assert len(cards) == 1 and cards[0]["dedupe_key"] == f"contract|{ep}|quality" and CON.check_words("black_frames") in cards[0]["text"] and "black_frames" not in cards[0]["text"], cards      # FACE2 T1 (moved): plain words, never the code
-    assert [v for _l, v in json.loads(cards[0]["buttons"])] == [f"CONTRACT FIX {ep} quality", f"DISCUSS contract {ep}"]
+    assert [v for _l, v in json.loads(cards[0]["buttons"])] == [f"CONTRACT FIX {ep} quality", f"FLOOR DROP {ep}", f"DISCUSS contract {ep}"]      # the join (FACE2 T4): Drop it, never a typed KILL
     assert "Approve anyway" not in [l for l, _v in json.loads(cards[0]["buttons"])]                       # R1-102: no waiver tap on a quality hold
 
 def test_a_waive_typed_by_hand_on_a_quality_hold_waives_nothing(monkeypatch, setting):

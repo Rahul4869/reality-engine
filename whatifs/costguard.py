@@ -272,6 +272,8 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
                        "ai_writing", "", None, {"vision": None}))
     from whatifs import stranger as SH2                                   # K11b (MEND list): the stranger who sees only the first LONG_STRANGER_S seconds of the finished film - one call
     L.append(_line("stranger", "a stranger who sees only the opening of the finished film, with its sound: one call", 1, SH2.inr(S("LONG_STRANGER_S", float)), "ai_writing"))
+    L.append(_line("stranger_ear", "the same stranger hears the opening of the voice take before any picture is paid: one call", 1,      # the join (K14b): the hearing
+                   SH2.inr(S("LONG_STRANGER_S", float), picture=False), "ai_writing"))
     from whatifs.org import look as LOOK                                  # v12 DRAWN-b: the look bar's one session (one strong judge) - its estimate, not a bill
     if LOOK.on(): L.append(_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2}))
     from whatifs import scenes as SCN                                     # v12 DRAWN | v12 V4c (P-E): the drawn scenes' one writer's call - in an arm video's own estimate; the share's expected value where no video is named
