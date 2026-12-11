@@ -249,3 +249,59 @@ def test_r4_the_format_share_needs_the_minimum_sample_of_subscriber_readings():
     core.set_setting("SUBS_EVIDENCE_WEIGHT", "0.3")
     for i in range(8): _ladder("S1", i, 100, 0, views=0 if i else 1000); _ladder("S2", i, 90, 10, views=0 if i > 5 else 1000)      # 7 items with a reading: under SHORT_ARM_MIN
     assert STR.short_arm_items() == STR.short_items()
+
+# ------------------------------------------------------------------ R5: research answers the channel's own questions first
+def _r5_on():
+    core.set_setting("RESEARCH_RESULTS_N", "3"); core.set_setting("RESEARCH_NO_USE_DAYS", "28")
+
+def test_r5_the_digest_becomes_the_weeks_first_research_questions():
+    from whatifs.org import rnd as RND
+    _r5_on(); _three(); LRN.results_refresh(st(), NOW)
+    st().append(LRN.MARK_TAB, [{"yt_id": "y2", "mark": "lost", "start": 4, "end": 7, "shot": "kling", "x": 3.5, "rate": "0.02",
+                                "text": "the glass cracks and the whole dome listens to the wind coming in over the red sand of the plain " * 2}])
+    RND.refresh(st(), NOW)
+    rs = {r["ref"].split("|")[0]: r for r in st().rows(RND.TAB) if r["source"] == "results"}
+    assert "lost most at 0:04-0:07" in rs["worst"]["question"]                                                            # where the worst lost its viewers, from its line marks
+    assert set(rs) == {"worst", "best", "formats"}
+    assert rs["worst"]["ref"] == "worst|SH2" and "Day one on Mars starts with a crack in the glass." in rs["worst"]["question"] and "41%" in rs["worst"]["question"] and "64%" in rs["worst"]["question"]
+    assert rs["worst"]["question"].startswith("Why did viewers leave our Short") and rs["worst"]["question"].endswith("what exact change should our next one make?")
+    assert json.loads(rs["worst"]["target_depts"]) == ["D14"] and all(len(r["question"]) <= 300 for r in rs.values())
+    assert rs["best"]["ref"] == "best|SH1" and "You have eight minutes" in rs["best"]["question"] and "S1" in rs["formats"]["ref"] and "S2" in rs["formats"]["ref"]
+    others = [{"id": f"RA-X{i}", "status": "open", "urgency": "P1", "priority": 30 + i, "source": "check", "ts": iso(NOW)} for i in range(5)]
+    core.set_setting("RESEARCH_PER_WEEK", "4")
+    pick = RND._pick([r for r in st().rows(RND.TAB) if r["status"] == "open"] + others, NOW)
+    assert [r["source"] for r in pick][:3] == ["results"] * 3 and len(pick) == 4                                         # the channel's own questions first, the rest only in the room left
+
+def test_r5_cell_0_gives_todays_agenda_and_order():
+    from whatifs.org import rnd as RND
+    _three(); LRN.results_refresh(st(), NOW); core.set_setting("RESEARCH_RESULTS_N", "0"); core.set_setting("RESEARCH_NO_USE_DAYS", "0")
+    RND.refresh(st(), NOW)
+    assert not [r for r in st().rows(RND.TAB) if r["source"] == "results"]
+    rows = [{"id": f"RA-X{i}", "status": "open", "urgency": "P1", "priority": i, "source": "results" if i == 0 else "check", "ts": iso(NOW)} for i in range(6)]
+    core.set_setting("RESEARCH_PER_WEEK", "4")
+    assert [r["id"] for r in RND._pick(rows, NOW)] == ["RA-X5", "RA-X4", "RA-X3", "RA-X2"]                             # by priority alone, as today
+
+def test_r5_a_memo_that_reached_the_playbook_is_served_one_that_did_not_is_no_use_and_its_kind_is_asked_less(monkeypatch):
+    from whatifs.org import rnd as RND, palace as PAL, memos as MEM
+    _r5_on(); _three(); LRN.results_refresh(st(), NOW)
+    old = NOW - dt.timedelta(days=30)
+    st().append(RND.TAB, [{"id": "RA-S", "ts": iso(old), "source": "results", "ref": "worst|OLD1", "signature": "s1", "question": "q", "kind": "technique", "target_depts": '["D14"]',
+                           "urgency": "P1", "priority": 9, "status": "answered", "memo_id": "RM-1", "asked_at": iso(old)},
+                          {"id": "RA-N", "ts": iso(old), "source": "results", "ref": "best|OLD2", "signature": "s2", "question": "q", "kind": "technique", "target_depts": '["D14"]',
+                           "urgency": "P1", "priority": 8, "status": "answered", "memo_id": "RM-2", "asked_at": iso(old)},
+                          {"id": "RA-R", "ts": iso(NOW), "source": "outlier", "ref": "v9", "signature": "s3", "question": "q", "kind": "technique", "target_depts": '["D4"]',
+                           "urgency": "P2", "priority": 2, "status": "answered", "memo_id": "RM-3", "asked_at": iso(NOW)},
+                          {"id": "RA-W", "ts": iso(NOW), "source": "outlier", "ref": "v8", "signature": "s4", "question": "q", "kind": "technique", "target_depts": '["D4"]',
+                           "urgency": "P2", "priority": 2, "status": "answered", "memo_id": "RM-4", "asked_at": iso(NOW)}])
+    monkeypatch.setattr(PAL, "rows", lambda st=None: [{"id": "PI-SERVED0001", "status": "testing", "derived_from": ["AM-1", "RM-1"]}, {"id": "PI-GONE", "status": "expired", "derived_from": ["RM-4"]}])
+    real = MEM.find
+    monkeypatch.setattr(MEM, "find", lambda st=None, rs=None, live=True, **m: [{"id": "AM-3", "status": "closed", "body": {"memo_ref": "RM-3", "verdict": "reject"}}]
+                        if m.get("type") == "assessment_memo" else real(st, rs, live, **m))
+    assert RND.mark_use(st(), NOW) == {"served": 1, "no_use": 2}
+    use = {r["id"]: r["use"] for r in st().rows(RND.TAB)}
+    assert use["RA-S"] == "served PI-SERVED0001" and use["RA-N"].startswith("no use: no playbook item in 28 days") and use["RA-R"].startswith("no use: the Review Board rejected it")
+    assert use["RA-W"] == ""                                                                                            # asked today, not served yet: it waits its 28 days
+    RND.refresh(st(), NOW)
+    pr = {r["ref"].split("|")[0]: float(r["priority"]) for r in st().rows(RND.TAB) if r["source"] == "results" and r["status"] == "open"}
+    assert pr["worst"] == 4.5 and pr["best"] == 4.0                                                                    # one "no use" of (results, technique): asked less - half the priority
+    core.set_setting("RESEARCH_NO_USE_DAYS", "0"); assert RND.mark_use(st(), NOW) == {}

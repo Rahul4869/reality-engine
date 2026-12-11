@@ -176,7 +176,7 @@ TABS = {
  "Watch_Pages": ["url", "hashes", "ts"],            # v12 V4c step 16: one row a watched page - the 8-character hashes of its sentences (never the text), written over each run
  "Features": ["id", "week", "url", "class", "what", "claim", "source_date", "action", "ts"],      # v12 V4c step 16: what the feature watch classed, one row a change (and the seeded first queue)
  "Research_Agenda": ["id", "ts", "updated", "source", "ref", "signature", "question", "kind", "target_depts", "urgency", "priority", "status", "memo_id", "asked_at",
-                     "cost_inr", "note", "palace_ref"],
+                     "cost_inr", "note", "palace_ref", "use"],      # ROLES R5 (appended): served <Palace item> | no use: <why> (rnd.mark_use)
  "Gold":            ["id", "card", "flaw", "good", "bad", "source_ref", "planted_by", "created", "state"],      # v12 V4c step 3 (org/exam.py ONLY): a gold pair = a text that passed (good) and its twin with one planted flaw (bad); state live | dropped | refused
  "Exams":           ["id", "card", "judge", "chain", "pairs", "right_both", "right_one", "score_pct", "score_code_pct", "by_flaw", "by_pair", "cost_inr", "ts"],      # v12 V4c step 3: one row a run of a card's judge over its live pairs
  "Doctor":          ["id", "episode", "line", "edits_offered", "edits_taken", "refused", "won", "cost_inr", "ts"],      # v12 V4c step 4 (doctor.py ONLY): one row a script the doctor read (line = the credit line's `until`)
@@ -1076,6 +1076,8 @@ DEFAULTS = {
  "OCCASION_HEADSUP_IF_MADE": ("TRUE", "ROLES R2: the occasion heads-up card goes to the owner only when the special will really be made (SPECIALS_ON); FALSE = sent whatever SPECIALS_ON says (the old behaviour)"),
  "SHORT_DRIVES_ON": ("TRUE", "ROLES R3 (item 636): a Short's psyche tags (bought by its one tag call) are kept in Video_Features.drives so the learning core learns per drive for Shorts as for long videos (FALSE = dropped, the old row)"),
  "SUBS_EVIDENCE_WEIGHT": ("0.3", "ROLES R4 (item 636): subscribers gained per 1,000 views as a second evidence line beside engaged views - in the Short's hook choice (the learning core) and in the SHORT_ARMS judgement of the Short formats' shares; used only on at least the minimum sample (BRAIN_MIN_VIDEOS, SHORT_ARM_MIN); 0 = today's choice byte for byte"),
+ "RESEARCH_RESULTS_N": ("3", "ROLES R5 (item 636): R&D's weekly questions come first from the results digest - why the worst lost its viewers where it did, what the best did, what the winners of our two leading Short formats do that ours do not - at most this many; the organisation's own gaps in the room left (0 = today's agenda and order)"),
+ "RESEARCH_NO_USE_DAYS": ("28", "ROLES R5: an answered research question whose memo became no playbook item the doorway serves within this many days (or that the Review Board rejected) is marked no use, and its kind of question is asked at half the priority per mark, at most three times; never the owner's (0 = never marked)"),
  "RESULTS_DIGEST_N": ("6", "ROLES R1: how many of our newest public videos the results digest names (a video YouTube has not measured yet is named as not measured)"),
  "CONTRACT_ON": ("TRUE", "v10.2 (K151): every promised feature is a mandatory check; a failure HOLDS the video (never uploaded) with an owner card"),
  "CONTRACT_OFF": ("", "v10.2: comma-separated feature ids switched off (owner decision only; shown in the ledger as not checked)"),

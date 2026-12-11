@@ -1601,3 +1601,9 @@ def results_text(st=None):
     except Exception as e: log(f"the results digest was not read: {scrub(e)[:120]}", "WARN"); return ""
     return str(rows[-1].get("text") or "")[:cap] if rows else ""
 
+
+def results_data(st=None):
+    """ROLES R1/R5: the data of the newest digest (its videos, the best and the worst of each kind) - {} before the first one or when it cannot be read."""
+    try: rows = (st or store()).rows(DIGEST_TAB)
+    except Exception: return {}
+    return _dict(rows[-1].get("json")) if rows else {}
