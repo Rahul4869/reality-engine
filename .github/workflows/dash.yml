@@ -37,9 +37,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       AA_API_KEY: ${{ secrets.AA_API_KEY }}
       DASH_PAYLOAD: ${{ toJSON(github.event.client_payload) }}
-      # JOB 6: an Approve tap releases the Short inline (specials.approve -> release.approved -> release.short); without the key Instagram and
-      # Facebook were recorded 'not connected' and never sent (publish.meta_ready, release.connected) - tests/test_mend2_11dec.py
-      META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
