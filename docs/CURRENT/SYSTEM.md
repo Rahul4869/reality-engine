@@ -322,7 +322,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Banned | 2 | phrase, reason |  |
 | Strategies | 9 | dimension, name, definition, status, plays, score_sum ... |  |
 | Episodes | 37 | episode_id, slot_et, premise, ptype, presentation_format, title ... |  |
-| Cost_Log | 16 | ts, episode_id, item, provider, units, inr ... |  |
+| Cost_Log | 17 | ts, episode_id, item, provider, units, inr ... |  |
 | Run_Log | 5 | ts, job, episode_id, level, message |  |
 | Revenue_Log | 4 | month, source, inr_received, note |  |
 | Trend_Brief | 5 | week, kind, item, detail, source |  |
