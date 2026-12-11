@@ -454,7 +454,7 @@ def p_chapters(ctx):
 def p_critique(ctx):
     cr = ctx.get("critique") or {}
     if not cr: return FAIL, "the creative self-review did not run"
-    if "verdict" in cr and not cr["verdict"]: return NA, str(cr.get("notes") or "no critic verdict on record")      # LONG L1: no stored verdict never holds a paid film
+    if "verdict" in cr and not cr["verdict"]: return FAIL, "not checked: " + str(cr.get("notes") or "no critic verdict on record")      # REVIEW1 B3: a self-review not on record and not run is not checked - never N/A (critique() runs it once first)
     low = {k: v for k, v in cr.items() if k in CRIT_KEYS and isinstance(v, (int, float)) and v < S("CRITIQUE_MIN", float)}
     if low: return FAIL, "below the bar: " + ", ".join(f"{k} {v}" for k, v in low.items())
     return PASS, ", ".join(f"{k} {cr.get(k)}" for k in CRIT_KEYS if k in cr) + (f" (the room's critic: {cr['verdict']})" if cr.get("verdict") else "")
@@ -1770,10 +1770,11 @@ CRIT_FROM_ROOM = (("hook", "hook_strength"), ("humour", "humour_cringe_free"), (
 def critique(ctx, ep):
     """LONG L1 (B1): the self-review READ from the room's stored critic verdict (ctx["room"]["critic"]) - no critic is called after the picture money; the
     script gate acted on the same verdict before it (episode._script_reasons). Its points that mean the same (CRIT_FROM_ROOM) + its verdict and notes.
-    No call, so nothing can error here: a film without a stored verdict says so ("verdict" "") and check self_review answers N/A - it never holds it."""
+    REVIEW1 B3 (the desk's RULING): a film without a stored verdict gets the self-review of before, ONCE (_self_review_call: one paid call, through
+    the money door of models.ask); a self-review that cannot run returns {} = check self_review FAILS (not checked) - never N/A."""
     v = ((ctx or {}).get("room") or {}).get("critic") if isinstance((ctx or {}).get("room"), dict) else None
     if not isinstance(v, dict) or not isinstance(v.get("scores"), dict) or str(v.get("verdict") or "") not in ("PASS", "REVISE"):
-        return {"verdict": "", "notes": "No critic verdict is on record for this script."}
+        return _self_review_call(ctx, ep)
     out = {}
     for k, src in CRIT_FROM_ROOM:
         try: out[k] = float(v["scores"][src])
@@ -1782,6 +1783,23 @@ def critique(ctx, ep):
     out["verdict"] = v["verdict"]
     out["notes"] = f"The room's critic: {v['verdict']} (mean {v.get('mean')})." + (f" Its fix: {fx[:200]}" if v["verdict"] == "REVISE" and fx else "")
     return out
+
+def _self_review_call(ctx, ep):
+    """REVIEW1 B3: the self-review as it was before LONG L1, for a film with no stored critic verdict - one cheap judge call: script + the ledger so
+    far -> 6 scores 0-10 + 2 sentences. Never raises; {} when it could not run or its answer holds no score (check self_review then FAILS)."""
+    try:
+        from whatifs.models import ask
+        led = [f"{r['feature']}={r['status']} ({r['evidence'][:60]})" for r in (ctx or {}).get("ledger_rows") or []]
+        r = ask("critic", "You are a demanding YouTube creative director. Score this episode 0-10 on hook, clarity, humour, visual_variety, audio, "
+                     "accuracy (facts). Be strict: 7 = publishable, 9 = excellent. JSON only: {\"hook\":n,\"clarity\":n,\"humour\":n,\"visual_variety\":n,"
+                     "\"audio\":n,\"accuracy\":n,\"notes\":\"two sentences: the biggest weakness and the fix\"}",
+                     f"TITLE: {(ctx or {}).get('title', '')}\nSCRIPT (first 6000 chars):\n{_script_text(ctx or {})[:6000]}\n\nMEASURED CHECKS:\n" + "\n".join(led), want_json=True, episode=ep)
+        r = r if isinstance(r, dict) else {}
+        out = {k: (float(r[k]) if isinstance(r.get(k), (int, float, str)) and str(r.get(k)).replace('.', '', 1).isdigit() else r.get(k)) for k in (*CRIT_KEYS, "notes") if k in r}
+        if not any(isinstance(out.get(k), float) for k in CRIT_KEYS): log("self-review unavailable: its answer holds no score - not checked", "WARN", ep); return {}
+        return out
+    except Exception as e:
+        log(f"self-review unavailable: {scrub(e)[:100]} - not checked", "WARN", ep); return {}
 
 def review_needed(kind="long", plus=0):
     """plus (AF-L2, the audit ruling 1b step 1): videos not yet on the Episodes tab to count as done - episode._finish asks BEFORE its upload (the row

@@ -69,4 +69,4 @@ def test_the_self_review_is_read_from_the_stored_verdict_and_a_missing_one_never
     assert {k: cr[k] for k in ("hook", "humour", "accuracy")} == {"hook": 5.0, "humour": 8.0, "accuracy": 8.0} and cr["verdict"] == "REVISE" and "open on the danger" in cr["notes"]
     assert CON.p_critique({"critique": cr})[0] == CON.FAIL and CON.p_critique({"critique": CON.critique({"room": {"critic": _verdict(8)}}, "EPX")})[0] == CON.PASS
     for room in ({}, {"critic": {}}, {"critic": {"verdict": "REVISE"}}, None):
-        assert CON.p_critique({"critique": CON.critique({"room": room}, "EPX")})[0] == CON.NA, room
+        assert CON.p_critique({"critique": CON.critique({"room": room}, "EPX")})[0] == CON.PASS, room      # REVIEW1 B3: was N/A - no stored verdict now runs the self-review of before once (the offline critic scores 7-8); one that cannot run FAILS (tests/test_review1_b.py)
