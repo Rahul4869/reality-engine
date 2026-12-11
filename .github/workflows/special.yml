@@ -118,7 +118,7 @@ jobs:
           restore-keys: models-
       - name: "Python packages (same as the render job in pipeline.yml)"
         run: |
-          pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
       - name: Make and post the reel (only on SPECIALS_DAYS unless started by hand)
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
