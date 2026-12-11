@@ -615,8 +615,8 @@ def test_a_whole_short_passes_the_gate_of_its_file_and_one_with_a_held_second_wa
     r = SH.run(force=True, publish=True, now=DEC, episode_id=good); assert r.get("ok") and r["status"] == "POSTED", r
     assert _runs(good)[:6] == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"), ("D8", "short_file_gate", "ok")]
     led = _led(good); assert led["short_moving"][0] == led["short_sound"][0] == "PASS" and "sound from 0" in led["short_sound"][1], led
-    real = MD.fake_clip
-    monkeypatch.setattr(MD, "fake_clip", lambda path, w, h, seed, sec=5: real(path, w, h, seed, max(1, sec - 2)))      # the model returns every clip two seconds shorter than it was bought
+    real = MD._fake_push
+    monkeypatch.setattr(MD, "_fake_push", lambda path, w, h, start, sec: real(path, w, h, start, max(1, sec - 2)))      # the model returns every clip two seconds shorter than it was bought (J2: a Short's offline clip is _fake_push's)
     r2 = SH.run(force=True, publish=True, now=DEC + dt.timedelta(days=3), episode_id=bad); row = next(x for x in core.store().rows("Specials") if x["id"] == bad)
     assert r2.get("ok") and row["made"] and row["status"] == "AWAITING_APPROVAL" and not row.get("yt_id") and REL.records(bad) == [], (r2, row)      # MADE, kept - and not handed to Publishing
     led2 = _led(bad); assert led2["short_moving"][0] == "FAIL" and "do not move" in led2["short_moving"][1] and "release_sheet" not in led2
@@ -624,7 +624,7 @@ def test_a_whole_short_passes_the_gate_of_its_file_and_one_with_a_held_second_wa
     memo = MEM.find(type="problem_memo", stage="short_file"); assert len(memo) == 1 and memo[0]["to_depts"] == ["D6"] and memo[0]["body"]["check"] == "short_moving"
     assert LAD.row(bad) and SH._made(row) and SH.made_this_month(DEC + dt.timedelta(days=4)) == 2                 # it was paid: it counts as made, and the cadence does not pay for it again
     said = SP.approve(bad); row = next(x for x in core.store().rows("Specials") if x["id"] == bad); assert str(said).startswith("posted") and row["status"] == "POSTED" and row["yt_id"], said      # his one tap sends it out through the same door
-    monkeypatch.setattr(MD, "fake_clip", real)
+    monkeypatch.setattr(MD, "_fake_push", real)
     r3 = SH.run(force=True, publish=False, now=DEC + dt.timedelta(days=6), episode_id=again); assert r3.get("ok") and _led(again)["short_moving"][0] == "PASS"
     assert MEM.find(type="problem_memo", stage="short_file") == []                                                # the next Short whose file passes closes the memo
     for i in OWN_IDS: shutil.rmtree(os.path.join(core.WORK, i), ignore_errors=True)
