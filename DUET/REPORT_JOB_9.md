@@ -1,4 +1,4 @@
-CREDIT: USD 64 of 500 used (the coordinator's last reading, 11 Dec 09:37 UTC)
+CREDIT: USD 129 of 500 used
 
 # REPORT JOB 9 - THE LINE PASS
 
@@ -46,3 +46,35 @@ WI_FAKE=1 WI_SMALL=1 WI_WORK=rh, the L1 trial), four at a time. The machine was 
    test_v12_desk9_11, test_patch2_shipped s1/s2/s3/s4, test_v12_floor_his_word.
 
 Pass 2 (88b65b2) started 11 Dec 09:40 UTC: every step again, then each red alone and classed.
+
+## PASS 2 - week-10dec-join 88b65b2 (every step, same script, 4 at a time; logs /home/claude/logs/line2)
+
+| Step | Exit | Last lines |
+|---|---|---|
+| node | 0 | rc=0 |
+| plan guard | 0 | PLAN GUARD: GREEN |
+| shard 1 | 1 | 7 failed, 828 passed, 1 skipped in 6035.35s |
+| shard 2 | 1 | 8 failed, 826 passed in 4804.81s |
+| shard 3 | 1 | 7 failed, 824 passed in 6203.85s |
+| shard 4 | 1 | 9 failed, 797 passed in 5264.11s |
+| shard 5 | 1 | 12 failed, 799 passed in 4065.80s |
+| shard 6 | 1 | 8 failed, 832 passed in 3553.51s |
+| rehearsal (default font) | 1 | short_type 3.9% held, then KeyError 'youtube' at tools/rehearsal.py:208 |
+| L1 trial | 0 | winner own (libEGL.so.1 missing) |
+
+51 reds in all. Pass 3 re-ran each one alone.
+
+## PASS 3 - the 51 reds alone, on the FINAL HEAD ec6203f, DejaVu as the fallback font (logs /home/claude/logs/line3/summary.txt)
+
+Plan guard GREEN, node rc 0. Rehearsal with DejaVu: REHEARSAL: GREEN (545 s). Rehearsal with the machine's default font: RED,
+short_type FAIL (3.9% held) - it draws its format at random, so it is green on some runs (job 8's run on ec6203f was GREEN).
+
+GREEN alone (the font cascade, or mended by the new head) - 25: docs_current (2); patch2_shipped s1-s5; motion whole Short, cast art
+gone, whole long video; opening_e2e (2); v12_short every format and clean script; pr14; desk9_11; ladder end to end; money Short lines;
+b10 (4); job3_short_formats; floor_his_word; inside.
+
+STILL RED alone - 26: v12_hdgate 17 cases (TypeError / StopIteration / KeyError 'sent'); v12_look test_18; v89 (2: the estimate
++8.65, the stranger's lines); v12_exec 29 against 28; v12_v5_5 the older video call; v12_afb_bowner f2; v12_mru1e [force] and [25]
+(the month's plan cannot pay a USD 0.02 hero second at double the voice price); v12_v5_m275. The causes and the desk's choices are in
+DUET/REPORT_JOB_8.md (branch duet/final-check), which ran every step on ec6203f. FINAL HEAD 2 (bed808b) moves several of these pins
+on purpose: see DUET/REPORT_JOB_8B.md.
