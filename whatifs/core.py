@@ -1071,6 +1071,9 @@ DEFAULTS = {
  "BRAIN_SCORE_MIN_VIEWS": ("100", "v11: a forecast is scored only once its video has this many views"),
  # ROLES PART R (his item 636): results reach the next video. Each cell's old value gives today's behaviour byte for byte.
  "RESULTS_DIGEST_CHARS": ("800", "ROLES R1 (item 636): the most characters of 'what our last videos did' - each recent video's format, first line, engaged-view share, share watched and subscribers per 1,000 views, the best and the worst with the measured difference - written by the daily learning job and given to the creative runs of D4, D5, D6 and D14 inside their playbook block (0 = no digest: today's prompts byte for byte)"),
+ "OCCASION_AHEAD_DAYS": ("10", "ROLES R2 (item 636): the occasions of the next this-many days are offered to the Short's writers and told to the long Showrunner - taken only when they fit (0 = none: today's prompts byte for byte)"),
+ "SHORT_OFFER_CHARS": ("320", "ROLES R2: the most characters of the offer to the Short's writers - the occasions ahead and this week's rising angles of the trend scout, never a tragedy (0 = no offer: today's prompts byte for byte)"),
+ "OCCASION_HEADSUP_IF_MADE": ("TRUE", "ROLES R2: the occasion heads-up card goes to the owner only when the special will really be made (SPECIALS_ON); FALSE = sent whatever SPECIALS_ON says (the old behaviour)"),
  "RESULTS_DIGEST_N": ("6", "ROLES R1: how many of our newest public videos the results digest names (a video YouTube has not measured yet is named as not measured)"),
  "CONTRACT_ON": ("TRUE", "v10.2 (K151): every promised feature is a mandatory check; a failure HOLDS the video (never uploaded) with an owner card"),
  "CONTRACT_OFF": ("", "v10.2: comma-separated feature ids switched off (owner decision only; shown in the ledger as not checked)"),

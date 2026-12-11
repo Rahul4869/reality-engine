@@ -138,6 +138,15 @@ def _show_block():
     from whatifs import show as SHOW
     return SHOW.prompt_block() if SHOW.on() else ""
 
+def _occasion_block():
+    """ROLES R2 (item 636): the occasions of the next OCCASION_AHEAD_DAYS days for the Showrunner - an offer, never an order ('' when none or the cell is 0:
+    the old prompt byte for byte). Never raises."""
+    from whatifs import occasions as OC
+    try: line = OC.ahead_line()
+    except Exception as e: log(f"the occasions ahead were not read for the Showrunner ({scrub(e)[:100]})", "WARN"); return ""
+    return (f"OCCASIONS IN THE NEXT {S('OCCASION_AHEAD_DAYS', int)} DAYS (an offer: a pitch that fits one may be chosen when it is as strong as the rest; "
+            f"never force it): {line}.") if line else ""
+
 def scout_and_pick(draw, ctx, episode):
     """v8.10: the scout pitches; with PREMISE_DUAL_SCORE_ON two BLIND judges (Claude + Gemini) score every pitch on the owner's criteria, calibrated with the
     owner's taste examples; only pitches at or above PREMISE_MIN_SCORE go to the Showrunner. Nothing passes = fresh seeds (PREMISE_RETRY_ROUNDS).
@@ -170,7 +179,7 @@ def scout_and_pick(draw, ctx, episode):
                    "TEASED AT THE END OF OUR LAST VIDEO (viewers were promised it): the FIRST pitch. Choose it and keep its premise unless it breaks a channel rule." if tz else "")
         forced = bool(tz and tz.get("ladder"))                     # MEND2 M2 ruling 7: a pitch the ladder forces is not chosen
         spine = ask("showrunner", FE.inject(GR.insert_before_json(P.fill(P.SHOWRUNNER_SET if tz and tz.get("ladder") else P.SHOWRUNNER, pitches=_j(good[:5]), draw=_j(draw), defs=_j({k: ctx["defs"].get(v, "") for k, v in draw["strategies"].items()}),
-                    trends=ctx["trends"], lessons=ctx["lessons"], research=ctx.get("research", "")[:3000]), "\n".join(x for x in (PB.text_for("showrunner", draw.get("playbook")), tz_note, CR.brief("showrunner"), _show_block(), _format_block("showrunner"), _psyche_block(episode)) if x)), "showrunner"), "Set the spine." if forced else "Choose and set the spine.", episode=episode, fake_key="showrunner")
+                    trends=ctx["trends"], lessons=ctx["lessons"], research=ctx.get("research", "")[:3000]), "\n".join(x for x in (PB.text_for("showrunner", draw.get("playbook")), tz_note, CR.brief("showrunner"), _show_block(), _format_block("showrunner"), _psyche_block(episode), _occasion_block()) if x)), "showrunner"), "Set the spine." if forced else "Choose and set the spine.", episode=episode, fake_key="showrunner")
         if not spine.get("premise"): return None
         if tz and tz.get("ladder"):                                 # v12 V2c-b: the promoted Short's premise is kept word for word BY CODE (check topic_ladder compares them)
             spine["premise"] = tz["premise"]; spine["ladder"] = tz["ladder"]; spine["headline"] = spine.get("headline") or tz.get("headline") or tz["premise"]
