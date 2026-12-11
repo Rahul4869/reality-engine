@@ -159,7 +159,7 @@ def test_the_two_checks_sit_on_the_variety_row_and_are_promises_about_the_show()
     assert (lv["kind"], lv["lo"], lv["hi"], lv["step"], lv["owner"], lv["checks"]) == ("float", 0.3, 0.95, 0.1, "up", ("look_variety",)) and "LOOK_SIMILAR_MAX" in REG.DEPTS["D6"]["levers"]
     assert LV.issues() == [] and REG.data_issues() == []
     # DRAWN-b's look bar is untouched by the names of this step (RUL-J2): its one-argument `_look`, its Short check and its row stay where they were
-    assert list(inspect.signature(CON._look).parameters) == ["ctx"] and list(inspect.signature(CON._pictures_alike).parameters) == ["ctx", "kind", "path"]
+    assert list(inspect.signature(CON._look).parameters) == ["ctx", "short"] and list(inspect.signature(CON._pictures_alike).parameters) == ["ctx", "kind", "path"]      # JOIN4: bfe2d2d (K1 K13 K2, MEND list) gave _look its "short" keyword on purpose (K2)
     assert ids.count("short_look") == 1 and ids.count("look_bar") == 1 and stage["short_look"] == "short_file" and REG.CHECK_OWNER["short_look"] == "D13" and REG.CHECK_OWNER["look_bar"] == "D13"
 
 
