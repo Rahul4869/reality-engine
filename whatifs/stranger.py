@@ -12,8 +12,9 @@ import json, os, subprocess
 from whatifs.core import S, log, FAKE, scrub
 
 IN_TOK = 900                # the fixed form and its few words
-THINK = 1800                # the thinking room of the one call
-OUT_TOK = 2500              # its answer (about 700) and its thinking room: the most one call can be billed for its output
+THINK = 8000                # REVIEW1 B1: the thinking room of the one call - the house's room for a look (org/floor.py THINK); was 1,800, and a Pro look that thought more was cut, paid, and read as could not look
+ANSWER = 1000               # REVIEW1 B1: the room for its answer (about 700) on top of the thinking (Google's thinking guide, read 11 Dec 2026: the output limit includes thought tokens)
+OUT_TOK = THINK + ANSWER    # the most one call can be billed for its output: inr() prices it, the request carries it
 SMALL_W = 360               # the small copy's width; its sound is kept
 KEY = "short_stranger"      # the check's name on a Short's made file (stage short_file)
 KEY_LONG = "film_stranger"  # the check's name on a long video's opening (stage final)
@@ -107,7 +108,7 @@ def _ask(kind, path, premise, title, ep):
     pic = kind not in ("ear", "ear_long")
     ask = "The " + ("video" if pic else "recording") + " is attached: fill in the form."
     return M.ask_video(system(pic, kind in ("long", "ear_long")), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
-                       max_tokens=OUT_TOK - THINK, think=THINK)
+                       max_tokens=ANSWER, think=THINK)
 
 def _judge(kind, path, premise, title, ep, small=None):
     ans = None
