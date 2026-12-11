@@ -106,6 +106,17 @@ jobs:
         run: |
           n="${REPEAT:-1}"; i=1
           while [ "$i" -lt "$n" ]; do i=$((i+1)); echo "suite run $i of $n"; python -m pytest tests -q -p no:cacheprovider; done
+      - if: matrix.shard == 1          # REVIEW1 B11: the rehearsal judges a Short in its own font - kept as the render job keeps it (after the unit tests: the suite runs as before)
+        uses: actions/cache@v5
+        with:
+          path: fonts
+          key: fonts-v1
+      - name: "Tools (the render job's retrying font step, for the rehearsal; a font that cannot be fetched fails the part, never a rehearsal in a fallback font)"
+        if: matrix.shard == 1
+        run: |
+          mkdir -p fonts
+          [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+          [ -s fonts/Inter-Bold.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
       - name: Free rehearsal (fake AI, fake images, full pipeline)
         if: matrix.shard == 1          # PR10: one rehearsal a run (part 1); it still fails the run when red
         env:
