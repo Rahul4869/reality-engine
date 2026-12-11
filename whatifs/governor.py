@@ -547,9 +547,27 @@ def long_videos_per_week():
     """How many long-video slots a week the current mode publishes (= the number of publishing days)."""
     return max(1, len([d for d in str(publish_days() or "").split(",") if d.strip()]))
 
+def start_month(now=None):
+    """JOB 19 (7): the next publishing slot of a LATER month that is already inside PRODUCE_AHEAD_HOURS (the slot on the 1st starts as far ahead
+    as every other slot), or None (SLOT_MONTH_ON off, no such slot, or the slots could not be read: the clock's month counts)."""
+    if not S("SLOT_MONTH_ON", bool): return None
+    now = now or now_utc()
+    try:
+        from whatifs import manage as MG
+        for s in MG.next_slots(4, after=now):
+            if (s - now).total_seconds() / 3600 > S("PRODUCE_AHEAD_HOURS", float): break
+            if s.strftime("%Y-%m") != now.strftime("%Y-%m"): return s
+    except Exception as x: log(f"slot month: the next slots could not be read ({type(x).__name__}) - the clock's month counts", "WARN")
+    return None
+
+def _next_month_has_room():
+    """JOB 19 (7): the clock's month has made its count - may the next month's slot, already inside PRODUCE_AHEAD_HOURS, start now?"""
+    s = start_month()
+    return s is not None and long_videos_this_month(s) < max_long_videos()
+
 def can_start_episode():
     """(ok, reason). False = do not start paid work for a new episode this month; already scheduled videos still publish."""
-    if long_videos_this_month() >= max_long_videos():
+    if long_videos_this_month() >= max_long_videos() and not _next_month_has_room():      # JOB 19 (7): a slot of the next month counts in ITS month
         return False, f"{budget_mode()} mode makes at most {max_long_videos()} long videos a month (this month's are done)"
     need = min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float); rem = production_room_inr()
     return rem >= need, f"Rs {rem:.0f} left for production this month (Rs {S('BUDGET_MAINT_RESERVE_INR', float):.0f} of the cap is kept for maintenance), a minimum episode needs about Rs {need:.0f}"

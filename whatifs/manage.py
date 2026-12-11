@@ -600,9 +600,12 @@ def _produce_slot(eps):
         taken |= {e.get("slot_et") for e in eps if e.get("status") in ("AWAITING_APPROVAL", "HELD_BY_OWNER", "STUCK_PRIVATE")}
         pair = {str(S(c) or "").strip() for c in ("SALVO_FLAGSHIP", "SALVO_PART2")}      # R23 (1): an uploaded film of the pair is never made and paid twice; R24: after his KILL its slot is offered again
         taken |= {e.get("slot_et") for e in eps if e.get("episode_id") and e.get("episode_id") in pair and e.get("yt_id") and e.get("status") != "KILLED"}
+    try: full = S("SLOT_MONTH_ON", bool) and G.long_videos_this_month() >= G.max_long_videos()      # JOB 19 (7): the gate let a start through for the next month's slot only
+    except Exception: full = False
     for slot in next_slots(4):
         s = slot.strftime("%Y-%m-%dT%H:%M:%SZ")
         if s in taken: continue
+        if full and s[:7] == now_utc().strftime("%Y-%m"): continue      # never a slot of the month that has made its count
         hours = (slot - now_utc()).total_seconds() / 3600
         tries = sum((_CK.counted(e) if hours >= SLOT_MAKE_H else _attempts(e)) for e in eps if e.get("slot_et") == s and e.get("status") == "FAILED")      # v8.2: a resumed attempt reuses its row, so attempts are counted, not rows; JOB 19 (2): a try an outside service failed is not counted while the slot can still be made
         if (hours <= S("PRODUCE_AHEAD_HOURS", float) or (SAL.flagship_due() and hours <= S("SALVO_AHEAD_H", float)) or SAL.owed(eps)) and tries < 2:      # v12 V4b (step 4): Part 2 starts in the first free tick after the flagship's upload
