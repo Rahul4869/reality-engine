@@ -209,7 +209,8 @@ def test_k11_the_one_call_is_given_only_a_small_copy_of_the_made_file_with_its_s
     monkeypatch.setattr(M, "INLINE_MAX", 100); sent.clear()
     r = STRG.look(src, _PREM, _TITLE, "SH209912110402", str(tmp_path)); assert sent == [] and r["status"] == "unread", r      # too large to send inline: not sent = COULD NOT LOOK
     monkeypatch.setattr(M, "INLINE_MAX", 20 * 1024 * 1024); monkeypatch.setattr(M, "_gemini", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("503")))
-    assert STRG.look(src, _PREM, _TITLE, "SH209912110403", str(tmp_path))["status"] == "unread"                    # a failed call = COULD NOT LOOK
+    monkeypatch.setattr(STRG.time, "sleep", lambda s: None)                                                    # REVIEW1 B2 (ii): it looks again after its waits - not slept here
+    assert STRG.look(src, _PREM, _TITLE, "SH209912110403", str(tmp_path))["status"] == "unread"                    # a failed call = COULD NOT LOOK (after its 2 more tries: REVIEW1 B2 (ii))
 
 def test_k11_k14_the_cost_of_one_call_from_the_price_cells_and_the_money_door_counts_it():
     from whatifs import stranger as STRG, costguard as CG
@@ -246,7 +247,7 @@ def test_k11b_his_silence_never_posts_a_long_video_the_stranger_did_not_pass(mon
     s, ev = CON.p_film_stranger({}); assert s == CON.NA and getattr(CON.p_film_stranger({}), "part", True) is False and ev.startswith("not asked")      # never asked = not part of the run
     assert STRG.long_card({"stranger": {"status": "pass", "line": "x"}}) == ""
     c = STRG.long_card({"stranger": {"status": "fail", "line": "A stranger who saw only the opening: \"y\" - understood at 20 s, would keep watching 4/10. It missed: z."}})
-    assert c.startswith("A stranger who saw only the opening") and "Your silence does not post it: Approve posts it, Hold keeps it private." in c
+    assert c.startswith("A stranger who saw only the opening") and "Approve posts it, Hold keeps it private. If you do nothing: it is not posted, and the next long video takes its place this month." in c      # REVIEW1 B2 (i): was "Your silence does not post it: ..." - on his silence it is now dropped, and the card says so
     assert "could not look at its opening (it did not run)" in STRG.long_card({})
     src = inspect.getsource(EP._finish)
     assert 'if [f for f, _ in g["failed"] if f != STRG.KEY_LONG]:' in src and "if _sg: rev = True" in src and src.index("if not pre[\"failed\"]: cctx[\"stranger\"] = STRG.look(") < src.index('g = ORG.work("D8", "final_gate"')
