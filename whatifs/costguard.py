@@ -454,4 +454,5 @@ def kids_check(vid, episode=None):
                       f"<p>Video {vid} ({episode or ''}) is now 'made for kids' on YouTube (comments, notifications and personalised ads are off). "
                       "We uploaded it as NOT made for kids. Check it in YouTube Studio; if you disagree, change the audience setting there.</p>")
         except Exception as e: log(f"kids alert not sent: {str(e)[:120]}", "WARN", episode)
+    elif mfk is False: NT.close_key(f"kids|{vid}", "YouTube no longer marks it made for kids")      # FACE2 F5: YouTube's own read is the success point
     return mfk

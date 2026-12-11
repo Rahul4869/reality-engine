@@ -169,6 +169,7 @@ def _give_up_stuck(eps):
             if pub:
                 st.update("Episodes", "episode_id", e["episode_id"], {"status": "LIVE", "notes": _note(e, "release step skipped: it kept failing"), "updated": iso()})
                 log(f"{e['episode_id']}: the release step was given up after {g}", "WARN")
+                NT.close_key(f"uploads_private|{e['episode_id']}", "the video is public now")      # FACE2 F5: its "not public yet" alarm leaves with its cause
             else:
                 st.update("Episodes", "episode_id", e["episode_id"], {"status": "STUCK_PRIVATE", "notes": _note(e, "video never became public"), "updated": iso()})
                 try:
@@ -239,7 +240,9 @@ def recover_stuck(eps):
         try: pub = PUB.yt_status(e["yt_id"]) == "public"
         except Exception: pub = False
         st.update("Episodes", "episode_id", e["episode_id"], dict({"updated": iso()}, **({"status": "LIVE", "notes": ((e.get("notes") or "") + " became public late; release step skipped").strip()} if pub else {})))
-        if pub: log(f"{e['episode_id']} is public now (it had been stuck on private)"); audit_seen_public()
+        if pub:
+            log(f"{e['episode_id']} is public now (it had been stuck on private)"); audit_seen_public()
+            NT.close_key(f"uploads_private|{e['episode_id']}", "the video is public now")      # FACE2 F5: the "stuck on Private" alarm leaves with its cause
 
 def clean_dead_checkpoints(eps):
     """v8.3: the saved bundle of an episode that failed for good (its slot has passed) is deleted from Drive."""
@@ -600,6 +603,7 @@ def release(ep_id, which="release1"):
     except Exception as x: log(f"carousel post skipped: {scrub(x)}", "WARN")
     long_url = f"https://youtu.be/{e['yt_id']}"
     st.update("Episodes", "episode_id", ep_id, {"status": "LIVE", "updated": iso()})
+    NT.close_key(f"uploads_private|{ep_id}", "the video is public now")      # FACE2 F5: the success point closes its own alarm ("Video not public yet")
     if not S("LAUNCH_DONE", bool):
         NT.mail("live", "We're live", f"<p>Your first video is live: <a href='{long_url}'>{long_url}</a></p><p>Nothing to do. The channel now runs on its own.</p>")
         set_setting("LAUNCH_DONE", "TRUE")

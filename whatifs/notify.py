@@ -166,6 +166,19 @@ def open_rows(tier=None):
     return [r for r in store().rows("Owner_Actions") if r.get("status") in ("OPEN", "QUEUED") and (tier is None or r.get("tier") == tier)]
 
 
+def close_key(key, why, prefix=False):
+    """FACE2 F5: the point that SAW a cause gone closes the open rows of its key (`prefix`: every key that starts with `key`), as manage.kill_check
+    closes its own: status ANSWERED, answer "done: <why>". The morning message and both screens then stop showing it. Never raises; returns how many closed."""
+    n = 0
+    try:
+        for r in open_rows():
+            k = str(r.get("dedupe_key") or "")
+            if k == key or (prefix and k.startswith(key)):
+                store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": ("done: " + str(why))[:120]}); n += 1
+    except Exception as e: log(f"the rows of {key} were not closed: {scrub(e)[:120]}", "WARN")
+    return n
+
+
 def send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False):
     """Create the owner action (and deliver it if its tier says so). Returns the row id, or the id of an identical open row.
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of
