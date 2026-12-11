@@ -422,7 +422,7 @@ def tick():
             from whatifs.org import duties as DUT10; DUT10.sweep()
         except Exception as x:
             log(f"duties sweep skipped: {scrub(x)}", "WARN")
-            try: from whatifs import notify as NT10; NT10.send("watch_blind", f"The dated-duties step could not run: {scrub(x)[:200]}. Your dated duties are not told until it runs.", tier="week", dedupe_key=f"watch_blind|duties|{now_utc().date()}")      # RULING_B10D B10: he is told once a day, never only a WARN
+            try: from whatifs import notify as NT10; NT10.send("watch_blind", "The dated-duties step could not run this time; it is tried again at the next run. Your dated duties are not told until it runs.", tier="week", dedupe_key=f"watch_blind|duties|{now_utc().date()}")      # RULING_B10D B10: he is told once a day, never only a WARN; FACE2 T3: the error is the WARN line above, never his card
             except Exception as y: log(f"duties blind card skipped: {scrub(y)}", "WARN")
         try:                                                    # v12 V4 (the owner's desk, until B9): his typed ideas are answered by the next brief
             from whatifs.org import desk as DESK; DESK.run()

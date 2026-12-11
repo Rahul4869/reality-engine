@@ -212,3 +212,17 @@ def test_t2_no_exception_class_name_reaches_his_page_or_his_alarm(monkeypatch, s
     assert DS.handle_action("{}") is False
     ack = next(r for r in core.store().rows("Dash_Acks") if r["id"] == "t2tap")
     assert ack["note"] == "not done: it stopped on an error" and "KeyError" not in ack["note"], ack
+
+
+# ------------------------------------------------------------------ T3: no raw evidence dump on his card - the dated-duties card
+def test_t3_the_duties_card_holds_no_raw_error(monkeypatch, setting):
+    from whatifs import manage as MG
+    from whatifs.org import duties as DUT
+    setting("TWO_SCREENS_ON", "TRUE")
+    def boom(*a, **k): raise RuntimeError("sheet tab 'Duties' row 7: bad cell C:/runner/work/x.json")
+    monkeypatch.setattr(DUT, "sweep", boom)
+    MG.tick()
+    card = [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("watch_blind|duties|")]
+    assert len(card) == 1 and card[0]["text"].startswith("The dated-duties step could not run this time; it is tried again at the next run."), card
+    assert not any(w in card[0]["text"] for w in ("RuntimeError", "row 7", "x.json", "Duties'")), card[0]["text"]
+    assert any("duties sweep skipped" in str(r.get("message")) and "row 7" in str(r.get("message")) for r in core._logbuf + core.store().rows("Run_Log"))
