@@ -83,6 +83,14 @@ def test_a_drive_upload_that_fails_is_bounded(drive, monkeypatch, case, put):
     assert net.count("upload/drive", "POST") == 3 and sum(slept) <= 60
 
 
+def test_a_drive_answer_of_the_wrong_shape_stores_the_file_again(drive, monkeypatch):
+    """FAULT (a file stored twice, small): Drive answered 200 (the file is stored) with no id: the whole upload is started again
+    (publish.py drive_upload `go`, retried by core.retry) - three copies of the file in his 15 GB."""
+    net = K.install(monkeypatch, _drive(lambda: K.Resp(200, {"kind": "drive#file"}))); K.waits(monkeypatch)
+    with pytest.raises(Exception): PUB.drive_upload(drive, "plan.json")
+    assert net.count("upload/drive", "PUT") == 1, f"{net.count('upload/drive', 'PUT')} copies of one file were sent to Drive after it answered 200"
+
+
 def test_a_drive_download_failing_is_one_request_and_raises(drive, monkeypatch, tmp_path):
     """A checkpoint that cannot be fetched: ONE request, then it raises (the resume road decides; no storm)."""
     net = K.install(monkeypatch, lambda m, u, kw: K.Resp(403, {"error": {"code": 403}})); K.waits(monkeypatch)

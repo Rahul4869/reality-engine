@@ -663,6 +663,9 @@ def yt_channel():
 # ---------------- Google Drive (public link for Meta + archive) ----------------
 def _fake_drive(): d = os.path.join(WORK, "_drive"); os.makedirs(d, exist_ok=True); return d
 
+class DriveIdLost(RuntimeError):
+    """JOB 19 (12, job 15 F10): Drive answered 2xx to the file (it is stored) without its id - never sent again (a second copy in his Drive)."""
+
 def drive_upload(path, name, public=False, parent=None):
     if FAKE:      # rehearsal: a local folder stands in for Drive, so checkpoints and fixes can be tested end to end
         import shutil; shutil.copyfile(path, os.path.join(_fake_drive(), name)); return name, "https://example.invalid/" + name
@@ -676,8 +679,10 @@ def drive_upload(path, name, public=False, parent=None):
         r.raise_for_status()
         with open(path, "rb") as f:
             rr = requests.put(r.headers["Location"], headers={"Authorization": gdrive_headers()["Authorization"]}, data=f, timeout=1800)
-        rr.raise_for_status(); return rr.json()["id"]
-    fid = retry(go, tries=3, wait=10, what="drive upload")
+        rr.raise_for_status()
+        try: return rr.json()["id"]
+        except (ValueError, KeyError, TypeError): raise DriveIdLost(f"Drive stored {name} but did not say its id: it is not sent again")
+    fid = retry(go, tries=3, wait=10, what="drive upload", stop=(DriveIdLost,))      # JOB 19 (12, F10)
     if public:
         def share():      # PATCH1 B2 (B11): a link is handed out only when "anyone can read" was accepted
             p = requests.post(f"https://www.googleapis.com/drive/v3/files/{fid}/permissions", headers=gdrive_headers(), json={"role": "reader", "type": "anyone"}, timeout=30)
