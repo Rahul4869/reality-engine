@@ -94,7 +94,7 @@ def test_a_row_that_cannot_be_the_hero_says_why(market):
     assert "failing or retired" in CL.issues(CL.row(HEY), dead={HEY})[0] and CL.pick(_rows(), 0.07, dead={HEY})["row"]["id"] == H3
 
 def test_the_line_is_what_the_months_plan_can_pay_for_a_second_of_hero_clip(market, setting):
-    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.047 < line < 0.049 and G.month_room_inr() == 5350 - 100 - 200 - 420, line          # his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps; his item 395, cap 5350 (RULING_PR1C RED A): line measured 0.048387, room 5350 - 720 = 4630
+    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.045 < line < 0.047 and G.month_room_inr() == 5350 - 100 - 200 - 420, line          # the join: measured 0.045704 (was 0.048387): the stranger's look and hearing are paid lines of every video now (the MEND list's K11/K14 on the Short and the long video, the join's K14b; the mend's base read 0.046062) - the band moved with the truth, its width kept; his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps; his item 395, cap 5350 (RULING_PR1C RED A): line measured 0.048387, room 5350 - 720 = 4630
     setting("FAL_HERO_MODEL", H3); assert G.line_usd_s() == pytest.approx(line)                                    # it does not depend on the PRICE of the model in use
     setting("SHORTS_PER_MONTH", "20"); more = G.line_usd_s(); assert more < line
     setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "900"); assert G.line_usd_s() < line
@@ -275,7 +275,7 @@ def test_start_pictures_stills_and_the_voice_are_counted_at_what_is_really_paid(
 
 def test_a_short_has_lines_of_its_own(market, setting):
     for fmt, secs_, pics in (("S1", 28, 4), ("S2", 36, 4), ("S3", 28, 1)):          # the middle of the band, every beat a paid clip of whole seconds (the loop's saving is not counted: upward only)
-        L = {l["key"]: l for l in CG.lines("short", fmt=fmt)}; assert list(L) == ["hero_clips", "pictures", "writing", "voice", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line)
+        L = {l["key"]: l for l in CG.lines("short", fmt=fmt)}; assert list(L) == ["hero_clips", "pictures", "writing", "voice", "stranger", "stranger_ear", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line); the join: + the stranger's look and hearing (the MEND list's K11, K14 lines)
         assert (L["hero_clips"]["n"], L["hero_clips"]["unit"], L["hero_clips"]["item"], L["pictures"]["n"]) == (secs_, "s", "hero_clip", pics), (fmt, L["hero_clips"])
         assert L["writing"]["inr"] == core.S("REPLAN_SHORT_INR", float) and L["writing"]["calls"] == {"text:short_writer": core.S("SHORTS_VARIANTS", int) + 1}
         lo, hi = FMT.short_len(fmt); assert L["voice"]["inr"] == pytest.approx(2 * T.est_inr((lo + hi) / 2), abs=0.01) and L["voice"]["calls"] == {"voice_job": 1}
@@ -398,7 +398,7 @@ def test_whole_long_videos_the_counter_and_the_lines_agree_call_by_call(market, 
     from tools.sweep import climb, money_of
     from tests import test_v12_opening_e2e as E2E
     E2E._start(monkeypatch, setting); A, B, sid = OWN_IDS; _cards_seeded()
-    assert climb(core, A) is True; c = watch(monkeypatch); r = EP.produce(E2E._slot(10), episode_id=A); a = dict(c); assert r.get("ok"), r
+    assert E2E.climb_shipped(A, setting) is True; c = watch(monkeypatch); r = EP.produce(E2E._slot(10), episode_id=A)      # the join (K1 meets the ladder): the climbed Short on the shipped cells; a = dict(c); assert r.get("ok"), r
     L = CG.lines("ladder"); assert _covered(a, L) == [], (_covered(a, L), a)
     assert (a["clip_kling"], a["image_ref"], a["image_premium"], a["voice_job"], a.get("text:hooks", 0)) == (3, 3, 2, 1, 0), a
     j, row = _summary(A); assert j["unlisted"] == [] and j["over"] == [] and j["paid"]["hero_clip"] == 15 == j["lines"]["hero_clip"] and row["role"].startswith("ladder: ")

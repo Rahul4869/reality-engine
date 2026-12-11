@@ -128,6 +128,7 @@ def mark(shots, units, man):
     Short's track (`short` = {id, parts}); the first one carries the promise - it is the picture real viewers stayed for. Marks of an earlier
     pass are rebuilt from the rule, so marking twice changes nothing and a video whose footage is gone loses its marks."""
     out = [dict(s) for s in shots or []]; want = lay(units, man)
+    under = [i for i in sorted(want) if i < len(out) and out[i].get("type") == "kling" and not out[i].get("short")]      # the film's own scenes the footage covers
     for i, s in enumerate(out):
         if i in want:
             s.update(type="kling", hero=True, short={"id": man["short"], "parts": want[i]})
@@ -138,7 +139,18 @@ def mark(shots, units, man):
     if want:
         for s in out: s.pop("promise", None)
         out[min(want)]["promise"] = True
+    if len(under) > 1: _move(out, units, want, len(under) - 1)
     return out
+
+def _move(out, units, want, k):
+    """THE JOIN (the free rehearsal's Kling placement): the footage replaces the opening's OWN clip - one paid scene fewer, as the money plan
+    counts it (governor: KLING_CLIPS - 1 for a ladder video) - never a second one. Every further scene of the film's own that the footage
+    covers is MOVED to the strongest free line after it (the stakes rule of the scenes), never lost: moved, never added, the cost is the same."""
+    from whatifs import shotplan as SP
+    own = [i for i, s in enumerate(out) if s.get("type") == "kling" and not s.get("short")]
+    for r in SP.stake_slots(out, units, k, None, own, exclude=set(want) | {max(want) + 1}):
+        if out[r].get("type") not in ("still", "living"): continue
+        out[r].update(type="kling", hero=True); out[r]["prompt"] = out[r].get("prompt") or str((units[r] if r < len(units) else {}).get("text") or "")
 
 def marked(shots): return [i for i, s in enumerate(shots or []) if isinstance(s, dict) and s.get("short")]
 

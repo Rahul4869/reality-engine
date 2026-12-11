@@ -7,6 +7,14 @@ from whatifs import core, shorts2 as SH, ladder as LAD, brain as BR, breakout as
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 12, 16, 6, 0, tzinfo=UTC)          # a Wednesday
 
+
+@pytest.fixture(autouse=True)
+def _checked_shorts(setting):
+    """THE JOIN (the MEND list's K1, as the mend's own tests/test_v12_release.py): only a Short whose every gate ran and passed goes out - the gate
+    of the finished file runs only on the motion ladder, so the ladder's Shorts are made on the SHIPPED clip and motion cells."""
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])
+
 def _quiet(monkeypatch):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
 

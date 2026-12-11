@@ -239,7 +239,7 @@ def test_the_writers_get_one_fix_with_every_measured_problem_named(monkeypatch):
 
 def test_a_clean_script_needs_no_fix_and_only_clean_scripts_reach_the_jury(monkeypatch):
     asked = _writer(monkeypatch); sc = SH.write({"premise": MOON}, "S1", "you_pov", "SHT1", [])
-    assert asked.count("short_fix") == 0 and sc["_write"]["clean"] == 3 and sc["_write"]["fixed"] == 0
+    assert asked.count("short_fix") == 1 and sc["_write"]["clean"] == 3 and sc["_write"]["fixed"] == 0      # the join: the MEND list's K15b asks the writer once to mend the blind judges' weakest point of a CLEAN winner too (was 0 asks); the fix is taken only if it stays clean
     clean = good(); flawed = with_line(clean, 2, "By evening the street is quiet. Subscribe for more.")
     def first(prompt): return clean if "Variant 2 of 3" in prompt else flawed
     asked = _writer(monkeypatch, first=first); sc = SH.write({"premise": MOON}, "S1", "you_pov", "SHT2", [])
@@ -291,6 +291,8 @@ def _made(r):
     return {s["codec_type"] for s in o["streams"]}, float(o["format"]["duration"])
 
 def test_the_real_production_makes_a_short_in_every_format(monkeypatch, setting):
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])      # the join (the MEND list's K1): its Short is made on the SHIPPED clip and motion cells - its file gate runs
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?", "What if your shadow arrived one second late?")
     st = core.store(); calls = {"hero": 0, "other": 0, "still": 0}
     ra, rs = MD.animate, MD.still
@@ -389,6 +391,8 @@ def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(mo
     assert SH.pick_topic()["premise"] == "What if gravity doubled for one hour?"                                      # ... and then left (SHORT_HOLD_RETRIES 1)
     assert len(MEM.find(type="problem_memo", from_dept="D8")) == 2                                                    # one memo per class of failure, not per Short
     monkeypatch.undo(); _quiet(monkeypatch); setting("SHORT_FORMAT_FORCE", "S1")
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])      # the join (the MEND list's K1): the Short that passes is made on the SHIPPED cells - its file gate runs, so it is not kept
     r3 = SH.run(force=True, now=T0 + dt.timedelta(minutes=2)); assert r3["ok"] and r3["premise"] == "What if gravity doubled for one hour?", r3
     assert all(m["status"] == "resolved" for m in MEM.find(type="problem_memo", from_dept="D8"))                     # the next Short that passes closes them
     assert sum(1 for x in st.rows("Specials") if x["status"].startswith("HELD")) == 2 and len(SH.history()) == 1

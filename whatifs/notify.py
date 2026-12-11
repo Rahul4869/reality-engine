@@ -579,10 +579,10 @@ def plain_status(status):
 def plain_notes(text):
     """The join (LONG L2, L5, L6): an Episodes note as he reads it - never "attempts=N", "moved=1", "stops=N" or "degraded: ..."; each says what happened
     and what he gets, with nothing for him to do."""
-    out = []
+    out = []; kept = 0
     for part in [x.strip() for x in str(text or "").split(" | ") if x.strip()]:
         low = part.lower()
-        if re.fullmatch(r"attempts=\d+", low): continue
+        if re.fullmatch(r"attempts=\d+", low): out.append(""); continue
         if low == "moved=1": out.append("It was moved once to the next free slot."); continue
         m = re.fullmatch(r"stops=(\d+)", low)
         if m: out.append(f"The job's clock stopped it cleanly {m.group(1)} time(s); each time it went on from where it stopped."); continue
@@ -592,8 +592,8 @@ def plain_notes(text):
             said = [("its on-screen words used a plain font (the house font could not be fetched)" if x.strip().lower().startswith("plain font") else x.strip())
                     for x in part[len("degraded: "):].split("; ") if x.strip()]
             out.append("Made with a stand-in: " + "; ".join(said) + ". Nothing to do."); continue
-        out.append(part if part.endswith(".") else part + ".")
-    return " ".join(out)
+        out.append(part if part.endswith(".") else part + "."); kept += 1
+    return str(text or "").strip() if kept == len(out) else " ".join(x for x in out if x)      # no mark in it: his words exactly as they were written
 
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""

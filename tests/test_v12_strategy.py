@@ -274,7 +274,7 @@ def test_one_boost_ends_by_itself_on_the_windows_last_day(monkeypatch, setting):
     assert L["boost_variants"]["inr"] == 2 * core.S("SHORT_VARIANT_EST_INR", float) and L["boost_variants"]["calls"] == {"text:short_writer": 2}
     setting("CLAUDE_CREDIT_UNTIL", day(now - dt.timedelta(days=1))); FIN.forget()                      # the day after UNTIL: the cell still says 2
     asked.clear(); SH.write({"premise": MOON}, "S1", "you_pov", "SHT2", []); assert asked.count("short_script") == 3
-    assert [l["key"] for l in CG.lines("short", fmt="S1")] == ["hero_clips", "pictures", "writing", "voice", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line)
+    assert [l["key"] for l in CG.lines("short", fmt="S1")] == ["hero_clips", "pictures", "writing", "voice", "stranger", "stranger_ear", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line); the join: + the stranger's look and hearing (the MEND list's K11, K14 lines)
     setting("CLAUDE_CREDIT_UNTIL", day(now + dt.timedelta(days=5))); setting("STRATEGY_ON", "FALSE")
     asked.clear(); SH.write({"premise": MOON}, "S1", "you_pov", "SHT3", []); assert asked.count("short_script") == 3
 

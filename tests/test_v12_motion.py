@@ -629,7 +629,7 @@ def test_a_whole_short_passes_the_gate_of_its_file_and_one_with_a_held_second_wa
     led2 = _led(bad); assert led2["short_moving"][0] == "FAIL" and "do not move" in led2["short_moving"][1] and "release_sheet" not in led2
     msg = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_held" and bad in str(x)]; assert len(msg) == 1 and "kept; it is not posted" in msg[0]["text"] and "movement in every second" in msg[0]["text"]      # J4 (item 619): told in plain words, no tap
     memo = MEM.find(type="problem_memo", stage="short_file"); assert len(memo) == 1 and memo[0]["to_depts"] == ["D6"] and memo[0]["body"]["check"] == "short_moving"
-    assert LAD.row(bad) and SH._made(row) and SH.made_this_month(DEC + dt.timedelta(days=4)) == 2                 # it was paid: it counts as made, and the cadence does not pay for it again
+    assert LAD.row(bad) and SH._made(row) and SH.made_this_month(DEC + dt.timedelta(days=4)) == 1                 # the join: the MEND list's K3 - a kept Short (FILE_HELD) is not counted, so the month still makes its Shorts that go out (was 2: "it counts as made")
     said = SP.approve(bad); row = next(x for x in core.store().rows("Specials") if x["id"] == bad); assert str(said).startswith("posted") and row["status"] == "POSTED" and row["yt_id"], said      # no tap is put to him (J4); approved by code it goes out through the same door
     monkeypatch.setattr(MD, "_fake_push", real)
     r3 = SH.run(force=True, publish=False, now=DEC + dt.timedelta(days=6), episode_id=again); assert r3.get("ok") and _led(again)["short_moving"][0] == "PASS"

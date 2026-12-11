@@ -113,3 +113,14 @@ def test_g_the_stranger_is_asked_the_voice_questions_in_the_same_call_and_says_i
     st, _w, line = STRG.verdict(a, "What if the Moon fell into the sea?", "The Moon Falls"); assert st == "pass" and line.endswith("The voice fitted."), line
     b = dict(a, voice=dict(a["voice"], fits="no", why="too cheerful for a disaster"))
     st, _w, line = STRG.verdict(b, "What if the Moon fell into the sea?", "The Moon Falls"); assert st == "pass" and "The voice did not fit: too cheerful for a disaster." in line, line
+
+# ---------------- J3i (the free rehearsal's Kling placement, red on b570d4f): the footage replaces the opening's OWN clip, never a second scene
+def test_the_footage_replaces_one_own_clip_and_a_second_one_it_covers_is_moved_never_lost(setting):
+    from tests.test_v12_opening import _units, _man, _shots
+    from whatifs import opening as OPEN
+    u, m = _units(), _man(); sh = _shots(); sh[2].update(type="kling", opening_hook=True); sh[8].update(type="kling", impact=True)   # 2 and 3 lie under the footage (0..4)
+    own = lambda s: [i for i, x in enumerate(s) if x.get("type") == "kling" and not x.get("short")]
+    s1 = OPEN.mark(sh, u, m)
+    assert OPEN.marked(s1) == [0, 1, 2, 3, 4] and len(own(s1)) == len(own(sh)) - 1 == 2 and 8 in own(s1), own(s1)      # one paid shot fewer (the opening's own clip), the other one moved
+    assert all(i > 5 for i in own(s1)) and OPEN.mark(s1, u, m) == s1                                               # after the footage, never beside it; marking twice changes nothing
+    one = _shots(); s2 = OPEN.mark(one, u, m); assert own(s2) == [] and OPEN.marked(s2) == [0, 1, 2, 3, 4]           # ONE own clip under the footage: it is the one the footage replaces (as before)
