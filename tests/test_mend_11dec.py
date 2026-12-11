@@ -456,15 +456,18 @@ def test_k7_the_voice_trial_waits_in_a_pause_and_when_the_money_door_refuses_and
     import inspect
     from whatifs import voice_trial as VL, governor as G, cli as CLI, tts_gemini as TG
     setting("VOICE_TRIAL_ON", "TRUE"); setting("VOICE_TRIAL_AT", ""); made = []
-    monkeypatch.setattr(VL, "_trial", lambda: made.append(1) or {"voices": 3})
+    monkeypatch.setattr(VL, "_trial", lambda row: made.append(1) or {"voices": 3})      # the join (K12 V5): the trial voices the newest MADE Short's lines
+    core.store().append("Specials", [{"ts": "2099-12-11T09:00:00Z", "id": "SH209912110900", "kind": "short", "status": "AWAITING_APPROVAL", "made": "2099-12-11T09:00:00Z",
+                                      "script": "In ten seconds the Moon touches the sea.\nYou feel the floor tilt under you.\nThe tide never comes back."}])
     setting("PAUSED", "TRUE"); assert VL.trial() == {} and made == [] and not core.S("VOICE_TRIAL_AT")             # a pause: nothing paid, nothing stamped
     setting("PAUSED", "FALSE"); asked = []
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: asked.append(est) or (False, "the 90% guard"))
     assert VL.trial() == {} and made == [] and not core.S("VOICE_TRIAL_AT") and asked and asked[0] > 0, asked      # the money door refused: it waits
-    assert asked[0] == round(3 * TG.est_inr(len(" ".join(VL._lines()).split()) / core.S("WPM_ESTIMATE", float) * 60.0), 2)
+    sec = len(" ".join(VL._lines(VL._newest())).split()) / core.S("WPM_ESTIMATE", float) * 60.0      # the join (K12 V5): three takes of that Short's lines, the 2nd on the Pro voice model
+    assert asked[0] == round(2 * TG.est_inr(sec) + TG.est_inr(sec, "pro-tts"), 2) and asked[0] > round(3 * TG.est_inr(sec), 2), asked
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "ok"))
     assert VL.trial() == {"voices": 3} and made == [1] and core.S("VOICE_TRIAL_AT")
-    assert 'if out_s.get("ok") and str(out_s.get("made") or "").strip(): VL.trial()' in inspect.getsource(CLI)          # only in a job that really made a Short
+    assert 'if out_s.get("ok") and str(out_s.get("made") or "").strip(): VL.trial(short=out_s)' in inspect.getsource(CLI)          # only in a job that really made a Short
 
 
 # ------------------------------------------------------------------ K5: every card about a made film says "Watch: <link>", whole, outside the three lines
