@@ -15,6 +15,13 @@ M = dt.timedelta(minutes=1)
 def _no_faults():
     import shutil; shutil.rmtree(os.path.join(core.WORK, "_platform"), ignore_errors=True)      # RUL-M2R: the offline stand-in's records (WORK/_platform, merged by id) never leak between tests - EPL12, SHHD14, SHHD21 are each used by two tests
     PUB.FAKE_FAULTS.clear(); yield; PUB.FAKE_FAULTS.clear()
+@pytest.fixture(autouse=True)
+def _both_gates(setting):
+    """JOIN4 (the desk's ruling): since bfe2d2d (K1, the release rule for every Short) a Short whose finished-file gate did not run is KEPT, never
+    uploaded. That gate runs only with the motion ladder on (motion.on(): CLIP_VALUE_ON and MOTION_LADDER_ON, both TRUE as shipped); tests/conftest.py
+    pins both FALSE for the older files. This file walks the HD gate of a fully checked Short, so it runs with both at their shipped TRUE."""
+    for k in ("CLIP_VALUE_ON", "MOTION_LADDER_ON"): setting(k, core.DEFAULTS[k][0])
+    yield setting
 
 @pytest.fixture
 def gate_on(setting):
