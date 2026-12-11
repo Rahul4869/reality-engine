@@ -179,7 +179,7 @@ def long_card(cctx):
 def miss_inr(seconds, psyche=True):
     """K14: what one ear MISS costs beyond the hearing (the rewrite on the opening retry's road): one writer's call, the psyche tags again, the voice again."""
     from whatifs import costguard as CG
-    return round(S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psyche else 0.0) + CG.voice_inr(float(seconds or 0)), 2)
+    return round(S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psyche else 0.0) + CG.voice_inr(float(seconds or 0), short=True), 2)      # REVIEW1 B7: a Short's guide is priced as a Short's voice (the Pro voice while his tap has it on)
 
 def record(rec_field, moment, res):
     """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars
