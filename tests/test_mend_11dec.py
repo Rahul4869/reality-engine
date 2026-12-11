@@ -491,7 +491,7 @@ def test_k8_the_ab_card_only_for_a_long_video_of_the_last_14_days_and_at_most_tw
     from whatifs import packaging as PK
     setting("NATIVE_TEST_REMINDER_ON", "TRUE"); st = core.store(); now = core.now_utc()
     for ep, days in (("EPK8A", 1), ("EPK8B", 3), ("EPK8C", 6), ("EPK8OLD", 20)):
-        st.append("Episodes", [{"episode_id": ep, "yt_id": f"v{ep}", "slot_et": (now - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ"), "status": "PUBLISHED", "title": ep}])
+        st.append("Episodes", [{"episode_id": ep, "yt_id": f"v{ep}", "slot_et": (now - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ"), "status": "LIVE", "title": ep}])      # REVIEW1 A3: a public status (was "PUBLISHED", none a long video takes)
         st.append("Packaging_Tests", [{"episode_id": ep, "yt_id": f"v{ep}", "variant": k, "title": f"T {k}", "thumb_file": ""} for k in "AB"])
     told = lambda: [r["episode_id"] for r in st.rows("Owner_Actions") if r.get("kind") == "ab_ready"]
     assert PK.ab_ready(now) == 2 and told() == ["EPK8A", "EPK8B"]                                       # its first tick: the two newest

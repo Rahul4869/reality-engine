@@ -110,7 +110,7 @@ def test_the_first_screen_says_what_went_out_how_it_did_what_waits_and_the_money
 def _out_long(slot_h=-3, ep="EPJ4A"):
     import datetime as dt
     st = core.store(); slot = (core.now_utc() + dt.timedelta(hours=slot_h)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    st.append("Episodes", [{"episode_id": ep, "yt_id": "vidJ4", "slot_et": slot, "status": "PUBLISHED", "title": "Your Phone Weighs 400 Kilos"}])
+    st.append("Episodes", [{"episode_id": ep, "yt_id": "vidJ4", "slot_et": slot, "status": "LIVE", "title": "Your Phone Weighs 400 Kilos"}])      # REVIEW1 A3: a public long video's status (PUBLIC_LONG); "PUBLISHED" is none a long video takes
     st.append("Packaging_Tests", [{"episode_id": ep, "yt_id": "vidJ4", "variant": k, "title": f"Title {k}", "thumb_text": "9 SECONDS", "thumb_file": f"drive:th{k}",
                                    "status": "LIVE" if k == "A" else "READY"} for k in "ABC"])
     return ep
