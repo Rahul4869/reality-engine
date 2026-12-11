@@ -1271,7 +1271,8 @@ def _not_checked(gates):
     from whatifs import contract as CON
     gs = list(gates or ())
     if len(gs) < 2 or any(not isinstance(x, dict) or not x.get("rows") for x in gs): return "not every gate of the Short ran"
-    bad = [str(r.get("feature")) for x in gs for r in x["rows"] if r.get("status") != CON.PASS and r.get("part", True) is not False]
+    bad = [str(r.get("feature")) for x in gs for r in x["rows"] if r.get("status") != CON.PASS and r.get("part", True) is not False
+           and not str(r.get("evidence") or "").startswith(("not part of format", CON.RECORD_NOTE))]      # K2: a row written part=False is no check of the Short; ROLES B1: nor a row a format never has, nor a record row ("a record, never a hold")
     return ("not every check ran and passed (" + ", ".join(bad) + ")") if bad else ""
 
 def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):

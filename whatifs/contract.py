@@ -1397,6 +1397,14 @@ def enabled(fid):
     off = {x.strip() for x in str(S("CONTRACT_OFF") or "").split(",") if x.strip()}
     return fid not in off
 
+RECORD_NOTE = "a record, never a hold"      # ROLES B1 (item 636): the start of the words of a record row's FAIL written N/A (shorts2._not_checked reads it)
+
+def record_rows():
+    """ROLES B1 (his item 636): the gate rows about a meeting, a cadence or a record (cell GATE_RECORD_ROWS). A FAIL of one is written N/A with its
+    words and holds no video; the duty behind it is done by the pipeline itself (cli's catch-ups before production, the daily learning job).
+    Empty cell = every row holds as before."""
+    return {x.strip() for x in str(S("GATE_RECORD_ROWS") or "").split(",") if x.strip()}
+
 def floor_waived(res, rows):
     """(RUL-U1p2) True only when HIS waiver decided THIS refusal of the judged floor: the gate's viewer_floor row is WAIVED with the very evidence run() writes
     for this result's own why. A waiver of another check, or his waiver meeting an integrity or a crash FAIL of the floor's check, is False (the film reaches his eye)."""
@@ -1411,6 +1419,7 @@ def run(stage, ctx, ep, write=True, only=None):
     from whatifs import formats as FMT
     rows, held = [], []                                              # v12 B-OWNER (PART 7): `held`, so that the module's `failed` is the one expression that holds a video
     fmt = str((ctx.get("d") or {}).get("format") or "") if isinstance(ctx.get("d"), dict) else ""      # v12 V2a: the three-tier contract - a DEVICE is judged by the episode's format
+    rec, noted = record_rows(), []                                   # ROLES B1: a record row never holds a video
     for fid, stg, probe, what in FEATURES:
         if stg != stage or not enabled(fid) or (only is not None and probe not in only): continue
         rule = FMT.rule(fid, fmt); part = True
@@ -1419,6 +1428,7 @@ def run(stage, ctx, ep, write=True, only=None):
             try: res = probe(ctx); status, ev = res; part = getattr(res, "part", True)      # K2: `off(why)` = not part of this run
             except Exception as e: status, ev = FAIL, f"check crashed: {scrub(e)[:120]}"
             if rule == "advisory" and status == FAIL: status, ev = NA, f"optional in format {fmt}, not held: {ev}"
+            if status == FAIL and fid in rec: status, ev = NA, f"{RECORD_NOTE} (the pipeline does this duty itself): {ev}"; noted.append(fid)      # ROLES B1
         if status == FAIL and _waived(ep, fid): status, ev = WAIVED, f"waived by the owner ({ev})"
         rows.append({"ts": iso(), "episode_id": ep, "stage": stage, "feature": fid, "status": status, "evidence": str(ev)[:300], "promise": what})
         if status == NA and not part: rows[-1]["part"] = False       # K2 (MEND list): told apart where the row is WRITTEN (the ledger keeps its columns; the gate's caller reads it)
@@ -1433,6 +1443,7 @@ def run(stage, ctx, ep, write=True, only=None):
     log(f"contract {stage}: {len(mine) - len(held) - len(unjudged)}/{len(mine)} pass" + (f"; FAILED: {', '.join(f for f, _ in held)}" if held else "")
         + (f"; NOT PASSED: {', '.join(f'{f} ({str(e)[:80]})' for f, e in unjudged)}" if unjudged else "") + "".join(f"; {w}" for w in offs), "INFO" if not held else "WARN", ep)
     for f_, ev_ in held: log(f"contract {stage} {f_}: {str(ev_)[:240]}", "WARN", ep)          # v11.1: the reason, not just the name
+    if noted: log(f"contract {stage}: behind on record row(s) {', '.join(noted)} - held nothing; the pipeline does the duty at this or the next run (nothing sent)", "WARN", ep)      # ROLES B1
     return {"ok": ok, "failed": held, "rows": rows}
 
 LOOK_ROWS = ("short_look", "look_bar")      # LIVE_AUDIT M6: the look bar's two rows - counted passed in a gate's summary only when their status is PASS
