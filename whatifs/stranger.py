@@ -1,11 +1,12 @@
-"""The stranger's eye and ear (the mend list after the review, his item 623 of 11 Dec: of the last Short "Literally nothing made sense ... not even the topic was understandable"):
-THE STRANGER - one judge, two moments, one form, one set of bars, one code that decides.
-  - the EYE: the finished film, with its sound, is all it is given (a Short whole: check short_stranger; a long video's first
-    LONG_STRANGER_S seconds: check film_stranger). A call that failed or an answer that cannot be read = COULD NOT LOOK.
-  - the EAR: the voice take alone, BEFORE any picture is paid: a step of the writing, never a gate row; a miss sends the stranger's
-    own words to the writer for one rewrite on the existing road (shorts2._ear); a call that could not hear holds nothing.
-Nothing is uploaded anywhere for it: the file (a small copy of a film, or the voice's wav) is sent INLINE in the one request (Google's pages
-on video and audio understanding, read 11 Dec 2026: a request is at most 20 MB in all; models.ask_video refuses a larger one)."""
+"""The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. See docs/CURRENT/SYSTEM.md."""
+# The stranger's eye and ear (the mend list after the review, his item 623 of 11 Dec: of the last Short "Literally nothing made sense ... not even the topic was understandable"):
+# THE STRANGER - one judge, two moments, one form, one set of bars, one code that decides.
+# - the EYE: the finished film, with its sound, is all it is given (a Short whole: check short_stranger; a long video's first
+# LONG_STRANGER_S seconds: check film_stranger). A call that failed or an answer that cannot be read = COULD NOT LOOK.
+# - the EAR: the voice take alone, BEFORE any picture is paid: a step of the writing, never a gate row; a miss sends the stranger's
+# own words to the writer for one rewrite on the existing road (shorts2._ear); a call that could not hear holds nothing.
+# Nothing is uploaded anywhere for it: the file (a small copy of a film, or the voice's wav) is sent INLINE in the one request (Google's pages
+# on video and audio understanding, read 11 Dec 2026: a request is at most 20 MB in all; models.ask_video refuses a larger one).
 from __future__ import annotations
 import json, os, subprocess
 from whatifs.core import S, log, FAKE, scrub
@@ -40,7 +41,7 @@ def inr(seconds, picture=True):
     """The most ONE stranger call costs, in rupees, from the price cells: the seconds at STRANGER_VIDEO_TOK_S tokens (a film: its frames at low
     resolution and its sound) or STRANGER_AUDIO_TOK_S (the voice alone), the form in, its answer and thinking out - at the Pro cells
     (PRICE_GEM_PRO_IN / _OUT; Google's price page, read 11 Dec 2026, lists no separate audio price for 3.1 Pro) and USD_INR."""
-    tok_s = S("STRANGER_VIDEO_TOK_S" if picture else "STRANGER_AUDIO_TOK_S", float)
+    tok_s = S("STRANGER_VIDEO_TOK_S", float) if picture else S("STRANGER_AUDIO_TOK_S", float)
     usd = ((float(seconds or 0) * tok_s + IN_TOK) * S("PRICE_GEM_PRO_IN", float) + OUT_TOK * S("PRICE_GEM_PRO_OUT", float)) / 1e6
     return round(usd * S("USD_INR", float), 2)
 
@@ -70,7 +71,8 @@ def verdict(ans, premise, title, kind="short"):
         if mm is None or v is None: raise ValueError("form")
     except (TypeError, ValueError): return "unread", "the stranger's answer is not the form that was asked", ""
     long = kind == "long"; about = " ".join(str(ans["about"]).split())[:200]
-    by = S("LONG_GET_IT_BY_S" if long else "SHORT_GET_IT_BY_S", float); wmin = S("LONG_WATCH_MIN" if long else "SHORT_WATCH_MIN", float)
+    by = S("LONG_GET_IT_BY_S", float) if long else S("SHORT_GET_IT_BY_S", float)
+    wmin = S("LONG_WATCH_MIN", float) if long else S("SHORT_WATCH_MIN", float)
     want = _stems(premise) | _stems(title); need = min(2, max(1, len(_stems(premise))))
     p = []
     if len(want & _stems(about)) < need: p.append("it did not say what it is about")

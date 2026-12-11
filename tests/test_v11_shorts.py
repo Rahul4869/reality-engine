@@ -7,10 +7,17 @@ from whatifs import core, shorts2 as SH, specials as SP, notify as NT, publish a
 def _quiet(monkeypatch):
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
 
+@pytest.fixture
+def checked(setting):
+    """K1 (MEND list, review 1): only a Short whose every gate ran and passed waits for his Approve - and the gate of the finished file runs only
+    on the motion ladder. A test whose Short must reach his review makes it on the SHIPPED clip and motion cells (as tests/test_v12_motion.py)."""
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])
+
 def _bench(*premises):
     core.store().append("Premise_Bench", [{"bench_id": f"B{i}", "premise": p, "status": "READY", "combined": 9 - i} for i, p in enumerate(premises)])
 
-def test_a_short_is_made_tagged_forecast_and_waits_for_review_at_first(monkeypatch, setting):
+def test_a_short_is_made_tagged_forecast_and_waits_for_review_at_first(monkeypatch, setting, checked):
     _quiet(monkeypatch); _bench("What if the Moon left tonight?")
     r = SH.run(force=True)
     assert r["ok"] and r["kind"] == "short" and r["status"] == "AWAITING_APPROVAL" and r["file"].startswith("drive:")
@@ -23,7 +30,7 @@ def test_a_short_is_made_tagged_forecast_and_waits_for_review_at_first(monkeypat
     assert st.rows("Specials")[-1]["file"].startswith("drive:")                     # the Drive id survives into the Sheet (approval needs it)
     assert {x["stage"] for x in st.rows("Jury_Log")} == {"short"}
 
-def test_breakout_follow_ups_come_first_are_charged_to_the_fund_and_differ(monkeypatch, setting):
+def test_breakout_follow_ups_come_first_are_charged_to_the_fund_and_differ(monkeypatch, setting, checked):
     _quiet(monkeypatch); _bench("What if gravity doubled?")
     st = core.store()
     st.append("Episodes", [{"episode_id": "E7", "premise": "What if the Sun went out?", "title": "The Sun On Trial"}])
@@ -66,7 +73,7 @@ def test_specials_rows_keep_every_field_they_write():
     cols = set(core.TABS["Specials"])
     assert {"file", "premise", "id", "kind", "yt_id", "status", "format", "hook", "script", "sec"} <= cols
 
-def test_a_held_short_does_not_count_as_one_of_the_first_reviewed(monkeypatch, setting):
+def test_a_held_short_does_not_count_as_one_of_the_first_reviewed(monkeypatch, setting, checked):
     _quiet(monkeypatch); _bench("What if the Moon left tonight?"); setting("SHORTS_REVIEW_FIRST_N", "1")
     core.store().append("Specials", [{"ts": core.iso(), "id": "SH0", "kind": "short", "format": "S1", "status": "HELD (short_plain)", "premise": "x"}])
     r = SH.run(force=True); assert r["ok"] and r["status"] == "AWAITING_APPROVAL"       # the first Short that was really made still waits for the owner

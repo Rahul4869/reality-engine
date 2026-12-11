@@ -38,6 +38,8 @@ def _short(monkeypatch, setting, sid, premise, now=NOW):
     core.store().append("Premise_Bench", [{"bench_id": "B0", "premise": premise, "headline": premise, "family": "", "ptype": "collective", "status": "READY", "claude_score": 9,
                                            "gemini_score": 9, "combined": 9, "added": core.iso()}])      # the release harness's own bench row: a row older than the bench's days is stale (it reads the one fixed clock)
     setting("SHORTS_REVIEW_FIRST_N", "0")
+    from tests.conftest import OLD_CLIPS, OLD_MOTION          # K1 (MEND list): only a fully checked Short reaches Publishing - made on the SHIPPED clip
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])      # and motion cells, its file gate runs (as tests/test_v12_motion.py)
     r = SH.run(force=True, now=now, episode_id=sid)
     assert str(next((x for x in core.store().rows("Specials") if x["id"] == sid), {}).get("made") or "").strip(), r
     return r

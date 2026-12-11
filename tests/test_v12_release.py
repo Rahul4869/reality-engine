@@ -18,6 +18,9 @@ def _checked_shorts(setting):
     """K1 (MEND list, review 1): only a Short whose every gate ran and passed reaches Publishing - and the gate of the finished file runs only on the
     motion ladder. These tests are Publishing's, so their Shorts are made on the SHIPPED clip and motion cells (as tests/test_v12_motion.py makes
     them): the file gate runs and passes. The release rule itself has its own tests (tests/test_mend_11dec.py K1, K13)."""
+    _shipped_cells(setting)
+
+def _shipped_cells(setting):
     from tests.conftest import OLD_CLIPS, OLD_MOTION
     for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])
 
@@ -38,6 +41,7 @@ def _rc(sid, p, row): return _recs(sid)[p]["receipts"][row]
 def _short(monkeypatch, setting, sid, review="0", now=NOW, premise="What if the Moon left tonight?", closed=False):
     """One real (offline) Short with its own id. closed = nobody has proven yet that uploads are open, and the check is not due."""
     _quiet(monkeypatch); _bench(premise); setting("SHORTS_REVIEW_FIRST_N", review)
+    _shipped_cells(setting)                                    # K1: the same shipped cells for the files that import this helper (launch, f302, f314)
     if closed: setting("UPLOAD_CHECK_AT", core.iso())
     r = SH.run(force=True, now=now, episode_id=sid); assert r["ok"], r
     return r

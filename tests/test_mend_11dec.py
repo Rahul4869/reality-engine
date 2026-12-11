@@ -227,6 +227,8 @@ def test_k11_the_new_module_names_no_retired_concept_so_the_long_videos_script_g
     long video's script gate - every long video was held at its script. The module now names no retired concept."""
     from whatifs import truth as T
     assert [h for h in T.scan() if h["file"] == "whatifs/stranger.py"] == []
+    mine = ("stranger", "STRANGER_", "GET_IT_BY_S", "WATCH_MIN", "MISMATCH_MAX", "LONG_STRANGER_S")
+    assert [x for x in T.issues(runtime=True) if any(m in str(x) for m in mine)] == []            # one-line module docstring; every new cell read by a call
 
 def test_k11b_his_silence_never_posts_a_long_video_the_stranger_did_not_pass(monkeypatch):
     from whatifs import stranger as STRG, episode as EP
@@ -540,3 +542,17 @@ def test_k9_a_short_is_made_told_and_its_memo_waits_with_the_three_cells_as_ship
         assert len(body) <= NT.PHONE_LINES, NT.phone(row)
     t0 = core.now_utc(); mid = MEM.write(problem(), now=t0)["id"]
     assert MEM.watchdog(now=t0 + 3 * H)["escalated"] == [] and MEM.get(mid)["level"] == 0                        # no long video in the making: below him
+
+
+def test_k0_an_offline_shorts_clip_starts_on_its_upright_picture_whatever_its_id(tmp_path):
+    """K0 (MEND list, the desk's verdict 4 on tests/test_patch2_shipped_s2): the sweep's Short under test carries its EP id, and its offline clip was
+    drawn from the PROMPT (a sideways camera over another picture), so frame 1 of its film was not the picture measured before the buy (the made
+    picture: mean grey 96.7, spread 32.7; the film's frame 1: 94.6, 5.2). A Short is known by its upright picture: the clip starts on it whatever its id."""
+    import cv2, numpy as np
+    from whatifs import media as MD, shorts2 as SH2
+    sw, sh = SH2._still_size(); pic = str(tmp_path / "f0.png"); MD.fake_image(pic, sw, sh, "EP209901010900|0", "x", fine=True)
+    firsts = []
+    for ep in ("SHK0209901010900", "EP209901010900"):
+        out = str(tmp_path / f"{ep}.mp4"); MD.animate(None, pic, "a prompt that would draw another picture", out, ep, hero=True, seconds=5)
+        cap = cv2.VideoCapture(out); ok, fr = cap.read(); cap.release(); assert ok; firsts.append(fr.astype(np.float32))
+    assert firsts[0].shape == firsts[1].shape and float(np.abs(firsts[0] - firsts[1]).mean()) < 2.0

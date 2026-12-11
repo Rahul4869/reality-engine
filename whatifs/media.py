@@ -210,9 +210,12 @@ def animate(image_url, image_path, prompt, path, episode, hero=False, model=None
     n = CL.buy(seconds)[1] if hero else (CL.secs(lr, CL.SCENE_S if seconds is None else seconds) if lr else int(CL.OLD_CLIP_S))
     if FAKE:
         cost("hero_clip" if hero else "living_clip", "fal", n if (hero or lr) else 1, 0.0, episode)      # offline: the seconds that WOULD be paid, without a rupee (costguard.reconcile reads them)
-        if str(episode).startswith("SH") and image_path and os.path.isfile(image_path):      # PR14: an offline SHORT clip starts on the picture it is given (frame 1 is the picture
-            with Image.open(image_path) as im: lo, hi = im.convert("L").getextrema()           # measured before the buy), in the offline clip's own frame as before; a one-grey card
-            if hi - lo > 8:                                                                       # has nothing a camera could move: it keeps a drawn picture. Long videos: as always.
+        if image_path and os.path.isfile(image_path):                                            # PR14: an offline SHORT clip starts on the picture it is given (frame 1 is the picture
+            with Image.open(image_path) as im: lo, hi = im.convert("L").getextrema(); upright = im.height > im.width      # measured before the buy), in the offline clip's own frame
+            if (str(episode).startswith("SH") or upright) and hi - lo > 8:                     # as before; a one-grey card has nothing a camera could move: it keeps a drawn picture.
+                # K0 (MEND list): a Short is known by its upright picture (shorts2._still_size), not only by an "SH" id - the sweep's Short under test carries its
+                # EP id, and its offline clip was drawn from the PROMPT instead (frame 1 of its film was not the picture measured before the buy). Long videos'
+                # pictures are landscape (STILL_W x STILL_H): as always.
                 w, h = S("STILL_W", int), S("STILL_H", int); start = _fake_start(image_path, w, h, path + ".start.jpg")
                 try: return _fake_push(path, w, h, start, n)
                 finally: os.remove(start)
