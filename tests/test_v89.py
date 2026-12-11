@@ -187,7 +187,7 @@ GOLDEN = 330.22
 
 def _allowances():
     from whatifs import costguard as CG
-    return sum(l["inr"] for l in CG.lines("long") if l["key"] in ("voice", "thinking", "room_extras", "palace"))
+    return sum(l["inr"] for l in CG.lines("long") if l["key"] in ("voice", "thinking", "room_extras", "palace", "stranger", "stranger_ear"))      # JOIN4: + the stranger's eye (8bec652, K11b) and ear (3ca7236, the join K14b) - checks added on purpose, read from costguard's own lines by name
 
 def test_v89_adds_no_cost(setting):
     setting("PRICE_KLING_USD", "0.25")      # v10.1: this cost golden keeps the Kling 2.1 price; the new $0.35 is tested in test_v101
