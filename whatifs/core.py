@@ -2011,11 +2011,13 @@ def note_degraded(text):
 def take_degraded():
     out = list(_degraded); _degraded.clear(); return out
 
-def retry(fn, tries=4, wait=4, what="call"):
+def retry(fn, tries=4, wait=4, what="call", stop=()):
+    """`fn` tried up to `tries` times; JOB 19 (3): an error of a class in `stop` is never tried again (it is raised at once)."""
     last = None
     for a in range(tries):
         try: return fn()
         except Exception as e:
+            if stop and isinstance(e, stop): raise
             last = e; log(f"{what} failed (try {a+1}/{tries}): {scrub(e)}", "WARN"); time.sleep(wait * (a + 1))
     raise last
 
