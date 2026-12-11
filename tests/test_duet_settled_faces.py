@@ -123,3 +123,17 @@ def test_a_contract_hold_card_leaves_when_the_video_is_no_longer_held(monkeypatc
     assert "whatsapp: needs list" in faces(aid)
     core.store().update("Episodes", "episode_id", "EP202612110001", {"status": "KILLED"})
     assert CON.hold_sweep() == 1 and faces(aid) == [] and counts()["needs"] == 0
+
+
+def test_a_settled_merge_card_never_comes_back_after_a_rerun_of_the_tick_or_at_the_months_turn(monkeypatch, setting):
+    """Point 3 (e), the road that works: once the sweep closed a Merge card, the tick run again (twice) and the clocks of a turned month bring
+    nothing back - no open row, no face, no default, no alarm. (A re-run of the CHECKS is GAP M6 in test_duet_settled_merge.py.)"""
+    from whatifs import builds as BD, manage as MG
+    live(monkeypatch, setting); BD.ensure_registered()
+    aid = _merge_card(44)
+    monkeypatch.setattr(BD, "pr_state", lambda n: {"merged": True, "state": "closed", "checks": "green"})
+    assert BD.sweep() == 1
+    MG.tick(); MG.tick()
+    month_on = core.now_utc() + dt.timedelta(days=32)
+    assert NT.expire_defaults(now=month_on) == 0 and NT.alarm_retry(now=month_on) == 0
+    assert faces(aid) == [] and not [r for r in NT.open_rows() if r.get("kind") == "build_ready"] and counts()["needs"] == 0

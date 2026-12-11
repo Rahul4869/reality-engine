@@ -126,3 +126,20 @@ def test_gap_c5_a_cover_pick_the_dashboard_counts_is_counted_on_every_face(monke
                                              "picked_by": "", "created": core.iso()} for k in "ABC"])
     c = counts()
     assert c["docket"] == c["needs"] == c["morning"] == c["menu"], f"the faces count differently: {c}"
+
+
+# ------------------------------------------------------------------ GAP C6: a duty past its day stands as two cards
+def test_gap_c6_a_duty_past_its_day_is_one_card_not_two(monkeypatch, setting):
+    """duties.sweep (whatifs/org/duties.py:107-127) tells a duty 7 days before its day (key duty|<date>|<what>, no clock: notify.WAITS) and,
+    when the day passed undone, sends a SECOND card (key duty_late|<date>|<what>) and leaves the first open: one duty is two rows on WhatsApp's
+    list, two in the morning count, two on the dashboard (his Done on either closes both, duties._close). MUST CHANGE: duties.py:120-122 (the
+    late card replaces the first, as memos._tell_owner does with _clear_cards)."""
+    from whatifs.org import duties as DUT
+    live(monkeypatch, setting); setting("DUTIES_ON", "TRUE")
+    day = (core.now_utc() + dt.timedelta(days=3)).date().isoformat()
+    core.store().append("Duties", [{"date": day, "what": "Re-read the fal price page", "where": "fal.ai", "cells": "", "done": "", "told": "", "late": "", "was": "", "every": ""}])
+    DUT.sweep(core.now_utc())
+    DUT.sweep(core.now_utc() + dt.timedelta(days=5))
+    rows = _open("duty")
+    assert len(rows) == 1, f"one duty stands as {len(rows)} open cards: {[r['dedupe_key'] for r in rows]}"
+    assert counts()["needs"] == 1, counts()
