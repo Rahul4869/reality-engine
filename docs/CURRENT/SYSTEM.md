@@ -954,6 +954,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
 | a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
+| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 3.72 | 3.72 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
@@ -961,7 +962,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 692.22 |
+| one video | | | 695.94 |
 ### ladder
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -980,6 +981,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
 | a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
+| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 3.72 | 3.72 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
@@ -987,7 +989,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 661.24 |
+| one video | | | 664.96 |
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1030,13 +1032,13 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| long videos | 4 | 692.22 | 2768.88 |
+| long videos | 4 | 695.94 | 2783.76 |
 | Shorts (the formats' shares as the month's plan counts them) | 13 | 121.3 | 1576.9 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 399.99 |
-| one month | | | 4935.47 |
+| one month | | | 4950.35 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 5350 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
