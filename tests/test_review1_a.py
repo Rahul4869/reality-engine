@@ -163,3 +163,16 @@ def test_a3_the_ab_note_only_for_a_public_film_and_in_phone_words(setting):
     assert [r["episode_id"] for r in rows] == ["EPA3LIVE"], [r["episode_id"] for r in rows]              # never a dead, held, private or taken-down film
     t = rows[0]["text"]
     assert "On your phone: open https://studio.youtube.com/video/vEPA3LIVE/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare" in t and not t.count("On a computer"), t
+
+
+# ------------------------------------------------------------------ A4: the Short's card says what it is; the dashboard gives its link, not "your e-mail"
+def test_a4_the_shorts_card_is_named_your_new_short_and_the_dashboard_says_watch_it(monkeypatch, setting):
+    from whatifs import specials as SP, publish as PUB
+    setting("TWO_SCREENS_ON", "TRUE"); setting("PHONE_SHAPE_ON", "TRUE"); monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
+    monkeypatch.setattr(PUB, "drive_upload", lambda path, name, public=False: ("f8cA4", None))
+    SP._await_review("x/SHA4.mp4", {"title": "T"}, "short", "SHA4", [{"who": "GUIDE", "line": "What if the Moon stopped?"}], checks="pass")
+    row = next(r for r in core.store().rows("Owner_Actions") if r.get("episode_id") == "SHA4")
+    assert row["kind"] == "special_ready" and NT.phone(row).split("\n")[0] == "*Your new Short is ready*", NT.phone(row)      # never "A special is ready"
+    line = DS._text(row)
+    assert line == "Your new Short waits for your Approve. Remake makes a new one. Watch it: https://drive.google.com/file/d/f8cA4/view", line
+    assert "e-mail" not in line and "What if the Moon stopped" not in line                                                 # no pointer to e-mail; never its script
