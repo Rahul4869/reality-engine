@@ -571,7 +571,7 @@ def test_m3_the_tick_restores_its_python_and_packages_and_installs_only_on_a_mis
     c = steps[i_cache]; assert c["uses"] == "actions/cache@v5" and c["with"]["path"] == "${{ runner.tool_cache }}/Python" and c.get("id") == "pycache"
     assert c["with"]["key"] == "tick-python-${{ runner.os }}-${{ hashFiles('.github/workflows/pipeline.yml') }}" and "restore-keys" not in c["with"]      # an exact hit only: the pip line is in the key
     assert steps[i_py]["with"] == {"python-version": "3.11"}
-    assert steps[i_pip]["if"] == "steps.pycache.outputs.cache-hit != 'true'"
+    assert "if" not in steps[i_pip]      # REVIEW1 B14: was `if: steps.pycache.outputs.cache-hit != 'true'` - on a hit a newer Python patch had no packages and every tick failed on import; pip now runs on every tick (a hit finds them installed)
     assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"')
     assert steps[i_pip + 1] == {"id": "t", "run": "python -m whatifs.cli tick"}          # the tick right after the install (M9 item 9 adds only its failure upload after it)
     pl = _wf("pipeline.yml")["jobs"]

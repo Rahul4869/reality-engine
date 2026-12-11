@@ -277,6 +277,15 @@ def test_b11_the_shorts_job_and_the_rehearsal_fetch_the_font_with_retries_and_ne
         run = next(k for k, s in enumerate(steps) if "whatifs.cli special" in str(s.get("run", "")) or "whatifs.cli rehearsal" in str(s.get("run", "")))
         assert i < run, (wf, i, run)                                                                    # fetched before the Short is made or rehearsed
 
+def test_b14_the_tick_installs_its_packages_on_every_run_so_a_newer_python_patch_never_fails_on_import():
+    """Review 1 area 4 no. 8: on a cache hit the tick skipped pip; a newer Python 3.11 patch on the runner (setup-python takes the newest in the tool
+    cache) would have no packages and every tick would fail on import. MENDED: pip runs on every tick, after setup-python; on a hit it finds the
+    packages installed."""
+    steps = _wf("pipeline.yml")["jobs"]["tick"]["steps"]
+    i_py = next(i for i, s in enumerate(steps) if str(s.get("uses", "")).startswith("actions/setup-python@"))
+    i_pip = next(i for i, s in enumerate(steps) if str(s.get("run", "")).startswith("pip install"))
+    assert i_py < i_pip and "if" not in steps[i_pip] and steps[i_pip + 1]["run"] == "python -m whatifs.cli tick", steps[i_pip]
+
 
 # ------------------------------------------------------------------ B7 (area 2 no. 9, first half): the ear's rewrite is priced as a Short's voice
 def test_b7_the_ear_rewrite_estimate_prices_the_shorts_own_voice(setting):
