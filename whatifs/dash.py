@@ -745,7 +745,7 @@ FUND_CELLS = {"fal": "FAL_FUNDED_USD", "google": "GEMINI_FUNDED_USD", "claude": 
 FUND_MAX_USD = 1000.0
 SETTINGS_MAP.update({"auto_reload": ("AUTO_RELOAD_ON", "bool"), "upload_lock": ("UPLOAD_LOCK", "onoff"),      # the switches the e-mails name (the desk's P1b notes)
                      "skip_below_bar": ("SKIP_IF_BELOW_BAR", "bool"), "character_theater": ("CHARACTER_THEATER_ON", "bool")})
-_JOB_WORDS = {"tick": "The half-hourly check", "learn": "The daily learning", "money": "The money check", "release": "Publishing", "trends": "The weekly trend scout",
+_JOB_WORDS = {"tick": "The regular check", "learn": "The daily learning", "money": "The money check", "release": "Publishing", "trends": "The weekly trend scout",
               "brief": "The monthly brief", "setup": "Setup", "prready": "A change you ordered", "produce": "Making a video", "dash": "Your dashboard taps"}
 _TAP_WORDS = {"PAUSE": "Pause", "RESUME": "Resume", "PICK": "a cover", "MODE": "a spending mode", "MERGE": "Merge", "REJECT": "Reject", "ACT": "an answer",
               "SET": "a switch", "FUNDED": "I have recharged", "BUILD": "Build it", "PARK": "Park", "LINKED": "Mark as done", "LOCKSHEETS": "Lock these",

@@ -52,6 +52,8 @@ def _three(memos=True, reminders=0):
     core.store().append("Episodes", [{"episode_id": e, "status": "FAILED", "notes": f"planted note of {e}"} for e in EPS])
     return [_memo(e, RuntimeError("the encoder stopped"), reminders=reminders) for e in EPS] if memos else []
 
+def _logged(*w): return any(all(x in str(r.get("message")) for x in w) for r in core._logbuf + core.store().rows("Run_Log"))
+
 def _marked(mid):
     m = MEM.get(mid); return bool(m["owner_notified"]) and not m["owner_visible"]
 
@@ -67,7 +69,7 @@ def test_three_failed_videos_send_one_alarm_and_no_card_follows(sent):
 def test_the_alarm_says_the_class_in_plain_words(sent):
     _three(); MG.failure_watch()
     html = sent["mail"][0][1]
-    assert "D6 render: the render run stopped with RuntimeError: the encoder stopped" in html and "planted note" not in html
+    assert _logged("D6 render: the render run stopped with RuntimeError: the encoder stopped") and "planted note" not in html and "RuntimeError" not in html      # FACE2 T6 (moved): his alarm lists each failed video in plain words; the reasons are the log's
 
 def test_he_holds_the_card_already_so_no_alarm_is_sent(sent):
     ms = _three(reminders=1); MG.failure_watch()
@@ -75,7 +77,7 @@ def test_he_holds_the_card_already_so_no_alarm_is_sent(sent):
 
 def test_failures_without_a_memo_alarm_as_before(sent):
     _three(memos=False); MG.failure_watch()
-    assert [k for k, _ in sent["mail"]] == ["pipeline_stop"] and all(f"<li>planted note of {e}</li>" in sent["mail"][0][1] for e in EPS)
+    assert [k for k, _ in sent["mail"]] == ["pipeline_stop"] and all(_logged(f"{e}: planted note of {e}") for e in EPS) and "planted note" not in sent["mail"][0][1]      # FACE2 T6 (moved): his alarm lists each failed video in plain words; the reasons are the log's
 
 def test_a_gates_memo_is_not_marked_by_the_alarm(sent):
     ms = _three(); gate = _memo(EPS[0], ValueError("the gate held it"), check="opening_footage")      # its own key: not a recurrence of the crash memo
@@ -85,12 +87,12 @@ def test_a_gates_memo_is_not_marked_by_the_alarm(sent):
 def test_a_fault_in_the_loop_never_loses_the_alarm(sent, monkeypatch):
     def boom(*a, **k): raise RuntimeError("the loop broke")
     _three(); monkeypatch.setattr(RP, "alarm", boom); MG.failure_watch()
-    assert [k for k, _ in sent["mail"]] == ["pipeline_stop"] and "<li>planted note of EPB7B2A</li>" in sent["mail"][0][1] and "FAIL_MAIL_AT" in MG.settings_keys()
+    assert [k for k, _ in sent["mail"]] == ["pipeline_stop"] and _logged("EPB7B2A: planted note of EPB7B2A") and "planted note" not in sent["mail"][0][1] and "FAIL_MAIL_AT" in MG.settings_keys()      # FACE2 T6 (moved): his alarm lists each failed video in plain words; the reasons are the log's
 
 def test_off_the_alarm_and_the_card_are_as_before(sent, setting):
     setting("REPAIR_LOOP_ON", "FALSE")
     ms = _three(); MG.failure_watch()
-    assert [k for k, _ in sent["mail"]] == ["pipeline_stop"] and "<li>planted note of EPB7B2A</li>" in sent["mail"][0][1]
+    assert [k for k, _ in sent["mail"]] == ["pipeline_stop"] and _logged("EPB7B2A: planted note of EPB7B2A") and "planted note" not in sent["mail"][0][1]      # FACE2 T6 (moved): his alarm lists each failed video in plain words; the reasons are the log's
     assert not [m for m in ms if MEM.get(m)["owner_notified"] or not MEM.get(m)["owner_visible"]]
     _age(1); assert "org_stuck" in sent["send"]
 
@@ -106,8 +108,8 @@ def test_one_reminded_memo_does_not_silence_three_failures(sent):
     MG.failure_watch()
     assert [k for k, _ in sent["mail"]] == ["pipeline_stop"]
     html = sent["mail"][0][1]
-    assert all(f"<li>{e}: planted note of {e}</li>" in html for e in EPS[1:]) and f"planted note of {EPS[0]}" not in html
-    assert "D6 render: the render run stopped with RuntimeError: the encoder stopped" in html
+    assert all(_logged(f"{e}: planted note of {e}") for e in EPS[1:]) and not _logged(f"planted note of {EPS[0]}") and "planted note" not in html      # FACE2 T6 (moved): his alarm lists each failed video in plain words; the reasons are the log's
+    assert _logged("D6 render: the render run stopped with RuntimeError: the encoder stopped") and "RuntimeError" not in html
 
 def test_a_reminder_on_one_card_of_three_does_not_silence_the_alarm(sent):
     ms = _three(); _card(ms[0], 1)                                  # every video covered, one card reminded: he does not hold them all
@@ -123,7 +125,7 @@ def test_the_alarm_escapes_the_crash_text(sent):
     core.store().append("Episodes", [{"episode_id": e, "status": "FAILED", "notes": f"planted note of {e}"} for e in EPS])
     for e in EPS: _memo(e, RuntimeError("the <encoder> & the muxer stopped"))
     MG.failure_watch(); html = sent["mail"][0][1]
-    assert "the &lt;encoder&gt; &amp; the muxer stopped" in html and "<encoder>" not in html
+    assert "encoder" not in html and _logged("the <encoder> & the muxer stopped")      # FACE2 T6 (moved): his alarm lists each failed video in plain words; the reasons are the log's (nothing raw is left to escape)
 
 def test_a_mail_that_did_not_go_marks_no_memo(setting, monkeypatch):
     went = []; setting("TWO_SCREENS_ON", "FALSE")                   # the switch off: notify.mail answers with PUB.email's own result (notify.py `mail`)
@@ -139,10 +141,10 @@ def test_a_failed_videos_note_in_the_alarm_is_escaped(sent):
                         [{"episode_id": EPS[2], "status": "FAILED", "notes": "the <encoder> & co"}])
     _memo(EPS[0], RuntimeError("the encoder stopped"))               # EPS[1], EPS[2] have no stop memo: they join the alarm by their Episodes note (`rest`)
     MG.failure_watch(); html = sent["mail"][0][1]
-    assert "the &lt;encoder&gt; &amp; co" in html and "<encoder>" not in html, html
+    assert "encoder" not in html and _logged("the <encoder> & co"), html      # FACE2 T6 (moved): his alarm lists each failed video in plain words; the reasons are the log's (nothing raw is left to escape)
 
 def test_a_failed_videos_note_with_no_memo_at_all_is_escaped(sent):
     core.store().append("Episodes", [{"episode_id": e, "status": "FAILED", "notes": "<urlopen error [Errno 11001] getaddrinfo failed>"} for e in EPS])
     MG.failure_watch(); html = sent["mail"][0][1]                    # no stop memo: the reasons are the raw notes of today's alarm
-    assert "&lt;urlopen error" in html and "<urlopen" not in html, html
+    assert "urlopen" not in html and _logged("<urlopen error"), html      # FACE2 T6 (moved): his alarm lists each failed video in plain words; the reasons are the log's (nothing raw is left to escape)
 

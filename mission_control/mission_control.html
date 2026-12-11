@@ -553,7 +553,7 @@ const DEMO = {
     reminder: { id: "fal", state: "LOW", text: "fal (pictures and clips) runs out first: recharge by " + day(now + 6 * D) + ".", by: day(now + 6 * D) },
     keys: { name: "Google sign-in (YouTube upload)", date: "2027-01-14", renew: "Sign in again on the Setup page; a reminder comes 14 and 3 days before.", days: 39 } },
   events: { src: "Run_Log, Dash_Acks, Owner_Actions", rows: [
-    { at: iso(now - 6 * MIN), kind: "ok", text: "The half-hourly check ran fine." },
+    { at: iso(now - 6 * MIN), kind: "ok", text: "The regular check ran fine." },
     { at: iso(now - 3 * H), kind: "info", text: "Video scheduled: What If Your Phone Weighed 400 Kilos? goes public on Sat 12 Dec at 19:30." },
     { at: iso(now - 5 * H), kind: "ok", text: "The daily learning ran fine." },
     { at: iso(now - 9 * H), kind: "ok", text: "The money check ran fine." },
@@ -1084,7 +1084,7 @@ function healthCard() {
       ${h.expiry_read === false ? `<p class="small">The renewal dates could not be read this time. They are read again on the next run.</p>` : ""}
       ${events ? `<details class="inline" data-fold="events" ${opened.has("events") ? "open" : ""}><summary>The last ${ev.length} events ${ICON.down}</summary>${events}</details>` : ""}</div>`;
 }
-const JOBS = { tick: "The half-hourly check", learn: "The daily learning", money: "The money check", release: "Publishing", trends: "The weekly trend scout", brief: "The monthly brief",
+const JOBS = { tick: "The regular check", learn: "The daily learning", money: "The money check", release: "Publishing", trends: "The weekly trend scout", brief: "The monthly brief",
                setup: "Setup", prready: "A change you ordered", produce: "Making a video", dash: "Your dashboard taps" };
 function controlsCard() {
   const e = S.engine || {}, st = S.settings || {}, sw = S.switches || {}, paused = e.status === "paused";
