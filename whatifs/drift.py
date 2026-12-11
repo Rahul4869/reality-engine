@@ -1422,9 +1422,8 @@ def yt_day(now=None):
     return ((now or now_utc()) - dt.timedelta(hours=YT_DAY_SHIFT_H)).strftime("%Y-%m-%d")
 
 def yt_reset():
-    """When YouTube's quota starts again: in UTC, and in India's time for him."""
-    m = YT_DAY_SHIFT_H * 60 + 330
-    return f"{YT_DAY_SHIFT_H:02d}:00 UTC ({m // 60 % 24:02d}:{m % 60:02d} in India)"
+    """When YouTube's quota starts again (YT_DAY_SHIFT_H, a UTC hour), in his time: "1:30 pm" (JOIN3 P3, his item 638: never a UTC clock)."""
+    return NT.his_time(dt.datetime(2026, 1, 1, YT_DAY_SHIFT_H, tzinfo=dt.timezone.utc), day=False)
 
 def _yt_ledger(now=None):
     """The cell YT_QUOTA_LEDGER for YouTube's day of `now`: a ledger of another day starts again at 0 with no bucket exceeded."""

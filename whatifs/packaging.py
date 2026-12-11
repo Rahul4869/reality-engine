@@ -112,7 +112,7 @@ def record(ep, vid, vs, thumbs):
     if approval_due() and len(vs) > 1 and S("THUMB_APPROVAL_ON", bool):
         from whatifs import publish as PUB
         li = "".join(f"<li><b>{v['key']}</b>: {v['title']} — thumbnail text “{v['thumb_text']}” <a href='{pick_link(ep, v['key'])}'>Pick {v['key']}</a></li>" for v in vs)
-        dl = pick_deadline(ep); when = dl.strftime("%a %d %b %H:%M UTC") if dl else f"{S('THUMB_APPROVAL_HOURS')} hours"
+        dl = pick_deadline(ep); when = NT.his_time(dl) if dl else f"{S('THUMB_APPROVAL_HOURS')} hours"
         btns = [("Keep A" if v["key"] == "A" else f"Pick {v['key']}", f"PICK {ep} {v['key']}") for v in vs]      # v12 B-OWNER: the mail's own picks, one tap each
         hrs = max(0.01, (dl - now_utc()).total_seconds() / 3600) if dl else S("THUMB_APPROVAL_HOURS", float)        # the card expires at the pick deadline
         try: NT.mail("title_pick", f"Pick the title + thumbnail ({ep})", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html=f"<p>The video is scheduled with A. Pick another before <b>{when}</b> (2 hours before release) and it is "

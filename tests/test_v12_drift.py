@@ -889,9 +889,9 @@ def test_a_quota_refusal_alarms_once_and_holds_the_upload_without_hammering(monk
     v = tmp_path / "q.mp4"; v.write_bytes(b"x")
     assert DR.yt_seen(_YtReply(403, QUOTA_403), "upload") is True and DR.yt_seen(json.loads(QUOTA_403), "upload") is True and len(_cards("yt_quota")) == 1
     assert DR.yt_seen(_YtReply(403, '{"error": {"errors": [{"reason": "forbidden"}]}}'), "search") is False and DR.yt_exceeded("upload") and not DR.yt_exceeded("search")
-    with pytest.raises(DR.QuotaHeld, match="upload quota is used up until 08:00 UTC"): PUB.yt_upload(str(v), "t", "d", [], verify=False, hd_gate=False, now=QNOW)
+    with pytest.raises(DR.QuotaHeld, match="upload quota is used up until 1:30 pm"): PUB.yt_upload(str(v), "t", "d", [], verify=False, hd_gate=False, now=QNOW)
     assert puts == [] and DR.yt_allowed("upload") is False and DR.yt_allowed("search") is True      # no request: never hammered
-    assert "13:30 in India" in json.dumps(_cards("yt_quota")[0]) and "upload" in json.dumps(_cards("yt_quota")[0])      # which bucket, when it starts again
+    assert "starts again at 1:30 pm" in json.dumps(_cards("yt_quota")[0]) and "upload" in json.dumps(_cards("yt_quota")[0])      # which bucket, when it starts again (JOIN3 P3: in his time, was "08:00 UTC (13:30 in India)")
     clock[0] = QNOW + dt.timedelta(days=1)
     assert PUB.yt_upload(str(v), "t", "d", [], verify=False, hd_gate=False, now=clock[0]) and len(puts) == 1      # after the day turns it uploads
     seen = []

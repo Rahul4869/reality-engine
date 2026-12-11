@@ -16,8 +16,9 @@ def test_a_refused_template_is_kept_and_said_on_the_dashboard(monkeypatch, setti
     rows = core.store().rows("WA_Outbox")
     assert [(r["status"], r["kind"], r["wamid"]) for r in rows] == [("refused_template", "alarm", "")], rows
     said = DS._health()["wa_refused"]
-    assert said.startswith("WhatsApp: Meta refused the message template 1 time in 48 hours, the last at ") and said.endswith(
-        " UTC. Outside the 24-hour window WhatsApp is silent - the e-mail and this dashboard carry every alarm."), said
+    from whatifs import notify as _NT      # JOIN3 P3 (his item 638): the last refusal in his time (was "<ts> UTC")
+    assert said == ("WhatsApp: Meta refused the message template 1 time in 48 hours, the last at " + _NT.his_time(rows[-1]["ts"]) +
+                    ". Outside the 24-hour window WhatsApp is silent - the e-mail and this dashboard carry every alarm."), said
     WA.send_open(WA.OPEN_LABELS["needs"], "Needs you: 1 decision.", "OPEN|needs", kind="needs")
     assert " 2 times in 48 hours" in DS._health()["wa_refused"]
 

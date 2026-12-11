@@ -283,7 +283,7 @@ def test_the_mail_template_shows_no_log_shapes_and_says_india_time():
             "<p>It stopped at 2026-12-06T10:00:00Z.</p><script>alert(1)</script>")
     body = PUB.email_html("Upload failed", html)
     assert "Traceback" not in body and "ValueError: " not in body and "<script" not in body and "2026-12-06T10:00" not in body
-    assert "Sun 6 Dec, 3:30 PM India time" in body and "#B3261E" in body and ">Act now<" in body
+    assert "Sun 6 Dec, 3:30 pm" in body and "UTC" not in body and "#B3261E" in body and ">Act now<" in body
     assert "Sent by your pipeline from your own Gmail account." in body and "@media" not in body
     assert PUB.email_mime("me@example.com", "Upload failed", html)["Subject"] == "[Reality Engine] Act now: Upload failed"
     assert PUB.email_mime("me@example.com", "URGENT: uploads stopped", "<p>x</p>")["Subject"] == "[Reality Engine] URGENT: uploads stopped"
@@ -295,10 +295,10 @@ def test_a_card_mail_has_its_first_answer_as_its_one_button(monkeypatch, setting
            "expires_at": "2026-12-07T10:00:00Z"}
     raw = NT._email_body(row)
     assert "<p data-answers='1'><a href='https://github.com/owner/repo/issues/new?title=ACT" in raw and "&nbsp;|&nbsp;" not in raw
-    assert "If you do nothing: &ldquo;Pick A&rdquo; is chosen for you (at 2026-12-07 10:00 UTC).</i>" in raw
+    assert "If you do nothing: &ldquo;Pick A&rdquo; is chosen for you (by Mon 7 Dec, 3:30 pm).</i>" in raw      # JOIN3 P3 (his item 638): his time, short and human (was "(at 2026-12-07 10:00 UTC)", which the mail turned into India time)
     body = PUB.email_html("Pick the clip model", raw)
     assert len(re.findall(r"<td style='background:#[0-9A-F]{6};border:2px", body)) == 1 and ">Pick A</a></td>" in body
-    assert "Other answers: <a href='https://github.com/owner/repo/issues/new?title=ACT" in body and "Mon 7 Dec, 3:30 PM India time" in body
+    assert "Other answers: <a href='https://github.com/owner/repo/issues/new?title=ACT" in body and "(by Mon 7 Dec, 3:30 pm)" in body and "UTC" not in body      # JOIN3 P3: the card writes his time itself (was the mail's "Mon 7 Dec, 3:30 PM India time")
     assert ">Needs you<" in body                                                                                             # an answer link always asks
 
 def test_the_mail_numbers_become_at_most_three_tiles():

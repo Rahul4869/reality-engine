@@ -185,7 +185,7 @@ def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=Non
     from whatifs.core import JOB
     ep = JOB.get("episode") or os.path.basename(str(path)); kept = False
     when = str((status or {}).get("publishAt") or "").replace("T", " ")[:16]
-    risk = (f" If it is there, it goes public by itself at {when} UTC unless it is looked at in YouTube Studio first." if when else
+    risk = (f" If it is there, it goes public by itself at {_his_time(when)} unless it is looked at in YouTube Studio first." if when else
             " If it is there, it may already be public." if (status or {}).get("privacyStatus") == "public" else "")
     if led:
         try:
@@ -913,11 +913,9 @@ def mail_state(subject, html):
     return "info"
 
 def _ist_words(m):
-    try:
-        import datetime as _dt
-        t = _dt.datetime.fromisoformat(f"{m.group(1)}T{m.group(2)}:00+00:00").astimezone(_dt.timezone(_dt.timedelta(hours=5, minutes=30)))
-        return t.strftime("%a %d %b, %I:%M %p").replace(" 0", " ") + " India time"
-    except Exception: return m.group(0)
+    """A UTC stamp left in a mail's words, in his time as every card writes it (JOIN3 P3, his item 638: "Sun 6 Dec, 3:30 pm", no zone)."""
+    said = _his_time(f"{m.group(1)}T{m.group(2)}:00Z")
+    return said if said != f"{m.group(1)}T{m.group(2)}:00Z" else m.group(0)
 
 def _mail_clean(html):
     """No log shapes reach him: a Python traceback or an exception's class name is cut, a UTC stamp becomes India time in words, no script or style block."""
@@ -965,3 +963,9 @@ def email_html(subject, html):
             f"<tr><td style='{cell};padding:12px 24px 20px;border-top:1px solid #D8DEE6;font-size:12px;color:#525D6B'>"
             f"Sent by your pipeline from your own Gmail account.</td></tr></table></td></tr></table>")
 
+
+
+def _his_time(t):
+    """JOIN3 P3 (his item 638): a clock time in his time, never a UTC clock (notify.his_time; imported here, notify imports this module)."""
+    from whatifs.notify import his_time
+    return his_time(t)

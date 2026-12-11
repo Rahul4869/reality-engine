@@ -258,7 +258,7 @@ def _health():
         since = (now_utc() - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
         ref = [r for r in store().rows("WA_Outbox") if r.get("status") == "refused_template" and str(r.get("ts") or "") >= since]
         if ref: out["wa_refused"] = (f"WhatsApp: Meta refused the message template {len(ref)} time{'s' if len(ref) != 1 else ''} in 48 hours, the last at "
-                                     f"{str(ref[-1].get('ts'))[:16].replace('T', ' ')} UTC. Outside the 24-hour window WhatsApp is silent - the e-mail and this dashboard carry every alarm.")
+                                     f"{_his_time(ref[-1].get('ts'))}. Outside the 24-hour window WhatsApp is silent - the e-mail and this dashboard carry every alarm.")
     except Exception as e: log(f"dashboard health: the WhatsApp outbox could not be read ({type(e).__name__})", "WARN")
     return out
 
@@ -987,3 +987,9 @@ def _close_topups(svc):
         if r.get("kind") == "topup" and word.search(str(r.get("text") or "")):
             store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: you recorded a {RECHARGE[svc][0]} recharge"}); n += 1
     return n
+
+
+def _his_time(t):
+    """JOIN3 P3 (his item 638): a clock time in his time, never a UTC clock (notify.his_time; imported here, notify imports this module)."""
+    from whatifs.notify import his_time
+    return his_time(t)

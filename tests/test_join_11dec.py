@@ -124,3 +124,24 @@ def test_the_footage_replaces_one_own_clip_and_a_second_one_it_covers_is_moved_n
     assert OPEN.marked(s1) == [0, 1, 2, 3, 4] and len(own(s1)) == len(own(sh)) - 1 == 2 and 8 in own(s1), own(s1)      # one paid shot fewer (the opening's own clip), the other one moved
     assert all(i > 5 for i in own(s1)) and OPEN.mark(s1, u, m) == s1                                               # after the footage, never beside it; marking twice changes nothing
     one = _shots(); s2 = OPEN.mark(one, u, m); assert own(s2) == [] and OPEN.marked(s2) == [0, 1, 2, 3, 4]           # ONE own clip under the footage: it is the one the footage replaces (as before)
+
+
+# ------------------------------------------------------------------ JOIN3 P3 (his item 638): his time on his cards and lines, never a UTC clock
+_UTC_CLOCK = r"\} UTC|%M UTC|\(UTC\)|:00 UTC \("      # a text that prints a clock time and then the letters UTC
+
+def test_p3_his_cards_and_lines_give_his_time_short_and_human_never_a_utc_clock(monkeypatch, setting):
+    """A man in India read "(at 2026-12-14 12:19 UTC)" under every card's default. His time is India's (notify.IST: the zone his quiet hours,
+    digest and day already run on; no cell names another), written short and human with no zone letters: "(by Mon 14 Dec, 5:49 pm)"."""
+    import re
+    from whatifs import packaging as PK, machine_time as MT, publish as PUB, drift as DR, dash as DS, wa as WA
+    assert NT.his_time("2026-12-14T12:19:00Z") == "Mon 14 Dec, 5:49 pm"
+    assert NT.his_time(dt.datetime(2026, 12, 14, 18, 30, tzinfo=dt.timezone.utc)) == "Tue 15 Dec, 12:00 am"
+    assert NT.his_time(dt.datetime(2026, 12, 14, 6, 30)) == "Mon 14 Dec, 12:00 pm"                     # a time with no zone is UTC, as the Sheet keeps it
+    assert NT.his_time("not a time") == "not a time" and NT.his_time("") == ""                         # what cannot be read is shown as it came
+    monkeypatch.setenv("GH_REPO", "owner/repo")
+    row = {"id": "A1", "text": "Pick the clip model", "buttons": json.dumps([["Pick A", "PICK A"], ["Pick B", "PICK B"]]), "default_action": "PICK A",
+           "expires_at": "2026-12-14T12:19:00Z"}
+    raw = NT._email_body(row); assert "If you do nothing: &ldquo;Pick A&rdquo; is chosen for you (by Mon 14 Dec, 5:49 pm).</i>" in raw and "UTC" not in raw, raw
+    assert DR.yt_reset() == "1:30 pm"                                                                  # YouTube's day starts at 08:00 UTC: 1:30 pm in India
+    for mod in (NT, PK, MT, PUB, DR, EP, DS, WA):                                                       # no owner text left that prints a UTC clock time
+        assert not re.findall(_UTC_CLOCK, open(mod.__file__, encoding="utf-8").read()), mod.__name__

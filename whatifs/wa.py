@@ -425,7 +425,7 @@ def handle_inbound(payload_json):
                 if low in ("status", "stats", "how are we doing"):
                     snap = DS.build_snapshot(); mo = snap["money"]; nr = (snap["engine"] or {}).get("next_release") or {}
                     out = (f"Engine {snap['engine']['status']} ({snap['engine']['mode']}). Spend Rs {mo['month_spend']} of Rs {mo['cap']}. "
-                           f"Next: {nr.get('title') or '-'} at {str(nr.get('slot_iso') or '-')[:16]} UTC. Waiting for you: {len(snap['docket'])}.")
+                           f"Next: {nr.get('title') or '-'} at {_his_time(nr.get('slot_iso')) or '-'}. Waiting for you: {len(snap['docket'])}.")
                 elif low in ("pause", "resume"):
                     ok, note = DS.route(low.upper()); out = ("Done: " if ok else "Not done: ") + note
                 else:
@@ -501,3 +501,9 @@ def ensure_subscribed():
     r = requests.post(base, headers=h, timeout=30)
     ok = r.status_code < 300 and bool((r.json() or {}).get("success", True))
     log(f"WhatsApp app subscription to the business account: {'OK' if ok else 'FAILED ' + r.text[:160]}", "INFO" if ok else "ERROR"); return ok
+
+
+def _his_time(t):
+    """JOIN3 P3 (his item 638): a clock time in his time, never a UTC clock (notify.his_time; imported here, notify imports this module)."""
+    from whatifs.notify import his_time
+    return his_time(t)

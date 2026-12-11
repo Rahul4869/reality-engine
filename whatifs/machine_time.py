@@ -40,7 +40,9 @@ def _mean(xs):
     return sum(xs) / len(xs) if xs else 0.0
 
 def _day(d): return f"{d.day} {d:%b}"
-def _when(t): return f"{t.day} {t:%b %H:%M} UTC"
+def _when(t):
+    from whatifs.notify import his_time      # JOIN3 P3 (his item 638): his time, never a UTC clock
+    return his_time(t)
 
 def klass(wf, job):
     """Which share of the month a job's minutes belong to: "test" (a change's tests and builds), "prod" (a long video, a Short, a fix) or "base"."""

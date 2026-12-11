@@ -126,6 +126,18 @@ def _on():
 
 def _india_day(): return now_utc().astimezone(IST).date().isoformat()
 
+def his_time(t, day=True):
+    """JOIN3 P3 (his item 638): a clock time as he reads it - India's time (IST: the zone his quiet hours, digest and day run on; no cell names
+    another), short and human, no zone letters: "Mon 14 Dec, 5:49 pm" (day=False: "5:49 pm"). `t`: an aware datetime, one with no zone (UTC,
+    as the Sheet keeps it) or an ISO time ("...Z"); what cannot be read is shown as it came."""
+    x = t if isinstance(t, dt.datetime) else parse_iso(str(t or "").strip())
+    if x is None:
+        try: x = dt.datetime.fromisoformat(str(t or "").strip().replace("Z", "+00:00"))      # "...00.000Z", "2026-12-12 15:00"
+        except ValueError: return str(t or "")
+    x = (x if x.tzinfo else x.replace(tzinfo=dt.timezone.utc)).astimezone(IST)
+    clock = f"{x.hour % 12 or 12}:{x:%M} {'am' if x.hour < 12 else 'pm'}"
+    return f"{x:%a} {x.day} {x:%b}, {clock}" if day else clock
+
 def link(verb, aid):
     """The one-tap link of an owner action (v12 V4: public - the brief's Undo links use it)."""
     from urllib.parse import quote
@@ -433,7 +445,7 @@ def _email_body(row):
     btns = json.loads(row.get("buttons") or "[]")
     links = " ".join(f"<a href='{link(v, row['id'])}'>{l}</a>" for l, v in btns if link(v, row["id"]))      # dashboard redesign: the mail template makes the first answer its one button
     d = str(row.get("default_action") or ""); said = next((l for l, v in btns if v == d), "")      # the default in his words: the answer it stands for
-    dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (at {row['expires_at'][:16].replace('T', ' ')} UTC)" if row.get("expires_at") else "") + ".</i></p>") if d else ""
+    dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (by {his_time(row['expires_at'])})" if row.get("expires_at") else "") + ".</i></p>") if d else ""
     words = row["text"]
     if row.get("kind") in OUTSIDE_WORDS and not (phone_on() and row.get("kind") not in DASH_PRIVATE):
         from html import escape                                   # K8 (MEND list, review 12): a viewer's words are text, never mark-up, on this path too

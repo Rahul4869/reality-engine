@@ -1256,7 +1256,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         elif rev: NT.mail("scheduled", "Video uploaded and held", f"<p>{title}<br>Uploaded private with no publish time: it waits for your review. Its slot is {CON._ist(slot_iso)}.</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")      # AF-L2: a reviewed video holds no time on YouTube - never "Goes live"
         elif S("TWO_SCREENS_ON", bool): NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {CON._ist(slot_iso)}. To stop it, tap Take it down.</p>"      # FACE2 T4: India time; the answer
                  f"<p>{_review_note(hook_rec, cut_map)}</p>", level="info", buttons=[("Take it down", f"UNPOST {ep}")], episode=ep, dedupe_key=f"scheduled|{ep}")      # button that exists (contract.unpost), never "type KILL"
-        else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {slot_iso} (UTC). To stop it, type KILL in the Episodes tab, kill column.</p>"      # TWO_SCREENS_ON FALSE: e-mail only, no button - the call of before, word for word
+        else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {NT.his_time(slot_iso)}. To stop it, type KILL in the Episodes tab, kill column.</p>"      # TWO_SCREENS_ON FALSE: e-mail only, no button - the call of before, word for word
                  f"<p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")
     except Exception as e:                                       # FINISHED BY FABLE (CA2-2, R1-90 (1)): the message never raises past the review gate below (R22 (10)'s form)
         if not S("TWO_SCREENS_ON", bool): raise                  # the older path: as today

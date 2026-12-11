@@ -1042,7 +1042,7 @@ def test_a_pair_video_is_uploaded_private_with_no_time_takes_the_review_road_and
     assert 'publish_at=(None if rev else slot_iso), privacy=("private" if rev else None)' in src      # AF-L2 (audit ruling 1b step 1, pin moved by design): `rev` holds `_pair`, read before the upload
     assert 'try: rev = bool(_pair or CON.review_needed("long", plus=1) or CON._channel_lock())' in src and "        if rev:" in src      # AF-L2 step 2: the gate reads that one answer
     assert 'if _pair: NT.mail("scheduled", "Video uploaded and held", f"<p>{_held_words(d, title, slot_iso)}</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")' in src
-    assert 'else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {slot_iso} (UTC). To stop it' in src
+    assert 'else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {NT.his_time(slot_iso)}. To stop it' in src
     b = PUB.yt_body("t", "d", [], publish_at=None, privacy="private")["status"]; assert b["privacyStatus"] == "private" and not b.get("publishAt")
     assert '(privacy or "public") == "public"' in inspect.getsource(PUB.yt_upload)          # B-OWNER's HD gate: an upload that ASKS for private gets no HD_Wait row
     s = "2026-12-12T15:00:00Z"
