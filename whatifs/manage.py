@@ -806,6 +806,9 @@ def learn():
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
     except Exception as x: log(f"ROLES B2 move skipped: {scrub(x)}", "WARN")
+    try:                                                         # ROLES B5 (item 639): the push's one card, its end on its date, his panel line
+        from whatifs import push as PU; PU.daily()
+    except Exception as x: log(f"push: its daily step skipped: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
