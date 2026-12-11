@@ -14,7 +14,7 @@ from whatifs.core import S, log, FAKE, scrub
 IN_TOK = 900                # the fixed form and its few words
 THINK = 8000                # REVIEW1 B1: the thinking room of the one call - the house's room for a look (org/floor.py THINK); was 1,800, and a Pro look that thought more was cut, paid, and read as could not look
 ANSWER = 1000               # REVIEW1 B1: the room for its answer (about 700) on top of the thinking (Google's thinking guide, read 11 Dec 2026: the output limit includes thought tokens)
-OUT_TOK = THINK + ANSWER    # the most one call can be billed for its output: inr() prices it, the request carries it
+OUT_TOK = THINK + ANSWER    # the most one call can be billed for its output: the request carries it (REVIEW1 B1a: inr() prices ANSWER + the planned STRANGER_PLAN_THINK_TOK)
 SMALL_W = 360               # the small copy's width; its sound is kept
 KEY = "short_stranger"      # the check's name on a Short's made file (stage short_file)
 KEY_LONG = "film_stranger"  # the check's name on a long video's opening (stage final)
@@ -46,9 +46,12 @@ def system(picture=True, long=False):
 def inr(seconds, picture=True):
     """The most ONE stranger call costs, in rupees, from the price cells: the seconds at STRANGER_VIDEO_TOK_S tokens (a film: its frames at low
     resolution and its sound) or STRANGER_AUDIO_TOK_S (the voice alone), the form in, its answer and thinking out - at the Pro cells
-    (PRICE_GEM_PRO_IN / _OUT; Google's price page, read 11 Dec 2026, lists no separate audio price for 3.1 Pro) and USD_INR."""
+    (PRICE_GEM_PRO_IN / _OUT; Google's price page, read 11 Dec 2026, lists no separate audio price for 3.1 Pro) and USD_INR.
+    REVIEW1 B1a (the desk's ruling): the output priced is the answer room plus the PLANNED thinking (cell STRANGER_PLAN_THINK_TOK), not the call's
+    whole room: the plan never prices a ceiling nobody has measured; Cost_Log books what the service reports it used (models._gemini)."""
     tok_s = S("STRANGER_VIDEO_TOK_S", float) if picture else S("STRANGER_AUDIO_TOK_S", float)
-    usd = ((float(seconds or 0) * tok_s + IN_TOK) * S("PRICE_GEM_PRO_IN", float) + OUT_TOK * S("PRICE_GEM_PRO_OUT", float)) / 1e6
+    out = ANSWER + max(0, S("STRANGER_PLAN_THINK_TOK", int))
+    usd = ((float(seconds or 0) * tok_s + IN_TOK) * S("PRICE_GEM_PRO_IN", float) + out * S("PRICE_GEM_PRO_OUT", float)) / 1e6
     return round(usd * S("USD_INR", float), 2)
 
 

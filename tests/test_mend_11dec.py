@@ -215,8 +215,8 @@ def test_k11_the_one_call_is_given_only_a_small_copy_of_the_made_file_with_its_s
 def test_k11_k14_the_cost_of_one_call_from_the_price_cells_and_the_money_door_counts_it():
     from whatifs import stranger as STRG, costguard as CG
     u = core.S("USD_INR", float); pin, pout = core.S("PRICE_GEM_PRO_IN", float), core.S("PRICE_GEM_PRO_OUT", float)
-    for s in (30, 55, 90): assert STRG.inr(s) == round(((s * 100 + STRG.IN_TOK) * pin + STRG.OUT_TOK * pout) / 1e6 * u, 2)
-    assert (STRG.inr(30), STRG.inr(55), STRG.inr(90), STRG.inr(30, picture=False), STRG.inr(55, picture=False)) == (11.46, 11.96, 12.65, 11.06, 11.22)      # at the cells of 11 Dec (Rs 99 a dollar, 2 / 12 a million); REVIEW1 B1: was (3.74, 4.24, 4.93, 3.34, 3.5) - the output room 2,500 -> 9,000 (8,000 thinking + 1,000 answer), +Rs 7.72 a call
+    for s in (30, 55, 90): assert STRG.inr(s) == round(((s * 100 + STRG.IN_TOK) * pin + (STRG.ANSWER + core.S("STRANGER_PLAN_THINK_TOK", int)) * pout) / 1e6 * u, 2)      # REVIEW1 B1a: the plan prices the answer room and the planned thinking (was STRG.OUT_TOK, which is now the room the call carries)
+    assert (STRG.inr(30), STRG.inr(55), STRG.inr(90), STRG.inr(30, picture=False), STRG.inr(55, picture=False)) == (3.74, 4.24, 4.93, 3.34, 3.5)      # at the cells of 11 Dec (Rs 99 a dollar, 2 / 12 a million)
     L = {l["key"]: l for l in CG.lines("short", fmt="S1")}; sec = CG.short_shots("S1")[3]
     assert L["stranger"]["inr"] == STRG.inr(sec) and L["stranger_ear"]["inr"] == STRG.inr(sec, picture=False)
     assert {l["key"]: l["inr"] for l in CG.lines("long")}["stranger"] == STRG.inr(90)
