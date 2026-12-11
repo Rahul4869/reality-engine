@@ -964,7 +964,8 @@ function partVideos() {
   const mbar = (label, x) => {
     if (!x || !known(x.plan)) return `<div class="meter"><div class="row"><span>${label}</span><span class="of">no plan read yet</span></div></div>`;
     const done = known(x.done) ? x.done : 0, pct = x.plan > 0 ? Math.min(100, done / x.plan * 100) : 0;
-    return `<div class="meter"><div class="row"><span>${label}</span><span><b>${done}</b> <span class="of">of ${x.plan}</span></span></div><div class="bar ${done >= x.plan ? "good" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+    const mk = known(x.making) && x.making > 0 ? ` out, ${x.making} in the making,` : (known(x.making) ? " out," : "");      // REVIEW1 A7: "2 out, 2 in the making, of 4" - the count the money door keeps
+    return `<div class="meter"><div class="row"><span>${label}</span><span><b>${done}</b> <span class="of">${mk} of ${x.plan}</span></span></div><div class="bar ${done >= x.plan ? "good" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
   };
   const n = nx || (nr.slot_iso ? { title: nr.title, kind: "long", slot: nr.slot_iso, steps: [] } : null);
   const steps = n && Array.isArray(n.steps) && n.steps.length ? `<div class="steps" role="list" aria-label="Its stage">${n.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc(s.name)}</span></div>`).join("")}</div>` : "";
