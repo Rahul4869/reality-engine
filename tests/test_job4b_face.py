@@ -31,7 +31,7 @@ def test_f2_the_voice_input_price_switches_on_1_jan_2027(monkeypatch, setting):
     monkeypatch.setattr(TG, "now_utc", lambda: dt.datetime(2027, 1, 1, 0, 1, tzinfo=dt.timezone.utc))
     assert TG.price_in() == 1.0 and TG.price_out() == core.S("PRICE_GEM_TTS_OUT_2027", float)
     src = inspect.getsource(TG.synth)
-    assert 'S("PRICE_GEM_TTS_IN", float)' not in src and src.count("price_in()") == 3      # every cost row of a voice request reads the switch
+    assert 'S("PRICE_GEM_TTS_IN", float)' not in src and src.count("price_in(mid)") == 3      # every cost row of a voice request reads the switch (K12 V4: at the prices of the model that spoke)
 
 
 # ------------------------------------------------------------------ F3: an optional pick of three titles for a Short; his silence = its own title, no delay

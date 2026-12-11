@@ -360,12 +360,15 @@ def voice(sc, ep, wd, sub="voice"):
     """The guide speaks the Short through the long video's voice job: a real timeline (a unit per sentence, a time per word) and the breathing rule."""
     from whatifs import episode as EPI
     from whatifs.voice import narrate, Blend
+    from whatifs import shortvoice as SV, tts_gemini as TG
     with FMT.using("F1"):                                                # a Short is never a trial: only the guide's voice is prepared, not the court's
         d = (EPI.speaker_blends() or {}).get(FMT.SHORT_VOICE) or EPI.blend()
-    gv = getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")              # the rehearsal has no designed voices; live it must be the owner's designed voice
+    fv, fs = SV.guide(SV.fmt_of(sc))                                     # K12 V3: the format's own voice (a cell), spoken as one take; his pick still wins (voice.short_pick)
+    gv = fv or getattr(d, "gvoice", "") or ("Gacrux" if FAKE else "")        # the rehearsal has no designed voices; live it must be the owner's designed voice
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
-    d = Blend(d.name, d.parts, gvoice=gv, gstyle=getattr(d, "gstyle", ""))
-    vo = narrate(FMT.short_text(sc), d, os.path.join(wd, sub), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d})
+    d = Blend(d.name, d.parts, gvoice=gv, gstyle=fs if fv else getattr(d, "gstyle", ""))
+    vo = narrate(FMT.short_text(sc), d, os.path.join(wd, sub), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d},
+                 unit_hook=SV.hook(sc), take=True, model=TG.pro_model())      # K12 V1: every line directed; V2: the take levelled whole; V4: the Pro model only on his tap
     with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
     return {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration)}
 
