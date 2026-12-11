@@ -321,7 +321,7 @@ SHORT_VOICE = "DIRECTOR"                                   # one guide speaks to
 SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel <<CHANNEL>>: one law of nature is different and it happens to "
                "the VIEWER. He is swiping a feed and does not know what comes next: the first sentence and the first picture are everything.\n"
                "RULES. ONE voice, the guide, speaking to 'you' in the present tense. The FIRST sentence is the hook: at most {hook} words, short enough to be said inside "
-               "{by:g} seconds, and it says the impossible thing the first picture shows. ONE idea; at most {nums} number in the whole Short; everyday words only - no expert "
+               "{by:g} seconds (about {hw} words at the guide's pace), and it says the impossible thing the first picture shows. ONE idea; at most {nums} spoken number in the whole Short; everyday words only - no expert "
                "word a viewer who never studied science would not know. No greeting, no channel name, and never an ask (no like, follow, subscribe, comment, 'full video', "
                "'link'). HUMAN VOICE: one sharp, warm person talking to a friend - never an announcer, a textbook or an AI. Never use these phrases: {tells}. The LAST line hands back to the first picture: a word of the first sentence returns in it, so that the video loops into its own beginning. "
                "A complete story in {lo:g} to {hi:g} seconds of speech (about {wlo} to {whi} words) - never a trailer and never a cut-down of a longer video.\n"
@@ -337,22 +337,22 @@ SHORT_BRIEF = {
     "S3": ("FORMAT S3 \"THE WHOLE THING IN 30 SECONDS\". ONE big idea told as ONE continuous camera move through one place, without a cut. Four beats, in this order: "
            "(1) idea - the whole idea in the hook; (2) why - the one reason it is true, as a picture; (3) scale - how big it gets; (4) return - the camera arrives back "
            "where it started and the last line says what the viewer now sees differently. No question is needed."),
-    "A": ("FORMAT A \"IF THIS HAPPENED TO YOU\", WITH A CLOCK. The title asks ONE plain question - 'What if <the thing> appeared on your table?' (or in your bath, "
-          "on your street): name that thing in \"subject\" (at most four words) and let the title ask about it. 7 to 10 SCENES, one beat each, each ONE sentence of "
-          "about 8 to 11 words (3 to 4 seconds), in this order: (1) shock - the thing already there in the viewer's own place at second 0, its sentence spoken to the viewer: it speaks to 'you' (your table, your bath); the promise on top of the "
+    "A": ("FORMAT A \"IF THIS HAPPENED TO YOU\", WITH A CLOCK. The title asks the premise as ONE plain question, in the viewer's own place (your room, your bath, "
+          "your street): name that thing in \"subject\" (at most four words) and let the title ask about it. 7 to 10 SCENES, one beat each, each ONE sentence of "
+          "about 8 to 11 words (3 to 4 seconds; the hook shorter), in this order: (1) shock - the thing already there in the viewer's own place at second 0, its sentence spoken to the viewer: it speaks to 'you' (your table, your bath); the promise on top of the "
           "screen is \"IF THIS ...\" in at most six words; (2) clock - one scene for each moment after it, each bigger than the last, each with \"label\": the TIME "
           "PASSED since second 0 as a number and a unit (0.3 seconds, 5 minutes, 6 days), climbing from scene to scene; (3) verdict - the largest consequence, with its "
           "label, and \"verdict\": the answer to the title's question in exactly two words, stamped on the last scene; its line is left unfinished, ending in '...', "
           "so that the end runs into the start. Every scene's picture shows the subject in the viewer's world at that moment: every scene follows from the "
-          "title's question, in order. The numbers live in the labels, never in the spoken lines."),
+          "title's question, in order. The numbers live in the labels (the hook may say one)."),
     "B": ("FORMAT B \"YOUR FIRST DAY ...\", A NUMBERED SERIES TOLD TO YOU. The premise becomes a place the viewer lives in for a day (your first day on Mars, "
           "4,000 m under the sea, with no gravity): give the series its stem in \"series\" (at most 40 characters, beginning with 'Your'); the title is the stem "
           "and the day of the series as the prompt names it (SERIES DAY), e.g. 'Your First Days on Mars (Day 1)'. Name the place or thing of the premise in "
           "\"subject\" (at most four words): every scene's picture shows it. 12 to 16 SCENES, one beat each, each ONE sentence of about 8 to 11 words (about four "
-          "seconds), in this order: (1) arrive - the viewer arrives, a person-height view of the place, its sentence spoken to the viewer: it speaks to 'you' (you step out, your window); (2) hour - one scene for each moment of the day, each "
-          "with \"label\": the clock of the day (07:00, 09:30), climbing; exactly once, two scenes in a row are wrong - the wrong way most people would do it - and "
-          "right - the right way (each with its own label); (3) next - the evening, its line says what tomorrow brings. Give \"bar\": ONE word for what fills "
-          "through the day (OXYGEN, HEAT, LOAD); the screen shows it filling. The numbers live in the labels, never in the spoken lines."),
+          "seconds; the hook shorter), in this order: (1) arrive - the viewer arrives, a person-height view of the place, its sentence spoken to the viewer: it speaks to 'you' (you step out, your window); (2) hour - one scene for each moment of the day, each "
+          "with \"label\": the clock of the day (07:00, 09:30), climbing; exactly once, two scenes in a row have the roles \"wrong\" - the way most people would do it - and "
+          "\"right\" - the right way (each with its own label); (3) next - the evening, its line says what tomorrow brings. Give \"bar\": ONE word for what fills "
+          "through the day (OXYGEN, HEAT, LOAD); the screen shows it filling. The numbers live in the labels (the hook may say one)."),
 }
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright, in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. No faces of people, no text or logo in a picture, no "
@@ -445,15 +445,20 @@ def short_brief(key, hook="", avoid=()):
     picked, the openers of the last Shorts to stay away from, and the JSON shape."""
     from whatifs import brain as BR
     from whatifs.data import AI_TELLS
-    lo, hi = short_len(key); wps = max(60.0, S("WPM_ESTIMATE", float)) / 60.0
-    house = SHORT_HOUSE.format(hook=S("SHORT_HOOK_WORDS_MAX", int), by=S("SHORT_HOOK_BY_S", float), nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
+    from whatifs.org.shortseat import LEAD_S
+    lo, hi = short_len(key); wps = max(60.0, S("WPM_ESTIMATE", float)) / 60.0; by = S("SHORT_HOOK_BY_S", float)
+    hw = min(S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by * 1.15 - LEAD_S) * wps)))      # JOB 5: the words the seat's own clock lets the hook have (shortseat.script_issues)
+    house = SHORT_HOUSE.format(hook=S("SHORT_HOOK_WORDS_MAX", int), by=by, hw=hw, nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
                                wlo=int(lo * wps * 0.9), whi=int(hi * wps * 0.85), tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
     house = channel_text(house)                                       # RULING_B10D (6): the channel's own name goes in where the house rules are used
     arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook, '')}." if hook else ""
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")
     if SHORTS[key]["camera"] == "scenes":                                   # JOB 3: one picture a scene, the clock, the verdict (DECISION.md)
-        return (house.split("\nPICTURES.")[0] + "\n" + SHORT_SCENES + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int)))
+        j = SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
+        if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)
+            j = re.sub(r'"promise": "[^"]*", ', "", j.replace("the plain question", "the series' stem and its day")).replace('"verdict": "two words"', '"series": "the stem", "bar": "ONE word"')
+        return house.split("\nPICTURES.")[0] + "\n" + SHORT_SCENES + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
         views, pay = S("SHORT_VIEWS_ON", bool), S("SHORT_PAYOFF_ON", bool); j = SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))      # PR14 step 3: the views, the payoff
         if views: j = j.replace("what the viewer's eyes see during", "what the screen shows during").replace('"... its second sentence"]', '"... its second sentence"], "views": ["close, unseen or eyes: the first sight\'s view", "... the second\'s"]')
