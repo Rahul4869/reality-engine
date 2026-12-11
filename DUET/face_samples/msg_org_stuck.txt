@@ -1,0 +1,88 @@
+KIND org_stuck  plain name: 'A department is stuck'  class: card  distinct texts: 3
+
+--- test: tests/test_job2b_quiet.py::test_g5_a_late_department_memo_stays_below_him_while_no_video_is_in_the_making  tier=week urgent=False default=None expires_h=None key='org_stuck|M-BD557B4B3F03|0'
+RAW TEXT:
+  | Stuck past its deadline: joke density
+  | failed at the script gate (problem memo
+  | from D8 to D4). Done when: the check
+  | passes for EP1 or the owner waives it
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A department is stuck*
+  | Stuck past its deadline: joke density
+  | failed at the script gate (problem memo
+  | from D8 to D4).
+  | Done when: the check passes for EP1 or
+  | the owner waives it
+  | If you do nothing: nothing changes; it
+  | is reported in the morning message.
+  buttons: ['Keep pushing', 'Drop it']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Act now: Stuck past its
+  | deadline: joke density failed at the
+  | script gate...
+E-MAIL body:
+  | Reality on Trial - Act now
+  | Stuck past its deadline: joke density
+  | failed at the script gate...
+  | Stuck past its deadline: joke density
+  | failed at the script gate (problem memo
+  | from D8 to D4).
+  | Done when: the check passes for EP1 or
+  | the owner waives it
+  | Other answers: [Drop it]
+  | If you do nothing: nothing changes; it
+  | is reported in the morning message.
+  | [Keep pushing]
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job2b_quiet.py::test_g5_his_own_words_still_climb_and_the_switch_off_is_the_ladder_as_before  tier=now urgent=True default=None expires_h=None key='org_stuck|M-E19C5BEB86BA|0'
+RAW TEXT:
+  | Your instruction has not been carried
+  | out in time: "Make every opening about
+  | YOU from the first frame". Do you still
+  | want it
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A department is stuck*
+  | Your instruction has not been carried
+  | out in time: "Make every opening about
+  | YOU from the first frame".
+  | Do you still want it
+  | If you do nothing: nothing changes; it
+  | is reported in the morning message.
+  buttons: ['Yes, do it', 'Drop it']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Your
+  | instruction has not been carried out in
+  | time: "Make every...
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Your instruction has not been carried
+  | out in time: "Make every...
+  | Your instruction has not been carried
+  | out in time: "Make every opening about
+  | YOU from the first frame".
+  | Do you still want it
+  | Other answers: [Drop it]
+  | If you do nothing: nothing changes; it
+  | is reported in the morning message.
+  | [Yes, do it]
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_face2.py::test_f8_a_card_with_no_button_closes_after_336_hours  tier=week urgent=False default=None expires_h=None key='org_stuck|f8|0'
+RAW TEXT:
+  | A department is stuck.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A department is stuck*
+  | A department is stuck.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Act now: A department
+  | is stuck.
+E-MAIL body:
+  | Reality on Trial - Act now
+  | A department is stuck.
+  | A department is stuck.
+  | Sent by your pipeline from your own
+  | Gmail account.

@@ -1,0 +1,22 @@
+KIND mail:scheduled  plain name: 'Scheduled'  class: inform  distinct texts: 1
+
+--- test: tests/test_face2.py::test_t4_the_scheduled_row_names_india_time_and_offers_take_it_down
+E-MAIL inbox line:
+  | [Reality Engine] No action needed: Video
+  | scheduled
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | Video scheduled
+  | The Sun
+  | Goes live Sat 12 Dec 20:30. To stop it,
+  | tap Take it down.
+  | Sent by your pipeline from your own
+  | Gmail account.
+SCREENS row (inform, group posted):
+  | Video scheduled. The SunGoes live Sat 12
+  | Dec 20:30. To stop it, tap Take it down.
+WHATSAPP if opened:
+  | *Scheduled*
+  | Video scheduled.
+  | The SunGoes live Sat 12 Dec 20:30.
+  | To stop it, tap Take it down.

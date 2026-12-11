@@ -1,0 +1,47 @@
+KIND text_model_switch  plain name: 'A text model switched'  class: card  distinct texts: 1
+
+--- test: tests/test_job2b_models.py::test_c9_the_weekly_refresh_never_picks_again_an_id_that_answered_not_found  tier=week urgent=False default='the new model stays' expires_h=72 key='drift|switch|gem_pro|gemini-2-pro'
+RAW TEXT:
+  | gem_pro now runs on gemini-2-pro (was
+  | gemini-2.5-pro): its maker no longer
+  | serves gemini-2.5-pro, so gemini-2-pro,
+  | the newest Pro model that answered a
+  | one-token call, answers at once; its
+  | price is not in the price table, so
+  | every reply is costed at the higher of
+  | the Pro prices known, never less. It is
+  | on probation for 7 days and failures
+  | roll it back by themselves. 'Go back'
+  | returns to the older model now.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A text model switched*
+  | gem_pro now runs on gemini-2-pro (was
+  | gemini-2.5-pro): its maker no longer
+  | serves gemini-2.5-pro, so gemini-2-pro,
+  | the newest Pro model that answered a ...
+  | It is on probation for 7 days and
+  | failures roll it back by themselves.
+  | (whole text: your dashboard)
+  | If you do nothing: the new model stays.
+  buttons: ['OK', 'Go back']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: gem_pro now
+  | runs on gemini-2-pro (was
+  | gemini-2.5-pro): its maker...
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | gem_pro now runs on gemini-2-pro (was
+  | gemini-2.5-pro): its maker...
+  | gem_pro now runs on gemini-2-pro (was
+  | gemini-2.5-pro): its maker no longer
+  | serves gemini-2.5-pro, so gemini-2-pro,
+  | the newest Pro model that answered a ...
+  | It is on probation for 7 days and
+  | failures roll it back by themselves.
+  | (whole text: your dashboard)
+  | Other answers: [Go back]
+  | If you do nothing: the new model stays
+  | (by Mon 14 Dec, 6:00 pm).
+  | [OK]
+  | Sent by your pipeline from your own
+  | Gmail account.

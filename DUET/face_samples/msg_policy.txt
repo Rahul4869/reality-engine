@@ -1,0 +1,21 @@
+KIND policy  plain name: 'Policy watch'  class: alarm  distinct texts: 1
+
+--- test: tests/test_job2b_tick.py::test_a_tick_with_work_due_starts_it_and_does_exactly_what_it_did_without_the_batch[approval_ran_out]  tier=now urgent=False default='posts go on' expires_h=1 key=None
+RAW TEXT:
+  | A test card.
+WHATSAPP (alarm; pushed only if an alarm, else opened from a list):
+  | *Policy watch*
+  | A test card.
+  | If you do nothing: posts go on.
+  buttons: ['Pause 7 days']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] URGENT: A test card.
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | A test card.
+  | A test card.
+  | If you do nothing: posts go on (by Mon
+  | 14 Dec, 6:00 pm).
+  | [Pause 7 days]
+  | Sent by your pipeline from your own
+  | Gmail account.

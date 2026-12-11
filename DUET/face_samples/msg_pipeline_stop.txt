@@ -1,0 +1,216 @@
+KIND pipeline_stop  plain name: 'Production stopped'  class: alarm  distinct texts: 8
+
+--- test: tests/test_job4_face.py::test_an_alarm_push_and_its_mail_read_on_a_phone  tier=week urgent=False default=None expires_h=None key='pipeline_stop|job4'
+RAW TEXT:
+  | The upload of your long video finished
+  | at 14:02. YouTube is still processing it
+  | in HD. The first check of the picture
+  | passed. The second check of the sound
+  | passed. Watch it: https://studio.youtube
+  | .com/video/abc123/edit before it goes
+  | out. A sixth sentence nobody needs.
+WHATSAPP (alarm; pushed only if an alarm, else opened from a list):
+  | *Production stopped*
+  | The upload of your long video finished
+  | at 14:02.
+  | YouTube is still processing it in HD.
+  | The first check of the picture passed.
+  | (whole text: your dashboard)
+  | Watch: https://studio.youtube.com/video/
+  | abc123/edit
+  buttons: ['Seen']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] URGENT: The upload of
+  | your long video finished at 14:02.
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | The upload of your long video finished
+  | at 14:02.
+  | The upload of your long video finished
+  | at 14:02.
+  | YouTube is still processing it in HD.
+  | The first check of the picture passed.
+  | (whole text: your dashboard)
+  | Watch: https://studio.youtube.com/video/
+  | abc123/edit
+  | [https://studio.youtube.com/video/abc123
+  | /edit]
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job4_face.py::test_the_first_screen_says_what_went_out_how_it_did_what_waits_and_the_money  tier=week urgent=False default=None expires_h=None key='pipeline_stop|face'
+RAW TEXT:
+  | Production paused: a health check
+  | failed.
+WHATSAPP (alarm; pushed only if an alarm, else opened from a list):
+  | *Production stopped*
+  | Production paused: a health check
+  | failed.
+  buttons: ['Seen']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] URGENT: Production
+  | paused: a health check failed.
+E-MAIL body:
+  | Reality on Trial - Act now
+  | Production paused: a health check
+  | failed.
+  | Production paused: a health check
+  | failed.
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_face2.py::test_t2_no_exception_class_name_reaches_his_page_or_his_alarm  tier=now urgent=True default=None expires_h=None key='pipeline_stop|default|A2026121122221926581405'
+RAW TEXT:
+  | A default stopped with an error: "Face2
+  | probe" - "A wins" may not have been
+  | applied. The message stays open: you can
+  | still answer it, and the default is
+  | tried again at the next run.
+WHATSAPP (alarm; pushed only if an alarm, else opened from a list):
+  | *Production stopped*
+  | A default stopped with an error: "Face2
+  | probe" - "A wins" may not have been
+  | applied.
+  | The message stays open: you can still
+  | answer it, and the default is tried
+  | again at the next run.
+  buttons: ['Seen']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] URGENT: A default
+  | stopped with an error: "Face2 probe" -
+  | "A wins" may not...
+E-MAIL body:
+  | Reality on Trial - Act now
+  | A default stopped with an error: "Face2
+  | probe" - "A wins" may not...
+  | A default stopped with an error: "Face2
+  | probe" - "A wins" may not have been
+  | applied.
+  | The message stays open: you can still
+  | answer it, and the default is tried
+  | again at the next run.
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_face2.py::test_t6_the_regular_check_and_the_failure_alarm_in_plain_words  tier=week urgent=False default=None expires_h=None key='pipeline_stop|fails'
+RAW TEXT:
+  | Needs a look (3 failed tries). The last
+  | 3 tries to make a video failed:Film 0:
+  | stopped before it was finished (Sat 12
+  | Dec 03:52).Film 1: stopped before it was
+  | finished (Sat 12 Dec 03:52).Film 2:
+  | stopped before it was finished (Sat 12
+  | Dec 03:52).Publishing tries again every
+  | hour by itself. Your dashboard's Health
+  | card shows the latest events in plain
+  | words.
+WHATSAPP (alarm; pushed only if an alarm, else opened from a list):
+  | *Production stopped*
+  | Needs a look (3 failed tries).
+  | The last 3 tries to make a video
+  | failed:Film 0: stopped before it was
+  | finished (Sat 12 Dec 03:52).Film 1:
+  | stopped before it was finished (Sat 12
+  | Dec 03:52).Film ...
+  | Your dashboard's Health card shows the
+  | latest events in plain words. (whole
+  | text: your dashboard)
+  buttons: ['Seen']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] URGENT: Needs a look (3
+  | failed tries).
+E-MAIL body:
+  | Reality on Trial - Act now
+  | Needs a look (3 failed tries).
+  | Needs a look (3 failed tries).
+  | The last 3 tries to make a video
+  | failed:Film 0: stopped before it was
+  | finished (Sat 12 Dec 03:52).Film 1:
+  | stopped before it was finished (Sat 12
+  | Dec 03:52).Film ...
+  | Your dashboard's Health card shows the
+  | latest events in plain words. (whole
+  | text: your dashboard)
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_patch2_publish.py::test_an_upload_lost_while_asking_is_told_once_and_youtube_is_asked_before_any_new_upload  tier=now urgent=True default=None expires_h=None key='upunknown|EPPATCH2UP'
+RAW TEXT:
+  | The upload of EPPATCH2UP may or may not
+  | have reached YouTube: the connection was
+  | lost while asking. If it is there, it
+  | goes public by itself at Thu 1 Jan, 3:30
+  | pm unless it is looked at in YouTube
+  | Studio first. Nothing is uploaded again
+  | until YouTube has been looked at - the
+  | next run checks there first.
+WHATSAPP (alarm; pushed only if an alarm, else opened from a list):
+  | *Production stopped*
+  | The upload of EPPATCH2UP may or may not
+  | have reached YouTube: the connection was
+  | lost while asking.
+  | If it is there, it goes public by itself
+  | at Thu 1 Jan, 3:30 pm unless it is
+  | looked at in YouTube Studio first.
+  | Nothing is uploaded again until YouTube
+  | has been looked at - the next run checks
+  | there first.
+  buttons: ['Seen']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] URGENT: The upload of
+  | EPPATCH2UP may or may not have reached
+  | YouTube: the...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | The upload of EPPATCH2UP may or may not
+  | have reached YouTube: the...
+  | The upload of EPPATCH2UP may or may not
+  | have reached YouTube: the connection was
+  | lost while asking.
+  | If it is there, it goes public by itself
+  | at Thu 1 Jan, 3:30 pm unless it is
+  | looked at in YouTube Studio first.
+  | Nothing is uploaded again until YouTube
+  | has been looked at - the next run checks
+  | there first.
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_patch2_publish.py::test_an_upload_lost_while_asking_is_told_once_and_youtube_is_asked_before_any_new_upload  tier=now urgent=True default=None expires_h=None key='upunknown|EPPATCH2UQ'
+RAW TEXT:
+  | The upload of EPPATCH2UQ may or may not
+  | have reached YouTube: the connection was
+  | lost while asking. If it is there, it
+  | may already be public. Look in YouTube
+  | Studio before the next run: nothing here
+  | checks it first, so it can be uploaded a
+  | second time.
+WHATSAPP (alarm; pushed only if an alarm, else opened from a list):
+  | *Production stopped*
+  | The upload of EPPATCH2UQ may or may not
+  | have reached YouTube: the connection was
+  | lost while asking.
+  | If it is there, it may already be
+  | public.
+  | Look in YouTube Studio before the next
+  | run: nothing here checks it first, so it
+  | can be uploaded a second time.
+  buttons: ['Seen']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] URGENT: The upload of
+  | EPPATCH2UQ may or may not have reached
+  | YouTube: the...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | The upload of EPPATCH2UQ may or may not
+  | have reached YouTube: the...
+  | The upload of EPPATCH2UQ may or may not
+  | have reached YouTube: the connection was
+  | lost while asking.
+  | If it is there, it may already be
+  | public.
+  | Look in YouTube Studio before the next
+  | run: nothing here checks it first, so it
+  | can be uploaded a second time.
+  | Sent by your pipeline from your own
+  | Gmail account.

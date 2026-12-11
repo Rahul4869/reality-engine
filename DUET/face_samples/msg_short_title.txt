@@ -1,0 +1,38 @@
+KIND short_title  plain name: "Pick a Short's title"  class: card  distinct texts: 1
+
+--- test: tests/test_job4b_face.py::test_f3_a_short_gets_an_optional_three_title_pick_and_his_silence_keeps_its_title  tier=now urgent=False default='title 1 stays' expires_h=10.999888678888889 key='short_title|SH209912110931'
+RAW TEXT:
+  | Title 1 "The Moon Hits The Pacific", or
+  | tap 2 "What if the Moon fell into the
+  | Pacific?". Or 3 "In ten seconds the Moon
+  | touches the sea.". It goes out with 1
+  | and nothing waits for you; a later tap
+  | switches it.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *Pick a Short's title*
+  | Title 1 "The Moon Hits The Pacific", or
+  | tap 2 "What if the Moon fell into the
+  | Pacific?".
+  | Or 3 "In ten seconds the Moon touches
+  | the sea.". (whole text: your dashboard)
+  | If you do nothing: title 1 stays.
+  buttons: ['Keep 1', 'Use 2', 'Use 3']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Title 1 "The
+  | Moon Hits The Pacific", or tap 2 "What
+  | if the Moon...
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Title 1 "The Moon Hits The Pacific", or
+  | tap 2 "What if the Moon...
+  | Title 1 "The Moon Hits The Pacific", or
+  | tap 2 "What if the Moon fell into the
+  | Pacific?".
+  | Or 3 "In ten seconds the Moon touches
+  | the sea.". (whole text: your dashboard)
+  | Other answers: [Use 2] - [Use 3]
+  | If you do nothing: title 1 stays (by Mon
+  | 14 Dec, 6:00 pm).
+  | [Keep 1]
+  | Sent by your pipeline from your own
+  | Gmail account.

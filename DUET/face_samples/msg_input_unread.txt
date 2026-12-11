@@ -1,0 +1,34 @@
+KIND input_unread  plain name: 'A message was not read'  class: alarm  distinct texts: 1
+
+--- test: tests/test_patch1_owner.py::test_a_kept_tap_older_than_a_day_is_told_and_not_done  tier=now urgent=False default=None expires_h=None key='input_unread|old|inbox:wa:wamid.OLD'
+RAW TEXT:
+  | One tap or message you gave 30 hours ago
+  | was kept while the pipeline could not
+  | run. It is too old to act on safely, so
+  | it was NOT done. Give it again if you
+  | still want it.
+WHATSAPP (alarm; pushed only if an alarm, else opened from a list):
+  | *A message was not read*
+  | One tap or message you gave 30 hours ago
+  | was kept while the pipeline could not
+  | run.
+  | It is too old to act on safely, so it
+  | was NOT done.
+  | Give it again if you still want it.
+  buttons: ['Seen']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] URGENT: One tap or
+  | message you gave 30 hours ago was kept
+  | while the...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | One tap or message you gave 30 hours ago
+  | was kept while the...
+  | One tap or message you gave 30 hours ago
+  | was kept while the pipeline could not
+  | run.
+  | It is too old to act on safely, so it
+  | was NOT done.
+  | Give it again if you still want it.
+  | Sent by your pipeline from your own
+  | Gmail account.

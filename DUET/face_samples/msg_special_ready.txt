@@ -1,0 +1,111 @@
+KIND special_ready  plain name: 'Your new Short is ready'  class: card  distinct texts: 3
+
+--- test: tests/test_job4_face.py::test_619_a_held_short_is_told_in_plain_words_and_asks_nothing  tier=now urgent=True default='posted after 72 hours when its checks passed' expires_h=72.0 key='special|SH209912110919'
+RAW TEXT:
+  | Your new Short waits for your Approve
+  | (nothing is posted yet). If you do
+  | nothing for 72 hours it is posted by
+  | your silence; once it is public, only
+  | your own hand in each app takes it down.
+  | Watch:
+  | https://drive.google.com/file/d/f8c/view
+  | Script: GUIDE: You wake up at noon.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *Your new Short is ready*
+  | Your new Short waits for your Approve
+  | (nothing is posted yet).
+  | If you do nothing for 72 hours it is
+  | posted by your silence; once it is
+  | public, only your own hand in each app
+  | takes it down. (whole text: your e-mail)
+  | Watch:
+  | https://drive.google.com/file/d/f8c/view
+  | If you do nothing: posted after 72 hours
+  | when its checks passed.
+  buttons: ['Approve', 'Remake']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Your new
+  | Short waits for your Approve (nothing is
+  | posted yet).
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Your new Short waits for your Approve
+  | (nothing is posted yet).
+  | Your new Short waits for your Approve
+  | (nothing is posted yet). If you do
+  | nothing for 72 hours it is posted by
+  | your silence; once it is public, only
+  | your own hand in each app takes it down.
+  | Watch:
+  | https://drive.google.com/file/d/f8c/view
+  | Script: GUIDE: You wake up at noon.
+  | Other answers: [Remake]
+  | If you do nothing: posted after 72 hours
+  | when its checks passed (by Mon 14 Dec,
+  | 6:00 pm).
+  | [Approve]
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job4_face.py::test_a_mail_whose_text_no_screen_shows_keeps_every_word  tier=now urgent=False default='posted after 72 hours' expires_h=72 key=None
+RAW TEXT:
+  | The upload of your long video finished
+  | at 14:02. YouTube is still processing it
+  | in HD. The first check of the picture
+  | passed. The second check of the sound
+  | passed. Watch it: https://studio.youtube
+  | .com/video/abc123/edit before it goes
+  | out. A sixth sentence nobody needs.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *Your new Short is ready*
+  | The upload of your long video finished
+  | at 14:02.
+  | YouTube is still processing it in HD.
+  | (whole text: your e-mail)
+  | Watch: https://studio.youtube.com/video/
+  | abc123/edit
+  | If you do nothing: posted after 72
+  | hours.
+  buttons: ['Approve']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: The upload
+  | of your long video finished at 14:02.
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | The upload of your long video finished
+  | at 14:02.
+  | The upload of your long video finished
+  | at 14:02. YouTube is still processing it
+  | in HD. The first check of the picture
+  | passed. The second check of the sound
+  | passed. Watch it: https://studio.youtube
+  | .com/video/abc123/edit before it goes
+  | out. A sixth sentence nobody needs.
+  | If you do nothing: posted after 72 hours
+  | (by Mon 14 Dec, 6:00 pm).
+  | [Approve]
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_patch1_owner.py::test_the_dashboard_builds_exactly_the_idea_text_it_shows  tier=week urgent=False default=None expires_h=None key='special|planted'
+RAW TEXT:
+  | Script: the jar opens at midnight
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *Your new Short is ready*
+  | Script: the jar opens at midnight
+  | If you do nothing: nothing changes; it
+  | is reported in the morning message.
+  buttons: ['Approve']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Script: the
+  | jar opens at midnight
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Script: the jar opens at midnight
+  | Script: the jar opens at midnight
+  | If you do nothing: nothing changes; it
+  | is reported in the morning message (by
+  | Mon 14 Dec, 6:00 pm).
+  | [Approve]
+  | Sent by your pipeline from your own
+  | Gmail account.

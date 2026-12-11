@@ -1,0 +1,93 @@
+KIND model_dead  plain name: 'A model stopped working'  class: card  distinct texts: 2
+
+--- test: tests/test_job2b_models.py::test_c9_a_role_left_on_a_dead_id_is_walked_by_the_next_refresh  tier=now urgent=False default='the backup model answers; the replacement is looked for at every run' expires_h=24 key='drift|gone|gem_pro|gemini-2.5-pro|2026-12-12'
+RAW TEXT:
+  | The judge that checks your videos is
+  | running on its backup model since 12 Dec
+  | 03:52 (India time): Google no longer
+  | serves gemini-2.5-pro. Its backup model
+  | still checks the scripts, and the code's
+  | own checks on every video run as before.
+  | Nothing to do; the pipeline looks for
+  | the replacement at every run.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A model stopped working*
+  | The judge that checks your videos is
+  | running on its backup model since 12 Dec
+  | 03:52 (India time): Google no longer
+  | serves gemini-2.5-pro.
+  | Its backup model still checks the
+  | scripts, and the code's own checks on
+  | every video run as before. (whole text:
+  | your dashboard)
+  | If you do nothing: the backup model
+  | answers; the replacement is looked for
+  | at every run.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed: The
+  | judge that checks your videos is running
+  | on its backup model...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | The judge that checks your videos is
+  | running on its backup model...
+  | The judge that checks your videos is
+  | running on its backup model since 12 Dec
+  | 03:52 (India time): Google no longer
+  | serves gemini-2.5-pro.
+  | Its backup model still checks the
+  | scripts, and the code's own checks on
+  | every video run as before. (whole text:
+  | your dashboard)
+  | If you do nothing: the backup model
+  | answers; the replacement is looked for
+  | at every run (by Mon 14 Dec, 6:00 pm).
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job2b_quiet.py::test_g6_a_dead_model_the_backup_carries_waits_on_his_list_and_pings_him_only_when_it_asks_his_eye  tier=week urgent=False default='the backup model answers; the replacement is looked for at every run' expires_h=24 key='drift|gone|gem_pro|gemini-2.5-pro|2026-01-10'
+RAW TEXT:
+  | The judge that checks your videos is
+  | running on its backup model since 10 Jan
+  | 11:30 (India time): Google no longer
+  | serves gemini-2.5-pro. Its backup model
+  | still checks the scripts, and the code's
+  | own checks on every video run as before.
+  | Nothing to do; the pipeline looks for
+  | the replacement at every run.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A model stopped working*
+  | The judge that checks your videos is
+  | running on its backup model since 10 Jan
+  | 11:30 (India time): Google no longer
+  | serves gemini-2.5-pro.
+  | Its backup model still checks the
+  | scripts, and the code's own checks on
+  | every video run as before. (whole text:
+  | your dashboard)
+  | If you do nothing: the backup model
+  | answers; the replacement is looked for
+  | at every run.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed: The
+  | judge that checks your videos is running
+  | on its backup model...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | The judge that checks your videos is
+  | running on its backup model...
+  | The judge that checks your videos is
+  | running on its backup model since 10 Jan
+  | 11:30 (India time): Google no longer
+  | serves gemini-2.5-pro.
+  | Its backup model still checks the
+  | scripts, and the code's own checks on
+  | every video run as before. (whole text:
+  | your dashboard)
+  | If you do nothing: the backup model
+  | answers; the replacement is looked for
+  | at every run (by Mon 14 Dec, 6:00 pm).
+  | Sent by your pipeline from your own
+  | Gmail account.

@@ -1,0 +1,56 @@
+KIND ab_ready  plain name: 'Ab ready'  class: inform  distinct texts: 1
+
+--- test: tests/test_job4_face.py::test_three_titles_and_thumbnails_are_kept_ready_for_youtubes_own_test  tier=week urgent=False default=None expires_h=None key='ab_ready|EPJ4A'
+RAW TEXT:
+  | Optional: YouTube's own A/B test is
+  | ready for "Your Phone Weighs 400 Kilos"
+  | - 3 titles and thumbnails. On your
+  | phone: open https://studio.youtube.com/v
+  | ideo/vidJ4/edit in Chrome, tick Desktop
+  | site in Chrome's menu, then choose Test
+  | & Compare (or open it on a computer).
+  | Tap I started it and the pipeline
+  | changes nothing of this video while the
+  | test runs. A: Title A (thumbnail https:/
+  | /drive.google.com/file/d/thA/view). B:
+  | Title B (thumbnail https://drive.google.
+  | com/file/d/thB/view). C: Title C
+  | (thumbnail https://drive.google.com/file
+  | /d/thC/view).
+WHATSAPP (inform; pushed only if an alarm, else opened from a list):
+  | *A/B test is ready*
+  | Optional: YouTube's own A/B test is
+  | ready for "Your Phone Weighs 400 Kilos"
+  | - 3 titles and thumbnails.
+  | On your phone: open https://studio.youtu
+  | be.com/video/vidJ4/edit in Chrome, tick
+  | Desktop site in Chrome's menu, then
+  | choose Test & Compare (or open it on a
+  | ...
+  | Tap I started it and the pipeline
+  | changes nothing of this video while the
+  | test runs. (whole text: your dashboard)
+  buttons: ['I started it', 'Leave it']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Optional:
+  | YouTube's own A/B test is ready for
+  | "Your Phone Weighs...
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Optional: YouTube's own A/B test is
+  | ready for "Your Phone Weighs...
+  | Optional: YouTube's own A/B test is
+  | ready for "Your Phone Weighs 400 Kilos"
+  | - 3 titles and thumbnails.
+  | On your phone: open https://studio.youtu
+  | be.com/video/vidJ4/edit in Chrome, tick
+  | Desktop site in Chrome's menu, then
+  | choose Test & Compare (or open it on a
+  | ...
+  | Tap I started it and the pipeline
+  | changes nothing of this video while the
+  | test runs. (whole text: your dashboard)
+  | Other answers: [Leave it]
+  | [I started it]
+  | Sent by your pipeline from your own
+  | Gmail account.

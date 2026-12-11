@@ -1,0 +1,133 @@
+KIND mail:topup  plain name: 'Topup'  class: inform  distinct texts: 2
+
+--- test: tests/test_dash_panel.py::test_the_top_up_mail_says_the_fact_and_the_date_with_one_button_a_service
+E-MAIL inbox line:
+  | [Reality Engine] Needs you: fal runs out
+  | in about 9 days - recharge by 21 Dec
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | fal runs out in about 9 days - recharge
+  | by 21 Dec
+  | fal credit
+  | 9 days
+  | fal (pictures and clips): about 9 days
+  | of credit left.
+  | [Recharge fal]
+  | After you recharge, tap "I have
+  | recharged" on your dashboard's Money tab
+  | and type the balance its own page shows
+  | now, in US dollars.
+  | If you do nothing: videos already
+  | scheduled still publish, but no new
+  | video can be made once the fal or Claude
+  | credit runs out (pictures have no free
+  | stand-in; the writing moves to Gemini).
+  | If you switch on automatic recharge on a
+  | provider's own page, also switch on
+  | "Automatic recharge" in your dashboard's
+  | Money tab: these reminders then stop.
+  | Sent by your pipeline from your own
+  | Gmail account.
+SCREENS row (inform, group money):
+  | Top-up reminder. fal runs out in about 9
+  | days - recharge by 21 Decfal (pictures
+  | and clips): about 9 days of credit
+  | left.Recharge fal:
+  | https://fal.ai/dashboard/billingAfter
+  | you recharge, tap "I have recharged" on
+  | your dashboard's Money tab and type the
+  | balance its own page shows now, in US
+  | dollars.If you do nothing: videos
+  | already scheduled still publish, but no
+  | new video can be made once the fal or
+  | Claude credit runs out (pictures have no
+  | free stand-in; the writing moves to
+  | Gemini). If you switch on automatic
+  | recharge on a provider's own page, also
+  | switch on "Automatic recharge" in your
+  | dashboard's Money tab: these reminders
+  | then stop.
+WHATSAPP if opened:
+  | *Topup*
+  | Top-up reminder.
+  | fal runs out in about 9 days - recharge
+  | by 21 Decfal (pictures and clips): about
+  | 9 days of credit left.Recharge fal:
+  | https://fal.ai/dashboard/billingAfter
+  | you ...
+  | If you switch on automatic recharge on a
+  | provider's own page, also switch on
+  | "Automatic recharge" in your dashboard's
+  | Money tab: these reminders then stop.
+  | (whole text: your dashboard)
+
+--- test: tests/test_dash_panel.py::test_the_top_up_mail_says_the_fact_and_the_date_with_one_button_a_service
+E-MAIL inbox line:
+  | [Reality Engine] Needs you: Claude runs
+  | out in about 4 days - recharge by 16
+  | Dec; fal by 21 Dec
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Claude runs out in about 4 days -
+  | recharge by 16 Dec; fal by 21 Dec
+  | Claude credit
+  | 4 days
+  | fal credit
+  | 9 days
+  | Claude (writing and checking): about 4
+  | days of credit left.
+  | fal (pictures and clips): about 9 days
+  | of credit left.
+  | [Recharge Claude]
+  | [Recharge fal]
+  | After you recharge, tap "I have
+  | recharged" on your dashboard's Money tab
+  | and type the balance its own page shows
+  | now, in US dollars.
+  | If you do nothing: videos already
+  | scheduled still publish, but no new
+  | video can be made once the fal or Claude
+  | credit runs out (pictures have no free
+  | stand-in; the writing moves to Gemini).
+  | If you switch on automatic recharge on a
+  | provider's own page, also switch on
+  | "Automatic recharge" in your dashboard's
+  | Money tab: these reminders then stop.
+  | Sent by your pipeline from your own
+  | Gmail account.
+SCREENS row (inform, group money):
+  | Top-up reminder. Claude runs out in
+  | about 4 days - recharge by 16 Dec; fal
+  | by 21 DecClaude (writing and checking):
+  | about 4 days of credit left.fal
+  | (pictures and clips): about 9 days of
+  | credit left.Recharge Claude: https://pla
+  | tform.claude.com/settings/billing
+  | Recharge fal:
+  | https://fal.ai/dashboard/billingAfter
+  | you recharge, tap "I have recharged" on
+  | your dashboard's Money tab and type the
+  | balance its own page shows now, in US
+  | dollars.If you do nothing: videos
+  | already scheduled still publish, but no
+  | new video can be made once the fal or
+  | Claude credit runs out (pictures have no
+  | free stand-in; the writing moves to
+  | Gemini). If you switch on automatic
+  | recharge on a provider's own page, also
+  | switch on "Automatic recharge" in your
+  | dashboard's Money tab: these reminders
+  | then stop.
+WHATSAPP if opened:
+  | *Topup*
+  | Top-up reminder.
+  | Claude runs out in about 4 days -
+  | recharge by 16 Dec; fal by 21 DecClaude
+  | (writing and checking): about 4 days of
+  | credit left.fal (pictures and clips):
+  | about 9 ...
+  | If you switch on automatic recharge on a
+  | provider's own page, also switch on
+  | "Automatic recharge" in your dashboard's
+  | Money tab: these reminders then stop.
+  | (whole text: your dashboard)

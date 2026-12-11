@@ -1,0 +1,51 @@
+KIND watch_blind  plain name: 'A check could not look'  class: card  distinct texts: 2
+
+--- test: tests/test_face2.py::test_f8_a_card_with_no_button_closes_after_336_hours  tier=week urgent=False default=None expires_h=None key='watch_blind|duties|f8'
+RAW TEXT:
+  | The dated-duties step could not run this
+  | time.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A check could not look*
+  | The dated-duties step could not run this
+  | time.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Act now: The
+  | dated-duties step could not run this
+  | time.
+E-MAIL body:
+  | Reality on Trial - Act now
+  | The dated-duties step could not run this
+  | time.
+  | The dated-duties step could not run this
+  | time.
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_face2.py::test_t3_the_duties_card_holds_no_raw_error  tier=week urgent=False default=None expires_h=None key='watch_blind|duties|2026-12-11'
+RAW TEXT:
+  | The dated-duties step could not run this
+  | time; it is tried again at the next run.
+  | Your dated duties are not told until it
+  | runs.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A check could not look*
+  | The dated-duties step could not run this
+  | time; it is tried again at the next run.
+  | Your dated duties are not told until it
+  | runs.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Act now: The
+  | dated-duties step could not run this
+  | time; it is tried again...
+E-MAIL body:
+  | Reality on Trial - Act now
+  | The dated-duties step could not run this
+  | time; it is tried again...
+  | The dated-duties step could not run this
+  | time; it is tried again at the next run.
+  | Your dated duties are not told until it
+  | runs.
+  | Sent by your pipeline from your own
+  | Gmail account.

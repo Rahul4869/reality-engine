@@ -1,0 +1,213 @@
+KIND token_undated  plain name: 'A key has no end date'  class: card  distinct texts: 6
+
+--- test: tests/test_job2b_tick.py::test_an_idle_tick_reads_its_tabs_in_one_request_and_never_reads_a_tab_again_it_did_not_write  tier=week urgent=False default='it is asked once, never again' expires_h=168 key='expiry|GitHub merge key (GH_MERGE_TOKEN)|nodate'
+RAW TEXT:
+  | GitHub merge key (GH_MERGE_TOKEN): this
+  | key has no end date on record: type the
+  | date it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A key has no end date*
+  | GitHub merge key (GH_MERGE_TOKEN): this
+  | key has no end date on record: type the
+  | date it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as ...
+  | (whole text: your dashboard)
+  | If you do nothing: it is asked once,
+  | never again.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed:
+  | GitHub merge key (GH_MERGE_TOKEN): this
+  | key has no end date on...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | GitHub merge key (GH_MERGE_TOKEN): this
+  | key has no end date on...
+  | GitHub merge key (GH_MERGE_TOKEN): this
+  | key has no end date on record: type the
+  | date it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as ...
+  | (whole text: your dashboard)
+  | If you do nothing: it is asked once,
+  | never again (by Mon 14 Dec, 6:00 pm).
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job2b_tick.py::test_an_idle_tick_reads_its_tabs_in_one_request_and_never_reads_a_tab_again_it_did_not_write  tier=week urgent=False default='it is asked once, never again' expires_h=168 key='expiry|Claude Code key (CC_OAUTH_TOKEN)|nodate'
+RAW TEXT:
+  | Claude Code key (CC_OAUTH_TOKEN): this
+  | key has no end date on record: type the
+  | date it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A key has no end date*
+  | Claude Code key (CC_OAUTH_TOKEN): this
+  | key has no end date on record: type the
+  | date it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as ...
+  | (whole text: your dashboard)
+  | If you do nothing: it is asked once,
+  | never again.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed:
+  | Claude Code key (CC_OAUTH_TOKEN): this
+  | key has no end date on...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | Claude Code key (CC_OAUTH_TOKEN): this
+  | key has no end date on...
+  | Claude Code key (CC_OAUTH_TOKEN): this
+  | key has no end date on record: type the
+  | date it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as ...
+  | (whole text: your dashboard)
+  | If you do nothing: it is asked once,
+  | never again (by Mon 14 Dec, 6:00 pm).
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job2b_tick.py::test_an_idle_tick_reads_its_tabs_in_one_request_and_never_reads_a_tab_again_it_did_not_write  tier=week urgent=False default='it is asked once, never again' expires_h=168 key='expiry|Relay key (GH_DISPATCH_TOKEN, Cloudflare)|nodate'
+RAW TEXT:
+  | Relay key (GH_DISPATCH_TOKEN,
+  | Cloudflare): this key has no end date on
+  | record: type the date it shows where it
+  | was made (its Expiry_Calendar row,
+  | 'expires', as YYYY-MM-DD)
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A key has no end date*
+  | Relay key (GH_DISPATCH_TOKEN,
+  | Cloudflare): this key has no end date on
+  | record: type the date it shows where it
+  | was made (its Expiry_Calendar row,
+  | 'expires', as ... (whole text: your
+  | dashboard)
+  | If you do nothing: it is asked once,
+  | never again.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed: Relay
+  | key (GH_DISPATCH_TOKEN, Cloudflare):
+  | this key has no end...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | Relay key (GH_DISPATCH_TOKEN,
+  | Cloudflare): this key has no end...
+  | Relay key (GH_DISPATCH_TOKEN,
+  | Cloudflare): this key has no end date on
+  | record: type the date it shows where it
+  | was made (its Expiry_Calendar row,
+  | 'expires', as ... (whole text: your
+  | dashboard)
+  | If you do nothing: it is asked once,
+  | never again (by Mon 14 Dec, 6:00 pm).
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job2b_tick.py::test_an_idle_tick_reads_its_tabs_in_one_request_and_never_reads_a_tab_again_it_did_not_write  tier=week urgent=False default='it is asked once, never again' expires_h=168 key='expiry|Meta WhatsApp token (WA_TOKEN)|nodate'
+RAW TEXT:
+  | Meta WhatsApp token (WA_TOKEN): this key
+  | has no end date on record: type the date
+  | it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A key has no end date*
+  | Meta WhatsApp token (WA_TOKEN): this key
+  | has no end date on record: type the date
+  | it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+  | If you do nothing: it is asked once,
+  | never again.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed: Meta
+  | WhatsApp token (WA_TOKEN): this key has
+  | no end date on...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | Meta WhatsApp token (WA_TOKEN): this key
+  | has no end date on...
+  | Meta WhatsApp token (WA_TOKEN): this key
+  | has no end date on record: type the date
+  | it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+  | If you do nothing: it is asked once,
+  | never again (by Mon 14 Dec, 6:00 pm).
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job2b_tick.py::test_an_idle_tick_reads_its_tabs_in_one_request_and_never_reads_a_tab_again_it_did_not_write  tier=week urgent=False default='it is asked once, never again' expires_h=168 key='expiry|Meta Page key (META_PAGE_KEY)|nodate'
+RAW TEXT:
+  | Meta Page key (META_PAGE_KEY): this key
+  | has no end date on record: type the date
+  | it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A key has no end date*
+  | Meta Page key (META_PAGE_KEY): this key
+  | has no end date on record: type the date
+  | it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+  | If you do nothing: it is asked once,
+  | never again.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed: Meta
+  | Page key (META_PAGE_KEY): this key has
+  | no end date on record...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | Meta Page key (META_PAGE_KEY): this key
+  | has no end date on record...
+  | Meta Page key (META_PAGE_KEY): this key
+  | has no end date on record: type the date
+  | it shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+  | If you do nothing: it is asked once,
+  | never again (by Mon 14 Dec, 6:00 pm).
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job2b_tick.py::test_an_idle_tick_reads_its_tabs_in_one_request_and_never_reads_a_tab_again_it_did_not_write  tier=week urgent=False default='it is asked once, never again' expires_h=168 key='expiry|Google sign-in (G_REFRESH)|nodate'
+RAW TEXT:
+  | Google sign-in (G_REFRESH): this key has
+  | no end date on record: type the date it
+  | shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A key has no end date*
+  | Google sign-in (G_REFRESH): this key has
+  | no end date on record: type the date it
+  | shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+  | If you do nothing: it is asked once,
+  | never again.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed:
+  | Google sign-in (G_REFRESH): this key has
+  | no end date on record...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | Google sign-in (G_REFRESH): this key has
+  | no end date on record...
+  | Google sign-in (G_REFRESH): this key has
+  | no end date on record: type the date it
+  | shows where it was made (its
+  | Expiry_Calendar row, 'expires', as
+  | YYYY-MM-DD)
+  | If you do nothing: it is asked once,
+  | never again (by Mon 14 Dec, 6:00 pm).
+  | Sent by your pipeline from your own
+  | Gmail account.

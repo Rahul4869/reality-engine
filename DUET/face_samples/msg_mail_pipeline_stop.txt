@@ -1,0 +1,43 @@
+KIND mail:pipeline_stop  plain name: 'Production stopped'  class: alarm  distinct texts: 1
+
+--- test: tests/test_face2.py::test_t6_the_regular_check_and_the_failure_alarm_in_plain_words
+E-MAIL inbox line:
+  | [Reality Engine] Act now: Needs a look
+  | (3 failed tries)
+E-MAIL body:
+  | Reality on Trial - Act now
+  | Needs a look (3 failed tries)
+  | The last 3 tries to make a video failed:
+  | Film 0: stopped before it was finished
+  | (Sat 12 Dec 03:52).
+  | Film 1: stopped before it was finished
+  | (Sat 12 Dec 03:52).
+  | Film 2: stopped before it was finished
+  | (Sat 12 Dec 03:52).
+  | Publishing tries again every hour by
+  | itself. Your dashboard's Health card
+  | shows the latest events in plain words.
+  | Sent by your pipeline from your own
+  | Gmail account.
+SCREENS row (alarm, group needs):
+  | Needs a look (3 failed tries). The last
+  | 3 tries to make a video failed:Film 0:
+  | stopped before it was finished (Sat 12
+  | Dec 03:52).Film 1: stopped before it was
+  | finished (Sat 12 Dec 03:52).Film 2:
+  | stopped before it was finished (Sat 12
+  | Dec 03:52).Publishing tries again every
+  | hour by itself. Your dashboard's Health
+  | card shows the latest events in plain
+  | words.
+WHATSAPP if opened:
+  | *Production stopped*
+  | Needs a look (3 failed tries).
+  | The last 3 tries to make a video
+  | failed:Film 0: stopped before it was
+  | finished (Sat 12 Dec 03:52).Film 1:
+  | stopped before it was finished (Sat 12
+  | Dec 03:52).Film ...
+  | Your dashboard's Health card shows the
+  | latest events in plain words. (whole
+  | text: your dashboard)

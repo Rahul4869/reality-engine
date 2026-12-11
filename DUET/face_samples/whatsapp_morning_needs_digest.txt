@@ -1,0 +1,88 @@
+=== MORNING HEAD ===
+Morning message, Sat 12 Dec
+Scoreboard: no reading yet (the first comes with the daily learning job).
+Needs you: 3 (the first closes Sun 03:56: auto-merge after 24 h green)
+Answers to your inputs: 1
+
+=== MORNING MAIL (whole) ===
+*Needs you*
+
+- Visual idea: <b>Speed ramps</b>
+- Change #41 (tweak) is built and its checks are running. It merges by itself 24 h after every check is green unless you stop it.
+- Rain That Falls Up is held at the script check: nothing goes public. It did not pass: a fresh hook every few seconds and every opened question answered.
+
+*Posted and next*
+
+*Today*
+- Next slot: Sat 12 Dec 21:45 IST (in 17.8 h)
+- In progress: Your Phone Weighs 400 Kilos (SCHEDULED)
+- In progress: Rain That Falls Up (HOLD_QC)
+Source: Episodes tab + slot calendar
+
+*Numbers*
+No video numbers yet: YouTube Analytics shows a video's numbers 48-72 hours after it goes public.
+
+Nothing here now.
+
+*What we learned*
+
+*Experiments*
+Experiments start with the first long video (title/thumbnail and opening tests).
+
+*What we learned* [Technique_Evidence]
+- Proven: none yet
+- Promising: none yet
+- Disproven (retired 60 days): none yet
+- Forecasts: too few measured videos to judge
+- comments kept 0, raised a point 0
+- craft cards with all four fields: 0 of 0; PROXY: 0
+
+Nothing here now.
+
+*Research & observations*
+
+*Hot topics*
+No hot topics yet: the research job writes them every week (Trend_Brief), the outlier scan daily.
+
+*Observations*
+Observations start after the first videos have 48-72 hours of analytics.
+
+Nothing here now.
+
+*Plan and changes*
+
+*Strategy*
+- Next slot Sat 12 Dec 21:45 IST: a long video about the Short viewers picked (three Shorts a week, each a topic of its own).
+- Budget mode: standard (cap Rs 5350).
+- (Interpretation: Built from the slot calendar, the idea bench and the data rules above (rule-based, no AI guess).)
+Source: rule-based from the calendar, the bench and the data rules
+
+*What to post next*
+The idea bench is filling: the scout adds scored premises before each slot.
+
+Nothing here now.
+
+*Your inputs*
+
+- Your input 1: TAKEN - kept word for word as your standing preference for Creative - Ideation & Writers' Room; it is served first in every brief of that department from the next script (Palace item PI-DBEA5F3A28, 2026-12-11).
+
+*Money*
+
+*Spend*
+- Your money this month: Rs 0 of Rs 5350.
+Source: Cost_Log, 11 Dec
+
+- Budget: 40% of the cap is used.
+
+*Decided for you*
+
+Nothing here now.
+
+=== SENT === WA 
+ {"type": "interactive", "interactive": {"type": "list", "header": {"type": "text", "text": "Reality Engine"}, "body": {"text": "Needs you: 3 decisions."}, "action": {"button": "Open", "sections": [{"title": "Menu", "rows": [{"id": "CARD|A2026121122264317246702", "title": "A change is ready", "description": "auto-merge after 24 h green at 03:56"}, {"id": "CARD|A2026121122264317163301", "title": "A visual idea", "description": "parked at 03:56"}, {"id": "CARD|A2026121122264336298305", "title": "Video held: a check", "description": "stays held"}]}]}}}
+
+=== SENT === WA 
+ {"type": "interactive", "interactive": {"type": "list", "header": {"type": "text", "text": "Reality Engine"}, "body": {"text": "Morning message, Sat 12 Dec Scoreboard: no reading yet (the first comes with the daily learning job). Needs you: 3 (the first closes Sun 03:56: auto-merge after 24 h green) Answers to your inputs: 1"}, "action": {"button": "Open", "sections": [{"title": "Menu", "rows": [{"id": "MENU|needs", "title": "Needs you", "description": "3 to decide"}, {"id": "MENU|posted", "title": "Posted and next", "description": "0 open"}, {"id": "MENU|learned", "title": "What we learned", "description": "0 open"}, {"id": "MENU|research", "title": "Research & observations", "description": "0 open"}, {"id": "MENU|plan", "title": "Plan and changes", "description": "0 open"}, {"id": "MENU|inputs", "title": "Your inputs", "description": "1 open"}, {"id": "MENU|money", "title": "Money", "description": "1 open"}, {"id": "MENU|decided", "title": "Decided for you", "description": "0 open"}]}]}}}
+
+=== DIGEST === Reality Engine: Sat 12 Dec digest 
+ <p>Scoreboard: no reading yet (the first comes with the daily learning job).</p><p><b>Mode:</b> standard - Your money this month: Rs 0 of Rs 5350.</p><p><b>This week:</b> Your Phone Weighs 400 Kilos [SCHEDULED], Rain That Falls Up [HOLD_QC]</p><p><b>Waiting for you (optional):</b></p><ul><li>Visual idea: <b>Speed ramps</b> </li><li>Change #41 (tweak) is built and its checks are running. It merges by itself 24 h after every check is green unless you stop it. </li><li>Rain That Falls Up is held at the script check: nothing goes public. It did not pass: a fresh hook every few seconds and every opened question answered. </li></ul>

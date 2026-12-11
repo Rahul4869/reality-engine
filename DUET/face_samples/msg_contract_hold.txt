@@ -1,0 +1,40 @@
+KIND contract_hold  plain name: 'Video held: a check'  class: hold  distinct texts: 1
+
+--- test: tests/test_face2.py::test_t1_a_held_films_card_names_its_checks_in_plain_words  tier=now urgent=True default='stays held' expires_h=48 key='contract|EPT1|script'
+RAW TEXT:
+  | Rain That Falls Up is held at the script
+  | check: nothing goes public. It did not
+  | pass: a fresh hook every few seconds and
+  | every opened question answered; a long
+  | video about a promoted Short opens on
+  | that Short's own footage.
+WHATSAPP (hold; pushed only if an alarm, else opened from a list):
+  | *Video held: a check*
+  | Rain That Falls Up is held at the script
+  | check: nothing goes public.
+  | It did not pass: a fresh hook every few
+  | seconds and every opened question
+  | answered; a long video about a promoted
+  | Short opens on that Short's own footage.
+  | If you do nothing: stays held.
+  buttons: ['Rewrite', 'Approve anyway', 'Discuss']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Rain That
+  | Falls Up is held at the script check:
+  | nothing goes public.
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Rain That Falls Up is held at the script
+  | check: nothing goes public.
+  | Rain That Falls Up is held at the script
+  | check: nothing goes public.
+  | It did not pass: a fresh hook every few
+  | seconds and every opened question
+  | answered; a long video about a promoted
+  | Short opens on that Short's own footage.
+  | Other answers: [Approve anyway] -
+  | [Discuss]
+  | If you do nothing: stays held.
+  | [Rewrite]
+  | Sent by your pipeline from your own
+  | Gmail account.

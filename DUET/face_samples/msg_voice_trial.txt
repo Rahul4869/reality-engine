@@ -1,0 +1,94 @@
+KIND voice_trial  plain name: "Pick the Shorts' voice"  class: card  distinct texts: 2
+
+--- test: tests/test_job4b_face.py::test_f4_one_voice_trial_three_samples_one_tap_each_and_his_silence_keeps_todays_voice  tier=now urgent=False default='the new voice 1 stays' expires_h=72.0 key='voice_trial|2026-12-11T22:22:39Z'
+RAW TEXT:
+  | Your Shorts' new voice, the same lines
+  | three ways. 1 https://example.invalid/vo
+  | ice_trial_1.mp3 the new voice: every
+  | line said for its moment, one flowing
+  | take - what your Shorts use now (about
+  | Rs 0.63 a Short). 2 https://example.inva
+  | lid/voice_trial_2.mp3 the same on
+  | Google's Pro voice model, a preview -
+  | about Rs 0.77 more a Short (Rs 1.40);
+  | your tap switches it on. 3 https://examp
+  | le.invalid/voice_trial_3.mp3 Sadachbia,
+  | a second voice, directed - about Rs 0.63
+  | a Short. Making these cost about Rs
+  | 0.70.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *Pick the Shorts' voice*
+  | Your Shorts' new voice, the same lines
+  | three ways.
+  | 1 https://example.invalid/voice_trial_1.
+  | mp3 the new voice: every line said for
+  | its moment, one flowing take - what your
+  | Shorts use now (about Rs 0.63 a Short).
+  | (whole text: your dashboard)
+  | If you do nothing: the new voice 1
+  | stays.
+  buttons: ['Use 1', 'Use 2', 'Use 3']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Your Shorts'
+  | new voice, the same lines three ways.
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Your Shorts' new voice, the same lines
+  | three ways.
+  | Your Shorts' new voice, the same lines
+  | three ways.
+  | 1 https://example.invalid/voice_trial_1.
+  | mp3 the new voice: every line said for
+  | its moment, one flowing take - what your
+  | Shorts use now (about Rs 0.63 a Short).
+  | (whole text: your dashboard)
+  | Other answers: [Use 2] - [Use 3]
+  | If you do nothing: the new voice 1 stays
+  | (by Mon 14 Dec, 6:00 pm).
+  | [Use 1]
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job4b_face.py::test_f4_one_voice_trial_three_samples_one_tap_each_and_his_silence_keeps_todays_voice  tier=now urgent=False default='the new voice 1 stays' expires_h=72.0 key='voice_trial|2026-12-11T22:22:50Z'
+RAW TEXT:
+  | Your Shorts' new voice, the same lines
+  | two ways. 1 https://example.invalid/voic
+  | e_trial_1.mp3 the new voice: every line
+  | said for its moment, one flowing take -
+  | what your Shorts use now (about Rs 0.63
+  | a Short). 3 https://example.invalid/voic
+  | e_trial_3.mp3 Sadachbia, a second voice,
+  | directed - about Rs 0.63 a Short. Making
+  | these cost about Rs 0.33.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *Pick the Shorts' voice*
+  | Your Shorts' new voice, the same lines
+  | two ways.
+  | 1 https://example.invalid/voice_trial_1.
+  | mp3 the new voice: every line said for
+  | its moment, one flowing take - what your
+  | Shorts use now (about Rs 0.63 a Short).
+  | (whole text: your dashboard)
+  | If you do nothing: the new voice 1
+  | stays.
+  buttons: ['Use 1', 'Use 3']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Your Shorts'
+  | new voice, the same lines two ways.
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Your Shorts' new voice, the same lines
+  | two ways.
+  | Your Shorts' new voice, the same lines
+  | two ways.
+  | 1 https://example.invalid/voice_trial_1.
+  | mp3 the new voice: every line said for
+  | its moment, one flowing take - what your
+  | Shorts use now (about Rs 0.63 a Short).
+  | (whole text: your dashboard)
+  | Other answers: [Use 3]
+  | If you do nothing: the new voice 1 stays
+  | (by Mon 14 Dec, 6:00 pm).
+  | [Use 1]
+  | Sent by your pipeline from your own
+  | Gmail account.

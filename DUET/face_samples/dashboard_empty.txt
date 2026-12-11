@@ -1,0 +1,363 @@
+STATE empty: ALL TABS RENDERED
+
+===== TAB home (as it first shows) =====
+RUNNING
+[Pause]
+Health: no run has been read yet - nothing to judge Not read
+No run has been read yet, so there is nothing to judge. This is not a green light.
+Next video Sat, 12 Dec, 9:45 pm (in 17 h 53 min)
+Checked just now. It refreshes every minute.
+Needs you
+Nothing waits. The safe defaults run.
+Money
+Rs 0of Rs 5,350 this month
+No recharge is due.
+Published
+Nothing is public yet. The first video shows here with its views.
+Goal
+50 days left
+No data yet: it comes with the first daily reading.
+Channel
+Subscribersno data yet
+Needs youAll clear
+Nothing needs you. The pipeline follows its safe defaults.
+[Next up - Sat, 12 Dec, 9:45 pmnext episode (not written yet)Long video]
+
+===== TAB home (every card opened) =====
+RUNNING
+[Pause]
+Health: no run has been read yet - nothing to judge Not read
+No run has been read yet, so there is nothing to judge. This is not a green light.
+Next video Sat, 12 Dec, 9:45 pm (in 17 h 53 min)
+Checked just now. It refreshes every minute.
+Needs you
+Nothing waits. The safe defaults run.
+Money
+Rs 0of Rs 5,350 this month
+No recharge is due.
+Published
+Nothing is public yet. The first video shows here with its views.
+Goal
+50 days left
+No data yet: it comes with the first daily reading.
+Channel
+Subscribersno data yet
+Needs youAll clear
+Nothing needs you. The pipeline follows its safe defaults.
+[Next up - Sat, 12 Dec, 9:45 pmnext episode (not written yet)Long video]
+
+===== TAB videos (as it first shows) =====
+Videosthis month
+Long videos0 out, of 4
+Shorts0 of 8
+One long video costs about Rs 696, one Short about Rs 121.
+Next upin 17 h 53 min
+next episode (not written yet)
+Long video - Sat, 12 Dec, 9:45 pm
+Then
+Sat, 19 Dec, 7:05 pmSat, 26 Dec, 8:50 pm
+Recent
+No video is public yet. The first appears here with its views.
+ChannelReality on Trial
+Subscribersno data yetComes with the first daily reading
+Watch hours, 12 monthsno data yetComes with the first daily reading
+Best video this monthno data yetShows when a video of this month has its 72-hour views
+How viewers respond6 numbers
+-Click-through
+No reading yet
+-30-s hold
+No reading yet
+-Average % watched
+No reading yet
+-Shorts: engaged views per view (a proxy)
+Not enough Shorts yet (0 of 3 read)
+-Subs per 1,000 views
+No reading yet
+0 hWatch hours (all videos)
+The bar: 4,000 h of long videos in 12 months and 1,000 subscribers (YouTube Help 72851)
+Your goalthe road to income
+YouTube Partner Programme
+Today's bar holds until 31 Jan 2027. From 1 Feb 2027 the bar is 8,000 watch hours or 20,000,000 Shorts views.
+50days left
+The Partner Programme's bars come with the next reading.
+Subscribers 0 - watch hours 0 - Shorts views 0
+Income starts with the Partner Programme.
+
+===== TAB videos (every card opened) =====
+Videosthis month
+Long videos0 out, of 4
+Shorts0 of 8
+One long video costs about Rs 696, one Short about Rs 121.
+Next upin 17 h 53 min
+next episode (not written yet)
+Long video - Sat, 12 Dec, 9:45 pm
+Then
+Sat, 19 Dec, 7:05 pmSat, 26 Dec, 8:50 pm
+Recent
+No video is public yet. The first appears here with its views.
+ChannelReality on Trial
+Subscribersno data yetComes with the first daily reading
+Watch hours, 12 monthsno data yetComes with the first daily reading
+Best video this monthno data yetShows when a video of this month has its 72-hour views
+How viewers respond6 numbers
+-Click-through
+No reading yet
+-30-s hold
+No reading yet
+-Average % watched
+No reading yet
+-Shorts: engaged views per view (a proxy)
+Not enough Shorts yet (0 of 3 read)
+-Subs per 1,000 views
+No reading yet
+0 hWatch hours (all videos)
+The bar: 4,000 h of long videos in 12 months and 1,000 subscribers (YouTube Help 72851)
+Your goalthe road to income
+YouTube Partner Programme
+Today's bar holds until 31 Jan 2027. From 1 Feb 2027 the bar is 8,000 watch hours or 20,000,000 Shorts views.
+50days left
+The Partner Programme's bars come with the next reading.
+Subscribers 0 - watch hours 0 - Shorts views 0
+Income starts with the Partner Programme.
+
+===== TAB money (as it first shows) =====
+Moneythis month
+No recharge is due.
+Every balance the pipeline counts lasts beyond the next two weeks.
+Spent this month
+Rs 0
+of the month's money
+Rs 5,350
+0% usedRs 5,350 left
+Balances
+fal Not counted
+Pictures and clips
+not counted
+How much is loaded on fal is not told yet. Tap I have recharged and type the balance fal's own page shows now, in US dollars.
+Recharge [I have recharged]
+Google Not counted
+Voice
+not counted
+Recharge [I have recharged]
+Claude Not counted
+Writing and checking
+not counted
+How much is loaded on Claude is not told yet. Tap I have recharged and type the balance Claude's own page shows now, in US dollars.
+Recharge [I have recharged]
+GitHub Not counted
+The online machines
+not counted
+Not counted recently.
+Raise budget [I raised it]
+What the pipeline counts. The provider's own page is the final word.
+The wide lanes are paid from your API credit, not the month's money: 11 Dec 2026, Rs 2,754 (the figure moves with the days left of the month). Today they are closed (no credit line is open): nothing is paid for them until they open.
+the cost model's credit lines (Settings: the wide lanes' cells)
+Automatic rechargeSwitch on only after you turned on automatic recharge on fal's and Claude's own pages: the reminders then stop.
+[]
+Coming in
+Affiliate sign-ups
+Links in descriptionsRs 0
+YouTube ads
+Start after the Partner Programme's barNot yet
+Client videos
+If you switch them onRs 0
+Spending modeStandard
+[RunwayRs 2,400 a monthOne long case a week (Saturdays), Shorts kept, smaller research and chat caps.] [StandardRs 5,350 a monthTwo long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat.] [GrowthSelf-fundingStandard plus a share of last month's revenue. Switches on by itself when revenue arrives.]
+More about money
+WhatsApp this month
+Cost_Log (item whatsapp)Rs 0 of Rs 100
+0 opening messages, 0 replies
+1000 free replies left this month
+Machine time (GitHub): not counted yet.
+GitHub Actions job times, counted by the pipeline
+Saved against full price this month: Rs 0 (batch prices Rs 0, the prompt cache Rs 0, videos under their estimate Rs 0, cheaper models Rs 0, the credit Rs 0); stopped by a gate before the pictures: not measured.
+Cost_Log, Cache_Stats, Decisions
+The savings line is below. Once a month the recharge advice comes in your morning message: each balance, how long it lasts and one suggested top-up. It needs nothing from you.
+
+===== TAB money (every card opened) =====
+Moneythis month
+No recharge is due.
+Every balance the pipeline counts lasts beyond the next two weeks.
+Spent this month
+Rs 0
+of the month's money
+Rs 5,350
+0% usedRs 5,350 left
+Balances
+fal Not counted
+Pictures and clips
+not counted
+How much is loaded on fal is not told yet. Tap I have recharged and type the balance fal's own page shows now, in US dollars.
+Recharge [I have recharged]
+Google Not counted
+Voice
+not counted
+Recharge [I have recharged]
+Claude Not counted
+Writing and checking
+not counted
+How much is loaded on Claude is not told yet. Tap I have recharged and type the balance Claude's own page shows now, in US dollars.
+Recharge [I have recharged]
+GitHub Not counted
+The online machines
+not counted
+Not counted recently.
+Raise budget [I raised it]
+What the pipeline counts. The provider's own page is the final word.
+The wide lanes are paid from your API credit, not the month's money: 11 Dec 2026, Rs 2,754 (the figure moves with the days left of the month). Today they are closed (no credit line is open): nothing is paid for them until they open.
+the cost model's credit lines (Settings: the wide lanes' cells)
+Automatic rechargeSwitch on only after you turned on automatic recharge on fal's and Claude's own pages: the reminders then stop.
+[]
+Coming in
+Affiliate sign-ups
+Links in descriptionsRs 0
+YouTube ads
+Start after the Partner Programme's barNot yet
+Client videos
+If you switch them onRs 0
+Spending modeStandard
+[RunwayRs 2,400 a monthOne long case a week (Saturdays), Shorts kept, smaller research and chat caps.] [StandardRs 5,350 a monthTwo long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat.] [GrowthSelf-fundingStandard plus a share of last month's revenue. Switches on by itself when revenue arrives.]
+More about money
+WhatsApp this month
+Cost_Log (item whatsapp)Rs 0 of Rs 100
+0 opening messages, 0 replies
+1000 free replies left this month
+Machine time (GitHub): not counted yet.
+GitHub Actions job times, counted by the pipeline
+Saved against full price this month: Rs 0 (batch prices Rs 0, the prompt cache Rs 0, videos under their estimate Rs 0, cheaper models Rs 0, the credit Rs 0); stopped by a gate before the pictures: not measured.
+Cost_Log, Cache_Stats, Decisions
+The savings line is below. Once a month the recharge advice comes in your morning message: each balance, how long it lasts and one suggested top-up. It needs nothing from you.
+
+===== TAB more (as it first shows) =====
+HealthNo runs read yet
+No runs read yet Not read
+Health: no run has been read yet - nothing to judge. No run has been read yet, so there is nothing to judge. This is not a green light.
+Controlssafe defaults always on
+The pipeline is runningPausing holds new videos and anything not yet released.
+[Pause]
+Titles in 6 languagesSpanish, Portuguese, Hindi, German, French, Indonesian.
+[]
+Visual labNew picture styles are tried on a few videos and judged by the numbers.
+[]
+Platform watchYouTube's and the providers' pages are read each week for changes.
+[]
+Affiliate linksDisclosed links in descriptions and the pinned comment.
+[]
+Upload lockOn while YouTube keeps uploads private: new videos wait. Switch it off once Google has approved the audit.
+[]
+Skip a slot below the barOff: the best version is always made. On: a slot whose best idea is below the quality bar is skipped.
+[]
+Characters on screenYour approved character portraits appear in the videos.
+[]
+Shorts Series - kept for the day you are in the Partner Program; nothing changes today
+[]
+Ask for Hype - kept for the day you are in the Partner Program; nothing changes today
+[]
+Shorts a weekEvery topic starts as a Short. Each one is animated in every second.
+[-] 3 [+]
+[Undo the last change]
+Talk it through on WhatsApp
+Write to the pipeline0 of 0 inputs answered, 0 told late, 0 waiting inside their hour
+The organisation's memos: 0 open, 0 past their own clock, 0 at your level
+[Send]
+Moreone tap eachDecided for younone
+Nothing was decided for you in the last two days.What the channel learned0 lessons
+Lessons
+Lessons start after the first videos have their numbers.
+Research
+No hot topics yet: the research job writes them every week (Trend_Brief), the outlier scan daily. Observations start after the first videos have 48-72 hours of analytics.
+Observations
+Observations start after the first videos have 48-72 hours of numbers.
+Experiments
+Experiments start with the first long video.
+Each new long video is read every hour of its first 48 hours: its views, likes, comments and the viewers asking for more. It needs nothing from you.
+Each week the feature watch classes what changed on the platform pages; its rows are below.
+The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.The lab0 experiments live
+No experiment is running.
+What keeps viewers and what loses them
+The retention microscope speaks after a few long videos.The plan6 lines
+*Decisions*
+- Strategy, week of 11 Dec: the plan is 3 long videos and 8 Shorts this month - it fits, Rs 970 free (it buys moving seconds). Formats F1 60 / F2 20 / F3 20; Short formats S1 40 / S2 40 / S3 20. Counting: A 0 of 8 Shorts, B 0 of 8 Shorts, S1 0 of 8 Shorts, S2 0 of 8 Shorts, S3 0 of 8 Shorts, F1 0 of 8 long videos, F2 0 of 8 long videos, F3 0 of 8 long videos. Spin-offs: switched off; they come back only rebuilt. No change this week: every setting is at its target.
+- The launch flagship is not armed: the first long video will be an ordinary one.
+- Videos Rs 0; the organisation Rs 0 of Rs 960.
+Next slot Sat 12 Dec 21:45 IST: a long video about the Short viewers picked (three Shorts a week, each a topic of its own).
+Budget mode: standard (cap Rs 5350).
+Calendar (India time)
+Sat, 12 Dec, 9:45 pm
+in 17 h 53 minSlot
+Sat, 19 Dec, 7:05 pm
+in 7 daysSlot
+Sat, 26 Dec, 8:50 pm
+in 14 daysSlot
+The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.Your inputs0 inputs
+Nothing typed yet. What you write here, on WhatsApp or in the Sheet is kept word for word and answered.Runs and keys0 runs
+No run has been read yet.
+Keys and renewals
+No renewal date is on file.
+
+===== TAB more (every card opened) =====
+HealthNo runs read yet
+No runs read yet Not read
+Health: no run has been read yet - nothing to judge. No run has been read yet, so there is nothing to judge. This is not a green light.
+Controlssafe defaults always on
+The pipeline is runningPausing holds new videos and anything not yet released.
+[Pause]
+Titles in 6 languagesSpanish, Portuguese, Hindi, German, French, Indonesian.
+[]
+Visual labNew picture styles are tried on a few videos and judged by the numbers.
+[]
+Platform watchYouTube's and the providers' pages are read each week for changes.
+[]
+Affiliate linksDisclosed links in descriptions and the pinned comment.
+[]
+Upload lockOn while YouTube keeps uploads private: new videos wait. Switch it off once Google has approved the audit.
+[]
+Skip a slot below the barOff: the best version is always made. On: a slot whose best idea is below the quality bar is skipped.
+[]
+Characters on screenYour approved character portraits appear in the videos.
+[]
+Shorts Series - kept for the day you are in the Partner Program; nothing changes today
+[]
+Ask for Hype - kept for the day you are in the Partner Program; nothing changes today
+[]
+Shorts a weekEvery topic starts as a Short. Each one is animated in every second.
+[-] 3 [+]
+[Undo the last change]
+Talk it through on WhatsApp
+Write to the pipeline0 of 0 inputs answered, 0 told late, 0 waiting inside their hour
+The organisation's memos: 0 open, 0 past their own clock, 0 at your level
+[Send]
+Moreone tap eachDecided for younone
+Nothing was decided for you in the last two days.What the channel learned0 lessons
+Lessons
+Lessons start after the first videos have their numbers.
+Research
+No hot topics yet: the research job writes them every week (Trend_Brief), the outlier scan daily. Observations start after the first videos have 48-72 hours of analytics.
+Observations
+Observations start after the first videos have 48-72 hours of numbers.
+Experiments
+Experiments start with the first long video.
+Each new long video is read every hour of its first 48 hours: its views, likes, comments and the viewers asking for more. It needs nothing from you.
+Each week the feature watch classes what changed on the platform pages; its rows are below.
+The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.The lab0 experiments live
+No experiment is running.
+What keeps viewers and what loses them
+The retention microscope speaks after a few long videos.The plan6 lines
+*Decisions*
+- Strategy, week of 11 Dec: the plan is 3 long videos and 8 Shorts this month - it fits, Rs 970 free (it buys moving seconds). Formats F1 60 / F2 20 / F3 20; Short formats S1 40 / S2 40 / S3 20. Counting: A 0 of 8 Shorts, B 0 of 8 Shorts, S1 0 of 8 Shorts, S2 0 of 8 Shorts, S3 0 of 8 Shorts, F1 0 of 8 long videos, F2 0 of 8 long videos, F3 0 of 8 long videos. Spin-offs: switched off; they come back only rebuilt. No change this week: every setting is at its target.
+- The launch flagship is not armed: the first long video will be an ordinary one.
+- Videos Rs 0; the organisation Rs 0 of Rs 960.
+Next slot Sat 12 Dec 21:45 IST: a long video about the Short viewers picked (three Shorts a week, each a topic of its own).
+Budget mode: standard (cap Rs 5350).
+Calendar (India time)
+Sat, 12 Dec, 9:45 pm
+in 17 h 53 minSlot
+Sat, 19 Dec, 7:05 pm
+in 7 daysSlot
+Sat, 26 Dec, 8:50 pm
+in 14 daysSlot
+The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.Your inputs0 inputs
+Nothing typed yet. What you write here, on WhatsApp or in the Sheet is kept word for word and answered.Runs and keys0 runs
+No run has been read yet.
+Keys and renewals
+No renewal date is on file.

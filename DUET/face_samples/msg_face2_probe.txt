@@ -1,0 +1,22 @@
+KIND face2_probe  plain name: 'Face2 probe'  class: card  distinct texts: 1
+
+--- test: tests/test_face2.py::test_t2_no_exception_class_name_reaches_his_page_or_his_alarm  tier=week urgent=False default='A wins' expires_h=1 key='face2_probe|t2'
+RAW TEXT:
+  | Pick one.
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *Face2 probe*
+  | Pick one.
+  | If you do nothing: A wins.
+  buttons: ['A', 'B']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Pick one.
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Pick one.
+  | Pick one.
+  | Other answers: [B]
+  | If you do nothing: A wins (by Mon 14
+  | Dec, 6:00 pm).
+  | [A]
+  | Sent by your pipeline from your own
+  | Gmail account.

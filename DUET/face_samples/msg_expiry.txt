@@ -1,0 +1,33 @@
+KIND expiry  plain name: 'Something expires soon'  class: card  distinct texts: 1
+
+--- test: tests/test_face2.py::test_f6_done_on_an_expiry_card_tags_the_row_stops_the_urgent_card_and_moves_the_keys_line  tier=week urgent=False default='reminder again nearer the date' expires_h=72 key='expiry|Relay key (GH_DISPATCH_TOKEN, Cloudflare)|14'
+RAW TEXT:
+  | Relay key (GH_DISPATCH_TOKEN,
+  | Cloudflare) expires on 22 Dec 2026 (11
+  | days). How to renew: Regenerate it
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *Something expires soon*
+  | Relay key (GH_DISPATCH_TOKEN,
+  | Cloudflare) expires on 22 Dec 2026 (11
+  | days).
+  | How to renew: Regenerate it
+  | If you do nothing: reminder again nearer
+  | the date.
+  buttons: ['Done']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Relay key
+  | (GH_DISPATCH_TOKEN, Cloudflare) expires
+  | on 22 Dec 2026...
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Relay key (GH_DISPATCH_TOKEN,
+  | Cloudflare) expires on 22 Dec 2026...
+  | Relay key (GH_DISPATCH_TOKEN,
+  | Cloudflare) expires on 22 Dec 2026 (11
+  | days).
+  | How to renew: Regenerate it
+  | If you do nothing: reminder again nearer
+  | the date (by Mon 14 Dec, 6:00 pm).
+  | [Done]
+  | Sent by your pipeline from your own
+  | Gmail account.

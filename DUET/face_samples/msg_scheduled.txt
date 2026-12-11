@@ -1,0 +1,26 @@
+KIND scheduled  plain name: 'Scheduled'  class: inform  distinct texts: 1
+
+--- test: tests/test_face2.py::test_t4_the_scheduled_row_names_india_time_and_offers_take_it_down  tier=week urgent=False default=None expires_h=None key='scheduled|EPS'
+RAW TEXT:
+  | Video scheduled. The SunGoes live Sat 12
+  | Dec 20:30. To stop it, tap Take it down.
+WHATSAPP (inform; pushed only if an alarm, else opened from a list):
+  | *Scheduled*
+  | Video scheduled.
+  | The SunGoes live Sat 12 Dec 20:30.
+  | To stop it, tap Take it down.
+  buttons: ['Take it down']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Video
+  | scheduled. The SunGoes live Sat 12 Dec
+  | 20:30.
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Video scheduled. The SunGoes live Sat 12
+  | Dec 20:30.
+  | Video scheduled.
+  | The SunGoes live Sat 12 Dec 20:30.
+  | To stop it, tap Take it down.
+  | [Take it down]
+  | Sent by your pipeline from your own
+  | Gmail account.

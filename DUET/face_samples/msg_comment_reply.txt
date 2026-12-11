@@ -1,0 +1,31 @@
+KIND comment_reply  plain name: 'Comment reply'  class: inform  distinct texts: 1
+
+--- test: tests/test_job4_face.py::test_the_first_comments_come_with_a_ready_reply_he_may_send_with_one_tap  tier=week urgent=False default=None expires_h=None key='comment_reply|c0'
+RAW TEXT:
+  | A viewer wrote: "Guilty! 0". A reply is
+  | ready: "Noted for the record, @v0.".
+  | Optional: tap Send this reply to post
+  | it.
+WHATSAPP (inform; pushed only if an alarm, else opened from a list):
+  | *A reply is ready*
+  | A viewer wrote: "Guilty! 0".
+  | A reply is ready: "Noted for the record,
+  | @v0.".
+  | Optional: tap Send this reply to post
+  | it.
+  buttons: ['Send this reply', 'Leave it']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: A viewer
+  | wrote: "Guilty! 0".
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | A viewer wrote: "Guilty! 0".
+  | A viewer wrote: "Guilty! 0".
+  | A reply is ready: "Noted for the record,
+  | @v0.".
+  | Optional: tap Send this reply to post
+  | it.
+  | Other answers: [Leave it]
+  | [Send this reply]
+  | Sent by your pipeline from your own
+  | Gmail account.

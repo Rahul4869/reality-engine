@@ -1,0 +1,23 @@
+KIND visual_idea  plain name: 'A visual idea'  class: card  distinct texts: 1
+
+--- test: tests/test_job4_face.py::test_the_first_screen_says_what_went_out_how_it_did_what_waits_and_the_money  tier=week urgent=False default='parked' expires_h=168 key=None
+RAW TEXT:
+  | Visual idea: <b>Speed ramps</b>
+WHATSAPP (card; pushed only if an alarm, else opened from a list):
+  | *A visual idea*
+  | Visual idea: Speed ramps
+  | If you do nothing: parked.
+  buttons: ['Discuss', 'Switch on', 'Park']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Visual idea:
+  | <b>Speed ramps</b>
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Visual idea: <b>Speed ramps</b>
+  | Visual idea: Speed ramps
+  | Other answers: [Switch on] - [Park]
+  | If you do nothing: parked (by Mon 14
+  | Dec, 6:00 pm).
+  | [Discuss]
+  | Sent by your pipeline from your own
+  | Gmail account.

@@ -1,0 +1,71 @@
+KIND card_rule  plain name: 'Card rule'  class: inform  distinct texts: 3
+
+--- test: tests/test_job4_face.py::test_a_technical_note_that_needs_no_act_of_his_does_not_reach_him  tier=now urgent=False default=None expires_h=None key=None
+RAW TEXT:
+  | A message of kind 'x' was sent without a
+  | default or an expiry.
+WHATSAPP (inform; pushed only if an alarm, else opened from a list):
+  | *Card rule*
+  | A message of kind 'x' was sent without a
+  | default or an expiry.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed: A
+  | message of kind 'x' was sent without a
+  | default or an expiry.
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | A message of kind 'x' was sent without a
+  | default or an expiry.
+  | A message of kind 'x' was sent without a
+  | default or an expiry.
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_job4_face.py::test_a_technical_note_that_needs_no_act_of_his_does_not_reach_him  tier=week urgent=False default=None expires_h=None key=None
+RAW TEXT:
+  | the same note
+WHATSAPP (inform; pushed only if an alarm, else opened from a list):
+  | *Card rule*
+  | the same note
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed: the
+  | same note
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | the same note
+  | the same note
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_patch1_owner.py::test_the_dashboard_builds_exactly_the_idea_text_it_shows  tier=week urgent=False default=None expires_h=None key='card_rule|special_ready|2026-12-12'
+RAW TEXT:
+  | A message of kind 'special_ready' was
+  | sent without a default or an expiry. It
+  | was given 'nothing changes; it is
+  | reported in the morning message' and 72
+  | hours.
+WHATSAPP (inform; pushed only if an alarm, else opened from a list):
+  | *Card rule*
+  | A message of kind 'special_ready' was
+  | sent without a default or an expiry.
+  | It was given 'nothing changes; it is
+  | reported in the morning message' and 72
+  | hours.
+  buttons: []
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] No action needed: A
+  | message of kind 'special_ready' was sent
+  | without a default or an...
+E-MAIL body:
+  | Reality on Trial - No action needed
+  | A message of kind 'special_ready' was
+  | sent without a default or an...
+  | A message of kind 'special_ready' was
+  | sent without a default or an expiry.
+  | It was given 'nothing changes; it is
+  | reported in the morning message' and 72
+  | hours.
+  | Sent by your pipeline from your own
+  | Gmail account.

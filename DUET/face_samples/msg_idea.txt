@@ -1,0 +1,130 @@
+KIND idea  plain name: 'Idea'  class: inform  distinct texts: 3
+
+--- test: tests/test_patch1_owner.py::test_the_dashboard_builds_exactly_the_idea_text_it_shows  tier=fyi urgent=False default=None expires_h=None key='idea|planted-1200|{"spec": "x", "kind": "feature"}'
+RAW TEXT:
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every
+WHATSAPP (inform; pushed only if an alarm, else opened from a list):
+  | *Idea*
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | (whole text: your dashboard)
+  buttons: ['Build it', 'Not now']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Make the
+  | first second of every Short louder and
+  | show the clock in...
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Make the first second of every Short
+  | louder and show the clock in...
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | Make the first second of every Short
+  | louder and show the clock in the corner.
+  | (whole text: your dashboard)
+  | Other answers: [Not now]
+  | [Build it]
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_patch1_owner.py::test_the_whatsapp_build_card_shows_the_spec_it_builds  tier=fyi urgent=False default=None expires_h=None key='idea|wamid.S1|{"spec": "clock-0000-0001-0002-0003-0004-0005-0006-0007-0008-0009-0010-0011-0012-0013-0014-0015-0016-0017-0018-0019-0020-0021-0022-0023-0024-0025-0026-0027-0028-0029-0030-0031-0032-0033-0034-0035-0036-0037-0038-0039-0040-0041-0042-0043-0044-0045-0046-0047-0048-0049-0050-0051-0052-0053-0054-0055-0056-0057-0058", "kind": "feature"}'
+RAW TEXT:
+  | Build this? clock-0000-0001-0002-0003-00
+  | 04-0005-0006-0007-0008-0009-0010-0011-00
+  | 12-0013-0014-0015-0016-0017-0018-0019-00
+  | 20-0021-0022-0023-0024-0025-0026-0027-00
+  | 28-0029-0030-0031-0032-0033-0034-0035-00
+  | 36-0037-0038-0039-0040-0041-0042-0043-00
+  | 44-0045-0046-0047-0048-0049-0050-0051-00
+  | 52-0053-0054-0055-0056-0057-0058
+WHATSAPP (inform; pushed only if an alarm, else opened from a list):
+  | *Idea*
+  | Build this
+  | clock-0000-0001-0002-0003-0004-0005-0006
+  | -0007-0008-0009-0010-0011-0012-0013-0014
+  | -0015-0016-0017-0018-0019-0020-0021-0022
+  | -0023-0024-0025-0026-0027-0028-0029-0030
+  | -0031-0032-0033-0034-0035-0036-0037-0038
+  | -0039-0040-0041-0042-0043-0044-0045-0046
+  | -0047-0048-0049-0050-0051-0052-0053-0054
+  | -0055-0056-0057-0058 ... (whole text:
+  | your dashboard)
+  buttons: ['Build it', 'Park']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Build this
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Build this
+  | Build this
+  | clock-0000-0001-0002-0003-0004-0005-0006
+  | -0007-0008-0009-0010-0011-0012-0013-0014
+  | -0015-0016-0017-0018-0019-0020-0021-0022
+  | -0023-0024-0025-0026-0027-0028-0029-0030
+  | -0031-0032-0033-0034-0035-0036-0037-0038
+  | -0039-0040-0041-0042-0043-0044-0045-0046
+  | -0047-0048-0049-0050-0051-0052-0053-0054
+  | -0055-0056-0057-0058 ... (whole text:
+  | your dashboard)
+  | Other answers: [Park]
+  | [Build it]
+  | Sent by your pipeline from your own
+  | Gmail account.
+
+--- test: tests/test_patch1_owner.py::test_the_desks_build_card_shows_the_words_its_tap_builds  tier=week urgent=False default=None expires_h=None key='idea|desk1|{"spec": "add a countdown clock to cold opens", "kind": "feature"}'
+RAW TEXT:
+  | Build this? add a countdown clock to
+  | cold opens
+WHATSAPP (inform; pushed only if an alarm, else opened from a list):
+  | *Idea*
+  | Build this
+  | add a countdown clock to cold opens
+  buttons: ['Build it', 'Not now']
+E-MAIL inbox line (only 'now' tier or alarm is mailed):
+  | [Reality Engine] Needs you: Build this
+  | add a countdown clock to cold opens
+E-MAIL body:
+  | Reality on Trial - Needs you
+  | Build this? add a countdown clock to
+  | cold opens
+  | Build this
+  | add a countdown clock to cold opens
+  | Other answers: [Not now]
+  | [Build it]
+  | Sent by your pipeline from your own
+  | Gmail account.
