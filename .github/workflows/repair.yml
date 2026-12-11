@@ -22,6 +22,7 @@ jobs:
       G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}          # JOB 6: the default route starts claude-build.yml at /repos/<GH_REPO>/... (builds.py:17); without it every repair fell back to the API route
       WI_WORK: rh
       MAX_REPAIRS: "3"
     steps:
