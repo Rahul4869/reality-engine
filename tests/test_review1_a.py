@@ -78,3 +78,32 @@ def test_a9_his_tap_on_the_card_closes_its_failed_defaults_alarm(monkeypatch, se
     NT.expire_defaults(later); assert alarm()["status"] == "OPEN"
     NT.answer(aid, "PICK B")
     a = alarm(); assert a["status"] == "ANSWERED" and a["answer"] == "closed by itself: you answered the message", a
+
+
+# ------------------------------------------------------------------ A10: the "fix request did not run to its end" card leaves when the video is no longer held
+def test_a10_the_lost_fix_request_card_leaves_when_the_video_is_no_longer_held(monkeypatch, setting):
+    from whatifs import manage as MG, builds as BLD, publish as PUB, contract as CON
+    setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setenv("GH_REPO", "him/repo")
+    t6 = dt.datetime(2026, 12, 12, 10, 0, tzinfo=dt.timezone.utc)
+    core.store().append("Episodes", [{"episode_id": "EPA10", "status": "HOLD_QC"}])
+    issues = [{"number": 51, "title": "FIX EPA10", "created_at": core.iso(t6 - dt.timedelta(hours=5))}]
+    monkeypatch.setattr(MG, "_gh", lambda path: list(issues) if path.startswith("/issues") else {"workflow_runs": []})
+    monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: True)
+    setting("FIX_RETRY_STATE", json.dumps({"51": [3, core.iso(t6 - dt.timedelta(hours=2))]}))
+    MG.fix_sweep(t6)
+    card = [r for r in _open("contract_hold") if r["dedupe_key"] == "fix_lost|51"]
+    assert len(card) == 1 and card[0]["episode_id"] == "EPA10", card                                # the card names its video
+    MG.fix_sweep(t6); CON.hold_sweep(); assert [r["id"] for r in _open("contract_hold")] == [card[0]["id"]]      # still held: it stays
+    core.store().replace("Episodes", [{"episode_id": "EPA10", "status": "SCHEDULED"}])             # the hold ended by another road
+    MG.fix_sweep(t6); CON.hold_sweep()
+    assert _open("contract_hold") == [] and not NT.needs(), _open()                                 # it left by itself
+
+
+def test_a10_a_card_written_before_the_mend_leaves_too(monkeypatch, setting):
+    from whatifs import manage as MG
+    setting("TWO_SCREENS_ON", "TRUE"); setting("FIX_RETRY_ON", "FALSE")                             # the switch off: the sweep still closes what is settled
+    core.store().append("Episodes", [{"episode_id": "EPA10B", "status": "LIVE"}, {"episode_id": "EPA10C", "status": "HOLD_QC"}])
+    for n, ep in ((61, "EPA10B"), (62, "EPA10C"), (63, "EPGONE")):
+        NT.send("contract_hold", f"A fix request did not run to its end. Your fix request FIX {ep} was started again 3 times and did not run to its end.", dedupe_key=f"fix_lost|{n}")
+    MG.fix_sweep()
+    assert sorted(r["dedupe_key"] for r in _open("contract_hold")) == ["fix_lost|62", "fix_lost|63"]      # still held, and a video not on record: never closed by a guess
