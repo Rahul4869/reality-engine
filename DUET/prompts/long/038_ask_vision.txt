@@ -1,0 +1,32 @@
+CALL 038 (capture seq 78)
+door: models.ask_vision
+task/role: ask_vision
+episode: 
+fake_key: 
+want_json:   max_tokens: 
+called from: whatifs/qc.py:162 vision_check
+stack (innermost last): tools/rehearsal.py:248 run > whatifs/episode.py:800 produce > whatifs/episode.py:895 _finish > whatifs/qc.py:208 full_check > whatifs/qc.py:162 vision_check
+system chars: 542  user chars: 782  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+You are an independent video QC inspector. For each numbered frame you get the narration line spoken at that moment. Rate match 0-10: does the picture plausibly illustrate or support the line (a control-room screen or the scenario itself during dialogue is fine when it fits)? Set artifact true ONLY for a clear visual defect: garbled or misspelled on-screen text, a melted or distorted face or body, an obvious glitch, a stray interface overlay. Judge only what you see. Return JSON: {"frames":[{"i":0,"match":0,"artifact":false,"note":""}]}
+
+=== USER ===
+FRAMES: 17
+0: "You find out what happens to you."
+1: "Something is wrong with the rain."
+2: "YOU wake up."
+3: "Your pillow floats."
+4: "What If Every Pillow Floated Away?"
+5: "Right now, you and about eight billion people are doing something ordinary."
+6: "But at exactly noon, all of you do it at once."
+7: "That adds up to a number nobody has ever written down for you."
+8: "And somewhere, you still reply 'k' to a long text"
+9: "classic."
+10: "The first ten seconds look harmless to you."
+11: "Then the water in front of you starts to change colour."
+12: "By the end of the hour, the coastline you know has moved."
+13: "So you keep both feet on the floor"
+14: "Future you will thank you."
+15: "Right now, you and about eight billion people are doing something ordinary."
+16: "So"

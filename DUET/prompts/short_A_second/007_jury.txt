@@ -1,0 +1,45 @@
+CALL 007 (capture seq 31)
+door: models.ask
+task/role: jury_flash
+episode: SHB202612110731
+fake_key: jury
+want_json: True  max_tokens: 1200
+called from: whatifs/room2.py:29 _jury_ask
+stack (innermost last): whatifs/shorts2.py:947 run > whatifs/org/runner.py:452 work > whatifs/org/runner.py:295 run > whatifs/org/runner.py:451 act > whatifs/shorts2.py:947 <lambda> > whatifs/shorts2.py:333 write > whatifs/room2.py:44 jury > whatifs/room2.py:29 _jury_ask
+system chars: 681  user chars: 1381  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+Rank these scripts for a vertical Short of a first-person science what-if channel, best first, as a viewer swiping a feed. Judge ONLY what a viewer would feel: (1) would you stop on the first sentence; (2) does it happen to YOU; (3) one clear idea a stranger gets on one listen; (4) does every beat give the eye something new; (5) does the last line make you want to see the first picture again; (6) is it true to the science; (7) does it sound like a person talking, not like an AI or an advert. Scripts are anonymous; never guess who wrote them. Return JSON only: {"ranking": ["<letter>", ...] (every letter once, best first), "weakest_point": {"<letter>": "<one concrete fix>"}}
+
+=== USER ===
+CONTEXT: Premise: What if rain fell upward for an hour?
+
+[A]
+A rain dropped into your warm bathtub.
+The water jumps out of the tub and soaks the whole floor.
+The bathtub cracks and the water keeps pouring out of it.
+It runs down the stairs and fills your kitchen.
+Your neighbours wake up to water running down the street.
+By now boats are rowing past the roofs of your whole town.
+The sea comes in to meet it and the coast starts to vanish.
+And the warm bathtub that started all of this is just...
+
+[B]
+A rain dropped into your warm bathtub.
+The water jumps out of the tub and soaks the whole floor.
+The bathtub cracks and the water keeps pouring out of it.
+It runs down the stairs and fills your kitchen.
+Your neighbours wake up to water running down the street.
+By now boats are rowing past the roofs of your whole town.
+The sea comes in to meet it and the coast starts to vanish.
+And the warm bathtub that started all of this is just...
+
+[C]
+A rain dropped into your warm bathtub.
+The water jumps out of the tub and soaks the whole floor.
+The bathtub cracks and the water keeps pouring out of it.
+It runs down the stairs and fills your kitchen.
+Your neighbours wake up to water running down the street.
+By now boats are rowing past the roofs of your whole town.
+The sea comes in to meet it and the coast starts to vanish.
+And the warm bathtub that started all of this is just...

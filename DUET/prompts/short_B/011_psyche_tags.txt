@@ -1,0 +1,44 @@
+CALL 011 (capture seq 19)
+door: models.ask
+task/role: psyche
+episode: SH202612110731
+fake_key: psyche_tags
+want_json: True  max_tokens: 600
+called from: whatifs/org/psyche.py:101 _ask
+stack (innermost last): tools/rehearsal.py:188 run > whatifs/shorts2.py:950 run > whatifs/org/psyche.py:111 tag > whatifs/org/psyche.py:101 _ask
+system chars: 1193  user chars: 1119  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+You label what a viewer FEELS first. Give each item below the ONE drive it pulls on first, from this closed list only (use the key):
+- curiosity_gap: a question the viewer needs answered
+- unfinished_loop: a story left open that the mind wants to close
+- self_relevance: it is about YOU: your body, your home, your day
+- threat_survival: danger, and what it takes to live through it
+- awe_scale: the vast and the impossible: a size, an age or a number far beyond the everyday
+- surprise_humour: the turn nobody saw coming, and the laugh it brings
+- empathy_loss: feeling for someone who loses something that matters
+- justice_closure: a wrong put right, a debt paid at last
+- social_currency: something worth telling a friend
+- aspiration_power: status and wish-fulfilment: YOU gain the power; a fantasy, never a get-rich claim
+Then give `lead`: the drive that carries the PREMISE, other than self_relevance (every video of this show is about the viewer: that is the house constant, never a lead). Label honestly what is there; never what would sell. Return JSON only, with exactly the items given: {"premise": key, "title": key, "thumb": key, "hook": key, "beats": {"<n>": key}, "lead": key}.
+
+=== USER ===
+PREMISE: What if your shadow arrived one second late?
+TITLE: Your First Days Without the Shadow (Day 1)
+HOOK LINE: Your shadow is gone this morning.
+BEAT 1: Your shadow is gone this morning.
+BEAT 2: Outside, your whole street is quiet, everyone looking up.
+BEAT 3: The radio says nobody knows where the shadow went.
+BEAT 4: At the beach the water lies strangely low and still.
+BEAT 5: Fishing boats lie on their sides where the sea was.
+BEAT 6: Most people walk out on the wet sand to look.
+BEAT 7: You climb to the high road, because the water comes back.
+BEAT 8: A long, slow wave rolls in and covers all the sand.
+BEAT 9: Birds circle over the town and do not know where to land.
+BEAT 10: Your dog will not stop staring at the empty sky.
+BEAT 11: The sun goes down and the night comes darker than ever.
+BEAT 12: Without the shadow, the whole night sky is only cold stars.
+BEAT 13: You cannot see your own hand on the path home.
+BEAT 14: Everyone in town leaves a light on, just to feel safer.
+BEAT 15: And tomorrow, without the shadow, the sea will rise even higher.
+BEAT NUMBERS: 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15

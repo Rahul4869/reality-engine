@@ -1,0 +1,37 @@
+CALL 011 (capture seq 20)
+door: models.ask
+task/role: psyche
+episode: SH202612110731
+fake_key: psyche_tags
+want_json: True  max_tokens: 600
+called from: whatifs/org/psyche.py:101 _ask
+stack (innermost last): tools/rehearsal.py:188 run > whatifs/shorts2.py:950 run > whatifs/org/psyche.py:111 tag > whatifs/org/psyche.py:101 _ask
+system chars: 1193  user chars: 689  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+You label what a viewer FEELS first. Give each item below the ONE drive it pulls on first, from this closed list only (use the key):
+- curiosity_gap: a question the viewer needs answered
+- unfinished_loop: a story left open that the mind wants to close
+- self_relevance: it is about YOU: your body, your home, your day
+- threat_survival: danger, and what it takes to live through it
+- awe_scale: the vast and the impossible: a size, an age or a number far beyond the everyday
+- surprise_humour: the turn nobody saw coming, and the laugh it brings
+- empathy_loss: feeling for someone who loses something that matters
+- justice_closure: a wrong put right, a debt paid at last
+- social_currency: something worth telling a friend
+- aspiration_power: status and wish-fulfilment: YOU gain the power; a fantasy, never a get-rich claim
+Then give `lead`: the drive that carries the PREMISE, other than self_relevance (every video of this show is about the viewer: that is the house constant, never a lead). Label honestly what is there; never what would sell. Return JSON only, with exactly the items given: {"premise": key, "title": key, "thumb": key, "hook": key, "beats": {"<n>": key}, "lead": key}.
+
+=== USER ===
+PREMISE: What if your shadow arrived one second late?
+TITLE: What If a Tiny Shadow Appeared on Your Table?
+HOOK LINE: A tiny shadow landed on your table.
+BEAT 1: A tiny shadow landed on your table.
+BEAT 2: The cups beside it slide toward it and crack into pieces.
+BEAT 3: Your whole table bends down into it with a long, low groan.
+BEAT 4: Then it sinks through the floor and keeps on falling down.
+BEAT 5: Your street folds in toward it like paper pulled down a drain.
+BEAT 6: The whole town slides toward that bright spot.
+BEAT 7: The sea pulls back from every beach and rushes toward it now.
+BEAT 8: And the kitchen table where all of this began is just...
+BEAT NUMBERS: 1,2,3,4,5,6,7,8

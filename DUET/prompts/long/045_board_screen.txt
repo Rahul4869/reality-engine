@@ -1,0 +1,28 @@
+CALL 045 (capture seq 85)
+door: models.ask
+task/role: board_claude
+episode: 
+fake_key: board_screen
+want_json: True  max_tokens: 300
+called from: whatifs/org/palace.py:572 screen
+stack (innermost last): tools/rehearsal.py:248 run > whatifs/episode.py:800 produce > whatifs/episode.py:1020 _finish > whatifs/org/canon.py:88 on_air > whatifs/org/palace.py:506 transition > whatifs/org/palace.py:572 screen
+system chars: 269  user chars: 1304  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+You guard the pinned rules of a YouTube channel's organisation. You read ONE new knowledge item and the pinned rules addressed to its departments. Answer with JSON only: {"weakens": true or false, "rule": the id of the rule it weakens or "", "why": one short sentence}.
+
+=== USER ===
+ITEM: Case 1: Every Pillow Just Left Earth. Case 1 (20261211): What if rain fell upward for an hour?.
+PINNED RULES:
+ai_label: The never-forget core, platform policy and monetisation safety: the AI label.
+not_for_kids: The never-forget core, platform policy and monetisation safety: not made for kids.
+no_reused_or_repetitive: The never-forget core, platform policy and monetisation safety: no reused or repetitive content.
+c6_no_bait: The never-forget core, platform policy and monetisation safety: no bait or fake engagement (C6).
+slop_guard: The never-forget core: the slop guard and its hold - avoid AI slop and repetition.
+accuracy_and_sources: The never-forget core: accuracy and sources.
+his_taste: The never-forget core: his product and taste - a FEELING (dread, wonder, scale, awe, shock) with witty relatable humour; "it happens to YOU", first person, inside the scene, my body.
+the_cast: The never-forget core: the cast - characters to fall in love with.
+money_caps: The never-forget core: the money caps hold.
+the_floor: The never-forget core: the floor.
+breakout_test: The never-forget core: the Breakout Test - all should be considered for maximum breakout instant hit virality and channel monetization and growth.
+Does this contradict or weaken one of these rules? JSON {weakens, rule, why}

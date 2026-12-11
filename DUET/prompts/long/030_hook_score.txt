@@ -1,0 +1,39 @@
+CALL 030 (capture seq 70)
+door: models.ask
+task/role: critic
+episode: EP202612110742
+fake_key: hook_score
+want_json: True  max_tokens: 3000
+called from: whatifs/hooks.py:112 _judge
+stack (innermost last): tools/rehearsal.py:248 run > whatifs/episode.py:732 produce > whatifs/episode.py:159 _stage_plan > whatifs/hooks.py:344 run_hooks > whatifs/hooks.py:153 build_record > whatifs/hooks.py:112 _judge
+system chars: 1786  user chars: 678  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+You are an independent hook judge for a YouTube science channel. You did not write these lines. Be strict and honest.
+Score each candidate 0-10 on: clarity (understood in two seconds, plain words), relevance (about THIS script's premise),
+curiosity (makes a viewer need the next line; highest when the line puts YOU, the viewer, physically inside the impossible situation with a clock, a number or a sensation), promise_accuracy (10 = the script fully delivers everything the line implies; 0 = it promises something the script never shows).
+Set unsupported_claim to true if the line states a fact, number, ranking or reveal that the script does not support.
+SCRIPT:  
+    Something is wrong with the rain.
+    YOU wake up. Your pillow floats. What If Every Pillow Floated Away?
+      Right now, you and about eight billion people are doing something ordinary.
+    But at exactly noon, all of you do it at once.
+DIRECTOR: That adds up to a number nobody has ever written down for you.
+    And somewhere, you still reply 'k' to a long text...   classic.
+ 
+    The first ten seconds look harmless to you.
+SKEPTIC: Then the water in front of you starts to change colour.
+ 
+      By the end of the hour, the coastline you know has moved.
+ 
+    And the strangest part is what happens to you.
+DIRECTOR: So you keep both feet on the floor... just in case.
+    Subscribe. Future you will thank you. Past you was bored. Present you is still here, so.
+    Right now, you and about eight billion people are doing something ordinary.
+    But at exactly noon, all of you do it at once.
+    So... would you keep it?
+The candidates arrive in the user message as JSON.
+Return JSON: {"scores":[{"id":"h0","clarity":0,"relevance":0,"curiosity":0,"promise_accuracy":0,"unsupported_claim":false,"note":""}]}
+
+=== USER ===
+Score them now. CANDIDATES (JSON): [{"id": "h0", "line": "Eight billion people do it at exactly noon."}, {"id": "h1", "line": "The water starts to change colour."}, {"id": "h2", "line": "The strangest part is what happens to you."}, {"id": "h3", "line": "A number nobody has ever written down."}, {"id": "h4", "line": "Nobody has written that number down."}, {"id": "h5", "line": "All of them do it at once."}, {"id": "h6", "line": "Something ordinary happens to eight billion people."}, {"id": "h7", "line": "By noon, the coastline has moved."}, {"id": "h8", "line": "You find out what happens to you."}, {"id": "h9", "line": "Water changes colour, then the coastline moves."}]

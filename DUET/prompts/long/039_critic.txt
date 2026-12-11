@@ -1,0 +1,67 @@
+CALL 039 (capture seq 79)
+door: models.ask
+task/role: critic
+episode: EP202612110742
+fake_key: 
+want_json: True  max_tokens: 6000
+called from: whatifs/contract.py:1729 critique
+stack (innermost last): tools/rehearsal.py:248 run > whatifs/episode.py:800 produce > whatifs/episode.py:968 _finish > whatifs/contract.py:1729 critique
+system chars: 325  user chars: 3233  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+You are a demanding YouTube creative director. Score this episode 0-10 on hook, clarity, humour, visual_variety, audio, accuracy (facts). Be strict: 7 = publishable, 9 = excellent. JSON only: {"hook":n,"clarity":n,"humour":n,"visual_variety":n,"audio":n,"accuracy":n,"notes":"two sentences: the biggest weakness and the fix"}
+
+=== USER ===
+TITLE: What If Every Pillow Floated Away At Once?
+SCRIPT (first 6000 chars):
+## BEAT 1
+[DIRECTOR] [tension] You find out what happens to you.
+[DIRECTOR] [tension] Something is wrong with the rain.
+[DIRECTOR] [tension] YOU wake up. Your pillow floats. What If Every Pillow Floated Away?
+[PUNCH] [DIRECTOR] [calm] Right now, you and about eight billion people are doing something ordinary.
+[tension] [SKEPTIC] But at exactly noon, all of you do it at once.
+DIRECTOR: That adds up to a number nobody has ever written down for you.
+[SKEPTIC] [aside] And somewhere, you still reply 'k' to a long text... [beat] classic.
+## BEAT 2
+[tension] [DIRECTOR] The first ten seconds look harmless to you.
+SKEPTIC: Then the water in front of you starts to change colour.
+[pause:short]
+[PUNCH] [DIRECTOR] [reveal] By the end of the hour, the coastline you know has moved.
+## BEAT 3
+[tension] [SKEPTIC] And the strangest part is what happens to you.
+DIRECTOR: So you keep both feet on the floor... just in case.
+[SKEPTIC] [aside] Subscribe. Future you will thank you. Past you was bored. Present you is still here, so.
+[SKEPTIC] [calm] Right now, you and about eight billion people are doing something ordinary.
+[tension] [DIRECTOR] But at exactly noon, all of you do it at once.
+[DIRECTOR] [close] So... would you keep it?
+
+MEASURED CHECKS:
+problem_loop_closed=PASS (1 repairs on record: 1 proven by the gate, 0 refused, 0 wait)
+appetite_plan=PASS (the appetite plan is written (long, frozen, sha 6e0fc3253de8)
+designed_voices=PASS (every speaker used its designed voice)
+music_bed=PASS (measured live only)
+animation=PASS (13 animated scenes, 50 s)
+real_motion=PASS (measured live only)
+no_frozen_frames=PASS (longest still picture 3.7 s)
+slop_guard=PASS (slop 7/100)
+thumbnails=PASS (thumbnail passed the phone check, runner-up ready)
+titles=PASS (3 scored titles)
+chapters=PASS (1 chapter(s); a 78 s video is too short for YouTube chapters)
+self_review=PASS (hook 10, clarity 10, humour 10, visual_variety 10, audio 10,)
+promise_paid=PASS (promise on screen at 0.3 s)
+impact_map=PASS (hook ok; 2 timed punchlines; similarity 0.00; flash 0/s)
+visual_change=PASS (27 picture states; max hold within 4.0 s; no overload)
+living_characters=PASS (nobody is on screen: no cutaway and no staged scene of a cha)
+breakout_bar=PASS (Breakout Score 100.0 (bar 80; weakest: hook))
+aliveness=N/A (measured in real runs only)
+look_variety=N/A (fake pictures: the look is judged on real films)
+camera_shown=PASS (14 still states in 2 acts: each showed a picture of its own )
+drawn_shown=PASS (the drawn arm held: no explaining moment in this film)
+opening_shown=PASS (the first 19.9 s are the footage of Short SHB202612110742: 7)
+moving_share=PASS (50.2 of 78.5 s move = 63.9% (floor 20%; the lever asks 40%, )
+stock_share=PASS (no real footage in this video)
+viewer_floor=N/A (not judged: the measured checks come first, and a film they )
+film_stranger=N/A (not asked: the stranger looks only at a film every measured )
+look_bar=PASS (7 of 7 look points, beside 2 reference sheet(s) that each pa)
+makers_line=PASS (the film ends on his own line, word for word: "Not for one h)
+takeaways_written=PASS (9 department run(s) complete: six receipts each, playbook ha)

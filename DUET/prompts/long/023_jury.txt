@@ -1,0 +1,24 @@
+CALL 023 (capture seq 63)
+door: models.ask
+task/role: jury_claude
+episode: EP202612110742
+fake_key: jury
+want_json: True  max_tokens: 1200
+called from: whatifs/room2.py:29 _jury_ask
+stack (innermost last): whatifs/org/runner.py:295 run > whatifs/org/runner.py:451 act > whatifs/episode.py:141 <lambda> > whatifs/room.py:267 run_room > whatifs/room.py:364 _run_room > whatifs/room2.py:140 jokes > whatifs/room2.py:44 jury > whatifs/room2.py:29 _jury_ask
+system chars: 374  user chars: 381  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+Rank these alternative lines for ONE moment of a first-person science what-if show, best first. A great line is surprising, clear on one listen, dry rather than loud, true to the speaking voice, and lands its last word. Lines are anonymous. Return JSON only: {"ranking": ["<letter>", ...] (every letter once, best first), "weakest_point": {"<letter>": "<one concrete fix>"}}
+
+=== USER ===
+CONTEXT: Moment: The first ten seconds look harmless to you. Then the water in front of you starts to change colour. 
+
+[A]
+By the end of the hour, the coastline you know has moved.
+
+[B]
+By the end of the hour, the coastline you know has moved. - and that, your honour, is why the Moon now pays rent
+
+[C]
+By the end of the hour, the coastline you know has moved. Objection: gravity.

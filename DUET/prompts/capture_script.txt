@@ -1,0 +1,94 @@
+"""JOB 5 capture (scratch, OUTSIDE the product tree): records the exact system and user text of every model call a fake rehearsal makes.
+Nothing in the product changes: the wrappers call the original functions with the same arguments and return their answers unchanged.
+Usage (from the checkout): CAP_OUT=<file.jsonl> CAP_STOP=short1|long WI_FAKE=1 WI_SMALL=1 WI_WORK=<dir> python /home/claude/job5/capture.py
+"""
+import os, sys, json, threading, traceback, time
+sys.path.insert(0, os.getcwd())
+from whatifs import models as M
+
+OUT = os.environ["CAP_OUT"]; STOP = os.environ.get("CAP_STOP", "")
+LOCK = threading.Lock(); SEQ = [0]; TL = threading.local(); SITES = {}
+HERE = os.path.abspath(__file__)
+
+class StopCapture(BaseException):
+    pass
+
+def _site():
+    """The innermost frame of product code that is not models.py (the caller of the model door) and the whole whatifs/tools stack."""
+    st = [f for f in traceback.extract_stack()[:-2] if os.path.abspath(f.filename) != HERE]
+    prod = [f for f in st if ("/whatifs/" in f.filename or "/tools/" in f.filename) and not f.filename.endswith("whatifs/models.py")]
+    rel = lambda f: f"{f.filename.split('/tableread/')[-1]}:{f.lineno} {f.name}"
+    return (rel(prod[-1]) if prod else ""), [rel(f) for f in prod[-8:]]
+
+def _write(rec):
+    with LOCK:
+        SEQ[0] += 1; rec["seq"] = SEQ[0]; rec["t"] = round(time.time(), 3)
+        with open(OUT, "a", encoding="utf-8") as fh: fh.write(json.dumps(rec, ensure_ascii=True) + "\n")
+
+_ORIG_TAP = M._tap
+def _tap(task, system, prompt):
+    out = _ORIG_TAP(task, system, prompt)
+    ctx = getattr(TL, "ctx", None)
+    if ctx is not None and not ctx.get("done"):
+        ctx["done"] = True
+        _write(dict(ctx["meta"], task=str(task), system=str(out), prompt=str(prompt)))
+    return out
+M._tap = _tap
+def _noop_tap(task, system, prompt): return system        # keeps `if ASK_TAPS:` true so every call passes _tap; returns the system unchanged
+M.ASK_TAPS.insert(0, _noop_tap)
+
+def _wrap(name, kind):
+    orig = getattr(M, name)
+    def w(*a, **k):
+        site, stack = _site()
+        if not site and kind == "ask":
+            site, stack = SITES.get((str(k.get("role", a[0] if a else "")), str(k.get("prompt", a[2] if len(a) > 2 else ""))), ("", []))
+        prev = getattr(TL, "ctx", None)
+        meta = {"door": name, "site": site, "stack": stack}
+        if kind == "ask":
+            meta.update(role=str(k.get("role", a[0] if a else "")), episode=str(k.get("episode") or ""), fake_key=str(k.get("fake_key") or ""),
+                        want_json=k.get("want_json", True), max_tokens=k.get("max_tokens", 6000))
+        if kind == "watch":
+            meta.update(role=str(a[0] if a else k.get("role")), episode=str(k.get("episode") or ""))
+        if kind in ("ask", "watch") and (prev is None or prev.get("done")):
+            TL.ctx = {"meta": meta, "done": False}
+        try:
+            if kind == "direct":
+                system = k.get("system", a[0] if a else ""); prompt = k.get("prompt", a[1] if len(a) > 1 else "")
+                _write(dict(meta, task=name, role=name, episode=str(k.get("episode") or ""), system=str(system), prompt=str(prompt)))
+            return orig(*a, **k)
+        finally:
+            TL.ctx = prev
+    setattr(M, name, w)
+
+for n, kd in (("ask", "ask"), ("ask_watch", "watch"), ("ask_vision", "direct"), ("ask_video", "direct"), ("ask_sheet", "direct")):
+    _wrap(n, kd)
+
+_ORIG_MANY = M.ask_many
+def ask_many(jobs, workers=4):
+    site, stack = _site()
+    for j in jobs: SITES[(str(j.get("role")), str(j.get("prompt", "")))] = (site, stack)
+    return _ORIG_MANY(jobs, workers)
+M.ask_many = ask_many
+
+def _stopper(mod, fn, test):
+    orig = getattr(mod, fn)
+    def w(*a, **k):
+        r = orig(*a, **k)
+        _write({"door": "MARK", "task": f"{mod.__name__}.{fn} returned", "role": "", "episode": str(k.get("episode_id") or ""), "site": "", "stack": [],
+                "system": "", "prompt": json.dumps({x: r.get(x) for x in ("ok", "id", "format", "skipped", "sec", "hook")} if isinstance(r, dict) else str(r)[:200], default=str)})
+        if test(r): raise StopCapture(f"{fn} done")
+        return r
+    setattr(mod, fn, w)
+
+from whatifs import shorts2 as SH, episode as EP
+if STOP == "short1": _stopper(SH, "run", lambda r: True)
+_stopper(SH, "run", lambda r: False) if STOP != "short1" else None
+if STOP == "long": _stopper(EP, "produce", lambda r: isinstance(r, dict) and bool(r.get("ok")))
+
+from tools.rehearsal import run
+try:
+    run()
+except StopCapture as e:
+    print("CAPTURE STOPPED:", e)
+print("CAPTURED", SEQ[0], "calls into", OUT)

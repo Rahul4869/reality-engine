@@ -1,0 +1,23 @@
+"""JOB 5: one captured call per file, in order, named by stage. Non-ASCII characters are written as \\uXXXX (Python's ascii escape), counted in the header.
+Usage: python split.py <capture.jsonl> <out dir> <first seq> <last seq>"""
+import json, os, re, sys
+
+src, out, a, b = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+os.makedirs(out, exist_ok=True)
+def esc(t):
+    n = sum(1 for c in t if ord(c) > 127)
+    return t.encode("ascii", "backslashreplace").decode("ascii"), n
+k = 0
+for line in open(src, encoding="utf-8"):
+    r = json.loads(line)
+    if not a <= r["seq"] <= b or r["door"] == "MARK": continue
+    k += 1
+    stage = re.sub(r"[^A-Za-z0-9_]+", "_", r.get("fake_key") or r.get("task") or r["door"]).strip("_") or "call"
+    sysx, n1 = esc(r["system"]); usr, n2 = esc(r["prompt"])
+    head = [f"CALL {k:03d} (capture seq {r['seq']})", f"door: models.{r['door']}", f"task/role: {r.get('task')}", f"episode: {r.get('episode')}",
+            f"fake_key: {r.get('fake_key', '')}", f"want_json: {r.get('want_json', '')}  max_tokens: {r.get('max_tokens', '')}",
+            f"called from: {r['site']}", "stack (innermost last): " + " > ".join(r.get("stack") or []),
+            f"system chars: {len(r['system'])}  user chars: {len(r['prompt'])}  non-ASCII characters escaped as \\uXXXX: {n1 + n2}"]
+    body = "\n".join(head) + "\n\n=== SYSTEM ===\n" + sysx + "\n\n=== USER ===\n" + usr + "\n"
+    with open(os.path.join(out, f"{k:03d}_{stage}.txt"), "w", encoding="ascii", newline="\n") as fh: fh.write(body)
+print(k, "files in", out)

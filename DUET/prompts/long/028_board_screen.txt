@@ -1,0 +1,18 @@
+CALL 028 (capture seq 68)
+door: models.ask
+task/role: board_claude
+episode: 
+fake_key: board_screen
+want_json: True  max_tokens: 300
+called from: whatifs/org/palace.py:572 screen
+stack (innermost last): whatifs/org/runner.py:452 work > whatifs/org/runner.py:409 run > whatifs/org/execute.py:766 apply > whatifs/org/execute.py:898 _start > whatifs/org/execute.py:312 _do_knowledge > whatifs/org/palace.py:468 add > whatifs/org/palace.py:445 add_many > whatifs/org/palace.py:572 screen
+system chars: 269  user chars: 289  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+You guard the pinned rules of a YouTube channel's organisation. You read ONE new knowledge item and the pinned rules addressed to its departments. Answer with JSON only: {"weakens": true or false, "rule": the id of the rule it weakens or "", "why": one short sentence}.
+
+=== USER ===
+ITEM: Rehearsal item: a slow push in over the city. Rehearsal item of the Execution Engine: hold a slow push in on the floating object over the city, the camera drifting, instead of a locked frame.
+PINNED RULES:
+
+Does this contradict or weaken one of these rules? JSON {weakens, rule, why}

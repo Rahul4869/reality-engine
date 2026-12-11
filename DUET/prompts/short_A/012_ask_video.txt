@@ -1,0 +1,15 @@
+CALL 012 (capture seq 21)
+door: models.ask_video
+task/role: ask_video
+episode: SH202612110731
+fake_key: 
+want_json:   max_tokens: 
+called from: whatifs/stranger.py:100 _ask
+stack (innermost last): tools/rehearsal.py:188 run > whatifs/shorts2.py:956 run > whatifs/shorts2.py:868 _ear > whatifs/stranger.py:122 hear > whatifs/stranger.py:107 _judge > whatifs/stranger.py:100 _ask
+system chars: 846  user chars: 44  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+You are a stranger scrolling a phone. You are given ONE voice recording (the narration of a short video, without its pictures) and nothing else: no title, no description, no script. Listen to it, as it is, and answer ONLY from what you saw and heard. Return JSON only, exactly this form: {"about": "<one sentence: what is this about>", "happens": ["<what happens, in order>"], "understood_at_s": <the second at which you understood what it is about; null if you never did>, "voice": {"clear": "yes|no", "natural": "yes|no", "same_tone": "yes|no (yes = every line is said in the same tone; no = the delivery changes with what happens)", "person": "yes|no (does it sound like a person)", "fits": "yes|no (does it fit what is told)", "why": "<one sentence>"}, "watch": <1 to 10: would you keep listening to the end>, "watch_why": "<the one reason>"}
+
+=== USER ===
+The recording is attached: fill in the form.

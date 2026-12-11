@@ -1,0 +1,45 @@
+CALL 009 (capture seq 18)
+door: models.ask
+task/role: jury_claude
+episode: SH202612110731
+fake_key: jury
+want_json: True  max_tokens: 1200
+called from: whatifs/room2.py:29 _jury_ask
+stack (innermost last): whatifs/shorts2.py:947 run > whatifs/org/runner.py:452 work > whatifs/org/runner.py:295 run > whatifs/org/runner.py:451 act > whatifs/shorts2.py:947 <lambda> > whatifs/shorts2.py:333 write > whatifs/room2.py:44 jury > whatifs/room2.py:29 _jury_ask
+system chars: 681  user chars: 1403  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+Rank these scripts for a vertical Short of a first-person science what-if channel, best first, as a viewer swiping a feed. Judge ONLY what a viewer would feel: (1) would you stop on the first sentence; (2) does it happen to YOU; (3) one clear idea a stranger gets on one listen; (4) does every beat give the eye something new; (5) does the last line make you want to see the first picture again; (6) is it true to the science; (7) does it sound like a person talking, not like an AI or an advert. Scripts are anonymous; never guess who wrote them. Return JSON only: {"ranking": ["<letter>", ...] (every letter once, best first), "weakest_point": {"<letter>": "<one concrete fix>"}}
+
+=== USER ===
+CONTEXT: Premise: What if your shadow arrived one second late?
+
+[A]
+A tiny shadow landed on your table.
+The cups beside it slide toward it and crack into pieces.
+Your whole table bends down into it with a long, low groan.
+Then it sinks through the floor and keeps on falling down.
+Your street folds in toward it like paper pulled down a drain.
+The whole town slides toward that bright spot.
+The sea pulls back from every beach and rushes toward it now.
+And the kitchen table where all of this began is just...
+
+[B]
+A tiny shadow landed on your table.
+The cups beside it slide toward it and crack into pieces.
+Your whole table bends down into it with a long, low groan.
+Then it sinks through the floor and keeps on falling down.
+Your street folds in toward it like paper pulled down a drain.
+The whole town slides toward that bright spot.
+The sea pulls back from every beach and rushes toward it now.
+And the kitchen table where all of this began is just...
+
+[C]
+A tiny shadow landed on your table.
+The cups beside it slide toward it and crack into pieces.
+Your whole table bends down into it with a long, low groan.
+Then it sinks through the floor and keeps on falling down.
+Your street folds in toward it like paper pulled down a drain.
+The whole town slides toward that bright spot.
+The sea pulls back from every beach and rushes toward it now.
+And the kitchen table where all of this began is just...

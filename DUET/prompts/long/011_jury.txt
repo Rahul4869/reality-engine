@@ -1,0 +1,69 @@
+CALL 011 (capture seq 51)
+door: models.ask
+task/role: jury_flash
+episode: EP202612110742
+fake_key: jury
+want_json: True  max_tokens: 1200
+called from: whatifs/room2.py:29 _jury_ask
+stack (innermost last): whatifs/org/runner.py:295 run > whatifs/org/runner.py:451 act > whatifs/episode.py:141 <lambda> > whatifs/room.py:267 run_room > whatifs/room.py:332 _run_room > whatifs/room2.py:86 write > whatifs/room2.py:44 jury > whatifs/room2.py:29 _jury_ask
+system chars: 735  user chars: 2984  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+Rank these narrations for a first-person science what-if show ("it happens to you"), best first. Judge ONLY what a viewer would feel: (1) would a stranger keep watching after the first 10 seconds; (2) is the viewer INSIDE the scene - his home, his body, his day; (3) clear stakes and a curiosity gap that pays off; (4) escalation with 'but/therefore', no 'and then', each step bigger than the last; (5) accurate science in everyday words; (6) an ending that lands - a last consequence and a question worth answering. Ignore length differences. The narrations are anonymous; never guess who wrote them. Return JSON only: {"ranking": ["<letter>", ...] (every letter once, best first), "weakest_point": {"<letter>": "<one concrete fix>"}}
+
+=== USER ===
+CONTEXT: Premise: What if rain fell upward for an hour?. Promise to the viewer: Title: What If Every Pillow Floated Away? | Thumbnail words:  | Thumbnail image: c | The first 30 s must show and say: p
+
+[A]
+## BEAT 1
+[PUNCH] [DIRECTOR] [calm] Right now, you and about eight billion people are doing something ordinary.
+[tension] [SKEPTIC] But at exactly noon, all of you do it at once.
+DIRECTOR: That adds up to a number nobody has ever written down for you.
+[SKEPTIC] [aside] And somewhere, you still reply 'k' to a long text... [beat] classic.
+## BEAT 2
+[tension] [DIRECTOR] The first ten seconds look harmless to you.
+SKEPTIC: Then the water in front of you starts to change colour.
+[pause:short]
+[PUNCH] [DIRECTOR] [reveal] By the end of the hour, the coastline you know has moved.
+## BEAT 3
+[tension] [SKEPTIC] And the strangest part is what happens to you.
+DIRECTOR: So you keep both feet on the floor... just in case.
+[SKEPTIC] [calm] Right now, you and about eight billion people are doing something ordinary.
+[tension] [DIRECTOR] But at exactly noon, all of you do it at once.
+[DIRECTOR] [close] So... would you keep it?
+
+[B]
+## BEAT 1
+[PUNCH] [DIRECTOR] [calm] Right now, you and about eight billion people are doing something ordinary.
+[tension] [SKEPTIC] But at exactly noon, all of you do it at once.
+DIRECTOR: That adds up to a number nobody has ever written down for you.
+[SKEPTIC] [aside] And somewhere, you still reply 'k' to a long text... [beat] classic.
+## BEAT 2
+[tension] [DIRECTOR] The first ten seconds look harmless to you.
+SKEPTIC: Then the water in front of you starts to change colour.
+[pause:short]
+[PUNCH] [DIRECTOR] [reveal] By the end of the hour, the coastline you know has moved.
+## BEAT 3
+[tension] [SKEPTIC] And the strangest part is what happens to you.
+DIRECTOR: So you keep both feet on the floor... just in case.
+[SKEPTIC] [calm] Right now, you and about eight billion people are doing something ordinary.
+[tension] [DIRECTOR] But at exactly noon, all of you do it at once.
+[DIRECTOR] [close] So... would you keep it?
+
+[C]
+## BEAT 1
+[PUNCH] [DIRECTOR] [calm] Right now, you and about eight billion people are doing something ordinary.
+[tension] [SKEPTIC] But at exactly noon, all of you do it at once.
+DIRECTOR: That adds up to a number nobody has ever written down for you.
+[SKEPTIC] [aside] And somewhere, you still reply 'k' to a long text... [beat] classic.
+## BEAT 2
+[tension] [DIRECTOR] The first ten seconds look harmless to you.
+SKEPTIC: Then the water in front of you starts to change colour.
+[pause:short]
+[PUNCH] [DIRECTOR] [reveal] By the end of the hour, the coastline you know has moved.
+## BEAT 3
+[tension] [SKEPTIC] And the strangest part is what happens to you.
+DIRECTOR: So you keep both feet on the floor... just in case.
+[SKEPTIC] [calm] Right now, you and about eight billion people are doing something ordinary.
+[tension] [DIRECTOR] But at exactly noon, all of you do it at once.
+[DIRECTOR] [close] So... would you keep it?

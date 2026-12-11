@@ -1,0 +1,17 @@
+JOB 5 - every prompt a model was sent (fake mode), one file per call, in the order the calls were made, named by stage (the call's fake_key or task).
+Base: week-10dec head b570d4f. Captured on 11 Dec 2026 with the wrapper capture_script.txt (it ran as /home/claude/job5/capture.py, outside the
+product tree; it wraps models.ask / ask_watch / ask_vision / ask_video / ask_sheet / ask_many and models._tap, records the system text AFTER the
+department taps - the text the model receives - and returns every answer unchanged). split_script.txt wrote the files.
+Each file: a header (door, task/role, episode, fake_key, the product line that called the door, the stack), then === SYSTEM === and === USER ===.
+Non-ASCII characters are written as Python \uXXXX escapes; the header counts them (only the long video's briefs hold one or two: an em dash
+in format_engine.py line 9 and similar).
+Runs (all WI_FAKE=1 WI_SMALL=1, WI_WORK outside the checkout, python -m whatifs.cli rehearsal's own run() called by the wrapper):
+  short_B/         WI_SHORT_FORMAT=B, stopped when the first shorts2.run returned (Short SH..., format B, 53.1 s, POSTED). capture seq 9-22.
+  short_A/         WI_SHORT_FORMAT=A, the first shorts2.run (Short SH..., format A, hook verdict_first, 29.0 s). capture seq 10-23.
+  short_A_second/  the same run's second Short (SHB..., format A, hook impossible_number). capture seq 25-38. That run then stopped at
+                   tools/rehearsal.py:195 (short_type FAIL: the top line 3.9% of the frame, least 4%) before any long video.
+  long/            WI_SHORT_FORMAT=S1 (the A-forced and the default-draw runs both stop at that short_type hold on this machine, the B-forced run
+                   at short_kept: the offline writer gives the same B script for both premises), stopped when episode.produce returned ok.
+                   capture seq 41-85: the long video EP... (format F1), from its premise judges to its last check.
+The calls before each Short (the premise bench, the research brief, the Board's screen of the cast) are not part of a Short or the long video and
+are not saved here.

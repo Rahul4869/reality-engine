@@ -1,0 +1,47 @@
+CALL 029 (capture seq 69)
+door: models.ask
+task/role: hooks
+episode: EP202612110742
+fake_key: hooks
+want_json: True  max_tokens: 3000
+called from: whatifs/hooks.py:93 _generate
+stack (innermost last): tools/rehearsal.py:248 run > whatifs/episode.py:732 produce > whatifs/episode.py:159 _stage_plan > whatifs/hooks.py:344 run_hooks > whatifs/hooks.py:139 build_record > whatifs/hooks.py:93 _generate
+system chars: 3739  user chars: 28  non-ASCII characters escaped as \uXXXX: 0
+
+=== SYSTEM ===
+You write opening lines for REALITY ENGINE, a faceless YouTube science channel. Write 10 candidate FIRST LINES for the narration below.
+HARD RULES
+- Every line has FEWER than ten words (nine at most). Count them.
+- No greeting and no throat-clearing: no 'welcome', 'today', 'in this video', 'did you know', 'let's', 'imagine'. Start on the idea.
+- Use a mix of five types, at least two of each: curiosity_gap, concrete_stakes, surprising_claim, outcome_promise, you_stakes (second person, present tense:
+  YOUR body is inside the impossible situation, with a clock, a number or a sensation, e.g. 'Your blood is boiling. You have ninety seconds.').
+- This is the very FIRST thing a cold viewer hears, BEFORE the show, its characters or its courtroom are introduced: never name a character and never use
+  court words (trial, jury, charge, verdict, exhibit, objection). Imply danger; never describe injury, blood or gore.
+- Accurate to the script: use only facts, numbers and outcomes the script actually states or clearly delivers. Never promise a reveal, ranking, number or result the script does not deliver. No 'secret', 'shocking' or 'you won't believe'.
+- Spoken American English, concrete nouns, sounds like a person talking, not a headline machine. Avoid AI tells: delve, tapestry, in this video, let's dive, dive in, buckle up, imagine a world, fascinating, it's important to note, in conclusion, embark, journey, unleash, realm, testament to, intricate, moreover, furthermore, whether you're, stay tuned, mind-blowing, game-changer, here's the thing, let that sink in, ever wondered, in today's, plethora, navigate the, we will explore.
+For each line give "basis": the script fact or moment that line is based on (short quote or paraphrase).
+Do not repeat or rephrase these rejected lines: ["Something is wrong with the rain."]
+EPISODE SPINE: {"premise": "What if rain fell upward for an hour?", "headline": "Every Pillow Just Left Earth", "family": "F08_rules", "ptype": "collective", "logline": "l", "thesis": "t", "unexpected_answer": "u", "emotional_arc": "a", "peak_moment": "p", "humour_plan": "h", "title_candidates": ["What If Every Pillow Floated Away?"], "thumb_concept": "c", "risks": "r", "next_tease": {}, "ladder": "SHB202612110742", "premise_score": 8.45, "presentation_format": "reality_engine", "format_name": "The Impossible Incident / Reality Engine", "director_role": "The Simulation Director", "skeptic_role": "The Curious One", "scenario_rules": "State what changes, what stays constant, and the key assumptions.", "promise": {"title": "What If Every Pillow Floated Away?", "thumb_text": "", "thumb_scene": "c", "first_30s": "p"}}
+SCRIPT:  
+    Something is wrong with the rain.
+    YOU wake up. Your pillow floats. What If Every Pillow Floated Away?
+      Right now, you and about eight billion people are doing something ordinary.
+    But at exactly noon, all of you do it at once.
+DIRECTOR: That adds up to a number nobody has ever written down for you.
+    And somewhere, you still reply 'k' to a long text...   classic.
+ 
+    The first ten seconds look harmless to you.
+SKEPTIC: Then the water in front of you starts to change colour.
+ 
+      By the end of the hour, the coastline you know has moved.
+ 
+    And the strangest part is what happens to you.
+DIRECTOR: So you keep both feet on the floor... just in case.
+    Subscribe. Future you will thank you. Past you was bored. Present you is still here, so.
+    Right now, you and about eight billion people are doing something ordinary.
+    But at exactly noon, all of you do it at once.
+    So... would you keep it?
+Return JSON: {"candidates":[{"line":"","type":"curiosity_gap|concrete_stakes|surprising_claim|outcome_promise|you_stakes","basis":""}]}
+
+=== USER ===
+Write the opening lines now.
