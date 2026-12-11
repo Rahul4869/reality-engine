@@ -244,3 +244,15 @@ def test_t4_the_scheduled_row_names_india_time_and_offers_take_it_down(monkeypat
     row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     assert NT.klass(row["kind"]) == NT.INFORM and json.loads(row["buttons"])[0][0] == "Take it down" and row["expires_at"], row      # optional: nothing new waits on him
     NT.answer(aid, "UNPOST EPS"); assert got == ["EPS"]                                                              # the tap reaches the take-down that exists
+
+
+# ------------------------------------------------------------------ T5: no batch name, no stale "after the launch" on his page
+def test_t5_the_landed_parts_speak_as_landed_without_a_batch_name(setting):
+    setting("TWO_SCREENS_ON", "TRUE"); setting("RECHARGE_ADVICE_ON", "TRUE"); s = DS.build_snapshot()                  # the shipped value (core.DEFAULTS); conftest runs it FALSE
+    a, t = s["learning"]["appetite"]["note"], s["money"]["treasury"]["note"]
+    assert "first 48 hours" in a and "V4b" not in a and "batch" not in a, a
+    assert t.startswith("The savings line is below.") and "after the launch" not in t and "batch" not in t, t
+    page = open("mission_control/mission_control.html", encoding="utf-8").read()
+    assert "batch V4b" not in page and "the treasury batch after the launch" not in page                             # the page's own sample says the same
+    setting("APPETITE_ON", "FALSE"); setting("RECHARGE_ADVICE_ON", "FALSE"); s = DS.build_snapshot()
+    assert s["learning"]["appetite"]["note"] == DS.NOTES["appetite_off"] and s["money"]["treasury"]["note"] == DS.NOTES["treasury_off"]
