@@ -1754,13 +1754,20 @@ def failure_watch():
             try: send, why, mids = RP.alarm(eps)
             except Exception as x: log(f"repair loop: the alarm's class could not be read ({type(x).__name__}: {scrub(x)[:120]}) - the alarm goes as before", "WARN"); send, why, mids = True, [], []
             if not send: return
-            sent = NT.mail("pipeline_stop", "Needs a look (3 failed tries)", dedupe_key="pipeline_stop|fails", html="<p>The last 3 tries to make a video failed. What went wrong:</p><ul>" +
-                      "".join(f"<li>{x}</li>" for x in (why and [escape(w) for w in why] or [escape(e.get('notes','')[:200]) for e in eps])) +
+            log("the 3 failed tries: " + " | ".join(why or [f"{e.get('episode_id')}: {str(e.get('notes') or '')[:200]}" for e in eps]), "WARN")      # FACE2 T6: the reasons and raw notes are the log's (and the repair memos')
+            sent = NT.mail("pipeline_stop", "Needs a look (3 failed tries)", dedupe_key="pipeline_stop|fails", html="<p>The last 3 tries to make a video failed:</p><ul>" +
+                      "".join(f"<li>{escape(_failed_words(e))}</li>" for e in eps) +
                       "</ul><p>Publishing tries again every hour by itself. Your dashboard's Health card shows the latest events in plain words.</p>")
             if sent is not False:                                       # CR-B7b_1 4: the memos leave the card road only on a mail that went (PUB.email answers False without raising)
                 try: RP.told(mids)
                 except Exception as x: log(f"repair loop: the alarm's memos were not marked ({type(x).__name__}: {scrub(x)[:120]}) - their cards go as before", "WARN")
                 set_setting("FAIL_MAIL_AT", iso())                      # READERS_B7bc_sf 2: the 3-day gap starts only on a mail that went - a False answer is tried again at the next watch
+
+def _failed_words(e):
+    """FACE2 T6: a failed try as he reads it - its title and when it stopped (India time), never its raw notes."""
+    from whatifs.contract import _ist
+    t = str(e.get("title") or "").strip(); at = e.get("updated") or e.get("slot_et")
+    return f"{t or 'A video'}: stopped before it was finished" + (f" ({_ist(at)})." if parse_iso(at) else ".")
 
 def settings_keys():
     return {r["key"] for r in store().rows("Settings")}

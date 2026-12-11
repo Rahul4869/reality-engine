@@ -258,3 +258,22 @@ def test_t5_the_landed_parts_speak_as_landed_without_a_batch_name(setting):
     assert "batch V4b" not in page and "the treasury batch after the launch" not in page                             # the page's own sample says the same
     setting("APPETITE_ON", "FALSE"); setting("RECHARGE_ADVICE_ON", "FALSE"); s = DS.build_snapshot()
     assert s["learning"]["appetite"]["note"] == DS.NOTES["appetite_off"] and s["money"]["treasury"]["note"] == DS.NOTES["treasury_off"]
+
+
+# ------------------------------------------------------------------ T6: no log-like line - the tick's true name; the failure alarm in plain words
+def test_t6_the_regular_check_and_the_failure_alarm_in_plain_words(monkeypatch, setting):
+    from whatifs import manage as MG, publish as PUB
+    from whatifs.org import repairs as RP
+    setting("TWO_SCREENS_ON", "TRUE"); now = core.now_utc(); t = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    core.store().append("Run_Log", [{"ts": t, "job": "tick", "level": "INFO", "message": "x"}])
+    assert [e["text"] for e in DS._events([])["rows"]] == ["The regular check ran fine."]
+    page = open("mission_control/mission_control.html", encoding="utf-8").read(); assert "half-hourly" not in page
+    mails = []; monkeypatch.setattr(PUB, "email", lambda subject, html, kind="essential": mails.append(html) or True)
+    monkeypatch.setattr(RP, "alarm", lambda eps: (True, ["D6 render: the render run stopped with RuntimeError: the encoder stopped"], []))
+    core.store().append("Episodes", [{"episode_id": f"EPF{i}", "status": "FAILED", "title": f"Film {i}", "updated": t,
+                                      "notes": "QC hold: attempts=2 | KeyError('x') C:/runner/work/a.json"} for i in range(3)])
+    MG.failure_watch()
+    row = next(r for r in NT.open_rows() if r["kind"] == "pipeline_stop")
+    for text in (mails[0], row["text"]):
+        assert "Film 0: stopped before it was finished" in text and not any(w in text for w in ("KeyError", "attempts=", "a.json", "RuntimeError", "D6 render")), text
+    assert any("D6 render" in str(r.get("message")) for r in core._logbuf + core.store().rows("Run_Log"))            # the reasons are kept for the repair

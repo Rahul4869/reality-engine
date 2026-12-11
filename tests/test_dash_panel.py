@@ -63,7 +63,7 @@ def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
     assert set(v["month"]) == {"long", "shorts", "src"} and all(isinstance(v["month"][k][n], int) for k in ("long", "shorts") for n in ("done", "plan"))
     assert [r["id"] for r in snap["balances"]["rows"]] == ["fal", "google", "claude", "github"]
     assert [e["text"] for e in snap["events"]["rows"]] == ["You tapped Pause: done.", "The daily learning had an error. It is tried again at its next run.",
-                                                           "The half-hourly check ran fine."]
+                                                           "The regular check ran fine."]      # FACE2 T6 (moved): the tick is not half-hourly on GitHub
     assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False}
 
 def test_three_readings_make_a_verdict_against_his_own_usual():
