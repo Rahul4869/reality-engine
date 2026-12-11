@@ -75,7 +75,7 @@ CANNOT TELL, grouped by reason:
 
 What runs by itself, and when
 1. Every 30 minutes the regular check runs on GitHub's machines, makes and releases what is due, carries out taps - .github/workflows/pipeline.yml:4 (cron 7,37), SYSTEM.md section 7 (dash_drain, tick, produce); whatifs/manage.py:368 tick.
-2. Every hour pre-production writes ahead - .github/workflows/preprod.yml:6 (cron 17 * * * *); whatifs/preprod.py.
+2. Every hour pre-production can write a coming slot's script early - .github/workflows/preprod.yml:6 (cron 17 * * * *); whatifs/preprod.py:1 (the writers' room for a future slot runs early).
 3. Daily about 3:11 pm India time, learning reads numbers and runs the week's research when due - .github/workflows/learn.yml:4 (41 9 UTC = 15:11 IST); whatifs/cli.py:179-183; whatifs/org/rnd.py:332-340.
 4. Mondays the trend scout; the 1st the monthly brief - .github/workflows/trends.yml:4 (23 5 * * 1); .github/workflows/brief.yml:4 (15 6 1 * *); whatifs/cli.py:177-185.
 5. At most four long videos a month on Saturdays (US Eastern), three Shorts a week, at most eight a month, fewer when money does not pay - whatifs/core.py:812 (STANDARD_MAX_LONG_PER_MONTH 4), :465 (PUBLISH_DAYS Sat), :944-945 (3 a week, 8 a month), :1447 (SPLIT_ON).
@@ -124,7 +124,7 @@ Balances
 40. Recharge opens the service's own page; GitHub's is Raise budget - whatifs/dash.py:741-744; mission_control/mission_control.html:997-998 (rechargeLink, "Raise budget").
 41. After paying, I have recharged + the balance in USD; GitHub: I raised it + the dollars added - mission_control/mission_control.html:808; whatifs/dash.py:747 (FUND_WORDS), :965-981 (funded).
 42. "Not counted" until a first recharge is recorded - whatifs/dash.py:901-904 (UNTRACKED rows).
-43. When fal or Claude has run out, new paid work stops until recharged - whatifs/governor.py:564-575 (_left_ok > USD 0.40; fal_allowed, claude_allowed).
+43. When fal has run out, no new picture or clip is bought until recharged - whatifs/governor.py:564-570 (_left_ok > USD 0.40; fal_allowed); whatifs/media.py:164, :226, :298 and whatifs/episode.py:803 ("fal credit exhausted"). (Claude was left out on purpose: claude_allowed only gates extras - whatifs/org/finance.py:251, strategy.py:417 - so an empty Claude balance is not proven to stop work.)
 44. Once a month the recharge advice in the morning message - whatifs/dash.py:23 (NOTES treasury), :357; whatifs/core.py:1524 (RECHARGE_ADVICE_ON TRUE).
 
 When a service fails

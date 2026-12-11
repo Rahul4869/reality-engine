@@ -5,7 +5,7 @@ This page is for the owner, once setup is finished. It uses plain words only.
 ## What runs by itself, and when
 
 Every 30 minutes the regular check runs on GitHub's online machines: it makes and releases the videos that are due and carries out your taps.
-Every hour, pre-production writes ahead for the slots that are coming.
+Every hour, pre-production can write the script of a coming slot early.
 Every day at about 3:11 pm India time, the learning job reads the channel's numbers and runs the week's research when it is due.
 Every Monday the trend scout looks for topics, and on the 1st of each month the monthly brief is written.
 As shipped, the channel makes at most four long videos a month, on Saturdays (United States Eastern time), and three Shorts a week, at most eight a month - fewer when the month's money does not pay for more.
@@ -58,7 +58,7 @@ Each row shows what the pipeline counts - the recharges you recorded minus what 
 Recharge opens that service's own page: fal's billing page, Google AI Studio's usage page and Claude's billing page; on the GitHub row, Raise budget opens GitHub's billing page.
 After you pay there, tap I have recharged and type the balance that page now shows, in US dollars; on the GitHub row, tap I raised it and type the dollars you added.
 A row says it is not counted until you record a first recharge.
-When fal or Claude has run out, new paid work stops until it is recharged.
+When fal has run out, no new picture or clip is bought until it is recharged.
 Once a month the morning message carries the recharge advice: each balance, how long it lasts and one suggested top-up.
 
 ## When a service fails
