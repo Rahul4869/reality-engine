@@ -295,3 +295,41 @@ USED THIS WEEK is the reading this file asks for. The total is USD 500 by the ow
 So: do EVERY open job, 5 to 13, in the order given above (job 9 at once; job 8 and job 10 part 2 jump the queue when their
 head is named). First line of every report and answer: CREDIT: USD x of 500 used. No new job once x reaches 425. ALL work stops
 at x = 450. The rule "only jobs 9, 8, 10, 6 and 5" holds only if the USD-used figure itself can no longer be read.
+
+## 11 DEC 2026, 07:54 UTC - TWO MORE JOBS (14 AND 15): THE OWNER'S ORDER "do all the heavy lifting before delivering me"
+HIS WORDS (11 Dec): "Doing heavy lifts now would allow no faults, bugs or feature failures or faults discoveries later which
+would cause repair jobs ... which will eat up soo much of api tokens budget and reduce my monthly budget uselessly which could
+have been done now". After this delivery no session ever mends anything: a fault found later costs him money every time.
+ORDER: job 15, then job 14, side by side with the others wherever you can, after job 9's first pass. Job 8 and job 10 part 2
+still jump every queue. The END line above now reads: when jobs 5 to 15 are reported.
+
+## JOB 14 - A YEAR IN PRACTICE: WHAT BREAKS WITH TIME, WHAT GROWS, WHAT FLOATS (branch duet/year; tests and reports; a mend only
+## as a small separate commit where a product fault is proven)
+(a) THE CLOCK. Run the pipeline's ticks in fake mode with the clock moved through twelve months from 12 Dec 2026: the 1st of
+    every month, 31 Dec to 1 Jan 2027 (Google's voice price steps that day), a 28-day and a 31-day month, a long video's
+    Saturday slot across a month's end. Watch everything keyed by a month, a week or a year: the month's money split and its
+    caps, the stamps of every once-a-month card and note, the reminders, a build that waits for the 1st, the month's count of
+    4 long videos and 12 Shorts. Every fault: the date, the case, file:line.
+(b) WHAT GROWS. Everything the pipeline writes and never removes: each Sheet tab (after twelve months of 4 + 12: its rows and
+    cells against Google's limit; which reads take a whole tab on every tick and how slow they get), the files on Drive (GB
+    after twelve months against the free 15 GB; what removes old work files), GitHub (artifacts, caches, their retention and
+    what storage they use), the dashboard's store, the logs. For each: the growth a month measured in fake mode, the limit,
+    the month it is reached, and whether the pipeline cleans up or warns him BEFORE it.
+(c) WHAT FLOATS. Every version that is not pinned: the runner image, Python and its packages, ffmpeg, node, every `uses:`
+    action and its tag, fonts, models found live. For each: what happens to a video when it changes under the pipeline, and
+    whether a test catches it before a paid run. On your branch only, as a file and not applied to any workflow: a constraints
+    file of the exact package versions of a green Linux run.
+REPORT: DUET/REPORT_JOB_14.md - the faults that would cost a paid repair first.
+
+## JOB 15 - EVERY OUTSIDE SERVICE FAILS IN EVERY WAY (branch duet/outage; fake mode; tests and reports)
+For EACH outside service the newest week-10dec-join head calls (and again on FINAL HEAD if it differs) - the writer's model,
+Google's models (pictures, voice, the look test and the hearing test), fal (clips), YouTube (upload, schedule, reading the
+numbers), the Sheet, Drive, WhatsApp, e-mail, the dashboard's store, GitHub's own dispatch - put in, one at a time: the key
+missing; the key refused; the balance or quota used up; the model or endpoint gone; a time-out; a reply of the wrong shape;
+an upload cut half way. PROVE for each:
+   - nothing is paid twice and no call repeats without end (count the fake calls: a retry storm is the costliest fault);
+   - the video is held or resumed: never lost, never published half-checked;
+   - he gets ONE plain card or note saying what happened and what, if anything, he taps (a Recharge link where money ran out),
+     not one on every tick;
+   - the next tick recovers by itself once the service answers again; the month still reaches its count.
+REPORT: DUET/REPORT_JOB_15.md - a table service x failure -> what happened; the faults first, each with file:line.
