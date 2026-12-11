@@ -235,6 +235,39 @@ def test_s6_the_time_a_label_names_is_read_right_and_the_voice_reads_it_the_same
     assert AB.day_min("6") is None and AB.day_min("13 pm") is None                                                # a bare number or a wrong hour is no clock
 
 
+# ------------------------------------------------------------------ S11: the kept-Shorts card leaves by itself; Post it closes that Short's kept row
+def test_s11_the_kept_shorts_card_leaves_with_the_stops_wait_or_when_a_short_is_made_and_post_it_closes_the_kept_row(monkeypatch, setting):
+    """Review 1 area 3 no. 1: the kept-Shorts card never left his list (in WAITS: no clock; nothing closed it; each run added one), and after Post it
+    the Short's "kept, not posted" row stayed and was wrong. MENDED: out of WAITS, the card's clock is the stop's wait (SHORT_STOP_WAIT_H); a Short
+    made after the run closes it; Post it closes that Short's kept row."""
+    from tests.test_mend_11dec import _kept_rows, _rp_on
+    from whatifs import shorts2 as SH, specials as SP, notify as NT
+    _rp_on(setting); SP.register(); now = core.now_utc(); posted = []
+    monkeypatch.setattr(SP, "approve", lambda sid, replace=False, kept=False: posted.append(sid) or f"posted {sid}")
+    assert "shorts_kept" not in NT.WAITS
+    def card(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "shorts_kept"]
+    run = ("SH209912121001", "SH209912121002", "SH209912121003")
+    _kept_rows(now, (run[0], 30, "HELD (short_stranger)"), (run[1], 29, "FILE_HELD (short_moving)"), (run[2], 28, "HELD (short_stranger)"))
+    _ledger(run[2], "short_file", "short_stranger", "FAIL")
+    SH.cadence(now); c = card(); assert len(c) == 1, c
+    h = (core.parse_iso(c[0]["expires_at"]) - core.parse_iso(c[0]["created"])).total_seconds() / 3600; assert abs(h - 72) < 0.05, h      # was: no clock
+    NT.expire_defaults(now=now + dt.timedelta(hours=73)); assert card()[0]["status"] not in ("OPEN", "QUEUED"), card()                # it left his list
+    # a second run: its card closes the moment a Short is made after it
+    later = now + dt.timedelta(hours=100); run2 = ("SH209912121011", "SH209912121012", "SH209912121013")
+    _kept_rows(later, (run2[0], 30, "HELD (short_stranger)"), (run2[1], 29, "HELD (short_stranger)"), (run2[2], 28, "FILE_HELD (short_type)"))
+    SH.cadence(later); c2 = [r for r in card() if r["episode_id"] == run2[2]]; assert len(c2) == 1 and c2[0]["status"] in ("OPEN", "QUEUED"), c2
+    core.store().append("Specials", [{"ts": core.iso(later - dt.timedelta(hours=1)), "id": "SH209912121020", "kind": "short", "status": "POSTED", "made": core.iso(later), "yt_id": "y20"}])
+    SH.cadence(later); c2 = [r for r in card() if r["episode_id"] == run2[2]]; assert c2[0]["status"] == "ANSWERED" and c2[0]["answer"].startswith("done: "), c2
+    # Post it on a judged Short: its "kept, not posted" row leaves his list
+    SH2, SP2, sid, _ = __import__("tests.test_v12_owner", fromlist=["_short8"])._short8(monkeypatch, setting, sid="SH209912121030")
+    monkeypatch.setattr(SP, "approve", lambda s, replace=False, kept=False: posted.append(s) or f"posted {s}")
+    core.store().update("Specials", "id", sid, {"status": "HELD (short_stranger)"}); _ledger(sid, "short_file", "short_stranger", "FAIL")
+    SP.keep_short(None, sid, "not every check ran and passed (short_stranger)", fid="fk")
+    held = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"special|{sid}"]; assert held and held[0]["status"] in ("OPEN", "QUEUED"), held
+    SP._kept_answer({}, f"SHORTS KEPT POST {sid}"); held = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"special|{sid}"]
+    assert posted[-1] == sid and held[0]["status"] == "ANSWERED", held
+
+
 # ------------------------------------------------------------------ S7: a pause set while a Short is written stops its paid pictures
 def test_s7_a_pause_set_while_the_short_is_written_stops_it_before_any_picture_is_bought(monkeypatch, setting):
     """Review 1 area 1 no. 7: the pause was asked only at the start (due): a pause he set while the script was written still let make() pay for every

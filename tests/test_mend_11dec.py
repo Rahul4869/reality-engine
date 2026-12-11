@@ -360,7 +360,7 @@ def test_k3_the_stop_after_three_kept_shorts_sends_one_card_and_either_answer_cl
         for _ in range(2):
             ok, why = SH.cadence(now); assert not ok and why.startswith("3 Shorts in a row were held or crashed: the next try waits 72 hours"), why
         c = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "shorts_kept" and r.get("status") not in ("ANSWERED",)]
-        assert len(c) == 1 and c[0]["text"].startswith("Shorts are being kept: 3 of the last 3 Shorts were made and kept") and not c[0].get("expires_at"), c      # ONE card, once; no clock
+        assert len(c) == 1 and c[0]["text"].startswith("Shorts are being kept: 3 of the last 3 Shorts were made and kept") and c[0].get("expires_at"), c      # ONE card, once; REVIEW1 S11 (a pin moved BY DESIGN): its clock is the stop's wait (was: no clock - it never left his list)
         assert SP.SHORT_CHECK_WORDS["short_look"] in c[0]["text"] and f"Watch: https://drive.google.com/file/d/f{run[2][-3:]}/view" in c[0]["text"]
         assert [b[0] for b in json.loads(c[0]["buttons"])] == ["Post it", "Keep it"] and NT.name("shorts_kept") == "Shorts are being kept"
         NT.answer(c[0]["id"], f"SHORTS KEPT {answer} {run[2]}")
