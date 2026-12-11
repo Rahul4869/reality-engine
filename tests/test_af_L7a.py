@@ -17,7 +17,7 @@ def test_h1_the_secrets_live_only_in_a_fresh_job_that_checks_out_main():
             if "secrets." in str(j): held.append(name)
             continue
         assert not [k for k, v in (j.get("env") or {}).items() if "secrets." in str(v)], name
-        assert list(claude[0]["env"]) == ["CC_OAUTH_TOKEN"], name
+        assert list(claude[0]["env"]) == ["ANTHROPIC_KEY"], name          # item 630 (TOOLS I1): the pay-per-use key, the ONE credential of the Claude step (was CC_OAUTH_TOKEN)
         for s in steps:
             assert s is claude[0] or "secrets." not in str(s), (name, s.get("name"))
             assert "whatifs.cli" not in str(s.get("run", "")), (name, s.get("name"))
