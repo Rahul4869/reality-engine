@@ -213,7 +213,7 @@ def test_t2_no_exception_class_name_reaches_his_page_or_his_alarm(monkeypatch, s
     monkeypatch.setattr(DS, "publish", lambda: False)
     assert DS.handle_action("{}") is False
     ack = next(r for r in core.store().rows("Dash_Acks") if r["id"] == "t2tap")
-    assert ack["note"] == "not done: it stopped on an error" and "KeyError" not in ack["note"], ack
+    assert ack["note"] == "not done: it stopped on an error. Tap it again in a few minutes" and "KeyError" not in ack["note"], ack      # REVIEW1 A8: the next step is said
 
 
 # ------------------------------------------------------------------ T3: no raw evidence dump on his card - the dated-duties card

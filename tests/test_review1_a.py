@@ -210,3 +210,35 @@ def test_a7_the_month_shows_out_and_in_the_making_of_the_plan(setting, tmp_path)
     run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], capture_output=True, text=True, encoding="utf-8", timeout=60)
     videos = json.loads(run.stdout.strip().splitlines()[-1])["videos"]
     assert '<span>Long videos</span><span><b>2</b> <span class="of"> out, 2 in the making, of 4</span>' in videos, videos[:600]
+
+
+# ------------------------------------------------------------------ A8: words he reads, never a cell name, a tab name, a kind name or a dead end
+def test_a8_strategy_and_advice_speak_in_words(setting):
+    from whatifs.org import strategy as STR
+    r = {"key": "SHORT_SHARE_A", "old": "50", "new": "30", "why": "below", "prediction": json.dumps({"board": "shorts", "metric": "shorts_engaged_first_days", "direction": "up"})}
+    t = STR.text_of(r)
+    assert t.startswith("Strategy decided: Short format A: 30% of the Shorts instead of 50%. Why: below.") and "SHORT_SHARE_A" not in t and "->" not in t, t
+    p = STR.plain("playbook:packager", "", "Write the thumbnail's words big.")
+    assert p == "a new rule for the packager: Write the thumbnail's words big." and "playbook:" not in p, p
+
+
+def test_a8_the_advice_names_no_cell(monkeypatch, setting):
+    from whatifs.org import finance as FIN, strategy as STR
+    setting("THINK_BOOST_VARIANTS", "2")
+    monkeypatch.setattr(STR, "targets", lambda now=None: {"THINK_BOOST_VARIANTS": {"target": "0"}, "SHORT_SHARE_A": {"target": str(core.S("SHORT_SHARE_A"))}})
+    t = FIN.advice()
+    assert "THINK_BOOST_VARIANTS" not in t and "0 more scripts for every Short instead of 2" in t and "Short format A" not in t, t      # in words; an unmoved target is not listed
+
+
+def test_a8_headlines_and_notes_say_no_kind_tab_or_dead_end(monkeypatch, setting):
+    from whatifs import episode as EP
+    setting("PHONE_SHAPE_ON", "TRUE")
+    assert NT.phone({"kind": "desk_late", "text": "x."}).split("\n")[0] == "*About your input*"
+    assert NT.phone({"kind": "similar_script", "text": "x."}).split("\n")[0] == "*A script was too alike*"
+    n = EP._review_note({"candidates": [1, 2, 3], "status": "applied"}, None)
+    assert n == "Its opening line was picked from 3 scored openings." and "Hook_Candidates" not in n and "status" not in n, n
+    monkeypatch.setattr(DS, "decrypt", lambda p: {"id": "a8tap", "verb": "PAUSE"}); monkeypatch.setattr(DS, "publish", lambda: False)
+    monkeypatch.setattr(DS, "route", lambda v: (_ for _ in ()).throw(KeyError("x")))
+    assert DS.handle_action("{}") is False
+    note = next(r for r in core.store().rows("Dash_Acks") if r["id"] == "a8tap")["note"]
+    assert note == "not done: it stopped on an error. Tap it again in a few minutes" and "KeyError" not in note, note        # a next step, never a dead end

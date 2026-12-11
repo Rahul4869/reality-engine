@@ -580,7 +580,7 @@ def handle_action(payload_json):
     aid, verb = str(msg.get("id") or ""), str(msg.get("verb") or "")
     if any(r.get("id") == aid for r in store().rows("Dash_Acks")): log("dashboard action already handled"); return True
     try: ok, note = _input(msg, aid) if verb == "INPUT" and _two() else route(verb)
-    except Exception as e: ok, note = False, "not done: it stopped on an error"; log(f"dashboard action failed: {scrub(e)[:160]}", "WARN")      # FACE2 T2: the error is the log's, never his note
+    except Exception as e: ok, note = False, "not done: it stopped on an error. Tap it again in a few minutes"; log(f"dashboard action failed: {scrub(e)[:160]}", "WARN")      # REVIEW1 A8: the next step is said      # FACE2 T2: the error is the log's, never his note
     _ack(aid, verb, ok, note); log(f"dashboard action handled ({'ok' if ok else 'not done'})")
     try: publish()
     except Exception: pass

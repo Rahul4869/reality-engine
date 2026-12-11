@@ -1379,7 +1379,7 @@ def _review_note(hook_rec, cut_map):
     """One plain sentence for the owner: what to look at before the slot. Counts only; no hook text or topic in the email log."""
     bits = []
     if hook_rec and hook_rec.get("candidates"):
-        bits.append(f"Opening hooks: {len(hook_rec['candidates'])} scored candidates saved (status: {hook_rec.get('status')}) in the Hook_Candidates tab.")
+        n = len(hook_rec['candidates']); bits.append(f"Its opening line was picked from {n} scored openings." if hook_rec.get("status") == "applied" else f"Its opening line is the one first written ({n} other openings were scored).")      # REVIEW1 A8: never a tab name or a status word
     if cut_map:
         s = cut_map["summary"]; bits.append(f"Cut map ({cut_map['method']}{', estimate' if cut_map.get('estimate') else ''}): {s['trim_suggested']} suggested trim(s), {s['review_only']} review-only, in the Cut_Map tab. Nothing was cut automatically.")
     return " ".join(bits) or "No hook or cut-map report was produced for this episode."
