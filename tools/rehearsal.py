@@ -23,6 +23,27 @@ from whatifs.core import S, TABS
 
 STRATEGY_SAID = []        # v12 V4: the CEO's month as the rehearsal walked it - the sweep's rehearsal branch takes these words
 
+def eye_good(st, sid, when=None, hours=None, who="dash"):
+    """PART O O3 at the tools join (the desk's ruling): with SHORT_EYE_ON a checked Short is handed to his eye, not to Publishing. With the switch on
+    this asserts it - status AWAITING_APPROVAL, ONE ready card (Good / Don't publish and the line of what his silence does after `hours`, by default
+    SHORT_EYE_WAIT_H), nothing on any platform (no release record, no YouTube id, nothing in the offline uploader) - then answers Good through the
+    product's own answer route (notify.answer: the function a dashboard or WhatsApp tap reaches), Publishing's clock at `when` (the moment he taps,
+    as SH.run's `now` is the moment it was made; None = now). Off, or no Short: nothing is done. Returns the answer's words ("" when nothing)."""
+    from whatifs import notify as NT, release as REL, touches as TO
+    from whatifs.core import WORK
+    if not sid or not TO.eye_on(): return ""
+    row = next((x for x in st.rows("Specials") if x.get("id") == sid), {})
+    cards = [x for x in st.rows("Owner_Actions") if x.get("episode_id") == sid and x.get("kind") == "special_ready"]
+    up = os.path.join(WORK, "_platform"); sent = [f for f in (os.listdir(up) if os.path.isdir(up) else []) if sid in f]
+    line = f"If you do nothing for {float(S('SHORT_EYE_WAIT_H', float) if hours is None else hours):g} hours it is posted by your silence"
+    assert row.get("status") == "AWAITING_APPROVAL" and not row.get("yt_id") and not REL.records(sid) and not sent, ("O3: the checked Short was not handed to his eye, or something of it is out already", sid, row.get("status"), row.get("yt_id"), sent)
+    assert len(cards) == 1 and json.loads(cards[0].get("buttons") or "[]") == [["Good", f"SPECIAL GOOD {sid}"], ["Don't publish", f"SPECIAL STOP {sid}"]] and line in str(cards[0].get("text")), \
+        ("O3: not ONE ready card with Good / Don't publish and its silence line", sid, [(c.get("buttons"), str(c.get("text"))[:240]) for c in cards])
+    real = REL.now_utc
+    if when is not None: REL.now_utc = lambda: when      # the rehearsal's time travel, as SH.run(now=...): Publishing releases at the moment of his tap
+    try: return str(NT.answer(cards[0]["id"], f"SPECIAL GOOD {sid}", who=who))
+    finally: REL.now_utc = real
+
 def desk_late(now=None):
     """v12 B9 (step 9): a late input of his walked end to end by the CAP's road (the second of desk.LATE's reasons needs no failing model): with
     DESK_MONTHLY_CAP_INR at 0 the input waits for the 1st; one tick past its hour (and its grace) he is told ONCE on "Needs you", a second tick tells
@@ -181,12 +202,16 @@ def run(ep_id=None):
                                                                    ("What if rain fell upward for an hour?", "The Rain Goes Up", "F06_nature"),
                                                                    ("What if every mirror showed tomorrow?", "The Mirror Shows Tomorrow", "F01_body"),
                                                                    ("What if the wind kept every word you said?", "The Wind Remembers", "F09_space")))])
-        set_setting("SHORTS_REVIEW_FIRST_N", "0")                                   # the owner's Approve of the first Shorts has its own test; here they are posted at once
+        set_setting("SHORTS_REVIEW_FIRST_N", "0")                                   # the owner's Approve of the first Shorts has its own test; here each waits SHORT_EYE_WAIT_H for his eye (PART O O3) and goes out by his Good
         set_setting("HD_GATE_ON", "TRUE")                                           # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the rehearsal walks it - its Shorts go up private and out through the gate
         t12 = now_utc() - dt.timedelta(days=7)
         ho12 = str(S("SHORT_LOCALIZE_HOLDOUT") or "0")      # v12 F314 (RULING_U3I C4): a Short's first release pass runs inside SH12.run (shorts2.py 710), so the lane is set for each run - "1" holds out EVERY id (SH), "0" none (SHB): both branches are walked in every run, whatever minute it starts
         set_setting("SHORT_LOCALIZE_HOLDOUT", "1"); rs12 = SH12.run(force=True, publish=True, now=t12, episode_id="SH" + epid[2:])
+        said12 = eye_good(st, rs12.get("id") if rs12.get("ok") else "", when=t12)      # PART O O3 (the desk's ruling at the tools join): handed to his eye, nothing out; his Good through the answer route
+        assert not said12 or said12.startswith("posted"), ("his Good did not post the Short", said12)      # - its release pass runs at his tap (the lane above holds), then the checks below, as before
         set_setting("SHORT_LOCALIZE_HOLDOUT", "0"); rs12b = SH12.run(force=True, publish=True, now=t12 + dt.timedelta(hours=48), episode_id="SHB" + epid[2:])
+        said12b = eye_good(st, rs12b.get("id") if rs12b.get("ok") else "", when=t12 + dt.timedelta(hours=48))
+        assert not said12b or said12b.startswith("posted"), ("his Good did not post the second Short", said12b)
         set_setting("SHORT_LOCALIZE_HOLDOUT", "1")          # for the check after the release sheet below, which asks the lane again; put back as it was there
         assert rs12.get("ok") and os.path.exists(str(rs12.get("path") or "")) and rs12b.get("ok"), ("the rehearsal's Shorts were not made", {k: v for k, v in rs12.items() if k != "script"}, {k: v for k, v in rs12b.items() if k != "script"})
         sl12 = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rs12["id"]}
@@ -195,7 +220,7 @@ def run(ep_id=None):
         assert sl12 == {**{k: "PASS" for k in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche", "short_moving", "short_sound", "short_look", "release_sheet", "short_stranger")}, "short_variety": "N/A", "short_sights": "PASS" if SEAT12.sights_on(rs12["format"]) else "N/A", "short_first": "PASS" if SEAT12.sights_on() else "N/A",
                         **{k: "PASS" if AB12.on(rs12["format"]) else "N/A" for k in AB12_ROWS if any(f[0] == k for f in CON12.FEATURES)}}, ("the short gate, the gate of the Short's finished file or the release gate did not pass", sl12)      # JOB 3: a Short of format A or B passes its own checks; another's rows are not part of it
         ss12 = [(s["dept"], s["trigger"], s["status"]) for s in st.rows("Sessions") if s.get("episode_id") == rs12["id"]]
-        assert ss12 == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"), ("D13", "short_look", "ok"), ("D8", "short_file_gate", "ok"), ("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")], ("a department run of the Short is missing or broken", ss12)
+        assert ss12 == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"), ("D13", "short_look", "ok"), ("D8", "short_file_gate", "ok"), ("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")] + ([("D13", "verdict", "ok")] if said12 else []), ("a department run of the Short is missing or broken", ss12)      # PART O O3: his Good is also his verdict up (touches.eye_good: verdicts.record)
         # v12 V2c-b2: THE PLATFORMS - the Short went out as three native uploads of ONE master file under Publishing's own run, and every row of its release
         # sheet was read back from the (offline) platform: kept, or sent where a platform shows nothing back. The record says MADE in a field of its own.
         from whatifs import release as REL12
