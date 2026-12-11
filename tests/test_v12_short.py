@@ -391,7 +391,10 @@ def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(mo
     monkeypatch.undo(); _quiet(monkeypatch); setting("SHORT_FORMAT_FORCE", "S1")
     r3 = SH.run(force=True, now=T0 + dt.timedelta(minutes=2)); assert r3["ok"] and r3["premise"] == "What if gravity doubled for one hour?", r3
     assert all(m["status"] == "resolved" for m in MEM.find(type="problem_memo", from_dept="D8"))                     # the next Short that passes closes them
-    assert sum(1 for x in st.rows("Specials") if x["status"].startswith("HELD")) == 2 and len(SH.history()) == 1
+    held = [x["status"] for x in st.rows("Specials") if x["status"].startswith("HELD")]
+    assert held.count("HELD (short_plain, short_shape)") == 2 and len(SH.history()) == 1            # the two the seat refused: held, never made
+    assert held[2:] == ["HELD (not every gate ran)"] == [st.rows("Specials")[-1]["status"]]          # MEND2 M4: the third is MADE and kept by K1 (bfe2d2d): this test
+                                                                                                    # runs without the finished file's gate (conftest OLD_MOTION)
 
 def test_two_shorts_in_a_row_differ_and_a_copy_is_held(monkeypatch, setting):
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?", "What if your shadow arrived one second late?"); st = core.store(); setting("SHORT_FORMAT_FORCE", "S1")
