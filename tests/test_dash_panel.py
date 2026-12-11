@@ -154,7 +154,9 @@ def _bal(monkeypatch, fal=(5.0, 30.0), claude=(20.0, 40.0), gem=None, gh=None):
     from whatifs import governor as G, machine_time as MT, manage as MG
     from whatifs.org import finance as FIN
     b = {"fal": fal, "anthropic": claude}
-    monkeypatch.setattr(G, "_balance", lambda p: b[p][0]); monkeypatch.setattr(G, "runway_days", lambda p: b[p][1])
+    for c, v in (("FAL_FUNDED_USD", "10"), ("ANTHROPIC_FUNDED_USD", "25")):
+        if not DS._fund_told(c): core.set_setting(c, v)                                    # FACE2 F13 (setup moved): his Sheet holds the two funded cells; absent, the tile says the amount is not told (test_face2 F13)
+    monkeypatch.setattr(G, "_balance",lambda p: b[p][0]); monkeypatch.setattr(G, "runway_days", lambda p: b[p][1])
     monkeypatch.setattr(G, "gemini_left_usd", lambda: gem); monkeypatch.setattr(MG, "_pace_days", lambda p, left: None if left is None else 20.0)
     monkeypatch.setattr(FIN, "lane", lambda *a, **k: False)
     read = {"used": 4.0, "limit": 12.0, "left": 8.0, "wall": None, "renew": "", "fresh": True, "line": "", "tag": "", "src": "GitHub's billing count"}
