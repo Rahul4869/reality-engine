@@ -198,6 +198,8 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of
     the ALARM list is an incident (`_alarm`): it can never be muted, and a repeat is counted on it."""
     tier = tier if tier in TIERS else "week"
+    if kind != "org_stuck" and kind in quiet_kinds():             # ROLES B2 (item 636): an organisation notice that needs no act of his is the desk's log line, never a message (cell ORG_QUIET_KINDS)
+        log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if phone_on() and kind in TECH_KINDS:                         # JOB 4 (a): a technical note that needs no act of his never reaches him - the desk reads it in the log
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
@@ -404,6 +406,10 @@ PHONE_HEADS = {"voice_month": "The voice this month", "special_held": "Kept, not
                "desk_late": "About your input", "similar_script": "A script was too alike"}      # REVIEW1 A8: never a headline made from a kind name      # the headline of a row that asks nothing (NAMES names the kinds that ask)
 
 def phone_on(): return _on() and S("PHONE_SHAPE_ON", bool)
+
+def quiet_kinds():
+    """ROLES B2 (item 636): the organisation's notice kinds that need no act of his (cell ORG_QUIET_KINDS); empty = every one is sent as before."""
+    return {x.strip() for x in str(S("ORG_QUIET_KINDS") or "").split(",") if x.strip()}
 
 def phone_lines(text, n=PHONE_LINES, width=PHONE_LINE_CHARS):
     """A row's words as at most `n` lines for a phone: its first sentences, each whole when it fits `width` characters, else its whole words that

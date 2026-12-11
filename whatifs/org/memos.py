@@ -310,6 +310,10 @@ def _desk_holds(m, st, now=None):
 def _tell_owner(m, st, now):
     from whatifs import notify as NT
     text, buttons = _owner_text(m); p0 = m["urgency"] == "P0"
+    if m["type"] != "owner_memo" and "org_stuck" in NT.quiet_kinds():              # ROLES B2 (item 636): a department's stuck memo needs no act of his (silence = "the organisation works around it"): the desk's log line; the ladder's clock runs as before
+        log(f"for the desk, not sent to the owner (org_stuck): {scrub(text)[:300]}", "WARN")
+        st.update(TAB, "id", m["id"], {"owner_notified": f"{iso(now)} desk log", "reminders": m["reminders"] + 1, "sla_due": iso(now + dt.timedelta(hours=_esc_hours(2, m["urgency"]))), "updated": iso(now)})
+        return ""
     on = S("TWO_SCREENS_ON", bool)                                                     # v12 B-OWNER (PART 7): a card says what his silence does, and when
     aid = NT.send("org_stuck", text, buttons, episode=m["episode_id"] or None, tier="now" if p0 else "week", urgent=p0, dedupe_key=f"org_stuck|{m['id']}|{m['reminders']}",
                   default=(("nothing is done until you answer" if m["type"] == "owner_memo" else "nothing changes; the organisation works around it") if on else None))
