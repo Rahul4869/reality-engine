@@ -77,7 +77,7 @@ Papers for the jobs, in this folder: DECISION.md (the two formats), WINNERS.md, 
 
 ## JOB 2 - THE MENDS OF THE LIVE AUDIT: TAKEN by the desk's own builder. Do not do it.
 
-## JOB 3 - THE TWO SHORT FORMATS (after job 1; read DECISION.md, WINNERS.md rows 1, 11, 13, YOUTUBE_PAGES.md point 2)
+## JOB 3 - DONE BY THE DESK'S BUILDER (10 Dec). DO NOT DO IT. Kept as history: THE TWO SHORT FORMATS (after job 1; read DECISION.md, WINNERS.md rows 1, 11, 13, YOUTUBE_PAGES.md point 2)
 The pipeline has three Short formats S1, S2, S3 (whatifs/formats.py, whatifs/shorts2.py, whatifs/org/shortseat.py). Bring
 formats A and B of DECISION.md into them as the writer's and the picture-maker's RULES, changing as little structure as
 possible: no feature removed, the cost of a Short unchanged (the same count of paid clips; added scenes are stills with
@@ -92,7 +92,7 @@ code-made motion).
  the MADE file, not the plan. First write DUET/REPORT_JOB_3_PLAN.md (one page: which of S1/S2/S3 each maps onto, what changes),
  then build without waiting, then every checks.yml step green as in job 1.
 
-## JOB 4 - HIS MESSAGES, HIS DASHBOARD, THE ONE-TAPS, THE VOICE (after job 3)
+## JOB 4 - DONE BY THE DESK'S BUILDER (10 Dec). DO NOT DO IT. Kept as history: HIS MESSAGES, HIS DASHBOARD, THE ONE-TAPS, THE VOICE (after job 3)
 (a) Messages (WhatsApp, e-mail): find every text the pipeline sends him. Make each short and plain for a phone: a headline, three
     lines at most, one action. Technical alarms that need no act of his do not reach him. Write DUET/MESSAGES_BEFORE_AFTER.md.
 (b) Dashboard: list what it shows now; mark each line ACT (he can act or decide on it) or NAMESAKE. Make the first screen: what
@@ -103,7 +103,7 @@ code-made motion).
 (d) The voice: read which provider, voice and settings the code uses. Change nothing. Write DUET/VOICE_NOTE.md: what a better
     voice would need; public price pages may be read; no key, no sample generated.
 
-## ADDED TO JOB 3 on 10 Dec, 19:00 UTC - THE OWNER'S VERDICT ON THE PRESENT SHORTS: UNWATCHABLE
+## (history, DONE) ADDED TO JOB 3 on 10 Dec, 19:00 UTC - THE OWNER'S VERDICT ON THE PRESENT SHORTS: UNWATCHABLE
 He watched the newest Short the present pipeline made (36.7 s) and judged it unwatchable: no sense, no look, no sound.
 What the desk saw on its frames: the top line and the captions are far too small to read on a phone; the first six seconds are
 one almost still picture; the scenes do not follow from the title's question (a fork in a sink drain, then a hand under a tap,
@@ -116,3 +116,97 @@ steam at a window, curtains); nothing is at stake for "you". So job 3 also bring
     holds or what code can synthesize. If nothing fit exists, list exactly what is missing. Download nothing.
  5. A CHECK THAT READS THE MADE FILE for each of 1 to 4 (text height against frame height; motion in seconds 0-3; the scene
     count; the bed's loudness against the voice). A Short that fails it is not a checked video.
+
+## 11 DEC 2026, 02:30 UTC - JOBS 1 TO 4 ARE CLOSED. THE OPEN JOBS ARE 5, 6, 7 AND 8.
+The owner's order of 11 Dec: every feature of this pipeline must work WITH the others at every step, "like a company", so that
+each film is far better than a few features alone would make it. His verdict on the last Short: nothing made sense. The desk
+found: every check it passed measured form; nothing judged the finished film; its voice was 14 lines recorded apart in one tone.
+He allows no repair session after this delivery: what is delivered must work the first time.
+At this hour the desk's builders are changing branch week-10dec (the release rule, honest check states, a "stranger test" that
+watches the finished film, stale cards) and branch week-10dec-voice. You never push to those. Your four jobs are the ones you
+do best: you can RUN the code on Linux, free, for hours, and you come to it as a stranger.
+MODEL: jobs 5 and 8 are judgement work - the strongest model you can choose, at its highest effort. Jobs 6 and 7: an Opus model
+at its highest effort. The FIRST LINE of every report: the share of the week's credit used so far, if you can see it. At four
+fifths used: stop and say so.
+BASE: for every job fetch, and cut your branch from the newest head of week-10dec at that moment; name that head in the report.
+ORDER: if you can run jobs side by side, run 5 and 6 together, then 7. If not: 5, then 6, then 7. Job 8 waits (see there).
+
+## JOB 5 - THE TABLE-READ (branch duet/table-read): do the writers get what the company knows, and does it contradict itself?
+WHY: three "writers" (a model, through whatifs/models.py) write each Short from a prompt the code assembles (whatifs/shorts2.py
+write(), whatifs/shortab.py for formats A and B, whatifs/formats.py, the exam cards of whatifs/org/exam.py, the psychology tags of
+whatifs/org/psyche.py, the craft book, lessons). A long video is written by a chain (whatifs/room.py, room2.py: scout, showrunner,
+writer, critic). Nobody has ever read these prompts as the model receives them.
+DO:
+1. In fake mode (WI_FAKE=1), without changing what the product does, capture the EXACT text of every prompt (system and user)
+   sent to a model while ONE Short of format A, ONE of format B and ONE long video are made - by `python -m whatifs.cli rehearsal`
+   or the smallest entry that reaches them (an env variable that already exists, a test-only hook, or a wrapper around
+   models.ask / ask_many in a scratch script outside the product tree). Save them under DUET/prompts/ on your branch, one file
+   per call, in order, named by stage.
+2. For each prompt list, with the line of code that put the text there:
+   (a) two instructions that contradict each other or cannot both be met (a word limit against a list of things to say);
+   (b) an instruction the stage cannot follow because the fact it needs is not in the prompt;
+   (c) knowledge the repository holds that would make this stage better and is NOT in the prompt: what the outlier study found
+       (whatifs/outlier_lab.py; DUET/WINNERS.md and DECISION.md on branch duet-jobs), the lessons of earlier checks, what real
+       views said (whatifs/org/learning.py, brain.py), the strategy's settings (whatifs/org/strategy.py, levers.py);
+   (d) text that is noise for this stage (long, repeated, about another product);
+   (e) a later stage or check that will punish what this prompt asks for.
+3. BE THE WRITER: following each Short prompt exactly as it is written, and nothing else, write three scripts for format A and
+   three for format B on these premises: "What if the oxygen in your room doubled for one minute?", "What if you fell into a
+   pool of mercury?", "Your first day on a planet with twice Earth's gravity". Then BE A STRANGER who gets only each script as a
+   viewer would meet it (its lines in order, nothing else) and answer: what is this about, in one sentence; by which line was
+   that clear; which lines would have no picture that shows what is said; would you watch to the end and again, 1 to 10, with
+   the one reason. Put scripts and answers in the report, unedited.
+4. Propose the SMALLEST edits to the prompts that remove (a) to (e) and lift the weakest scripts: commits on your branch, one per
+   prompt, each with the scripts you then write from the new prompt beside the old ones. Search tests/ for any prompt text you
+   change (tests pin source text) and run the files that pin it. Never lengthen a prompt where a deletion does it.
+REPORT: DUET/REPORT_JOB_5.md - the contradictions table first (stage, the two lines, what the viewer loses), then the scripts
+before and after, then the commits in order. It is read at once and folded into the builders' list: PUSH IT AS SOON AS STEPS 1
+TO 3 ARE DONE, and again after step 4.
+
+## JOB 6 - THE FIRST REAL RUN, PROVEN ON LINUX (branch duet/first-run)
+WHY: this code has never made a long video on the real services. Its one earlier try (pre-production, 6 Dec) died on
+"No module named 'cv2'": the job's install step did not install what the code imports. The fake rehearsal cannot find that.
+DO:
+1. For EACH job of .github/workflows/pipeline.yml, preprod.yml, special.yml and every other workflow that runs product code:
+   build a clean virtual environment with EXACTLY that job's install steps (its pip lines, requirement files, apt lines as far
+   as your machine allows; say what you could not install), nothing more. In it, import every module that job's entry command
+   can reach, including imports written INSIDE functions (walk the source with ast; follow whatifs.* imports from the entry
+   point; the real path and the fake path both). List every import that fails, with the workflow line that should install it.
+2. Every environment name the code reads (core.env(...), os.environ) on those paths against the env: blocks of the job that
+   runs them: names the code needs and the job does not pass. NAMES only, never a value (you have none).
+3. Every job's timeout-minutes against the code's own deadlines and estimates for that job (PREPROD_JOB_MAX_HOURS, the produce
+   job's stages): a code deadline longer than the job's limit is a fault.
+4. Write a TEST that pins 1 and 2 for good (for example tests/test_workflow_installs.py: it parses the workflows and fails when
+   a reachable third-party import is not installed by the job that runs it, or a needed env name is missing). It runs in the
+   normal suite in seconds, with no network. Mend what 1 to 3 found in small commits (search tests/ for pinned workflow text
+   and numbers first).
+REPORT: DUET/REPORT_JOB_6.md - one table: job x (missing modules, missing env names, time limits), each with file:line; the new
+test's name with its red before and green after.
+
+## JOB 7 - THE SOAK (branch duet/soak; reports, and a mend only where a product fault is proven)
+WHY: one paid online check is all the owner's machine-time allowance covers. A rare red must be found here, free.
+DO: run the step "Free rehearsal" of .github/workflows/checks.yml (python -m whatifs.cli rehearsal, WI_FAKE=1 WI_SMALL=1, a fresh
+WI_WORK each time) to its END at least 6 times for EACH Short format the line has (A, B, S1, S2, S3: fix the draw the way job 1
+found, without changing the product). Then every test file under tests/ that makes a film, 5 times each. For every red: the
+seed, the measured number against its limit, the cause proven, and (a product fault) the mend as a small commit; if it is your
+machine (ffmpeg 6.1.1 against GitHub's 8.0.1), say so and show why.
+REPORT: DUET/REPORT_JOB_7.md - the table format x runs x green or red, and every red's cause.
+
+## JOB 8 - THE FINAL HEAD: EVERY CHECK ON LINUX, AND A SECOND REVIEW (branch duet/final-check) - WAITS
+Do nothing for job 8 until this file carries a line that begins FINAL HEAD: followed by a commit id. Then:
+1. On exactly that commit run EVERY step of .github/workflows/checks.yml as GitHub would (the node test, the plan guard, every
+   shard of the suite with WI_NO_SKIPS=1, the free rehearsal). The table as in job 1.
+2. REVIEW the whole change `git diff origin/main...<that commit>` as a stranger to it, for faults only:
+   (a) any way a film that failed a check, or whose check could not look, can still be released or offered for approval;
+   (b) any path that pays (a model call, a picture, a clip, a voice) more than once for one thing, or pays during a pause, or
+       outside the money door (whatifs/governor.py, costguard.py);
+   (c) every check that passes when it could not look;
+   (d) every test loosened, skipped or made to agree with the code in this change;
+   (e) anything that can wait on the owner for ever, or message him twice.
+   Each finding: file:line, the concrete case that goes wrong, how sure you are. Mend nothing in job 8.
+REPORT: DUET/REPORT_JOB_8.md, findings first, the most serious first.
+
+## ALSO NEVER (added 11 Dec)
+- You are never a part of the pipeline: nothing you write may make the product call you, need you or name you.
+- Never push to week-10dec, week-10dec-voice, week-10dec-face or duet-jobs; never to a branch you did not create.
+- After job 7: read this file again every 2 hours (if you can wake yourself) until it names the FINAL HEAD; do job 8; then END.
