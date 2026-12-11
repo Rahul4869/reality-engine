@@ -1837,6 +1837,7 @@ _cost_buf, _session = [], {}
 COST_TAPS = []          # v12: listeners called with (rupees, provider, item) on every logged cost (the department runner attributes spend to the run in flight)
 _base = {"v": None}
 def _spend_base():
+    if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
     if _base["v"] is None:
         life, month, m = {}, {}, now_utc().strftime("%Y-%m")
         for r in store().rows("Cost_Log"):
@@ -1844,7 +1845,7 @@ def _spend_base():
             except Exception: continue
             p = r.get("provider", ""); life[p] = life.get(p, 0) + v
             if str(r.get("ts", "")).startswith(m): month[p] = month.get(p, 0) + v
-        _base["v"] = {"life": life, "month": month}
+        _base["v"] = {"life": life, "month": month, "m": m}
     return _base["v"]
 _last_cost_flush = [time.time()]
 COST_MARK = threading.local()      # SHORT_FIXES F3: set only inside a cost_mark block (shorts2's opening-line retry); empty, every row is written as before

@@ -225,3 +225,16 @@ def test_b6_a_long_openings_answer_needs_no_mismatch_list_and_a_shorts_does():
     assert STRG.verdict(a, _PREM, _TITLE, "long")[0] == "pass"
     assert STRG.verdict(a, _PREM, _TITLE, "short")[0] == "unread"
     assert STRG.verdict(_ans(), _PREM, _TITLE, "short")[0] == "pass"
+
+
+# ------------------------------------------------------------------ B9 (Duet's job 14 F1, verified no. 3): the month's turn inside one job
+def test_b9_a_job_that_runs_across_the_months_turn_reads_the_new_months_spend(monkeypatch):
+    """Verified Duet no. 3: core._spend_base read the month's spend once a process; a job running past midnight UTC on the month's last day counted
+    last month's whole spend as this month's (on 31 Jan: January's Rs 4,600 against February's cap). MENDED (Duet's 062aeb9, 3 lines in core): the
+    base remembers its month and reads Cost_Log again when the clock's month differs."""
+    import datetime as dt
+    clock = [dt.datetime(2027, 1, 31, 23, 50, tzinfo=dt.timezone.utc)]; monkeypatch.setattr(core, "now_utc", lambda: clock[0])
+    core.store().append("Cost_Log", [{"ts": "2027-01-31T23:00:00Z", "episode_id": "EPB9", "item": "hero_clip", "provider": "fal", "units": 1, "inr": 4600}])
+    core.refresh_spend(); assert core.month_spend() >= 4600 and core.month_spend("fal") >= 4600
+    clock[0] = dt.datetime(2027, 2, 1, 0, 10, tzinfo=dt.timezone.utc)                                   # the same job, ten minutes into February
+    assert core.month_spend() < 1 and core.month_spend("fal") < 1, core.month_spend()                   # January's spend is not February's
