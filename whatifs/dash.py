@@ -18,7 +18,7 @@ def _two():
     return S("TWO_SCREENS_ON", bool)
 
 PRIVATE_LINE = "{name}: the text is in WhatsApp and your e-mail."      # v12 B-OWNER (PART 6): a row whose text holds a script or an unreleased premise
-SPECIAL_LINE = "Your new {what} waits for your Approve. Watch it from the link in your e-mail; Remake makes a new one."      # item 596: a special's card names the thing and his tap, never its script
+SPECIAL_LINE = "Your new {what} waits for your Approve. Remake makes a new one."      # item 596: a special's card names the thing and his tap, never its script; REVIEW1 A4: its film is "Watch it: <link>" right after, never "the link in your e-mail"
 NOTES = {"department_line": "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you.",          # R5-5 (4): where a row's batch has not landed the section says so
          "treasury": "The savings line is below. Once a month the recharge advice comes in your morning message: each balance, how long it lasts and one suggested top-up. It needs nothing from you.",      # FACE2 T5: the treasury has landed
          "features": "The feature watch comes after the launch. It needs nothing from you.",
@@ -33,7 +33,7 @@ def _text(r, n=None):
     from whatifs import notify as NT
     n = (1500 if r.get("kind") == "idea" else 400) if n is None else n
     film = NT.watch(r.get("text"))[1]; w = f" Watch: {film}" if film else ""      # K5 (MEND list): a card about a made film always shows its link - whole, after the words
-    if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r)) + w
+    if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r)) + (f" Watch it: {film}" if film else "")
     if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind"))) + w
     t = re.sub(r"<[^>]+>", "", str(r.get("text", "")))
     return (NT.watch(t)[0][:n] + w) if film else t[:n]
