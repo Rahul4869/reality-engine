@@ -1070,8 +1070,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     if not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
     brk = bool(order)                                                             # COMPANY C1: an order is the one breakout topic (pick_topic's first rule)
     ep = str(episode_id or f"{'BRK' if brk else 'SH'}{now:%Y%m%d%H%M}")                # BRK ids: every cost of a follow-up is charged to the breakout fund
-    hist = history(); fmt = FMT.short_pick(ep, [h["format"] for h in hist])         # COMPANY C1 (audit S2, S-a): the format first ...
-    topic = pick_topic(order, now, fmt)                                           # ... then a topic that fits it
+    hist = history(); topic = pick_topic(order, now) if order else None          # JOIN4 J4 (MEND2 ruling 6): an order carries its premise, fixed BEFORE the format -
+    fmt = (FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"]) if topic   # the pick is told it (B is skipped for a premise with no place and no day)
+           else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
+    topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
     if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
     choice = hook_for(fmt, hist, ep); arch = choice["level"]
     est = est_inr(fmt)
