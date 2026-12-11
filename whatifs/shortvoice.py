@@ -6,8 +6,6 @@ from __future__ import annotations
 import math, re
 from whatifs.core import S, log
 
-CELLS = {"A": "SHORT_VOICE_A", "B": "SHORT_VOICE_B"}
-OTHER = "SHORT_VOICE_OTHER"
 LOUD = {-2: "almost a whisper", -1: "softly", 0: "", 1: "with more force", 2: "loud, projecting"}
 ABSOLUTE = ("everything", "everyone", "every", "nothing", "nobody", "never", "whole", "gone", "forever", "only", "none", "last", "all")
 PAUSE_AFTER_HOOK = 0.15                 # a breath of air after the hook (never before it: the hook must end inside its seconds)
@@ -25,7 +23,8 @@ def fmt_of(sc, fmt=""):
 def guide(fmt):
     """(voice, base style) of the format's cell 'Voice|style' (SHORT_VOICE_A, SHORT_VOICE_B, else SHORT_VOICE_OTHER); ('', '') = an empty cell: the
     guide's own voice as before."""
-    v = str(S(CELLS.get(str(fmt or ""), OTHER)) or "").strip()
+    f = str(fmt or "")
+    v = str((S("SHORT_VOICE_A") if f == "A" else S("SHORT_VOICE_B") if f == "B" else S("SHORT_VOICE_OTHER")) or "").strip()      # each cell read by its name
     gv, _, gs = v.partition("|"); return gv.strip(), gs.strip()
 
 _UNITS = (("ms", 0.001), ("sec", 1), ("min", 60), ("month", 2.6e6), ("mo", 2.6e6), ("hour", 3600), ("hr", 3600), ("day", 86400), ("week", 604800),
