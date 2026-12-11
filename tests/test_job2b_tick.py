@@ -123,9 +123,10 @@ def _case(name, monkeypatch, setting):
     st = core.store(); setting("VOICE", "A")
     if name == "video_slot":
         s = _slot(setting); return lambda a, G, d: a.get("action") == "produce" and a.get("slot") == s
-    if name == "release":
+    if name == "release":                                                       # JOIN4 J3: a Short due and the next long slot inside the window at every hour (born at 01:26 UTC, when neither was) -
+        _due_short(monkeypatch, setting); s = _slot(setting)                    # the due release is started all the same, never displaced: the production and the Short run beside it
         st.append("Episodes", [{"episode_id": "EPR1", "status": "SCHEDULED", "slot_et": ago(1), "updated": ago(1)}])
-        return lambda a, G, d: a == {"action": "release1", "episode": "EPR1"}
+        return lambda a, G, d: a == {"action": "release1", "episode": "EPR1", "slot": s} and ("special.yml", {"kind": "short"}) in d
     if name == "short":
         _due_short(monkeypatch, setting); return lambda a, G, d: ("special.yml", {"kind": "short"}) in d
     if name == "approval_ran_out":
