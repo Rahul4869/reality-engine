@@ -66,27 +66,32 @@ def _content(text):
 
 
 _UNITS = (("millisecond", 0.001), ("ms", 0.001), ("second", 1.0), ("sec", 1.0), ("s", 1.0), ("minute", 60.0), ("min", 60.0), ("hour", 3600.0), ("hr", 3600.0),
-          ("h", 3600.0), ("day", 86400.0), ("week", 604800.0), ("month", 2629800.0), ("year", 31557600.0), ("yr", 31557600.0), ("decade", 315576000.0),
-          ("centur", 3155760000.0))
-_MULT = {"thousand": 1e3, "million": 1e6, "billion": 1e9}
+          ("h", 3600.0), ("day", 86400.0), ("week", 604800.0), ("wk", 604800.0), ("month", 2629800.0), ("mo", 2629800.0), ("year", 31557600.0), ("yr", 31557600.0),
+          ("decade", 315576000.0), ("centur", 3155760000.0), ("millenni", 31557600000.0), ("d", 86400.0), ("w", 604800.0), ("m", 60.0))
+_MULT = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12}
+_THOUSANDS = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?"        # REVIEW1 S6: "1,000 years" is a thousand years, never 1.0
 
 
 def clock_s(label):
-    """The time a scene label of format A names, in seconds ('0.3 ms', '3 minutes', '6 days', '2 million years'); None = no time in it."""
-    m = re.match(r"^\s*(\d+(?:[.,]\d+)?)\s*(thousand|million|billion)?\s*([a-z]+)", str(label or "").lower())
+    """The time a scene label of format A names, in seconds ('0.3 ms', '3 minutes', '6 days', '2 million years', '1,000 years', '3 hrs'); None = no
+    time in it. REVIEW1 S6: the ONE reading of a scene's time (shortvoice reads its levels with it): the first number and its unit anywhere in the
+    label, a thousands comma, a plural unit ('hrs', 'yrs', 'mins'), up to a trillion."""
+    m = re.search(r"(" + _THOUSANDS + r"|\d+(?:[.,]\d+)?)\s*(thousand|million|billion|trillion)?\s*([a-z]+)", str(label or "").lower())
     if not m: return None
-    num = float(m.group(1).replace(",", ".")) * _MULT.get(m.group(2) or "", 1.0); unit = m.group(3)
+    raw = m.group(1); n = float(raw.replace(",", "")) if re.fullmatch(_THOUSANDS, raw) else float(raw.replace(",", "."))
+    num = n * _MULT.get(m.group(2) or "", 1.0); unit = m.group(3); one = unit[:-1] if len(unit) > 1 and unit.endswith("s") else unit
     for name, sec in _UNITS:
-        if unit == name or (len(name) > 2 and unit.startswith(name)): return num * sec
+        if unit == name or one == name or (len(name) > 2 and unit.startswith(name)): return num * sec
     return None
 
 
 def day_min(label):
-    """The clock of the day a scene label of format B names, in minutes ('07:00', '9:30 pm'); None = no clock in it."""
-    m = re.match(r"^\s*(\d{1,2})[:.](\d{2})\s*(am|pm)?\s*$", str(label or "").lower())
-    if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59: return None
-    h = int(m.group(1)) % 12 + (12 if m.group(3) == "pm" else 0) if m.group(3) else int(m.group(1))
-    return h * 60 + int(m.group(2))
+    """The clock of the day a scene label of format B names, in minutes ('07:00', '9:30 pm', REVIEW1 S6: '6 AM'); None = no clock in it."""
+    m = re.match(r"^\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*$", str(label or "").lower())
+    if not m or (m.group(2) is None and not m.group(3)) or int(m.group(1)) > 23 or int(m.group(2) or 0) > 59: return None
+    if m.group(3) and not 1 <= int(m.group(1)) <= 12: return None
+    h = int(m.group(1)) % 12 + (12 if m.group(3).startswith("p") else 0) if m.group(3) else int(m.group(1))
+    return h * 60 + int(m.group(2) or 0)
 
 
 def day_of(premise):

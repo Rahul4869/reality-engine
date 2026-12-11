@@ -27,15 +27,11 @@ def guide(fmt):
     v = str((S("SHORT_VOICE_A") if f == "A" else S("SHORT_VOICE_B") if f == "B" else S("SHORT_VOICE_OTHER")) or "").strip()      # each cell read by its name
     gv, _, gs = v.partition("|"); return gv.strip(), gs.strip()
 
-_UNITS = (("ms", 0.001), ("sec", 1), ("min", 60), ("month", 2.6e6), ("mo", 2.6e6), ("hour", 3600), ("hr", 3600), ("day", 86400), ("week", 604800),
-          ("wk", 604800), ("year", 3.15e7), ("yr", 3.15e7), ("s", 1), ("h", 3600), ("d", 86400), ("w", 604800), ("m", 60))
 def clock_s(label):
-    """Format A's label ('0.3 seconds', '5 minutes', '6 days') in seconds; None when it is not a time."""
-    m = re.search(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)", str(label or ""))
-    if not m: return None
-    u = m.group(2).lower()
-    k = next((v for p, v in _UNITS if u.startswith(p)), None)
-    return float(m.group(1).replace(",", ".")) * k if k else None
+    """Format A's label ('0.3 seconds', '5 minutes', '6 days') in seconds; None when it is not a time. REVIEW1 S6: the ONE reading of a scene's time -
+    shortab's (it read 'milliseconds' as a minute and 'decades' as a day)."""
+    from whatifs.shortab import clock_s as one
+    return one(label)
 
 def _levels(n, labels):
     """How far the story has climbed at each line, 0..1: A's clock on a log scale when its labels are times, else the line's place in the Short."""
