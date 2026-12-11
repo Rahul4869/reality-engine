@@ -454,7 +454,9 @@ def keep_short(path, episode, why, fid=None, seen=""):
     say: one row (`special_held`) that asks nothing, the checks in plain words (`held_words`), the film's link; no button, no clock, nothing posts it.
     `fid` = its Drive file when the caller has it already, else `path` is kept in his Drive (private). Returns what changes on its record."""
     from whatifs import publish as PUB, notify as NT
-    if fid is None: fid = PUB.drive_upload(path, f"{episode}.mp4", public=False)[0] if path else ""
+    if fid is None:
+        try: fid = PUB.drive_upload(path, f"{episode}.mp4", public=False)[0] if path else ""
+        except Exception as e: fid = ""; log(f"Short {episode}: its film was not kept in Drive ({scrub(e)[:100]}) - it is kept all the same, told without its link", "WARN", episode)      # REVIEW1 S4: never UPLOAD_WAITING for this
     why = str(why or "").strip() or "it has no check on record"
     log(f"Short {episode} is made and HELD, no tap put to the owner: {why}", "WARN", episode)
     NT.send("special_held", f"Your new Short is kept, not posted - {held_words(why)}." + (f" {seen}" if seen else "") + " Nothing for you to do."      # K11: the stranger's line, when it looked

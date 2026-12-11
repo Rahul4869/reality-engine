@@ -1239,11 +1239,12 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
     passed carries the pass his silence posts; any other waits for his tap, with no clock)."""
     from whatifs import specials as SP, release as REL, ladder as LAD
     ep = rec["id"]; st = store()
+    why = ""
     try:
         why = _not_checked(gates)                      # K1 (MEND list, review 1 and 2): the release rule holds for EVERY Short, whatever `reviewed` and TWO_SCREENS_ON say
         from whatifs import stranger as STRG
         seen = STRG.seen((gates[1] or {}).get("rows") if gates and len(gates) > 1 and gates[1] else [])      # K11: the stranger's one line on his card
-        if why: upd = SP.keep_short(out, ep, why, seen=seen)      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619)
+        if why: upd = SP.keep_short(out, ep, why, fid=str(rec.get("file") or "").replace("drive:", "") or None, seen=seen)      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619); REVIEW1 S4: the Drive file it has, never a second upload
         elif reviewed < S("SHORTS_REVIEW_FIRST_N", int):
             ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
             upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck, seen=seen)
@@ -1256,8 +1257,8 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
             upd = dict(SP._held(ep, what="Short"), checks="pass")
         st.update("Specials", "id", ep, upd); return upd
     except Exception as e:
-        log(f"Short {ep} is made, but it could not be handed over ({scrub(e)[:160]}): Publishing's next pass takes it up", "WARN", ep)
-        upd = {"status": "UPLOAD_WAITING (the hand-over failed)"}
+        log(f"Short {ep} is made, but it could not be handed over ({scrub(e)[:160]})" + (": it is kept" if why else ": Publishing's next pass takes it up"), "WARN", ep)
+        upd = {"status": SP.kept_status(why) if why else "UPLOAD_WAITING (the hand-over failed)"}      # REVIEW1 S4: a Short the release rule keeps stays KEPT whatever failed here - never UPLOAD_WAITING
         try: st.update("Specials", "id", ep, upd)
         except Exception: pass
         return upd
