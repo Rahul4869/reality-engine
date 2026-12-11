@@ -111,7 +111,7 @@ def test_with_the_real_measurement_here_a_made_shorts_words_pass_the_check_and_t
         path, pl = _make(tmp_path, plan, words, 360, 640, name)
         r = AB.type_report(path, pl, words[0:1]); assert r["problems"] == [] and r["type"]["measured"] is True, r
         st, ev = CON.p_short_type({"short_file": {"path": path, "units": words, "format": name, "plan": pl}})
-        assert st == CON.PASS and f"drawn in {AB.FONT}: capitals {pl['type']['ratio']} of the font size, a letter {pl['type']['adv']} wide" in ev, (st, ev)
+        assert st == CON.PASS and f"the font named {AB.FONT}, as libass drew it here: capitals {pl['type']['ratio']} of the font size, a letter {pl['type']['adv']} wide" in ev, (st, ev)
 
 
 def test_a_measurement_that_cannot_be_made_takes_the_cautious_ratio_and_says_so_on_the_record(tmp_path, monkeypatch, setting):
@@ -128,7 +128,33 @@ def test_a_measurement_that_cannot_be_made_takes_the_cautious_ratio_and_says_so_
     assert "NOT MEASURED" in ev and "the cautious ratio" in ev, (st, ev)
 
 
-FONTS = ("Arial", "Candara", "Myanmar Text")          # installed on the Windows laptops: three clearly different shapes (capitals about 0.64, 0.51, 0.36 of the size)
+def _drawn(tmp_path, font, text, s, Wc=1400, H=640):
+    """The width in pixels libass really draws `text` at ASS size `s` with `font` in the Cap style (bold, its edge), on grey: the edge's dark columns."""
+    import numpy as np
+    a = str(tmp_path / "probe.ass")
+    with open(a, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n" % (Wc, H) + AB._STYLE_FMT
+                 + "Style: P,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,3,8,40,40,100,1\n" % (font, s, max(3, s // 9))
+                 + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.00,0:00:01.00,P,,0,0,0,,%s\n" % text)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=c=0x808080:s={Wc}x{H}:d=0.1", "-vf", f"ass={AB._q(a)}:fontsdir={AB._q(AB.fonts_dir())}",
+                          "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120).stdout
+    cols = np.where((np.frombuffer(raw[:Wc * H * 3], np.uint8).reshape(H, Wc, 3).max(2) <= 60).any(0))[0]
+    return int(cols[-1]) - int(cols[0]) + 1
+
+
+@pytest.mark.parametrize("font", ("Arial", "Candara", "Myanmar Text"))
+def test_a_lines_width_comes_from_the_letters_libass_measured_and_is_never_under_what_it_draws(tmp_path, monkeypatch, font):
+    """JOIN5: measure also reads each letter's width as libass draws the font (shortab._table); _width adds them up. Against the real drawing of
+    lines of narrow, wide and mixed letters: never narrower (a line said to fit never runs off the frame) and at most 8% wider (a pair of words
+    that fits is not split for nothing). The single width of a probe word erred 7-65% wide here."""
+    monkeypatch.setattr(AB, "FONT", font); monkeypatch.setattr(AB, "_TYPE", {})
+    m = AB.measure(640); assert m["measured"] and len(m.get("w") or {}) > 40 and m["w"][" "] > 0, m
+    for text in ("ILL LIT", "WHOLE TOWN", "IF THIS APPEARED", "PANIC 100%", "08:30", "WWWW MMMM", "A TINY STOPPED"):
+        real = _drawn(tmp_path, font, text, 51); est = AB._width(text, 51, 1400, 640, m)
+        assert real <= est <= real * 1.08, (font, text, real, est)
+
+
+FONTS =("Arial", "Candara", "Myanmar Text")          # installed on the Windows laptops: three clearly different shapes (capitals about 0.64, 0.51, 0.36 of the size)
 
 
 @pytest.mark.parametrize("font", FONTS)
