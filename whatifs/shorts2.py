@@ -18,11 +18,33 @@ def _made(r):
     nothing about whether it was made. Only on a Sheet that does not have the column yet (Setup has not run since the upgrade) the old reading
     stands in, on the safe side: a row that is neither a refusal nor a crash counts as made, so the cadence can never run away."""
     if "made" in r: return bool(str(r.get("made") or "").strip())
-    return not str(r.get("status") or "").startswith(("HELD", "FAILED"))
+    return not str(r.get("status") or "").startswith(("HELD", "FAILED", MAKING))
 
 def _held(r): return not _made(r) and str(r.get("status") or "").startswith("HELD")          # refused by the short gate: written, voiced, judged - and NOT made
 
-def _failed(r): return not _made(r) and str(r.get("status") or "").startswith("FAILED")      # its job crashed before the file was finished
+MAKING = "MAKING"                       # REVIEW1 S2: a Short's row from BEFORE its first paid call; how it ended is written over it (one row)
+MAKING_STALE_MIN = 60                   # special.yml's timeout-minutes: a MAKING row older than this was left by a job its time limit cut off - a crash
+
+def _cut(r, now=None):
+    t = parse_iso(r.get("ts")); return str(r.get("status") or "") == MAKING and (not t or ((now or now_utc()) - t).total_seconds() > MAKING_STALE_MIN * 60)
+
+def _failed(r): return not _made(r) and (str(r.get("status") or "").startswith("FAILED") or _cut(r))      # its job crashed (or was cut off) before the file was finished
+
+SHORT_JOB_MIN = 60                      # REVIEW1 S2: special.yml's timeout-minutes - the whole job, counted from its first step (SHORT_T0)
+MAKE_MIN = 20                           # the least time make() (every picture and clip), the finished file's checks and the hand-over need
+
+def time_left_min():
+    """REVIEW1 S2 (as episode.time_left_min): minutes the Short's job still has - SHORT_JOB_MIN from SHORT_T0, written by the first step of special.yml's
+    job. None where no job clock is set (a laptop, the sweep, a test): nothing is stopped there."""
+    import time
+    t0 = os.environ.get("SHORT_T0")
+    try: return SHORT_JOB_MIN - (time.time() - float(t0)) / 60 if t0 else None
+    except ValueError: return None
+
+def _put(rec):
+    """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
+    st = store()
+    if not st.update("Specials", "id", rec["id"], rec): st.append("Specials", [rec])
 
 def _unmade(r): return not _made(r)
 
@@ -1039,6 +1061,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
            "premise": topic["premise"], "hook": arch, "script": "", "sec": ""}
+    try: store().append("Specials", [dict(rec, status=MAKING)])      # REVIEW1 S2: on record BEFORE the first paid call - a job its time limit cuts off leaves this row (the cadence waits, the stop after SHORT_STOP_AFTER sees it)
+    except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
+    if brk: LAD.order_tried(topic["follow_of"], "a follow-up Short was started; nothing after this line means its job was cut off before the Short was finished", now)      # REVIEW1 S2: the next try waits ORDER_WAIT_H
     try:
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         with FMT.short_using(fmt):
@@ -1061,7 +1086,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")
             if not g["ok"]:
                 failed = [f for f, _ in g["failed"]]
-                store().append("Specials", [dict(rec, status=("HELD (" + ", ".join(failed) + ")")[:120])])
+                _put(dict(rec, status=("HELD (" + ", ".join(failed) + ")")[:120]))
                 log(f"Short {ep} ({fmt}) HELD at the short gate, not made, no picture paid: " + "; ".join(f"{f}: {str(e)[:90]}" for f, e in g["failed"][:4]), "WARN", ep)
                 if brk: LAD.order_tried(topic["follow_of"], "held at the short gate (" + ", ".join(failed) + ")", now)
                 return {"ok": False, "held": True, "id": ep, "kind": "short", "format": fmt, "failed": failed, "premise": topic["premise"]}
@@ -1069,11 +1094,17 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             if est2 > est + 0.05:
                 ok, why = G.extras_allowed(est2, kind="breakout") if brk else _budget_ok(est2)
                 if not ok:
-                    store().append("Specials", [dict(rec, status=("FAILED (money: " + str(why)[:80] + ")")[:120])])
+                    _put(dict(rec, status=("FAILED (money: " + str(why)[:80] + ")")[:120]))
                     if brk: LAD.order_tried(topic["follow_of"], f"no money for its plan ({str(why)[:100]})", now)
                     log(f"Short {ep}: its plan costs Rs {est2:.0f} (Rs {est:.0f} was estimated) and the month cannot pay it - not made, no picture paid ({why})", "WARN", ep)
                     return {"ok": False, "skipped": "budget", "why": why, "id": ep}
             if topic.get("origin") == "viewer": pl["viewer"] = {"lead": VIEWER_LEAD, "question": " ".join(str(topic["premise"]).split()[:max(1, S("SHORT_PROMISE_WORDS_MAX", int))])}      # v12 PK3: the card the Short opens on, code-drawn - the plan's promise is model-written and never put in a viewer's mouth
+            left, stop = time_left_min(), None
+            if left is not None and left < MAKE_MIN: stop = ("time", f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no picture paid")      # REVIEW1 S2 (as episode.fits)
+            if stop:                                                 # nothing is bought for its pictures and clips: on record as a crash (the cadence waits HELD_WAIT_H)
+                _put(dict(rec, status=("FAILED (" + stop[1] + ")")[:120]))
+                if brk: LAD.order_tried(topic["follow_of"], stop[1], now)
+                log(f"Short {ep}: {stop[1]}", "WARN", ep); return {"ok": False, "skipped": stop[0], "why": stop[1], "id": ep}
             made = ORG.work("D14", "make", ep, lambda b: make(sc, v, pl, ep, wd), measure=m_make, lesson=make_lessons)
             from whatifs import costguard as CG
             CG.reconcile(ep, CG.lines("short", fmt=fmt, shots=pl["shots"], seconds=pl.get("seconds")), "short " + fmt)      # what was really paid against the lines said before
@@ -1113,7 +1144,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         reviewed = sum(1 for r in _rows() if not _unmade(r) and not _kept(r))      # K1 (review 1): a kept Short never closes the window of the first SHORTS_REVIEW_FIRST_N
         rec.update(_keep_master(ep, out, made.get("cover"), now))      # v12 V2c-b2: MADE is a field of the record, and the master is in the owner's Drive before any platform is asked
         from whatifs import dash as _DS; _DS.put_thumb(ep, made.get("cover") or os.path.join(wd, "f0.png"))      # finish-7dec 19: its cover (else its first frame) on his Recent row - one KV write, never raises
-        store().append("Specials", [rec])                          # on record at once: whatever happens to an upload, the Short was made, counts and can still go out
+        _put(rec)                                                  # on record at once (REVIEW1 S2: over its MAKING row): whatever happens to an upload, the Short was made, counts and can still go out
         from whatifs import opening as OPN                     # v12 V2b (issue 129): the row keeps the Short's SPOKEN first line, as the opening defines its hook
         LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
         if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing; J4: no Approve is put to him (item 619)
@@ -1128,7 +1159,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
         if brk: LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)
-        try: store().append("Specials", [dict(rec, status=("FAILED (" + scrub(e)[:90] + ")")[:120])])      # v12 V2c-b: a crashed Short is on record - the cadence waits a day before the next paid try
+        try: _put(dict(rec, status=("FAILED (" + scrub(e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
         except Exception: pass
         log(f"Short failed (nothing posted): {scrub(e)[:200]}", "WARN", ep); return {"ok": False, "why": scrub(e)[:200]}
 

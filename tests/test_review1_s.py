@@ -41,3 +41,77 @@ def test_s1_one_held_and_one_kept_try_also_end_the_order_and_a_posted_one_or_a_c
     _sp(now, ("BRK209912110014", 10, "HELD (short_look)", True, "a sky of glass"))
     assert SH.order_due(now) is None                                                                               # held once + kept once = two paid tries
     setting("SHORT_HOLD_RETRIES", "2"); assert SH.order_due(now) == q                                              # the cell still decides how many
+
+
+# ------------------------------------------------------------------ S2: a job cut by its time limit leaves a row, and no picture is bought without the time
+class _Cut(BaseException):
+    """special.yml's 60-minute limit kills the job: no `except Exception` runs, nothing after it is written."""
+
+
+def _short_road(monkeypatch, setting):
+    from tests.test_v11_shorts import _quiet, _bench
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])
+    _quiet(monkeypatch); _bench("What if the Moon left tonight?")
+    from whatifs import shorts2 as SH
+    made = []
+    monkeypatch.setattr(SH, "make", lambda *a, **k: made.append(1) or (_ for _ in ()).throw(_Cut()))
+    return SH, made
+
+
+def test_s2_a_job_cut_while_its_short_is_made_leaves_a_making_row_the_cadence_waits_and_it_is_a_crash(monkeypatch, setting):
+    """Review 1 area 1 no. 2: no Specials row was written until the Short was finished - a job cut by special.yml's 60-minute limit left no record, the
+    tick dispatched again after 50 minutes and paid a whole new Short; the 24 h wait and the stop after 3 never saw it. MENDED: a MAKING row before the
+    first paid call; its end is written over it (one row); a MAKING row older than the job's limit is a crash."""
+    import pytest
+    SH, made = _short_road(monkeypatch, setting); now = core.now_utc(); setting("SHORTS_START_HOUR_IST", "0")
+    with pytest.raises(_Cut): SH.run(force=True, now=now)
+    rows = [r for r in core.store().rows("Specials") if r.get("kind") == "short"]
+    assert made == [1] and len(rows) == 1 and rows[0]["status"] == "MAKING" and not rows[0]["made"], rows             # on record before the paid work, never made
+    ok, why = SH.cadence(now + dt.timedelta(minutes=50)); assert not ok and "held or failed" in why, why              # the tick's next look: not due again
+    assert not SH._failed(rows[0]) and SH._failed(dict(rows[0], ts=core.iso(now - dt.timedelta(minutes=61))))          # stale = a crash
+    later = [dict(rows[0], ts=core.iso(now - dt.timedelta(minutes=61)))]
+    monkeypatch.setattr(SH, "_rows", lambda: later); assert "what if the moon left tonight?" not in SH._spent_premises()[0]      # a crash says nothing about the topic
+
+
+def test_s2_the_end_of_a_short_is_written_over_its_making_row(monkeypatch, setting):
+    from whatifs import shorts2 as SH
+    from tests.test_v11_shorts import _quiet, _bench
+    _quiet(monkeypatch); _bench("What if the Moon left tonight?")
+    monkeypatch.setattr(SH, "make", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("clip refused")))
+    r = SH.run(force=True, publish=False); assert r["ok"] is False
+    rows = [x for x in core.store().rows("Specials") if x.get("kind") == "short"]
+    assert len(rows) == 1 and rows[0]["status"].startswith("FAILED (clip refused"), rows                                    # one row: the crash over its MAKING row
+
+
+def test_s2_a_follow_up_cut_off_waits_order_wait_h_before_it_is_paid_again(monkeypatch, setting):
+    import pytest
+    from whatifs import ladder as LAD
+    SH, made = _short_road(monkeypatch, setting); now = core.now_utc(); st = core.store()
+    st.append("Episodes", [{"episode_id": "E7", "premise": "What if the Sun went out?", "title": "The Sun On Trial"}])
+    st.append("Breakout_Queue", [{"ts": core.iso(now), "video_key": "E7", "status": "APPROVED", "left": 1}])
+    assert SH.order_due(now)["video_key"] == "E7"
+    with pytest.raises(_Cut): SH.run(force=True, now=now)
+    assert SH.order_due(now + dt.timedelta(minutes=50)) is None and SH.order_due(now + dt.timedelta(hours=7))["video_key"] == "E7"      # was: due again at once
+    assert LAD.open_orders()[0]["video_key"] == "E7"
+
+
+def test_s2_no_picture_is_bought_when_the_job_has_too_little_time_left(monkeypatch, setting):
+    import time
+    SH, made = _short_road(monkeypatch, setting)
+    monkeypatch.setenv("SHORT_T0", str(time.time() - (SH.SHORT_JOB_MIN - SH.MAKE_MIN + 2) * 60))      # the job's first step was long ago: too little time is left
+    r = SH.run(force=True, publish=False)
+    rows = [x for x in core.store().rows("Specials") if x.get("kind") == "short"]
+    assert made == [] and r["ok"] is False and r["skipped"] == "time" and len(rows) == 1 and rows[0]["status"].startswith("FAILED (the job's time ran out"), (r, rows)
+    monkeypatch.setenv("SHORT_T0", str(time.time() - 60))
+    assert SH.time_left_min() > SH.MAKE_MIN                                                                                  # a fresh job has its time
+    monkeypatch.delenv("SHORT_T0"); assert SH.time_left_min() is None                                                     # no job clock (a laptop, the sweep): nothing is stopped
+
+
+def test_s2_the_job_clock_is_the_first_step_of_the_shorts_job_and_its_limit_is_the_one_the_code_counts():
+    import os, yaml
+    from whatifs import shorts2 as SH
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    job = yaml.safe_load(open(os.path.join(root, ".github", "workflows", "special.yml"), encoding="utf-8"))["jobs"]["special"]
+    assert 'SHORT_T0=$(date +%s)' in job["steps"][0]["run"] and "GITHUB_ENV" in job["steps"][0]["run"]
+    assert job["timeout-minutes"] == SH.SHORT_JOB_MIN == SH.MAKING_STALE_MIN and 0 < SH.MAKE_MIN < SH.SHORT_JOB_MIN

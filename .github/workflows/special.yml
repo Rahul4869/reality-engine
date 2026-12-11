@@ -90,6 +90,8 @@ jobs:
       SPECIAL_KIND: ${{ inputs.kind }}
       SPECIAL_SKIP_WAIT: ${{ inputs.skip_wait }}
     steps:
+      - name: The job's clock (REVIEW1 S2 - no picture of a Short is bought that the 60-minute limit would cut off)
+        run: echo "SHORT_T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
