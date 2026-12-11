@@ -29,7 +29,7 @@ def voice_of(sc, ep, tmp_path):
 
 # ------------------------------------------------------------------ V1: every line directed, by code, in the same one request
 def test_v1_every_line_of_a_format_a_short_is_directed_from_its_clock_in_one_request(tmp_path, bodies):
-    sc = script("A"); lines = [l for l in FMT.short_lines(sc) if l]
+    sc = script("A")
     with FMT.short_using("A"): v = voice_of(sc, "SHK1A", tmp_path)
     assert len(bodies) == 1, len(bodies)                                                     # no new paid call: the direction rides in the one take
     ts = turns(bodies[0]); styles = [s for _t, s in ts]; units = v["timeline"]["units"]

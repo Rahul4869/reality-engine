@@ -395,10 +395,10 @@ def _cards_seeded():
     return CARDS.seed(core.store())
 
 def test_whole_long_videos_the_counter_and_the_lines_agree_call_by_call(market, setting, monkeypatch, tmp_path):
-    from tools.sweep import climb, money_of
+    from tools.sweep import money_of
     from tests import test_v12_opening_e2e as E2E
     E2E._start(monkeypatch, setting); A, B, sid = OWN_IDS; _cards_seeded()
-    assert E2E.climb_shipped(A, setting) is True; c = watch(monkeypatch); r = EP.produce(E2E._slot(10), episode_id=A)      # the join (K1 meets the ladder): the climbed Short on the shipped cells; a = dict(c); assert r.get("ok"), r
+    assert E2E.climb_shipped(A, setting) is True; c = watch(monkeypatch); r = EP.produce(E2E._slot(10), episode_id=A); a = dict(c); assert r.get("ok"), r      # the join (K1 meets the ladder): the climbed Short on the shipped cells
     L = CG.lines("ladder"); assert _covered(a, L) == [], (_covered(a, L), a)
     assert (a["clip_kling"], a["image_ref"], a["image_premium"], a["voice_job"], a.get("text:hooks", 0)) == (3, 3, 2, 1, 0), a
     j, row = _summary(A); assert j["unlisted"] == [] and j["over"] == [] and j["paid"]["hero_clip"] == 15 == j["lines"]["hero_clip"] and row["role"].startswith("ladder: ")

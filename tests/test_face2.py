@@ -93,7 +93,7 @@ def test_f6_done_on_an_expiry_card_tags_the_row_stops_the_urgent_card_and_moves_
     st.append("Expiry_Calendar", [{"item": "Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "expires": end, "renew": "Regenerate it", "reminded": ""},
                                   {"item": "Google AI Pro (Jio)", "expires": "2028-03-13", "renew": "Keep the plan", "reminded": ""}])
     assert DS._keys()["name"].startswith("Relay key")
-    assert CT.expiry_check(now) == [f"Relay key (GH_DISPATCH_TOKEN, Cloudflare):14"]
+    assert CT.expiry_check(now) == ["Relay key (GH_DISPATCH_TOKEN, Cloudflare):14"]
     card = _open("expiry")[0]
     assert NT.answer(card["id"], "RENEWED") == "noted: Relay key (GH_DISPATCH_TOKEN, Cloudflare) is renewed"
     row = next(r for r in st.rows("Expiry_Calendar") if r["item"].startswith("Relay key"))
