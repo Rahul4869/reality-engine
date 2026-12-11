@@ -101,14 +101,24 @@ def fake_clip(path, w, h, seed, sec=5):
 
 def _fake_start(pic, w, h, out):
     """PR14: the first picture of an offline Short clip, in the offline clip's own w x h frame: the given picture WHOLE, at the full height of the
-    clip's first frame and under its middle (fake_clip's camera starts at the left edge, half way down, FAKE_ZOOM larger), so an upright window cut
-    from the middle of frame 1 is that picture; around it the same picture, blurred, for the camera to travel over."""
+    frame and in its middle, so an upright window cut from the middle of frame 1 is that picture; around it the same picture, blurred.
+    J2 (the join): _fake_push's camera pushes in on that middle, so the window never leaves the picture."""
     with Image.open(pic) as im: im = im.convert("RGB")
     k = max(w / im.width, h / im.height); bw, bh = max(w, round(im.width * k)), max(h, round(im.height * k))
     bg = im.resize((bw, bh), Image.LANCZOS).crop(((bw - w) // 2, (bh - h) // 2, (bw - w) // 2 + w, (bh - h) // 2 + h)).filter(ImageFilter.GaussianBlur(max(2, h // 40)))
-    fh = round(h / FAKE_ZOOM); fw = round(im.width * fh / im.height)
-    bg.paste(im.resize((fw, fh), Image.LANCZOS), (round(w / 2 / FAKE_ZOOM - fw / 2), round(h / 2 - fh / 2)))
+    fh = h; fw = min(w, round(im.width * fh / im.height))
+    bg.paste(im.resize((fw, fh), Image.LANCZOS), ((w - fw) // 2, 0))
     bg.save(out, quality=95); return out
+
+def _fake_push(path, w, h, start, sec):
+    """J2 (the join): an offline SHORT clip - its start picture (_fake_start) under a camera that pushes in on the picture's middle at one steady
+    speed (FAKE_ZOOM - 1 more of the frame every FAKE_DRIFT_S seconds), so the upright window a Short cuts from the middle shows the picture on
+    every frame - as a real clip does, bought in its start picture's own shape (clips.shape_ok) and moving inside it. Before, the offline camera
+    travelled sideways over the blurred copy and the made Short showed a band of blur at its edge (the desk's finding of 10 Dec)."""
+    k = (FAKE_ZOOM - 1.0) / FAKE_DRIFT_S / 30.0
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-i", start, "-t", str(sec), "-vf",
+                    f"zoompan=z='1+{k:.6f}*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={w}x{h}:fps=30,format=yuv420p", "-r", "30", path], check=True)
+    return path
 
 # ---------------- images ----------------
 def still_usd(w, h):
@@ -204,7 +214,7 @@ def animate(image_url, image_path, prompt, path, episode, hero=False, model=None
             with Image.open(image_path) as im: lo, hi = im.convert("L").getextrema()           # measured before the buy), in the offline clip's own frame as before; a one-grey card
             if hi - lo > 8:                                                                       # has nothing a camera could move: it keeps a drawn picture. Long videos: as always.
                 w, h = S("STILL_W", int), S("STILL_H", int); start = _fake_start(image_path, w, h, path + ".start.jpg")
-                try: return fake_clip(path, w, h, start, n)
+                try: return _fake_push(path, w, h, start, n)
                 finally: os.remove(start)
         return fake_clip(path, S("STILL_W", int), S("STILL_H", int), prompt, n)
     if not image_url:              # v8.9.1 (fix): a missing URL in production used to return the offline TEST clip; now the real picture is sent, or it fails loudly

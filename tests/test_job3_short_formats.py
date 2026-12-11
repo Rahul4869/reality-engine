@@ -16,6 +16,27 @@ def story(sc, fmt="A"):
     return CON.p_short_story({"ep": "SHJ3", "short": {"script": sc, "format": fmt}})
 
 
+def blur_bands(path, every=1.0):
+    """J2 (the join): [(second, side, bottom)] of a made Short, one frame a second, in the two bands that never carry words (under the top words,
+    above the captions: shorts2.LOOP_BAND; under the captions: 0.66 to 0.97 of the height) - the sharpness (mean |Laplacian| after a one-pixel
+    smoothing) of the left and the right eighth of the width, the weaker of the two, and of the bottom strip (the last 6% of the height), each
+    over the median eighth. A picture that fills the frame reads about 0.6 or more; a blurred band at an edge (the offline camera travelling off its
+    picture, the desk's finding of 10 Dec) reads under 0.1."""
+    import cv2, numpy as np
+    cap = cv2.VideoCapture(path); fps = cap.get(cv2.CAP_PROP_FPS) or 30; n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)); out = []
+    for f in range(0, n, max(1, int(round(every * fps)))):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, f); ok, fr = cap.read()
+        if not ok: break
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY).astype(np.float32); H, W = g.shape; L = np.abs(cv2.Laplacian(cv2.GaussianBlur(g, (0, 0), 1.0), cv2.CV_32F))
+        band = np.vstack([L[int(H * SH.LOOP_BAND[0]):int(H * SH.LOOP_BAND[1])], L[int(H * 0.66):int(H * 0.97)]])
+        cols = [float(band[:, int(W * i / 8):int(W * (i + 1) / 8)].mean()) for i in range(8)]; med = max(1e-6, float(np.median(cols)))
+        out.append((round(f / fps, 1), round(min(cols[0], cols[-1]) / med, 2), round(float(L[int(H * 0.94):].mean()) / med, 2)))
+    cap.release(); return out
+
+
+def fills(path):
+    r = blur_bands(path); return [x for x in r if min(x[1], x[2]) < 0.35], r
+
 
 # ------------------------------------------------------------------ A1: format A is data; its writer is told the clock; the story check
 def test_format_a_is_data_and_its_writer_is_told_the_scenes_the_clock_and_the_verdict():
@@ -113,6 +134,7 @@ def test_a_made_short_of_format_a_has_big_words_moves_at_once_shows_its_scenes_a
     sr = AB.scenes_report(m["path"], pl, "A"); assert sr["problems"] == [] and sr["found"] == sr["planned"] == 8, sr
     br = AB.bed_report(m["path"], u, pl); assert br["problems"] == [] and br["accents"] == br["changes"] == 7 and AB.BED_UNDER[0] <= br["under_db"] <= AB.BED_UNDER[1], br
     assert m["sound"] == "music" and m["loop_diff"] <= SH.LOOP_MAX, m
+    bad, r = fills(m["path"]); assert bad == [] and len(r) >= 29, (bad, r)                                          # J2: the picture fills the frame, every second
     fctx = {"ep": "SHJ3A", "short_file": {"path": m["path"], "units": u, "sound": m["sound"], "format": "A", "plan": pl}}
     rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short_file", fctx, "SHJ3A", write=False)["rows"]}
     for f in ("short_type", "short_open_move", "short_scenes", "short_bed", "short_moving", "short_first", "short_sound"): assert rows[f][0] == CON.PASS, (f, rows[f])
@@ -203,6 +225,7 @@ def test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_pa
     rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short_file", fctx, "SHJ3B", write=False)["rows"]}
     for f in ("short_type", "short_open_move", "short_scenes", "short_bed", "short_moving", "short_first", "short_sound"): assert rows[f][0] == CON.PASS, (f, rows[f])
     assert "15 scenes counted" in rows["short_scenes"][1] and "an accent on 14 of 14" in rows["short_bed"][1], rows
+    bad, r = fills(m["path"]); assert bad == [] and len(r) >= 50, (bad, r)                                          # J2: the picture fills the frame, every second
 
 
 # ------------------------------------------------------------------ J1 (the join): the first sentence of A and B speaks to 'you'
