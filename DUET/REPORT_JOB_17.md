@@ -61,7 +61,7 @@ F7. R7: the losers' first lines are a column nothing reads.
 |---|---|---|
 | cd /home/claude/roles && WI_FAKE=1 WI_NO_SKIPS=1 timeout 1800 python -m pytest tests/test_roles_r.py -q -p no:cacheprovider | 0 | "27 passed in 82.81s (0:01:22)" |
 | cd /home/claude/roles && WI_FAKE=1 timeout 900 python -m pytest tests/test_duet_roles_r.py -q -p no:cacheprovider | 1 | FAILED test_r6_with_the_optimizer_off...; FAILED test_r3_...; FAILED test_r7_...; FAILED test_r5_a_kind_marked...; FAILED test_r4_...; "8 failed in 1.64s" |
-| python tools/plan_guard.py | 0 | PLAN GUARD: GREEN |
+| python tools/plan_guard.py (on e64a43f and on this branch alike) | 1 | "PLAN GUARD: RED" / "tests/test_k12_voice.py:147: K11: model name typed in code (must come from Models tab)" - inherited from base 0d1c6f3, not from R1-R7; the join head fixed it in 71693d2. The roles branch needs that fix before its Checks can pass. |
 
 tests/test_roles_r.py is the only test file week-10dec-roles-r adds; tests/conftest.py is changed (2 lines). The other suite files that import the touched modules (learning, rnd, strategy, shorts2, brain, core, manage, occasions, runner, room) are run in job 9's full pass on the join head, not here.
 
