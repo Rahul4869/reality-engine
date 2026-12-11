@@ -398,8 +398,8 @@ def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(mo
     assert all(m["status"] == "resolved" for m in MEM.find(type="problem_memo", from_dept="D8"))                     # the next Short that passes closes them
     held = [x["status"] for x in st.rows("Specials") if x["status"].startswith("HELD")]
     assert held.count("HELD (short_plain, short_shape)") == 2 and len(SH.history()) == 1            # the two the seat refused: held, never made
-    assert held[2:] == ["HELD (not every gate ran)"] == [st.rows("Specials")[-1]["status"]]          # MEND2 M4: the third is MADE and kept by K1 (bfe2d2d): this test
-                                                                                                    # runs without the finished file's gate (conftest OLD_MOTION)
+    assert held == ["HELD (short_plain, short_shape)"] * 2 and st.rows("Specials")[-1]["status"] == "AWAITING_APPROVAL"      # MEND2 M4 met the join's c8c9a94 (JOIN3 P1): the third Short is made on the SHIPPED cells,
+                                                                                                    # its file gate runs, so K1 (bfe2d2d) has no cause to keep it: no HELD row but the seat's two, and its own exact status
 
 def test_two_shorts_in_a_row_differ_and_a_copy_is_held(monkeypatch, setting):
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?", "What if your shadow arrived one second late?"); st = core.store(); setting("SHORT_FORMAT_FORCE", "S1")
