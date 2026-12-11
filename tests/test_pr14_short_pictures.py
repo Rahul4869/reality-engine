@@ -180,7 +180,8 @@ def test_an_offline_short_clip_starts_on_the_picture_it_is_given(tmp_path):
     g = cv2.cvtColor(win, cv2.COLOR_BGR2GRAY); r, m = SEAT.light(g), SEAT.light(cv2.cvtColor(want, cv2.COLOR_BGR2GRAY))
     assert abs(r["contrast"] - m["contrast"]) < 3 and abs(r["luma"] - m["luma"]) < 3, (r, m)                                 # the floor reads on the file what make() read on the picture
     old, _ = first(MD.fake_clip(str(tmp_path / "o.mp4"), W, H, "a slow first-person move forward", 3))
-    lv, size = first(MD.animate(None, pic, "a slow first-person move forward", str(tmp_path / "e.mp4"), "EPPR14", hero=True, seconds=2.6))
+    land = MD.fake_image(str(tmp_path / "l0.png"), W, H, "pic")      # the join (JOIN3 F2): a long video's picture is landscape (STILL_W x STILL_H); since K0 (b570d4f) an UPRIGHT picture is a Short's whatever its id, so the upright one given here with an EP id was a Short's case, not a long video's
+    lv, size = first(MD.animate(None, land, "a slow first-person move forward", str(tmp_path / "e.mp4"), "EPPR14", hero=True, seconds=2.6))
     assert size == (W, H) and float(np.mean(np.abs(lv.astype(np.float32) - old.astype(np.float32)))) < 0.5                    # a long video's offline clip: the old one
     card = str(tmp_path / "card.jpg"); Image.new("RGB", (1280, 720), (36, 36, 36)).save(card)                              # a one-grey placeholder: nothing a camera could move
     c = MD.animate(None, card, "a slow first-person move forward", str(tmp_path / "c2.mp4"), "SHPR14", hero=True, seconds=2.6); fr2, dur2 = MOT._read(c, MOT.REGION)
