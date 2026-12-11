@@ -182,3 +182,15 @@ def test_f13_an_absent_funded_cell_shows_not_told_and_a_first_recharge_sets_the_
     r = {x["id"]: x for x in DS._balance_rows()}["fal"]
     assert r["state"] != "UNTRACKED" and r["v"] == 20.0, r
     assert DS.funded("fal", "5")[0] and core.S("FAL_FUNDED_USD", float) == 25.0                                       # a later recharge adds, as before
+
+
+# ------------------------------------------------------------------ T1: a held film's card in plain words - no code name of a check, no raw evidence
+def test_t1_a_held_films_card_names_its_checks_in_plain_words(setting):
+    from whatifs import contract as CON
+    setting("TWO_SCREENS_ON", "TRUE")
+    core.store().append("Episodes", [{"episode_id": "EPT1", "title": "Rain That Falls Up", "status": "HOLD_QC"}])
+    CON.owner_card("EPT1", "script", [("retention", "gap 41.2 s > REHOOK_MAX_GAP_SEC=30 at beat 7"), ("opening_footage", "KeyError('footage') archive id 1x9")])
+    t = next(r for r in NT.open_rows() if r["kind"] == "contract_hold")["text"]
+    assert t.startswith("Rain That Falls Up is held at the script check: nothing goes public. It did not pass: a fresh hook every few seconds"), t
+    assert "that Short's own footage" in t and not any(w in t for w in ("retention", "opening_footage", "REHOOK", "KeyError", "41.2", "EPT1", "Failed:")), t
+    assert any("retention: gap 41.2 s" in str(r.get("message")) for r in core._logbuf), core._logbuf                 # the evidence is kept for the repair, in the log
