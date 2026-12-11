@@ -144,7 +144,7 @@ def test_v4_the_pro_voice_model_only_on_his_tap_priced_on_its_cells_and_today_s_
     setting("SHORT_VOICE_PRO_ON", "TRUE"); TG._PRO.clear()
     with FMT.short_using("A"): v = voice_of(sc, "SHK4B", tmp_path)
     assert bodies[-1]["model"] == "fake-tts-pro" and v["timeline"]["tts_stats"]["model"] == "fake-tts-pro"
-    assert TG.price_out("fake-tts-pro") == core.S("PRICE_GEM_TTS_PRO_OUT", float) and TG.price_in("gemini-2.5-pro-preview-tts") == core.S("PRICE_GEM_TTS_PRO_IN", float)
+    assert TG.price_out("fake-tts-pro") == core.S("PRICE_GEM_TTS_PRO_OUT", float) and TG.price_in(TG.find_pro()) == core.S("PRICE_GEM_TTS_PRO_IN", float)      # the join: the Pro id from the model list (plan_guard: no model name typed in code)
     assert CG.voice_inr(45, short=True) == pytest.approx(TG.est_inr(45, "pro-tts") * (1 + core.S("TTS_RETAKES", int))) and CG.voice_inr(45, short=True) > CG.voice_inr(45)      # the Short's estimate follows his tap
     assert CG.voice_inr(45) == pytest.approx(TG.est_inr(45) * (1 + core.S("TTS_RETAKES", int)))      # a long video's voice never does
     monkeypatch.setitem(TG._PRO, "id", "fake-tts-pro-withdrawn"); n = len(bodies)
