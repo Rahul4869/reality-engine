@@ -222,18 +222,62 @@ def _demand(row):
     except ValueError: d = {}
     return d if isinstance(d, dict) else {}
 
-def pick_topic(order=None, now=None):
+def _below_usual(r):
+    """COMPANY C1: was this Short read below the channel's usual? Its public views at the 48-hour mark (else the 24-hour one, table Monitor48) under
+    the median of the other standalone Shorts at the same mark - the fast clock's own base (breakout.short_winner, BREAKOUT_MIN_HISTORY of them).
+    No reading or no base yet = False: nothing is ended on a guess."""
+    y = str(r.get("yt_id") or "")
+    if not y: return False
+    try:
+        from whatifs import ladder as LAD, breakout as BO
+        mon = store().rows("Monitor48"); me = next((m for m in mon if m.get("yt_id") == y), None) or {}; own = {x.get("id") for x in LAD.rows()}
+        for col in ("v48", "v24"):
+            if me.get(col) in (None, ""): continue
+            hist = [float(m[col]) for m in mon if m.get("kind") == "short" and m.get(col) not in (None, "") and m.get("yt_id") != y and m.get("video_key") in own]
+            base = BO.short_winner(float(me[col]), hist)[1]
+            return base is not None and float(me[col]) < base
+    except Exception as e: log(f"Shorts: the reading of {r.get('id')} was not read for its series ({scrub(e)[:100]})", "WARN")
+    return False
+
+def _series(dropped):
+    """COMPANY C1 (audit S2, S-a): format B ends on what tomorrow brings, so the next B Short is the NEXT DAY of the newest B series (shortab.day_of)
+    while it is open: fewer than SHORT_SERIES_DAYS_MAX parts made, its premise not dropped by the short gate, its last part not read below the
+    channel's usual (`_below_usual`). The topic keeps origin "bench" (the brain and the ladder read it as before) and carries what yesterday ended on.
+    None = no open series: a new one starts on a fitting bench premise."""
+    from whatifs import shortab as AB
+    last = next((r for r in reversed(_rows()) if r.get("format") == "B" and _made(r)), None)
+    p = str((last or {}).get("premise") or "").strip()
+    if not p or p.lower() in dropped: return None
+    day = AB.day_of(p)
+    if day > S("SHORT_SERIES_DAYS_MAX", int): return None
+    if _below_usual(last): log(f"Shorts: the series '{p[:60]}' ends at day {day - 1} (its last part was read below the channel's usual)"); return None
+    said = [x.strip() for x in str(last.get("script") or "").splitlines() if x.strip()]
+    return {"premise": p, "origin": "bench", "series": day, "series_of": last.get("id"), "yesterday": said[-1][:200] if said else ""}
+
+def _unfit(fmt, b):
+    """COMPANY C1: 1 when the bench row's premise family names another kind of Short than format `fmt` fits (formats.SHORTS "fits"), else 0 - a row
+    whose family tells nothing, and every row for a format with no "fits", keep their place."""
+    from whatifs.data import FAMILIES
+    fit = (FMT.SHORTS.get(fmt) or {}).get("fits"); fam = str(b.get("family") or "")
+    return 1 if fit and fam in FAMILIES and fam not in fit else 0
+
+def pick_topic(order=None, now=None, fmt=None):
     """The topic of the next Short: the winner's follow-up when one is ordered (with what the winner said, so the writers continue it), else the
     best premise on the bench that no Short has used. v12 PK4: the premise families that grow the channel lean the order inside the judges' band. v12 PK3:
-    a viewer's question (src "comment") is taken at most VIEWER_SHORT_PER_WEEK times in 7 days and only if it passes the checks again."""
+    a viewer's question (src "comment") is taken at most VIEWER_SHORT_PER_WEEK times in 7 days and only if it passes the checks again. COMPANY C1:
+    `fmt` (drawn first) - a B Short goes on with the open series (`_series`); else the bench premises that fit the format come first (`_unfit`)."""
     st = store(); made, dropped = _spent_premises()
     if order:
         key = order.get("video_key"); said = next((str(s.get("script") or "") for s in st.rows("Specials") if s.get("id") == key), "")
         return {"premise": _order_premise(order), "origin": "breakout", "follow_of": key, "said": said}
+    if fmt and (FMT.SHORTS.get(fmt) or {}).get("ending") == "next_day":
+        s = _series(dropped)
+        if s: return s
     from whatifs import premise as PRM                                  # READY rows only, best first (STALE / USED never come back)
     bench = [b for b in PRM.bench_rows(mark_stale=False) if b.get("premise") and b["premise"].strip().lower() not in (made | dropped)]
-    week = None
-    for b in _lean_order(bench):
+    week = None; order_ = sorted(_lean_order(bench), key=lambda b: _unfit(fmt, b))      # COMPANY C1: stable - inside each kind the bench order and its lean stay
+    if order_ and _unfit(fmt, order_[0]): log(f"Shorts: no premise on the bench fits format {fmt}: the top premise is kept ({order_[0].get('bench_id')})")
+    for b in order_:
         if str(b.get("src") or "") != "comment": return {"premise": b["premise"], "origin": "bench", "bench_id": b.get("bench_id"), **({"demand": _demand(b)} if _demand(b) else {})}      # COMPANY C2 (c): its demand reaches the writer
         if week is None: week = _viewer_week(now)
         if week >= S("VIEWER_SHORT_PER_WEEK", int): continue            # the question waits: not marked used, not stale
@@ -367,7 +411,7 @@ def write(topic, fmt, hook, ep, hist):
                  "the same premise from a new side, never the same lines again.\n" + (f"THE WINNER SAID: {' / '.join(str(topic.get('said')).splitlines())[:600]}\n" if topic.get("said") else ""))
     from whatifs import shortab as AB
     day = AB.day_of(topic["premise"]) if AB.on(fmt) and FMT.SHORTS[fmt].get("ending") == "next_day" else 0      # JOB 3: a Short of format B tells one day of its premise's series
-    if day: base += f"SERIES DAY: {day}\n"
+    if day: base += f"SERIES DAY: {day}\n" + (f"YESTERDAY (DAY {day - 1}) ENDED ON: '{topic['yesterday']}' - today keeps that promise.\n" if topic.get("yesterday") and day > 1 else "")      # COMPANY C1
     base += _company(topic, ep)                                         # COMPANY C2 (audit S3, S5, S8): what the company knows, capped at COMPANY_MAX characters
     from whatifs.org import finance as FIN
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
@@ -980,11 +1024,12 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
     order = order_due(now)                                                        # v12 V2c-b: a winner's follow-up comes before the cadence (its clock is running)
     if not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
-    topic = pick_topic(order, now)
-    if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
-    brk = topic.get("origin") == "breakout"
+    brk = bool(order)                                                             # COMPANY C1: an order is the one breakout topic (pick_topic's first rule)
     ep = str(episode_id or f"{'BRK' if brk else 'SH'}{now:%Y%m%d%H%M}")                # BRK ids: every cost of a follow-up is charged to the breakout fund
-    hist = history(); fmt = FMT.short_pick(ep, [h["format"] for h in hist]); choice = hook_for(fmt, hist, ep); arch = choice["level"]
+    hist = history(); fmt = FMT.short_pick(ep, [h["format"] for h in hist])         # COMPANY C1 (audit S2, S-a): the format first ...
+    topic = pick_topic(order, now, fmt)                                           # ... then a topic that fits it
+    if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
+    choice = hook_for(fmt, hist, ep); arch = choice["level"]
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind="breakout") if brk else _budget_ok(est)
     if not ok:

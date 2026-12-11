@@ -1381,6 +1381,7 @@ DEFAULTS = {
  "LONG_STRANGER_S": ("90", "K11b (a starting value: no benchmark exists): the seconds of a finished long video's opening the stranger sees, with its sound (check film_stranger)"),
  "LONG_GET_IT_BY_S": ("15", "K11b (a starting value: no benchmark exists): the stranger must have understood a long video's topic by this second of its opening (check film_stranger)"),
  "LONG_WATCH_MIN": ("6", "K11b (a starting value: no benchmark exists): the stranger's 1 to 10 for keeping watching a long video must be at least this (check film_stranger)"),
+ "SHORT_SERIES_DAYS_MAX": ("3", "COMPANY C1: a series of format B goes on day by day on the same premise up to this many parts (it ends sooner when its last part was read below the channel's usual); a starting value, no benchmark"),
  "SHORT_BED_UNDER_DB": ("14", "JOB 3 (the owner's verdict: no sound): the music bed of a Short of format A or B is mixed this many dB under the guide's speaking level (check short_bed reads it on the made file: 6 to 26 dB passes)"),
  "SHORT_HOOK_WORDS_MAX": ("12", "v12 V2c: the first spoken sentence of a Short (the hook) has at most this many words"),
  "SHORT_HOOK_BY_S": ("3", "v12 V2c: the hook must END inside this many seconds of the real voice (about 6 in 10 viewers swipe away inside 3 seconds)"),

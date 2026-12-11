@@ -95,3 +95,60 @@ def test_the_weekly_technique_search_also_reads_short_videos_and_keeps_demand_to
     assert CR.research_techniques() == 1 and '"form": "short"' in sent[0] and "medium0" in sent[0]
     dem = {r["video_id"] for r in store().rows("Demand_Signals")}
     assert dem and not any(d.startswith("short") for d in dem), dem
+
+
+# ------------------------------------------------------------------ C1: the format first, then a topic that fits it; B is a numbered series
+def _bench(*rows):
+    store().append("Premise_Bench", [{"bench_id": f"BF{i}", "added": core.iso(), "status": "READY", "premise": p, "family": fam, "combined": str(sc), "src": "original"}
+                                     for i, (p, fam, sc) in enumerate(rows)])
+
+
+PLACE = "What if you woke up on the far side of the Moon?"          # family F07_places: a place to live a day in (B)
+THING = "What if a grain of sand weighed as much as a mountain?"    # family F03_scale: a thing that arrives in your world (A)
+
+
+def test_run_draws_the_format_first_and_hands_it_to_the_topic_pick(monkeypatch):
+    """C1 (audit S2, S-a): run() picked the topic and only then drew the format, blind to it (shorts2.py:830). The format is drawn first and pick_topic
+    reads it. Here the pick finds nothing, so nothing is paid."""
+    got = []
+    monkeypatch.setattr(FMT, "short_pick", lambda ep, hist=(): "B")
+    monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None, fmt=None: got.append(fmt))
+    r = SH.run(force=True, publish=False, now=core.now_utc())
+    assert r == {"ok": False, "skipped": "no topic"} and got == ["B"], (r, got)
+
+
+def test_the_topic_fits_the_format_by_its_bench_family_else_the_top_premise_is_kept_and_said(monkeypatch):
+    """C1: for A and for a new B series, the best unused premise that FITS the format - the bench row's family tells it (formats.SHORTS "fits"); a row
+    whose family tells nothing keeps its place; when nothing fits, the top premise is kept and the log says so. S1-S3 pick as before."""
+    _bench((PLACE, "F07_places", 9), (THING, "F03_scale", 8), ("What if a stranger asked you this?", "", 7))
+    assert SH.pick_topic(None, None, "B")["premise"] == PLACE and SH.pick_topic(None, None, "A")["premise"] == THING
+    assert SH.pick_topic()["premise"] == PLACE and SH.pick_topic(None, None, "S1")["premise"] == PLACE                    # no format, or one with no fit: the bench order
+    said = []; monkeypatch.setattr(SH, "log", lambda msg, *a, **k: said.append(msg))
+    store().update("Premise_Bench", "bench_id", "BF1", {"status": "USED"}); store().update("Premise_Bench", "bench_id", "BF2", {"status": "USED"})
+    assert SH.pick_topic(None, None, "A")["premise"] == PLACE and any("fits format A" in m and "top premise" in m for m in said), said
+    assert all(f in __import__("whatifs.data", fromlist=["x"]).FAMILIES for k in ("A", "B") for f in FMT.SHORTS[k]["fits"])
+
+
+def test_a_b_series_goes_on_day_by_day_up_to_its_cell_and_ends_early_when_read_below_the_usual(monkeypatch, setting):
+    """C1 (audit S2): B's last line promises tomorrow, but a made premise counted as used, so Day 2 never came. While a B series is open, the next B
+    Short is the next day of the same premise (shortab.day_of), up to SHORT_SERIES_DAYS_MAX parts; a series whose last part was read below the
+    channel's usual (Monitor48, the fast clock's base) ends early; no reading yet = it goes on. The writer is told the day and what yesterday promised."""
+    from whatifs import shortab as AB
+    assert core.DEFAULTS["SHORT_SERIES_DAYS_MAX"][0] == "3" and "no benchmark" in core.DEFAULTS["SHORT_SERIES_DAYS_MAX"][1]
+    _bench((PLACE, "F07_places", 9))
+    store().append("Specials", [{"ts": "2026-12-01T10:00:00Z", "id": "SHB1", "kind": "short", "format": "B", "status": "POSTED", "made": "2026-12-01T10:00:00Z",
+                                 "premise": PREMISE, "hook": "you_pov", "yt_id": "yB1", "script": "Your moon is gone this morning.\nAnd tomorrow, the sea will rise even higher."}])
+    t = SH.pick_topic(None, None, "B")
+    assert (t["premise"], t["series"], t["series_of"]) == (PREMISE, 2, "SHB1") and "sea will rise even higher" in t["yesterday"], t      # Day 2 of the same premise
+    assert SH.pick_topic(None, None, "A")["premise"] == PLACE                                                                     # an A Short never continues a series
+    seen = _prompts(monkeypatch)
+    SH.write(t, "B", "you_pov", "SHC9", SH.history())
+    assert "SERIES DAY: 2" in seen[0][1] and "YESTERDAY (DAY 1) ENDED ON: 'And tomorrow, the sea will rise even higher.'" in seen[0][1], seen[0][1]
+    store().append("Monitor48", [{"yt_id": y, "video_key": k, "kind": "short", "v24": v} for y, k, v in (("yB1", "SHB1", "40"), ("yo1", "SHO1", "300"), ("yo2", "SHO2", "500"), ("yo3", "SHO3", "400"))])
+    store().append("Ladder", [{"id": k, "premise": "x", "state": "READ"} for k in ("SHB1", "SHO1", "SHO2", "SHO3")])
+    assert SH.pick_topic(None, None, "B")["premise"] == PLACE                                                                     # Day 1 read 40 against the usual 400: it ends
+    store().update("Monitor48", "yt_id", "yB1", {"v24": "900"}); assert SH.pick_topic(None, None, "B")["series"] == 2                 # above the usual: it goes on
+    for i in (2, 3): store().append("Specials", [{"ts": f"2026-12-0{i + 2}T10:00:00Z", "id": f"SHB{i}", "kind": "short", "format": "B", "status": "POSTED", "made": f"2026-12-0{i + 2}T10:00:00Z",
+                                                  "premise": PREMISE, "hook": "you_pov", "yt_id": "", "script": "x"}])
+    assert AB.day_of(PREMISE) == 4 and SH.pick_topic(None, None, "B")["premise"] == PLACE                                          # three parts made: a new series starts
+    setting("SHORT_SERIES_DAYS_MAX", "5"); t = SH.pick_topic(None, None, "B"); assert (t["series"], t["series_of"]) == (4, "SHB3"), t      # the cell decides; no reading of part 3 yet: it goes on
