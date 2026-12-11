@@ -110,10 +110,14 @@ def daily(st=None, now=None):
         rr = reasons(st, now)                                       # B8 step 14 point 6: a repeated blind-judge reason goes to Strategy's door once
         if rr["filed"]: out["reasons"] = len(rr["filed"])
     except Exception as e: log(f"repeated reasons not filed: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
-    if not any((parse_iso(r.get("ts")) or now).isocalendar()[:2] == now.isocalendar()[:2] for r in st.rows(OPT_TAB)):      # RUL-GJ J12-5: the first daily run of each ISO week (B8 step 14b: the optimizer's weekly run)
+    if not any((parse_iso(r.get("ts")) or now).isocalendar()[:2] == now.isocalendar()[:2] for r in st.rows(OPT_TAB) if not str(r.get("state") or "").startswith("viewers")):      # RUL-GJ J12-5 (ROLES R6: a viewers' verdict is no round): the first daily run of each ISO week (B8 step 14b: the optimizer's weekly run)
         try:
             if optimize(now, st): out["optimizer"] = 1
         except Exception as e: log(f"optimizer stopped: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+    try:
+        ov = opt_viewers(st, now)                                   # ROLES R6 (item 636): a rule the contest kept is judged again by the viewers of the Shorts that used it
+        if ov: out["viewers"] = ov
+    except Exception as e: log(f"the viewers' judgement of the card rules stopped: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try:
         nr = note_rules(st, now)                                    # B8b step 5: a doctor note type that repeats goes to Strategy's door once; a running rule gets its exam
         if nr["filed"]: out["notes"] = len(nr["filed"])
@@ -1311,7 +1315,8 @@ def card_prompt(card):
 
 
 def card_set(card, new, why, st=None, now=None):
-    """The ONE writer of a card's text: the old live row becomes `old`, the new text a `live` row. Only `_opt_duel` calls it, only for a text that tied or beat the old."""
+    """The ONE writer of a card's text: the old live row becomes `old`, the new text a `live` row. `_opt_duel` calls it for a text that tied or beat the old;
+    ROLES R6: `opt_viewers` calls it to put back the text a kept rewrite replaced, when the Shorts made under the rewrite did worse with viewers."""
     st = st or store(); now = now or now_utc(); card = str(card)
     rows = [r for r in st.rows(TEXT_TAB) if r.get("card") == card]
     for r in rows:
@@ -1422,6 +1427,50 @@ def _opt_lines(st, now):
         if r["card"] in seen or (parse_iso(r["ts"]) or now) < now - dt.timedelta(days=7): continue
         seen.add(r["card"])
         out.append(f"optimizer, {r['card']}: " + (f"round {r['round']} {r['state']} - {r['reason']}" if r["state"] != "skipped" else str(r["reason"])))
+    return out
+
+
+
+def _short_shares(st, lo, hi):
+    """ROLES R6: the engaged-view share of their first processed days (Analytics first_json: engaged / views) of the Shorts made in [lo, hi), oldest first."""
+    an = {}
+    for a in st.rows("Analytics"):
+        f = _dict(a.get("first_json")); y = str(a.get("yt_id") or "")
+        if y and _num(f.get("views"), 0.0) > 0 and "engaged" in f: an[y] = _num(f["engaged"], 0.0) / _num(f["views"], 1.0)
+    out = []
+    for r in st.rows("Specials"):
+        t = parse_iso(r.get("made") or r.get("ts")); y = str(r.get("yt_id") or "")
+        if r.get("kind") == "short" and t and lo <= t < hi and y in an: out.append((t, an[y]))
+    return [v for _t, v in sorted(out)]
+
+
+def opt_viewers(st=None, now=None):
+    """ROLES R6 (item 636): the optimizer judged by viewers. The live text of each card whose writer reads it (OPT_SITES: the Short's), when the model
+    contest adopted it, is judged ONCE by the real numbers: the Shorts made while it is live against those made under the text before it, each side with at
+    least BRAIN_MIN_VIDEOS first-days readings; a lower median engaged-view share puts the text before it back (card_set) - "viewers_dropped" - else
+    "viewers_kept"; one Optimizer row either way. OPT_JUDGED_BY_VIEWERS FALSE = the model contest alone (today). Returns {card: "dropped"|"kept"}."""
+    if not S("OPT_JUDGED_BY_VIEWERS", bool): return {}
+    st = st or store(); now = now or now_utc(); _sites(); mn = S("BRAIN_MIN_VIDEOS", int); out = {}
+    opt = st.rows(OPT_TAB)
+    for card in sorted(OPT_SITES):
+        rows = [r for r in st.rows(TEXT_TAB) if r.get("card") == card]
+        live = [r for r in rows if r.get("state") == "live"]
+        if not live: continue
+        v = live[-1]; h = _hash(v.get("text")); t1 = parse_iso(v.get("ts"))
+        if not t1 or not any(r.get("card") == card and r.get("state") == "adopted" and r.get("new_hash") == h for r in opt): continue      # only a text the contest kept
+        if any(r.get("card") == card and str(r.get("state") or "").startswith("viewers") and r.get("new_hash") == h for r in opt): continue      # judged once
+        i = rows.index(v); prev = rows[i - 1] if i > 0 else None
+        t0 = parse_iso(prev.get("ts")) if prev else None
+        before = _short_shares(st, t0 or dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc), t1); after = _short_shares(st, t1, now + dt.timedelta(seconds=1))
+        if len(before) < mn or len(after) < mn: continue
+        mb, ma = _median(before), _median(after); old = str(prev.get("text") or "") if prev else ""
+        why = (f"viewers: the {len(after)} Shorts made under version {v.get('version')} kept {ma * 100:.0f}% engaged in their first days against {mb * 100:.0f}% "
+               f"for the {len(before)} made under the text before it")
+        if ma < mb:
+            card_set(card, old, why + " - the text before it is back", st, now); out[card] = "dropped"
+            _opt_row(st, card, now, "viewers_dropped", why + " - dropped", 0, old, v.get("text"), len(after), len(before))
+        else:
+            out[card] = "kept"; _opt_row(st, card, now, "viewers_kept", why + " - kept", 0, old, v.get("text"), len(after), len(before))
     return out
 
 

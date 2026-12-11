@@ -305,3 +305,51 @@ def test_r5_a_memo_that_reached_the_playbook_is_served_one_that_did_not_is_no_us
     pr = {r["ref"].split("|")[0]: float(r["priority"]) for r in st().rows(RND.TAB) if r["source"] == "results" and r["status"] == "open"}
     assert pr["worst"] == 4.5 and pr["best"] == 4.0                                                                    # one "no use" of (results, technique): asked less - half the priority
     core.set_setting("RESEARCH_NO_USE_DAYS", "0"); assert RND.mark_use(st(), NOW) == {}
+
+# ------------------------------------------------------------------ R6: the optimizer is judged by viewers
+OLD_RULE = "Open on the one thing the viewer would lose, in under eight words."
+NEW_RULE = "Open on a sound the viewer can hear before any word, then the loss."
+
+def _rules(t0, t1):
+    st().append(LRN.TEXT_TAB, [{"card": "short", "version": "short.1", "text": OLD_RULE, "state": "old", "ts": iso(t0)},
+                               {"card": "short", "version": "short.2", "text": NEW_RULE, "state": "live", "ts": iso(t1)}])
+    LRN._opt_row(st(), "short", t1, "adopted", "the new text won the duel 3-1", 1, OLD_RULE, NEW_RULE, 3, 1, 4.0)
+
+def _made(tag, i, when, share):
+    y = f"y{tag}{i}"
+    st().append("Specials", [{"ts": iso(when), "made": iso(when), "id": f"SH{tag}{i}", "kind": "short", "format": "S1", "yt_id": y, "status": "POSTED", "script": "a line"}])
+    st().append("Analytics", [{"episode_id": y, "yt_id": y, "pulled": iso(NOW), "views": 900, "engaged_views": 500, "subs": 1,
+                               "first_json": json.dumps({"days": 3, "views": 1000, "engaged": int(share * 1000), "subs": 1})}])
+
+def _r6(before, after, n_before=5, n_after=5):
+    t0, t1 = NOW - dt.timedelta(days=40), NOW - dt.timedelta(days=20)
+    _rules(t0, t1)
+    for i in range(n_before): _made("B", i, t0 + dt.timedelta(days=1 + i), before)
+    for i in range(n_after): _made("A", i, t1 + dt.timedelta(days=1 + i), after)
+
+def test_r6_a_rule_the_contest_kept_is_dropped_when_its_shorts_did_worse_with_viewers():
+    core.set_setting("OPT_JUDGED_BY_VIEWERS", "TRUE"); _r6(0.60, 0.40)
+    assert LRN.opt_viewers(st(), NOW) == {"short": "dropped"}
+    assert LRN.card_text("short") == OLD_RULE                                                                          # the text before it is back, through the one writer
+    row = [r for r in st().rows(LRN.OPT_TAB) if r["state"].startswith("viewers")][-1]
+    assert row["state"] == "viewers_dropped" and "60%" in row["reason"] and "40%" in row["reason"] and int(row["wins_new"]) == 5 and int(row["wins_old"]) == 5
+    assert LRN.opt_viewers(st(), NOW) == {}                                                                            # once: the put-back text is never judged as a rewrite
+
+def test_r6_a_rule_its_shorts_held_better_with_is_kept_once():
+    core.set_setting("OPT_JUDGED_BY_VIEWERS", "TRUE"); _r6(0.40, 0.60)
+    assert LRN.opt_viewers(st(), NOW) == {"short": "kept"} and LRN.card_text("short") == NEW_RULE
+    assert LRN.opt_viewers(st(), NOW) == {} and len([r for r in st().rows(LRN.OPT_TAB) if r["state"].startswith("viewers")]) == 1
+
+def test_r6_never_before_the_minimum_sample_and_false_is_the_model_contest_alone():
+    core.set_setting("OPT_JUDGED_BY_VIEWERS", "TRUE"); _r6(0.60, 0.40, n_after=4)                                  # 4 Shorts under the new rule: under BRAIN_MIN_VIDEOS
+    assert LRN.opt_viewers(st(), NOW) == {} and LRN.card_text("short") == NEW_RULE
+    _made("A", 9, NOW - dt.timedelta(days=2), 0.40)
+    core.set_setting("OPT_JUDGED_BY_VIEWERS", "FALSE")
+    assert LRN.opt_viewers(st(), NOW) == {} and LRN.card_text("short") == NEW_RULE
+
+def test_r6_the_viewers_verdict_never_closes_the_optimizers_week(monkeypatch):
+    core.set_setting("OPT_JUDGED_BY_VIEWERS", "TRUE"); core.set_setting("LEARN_LOOP_ON", "TRUE"); _r6(0.40, 0.60)
+    LRN.opt_viewers(st(), NOW); ran = []
+    monkeypatch.setattr(LRN, "optimize", lambda now=None, st=None: ran.append(1) or [])
+    LRN.daily(st(), NOW)
+    assert ran == [1]                                                                                                   # the week's only rows are the viewers' verdicts: the optimizer still runs
