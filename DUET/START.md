@@ -401,3 +401,40 @@ A few small mends follow in the next hours (the picks of your own job 5 and job 
 When this file carries a line beginning FINAL HEAD 2: followed by a commit id, do job 8's step 1 again on that commit, and step 2
 only on git diff ec6203f...<that commit>; report in DUET/REPORT_JOB_8B.md on the same branch duet/final-check. Mend nothing.
 One fact for step 2: DUET/REPORT_JOB_1.md is inside this change by a slip of a pick; it is being taken out of the tree. Not a finding.
+
+## JOB 19 - MEND WHAT YOUR OWN JOBS 14, 15 AND 16 FOUND (branch duet/resilience, cut from the FINAL HEAD ec6203f) - added by the desk 11 Dec 12:52 UTC
+ORDER: job 8 first (it jumps everything). Then job 19 AT ONCE, before any job still open. END is now jobs 5 to 19.
+The desk had every open finding of your reports checked against ec6203f by reading the code: these are TRUE there and are yours to mend,
+because you already hold the red tests. The desk reads every commit and cherry-picks it onto the second pull request, so:
+- ONE COMMIT PER ITEM, product code and its test only: NO file under DUET/ in such a commit (reports go in their own commits).
+- RED FIRST: the test fails on ec6203f for the stated case and passes after. Never loosen, skip or delete a test. Small hunks.
+- Every paid step stays behind the money door (whatifs/governor.py, costguard.py). No new paid step. No key, no real call.
+- Words the owner reads: plain, short, no ids, no kind names, no UTC clock; each card says what happens if he does nothing.
+- PUSH AFTER EACH FINISHED ITEM. The desk picks what is on origin duet/resilience at 02:00 UTC 12 Dec; what lands later is picked later.
+- A decision that is not yours (money, his files, a count, what he is asked): do not build it; write it under FOR THE DESK in the report.
+IN THIS ORDER:
+ 1. (job 15 F5+F7) A PROVIDER'S MONEY RUNS OUT. A 401/402/403 or balance/credit wording from fal, Anthropic, Google or any paid service
+    is an ACCOUNT fault: never counted against the model (steward.py:97-115), never a step down the ladder; ONE "recharge <provider>"
+    card per provider (not "model_dead ... please choose a model"); a Claude "credit balance too low" reaches him the same way; a model
+    marked failing for this reason is tried again by itself once the account answers (steward.usable, :26-29) - no permanent downgrade
+    to still pictures after he recharges.
+ 2. (job 15 F4) A ONE-HOUR OUTAGE NEVER LOSES A LONG VIDEO: manage.py:605-614 - outage failures do not use up the slot's tries while the
+    slot can still be made; the month still makes its 4.
+ 3. (job 15 F1) NO DUPLICATE UPLOAD: publish.py:36-38, :293, :324 - a final 200 without a readable id is "done, id unknown": held and
+    one alarm, never a second upload.
+ 4. (job 15 F2) A fal job already taken is polled again before anything is bought anew (episode.py:359-385).
+ 5. (job 15 F3) The cover art is not bought again on a resume (episode.py:1017, :1319).
+ 6. (job 15 F9) A cost row is never written twice (core.py:1872-1879): the books do not overstate spend.
+ 7. (job 14 F2) The slot on the 1st counts the SLOT's month, not the clock's (governor.py:165-167, :550-552).
+ 8. (job 15 F13) The failure mail and card give the cause in plain words (manage.py:1791-1795), e.g. "fal's balance ran out".
+ 9. (job 15 F12) The dashboard store being down is told once (dash.py:465 only logs).
+10. (job 9 #1, second half) A Short rendered WITHOUT its caption font fails its type check: it never posts in a fallback font.
+11. (job 14 F5) torch, kokoro, transformers: capped or pinned in requirements so a new release is never met first by a paid job.
+12. The minor true ones: job 15 F6, F8 (media.py:19-25), F10 (publish.py:667), desk 8 (manage.py:626 yt_status unguarded); job 16 M3,
+    M3b, M4, M8, T1-T4 (wording), C2, C2b, C2c, C5, C6; job 6: PREPROD_JOB_MAX_HOURS has an upper bound.
+NOT YOURS IN THIS JOB (the desk has them elsewhere): job 14 F1 (062aeb9 is being picked), F3 (February's 12 Shorts: on the final
+cadence), job 15 F11 and job 16 M1/M2/M5 (builds.py: on the tools join), job 16 A4 and C4 and notify.py:487 (being mended now),
+job 6 #3, #4, #5. FOR THE DESK ONLY, a design in words, no code: job 14 F4 (Drive filling up: what alarm, and what happens to old
+masters when NOTHING of his may be deleted without his tap).
+REPORT: DUET/REPORT_JOB_19.md - the commits in pick order, per item DONE / NOT DONE with the test's name, moved pins with causes,
+what the owner sees change (exact words), FOR THE DESK.
