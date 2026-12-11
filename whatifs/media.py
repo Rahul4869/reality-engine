@@ -385,8 +385,10 @@ def depth_map(img_path):
 
 # ---------------- motion graphics ----------------
 def font(size, bold=True):
-    for f in (["fonts/Anton-Regular.ttf"] if bold else []) + ["fonts/Inter-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]:
+    want = (["fonts/Anton-Regular.ttf"] if bold else []) + ["fonts/Inter-Bold.ttf"]
+    for f in want + ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]:
         if os.path.exists(f):
+            if f != want[0]: _plain_font(want[0], f)                # LONG L6 (G3): a film drawn with a fallback font says so on its record
             ft = ImageFont.truetype(f, size)
             if "Inter" in f:   # the downloaded Inter file is the variable font: select its Bold instance
                 try: ft.set_variation_by_name("Bold")
@@ -394,7 +396,16 @@ def font(size, bold=True):
                     try: ft.set_variation_by_axes([min(size, 32), 700])
                     except Exception: pass
             return ft
+    _plain_font(want[0], "the built-in bitmap font")
     return ImageFont.load_default()
+
+def _plain_font(wanted, used):
+    """LONG L6 (G3): the house font was not on this machine although its folder was made (the job's download failed): the episode's notes say which
+    font drew the text (core.note_degraded, once a kind - the drawing asks for a font many times)."""
+    from whatifs import core as _c
+    if not os.path.isdir("fonts"): return                       # a machine the house fonts were never fetched to (the unit tests, a laptop): nothing failed
+    t = f"plain font: {os.path.basename(wanted)} missing, {os.path.basename(used) if used.startswith(('/', 'fonts')) else used} used"[:90]
+    if t not in _c._degraded and len(_c._degraded) < 12: _c.note_degraded(t)
 
 def _fmt(v, unit):
     a = abs(v)
