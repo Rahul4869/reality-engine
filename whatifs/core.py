@@ -468,6 +468,8 @@ DEFAULTS = {
  "PUBLISH_HOUR_LEARNED": ("", "v12 PK2: auto - the hour (US Eastern, 0-23) the channel's own first-24-hour views chose for long videos; empty = PUBLISH_HOUR_ET is used; never more than one hour a week; delete it to go back"),
  "PUBLISH_HOUR_MOVED_AT": ("", "v12 PK2: auto - when the learned hour last moved"),
  "PRODUCE_AHEAD_HOURS": ("30", "start producing this long before a slot"),
+ "DASH_DOWN_TELL_AFTER": ("3", "JOB 19 (9): after this many refused dashboard writes in a row (one a tick) he gets ONE mail and its row that the dashboard is not updating; 0 = never told, as before"),
+ "DASH_DOWN_COUNT": ("0", "JOB 19 (9): auto - the dashboard writes refused in a row (a write that goes sets it back to 0)"),
  "FAIL_CAUSE_ON": ("TRUE", "JOB 19 (8): the failed-tries mail and its card say, in plain words, when an outside service stopped a try (fal's balance ran out, Claude refused the pipeline's key, YouTube did not answer). FALSE = only that it stopped, as before"),
  "SLOT_MONTH_ON": ("TRUE", "JOB 19 (7): a long video's slot counts in ITS month, not the clock's: once this month has made its count of long videos, the slot on the 1st of next month still starts PRODUCE_AHEAD_HOURS ahead (FALSE = the clock's month, as before)"),
  "OUTAGE_FREE_TRIES_ON": ("TRUE", "JOB 19 (2): TRUE = a long video's try that failed on an OUTSIDE service (fal, Claude, Google, YouTube did not answer, ran out of balance or refused the key) does not use up the slot's two tries while at least 6 hours are left before the slot, so a one-hour outage never loses the slot. FALSE = every failed try counts, as before"),
