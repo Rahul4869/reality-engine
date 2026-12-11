@@ -59,6 +59,14 @@ ORDER_WAIT_H = 6                        # a follow-up order that could not be ma
 
 def _followup(r): return str(r.get("id") or "").startswith(("BRK", "PSH"))      # ROLES B5: PSH = the push's daily Short on a winner (outside the cadence too)
 
+def _refused(r):
+    """PART O O3: a made Short he stopped with Don't publish (kept - it costs the month no Short - but never counted as a held run for the breaker)."""
+    return str(r.get("status") or "").startswith("HELD (his word")
+
+def _eye():
+    from whatifs import touches as TO
+    return TO.eye_on()
+
 def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
     return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
@@ -94,7 +102,7 @@ def cadence(now=None, skip_wait=False):
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     held = [t for t, h, _ in mine if h]
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_rows = [(t, r) for t, h, r in mine if h and (not made or t > max(made))]
+    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and (not made or t > max(made))]      # PART O O3: a Short he stopped is no failure: never the breaker's
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
@@ -318,11 +326,15 @@ def pick_topic(order=None, now=None, fmt=None):
     if order:
         key = order.get("video_key"); said = next((str(s.get("script") or "") for s in st.rows("Specials") if s.get("id") == key), "")
         return {"premise": _order_premise(order), "origin": "breakout", "follow_of": key, "said": said}
+    own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
+    if own: return own
     if fmt and (FMT.SHORTS.get(fmt) or {}).get("ending") == "next_day":
         s = _series(dropped)
         if s: return s
     from whatifs import premise as PRM                                  # READY rows only, best first (STALE / USED never come back)
     bench = [b for b in PRM.bench_rows(mark_stale=False) if b.get("premise") and b["premise"].strip().lower() not in (made | dropped)]
+    from whatifs import touches as TO
+    bench = TO.weigh_picks(bench)                                       # PART O O2: his weekly picks weigh the choice (the same list when he picked nothing)
     week = None; order_ = sorted(_lean_order(bench), key=lambda b: _unfit(fmt, b))      # COMPANY C1: stable - inside each kind the bench order and its lean stay
     if order_ and _unfit(fmt, order_[0]): log(f"Shorts: no premise on the bench fits format {fmt}: the top premise is kept ({order_[0].get('bench_id')})")
     for b in order_:
@@ -333,6 +345,27 @@ def pick_topic(order=None, now=None, fmt=None):
         if not ok: log(f"Shorts: bench question {b.get('bench_id')} is not made a viewer Short ({why})", "WARN"); continue
         return {"premise": b["premise"], "origin": "viewer", "bench_id": b.get("bench_id"), "comment_id": why}
     return None
+
+def _owner_topic(made, dropped):
+    """PART O O1: the oldest topic he sent that waits on the bench (src "owner", READY, not spent) - origin "bench", so the brain, the ladder and the
+    bench's USED mark read it as any bench premise - with the number of his input. None with OWNER_READBACK_ON off or nothing waiting."""
+    from whatifs import touches as TO
+    if not TO.readback_on(): return None
+    from whatifs import premise as PRM
+    own = sorted((b for b in PRM.bench_rows(mark_stale=False) if b.get("src") == "owner" and str(b.get("premise") or "").strip()
+                  and b["premise"].strip().lower() not in (made | dropped)), key=lambda b: str(b.get("added") or ""))
+    if not own: return None
+    n = str(own[0].get("source") or "").split("|")[-1]
+    return {"premise": own[0]["premise"], "origin": "bench", "bench_id": own[0].get("bench_id"), "owner_input": int(n) if n.isdigit() else n}
+
+def owner_day(k=0, now=None):
+    """PART O O1: the India day the k-th next Short of the cadence is about to be made (his read-back's "the Short of about <day>"): the last made Short
+    plus the cadence's gap, never before now, then one gap a Short - an estimate; the cadence decides."""
+    from whatifs.notify import IST
+    now = now or now_utc(); g = dt.timedelta(hours=gap_h())
+    made = [parse_iso(r.get("ts")) for r in _rows() if not _followup(r) and _made(r)]; made = [t for t in made if t]
+    t = max(now, max(made) + g) if made else now
+    return (t + g * int(k)).astimezone(IST).date()
 
 def hook_for(fmt, hist, ep=None):
     """The hook archetype of the next Short: the learning core picks among the archetypes a Short may open on, never one that made the same pair
@@ -1297,9 +1330,10 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
         from whatifs import stranger as STRG
         seen = STRG.seen((gates[1] or {}).get("rows") if gates and len(gates) > 1 and gates[1] else [])      # K11: the stranger's one line on his card
         if why: upd = SP.keep_short(out, ep, why, fid=str(rec.get("file") or "").replace("drive:", "") or None, seen=seen)      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619); REVIEW1 S4: the Drive file it has, never a second upload
-        elif reviewed < S("SHORTS_REVIEW_FIRST_N", int):
+        elif reviewed < S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye()):      # PART O O3: with SHORT_EYE_ON every checked Short waits for his eye, his silence posts it
             ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
-            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck, seen=seen)
+            wait = None if reviewed < S("SHORTS_REVIEW_FIRST_N", int) else S("SHORT_EYE_WAIT_H", float)
+            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck, seen=seen, wait_h=wait)
             upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)
         elif REL.on():
             st.update("Specials", "id", ep, {"checks": "pass"})      # K13: on record before Publishing takes it

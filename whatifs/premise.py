@@ -167,7 +167,7 @@ def bench_rows(mark_stale=True):
     st = store(); out = []
     for r in safe_rows("Premise_Bench"):
         if str(r.get("status")) != "READY": continue
-        if _age_days(r.get("added")) > S("PREMISE_BENCH_MAX_AGE_DAYS", int):
+        if _age_days(r.get("added")) > S("PREMISE_BENCH_MAX_AGE_DAYS", int) and r.get("src") != "owner":      # PART O O1: his own topic waits for its Short, never stale
             if mark_stale:
                 try: st.update("Premise_Bench", "bench_id", r["bench_id"], {"status": "STALE"})
                 except Exception: pass

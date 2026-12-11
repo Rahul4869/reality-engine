@@ -915,9 +915,13 @@ function goalPart() {
       <div class="goal-head"><div><b>${esc(g.name || "YouTube Partner Programme")}</b><br><small>${g.deadline ? "Today's bar holds until " + esc(dateWord(g.deadline)) + " " + esc(String(g.deadline).slice(0, 4)) + "." : ""} ${esc(g.after || "")}</small></div>
         ${days != null ? `<div class="days"><b>${days}</b><small>days left</small></div>` : ""}</div>
       ${bars.map(meter).join("")}${fallback}
-      ${g.pace ? `<p class="small muted" style="margin-top:16px">${esc(g.pace)}</p>` : ""}
+      ${g.pace ? `<p class="small muted" style="margin-top:16px">${esc(g.pace)}</p>` : ""}${measuresPart()}
       <p class="small" style="margin-top:16px">${income}</p>
     </div></div>`;
+}
+function measuresPart() {      /* PART O O4: his two measures, one line each (absent with MEASURES_ON FALSE) */
+  const m = (S.goal || {}).measures || {}, line = (w, x) => x && x.text ? `<p class="small" style="margin-top:12px"><b>${w}</b> ${esc(x.text)}</p>` : "";
+  return line("Effect.", m.effect) + line("Efficiency.", m.efficiency);
 }
 function spark(series) {
   const pts = (series.points || []).filter(x => Array.isArray(x) && known(x[1]));
