@@ -1,4 +1,4 @@
-CREDIT: USD unknown of 500 used (this job cannot read the figure; the last one known is USD 42, from job 10's report)
+CREDIT: USD 88 of 500 used
 
 # REPORT JOB 11 - THE TOOLS SOAK: a fake month with the three new tools ON, one fault at a time
 
