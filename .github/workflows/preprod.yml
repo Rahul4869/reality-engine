@@ -87,7 +87,7 @@ jobs:
       - name: Python packages
         if: steps.check.outputs.due == 'yes'
         run: |
-          pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
       - name: Write the next episode early (half price)
         if: steps.check.outputs.due == 'yes'

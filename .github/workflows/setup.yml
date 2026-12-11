@@ -49,7 +49,7 @@ jobs:
           restore-keys: models-
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
       - run: python -m whatifs.cli setup
       - run: python -m whatifs.cli voices

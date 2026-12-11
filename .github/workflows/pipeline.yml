@@ -164,7 +164,7 @@ jobs:
           restore-keys: models-
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
           pip freeze | grep -iE "^(torch|kokoro|transformers|numpy|opencv-python-headless|soundfile|pillow)==" || true
       - name: Produce the episode
