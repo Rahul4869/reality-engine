@@ -307,7 +307,9 @@ def _unit(text, t0):
 
 def test_captions_of_a_and_b_come_in_groups_of_two_or_three_words_and_one_word_only_ends_a_sentence(tmp_path):
     """J3: B showed ONE word at a time ("TO", "ON,"); A two, but a long pair a word at a time. Both formats: two or three words a group; a group of
-    one word only as the last of its sentence; a group longer than the line is set smaller to fit it, never split into single words."""
+    one word only as the last of its sentence; a group longer than the line is set smaller to fit it, never split into single words.
+    JOIN5 (PR 15's online check, the real Anton: captions 3.9% of the frame): smaller only down to shortab.least_size (the floor by the MEASURED
+    font); a pair too wide even there goes a word at a time - the one case a single word stands inside a sentence."""
     for fmt in ("A", "B"):
         assert FMT.SHORTS[fmt]["caption_words"] == 2, fmt
         units, t = [], 0.0
@@ -319,10 +321,15 @@ def test_captions_of_a_and_b_come_in_groups_of_two_or_three_words_and_one_word_o
             assert 1 <= len(g.split()) <= 3 and a < e, (fmt, g)
             if len(g.split()) == 1: assert re.search(r"[.!?]$", g), (fmt, g, [x[2] for x in gs])                     # one word only at the end of a sentence
     W, H = 1080, 1920
-    text = open(AB.ass({"units": [_unit("Everything everywhere disappears tonight.", 0.0)]}, str(tmp_path / "c.ass"), {"captions": {"words": 2}}, W, H), encoding="utf-8").read()
+    pl = {"captions": {"words": 2}}
+    text = open(AB.ass({"units": [_unit("Everything everywhere disappears tonight.", 0.0)]}, str(tmp_path / "c.ass"), pl, W, H), encoding="utf-8").read()
     caps = [ln.split(",,", 1)[1].split(",,", 1)[1] for ln in text.splitlines() if ",Cap," in ln]
-    assert [re.sub(r"\{[^}]*\}", "", c) for c in caps] == ["EVERYTHING EVERYWHERE", "DISAPPEARS TONIGHT."], caps      # two long words stay one group ...
-    assert caps[0].startswith(r"{\fs") and int(caps[0][4:caps[0].index("}")]) < int(H * AB.CAP_FS), caps              # ... set smaller to fit the line
+    words = [re.sub(r"\{[^}]*\}", "", c) for c in caps]; m = pl["type"]; cap = m["sizes"]["Cap"]
+    assert " ".join(words) == "EVERYTHING EVERYWHERE DISAPPEARS TONIGHT." and cap >= int(H * AB.CAP_FS), (words, cap)        # every word, in order; never under the designed size
+    for c, w in zip(caps, words):                                                                                     # JOIN5: set smaller to fit the line, never under least_size
+        s = int(c[4:c.index("}")]) if c.startswith(r"{\fs") else cap
+        assert AB.least_size(H, m) <= s <= cap and AB._width(w, s, W, H, m) <= AB.avail_of(W), (c, s, AB.least_size(H, m))
+    assert ("EVERYTHING EVERYWHERE" in words) == (AB._fits(W, H, m)("EVERYTHING EVERYWHERE") <= 1.0), words                    # the long pair stays one group only where it fits
 
 
 def test_the_label_over_bs_bar_is_as_tall_as_the_words_and_short_type_measures_it(tmp_path):
@@ -332,5 +339,5 @@ def test_the_label_over_bs_bar_is_as_tall_as_the_words_and_short_type_measures_i
     assert AB.BAR_FS >= AB.TOP_FS and AB.LABEL_FS + 0.07 < AB.BAR_Y and AB.BAR_Y + AB.BAR_FS < AB.BAR_BOX_Y, (AB.BAR_FS, AB.BAR_Y, AB.BAR_BOX_Y)
     pl = {"captions": {"words": 2}, "scenes": [{"start": 0.0, "end": 4.0, "label": "", "role": "arrive"}], "seconds": 4.0, "loop_at": 4.0, "bar": "PANIC", "top_s": 2.0}
     text = open(AB.ass({"units": []}, str(tmp_path / "b.ass"), pl, 1080, 1920), encoding="utf-8").read()
-    bar = [ln for ln in text.splitlines() if ln.startswith("Style: Bar,")][0]; assert int(bar.split(",")[2]) == int(1920 * AB.BAR_FS), bar
+    bar = [ln for ln in text.splitlines() if ln.startswith("Style: Bar,")][0]; assert int(bar.split(",")[2]) == pl["type"]["sizes"]["Bar"] >= int(1920 * AB.BAR_FS), bar      # JOIN5: by the measured font
     assert "bar_pct" in inspect.getsource(AB.type_report) and "bar_pct" in inspect.getsource(CON.p_short_type)

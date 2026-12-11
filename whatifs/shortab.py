@@ -28,6 +28,14 @@ ANTON = os.path.join("fonts", "Anton-Regular.ttf")      # the font of the burned
 BAR_FS = 0.070                  # J3: the label over B's bar ("PANIC 40%"), as tall as the top line - it was 0.034 (2.5% of the frame measured, the least is 4)
 BAR_Y = 0.135                    # J3: the top of that label (under the clock of the day, which ends near 0.13)
 BAR_BOX_Y = 0.212                # J3: the top of the bar itself, under its label
+FONT = "Anton"                   # JOIN5: the ASS Fontname of every style of words a scenes Short burns in (a test names another INSTALLED font to prove the measuring)
+RATIO_SAFE = 0.47                # JOIN5: the capitals' height per ASS size when the measurement cannot be made (below every figure GitHub measured for Anton, 0.485)
+PROBE = "HOME WATER"             # JOIN5: the capitals the measurement draws (round and flat letters, as a caption has)
+PITCH_GAP = 0.004                # JOIN5: the gap between the edges of two lines of one block, a share of the height (libass would step a whole ASS size: twice the capitals in Anton)
+TOP_LINES = 2                    # JOIN5 (the desk): the top line is at most two lines at a time; a longer promise is shown in pages of two lines inside the format's first seconds
+_TYPE = {}                       # JOIN5: the measurement, once per run for a font, a fonts folder and a frame height
+_STYLE_FMT = ("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, "
+              "Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
 OPEN_S = 3.0                     # the first seconds that must move (camera push or motion in the picture) - the owner's verdict: six still seconds
 OPEN_TRAVEL_MIN = 0.02           # the least mean change (share of 255 grey levels) between the first frame and the frame at OPEN_S
 CUT_MIN = 0.06                   # a scene change on the file: the mean change between two neighbouring frames (share of 255) at least this ...
@@ -291,24 +299,37 @@ def _ts(t):
 _END = re.compile(r"(\.\.\.|[.!?])[\"')\]]*$")
 
 
-def _sentence_groups(ws, n):
+def _sentence_groups(ws, n, fits=None):
     """J3 (the desk's call, his item 619 "understandable"): the words of ONE sentence in groups of n or n + 1 words (two or three); a shorter group
     only as the sentence's last. Of the splits that keep that rule, the cheapest: a letter over the one-line length (PAIR_CHARS, the group then set
-    that much smaller) costs 1, a group of three 0.5, a last group of one 1.5 - so "THIS MORNING." is one group, set a little smaller."""
+    that much smaller) costs 1, a group of three 0.5, a last group of one 1.5 - so "THIS MORNING." is one group, set a little smaller.
+    JOIN5: with `fits` (does a group hold its one line at the least size the floor allows? see `_fits`), a group that does not costs 1000 and a
+    shorter group inside the sentence becomes possible at 20 - so a pair too wide for the line at the floor is shown a word at a time, never set
+    under the floor; a sentence whose groups all fit is grouped exactly as before."""
     L = len(ws); best = [None] * L + [(0.0, [])]
-    def cost(g):
-        ch = len(" ".join(_clean(x["w"]) for x in g)); return 1.0 * max(0, ch - PAIR_CHARS) + (0.5 if len(g) > n else 0.0) + (1.5 if len(g) < n else 0.0)
+    def cost(g, i):
+        t = " ".join(_clean(x["w"]) for x in g); ch = len(t)
+        c = 1.0 * max(0, ch - PAIR_CHARS) + (0.5 if len(g) > n else 0.0) + (1.5 if len(g) < n else 0.0)
+        if fits is not None:
+            r = fits(t.upper())
+            if r > 1.0: c += 100.0 + 1000.0 * (r - 1.0)              # the more it overruns, the dearer: a word alone overruns least
+            if len(g) < n and i + len(g) < L: c += 20.0
+        return c
     for i in range(L - 1, -1, -1):
-        for k in sorted({n, n + 1, L - i} if L - i < n else {n, n + 1}):
+        ks = {n, n + 1, L - i} if L - i < n else {n, n + 1}
+        if fits is not None: ks |= set(range(1, min(n, L - i) + 1))
+        for k in sorted(ks):
             if i + k > L or best[i + k] is None: continue
-            c = cost(ws[i:i + k]) + best[i + k][0]
+            c = cost(ws[i:i + k], i) + best[i + k][0]
             if best[i] is None or c < best[i][0] - 1e-9: best[i] = (c, [ws[i:i + k]] + best[i + k][1])
     return best[0][1] if best[0] else [ws[i:i + 1] for i in range(L)]
 
 
-def caption_groups(units, n):
+def caption_groups(units, n, fits=None):
     """[(start, end, words)] of the captions: J3 - two or three words a group (n = the format's caption_words), a group of one word only at the end
-    of a sentence (_sentence_groups), each group from its first word until the next group starts (inside its unit) or its last word ends."""
+    of a sentence (_sentence_groups), each group from its first word until the next group starts (inside its unit) or its last word ends.
+    JOIN5: `fits` (ass and type_report pass the same, from the measured font) - a pair too wide for the line at the floor goes a word at a time,
+    each word on screen from its own start (the times are the words' own)."""
     out = []
     for u in units or []:
         ws = [w for w in (u.get("words") or []) if isinstance(w, dict) and str(w.get("w") or "").strip()]
@@ -318,81 +339,233 @@ def caption_groups(units, n):
         gs, cur = [], []
         for w in ws:
             cur.append(w)
-            if _END.search(str(w["w"]).strip()): gs += _sentence_groups(cur, max(1, n)); cur = []
-        if cur: gs += _sentence_groups(cur, max(1, n))
+            if _END.search(str(w["w"]).strip()): gs += _sentence_groups(cur, max(1, n), fits); cur = []
+        if cur: gs += _sentence_groups(cur, max(1, n), fits)
         for j, g in enumerate(gs):
             end = float(gs[j + 1][0]["s"]) if j + 1 < len(gs) else float(g[-1]["e"]) + 0.12
             out.append((float(g[0]["s"]), max(float(g[0]["s"]) + 0.08, end), " ".join(_clean(x["w"]).upper() for x in g)))
     return out
 
 
-def _fit(words, size, W):
-    """J3: the share of `size` at which one caption group fits its one line (the frame less the style's margins and edges): measured on the font the
-    film is drawn with (fonts/Anton-Regular.ttf, which the workflows fetch; PIL's size is at least libass's, so the fit errs small); without that
-    file, LINE_CHARS letters a line (the wider stand-in font a laptop or the test run draws with)."""
-    avail = W - 80 - 2 * max(3, int(size) // 9)
+def fonts_dir():
+    """JOIN5: the fonts folder libass is handed (shorts2.make hands the same): fonts/ where the workflows fetched the film's font, else the system's."""
+    return os.path.abspath("fonts") if os.path.isdir("fonts") else "/usr/share/fonts"
+
+
+def _q(p):
+    """A path as an ffmpeg filter argument (Windows dev laptops only: a drive colon breaks it - as shorts2.make quotes it)."""
+    return "'" + p.replace("\\", "/").replace(":", "\\:") + "'" if os.name == "nt" else p
+
+
+def measure(H):
+    """JOIN5 (PR 15's online check: with the real Anton the words were 3.3-3.9% of the frame height where the laptops' stand-in font drew them over
+    4): HOW TALL libass REALLY DRAWS CAPITALS with the font it will use (FONT, from fonts_dir) - one frame, PROBE at two known ASS sizes on a frame of
+    the run's height, read with type_report's own ruler (text_height). {font, ratio: the capitals' height per ASS size (the smaller of the two),
+    top: the capitals' top under the line's top, adv: a letter's width, both per ASS size, k: libass's width over PIL's on the film's font file
+    (only where that file is here), measured}. Once per run (cached). If ffmpeg cannot draw it: ratio RATIO_SAFE, measured False (written on the
+    Short's record by short_type; the check of the made file stays the judge)."""
+    import tempfile
+    fd = fonts_dir(); H = int(H); key = (FONT, fd, H)
+    if key in _TYPE: return _TYPE[key]
+    out = {"font": FONT, "ratio": RATIO_SAFE, "top": 0.25, "adv": None, "k": None, "measured": False}
     try:
+        Wc = 2 * H; sz = (int(H * 0.065), int(H * 0.10)); ys = (int(H * 0.05), int(H * 0.45)); bands = ((0, int(H * 0.40)), (int(H * 0.40), H))
+        st = "Style: P%d,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,3,8,40,40,%d,1\n"      # as the Cap style: bold, the edge, spacing 1
+        with tempfile.TemporaryDirectory() as td:
+            a = os.path.join(td, "probe.ass")
+            with open(a, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n" % (Wc, H) + _STYLE_FMT
+                         + "".join(st % (i, FONT, s, max(3, s // 9), y) for i, (s, y) in enumerate(zip(sz, ys)))
+                         + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+                         + "".join(f"Dialogue: 0,0:00:00.00,0:00:01.00,P{i},,0,0,0,,{PROBE}\n" for i in range(len(sz))))
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=c=0x808080:s={Wc}x{H}:d=0.1", "-vf", f"ass={_q(a)}:fontsdir={_q(fd)}",
+                                  "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120).stdout
+        if len(raw) < Wc * H * 3: raise RuntimeError("ffmpeg drew no frame")
+        img = np.frombuffer(raw[:Wc * H * 3], np.uint8).reshape(H, Wc, 3); rs, ts, ws = [], [], []
+        for s, y, (b0, b1) in zip(sz, ys, bands):
+            th = text_height(img, b0, b1); white = img[b0:b1].min(2) >= 215; rows = np.where(white.any(1))[0]; cols = np.where(white.any(0))[0]
+            if not th or not len(rows): raise RuntimeError(f"no capitals found at size {s}")
+            rs.append(th / s); ts.append((b0 + int(rows[0]) - y) / s); ws.append((int(cols[-1]) - int(cols[0]) + 1) / s)
+        if not 0.2 <= min(rs) <= 0.95: raise RuntimeError(f"the capitals measured {min(rs):.3f} of the size")
+        out.update(ratio=round(min(rs), 4), top=round(sum(ts) / len(ts), 4), adv=round(max(ws) / len(PROBE), 4), measured=True)
         if os.path.exists(ANTON):
-            from PIL import ImageFont
-            return min(1.0, avail / max(1.0, float(ImageFont.truetype(ANTON, max(1, int(size))).getlength(words))))
-    except Exception: pass
-    return min(1.0, LINE_CHARS / max(1, len(words)))
+            pil = _pil_len(PROBE)
+            if pil > 0: out["k"] = round(max(ws) / pil, 4)
+    except Exception as e:
+        out["why"] = re.sub(r"\s+", " ", str(e))[:160]
+    _TYPE[key] = out; return out
 
 
-def _fit_tag(text, size, W, H, peak=1.0):
-    """REVIEW1 S10: '' when `text`, in a style of `size`, fits its one line at its largest moment (`peak`: a pop of 125% or 160%); else the size tag
-    that makes it fit - measured as `_fit` measures a caption (on the film's font; without it, LINE_CHARS letters at the captions' size, scaled)."""
-    s = float(size) * peak
-    k = _fit(text, s, W) if os.path.exists(ANTON) else min(1.0, LINE_CHARS * (CAP_FS * H) / max(1.0, s) / max(1, len(text)))
-    return f"{{\\fs{max(1, int(size * k))}}}" if k < 1.0 else ""
+def _pil_font():
+    if not hasattr(_pil_font, "f"):
+        from PIL import ImageFont
+        _pil_font.f = ImageFont.truetype(ANTON, 1000)
+    return _pil_font.f
+
+
+def _pil_len(text): return float(_pil_font().getlength(text)) / 1000.0
+
+
+def _least(H, m, pct): return int(math.ceil(H * float(pct) / 100.0 / max(0.05, float(m.get("ratio") or RATIO_SAFE))))
+
+
+def sizes(H, m):
+    """JOIN5: {style: ASS size} - each style's designed size, raised so that its capitals are at least SHORT_TYPE_AIM_PCT of the frame height by
+    the measured ratio (`m`, measure); never smaller than the designed size."""
+    aim = _least(H, m, S("SHORT_TYPE_AIM_PCT", float))
+    return {k: max(int(H * f), aim) for k, f in (("Cap", CAP_FS), ("Top", TOP_FS), ("Label", LABEL_FS), ("Stamp", STAMP_FS), ("Bar", BAR_FS))}
+
+
+def least_size(H, m):
+    """JOIN5: the smallest ASS size a line may be set at to fit its width: capitals midway between SHORT_TYPE_MIN_PCT (the floor) and
+    SHORT_TYPE_AIM_PCT by the measured ratio - the floor with room for the measuring error and the check's rounding. Under it: wrap or regroup."""
+    return _least(H, m, (S("SHORT_TYPE_MIN_PCT", float) + S("SHORT_TYPE_AIM_PCT", float)) / 2.0)
+
+
+def _width(text, s, W, H, m):
+    """JOIN5: the pixels one line of `text` takes at ASS size `s`, its edge and shadow included: the film's font file's own widths (PIL) scaled by
+    the measurement (PIL's em is not libass's) where that file is here; else the measured width of a letter; unmeasured, LINE_CHARS letters at
+    the captions' designed size (J3's stand-in rule)."""
+    o = 2 * max(3, int(s) // 9) + 3
+    if os.path.exists(ANTON):
+        try: return _pil_len(text) * s * float(m.get("k") or 1.0) * 1.04 + o
+        except Exception: pass
+    if m.get("adv"): return len(text) * float(m["adv"]) * s * 1.10 + o
+    return len(text) * s * (W - 80) / (LINE_CHARS * CAP_FS * H) + o
+
+
+def _fit(text, size, avail, W, H, m, peak=1.0):
+    """JOIN5: the largest ASS size, at most `size`, at which `text` holds one line `avail` pixels wide at its largest moment (`peak`: a pop)."""
+    s = int(size)
+    if _width(text, s * peak, W, H, m) <= avail: return s
+    s = int(s * avail / _width(text, s * peak, W, H, m))
+    while s > 1 and _width(text, s * peak, W, H, m) > avail: s -= 1
+    return max(1, s)
+
+
+def avail_of(W):
+    """JOIN5: the width a line of words may take: the frame less a side margin each side (40 of 1080, the styles' own, in proportion on a smaller frame)."""
+    return W - 2 * max(8, int(round(W * 40 / 1080)))
+
+
+def _fits(W, H, m):
+    """JOIN5: how far a caption group overruns its one line at the least size (least_size): 1 or less = it holds - the rule ass and type_report
+    group the captions by."""
+    lo = least_size(H, m)
+    return lambda t: _width(t, lo, W, H, m) / float(avail_of(W))
+
+
+def _wrap(text, size, avail, W, H, m, peak=1.0, most=0):
+    """JOIN5: (lines, size) - `text` on the fewest lines (broken at words, the widest as narrow as it can be) that hold a line `avail` pixels wide at
+    the words' largest moment (`peak`), at a size from `size` down to least_size - never under it; only a single word wider than the line at that
+    size, or a text that needs more than `most` lines (0: no limit), is set at the size that holds it (short_type measures the made file)."""
+    import itertools
+    ws = text.split() or [text]; lo = least_size(H, m); best = ([text], _fit(text, size, avail, W, H, m, peak))
+    for n in range(1, (min(most, len(ws)) if most else len(ws)) + 1):
+        cand = None
+        for cut in itertools.combinations(range(1, len(ws)), n - 1):
+            b = (0,) + cut + (len(ws),); ls = [" ".join(ws[b[j]:b[j + 1]]) for j in range(n)]
+            w = max(_width(x, size * peak, W, H, m) for x in ls)
+            if cand is None or w < cand[0]: cand = (w, ls)
+        best = (cand[1], min(_fit(x, size, avail, W, H, m, peak) for x in cand[1]))
+        if best[1] >= lo: return best
+    return best
+
+
+def _fs(s, base):
+    """The size tag of a line set at `s` in a style of `base` (none when it keeps the style's size)."""
+    return "{\\fs%d}" % s if s != base else ""
+
+
+def _pitch(s, H, m):
+    """JOIN5: the step from one line of a block to the next: the capitals, both edges and PITCH_GAP (libass's own step is the whole ASS size)."""
+    return int(round(float(m["ratio"]) * s + 2 * max(3, int(s) // 9) + PITCH_GAP * H))
+
+
+def _block(lines, s, y_ink, H, m):
+    """JOIN5: [(box top, line)] of a block whose first capitals start at `y_ink`, and the row its last line's edge ends on."""
+    y0 = int(round(y_ink - float(m["top"]) * s)); p = _pitch(s, H, m)
+    end = y0 + (len(lines) - 1) * p + int(round((float(m["top"]) + float(m["ratio"])) * s)) + max(3, int(s) // 9)
+    return [(y0 + k * p, ln) for k, ln in enumerate(lines)], end
 
 
 def ass(tl, path, pl, W, H):
     """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
     from the second scene on, the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
-    `captions.words` words at a time, one line. Returns `path`."""
+    `captions.words` words at a time, one line. Returns `path`.
+    JOIN5: every style's size comes from the MEASURED font (measure, sizes): capitals at least SHORT_TYPE_AIM_PCT of the frame; a line too wide is set
+    smaller only down to least_size, then wrapped (the top line in pages of TOP_LINES lines; a label or the stamp onto two lines; B's label over its bar
+    stays one line) or, for the captions, regrouped; every block is placed by code at a tight step from the place its capitals start today, and B's label over the bar and
+    the bar itself go under whatever stands above them. What was measured and the sizes go on pl["type"] (short_type writes them on the record)."""
     from whatifs.shorts2 import _accent
     _rgb, acc = _accent()
-    cap, top, lab, stp = (int(H * x) for x in (CAP_FS, TOP_FS, LABEL_FS, STAMP_FS)); margin = float((pl.get("captions") or {}).get("margin") or 0.38)
-    style = "Style: %s,Anton,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
-    head = ("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n"
-            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n" % (W, H)
-            + style % ("Cap", cap, "&H00FFFFFF", max(3, cap // 9), 3, 2, int(H * margin))
-            + style % ("Top", top, "&H00FFFFFF", max(3, top // 9), 3, 8, int(H * 0.07))
-            + style % ("Label", lab, "&H00FFFFFF", max(3, lab // 9), 3, 8, int(H * 0.07))
-            + style % ("Stamp", stp, acc, max(3, stp // 9), 4, 8, int(H * 0.15))
-            + style % ("Bar", int(H * BAR_FS), "&H00FFFFFF", max(3, int(H * BAR_FS) // 9), 3, 8, int(H * BAR_Y))
-            + "Style: Box,Anton,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n"
-            + "Style: Badge,Anton,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,40,40,%d,1\n" % (int(H * 0.042), max(4, int(H * 0.012)), int(H * 0.245))
-            + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    m = measure(H); sz = sizes(H, m); cap, top, lab, stp, bfs = sz["Cap"], sz["Top"], sz["Label"], sz["Stamp"], sz["Bar"]
+    margin = float((pl.get("captions") or {}).get("margin") or 0.38); x = W // 2; avail = avail_of(W)
+    def ink(y, fs): return y + float(m["top"]) * int(H * fs)       # where the capitals of a style start today (its line's top and its designed size)
+    def edge(s): return max(3, int(s) // 9)
     ev = []; top_s = float(pl.get("top_s") or 3.0); scenes = pl.get("scenes") or []; loop_at = float(pl.get("loop_at") or pl.get("seconds") or 0)
+    low = last = 0                                             # the lowest row the words above B's bar reach; the last scene's label ends on
     pr = _clean((pl.get("promise") or {}).get("text")).upper()
-    if pr: ev.append(f"Dialogue: 2,{_ts(0)},{_ts(top_s)},Top,,{int(W * 0.04)},{int(W * 0.04)},{int(H * 0.035)},,{{\\q1}}{pr}")      # wrapped (up to three lines), above the band that never carries words
-    pop = "{\\fscx125\\fscy125\\t(0,180,\\fscx100\\fscy100)}"
-    for k, s in enumerate(scenes):
-        a = max(float(s["start"]), top_s if pr else 0.0); e = loop_at if k == len(scenes) - 1 else float(s["end"])
-        lb = _clean(s.get("label")).upper()
-        if lb and e - a > 0.1: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{_fit_tag(lb, lab, W, H, 1.25)}{pop}{lb}")      # REVIEW1 S10: fitted at its pop
+    if pr:                                                     # JOIN5: the promise in pages of at most TOP_LINES lines, each page its share of the first seconds by its letters
+        lines, s = _wrap(pr, top, W - 2 * int(W * 0.04), W, H, m)
+        pages = [lines[i:i + TOP_LINES] for i in range(0, len(lines), TOP_LINES)]; n_all = sum(len(" ".join(p)) for p in pages); t = 0.0
+        for j, pg in enumerate(pages):
+            e = top_s if j == len(pages) - 1 else t + top_s * len(" ".join(pg)) / max(1, n_all)
+            blk, end = _block(pg, s, ink(H * 0.035, TOP_FS), H, m); low = max(low, end)
+            for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Top,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, top)}{ln}")      # above the band that never carries words
+            t = e
+    def pop(lines, s, peak, ms):                               # JOIN5: the pop as large as `peak` but never past the line (the words rest at their size; only the pop gives way)
+        k = int(100 * peak)
+        while k > 100 and any(_width(ln_, s * k / 100.0, W, H, m) > avail for ln_ in lines): k -= 1
+        return "{\\fscx%d\\fscy%d\\t(0,%d,\\fscx100\\fscy100)}" % (k, k, ms) if k > 100 else ""
+    for k, sc_ in enumerate(scenes):
+        a = max(float(sc_["start"]), top_s if pr else 0.0); e = loop_at if k == len(scenes) - 1 else float(sc_["end"])
+        lb = _clean(sc_.get("label")).upper()
+        if lb and e - a > 0.1:                                 # REVIEW1 S10: fitted at its pop (125%); JOIN5: wrapped at its size, never under least_size, the pop no wider than the line
+            lines, s = _wrap(lb, lab, avail, W, H, m, 1.0, 1 if pl.get("bar") else 2); pp = pop(lines, s, 1.25, 180)      # one line over B's bar (its clock of the day), two at most
+            blk, end = _block(lines, s, ink(H * 0.07, LABEL_FS), H, m); low = max(low, end); last = end if k == len(scenes) - 1 else last
+            for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, lab)}{pp}{ln}")
     vd = _clean(pl.get("verdict")).upper()
     if vd and scenes:
         a = float(scenes[-1]["start"]) + 0.3
-        if loop_at - a > 0.3: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{_fit_tag(vd, stp, W, H, 1.6)}{{\\fscx160\\fscy160\\t(0,220,\\fscx100\\fscy100)}}{vd}")      # REVIEW1 S10: fitted at 160%
-    bar = _clean(pl.get("bar")).upper()
+        if loop_at - a > 0.3:                                  # REVIEW1 S10: fitted at 160%; JOIN5: wrapped at its size, never under least_size, the pop no wider than the line
+            lines, s = _wrap(vd, stp, avail, W, H, m, 1.0, 2); pp = pop(lines, s, 1.6, 220)
+            blk, _end = _block(lines, s, max(ink(H * 0.15, STAMP_FS), last + edge(s) + PITCH_GAP * H), H, m)      # JOIN5: under the last scene's label
+            for y, ln in blk: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, stp)}{pp}{ln}")
+    bar = _clean(pl.get("bar")).upper(); badge_y = int(H * 0.245); band = None
     if bar and scenes:                                         # format B: the word that fills, its share climbing every half second, and the bar under it
-        x0, bw, bh, y = int(W * 0.2), int(W * 0.6), max(6, int(H * 0.018)), int(H * BAR_BOX_Y); t, end = 0.0, loop_at
-        bfs = _fit_tag(f"{bar} 100%", int(H * BAR_FS), W, H)       # REVIEW1 S10: one size for the whole run, fitted at its widest
-        while t < end - 0.05:
-            e = min(end, t + 0.5); pct = int(round(100 * min(1.0, e / max(0.5, end))))
-            ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Bar,,0,0,0,,{bfs}{bar} {pct}%")
+        s = _fit(f"{bar} 100%", bfs, avail, W, H, m)           # REVIEW1 S10: one size for the whole run, fitted at its widest; JOIN5: one line always (a second would
+                                                               # push the bar into the band): its ONE word (shortab.plan) holds it over least_size; short_type judges the file
+        y_ink = max(ink(H * BAR_Y, BAR_FS), low + edge(s))      # JOIN5: under the label (or the top line) above it, edge to edge
+        blk, end = _block([bar], s, y_ink, H, m)
+        band = [round((y_ink - 0.006 * H) / H, 4), round((end + 0.004 * H) / H, 4)]
+        x0, bw, bh = int(W * 0.2), int(W * 0.6), max(6, int(H * 0.018)); y = max(int(H * BAR_BOX_Y), end + int(PITCH_GAP * H)); t, fin = 0.0, loop_at
+        badge_y = max(badge_y, y + bh + int(H * 0.012)); fs = _fs(s, bfs)
+        while t < fin - 0.05:
+            e = min(fin, t + 0.5); pct = int(round(100 * min(1.0, e / max(0.5, fin))))
+            ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Bar,,0,0,0,,{{\\an8\\pos({x},{blk[0][0]})}}{fs}{bar} {pct}%")
             ev.append(f"Dialogue: 0,{_ts(t)},{_ts(e)},Box,,0,0,0,,{{\\an7\\pos({x0},{y})\\1c&H202020&\\p1}}m 0 0 l {bw} 0 {bw} {bh} 0 {bh}{{\\p0}}")
             ev.append(f"Dialogue: 1,{_ts(t)},{_ts(e)},Box,,0,0,0,,{{\\an7\\pos({x0},{y})\\1c{acc}\\p1}}m 0 0 l {max(2, int(bw * pct / 100))} 0 {max(2, int(bw * pct / 100))} {bh} 0 {bh}{{\\p0}}")
             t = e
-    for k, s in enumerate(scenes):                             # format B: the one wrong way and right way, as a badge on its scene
-        tag = {"wrong": ("WRONG WAY", "&H002020D0"), "right": ("RIGHT WAY", "&H0030A030")}.get(str(s.get("role") or ""))
-        if tag: ev.append(f"Dialogue: 3,{_ts(s['start'])},{_ts(s['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
-    for a, e, words in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1)):
-        k = _fit(words, cap, W); fs = f"{{\\fs{max(1, int(cap * k))}}}" if k < 1.0 else ""      # J3: a group wider than the line is set smaller to fit it
+    for k, sc_ in enumerate(scenes):                           # format B: the one wrong way and right way, as a badge on its scene
+        tag = {"wrong": ("WRONG WAY", "&H002020D0"), "right": ("RIGHT WAY", "&H0030A030")}.get(str(sc_.get("role") or ""))
+        if tag: ev.append(f"Dialogue: 3,{_ts(sc_['start'])},{_ts(sc_['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
+    fits = _fits(W, H, m)
+    for a, e, words in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits):
+        s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{words}")
+    style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
+    under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
+    head = ("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n" % (W, H) + _STYLE_FMT
+            + style % ("Cap", FONT, cap, "&H00FFFFFF", edge(cap), 3, 2, max(0, int(round(H * margin - under * (cap - int(H * CAP_FS))))))
+            + style % ("Top", FONT, top, "&H00FFFFFF", edge(top), 3, 8, int(H * 0.07))
+            + style % ("Label", FONT, lab, "&H00FFFFFF", edge(lab), 3, 8, int(H * 0.07))
+            + style % ("Stamp", FONT, stp, acc, edge(stp), 4, 8, int(H * 0.15))
+            + style % ("Bar", FONT, bfs, "&H00FFFFFF", edge(bfs), 3, 8, int(H * BAR_Y))
+            + "Style: Box,%s,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % FONT
+            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,40,40,%d,1\n" % (FONT, int(H * 0.042), max(4, int(H * 0.012)), badge_y)
+            + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "measured", "why") if m.get(k) is not None}, sizes=sz, least=least_size(H, m), H=H, **({"bar_band": band} if band else {}))
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -502,19 +675,25 @@ def text_height(img, y0, y1):
 
 def type_report(path, pl, units):
     """POINT 1 ON THE MADE FILE: {top_pct, cap_pct, problems} - the height of the top line (inside the format's first seconds) and of the captions (the
-    middle of up to five caption groups, the median taken) as a share of the frame height; each at least SHORT_TYPE_MIN_PCT."""
+    middle of up to five caption groups, the median taken) as a share of the frame height; each at least SHORT_TYPE_MIN_PCT.
+    JOIN5: the captions grouped as `ass` grouped them (the measurement it wrote on pl["type"], else measured here), B's label read where `ass` put
+    it, and `type`: the font drawn, its measured ratio and letter width (short_type writes them on the Short's record)."""
     w, h = _probe(path); mn = S("SHORT_TYPE_MIN_PCT", float); p = []
+    ty = (pl or {}).get("type") if isinstance((pl or {}).get("type"), dict) and (pl or {}).get("type", {}).get("ratio") else None
+    m = ty or measure(h)
     top_s = float((pl or {}).get("top_s") or 3.0)
     top = text_height(_frame(path, min(1.0, top_s / 2), w, h), int(h * TYPE_TOP[0]), int(h * TYPE_TOP[1]))
-    gs = caption_groups(units, int(((pl or {}).get("captions") or {}).get("words") or 1)); pick = gs[1:6] if len(gs) > 2 else gs
+    gs = caption_groups(units, int(((pl or {}).get("captions") or {}).get("words") or 1), _fits(w, h, m)); pick = gs[1:6] if len(gs) > 2 else gs
     caps = sorted(text_height(_frame(path, (a + e) / 2, w, h), int(h * TYPE_CAP[0]), int(h * TYPE_CAP[1])) for a, e, _ in pick)
     cap = caps[len(caps) // 2] if caps else 0
     tp, cp = round(100.0 * top / h, 1), round(100.0 * cap / h, 1)
     if tp < mn - 1e-9: p.append(f"the top line is {tp:g}% of the frame height (at least {mn:g}%)")
     if cp < mn - 1e-9: p.append(f"the captions are {cp:g}% of the frame height (at least {mn:g}%)")
-    out = {"top_pct": tp, "cap_pct": cp, "min_pct": mn, "problems": p}
+    out = {"top_pct": tp, "cap_pct": cp, "min_pct": mn, "problems": p,
+           "type": {k: m.get(k) for k in ("font", "ratio", "adv", "k", "measured", "why") if m.get(k) is not None}}
     if (pl or {}).get("bar"):                                  # J3: the label over B's bar ("PANIC 40%"), in the same frames as the captions
-        bars = sorted(text_height(_frame(path, (a + e) / 2, w, h), int(h * (BAR_Y - 0.006)), int(h * (BAR_Y + BAR_FS + 0.004))) for a, e, _ in pick)
+        y0, y1 = (m.get("bar_band") or [BAR_Y - 0.006, BAR_Y + BAR_FS + 0.004])[:2]      # JOIN5: where ass put it
+        bars = sorted(text_height(_frame(path, (a + e) / 2, w, h), int(h * float(y0)), int(h * float(y1))) for a, e, _ in pick)
         out["bar_pct"] = bp = round(100.0 * (bars[len(bars) // 2] if bars else 0) / h, 1)
         if bp < mn - 1e-9: p.append(f"the label over its bar is {bp:g}% of the frame height (at least {mn:g}%)")
     return out
