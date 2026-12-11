@@ -81,6 +81,29 @@ def short_items(st=None):
         except (TypeError, ValueError): continue
     return sorted(out, key=lambda x: x[1])
 
+def short_arm_items(st=None):
+    """ROLES R4 (item 636): the Short arms' items as the SHORT_ARMS rule judges them - short_items, each measure times its subscriber lift to the power
+    SUBS_EVIDENCE_WEIGHT: lift = (its first-days subscribers + 1) / (its first-days views + 1 / pooled) / pooled, pooled = subscribers per view of every
+    item whose subscribers are read. Only once SHORT_ARM_MIN such items exist and pooled > 0; an item without a reading keeps its measure; 0 = short_items
+    byte for byte. The scoreboard's first-days metric keeps short_items."""
+    w = min(1.0, max(0.0, S("SUBS_EVIDENCE_WEIGHT", float)))
+    if w <= 0: return short_items(st)
+    rows = []
+    for r in (st or store()).rows("Ladder"):                          # short_items' own reading of the Ladder, with each row's first-days subscribers and views
+        if r.get("evidence") != "measured" or not r.get("format"): continue
+        f = _js(r.get("first"), {}); t = parse_iso(r.get("posted"))
+        if "engaged" not in f or t is None: continue
+        try: v = float(f["engaged"])
+        except (TypeError, ValueError): continue
+        try: sn = (float(f["subs"]), float(f["views"]))
+        except (TypeError, ValueError, KeyError): sn = None
+        rows.append((str(r["format"]), t, v, sn if sn and sn[1] > 0 else None))
+    rows.sort(key=lambda x: x[1])
+    read = [x[3] for x in rows if x[3]]; s_all = sum(s for s, _n in read); n_all = sum(n for _s, n in read)
+    if len(read) < S("SHORT_ARM_MIN", int) or s_all <= 0 or n_all <= 0: return [x[:3] for x in rows]
+    pooled = s_all / n_all
+    return [(a, t, v * (((sn[0] + 1.0) / (sn[1] + 1.0 / pooled) / pooled) ** w) if sn else v) for a, t, v, sn in rows]
+
 def long_items(st=None):
     """[(arm, slot, h, ripe_at)]: a LIVE long video of the new code (its draw_json carries a format) with a RIPE reading; h = ripe_views x ripe_sec / 3600."""
     st = st or store(); an = {a.get("episode_id"): a for a in st.rows("Analytics") if a.get("ripe_at")}; out = []
@@ -141,14 +164,14 @@ def arm_targets(rule, prefix, items, p1, omin, noun, now=None, st=None):
     return out
 
 def _short_arms_target(now):
-    return arm_targets("SHORT_ARMS", "SHORT_SHARE_", short_items(), S("SHORT_ARM_MIN", int), S("SHORT_ARM_MIN", int), "Shorts", now)
+    return arm_targets("SHORT_ARMS", "SHORT_SHARE_", short_arm_items(), S("SHORT_ARM_MIN", int), S("SHORT_ARM_MIN", int), "Shorts", now)
 
 def _arms_target(now):
     return arm_targets("ARMS", "FORMAT_SHARE_", long_items(), S("ARM_MIN_VIDEOS", int), S("ARM_OTHERS_MIN", int), "long videos", now)
 
 def judge(now=None, st=None):
     """The review's judging pass (both arm rules, the risk line once a week)."""
-    n = judge_arms("SHORT_ARMS", "SHORT_SHARE_", short_items(st), S("SHORT_ARM_MIN", int), S("SHORT_ARM_RETIRE", int), S("SHORT_ARM_MIN", int), "Shorts", now, st)
+    n = judge_arms("SHORT_ARMS", "SHORT_SHARE_", short_arm_items(st), S("SHORT_ARM_MIN", int), S("SHORT_ARM_RETIRE", int), S("SHORT_ARM_MIN", int), "Shorts", now, st)
     n += judge_arms("ARMS", "FORMAT_SHARE_", [x[:3] for x in long_items(st)], S("ARM_MIN_VIDEOS", int), S("ARM_RETIRE_VIDEOS", int), S("ARM_OTHERS_MIN", int), "long videos", now, st)
     risk_row(now, st); return n
 
