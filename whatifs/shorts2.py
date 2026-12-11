@@ -438,6 +438,19 @@ def _company(topic, ep, rs=None):
     txt = "\n".join(out)
     return (txt[:COMPANY_MAX - 1] + "\n") if txt else ""
 
+def _lost_lines(outs, won):
+    """ROLES R7 (item 641): the first lines of the scripts the blind jury did not choose, kept on the Short's contest row as evidence for the learner
+    ({} when SHORT_LOST_LINES_ON is FALSE or no other script had a first line: the old row)."""
+    if not S("SHORT_LOST_LINES_ON", bool): return {}
+    lost = []
+    for o in outs:
+        if o is won or not isinstance(o, dict): continue
+        try: first = (FMT.short_lines(o) or [""])[0]
+        except Exception: first = ""
+        first = " ".join(str(first or "").split())[:160]
+        if first: lost.append(first)
+    return {"lost_lines": json.dumps(lost[:6], ensure_ascii=False)} if lost else {}
+
 def _drives_kw(sc):
     """ROLES R3 (item 636): the psyche tags the Short paid for, passed to the learning core's tag so it learns per drive for Shorts as for long videos
     ({} when SHORT_DRIVES_ON is FALSE or the Short has none: the old row byte for byte)."""
@@ -494,7 +507,7 @@ def write(topic, fmt, hook, ep, hist):
         from whatifs.models import ROUTES as RT14
         if LRN14.on():
             mk = RT14["short_writer"][0]; why = " ".join(str(n)[:80] for i, ns in (_info.get("notes") or {}).items() if i != win for n in ns[:1])[:200]
-            LRN14.contest(fmt, ep, mk, mk, "+".join(str(n) for _, n in R2.JURY), why or "no reason given", text="\n".join(FMT.short_lines(pool[win])))
+            LRN14.contest(fmt, ep, mk, mk, "+".join(str(n) for _, n in R2.JURY), why or "no reason given", text="\n".join(FMT.short_lines(pool[win])), extra=_lost_lines(outs, pool[win]))
     except Exception as e: log(f"blind contest not logged: {scrub(e)[:120]}", "WARN", ep)      # RUL-MU2fix 20: the module's own log/scrub (shorts2.py:4) - a logging aid never stops a Short
     sc = dict(pool[win]); fixed = 0
     sc = _first_line_contest(sc, fmt, hist, topic, ep)                  # v12 V4b step 8b: the challenger's first line, judged blind, kept only if the seat finds the script clean

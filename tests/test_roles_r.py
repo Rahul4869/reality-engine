@@ -353,3 +353,29 @@ def test_r6_the_viewers_verdict_never_closes_the_optimizers_week(monkeypatch):
     monkeypatch.setattr(LRN, "optimize", lambda now=None, st=None: ran.append(1) or [])
     LRN.daily(st(), NOW)
     assert ran == [1]                                                                                                   # the week's only rows are the viewers' verdicts: the optimizer still runs
+
+# ------------------------------------------------------------------ R7: three scripts, one winner - the losers' first lines kept for the learner
+def _write_short(monkeypatch, ep):
+    import json as _json
+    from whatifs import shorts2 as SH, models as MDL, fakes as FK
+    outs = []
+    def many(jobs, workers=4):
+        got = [_json.loads(FK.fake_reply("short_script", j["prompt"])) for j in jobs]; outs.extend(got); return got
+    monkeypatch.setattr(MDL, "ask_many", many)
+    core.set_setting("LEARN_LOOP_ON", "TRUE")
+    sc = SH.write({"premise": "What if the Moon left tonight?", "origin": "bench"}, "S1", "you_pov", ep, [])
+    return sc, outs, next(r for r in st().rows(LRN.CONTESTS) if r["episode_id"] == ep)
+
+def test_r7_three_scripts_are_judged_blind_before_anything_is_paid_and_the_losers_first_lines_are_kept(monkeypatch):
+    from whatifs import costguard as CG, formats as FMT
+    assert core.S("SHORTS_VARIANTS", int) == 3                                                                          # the one cell of the scripts a Short gets (no second way)
+    assert any(l["key"] == "writing" and l["what"].startswith("3 scripts, the blind jury") for l in CG.lines("short", fmt="S1"))  # in the cost model at 3
+    core.set_setting("SHORT_LOST_LINES_ON", "TRUE")
+    sc, outs, row = _write_short(monkeypatch, "SHR7A")
+    won = sc["_write"]["won"]; want = [" ".join(FMT.short_lines(o)[0].split()) for k, o in enumerate(outs) if k != won]
+    assert sc["_write"]["asked"] == 3 and len(outs) == 3 and json.loads(row["lost_lines"]) == want and len(want) == 2
+
+def test_r7_cell_false_keeps_the_old_contest_row(monkeypatch):
+    core.set_setting("SHORT_LOST_LINES_ON", "FALSE")
+    _sc, _outs, row = _write_short(monkeypatch, "SHR7B")
+    assert row["lost_lines"] == ""
