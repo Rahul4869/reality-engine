@@ -42,3 +42,20 @@ def test_f3_resume_ends_a_timed_pause_and_whatsapp_offers_resume_during_it(monke
     assert DS.route("RESUME") == (True, "resumed") and not MG.paused() and not core.S("PAUSED_UNTIL"), core.S("PAUSED_UNTIL")
     WA.send_section("today"); assert ("Pause", "PAUSE") in said[-1], said
     assert DS.route("PAUSE") == (True, "paused") and MG.paused()                                                     # Pause is as before
+
+
+# ------------------------------------------------------------------ F4: only films that are really public count as released (Recent, Best video, the word beside them)
+def test_f4_only_public_films_are_recent_or_best(setting):
+    st = core.store(); now = core.now_utc(); past = lambda h: (now - dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    st.append("Episodes", [{"episode_id": "EPLIVE", "yt_id": "v1", "slot_et": past(80), "status": "LIVE", "title": "A Public One"},
+                           {"episode_id": "EPKILL", "yt_id": "v2", "slot_et": past(70), "status": "KILLED", "title": "A Killed One"},
+                           {"episode_id": "EPHELD", "yt_id": "v3", "slot_et": past(60), "status": "HELD_BY_OWNER", "title": "Taken Down"},
+                           {"episode_id": "EPSTUCK", "yt_id": "v4", "slot_et": past(50), "status": "STUCK_PRIVATE", "title": "Stuck Private"},
+                           {"episode_id": "EPWAIT", "yt_id": "v5", "slot_et": past(40), "status": "AWAITING_APPROVAL", "title": "Never Approved"}])
+    st.append("Analytics", [{"episode_id": e, "views": v} for e, v in (("EPLIVE", "100"), ("EPKILL", "9000"), ("EPHELD", "8000"), ("EPSTUCK", "7000"), ("EPWAIT", "6000"))])
+    st.append("Specials", [{"ts": past(5), "id": "SHPOST", "kind": "short", "title": "Posted Short", "yt_id": "s1", "status": "POSTED"},
+                           {"ts": past(4), "id": "SHHELD", "kind": "short", "title": "Held Short", "yt_id": "s2", "status": "HELD"}])
+    rec = DS._videos()["recent"]
+    assert [r["id"] for r in rec] == ["SHPOST", "EPLIVE"], rec                                                       # a KILLED row with a yt_id is not released
+    best = next(t for t in DS._channel()["tiles"] if t["id"] == "best")
+    if now.strftime("%Y-%m") == past(80)[:7]: assert (best["v"], best["title"]) == (100.0, "A Public One"), best   # never a film nobody can watch
