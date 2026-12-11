@@ -1,6 +1,6 @@
 """Settings, storage (Google Sheet or local rehearsal store), logging, cost log and Google sign-in. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, os, re, time, datetime as dt, threading
+import json, os, re, time, datetime as dt, threading, uuid
 import requests
 
 FAKE = os.environ.get("WI_FAKE") == "1"
@@ -65,7 +65,7 @@ TABS = {
                   "reel3_yt", "reel4_yt", "ig3", "ig4", "fb3", "fb4", "pkg_check", "teacup_json", "kids_check", "render_min", "atmos_json", "shots_json", "drop_posted",
                   "uploaded_at", "public_at", "hd_gate"],     # v12 B-OWNER (PART 9, step 10): when the long video went up, the time YouTube publishes it now (the HD gate is its one writer; empty = the slot), the gate's line     # v9: teacup placements (t, x, y, scale)     # v8.5 (new columns go at the END so older Sheets keep their order)
  "Cost_Log":     ["ts", "episode_id", "item", "provider", "units", "inr",
-                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms"],      # v11: + ms (call latency)      # v8.11 (appended): measured token detail per AI call
+                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid"],      # v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
                                                                                                        # (basis = measured); one 'summary' row per video: measured vs estimated AI ₹ (inr = 0)
  "Run_Log":      ["ts", "job", "episode_id", "level", "message"],
  "Revenue_Log":  ["month", "source", "inr_received", "note"],
@@ -1864,7 +1864,8 @@ def cost(item, provider, units, usd, episode=None, **detail):
     if mk and not str(detail.get("role") or "").startswith(mk + ":"): detail["role"] = f"{mk}:{detail.get('role') or item}"
     _spend_base()
     with _clock:
-        _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr))
+        _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr,
+                              cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
         _session[provider] = _session.get(provider, 0) + inr
         due = len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45
     for _fn in COST_TAPS:
@@ -1872,14 +1873,20 @@ def cost(item, provider, units, usd, episode=None, **detail):
         except Exception: pass
     if due: flush_costs()        # v8.3: spend reaches the Sheet within seconds, so a killed or timed-out job cannot lose it
     return inr
+_cost_unsure = set()      # JOB 19 (6): ids of rows whose append failed - it may have been written (the answer lost): they are looked up before they are written again
 def flush_costs():
     with _clock:
         rows = list(_cost_buf); _cost_buf.clear(); _last_cost_flush[0] = time.time()
     if rows:
-        try: store().append("Cost_Log", rows)
+        try:
+            unsure = {r.get("cid") for r in rows} & _cost_unsure
+            if unsure:                                     # JOB 19 (6): a row the Sheet may already hold is written only when it does not
+                have = {str(r.get("cid")) for r in store().rows("Cost_Log") if r.get("cid")}
+                rows = [r for r in rows if r.get("cid") not in have]; _cost_unsure.difference_update(unsure)
+            if rows: store().append("Cost_Log", rows)
         except Exception as e:
             print("cost flush failed:", scrub(e))
-            with _clock: _cost_buf[:0] = rows
+            with _clock: _cost_buf[:0] = rows; _cost_unsure.update(r.get("cid") for r in rows if r.get("cid"))
 def refresh_spend():
     """v8.3: re-read Cost_Log so spend made by OTHER jobs (research, learning, a parallel run) is counted before the next paid stage.
     Everything this job spent is flushed first, so nothing is counted twice."""
