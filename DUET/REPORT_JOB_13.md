@@ -80,7 +80,7 @@ What runs by itself, and when
 4. Mondays the trend scout; the 1st the monthly brief - .github/workflows/trends.yml:4 (23 5 * * 1); .github/workflows/brief.yml:4 (15 6 1 * *); whatifs/cli.py:177-185.
 5. At most four long videos a month on Saturdays (US Eastern), three Shorts a week, at most eight a month, fewer when money does not pay - whatifs/core.py:812 (STANDARD_MAX_LONG_PER_MONTH 4), :465 (PUBLISH_DAYS Sat), :944-945 (3 a week, 8 a month), :1447 (SPLIT_ON).
 6. Every topic starts as a Short; the long video is about the Short its numbers picked, unless Make it anyway - whatifs/core.py:1412 (LADDER_ON); whatifs/ladder.py:311-316 (refuse card, "Make it anyway").
-7. Every morning at or after 9:00 India time one message, by e-mail and on WhatsApp when set up; Sundays the weekly one with the week's numbers - whatifs/core.py:870-872; whatifs/digests.py:40-47 (due), :76-83 (weekly numbers), :128 and :133 (push and mail); whatifs/manage.py:505.
+7. Every morning at or after 9:00 India time one message, by e-mail and on WhatsApp when set up; Sundays the weekly one with the week's numbers - whatifs/core.py:870-872; whatifs/digests.py:40-47 (due), :88-94 (weekly numbers), :128 and :133 (push and mail); whatifs/manage.py:505.
 8. "Needs you:" counts waiting cards; each open alarm gets "ALARM open:" - whatifs/digests.py:95-99.
 
 The cards
@@ -112,18 +112,18 @@ Silence
 Ordering a change or a repair
 31. The box "Type anything: an idea, a wish, a worry"; kept word for word and answered - mission_control/mission_control.html:1125; whatifs/dash.py:568-574 (_input); whatifs/org/desk.py:358-381 (take).
 32. Some wishes taken at once (Shorts a week); a code change comes back with Build it / Not now - whatifs/org/desk.py:11-14 (PATTERNS), :409-411 (change_request -> idea), :517 (Build it / Not now).
-33. Build it starts Claude Code on GitHub; branch, checks, then the Merge/Reject card - whatifs/dash.py:509-521 (BUILD); whatifs/builds.py:21-34 (request_build); .github/workflows/claude-build.yml:75-95 (builder), :140-145 (Checks, build_ready); whatifs/builds.py:183-195.
+33. Build it starts Claude Code on GitHub; branch, checks, then the Merge/Reject card - whatifs/dash.py:509-521 (BUILD); whatifs/builds.py:21-34 (request_build); .github/workflows/claude-build.yml:76-95 (builder), :144-146 (Checks, build_ready); whatifs/builds.py:183-195.
 34. Runs on his Claude plan, not his Claude balance, uses machine time, starts only when machine time has room, at most 40 turns or 90 minutes - .github/workflows/claude-build.yml:2-3 ("on the owner's Claude plan ... no API money"), :24-31 (40, 90); whatifs/builds.py:31-33 (MT.room); whatifs/core.py:828 (BUILDS_ON note).
 35. A crashed job is repaired the same way, at most three a week, never twice for one error - .github/workflows/repair.yml:1-12; tools/repair.py:82-87, :98-103; whatifs/core.py:504, :1187.
 36. If Claude Code cannot start, Claude's paid service writes the repair from his balance - tools/repair.py:104-110 (falls back to models.ask("repair") with the API key).
-37. Weighing his words costs at most 40 rupees a month - whatifs/core.py:1706 (DESK_MONTHLY_CAP_INR 40); whatifs/org/desk.py:383-393 (weigh, one strong call), :488 (the cap).
+37. Weighing his words costs at most 40 rupees a month - whatifs/core.py:1706 (DESK_MONTHLY_CAP_INR 40); whatifs/org/desk.py:383-393 (weigh, one strong call), :486-490 (the cap).
 
 Balances
 38. One row per service: fal, Google, Claude, GitHub - whatifs/dash.py:741-744 (RECHARGE), :886-930 (_balance_rows).
-39. Each row: recorded recharges minus spending, about when it runs out; the service's page is the final word - whatifs/dash.py:906-909 (src), :889-891 (until), :940 ("The provider's own page is the final word").
+39. Each row: recorded recharges minus spending, about when it runs out; the service's page is the final word - whatifs/dash.py:905-909 (src), :889-891 (until), :942 ("The provider's own page is the final word").
 40. Recharge opens the service's own page; GitHub's is Raise budget - whatifs/dash.py:741-744; mission_control/mission_control.html:997-998 (rechargeLink, "Raise budget").
 41. After paying, I have recharged + the balance in USD; GitHub: I raised it + the dollars added - mission_control/mission_control.html:808; whatifs/dash.py:747 (FUND_WORDS), :965-981 (funded).
-42. "Not counted" until a first recharge is recorded - whatifs/dash.py:900-903 (UNTRACKED rows).
+42. "Not counted" until a first recharge is recorded - whatifs/dash.py:901-904 (UNTRACKED rows).
 43. When fal or Claude has run out, new paid work stops until recharged - whatifs/governor.py:564-575 (_left_ok > USD 0.40; fal_allowed, claude_allowed).
 44. Once a month the recharge advice in the morning message - whatifs/dash.py:23 (NOTES treasury), :357; whatifs/core.py:1524 (RECHARGE_ADVICE_ON TRUE).
 
@@ -138,7 +138,7 @@ What he never needs
 50. He never opens Claude Code himself: it builds changes and repairs on GitHub - .github/workflows/claude-build.yml:75-79 (anthropics/claude-code-action).
 51. The one plan the code relies on is his Claude plan, for builds and repairs; fal, Google and Claude's service are recharged balances; GitHub against his budget - .github/workflows/claude-build.yml:2-3, :81-83 (CC_OAUTH_TOKEN); whatifs/dash.py:741-747; whatifs/core.py:1222 (MACHINE_LIMIT_USD).
 52. WhatsApp is optional; without it every message reaches him by e-mail and on the dashboard - whatifs/notify.py:301-318 (mail: every message, the screens), :319-325 (alarm mailed; "where WhatsApp is not set up ... stamped when the mail went"); whatifs/digests.py:133.
-53. A few cards ask for a step in YouTube Studio (set to private; link a Short to its long video); no code can do those - whatifs/episode.py:1825-1846 via whatifs/contract.py:1840-1843 (Set it to Private in YouTube Studio); CONCEPT/PLATFORM_FACTS related-video row and whatifs/release.py (the owner's row, never done by the machine); whatifs/shortslab.py:45 (linkpack, Done).
+53. A few cards ask for a step in YouTube Studio (set to private; link a Short to its long video); no code can do those - whatifs/contract.py:1840-1843 (Set it to Private in YouTube Studio); CONCEPT/PLATFORM_FACTS related-video row and whatifs/release.py (the owner's row, never done by the machine); whatifs/shortslab.py:45 (linkpack, Done).
 
 ## FOR THE DESK (most important first)
 
