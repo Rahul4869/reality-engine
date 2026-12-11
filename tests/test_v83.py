@@ -306,5 +306,5 @@ def test_old_checkpoints_of_failed_episodes_are_cleared(monkeypatch):
     from whatifs import manage as MG, checkpoint as CK2
     cleared = []; monkeypatch.setattr(CK2, "clear", lambda ep: cleared.append(ep)); monkeypatch.setattr(MG, "_CK", CK2)
     t = (core.now_utc() + dt.timedelta(hours=-30)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    row = {"episode_id": "EPD", "slot_et": t, "status": "FAILED", "assets": {"_ckpt_plan.zip": "x"}}
+    row = {"episode_id": "EPD", "slot_et": t, "status": "FAILED", "assets": {"_ckpt_plan.zip": "x"}, "notes": "attempts=2"}      # LONG L2: its two tries used (a row the next try can still adopt is kept: tests/test_long_l2.py)
     monkeypatch.setattr(CK2, "has", lambda r: True); MG.clean_dead_checkpoints([row]); assert cleared == ["EPD"]
