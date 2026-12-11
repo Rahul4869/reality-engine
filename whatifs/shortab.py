@@ -377,6 +377,12 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None):
     body) on the first frame and on every scene change (`cuts`). The bed is BED_RMS loud before the mix (shortab.mix sets it under the voice).
     COMPANY C5: with `sounds` (the plan's `moments`) the place's texture under each scene, the rise into the payoff and the hits, beside the music
     (the music alone keeps BED_RMS). Returns (path, 'music')."""
+    try:                                                        # tools V3: ElevenLabs' music, rise and hit from the library (eleven.short_bed); None = the bed below, made by code, whole
+        from whatifs import eleven as EL
+        got = EL.short_bed(total, cuts, seed, path, sr, sounds) if EL.sound_on() else None
+        if got: return got
+    except Exception as e:
+        from whatifs.core import log; log(f"the ElevenLabs bed was not used ({str(e)[:160]}): the code-made bed, whole", "WARN")
     import hashlib, soundfile as sf
     h = int(hashlib.md5(f"{seed}|music".encode()).hexdigest()[:8], 16); rng = np.random.default_rng(h)
     n = max(2, int(float(total) * sr)); t = np.arange(n) / sr

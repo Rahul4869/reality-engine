@@ -237,6 +237,8 @@ TABS = {
  # v12 F-309 (D10, whatifs/org/craftbook.py): a craft card's four fields and its outside judge, one row a version (the newest serves); the replay of the blind jury on pairs of our own aired texts
  "Cards":           ["card", "version", "ts", "by", "expert_move", "raw_material", "method", "outside_judge", "judge_kind", "metric", "kind"],
  "Replays":         ["ts", "card", "case", "a", "b", "a_value", "b_value", "pick", "agree"],
+ # tools PART V3 (whatifs/eleven.py): a Short's music beds and moment sounds bought from ElevenLabs on fal, kept on Drive and re-used (kind music / rise / hit, mood = the Short format, bucket = the length bought)
+ "Sound_Library":   ["ts", "kind", "mood", "bucket", "file", "seconds", "usd", "model", "prompt"],
 }
 
 class LocalStore:
@@ -684,6 +686,29 @@ DEFAULTS = {
  "BATCH_MAX_WAIT_MIN": ("40", "longest wait for a batch before the normal call is used"),
  "PRICE_BATCH_DISCOUNT": ("0.5", "batch price as a share of the normal price (Nov 2026 docs; verify)"),
  "TTS_CACHE_ON": ("TRUE", "TRUE = every voiced request is cached by text + voice + style inside the job, so a retry or a reel never pays for the same audio twice"),
+ # tools PART V with AMENDMENT 1 (his items 624, 629, 632; whatifs/eleven.py): ElevenLabs bought THROUGH FAL with the pipeline's FAL_KEY - no account, key or plan of its own
+ "VOICE_ENGINE_PICK": ("eleven", "tools V1: which voice speaks the videos: eleven = ElevenLabs Eleven v4 on fal (the desk's pick; his tap on the voice card changes it); google = Google's voice exactly as before [google; also what an absent FAL_KEY means]"),
+ "ELEVEN_MODEL": ("v4", "tools V1/V2: the ElevenLabs voice model on fal: v4 = Eleven v4 (USD 0.08 per 1,000 characters), turbo = Eleven v4 Turbo (USD 0.04); the newest active one of the kind on fal's listing is used"),
+ "ELEVEN_VOICE_A": ("Brian", "tools V1: the ElevenLabs voice (a name fal lists) of a Short of format A - deep, steady, documentary; a name fal does not list gets the closest listed voice and a note"),
+ "ELEVEN_VOICE_B": ("Chris", "tools V1: the ElevenLabs voice of a Short of format B and every other Short format - bright, quick, conversational"),
+ "ELEVEN_VOICE_DIRECTOR": ("George|Alice", "tools V1: the long video's host (DIRECTOR) on ElevenLabs: male voice|female voice, chosen by the cast member's gender on the Cast tab"),
+ "ELEVEN_VOICE_SKEPTIC": ("Liam|Jessica", "tools V1: every other speaker of a long video (the SKEPTIC, the guest) on ElevenLabs: male voice|female voice, by the cast member's gender; never the host's voice"),
+ "ELEVEN_STABILITY": ("0.5", "tools V1: ElevenLabs stability, one value for every request of a narration (fal's default 0.5; lower = more expressive delivery, higher = steadier)"),
+ "ELEVEN_CHUNK_CHARS": ("4500", "tools V1: most characters in one ElevenLabs request of a long narration (fal's limit is 5,000); requests are cut at a paragraph where one is near"),
+ "ELEVEN_CHARS_PER_WORD": ("6", "tools V1: characters a spoken word costs on ElevenLabs in the estimate (5.2 measured on our scripts with the blank, plus the audio tags)"),
+ "ELEVEN_MAX_RETRIES": ("3", "tools V1: tries of one ElevenLabs request on fal (a refused voice is asked once more in the closest voice); then the WHOLE narration is Google's voice"),
+ "ELEVEN_WORKERS": ("3", "tools V1: ElevenLabs requests of one long narration in flight at once (fal's queue)"),
+ "ELEVEN_MONTH_USD": ("6", "tools V1 (the money stop): USD of ElevenLabs on fal in a calendar month (voice and sound); past it the voice is Google's until the 1st and one plain note tells you"),
+ "PRICE_ELEVEN_V4_USD_1K": ("0.08", "tools V1: USD per 1,000 characters, elevenlabs/tts/eleven-v4 on fal (fal's model page, read 11 Dec 2026)"),
+ "PRICE_ELEVEN_TURBO_USD_1K": ("0.04", "tools V1: USD per 1,000 characters, elevenlabs/tts/eleven-v4-turbo on fal (fal's model page, read 11 Dec 2026)"),
+ "PRICE_ELEVEN_SFX_USD_S": ("0.002", "tools V3: USD per second of sound, elevenlabs/sound-effects/v3 on fal (fal's model page, read 11 Dec 2026)"),
+ "PRICE_ELEVEN_MUSIC_USD_MIN": ("0.6", "tools V3: USD per output minute of music, elevenlabs/music/v2.5 on fal, rounded UP to the whole minute (fal's model page, read 11 Dec 2026)"),
+ "ELEVEN_SOUND_ON": ("TRUE", "tools V3: TRUE = a scenes Short (A, B) has an ElevenLabs music bed, rise and hit from the library (bought once, re-used), with FAL_KEY present; any piece missing = the code-made sound, whole [FALSE]"),
+ "ELEVEN_SOUND_USD_MONTH": ("1.5", "tools V3: most USD of ElevenLabs sound (music, rise, hit) bought in a calendar month; the voice has first call on the month's ElevenLabs money"),
+ "ELEVEN_SOUND_VARIANTS": ("3", "tools V3: pieces the library keeps of one kind, format and length before it only re-uses them (the Short's id picks one)"),
+ "ELEVEN_TRIAL_AT": ("", "auto - when the blind voice card (tools V2) was sent; it is sent once"),
+ "ELEVEN_BUDGET_AT": ("", "auto - when the budget card of the new voice and sound (tools V5) was sent; it is sent once"),
+ "ELEVEN_BUDGET_OFFER_INR": ("6350", "tools V5: the most the budget card ever offers as the month's budget, in rupees (the desk's limit for this card, under his Rs 6,500 ceiling)"),
  "EFFORT_AB_ON": ("FALSE", "TRUE = the script's effort alternates medium / high by episode (recorded as effort_arm) to measure the quality and cost difference"),
  "PROVENANCE_ON": ("TRUE", "TRUE = a provenance record per episode (Show Plan, bible hash, owner decisions, sheet approvals, notebook) goes to Drive for policy appeals; no personal data"),
  "GREENLIGHT_TIERS_ON": ("FALSE", "TRUE = the money email reports how much MEASURED saving could fund an upgraded tier; it never reduces the standard and never spends by itself"),
