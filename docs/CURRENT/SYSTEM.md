@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 172 code modules, 1293 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Size: 172 code modules, 1294 settings, 118 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -953,8 +953,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
-| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
-| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 3.72 | 3.72 |
+| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 12.65 | 12.65 |
+| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 11.44 | 11.44 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
@@ -962,7 +962,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 695.94 |
+| one video | | | 711.38 |
 ### ladder
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -980,8 +980,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
-| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
-| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 3.72 | 3.72 |
+| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 12.65 | 12.65 |
+| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 11.44 | 11.44 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
@@ -989,7 +989,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 664.96 |
+| one video | | | 680.4 |
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -999,10 +999,10 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.2619 | 1.26 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.69 | 3.69 |
-| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 11.41 | 11.41 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 11.04 | 11.04 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 120.68 |
+| one video | | | 136.12 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1012,10 +1012,10 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.4913 | 1.49 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.79 | 3.79 |
-| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.35 | 3.35 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 11.51 | 11.51 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 11.08 | 11.08 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 123.42 |
+| one video | | | 138.87 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1025,20 +1025,20 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.2619 | 1.26 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.69 | 3.69 |
-| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 11.41 | 11.41 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 11.04 | 11.04 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 118.3 |
+| one video | | | 133.74 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| long videos | 4 | 695.94 | 2783.76 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 121.3 | 1576.9 |
+| long videos | 4 | 711.38 | 2845.52 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 136.74 | 1777.67 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 399.99 |
-| one month | | | 4950.35 |
+| one month | | | 5212.88 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 5350 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
@@ -1074,7 +1074,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
 | Review the new video | creative_review | card | needs | what the card itself says will happen |
 | Watch before it posts | floor_eye | card | needs | what the card itself says will happen |
-| A special is ready | special_ready | card | needs | what the card itself says will happen |
+| Your new Short is ready | special_ready | card | needs | what the card itself says will happen |
 | Your line for the film | maker_line | card | needs | nothing changes; it is reported in the morning message |
 | Your verdict | owner_verdict | card | needs | nothing changes; it is reported in the morning message |
 | A department is stuck | org_stuck | card | needs | it waits on your list |
@@ -1088,7 +1088,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
 | A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
-| Shorts are being kept | shorts_kept | card | needs | it waits on your list |
+| Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
 | Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
 | A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
