@@ -30,7 +30,8 @@ SR = 48000
 
 
 def on():
-    return S("CLIP_SOUND_ON", bool)
+    from whatifs import governor as G
+    return S("CLIP_SOUND_ON", bool) and G.tool_on("clip_sound")      # hook (the tools join part B, h2): the code-made sound while the month's plan has the clips' own sound yield
 
 
 def model():
