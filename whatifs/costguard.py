@@ -455,7 +455,7 @@ def ladder_mail(episode):
     steps = ["optional reviews (table-read objections, the Director's script read) were dropped", "Owner's Cut rewrites were limited to 1",
              "only cached / already-made assets were reused"][:lvl]
     try:
-        NT.mail("cost_overrun", "Video finished with AI-side savings (cost overrun)", dedupe_key=f"overrun|{episode}", html=f"<p>Episode {episode}: the AI writing cost ran above {S('OVERRUN_FACTOR')}x its estimate, so: "
+        NT.mail("cost_overrun", "Video finished with AI-side savings (cost overrun)", dedupe_key=f"overrun|{episode}", html=f"<p>{NT.title_of(episode, start=True)}: the AI writing cost ran above {S('OVERRUN_FACTOR')}x its estimate, so: "
                   + "; ".join(steps) + ". Pictures, living stills and Kling clips were NOT reduced. Your dashboard's Money tab shows the month's spending.</p>")
         return True
     except Exception as e:
@@ -511,7 +511,7 @@ def kids_check(vid, episode=None):
     if mfk is True:
         try:
             NT.mail("kids_flag", "URGENT: YouTube marked a video as made for kids", dedupe_key=f"kids|{vid}", html=
-                      f"<p>Video {vid} ({episode or ''}) is now 'made for kids' on YouTube (comments, notifications and personalised ads are off). "
+                      f"<p>{NT.title_of(episode or vid, start=True)} is now 'made for kids' on YouTube (comments, notifications and personalised ads are off). "
                       "We uploaded it as NOT made for kids. Check it in YouTube Studio; if you disagree, change the audience setting there.</p>")
         except Exception as e: log(f"kids alert not sent: {str(e)[:120]}", "WARN", episode)
     return mfk

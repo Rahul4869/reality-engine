@@ -88,6 +88,17 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "budget": "New tools wait: money",      # the tools join part B (h2)
 }
 
+def title_of(ref, start=False):
+    """JOINB J8 (W-c, W's words rule): the video a card is about, by its TITLE in quotes - never its id - from the episode id, a Short's id or a YouTube
+    id; 'a video' when no row names it ('A video' at the start of a sentence: start=True)."""
+    ref = str(ref or "")
+    if ref:
+        st = store()
+        for tab, keys in (("Episodes", ("episode_id", "yt_id")), ("Specials", ("id", "yt_id"))):
+            t = next((str(r.get("title") or "").strip() for r in st.rows(tab) if any(str(r.get(k) or "") == ref for k in keys)), "")
+            if t: return f"'{t}'"
+    return "A video" if start else "a video"
+
 def name(kind):
     """The kind's plain name, as a list row and the dashboard show it (within 24 characters, WhatsApp's limit): `NAMES`; a kind outside it keeps its own
     word with spaces ("pick_ack" -> "Pick ack")."""

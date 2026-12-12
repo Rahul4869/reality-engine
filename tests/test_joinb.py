@@ -329,6 +329,29 @@ def test_j8_s_3_the_length_question_proposes_no_build():
     assert "propose" not in q and "as a build" not in q and "tell the owner" in q and "2:05-2:58" in q and len(q) <= 300, q
 
 
+def test_j8_w_c_the_overrun_kids_and_breakout_cards_name_the_video_by_its_title_never_its_id(monkeypatch):
+    """W-c: costguard's cost_overrun and kids_flag cards and breakout's card said 'Episode EP...', 'Video <YouTube id> (EP...)', 'your short SH...'."""
+    from whatifs import costguard as CG, publish as PUB, breakout as BO
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); core.set_setting("TWO_SCREENS_ON", "TRUE")      # his two screens: every card is a row
+    core.store().append("Episodes", [{"episode_id": "EPWC1", "status": "LIVE", "yt_id": "ytWC1", "title": "What if the Moon left tonight"}])
+    core.store().append("Specials", [{"id": "SHWC1", "status": "POSTED", "yt_id": "ytWC2", "title": "Would You Keep the Moon?"}])
+    monkeypatch.setitem(CG._LADDER, "EPWC1", 1); assert CG.ladder_mail("EPWC1")
+    monkeypatch.setattr(PUB, "yt_status_full", lambda vid: {"madeForKids": True}); assert CG.kids_check("ytWC1", "EPWC1") is True
+    BO._breakout_card("SHWC1", "ytWC2", 900.0, 100.0, "short")
+    rows = {r["kind"]: str(r.get("text") or "") for r in core.store().rows("Owner_Actions") if r.get("kind") in ("cost_overrun", "kids_flag", "breakout")}
+    assert set(rows) == {"cost_overrun", "kids_flag", "breakout"}, rows
+    for k, t in rows.items():
+        assert not any(i in t for i in ("EPWC1", "SHWC1", "Episode ", "Video yt")), (k, t)
+    assert "'What if the Moon left tonight'" in rows["cost_overrun"] and "'What if the Moon left tonight' is now 'made for kids'" in rows["kids_flag"], rows
+    assert "your short 'Would You Keep the Moon?' is at 9.0x" in rows["breakout"] and "https://youtu.be/ytWC2" in rows["breakout"], rows["breakout"]
+    assert NT_title("NOPE") == "a video"
+
+
+def NT_title(ref):
+    from whatifs import notify as NT
+    return NT.title_of(ref)
+
+
 def test_j8_the_budget_reached_alarm_says_its_reason_once(monkeypatch):
     """W's words rule (coordinator A): the money_stop alarm said "is used up" in its sentence and again in a "(why.)" paragraph of the governor's reason."""
     from whatifs import publish as PUB
