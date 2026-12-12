@@ -691,7 +691,9 @@ def run(ep_id=None):
         assert cams and all(c in _CM for c in cams) and "spin_wildly" not in cams, "Director camera suggestions must be validated (only library moves kept)"
         print("v8.9 checks ok")
         # v8.10 checks: Gemini voice with the cast, premise scores by two judges, Owner's Cut, immersion, technique library, Script Preview round trip
-        assert tl81.get("engine") == "gemini" and voices2b <= set(tl81.get("gemini_voices", {})) <= {"DIRECTOR", "SKEPTIC", "JUDGE", "WITNESS"}, "the narration did not use the Gemini cast voices"      # v12 V2b: F3's one voice
+        if tl81.get("engine") == "eleven":                                       # the tools join part B (h3): fal's key there and the month pays it - the new voice speaks the long video (voice._eleven_wanted)
+            assert voices2b <= set(tl81.get("eleven_voices", {})), f"the narration did not use the new voice's cast: {tl81.get('eleven_voices')}"
+        else: assert tl81.get("engine") == "gemini" and voices2b <= set(tl81.get("gemini_voices", {})) <= {"DIRECTOR", "SKEPTIC", "JUDGE", "WITNESS"}, "the narration did not use the Gemini cast voices"      # v12 V2b: F3's one voice
         assert all(u["words"] for u in tl81["units"]), "a Gemini line has no word timings"
         from whatifs.voice_lab import cast_samples
         cs = cast_samples(os.path.join(work, "cast_samples")) if os.makedirs(os.path.join(work, "cast_samples"), exist_ok=True) is None else []
@@ -700,7 +702,7 @@ def run(ep_id=None):
         assert len(st810.rows("Cast")) == 20 and st810.rows("Voice_Check"), "cast tab / voice check missing"
         ps = st810.rows("Premise_Scores"); assert ps and any(str(r["chosen"]) == "True" for r in ps) and all(r["claude_score"] and r["gemini_score"] for r in ps), "premise scores"
         assert st810.rows("Owners_Cut") and st810.rows("Technique_Library"), "Owner's Cut / technique library missing"
-        assert any(c["item"] == "gemini_tts" for c in st810.rows("Cost_Log")), "TTS cost not logged"
+        assert any(c["item"] in (("gemini_tts", "eleven_tts") if tl81.get("engine") == "eleven" else ("gemini_tts",)) for c in st810.rows("Cost_Log")), "TTS cost not logged"      # the tools join part B (h3): the new voice's own cost item when it spoke
         assert any(r["grid"].startswith("llm-") and r["status"] == "FRESH" for r in st810.rows("Premises")), "the LLM premise bank was not made"
         epd = json.loads([e for e in st810.rows("Episodes") if e.get("yt_id")][0]["draw_json"]); assert epd.get("cast") and epd.get("owners_cut"), "cast / Owner's Cut not recorded"
         from whatifs import preview as PV
