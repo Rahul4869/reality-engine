@@ -143,6 +143,9 @@ def story_report(sc, fmt):
         bad = [str(i + 2) for i, x in enumerate(mins) if x is None]
         if bad: p.append(f"scene(s) {', '.join(bad[:6])} carry no clock of the day as their label (07:00, 09:30)")
         elif any(b <= a for a, b in zip(mins, mins[1:])): p.append("the clock of the day does not climb from scene to scene: " + " -> ".join(labels[:16]))
+    if f.get("ending") != "next_day":                                       # PART B C (the desk, 12 Dec 2026, from the count of 1,168 small-channel Shorts: 0 of 35
+        no = SERIES_NO.search(" ".join(str((sc or {}).get("title") or "").split()))      # numbered series passed 100,000, 7 of 10 faded); B's title names its day by its own rule
+        if no: p.append(f"the title carries a part or day number ('{no.group(0)}'): a numbered series does not break out on a small channel - one title, one whole idea")
     if f.get("ending") == "next_day":
         n = int((sc or {}).get("day") or 1); title = " ".join(str((sc or {}).get("title") or "").split())
         if not title.lower().startswith("your") or not re.search(rf"\bday {n}\b", title, re.I): p.append(f"the title '{title[:60]}' is not the series' stem ('Your ...') naming its part, Day {n}")
@@ -172,6 +175,7 @@ def story_report(sc, fmt):
 WHOLE_POINTER = re.compile(r"\b(full video|part (?:2|two|ii)\b|next time|next video|watch next|to be continued|stay tuned|follow (?:for|me|us)|link in)", re.I)      # PART B C
 WHOLE_PEG = re.compile(r"\b(january|february|march|april|june|july|august|september|october|november|december|christmas|halloween|easter|new year|valentine|"
                        r"thanksgiving|diwali|holi|ramadan|eid|hanukkah|black friday|(?:19|20)\d\d|today|tonight's news|breaking)\b", re.I)      # PART B C: no date, holiday or news peg
+SERIES_NO = re.compile(r"\b(?:part|pt|day|ep|episode|chapter|vol|season)\.?\s*#?\s*\d+\b|#\s*\d+\b|\(\s*\d+\s*/\s*\d+\s*\)|\bpart\s+(?:two|three|four|five|ii|iii|iv)\b", re.I)      # PART B C: a part or day number
 
 
 def _stages_report(beats, secs, labels, f):
