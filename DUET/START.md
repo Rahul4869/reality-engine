@@ -476,3 +476,15 @@ job 8's five heads (a) to (e) and two more:
    tests/paid_calls.py V12_TOOLS_B_COUNTED (the stranger's two counted calls) is the desk's own word.
 WHEN THIS FILE CARRIES A LINE BEGINNING "FINAL HEAD 4:" (Sunday's pull request): the same two steps on that commit, step 2 only on
 git diff 988d2db...<that commit>; reports DUET/REPORT_JOB_20C.md and DUET/REPORT_JOB_20D.md on the same branch.
+
+FINAL HEAD 3B: 7a5a1fa402734b06f164d6536d024e2b3e06354c   (written by the desk, 12 Dec 2026, 14:26 UTC)
+This REPLACES 988d2db everywhere in JOB 20 above. Use 7a5a1fa for step 1 and for step 2 (the diff is bed808b...7a5a1fa).
+What changed: ONE line. whatifs/breakout.py:190 reused the outer double quote inside an f-string expression, which only
+Python 3.12 accepts; GitHub's check runs Python 3.11 and stopped at "Plan Guard" on it. The mend is 'a video' in single
+quotes; the program is otherwise identical (the same syntax tree).
+Two rules for step 1, so your Linux run is the same as GitHub's:
+  - run every step of .github/workflows/checks.yml on Python 3.11 (the version its setup-python step names), not a newer one;
+  - say in DUET/REPORT_JOB_20A.md which Python version ran (python -V), in its first lines.
+One more head for step 2's review: (h) anything else that Python 3.11 would refuse or run differently from 3.12
+(syntax, or a library call that exists only from 3.12). The desk's own sweep found only the line above.
+If you already started on 988d2db: stop that run, start again on 7a5a1fa, and say so in the report.
