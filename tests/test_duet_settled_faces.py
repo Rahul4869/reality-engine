@@ -130,6 +130,7 @@ def test_a_settled_merge_card_never_comes_back_after_a_rerun_of_the_tick_or_at_t
     nothing back - no open row, no face, no default, no alarm. (A re-run of the CHECKS is GAP M6 in test_duet_settled_merge.py.)"""
     from whatifs import builds as BD, manage as MG
     live(monkeypatch, setting); BD.ensure_registered()
+    setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")      # JOINB (R x M): a month that pays every tool - the tick sends no money line of M's (its card ends on the 1st by design: not this test's subject) - set at the join
     aid = _merge_card(44)
     monkeypatch.setattr(BD, "pr_state", lambda n: {"merged": True, "state": "closed", "checks": "green"})
     assert BD.sweep() == 1
