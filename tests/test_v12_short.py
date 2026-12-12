@@ -409,7 +409,7 @@ def test_two_shorts_in_a_row_differ_and_a_copy_is_held(monkeypatch, setting):
     _writer(monkeypatch, first=copy, fix=copy)
     c = SH.run(force=True, now=T0 + dt.timedelta(minutes=2)); assert c["held"] and c["failed"] == ["short_kept"], c
     assert "it reads like Short " + a["id"] in next(x["evidence"] for x in st.rows("Feature_Ledger") if x["episode_id"] == c["id"] and x["feature"] == "short_kept")
-    assert MEM.find(type="problem_memo", from_dept="D8")[0]["to_depts"] == ["D14"]
+    assert next(m for m in MEM.find(type="problem_memo", from_dept="D8") if "short_kept" in str(m.get("subject")))["to_depts"] == ["D14"]      # JOINB J1: the copy's memo (an S1 Short now also meets its file gate: short_sound, D7)
 
 def test_a_creative_run_that_goes_first_on_an_empty_sheet_gets_the_founding_knowledge(monkeypatch):
     from whatifs.org import palace as P
