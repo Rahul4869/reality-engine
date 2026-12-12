@@ -564,7 +564,7 @@ def plan_parts():
     def split_of(L):                                              # v12 V2d-b: the living seconds of the floor are seconds of the same market - the line must pay them too
         hero = [l for l in L if l["key"] == "hero_clips" or (l["key"] == "living_clips" and l.get("unit") == "s")]
         return (CG.total(L) - sum(l["inr"] for l in hero)), float(sum(l["n"] for l in hero))
-    lo, ls = split_of(CG.lines("long")); sh = FMT.short_shares(); tot = sum(sh.values()) or 1; so = ss = 0.0
+    lo, ls = split_of(CG.lines("long")); sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; so = ss = 0.0      # PART B C, rule h10: a whole story counts as the month carries it
     for f, w in sh.items():
         o, s_ = split_of(CG.lines("short", fmt=f)); so += o * w / tot; ss += s_ * w / tot
     room = month_room_inr(); res = max(0.0, S("MONTH_RESERVE_INR", float))
