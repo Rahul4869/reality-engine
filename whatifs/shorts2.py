@@ -1101,7 +1101,7 @@ def _open_retry_once(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, i):
     if not ((end is not None and end > by + 1e-6) or n > mx): return None      # the hook is short enough: a picture or greeting fault, which a shorter line does not mend
     beats = sc.get("beats") or []; first = str(beats[0].get("line") or "") if beats and isinstance(beats[0], dict) else ""
     if not first: return None
-    psy = PSY.on(); est = S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psy else 0.0) + CG.voice_inr(float(v.get("seconds") or 0))
+    psy = PSY.on(); est = S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psy else 0.0) + CG.voice_inr(float(v.get("seconds") or 0), short=True)      # DUET 20 (18): the Short's voice line
     rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
     from whatifs import push as PU
     ok, why = G.extras_allowed(est + rest, kind=PU.kind(ep)) if brk else _budget_ok(est + rest)      # ROLES B5: a push Short's retry is paid from the winner's part too
