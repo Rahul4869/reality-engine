@@ -702,7 +702,7 @@ def test_his_window_runs_with_the_gate_off(monkeypatch, setting):
     setting("TWO_SCREENS_ON", "TRUE")
     assert HG.long_tick(_t(13, 46)) == [] and calls == []                                                          # inside the lead: no push, no pull
     assert [r["episode_id"] for r in _rows("prepublic")] == ["EPL18"] and [r["episode_id"] for r in _rows("hd_late")] == ["EPL19"]
-    assert "at 20:00: the wait for HD is switched off, so its time does not move" in _rows("hd_late")[0]["text"]
+    assert "tonight at 8:00 pm: the wait for HD is switched off, so its time does not move" in _rows("hd_late")[0]["text"]      # TOOLS PART B W7 (moved BY DESIGN): his clock words
     assert not _ep("EPL18").get("public_at") and not _ep("EPL19").get("public_at")
     PUB.yt_set_privacy(vid, "public"); monkeypatch.setattr(MG, "now_utc", lambda: SLOT + 20 * M); MG.release("EPL18")
     assert _ep("EPL18")["hd_gate"] == "public 1800 min after upload; HD yes"

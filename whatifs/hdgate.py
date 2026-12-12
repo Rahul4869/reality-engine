@@ -225,8 +225,9 @@ def window(e, slot, got, now):
                 default="it goes out without an end screen", expires_h=max(0.25, (slot - now).total_seconds() / 3600), dedupe_key=f"prepublic|{ep}")
     elif now.astimezone(NT.IST).time() >= dt.time(8, 30) and not _told(f"hd_late|{ep}"):
         says = "It still goes out tonight" if e.get("status") == "SCHEDULED" else "If it is approved it goes out tonight"      # a video still awaiting his approval is promised nothing (PART 7)
-        tail = (f"; while it waits for HD its time moves by up to {S('HD_LONG_CAP_MIN', int)} minutes past {at}." if S("HD_GATE_ON", bool)
-                else f" at {at}: the wait for HD is switched off, so its time does not move.")                       # DQ-D1: R22's words with the gate off
+        tn = NT.his_time(slot, day=False)                                                       # TOOLS PART B W7: "tonight at 8:00 pm", never "tonight at Wed 16 Dec, 8:00 pm"
+        tail = (f"; while it waits for HD its time moves by up to {S('HD_LONG_CAP_MIN', int)} minutes past {tn}." if S("HD_GATE_ON", bool)
+                else f" at {tn}: the wait for HD is switched off, so its time does not move.")                       # DQ-D1: R22's words with the gate off
         NT.send("hd_late", f"{title}: YouTube does not show it in HD yet (at {NT.his_time(now, day=False)}). " + says + tail, episode=ep, dedupe_key=f"hd_late|{ep}")
 
 def long_tick(now=None):
