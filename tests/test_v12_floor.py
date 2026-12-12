@@ -1555,6 +1555,32 @@ def test_the_rescue_swaps_to_a_runner_up_of_the_same_scene(story_on, monkeypatch
     monkeypatch.setattr(MG, "_fetch_some", lambda ep, a, names: {"release.json": str(tmp_path / "release.json"), "thumb_b.jpg": b})
     assert MG.pkg_rescue() == [("EPRESC", "swapped title + thumbnail")] and calls["thumb"] == [b]           # ... and the lagging video's swap sets exactly that picture
 
+
+def _b_pictures(monkeypatch, phones):
+    """JOIN5: ART.thumbnail drawn by seed (its phone score from `phones`), every free redraw at 30; the real QC.check_thumb judges them."""
+    from whatifs import art as ART
+    from PIL import Image
+    drawn = []
+    def pic(out_dir, phone):
+        os.makedirs(out_dir, exist_ok=True); p = os.path.join(out_dir, "thumb.jpg"); Image.new("RGB", (64, 36)).save(p); return p, p, phone
+    def thumb(prompt, text, out_dir, ep, side="left", seed=None): drawn.append((seed, prompt)); return pic(out_dir, phones[seed])
+    monkeypatch.setattr(ART, "thumbnail", thumb); monkeypatch.setattr(ART, "recompose", lambda out_dir, text, boost, side="left": pic(out_dir, 30.0))
+    return drawn
+
+def test_a_runner_up_too_dull_after_both_free_redraws_has_its_key_art_made_again_once(tmp_path, monkeypatch):
+    """JOIN5 (PR 15's practice run, found offline with the fonts in place: the film after the trial was held by chance of the clock minute - its
+    runner-up's stand-in picture too dull for the phone check, so no runner-up, contract.p_thumbs FAIL, Breakout 78.1 under 80): the main thumbnail
+    has a third step (new key art once) and the runner-up had none. Now _thumb_b makes the B key art again ONCE, as the main thumbnail does."""
+    ep = "EPBB1"; drawn = _b_pictures(monkeypatch, {ep + "B": 30.0, ep + "Bb": 45.0}); out = _dir(tmp_path / "ep")
+    b = EP._thumb_b({"thumb_prompt_b": "a pillow passing the Moon", "thumb_text_b": "LOOK UP"}, {}, out, ep, False)
+    assert b == os.path.join(out, "thumb_b.jpg") and os.path.exists(b), b
+    assert [s for s, _ in drawn] == [ep + "B", ep + "Bb"] and drawn[1][1] == "a pillow passing the Moon, higher contrast, brighter subject", drawn
+
+def test_a_runner_up_whose_remade_key_art_is_dull_too_is_not_used_and_no_third_picture_is_drawn(tmp_path, monkeypatch):
+    ep = "EPBB2"; drawn = _b_pictures(monkeypatch, {ep + "B": 30.0, ep + "Bb": 30.0})
+    assert EP._thumb_b({"thumb_prompt_b": "a pillow passing the Moon", "thumb_text_b": "LOOK UP"}, {}, _dir(tmp_path / "ep"), ep, False) == ""
+    assert [s for s, _ in drawn] == [ep + "B", ep + "Bb"], drawn                                              # at most ONE re-made picture, never a loop
+
 # ================================================================== STEP 6. THE SWEEP AND THE REHEARSAL WALK THE FLOOR, HIS LINE AND ONE STORY (3.10)
 JUDGED = "two first-time viewers (gemini, claude) named this video over the rejected one in 4 of 4 looks; the rejected video beat its frozen picture"
 GOOD_FLOOR = {"viewer_floor": (CON.PASS, JUDGED), "makers_line": (CON.PASS, "he gave no line for this topic: none is spoken, none is written"),
