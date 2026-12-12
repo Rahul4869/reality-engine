@@ -170,7 +170,8 @@ def send_open(label, line, payload, kind="reply", now=None):
     """THE ONE TEMPLATE outside the 24-hour window: {{1}} = the label, {{2}} = one line (an alarm's whole text, cut at 700 characters); the quick reply
     "Open" carries `payload` (OPEN|morning, OPEN|needs, OPEN|alarm|<id>). His tap is a message of his: it opens the window, and the list comes as a reply."""
     from whatifs import notify as NT                                     # FINISHED BY FABLE (CA-7b, R1-55): the template's line never holds half an address
-    comps = [{"type": "body", "parameters": [{"type": "text", "text": _one_line(label)[:60]}, {"type": "text", "text": NT.fit(_one_line(line), 700) or "-"}]},
+    # TOOLS PART B W1: one line (_one_line, never glued); its 700 cut stays R1-55's `whole` - an address whole or not there (test_a_groups_line_...)
+    comps = [{"type": "body", "parameters": [{"type": "text", "text": _one_line(label)[:60]}, {"type": "text", "text": NT.whole(_one_line(line), 700) or "-"}]},
              {"type": "button", "sub_type": "quick_reply", "index": "0", "parameters": [{"type": "payload", "payload": str(payload)[:256]}]}]
     return _post({"type": "template", "template": {"name": S("WA_OPEN_TEMPLATE"), "language": {"code": S("WA_TEMPLATE_LANG")}, "components": comps}}, kind=kind, now=now)
 
@@ -245,7 +246,9 @@ def group_text(g, view=None, now=None, cut=1024):
         view = view or OV.build()
         parts += [DG.learned() if s == "learned" else OV.render(s, view) for s in secs]
     rows = NT.group_rows(g, now)
-    parts.append("\n".join(f"- {NT.fit(NT.one_line(r.get('text') or ''), 300)}" +(f" ({NT.closed_label(r)})" if r.get("channel") == "self" else f" ({NT.ran_label(r)})" if r.get("status") == "DEFAULTED" else "") for r in rows) if rows else "Nothing here now.")
+    # TOOLS PART B W1: a row's lines on one line, never glued (one_line); the 300 cut stays R1-55's `whole` (an address whole or not there):
+    # a whole-sentence cut here dropped the top-up link that fits (tests/test_v12_owner.py test_a_groups_line_never_holds_half_an_address)
+    parts.append("\n".join(f"- {NT.whole(NT.one_line(r.get('text') or ''), 300)}" + (f" ({NT.closed_label(r)})" if r.get("channel") == "self" else f" ({NT.ran_label(r)})" if r.get("status") == "DEFAULTED" else "") for r in rows) if rows else "Nothing here now.")
     out = "\n\n".join(p for p in parts if p)
     if cut and len(out) > cut:
         tail = "\n... more on the dashboard"; keep = out[:cut - len(tail)]
