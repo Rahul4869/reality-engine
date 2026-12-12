@@ -312,6 +312,10 @@ def skip_slot(why, episode=None, slot=None):
     log(f"slot skipped: {why}", "WARN", episode)
     from whatifs.core import parse_iso
     at = parse_iso(str(slot)) if len(str(slot or "")) > 10 else None; when = NT.his_time(at) if at else str(slot or "")      # TOOLS PART B W6/W7: no id; his clock
+    if not at and len(when) == 10:                                                                 # W7: a slot's day alone in his form ("Fri 27 Nov"), never 2099-11-27
+        from datetime import date as _date
+        try: d_ = _date.fromisoformat(when); when = f"{d_:%a} {d_.day} {d_:%b}"
+        except ValueError: pass
     NT.mail("slot_skipped", "A slot was skipped: nothing reached the quality bar", episode=episode, html=
               f"<p>The long video {('due on ' + when) if when else 'of this slot'} was <b>skipped</b>. Nothing was spent on pictures.</p><p>{why}</p>"
               "<p>Quality over quantity: no video was made below the bar. The next slot tries again with fresh ideas. To guide it, write what you want in "
