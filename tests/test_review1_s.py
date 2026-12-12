@@ -185,7 +185,7 @@ def test_s5_a_kept_part_of_a_series_is_not_a_day_viewers_saw(monkeypatch, settin
     """Review 1 area 1 no. 5: day_of counted every MADE format-B Short - a kept part (never posted) was a day too: viewers saw Day 1 then Day 3, and
     "yesterday ended on" a part they never saw. MENDED: a part counts when it went out or is on its way out (made and not kept)."""
     from whatifs import shorts2 as SH, shortab as AB
-    monkeypatch.setattr(SH, "_below_usual", lambda r: False); now = core.now_utc(); P = "What if you woke up as a cat?"
+    monkeypatch.setattr(SH, "_earned", lambda r: True); now = core.now_utc(); P = "What if you woke up as a cat?"      # THIRD PR T5: each day earned it (moved BY DESIGN)
     core.store().append("Specials", [
         {"ts": core.iso(now - dt.timedelta(hours=72)), "id": "SH209912120901", "kind": "short", "format": "B", "premise": P, "status": "POSTED", "made": core.iso(), "yt_id": "yt1", "script": "Day one.\nYou find a sunbeam."},
         {"ts": core.iso(now - dt.timedelta(hours=48)), "id": "SH209912120902", "kind": "short", "format": "B", "premise": P, "status": "FILE_HELD (short_type)", "made": core.iso(), "script": "Day two.\nA dog appears."},

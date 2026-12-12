@@ -129,26 +129,60 @@ def test_the_topic_fits_the_format_by_its_bench_family_else_the_top_premise_is_k
     assert all(f in __import__("whatifs.data", fromlist=["x"]).FAMILIES for k in ("A", "B") for f in FMT.SHORTS[k]["fits"])
 
 
-def test_a_b_series_goes_on_day_by_day_up_to_its_cell_and_ends_early_when_read_below_the_usual(monkeypatch, setting):
-    """C1 (audit S2): B's last line promises tomorrow, but a made premise counted as used, so Day 2 never came. While a B series is open, the next B
-    Short is the next day of the same premise (shortab.day_of), up to SHORT_SERIES_DAYS_MAX parts; a series whose last part was read below the
-    channel's usual (Monitor48, the fast clock's base) ends early; no reading yet = it goes on. The writer is told the day and what yesterday promised."""
+def test_t5_a_next_day_of_a_b_series_only_when_the_day_before_earned_it_at_its_48_hour_reading(monkeypatch, setting):
+    """C1 (audit S2) + THIRD PR T5 (C-d, the desk's ruling): B's last line promises tomorrow; a next "Day n" of the same premise (shortab.day_of) is made
+    only when the day before EARNED it at its 48-hour reading - the winner line already in the code (breakout.short_winner: SHORTS_BREAKOUT_X times the
+    median of the other standalone Shorts at 48 hours, or SHORTS_WINNER_MIN_VIEWS while fewer than BREAKOUT_MIN_HISTORY of them). Otherwise (no reading
+    yet, a 24-hour reading only, a reading above the usual but under the line) the next B Short is a new topic's Day 1. Up to SHORT_SERIES_DAYS_MAX
+    parts. The writer is told the day and what yesterday promised. (Moved BY DESIGN: before T5 a part with no reading, or read above the usual, went on.)"""
     from whatifs import shortab as AB
     assert core.DEFAULTS["SHORT_SERIES_DAYS_MAX"][0] == "3" and "no benchmark" in core.DEFAULTS["SHORT_SERIES_DAYS_MAX"][1]
     _bench((PLACE, "F07_places", 9))
     store().append("Specials", [{"ts": "2026-12-01T10:00:00Z", "id": "SHB1", "kind": "short", "format": "B", "status": "POSTED", "made": "2026-12-01T10:00:00Z",
                                  "premise": PREMISE, "hook": "you_pov", "yt_id": "yB1", "script": "Your moon is gone this morning.\nAnd tomorrow, the sea will rise even higher."}])
-    t = SH.pick_topic(None, None, "B")
+    assert SH.pick_topic(None, None, "B")["premise"] == PLACE                                                                     # no reading yet: a new topic's Day 1
+    store().append("Ladder", [{"id": k, "premise": "x", "state": "READ"} for k in ("SHB1", "SHO1", "SHO2", "SHO3")])
+    store().append("Monitor48", [{"yt_id": y, "video_key": k, "kind": "short", "v24": v, "v48": v} for y, k, v in (("yo1", "SHO1", "300"), ("yo2", "SHO2", "500"), ("yo3", "SHO3", "400"))])
+    store().append("Monitor48", [{"yt_id": "yB1", "video_key": "SHB1", "kind": "short", "v24": "5000", "v48": ""}])
+    assert SH.pick_topic(None, None, "B")["premise"] == PLACE                                                                     # a 24-hour reading only: the 48-hour one decides
+    store().update("Monitor48", "yt_id", "yB1", {"v48": "900"}); assert SH.pick_topic(None, None, "B")["premise"] == PLACE        # above the usual 400, under 3 x 400: not earned
+    store().update("Monitor48", "yt_id", "yB1", {"v48": "1200"}); t = SH.pick_topic(None, None, "B")                             # 3 x the usual: earned
     assert (t["premise"], t["series"], t["series_of"]) == (PREMISE, 2, "SHB1") and "sea will rise even higher" in t["yesterday"], t      # Day 2 of the same premise
     assert SH.pick_topic(None, None, "A")["premise"] == PLACE                                                                     # an A Short never continues a series
     seen = _prompts(monkeypatch)
     SH.write(t, "B", "you_pov", "SHC9", SH.history())
     assert "SERIES DAY: 2" in seen[0][1] and "YESTERDAY (DAY 1) ENDED ON: 'And tomorrow, the sea will rise even higher.'" in seen[0][1], seen[0][1]
-    store().append("Monitor48", [{"yt_id": y, "video_key": k, "kind": "short", "v24": v} for y, k, v in (("yB1", "SHB1", "40"), ("yo1", "SHO1", "300"), ("yo2", "SHO2", "500"), ("yo3", "SHO3", "400"))])
-    store().append("Ladder", [{"id": k, "premise": "x", "state": "READ"} for k in ("SHB1", "SHO1", "SHO2", "SHO3")])
-    assert SH.pick_topic(None, None, "B")["premise"] == PLACE                                                                     # Day 1 read 40 against the usual 400: it ends
-    store().update("Monitor48", "yt_id", "yB1", {"v24": "900"}); assert SH.pick_topic(None, None, "B")["series"] == 2                 # above the usual: it goes on
+    setting("BREAKOUT_MIN_HISTORY", "5"); assert SH.pick_topic(None, None, "B")["premise"] == PLACE                               # too few to compare: the line is 10,000 views
+    store().update("Monitor48", "yt_id", "yB1", {"v48": "12000"}); assert SH.pick_topic(None, None, "B")["series"] == 2
+    setting("BREAKOUT_MIN_HISTORY", "3")
     for i in (2, 3): store().append("Specials", [{"ts": f"2026-12-0{i + 2}T10:00:00Z", "id": f"SHB{i}", "kind": "short", "format": "B", "status": "POSTED", "made": f"2026-12-0{i + 2}T10:00:00Z",
-                                                  "premise": PREMISE, "hook": "you_pov", "yt_id": "", "script": "x"}])
+                                                  "premise": PREMISE, "hook": "you_pov", "yt_id": f"yB{i}", "script": "x"}])
+    store().append("Monitor48", [{"yt_id": "yB3", "video_key": "SHB3", "kind": "short", "v24": "", "v48": "2000"}]); store().append("Ladder", [{"id": "SHB3", "premise": "x", "state": "READ"}])
     assert AB.day_of(PREMISE) == 4 and SH.pick_topic(None, None, "B")["premise"] == PLACE                                          # three parts made: a new series starts
-    setting("SHORT_SERIES_DAYS_MAX", "5"); t = SH.pick_topic(None, None, "B"); assert (t["series"], t["series_of"]) == (4, "SHB3"), t      # the cell decides; no reading of part 3 yet: it goes on
+    setting("SHORT_SERIES_DAYS_MAX", "5"); t = SH.pick_topic(None, None, "B"); assert (t["series"], t["series_of"]) == (4, "SHB3"), t      # the cell decides; part 3 earned it
+    store().update("Monitor48", "yt_id", "yB3", {"v48": "100"}); assert SH.pick_topic(None, None, "B")["premise"] == PLACE        # part 3 read under the line: a new topic's Day 1
+
+
+def test_t5_ws5_every_short_is_its_own_story_against_the_last_ten_of_its_own_format_too(monkeypatch):
+    """THIRD PR T5 (WS5, policy row 9: the format is the series frame, never the storyline): the likeness gate (formats.short_kept_report, its
+    three-word phrases and its opener) compares a Short with the last ten Shorts of any format AND the last ten of its OWN format - SH.history keeps
+    the last ten of any format first (the rotation reads its first two), then older Shorts of a format while it holds fewer than ten of it. Before T5 a
+    B Short eleven Shorts back was never compared. The writers' instruction of every scenes format fixes its frame (beats, labels, the turn), never the
+    events: two premises get the same format brief and only the premise names what happens."""
+    def short(fmt, premise):
+        return json.loads(FK.fake_reply("short_script", f"PREMISE: {premise}\nSHORT FORMAT: {fmt}\n"))
+    b0 = short("B", PREMISE)
+    store().append("Specials", [{"ts": "2026-11-01T10:00:00Z", "id": "SHOLDB", "kind": "short", "format": "B", "status": "POSTED", "made": "2026-11-01T10:00:00Z",
+                                 "premise": PREMISE, "hook": "you_pov", "script": FMT.short_text(b0)}])
+    for i in range(10):
+        store().append("Specials", [{"ts": f"2026-11-1{i}T10:00:00Z", "id": f"SHA{i}", "kind": "short", "format": "A", "status": "POSTED", "made": f"2026-11-1{i}T10:00:00Z",
+                                     "premise": f"What if thing {i} arrived?", "hook": "you_pov", "script": f"Your kettle {i} sings a song nobody wrote number {i}."}])
+    h = SH.history()
+    assert [r["id"] for r in h[:10]] == [f"SHA{i}" for i in range(9, -1, -1)] and [r["id"] for r in h[10:]] == ["SHOLDB"], [r["id"] for r in h]
+    again = FMT.short_kept_report(b0, "B", "", h)
+    assert "SHOLDB" in again["alike"] and any("reads like Short SHOLDB" in p or "same three words as Short SHOLDB" in p for p in again["problems"]), again
+    assert "SHOLDB" not in FMT.short_kept_report(b0, "B", "", h[:10])["alike"]                                   # the last ten of any format alone: never compared
+    assert "SHOLDB" not in FMT.short_kept_report(short("A", PREMISE), "A", "", h)["alike"]                       # another format's old Short: the last ten of any format only
+    for f in ("A", "B", "C"):
+        one, two = FMT.short_brief(f, "you_pov", []), FMT.short_brief(f, "you_pov", [])
+        assert one == two and PREMISE not in one and FMT.SHORT_BRIEF[f] in one, f                                # the frame only: the premise is the prompt's, never the brief's

@@ -641,8 +641,8 @@ def likeness(a, b):
 def short_kept_report(sc, fmt, hook="", last=()):
     """{format, roles, trial_words, alike, problems}: is the Short what its format says, and is it unlike the Shorts before it? The beats are the
     format's, in order; the ending is the format's (S1 a question, S2 a choice with 'or'); it does not sound like a trial and only the guide speaks;
-    it shares less than SHORT_SIMILAR_MAX of its phrases with each of the last ten Shorts and does not open with the same three words as any of
-    them; and the pair format + hook is not the pair of either of the last two (`last`: rows {id, format, hook, script}, newest first)."""
+    it shares less than SHORT_SIMILAR_MAX of its phrases with each of the last ten Shorts and the last ten of its own format (THIRD PR T5, WS5) and
+    does not open with the same three words as any of them; and the pair format + hook is not the pair of either of the last two (`last`: rows {id, format, hook, script}, newest first)."""
     from whatifs.org import audience as AUD
     fmt = str(fmt or ""); p = []
     if fmt not in SHORTS: return {"format": "", "roles": [], "trial_words": [], "alike": [], "problems": []}
@@ -668,8 +668,9 @@ def short_kept_report(sc, fmt, hook="", last=()):
     voices = sorted({m.group(1).upper() for m in re.finditer(r"\[(SKEPTIC|JUDGE|WITNESS|NARRATOR)\]", raw)} | {(m.group(1) or m.group(0)).strip(" :[]\n").upper() for m in _OTHER_VOICE.finditer(raw)})
     if words: p.append(f"courtroom words in a Short: {', '.join(words[:6])}")
     if voices: p.append(f"another voice than the guide speaks: {', '.join(voices[:4])}")
-    alike = []; lim = S("SHORT_SIMILAR_MAX", float); op = opener(text); rows = [r for r in last if isinstance(r, dict)][:10]
-    for r in rows:
+    alike = []; lim = S("SHORT_SIMILAR_MAX", float); op = opener(text); every = [r for r in last if isinstance(r, dict)]; rows = every[:10]
+    same = [r for r in every if str(r.get("format") or "") == fmt][:10]      # THIRD PR T5 (WS5, policy row 9): the last ten of its OWN format too (shorts2.history keeps them)
+    for r in rows + [r for r in same if r not in rows]:
         other = str(r.get("script") or "")
         if not other.strip(): continue
         lk = likeness(text, other)

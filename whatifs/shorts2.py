@@ -229,13 +229,15 @@ def _budget_ok(est):
     return (room >= left * G.full_episode_inr(), f"Rs {room:.0f} left after this, Rs {left * G.full_episode_inr():.0f} kept for {left} long slot(s)")
 
 # ------------------------------------------------------------------ what came before, and what comes next
-def history(n=10):
-    """The last `n` Shorts that were MADE in a Short format, newest first: [{id, format, hook, script}] - what the next Short must not be like."""
-    out = []
+def history(n=10, per=10):
+    """The last `n` Shorts that were MADE in a Short format, newest first: [{id, format, hook, script}] - what the next Short must not be like. THIRD PR
+    T5 (WS5: every Short its own story): then, still newest first, older Shorts of a format while the list holds fewer than `per` of it - the likeness
+    gate compares a Short with the last ten of its OWN format too (formats.short_kept_report); the first `n` rows stay the last n of any format."""
+    out = []; have = {}
     for r in reversed(_rows()):
-        if r.get("format") not in FMT.SHORTS or _unmade(r): continue
-        out.append({"id": r.get("id"), "format": r.get("format"), "hook": r.get("hook"), "script": r.get("script")})
-        if len(out) >= n: break
+        f = r.get("format")
+        if f not in FMT.SHORTS or _unmade(r) or (len(out) >= n and have.get(f, 0) >= per): continue
+        out.append({"id": r.get("id"), "format": f, "hook": r.get("hook"), "script": r.get("script")}); have[f] = have.get(f, 0) + 1
     return out
 
 def _spent_premises():
@@ -298,35 +300,36 @@ def _demand(row):
     except ValueError: d = {}
     return d if isinstance(d, dict) else {}
 
-def _below_usual(r):
-    """COMPANY C1: was this Short read below the channel's usual? Its public views at the 48-hour mark (else the 24-hour one, table Monitor48) under
-    the median of the other standalone Shorts at the same mark - the fast clock's own base (breakout.short_winner, BREAKOUT_MIN_HISTORY of them).
-    No reading or no base yet = False: nothing is ended on a guess."""
+def _earned(r):
+    """THIRD PR T5 (C-d, the desk's ruling): did this part of a series EARN the next day? Its public views at the 48-hour mark (table Monitor48) are a
+    winner by the winner line already in the code (breakout.short_winner: SHORTS_BREAKOUT_X times the median of the other standalone Shorts at the
+    same mark, or SHORTS_WINNER_MIN_VIEWS while fewer than BREAKOUT_MIN_HISTORY of them). No 48-hour reading yet (a 24-hour one does not decide) or an
+    unreadable one = not earned: the next B Short is a new topic's Day 1."""
     y = str(r.get("yt_id") or "")
     if not y: return False
     try:
         from whatifs import ladder as LAD, breakout as BO
-        mon = store().rows("Monitor48"); me = next((m for m in mon if m.get("yt_id") == y), None) or {}; own = {x.get("id") for x in LAD.rows()}
-        for col in ("v48", "v24"):
-            if me.get(col) in (None, ""): continue
-            hist = [float(m[col]) for m in mon if m.get("kind") == "short" and m.get(col) not in (None, "") and m.get("yt_id") != y and m.get("video_key") in own]
-            base = BO.short_winner(float(me[col]), hist)[1]
-            return base is not None and float(me[col]) < base
-    except Exception as e: log(f"Shorts: the reading of {r.get('id')} was not read for its series ({scrub(e)[:100]})", "WARN")
+        mon = store().rows("Monitor48"); me = next((m for m in mon if m.get("yt_id") == y), None) or {}
+        if me.get("v48") in (None, ""): return False
+        own = {x.get("id") for x in LAD.rows()}
+        hist = [float(m["v48"]) for m in mon if m.get("kind") == "short" and m.get("v48") not in (None, "") and m.get("yt_id") != y and m.get("video_key") in own]
+        return bool(BO.short_winner(float(me["v48"]), hist)[0])
+    except Exception as e: log(f"Shorts: the 48-hour reading of {r.get('id')} was not read for its series ({scrub(e)[:100]})", "WARN")
     return False
 
 def _series(dropped):
     """COMPANY C1 (audit S2, S-a): format B ends on what tomorrow brings, so the next B Short is the NEXT DAY of the newest B series (shortab.day_of)
-    while it is open: fewer than SHORT_SERIES_DAYS_MAX parts made, its premise not dropped by the short gate, its last part not read below the
-    channel's usual (`_below_usual`). The topic keeps origin "bench" (the brain and the ladder read it as before) and carries what yesterday ended on.
-    None = no open series: a new one starts on a fitting bench premise."""
+    while it is open: fewer than SHORT_SERIES_DAYS_MAX parts made, its premise not dropped by the short gate, and (THIRD PR T5, C-d) its last part
+    EARNED the next day at its 48-hour reading (`_earned`: the winner line). The topic keeps origin "bench" (the brain and the ladder read it as before)
+    and carries what yesterday ended on. None = no open series: the next B Short is a new topic's Day 1, on a fitting bench premise."""
     from whatifs import shortab as AB
     last = next((r for r in reversed(_rows()) if r.get("format") == "B" and _made(r) and not _kept(r)), None)      # REVIEW1 S5: the newest part viewers get - never a kept one
     p = str((last or {}).get("premise") or "").strip()
     if not p or p.lower() in dropped: return None
     day = AB.day_of(p)
     if day > S("SHORT_SERIES_DAYS_MAX", int): return None
-    if _below_usual(last): log(f"Shorts: the series '{p[:60]}' ends at day {day - 1} (its last part was read below the channel's usual)"); return None
+    if not _earned(last):
+        log(f"Shorts: the series '{p[:60]}' stops at day {day - 1} (it did not earn day {day} at its 48-hour reading): the next B Short is a new topic's Day 1"); return None
     said = [x.strip() for x in str(last.get("script") or "").splitlines() if x.strip()]
     return {"premise": p, "origin": "bench", "series": day, "series_of": last.get("id"), "yesterday": said[-1][:200] if said else ""}
 
@@ -620,7 +623,7 @@ def opt_gates(draft):
     if bad: return bad
     p = str(draft.get("_premise") or "").strip().lower()
     mine = {str(r.get("id")) for r in _rows() if p and str(r.get("premise") or "").strip().lower() == p}      # RUL-GJ2 L4-b: production never writes a spent premise again, so its history never holds a Short of the draft's own premise - nor does the optimizer's
-    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], [h for h in history(10 + len(mine)) if str(h.get("id")) not in mine][:10])]
+    return [str(i).split(":", 1)[0].strip() for i in SEAT.script_issues(draft, draft["_fmt"], [h for h in history(10 + len(mine)) if str(h.get("id")) not in mine])]      # THIRD PR T5 (WS5): the last ten of its own format too, as production
 
 def opt_judge(a, b, ep):
     """The examined judge's pick of two drafts: the Claude juror of the Shorts jury (exam card short_script, production's own `_jury_ask`): "first" | "second" | None."""
