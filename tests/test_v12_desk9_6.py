@@ -31,7 +31,7 @@ def _was_told(why): return (CON.PASS, f"his line was not usable ({why}); he was 
 def test_an_unusable_edited_line_is_told_once_with_the_reason():
     _setup(); ok, why = MK.usable(BAD)
     assert not ok and MK.take(D, "EPT1", CLEAN) is None
-    t = _told(); assert len(t) == 1 and why in t[0]["text"] and "row SHP" in t[0]["text"], t
+    t = _told(); assert len(t) == 1 and why in t[0]["text"] and "on the row of 'Kettle Short'" in t[0]["text"] and "SHP" not in t[0]["text"], t      # JOINB: W6 (0673218) - the card names the row by its video's title, never its id
     assert t[0]["text"].startswith("Your line for 'Kettle Short' was not used in this video: ") and t[0]["tier"] == "week", t
     assert f"unused|{MK._sha(BAD)}" in VER._js_list(_vrow("SHP")["told"])
 
