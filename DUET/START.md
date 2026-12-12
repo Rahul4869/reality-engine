@@ -449,3 +449,30 @@ git diff ec6203f...bed808b. Report DUET/REPORT_JOB_8B.md on branch duet/final-ch
 - For step 2: the ten commits 29e8dc1..bed808b move test pins on purpose (two check scripts and eleven test files, no product
   file); each commit message carries its cause. Say for each whether the cause holds. DUET/REPORT_JOB_1.md left the tree; not a finding.
 - Job 19 as written: the desk reads what is on origin duet/resilience at 02:00 UTC 12 Dec.
+
+## THE FINAL HEAD 3 IS NAMED (written by the desk, 12 Dec 2026 13:36 UTC) - JOB 20
+FINAL HEAD 3: 988d2db
+Branch week-10dec-tools-join (pull request 16, on main 44346aa). Job 20 jumps every other job. Mend nothing. Push only to your own
+new branch duet/final-check-3. Every rule above binds, the credit stop first (no new job at USD 425 used, stop all at USD 450).
+WHY THIS RUN COUNTS MORE THAN ANY BEFORE: GitHub's own machines have NOT run this commit (the account's Actions stop was reached on
+12 Dec). Your step 1 is the Linux proof of this pull request. Report it truthfully: a red is worth more to the owner than a green
+that did not look.
+STEP 1 - FIRST, AND REPORTED ALONE THE MINUTE IT ENDS (DUET/REPORT_JOB_20A.md): on exactly 988d2db run EVERY step of
+.github/workflows/checks.yml as GitHub would, in its order: the node test, the plan guard, the fonts step (the two fonts fetched
+exactly as the step fetches them), every shard of the suite with WI_NO_SKIPS=1 as the matrix splits them, the free rehearsal with
+the fonts present. The line after CREDIT reads "CHECKS ON LINUX: GREEN" or "CHECKS ON LINUX: RED <n>". Then the table: part, the
+command, result, minutes. Every red: the test id, the assert line, and its result when run ALONE once (a whole-film test can go red
+under your machine's load: give both results, call nothing load without the alone run). Name the machine (cores, Python, ffmpeg)
+and every difference from GitHub's ubuntu-latest image that you know (your ffmpeg 6.1.1 against its 8.0.1).
+STEP 2 - AFTER STEP 1 (DUET/REPORT_JOB_20B.md): REVIEW ONLY git diff bed808b...988d2db as a stranger to it, for faults only, under
+job 8's five heads (a) to (e) and two more:
+   (f) any tab read or network request an idle tick now makes outside its ONE batch request (whatifs/manage.py TICK_TABS,
+       whatifs/core.py SheetStore.hold: a Sheet that lacks a tab must not lose the batch, and must not loop);
+   (g) any card or button whose words do not say what the tap does, or a time not in the owner's India clock form.
+   Each finding: file:line, the concrete case that goes wrong, how sure you are, the most serious first.
+   ALREADY KNOWN AND RULED BY THE DESK, not findings: the long video's capitals are below the 5% floor (mended in the next pull
+   request); TV-e and W-e are not done; tests/test_safety.py's restore step fails on Windows only; with the motion ladder off an
+   S1-S3 Short is FILE_HELD on its old sound bed; whatifs/hdgate.py:106 and publish.py:372 name a kids video by its YouTube id;
+   tests/paid_calls.py V12_TOOLS_B_COUNTED (the stranger's two counted calls) is the desk's own word.
+WHEN THIS FILE CARRIES A LINE BEGINNING "FINAL HEAD 4:" (Sunday's pull request): the same two steps on that commit, step 2 only on
+git diff 988d2db...<that commit>; reports DUET/REPORT_JOB_20C.md and DUET/REPORT_JOB_20D.md on the same branch.
