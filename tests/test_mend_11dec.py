@@ -357,7 +357,8 @@ def test_k3_the_stop_after_three_kept_shorts_sends_one_card_and_either_answer_cl
     monkeypatch.setattr(SP, "approve", lambda sid, replace=False, kept=False: posted.append((sid, kept)) or f"posted {sid}")
     for run, answer in ((("SH209912110711", "SH209912110712", "SH209912110713"), "KEEP"), (("SH209912110721", "SH209912110722", "SH209912110723"), "POST")):
         _kept_rows(now, (run[0], 30, "HELD (short_stranger)"), (run[1], 29, "FILE_HELD (short_moving)"), (run[2], 28, "HELD (short_look, short_stranger)"))
-        core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": run[2], "stage": "short_file", "feature": f, "status": "FAIL"} for f in ("short_look", "short_stranger")])      # REVIEW1 S3: Post it only for judgements that ran and said FAIL
+        from whatifs import release as REL          # DUET 20 (3): a judgement's FAIL carries the judge's own first words (pin moved BY DESIGN)
+        core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": run[2], "stage": "short_file", "feature": f, "status": "FAIL", "evidence": dict(REL.JUDGED_SAYS)[f] + "x"} for f in ("short_look", "short_stranger")])      # REVIEW1 S3: Post it only for judgements that ran and said FAIL
         for _ in range(2):
             ok, why = SH.cadence(now); assert not ok and why.startswith("3 Shorts in a row were held or crashed: the next try waits 72 hours"), why
         c = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "shorts_kept" and r.get("status") not in ("ANSWERED",)]
