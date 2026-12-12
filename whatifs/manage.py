@@ -620,9 +620,12 @@ def _produce_slot(eps):
     ok, why = G.can_start_episode()          # v8.1: the cap is checked BEFORE an episode row exists, so a full month never creates failed rows or half-paid videos
     if not ok:
         log(f"budget gate: not starting a new episode - {why}", "WARN")
-        mk = now_utc().strftime("%Y-%m")
-        if S("BUDGET_MAIL_MONTH") != mk:
+        mk = now_utc().strftime("%Y-%m"); kind = G.start_reason(why)      # JOINB J8 (the desk's ruling): the money alarm for money only
+        if kind == "money" and S("BUDGET_MAIL_MONTH") != mk:
             G.cap_reached_tell(why)      # hook (the tools join part B, W5): the alarm carries the budget card's one tap, never a trip to the Sheet
+        elif kind == "other":                                                # his count met ('count') sends nothing: it is logged above
+            NT.mail("pipeline_stop", "New videos not started", dedupe_key=f"pipeline_stop|start|{mk}|{hashlib.sha1(str(why).encode()).hexdigest()[:8]}",
+                    html=f"<p>New videos are not started: {_html.escape(str(why)[:300], quote=False)}.</p><p>Videos already made still publish; new videos start again by themselves once this clears.</p>")
         return None
     try: ok_m, why_m = MT.room("produce")                       # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
     except Exception: ok_m, why_m = True, ""                    # a room check that fails never holds anything

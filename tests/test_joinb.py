@@ -449,3 +449,39 @@ def test_j8_w_b_the_budget_reached_alarm_says_what_keep_does(monkeypatch):
     row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     assert [b[0] for b in json.loads(row["buttons"])][1:] and not PW._named(row), (PW._named(row), NT.phone(row, ""))
 
+
+def _start_blocked(monkeypatch, why=None):
+    """The produce slot with can_start_episode refusing for `why` (None: the real reason); the e-mails caught; both screens on."""
+    from whatifs import manage as MG, publish as PUB
+    sent = []; monkeypatch.setattr(PUB, "email", lambda *a, **k: sent.append(" ".join(str(x) for x in a)) or True)
+    core.set_setting("TWO_SCREENS_ON", "TRUE")
+    if why is not None: monkeypatch.setattr(MG.G, "can_start_episode", lambda: (False, why))
+    assert MG._produce_slot([]) is None and MG._produce_slot([]) is None          # two ticks
+    return sent, [r for r in core.store().rows("Owner_Actions") if r["kind"] == "money_stop"], [r for r in core.store().rows("Owner_Actions") if r["kind"] == "pipeline_stop"]
+
+
+def test_j8_the_months_long_videos_all_made_sends_him_nothing(monkeypatch):
+    """The desk's ruling on the practice run's road (rehearsal.log line 375, all three ways on 0424ca0): with the month's long videos all made,
+    can_start_episode says so - and the slot sent 'Monthly budget reached: ... money ... is used up ... Tap Set' though money was left (W5's hook
+    sent cap_reached_tell for any reason; 9a91ab1 took the true reason out of it). A card never gives him a reason that is not the true one:
+    his count met sends nothing (it is logged; the dashboard's count shows it)."""
+    monkeypatch.setattr(G, "long_videos_this_month", lambda now=None: G.max_long_videos())
+    ok, why = G.can_start_episode(); assert not ok and "long videos a month" in why, why
+    sent, money, other = _start_blocked(monkeypatch)
+    assert money == [] and other == [] and sent == [] and not core.S("BUDGET_MAIL_MONTH"), (money, other, sent)
+
+
+def test_j8_the_money_reason_still_sends_the_money_alarm_once(monkeypatch):
+    """The money reason (can_start_episode's own words) still sends the money alarm, once a month, its reason said once (9a91ab1)."""
+    monkeypatch.setattr(G, "long_videos_this_month", lambda now=None: 0); monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: 0.0)
+    ok, why = G.can_start_episode(); assert not ok and "left for production" in why, why
+    sent, money, other = _start_blocked(monkeypatch)
+    assert len(money) == 1 and other == [] and str(money[0]["text"]).count("used up") == 1 and "Set Rs" in money[0]["buttons"], (money, other)
+
+
+def test_j8_any_other_reason_is_told_in_its_own_true_words(monkeypatch):
+    """A reason that is neither the count nor money is told in its own words (as 8015d81 did), never in the money words or with a Set tap."""
+    sent, money, other = _start_blocked(monkeypatch, "the planted reason: the month's ledger could not be read")
+    assert money == [] and len(other) == 1, (money, other)
+    t = str(other[0]["text"]) + str(other[0].get("title") or "")
+    assert "the planted reason: the month's ledger could not be read" in t and "used up" not in t and "budget" not in t.lower() and "Set Rs" not in str(other[0]["buttons"]), other[0]
