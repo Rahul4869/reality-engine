@@ -126,7 +126,8 @@ def holds_at(est, room, repair=False):
     of `est` rupees now: the present budget plus what the door is short, rounded UP to Rs 50. The door's two parts are read as governor.build_room_inr
     reads them (the maintenance part left, the money free after the month's videos; a repair also the reserve of the days left) WITHOUT its floor at 0,
     so a month whose videos already need more than the budget is asked enough (one rupee of budget is at least one rupee of room: the answer is on the
-    safe side). None: no larger budget inside ELEVEN_BUDGET_OFFER_INR holds it, the upper stop (BUILDS_MONTH_INR) does not, or the month cannot be read."""
+    safe side). None: no larger budget inside governor.cells_most_inr() holds it (Rs 6,375 + GitHub's machines = his Rs 6,500; JOINB: the cell
+    ELEVEN_BUDGET_OFFER_INR it read is gone with the money list, h8), the upper stop (BUILDS_MONTH_INR) does not, or the month cannot be read."""
     import math
     if est is None: return None
     try:
@@ -134,11 +135,12 @@ def holds_at(est, room, repair=False):
         if not repair and est > S("BUILDS_MONTH_INR", float) - G.builds_spent_inr(): return None      # TO1 (g): the upper stop is never a repair's
         prod = G.production_room_inr(); sp = G.split()
         maint = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr() + min(0.0, prod)
-        free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp["reserve_inr"] if repair else 0.0)
-        now_b = G.cap_inr() - G.breakout_fund_inr()
+        free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp.get("reserve_free_inr", sp["reserve_inr"]) if repair else 0.0)      # JOINB: as build_room_inr reads it (M: never the reserve's part that bridges the month)
+        now_b = G.cap_inr() - G.breakout_fund_inr(); most = G.cells_most_inr()
     except Exception as x: log(f"the budget that would hold a build was not read ({scrub(x)[:120]})", "WARN"); return None
     y = int(math.ceil((now_b + max(0.0, est - (maint + free))) / 50.0 - 1e-9) * 50)
-    return y if now_b < y <= S("ELEVEN_BUDGET_OFFER_INR", int) else None
+    if now_b < most < y and now_b + max(0.0, est - (maint + free)) <= most: y = int(most)      # his most, when it holds it (never above it)
+    return y if now_b < y <= most else None
 
 def wait(inputs, est, now=None, room=None):
     """A build the month's build money does not hold waits for the 1st: kept in BUILD_WAITING (newest 5; one entry a build), taken off the machine-time
@@ -147,7 +149,7 @@ def wait(inputs, est, now=None, room=None):
     TO1 (g): a REPAIR's card gives him the choice at once - the budget that would hold it (holds_at, inside Rs 6,350) / Wait for the 1st (silence).
     TO1 (b): a build that already waited a month and that the 1st could not start either is never a second silent month: ONE card says the month's budget
     does not hold it, with the budget that would (when one inside Rs 6,350 does) and Drop it; his silence drops it after AGAIN_CARD_H hours."""
-    from whatifs import notify as NT
+    from whatifs import notify as NT, governor as G
     now = now or now_utc(); m = now.strftime("%Y-%m"); k = _key(inputs)
     again = any(x.get("key") == k and str(x.get("month") or "") < m for x in waiting())
     q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd")}, **({"again": m} if again else {})}]
@@ -166,7 +168,7 @@ def wait(inputs, est, now=None, room=None):
     try:
         if again:
             NT.send("build_wait", f"{what} could not be built on the 1st either: this month's budget does not hold it ({rs}). "
-                    + (f"A month's budget of Rs {y:,} would. " if y else f"No budget up to Rs {S('ELEVEN_BUDGET_OFFER_INR', int):,} holds it this month. ") + "If you do nothing, it is dropped.",
+                    + (f"A month's budget of Rs {y:,} would. " if y else f"No budget up to Rs {G.cells_most_inr():,.0f} holds it this month. ") + "If you do nothing, it is dropped.",
                     ([(f"Set {y:,}", f"BUDGETSET {y} {k}")] if y else []) + [("Drop it", f"DROP {k}")], tier="now", urgent=False,
                     default="dropped: it is not built", expires_h=AGAIN_CARD_H, dedupe_key=f"build_wait|{k}|{m}")
         elif repair and y:

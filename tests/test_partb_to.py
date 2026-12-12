@@ -144,7 +144,8 @@ def _last_month(k, now):
     for r in _rows("build_wait"): core.store().update("Owner_Actions", "id", r["id"], {"status": "DEFAULTED", "answer": "built on the 1st", "dedupe_key": f"build_wait|{k}|{pm}"})
 
 def _month_short_by_a_little(setting):
-    setting("SHORTS_PER_MONTH", "10"); setting("BUILDS_ON", "TRUE")                                         # the month's videos leave the build only the maintenance part
+    setting("SHORTS_PER_MONTH", "11"); setting("BUILDS_ON", "TRUE")                                         # the month's videos leave the build only the maintenance part
+    setting("BUDGET_FLOOR_INR", "6000"); setting("BUDGET_CEILING_INR", "6000")      # JOINB (TO x M): under M's split 10 Shorts at Rs 6,370 left Rs 200 (the build started); at Rs 6,000 with 11 the room is Rs 119 and a budget under M's ceiling Rs 6,375 holds it - set at the join
 
 def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_that_holds_it(github, setting):
     ans, sent = github; _month_short_by_a_little(setting)
@@ -154,7 +155,7 @@ def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_
     again = [r for r in _rows("build_wait") if r["dedupe_key"] == f"build_wait|{k}|{now:%Y-%m}"]
     assert len(again) == 1, _rows("build_wait")
     c = again[0]; btn = json.loads(c["buttons"]); y = BLD.holds_at(BLD.est_inr(), G.build_room_inr())
-    assert y and y <= core.S("ELEVEN_BUDGET_OFFER_INR", int) and btn == [[f"Set {y:,}", f"BUDGETSET {y} {k}"], ["Drop it", f"DROP {k}"]], btn
+    assert y and y <= G.cells_most_inr() and btn == [[f"Set {y:,}", f"BUDGETSET {y} {k}"], ["Drop it", f"DROP {k}"]], btn      # JOINB: M's one ceiling (the cell ELEVEN_BUDGET_OFFER_INR is gone with the money list, h8; pin moved BY DESIGN at the join)
     assert "could not be built on the 1st either" in c["text"] and f"A month's budget of Rs {y:,} would." in c["text"] and "If you do nothing, it is dropped." in c["text"]
     assert c["default_action"] == "dropped: it is not built" and c["expires_at"]
     said = NT.answer(c["id"], f"BUDGETSET {y} {k}")                                                           # his one tap: the budget, then the build at once
@@ -167,7 +168,7 @@ def test_to1b_his_silence_on_the_second_months_card_drops_the_build(github, sett
     k = BLD._key({"spec": SPEC, "kind": "tweak"}); now = core.now_utc(); _last_month(k, now)
     BLD.start_waiting(now)
     c = next(r for r in _rows("build_wait") if r["dedupe_key"] == f"build_wait|{k}|{now:%Y-%m}")
-    assert json.loads(c["buttons"]) == [["Drop it", f"DROP {k}"]] and "No budget up to Rs 6,350 holds it this month." in c["text"]
+    assert json.loads(c["buttons"]) == [["Drop it", f"DROP {k}"]] and "No budget up to Rs 6,375 holds it this month." in c["text"]      # JOINB: Rs 6,375, M's one ceiling (was Rs 6,350, the removed cell; pin moved BY DESIGN at the join)
     NT.expire_defaults(now=now + dt.timedelta(hours=BLD.AGAIN_CARD_H + 1))
     c = _card(c["id"]); assert c["status"] == "DEFAULTED" and c["answer"] == "dropped: it is not built" and BLD.waiting() == [], c
     assert BLD.start_waiting(BLD._first_of_next_month(now) + dt.timedelta(days=1)) == []                      # never a third month
