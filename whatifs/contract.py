@@ -398,7 +398,10 @@ def p_voices(ctx):
     fb = tl.get("voice_fallback")
     if fb is None: return FAIL, "no voice record in the timeline"
     if fb: return FAIL, f"fallback voice used for: {', '.join(fb)} (designed voices missing)"
-    return PASS, "every speaker used its designed voice"
+    from whatifs import voice as VO
+    eng = VO.record(tl)                                      # JOINB J4 (TV-d): the engine that spoke is read - never a pass when it could not be read
+    if not eng: return FAIL, "no record of which voice engine spoke (the timeline names none)"
+    return PASS, f"every speaker used its designed voice; the engine that spoke: {eng}" + (f" - {str(tl.get('engine_note'))[:160]}" if "(stand-by)" in eng else "")
 
 def p_music(ctx):
     m = ctx.get("master")

@@ -266,7 +266,8 @@ def _stage_plan(ep, out, eps_left, slot_iso):
     if S("SOUND_DESIGN_ON", bool): shots = SD.plan_sounds(shots, units, SD.density_of(d["strategies"].get("sound")))      # v8.7: close textures under the shots that show them
     from whatifs.org import learning as LRN11; d["line_map"] = LRN11.line_map(units, shots); LRN11.fit_line_map(d)      # v12 B8 step 11 (miss 311): each line's seconds, picture and sound - the teacher loop ties the watching curve to them
     if not pkg.get("thumb_prompt") and (d.get("promise") or {}).get("thumb_scene"): pkg["thumb_prompt"] = d["promise"]["thumb_scene"]
-    st.update("Episodes", "episode_id", ep, {"draw_json": d, "updated": iso()})          # v8.7: promise, rhythm plan, retention check, beat map, playbook flags
+    from whatifs import voice as VO_
+    st.update("Episodes", "episode_id", ep, {"draw_json": d, "voice": VO_.record(tl), "updated": iso()})          # v8.7: promise, rhythm plan, retention check, beat map, playbook flags; JOINB J4 (TV-c): the engine that spoke
     S0 = {"ep": ep, "slot": slot_iso, "d": d, "plan": plan, "room": room, "hook_rec": hook_rec, "shots": shots, "pkg": pkg, "chs": chs, "opening": opn,
           "vo": {"wav": os.path.basename(vo.wav_path), "timeline": os.path.basename(vo.timeline_path), "duration": vo.duration, "voiceprint": vo.voiceprint, "style": vo.style}}
     S0["maker"] = mk                           # v12 V1c: his line as taken (None = none) - the key is always there (check makers_line: a plan without it was made before the line existed)

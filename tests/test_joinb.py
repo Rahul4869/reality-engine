@@ -39,6 +39,7 @@ def test_j1_a_short_with_the_motion_ladder_off_and_every_yield_active_gets_its_f
     assert all(f in led for f in file_rows), sorted(set(file_rows) - set(led))                     # the gate of the finished file ran: every one of its rows
     assert led["short_moving"][0] == CON.NA and "motion ladder" in led["short_moving"][1], led["short_moving"]      # its own switch is off: not part of the run
     assert "not every gate" not in str(row["status"]) and row["status"] == "POSTED" and row.get("yt_id"), (row["status"], {k: v for k, v in led.items() if v[0] != CON.PASS})
+    assert row.get("voice") == "gemini", row.get("voice")                                            # J4 (TV-b): the engine that spoke, on the Short's row (every yield: Google's voice)
 
 
 def test_j1_a_file_stage_wholly_switched_off_by_him_holds_nothing_and_a_gate_that_could_not_run_is_named(setting):
@@ -79,3 +80,30 @@ def test_j2_the_seed_loads_free_while_paused_and_is_judged_at_the_first_tick_aft
     assert "judge" in kinds and ("dispatch", "short") in order and kinds.index("judge") < order.index(("dispatch", "short")), order
     assert not [r for r in core.store().rows("Premise_Bench") if r.get("src") == "seed" and r.get("status") == SEED.WAIT]
     n = len([o for o in order if o[0] == "judge"]); MG.tick(); assert len([o for o in order if o[0] == "judge"]) == n      # judged once: the next tick asks nothing
+
+
+# ------------------------------------------------------------------ J4: the engine that spoke (TV-b, TV-c, TV-d)
+def test_j4_the_engine_that_spoke_is_one_word_on_the_rows_and_the_ready_card_says_when_the_stand_by_spoke(monkeypatch, setting):
+    from whatifs import voice as VO, episode as EP
+    import inspect
+    assert VO.record({"engine": "eleven"}) == "eleven" and VO.record({"engine": "gemini"}) == "gemini" and VO.record({}) == "" and VO.record(None) == ""
+    assert VO.record({"engine": "gemini", "engine_note": "ElevenLabs voice failed, whole narration re-voiced with Google's voice: 502"}) == "gemini (stand-by)"
+    assert "voice" in core.TABS["Specials"] and "voice" in core.TABS["Episodes"]
+    assert '"voice": VO_.record(tl)' in inspect.getsource(EP._stage_plan)                           # the Episodes row records it with the plan's draw
+    assert SP.voice_line("eleven") == "" and SP.voice_line("gemini") == "" and "stand-by voice spoke it" in SP.voice_line("gemini (stand-by)")
+    seen = []
+    monkeypatch.setattr(SP, "_await_review", lambda out, c, kind, ep, beats, checks="", seen_="", **k: seen.append(k.get("seen", seen_)) or {"status": "WAITING"})
+    setting("SHORTS_REVIEW_FIRST_N", "5")
+    SH._route({"id": "SH209912129121", "voice": "gemini (stand-by)", "file": "drive:F1"}, "T", ["a line"], None, None, 0, DEC, seen="The stranger got it.")
+    assert seen and seen[-1].startswith("The stranger got it.") and "Google's stand-by voice spoke it" in seen[-1], seen
+    SH._route({"id": "SH209912129122", "voice": "eleven", "file": "drive:F2"}, "T", ["a line"], None, None, 0, DEC, seen="")
+    assert seen[-1] == "", seen
+
+
+def test_j4_the_voices_check_never_passes_when_it_could_not_read_the_engine():
+    ok = CON.p_voices({"timeline": {"voice_fallback": [], "engine": "eleven"}})
+    assert ok[0] == CON.PASS and "eleven" in ok[1], ok
+    sb = CON.p_voices({"timeline": {"voice_fallback": [], "engine": "gemini", "engine_note": "ElevenLabs voice not used: this month's ElevenLabs money is used up"}})
+    assert sb[0] == CON.PASS and "gemini (stand-by)" in sb[1] and "money is used up" in sb[1], sb
+    blind = CON.p_voices({"timeline": {"voice_fallback": []}})
+    assert blind[0] == CON.FAIL and "no record of which voice engine spoke" in blind[1], blind      # was PASS: it never read the engine

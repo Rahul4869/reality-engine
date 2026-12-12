@@ -1200,6 +1200,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             sc, v, pl, g = _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec)      # K14: passed -> the stranger hears the voice take alone; a miss = one rewrite from its own words
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))      # K14: the made version's own title and lines (an ear rewrite may retitle it)
             rec["sec"] = pl.get("seconds")
+            from whatifs import voice as VO_; rec["voice"] = VO_.record(v.get("timeline"))      # JOINB J4 (TV-b): the engine that spoke, on the Short's row
             try:                                             # v12 B8 step 11 R1 111 (i) (miss 311): the Short's lines on its REAL voice track, the picture under each
                 from whatifs.org import learning as LRN11
                 # RULINGS_U3e 8 (U2m 2 (d)): the planned map IS the shown one - make() has no "gave up -> still" path (MD.animate delivers a clip or raises: no made Short)
@@ -1370,6 +1371,7 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
     the master and its film's link are the ones on its record (Drive), never a second upload. Returns what changed on its record."""
     from whatifs import specials as SP, release as REL
     ep = rec["id"]; st = store(); fid = None if out else (str(rec.get("file") or "").replace("drive:", "") or None)
+    seen = " ".join(x for x in (seen, SP.voice_line(rec.get("voice"))) if x)      # JOINB J4 (TV-b): the ready card says when the stand-by voice spoke
     if reviewed < S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye()):      # PART O O3: with SHORT_EYE_ON every checked Short waits for his eye, his silence posts it
         ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
         wait = None if reviewed < S("SHORTS_REVIEW_FIRST_N", int) else S("SHORT_EYE_WAIT_H", float)

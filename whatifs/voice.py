@@ -314,6 +314,13 @@ def short_pick(blend: Blend, speaker_blends: dict | None, seed: str):
     nb = replace(blend, gvoice=gv.strip(), gstyle=gs.strip())
     return nb, {k: (replace(b, gvoice=gv.strip(), gstyle=gs.strip()) if (b is blend or k == "DIRECTOR") else b) for k, b in (speaker_blends or {}).items()}
 
+def record(tl):
+    """JOINB J4 (TV-b, TV-c): the engine that spoke, as the Specials and Episodes rows keep it (column `voice`): "eleven" (the new voice), "gemini"
+    (Google's), "kokoro"; " (stand-by)" when it spoke because the picked one could not (the timeline's engine_note says why). '' = no record."""
+    tl = tl if isinstance(tl, dict) else {}
+    eng = str(tl.get("engine") or "").strip()
+    return (eng + (" (stand-by)" if str(tl.get("engine_note") or "").strip() else "")) if eng else ""
+
 def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             seed: str = "lab", humanize: bool = True, breaths: bool = True,
             backend=None, speaker_blends: dict[str, Blend] | None = None, unit_hook=None, line_beats=None, take: bool = False, model: str | None = None) -> NarrationResult:

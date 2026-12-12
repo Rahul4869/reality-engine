@@ -440,6 +440,12 @@ SHORT_CHECK_WORDS = {      # item 619 (JOB 4): each check of a Short (contract.F
     "short_open_move": "movement in its first three seconds", "short_scenes": "every planned scene on screen", "short_bed": "music under the voice",
     "short_stranger": "a stranger who saw only the film understood it"}
 
+def voice_line(voice):
+    """JOINB J4 (TV-b): one plain sentence for his ready card when the stand-by voice spoke the Short (voice.record's " (stand-by)"); '' otherwise."""
+    v = str(voice or "")
+    if "(stand-by)" not in v: return ""
+    return "Google's stand-by voice spoke it: the new voice could not speak this time." if v.startswith("gemini") else "A stand-by voice spoke it: the new voice could not speak this time."
+
 def held_words(why):
     """item 619: why a Short is held (shorts2._not_checked's words) in plain words - never the code's name of a check."""
     import re
