@@ -308,3 +308,28 @@ def test_mix_no_title_of_a_or_c_carries_a_part_or_day_number(setting):
         assert any("part or day number" in x for x in AB.story_report(sc, fmt)["problems"]), (fmt, AB.story_report(sc, fmt))
         st, ev = story(sc, fmt); assert st == CON.FAIL and "part or day number" in ev, ev                                  # the short gate holds it
     b = script("B"); assert "day 1" in str(b["title"]).lower() and AB.story_report(b, "B")["problems"] == []      # B asks its day: its rule is not rewritten (the desk)
+
+
+# ------------------------------------------------------------------ C10: the whole-story line on the budget card, read from cell WHOLE_CARRIED
+def test_c10_the_budget_card_says_how_many_whole_stories_the_month_carries(setting, tmp_path):
+    import shutil, subprocess
+    from whatifs import dash as DS
+    mk = core.now_utc().strftime("%Y-%m"); mix(setting)
+    def card(cell): setting("WHOLE_CARRIED", cell); return DS._money()["whole"]
+    assert card(f"2 of 4|450|{mk}|{core.iso()}") == "Whole-story Shorts this month: 2 of 4 carried. Rs 450 more a month would carry all 4."
+    assert card(f"0 of 4|1250|{mk}|{core.iso()}") == "Whole-story Shorts this month: 0 of 4 carried. Rs 1,250 more a month would carry all 4."
+    assert card(f"4 of 4|0|{mk}|{core.iso()}") == "Whole-story Shorts this month: 4 of 4 carried."                 # all carried: no 'more'
+    assert card(f"0 of 0|0|{mk}|{core.iso()}") == "" and card("") == ""                                            # none wanted: nothing shown
+    assert card(f"2 of 4|450|2000-01|{core.iso()}") == ""                                                          # another month's reading: nothing
+    setting("SHORT_SHARE_C", "0"); assert card(f"2 of 4|450|{mk}|{core.iso()}") == ""; setting("SHORT_SHARE_C", "34")      # C at 0: nothing
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if not shutil.which("node"): pytest.skip("node not installed")
+    seen = []
+    for cell in (f"2 of 4|450|{mk}|{core.iso()}", f"0 of 0|0|{mk}|{core.iso()}"):                                  # the page: under the month's money
+        setting("WHOLE_CARRIED", cell); p = tmp_path / "s.json"; p.write_text(json.dumps(DS.build_snapshot()), encoding="utf-8")
+        run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], cwd=root, capture_output=True,
+                             text=True, encoding="utf-8", timeout=60)
+        lines = run.stdout.strip().splitlines(); assert lines and lines[0] == "ALL TABS RENDERED", run.stdout[-600:] + run.stderr[-600:]
+        seen.append(json.loads(lines[-1])["money"])
+    assert "Whole-story Shorts this month: 2 of 4 carried. Rs 450 more a month would carry all 4." in seen[0], seen[0][:800]
+    assert "Whole-story" not in seen[1] and "WHOLE_CARRIED" not in seen[0]
