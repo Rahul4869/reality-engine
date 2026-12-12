@@ -242,7 +242,7 @@ def test_t7_the_long_videos_capitals_are_at_least_4_pct_of_the_height_on_every_f
     if os.path.exists(inter): sizers["Inter only"] = tt(inter)                                                        # the render job's pair, then each fallback alone
     if os.path.exists(dejavu): sizers["DejaVu only"] = tt(dejavu)
     B = DRAWN.BOUND; W, H = 1920, 1080
-    full = {"count": {"label": _full(B["label"], 4), "from": 0, "to": 8000000000, "unit": _full(B["unit"])},
+    full = {"count": {"label": _full(B["label"], 4), "from": 0, "to": 8 * 10**9, "unit": _full(B["unit"])},
             "ladder": {"label": _full(B["label"], 4), "rungs": [{"t": _full(B["t"]), "text": _full(B["text"], 2)} for _ in range(3)]},
             "compare": {"label": _full(B["label"], 4), "unit": _full(B["unit_cmp"]), "a": {"name": _full(B["name"], 2), "value": 384000}, "b": {"name": _full(B["name"], 2), "value": 150000000}}}
     for name, sz in sizers.items():
