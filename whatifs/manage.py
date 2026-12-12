@@ -1205,21 +1205,24 @@ def m8_watch_upgrade(st):
     if done: log("LIVE_AUDIT M8: the weekly page watch now reads the four YouTube Help pages of the monetisation policies")
     return done
 
-J3_TOLD = "From today your Shorts come in two new shapes: 'If this happened to you' and 'Your first day'. Nothing to do."      # REVIEW1 A6: what he is told of the move
+J3_TOLD = "From today your Shorts come in three shapes: 'If this happened to you', 'Your first day' and 'The whole story'. Nothing to do."      # REVIEW1 A6: what he is told of the move (PART B C: three shapes)
+J3_MIX = {"A": 42, "B": 25, "C": 33}      # PART B C, THE DECIDED MIX (the desk, 12 Dec 2026, from the count of 1,168 small-channel Shorts): of every 12 Shorts A 5, B 3, C 4 (of 22: 9 / 6 / 7)
 
 def j3_short_formats(st):
-    """ONE time (JOB 3, NOTES/STEP1_WHAT_WINS/DECISION.md; the desk's call under item 605): from here on the Shorts are made in the formats of scenes,
-    turn by turn - SHORT_SHARE_A and SHORT_SHARE_B to 50, SHORT_SHARE_S1/S2/S3 to 0 (S1, S2 and S3 stay in the code behind their cells). Never runs twice: a share moved
-    after it (by the strategy or by hand) stays. The shares it found are kept in its DONE cell."""
+    """ONE time (JOB 3, NOTES/STEP1_WHAT_WINS/DECISION.md; the desk's call under item 605): from here on the Shorts are made in the formats of scenes -
+    SHORT_SHARE_A, _B and _C to the decided mix J3_MIX (PART B C: 42 / 25 / 33, which formats.short_pick's fair count turns into 5 / 3 / 4 of every 12
+    Shorts; whole stories only as the month's money carries them, rule h10), SHORT_SHARE_S1/S2/S3 to 0 (S1, S2 and S3 stay in the code behind their
+    cells). Never runs twice: a share moved after it (by the strategy or by hand) stays. The shares it found are kept in its DONE cell."""
     if str(S("JOB3_SHORTS_DONE") or "").strip(): return []
     was = ",".join(f"{k[len('SHORT_SHARE_'):]}={S(k)}" for k in ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3"))
-    set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0"); set_setting("SHORT_SHARE_A", "50"); set_setting("SHORT_SHARE_B", "50")
+    set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0")
+    for k, v in J3_MIX.items(): set_setting("SHORT_SHARE_" + k, str(v))
     set_setting("JOB3_SHORTS_DONE", iso() + " was " + was)
-    log("JOB 3: the Shorts are made in formats A and B, turn by turn, from now on (" + was + " before)")
+    log("JOB 3: the Shorts are made in formats A, B and C (" + " / ".join(f"{k} {v}" for k, v in J3_MIX.items()) + ") from now on (" + was + " before)")
     try:      # REVIEW1 A6: one Decided row (the two screens; TWO_SCREENS_ON FALSE = the log line only, as before); it leaves by itself after INFORM_KEEP_H
         if S("TWO_SCREENS_ON", bool): NT.send("strategy", J3_TOLD, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="strategy|job3_short_formats")
     except Exception as e: log(f"JOB 3: the Decided row was not written: {scrub(e)[:120]}", "WARN")
-    return ["SHORT_SHARE_A", "SHORT_SHARE_B"]
+    return ["SHORT_SHARE_" + k for k in J3_MIX]
 
 # JOB 2B N3 (LIVE_AUDIT M9 item 11, rows C9/F3): the two live Gemini ids with no MODEL_PRICES row, read on Google's own pricing page on 10 Dec 2026
 # (ai.google.dev/gemini-api/docs/pricing, served at aistudio.google.com/docs/pricing; Standard, paid tier, USD a million tokens; "read" = the cache

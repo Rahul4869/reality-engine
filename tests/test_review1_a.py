@@ -182,9 +182,9 @@ def test_a4_the_shorts_card_is_named_your_new_short_and_the_dashboard_says_watch
 def test_a6_the_move_to_the_two_new_shapes_is_one_decided_row_that_leaves_by_itself(setting):
     from whatifs import manage as MG
     setting("TWO_SCREENS_ON", "TRUE"); st = core.store()
-    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A", "SHORT_SHARE_B"] and MG.j3_short_formats(st) == []                 # once
+    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_SHARE_C"] and MG.j3_short_formats(st) == []                 # once (PART B C: + C, a pin moved BY DESIGN)
     rows = [r for r in st.rows("Owner_Actions") if r.get("status") in ("OPEN", "QUEUED")]
-    assert [r["text"] for r in rows] == ["From today your Shorts come in two new shapes: 'If this happened to you' and 'Your first day'. Nothing to do."], rows
+    assert [r["text"] for r in rows] == ["From today your Shorts come in three shapes: 'If this happened to you', 'Your first day' and 'The whole story'. Nothing to do."], rows      # PART B C (a pin moved BY DESIGN)
     assert rows[0]["kind"] == "strategy" and rows[0]["expires_at"] and json.loads(rows[0].get("buttons") or "[]") == []      # no tap asked; it closes by itself
     assert [d["why"] for d in DS._decided_two()] == [rows[0]["text"]]                                                    # in "Decided for you"
     assert NT.expire_defaults(core.parse_iso(rows[0]["expires_at"])) == 1 and DS._decided_two() == []                  # and it leaves

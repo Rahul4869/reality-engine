@@ -184,9 +184,10 @@ def test_setup_switches_the_shorts_to_format_a_once_and_the_strategy_can_judge_i
     from whatifs import manage as MG
     from whatifs.org import strategy as STR, levers as LV
     st = core.store()
-    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A", "SHORT_SHARE_B"] and FMT.short_shares() == {"A": 50, "B": 50} and core.S("JOB3_SHORTS_DONE").endswith(" was S1=40,S2=40,S3=20")
+    assert MG.j3_short_formats(st) == ["SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_SHARE_C"] and FMT.short_shares() == {"A": 42, "B": 25, "C": 33} and core.S("JOB3_SHORTS_DONE").endswith(" was S1=40,S2=40,S3=20")      # PART B C: the decided mix (a pin moved BY DESIGN)
+    setting("SHORT_SHARE_C", "0")      # PART B C: with C at 0, A and B turn by turn as before (the mix's draw: tests/test_format_c.py)
     assert {FMT.short_pick(f"SH{i}") for i in range(20)} == {"A", "B"} and FMT.short_pick("SH9", ["A"]) == "B" and FMT.short_pick("SH9", ["B", "A"]) == "A"      # turn by turn
-    setting("SHORT_SHARE_S2", "30"); assert MG.j3_short_formats(st) == [] and FMT.short_shares() == {"S2": 30, "A": 50, "B": 50}      # never twice: a share moved after it stays
+    setting("SHORT_SHARE_S2", "30"); assert MG.j3_short_formats(st) == [] and FMT.short_shares() == {"S2": 30, "A": 42, "B": 25}      # never twice: a share moved after it stays
     assert set(FMT.SHORTS) >= {"S1", "S2", "S3"} and all(FMT.SHORTS[k]["status"] == "on" for k in ("S1", "S2", "S3"))      # S1-S3 stay in the code, behind their cells
     assert "SHORT_SHARE_A" in STR.rule_of("SHORT_SHARE_A")["keys"] and LV.owner_of("SHORT_SHARE_A") == LV.owner_of("SHORT_SHARE_B") == "D14" and "Short format A: 25%" in STR.WORDS["SHORT_SHARE_A"].format(new=25, old=50)
 
