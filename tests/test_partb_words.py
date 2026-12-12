@@ -145,6 +145,18 @@ def test_w8_the_voice_trial_card_one_sample_a_line_with_a_link_he_can_hear_and_i
     out = NT.phone(row); assert all(x in out for x in uses) and "e-mail" not in out, out      # every line whole on his phone
 
 
+# ------------------------------------------------------------------ W9: the kept-Shorts card says why in plain words and never promises what may not clear
+def test_w9_the_kept_shorts_card_says_why_in_plain_words(monkeypatch, setting):
+    from whatifs import shorts2 as SH, specials as SP
+    from tests.test_mend_11dec import _rp_on, _kept_rows
+    _rp_on(setting); SP.register(); now = core.now_utc()
+    _kept_rows(now, ("SH209912120711", 30, "HELD (not every gate ran)"), ("SH209912120712", 29, "HELD (not every gate ran)"), ("SH209912120713", 28, "HELD (not every gate ran)"))
+    SH.cadence(now); c = _all("shorts_kept"); t = c[0]["text"]
+    assert len(c) == 1 and "The last one was kept because one round of its checks could not run, so it is not a checked video." in t, t
+    assert "these checks" not in t and "gate" not in t and "ladder" not in t and "Nothing for you to do" not in t and "until it can run again" in t, t
+    assert SP.held_words("(short_look)").startswith("it did not pass these checks: ")      # a named check keeps its plain words
+
+
 # ------------------------------------------------------------------ W10: his line's card is compact and leaves once its use has passed
 def test_w10_the_line_card_is_compact_and_leaves_once_his_line_is_on_record(monkeypatch, setting):
     from whatifs.org import verdicts as V

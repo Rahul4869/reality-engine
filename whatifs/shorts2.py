@@ -149,8 +149,10 @@ def _breaker(rows):
     try:
         from whatifs import notify as NT, specials as SP
         last = kept[-1]; sid = last.get("id"); fid = str(last.get("file") or "").replace("drive:", ""); post = judged_only(last)
-        return NT.send(BREAKER, f"Shorts are being kept: {len(kept)} of the last {len(rows)} Shorts were made and kept, not posted - the last one {SP.held_words('(' + str(last.get('status') or '').split('(', 1)[-1])}. "
+        return NT.send(BREAKER, f"Shorts are being kept: {len(kept)} of the last {len(rows)} Shorts were made and kept, not posted. The last one was kept because {SP.held_words('(' + str(last.get('status') or '').split('(', 1)[-1])}. "
                        + ("Post it posts that one; Keep it keeps it. Either way the next Short is made at once." if post else
+                          f"Every Short needs that round of checks, so the pipeline keeps the next ones too until it can run again; the next Short is tried after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait."      # TOOLS PART B W9 (the desk's rule): never "Nothing for you to do" where it may not clear by itself
+                          if "gate" in str(last.get("status") or "") else
                           f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
                        [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
