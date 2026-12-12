@@ -194,8 +194,8 @@ def rank(cands, min_engaged=None):
         out = []; lo = max(lo, THIN_OF_BEST * max(_n(r.get("engaged")) for r in meas))
         for thin, group in ((False, [r for r in meas if _n(r.get("engaged")) >= lo]), (True, [r for r in meas if _n(r.get("engaged")) < lo])):
             for r, tot in _borda(group):
-                out.append((r, f"rank sum {tot} over {len(MEASURES)} measures among {len(group)}: {int(_n(r.get('engaged')))} engaged views, {_n(r.get('watched')):.0f}% watched, "
-                               f"{int(_n(r.get('subs')))} subscribers, {int(_n(r.get('shares')))} shares in {int(_n(r.get('days')))} processed days"
+                out.append((r, f"{int(_n(r.get('engaged')))} engaged views, {_n(r.get('watched')):.0f}% watched, "      # TOOLS PART B W6: its numbers in words, never "rank sum 5 over 4 measures among 2"
+                               f"{int(_n(r.get('subs')))} subscribers, {int(_n(r.get('shares')))} shares in {int(_n(r.get('days')))} days"
                                + (f"; THIN EVIDENCE (under {lo:.0f} engaged views)" if thin else "")))
         return "measured", out
     pub = sorted((r for r in cands if r.get("evidence") == "public"), key=lambda r: -_n(r.get("v48")))
@@ -254,7 +254,7 @@ def promote(now=None):
         try:
             from whatifs import notify as NT
             NT.send("ladder", f"Next long video: \"{r.get('title') or r.get('premise')}\" - its Short did best of {out.get('pool')} ({out.get('class')}: {str(out.get('why'))[:200]}). "
-                    "Nothing to do. Tap only if you want another topic.", [("Not this one", f"LADDER SKIP {r['id']}")], tier="digest", default="this topic is made",
+                    "Nothing to do: tap Not this one only if you want another topic.", [("Not this one", f"LADDER SKIP {r['id']}")], tier="digest", default="this topic is made",
                     expires_h=72, dedupe_key=f"ladder|promote|{r['id']}")
         except Exception as e: log(f"promotion not announced: {scrub(e)[:100]}", "WARN")
     return r

@@ -123,7 +123,7 @@ def test_the_promote_rule_ranks_by_code(setting):
     def c(i, **k): return dict({"id": i, "evidence": "measured", "engaged": 0, "watched": 0, "subs": 0, "shares": 0, "days": 3, "posted": "2026-12-01T00:00:00Z"}, **k)
     a = c("A", engaged=2000, watched=80, subs=30, shares=40); b = c("B", engaged=900, watched=60, subs=3, shares=4); t = c("T", engaged=20, watched=99, subs=2, shares=2)
     klass, order = LAD.rank([b, t, a], min_engaged=30); assert klass == "measured" and [r["id"] for r, _ in order] == ["A", "B", "T"]
-    assert "THIN EVIDENCE" in order[2][1] and "THIN" not in order[0][1] and "rank sum 4" in order[0][1]          # A is best on all four measures
+    assert "THIN EVIDENCE" in order[2][1] and "THIN" not in order[0][1] and order[0][1] == "2000 engaged views, 80% watched, 30 subscribers, 40 shares in 3 days"          # A is best on all four measures; TOOLS PART B W6 (a pin moved BY DESIGN): its numbers in words, never "rank sum 4 over 4 measures"
     assert LAD.measures(t)["subs_rate"] < 0.03 < 2 / 20 and LAD.measures(t)["subs_rate"] > LAD.measures(a)["subs_rate"]      # the Wilson bound shrinks 2 of 20 (10%) to under 3% - still more than 30 of 2,000
     assert [r["id"] for r, _ in LAD.rank([b, t, a], min_engaged=0)[1]] == ["A", "B", "T"]           # so thin evidence is ALSO relative: under a tenth of the pool's best engaged views
     t2 = c("T2", engaged=250, watched=99, subs=20, shares=20); assert [r["id"] for r, _ in LAD.rank([a, t2], min_engaged=0)[1]] == ["T2", "A"]      # above it, three better measures out-vote reach
@@ -138,7 +138,7 @@ def test_promote_is_growth_and_learnings_run_and_everybody_is_told(monkeypatch, 
     _quiet(monkeypatch); _on(setting)
     _short("SHA", "What if the Moon left tonight?", 8, now=NOW, eng=300, watched=60, subs=1, shares=1); _short("SHB", "What if rain fell upward?", 6, now=NOW, eng=2000, watched=85, subs=20, shares=30)
     r = LAD.promote(NOW); st = core.store()
-    assert r["id"] == "SHB" and _row("SHB")["state"] == "PROMOTED" and _row("SHB")["by"] == "D10" and "measured: rank sum 4" in _row("SHB")["score"] and _row("SHA")["state"] == "READ"
+    assert r["id"] == "SHB" and _row("SHB")["state"] == "PROMOTED" and _row("SHB")["by"] == "D10" and "measured: 2000 engaged views" in _row("SHB")["score"] and _row("SHA")["state"] == "READ"
     ses = [s for s in st.rows("Sessions") if s.get("dept") == "D10" and s.get("trigger") == "promote"]; assert len(ses) == 1 and ses[0]["status"] == "ok"
     from whatifs.org import memos as MEM
     pm = [m for m in MEM.rows(st) if m["type"] == "performance_memo"]; assert len(pm) == 1 and pm[0]["to_depts"] == ["D4", "D14", "D9"] and pm[0]["body"]["video"] == "SHB" and int(float(pm[0]["body"]["metrics"]["engaged"])) == 2000

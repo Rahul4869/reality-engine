@@ -100,3 +100,10 @@ def test_w6_the_similar_script_card_names_the_two_titles_and_the_likeness_in_wor
     c = _all("similar_script")
     assert c and "'The Sun Waits'" in c[-1]["text"] and "'The Moon Stops'" in c[-1]["text"] and "of their wording is the same" in c[-1]["text"], c
     assert "EPA1" not in c[-1]["text"] and "EPB2" not in c[-1]["text"], c
+
+
+def test_w6_the_ladder_reason_and_the_title_pick_name_no_rank_sum_and_no_id():
+    import inspect
+    from whatifs import ladder as LAD, packaging as PK
+    assert 'f"rank sum {tot}' not in inspect.getsource(LAD.rank) and "processed days" not in inspect.getsource(LAD.rank)
+    assert '"Pick the title + thumbnail of your next long video"' in inspect.getsource(PK) and 'f"Pick the title + thumbnail ({ep})"' not in inspect.getsource(PK)
