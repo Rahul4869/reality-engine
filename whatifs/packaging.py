@@ -174,7 +174,7 @@ def _pick_reply(ep, text):
     try:
         from whatifs import publish as PUB
         t = next((str(x.get("title")) for x in store().rows("Episodes") if x.get("episode_id") == ep and x.get("title")), "")      # TOOLS PART B W6: its title, never its id
-        NT.mail("pick_ack", f"Your pick for {repr(t) if t else 'your next long video'}: {text}", f"<p>{text}</p>", episode=ep, dedupe_key=NT.said_key("pick_ack", ep, text))
+        NT.mail("pick_ack", f"Your pick for {repr(t) if t else 'your next long video'}: {text}", "<p>Nothing to do.</p>", episode=ep, dedupe_key=NT.said_key("pick_ack", ep, text))      # TOOLS PART B W1: never "applied: B. applied: B"
     except Exception as e: log(f"pick reply not sent: {str(e)[:120]}", "WARN", ep)
 
 def apply_pick(title):
