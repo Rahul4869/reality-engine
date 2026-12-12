@@ -53,7 +53,7 @@ def test_c2_the_clock_lock_closes_the_card_and_a_card_with_a_portrait_still_a_dr
     core.store().update_where("Character_Sheets", {"hash": "hGRIMM"}, {"ts": old})
     assert SH.auto_lock() == 1
     assert faces(aid) == [] and counts()["needs"] == 0, (faces(aid), counts())
-    assert NT.answer(aid, "APPROVE SHEET GRIMM").startswith(NT.ALREADY)                            # an old tap on it says it was settled, in plain words
+    assert NT.answer(aid, "APPROVE SHEET GRIMM").startswith(NT.SETTLED)                            # an old tap on it says it was settled, in plain words (list R: the head's words, REVIEW1 A11; Duet's NT.ALREADY came with 4bb2f7a, left)
 
 
 # ------------------------------------------------------------------ GAP C5: the dashboard counts cover picks WhatsApp and the mail never show
