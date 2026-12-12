@@ -939,12 +939,24 @@ def _makeup_room():
         from whatifs.core import scrub
         log(f"make-up: its room could not be read ({scrub(e)[:100]}) - the month's maximum as before", "WARN"); return 0
 
+COUNT_MET = "long videos a month (this month's are done)"      # JOINB J8 (the desk's ruling): start_reason tells his count met from money by it
+
 def can_start_episode():
     """(ok, reason). False = do not start paid work for a new episode this month; already scheduled videos still publish."""
     if long_videos_this_month() >= max_long_videos() + _makeup_room():
-        return False, f"{budget_mode()} mode makes at most {max_long_videos()} long videos a month (this month's are done)"
+        return False, f"{budget_mode()} mode makes at most {max_long_videos()} {COUNT_MET}"
     need = min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float); rem = production_room_inr()
     return rem >= need, f"Rs {rem:.0f} left for production this month (Rs {S('BUDGET_MAINT_RESERVE_INR', float):.0f} of the cap is kept for maintenance), a minimum episode needs about Rs {need:.0f}"
+
+def start_reason(why):
+    """JOINB J8 (the desk's ruling: a card never gives him a reason that is not the true one) - what can_start_episode's refusal is:
+    'count' = the month's long videos are all made (his count met: nothing is sent, it is logged; the dashboard's count shows it);
+    'money' = the month's money cannot carry another video (the production room's words, or the month's cap): the money alarm, once a month;
+    'other' = anything else: told in its own words, never in the money words."""
+    w = str(why or "")
+    if COUNT_MET in w: return "count"
+    if "left for production" in w or "cap is reached" in w or "money" in w: return "money"
+    return "other"
 
 def _left_ok(provider):
     """REVIEW1 A2: more than USD 0.40 left with the provider - or a balance not told (`_balance` None), which never stops a paid call by itself."""
