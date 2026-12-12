@@ -326,6 +326,42 @@ _SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is sc
             ("hour", "You cannot see your own hand on the path home.", "a dark garden path under the stars, no {w} to light it", "21:00"),
             ("hour", "Everyone in town leaves a light on, just to feel safer.", "houses with every window lit, no {w} above them", "22:30"),
             ("next", "And tomorrow, without the {w}, the sea will rise even higher.", "the sea under starlight, no {w} above it, waiting for tomorrow", "23:30")])],
+    "C": [("What If a {W} Started Growing in Your Garden?", "If this grew in your garden", "a growing {w}", "New mountain",      # PART B C: the whole story, 34 scenes in 5 stages
+           [
+            ("shock", "A {w} is growing in your garden.", "a small glowing {w} pushing up out of a green garden lawn in morning light", ""),
+            ("stage", "It pushes up through the grass and cracks your garden path.", "the {w} cracking a stone garden path as it rises", "10 seconds"),
+            ("stage", "The soil around it lifts like bread rising in a warm oven.", "brown soil bulging up around the growing {w}", "10 seconds"),
+            ("stage", "Your dog backs away from it and will not stop barking.", "a dog barking at the growing {w} on the lawn", "10 seconds"),
+            ("stage", "The air above it starts to wobble like a hot summer road.", "wavy air above the glowing {w} in the garden", "10 seconds"),
+            ("stage", "And the closer you stand, the warmer your face gets.", "your hand held up in front of the warm glowing {w}", "10 seconds"),
+            ("stage", "Now the {w} is taller than your fence and still climbing.", "the {w} rising above a wooden garden fence", "5 minutes"),
+            ("stage", "Its weight pulls the ground down, so your garden starts to tilt.", "a garden tilting down toward the heavy {w}", "5 minutes"),
+            ("stage", "Plates slide off your kitchen shelves and smash on the floor.", "plates falling in a kitchen, the {w} glowing through the window", "5 minutes"),
+            ("stage", "Your neighbours come out and stare at it over the hedge.", "people looking over a hedge at the huge {w}", "5 minutes"),
+            ("stage", "Somebody calls for help, but nobody knows what to say.", "a phone held up toward the giant {w} in the garden", "5 minutes"),
+            ("stage", "Then the tilting ground begins to pull the houses toward it.", "houses leaning toward the giant {w} on a sloping street", "5 minutes"),
+            ("stage", "The {w} now stands higher than the church on your street.", "the giant {w} towering over a church roof", "3 hours"),
+            ("stage", "Every loose thing in town rolls downhill toward its glowing base.", "bins and bikes rolling down a street toward the {w}", "3 hours"),
+            ("wrong", "Most people run inside their homes and hide under the stairs.", "people running into houses beside the looming {w}", "3 hours"),
+            ("right", "You run uphill instead, because the ground near it is sinking.", "a road climbing a hill away from the sinking ground around the {w}", "3 hours"),
+            ("stage", "Behind you, whole rows of houses slide slowly into the hole.", "rows of houses sliding into a hole around the {w}", "3 hours"),
+            ("stage", "And far away, the sea begins to lean toward your town.", "the sea leaning inland toward the glowing {w} on the horizon", "3 hours"),
+            ("stage", "The {w} is so heavy now it bends the light around it.", "light bending around the enormous {w} above the town", "4 days"),
+            ("stage", "Clouds swirl down into it like water down a bath drain.", "clouds spiralling down into the enormous {w}", "4 days"),
+            ("stage", "Rivers turn around and flow uphill toward your old garden.", "a river flowing uphill toward the enormous {w}", "4 days"),
+            ("stage", "Planes fly far around it, because the air near it shakes.", "planes flying wide around the enormous {w} in the sky", "4 days"),
+            ("stage", "The nights stay bright, lit by the glowing {w} on the hill.", "a night sky lit up by the glowing {w} on a hill", "4 days"),
+            ("stage", "And the whole country can feel the ground slowly tipping.", "a map-like view of the land tipping toward the {w}", "4 days"),
+            ("stage", "Now the {w} is a hill of its own, taller than mountains.", "the {w} standing taller than snowy mountains", "6 months"),
+            ("stage", "The sea has crept inland and fills the valley around it.", "sea water filling a valley around the giant {w}", "6 months"),
+            ("stage", "Your town is gone under the water, but you are safe.", "rooftops under water below the giant {w}", "6 months"),
+            ("stage", "Families move away to the far side of the land.", "a long line of cars driving away from the giant {w}", "6 months"),
+            ("stage", "Days grow longer, because the {w} drags on the turning world.", "a long sunset behind the giant {w}", "6 months"),
+            ("stage", "And still it grows, a little more with every passing night.", "the giant {w} glowing under the stars, a little bigger", "6 months"),
+            ("verdict", "The {w} is now a mountain the whole world can see.", "the {w} as a huge new mountain seen from far away", "40 years"),
+            ("verdict", "Maps are redrawn, and the oceans settle into new shapes.", "a new map with the {w} mountain and new coastlines", "40 years"),
+            ("verdict", "Children learn its name in school before they learn to swim.", "a school classroom window showing the {w} mountain", "40 years"),
+            ("verdict", "And it all began with the small {w} in your garden.", "the small {w} in your garden again, glowing in morning light", "40 years")])],
 }
 
 def _short_word(premise):
@@ -342,7 +378,7 @@ def _short_word(premise):
 def _fake_short(prompt):
     """The offline writer of a standalone Short: the script of the Short format named in the prompt, about the premise named in the prompt; the second
     script of a format when a Short of that format was made before (so that two Shorts in a row are not alike)."""
-    m = re.search(r"SHORT FORMAT: (S\d|A|B)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
+    m = re.search(r"SHORT FORMAT: (S\d|A|B|C)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
     pm = re.search(r"PREMISE: (.*)", str(prompt)); w = _short_word(pm.group(1) if pm else "")
     em = re.search(r"EARLIER SHORTS \(format: opener\): (.*)", str(prompt)); before = [x for x in (em.group(1).split(" | ") if em else []) if x.startswith(fmt + ":")]
     if fmt in _SCENES_FAKE:                                                   # JOB 3: one sentence a scene, the label of each scene, the subject, the verdict

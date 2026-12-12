@@ -377,6 +377,20 @@ SHORT_BRIEF = {
           "with \"label\": the clock of the day (07:00, 09:30), climbing; exactly once, two scenes in a row have the roles \"wrong\" - the way most people would do it - and "
           "\"right\" - the right way (each with its own label); (3) next - the evening, its line says what tomorrow brings. Give \"bar\": ONE word for what fills "
           "through the day (OXYGEN, HEAT, LOAD); the screen shows it filling. The numbers live in the labels (the hook may say one)."),
+    "C": ("FORMAT C \"THE WHOLE STORY\": the whole what-if, from its first second to its end, told to the viewer INSIDE THIS ONE SHORT. The title asks the "
+          "premise as ONE plain question beginning 'What if', at most 13 words, in everyday words - no date, holiday, news story, real person or brand in it. Name "
+          "the thing the title asks about in \"subject\" (at most four words): every scene's picture shows it. 30 to 42 SCENES, one beat each, each ONE sentence of "
+          "8 to 12 words (about four seconds; the hook shorter), in this order: (1) shock - ONE scene: the thing already happening in the viewer's own place at "
+          "second 0, its sentence spoken to the viewer (your garden, your bath); the promise on top of the screen is \"IF THIS ...\" in at most six words; and "
+          "the first seconds show the premise as a picture. (2) stage - 5 or 6 STAGES, each later than the last. Every scene of a stage carries the SAME "
+          "\"label\": the TIME PASSED since second 0 as a number and a unit (10 seconds, 3 hours, 4 days, 40 years), climbing from stage to stage. Each stage "
+          "is 4 to 7 scenes: what you see first; the ONE plain cause; what it does to you and to the people around you; and its last scene makes the next stage "
+          "NEEDED - an open question or a danger, never filler and never 'but wait'. Each stage is bigger than the one before. In exactly ONE middle stage (never "
+          "the first, never the last) two scenes in a row have the roles \"wrong\" - what most people would do - and \"right\" - what saves you; both carry "
+          "that stage's label. (3) verdict - the last 3 or 4 scenes, under a label at least as late as the last stage's: the largest consequence; \"verdict\": "
+          "the answer to the title's question in exactly two words, stamped on the last scene. The very LAST sentence is FINISHED and spoken to 'you': it ends "
+          "with a full stop, never with '...'. Nothing is held back for another video: never 'full video', 'part 2', 'next time', 'tomorrow' at the end, "
+          "'follow' or 'stay tuned'. The numbers live in the labels (the hook may say one)."),
 }
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright, in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. No faces of people, no text or logo in a picture, no "
@@ -610,11 +624,16 @@ def short_kept_report(sc, fmt, hook="", last=()):
     beats = [b for b in ((sc or {}).get("beats") or []) if isinstance(b, dict)]; want = list(SHORTS[fmt]["beats"])
     roles = [str(b.get("role") or "").strip().lower() for b in beats]; text = short_text(sc); lines = short_lines(sc)
     if SHORTS[fmt]["camera"] == "scenes":                                   # JOB 3: the first beat, the middle beat once a scene, the last beat
-        turn = list(SHORTS[fmt].get("turn") or ()); mid = roles[1:-1]; pairs = sum(1 for a, b in zip(mid, mid[1:]) if [a, b] == turn) if turn else 0
+        turn = list(SHORTS[fmt].get("turn") or ()); mid = roles[1:-1]; tail = SHORTS[fmt].get("tail"); k = 1
+        if tail:                                                            # PART B C: the verdict is a run of tail[0] to tail[1] scenes at the end
+            k = next((i for i, r in enumerate(reversed(roles)) if r != want[-1]), len(roles))      # the verdict scenes at the end
+            mid = roles[1:len(roles) - k] if k else roles[1:]
+        pairs = sum(1 for a, b in zip(mid, mid[1:]) if [a, b] == turn) if turn else 0
         if (not roles or roles[0] != want[0] or roles[-1] != want[-1] or any(r != want[1] and r not in turn for r in mid) or len(roles) < 3
-                or (turn and (pairs != 1 or mid.count(turn[0]) != 1 or mid.count(turn[1]) != 1))):
+                or (turn and (pairs != 1 or mid.count(turn[0]) != 1 or mid.count(turn[1]) != 1)) or (tail and not tail[0] <= k <= tail[1])):
             p.append(f"the beats are {', '.join(roles) or 'missing'}; format {fmt} is {want[0]}, then {want[1]} once a scene"
-                     + (f" with {turn[0]} then {turn[1]} once, side by side" if turn else "") + f", then {want[-1]}, in this order")
+                     + (f" with {turn[0]} then {turn[1]} once, side by side" if turn else "") + f", then {want[-1]}"
+                     + (f" on the last {tail[0]} to {tail[1]} scenes" if tail else "") + ", in this order")
     elif roles != want: p.append(f"the beats are {', '.join(roles) or 'missing'}; format {fmt} is {', '.join(want)}, in this order")
     end = (lines[-1] if lines else "").rstrip(" \"')")
     if SHORTS[fmt]["ending"] == "question" and not end.endswith("?"): p.append("the last line is not a question to the viewer")

@@ -77,3 +77,52 @@ def test_c5_c_at_zero_changes_nothing(setting):
     from whatifs import governor as G
     sh = FMT.short_shares(); assert "C" not in sh and FMT.plan_shares() == sh and FMT.whole_carried()["wanted"] == 0 and FMT.whole_note() == ""
     assert FMT.short_pick("SH1", ["S1", "S2"]) in ("S1", "S2", "S3") and G.short_inr() > 0
+
+
+# ------------------------------------------------------------------ C2: the story - the writers are told it whole; the checks hold it both ways
+def story(sc, fmt="C"):
+    return CON.p_short_story({"ep": "SHC", "short": {"script": sc, "format": fmt}})
+
+
+def test_c2_the_writers_instruction_tells_the_whole_story(setting):
+    b = FMT.short_brief("C")
+    for want in ("THE WHOLE STORY", "'What if'", "13 words", "no date, holiday", "30 to 42 SCENES", "IF THIS", "5 or 6 STAGES", "SAME", "TIME PASSED",
+                 "4 to 7 scenes", "NEEDED", "never 'but wait'", '"wrong"', '"right"', "ONE middle stage", "exactly two words", "FINISHED", "never with '...'",
+                 "'full video'", "'part 2'", "labels", '"label"', '"subject"', '"verdict"', "125 to 165 seconds"):
+        assert want in b, want
+    assert "left unfinished" not in b and "left hanging" not in b and "Every beat names what the viewer SEES" not in b
+
+
+def test_c2_the_offline_whole_story_passes_every_check_of_its_script():
+    sc = script()
+    assert 30 <= len(sc["beats"]) <= 42 and SH.valid(sc, "C") == [] and FMT.short_kept_report(sc, "C")["problems"] == []
+    assert AB.story_report(sc, "C")["problems"] == [] and SEAT.script_issues(sc, "C") == [] and SEAT.plain_report(sc)["problems"] == []
+    st, ev = story(sc); assert st == CON.PASS and "34 scenes" in ev, ev
+
+
+def test_c2_every_rule_of_the_whole_story_holds_it_when_broken():
+    sc = script()
+    def broken(fn):
+        s = json.loads(json.dumps(sc)); fn(s); return s
+    def relabel(s, i, lb): s["beats"][i]["label"] = lb
+    cases = (
+        (broken(lambda s: s.update(beats=s["beats"][:25] + s["beats"][-4:])), "29 scenes (format C: 30 to 42)"),
+        (broken(lambda s: [relabel(s, i, "10 seconds") for i in range(6, 12)]), "only 4 stage(s)"),                           # two stages under one label
+        (broken(lambda s: relabel(s, 9, "2 minutes")), "runs backwards"),
+        (broken(lambda s: s.update(verdict="the end of everything")), "exactly two words"),
+        (broken(lambda s: s["beats"][-1].update(line="And it all began with the small moon in your garden...")), "the last line is not finished"),
+        (broken(lambda s: s["beats"][-1].update(line="And it all began with a small moon in a garden.")), "the last line is not finished"),      # not to 'you'
+        (broken(lambda s: s["beats"][-2].update(line="The rest of this story is in the full video on the channel.")), "points to another video ('full video')"),
+        (broken(lambda s: s["beats"][-2].update(line="Tomorrow we find out what the moon does to the sea.")), "points to another video ('Tomorrow')"),
+        (broken(lambda s: s.update(title="Your Garden Moon on Christmas Morning")), "is not ONE plain 'What if ...' question"),
+        (broken(lambda s: s["beats"][20].update(picture="a quiet beach at sunset")), "scene(s) 21 do not show the subject"),
+    )
+    for s, needle in cases:
+        st, ev = story(s); assert st == CON.FAIL and needle in ev, (needle, ev)
+        assert any(i.startswith("THE STORY: ") and needle in i for i in SEAT.script_issues(s, "C")), needle      # the writers' one fix is told exactly that
+    first_turn = broken(lambda s: [s["beats"].insert(2, s["beats"].pop(15)), s["beats"].insert(2, s["beats"].pop(15))])      # wrong / right moved into the first stage
+    for b in first_turn["beats"][2:4]: b["label"] = "10 seconds"
+    st, ev = story(first_turn); assert st == CON.FAIL and "not inside one middle stage" in ev, ev
+    no_tail = broken(lambda s: [b.update(role="stage") for b in s["beats"][-4:-1]])                                               # one verdict scene only
+    assert any("on the last 3 to 4 scenes" in x for x in FMT.short_kept_report(no_tail, "C")["problems"])
+    assert FMT.short_kept_report(broken(lambda s: s["beats"][15].update(role="stage")), "C")["problems"]                         # the turn is not whole

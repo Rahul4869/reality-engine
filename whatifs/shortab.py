@@ -136,6 +136,7 @@ def story_report(sc, fmt):
         secs = [clock_s(x) for x in labels]
         bad = [str(i + 2) for i, x in enumerate(secs) if x is None]
         if bad: p.append(f"scene(s) {', '.join(bad[:6])} carry no time passed as their label (a number and a unit: 0.3 seconds, 3 minutes, 6 days)")
+        elif f.get("stages"): p += _stages_report(beats, secs, labels, f)          # PART B C: a stage's scenes share their label; the stages climb
         elif any(b <= a for a, b in zip(secs, secs[1:])): p.append("the time passed does not climb from scene to scene: " + " -> ".join(labels[:10]))
     if f.get("label") == "hour":
         mins = [day_min(x) for x in labels]
@@ -149,11 +150,52 @@ def story_report(sc, fmt):
         last = str(beats[-1].get("line") or "").lower() if beats else ""
         if "tomorrow" not in last and f"day {n + 1}" not in last: p.append("the last line does not say what tomorrow brings")
     verdict = " ".join(str((sc or {}).get("verdict") or "").split())
+    if f.get("ending") == "whole":                                          # PART B C: the whole story - told to its end, nothing held back
+        if len(verdict.split()) != 2: p.append(f"the verdict is {len(verdict.split())} words ('{verdict[:40]}'); it is the answer to the title's question in exactly two words")
+        last = str(beats[-1].get("line") or "").strip().rstrip("\"')") if beats else ""
+        if last.endswith(("...", "\u2026")) or not last.endswith((".", "!", "?")) or not re.search(r"\byou(r|rs)?\b", last, re.I):
+            p.append("the last line is not finished: the story ends in one whole sentence spoken to 'you', with a full stop, never '...'")
+        title = " ".join(str((sc or {}).get("title") or "").split())
+        if not re.match(r"what if\b", title, re.I) or len(title.split()) > 13 or WHOLE_PEG.search(title):
+            p.append(f"the title '{title[:70]}' is not ONE plain 'What if ...' question of at most 13 words with no date, holiday or news in it")
+        tail = [str(b.get("line") or "") for b in beats[-int((f.get("tail") or (3, 4))[1]):]]
+        said = "\n".join([title] + [str(b.get("line") or "") for b in beats])
+        m = WHOLE_POINTER.search(said) or re.search(r"\btomorrow\b", "\n".join(tail), re.I)
+        if m: p.append(f"it points to another video ('{m.group(0)}'): the whole story is told inside this Short, nothing held back")
     if f.get("ending") == "unfinished":
         if len(verdict.split()) != 2: p.append(f"the verdict is {len(verdict.split())} words ('{verdict[:40]}'); it is the answer to the title's question in exactly two words")
         last = str(beats[-1].get("line") or "").strip() if beats else ""
         if not last.endswith("..."): p.append("the last line is finished; it is left unfinished ('...') so that the end runs into the start")
     return {"scenes": len(beats), "subject": subj, "labels": labels, "verdict": verdict, "problems": p[:6]}
+
+
+WHOLE_POINTER = re.compile(r"\b(full video|part (?:2|two|ii)\b|next time|next video|watch next|to be continued|stay tuned|follow (?:for|me|us)|link in)", re.I)      # PART B C
+WHOLE_PEG = re.compile(r"\b(january|february|march|april|june|july|august|september|october|november|december|christmas|halloween|easter|new year|valentine|"
+                       r"thanksgiving|diwali|holi|ramadan|eid|hanukkah|black friday|(?:19|20)\d\d|today|tonight's news|breaking)\b", re.I)      # PART B C: no date, holiday or news peg
+
+
+def _stages_report(beats, secs, labels, f):
+    """PART B C: the stages of a whole story - every scene after the first carries the time passed; the scenes of a stage (a run of the same time)
+    share it, the stages climb (never back), there are at least f["stages"][0] of them before the verdict's scenes, each of about 4 to 7 scenes (3 to 8
+    held), and the turn (wrong, right) sits inside ONE middle stage. `secs`/`labels` are of beats[1:]."""
+    p = []
+    if any(b < a for a, b in zip(secs, secs[1:])): return ["the time passed runs backwards: " + " -> ".join(dict.fromkeys(labels))]
+    roles = [str(b.get("role") or "").strip().lower() for b in beats[1:]]
+    k = next((i for i, r in enumerate(reversed(roles)) if r != "verdict"), len(roles)); body = list(zip(secs, roles))[:len(roles) - k]
+    runs = []
+    for i, (t, r) in enumerate(body):
+        if runs and runs[-1][0] == t: runs[-1][1].append(i)
+        else: runs.append([t, [i]])
+    lo = int((f.get("stages") or (5, 6))[0])
+    if len(runs) < lo: p.append(f"only {len(runs)} stage(s) before the verdict: format C tells {lo} or {lo + 1} stages, each a later time passed shared by all its scenes, climbing")
+    small = [str(j + 1) for j, (_t, ix) in enumerate(runs) if not 3 <= len(ix) <= 8]
+    if small and len(runs) >= lo: p.append(f"stage(s) {', '.join(small[:6])} have too few or too many scenes: a stage is 4 to 7 scenes under one label")
+    turn = list(f.get("turn") or ())
+    if turn:
+        at = [j for j, (_t, ix) in enumerate(runs) if any(body[i][1] == turn[0] for i in ix)]
+        if at and (at[0] == 0 or at[0] == len(runs) - 1 or not any(body[i][1] == turn[1] for i in runs[at[0]][1])):
+            p.append(f"the turn ({turn[0]}, {turn[1]}) is not inside one middle stage: put both scenes in a stage that is neither the first nor the last, under its label")
+    return p
 
 
 def story_issues(sc, fmt):
@@ -227,7 +269,7 @@ def plan(sc, tl, fmt):
             "sounds": moments(shots, fmt, total, (sc or {}).get("subject")),      # COMPANY C5: make() renders them beside the bed, short_bed measures the bed outside them
             "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float), "words": int(f.get("caption_words") or 1)},
             "promise": {"text": " ".join(str((sc or {}).get("promise") or "").split()), "at": 0.0},
-            "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") == "unfinished" else "",
+            "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") in ("unfinished", "whole") else "",      # PART B C: stamped on a whole story too
             **({"promise": {"text": f"DAY {int((sc or {}).get('day') or 1)}", "at": 0.0}, "bar": " ".join(str((sc or {}).get("bar") or "").split()[:1]).upper()}
                if f.get("ending") == "next_day" else {})}
 
@@ -249,9 +291,13 @@ def moments(shots, fmt, total, subject=""):
         if runs: runs[-1][2] = starts[i]
         runs.append([k, starts[i], float(total)])
     pay = len(sc) - 1; hits = []
-    if f.get("ending") == "unfinished": hits.append({"at": starts[pay], "why": "verdict"})
+    if f.get("ending") == "whole":                                         # PART B C: the rise into the verdict's FIRST scene; a hit where each stage begins
+        rl = [str(s.get("role") or "") for s in sc]; k = next((i for i, r in enumerate(reversed(rl)) if r != "verdict"), len(rl)); pay = len(sc) - k if 0 < k < len(sc) else len(sc) - 1
+        hits += [{"at": starts[i], "why": "stage"} for i in range(1, pay) if i == 1 or str(sc[i].get("label") or "") != str(sc[i - 1].get("label") or "")]
+    if f.get("ending") in ("unfinished", "whole"): hits.append({"at": starts[pay], "why": "verdict"})
     turn = next((i for i, s in enumerate(sc) if f.get("turn") and s.get("role") == f["turn"][0]), None)
-    if turn is not None: hits.append({"at": starts[turn], "why": "turn"})
+    if turn is not None and all(abs(h["at"] - starts[turn]) > 0.01 for h in hits): hits.append({"at": starts[turn], "why": "turn"})
+    hits.sort(key=lambda h: h["at"])
     end = starts[pay] - (HUSH_S if any(h["at"] == starts[pay] for h in hits) else 0.0); a = max(starts[pay - 1] + 0.2, end - RISE_S)
     rise = [round(a, 2), round(end, 2)] if end - a >= 0.5 else []
     skip = ([[rise[0], round(starts[pay], 2)]] if rise else []) + [[round(h["at"] - HUSH_S - 0.05, 2), round(h["at"] + HIT_S, 2)] for h in hits]
@@ -558,11 +604,14 @@ def ass(tl, path, pl, W, H):
         while k > 100 and any(_width(ln_, s * k / 100.0, W, H, m) > avail for ln_ in lines): k -= 1
         return "{\\fscx%d\\fscy%d\\t(0,%d,\\fscx100\\fscy100)}" % (k, k, ms) if k > 100 else ""
     for k, sc_ in enumerate(scenes):
-        a = max(float(sc_["start"]), top_s if pr else 0.0); e = loop_at if k == len(scenes) - 1 else float(sc_["end"])
+        if k and _clean(sc_.get("label")).upper() == _clean(scenes[k - 1].get("label")).upper(): continue      # PART B C: a stage's label stays up once, it pops when it changes
+        j = k
+        while j + 1 < len(scenes) and _clean(scenes[j + 1].get("label")).upper() == _clean(sc_.get("label")).upper(): j += 1
+        a = max(float(sc_["start"]), top_s if pr else 0.0); e = loop_at if j == len(scenes) - 1 else float(scenes[j]["end"])
         lb = _clean(sc_.get("label")).upper()
         if lb and e - a > 0.1:                                 # REVIEW1 S10: fitted at its pop (125%); JOIN5: wrapped at its size, never under least_size, the pop no wider than the line
             lines, s = _wrap(lb, lab, avail, W, H, m, 1.0, 1 if pl.get("bar") else 2); pp = pop(lines, s, 1.25, 180)      # one line over B's bar (its clock of the day), two at most
-            blk, end = _block(lines, s, ink(H * 0.07, LABEL_FS), H, m); low = max(low, end); last = end if k == len(scenes) - 1 else last
+            blk, end = _block(lines, s, ink(H * 0.07, LABEL_FS), H, m); low = max(low, end); last = end if j == len(scenes) - 1 else last
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, lab)}{pp}{ln}")
     vd = _clean(pl.get("verdict")).upper()
     if vd and scenes:
