@@ -373,7 +373,8 @@ def missed(tool, ep=None):
             key = f"clip_sound_missed|{now_utc().strftime('%Y-%m')}"
             if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""      # once a month, read or not
             from whatifs import notify as NT
-            return NT.send("audio_drop", CLIP_MISSED, tier="week", dedupe_key=key) or key
+            return NT.send("voice_month", CLIP_MISSED, tier="week", dedupe_key=key) or key      # the month's voice-and-sound line (its own key); never "audio_drop":
+                                                                                                 # that kind is the Instagram audio drop milestone, kept only while a sender is left
         return ""
     except Exception as e: log(f"the {tool} note was not written: {scrub(e)[:120]}", "WARN"); return ""
 

@@ -182,9 +182,9 @@ def test_a_video_with_none_of_its_clip_sounds_is_told_once_a_month(monkeypatch, 
     shots = [{"type": "still"}, {"type": "kling", "prompt": "a harbour at dawn"}]; units = [{"text": "a"}, {"text": "b"}]
     job = types.SimpleNamespace(files={"clips": {1: c1}}, shots=shots, units=units, segmeta=[{"i": 1, "k": 0, "f0": 0, "nf": int(4 * fps), "clip": True}], ep="EPTS2")
     assert CS.long_pieces(job) is None
-    line, = _owner("audio_drop")                                                             # 8015d81: a log line only
-    assert "none of its clips' own sounds" in line["text"] and NT.klass("audio_drop") == NT.INFORM and not re.search(r"fal|EPTS|mmaudio", line["text"])
-    assert CS.long_pieces(job) is None and len(_owner("audio_drop")) == 1                     # once a month
+    line, = [r for r in _owner("voice_month") if r["dedupe_key"].startswith("clip_sound_missed|")]      # 8015d81: a log line only
+    assert "none of its clips' own sounds" in line["text"] and NT.klass("voice_month") == NT.INFORM and not re.search(r"fal|EPTS|mmaudio", line["text"])
+    assert CS.long_pieces(job) is None and len(_owner("voice_month")) == 1 and not _owner("audio_drop")      # once a month
 
 
 # ------------------------------------------------------------------ TV1 a, d, g: the generated paper, the library's tab, the sound's month stop
