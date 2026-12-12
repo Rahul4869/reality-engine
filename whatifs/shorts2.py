@@ -553,7 +553,7 @@ def write(topic, fmt, hook, ep, hist):
     from whatifs.org import finance as FIN
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
-                          fake_key="short_script", max_tokens=1500) for k in range(n)])
+                          fake_key="short_script", max_tokens=FMT.short_tokens(fmt)) for k in range(n)])
     for o in outs:
         if day and isinstance(o, dict): o["day"] = day                # the day is the code's, never the writer's
     good = [o for o in outs if not valid(o, fmt)]
@@ -574,7 +574,7 @@ def write(topic, fmt, hook, ep, hist):
     if left or jn:
         fx = ask("short_writer", system, base + ("REWRITE this Short once. Keep the idea and what works; repair EXACTLY these measured problems:\n- " + "\n- ".join(left) if left else "REWRITE this Short once. Keep the idea and what works.")
                  + ("\nTHE BLIND JUDGES FOUND THIS WEAKEST IN IT - mend it too:\n- " + "\n- ".join(jn) if jn else "")
-                 + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=1500)
+                 + "\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=FMT.short_tokens(fmt))
         fx = _carried(sc, fx)                                         # K4 (MEND list): what the writer was not asked to change is never lost (format B's bar and series)
         if not valid(fx, fmt) and (left or not SEAT.script_issues(dict(fx, **({"day": day} if day else {})), fmt, hist)): sc = dict(fx); fixed = 1      # K15b: a fix for the judges' note alone never makes a clean script unclean
         if day: sc["day"] = day
@@ -610,7 +610,7 @@ def opt_write(brief, text, ep):
     from whatifs.org import learning as LRN
     fmt = brief["format"]
     out = ask("short_writer", FMT.short_brief(fmt, brief.get("hook") or "", []) + LRN.card_block(text), f"PREMISE: {brief['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n",
-              episode=ep, fake_key="short_script", max_tokens=1500)
+              episode=ep, fake_key="short_script", max_tokens=FMT.short_tokens(fmt))
     return dict(out, _fmt=fmt, _premise=brief["premise"]) if isinstance(out, dict) else out
 
 def opt_gates(draft):
@@ -1121,7 +1121,7 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
                  f"WHAT IT MISSED: {res.get('why')}.\n")
         with cost_mark(EAR_REWRITE):
             fx = ask("short_writer", system, base + heard + "REWRITE this Short once so that a stranger who only HEARS it understands its premise in the first seconds and keeps "
-                     "listening. Keep the premise, the format and what works.\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=1500)
+                     "listening. Keep the premise, the format and what works.\nThe Short:\n" + _shown(sc), episode=ep, fake_key="short_fix", max_tokens=FMT.short_tokens(fmt))
             fx = _carried(sc, fx)
             if valid(fx, fmt):
                 log(f"Short {ep}: the stranger's ear missed it; the rewrite had not the shape asked for ({', '.join(valid(fx, fmt))[:120]}) - the first version is made", "WARN", ep); return sc, v, pl, g
