@@ -115,7 +115,7 @@ def record(ep, vid, vs, thumbs):
         dl = pick_deadline(ep); when = NT.his_time(dl) if dl else f"{S('THUMB_APPROVAL_HOURS')} hours"
         btns = [("Keep A" if v["key"] == "A" else f"Pick {v['key']}", f"PICK {ep} {v['key']}") for v in vs]      # v12 B-OWNER: the mail's own picks, one tap each
         hrs = max(0.01, (dl - now_utc()).total_seconds() / 3600) if dl else S("THUMB_APPROVAL_HOURS", float)        # the card expires at the pick deadline
-        try: NT.mail("title_pick", f"Pick the title + thumbnail ({ep})", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html=f"<p>The video is scheduled with A. Pick another before <b>{when}</b> (2 hours before release) and it is "
+        try: NT.mail("title_pick", "Pick the title + thumbnail of your next long video", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html=f"<p>The video is scheduled with A: Keep A leaves it so. Pick another before <b>{when}</b> (2 hours before release) and it is "
                        f"switched before release; no pick = A stays.</p><ul>{li}</ul>"
                        f"<p>Optional, after release: YouTube's own A/B test (Studio on a computer, or Chrome on your phone with Desktop site): "
                        f"<a href='https://studio.youtube.com/video/{vid}/edit'>open this video in Studio</a> → Test &amp; Compare.</p>")
