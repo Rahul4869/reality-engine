@@ -1090,6 +1090,12 @@ def _finish_keep(st, ep, **part):
         a = CK._assets_of(row); st.update("Episodes", "episode_id", ep, {"assets": dict(a, _finish=dict(a.get("_finish") or {}, **part))})
     except Exception as e: log(f"{ep}: what this finish bought was not kept for a retry ({scrub(e)[:120]}) - a retry would buy it again", "WARN", ep)
 
+def _qc_keepable(chk):
+    """DUET 20 (11): may this final check stand for a retry over the same master? Not when the picture judge did not look - unreachable
+    (problem vision_unavailable), or its info says "no frames" / "unavailable" (qc.vision_check, QC_VISION_REQUIRED FALSE): a retry asks it again."""
+    if not isinstance(chk, dict) or any(isinstance(p, dict) and p.get("code") == "vision_unavailable" for p in chk.get("problems") or []): return False
+    return str((chk.get("info") or {}).get("vision") or "") not in ("no frames", "unavailable")
+
 def _finish_file(fin, out, name, key):
     """LIST D (D3): the thumbnail an earlier pass kept (Drive id fin["thumbs"][key]) as out/name - the file there, else fetched from Drive; "" when none."""
     fid = str((fin.get("thumbs") or {}).get(key) or ""); p = os.path.join(out, name)
@@ -1140,14 +1146,14 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     try: msha = "" if fix else REL_.sha(job.master)        # D3: the final QC of THIS very file is read from the record (its picture judge is a paid call)
     except Exception: msha = ""
     q_ = fin.get("qc") or {}
-    if msha and q_.get("sha") == msha and isinstance(q_.get("chk"), dict):
+    if msha and q_.get("sha") == msha and isinstance(q_.get("chk"), dict) and _qc_keepable(q_["chk"]):      # DUET 20 (11): a record whose picture judge did not look is asked again
         chk = q_["chk"]; notes = []; log(f"{ep}: the final QC of this very film is on record ({'PASS' if chk.get('ok') else 'problems'}) - read, its picture judge not paid again", "INFO", ep)
     else:
         chk = QC.full_check(job.qc_ctx()); notes = []
         for wait in (90, 240):          # v8.3: if the ONLY problem is that the independent picture judge was unreachable, give it time to come back before holding
             if chk["ok"] or not all(p["code"] == "vision_unavailable" for p in chk["problems"]): break
             log(f"picture judge unreachable - waiting {wait}s and asking again", "WARN"); time.sleep(wait); chk = QC.full_check(job.qc_ctx())
-        if msha and not any(p.get("code") == "vision_unavailable" for p in chk.get("problems") or []):      # D3: an unreachable judge is never kept as its answer
+        if msha and _qc_keepable(chk):                   # D3: an unreachable judge is never kept as its answer; DUET 20 (11): nor a check it did not look at
             try: js = json.loads(json.dumps(chk, default=str))
             except Exception: js = None
             if js is not None and len(json.dumps(js)) <= 20000: _finish_keep(st, ep, qc={"sha": msha, "chk": js})
