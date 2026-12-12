@@ -621,12 +621,20 @@ def sound_inr(fmt, seconds):
     usd = sum(_price(k, b) for k, b in need if len(_rows(k, fmt, b)) < S("ELEVEN_SOUND_VARIANTS", int))
     return min(usd, S("ELEVEN_SOUND_USD_MONTH", float) / max(1, S("SHORTS_PER_MONTH", int))) * S("USD_INR", float)
 
+def _name(kind, mood, bucket, seed): return f"sound_{kind}_{mood}_{str(bucket).replace('.', '_')}_{_tag(seed)}.wav"
+
 def _load(row, sr):
-    p = os.path.join(WORK, "_sound_lib", os.path.basename(str(row["file"]).replace("drive:", "")))
+    """DUET 20 (13): a row's file is "drive:<id>", or "drive:<id>#<name>" when Drive's id is not the piece's own name (live): the copy in the work
+    folder keeps the name, Drive is asked by the id."""
+    fid, _, nm = str(row["file"]).replace("drive:", "").partition("#")
+    p = os.path.join(WORK, "_sound_lib", os.path.basename(nm or fid))
     if not os.path.exists(p):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         from whatifs import publish as PUB
-        PUB.drive_download(str(row["file"]).replace("drive:", ""), p)
+        PUB.drive_download(fid, p)
+    return _read(p, sr)
+
+def _read(p, sr):
     import soundfile as sf
     a, r = sf.read(p, dtype="float32")
     if a.ndim > 1: a = a.mean(1)
@@ -648,16 +656,18 @@ def _buy(kind, mood, bucket, seed, sr):
     try:
         a = _decode(_fetch(((j or {}).get("audio") or {})["url"]), sr)
         if a.size < int(0.4 * sr) or float(np.abs(a).max()) < 1e-3: raise RuntimeError("an empty or silent piece")
+    except Exception as e: log(f"the {kind} bought was not kept ({scrub(e)[:160]})", "WARN"); return None
+    try:                                                                # DUET 20 (13): from here the paid piece is never dropped - it plays in this Short
         import soundfile as sf
-        name = f"sound_{kind}_{mood}_{str(bucket).replace('.', '_')}_{_tag(seed)}.wav"
+        name = _name(kind, mood, bucket, seed)
         d = os.path.join(WORK, "_sound_lib"); os.makedirs(d, exist_ok=True); p = os.path.join(d, name); sf.write(p, a, sr, subtype="PCM_16")
         from whatifs import publish as PUB
-        fid = PUB.drive_upload(p, name)[0]
-        if fid != name: os.replace(p, os.path.join(d, os.path.basename(str(fid))))
-        safe_append("Sound_Library", [{"ts": iso(), "kind": kind, "mood": mood, "bucket": bucket, "file": f"drive:{fid}", "seconds": round(a.size / sr, 2),
-                                       "usd": round(usd, 4), "model": mid, "prompt": (args.get("prompt") or args.get("text"))[:200]}])
-        return a
-    except Exception as e: log(f"the {kind} bought was not kept ({scrub(e)[:160]})", "WARN"); return None
+        fid = str(PUB.drive_upload(p, name)[0])
+        if not safe_append("Sound_Library", [{"ts": iso(), "kind": kind, "mood": mood, "bucket": bucket, "file": f"drive:{fid}" + ("" if fid == name else f"#{name}"),
+                                              "seconds": round(a.size / sr, 2), "usd": round(usd, 4), "model": mid, "prompt": (args.get("prompt") or args.get("text"))[:200]}]):
+            log(f"the {kind} bought is on Drive ({fid}) but its library row was not written: it plays in this Short", "WARN")
+    except Exception as e: log(f"the {kind} bought plays in this Short, but the library could not keep it ({scrub(e)[:160]})", "WARN")
+    return a
 
 def piece(kind, mood, bucket, seed, sr=48000):
     """A piece of the library for this Short: looked up BEFORE anything is bought; a new one is bought only while the library holds fewer than
@@ -666,6 +676,10 @@ def piece(kind, mood, bucket, seed, sr=48000):
     mine = [r for r in rows if _tag(seed) in str(r.get("file"))]                # this Short's own piece (a remake buys nothing again)
     if mine:
         try: return _load(mine[-1], sr)
+        except Exception as e: log(f"this Short's {kind} could not be read again ({scrub(e)[:120]})", "WARN")
+    own = os.path.join(WORK, "_sound_lib", _name(kind, mood, bucket, seed))      # DUET 20 (13): bought in this work folder, its row or its Drive copy not written
+    if not mine and os.path.isfile(own):
+        try: return _read(own, sr)
         except Exception as e: log(f"this Short's {kind} could not be read again ({scrub(e)[:120]})", "WARN")
     from whatifs import governor as G      # hook (the tools join part B, h2 + h7): a yield stops BUYING, never playing a kept piece - the first piece of a kind only while the Shorts' music is on, a variety piece only while the month's sound line holds its price
     if len(rows) < max(1, S("ELEVEN_SOUND_VARIANTS", int)) and G.tool_on("short_music") and (not rows or (G.tool_on("sound_variety") and _price(kind, bucket) <= G.variety_left_usd() + 1e-9)):
