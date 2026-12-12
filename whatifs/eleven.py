@@ -32,6 +32,7 @@ MOOD = {"A": "Cinematic instrumental underscore for a short science story: a slo
              "steady and unobtrusive so a voice can speak over it; no vocals",
         "B": "Tense instrumental underscore: calm at first, then tightening steadily with a ticking pulse; minor key; steady and unobtrusive so a "
              "voice can speak over it; no vocals"}
+KEEPS = {"C": "A"}      # PART B C (the desk's ruling 2, 12 Dec): a format that never buys a sound - the whole story takes the pieces kept for A's mood
 SOUND = {"rise": "A cinematic riser that swells and builds tension upward into an impact; no music, no voices",
          "hit": "A deep cinematic boom hit with a heavy wooden gavel strike and a short ringing tail; no music, no voices"}
 
@@ -149,7 +150,7 @@ def speakers(blend, speaker_blends, seed):
     f = _forced()
     if str(seed or "").endswith("|short") or str(seed or "").startswith("voice_trial|"):
         from whatifs import formats as FMT
-        v = (f[2] if f and f[2] else "") or str((S("ELEVEN_VOICE_A") if FMT.short_current() == "A" else S("ELEVEN_VOICE_B")) or "").strip() or DEFAULT_VOICE
+        v = (f[2] if f and f[2] else "") or str((S("ELEVEN_VOICE_A") if FMT.short_current() in ("A", "C") else S("ELEVEN_VOICE_B")) or "").strip() or DEFAULT_VOICE      # PART B C: the whole story speaks in A's voice
         return {str(k).upper(): v for k in list(roles) + ["NARRATOR"]}
     out = {}
     for role, b in roles.items():
@@ -665,6 +666,23 @@ def piece(kind, mood, bucket, seed, sr=48000):
     try: return _load(r, sr)
     except Exception as e: log(f"a kept {kind} could not be read ({scrub(e)[:120]})", "WARN"); return None
 
+def kept_piece(kind, mood, bucket, seed, sr=48000):
+    """PART B C: a piece the library ALREADY holds for `mood` - of this bucket first, else of any - chosen by the Short's id; NEVER bought. None = none kept."""
+    from whatifs.core import safe_rows
+    rows = _rows(kind, mood, bucket) or [r for r in safe_rows("Sound_Library") if r.get("kind") == kind and r.get("mood") == mood and r.get("file")]
+    if not rows: return None
+    rows.sort(key=lambda r: str(r.get("ts"))); r = rows[int(hashlib.md5(str(seed).encode()).hexdigest()[:8], 16) % len(rows)]
+    try: return _load(r, sr)
+    except Exception as e: log(f"a kept {kind} could not be read ({scrub(e)[:120]})", "WARN"); return None
+
+def repeat(a, n, sr=48000, fade_s=1.5):
+    """PART B C: a kept piece played again until it covers n samples, each join an equal-power crossfade of fade_s (no gap, no click, no dip)."""
+    a = np.asarray(a, np.float32); f = max(1, min(int(fade_s * sr), len(a) // 3))
+    if len(a) >= n: return a[:n]
+    t = np.linspace(0.0, np.pi / 2, f, dtype=np.float32); fo, fi = np.cos(t), np.sin(t); out = a.copy()
+    while len(out) < n: out = np.concatenate([out[:-f], out[-f:] * fo + a[:f] * fi, a[f:]])
+    return out[:n]
+
 def _lead(a, sr):
     """The piece from its first sound (a quiet start would leave the Short's first second without its bed)."""
     env_ = np.abs(a); thr = 10 ** (-40 / 20) * (float(env_.max()) + 1e-9); i = int(np.argmax(env_ > thr)) if (env_ > thr).any() else 0
@@ -674,11 +692,14 @@ def bed_pieces(total, sounds, seed, sr=48000):
     """{music, rise?, hit?} for a scenes Short's bed (shortab.music_bed), every piece from ElevenLabs, or None = the code-made sound, WHOLE (off, a
     format with no mood, or any piece missing). The music covers the Short; it is not looped."""
     from whatifs import formats as FMT
-    fmt = FMT.short_current()
-    if not sound_on() or fmt not in MOOD: return None
+    fmt = FMT.short_current(); mood = KEEPS.get(fmt, fmt)
+    if not sound_on() or mood not in MOOD: return None
     got = {}
     for kind, b in _need(total, sounds):
-        a = piece(kind, fmt, b, seed, sr)
+        a = piece(kind, fmt, b, seed, sr) if fmt in MOOD else kept_piece(kind, mood, b, seed, sr)      # PART B C: a whole story buys nothing
+        if a is not None and kind == "music" and fmt not in MOOD: a = repeat(_lead(a, sr), int(float(total) * sr) + sr, sr)      # ... its music is the kept piece repeated
+        if a is None and fmt not in MOOD:
+            log(f"Short {seed}: no {kind} kept for format {mood}'s mood - the whole story takes the code-made sound, whole (it never buys one)", "INFO"); return None
         if a is None or (kind == "music" and len(_lead(a, sr)) < int(float(total) * sr)):
             log(f"Short {seed}: the ElevenLabs {kind} is missing - the code-made sound, whole", "WARN"); return None
         got[kind] = _lead(a, sr) if kind != "hit" else a
