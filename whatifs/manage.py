@@ -1050,6 +1050,9 @@ def learn():
         from whatifs import premise as PR
         PR.refill_bench()
     except Exception as x: log(f"premise bench refill skipped: {scrub(x)}", "WARN")
+    try:                                                        # SEED (12 Dec): the 30 measured-pattern topics are added once (SEED_DONE), then judged by the bench's two blind judges
+        from whatifs import seedbook as SEED; SEED.daily()
+    except Exception as x: log(f"seed step skipped: {scrub(x)}", "WARN")
     flush_log()
 
 def v810_upgrade(st):
@@ -1981,6 +1984,9 @@ def setup():
         from whatifs import premise as PR
         if S("SETUP_FILLS_BENCH", bool) and S("PREMISE_BENCH_ON", bool) and not PR.bench_rows(): PR.refill_bench(force=True)
     except Exception as x: log(f"first bench fill skipped: {scrub(x)}", "WARN")
+    try:                                                       # SEED (12 Dec): after the first bench fill, as in the daily learning job (once, by SEED_DONE)
+        from whatifs import seedbook as SEED; SEED.daily()
+    except Exception as x: log(f"seed step skipped: {scrub(x)}", "WARN")
     v810_upgrade(st)                                           # v8.10: Cast placeholders (owner overwrites), settings notes with the ₹4,000 cap
     try: v931_upgrade(st)                                      # v9.3.1
     except Exception as x: log(f"v9.3.1 default flips skipped: {scrub(x)}", "WARN")
