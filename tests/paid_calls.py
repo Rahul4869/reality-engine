@@ -143,6 +143,11 @@ V12F305_TURN_ADDED = {"watch:scene_turn": 1}
 # closed - the older tests, the default - a Short is unchanged too. Its money is the line "boost_variants" of the cost model.
 V12V4_ADDED = {"text:short_writer": 2}
 
+# The tools join part B (the desk's word, 12 Dec): the stranger's look and hearing of a finished long film are two calls of models.ask_video on the Pro
+# route (whatifs/stranger.py:114, the same on 8015d81: OLD calls). 0bdf990 began counting ask_video as video:<role> (above) without recording them here;
+# their money is the cost model's long stranger lines (whatifs/costguard.py:324-326, {"video:gem_pro": 1} each, the look and the hearing).
+V12_TOOLS_B_COUNTED = {"video:gem_pro": 2}
+
 def allowed_base(base):
     out = dict(base)
     for k, v in V12V2CB2C_COUNTED.items(): out[k] = out.get(k, 0) + v
@@ -155,5 +160,6 @@ def allowed_base(base):
     for k, v in V12V2DB_ADDED.items(): out[k] = out.get(k, 0) + v
     for k, v in V12V1C_ADDED.items(): out[k] = out.get(k, 0) + v
     for k, v in V12DRAWNB_ADDED.items(): out[k] = out.get(k, 0) + v
+    for k, v in V12_TOOLS_B_COUNTED.items(): out[k] = out.get(k, 0) + v      # the tools join part B: counted, not new
     return out
 
