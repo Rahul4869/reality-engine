@@ -1094,7 +1094,8 @@ def _qc_keepable(chk):
     """DUET 20 (11): may this final check stand for a retry over the same master? Not when the picture judge did not look - unreachable
     (problem vision_unavailable), or its info says "no frames" / "unavailable" (qc.vision_check, QC_VISION_REQUIRED FALSE): a retry asks it again."""
     if not isinstance(chk, dict) or any(isinstance(p, dict) and p.get("code") == "vision_unavailable" for p in chk.get("problems") or []): return False
-    return str((chk.get("info") or {}).get("vision") or "") not in ("no frames", "unavailable")
+    info = chk.get("info"); said = info.get("vision") if isinstance(info, dict) else ""      # an info that is no dict says nothing of the judge (kept as before)
+    return str(said or "") not in ("no frames", "unavailable")
 
 def _finish_file(fin, out, name, key):
     """LIST D (D3): the thumbnail an earlier pass kept (Drive id fin["thumbs"][key]) as out/name - the file there, else fetched from Drive; "" when none."""

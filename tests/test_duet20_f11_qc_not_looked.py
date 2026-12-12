@@ -25,6 +25,7 @@ def test_a_check_the_judge_looked_at_is_kept():
     assert EP._qc_keepable(_chk("12 frames, 0 weak match, 0 defects"))
     assert EP._qc_keepable(_chk("12 frames, 4 weak match, 0 defects", problems=("vision_mismatch",)))
     assert not EP._qc_keepable(_chk("unavailable", problems=("vision_unavailable",)))                    # D3 as before
+    assert EP._qc_keepable({"ok": False, "problems": [{"code": "black_frames"}], "info": "planted"})          # an info that is no dict (tests/test_v12_owner.py plants one): kept as before, never a crash
 
 
 def test_both_the_keeping_and_the_reading_ask_it():
