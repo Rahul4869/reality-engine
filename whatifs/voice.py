@@ -497,8 +497,8 @@ def _eleven_wanted(blend, speaker_blends, seed):
     FAL_KEY is there, the month's ElevenLabs money is under its stop - and Google's voice could speak it too (its whole stand-by). The voice labs keep Google's."""
     if str(seed or "") in ("lab", "castlab") or not _gemini_wanted(blend, speaker_blends): return False
     try:
-        from whatifs import eleven as EL
-        return EL.wanted()
+        from whatifs import eleven as EL, governor as G
+        return EL.wanted() and G.tool_on("voice_short" if str(seed or "").endswith("|short") or str(seed or "").startswith("voice_trial|") else "voice_long")      # hook (the tools join part B, h2): Google's voice while the month's plan has the new voice yield
     except Exception: return False
 
 def _eleven_picked(blend, speaker_blends, seed):
