@@ -335,3 +335,33 @@ def test_to4_h1_a_merge_refused_for_the_same_reason_is_one_ledger_row_until_the_
     said["msg"] = "#41 not merged: GitHub said 409: Head branch was modified"
     for h in range(4, 6): EXE.engine_tick(now=T + dt.timedelta(hours=h))
     assert failed() == ["#41 not merged: GitHub said 405: Base branch was modified", said["msg"]], failed()      # a new reason is a new row
+
+
+# ------------------------------------------------------------------ TO5: the parts rule never ships as a namesake (item 636)
+def test_to5_the_parts_rule_ships_off_while_research_the_part_it_would_weigh_is_untraced():
+    from whatifs.org import earn as EARN
+    if EARN.part("D2")["state"] != "traced":                          # today it could judge only the Librarian (Rs 0) and the takeaways (Rs 0, no switch)
+        assert core.DEFAULTS["PARTS_EARN_ON"][0] == "FALSE", core.DEFAULTS["PARTS_EARN_ON"][0]
+
+
+# ------------------------------------------------------------------ TO4: the Showrunner's stale lines; the unread HUMOUR_SHARE row on his Sheet
+def test_to4_the_showrunner_reads_no_second_ending_and_no_second_humour_count_inside_a_format():
+    import inspect
+    from whatifs import room as R, formats as FMT
+    from whatifs.data import STRATEGIES
+    defs = {"S6_question_chain": STRATEGIES["story"]["S6_question_chain"], "medium": STRATEGIES["humour"]["medium"]}
+    drawn = {"story": "S6_question_chain", "humour": "medium"}
+    for f in ("F1", "F2", "F3"):
+        with FMT.using(f): got = R.showrunner_defs(drawn, defs)
+        assert "Final answer loops to the first" not in got["story"] and "max 3" not in got["humour"] and got["humour"].startswith("Cold-open aside"), (f, got)
+    with FMT.using(""): assert R.showrunner_defs(drawn, defs) == {k: defs[v] for k, v in drawn.items()}      # no format: byte for byte as before
+    assert "defs=_j(showrunner_defs(draw[\"strategies\"], ctx[\"defs\"]))" in inspect.getsource(R.scout_and_pick)
+
+
+def test_to4_the_humour_share_row_no_code_reads_is_marked_retired_on_his_sheet_once():
+    from whatifs import manage as MG
+    st = core.store(); st.append("Settings", [{"key": "HUMOUR_SHARE", "value": "20", "note": "the share of wit"}])
+    assert "HUMOUR_SHARE" not in core.DEFAULTS
+    assert MG.retired_marks(st) == ["HUMOUR_SHARE"] and MG.retired_marks(st) == []
+    row = next(r for r in st.rows("Settings") if r.get("key") == "HUMOUR_SHARE")
+    assert row["value"] == "20" and row["note"].startswith("RETIRED: MEND2 M2 ruling 4")       # his value stays as he last saw it

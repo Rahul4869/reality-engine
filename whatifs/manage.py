@@ -891,6 +891,8 @@ def learn():
     except Exception as x: log(f"v12 V2d move skipped: {scrub(x)}", "WARN")
     try: v12v2db_upgrade(st)                                     # v12 V2d-b: the living model leaves the one licensed for research only
     except Exception as x: log(f"v12 V2d-b move skipped: {scrub(x)}", "WARN")
+    try: retired_marks(st)                                       # TOOLS PART B TO4: a cell no code reads any more is marked RETIRED on his Sheet (HUMOUR_SHARE)
+    except Exception as x: log(f"the retired cells were not marked: {scrub(x)}", "WARN")
     try: v12v2b_upgrade(st)                                      # v12 V2b: F3 joins the mix (the shares 60 / 20 / 20, his own values stay)
     except Exception as x: log(f"v12 V2b move skipped: {scrub(x)}", "WARN")
     try: v12v4_upgrade(st)                                      # v12 V4: the two spin-offs paused, the Max credit's old end date cleared (his own values stay)
@@ -1377,6 +1379,19 @@ def v12v2cb2b_upgrade(st):
             st.update("Settings", "key", k, {"value": "FALSE", "note": f"PAUSED by the v12 V2c-b2b move (it was TRUE): {why}. TRUE switches it back on - through the old upload, nothing read back"}); done.append(k)
     set_setting("V12V2CB2B_MOVE_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("v12 V2c-b2b: a long video makes no cut-down reels any more; the special reels are paused; marked on the Sheet: " + ", ".join(done))
+    return done
+
+RETIRED_UNREAD = (("HUMOUR_SHARE", "MEND2 M2 ruling 4 (11 Dec): no code reads this cell any more - the writer is given the format's ONE humour number (formats.block); the value is left as you last saw it"),)
+
+def retired_marks(st):
+    """TOOLS PART B TO4 (MEND2_RESULT line 38): a cell no code reads any more is marked RETIRED in its note on a live Sheet - its value is left as he
+    last saw it - so no row on his Sheet looks alive when nothing reads it. Runs at every set-up; a row is marked once (its note says so). Returns
+    the keys it marked."""
+    have = {r.get("key"): r for r in st.rows("Settings")}; done = []
+    for k, why in RETIRED_UNREAD:
+        if k in have and k not in DEFAULTS and not str(have[k].get("note") or "").startswith("RETIRED"):
+            st.update("Settings", "key", k, {"note": "RETIRED: " + why}); done.append(k)
+    if done: log("cells no code reads any more are marked RETIRED on the Sheet: " + ", ".join(done))
     return done
 
 V12V2D_FLIPS = (("LLM_EST_INR", "176", "170"),)          # the cut-downs' planning call is gone: the writing allowance loses it
@@ -2038,6 +2053,8 @@ def setup():
     except Exception as x: log(f"v12 V2d move skipped: {scrub(x)}", "WARN")
     try: v12v2db_upgrade(st)                                     # v12 V2d-b: the living model leaves the one licensed for research only
     except Exception as x: log(f"v12 V2d-b move skipped: {scrub(x)}", "WARN")
+    try: retired_marks(st)                                       # TOOLS PART B TO4: a cell no code reads any more is marked RETIRED on his Sheet (HUMOUR_SHARE)
+    except Exception as x: log(f"the retired cells were not marked: {scrub(x)}", "WARN")
     try: v12v2b_upgrade(st)                                      # v12 V2b: F3 joins the mix (the shares 60 / 20 / 20, his own values stay)
     except Exception as x: log(f"v12 V2b move skipped: {scrub(x)}", "WARN")
     try: v12v4_upgrade(st)                                      # v12 V4: the two spin-offs paused, the Max credit's old end date cleared (his own values stay)

@@ -13,6 +13,19 @@ from whatifs import sound as SD
 
 def _j(x, n=6000): s = json.dumps(x, ensure_ascii=False); return s[:n]
 
+def showrunner_defs(strategies, defs):
+    """TOOLS PART B TO4 (MEND2_RESULT line 38): the drawn strategies' definitions as the SHOWRUNNER reads them - MEND2 M2 rulings 3 and 4 reach it
+    too: with a format in force the story's own last line leaves (formats.story_def: the format's ending is the ONE ending rule) and the humour
+    level's own count leaves (the format's ONE humour number, formats.block, is the one the writer is held to). No format = byte for byte as before."""
+    from whatifs import formats as FMT
+    out = {}
+    for k, v in strategies.items():
+        t = defs.get(v, "")
+        if k == "story": t = FMT.story_def(t)
+        elif k == "humour" and FMT.current() in FMT.FORMATS: t = re.sub(r"\s*\(max \d+\)", "", str(t or ""))
+        out[k] = t
+    return out
+
 def context():
     st = store()
     banned = [r["phrase"] for r in st.rows("Banned")]
@@ -178,7 +191,7 @@ def scout_and_pick(draw, ctx, episode):
                    "the other pitches are only candidates for the tease of the next case." if tz and tz.get("ladder") else
                    "TEASED AT THE END OF OUR LAST VIDEO (viewers were promised it): the FIRST pitch. Choose it and keep its premise unless it breaks a channel rule." if tz else "")
         forced = bool(tz and tz.get("ladder"))                     # MEND2 M2 ruling 7: a pitch the ladder forces is not chosen
-        spine = ask("showrunner", FE.inject(GR.insert_before_json(P.fill(P.SHOWRUNNER_SET if tz and tz.get("ladder") else P.SHOWRUNNER, pitches=_j(good[:5]), draw=_j(draw), defs=_j({k: ctx["defs"].get(v, "") for k, v in draw["strategies"].items()}),
+        spine = ask("showrunner", FE.inject(GR.insert_before_json(P.fill(P.SHOWRUNNER_SET if tz and tz.get("ladder") else P.SHOWRUNNER, pitches=_j(good[:5]), draw=_j(draw), defs=_j(showrunner_defs(draw["strategies"], ctx["defs"])),
                     trends=ctx["trends"], lessons=ctx["lessons"], research=ctx.get("research", "")[:3000]), "\n".join(x for x in (PB.text_for("showrunner", draw.get("playbook")), tz_note, CR.brief("showrunner"), _show_block(), _format_block("showrunner"), _psyche_block(episode), _occasion_block()) if x)), "showrunner"), "Set the spine." if forced else "Choose and set the spine.", episode=episode, fake_key="showrunner")
         if not spine.get("premise"): return None
         if tz and tz.get("ladder"):                                 # v12 V2c-b: the promoted Short's premise is kept word for word BY CODE (check topic_ladder compares them)
