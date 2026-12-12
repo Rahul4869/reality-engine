@@ -142,7 +142,7 @@ def test_before_the_pairs_are_measured_the_share_is_said_and_nothing_is_held(mon
     _real(monkeypatch, {"a.mp4": _sig(range(0, 50)), "b.mp4": _sig(list(range(0, 40)) + list(range(300, 310)))})
     CON._pictures_alike({"ep": LONG_ON_A}, "long", "a.mp4")
     s, why = CON._pictures_alike({"ep": LONG_ON_B}, "long", "b.mp4")
-    assert s == CON.PASS and why == f"MEASURED, NOT HELD: 80% of its pictures are near-copies of {LONG_ON_A}'s (the limit is set from real films first)", why
+    assert s == CON.NA and why == f"measured, not held: 80% of its pictures are near-copies of {LONG_ON_A}'s (limit 60%; it holds once LOOK_HOLD_ON is TRUE)", why      # LIST D (D5; F3): N/A, never a pass
     assert [r["episode_id"] for r in _rows()] == [LONG_ON_A, LONG_ON_B]          # the share is measured and stored all the same
     core.set_setting("LOOK_HOLD_ON", "TRUE"); assert CON._pictures_alike({"ep": LONG_ON_B}, "long", "b.mp4")[0] == CON.FAIL          # the switch of the hold
 

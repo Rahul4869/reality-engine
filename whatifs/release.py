@@ -713,7 +713,7 @@ def report(sid, now=None):
 # ------------------------------------------------------------------ LIST D (D1, D2): THE RELEASE RULE, asked at the moment a Short is sent
 WORD = "his word"                       # `checks` of a kept Short he posted with "Post it": "his word (<the judgements he overruled>)" - his word outlives a retry
 LOOKS = ("short_look", "short_stranger")      # the checks that LOOK at the finished film (the look bar, the stranger)
-NOT_PART = ("not part of format", "a record, never a hold", "the look check is off", "the look bar is switched off")      # an N/A of a look row that is no check of the Short (contract.off, RECORD_NOTE, LOOK_OFF)
+NOT_PART = ("not part of format", "a record, never a hold", "the look check is off", "the look bar is switched off", "switched off (CONTRACT_OFF)")      # an N/A of a look row that is no check of the Short (contract.off, RECORD_NOTE, LOOK_OFF)
 
 def _names_in(text):
     import re as _re

@@ -261,7 +261,7 @@ def test_the_short_gate_judges_seven_checks_before_any_picture(setting):
     g = led(gate(good(), units=[])); assert [g[c][0] for c in four] == ["FAIL"] * 4 and "without its real voice timeline" in g["short_open"][1]
     g = led({"ep": "SHT1"}); assert g["short_open"] == ("FAIL", "no Short script reached the short gate")
     setting("SHORT_SEAT_ON", "FALSE"); g = led(gate(bad)); assert [g[c][0] for c in four] == [CON.NA] * 4; setting("SHORT_SEAT_ON", "TRUE")
-    setting("CONTRACT_OFF", "short_plain"); assert "short_plain" not in led(gate(bad))
+    setting("CONTRACT_OFF", "short_plain"); assert led(gate(bad))["short_plain"] == (CON.NA, CON.OFF_NOTE)      # LIST D (D5; F5): in the ledger as not checked, holding nothing
 
 # ------------------------------------------------------------------ wiring, levers, the one-time move
 def test_the_shorts_studio_is_wired_and_its_levers_are_ruled(setting):

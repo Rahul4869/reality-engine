@@ -454,7 +454,8 @@ def test_the_contract_check_fails_when_the_palace_is_not_fit(monkeypatch, settin
     o = next(i for i in P.seed_items()[0] if i["owner_input"])["id"]; force(o, summary="The brand is What Ifs and nothing else, said the owner once.")
     s, evd = CON.p_palace_health({}); assert s == CON.FAIL and o in evd and "retired concept" in evd      # the owner's words can not be auto-repaired: the episode is held
     g = CON.run("script", {"d": {}, "room": {"script": "x"}}, "EPPAL2"); assert g["ok"] is False and "palace_health" in [f for f, _ in g["failed"]]
-    setting("CONTRACT_OFF", "palace_health"); assert "palace_health" not in [r["feature"] for r in CON.run("script", {"d": {}, "room": {"script": "x"}}, "EPPAL3", write=False)["rows"]]
+    setting("CONTRACT_OFF", "palace_health"); g = CON.run("script", {"d": {}, "room": {"script": "x"}}, "EPPAL3", write=False)
+    assert "palace_health" not in [f for f, _ in g["failed"]] and [(r["status"], r["evidence"], r.get("part")) for r in g["rows"] if r["feature"] == "palace_health"] == [(CON.NA, CON.OFF_NOTE, False)]      # LIST D (D5; F5): in the ledger as not checked
 
 def test_health_names_what_is_wrong_in_the_index():
     P.maintain(); a = put(title="An item that will be damaged by hand")["id"]; assert P.health()["ok"]

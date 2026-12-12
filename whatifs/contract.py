@@ -229,7 +229,9 @@ def _pictures_alike(ctx, kind, path):
     try: best, who = LIKE.check(LIKE.signature(path), ctx.get("ep", ""), kind)
     except Exception as e: return FAIL, f"the look guard did not run ({str(e)[:80]})"
     if best > S("LOOK_SIMILAR_MAX", float) and S("LOOK_HOLD_ON", bool): return FAIL, f"{best:.0%} of its pictures are near-copies of {who}'s (limit {S('LOOK_SIMILAR_MAX', float):.0%})"
-    if best > S("LOOK_SIMILAR_MAX", float): return PASS, f"MEASURED, NOT HELD: {best:.0%} of its pictures are near-copies of {who}'s (the limit is set from real films first)"
+    if best > S("LOOK_SIMILAR_MAX", float):                   # LIST D (D5; job 8 F3): measured and said, NOT HELD - and never counted as a passed check
+        w = f"measured, not held: {best:.0%} of its pictures are near-copies of {who}'s (limit {S('LOOK_SIMILAR_MAX', float):.0%}; it holds once LOOK_HOLD_ON is TRUE)"
+        return off(w) if kind == "short" else (NA, w)          # a Short's row: not part of this run (K2: shorts2._not_checked skips it); a long video's: N/A (holds nothing)
     return PASS, f"at most {best:.0%} of its pictures resemble one of the last ten ({who or 'none yet'})"
 
 def p_look_variety(ctx):
@@ -1411,6 +1413,7 @@ def enabled(fid):
     off = {x.strip() for x in str(S("CONTRACT_OFF") or "").split(",") if x.strip()}
     return fid not in off
 
+OFF_NOTE = "switched off (CONTRACT_OFF): not checked"      # LIST D (D5; job 8 F5): the row of a check in CONTRACT_OFF - N/A, not part of this run (shorts2._not_checked, release.NOT_PART read it)
 RECORD_NOTE = "a record, never a hold"      # ROLES B1 (item 636): the start of the words of a record row's FAIL written N/A (shorts2._not_checked reads it)
 
 def record_rows():
@@ -1435,9 +1438,10 @@ def run(stage, ctx, ep, write=True, only=None):
     fmt = str((ctx.get("d") or {}).get("format") or "") if isinstance(ctx.get("d"), dict) else ""      # v12 V2a: the three-tier contract - a DEVICE is judged by the episode's format
     rec, noted = record_rows(), []                                   # ROLES B1: a record row never holds a video
     for fid, stg, probe, what in FEATURES:
-        if stg != stage or not enabled(fid) or (only is not None and probe not in only): continue
+        if stg != stage or (only is not None and probe not in only): continue
         rule = FMT.rule(fid, fmt); part = True
-        if rule == "never": status, ev = NA, f"not part of format {fmt} ({FMT.name(fmt)})"
+        if not enabled(fid): status, ev, part = NA, OFF_NOTE, False      # LIST D (D5; job 8 F5): in the ledger as not checked (the cell's promise), never a hold - its row was dropped
+        elif rule == "never": status, ev = NA, f"not part of format {fmt} ({FMT.name(fmt)})"
         else:
             try: res = probe(ctx); status, ev = res; part = getattr(res, "part", True)      # K2: `off(why)` = not part of this run
             except Exception as e: status, ev = FAIL, f"check crashed: {scrub(e)[:120]}"

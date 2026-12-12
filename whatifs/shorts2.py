@@ -1329,7 +1329,8 @@ def _not_checked(gates):
     that is not PASS - COULD NOT LOOK (a gate or tool that did not run, a void judge, a kit filed but unread, a waived row) or FAIL - keeps it."""
     from whatifs import contract as CON
     gs = list(gates or ())
-    if len(gs) < 2 or any(not isinstance(x, dict) or not x.get("rows") for x in gs): return "not every gate of the Short ran"
+    if len(gs) < 2 or any(not isinstance(x, dict) or not [r for r in x.get("rows") or [] if not str(r.get("evidence") or "").startswith(CON.OFF_NOTE)] for x in gs):
+        return "not every gate of the Short ran"                # LIST D (D5; F5): a gate whose every row he switched off (CONTRACT_OFF) did not run, as when its rows were dropped
     bad = [str(r.get("feature")) for x in gs for r in x["rows"] if r.get("status") != CON.PASS and r.get("part", True) is not False
            and not str(r.get("evidence") or "").startswith(("not part of format", CON.RECORD_NOTE))]      # K2: a row written part=False is no check of the Short; ROLES B1: nor a row a format never has, nor a record row ("a record, never a hold")
     return ("not every check ran and passed (" + ", ".join(bad) + ")") if bad else ""
