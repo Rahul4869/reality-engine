@@ -1125,7 +1125,7 @@ def test_a_long_video_about_a_short_that_wins_at_48_hours_gets_one_order_under_i
     q = [x for x in st.rows("Breakout_Queue") if x["video_key"] == "E9"]
     assert [f["key"] for f in found] == ["E9"] and len(q) == 1 and q[0]["status"] == "ORDERED" and q[0]["due"]
     assert not [r for r in st.rows("Owner_Actions") if r["kind"] == "breakout" and "approve" in r["text"].lower()]
-    msg = [r for r in st.rows("Owner_Actions") if r["kind"] == "breakout"]; assert len(msg) == 1 and msg[0]["text"].startswith("A long video is taking off: E9 is at 9.0 times the usual 100")
+    msg = [r for r in st.rows("Owner_Actions") if r["kind"] == "breakout"]; assert len(msg) == 1 and msg[0]["text"].startswith("Your long video is taking off: it is at 9.0 times the usual 100")
     assert json.loads(msg[0]["buttons"]) == [["Stop it", "BREAKOUT NO E9"]] and float(LAD.row("SHW")["multiple"]) == 7.5      # the Short's own multiple is not written over
     assert SH._order_premise(q[0]) == "What if the Moon left tonight?" and LAD.order_row("E9")["id"] == "SHW"
 

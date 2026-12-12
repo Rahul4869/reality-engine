@@ -405,8 +405,9 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
     except Exception as e: log(f"winner memo not written: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import notify as NT
-        NT.send("breakout", f"{'A Short' if short else 'A long video'} is taking off: {key} is at {rel} after {int(mark)} hours. ONE follow-up Short on its topic is being made within {int(hours)} hours "
-                f"(paid from the breakout fund or the reserve). Nothing to do. https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
+        name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
+        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short on its topic is being made within {int(hours)} hours "
+                f"(paid from the breakout fund or the reserve). Nothing to do; Stop it means no follow-up is made. https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
                 tier="now", urgent=True, default="the follow-up is made", expires_h=hours, dedupe_key=f"breakout|{yt_id}")
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
