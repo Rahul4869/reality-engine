@@ -89,3 +89,14 @@ def test_w4_the_weekly_cost_check_is_one_plain_line(monkeypatch, setting):
     r = _all("cost_check")[0]; t = r["text"]
     assert "\n" not in t and "<" not in t and "%" not in t and "visuals" not in t, t
     assert "cost more than planned: about Rs 320 a video against Rs 225" in t and t.endswith("Nothing to do."), t
+
+
+# ------------------------------------------------------------------ W6: no id, no tab-row-column words; a video is named by its title
+def test_w6_the_similar_script_card_names_the_two_titles_and_the_likeness_in_words(setting):
+    from whatifs import similarity as SIM
+    core.store().append("Episodes", [{"episode_id": "EPA1", "title": "The Moon Stops", "status": "LIVE"}, {"episode_id": "EPB2", "title": "The Sun Waits", "status": "PLANNING"}])
+    a = "the moon stops and the tides forget the shore while every clock in the town keeps counting the hours nobody can use " * 8
+    SIM.check(a, "EPA1"); assert SIM.check(a, "EPB2")[0] > core.S("SCRIPT_SIMILARITY_MAX", float)
+    c = _all("similar_script")
+    assert c and "'The Sun Waits'" in c[-1]["text"] and "'The Moon Stops'" in c[-1]["text"] and "of their wording is the same" in c[-1]["text"], c
+    assert "EPA1" not in c[-1]["text"] and "EPB2" not in c[-1]["text"], c
