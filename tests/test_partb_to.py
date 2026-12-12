@@ -156,7 +156,7 @@ def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_
     assert len(again) == 1, _rows("build_wait")
     c = again[0]; btn = json.loads(c["buttons"]); y = BLD.holds_at(BLD.est_inr(), G.build_room_inr())
     assert y and y <= G.cells_most_inr() and btn == [[f"Set {y:,}", f"BUDGETSET {y} {k}"], ["Drop it", f"DROP {k}"]], btn      # JOINB: M's one ceiling (the cell ELEVEN_BUDGET_OFFER_INR is gone with the money list, h8; pin moved BY DESIGN at the join)
-    assert "could not be built on the 1st either" in c["text"] and f"A month's budget of Rs {y:,} would." in c["text"] and "If you do nothing, it is dropped." in c["text"]
+    assert "could not be built on the 1st either" in c["text"] and f"A budget of Rs {y:,} would; Set makes it your budget for this month and every month after, until you change it." in c["text"] and "If you do nothing, it is dropped." in c["text"]
     assert c["default_action"] == "dropped: it is not built" and c["expires_at"]
     said = NT.answer(c["id"], f"BUDGETSET {y} {k}")                                                           # his one tap: the budget, then the build at once
     assert said == f"done: the month's budget is Rs {y:,}; the build started", said
@@ -178,7 +178,7 @@ def test_to1g_a_repair_the_room_does_not_hold_gets_the_choice_at_once(github, se
     assert not BLD.request_build("REPAIR. a traceback", "repair")
     c = _rows("build_wait")[0]; k = BLD._key({"spec": "REPAIR. a traceback", "kind": "repair"}); y = BLD.holds_at(BLD.est_inr(), G.build_room_inr(repair=True), True)
     assert y and json.loads(c["buttons"]) == [[f"Set {y:,}", f"BUDGETSET {y} {k}"], ["Wait for the 1st", f"WAIT1ST {k}"]], c["buttons"]
-    assert c["default_action"] == "built on the 1st" and f"A month's budget of Rs {y:,} would, and it starts at once." in c["text"]
+    assert c["default_action"] == "built on the 1st" and f"A budget of Rs {y:,} would, and it starts at once; Set makes it your budget for this month and every month after, until you change it." in c["text"]
 
 def test_to1_the_budget_said_really_holds_the_build(setting):
     """holds_at is read on the safe side: with the budget it names, the door (governor.build_room_inr) holds the build."""

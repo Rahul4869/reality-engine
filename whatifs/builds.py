@@ -175,12 +175,12 @@ def wait(inputs, est, now=None, room=None):
     try:
         if again:
             NT.send("build_wait", f"{what} could not be built on the 1st either: this month's budget does not hold it ({rs}). "
-                    + (f"A month's budget of Rs {y:,} would. " if y else f"No budget up to Rs {G.cells_most_inr():,.0f} holds it this month. ") + "If you do nothing, it is dropped.",
+                    + (f"A budget of Rs {y:,} would; Set makes it your budget for this month and every month after, until you change it. " if y else f"No budget up to Rs {G.cells_most_inr():,.0f} holds it this month. ") + "If you do nothing, it is dropped.",
                     ([(f"Set {y:,}", f"BUDGETSET {y} {k}")] if y else []) + [("Drop it", f"DROP {k}")], tier="now", urgent=False,
                     default="dropped: it is not built", expires_h=AGAIN_CARD_H, dedupe_key=f"build_wait|{k}|{m}")
         elif repair and y:
-            NT.send("build_wait", f"{what} waits: this month's budget does not hold it ({rs}). A month's budget of Rs {y:,} would, and it starts at once. "
-                    "If you do nothing, it is built on the 1st.",
+            NT.send("build_wait", f"{what} waits: this month's budget does not hold it ({rs}). A budget of Rs {y:,} would, and it starts at once; "
+                    "Set makes it your budget for this month and every month after, until you change it. If you do nothing, it is built on the 1st.",      # DUET 20 (14)
                     [(f"Set {y:,}", f"BUDGETSET {y} {k}"), ("Wait for the 1st", f"WAIT1ST {k}")], tier="now", urgent=False, default="built on the 1st", expires_h=hours,
                     dedupe_key=f"build_wait|{k}|{m}")
         else:
