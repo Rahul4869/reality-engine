@@ -5,7 +5,7 @@ import numpy as np
 import cv2
 from PIL import Image, ImageDraw
 from whatifs.core import S, log
-from whatifs.media import font
+from whatifs.media import font, caps_px      # THIRD PR T7: the capitals floor
 
 def _tags(u): return [str(x).upper() for x in (u.get("show") or [])]
 
@@ -83,7 +83,7 @@ class ShowOverlay:
         self.portraits = {k: cv2.resize(v, (int(v.shape[1] * ph / v.shape[0]), ph)) for k, v in (portraits or {}).items() if v is not None}
     def active(self): return bool(self.recon or self.hud or self.cups or self.meter_on or self.hero or self.kinds or self.portraits)
     def _f(self, px):
-        px = max(10, int(px * self.s))
+        px = max(10, int(px * self.s), caps_px(self.H))      # THIRD PR T7: never under the long video's capitals floor
         if px not in self._font: self._font[px] = font(px)
         return self._font[px]
     def _glitches(self):

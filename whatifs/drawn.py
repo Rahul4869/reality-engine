@@ -28,34 +28,38 @@ class Refused(Exception):
 # ---------------------------------------------------------------- the five templates: the kit's visual cards, served to the writer word for word
 # A slot's bound: an int N = a text of 1 to N characters (a slot named "unit" may be empty); "number" = a finite number; a dict = an object of
 # exactly those keys; {"list": [lo, hi], "each": spec} = a list of lo to hi entries. The bounds: a box's width at 1920 x 1080 / 33.5 px a character.
+# THIRD PR T7 (C-i, the desk's ruling (a)): every text bound about 10% shorter, so that a slot at its full length still fits its box with its capitals
+# at the floor of 4.0% of the height on Anton, Inter and every fallback (_fit, _caps_px); geometry and look unchanged. The ONE place of the numbers:
+# the writer gets TEMPLATES word for word (scenes.py), clean() checks them, from_graphic cuts to them.
+BOUND = {"label": 43, "unit": 14, "t": 12, "text": 30, "unit_cmp": 6, "name": 20}      # were 48, 16, 14, 34, 8, 22 (unit_cmp 6, not 7: DejaVu alone holds the full value)
 TEMPLATES = {
     "count": {"use": "one quantity the line says, counted up on screen as the narrator says it",
               "feel": "scale: how big it is, in your own terms",
-              "slots": {"label": 48, "from": "number", "to": "number", "unit": 16},
+              "slots": {"label": BOUND["label"], "from": "number", "to": "number", "unit": BOUND["unit"]},
               "gold": {"v": 1, "template": "count", "variant": 0, "slots": {"label": "Pillows that float away tonight", "from": 0, "to": 8000000000, "unit": "pillows"},
                        "cues": ["pillows"]},
               "anti": "never for two quantities side by side (that is compare) or a number the line does not say, or a unit that does not stand right behind that number in the line"},
     "ladder": {"use": "two to five steps in the order the script tells them, each a time or place and what happens there",
                "feel": "escalation: each rung bigger than the last",
-               "slots": {"label": 48, "rungs": {"list": [2, 5], "each": {"t": 14, "text": 34}}},
+               "slots": {"label": BOUND["label"], "rungs": {"list": [2, 5], "each": {"t": BOUND["t"], "text": BOUND["text"]}}},
                "gold": {"v": 1, "template": "ladder", "variant": 0, "slots": {"label": "How high the pillows go", "rungs": [
                    {"t": "1 minute", "text": "Over the roofs"}, {"t": "1 hour", "text": "Past the planes"}, {"t": "1 day", "text": "Into space"}]}, "cues": []},
                "anti": "never for steps the script does not tell in this order, or for a single moment"},
     "compare": {"use": "two named quantities of one unit that the line sets side by side",
                 "feel": "scale and awe: how much bigger one is than the other",
-                "slots": {"label": 48, "unit": 8, "a": {"name": 22, "value": "number"}, "b": {"name": 22, "value": "number"}},
+                "slots": {"label": BOUND["label"], "unit": BOUND["unit_cmp"], "a": {"name": BOUND["name"], "value": "number"}, "b": {"name": BOUND["name"], "value": "number"}},
                 "gold": {"v": 1, "template": "compare", "variant": 0, "slots": {"label": "How far away they are", "unit": "km",
                          "a": {"name": "The Moon", "value": 384000}, "b": {"name": "The Sun", "value": 150000000}}, "cues": []},
                 "anti": "never for two values the line does not give to those two names, or for values of different units, or where no single sentence gives both values and no line says in digits how many times one is the other"},
     "flow": {"use": "two to four things where the line says that one causes the next, listed from cause to effect",
              "feel": "consequence: what happens next, step by step",
-             "slots": {"label": 48, "links": {"list": [2, 4], "each": 34}},
+             "slots": {"label": BOUND["label"], "links": {"list": [2, 4], "each": BOUND["text"]}},
              "gold": {"v": 1, "template": "flow", "variant": 0, "slots": {"label": "Why the cup falls", "links": ["The table tilts", "The cup slides", "The cup falls"]},
                       "cues": ["tilts", "slides", "falls"]},
              "anti": "never for things that only happen one after another: an arrow is drawn only where the line says one causes the next"},
     "part": {"use": "a share of a whole that the line names: the part, the whole and how much of it the part is",
              "feel": "you: how much of the whole is yours",
-             "slots": {"label": 48, "part": {"name": 22, "value": "number"}, "whole": {"name": 22, "value": "number"}},
+             "slots": {"label": BOUND["label"], "part": {"name": BOUND["name"], "value": "number"}, "whole": {"name": BOUND["name"], "value": "number"}},
              "gold": {"v": 1, "template": "part", "variant": 0, "slots": {"label": "Your share of the air", "part": {"name": "Oxygen", "value": 21},
                       "whole": {"name": "All the air", "value": 100}}, "cues": []},
              "anti": "never for two separate amounts (that is compare) or a part that is not inside its whole, or where no line says the percentage itself in digits"},
@@ -156,16 +160,16 @@ def from_graphic(g):
     """The code's own scene of a clean Director graphic: counter -> count, timeline -> ladder, compare -> compare, with the graphic's own fields and
     no cues. (scene, "") or (None, reason) - the number card stays. Quotes and dashes are made plain; only the label is cut, at its last space."""
     if not isinstance(g, dict): return None, "no graphic"
-    kind = g.get("kind")
+    kind = g.get("kind"); B = BOUND                                     # THIRD PR T7: the one place of the bounds
     try:
         if kind == "counter":
-            t, s = "count", {"label": _norm(g.get("label"), 48, cut=True), "from": float(g.get("from", 0)), "to": float(g.get("to", 100)), "unit": _norm(g.get("unit"), 16)}
+            t, s = "count", {"label": _norm(g.get("label"), B["label"], cut=True), "from": float(g.get("from", 0)), "to": float(g.get("to", 100)), "unit": _norm(g.get("unit"), B["unit"])}
         elif kind == "timeline":
-            t, s = "ladder", {"label": _norm(g.get("label"), 48, cut=True), "rungs": [{"t": _norm(e.get("t"), 14), "text": _norm(e.get("text"), 34)} for e in (g.get("events") or [])]}
+            t, s = "ladder", {"label": _norm(g.get("label"), B["label"], cut=True), "rungs": [{"t": _norm(e.get("t"), B["t"]), "text": _norm(e.get("text"), B["text"])} for e in (g.get("events") or [])]}
         elif kind == "compare":
             a, b = g.get("a") or {}, g.get("b") or {}
-            t, s = "compare", {"label": _norm(g.get("label"), 48, cut=True), "unit": _norm(g.get("unit"), 8),
-                               "a": {"name": _norm(a.get("name"), 22), "value": float(a.get("value"))}, "b": {"name": _norm(b.get("name"), 22), "value": float(b.get("value"))}}
+            t, s = "compare", {"label": _norm(g.get("label"), B["label"], cut=True), "unit": _norm(g.get("unit"), B["unit_cmp"]),
+                               "a": {"name": _norm(a.get("name"), B["name"]), "value": float(a.get("value"))}, "b": {"name": _norm(b.get("name"), B["name"]), "value": float(b.get("value"))}}
         else: return None, f"a graphic the kit has no template for: {str(kind)[:20]}"
     except _Over as e: return None, f"a text over its bound: {str(e)[:60]}"
     except _Char as e: return None, f"a character the kit cannot draw: {e}"
@@ -372,11 +376,18 @@ def clean_free(free, base):
 def _cross(a, b): return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
+def _caps_px(H, bold):
+    """THIRD PR T7 (C-i): the smallest size whose capitals are media.LONG_CAPS_MIN_PCT of the height on THIS kit's font (Anton, Inter or a fallback)."""
+    from whatifs import media as _M
+    return _M.caps_px(H, bold, fnt=font)
+
+
 def _fit(it, box, H, lo):
-    """(px, bold, tbox): the text at its TYPE size, shrunk by 5% a try down to `lo` pixels; a counting value fits its widest number of the run."""
+    """(px, bold, tbox): the text at its TYPE size, shrunk by 5% a try down to `lo` pixels (THIRD PR T7: never under the capitals floor, _caps_px);
+    a counting value fits its widest number of the run."""
     bw, bh = box[2] - box[0], box[3] - box[1]; key = it.get("size") or ("value" if it["kind"] == "value" else "label"); bold = key in ("title", "value")
     texts = [it["text"]] + ([_fmt(it["of"] + (it["value"] - it["of"]) * k / 10.0, it.get("unit", "")) for k in range(11)] if it.get("runs") else [])
-    size = TYPE[key] * H
+    size = TYPE[key] * H; lo = max(lo, _caps_px(H, bold))                    # THIRD PR T7 (C-i): never under the capitals floor of the font that draws
     while True:
         px = max(lo, size); f = font(px, bold)
         tw = max(f.getlength(x) for x in texts); asc, desc = f.getmetrics(); th = asc + desc

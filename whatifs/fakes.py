@@ -736,21 +736,22 @@ def fake_reply(key, prompt):
             "humour_cringe_free", "originality_vs_recent", "policy_safe", "title_thumb_promise_kept", "sounds_human", "psychological_pull"]}, "verdict": "PASS", "fixes": {}})
     if key == "scene":                                             # v12 DRAWN: the drawn scenes' writer - the graphic's own kind and fields, cued on the line's first word;
         m = re.search(r"SLOTS: (\[.*?\])(?: FREE: (\[.*?\]))?\s*$", prompt, re.S); out = []      # RUL-GJ2 J5-2: B8 step 15's FREE list is read apart (the greedy match raised on every call that carried it)      # a line that says "because" becomes a flow: cause (the words after it), then effect
-        def cut34(t):
+        from whatifs import drawn as DRAWN
+        B = DRAWN.BOUND                                            # THIRD PR T7: the stand-in writer keeps the kit's ONE set of bounds (drawn.BOUND), never its own copy
+        def cut34(t, n=B["text"]):
             t = " ".join(str(t).strip(" .,;").split())
-            return t if len(t) <= 34 else t[:t.rfind(" ", 0, 35)] if t.rfind(" ", 0, 35) > 0 else t[:34]
+            return t if len(t) <= n else t[:t.rfind(" ", 0, n + 1)] if t.rfind(" ", 0, n + 1) > 0 else t[:n]
         for e in (json.loads(m.group(1)) if m else []):
             g = e.get("graphic") or {}; line = str(e.get("line") or ""); cue = [(line.split() or [""])[0].strip(".,;:!?")]
             if " because " in line:
                 eff, cause = line.split(" because ", 1)
-                out.append({"unit": e.get("unit"), "template": "flow", "slots": {"label": str(g.get("label") or "")[:48], "links": [cut34(cause), cut34(eff)]}, "cues": cue})
+                out.append({"unit": e.get("unit"), "template": "flow", "slots": {"label": str(g.get("label") or "")[:B["label"]], "links": [cut34(cause), cut34(eff)]}, "cues": cue})
             elif g.get("kind") == "timeline":
                 out.append({"unit": e.get("unit"), "template": "ladder", "slots": {"label": g.get("label", ""), "rungs": [{"t": x.get("t", ""), "text": x.get("text", "")} for x in g.get("events") or []]}, "cues": cue})
             elif g.get("kind") == "compare":
                 out.append({"unit": e.get("unit"), "template": "compare", "slots": {"label": g.get("label", ""), "unit": g.get("unit", ""), "a": g.get("a"), "b": g.get("b")}, "cues": cue})
             else:
                 out.append({"unit": e.get("unit"), "template": "count", "slots": {"label": g.get("label", ""), "from": g.get("from", 0), "to": g.get("to", 100), "unit": g.get("unit", "")}, "cues": cue})
-        from whatifs import drawn as DRAWN
         for x in out:                                              # RUL-GJ2 J5-2: the offline writer's own free form - its verified scene, one item's colour changed - for every moment listed in FREE
             if not (m and m.group(2)) or x.get("unit") not in json.loads(m.group(2)): continue
             sc, why = DRAWN.clean({"v": 1, "template": x["template"], "variant": 0, "slots": x["slots"], "cues": x.get("cues") or []})

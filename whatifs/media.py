@@ -444,6 +444,44 @@ def font(size, bold=True):
     _plain_font(want[0], "the built-in bitmap font")
     return ImageFont.load_default()
 
+LONG_CAPS_MIN_PCT = 4.0      # THIRD PR T7 (C-i): the long video's capital letters are at least this share of the frame's height on every font (the Shorts' floor)
+_CAPS = {}
+
+def caps_ratio(bold=True, fnt=None):
+    """THIRD PR T7: the capitals' height per pixel of font size of the font that draws here (`fnt`: a sizer px -> font; media.font by default) -
+    Anton, Inter or a fallback each has its own (at the old 5 % floor: Anton 3.98 %, Inter 3.61 %, fallbacks 3.52-3.61 % of the height). Measured
+    once a process on 'HXEZ' at 200 px; a font that cannot be sized (the bitmap default) counts 0.70."""
+    want = (["fonts/Anton-Regular.ttf"] if bold else []) + ["fonts/Inter-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+    key = (bool(bold), fnt, next((f for f in want if os.path.exists(f)), None))      # the file font() takes on this machine now (as font() picks it)
+    if key not in _CAPS:
+        try:
+            f = (fnt or font)(200, bold); b = f.getbbox("HXEZ") if getattr(f, "size", None) == 200 else None
+            _CAPS[key] = (b[3] - b[1]) / 200.0 if b and b[3] > b[1] else 0.70
+        except Exception: _CAPS[key] = 0.70
+    return _CAPS[key]
+
+def caps_px(H, bold=True, pct=None, fnt=None):
+    """THIRD PR T7: the smallest font size (px) whose capitals are at least `pct` (LONG_CAPS_MIN_PCT) of a frame `H` tall, on the font that draws -
+    started from the measured ratio (caps_ratio), then MEASURED at the size itself and grown a pixel at a time until the capitals drawn reach the
+    floor (a font's small sizes are hinted to whole pixels: the ratio alone left Anton at 3.98 %). Kept for the process, as caps_ratio."""
+    import math
+    want = float(LONG_CAPS_MIN_PCT if pct is None else pct) * float(H) / 100.0; r = caps_ratio(bold, fnt)
+    key = ("px", float(H), bool(bold), fnt, round(want, 6), r)
+    if key not in _CAPS:
+        px = max(1, int(math.ceil(want / r - 1e-9)))
+        for _ in range(12):
+            try:
+                f = (fnt or font)(px, bold); b = f.getbbox("HXEZ") if getattr(f, "size", None) == px else None
+            except Exception: b = None
+            if not b or b[3] - b[1] >= want - 1e-9: break
+            px += 1
+        _CAPS[key] = px
+    return _CAPS[key]
+
+def font_h(H, share, bold=True):
+    """THIRD PR T7: the long video's words at `share` of the frame's height, never under the capitals floor (caps_px)."""
+    return font(max(int(H * share), caps_px(H, bold)), bold)
+
 def _plain_font(wanted, used):
     """LONG L6 (G3): the house font was not on this machine although its folder was made (the job's download failed): the episode's notes say which
     font drew the text (core.note_degraded, once a kind - the drawing asks for a font many times)."""
@@ -487,31 +525,78 @@ def clean_graphic(g):
         return dict(g, kind="counter", **({"label": _cut(g["label"], 48)} if "label" in g else {}))       # U1b finding 5: its label at a word, like the others
     except Exception: return None
 
+def _wrap(d, text, f, maxw):
+    """THIRD PR T7 (the desk's ruling): a number card's text as the fewest lines of at most `maxw` pixels at its OWN size - never shrunk below the
+    capitals floor (font_h) - balanced (the narrowest width that keeps that many lines: no one-word last line); a word wider than `maxw` stays whole."""
+    words = str(text).split()
+    if not words: return [""]
+    def lines(w):
+        out = []
+        for x in words:
+            if out and d.textlength(out[-1] + " " + x, font=f) <= w: out[-1] += " " + x
+            else: out.append(x)
+        return out
+    n = len(lines(maxw)); lo, hi = max(d.textlength(x, font=f) for x in words), float(maxw)
+    if n == 1 or lo >= hi: return lines(maxw)
+    for _ in range(16):
+        mid = (lo + hi) / 2
+        if len(lines(mid)) <= n: hi = mid
+        else: lo = mid
+    return lines(hi)
+
+def _adv(f, H, share):
+    """THIRD PR T7: the step from one line of a number card to the next - the card's own step at its old size, grown with the font (the floor)."""
+    return max(H * share, getattr(f, "size", H * share) * 1.13)
+
+def _event_col(xs, W, gap):
+    """THIRD PR T7: the widest column an event's lines may take so that no two events on the same side of the line (every second one) touch, each
+    column centred on its dot and kept inside 3-97 % of the width as the text is."""
+    def box(px, c): lx = min(max(px - c / 2, W * 0.03), W * 0.97 - c); return lx, lx + c
+    lo, hi = W * 0.05, W * 0.84
+    if len(xs) < 3: return hi
+    for _ in range(24):
+        c = (lo + hi) / 2
+        if all(box(xs[k], c)[1] + gap <= box(xs[k + 2], c)[0] for k in range(len(xs) - 2)): lo = c
+        else: hi = c
+    return lo
+
 def _timeline_frame(g, t, W, H, img, d, ov):
     e = 1 - (1 - min(1, t * 1.15)) ** 3; ev = g["events"]; n = len(ev)
-    lab = font(int(H * 0.05)); big = font(int(H * 0.075)); small = font(int(H * 0.04), bold=False)
-    d.text((W * 0.08, H * 0.14), str(g.get("label", "")).upper(), font=lab, fill=(120, 220, 255, 255))
+    lab = font_h(H, 0.05); big = font_h(H, 0.075); small = font_h(H, 0.04, bold=False)      # THIRD PR T7: never under the capitals floor
+    yl = H * 0.14
+    for ln in _wrap(d, str(g.get("label", "")).upper(), lab, W * 0.84):                       # THIRD PR T7: a long label takes a second line, never a smaller size
+        d.text((W * 0.08, yl), ln, font=lab, fill=(120, 220, 255, 255)); yl += _adv(lab, H, 0.065)
     y = H * 0.55; x0, x1 = W * 0.1, W * 0.9
     d.rectangle([x0, y, x1, y + H * 0.008], fill=(255, 255, 255, 70)); d.rectangle([x0, y, x0 + (x1 - x0) * e, y + H * 0.008], fill=(120, 220, 255, 255))
+    xs = [x0 + (x1 - x0) * (k / max(1, n - 1)) for k in range(n)]; col = _event_col(xs, W, W * 0.02)
     for k, x in enumerate(ev):
-        px = x0 + (x1 - x0) * (k / max(1, n - 1)); shown = e * (n - 1) + 0.05 >= k
+        px = xs[k]; shown = e * (n - 1) + 0.05 >= k
         if not shown: continue
         d.ellipse([px - H * 0.014, y - H * 0.011, px + H * 0.014, y + H * 0.019], fill=(255, 255, 255, 255))
-        up = k % 2 == 0; ty = y - H * 0.19 if up else y + H * 0.06
-        tw = d.textlength(x["t"], font=big); d.text((min(max(px - tw / 2, W * 0.03), W * 0.97 - tw), ty), x["t"], font=big, fill=(255, 255, 255, 255))
-        tx = x["text"]; sw = d.textlength(tx, font=small); d.text((min(max(px - sw / 2, W * 0.03), W * 0.97 - sw), ty + H * 0.085), tx, font=small, fill=(215, 225, 235, 255))
+        tl, xl = _wrap(d, x["t"], big, col), _wrap(d, x["text"], small, col); ab, asm = _adv(big, H, 0.085), _adv(small, H, 0.05)      # THIRD PR T7: an event's
+        up = k % 2 == 0; ty = (y - H * 0.19 - (len(tl) - 1) * ab - (len(xl) - 1) * asm) if up else y + H * 0.06                        # lines inside its column,
+        bw = max([d.textlength(ln, font=big) for ln in tl] + [d.textlength(ln, font=small) for ln in xl])                              # one block centred on its
+        bx = min(max(px - bw / 2, W * 0.03), W * 0.97 - bw)                                                                             # dot, each line centred in
+        for ln in tl:                                                                                                                   # it; above the line the
+            tw = d.textlength(ln, font=big); d.text((bx + (bw - tw) / 2, ty), ln, font=big, fill=(255, 255, 255, 255)); ty += ab        # block grows upward
+        for ln in xl:
+            sw = d.textlength(ln, font=small); d.text((bx + (bw - sw) / 2, ty), ln, font=small, fill=(215, 225, 235, 255)); ty += asm
 
 def _compare_frame(g, t, W, H, img, d, ov):
     e = 1 - (1 - min(1, t * 1.2)) ** 3; a, b = g["a"], g["b"]; hi = max(a["value"], b["value"]); lo = min(a["value"], b["value"])
     ratio = hi / lo; logscale = ratio > 20
     def frac(v): return (np.log10(v) - np.log10(lo) + 0.35) / (np.log10(hi) - np.log10(lo) + 0.35) if logscale else v / hi
-    lab = font(int(H * 0.05)); big = font(int(H * 0.07)); small = font(int(H * 0.045), bold=False)
-    d.text((W * 0.08, H * 0.12), str(g.get("label", "")).upper(), font=lab, fill=(120, 220, 255, 255))
+    lab = font_h(H, 0.05); big = font_h(H, 0.07); small = font_h(H, 0.045, bold=False)      # THIRD PR T7: never under the capitals floor
+    yl = H * 0.12
+    for ln in _wrap(d, str(g.get("label", "")).upper(), lab, W * 0.84):                       # THIRD PR T7: a long label takes a second line, never a smaller size
+        d.text((W * 0.08, yl), ln, font=lab, fill=(120, 220, 255, 255)); yl += _adv(lab, H, 0.065)
     for k, (r, col) in enumerate(((a, (120, 220, 255, 255)), (b, (255, 190, 70, 255)))):
         y = H * (0.35 + 0.26 * k); wmax = W * 0.62 * frac(r["value"]) * e
         d.text((W * 0.1, y - H * 0.075), r["name"].upper(), font=small, fill=(230, 235, 240, 255))
         d.rectangle([W * 0.1, y, W * 0.1 + max(4, wmax), y + H * 0.07], fill=col)
-        d.text((W * 0.1 + max(4, wmax) + W * 0.015, y + H * 0.004), _fmt(r["value"] * e, g.get("unit", "")), font=big, fill=(255, 255, 255, 255))
+        vt = _fmt(r["value"] * e, g.get("unit", "")); vw = d.textlength(vt, font=big); vx = W * 0.1 + max(4, wmax) + W * 0.015
+        if vx + vw > W * 0.97 and wmax >= vw + W * 0.03: d.text((W * 0.1 + wmax - W * 0.015 - vw, y + H * 0.004), vt, font=big, fill=(8, 12, 18, 255))      # THIRD PR T7: a
+        else: d.text((min(vx, W * 0.97 - vw), y + H * 0.004), vt, font=big, fill=(255, 255, 255, 255))          # value too long for the room right of its bar goes inside the bar's end
     if e > 0.9: d.text((W * 0.1, H * 0.86), f"{ratio:,.0f}x" if ratio >= 10 else f"{ratio:.1f}x", font=big, fill=(255, 255, 255, 255))
 
 def graphic_frame(g, t, W, H, bg=None):
@@ -528,11 +613,12 @@ def graphic_frame(g, t, W, H, bg=None):
     try: a, b = float(g.get("from", 0)), float(g.get("to", 100))
     except Exception: a, b = 0.0, 100.0
     v = a + (b - a) * e
-    big = font(int(H * 0.16)); small = font(int(H * 0.045), bold=False)
+    big = font_h(H, 0.16); small = font_h(H, 0.045, bold=False)      # THIRD PR T7: never under the capitals floor
     txt = _fmt(v, g.get("unit", ""))
     tw = d.textlength(txt, font=big); d.text(((W - tw) / 2, H * 0.34), txt, font=big, fill=(255, 255, 255, 255))
-    lab = str(g.get("label", ""))[:48].upper(); lw = d.textlength(lab, font=small)
-    d.text(((W - lw) / 2, H * 0.25), lab, font=small, fill=(120, 220, 255, 255))
+    labs = _wrap(d, str(g.get("label", ""))[:48].upper(), small, W * 0.84); ad = _adv(small, H, 0.055); yl = H * 0.25 - (len(labs) - 1) * ad      # THIRD PR T7: a long
+    for ln in labs:                                                                                                                                # label takes a line above,
+        lw = d.textlength(ln, font=small); d.text(((W - lw) / 2, yl), ln, font=small, fill=(120, 220, 255, 255)); yl += ad                       # never a smaller size
     x0, x1, y = W * 0.2, W * 0.8, H * 0.62
     d.rectangle([x0, y, x1, y + H * 0.012], fill=(255, 255, 255, 60))
     d.rectangle([x0, y, x0 + (x1 - x0) * e, y + H * 0.012], fill=(120, 220, 255, 255))
