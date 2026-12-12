@@ -55,3 +55,27 @@ def test_j1_a_file_stage_wholly_switched_off_by_him_holds_nothing_and_a_gate_tha
     assert "finished file" in words and "could not run" in words, words                             # ... and his words name WHICH gate could not run
     assert "script" in SP.held_words(SH._not_checked((None, filed)))
     assert "could not run" in SP.held_words("(not every gate ran)")                                  # a status read back later keeps W's words
+
+
+# ------------------------------------------------------------------ J2: nothing paid while the channel is paused (S-2)
+def test_j2_the_seed_loads_free_while_paused_and_is_judged_at_the_first_tick_after_resume_before_the_first_pick(monkeypatch, setting):
+    """The seed's rows may be added while the channel is PAUSED (free: rows only); its paid judging (the bench's two blind judges) waits for his
+    Resume / Start and runs at the first tick after it - BEFORE that tick starts the first Short (its pick)."""
+    from whatifs import seedbook as SEED, premise as PR, manage as MG, builds as BLD, publish as PUB
+    from whatifs.data import BANNED
+    setting("SEED_ON", "TRUE"); setting("TWO_SCREENS_ON", "TRUE"); core.store().append("Banned", [{"phrase": p, "reason": r} for p, r in BANNED])
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
+    order = []; real = PR.score
+    monkeypatch.setattr(PR, "score", lambda cands, recent, episode=None, **kw: order.append(("judge", episode)) or real(cands, recent, episode, **kw))
+    monkeypatch.setattr(SH, "due", lambda *a, **k: True)
+    monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": order.append(("dispatch", inputs.get("kind"))) or True)
+    setting("PAUSED", "TRUE")
+    res = SEED.daily()                                                                               # the daily learning job (learn.yml is not held by the pause)
+    waiting = [r for r in core.store().rows("Premise_Bench") if r.get("src") == "seed" and r.get("status") == SEED.WAIT]
+    assert len(waiting) == 29 and res["judge"] == {"waiting": 29, "door": "paused"} and order == [], (res, order)      # loaded free; nothing asked of a judge
+    MG.tick(); assert not [o for o in order if o[0] == "judge"], order                                # a paused tick pays nothing either
+    setting("PAUSED", "FALSE"); MG.tick()                                                            # the first tick after his Resume
+    kinds = [o[0] for o in order]
+    assert "judge" in kinds and ("dispatch", "short") in order and kinds.index("judge") < order.index(("dispatch", "short")), order
+    assert not [r for r in core.store().rows("Premise_Bench") if r.get("src") == "seed" and r.get("status") == SEED.WAIT]
+    n = len([o for o in order if o[0] == "judge"]); MG.tick(); assert len([o for o in order if o[0] == "judge"]) == n      # judged once: the next tick asks nothing

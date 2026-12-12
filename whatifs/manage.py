@@ -456,6 +456,10 @@ def tick():
         try:                                                    # K12 (MEND list): every open Merge card asks GitHub once - merged or closed there closes it (unread: it stays)
             from whatifs import builds as BDS; BDS.sweep()
         except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
+        try:                                                    # JOINB J2 (S-2): the seed's one-time judging, paid only outside a pause - at the first tick after his Resume / Start,
+            from whatifs import seedbook as SEED_               # BEFORE this tick starts a Short (its pick); judged once, nothing waits after it (a read of the bench, no model call)
+            if S("SEED_ON", bool) and str(S("SEED_DONE") or "").strip(): SEED_.judge()
+        except Exception as x: log(f"seed judging skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))

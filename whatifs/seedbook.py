@@ -101,6 +101,10 @@ def judge(st=None, now=None):
     st = st or store(); now = now or now_utc()
     wait = [r for r in st.rows(TAB) if r.get("src") == SRC and r.get("status") == WAIT]
     if not wait: return None
+    from whatifs.manage import paused
+    if paused():                                              # JOINB J2 (S-2; the desk's ruling): nothing is paid while the channel is paused - the judging runs at the first
+        log(f"seed: {len(wait)} topic(s) wait for the judges - the channel is paused; they are judged at the first run after his Resume")      # tick after his Resume / Start (manage.tick), before the first pick
+        return {"waiting": len(wait), "door": "paused"}
     from whatifs import governor as G, premise as PRM, models as M
     room = G.production_room_inr(); need = G.min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float) + S("PREMISE_BENCH_EST_INR", float)
     if room < need:
