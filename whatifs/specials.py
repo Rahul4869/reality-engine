@@ -472,13 +472,13 @@ def keep_short(path, episode, why, fid=None, seen=""):
             + (f" Watch it: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=episode, dedupe_key=f"special|{episode}")
     return {"status": kept_status(why), **({"file": f"drive:{fid}"} if fid else {})}
 
-def _await_review(path, c, kind, episode, beats, checks="", seen="", wait_h=None):
+def _await_review(path, c, kind, episode, beats, checks="", seen="", wait_h=None, fid=None):
     """v12 B-OWNER (PART 7, R18 (7 c)): with TWO_SCREENS_ON a special whose check result recorded at making is "pass" is a `special_ready` card that
     is posted by his silence after 72 hours (`_ready_silence`); every other one is `special_review` - a hold with no expiry that waits for his tap.
     RUL-U1f 3: with the switch off every special is a `special_review` of 72 hours that closes "not posted" and is never sent again, and the card
     says that his silence posts nothing."""
     from whatifs import publish as PUB, notify as NT
-    fid, _ = PUB.drive_upload(path, f"{episode}.mp4", public=False)
+    if not fid: fid, _ = PUB.drive_upload(path, f"{episode}.mp4", public=False)      # LIST D (D6): a retried hand-over passes the film it has in Drive (`fid`) - never a second upload
     script = " | ".join(f"{b.get('who')}: {b.get('line', '')}" for b in beats if b.get("line"))
     btn = [("Approve", f"SPECIAL APPROVE {episode}"), ("Remake", f"SPECIAL REMAKE {kind}")]
     head = f"Your new {'Short' if kind == 'short' else kind.replace('_', ' ')} waits for your Approve (nothing is posted yet)."      # finish-7dec 12: the thing and his tap first - the e-mail's subject is this sentence
@@ -539,6 +539,9 @@ def ready_sweep():
     """v12 B-OWNER (G8-1; the pattern of contract.review_sweep): every tick, a special or a Short that still waits and whose newest card is a
     `special_ready` that DEFAULTED is asked again - uploads that opened or a pause that ended lets it out; one without its check on record never.
     Returns how many were posted."""
+    try:                                                            # LIST D (D6): a checked Short whose hand-over failed is handed over once more (shorts2.hand_again)
+        from whatifs import shorts2 as SH2; SH2.hand_again()
+    except Exception as e: log(f"the failed hand-overs were not tried again: {scrub(e)[:160]}", "WARN")
     if not S("TWO_SCREENS_ON", bool): return 0
     st = store(); msgs = st.rows("Owner_Actions"); n = 0
     for r in st.rows("Specials"):

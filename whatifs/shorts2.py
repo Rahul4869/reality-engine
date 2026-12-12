@@ -1340,31 +1340,65 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
     read back (`whatifs/release.py`). Never raises: the Short is made whatever happens here. Returns what changed on its record.
     gates = (the short gate, the finished file's gate) as `contract.run` returned them (LIVE_AUDIT M2: only a Short all of whose checks ran and
     passed carries the pass his silence posts; any other waits for his tap, with no clock)."""
-    from whatifs import specials as SP, release as REL, ladder as LAD
+    from whatifs import specials as SP
     ep = rec["id"]; st = store()
-    why = ""
+    why, checked = "", False
     try:
-        why = _not_checked(gates)                      # K1 (MEND list, review 1 and 2): the release rule holds for EVERY Short, whatever `reviewed` and TWO_SCREENS_ON say
+        why = _not_checked(gates); checked = not why   # K1 (MEND list, review 1 and 2): the release rule holds for EVERY Short, whatever `reviewed` and TWO_SCREENS_ON say
         from whatifs import stranger as STRG
         seen = STRG.seen((gates[1] or {}).get("rows") if gates and len(gates) > 1 and gates[1] else [])      # K11: the stranger's one line on his card
         if why: upd = SP.keep_short(out, ep, why, fid=str(rec.get("file") or "").replace("drive:", "") or None, seen=seen)      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619); REVIEW1 S4: the Drive file it has, never a second upload
-        elif reviewed < S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye()):      # PART O O3: with SHORT_EYE_ON every checked Short waits for his eye, his silence posts it
-            ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
-            wait = None if reviewed < S("SHORTS_REVIEW_FIRST_N", int) else S("SHORT_EYE_WAIT_H", float)
-            if _followup(rec) and _eye() and S("SHORT_EYE_FOLLOW_H", float) > 0:      # PART O O3a: his eye never slows the chase of a winner - its follow-up waits SHORT_EYE_FOLLOW_H (never longer than a planned Short would)
-                wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
-            upd = SP._await_review(out, {"title": sc["title"]}, "short", ep, [{"who": "GUIDE", "line": l} for l in FMT.short_lines(sc)], checks=ck, seen=seen, wait_h=wait)
-            upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)
-        elif REL.on():
-            st.update("Specials", "id", ep, {"checks": "pass"})      # K13: on record before Publishing takes it
-            REL.queue(ep, now); REL.short(ep, path=out, cover_path=cov, now=now)
-            row = next((r for r in _rows() if r.get("id") == ep), {}); return {k: row.get(k, "") for k in ("yt_id", "ig", "fb", "status", "checks")}
-        else:
-            upd = dict(SP._held(ep, what="Short"), checks="pass")
+        else: return _route(rec, sc["title"], FMT.short_lines(sc), out, cov, reviewed, now, seen)
         st.update("Specials", "id", ep, upd); return upd
     except Exception as e:
-        log(f"Short {ep} is made, but it could not be handed over ({scrub(e)[:160]})" + (": it is kept" if why else ": Publishing's next pass takes it up"), "WARN", ep)
-        upd = {"status": SP.kept_status(why) if why else "UPLOAD_WAITING (the hand-over failed)"}      # REVIEW1 S4: a Short the release rule keeps stays KEPT whatever failed here - never UPLOAD_WAITING
+        log(f"Short {ep} is made, but it could not be handed over ({scrub(e)[:160]})" + (": it is handed over once more at the next tick" if checked else ": it is kept"), "WARN", ep)
+        upd = {"status": HANDOVER_FAILED, "checks": "pass"} if checked else {"status": SP.kept_status(why)}      # REVIEW1 S4: a Short the release rule keeps stays KEPT; LIST D (D6): a checked one keeps its pass for its one retry (hand_again)
         try: st.update("Specials", "id", ep, upd)
         except Exception: pass
         return upd
+
+HANDOVER_FAILED = "UPLOAD_WAITING (the hand-over failed)"
+
+def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
+    """The road of a FULLY CHECKED Short (from _hand_over; LIST D (D6): its one retry, `hand_again`, takes the same road). out = None on the retry:
+    the master and its film's link are the ones on its record (Drive), never a second upload. Returns what changed on its record."""
+    from whatifs import specials as SP, release as REL
+    ep = rec["id"]; st = store(); fid = None if out else (str(rec.get("file") or "").replace("drive:", "") or None)
+    if reviewed < S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye()):      # PART O O3: with SHORT_EYE_ON every checked Short waits for his eye, his silence posts it
+        ck = "pass" if S("TWO_SCREENS_ON", bool) else ""      # v12 B-OWNER (G8-1) + LIVE_AUDIT M2: the pass his silence posts (with TWO_SCREENS_ON FALSE his silence posts nothing: RUL-U1f 3)
+        wait = None if reviewed < S("SHORTS_REVIEW_FIRST_N", int) else S("SHORT_EYE_WAIT_H", float)
+        if _followup(rec) and _eye() and S("SHORT_EYE_FOLLOW_H", float) > 0:      # PART O O3a: his eye never slows the chase of a winner - its follow-up waits SHORT_EYE_FOLLOW_H (never longer than a planned Short would)
+            wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
+        upd = SP._await_review(out, {"title": title}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
+        upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)
+    elif REL.on():
+        st.update("Specials", "id", ep, {"checks": "pass"})      # K13: on record before Publishing takes it
+        REL.queue(ep, now); REL.short(ep, path=out, cover_path=cov, now=now)
+        row = next((r for r in _rows() if r.get("id") == ep), {}); return {k: row.get(k, "") for k in ("yt_id", "ig", "fb", "status", "checks")}
+    else:
+        upd = dict(SP._held(ep, what="Short"), checks="pass")
+    st.update("Specials", "id", ep, upd); return upd
+
+def hand_again(now=None):
+    """LIST D (D6; job 8 F6): a checked Short whose hand-over failed (HANDOVER_FAILED) was stuck - no retry, no line to him. Every tick (from
+    specials.ready_sweep) it is handed over ONCE more, on the same road (`_route`: his eye card, his Approve card or Publishing, where the release rule
+    is asked at sending); a retry that fails too KEEPS it (it costs the month no Short) and he gets ONE plain line (the held line he knows). Never
+    raises. Returns the ids handed over again."""
+    from whatifs import specials as SP
+    from whatifs import stranger as STRG
+    now = now or now_utc(); st = store(); done = []
+    for r in [x for x in _rows() if str(x.get("status") or "") == HANDOVER_FAILED and _made(x)]:
+        ep = r["id"]; fid = str(r.get("file") or "").replace("drive:", "") or None
+        try:
+            if str(r.get("checks") or "").strip().lower() != "pass": raise RuntimeError("its record carries no pass of every check")      # an older row: never sent without its pass (D2)
+            reviewed = sum(1 for x in _rows() if x.get("id") != ep and not _unmade(x) and not _kept(x))
+            seen = STRG.seen([x for x in st.rows("Feature_Ledger") if x.get("episode_id") == ep and x.get("stage") == "short_file"])
+            _route(r, str(r.get("title") or ""), [l for l in str(r.get("script") or "").split("\n") if l.strip()], None, None, reviewed, now, seen); done.append(ep)
+            log(f"Short {ep}: its failed hand-over was done once more", episode=ep)
+        except Exception as e:
+            log(f"Short {ep}: its hand-over failed again ({scrub(e)[:160]}) - it is kept, not posted, and he is told once", "WARN", ep)
+            try:
+                upd = SP.keep_short(None, ep, "its hand-over failed twice, so it is not posted", fid=fid); upd.pop("file", None)
+                st.update("Specials", "id", ep, dict(upd, status="HELD (the hand-over failed twice)"))
+            except Exception as x: log(f"Short {ep}: kept, but its record or its line was not written ({scrub(x)[:120]})", "WARN", ep)
+    return done
