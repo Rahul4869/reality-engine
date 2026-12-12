@@ -41,7 +41,7 @@ def test_every_style_of_words_is_set_so_its_capitals_reach_the_aim_by_the_measur
     for plan, words in ((A_PLAN, A_WORDS), (B_PLAN, B_WORDS)):
         pl = dict(plan); text = open(AB.ass({"units": words}, str(tmp_path / "t.ass"), pl, W, H), encoding="utf-8").read()
         sz = pl["type"]["sizes"]; lo = AB.least_size(H, m)
-        for st, fs in (("Cap", AB.CAP_FS), ("Top", AB.TOP_FS), ("Label", AB.LABEL_FS), ("Stamp", AB.STAMP_FS), ("Bar", AB.BAR_FS)):
+        for st, fs in (("Cap", AB.CAP_FS), ("Top", AB.TOP_FS), ("Label", AB.LABEL_FS), ("Stamp", AB.STAMP_FS), ("Bar", AB.BAR_FS), ("Badge", AB.BADGE_FS)):      # TOOLS PART B W11: the badge too
             style = int([ln for ln in text.splitlines() if ln.startswith(f"Style: {st},")][0].split(",")[2])
             assert style == sz[st] >= int(H * fs) and 100.0 * ratio * style / H >= aim - 1e-9, (st, style, ratio)
             for t, y, s, k, w in _events(text, st):
@@ -93,7 +93,15 @@ def test_a_top_line_too_long_wraps_two_lines_at_a_time_above_the_band_that_never
     box = int(re.search(r"\\pos\(\d+,(\d+)\)", [ln for ln in text.splitlines() if ",Box," in ln][0]).group(1))
     badge = int([ln for ln in text.splitlines() if ln.startswith("Style: Badge,")][0].split(",")[-2])
     bar_end = max(y for _t, y, *_ in bar) + (m["top"] + ratio) * bs + max(3, bs // 9)
-    assert lab_end <= bar_top + 1 and bar_end < box and box + max(6, int(H * 0.018)) < badge and badge + int(H * 0.042) <= band + 0.015 * H, (lab_end, bar_top, bar_end, box, badge)
+    assert lab_end <= bar_top + 1 and bar_end < box, (lab_end, bar_top, bar_end, box)
+    # TOOLS PART B W11 (the desk's ruling (b)): the badge at the aim under the captions - its box never in the band, never touching the captions'
+    # last line (at least its own edge between them), never past BADGE_LOW unless the floor (least_size) needs the room
+    st_ = lambda n: [ln for ln in text.splitlines() if ln.startswith(f"Style: {n},")][0].split(",")
+    cap_s, cap_mv = int(st_("Cap")[2]), int(st_("Cap")[-2]); bs, bo = int(st_("Badge")[2]), int(st_("Badge")[16])
+    cap_end = H - cap_mv + max(3, cap_s // 9) + 3                                                     # the captions' line, its edge and shadow
+    assert badge - bo >= cap_end + bo and badge - bo >= SH.LOOP_BAND[1] * H, (badge, bo, cap_end)
+    assert bs == pl["type"]["sizes"]["Badge"] >= AB.least_size(H, m) and (badge + bs + bo <= AB.BADGE_LOW * H or bs == AB.least_size(H, m)), (badge, bs, bo)
+    assert pl["type"]["badge_band"] == [round((badge - bo) / H, 4), round((badge + bs + bo) / H, 4)]
 
 
 def _make(tmp_path, plan, words, W, H, name):
@@ -165,4 +173,5 @@ def test_end_to_end_with_real_fonts_of_different_shape_the_made_file_passes_shor
     for plan, words, name in ((A_PLAN, A_WORDS, "A"), (B_PLAN, B_WORDS, "B")):
         path, pl = _make(tmp_path, plan, words, 360, 640, name)
         r = AB.type_report(path, pl, words)
-        assert r["problems"] == [] and min(r["top_pct"], r["cap_pct"], r.get("bar_pct", 99)) >= core.S("SHORT_TYPE_MIN_PCT", float), (font, name, r, pl["type"])
+        assert r["problems"] == [] and min(r["top_pct"], r["cap_pct"], r.get("bar_pct", 99), r.get("badge_pct", 99)) >= core.S("SHORT_TYPE_MIN_PCT", float), (font, name, r, pl["type"])
+        assert ("badge_pct" in r) == (name == "B"), (font, name, r)                                   # TOOLS PART B W11: B's badge measured as its own block on the made file

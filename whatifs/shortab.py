@@ -28,6 +28,9 @@ ANTON = os.path.join("fonts", "Anton-Regular.ttf")      # the font of the burned
 BAR_FS = 0.070                  # J3: the label over B's bar ("PANIC 40%"), as tall as the top line - it was 0.034 (2.5% of the frame measured, the least is 4)
 BAR_Y = 0.135                    # J3: the top of that label (under the clock of the day, which ends near 0.13)
 BAR_BOX_Y = 0.212                # J3: the top of the bar itself, under its label
+BADGE_FS = 0.042                 # TOOLS PART B W11: format B's badge (WRONG WAY / RIGHT WAY), its designed size - raised to SHORT_TYPE_AIM_PCT by `sizes` as every style
+BADGE_TOP = 0.64                 # W11 (the desk's ruling (b)): the badge stands under the captions, its box from here down, never touching their last line ...
+BADGE_LOW = 0.80                 # ... and its box never past this share of the height (TYPE_CAP's end: the platform's buttons below)
 FONT = "Anton"                   # JOIN5: the ASS Fontname of every style of words a scenes Short burns in (a test names another INSTALLED font to prove the measuring)
 RATIO_SAFE = 0.47                # JOIN5: the capitals' height per ASS size when the measurement cannot be made (below every figure GitHub measured for Anton, 0.485)
 PROBE = "HOME WATER"             # JOIN5: the capitals the measurement draws (round and flat letters, as a caption has)
@@ -443,7 +446,7 @@ def sizes(H, m):
     """JOIN5: {style: ASS size} - each style's designed size, raised so that its capitals are at least SHORT_TYPE_AIM_PCT of the frame height by
     the measured ratio (`m`, measure); never smaller than the designed size."""
     aim = _least(H, m, S("SHORT_TYPE_AIM_PCT", float))
-    return {k: max(int(H * f), aim) for k, f in (("Cap", CAP_FS), ("Top", TOP_FS), ("Label", LABEL_FS), ("Stamp", STAMP_FS), ("Bar", BAR_FS))}
+    return {k: max(int(H * f), aim) for k, f in (("Cap", CAP_FS), ("Top", TOP_FS), ("Label", LABEL_FS), ("Stamp", STAMP_FS), ("Bar", BAR_FS), ("Badge", BADGE_FS))}
 
 
 def least_size(H, m):
@@ -566,7 +569,7 @@ def ass(tl, path, pl, W, H):
             lines, s = _wrap(vd, stp, avail, W, H, m, 1.0, 2); pp = pop(lines, s, 1.6, 220)
             blk, _end = _block(lines, s, max(ink(H * 0.15, STAMP_FS), last + edge(s) + PITCH_GAP * H), H, m)      # JOIN5: under the last scene's label
             for y, ln in blk: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, stp)}{pp}{ln}")
-    bar = _clean(pl.get("bar")).upper(); badge_y = int(H * 0.245); band = None
+    bar = _clean(pl.get("bar")).upper(); band = None
     if bar and scenes:                                         # format B: the word that fills, its share climbing every half second, and the bar under it
         s = _fit(f"{bar} 100%", bfs, avail, W, H, m)           # REVIEW1 S10: one size for the whole run, fitted at its widest; JOIN5: one line always (a second would
                                                                # push the bar into the band): its ONE word (shortab.plan) holds it over least_size; short_type judges the file
@@ -574,7 +577,7 @@ def ass(tl, path, pl, W, H):
         blk, end = _block([bar], s, y_ink, H, m)
         band = [round((y_ink - 0.006 * H) / H, 4), round((end + 0.004 * H) / H, 4)]
         x0, bw, bh = int(W * 0.2), int(W * 0.6), max(6, int(H * 0.018)); y = max(int(H * BAR_BOX_Y), end + int(PITCH_GAP * H)); t, fin = 0.0, loop_at
-        badge_y = max(badge_y, y + bh + int(H * 0.012)); fs = _fs(s, bfs)
+        fs = _fs(s, bfs)
         while t < fin - 0.05:
             e = min(fin, t + 0.5); pct = int(round(100 * min(1.0, e / max(0.5, fin))))
             ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Bar,,0,0,0,,{{\\an8\\pos({x},{blk[0][0]})}}{fs}{bar} {pct}%")
@@ -590,16 +593,22 @@ def ass(tl, path, pl, W, H):
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{words}")
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
+    cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
+    bo = max(4, int(H * 0.012)); bgs = sz["Badge"]                  # W11: the badge's box reaches `bo` round its line (BorderStyle 3)
+    badge_y = max(int(H * BADGE_TOP), H - cap_mv + edge(cap) + 3 + 2 * bo)      # its box's top at least `bo` under the captions' last line, their edge and shadow
+    bgs = max(least_size(H, m), min(bgs, int(H * BADGE_LOW) - bo - badge_y))     # a very short font's aim past BADGE_LOW: set smaller, never under least_size
     head = ("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n" % (W, H) + _STYLE_FMT
-            + style % ("Cap", FONT, cap, "&H00FFFFFF", edge(cap), 3, 2, max(0, int(round(H * margin - under * (cap - int(H * CAP_FS))))))
+            + style % ("Cap", FONT, cap, "&H00FFFFFF", edge(cap), 3, 2, cap_mv)
             + style % ("Top", FONT, top, "&H00FFFFFF", edge(top), 3, 8, int(H * 0.07))
             + style % ("Label", FONT, lab, "&H00FFFFFF", edge(lab), 3, 8, int(H * 0.07))
             + style % ("Stamp", FONT, stp, acc, edge(stp), 4, 8, int(H * 0.15))
             + style % ("Bar", FONT, bfs, "&H00FFFFFF", edge(bfs), 3, 8, int(H * BAR_Y))
             + "Style: Box,%s,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % FONT
-            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,40,40,%d,1\n" % (FONT, int(H * 0.042), max(4, int(H * 0.012)), badge_y)
+            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,40,40,%d,1\n" % (FONT, bgs, bo, badge_y)
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
-    pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=sz, least=least_size(H, m), H=H, **({"bar_band": band} if band else {}))
+    bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
+    pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}))      # W11: where the badge's box stands, for type_report
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -686,11 +695,14 @@ def _frame(path, t, w, h):
     return np.frombuffer(raw[:w * h * 3], np.uint8).reshape(h, w, 3) if len(raw) >= w * h * 3 else None
 
 
-def text_height(img, y0, y1):
+def text_height(img, y0, y1, boxed=False):
     """The height in pixels of the tallest line of burned-in words between rows y0 and y1: rows where at least two runs of white are edged by
-    black on both sides (the words' fill and their thick edge), joined over gaps of two rows. 0 = no words found."""
+    black on both sides (the words' fill and their thick edge), joined over gaps of two rows. 0 = no words found.
+    TOOLS PART B W11: boxed=True reads format B's badge instead - white letters in a box of strong colour (its red or green): the edge is a
+    coloured pixel, never black, so the captions' black-edged words are never read as the badge, nor the badge as captions."""
     if img is None: return 0
-    sub = img[y0:y1].astype(np.int16); white = sub.min(2) >= 215; black = sub.max(2) <= 60
+    sub = img[y0:y1].astype(np.int16); white = sub.min(2) >= 215
+    black = (sub.max(2) - sub.min(2) >= 60) & (sub.min(2) <= 120) if boxed else sub.max(2) <= 60
     d = max(3, int(img.shape[0] * 0.012)); hh, ww = white.shape
     cb = np.cumsum(np.pad(black, ((0, 0), (d + 1, d + 1))).astype(np.int32), axis=1)
     idx = np.arange(ww)
@@ -718,7 +730,8 @@ def type_report(path, pl, units):
     top_s = float((pl or {}).get("top_s") or 3.0)
     top = text_height(_frame(path, min(1.0, top_s / 2), w, h), int(h * TYPE_TOP[0]), int(h * TYPE_TOP[1]))
     gs = caption_groups(units, int(((pl or {}).get("captions") or {}).get("words") or 1), _fits(w, h, m)); pick = gs[1:6] if len(gs) > 2 else gs
-    caps = sorted(text_height(_frame(path, (a + e) / 2, w, h), int(h * TYPE_CAP[0]), int(h * TYPE_CAP[1])) for a, e, _ in pick)
+    bb = (m.get("badge_band") or [None, None])[:2]                   # W11: format B's badge stands under the captions - their band ends where its box starts
+    caps = sorted(text_height(_frame(path, (a + e) / 2, w, h), int(h * TYPE_CAP[0]), int(h * min(TYPE_CAP[1], float(bb[0] or TYPE_CAP[1])))) for a, e, _ in pick)
     cap = caps[len(caps) // 2] if caps else 0
     tp, cp = round(100.0 * top / h, 1), round(100.0 * cap / h, 1)
     if tp < mn - 1e-9: p.append(f"the top line is {tp:g}% of the frame height (at least {mn:g}%)")
@@ -730,6 +743,11 @@ def type_report(path, pl, units):
         bars = sorted(text_height(_frame(path, (a + e) / 2, w, h), int(h * float(y0)), int(h * float(y1))) for a, e, _ in pick)
         out["bar_pct"] = bp = round(100.0 * (bars[len(bars) // 2] if bars else 0) / h, 1)
         if bp < mn - 1e-9: p.append(f"the label over its bar is {bp:g}% of the frame height (at least {mn:g}%)")
+    if bb[0] is not None:                                      # W11: the badge measured as its own block, in the middle of each scene that carries it
+        tags = [x for x in ((pl or {}).get("scenes") or []) if str(x.get("role") or "") in ("wrong", "right")]
+        bh_ = sorted(text_height(_frame(path, (float(x["start"]) + float(x["end"])) / 2, w, h), int(h * float(bb[0])), min(h, int(h * float(bb[1])) + 1), boxed=True) for x in tags)
+        out["badge_pct"] = gp = round(100.0 * (bh_[0] if bh_ else 0) / h, 1)
+        if gp < mn - 1e-9: p.append(f"the badge (WRONG WAY / RIGHT WAY) is {gp:g}% of the frame height (at least {mn:g}%)")
     return out
 
 

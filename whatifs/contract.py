@@ -1061,6 +1061,7 @@ def p_short_type(ctx):
             + ("" if ty.get("measured") else f" - NOT MEASURED ({str(ty.get('why') or '')[:60]}): the cautious ratio")) if ty else ""
     if r["problems"]: return FAIL, ("; ".join(r["problems"])[:300] + font)[:380]
     bar = f", the label over its bar {r['bar_pct']:g}%" if "bar_pct" in r else ""      # J3: B's "PANIC n%" is measured too
+    bar += f", the badge {r['badge_pct']:g}%" if "badge_pct" in r else ""              # TOOLS PART B W11: B's WRONG WAY / RIGHT WAY, under the captions, measured as its own block
     return PASS, f"on the made file the top line is {r['top_pct']:g}% and the captions {r['cap_pct']:g}%{bar} of the frame height (at least {r['min_pct']:g}%){font}"
 
 def p_short_open_move(ctx):
