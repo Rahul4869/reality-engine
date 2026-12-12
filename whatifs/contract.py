@@ -1871,7 +1871,8 @@ def await_approval(ep, vid, slot_iso, summary, kind="creative_review", default=N
         NT.send("contract_hold", f"{title} is still on YouTube's schedule: YouTube did not accept the change to private, so it can go public on its slot before you "
                 f"review it. Set it to Private in YouTube Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit", [("Done", "OK")], tier="now", urgent=True,
                 episode=ep, dedupe_key=f"unscheduled|{ep}")
-    head, foot = "Review before it goes public: ", f" Watch it ({'private' if off else 'STILL ON YOUTUBE SCHEDULE'}): https://studio.youtube.com/video/{vid}/edit" + tail
+    head, foot = "Review before it goes public: ", (" Approve lets it go public on its time; Hold keeps it private; Discuss keeps this open for your words."      # TOOLS PART B W2: each tap said
+                                                    f" Watch it ({'private' if off else 'STILL ON YOUTUBE SCHEDULE'}): https://studio.youtube.com/video/{vid}/edit" + tail)
     NT.send(kind, head + str(summary)[:max(0, 1500 - len(head) - len(foot))] + foot,      # PART F (CF-6 (g)): the self-review is cut, never the last sentence
             [("Approve", f"APPROVE {ep}"), ("Hold", f"HOLDREVIEW {ep}"), ("Discuss", f"DISCUSS review {ep}")], tier="now", urgent=True,
             episode=ep, default=default, expires_h=expires_h, dedupe_key=f"review|{ep}")
