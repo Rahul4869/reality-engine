@@ -631,7 +631,7 @@ DEFAULTS = {
  "PR_MAIL_ON": ("TRUE", "TRUE = when a code change (from Claude Code or the Repair Bot) passes every check, you get an email with a one-click merge link"),
  # v8.10: Gemini voice + cast, premise quality, immersion / POV, voice acting, sound design, creative constitution, Script Preview, budget view.
  # Every new behaviour has a switch: setting it to the value in brackets restores v8.9 behaviour.
- "TTS_ENGINE": ("gemini", "gemini = Gemini TTS (two speakers per request, expression tags, word timings derived by code) with automatic fallback to Kokoro on failure; kokoro = the Kokoro blended voices [kokoro]"),
+ "TTS_ENGINE": ("gemini", "gemini = Gemini TTS (two speakers per request, expression tags, word timings derived by code) with automatic fallback to Kokoro on failure (a long video; a Short is never voiced by Kokoro: it is not made, and the next pass makes one); kokoro = the Kokoro blended voices [kokoro]"),
  "TTS_FALLBACK_ON": ("TRUE", "TRUE = if Gemini TTS fails for an episode, the WHOLE narration is re-voiced with Kokoro (never a mix of engines in one video) and the notes say so"),
  "TTS_CHUNK_WORDS": ("220", "most words per Gemini TTS request (about 90 s of speech; the model takes 8,192 input tokens and returns at most ~10 min of audio)"),
  "TTS_RPM": ("8", "Gemini TTS requests per minute this job allows itself (Tier 1 limits vary; a 429 waits and retries)"),

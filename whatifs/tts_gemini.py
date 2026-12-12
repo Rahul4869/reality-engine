@@ -163,10 +163,13 @@ def silences(a, min_len=0.12, hop=0.01):
             s = None
     return out
 
-def split_turns(a, weights, lead=0.0, loose=False):
+WORDED = (0.5, 2.0)          # the TV join (REVIEW1 line 27): with worded=True each line's length stays within these times what its words say
+
+def split_turns(a, weights, lead=0.0, loose=False, worded=False):
     """Cut one chunk's audio into len(weights) lines at the pauses actually present. Dynamic programming over the candidate pauses: each boundary should
     sit near its expected position (from the line weights) and prefer longer pauses. Returns [(start_s, end_s)] or None if the match is not convincing.
-    K12 V3: loose=True (a Short's one take, before it would be voiced line by line) also takes shorter pauses and wider line lengths."""
+    K12 V3: loose=True (a Short's one take, before it would be voiced line by line) also takes shorter pauses and wider line lengths. The TV join:
+    worded=True (an ElevenLabs reply that came without timings) holds each line's length against its words (WORDED), else line by line."""
     n = len(weights); dur = len(a) / SR
     if n == 1: return [(0.0, dur)]
     sil = [(s, e) for s, e in silences(a, 0.07 if loose else 0.12) if s > 0.05 and e < dur - 0.05]
@@ -191,6 +194,7 @@ def split_turns(a, weights, lead=0.0, loose=False):
     b = [0.0] + cuts + [dur]; segs = [(b[k], b[k + 1]) for k in range(n)]
     for k, (s, e) in enumerate(segs):            # plausibility: every line is long enough and roughly as long as its words say
         want = weights[k] / tot * voiced; lo, hi, short = (0.25, 4.0, 0.15) if loose else (0.4, 2.4, 0.25)
+        if worded: lo, hi = max(lo, WORDED[0]), min(hi, WORDED[1])
         if e - s < short or not (lo <= (e - s) / max(0.2, want + gaps) <= hi): return None
     return segs
 
@@ -392,8 +396,8 @@ class GeminiBackend:
         self.stats["requests"] += 1
         try: a, sec = synth(turns, voices, self.ep, **({"model": self.model} if self.model else {}))
         except TTSFailed as e:                                                      # K12 V4: the Pro voice model withdrawn ('not found'): today's model speaks, by itself
-            if not self.model or not re.search(r"\b404\b|not.found", str(e), re.IGNORECASE): raise
-            log(f"the voice model {self.model} answered 'not found' - today's voice model speaks instead", "WARN", self.ep)
+            if not self.model: raise                                                # the TV join (REVIEW1 line 28): ANY failure of the Pro model - not only a 404 -
+            log(f"the voice model {self.model} failed ({scrub(e)[:120]}) - today's voice model speaks instead", "WARN", self.ep)      # is today's model, never Kokoro
             self.model = None; self.stats["model"] = "fallback:" + str(tts_model()); self.stats["requests"] += 1
             a, sec = synth(turns, voices, self.ep); key = _cache_key([self.ep] + turns, voices)
         _cache_put(key, a); return a, sec

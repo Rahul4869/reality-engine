@@ -298,6 +298,7 @@ class NarrationResult:
     duration: float
     voiceprint: str
     style: str
+    engine: str = ""          # the TV join (B): which engine spoke (eleven = the new voice, gemini = Google's, kokoro) - also on the timeline as "engine"
 
 def short_pick(blend: Blend, speaker_blends: dict | None, seed: str):
     """JOB 4B F4: his pick from the voice trial (cell SHORT_GUIDE_VOICE 'Voice|style'; empty = today's voice) for the guide of a Short - the one
@@ -340,13 +341,20 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         try:
             from whatifs import eleven as EL
             e11 = EL.ElevenBackend(EL.speakers(blend, speaker_blends, seed), episode=seed, take=take); e11.prime(_director_units(units, speaker_blends)); be, engine = e11, "eleven"
+            EL.spoke(seed)                                                 # the TV join (C): back after the stand-by - the month's one line (never raises)
         except Exception as e:
-            engine_note = f"ElevenLabs voice failed, whole narration re-voiced with Google's voice: {str(e)[:160]}"
+            try: from whatifs.core import scrub as _sc; why = _sc(e)[:160]      # Duet job 10: the note carries fal's or ElevenLabs' error text - scrubbed
+            except Exception: why = type(e).__name__
+            engine_note = f"ElevenLabs voice failed, whole narration re-voiced with Google's voice: {why}"
             try:
                 from whatifs.core import log as _lg, note_degraded as _nd
                 _lg(engine_note, "WARN"); _nd("narration voiced by Google's voice (the ElevenLabs voice failed)")
+                from whatifs import eleven as EL
+                if not isinstance(e, EL.ElevenRefused): EL.missed("voice", seed)      # the TV join (Duet job 11 T-4): a failure is never silent; a refusal of the money door has its own note
             except Exception: pass
             be = None
+    elif be is None and _eleven_picked(blend, speaker_blends, seed):     # the TV join (T-5): the month is past its stop or closed - said on the timeline
+        engine_note = "ElevenLabs voice not used: this month's ElevenLabs money is used up - Google's voice speaks until the 1st"
     if be is None and _gemini_wanted(blend, speaker_blends):     # v8.10: Gemini TTS; the whole narration falls back to Kokoro on failure (never a mix)
         try:
             from whatifs.tts_gemini import GeminiBackend
@@ -360,7 +368,9 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             try: fb = S("TTS_FALLBACK_ON", bool)
             except Exception: pass
             if not fb: raise
-            engine_note = (engine_note + "; " if engine_note else "") + f"Gemini TTS failed, whole narration re-voiced with Kokoro: {str(e)[:160]}"
+            if take and str(seed or "").endswith("|short"):            # the TV join (REVIEW1 line 28 RULING, item 624): a Short is never made on Kokoro -
+                raise                                                  # its voice fails this pass and the Short is voiced again on its next pass
+            engine_note = (engine_note + "; " if engine_note else "") + f"Gemini TTS failed, whole narration re-voiced with Kokoro: {scrub(e)[:160] if scrub else type(e).__name__}"
             if log: log(engine_note, "WARN"); note_degraded("narration voiced by Kokoro (Gemini TTS failed)")
             be = None
     be = be or KokoroBackend(blend)
@@ -473,7 +483,7 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         tl["level"] = dict(_vst(np.concatenate(took)), mode="take", gain_db=round(float(take_db), 2))
     tl_path = out_base + "_timeline.json"
     json.dump(tl, open(tl_path, "w"), indent=1)
-    return NarrationResult(wav_path, tl_path, dur, blend.voiceprint(), style)
+    return NarrationResult(wav_path, tl_path, dur, blend.voiceprint(), style, engine)
 
 def _gemini_wanted(blend, speaker_blends):
     try: eng = str(S("TTS_ENGINE") or "gemini").strip().lower()
@@ -489,6 +499,14 @@ def _eleven_wanted(blend, speaker_blends, seed):
     try:
         from whatifs import eleven as EL
         return EL.wanted()
+    except Exception: return False
+
+def _eleven_picked(blend, speaker_blends, seed):
+    """The TV join (T-5): ElevenLabs is the pick and could speak this narration, but wanted() said no (the month's stop): never a Sheet read."""
+    if str(seed or "") in ("lab", "castlab") or not _gemini_wanted(blend, speaker_blends): return False
+    try:
+        from whatifs import eleven as EL
+        return EL.picked()
     except Exception: return False
 
 def _director_units(units, speaker_blends):

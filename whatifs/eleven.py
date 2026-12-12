@@ -38,6 +38,10 @@ SOUND = {"rise": "A cinematic riser that swells and builds tension upward into a
 class ElevenFailed(RuntimeError):
     """The ElevenLabs voice could not voice the narration: the WHOLE narration goes to Google's voice (voice.narrate)."""
 
+class ElevenRefused(ElevenFailed):
+    """The money door refused the narration (the month's stop, fal's credit, the month closed): told by the month's note, never counted as the tool
+    failing (missed)."""
+
 # ---------------------------------------------------------------- the switch
 _FORCE = threading.local()
 class forcing:
@@ -55,13 +59,23 @@ def picked():
     if str(S("VOICE_ENGINE_PICK") or "").strip().lower() != "eleven" or not env("FAL_KEY"): return False
     return str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini"
 
+_READ = threading.local()
 def wanted(note=True):
-    """ElevenLabs speaks: picked, and the month's ElevenLabs money (month_usd) is under its stop (ELEVEN_MONTH_USD); past it Google's voice speaks
-    and ONE plain note a month tells him (note=True)."""
+    """ElevenLabs speaks: picked, the month's ElevenLabs money (month_usd) under its stop (ELEVEN_MONTH_USD) and the month not closed; past the stop
+    Google's voice speaks and ONE plain note a month tells him (note=True). The TV join (Duet job 11 T-5): once that note is out, the month is
+    closed - Google's voice speaks until the 1st, as the note says, even when a smaller narration would still fit. The month's money read here is
+    the one read of this narration (TV1 b: the narration's purse takes it)."""
     if not picked(): return False
-    if month_usd() < S("ELEVEN_MONTH_USD", float): return True
+    spent = month_usd(); _READ.v = (now_utc().strftime("%Y-%m"), spent, store())
+    if spent < S("ELEVEN_MONTH_USD", float) and not _closed(): return True
     if note: _note_month()
     return False
+
+def _closed():
+    """Has this month's stop note gone out (voice_month|YYYY-MM)? Then Google's voice speaks until the 1st (the note's own words)."""
+    key = f"voice_month|{now_utc().strftime('%Y-%m')}"
+    try: return any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions"))
+    except Exception: return False
 
 def sound_on():
     """A Short's music bed and moment sounds from ElevenLabs: ELEVEN_SOUND_ON with fal's key present."""
@@ -211,16 +225,26 @@ def word_list(ts):
         if t2 and _norm(t2): out.append((t2, s, e))
     return out
 
+LINE_HELD = 0.5             # the TV join (REVIEW1 line 27): at least this share of EACH line's own words must be found in the service's timings
+
 def map_units(wts, unit_words):
-    """The service's word timings laid on the lines of one request: [[(word, start, end)] a line] or None when fewer than 80 % of the words match."""
+    """The service's word timings laid on the lines of one request: [[(word, start, end)] a line] or None when fewer than 80 % of the words match,
+    or when ONE line's own words are not there (fewer than LINE_HELD of them: a dropped line is never given a sliver of the take - the TV join).
+    Timings with as many words as the lines are taken word for word only when their words are the lines' words (Duet job 10, tools-v (a))."""
     R = [(k, w) for k, ws in enumerate(unit_words) for w in ws]
     if not R or not wts: return None
     a, b = [_norm(w) for _, w in R], [_norm(t) for t, _, _ in wts]; tm = [None] * len(R)
-    if a == b or len(a) == len(b): tm = [(s, e) for _, s, e in wts]
+    if len(a) == len(b) and sum(x == y for x, y in zip(a, b)) >= 0.8 * len(a):
+        tm = [(s, e) for _, s, e in wts]; hit = [x == y for x, y in zip(a, b)]
     else:
         for blk in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
             for j in range(blk.size): tm[blk.a + j] = wts[blk.b + j][1:]
-        if sum(x is not None for x in tm) < 0.8 * len(R): return None
+        hit = [x is not None for x in tm]
+        if sum(hit) < 0.8 * len(R): return None
+    for k, ws in enumerate(unit_words):
+        mine = [h for (kk, _w), h in zip(R, hit) if kk == k]
+        if mine and sum(mine) < LINE_HELD * len(mine): return None
+    if any(x is None for x in tm):
         k = 0
         while k < len(tm):                                                   # a word the timings do not name: placed evenly between its neighbours
             if tm[k] is not None: k += 1; continue
@@ -259,15 +283,51 @@ def _fetch(url):
 
 # ---------------------------------------------------------------- money: per use, the door before every call
 def month_usd(prefix="eleven_"):
-    """This month's ElevenLabs money in USD (Cost_Log rows whose item starts with `prefix`, the rows of this job included)."""
+    """This month's ElevenLabs money in USD (Cost_Log rows whose item starts with `prefix`, the rows of this job included). The TV join (Duet job 11
+    T-2): a request booked "unsettled" (a time-out: no audio came back) does not eat the month's stop - the queue is cut at the first one, so a
+    video books at most ELEVEN_WORKERS of them (the month's whole cap still counts every row: costguard)."""
     try: flush_costs()
     except Exception: pass
-    mk = now_utc().strftime("%Y-%m"); inr = 0.0
+    mk = now_utc().strftime("%Y-%m"); inr = 0.0; eps = {}
     for r in store().rows("Cost_Log"):
-        if str(r.get("ts", "")).startswith(mk) and str(r.get("item") or "").startswith(prefix) and r.get("basis") != "summary":
+        if not str(r.get("ts", "")).startswith(mk) or r.get("basis") in ("summary", "unsettled"): continue
+        it = str(r.get("item") or "")
+        if it in ("eleven_tts", "gemini_tts") and str(r.get("episode_id") or ""):      # which voice spoke each narration this month (the month line, TV join (C))
+            e = eps.setdefault(str(r["episode_id"]), [str(r.get("ts")), set()]); e[0] = min(e[0], str(r.get("ts"))); e[1].add(it)
+        if it.startswith(prefix):
             try: inr += float(r.get("inr") or 0)
             except (TypeError, ValueError): pass
+    _SNAP.update(mk=mk, eps=eps, of=store())          # this store's month (a job in production; one test in the suite)
     return inr / (S("USD_INR", float) or 99.0)
+
+_SNAP = {}
+MISSED_RUN = 3               # the TV join (C): the month line goes out when this many videos in a row were voiced by the stand-by, or when the new voice is back
+
+def _voices(this=None, engine=None):
+    """This month's narrations in order [(seed, 'eleven' | 'google')], from the narration's one read of the Cost_Log (month_usd; none here), `this`
+    narration added. A voice trial, a voice check or a lab take is not a video."""
+    mk = now_utc().strftime("%Y-%m")
+    if _SNAP.get("mk") != mk or _SNAP.get("of") is not store(): month_usd()
+    out = sorted((v[0], s, "eleven" if "eleven_tts" in v[1] else "google") for s, v in (_SNAP.get("eps") or {}).items()
+                 if s != this and not s.startswith(("voice_trial", "voicecheck", "lab", "castlab")))
+    return [(s, e) for _t, s, e in out] + ([(this, engine)] if this else [])
+
+def _month_line(words):
+    key = f"voice_missed|{now_utc().strftime('%Y-%m')}"
+    if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""      # ONE line a month, read or not
+    from whatifs import notify as NT
+    return NT.send("voice_month", words, tier="week", dedupe_key=key) or key
+
+def spoke(seed):
+    """The TV join (C): the new voice spoke this narration. If Google's stand-by spoke the video before it, the new voice is BACK: the month's one line
+    says so and how many videos the stand-by voiced this month. No Sheet read unless that line is due. Never raises."""
+    try:
+        v = _voices(seed, "eleven"); standby = [s for s, e in v[:-1] if e == "google"]
+        if len(v) < 2 or v[-2][1] != "google": return ""
+        n = len(standby)
+        return _month_line(f"The new voice is back. This month Google's stand-by voice spoke {n} of your video{'s' if n != 1 else ''} while the new "
+                           f"voice could not be reached. Nothing for you to do.")
+    except Exception as e: log(f"the voice's month line was not written: {scrub(e)[:120]}", "WARN"); return ""
 
 def usd_1k(mid):
     """USD per 1,000 characters of the voice model `mid` (price cells from fal's pages)."""
@@ -291,12 +351,40 @@ def _note_month():
                 f"by Google's voice, as before. Nothing for you to do.", tier="week", dedupe_key=key)
     except Exception as e: log(f"the voice's month note was not written: {scrub(e)[:120]}", "WARN")
 
-def door(usd, kind="voice"):
+CLIP_MISSED = ("This month a video got none of its clips' own sounds (the sound service did not answer), so it kept the usual background sound. "
+               "Every video tries again. Nothing for you to do.")
+
+def missed(tool, ep=None):
+    """The TV join (Duet job 11 T-4; the desk's ruling (C); TOOLS-S desk list a): a new tool that failed a WHOLE video is never silent - ONE plain line
+    a month. 'voice' (the narration went to Google's stand-by): the line goes out when MISSED_RUN videos in a row were voiced by the stand-by (the
+    new voice not back), else spoke() tells him it is back - each time with how many videos the stand-by voiced. 'clip_sound' (no clip of the video
+    got its own sound): the first such video of the month. An inform row: nothing to tap; it leaves by itself (notify's inform rule). Never raises."""
+    try:
+        log(f"{tool}: a whole video without the new tool ({ep or 'this video'})", "WARN", ep)
+        if tool == "voice":
+            run = 0
+            for _s, e in reversed(_voices(ep, "google")):
+                if e != "google": break
+                run += 1
+            if run < MISSED_RUN: return ""
+            return _month_line(f"The new voice could not be reached for your last {run} videos, so Google's stand-by voice spoke them. Every video "
+                               f"tries the new voice again. Nothing for you to do.")
+        if tool == "clip_sound":
+            key = f"clip_sound_missed|{now_utc().strftime('%Y-%m')}"
+            if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""      # once a month, read or not
+            from whatifs import notify as NT
+            return NT.send("audio_drop", CLIP_MISSED, tier="week", dedupe_key=key) or key
+        return ""
+    except Exception as e: log(f"the {tool} note was not written: {scrub(e)[:120]}", "WARN"); return ""
+
+def door(usd, kind="voice", spent=None):
     """(ok, why) BEFORE a paid call: fal's own door (governor.fal_allowed), the month's ElevenLabs stop (ELEVEN_MONTH_USD); a sound also its own month
-    cap (ELEVEN_SOUND_USD_MONTH) and what the voice still needs this month (the voice has first call)."""
+    cap (ELEVEN_SOUND_USD_MONTH) and what the voice still needs this month (the voice has first call). spent = the month's money already read by
+    this narration (its purse), else it is read here."""
     from whatifs import governor as G
+    if _slow(): return False, "fal's ElevenLabs did not answer in time a moment ago in this job"
     if not G.fal_allowed(): return False, "fal's credit is empty or the month's cap is reached"
-    spent = month_usd(); stop = S("ELEVEN_MONTH_USD", float)
+    spent = month_usd() if spent is None else float(spent); stop = S("ELEVEN_MONTH_USD", float)
     if kind == "voice":
         if spent + usd > stop:
             _note_month(); return False, f"the month's ElevenLabs money (USD {spent:.2f} of {stop:g}) cannot pay USD {usd:.3f} more"
@@ -319,11 +407,45 @@ def voice_need_usd():
         log(f"the voice's need this month was not read ({scrub(e)[:100]}): no sound is bought", "WARN"); return float("inf")
 
 # ---------------------------------------------------------------- one call through fal
+WAIT_S = 600                 # the longest wait for one ElevenLabs answer on fal (its queue included); past it the request is booked "unsettled"
+_SLOW = {"at": None, "of": None}
+def _slow():
+    """The TV join (Duet job 11 T-2): an ElevenLabs request of THIS job timed out on fal - no more ElevenLabs request (voice or sound) is sent in this
+    job, so a slow service costs a video one wait, never one a request (Google's voice and the code-made bed are the stand-bys, whole)."""
+    return _SLOW["at"] is not None and _SLOW["of"] is store()      # this job's store: never another job's (or another test's) mark
+
 def _call(mid, args):
-    """fal_run (the pipeline's one fal client, FAL_KEY), or the offline stand-in shaped like the schema's reply."""
-    if FAKE: return _fake(mid, args)
-    from whatifs.media import fal_run
-    return fal_run(mid, args, timeout=600)
+    """fal_run (the pipeline's one fal client, FAL_KEY), or the offline stand-in shaped like the schema's reply. A time-out marks the job slow."""
+    from whatifs.media import FalUnsettled
+    try:
+        if FAKE: return _fake(mid, args)
+        from whatifs.media import fal_run
+        return fal_run(mid, args, timeout=WAIT_S)
+    except FalUnsettled:
+        _SLOW.update(at=iso(), of=store()); raise
+
+class Purse:
+    """ONE narration's money and its stop (the TV join, TV1 b and c, Duet job 11 T-2): the month's ElevenLabs money read ONCE (the read wanted() just
+    made on this thread, else one read here), fal's door asked once (prime), what this narration books added as it goes - no Sheet read a request.
+    `cap` bounds the requests the narration may send (each planned request once, each line once more alone, plus the tries of one request: a whole
+    re-voice line by line fits, a run of retries does not); `stop` is set at the first failed request, and nothing more is sent."""
+    def __init__(self, spent=None):
+        mk = now_utc().strftime("%Y-%m"); got = getattr(_READ, "v", None); _READ.v = None
+        self.spent = float(spent) if spent is not None else (got[1] if got and got[0] == mk and got[2] is store() else month_usd())
+        self.booked, self.sent, self.cap = 0.0, 0, 10 ** 6; self.lock = threading.Lock(); self.stop = threading.Event()
+    def door(self, usd):
+        """(ok, why) before one request of the narration: never a Sheet read."""
+        if self.stop.is_set(): return False, "an earlier request of this narration failed: nothing more is sent"
+        if _slow(): return False, "fal's ElevenLabs did not answer in time a moment ago in this job"
+        with self.lock:
+            stop = S("ELEVEN_MONTH_USD", float)
+            if self.sent >= self.cap: return False, f"the narration reached its bound of {self.cap} ElevenLabs requests"
+            if self.spent + self.booked + usd > stop + 1e-9: return False, f"the month's ElevenLabs money (USD {self.spent + self.booked:.2f} of {stop:g}) cannot pay USD {usd:.3f} more"
+            return True, "ok"
+    def sending(self):
+        with self.lock: self.sent += 1
+    def add(self, usd):
+        with self.lock: self.booked += float(usd)
 
 def _cache_key(*parts):
     return hashlib.sha256(json.dumps(["eleven"] + list(parts), sort_keys=True, default=str).encode()).hexdigest()[:24]
@@ -343,19 +465,24 @@ def _cache_put(key, a, words):
     try: np.savez(os.path.join(_cache_dir(), key + ".npz"), a=np.asarray(a, np.float32), w=np.array(json.dumps(words)))
     except Exception as e: log(f"voice cache write skipped: {scrub(e)[:100]}", "WARN")
 
-def speak(text, voice, mid, seed, episode=None, notes=None):
-    """ONE request: (audio at 24 kHz, [(word, start, end)]). The door before it; bounded tries on a busy answer (ELEVEN_MAX_RETRIES); a voice the
-    model refuses is asked once more in the closest listed voice; a Cost_Log row (provider fal) for every request that was answered."""
+def speak(text, voice, mid, seed, episode=None, notes=None, purse=None):
+    """ONE request: (audio at 24 kHz, [(word, start, end)]). The door before it (the narration's purse when one is given: no Sheet read); bounded
+    tries on a busy answer (ELEVEN_MAX_RETRIES); a voice the model refuses is asked once more in the closest listed voice; a Cost_Log row (provider
+    fal) for every request that was answered. The answer is kept under the voice that really spoke (a refused voice's key is never kept)."""
     from whatifs.media import FalUnsettled
-    voice = resolve(voice, mid, notes); key = _cache_key(episode, mid, voice, text, S("ELEVEN_STABILITY", float), seed)
-    hit = _cache_get(key)
+    voice = resolve(voice, mid, notes); stab = S("ELEVEN_STABILITY", float)
+    hit = _cache_get(_cache_key(episode, mid, voice, text, stab, seed))
     if hit is not None: return hit[0], [tuple(x) for x in hit[1]], True
     usd = len(text) / 1000.0 * usd_1k(mid)
-    ok, why = door(usd, "voice")
-    if not ok: raise ElevenFailed(why)
-    args = {"text": text, "voice": voice, "stability": S("ELEVEN_STABILITY", float), "seed": int(seed) % 4294967295, "output_format": "pcm_24000", "timestamps": True}
+    ok, why = purse.door(usd) if purse is not None else door(usd, "voice")
+    if not ok: raise (ElevenFailed if purse is not None and (purse.stop.is_set() or purse.sent >= purse.cap or _slow()) else ElevenRefused)(why)
+    args = {"text": text, "voice": voice, "stability": stab, "seed": int(seed) % 4294967295, "output_format": "pcm_24000", "timestamps": True}
     last, tried_voice = None, False
     for a in range(max(1, S("ELEVEN_MAX_RETRIES", int))):
+        if purse is not None:
+            if a and purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
+            if purse.sent >= purse.cap: raise ElevenFailed(f"the narration reached its bound of {purse.cap} ElevenLabs requests")
+            purse.sending()
         try: j = _call(mid, args)
         except FalUnsettled as e:
             cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="unsettled"); raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")
@@ -365,14 +492,17 @@ def speak(text, voice, mid, seed, episode=None, notes=None):
                 alt = next((c for c in CLOSEST.get(voice, ()) if c in live_voices(mid) and c != voice), DEFAULT_VOICE)
                 msg = f"ElevenLabs refused voice {voice}: {alt} speaks"; log(msg, "WARN", episode); tried_voice = True; args["voice"] = voice = alt
                 if notes is not None: notes.append(msg)
+                hit = _cache_get(_cache_key(episode, mid, voice, text, stab, seed))
+                if hit is not None: return hit[0], [tuple(x) for x in hit[1]], True
                 continue
             if re.search(r"\b(400|401|403|404|422)\b", s): break             # a refused request: the same request cannot do better
             log(f"ElevenLabs voice request failed (try {a + 1}): {scrub(e)[:200]}", "WARN", episode); continue
         cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="characters")
+        if purse is not None: purse.add(usd)
         url = ((j or {}).get("audio") or {}).get("url")
         if not url: raise ElevenFailed("ElevenLabs on fal answered with no audio")
         audio = _decode(_fetch(url), SR); words = word_list((j or {}).get("timestamps"))
-        _cache_put(key, audio, words); return audio, words, False
+        _cache_put(_cache_key(episode, mid, voice, text, stab, seed), audio, words); return audio, words, False
     raise ElevenFailed(f"ElevenLabs on fal failed: {scrub(last)[:300]}")
 
 # ---------------------------------------------------------------- the backend voice.narrate drives
@@ -385,13 +515,22 @@ class ElevenBackend:
         self.mid = model or model_id(); self.seed = int(hashlib.md5(f"{episode}|eleven".encode()).hexdigest()[:8], 16)      # ONE seed for every chunk of the narration
         self.parts, self.words, self.align, self.notes = {}, {}, {}, []
         self.stats = {"requests": 0, "chunks": 0, "line_by_line": 0, "seconds": 0.0, "model": self.mid, "characters": 0, "voices": dict(self.spk)}
-        self._lock = threading.Lock()
+        self._lock = threading.Lock(); self.purse = None
     def _voice(self, sp): return self.spk.get(str(sp).upper()) or self.spk.get("DIRECTOR") or self.spk.get("NARRATOR") or next(iter(self.spk.values()))
     def _one(self, g, units):
-        """One request for the lines `g` (one speaker), its audio cut into lines at the service's own word timings."""
+        """One request for the lines `g` (one speaker), its audio cut into lines at the service's own word timings. The TV join (REVIEW1 line 27, the
+        final voice path): every line is checked against its OWN words in the service's timings (map_units); a take whose timings do not hold every
+        line (a line dropped or merged) is re-voiced line by line - never cut loosely by its pauses. Only a reply with no timings at all is cut at its
+        pauses, and then each line's length is held against its words (tts_gemini.split_turns, worded=True)."""
+        try: return self._take(g, units)
+        except BaseException:
+            if self.purse is not None: self.purse.stop.set()               # Duet job 11 T-2: the first failed request cuts the queue - a request waiting in the pool sends nothing
+            raise
+    def _take(self, g, units):
         from whatifs.tts_gemini import _clean, split_turns, _weight
+        if self.purse is not None and self.purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
         text = " ".join(say(units[i]) for i in g)
-        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes)
+        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes, purse=self.purse)
         with self._lock:
             self.stats["requests"] += 0 if cached else 1; self.stats["characters"] += 0 if cached else len(text); self.stats["seconds"] += len(audio) / SR
             if cached: self.stats["cache_hits"] = self.stats.get("cache_hits", 0) + 1
@@ -404,21 +543,32 @@ class ElevenBackend:
                 self.words[i] = [{"w": w, "s": round(max(0.0, s - cut[k]), 3), "e": round(max(0.0, e - cut[k]), 3)} for w, s, e in per[k]]
             with self._lock: self.align["eleven"] = self.align.get("eleven", 0) + len(g)
             return
-        segs = split_turns(audio, [_weight(units[i].text) for i in g], loose=True) if len(g) > 1 else [(0.0, len(audio) / SR)]
+        if len(g) == 1: segs = [(0.0, len(audio) / SR)]
+        elif wts: segs = None                                                # the service's own timings say the lines are not all there: line by line
+        else: segs = split_turns(audio, [_weight(units[i].text) for i in g], loose=True, worded=True)
         if segs is not None:
             for i, (s, e) in zip(g, segs): self.parts[i] = audio[int(s * SR): int(e * SR)]
             return
         with self._lock: self.stats["line_by_line"] += 1                  # the timings and the pauses cannot place the lines: each line on its own
         for i in g: self._one([i], units)
     def prime(self, units):
+        """Every paid request of the narration. The TV join: the money door ONCE (the narration's purse: one read of the month's money, fal's door
+        once), the requests bounded (Purse.cap: the planned requests, one more a line, the tries of one), and the first failed request stops the queue - the
+        requests not yet sent are never sent, and the narration waits for no more than the requests already in flight (Duet job 11 T-2)."""
         self.units = units; groups = chunks(units, min(TEXT_MAX, max(500, S("ELEVEN_CHUNK_CHARS", int))))
         self.stats["chunks"] = len(groups)
         usd = sum(len(say(units[i])) + 1 for g in groups for i in g) / 1000.0 * usd_1k(self.mid)
-        ok, why = door(usd, "voice")                                         # the whole narration must fit the month's stop before the first request
-        if not ok: raise ElevenFailed(why)
+        self.purse = Purse(); self.purse.cap = len(groups) + len(units) + max(1, S("ELEVEN_MAX_RETRIES", int)); self.stats["request_cap"] = self.purse.cap
+        ok, why = door(usd, "voice", spent=self.purse.spent)                # the whole narration must fit the month's stop before the first request
+        if not ok: raise ElevenRefused(why)
         import concurrent.futures as cf
-        with cf.ThreadPoolExecutor(max_workers=1 if FAKE else max(1, S("ELEVEN_WORKERS", int))) as ex:
-            for f in [ex.submit(self._one, g, units) for g in groups]: f.result()
+        ex = cf.ThreadPoolExecutor(max_workers=1 if FAKE else max(1, S("ELEVEN_WORKERS", int)))
+        futs = [ex.submit(self._one, g, units) for g in groups]
+        try:
+            for f in cf.as_completed(futs): f.result()
+        except BaseException:
+            self.purse.stop.set(); ex.shutdown(wait=True, cancel_futures=True); raise
+        ex.shutdown(wait=True)
         missing = [i for i in range(len(units)) if i not in self.parts]
         if missing: raise ElevenFailed(f"{len(missing)} line(s) without audio")
     def take(self, i, unit):
