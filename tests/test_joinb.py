@@ -200,6 +200,57 @@ def test_j7_failures_with_differing_tracebacks_while_a_repair_waits_send_one_car
     assert len(BLD.waiting()) == 2                                                                      # a repair asked by its own words keeps its own place
 
 
+def _repair_door(setting, monkeypatch, when, cap):
+    """Every cell as shipped (M's money list), the clock at `when`, the cells at `cap`: a spy on the build that starts (its real booking kept)."""
+    from whatifs import builds as BLD
+    from tests.test_tools_partb_money import _shipped, _fill, _clock, _cap
+    _shipped(setting, monkeypatch); _fill(); setting("BUILDS_ON", "TRUE"); _clock(monkeypatch, when); _cap(setting, cap)
+    started, real = [], BLD._book
+    monkeypatch.setattr(BLD, "_book", lambda inputs, est: started.append(dict(inputs)) or real(inputs, est))
+    return BLD, started
+
+
+def _waits(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "build_wait"]
+
+
+def test_j7_guard_a_at_6375_with_the_reserve_unspent_a_repair_starts_with_no_card(setting, monkeypatch):
+    """The desk's choice (A), guard (a): M's rule kept - a repair may take the reserve's free part."""
+    from tests.test_tools_partb_money import DEC
+    BLD, started = _repair_door(setting, monkeypatch, DEC, 6375)
+    assert G.split()["reserve_bridge_inr"] == 0 and G.build_room_inr(repair=True) >= BLD.est_inr() == 148.5
+    assert BLD.request_build("REPAIR. a traceback", "repair") and len(started) == 1 and not _waits(), (started, _waits())
+
+
+def test_j7_guard_b_at_5800_in_january_a_repair_starts_from_the_free_part_and_the_bridge_stays(setting, monkeypatch):
+    """Guard (b): Rs 61 of the reserve bridges January at Rs 5,800; the repair starts from the free part; afterwards the month still fits (all 12 Shorts)
+    and the reserve still covers the bridge."""
+    from tests.test_tools_partb_money import JAN
+    BLD, started = _repair_door(setting, monkeypatch, JAN, 5800)
+    sp0 = G.split(); assert sp0["reserve_bridge_inr"] == 61 and sp0["fits"] and sp0["fit"] == 12, sp0
+    assert G.build_room_inr() < BLD.est_inr() <= G.build_room_inr(repair=True), (G.build_room_inr(), G.build_room_inr(repair=True))
+    assert BLD.request_build("REPAIR. a traceback", "repair") and len(started) == 1 and not _waits(), (started, _waits())
+    sp1 = G.split()
+    assert sp1["fits"] and sp1["fit"] == sp1["plan"] == 12 and sp1["reserve_bridge_inr"] >= 61 and sp1["reserve_inr"] >= sp1["reserve_bridge_inr"], sp1
+
+
+def test_j7_guard_c_a_build_that_is_not_a_repair_never_takes_the_reserve(setting, monkeypatch):
+    """Guard (c): the same January - an order of his (a tweak) waits with its card; the reserve is only a repair's."""
+    from tests.test_tools_partb_money import JAN
+    BLD, started = _repair_door(setting, monkeypatch, JAN, 5800)
+    assert G.build_room_inr() == 100.0 and G.split()["reserve_free_inr"] > BLD.est_inr()      # the maintenance part alone: the free money is under 0
+    assert not BLD.request_build("Show a small countdown clock in the cold open", "tweak") and not started and len(_waits()) == 1
+
+
+def test_j7_guard_d_when_the_reserves_free_part_is_under_the_repairs_need_the_card_goes_out_at_once(setting, monkeypatch):
+    """Guard (d), TO's case (the videos need all the money): the repair does not start and his card goes out at once."""
+    from whatifs import builds as BLD
+    from tests.test_partb_to import _month_short_by_a_little
+    started = []; real = BLD._book; monkeypatch.setattr(BLD, "_book", lambda inputs, est: started.append(inputs) or real(inputs, est))
+    _month_short_by_a_little(setting)
+    assert G.build_room_inr(repair=True) < BLD.est_inr(), G.build_room_inr(repair=True)
+    assert not BLD.request_build("REPAIR. a traceback", "repair") and not started and len(_waits()) == 1
+
+
 # ------------------------------------------------------------------ J8: the small ones, one commit each
 def test_j8_d_e_the_second_move_never_skips_silently(monkeypatch, setting):
     """D-e: a title swap judged unclear whose second move (the runner-up thumbnail) cannot be made says so in one plain line (it skipped silently)."""
