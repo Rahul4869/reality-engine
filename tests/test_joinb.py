@@ -198,3 +198,18 @@ def test_j7_failures_with_differing_tracebacks_while_a_repair_waits_send_one_car
     assert len(cards) == 1 and len(w) == 1 and "whatifs/episode.py" in w[0]["inputs"]["spec"] and not started, (cards, w, started)      # was: three cards, three entries
     assert not BLD.request_build("Revert the merge commit abc1234 of pull request #9 with git revert and nothing else: its checks are red on main.", "repair")
     assert len(BLD.waiting()) == 2                                                                      # a repair asked by its own words keeps its own place
+
+
+# ------------------------------------------------------------------ J8: the small ones, one commit each
+def test_j8_d_e_the_second_move_never_skips_silently(monkeypatch, setting):
+    """D-e: a title swap judged unclear whose second move (the runner-up thumbnail) cannot be made says so in one plain line (it skipped silently)."""
+    from tests.test_v86 import _live
+    from whatifs import manage as MG, publish as PUB, packaging as PK
+    setting("ANTI_MYTH_ON", "TRUE")                                                                  # one variable a move (V4b step 2): the second move exists
+    at = (core.now_utc() - dt.timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    _live("EPDE", 70, pkg_check=json.dumps({"action": "swapped title", "views": 100, "pace": 5.0, "at": at, "var": "title"}))
+    monkeypatch.setattr(PUB, "yt_views", lambda vid: 130); monkeypatch.setattr(MG, "_runner_up", lambda e: ("", None))
+    monkeypatch.setattr(PK, "may_edit", lambda e, now=None: (True, ""))
+    assert ("EPDE", "judged: unclear") in MG.pkg_rescue()
+    core.flush_log(); said = [r["message"] for r in core.store().rows("Run_Log") if "second move" in str(r.get("message"))]
+    assert len(said) == 1 and "no runner-up thumbnail was made" in said[0], said
