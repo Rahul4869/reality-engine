@@ -351,7 +351,6 @@ def test_mix_the_first_run_move_writes_the_decided_mix_and_c_ships_at_0(setting)
     assert FMT.short_shares() == MG.J3_MIX == {"A": 42, "B": 25, "C": 33}                                                 # 5 / 3 / 4 of every 12 Shorts
     assert MG.J3_TOLD == "From today your Shorts come in three shapes: 'If this happened to you', 'Your first day' and 'The whole story'. Nothing to do."
 
-
 # ------------------------------------------------------------------ C10: the whole-story line on the budget card, read from cell WHOLE_CARRIED
 def test_c10_the_budget_card_says_how_many_whole_stories_the_month_carries(setting, tmp_path):
     import shutil, subprocess
@@ -402,3 +401,22 @@ def test_t2_the_sound_line_is_spread_over_the_shorts_the_plan_makes_never_over_w
     setting("SHORT_SHARE_C", "33"); forget(); assert FMT._carry()["carried"] == 0
     with G.assume((), None): a1 = {l["key"]: l["inr"] for l in CG.lines("short", fmt="A")}
     assert abs(a1["sound"] - a0["sound"]) < 0.01, (a0["sound"], a1["sound"])
+
+
+def test_join_the_voice_need_counts_a_whole_story_only_as_the_plan_carries_it(setting, monkeypatch):
+    """THIRD PR (a join red, C x TV V3: tests/test_tools_v_eleven.py test_v3_the_library_is_read...): what the voice keeps of the month's ElevenLabs money
+    before any sound is bought (eleven.voice_need_usd) counts every Short at the longest of the formats before C - format C's 165 s only for the whole
+    stories the month's plan carries. C at 0 (as it ships) = the figure before C; at 165 s for every Short, no sound piece of a new mood was bought."""
+    from whatifs import eleven as EL, governor as G
+    shipped(setting, monkeypatch); mix(setting, 42, 25, 0); setting("SHORTS_PER_MONTH", "12"); forget()
+    k = EL.usd_1k(EL.model_id()) / 1000.0; top = max(FMT.short_len(f)[1] for f in FMT.SHORTS if f != "C"); c_s = FMT.short_len("C")[1]
+    sh = 12 - SH.made_this_month(); lg = max(0, G.max_long_videos() - G.long_videos_this_month()); base = lg * EL.chars(core.S("RUNTIME_MAX_SEC", float)) * k
+    assert top == FMT.short_len("B")[1] == 64 and c_s == 165 and sh > 0
+    before = sh * EL.chars(top) * k + base
+    assert abs(EL.voice_need_usd() - before) < 1e-9, (EL.voice_need_usd(), before)                             # C at 0: as before format C
+    setting("SHORT_SHARE_C", "33"); cap(setting, 6375); assert FMT._carry()["carried"] == 0
+    assert abs(EL.voice_need_usd() - before) < 1e-9                                                              # none carried: as before format C
+    cap(setting, 20000); w = FMT._carry(); assert w["carried"] == w["wanted"] > 0, w
+    ps = FMT.plan_shares(); c = ps["C"] / sum(ps.values()); assert abs(c - w["carried"] / w["n"]) < 1e-9 and c > 0.3      # 4 of 12
+    want = sh * ((1 - c) * EL.chars(top) + c * EL.chars(c_s)) * k + base
+    assert abs(EL.voice_need_usd() - want) < 1e-9 and before < want < sh * EL.chars(c_s) * k + base      # its whole stories at 165 s, never every Short

@@ -403,8 +403,10 @@ def voice_need_usd():
     try:
         from whatifs import governor as G, shorts2 as SH, formats as FMT
         sh = max(0, S("SHORTS_PER_MONTH", int) - SH.made_this_month()); lg = max(0, G.max_long_videos() - G.long_videos_this_month())
-        top = max(float(FMT.short_len(f)[1]) for f in FMT.SHORTS)
-        return (sh * chars(top) + lg * chars(S("RUNTIME_MAX_SEC", float))) / 1000.0 * usd_1k(model_id())
+        top = max(float(FMT.short_len(f)[1]) for f in FMT.SHORTS if f != "C")      # THIRD PR (a join red, C x TV V3): every Short at the longest of the others,
+        mix = FMT.plan_shares(); tot = float(sum(mix.values()) or 1); c = float(mix.get("C") or 0) / tot      # as before format C; only the whole stories
+        per = (1 - c) * chars(top) + c * chars(float(FMT.short_len("C")[1]))       # the month's plan carries at C's longest (C at 0 had kept every sound piece unbought)
+        return (sh * per + lg * chars(S("RUNTIME_MAX_SEC", float))) / 1000.0 * usd_1k(model_id())
     except Exception as e:
         log(f"the voice's need this month was not read ({scrub(e)[:100]}): no sound is bought", "WARN"); return float("inf")
 
