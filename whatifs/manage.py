@@ -657,7 +657,7 @@ def release(ep_id, which="release1"):
         t = parse_iso(e.get("slot_et")); pa = parse_iso(e.get("public_at"))
         if t and pa and pa > t: t = pa                           # v12 B-OWNER (PART 9): counted from max(slot, public_at) - the HD gate's own wait is never an alarm
         if t and now_utc() > t + dt.timedelta(hours=S("PRIVATE_ALERT_HOURS", float)) and "private alert sent" not in str(e.get("notes", "")):
-            NT.mail("uploads_private", "Video not public yet", dedupe_key=f"uploads_private|{ep_id}", html=f"<p>Episode {ep_id} should be public by now but YouTube still shows it as private. "
+            NT.mail("uploads_private", "Video not public yet", dedupe_key=f"uploads_private|{ep_id}", html=f"<p>{repr(str(e.get('title'))) if e.get('title') else 'Your long video'} should be public by now but YouTube still shows it as private. "
                       "For the first videos this usually means the Google Cloud project still needs the YouTube API audit (the audit step of your setup papers). "
                       f"The release step waits; after {S('RELEASE_GIVEUP_HOURS')} hours it stops waiting so new videos are never blocked.</p>")      # FINISHED BY FABLE (CA3-17, R1-109): each video stuck on Private is its own incident
             st.update("Episodes", "episode_id", ep_id, {"notes": _note(e, "private alert sent")})
