@@ -445,6 +445,7 @@ def held_words(why):
     import re
     w = str(why or "").strip()
     m = re.search(r"\(([^()]*)\)\s*$", w)
+    if m and "gate" in m.group(1): return "one round of its checks could not run, so it is not a checked video"      # TOOLS PART B W9 (the desk's yes): kept_status's "(not every gate ran)" is no check's name
     if m and m.group(1).strip():
         names = [n.strip() for n in m.group(1).split(",") if n.strip()]
         return "it did not pass these checks: " + "; ".join(SHORT_CHECK_WORDS.get(n, n.replace("_", " ")) for n in names)
