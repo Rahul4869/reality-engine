@@ -547,7 +547,7 @@ def test_check_short_sound_passes_the_new_bed_and_fails_the_older_drone(ladder, 
     silent = _film(str(tmp_path / "silent.mp4"), [("move", 3)], w=360, h=640); assert CON.p_short_sound({"short_file": {"path": silent, "units": units}})[0] == CON.FAIL
     setting("SHORT_SOUND_MIN_DB", "-10"); s, ev = CON.p_short_sound({"short_file": {"path": new, "units": units}}); assert s == CON.FAIL and "it fades in" in ev; setting("SHORT_SOUND_MIN_DB", "-40")
     assert CON.p_short_sound({})[0] == CON.FAIL
-    setting("MOTION_LADDER_ON", "FALSE"); assert CON.p_short_sound({"short_file": {"path": old, "units": units}})[0] == CON.NA
+    setting("MOTION_LADDER_ON", "FALSE"); assert CON.p_short_sound({"short_file": {"path": old, "units": units}})[0] == CON.FAIL      # JOINB J1 (a71fb44): the ladder's switch holds only the motion check; the file's sound is still measured
 
 def test_a_phone_plays_nothing_under_400_hz_and_the_measure_hears_like_one(ladder, tmp_path):
     import soundfile as sf
