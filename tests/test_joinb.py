@@ -380,3 +380,18 @@ def test_j8_tv_g_the_voice_month_note_is_headed_for_the_voice_and_the_sound():
     """TV-g: the month's note of the voice also counts the sound (the new voice and sound tools share it): its phone head says both."""
     from whatifs import notify as NT
     assert NT.PHONE_HEADS["voice_month"] == "The voice and sound this month"
+
+
+def test_j8_to_b_a_ticket_whose_pull_request_github_never_lets_the_tick_read_gets_an_end(monkeypatch):
+    """TO-b: execute.py kept a build ticket in pr_open for ever when GitHub never let the tick read its pull request (a warning each pass): an
+    unread pull request now ends like any change without evidence - on its verify_by day the ticket fails, said once."""
+    from tests.test_v12_exec import build_ticket, trow, EXE, BLD
+    hub, t, T, _ = build_ticket(monkeypatch); BLD.build_ready("43", "feature", "claude/feature-43", trow(t["id"])["request_id"])
+    assert trow(t["id"])["state"] == "pr_open"
+    def refused(n): raise RuntimeError(f"could not read pull request #{n}: GitHub said 403: Resource not accessible by integration")
+    monkeypatch.setattr(BLD, "pr_state", refused)
+    H = dt.timedelta(hours=1)
+    EXE.engine_tick(now=T + H); assert trow(t["id"])["state"] == "pr_open"                              # not read yet: it waits, as before
+    by = core.parse_iso(trow(t["id"])["verify_by"]); assert by
+    EXE.engine_tick(now=by + H); row = trow(t["id"])
+    assert row["state"] not in ("pr_open", "dispatched", "merged"), row                                   # was: pr_open for ever

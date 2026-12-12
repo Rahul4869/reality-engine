@@ -710,7 +710,10 @@ def _verify_build(row, st, now, m=None):
         except Exception as e: log(f"execution engine: the over-runs of build ticket {row['id']} were not counted: {type(e).__name__}: {scrub(e)[:120]}", "WARN")      # v12 V4c step 17: a side count never stops the build's own follow-up
     if row["state"] == "dispatched":
         return _retry_build(row, m, f"no pull request was opened within {wait // 3600} hours", st, now) if (now - t0).total_seconds() > wait else None
-    ps = BLD.pr_state(row["pr"])
+    try: ps = BLD.pr_state(row["pr"]) if row["state"] == "pr_open" else {}      # merged: the merge commit's checks decide below (no read of the pull request)
+    except Exception as e:                                                      # JOINB J8 (TO-b): an unread pull request is no evidence - the ticket waits, and on its
+        log(f"execution engine: pull request #{row['pr']} of ticket {row['id']} could not be read ({scrub(e)[:120]}); without an answer the ticket ends on {str(row.get('verify_by') or '')[:10]}", "WARN")
+        return None                                                             # verify_by day _judge ends it ("no evidence within N days") - never open for ever
     if row["state"] == "pr_open":
         if ps.get("merged"):
             _save(st, row, now, state="merged", new=str(ps.get("merge_sha") or ps.get("head") or "")); _log(st, row, "merged", now, by="owner" if row["owner_action"] else "engine", note=f"pull request #{row['pr']}")
@@ -727,7 +730,8 @@ def _verify_build(row, st, now, m=None):
         _save(st, row, now, owner_action=str(aid)); _log(st, row, "owner_asked", now, note="; ".join(why)[:400])
         _memo_move(MEM.note_owner_told, row["id"], aid, st, now)
         return None
-    cs = BLD.commit_state(row["new"])                                       # merged: the checks on the merge commit decide
+    try: cs = BLD.commit_state(row["new"])                                  # merged: the checks on the merge commit decide
+    except Exception as e: log(f"execution engine: the checks of merge commit {str(row['new'])[:10]} could not be read ({scrub(e)[:120]})", "WARN"); return None      # JOINB J8 (TO-b): as above
     if cs == "green": return "verified", f"pull request #{row['pr']} is merged and every check on the merge commit {row['new'][:10]} is green"
     if cs == "red": return "rollback", f"the checks on the merge commit {row['new'][:10]} of pull request #{row['pr']} are red"
     return None
