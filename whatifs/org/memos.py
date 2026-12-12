@@ -419,7 +419,7 @@ def stall(st=None, now=None):
         rows = st.rows("Owner_Actions"); key = STALL_KEY + (last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else "never")
         if any(r.get("dedupe_key") == key for r in rows) or any(r.get("kind") in STALL_TOLD_BY and r.get("status") in ("OPEN", "QUEUED") for r in rows): return ""
         return NT.send("pipeline_stop", f"No long video was made in {STALL_DAYS} days: the one due on {NT.his_time(slot)} was not made, and none is being made now. "
-                       "The pipeline tries again at every run, and this message closes by itself when a video is in the making. Anything that needs you "
+                       "The pipeline tries again at every run, and this message closes by itself when a video is in the making (Seen closes it now). Anything that needs you "
                        "is a card of its own on your list.", tier="now", dedupe_key=key)
     except Exception as e: log(f"the stall check did not run: {scrub(e)[:140]}", "WARN"); return ""
 

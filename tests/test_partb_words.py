@@ -112,6 +112,8 @@ def test_w6_the_pin_region_late_upload_pick_below_bar_and_skipped_cards_name_no_
     kinds = ("pin_comment", "region", "uploads_private", "pick_ack", "below_bar", "slot_skipped")
     rows = [r for r in core.store().rows("Owner_Actions") if r["kind"] in kinds]
     assert {r["kind"] for r in rows} == set(kinds) and not [r for r in rows if re.search(r"EPROW|vidROW|\(\)", r["text"])], [r["text"][:120] for r in rows]
+    said = {r["kind"]: r["text"] for r in rows}                                                   # W1/W7: no sentence said twice, no ISO day
+    assert said["pick_ack"].count("applied: B") == 1 and "2099-11-27" not in said["slot_skipped"] and "due on Fri 27 Nov" in said["slot_skipped"], said
 
 
 # ------------------------------------------------------------------ W3: the keys with no end date are ONE card, which leaves by itself when settled
@@ -238,12 +240,15 @@ def test_w12_producing_holds_a_resume_an_approval_wait_a_qc_hold_and_a_failed_ro
 
 def test_w12_a_stall_reaches_him_once_and_leaves_when_a_video_is_in_the_making(setting):
     from whatifs.org import memos as M
+    setting("TWO_SCREENS_ON", "TRUE")                                                           # as shipped: the stall is an alarm, with its Seen button
     st = core.store(); now = core.now_utc(); old = (now - dt.timedelta(days=12)).strftime(Z)
     st.append("Episodes", [{"episode_id": "EPOLD", "status": "LIVE", "yt_id": "y1", "slot_et": old, "updated": old}])
     assert M.stall(st, now)
     for h in (1, 30, 24 * 9): assert M.stall(st, now + dt.timedelta(hours=h)) == ""         # the same stall: never a second message, however many slots it misses
     c = _all("pipeline_stop"); assert len(c) == 1 and "No long video was made in 7 days" in c[0]["text"] and "closes by itself" in c[0]["text"], c
     assert re.search(r"due on \w{3} \d+ \w{3}, \d+:\d\d [ap]m", c[0]["text"]), c[0]["text"]
+    bt = [b[0] for b in json.loads(c[0].get("buttons") or "[]")]; ph = NT.phone(c[0], "")                 # W2: its one button is said on the phone's lines
+    assert bt == ["Seen"] and NT.says_button(ph, bt) and "Seen closes it now" in ph, (bt, ph)
     st.append("Episodes", [{"episode_id": "EPNEW", "status": "PLANNING", "slot_et": (now + dt.timedelta(days=1)).strftime(Z)}])
     assert M.stall(st, now + dt.timedelta(days=10)) == "" and _open("pipeline_stop") == [], _all("pipeline_stop")      # a video in the making: it left by itself
     import inspect; assert 'rep["stall"] = stall(st, now)' in inspect.getsource(M.watchdog)
