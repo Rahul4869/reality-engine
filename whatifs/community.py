@@ -76,7 +76,7 @@ def post_jury_comment(ep_row, plan):
     st.append("Comment_Queue", [{"ts": iso(), "episode_id": ep_row["episode_id"], "comment_id": "", "author": "channel", "kind": "jury_comment", "text": txt[:500],
                                  "draft": "", "status": "POSTED" if ok else "FAILED", "replied_at": ""}])
     if ok:
-        try: NT.mail("pin_comment", "Pin this comment (the API cannot pin)", level="info", buttons=[("Done", "DONE")], default="the comment stays unpinned", expires_h=48, dedupe_key=f"pin|{ep_row['yt_id']}", html=f"<p>Video {ep_row['yt_id']}: please pin the Nana Rosa comment that starts with “⚖️ Nana Rosa”.</p>")
+        try: NT.mail("pin_comment", "Pin this comment (YouTube lets only you pin it)", level="info", buttons=[("Done", "DONE")], default="the comment stays unpinned", expires_h=48, dedupe_key=f"pin|{ep_row['yt_id']}", html=f"<p>Under '{ep_row.get('title') or 'your new long video'}', pin the channel's comment that starts with “⚖️ Nana Rosa”, then tap Done.</p>")
         except Exception: pass
     return ok
 
@@ -247,7 +247,8 @@ def experiment_results(ep, vid, release, metrics):
         targets = [x.strip().upper() for x in str(S("TARGET_REGIONS") or "").split(",") if x.strip()]
         if share >= S("REGION_DOMINANCE_SHARE", float):
             from whatifs import publish as PUB
-            try: NT.mail("region", f"One region dominates ({top} {share:.0%})", level="info", dedupe_key=f"region|{ep}", html=f"<p>{ep}: {share:.0%} of views come from {top}" + ("" if top in targets else f", which is not one of the regions you aim at ({', '.join(targets)})")
+            t = next((str(x.get("title")) for x in store().rows("Episodes") if x.get("episode_id") == ep and x.get("title")), "")      # TOOLS PART B W6: its title, never its id
+            try: NT.mail("region", f"One region dominates ({top} {share:.0%})", level="info", dedupe_key=f"region|{ep}", html=f"<p>{repr(t) if t else 'Your long video'}: {share:.0%} of views come from {top}" + ("" if top in targets else f", which is not one of the regions you aim at ({', '.join(targets)})")
                            + ". Nothing was changed; consider the publish time and premise relevance.</p>")
             except Exception: pass
     return col
