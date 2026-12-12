@@ -15,7 +15,7 @@ EPISODE = "SEED"          # the Cost_Log and Premise_Scores episode of that judg
 TRIES = 3                    # a seed whose two judges did not BOTH answer waits for the next run; after this many runs it leaves the waiting list as JUDGED
 TAB = "Premise_Bench"
 LENGTH_Q = ("Do longer Shorts win in our niche? All 19 measured breakout what-if Shorts ran 2:05-2:58; none of 61 under 95 s broke out (2 weak channels; "
-            "the cause is not shown). Measure our Shorts by length and the niche's top Shorts monthly; if it holds, propose a longer clock format to the owner as a build.")
+            "the cause is not shown). Measure our Shorts by length and the niche's top Shorts monthly; if it holds, lengthen our Shorts and tell the owner.")      # JOINB J8 (S-3): the length is the desk's choice, told (item 605); no build is proposed
 
 def _doc():
     with open(DATA, encoding="utf-8") as f: return json.load(f)

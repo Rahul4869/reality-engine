@@ -213,3 +213,10 @@ def test_j8_d_e_the_second_move_never_skips_silently(monkeypatch, setting):
     assert ("EPDE", "judged: unclear") in MG.pkg_rescue()
     core.flush_log(); said = [r["message"] for r in core.store().rows("Run_Log") if "second move" in str(r.get("message"))]
     assert len(said) == 1 and "no runner-up thumbnail was made" in said[0], said
+
+
+def test_j8_s_3_the_length_question_proposes_no_build():
+    """S-3: the research agenda's length question (rnd.gaps) no longer tells the research to "propose a longer clock format to the owner as a build"."""
+    from whatifs import seedbook as SEED
+    q = SEED.LENGTH_Q
+    assert "propose" not in q and "as a build" not in q and "tell the owner" in q and "2:05-2:58" in q and len(q) <= 300, q
