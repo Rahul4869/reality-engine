@@ -1064,6 +1064,7 @@ def p_short_type(ctx):
     if r["problems"]: return FAIL, ("; ".join(r["problems"])[:300] + font)[:380]
     bar = f", the label over its bar {r['bar_pct']:g}%" if "bar_pct" in r else ""      # J3: B's "PANIC n%" is measured too
     bar += f", the badge {r['badge_pct']:g}%" if "badge_pct" in r else ""              # TOOLS PART B W11: B's WRONG WAY / RIGHT WAY, under the captions, measured as its own block
+    bar += f", the verdict's stamp {r['stamp_pct']:g}%" if "stamp_pct" in r else ""    # THIRD PR T10: A's and C's verdict, measured in its own colour
     cap = f"; {r['cap_row']}" if r.get("cap_row") else ""                             # THIRD PR T8 (WS1): the caption lines past the player's buttons, counted
     return PASS, f"on the made file the top line is {r['top_pct']:g}% and the captions {r['cap_pct']:g}%{bar} of the frame height (at least {r['min_pct']:g}%){cap}{font}"
 

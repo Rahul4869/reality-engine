@@ -28,10 +28,11 @@ ANTON = os.path.join("fonts", "Anton-Regular.ttf")      # the font of the burned
 BAR_FS = 0.070                  # J3: the label over B's bar ("PANIC 40%"), as tall as the top line - it was 0.034 (2.5% of the frame measured, the least is 4)
 BAR_Y = 0.135                    # J3: the top of that label (under the clock of the day, which ends near 0.13)
 BAR_BOX_Y = 0.212                # J3: the top of the bar itself, under its label
-BADGE_FS = 0.042                 # TOOLS PART B W11: format B's badge (WRONG WAY / RIGHT WAY), its designed size - raised to SHORT_TYPE_AIM_PCT by `sizes` as every style
+BADGE_FS = CAP_FS                # TOOLS PART B W11: the badge (WRONG WAY / RIGHT WAY: B's turn and C's), its designed size; THIRD PR T10: as tall as the caption word above it (it was 0.042: smaller than the captions in a wide font)
 BADGE_TOP = 0.64                 # W11 (the desk's ruling (b)): the badge stands under the captions, its box from here down, never touching their last line ...
 BADGE_LOW = 0.80                 # ... and its box never past this share of the height (TYPE_CAP's end: the platform's buttons below)
 BADGE_SPAN = (0.044, 0.82)       # JOINB J9: ... and its box between these shares of the width (YouTube's own drawing of a vertical video's safe area: 48 px left, 192 px right of 1080 - the Shorts player's buttons stand on the right), centred on that space; the words set smaller to fit, never under least_size (the readable floor wins, and type_report says so)
+FILL_TOL = 48                    # THIRD PR T10: how far (each channel, 0-255) a coloured word's fill may drift in the made file and still be read as its fill (text_height)
 FONT = "Anton"                   # JOIN5: the ASS Fontname of every style of words a scenes Short burns in (a test names another INSTALLED font to prove the measuring)
 RATIO_SAFE = 0.47                # JOIN5: the capitals' height per ASS size when the measurement cannot be made (below every figure GitHub measured for Anton, 0.485)
 PROBE = "HOME WATER"             # JOIN5: the capitals the measurement draws (round and flat letters, as a caption has)
@@ -619,13 +620,14 @@ def ass(tl, path, pl, W, H):
             lines, s = _wrap(lb, lab, avail, W, H, m, 1.0, 1 if pl.get("bar") else 2); pp = pop(lines, s, 1.25, 180)      # one line over B's bar (its clock of the day), two at most
             blk, end = _block(lines, s, ink(H * 0.07, LABEL_FS), H, m); low = max(low, end); last = end if j == len(scenes) - 1 else last
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, lab)}{pp}{ln}")
-    vd = _clean(pl.get("verdict")).upper()
+    vd = _clean(pl.get("verdict")).upper(); stamp = {}
     if vd and scenes:
         a = float(scenes[-1]["start"]) + 0.3
         if loop_at - a > 0.3:                                  # REVIEW1 S10: fitted at 160%; JOIN5: wrapped at its size, never under least_size, the pop no wider than the line
             lines, s = _wrap(vd, stp, avail, W, H, m, 1.0, 2); pp = pop(lines, s, 1.6, 220)
-            blk, _end = _block(lines, s, max(ink(H * 0.15, STAMP_FS), last + edge(s) + PITCH_GAP * H), H, m)      # JOIN5: under the last scene's label
+            y_ink = max(ink(H * 0.15, STAMP_FS), last + edge(s) + PITCH_GAP * H); blk, _end = _block(lines, s, y_ink, H, m)      # JOIN5: under the last scene's label
             for y, ln in blk: ev.append(f"Dialogue: 3,{_ts(a)},{_ts(loop_at)},Stamp,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, stp)}{pp}{ln}")
+            stamp = {"stamp_band": [round((y_ink - 0.006 * H) / H, 4), round((_end + 0.004 * H) / H, 4)], "stamp_at": [round(a, 3), round(loop_at, 3)], "stamp_s": s}      # THIRD PR T10: where type_report reads it
     bar = _clean(pl.get("bar")).upper(); band = None
     if bar and scenes:                                         # format B: the word that fills, its share climbing every half second, and the bar under it
         s = _fit(f"{bar} 100%", bfs, avail, W, H, m)           # REVIEW1 S10: one size for the whole run, fitted at its widest; JOIN5: one line always (a second would
@@ -672,7 +674,7 @@ def ass(tl, path, pl, W, H):
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
     pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
-                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -759,13 +761,16 @@ def _frame(path, t, w, h):
     return np.frombuffer(raw[:w * h * 3], np.uint8).reshape(h, w, 3) if len(raw) >= w * h * 3 else None
 
 
-def text_height(img, y0, y1, boxed=False):
+def text_height(img, y0, y1, boxed=False, fill=None):
     """The height in pixels of the tallest line of burned-in words between rows y0 and y1: rows where at least two runs of white are edged by
     black on both sides (the words' fill and their thick edge), joined over gaps of two rows. 0 = no words found.
     TOOLS PART B W11: boxed=True reads format B's badge instead - white letters in a box of strong colour (its red or green): the edge is a
-    coloured pixel, never black, so the captions' black-edged words are never read as the badge, nor the badge as captions."""
+    coloured pixel, never black, so the captions' black-edged words are never read as the badge, nor the badge as captions.
+    THIRD PR T10: fill=(r, g, b) reads words of that fill instead of white (the verdict's stamp, in the house accent): every channel within
+    FILL_TOL of it, the same black edge."""
     if img is None: return 0
-    sub = img[y0:y1].astype(np.int16); white = sub.min(2) >= 215
+    sub = img[y0:y1].astype(np.int16)
+    white = (np.abs(sub - np.array(fill, np.int16)).max(2) <= FILL_TOL) if fill is not None else sub.min(2) >= 215
     black = (sub.max(2) - sub.min(2) >= 60) & (sub.min(2) <= 120) if boxed else sub.max(2) <= 60
     d = max(3, int(img.shape[0] * 0.012)); hh, ww = white.shape
     cb = np.cumsum(np.pad(black, ((0, 0), (d + 1, d + 1))).astype(np.int32), axis=1)
@@ -814,6 +819,12 @@ def type_report(path, pl, units):
         if gp < mn - 1e-9: p.append(f"the badge (WRONG WAY / RIGHT WAY) is {gp:g}% of the frame height (at least {mn:g}%)")
         if m.get("badge_wide"):                                # JOINB J9: one plain row - the readable floor won over the player's buttons (not a problem: the words stay readable)
             out["badge_row"] = f"the badge (WRONG WAY / RIGHT WAY) is set at its readable floor and its box still reaches past {BADGE_SPAN[1]:g} of the width, near the player's buttons: the floor wins"
+    if m.get("stamp_band"):                                    # THIRD PR T10: the verdict's stamp measured as its own block (its fill the house accent), once its pop has settled
+        from whatifs.shorts2 import _accent
+        (y0, y1), (a, e) = m["stamp_band"][:2], m.get("stamp_at") or [0.0, 0.0]
+        t = min(float(e) - 0.05, float(a) + max(0.3, (float(e) - float(a)) / 2.0))
+        out["stamp_pct"] = sp = round(100.0 * text_height(_frame(path, t, w, h), max(0, int(h * float(y0))), min(h, int(h * float(y1)) + 1), fill=_accent()[0]) / h, 1)
+        if sp < mn - 1e-9: p.append(f"the verdict's stamp is {sp:g}% of the frame height (at least {mn:g}%)")
     if m.get("cap_lines") is not None:                         # THIRD PR T8 (WS1): one plain row - how many caption lines pass the player's buttons (never a problem)
         out["cap_lines"], out["cap_past_w"], out["cap_past_h"] = int(m["cap_lines"]), int(m.get("cap_past_w") or 0), int(m.get("cap_past_h") or 0)
         out["cap_row"] = (f"{out['cap_past_w']} of {out['cap_lines']} caption lines reach past {BADGE_SPAN[1]:g} of the width (the player's buttons), "
