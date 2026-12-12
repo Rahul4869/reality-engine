@@ -17,6 +17,15 @@ REAL_NOW = core.now_utc
 def _forget(): getattr(G, "_YMEMO", {}).clear()      # the yields' short memo (governor.YIELD_MEMO_S) is read again
 
 
+@pytest.fixture(autouse=True)
+def _real_clock_after():
+    """A module first imported while _clock held the time bound that planted clock (from whatifs.core import now_utc) - monkeypatch never set it,
+    so it would keep it for every later test in the process (found: tests/test_roles_o.py's WhatsApp window read 1 Jan 2027). Put back here."""
+    yield
+    for name, m in list(sys.modules.items()):
+        if name.startswith("whatifs") and getattr(getattr(m, "now_utc", None), "_pbm", False): setattr(m, "now_utc", REAL_NOW)
+
+
 def _shipped(setting, monkeypatch, ab=True):
     """Every cell as it ships (tests/conftest.py pins older prices and switches the clips' own sound off), fal's key there (made up): every tool on.
     ab = his Sheet after Setup's JOB 3 switch (manage.j3_short_formats): formats A 50 / B 50."""
