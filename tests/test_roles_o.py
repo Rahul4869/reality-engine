@@ -335,7 +335,7 @@ def test_o2_one_row_a_week_with_the_coming_topics(setting):
     aid = TO.week_pick(T0); a = _act(aid)
     assert a["kind"] == "week_pick" and _btns(aid) == [f"Topic {i + 1}" for i in range(8)] and "week_pick" in NT.DASH_PRIVATE, a
     assert [v for _l, v in json.loads(a["buttons"])] == [f"WATCH B{i}" for i in range(8)] and "\n1. Headline 0" in a["text"] and "BOWN" not in a["buttons"]
-    assert a["text"].startswith("The Short topics coming up - tap any you would watch (optional: with no tap the pipeline chooses).")
+    assert a["text"].startswith("The Short topics coming up - tap Topic 1 to Topic 8 for any you would watch (optional: with no tap the pipeline chooses).")
     assert NT.klass("week_pick") == NT.INFORM and a not in NT.needs() and a["expires_at"] and not a["default_action"], a
     assert TO.week_pick(T0 + dt.timedelta(days=1)) is None and TO.week_pick(T0 + dt.timedelta(days=7))      # once a week
     assert core.S("WEEK_PICK_WEEK") == TO._week(T0 + dt.timedelta(days=7))                              # the week it looked: no tab is read again that week

@@ -374,7 +374,7 @@ def week_pick(now=None):
     if any(str(r.get("dedupe_key") or "").startswith(f"week_pick|{wk}|") for r in store().rows("Owner_Actions")): return None
     c = candidates()
     if len(c) < 2: return None
-    return _pick_row(c, wk, 0, "The Short topics coming up - tap any you would watch (optional: with no tap the pipeline chooses).", now)
+    return _pick_row(c, wk, 0, f"The Short topics coming up - tap Topic 1 to Topic {len(c)} for any you would watch (optional: with no tap the pipeline chooses).", now)
 
 def _pick_row(c, wk, k, head, now):
     from whatifs import notify as NT
@@ -394,7 +394,7 @@ def pick(row, choice):
     b = next((x for x in store().rows("Premise_Bench") if x.get("bench_id") == bid), {})
     key = str(row.get("dedupe_key") or ""); parts = key.split("|")
     if c and len(parts) == 3 and parts[2].isdigit():
-        _pick_row(c, parts[1], int(parts[2]) + 1, f"Kept: you would watch '{_line(b)}'. Any other?", now)
+        _pick_row(c, parts[1], int(parts[2]) + 1, f"Kept: you would watch '{_line(b)}'. Any other? Tap Topic 1 to Topic {len(c)} for it.", now)
     return f"Kept: you would watch '{_line(b)}' - it weighs in the choice of the next Shorts."
 
 def weigh_picks(bench):
