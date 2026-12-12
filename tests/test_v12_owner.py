@@ -315,7 +315,7 @@ ROAD = [
     (14, "manage.py audit_nudge", "api_audit", "Reminder: send the YouTube API audit form", "row", "api_audit", {"buttons": [["Done", "OK"]]}, _r14),
     (15, "manage.py audit_nudge", "api_audit_wait", "Waiting for the YouTube API audit", "row", None, {}, _r15),
     (16, "manage.py _produce_slot", "contract_hold", "Reminder: a video is waiting for your fix click", "copy", None, {}, _r16),
-    (17, "manage.py _produce_slot", "money_stop", "Monthly budget reached", "row", "money_stop|{month}", {"text": "This month's money for AI and services (Rs 6,370) is used up: new videos wait for the 1st; videos already made still publish. Tap Set Rs 6,375 to go on now: it becomes your budget for this month and every month after, until you change it (Rs 6,375 + GitHub's machines = your Rs 6,500, everything included); Keep Rs 6,370 leaves it as it is until the 1st."}, _r17),      # the tools join part B (W5): the row's own words carry the budget card's tap
+    (17, "manage.py _produce_slot", "money_stop", "Monthly budget reached", "row", "money_stop|{month}", {"text": "This month's money for AI and services (Rs 6,370) is used up: new videos wait for the 1st; videos already made still publish. Tap Set Rs 6,375 to go on now (Rs 6,375 + GitHub's machines = your Rs 6,500, everything included); Keep Rs 6,370 leaves it as it is until the 1st."}, _r17),      # the tools join part B (W5): the row's own words carry the budget card's tap
     (18, "manage.py release", "uploads_private", "Video not public yet", "row", "uploads_private|EPROW18", {}, _r18),
     (19, "manage.py release", "live", "We're live", "row", None, {}, _r19),
     (20, "manage.py pr_ready", "build_ready", "Change ready to merge: #7", "row", "build|7",
@@ -346,6 +346,8 @@ ROAD = [
      {"text": VOICE_TEXT, "buttons": [["Noted", "NOTED"]], "default_action": "voice A is used"}, _r38),
     (39, "tools/repair.py _tell_owner", "repair_waiting", "A code repair is waiting for you", "row", None, {}, _r39),
 ]
+_R17 = [r[0] for r in ROAD].index(17)      # DUET 20 (14): row 17's words say the tap holds for every later month; set by lines of their own, so the tools head's row stays whole (THIRD PR: merges into main without a conflict)
+ROAD[_R17] = ROAD[_R17][:6] + ({"text": ROAD[_R17][6]["text"].replace(" to go on now (", " to go on now: it becomes your budget for this month and every month after, until you change it (", 1)},) + ROAD[_R17][7:]
 assert sorted(r[0] for r in ROAD) == [n for n in range(1, 40) if n != 11], "PART 2's table: 38 rows (row 11, the Instagram audio drop, went with B10 issue 136; row 40, the one-time Google key, is the named exception)"
 
 @pytest.mark.parametrize("site", ROAD, ids=[f"row{r[0]}" for r in ROAD])

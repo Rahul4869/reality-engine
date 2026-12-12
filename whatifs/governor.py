@@ -857,10 +857,10 @@ def cap_reached_tell(why):
     lim = limit_inr(); fig = cells_most_inr()                                  # the most his all-in order lets the cells hold
     can = fig > lim + 0.5
     head = f"This month's money for AI and services (Rs {lim:,.0f}) is used up: new videos wait for the 1st; videos already made still publish."
-    tail = (f" Tap Set Rs {fig:,} to go on now: it becomes your budget for this month and every month after, until you change it"      # DUET 20 (14): the tap writes the cap cells
-            f" (Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included);"
+    tail = (f" Tap Set Rs {fig:,} to go on now (Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included);"
             f" Keep Rs {lim:,.0f} leaves it as it is until the 1st."      # JOINB J8 (W-b, the cards proof of 0424ca0): his second button said too
             if can else f" It is already at your Rs {S('BUDGET_ALL_IN_INR', float):,.0f} all-in, so nothing more can be added.")
+    if can: tail = tail.replace(" to go on now (", " to go on now: it becomes your budget for this month and every month after, until you change it (", 1)      # DUET 20 (14): the tap writes the cap cells (eleven._budget_answer) - the alarm says it is his budget for every later month too; a line of its own, so the tools head's lines stay whole (THIRD PR: merges into main without a conflict)
     btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), (f"Keep Rs {lim:,.0f}", "BUDGETSET KEEP")] if can else [("OK", "OK")]
     log(f"the month's money is used up ({str(why)[:200]}): his one alarm is sent", "WARN")      # JOINB J8 (W's words rule): the reason stays in the log - the alarm says it once, in its own sentence
     aid = NT.mail("money_stop", "Monthly budget reached", f"<p>{head}{tail}</p>", buttons=btns, default=f"Rs {lim:,.0f} stays until the 1st",
