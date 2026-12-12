@@ -1357,6 +1357,9 @@ def _thumb_b(pkg, room, out, ep, fix):
         if not ok:                                   # JOIN5: as the main thumbnail (produce): new B key art ONCE, booked to this video (media.still's image_premium row), never a loop
             log(f"B thumbnail still weak {info}, making new key art once", "WARN")
             up_b, _, phone = ART.thumbnail(prompt + ", higher contrast, brighter subject", txt, b_dir, ep, side="right", seed=ep + "Bb"); ok, info = QC.check_thumb(up_b, phone)
+            for boost in (1, 2):                     # JOIN5: the same two free redraws, now of the RE-MADE picture (ART.thumbnail rewrote b_dir/thumb_raw.jpg, which recompose redraws)
+                if ok: break
+                up_b, _, phone = ART.recompose(b_dir, txt, boost, side="right"); ok, info = QC.check_thumb(up_b, phone)
         if not ok: log(f"B thumbnail failed the phone-size check {info} - no rescue package for this video", "WARN"); return ""
         shutil.copyfile(up_b, p); return p          # the upload-sized copy (YouTube's 2 MB thumbnail limit)
     except Exception as e: log(f"B thumbnail skipped: {e}", "WARN"); return ""
