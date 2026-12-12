@@ -131,7 +131,7 @@ def holds_at(est, room, repair=False):
     if est is None: return None
     try:
         from whatifs import governor as G
-        if est > S("BUILDS_MONTH_INR", float) - G.builds_spent_inr(): return None
+        if not repair and est > S("BUILDS_MONTH_INR", float) - G.builds_spent_inr(): return None      # TO1 (g): the upper stop is never a repair's
         prod = G.production_room_inr(); sp = G.split()
         maint = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr() + min(0.0, prod)
         free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp["reserve_inr"] if repair else 0.0)

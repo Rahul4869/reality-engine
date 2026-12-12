@@ -104,7 +104,7 @@ def test_the_upper_stop_is_never_extra_money(posted, setting):
 
 def test_a_repair_may_also_use_the_reserve_of_the_days_left_an_order_may_not(posted, monkeypatch):
     monkeypatch.setattr(G, "split", lambda now=None: {"free_inr": 0.0, "plan": 0, "fit": 0, "short_inr": 100.0, "reserve_inr": 300.0})
-    assert G.build_room_inr() == pytest.approx(100.0) and G.build_room_inr(repair=True) == pytest.approx(200.0)      # the upper stop holds the repair to Rs 200
+    assert G.build_room_inr() == pytest.approx(100.0) and G.build_room_inr(repair=True) == pytest.approx(400.0)      # TOOLS PART B TO1 (g) (a pin moved BY DESIGN): the upper stop is never a repair's
     assert not BLD.request_build(SPEC, "feature") and BLD.request_build("REPAIR. a traceback", "repair") and len(posted) == 1
 
 def test_his_taps_and_the_first_of_the_month(posted, setting):
