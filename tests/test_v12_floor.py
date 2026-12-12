@@ -1556,15 +1556,17 @@ def test_the_rescue_swaps_to_a_runner_up_of_the_same_scene(story_on, monkeypatch
     assert MG.pkg_rescue() == [("EPRESC", "swapped title + thumbnail")] and calls["thumb"] == [b]           # ... and the lagging video's swap sets exactly that picture
 
 
-def _b_pictures(monkeypatch, phones):
-    """JOIN5: ART.thumbnail drawn by seed (its phone score from `phones`), every free redraw at 30; the real QC.check_thumb judges them."""
+def _b_pictures(monkeypatch, phones, redraws=None):
+    """JOIN5: ART.thumbnail drawn by seed (its phone score from `phones`); a free redraw (ART.recompose) of the picture last drawn scores
+    `redraws[that seed]` (30 by default); the real QC.check_thumb judges them."""
     from whatifs import art as ART
     from PIL import Image
     drawn = []
     def pic(out_dir, phone):
         os.makedirs(out_dir, exist_ok=True); p = os.path.join(out_dir, "thumb.jpg"); Image.new("RGB", (64, 36)).save(p); return p, p, phone
     def thumb(prompt, text, out_dir, ep, side="left", seed=None): drawn.append((seed, prompt)); return pic(out_dir, phones[seed])
-    monkeypatch.setattr(ART, "thumbnail", thumb); monkeypatch.setattr(ART, "recompose", lambda out_dir, text, boost, side="left": pic(out_dir, 30.0))
+    def redraw(out_dir, text, boost, side="left"): return pic(out_dir, (redraws or {}).get(drawn[-1][0], 30.0))
+    monkeypatch.setattr(ART, "thumbnail", thumb); monkeypatch.setattr(ART, "recompose", redraw)
     return drawn
 
 def test_a_runner_up_too_dull_after_both_free_redraws_has_its_key_art_made_again_once(tmp_path, monkeypatch):
@@ -1580,6 +1582,14 @@ def test_a_runner_up_whose_remade_key_art_is_dull_too_is_not_used_and_no_third_p
     ep = "EPBB2"; drawn = _b_pictures(monkeypatch, {ep + "B": 30.0, ep + "Bb": 30.0})
     assert EP._thumb_b({"thumb_prompt_b": "a pillow passing the Moon", "thumb_text_b": "LOOK UP"}, {}, _dir(tmp_path / "ep"), ep, False) == ""
     assert [s for s, _ in drawn] == [ep + "B", ep + "Bb"], drawn                                              # at most ONE re-made picture, never a loop
+
+def test_a_remade_runner_up_just_under_the_bar_gets_the_same_two_free_redraws_before_it_is_given_up(tmp_path, monkeypatch):
+    """JOIN5 (the desk's proof on d630816: the re-made picture was checked once with no redraws, and for three of the four minutes that lost
+    the runner-up it landed just under 38 - EP202612120232, 0247, 0401 with Impact as Anton 37.60 / 37.09 / 35.41 - where a free redraw of it
+    passes, 41.28 / 41.09 / 38.44): the two free redraws run again on the RE-MADE picture; still at most one re-made picture."""
+    ep = "EPBB3"; drawn = _b_pictures(monkeypatch, {ep + "B": 30.0, ep + "Bb": 35.0}, {ep + "B": 30.0, ep + "Bb": 40.0}); out = _dir(tmp_path / "ep")
+    b = EP._thumb_b({"thumb_prompt_b": "a pillow passing the Moon", "thumb_text_b": "LOOK UP"}, {}, out, ep, False)
+    assert b == os.path.join(out, "thumb_b.jpg") and [s for s, _ in drawn] == [ep + "B", ep + "Bb"], (b, drawn)
 
 # ================================================================== STEP 6. THE SWEEP AND THE REHEARSAL WALK THE FLOOR, HIS LINE AND ONE STORY (3.10)
 JUDGED = "two first-time viewers (gemini, claude) named this video over the rejected one in 4 of 4 looks; the rejected video beat its frozen picture"
