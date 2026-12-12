@@ -125,7 +125,9 @@ def pick(rows, line, floor=None, dead=()):
     """THE RULE (pure). Among the rows that can be the hero and have a rank: those that cost at most `line` USD a second (what the month's plan can
     pay) - the highest rank wins; rows whose error bands overlap the best one's are tied, and among the tied the cheaper wins. A row ranked under
     `floor` (the lower end of the band of the model in use) is never picked. When nothing is under the line the plan does not fit: the cheapest
-    ranked row is taken and `fits` is False - quality is kept and the month makes fewer Shorts. Returns {row, fits, why, tied, under} or None."""
+    ranked row is taken and `fits` is False - quality is kept. The tools join part B (h2): a tool's price is never the reason - the line is priced
+    after what yields (governor.yields: the new tools, never a video, a Short or a hero second); False means the month's limit is short of the plan
+    itself, and the budget card's figure (governor.budget_figure) pays it. Returns {row, fits, why, tied, under} or None."""
     ok = [r for r in rows if not issues(r, dead) and r.get("elo") is not None and (floor is None or float(r["elo"]) >= float(floor))]
     if not ok: return None
     under = [r for r in ok if usd_s(r) <= float(line) + 1e-9]
@@ -135,7 +137,7 @@ def pick(rows, line, floor=None, dead=()):
     win = min(tied, key=lambda r: (usd_s(r), -float(r["elo"])))
     why = (f"{win.get('name') or win['id']}: {float(win['elo']):.0f} points on the ranking at USD {usd_s(win):g} a second"
            + (f"; tied by their error bands with {', '.join(str(t.get('name') or t['id']) for t in tied if t is not win)} and cheaper" if len(tied) > 1 else "")
-           + (f"; the plan can pay up to USD {float(line):.3f} a second" if under else f"; NO ranked model costs at most USD {float(line):.3f} a second - the month's plan does not fit"))
+           + (f"; the plan can pay up to USD {float(line):.3f} a second" if under else f"; NO ranked model costs at most USD {float(line):.3f} a second - the month's plan does not fit: its limit is short of the plan itself, after the new tools yielded"))
     return {"row": win, "fits": bool(under), "why": why, "tied": [t["id"] for t in tied], "under": [u["id"] for u in under]}
 
 def floor_of(mid, rows=None):

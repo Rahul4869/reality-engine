@@ -73,25 +73,38 @@ def table_read_runs(arm_on=None):
 def voice_inr(seconds, short=False, google=False):
     """The voice of `seconds` of narration at the price of the day, the re-takes of TTS_RETAKES included (0 when the engine is not the paid one).
     K12 V4: short=True (a Short's guide) is priced on the Pro voice model while his tap has it on (SHORT_VOICE_PRO_ON).
-    tools V1: while ElevenLabs on fal speaks (eleven.picked) the narration is priced by ITS characters; google=True = a voice only Google speaks."""
-    from whatifs import eleven as EL
-    if not google and EL.picked(): return EL.voice_inr(float(seconds)) * (1 + max(0, S("TTS_RETAKES", int)))
+    tools V1: while ElevenLabs on fal speaks (eleven.picked) the narration is priced by ITS characters; google=True = a voice only Google speaks.
+    The tools join part B (h2): while the month's plan has the new voice yield (governor.tool_on voice_long / voice_short) Google's voice is priced."""
+    from whatifs import eleven as EL, governor as G
+    if not google and EL.picked() and G.tool_on("voice_short" if short else "voice_long"): return EL.voice_inr(float(seconds)) * (1 + max(0, S("TTS_RETAKES", int)))
     if str(S("TTS_ENGINE") or "").strip().lower() != "gemini": return 0.0
     from whatifs import tts_gemini as T
     pro = "pro-tts" if short and S("SHORT_VOICE_PRO_ON", bool) else None
     return T.est_inr(float(seconds), pro) * (1 + max(0, S("TTS_RETAKES", int)))
 
-def _voice_item():
-    """tools V4: the Cost_Log item that pays the voice line - eleven_tts (provider fal) while ElevenLabs speaks, else gemini_tts as before."""
-    from whatifs import eleven as EL
-    return "eleven_tts" if EL.picked() else "gemini_tts"
+def _voice_item(short=False):
+    """tools V4: the Cost_Log item that pays the voice line - eleven_tts (provider fal) while ElevenLabs speaks, else gemini_tts as before (the tools
+    join part B, h2: gemini_tts while the month's plan has the new voice yield)."""
+    from whatifs import eleven as EL, governor as G
+    return "eleven_tts" if EL.picked() and G.tool_on("voice_short" if short else "voice_long") else "gemini_tts"
 
 def _sound_line(fmt, sec):
-    """tools V3: a Short's music bed and moment sounds still to buy from ElevenLabs on fal (the library re-uses what it holds) - a line only when a
-    purchase may happen, else none (the base's lines, key for key)."""
-    from whatifs import eleven as EL, formats as FMT
-    inr = EL.sound_inr(fmt or FMT.short_current(), float(sec or 0))
-    return [_line("sound", "the Short's share of the month's ElevenLabs sound: music bed, rise and hit, bought once and kept in the library", 1, inr, "sound", "", "eleven_sound", None)] if inr > 0 else []
+    """tools V3; the tools join part B (h7): a Short's share of the month's SOUND LINE - the library's real need, governor.sound_line_usd (the 2nd and
+    3rd pieces of a kind it still lacks for the formats planned this month, at most ELEVEN_SOUND_USD_MONTH, less what yields), spread over the month's
+    Shorts of the formats whose library still lacks a piece (eleven.sound_inr above 0). The FIRST piece of a kind is no line: it is bought from the room MONTH_RESERVE_INR keeps free. A line only when
+    above 0, else none (the base's lines, key for key)."""
+    from whatifs import eleven as EL, formats as FMT, governor as G
+    fmt = fmt or FMT.short_current()
+    if not EL.sound_on() or fmt not in EL.MOOD: return []
+    sh = FMT.short_shares(); tot = sum(sh.values()) or 1; n = max(1, S("SHORTS_PER_MONTH", int))
+    lack = {f for f in sh if f in EL.MOOD and EL.sound_inr(f, short_shots(f)[3]) > 0} or {f for f in sh if f in EL.MOOD}      # the formats whose library still lacks (all full: what this month bought is spread over every format)
+    if fmt not in lack: return []                                 # this format's pieces all on file: it carries no share
+    w = sum(v for f, v in sh.items() if f in lack) / tot
+    try: n = max(1, G.push_shorts(n))                            # while the push runs, the month's line is spread over ITS count of Shorts
+    except Exception: pass
+    usd = G.sound_line_usd() / max(1e-9, n * w) if w > 0 else 0.0
+    return [_line("sound", "the Short's share of the month's sound line: the library's variety pieces still to buy (music, rise, hit), bought once and kept", 1,
+                  usd * S("USD_INR", float), "sound", "", "eleven_sound", None)] if usd > 0 else []
 
 def short_shots(fmt):
     """(paid hero clips, seconds each clip covers, pictures, seconds of the Short) for a Short of this format BEFORE it is written: the middle of the
@@ -145,7 +158,8 @@ def _challenger_line(kind):
 def _clip_sound_line(sec):
     """TOOLS S1: the clips' own sounds - every second of a moving clip bought from fal heard once by FAL_CLIP_SOUND_MODEL, in whole seconds (a
     ceiling: a clip whose sound comes back from the cache or fails pays nothing). [] while CLIP_SOUND_ON is off (the lines are today's, key for key)."""
-    if not S("CLIP_SOUND_ON", bool) or float(sec or 0) <= 0: return []
+    from whatifs import governor as G
+    if not S("CLIP_SOUND_ON", bool) or float(sec or 0) <= 0 or not G.tool_on("clip_sound"): return []      # the tools join part B (h2): no line while it yields
     n = int(-(-float(sec) // 1))
     return [_line("clip_sound", "the clips' own sounds: each second of a moving clip heard once by the video-to-audio model", n,
                   S("PRICE_CLIP_SOUND_USD_S", float) * S("USD_INR", float), "visuals", "s", "clip_sound", None)]
@@ -251,7 +265,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         _short_L = [_line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips}),
                 _line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics}),
                 _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, S("REPLAN_SHORT_INR", float), "ai_writing", "", None, {"text:short_writer": n_var + 1}),
-                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(), {"voice_job": 1})] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing"), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing")]
+                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(short=True), {"voice_job": 1})] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": 1}), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing", "", None, {"video:gem_pro": 1})]
         from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
         from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
@@ -304,9 +318,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         L.append(_line("living_identity", "the talking cast: the identity check of each blink or mouth picture", n, S("RESTYLE_ID_EST_INR", float),
                        "ai_writing", "", None, {"vision": None}))
     from whatifs import stranger as SH2                                   # K11b (MEND list): the stranger who sees only the first LONG_STRANGER_S seconds of the finished film - one call
-    L.append(_line("stranger", "a stranger who sees only the opening of the finished film, with its sound: one call", 1, SH2.inr(S("LONG_STRANGER_S", float)), "ai_writing"))
+    L.append(_line("stranger", "a stranger who sees only the opening of the finished film, with its sound: one call", 1, SH2.inr(S("LONG_STRANGER_S", float)), "ai_writing", "", None, {"video:gem_pro": 1}))      # Duet job 8 B3: its call is counted (tests/paid_calls.watch: video:<role>)
     L.append(_line("stranger_ear", "the same stranger hears the opening of the voice take before any picture is paid: one call", 1,      # the join (K14b): the hearing
-                   SH2.inr(S("LONG_STRANGER_S", float), picture=False), "ai_writing"))
+                   SH2.inr(S("LONG_STRANGER_S", float), picture=False), "ai_writing", "", None, {"video:gem_pro": 1}))
     from whatifs.org import look as LOOK                                  # v12 DRAWN-b: the look bar's one session (one strong judge) - its estimate, not a bill
     if LOOK.on(): L.append(_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2}))
     from whatifs import scenes as SCN                                     # v12 DRAWN | v12 V4c (P-E): the drawn scenes' one writer's call - in an arm video's own estimate; the share's expected value where no video is named

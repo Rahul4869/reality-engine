@@ -233,7 +233,14 @@ def _money():
         if str(r.get("month", "")).startswith(mk):
             src = str(r.get("source") or "").lower(); key = "affiliate" if "affil" in src else ("ads" if "ad" in src or "youtube" in src else "clients")
             rev[key] = (rev[key] or 0) + _f(r.get("inr_received"))
-    return {"month_spend": round(spent), "cap": round(G.cap_inr()), "credit_cover": round(_cover()),
+    try:                                                      # the tools join part B (h8; REVIEW1_11DEC line 19): the tile reads "AI and services: Rs x of Rs <limit>" and one small line of his all-in
+        from whatifs import push as PU
+        pl = PU.limit_all_in()
+    except Exception: pl = None
+    allin = pl if pl is not None else S("BUDGET_ALL_IN_INR", float); gh = max(0.0, S("GITHUB_MONTH_MOST_INR", float))
+    return {"month_spend": round(spent), "cap": round(G.cap_inr()), "credit_cover": round(_cover()), "label": "AI and services", "all_in": round(allin),
+            "all_in_line": (f"Your all-in this month (the push): Rs {allin:,.0f}, GitHub's machines (at most Rs {gh:,.0f}) included" if pl is not None
+                            else f"Rs {G.cells_most_inr():,} + GitHub's machines (at most Rs {gh:,.0f}) = your Rs {allin:,.0f}, everything included"),
             "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
             "modes": [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
                       {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},

@@ -24,7 +24,7 @@ def test_the_months_plan_still_pays_the_hero_model_when_the_voice_price_doubles(
     for k in PINNED:
         if k in core.DEFAULTS: setting(k, core.DEFAULTS[k][0])
     setting("DRAWN_SHARE_PCT", "25" if drawn == "force" else drawn); setting("DRAWN_ARM_FORCE", "EP209912312359" if drawn == "force" else ""); monkeypatch.setattr(TG, "now_utc", lambda: dt.datetime(2027, 1, 1, 12, tzinfo=dt.timezone.utc))
-    setting("BUDGET_FLOOR_INR", "5800"); setting("BUDGET_CEILING_INR", "5800")       # JOIN4 (the desk's ruling): January at the cap cells of his items 548 and 560 (Rs 5,800), not the seed 5350 (item 395); at the seed the line is 0.01928
+    setting("BUDGET_FLOOR_INR", core.DEFAULTS["BUDGET_FLOOR_INR"][0]); setting("BUDGET_CEILING_INR", core.DEFAULTS["BUDGET_CEILING_INR"][0])       # the tools join part B (h6): January at the SEED, the standing need (Rs 6,370: 4 long videos + 12 Shorts with every tool on pay the hero); JOIN4 had set his Rs 5,800 when the seed was 5350 and 8 Shorts. His live 5,800 with 12 Shorts is the budget card's case: tests/test_tools_partb_money.py
     assert TG.price_out() == core.S("PRICE_GEM_TTS_OUT_2027", float)
     pk = CL.choice(); line = G.line_usd_s()
     assert pk and pk["row"]["id"] == core.DEFAULTS["FAL_HERO_MODEL"][0] and pk["fits"] and line >= CL.usd_s(pk["row"]), (line, pk and pk["why"])

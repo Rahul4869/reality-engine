@@ -747,43 +747,49 @@ def moments_fx(n, sounds, pieces, sr=48000):
 
 # ---------------------------------------------------------------- the budget card (V5), once
 def month_need_inr():
-    """(need, offer): the month's budget the one cost model asks with the new tools on - the long videos and Shorts of the month's plan, the reserve and
-    what the cap keeps back (maintenance, earmarks, the organisation) - and the offer: rounded UP to the next Rs 50, never above ELEVEN_BUDGET_OFFER_INR."""
+    """(need, figure): the tools join part B (h8) - the month's need = governor.month_need_inr(): the smallest limit (to Rs 10) at which the month's
+    plan with EVERY new tool on pays the hero clip, the sound line as the library stands this month; the figure the card offers = that need, never
+    above governor.cells_most_inr() (his Rs 6,500 all-in less GitHub's most: Rs 6,375)."""
     from whatifs import governor as G
-    long_ = G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float) * G.max_long_videos(); short = G.short_inr() * S("SHORTS_PER_MONTH", int)
-    kept = G.cap_inr() - G.breakout_fund_inr() - G.month_room_inr()
-    need = long_ + short + max(0.0, S("MONTH_RESERVE_INR", float)) + kept
-    return round(need), min(int(math.ceil(need / 50.0 - 1e-9) * 50), S("ELEVEN_BUDGET_OFFER_INR", int))
+    need = G.month_need_inr()
+    return need, min(need, G.cells_most_inr())
 
 def budget_card():
-    """V5: ONCE, after the tools are live, one card - the month's need and the offer - with Set / Keep the present one. Never sent when the present
-    budget already holds the need. Returns the card's id, or ''."""
+    """V5: ONCE, after the tools are live, one card - the figure, what it buys in videos, what was done to avoid it, what speaks until he taps and
+    the all-in sum (item 560) - with Set / Keep the present one. Never sent when the present limit already holds the figure. Returns the card's id, or ''."""
     if not (picked() or sound_on()) or str(S("ELEVEN_BUDGET_AT") or "").strip(): return ""
     from whatifs import governor as G, notify as NT
-    need, offer = month_need_inr(); now = G.cap_inr() - G.breakout_fund_inr()
-    if now >= need or offer <= now: return ""
+    need, fig = month_need_inr(); now = G.limit_inr()
+    if fig <= now + 0.5: return ""
     set_setting("ELEVEN_BUDGET_AT", iso())
-    return NT.send("voice_budget", f"The new voice and sound are on. The month now needs Rs {need:,}. Set the month's budget to Rs {offer:,}?",
-                   [(f"Set {offer:,}", f"BUDGETSET {offer}"), ("Keep the present one", "BUDGETSET KEEP")], tier="now", default="the present budget stays",
-                   expires_h=72, dedupe_key="voice_budget|" + iso())
+    nl, ns = G.max_long_videos(), max(0, S("SHORTS_PER_MONTH", int)); allin = S("BUDGET_ALL_IN_INR", float)
+    text = (f"Set Rs {fig:,} a month for AI and services: it buys the new voice on all {nl} long videos and {ns} Shorts, real sound on the clips and music on "
+            f"the Shorts. Already done to keep it down: music reused from a library, two old monthly agents off; Rs {fig:,} + GitHub's machines = your "
+            f"Rs {allin:,.0f} all-in. Until you tap, the present voice speaks (now Rs {now:,.0f}).")      # his phone: the first two sentences and what his silence does
+    return NT.send("voice_budget", text, [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), (f"Keep Rs {now:,.0f}", "BUDGETSET KEEP")], tier="now",
+                   default=f"Rs {now:,.0f} stays and the present voice speaks", expires_h=72, dedupe_key="voice_budget|" + iso())
 
 def _budget_answer(row, choice):
+    """His tap on the budget card, on the line of what yields (kind budget) or on the "budget reached" alarm (W5): BUDGETSET <figure> sets the cap
+    cells (never above governor.cells_most_inr()); KEEP keeps them. A line of what yields leaves by itself when nothing yields any more."""
     p = str(choice).split()
     if len(p) < 2 or p[0].upper() != "BUDGETSET" or p[1].upper() == "KEEP": return "kept: the month's budget stays as it is"
     try: y = int(p[1])
     except ValueError: return "not a number"
-    if not (0 < y <= S("ELEVEN_BUDGET_OFFER_INR", int)): return "that is not the offered budget"
-    for k in ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"): set_setting(k, str(y))      # the cells governor.cap_inr reads, as every budget change of his
     from whatifs import governor as G
+    if not (0 < y <= G.cells_most_inr()): return "that is not the offered budget"
+    for k in ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"): set_setting(k, str(y))      # the cells governor.cap_inr reads, as every budget change of his
     mk = now_utc().strftime("%Y-%m"); ov = G.month_override_inr(mk)
     if ov is not None and ov < y:                                            # this month's own cap of his, if one stands below the offer
         set_setting("MONTH_CAP_OVERRIDES", ",".join(f"{mk}={y}" if part.strip().partition("=")[0].strip() == mk else part.strip()
                                                      for part in str(S("MONTH_CAP_OVERRIDES") or "").split(",") if part.strip()))
+    try: G._YMEMO.clear(); G.yield_tell()                                    # what yields is read again at the new limit: its line leaves now when nothing yields
+    except Exception as e: log(f"what yields was not read again after his tap: {scrub(e)[:100]}", "WARN")
     return f"done: the month's budget is Rs {y:,}"
 
 def register():
     from whatifs import notify as NT
-    NT.register("voice_budget", on_answer=_budget_answer)
+    for kind in ("voice_budget", "budget", "money_stop"): NT.register(kind, on_answer=_budget_answer)      # the tools join part B: one tap, three cards (h2's line, W5)
 
 # ---------------------------------------------------------------- the doctor's one row, the dashboard's line
 def doctor():

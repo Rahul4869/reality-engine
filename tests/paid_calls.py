@@ -23,6 +23,9 @@ def watch(monkeypatch):
         rb = M.ask_batch; monkeypatch.setattr(M, "ask_batch", lambda *a, **k: (c.update(["batch"]), rb(*a, **k))[1])
     rw = M.ask_watch                                                 # v12 V1c: the judged floor's doorway - a look of a first-time viewer is a paid call (a judge's file changed BY DESIGN)
     monkeypatch.setattr(M, "ask_watch", lambda role, *a, **k: (c.update(["watch:" + str(role)]), rw(role, *a, **k))[1])
+    rvv = M.ask_video                                                # Duet job 8 B3 (the tools join part B): the stranger's look and hearing are paid calls - counted as video:<role>
+    def ask_video_(*a, **k): c["video:" + str(k.get("role", a[5] if len(a) > 5 else "gem_flash"))] += 1; return rvv(*a, **k)
+    monkeypatch.setattr(M, "ask_video", ask_video_)
     # v12 V2c-b2b: two kinds of paid call the counter never saw, because other modules hold their own name for the function - the key art (the thumbnail,
     # its runner-up; until this batch also two reel covers) and a voice job (the narration; until this batch also one per cut-down reel).
     import sys
@@ -34,6 +37,7 @@ def watch(monkeypatch):
         if not getattr(mod, "__name__", "").startswith("whatifs.") or mod is MD: continue
         if getattr(mod, "still", None) is rs: monkeypatch.setattr(mod, "still", still_)
         if getattr(mod, "narrate", None) is rv_: monkeypatch.setattr(mod, "narrate", narrate_)
+        if getattr(mod, "ask_video", None) is rvv: monkeypatch.setattr(mod, "ask_video", ask_video_)
     return c
 
 def count(monkeypatch, tmp_path):

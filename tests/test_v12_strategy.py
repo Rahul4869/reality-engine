@@ -232,7 +232,7 @@ def test_the_cover_ceiling_is_its_own_arithmetic_recomputed():
     import math
     L, Sh = int(core.DEFAULTS["STANDARD_MAX_LONG_PER_MONTH"][0]), int(core.DEFAULTS["SHORTS_PER_MONTH"][0])
     x = 1.5 * (L * (166 + 4 + 0.5) * 1.10 + Sh * (36 + 4 * 12) + 300 + 120)
-    assert round(x, 1) == 2763.3 and float(core.DEFAULTS["CREDIT_COVER_MONTH_MAX_INR"][0]) == math.ceil(x / 100) * 100, x
+    assert round(x, 1) == 3267.3 and float(core.DEFAULTS["CREDIT_COVER_MONTH_MAX_INR"][0]) == math.ceil(x / 100) * 100, x
 
 def test_the_cover_ceilings_note_says_it_was_measured():
     n = core.DEFAULTS["CREDIT_COVER_MONTH_MAX_INR"][1]; assert "TO BE CONFIRMED" not in n and "MEASURED on 369ee3e" in n, n

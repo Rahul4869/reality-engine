@@ -1,5 +1,5 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
-import datetime as dt, re
+import datetime as dt, re, threading
 from whatifs.core import S, store, month_spend, lifetime_spend_usd, now_utc, set_setting, log
 
 def month_key(s):
@@ -137,12 +137,13 @@ def cap_inr():
 
 def _push_clamp(c):
     """ROLES B5 (item 639): a month the push gives an all-in limit (PUSH_MONEY 'limit') never has a cap above it - the breakout fund and the revenue
-    share inside it. Push off, or a month without a limit: as before."""
+    share inside it. Push off, or a month without a limit: as before. The tools join part B (h8): the limit is ALL-IN, GitHub's machines included, so
+    the cap cells hold it less GITHUB_MONTH_MOST_INR (January's Rs 9,000 = Rs 8,875 for AI and services + at most Rs 125 for GitHub)."""
     try:
         from whatifs import push as PU
         lim = PU.limit_all_in()
     except Exception as e: log(f"push: its limit could not be read ({str(e)[:100]}) - the cap as before", "WARN"); lim = None
-    return c if lim is None else min(c, lim)
+    return c if lim is None else min(c, lim - max(0.0, S("GITHUB_MONTH_MOST_INR", float)))
 
 def _push_winner_left():
     """ROLES B5: the push's winner part not yet spent this month - never production money; 0 when the push is off or on a failed read."""
@@ -540,32 +541,309 @@ def _org_caps_inr():
 
 def month_room_inr():
     """What a whole month has for production BEFORE anything is spent: the cap less the breakout fund (it has its own use), the maintenance
-    reserve, the owner's earmarks and the organisation's thinking caps."""
+    reserve, the owner's earmarks and the organisation's thinking caps - and (the tools join part B, h8) while the push runs, its winner part
+    (PUSH_MONEY 'winner': only a winner's daily Shorts spend it, never production)."""
     run = budget_mode() == "runway"
+    try:
+        from whatifs import push as PU
+        win = PU.winner_part()
+    except Exception as e: log(f"push: its winner part could not be read ({str(e)[:100]})", "WARN"); win = 0.0
     return (cap_inr() - breakout_fund_inr() - max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - (0.0 if run else S("BUDGET_EARMARK_INR", float))
-            - (0.0 if run or not S("SPECIALS_ON", bool) else S("SPECIALS_EARMARK_INR", float)) - _org_caps_inr())
+            - (0.0 if run or not S("SPECIALS_ON", bool) else S("SPECIALS_EARMARK_INR", float)) - _org_caps_inr() - win)
 
-def line_usd_s():
-    """THE LINE (v12 V2d): the highest price, in USD for one second of hero clip, at which the month's whole plan still fits - the long videos
-    with the safety margin, SHORTS_PER_MONTH Shorts, everything that is not a hero clip at its own price, and MONTH_RESERVE_INR kept free. The clip
-    market picks the best-ranked model at or under it (whatifs/clips.py). It does not depend on the PRICE of the model in use."""
+def plan_parts():
+    """THE LINE TAKEN APART (v12 V2d; the tools join part B): the month's whole plan as the line prices it - room (month_room_inr), the reserve
+    (MONTH_RESERVE_INR), a long video's lines that are not hero seconds (`long_other`, with the safety margin `m` on each of `n_long`) and its hero
+    seconds (`long_s`), a Short's (`short_other`, `short_s`: the formats' shares weighted) for `n_short` Shorts, the month's hero seconds (`secs`), the
+    rupees `left` for them and the `line` (USD a hero second). Priced with what yields this month (yields(); inside `assume`: as assumed)."""
     from whatifs import costguard as CG, formats as FMT
     u = S("USD_INR", float) or 99.0; m = S("BUDGET_SAFETY_MARGIN", float); n_long = max_long_videos(); n_short = max(0, S("SHORTS_PER_MONTH", int)) if S("SHORTS_TRACK_ON", bool) else 0
+    if n_short:
+        try: n_short = push_shorts(n_short)                        # the tools join part B (h8, the push): while the push runs, the Shorts its rate can still make
+        except Exception as e: log(f"push: its count of Shorts could not be read ({str(e)[:100]}) - the plan's count as before", "WARN")
     def split_of(L):                                              # v12 V2d-b: the living seconds of the floor are seconds of the same market - the line must pay them too
         hero = [l for l in L if l["key"] == "hero_clips" or (l["key"] == "living_clips" and l.get("unit") == "s")]
         return (CG.total(L) - sum(l["inr"] for l in hero)), float(sum(l["n"] for l in hero))
     lo, ls = split_of(CG.lines("long")); sh = FMT.short_shares(); tot = sum(sh.values()) or 1; so = ss = 0.0
     for f, w in sh.items():
         o, s_ = split_of(CG.lines("short", fmt=f)); so += o * w / tot; ss += s_ * w / tot
-    secs = n_long * ls * m + n_short * ss
-    if secs <= 0: return 0.0
-    return max(0.0, (month_room_inr() - max(0.0, S("MONTH_RESERVE_INR", float)) - n_long * lo * m - n_short * so) / secs / u)
+    room = month_room_inr(); res = max(0.0, S("MONTH_RESERVE_INR", float))
+    secs = n_long * ls * m + n_short * ss; left = room - res - n_long * lo * m - n_short * so
+    return {"u": u, "m": m, "n_long": n_long, "n_short": n_short, "room": room, "reserve": res, "long_other": lo, "long_s": ls, "short_other": so, "short_s": ss,
+            "secs": secs, "left": left, "line": (max(0.0, left / secs / u) if secs > 0 else 0.0)}
+
+def push_shorts(n_short, now=None):
+    """The tools join part B (h8, THE PUSH): the month's count of Shorts the plan prices while the push runs - the Shorts made this month and what
+    its rate (push.terms: PUSH_SHORTS_PER_WEEK) can make in the days left, at most the month's count the cadence follows, never under the plan's
+    own count. Push off: `n_short` as given."""
+    import calendar, math
+    from whatifs import push as PU
+    now = now or now_utc()
+    if not PU.on(now): return n_short
+    w, pm, _gap = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), n_short)
+    from whatifs import shorts2 as SH
+    mk = now.strftime("%Y-%m")
+    made = sum(1 for r in SH._rows() if str(r.get("ts") or "").startswith(mk) and not SH._followup(r) and not (SH._unmade(r) or SH._kept(r)))
+    days = calendar.monthrange(now.year, now.month)[1] - now.day + 1
+    return max(n_short, min(pm, made + math.ceil(w * days / 7)))
+
+def line_usd_s():
+    """THE LINE (v12 V2d): the highest price, in USD for one second of hero clip, at which the month's whole plan still fits - the long videos
+    with the safety margin, SHORTS_PER_MONTH Shorts, everything that is not a hero clip at its own price, and MONTH_RESERVE_INR kept free. The clip
+    market picks the best-ranked model at or under it (whatifs/clips.py). It does not depend on the PRICE of the model in use.
+    The tools join part B (h1, h2): priced at the month's REAL limit with what yields this month (yields(): never a video, a Short or a hero second)."""
+    if _assumed() is not None: return plan_parts()["line"]
+    return yields()["line"]
+
+# ---------------------------------------------------------------- THE TOOLS JOIN, PART B (the money list): every new tool inside his ceiling
+# h1 the plan is priced at the month's real limit; h2 what yields when a limit is too small, in this order - never a video, a Short or a hero
+# second; h7 the sound line is the library's real need and comes after the hero; h8 the figures (his Rs 6,500 all-in: BUDGET_ALL_IN_INR less
+# GitHub's most, GITHUB_MONTH_MOST_INR, for the cap cells); W5 the "budget reached" alarm carries the budget card's one tap.
+YIELD_STEPS = (("sound_variety",), ("voice_long",), ("voice_short", "short_music"), ("clip_sound",))
+YIELD_WORDS = {"sound_variety": "new pieces for the Shorts' sound library (the pieces it holds are used again)",
+               "voice_long": "the new voice on the long videos (Google's voice speaks them)",
+               "voice_short": "the new voice on the Shorts (Google's voice speaks them)",
+               "short_music": "new music for the Shorts (the pieces on file still play)",
+               "clip_sound": "real sound under the clips (the code-made sound plays)"}
+_ASSUME = threading.local()
+_YMEMO = {}
+YIELD_MEMO_S = 5.0            # a reading of yields() is used again for at most this many seconds, and only while the Settings, the day, the key and the library are the same
+
+class assume:
+    """with governor.assume(off, variety_usd): the plan computed AS IF the tools in `off` yielded and the month's sound variety line were
+    `variety_usd` USD (None = the library's real need, sound_plan) - the yields' own arithmetic and the figures (nothing yields: assume((), ...))."""
+    def __init__(self, off=(), variety_usd=None): self.v = (frozenset(off), variety_usd)
+    def __enter__(self): self.was = getattr(_ASSUME, "v", None); _ASSUME.v = self.v; return self
+    def __exit__(self, *a): _ASSUME.v = self.was; return False
+
+def _assumed(): return getattr(_ASSUME, "v", None)
+
+def _sound_pieces():
+    """h7: [(format, kind, bucket, usd, held)] - the pieces a Short of each format planned this month (a share above 0, a mood of its own) takes
+    from the library: its music (the length of the format's Short), the rise and the hit; their price and how many the library holds."""
+    from whatifs import eleven as EL, formats as FMT, shortab as AB, costguard as CG
+    out = []
+    for f, w in FMT.short_shares().items():
+        if w <= 0 or f not in EL.MOOD: continue
+        sec = CG.short_shots(f)[3]
+        for kind, b in (("music", EL._bucket("music", sec)), ("rise", EL._bucket("rise", AB.RISE_S)), ("hit", EL._bucket("hit", AB.HIT_S))):
+            out.append((f, kind, b, EL._price(kind, b), len(EL._rows(kind, f, b))))
+    return out
+
+def _variety_bought_usd(now=None):
+    """h7: USD of the VARIETY pieces (a 2nd or 3rd of one kind, format and length) the library bought this month (tab Sound_Library)."""
+    from whatifs.core import safe_rows
+    mk = (now or now_utc()).strftime("%Y-%m"); seen = {}; tot = 0.0
+    for r in sorted(safe_rows("Sound_Library"), key=lambda r: str(r.get("ts") or "")):
+        k = (r.get("kind"), r.get("mood"), str(r.get("bucket"))); seen[k] = seen.get(k, 0) + 1
+        if seen[k] > 1 and str(r.get("ts") or "").startswith(mk):
+            try: tot += float(r.get("usd") or 0)
+            except (TypeError, ValueError): pass
+    return round(tot, 4)
+
+def sound_plan(now=None):
+    """h7 THE SOUND LINE IS THE LIBRARY'S REAL NEED: {first_usd: the FIRST pieces of a kind the library lacks for a format planned this month -
+    not variety: without one a Short has no bed, so it is bought when that format's first Short is made, through the money door, from the room
+    MONTH_RESERVE_INR keeps free (never a line of the plan); variety_usd: the 2nd and 3rd pieces it still lacks; bought_usd: the variety bought this
+    month; line_usd: the month's sound line = min(variety_usd + bought_usd, ELEVEN_SOUND_USD_MONTH)} - all 0 with the sound off; line 0 with the library full."""
+    from whatifs import eleven as EL
+    if not EL.sound_on(): return {"first_usd": 0.0, "variety_usd": 0.0, "bought_usd": 0.0, "line_usd": 0.0}
+    v = max(1, S("ELEVEN_SOUND_VARIANTS", int)); first = var = 0.0
+    for _f, _k, _b, usd, held in _sound_pieces():
+        if held == 0: first += usd
+        var += max(0, v - max(1, held)) * usd
+    got = _variety_bought_usd(now)
+    return {"first_usd": round(first, 4), "variety_usd": round(var, 4), "bought_usd": got, "line_usd": round(min(var + got, max(0.0, S("ELEVEN_SOUND_USD_MONTH", float))), 4)}
+
+def _tools_live():
+    """A new tool can cost this month: the new voice picked (with fal's key), the Shorts' bought sound on, or the clips' own sound on."""
+    from whatifs import eleven as EL
+    return EL.picked() or EL.sound_on() or S("CLIP_SOUND_ON", bool)
+
+def yields(now=None):
+    """h2 WHAT YIELDS this month: the fewest steps of YIELD_STEPS, in their order, after which the month's plan at its REAL limit (cap_inr) pays the
+    hero clip in use (clips.hero_usd_s) - the sound variety first and only as far as it must (h7: the library fills as the money allows), then the new
+    voice on the long videos, then the new voice and the music purchases on the Shorts, then the clips' own sound. NEVER a video, a Short or a hero
+    second. Returns {off, variety_usd (the month's sound line after the yield), line (USD a hero second after it and after the bridge), hero,
+    fits (False = even with every step the plan does not pay the hero: the month's money is short of the plan itself, not of a tool - then `bridge`
+    says how it is bridged, never by the count), step, short_inr (the rupees the plan with every tool on is short of the hero), bridge (None, or
+    bridge_of's answer)}. A reading is used again for at most YIELD_MEMO_S seconds (the cost model asks it on every line)."""
+    from whatifs import clips as CL
+    from whatifs import core as _core
+    import time
+    day = (now or now_utc()).strftime("%Y-%m-%d"); sto = _core.settings()
+    key = (day, env_key(), len(_core.safe_rows("Sound_Library")), S("BUDGET_FLOOR_INR"), S("BUDGET_CEILING_INR"))
+    hit = _YMEMO.get("v")
+    if hit and hit[0] is sto and hit[1] == key and time.monotonic() - hit[2] < YIELD_MEMO_S: return hit[3]
+    hero = CL.hero_usd_s()
+    with assume((), None): var = sound_plan(now)["line_usd"] if _tools_live() else 0.0
+    with assume((), var): p = plan_parts()
+    short = hero * p["secs"] * p["u"] - p["left"]                                   # rupees the plan is short of the hero (<= 0: it pays)
+    out = {"off": frozenset(), "variety_usd": var, "line": p["line"], "hero": hero, "fits": True, "step": 0, "short_inr": round(max(0.0, short), 2), "bridge": None}
+    if short > 1e-6:
+        if p["n_short"] > 0 and var * p["u"] >= short:                              # (0) the sound variety yields only as far as it must
+            v2 = max(0.0, var - short / p["u"] - 1e-6)
+            with assume((), v2): line = plan_parts()["line"]
+            out.update(variety_usd=round(v2, 4), line=line)
+        else:
+            off = frozenset(); line = p["line"]; last = p
+            steps = YIELD_STEPS if _tools_live() else ()
+            for k, step in enumerate(steps, 1):
+                off = off | frozenset(step)
+                with assume(off, 0.0): last = plan_parts()
+                line = last["line"]
+                out.update(off=off, variety_usd=0.0, line=line, step=k)
+                if line >= hero - 1e-9: break
+            out["fits"] = line >= hero - 1e-9
+            if not out["fits"]:                                                       # the desk's ruling: the count is never reduced - the gap is bridged and put to him
+                b = bridge_of(last, hero); out.update(bridge=b, line=b["line"])
+    _YMEMO["v"] = (sto, key, time.monotonic(), out)
+    return out
+
+def bridge_of(p, hero):
+    """THE COUNT IS NEVER REDUCED (the desk's ruling on the tools join part B): the month's plan `p` (plan_parts, every tool already yielded) is
+    short of the hero clip at its limit - the gap is bridged, in this order, never by a Short or a long video: (1) the free room of the month's
+    reserve (MONTH_RESERVE_INR), booked plainly (reserve_inr); (2) only past it, the Shorts' hero clip seconds shrink EVENLY across the month's Shorts
+    (cut_s each; clip_s_max = SHORT_CLIP_S_MAX less it, never under the first sight's clip - the opening still moves); a long video's plan is not
+    touched. short_inr = what even both do not cover (the budget card says so). Returns {gap_inr, reserve_inr, cut_s, clip_s_max, short_inr, line}."""
+    from whatifs import clips as CL
+    u = p["u"]; gap = max(0.0, hero * p["secs"] * u - p["left"]); r = min(gap, max(0.0, p["reserve"])); gap2 = gap - r; cut = 0.0
+    if gap2 > 1e-6 and p["n_short"] > 0 and hero > 0:
+        try: first = float(CL.buy(0.1)[1])                                            # the first sight's clip: the hero's shortest
+        except Exception: first = 0.0
+        cut = min(max(0.0, p["short_s"] - first), gap2 / (p["n_short"] * hero * u))
+    secs = p["secs"] - p["n_short"] * cut; left = p["left"] + r
+    rest = max(0.0, gap2 - cut * p["n_short"] * hero * u)
+    return {"gap_inr": round(gap, 2), "reserve_inr": round(r, 2), "cut_s": round(cut, 2),
+            "clip_s_max": (round(max(0.0, S("SHORT_CLIP_S_MAX", float) - cut), 2) if cut > 0 else None), "short_inr": round(rest, 2),
+            "line": (max(0.0, left / secs / u) if secs > 0 else 0.0)}
+
+def short_clip_s_max(now=None):
+    """The hero clip seconds one Short buys (org/shortseat.clip_count): SHORT_CLIP_S_MAX, or - while this month's gap is bridged past the
+    reserve (bridge_of) - that less the even cut. Inside the plan's own arithmetic (assume) the cell itself."""
+    cell = S("SHORT_CLIP_S_MAX", float)
+    if _assumed() is not None: return cell
+    b = yields(now).get("bridge")
+    return b["clip_s_max"] if b and b.get("clip_s_max") is not None else cell
+
+def env_key():
+    from whatifs.core import env
+    return bool(env("FAL_KEY"))
+
+def tool_on(item, now=None):
+    """h2 at make time and in the cost model: False while this month's plan has `item` yield (YIELD_STEPS: sound_variety, voice_long, voice_short,
+    short_music, clip_sound). A yield stops BUYING, never playing what the library already holds."""
+    a = _assumed()
+    if a is not None: return item not in a[0]
+    return item not in yields(now)["off"]
+
+def sound_line_usd(now=None):
+    """h7 + h2: the month's sound variety line in USD as the plan prices it now - the library's real need less what yields (0 when it yields whole)."""
+    a = _assumed()
+    if a is not None:
+        if "sound_variety" in a[0]: return 0.0
+        return sound_plan(now)["line_usd"] if a[1] is None else float(a[1])
+    return yields(now)["variety_usd"]
+
+def variety_left_usd(now=None):
+    """h7 at make time: USD the month's sound line still holds for a VARIETY piece (the 2nd or 3rd of a kind) - a piece is bought only while its
+    price fits this; else a kept piece is used again. 0 when the variety yielded."""
+    if not tool_on("sound_variety", now): return 0.0
+    return round(max(0.0, sound_line_usd(now) - _variety_bought_usd(now)), 4)
+
+def cells_most_inr():
+    """h8: the most the cap cells (AI and services) may ever be: his all-in ceiling BUDGET_ALL_IN_INR less GitHub's most GITHUB_MONTH_MOST_INR."""
+    return int(round(S("BUDGET_ALL_IN_INR", float) - max(0.0, S("GITHUB_MONTH_MOST_INR", float))))
+
+def limit_inr():
+    """The month's limit as the cap cells set it (the cap less the breakout fund: what his tap sets)."""
+    return cap_inr() - breakout_fund_inr()
+
+def month_need_inr(full_library=False, now=None):
+    """h8: the smallest limit (rounded UP to Rs 10) at which the month's plan with EVERY new tool on - nothing yields - pays the hero clip in use:
+    the sound line as the library stands this month (full_library=True: a standing month, the library full: the STANDING NEED, the seed).
+    A build (BUILD_EST_USD, BUILDS_MONTH_INR) is never in it (h9): a build is paid from the maintenance part and money free after every video."""
+    import math
+    from whatifs import clips as CL
+    with assume((), 0.0 if full_library else None): p = plan_parts()
+    need = limit_inr() + CL.hero_usd_s() * p["secs"] * p["u"] - p["left"]
+    return int(math.ceil(need / 10.0 - 1e-9) * 10)
+
+def budget_figure(now=None):
+    """h8: the budget card's figure - the month's need, never above cells_most_inr() (Rs 6,375: Rs 6,375 + GitHub's machines = his Rs 6,500)."""
+    return min(month_need_inr(now=now), cells_most_inr())
+
+def yielded_words(off):
+    """The plain words of what yields (h2), in YIELD_STEPS' order; the sound variety alone is the library filling as the money allows - not told."""
+    return [YIELD_WORDS[i] for s in YIELD_STEPS for i in s if i in off and i != "sound_variety"]
+
+def yield_tell(now=None):
+    """h2: ONE plain line to him while a tool he would hear yields this month (his limit is too small for every new tool), naming the tap that
+    restores it (the budget card's: Set Rs <figure>); it leaves by itself when nothing yields any more. The sound variety alone is not told (nothing
+    he hears changes: the library fills as the money allows). The desk's ruling: when the plan itself is short of the hero (yields' bridge) the line
+    says by how many rupees, that every Short and long video is still made, how the gap is bridged, the tap and what else it brings back; it leaves
+    when the limit is raised or the month ends. Returns the row's id, '' when nothing is told, None when it was closed."""
+    from whatifs import notify as NT
+    now = now or now_utc(); mk = now.strftime("%Y-%m"); pre = f"budget|{mk}|"
+    try: y = yields(now)
+    except Exception as e: log(f"what yields this month was not read: {str(e)[:100]}", "WARN"); return ""
+    words = yielded_words(y["off"]); br = y.get("bridge")
+    if not words and not br:
+        NT.close_key("budget|", "every new tool is paid again this month", prefix=True); return None
+    tag = ",".join(sorted(i for i in y["off"] if i != "sound_variety")) + ("|short" if br else "")
+    for r in NT.open_rows():                                                  # a newer set of yields takes the older line's place; nothing piles up
+        k = str(r.get("dedupe_key") or "")
+        if k.startswith("budget|") and k != pre + tag: NT.close_key(k, "a newer line about this month's money took its place")
+    fig = budget_figure(now); lim = limit_inr(); off = y["off"]
+    can = fig > lim + 0.5
+    no_bed = "short_music" in off and not any(held for _f, k, _b, _u, held in _sound_pieces() if k == "music")
+    said = []                                                                  # his phone shows two sentences: the first says what waits, the second the tap
+    if "voice_long" in off: said.append("the new voice (Google's voice speaks)" if "voice_short" in off else "the new voice on long videos (Google's voice speaks them)")
+    if "short_music" in off: said.append("music for Shorts (none on file yet: the code-made sound plays)" if no_bed else "new music for Shorts (the music on file still plays)")
+    if "clip_sound" in off: said.append("real sound under the clips")
+    allin = f"Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included."
+    if br:                                                                     # the desk's ruling: the plan itself is short - the facts, the count kept, the tap, what it brings back
+        n_s = max(0, S("SHORTS_PER_MONTH", int)); cover = "the month's reserve covers it"
+        if br["cut_s"] > 0: cover = f"the reserve and shorter clips cover it ({br['clip_s_max']:.0f} s of moving clip a Short, not {S('SHORT_CLIP_S_MAX', float):.0f})"
+        back = ("; it also brings back " + ", ".join(w.split(" (")[0] for w in said)) if said else ""
+        text = (f"Rs {lim:,.0f} this month is Rs {br['gap_inr']:,.0f} short of the plan" + (" even with the new tools waiting" if said else "") + f", so {cover}: all {n_s} Shorts and "
+                f"{max_long_videos()} long videos are still made."
+                + (f" Tap Set Rs {fig:,} to cover it{back}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most.")
+                + (f" Rs {br['short_inr']:,.0f} is still not covered; the month's money stop holds it." if br["short_inr"] > 0.5 else ""))
+    else:
+        made = f"all {max_long_videos()} long videos and {max(0, S('SHORTS_PER_MONTH', int))} Shorts are made either way"
+        text = (f"Rs {lim:,.0f} this month does not pay every new tool, so these wait: " + "; ".join(said) + "."
+                + (f" Tap Set Rs {fig:,} to bring them back; {made}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most; {made}."))
+    btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), ("OK", "OK")] if can else [("OK", "OK")]
+    import calendar
+    left_h = max(1.0, (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0)
+    dflt = f"Rs {lim:,.0f} stays and the gap is bridged as said" if br else f"Rs {lim:,.0f} stays and these wait for the 1st"
+    return NT.send("budget", text, btns, tier="week", default=dflt, expires_h=left_h, dedupe_key=pre + tag)
+
+def cap_reached_tell(why):
+    """W5: the month's money for AI and services is used up - ONE alarm a month, with the budget card's one tap (Set Rs <figure>: within his Rs
+    6,500 all-in), never a trip to the Sheet. At the most already: no tap, said so. Returns the row's id."""
+    from whatifs import notify as NT
+    mk = now_utc().strftime("%Y-%m")
+    if str(S("BUDGET_MAIL_MONTH") or "") == mk: return ""
+    lim = limit_inr(); fig = cells_most_inr()                                  # the most his all-in order lets the cells hold
+    can = fig > lim + 0.5
+    head = f"This month's money for AI and services (Rs {lim:,.0f}) is used up: new videos wait for the 1st; videos already made still publish."
+    tail = (f" Tap Set Rs {fig:,} to go on now (Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included)."
+            if can else f" It is already at your Rs {S('BUDGET_ALL_IN_INR', float):,.0f} all-in, so nothing more can be added.")
+    btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), (f"Keep Rs {lim:,.0f}", "BUDGETSET KEEP")] if can else [("OK", "OK")]
+    aid = NT.mail("money_stop", "Monthly budget reached", f"<p>{head}{tail}</p><p>({str(why)[:200]}.)</p>", buttons=btns, default=f"Rs {lim:,.0f} stays until the 1st",
+                  expires_h=72, dedupe_key=f"money_stop|{mk}", text=head + tail)
+    set_setting("BUDGET_MAIL_MONTH", mk)
+    return aid
 
 def split(now=None):
     """THE MONTH'S SPLIT as the money sees it NOW: what production may still spend, what the long videos still to come need (with the safety
     margin), the part of MONTH_RESERVE_INR that belongs to the days left, what one Short costs - and how many Shorts FIT beside the long videos:
-    this month in all (`fit`) against what SHORTS_PER_MONTH asks (`plan`). `fits` False = the plan is larger than the money: the cadence makes
-    `fit` Shorts, spread over the month, and the owner is told once (split_tell)."""
+    this month in all (`fit`) against what SHORTS_PER_MONTH asks (`plan`). THE COUNT IS NEVER REDUCED (the desk's ruling on the tools join part B):
+    `fit` is never under `plan` for want of hero money - a month whose money is short of the plan is bridged (yields' `bridge`: the reserve's free
+    room, then fewer clip seconds in every Short) and put to him once (yield_tell); `more` is how many the money alone would pay, `bridge` the
+    bridge, `short_by_inr` what the money as it stands now is short of the Shorts still to make."""
     import calendar
     from whatifs import shorts2 as SH
     now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]; left_days = days - now.day + 1
@@ -577,14 +855,20 @@ def split(now=None):
     if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b (ships OFF): the cover the open credit line will still pay; OFF = ah stays 0.0, list prices as before
         from whatifs.org import finance as FIN; ah = FIN.ahead(now, long_left, max(0, plan - made))
     more = max(0, int((room + ah - need_long - reserve) // one))
-    fit = made + min(max(0, plan - made), more)
+    fit = max(made, plan)                                                         # never fewer than planned for want of hero money (was: made + min(plan - made, more))
+    try: br = yields(now).get("bridge")
+    except Exception as e: log(f"the month's bridge was not read: {str(e)[:100]}", "WARN"); br = None
     return {"room_inr": round(room, 0), "long_left": long_left, "long_inr": round(full_episode_inr(), 1), "need_long_inr": round(need_long, 0), "reserve_inr": round(reserve, 0),
             "short_inr": round(one, 1), "made": made, "plan": plan, "fit": fit, "more": more, "fits": fit >= plan, "days_left": left_days,
-            "free_inr": round(room + ah - need_long - reserve - max(0, fit - made) * one, 0)}
+            "free_inr": round(room + ah - need_long - reserve - max(0, fit - made) * one, 0), "bridge": br,
+            "reserve_bridge_inr": round(br["reserve_inr"], 0) if br else 0, "reserve_free_inr": round(max(0.0, reserve - (br["reserve_inr"] if br else 0.0)), 0),
+            "short_by_inr": round(max(0.0, max(0, plan - made) * one + need_long + reserve - room - ah), 0)}
 
 def split_tell(now=None):
     """Once a month, when fewer Shorts fit the money than SHORTS_PER_MONTH asks: one message with both numbers and why. True = sent now."""
     now = now or now_utc(); mk = now.strftime("%Y-%m")
+    try: yield_tell(now)                                         # the tools join part B (h2): what yields is told (and leaves) at every tick, before the Shorts' count is read
+    except Exception as e: log(f"the line about what yields this month was not written: {str(e)[:100]}", "WARN")
     if not S("SHORTS_TRACK_ON", bool) or str(S("SPLIT_TOLD_MONTH") or "") == mk: return False
     sp = split(now)
     if sp["fits"]: return False

@@ -71,7 +71,7 @@ def test_b1a_the_plan_prices_a_planned_look_while_the_call_keeps_its_whole_room_
     assert STRG.hear(str(wav), _PREM, _TITLE, "SH209912119111")["status"] == "pass" and sent[0]["generationConfig"]["maxOutputTokens"] == STRG.THINK + STRG.ANSWER == 9000
     monkeypatch.setattr(M, "FAKE", True); monkeypatch.setattr(STRG, "FAKE", True)
     setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); pk = CL.choice()                                   # his order: 12 Shorts a month
-    assert 0.045 < line < 0.047 and pk and pk["fits"] and CL.usd_s(pk["row"]) <= line, (line, pk and pk["why"])     # the pre-B1 line (0.045704 measured); the cheapest ranked hero clip fits
+    assert 0.067 < line < 0.069 and pk and pk["fits"] and CL.usd_s(pk["row"]) <= line, (line, pk and pk["why"])     # the pre-B1 line (0.045704 measured); the cheapest ranked hero clip fits; the tools join part B (h6): at the seed 6370 (the standing need) measured 0.067986
     assert (STRG.inr(30), STRG.inr(90)) == (3.74, 4.93), (STRG.inr(30), STRG.inr(90))                           # the pre-B1 prices of a look
     u, pin, pout = core.S("USD_INR", float), core.S("PRICE_GEM_PRO_IN", float), core.S("PRICE_GEM_PRO_OUT", float)
     pre = lambda s, tok_s: round(((s * tok_s + STRG.IN_TOK) * pin + 2500 * pout) / 1e6 * u, 2)                  # the figure priced before B1 (2,500 output tokens)

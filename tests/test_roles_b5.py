@@ -83,14 +83,14 @@ def test_the_months_turn_gives_january_its_all_in_limit_the_breakout_fund_inside
     clock["now"] = jan = T("2027-01-05 06:00")
     for k, v in (("BREAKOUT_FUND_ON", "TRUE"), ("BREAKOUT_FUND_MONTH", "2027-01"), ("BREAKOUT_FUND_INR", "800")): core.set_setting(k, v)
     lim = PU.money()["2027-01"]["limit"]
-    assert G.cap_inr() == lim and PU.winner_part(jan) == PU.money()["2027-01"]["winner"] and PU.terms(jan, 3, 12)[0] == core.S("PUSH_SHORTS_PER_WEEK", int)
+    assert G.cap_inr() == lim - core.S("GITHUB_MONTH_MOST_INR", float) and PU.winner_part(jan) == PU.money()["2027-01"]["winner"] and PU.terms(jan, 3, 12)[0] == core.S("PUSH_SHORTS_PER_WEEK", int)
 
 def test_after_31_jan_the_cells_go_back_by_themselves_and_his_stop_does_the_same(clock):
     started(clock)
     clock["now"] = T("2027-01-31 19:00")                                                             # 1 Feb in India: over
     assert not PU.on(clock["now"]) and PU.terms(clock["now"], 3, 12) == (3, 12, None)
     for k, v in (("BREAKOUT_FUND_ON", "TRUE"), ("BREAKOUT_FUND_MONTH", "2027-01"), ("BREAKOUT_FUND_INR", "800")): core.set_setting(k, v)
-    assert G.cap_inr() == PU.money()["2027-01"]["limit"]                                             # until the daily job ends it, January's limit still holds
+    assert G.cap_inr() == PU.money()["2027-01"]["limit"] - core.S("GITHUB_MONTH_MOST_INR", float)      # until the daily job ends it, January's limit still holds (all-in: GitHub's most kept out, the tools join part B h8)
     PU.daily(clock["now"])
     assert not core.S("PUSH_ON", bool) and core.S("MONTH_CAP_OVERRIDES") == "2026-11=5226" and not [r for r in rows("push_on") if r["status"] == "OPEN"]
     assert PU.daily(clock["now"]) is None and len(rows("push")) == 1                                 # never offered again

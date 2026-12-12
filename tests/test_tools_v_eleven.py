@@ -19,6 +19,7 @@ def script(fmt="A", premise="What if the Moon left tonight?"):
 def fal(monkeypatch, setting):
     """FAL_KEY present (a dummy), the voice cache off, and every request the stand-in of fal answers: [(model id, arguments)]."""
     monkeypatch.setenv("FAL_KEY", DUMMY); setting("TTS_CACHE_ON", "FALSE"); seen = []; real = EL._fake
+    setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")      # the tools join part B: the month's money pays every new tool (below its need a tool yields: tests/test_tools_partb_money.py)
     monkeypatch.setattr(EL, "_fake", lambda mid, args: seen.append((mid, dict(args))) or real(mid, args))
     return seen
 
@@ -220,14 +221,17 @@ def test_v4_the_cost_model_prices_the_voice_by_the_engine_in_use_before_and_afte
         with FMT.short_using("A"):
             a, b, lg = CG.total(CG.lines("short", fmt="A")), CG.total(CG.lines("short", fmt="B")), G.full_episode_inr()
         return {"short_A": a, "short_B": b, "long": lg, "month_4_long_12_shorts": round(4 * lg + 12 * (a + b) / 2, 2)}
+    setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")      # the tools join part B: a month that pays every tool (below its need one yields)
+    for k, v in (("SHORT_SHARE_S1", "0"), ("SHORT_SHARE_S2", "0"), ("SHORT_SHARE_S3", "0"), ("SHORT_SHARE_A", "50"), ("SHORT_SHARE_B", "50")): setting(k, v)      # h7: the sound line is for the formats planned this month
     before = totals()
     monkeypatch.setenv("FAL_KEY", DUMMY); after = totals()
     with FMT.short_using("A"): L = {l["key"]: l for l in CG.lines("short", fmt="A")}; LL = {l["key"]: l for l in CG.lines("long")}
     sec = (FMT.short_len("A")[0] + FMT.short_len("A")[1]) / 2
     assert L["voice"]["item"] == "eleven_tts" and L["voice"]["inr"] == pytest.approx(EL.chars(sec) / 1000 * 0.08 * u * rt, abs=0.01), L["voice"]
     assert LL["voice"]["item"] == "eleven_tts" and LL["voice"]["inr"] == pytest.approx(EL.chars(core.S("RUNTIME_MAX_SEC", float)) / 1000 * 0.08 * u * rt, abs=0.01)
-    share = core.S("ELEVEN_SOUND_USD_MONTH", float) / core.S("SHORTS_PER_MONTH", int)      # an empty library: a minute of music, a rise and a hit - at most the Short's share of the month's cap
-    assert L["sound"]["stage"] == "sound" and L["sound"]["inr"] == pytest.approx(min(60 / 60 * 0.6 + 2.0 * 0.002 + 1.5 * 0.002, share) * u, abs=0.01), L["sound"]
+    share = G.sound_line_usd() / core.S("SHORTS_PER_MONTH", int)      # the tools join part B (h7): an empty library - the month's sound line (the variety it lacks, at most ELEVEN_SOUND_USD_MONTH) over the month's Shorts
+    assert G.sound_line_usd() == core.S("ELEVEN_SOUND_USD_MONTH", float) and G.sound_plan()["first_usd"] == pytest.approx(2 * (0.6 + 2.0 * 0.002 + 1.5 * 0.002), abs=0.001)      # the first pieces are no line
+    assert L["sound"]["stage"] == "sound" and L["sound"]["inr"] == pytest.approx(share * u, abs=0.01), L["sound"]
     assert 12 * L["sound"]["inr"] <= core.S("ELEVEN_SOUND_USD_MONTH", float) * u * 12 / core.S("SHORTS_PER_MONTH", int) + 0.01
     assert "sound" not in LL                                                                 # a long video keeps its code-made bed
     assert CG.stage_of("eleven_tts", "fal") == "tts" and CG.stage_of("eleven_sound_music", "fal") == "sound" and CG.stage_of("kling", "fal") == "visuals"
@@ -355,7 +359,7 @@ def test_v5_the_budget_card_offers_the_months_need_once_and_his_tap_sets_his_bud
     setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
     assert EL.budget_card() == ""                                                            # no key: never
     monkeypatch.setenv("FAL_KEY", DUMMY); need, offer = EL.month_need_inr()
-    assert offer % 50 == 0 and (offer >= need or offer == 6350) and offer <= 6350 and offer - need < 50 or offer == 6350, (need, offer)
+    assert need % 10 == 0 and offer == min(need, 6375), (need, offer)      # the tools join part B (h8): the month's need (to Rs 10), never above Rs 6,375 (his Rs 6,500 all-in less GitHub's most)
     setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")
     assert EL.budget_card() == "" and not core.S("ELEVEN_BUDGET_AT")                         # the present budget holds the need: never sent
     setting("BUDGET_FLOOR_INR", "1000"); setting("BUDGET_CEILING_INR", "1000"); need, offer = EL.month_need_inr()
@@ -363,8 +367,8 @@ def test_v5_the_budget_card_offers_the_months_need_once_and_his_tap_sets_his_bud
     aid = EL.budget_card(); assert aid and EL.budget_card() == ""                            # once
     row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     assert row["kind"] == "voice_budget" and NT.klass("voice_budget") == NT.CARD and NT.group("voice_budget") == "money"
-    assert row["text"] == f"The new voice and sound are on. The month now needs Rs {need:,}. Set the month's budget to Rs {offer:,}?", row["text"]
-    assert json.loads(row["buttons"]) == [[f"Set {offer:,}", f"BUDGETSET {offer}"], ["Keep the present one", "BUDGETSET KEEP"]] and row["expires_at"]
+    assert row["text"].startswith(f"Set Rs {offer:,} a month for AI and services: it buys the new voice on all 4 long videos") and f"Rs {offer:,} + GitHub's machines = your Rs 6,500" in row["text"], row["text"]      # the tools join part B (h8): item 560's words
+    assert json.loads(row["buttons"]) == [[f"Set Rs {offer:,}", f"BUDGETSET {offer}"], ["Keep Rs 900", "BUDGETSET KEEP"]] and row["expires_at"]
     from whatifs import voice_trial as VL; VL.register()
     assert NT.HANDLERS["voice_budget"]("x", "BUDGETSET KEEP").startswith("kept") and core.S("BUDGET_CEILING_INR") == "1000"      # Keep: nothing changes
     assert NT.HANDLERS["voice_budget"]("x", "BUDGETSET 99999") == "that is not the offered budget"

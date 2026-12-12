@@ -20,7 +20,8 @@ def own_cache(monkeypatch, tmp_path):
     d = str(tmp_path / "_clip_sound"); os.makedirs(d, exist_ok=True); monkeypatch.setattr(CS, "_cache_dir", lambda: d)
 
 
-def _on(setting): setting("CLIP_SOUND_ON", "TRUE")
+def _on(setting):
+    setting("CLIP_SOUND_ON", "TRUE"); setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")      # the tools join part B: the month pays the clips' own sound (below its need it yields: tests/test_tools_partb_money.py)
 
 
 def _clip(path, sec=4.0, seed="a quiet harbour at dawn", w=96, h=64):

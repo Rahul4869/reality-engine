@@ -300,10 +300,13 @@ def run(ep_id=None):
         from tools.sweep import money_of as money12
         pk12 = CL12.choice(); sp12 = G12.split()
         assert CL12.on() and pk12 and pk12["row"]["id"] == S("FAL_HERO_MODEL") and pk12["fits"], ("the hero clip model is not the clip market's pick", pk12 and pk12["why"], S("FAL_HERO_MODEL"))
+        y12 = G12.yields()                                       # the tools join part B (h2, h8): at the seed limit (the standing need) no tool he hears yields - with the tools on or off
+        assert not (y12["off"] - {"sound_variety"}) and y12["fits"] is not False, ("at the seed limit a tool he hears yields", sorted(y12["off"]), y12["line"])
         ok12, said12 = money12(core12, [epid] + [x["id"] for x in st_rows("Ladder") if str(x.get("id", "")).startswith("SH")])
         assert ok12 and f"{epid} (ladder)" in said12, ("the cost model and what was paid do not agree", said12)
         print("money:", pk12["row"].get("name"), "at USD", CL12.usd_s(pk12["row"]), "a second (the plan can pay", round(G12.line_usd_s(), 3), "); a long video Rs", round(G12.full_episode_inr(), 0),
-              ", a Short Rs", round(G12.short_inr(), 0), ";", sp12["fit"], "of", sp12["plan"], "Shorts fit this month |", said12[:330])
+              ", a Short Rs", round(G12.short_inr(), 0), ";", sp12["fit"], "of", sp12["plan"], "Shorts fit this month; yields:", ",".join(sorted(y12["off"])) or "nothing",
+              "(sound line USD", y12["variety_usd"], ") |", said12[:330])
         # v12 V2d-b: THE LADDER'S RULES - the living model is a row of the clip market with a commercial licence; the finished film was MEASURED: the share that
         # really moves is over the floor and the seconds of clip it paid for are on screen and moving; real footage kept its rules; nobody was drawn without
         # approved art. All three checks must PASS - 'not applicable' here would mean the new path was not walked.
