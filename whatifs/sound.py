@@ -298,7 +298,7 @@ ONSET_DB = -45.0                             # the level (dBFS, over 10 ms) from
 PHONE_HZ = 400                               # a Short is heard on a phone: its small speaker plays next to nothing under about this (measured reviews: -10 dB near 450 Hz, flat from 230-700 Hz up)
 LOW_KINDS = ("rumble", "hum", "heartbeat")   # textures that live under PHONE_HZ: under a Short they get more of the place's air, or a phone would play silence
 
-def short_bed(total, beats, text, seed, path, sr=48000):
+def short_bed(total, beats, text, seed, path, sr=48000, keep=None):
     """THE SOUND UNDER A SHORT (v12 V2d-b; before: a drone that rose out of silence over a second and a half). The PLACE'S OWN SOUND from the first
     sample - a texture chosen from the words of the first picture (`guess`; nothing obvious = one of three, by the Short's id) at its full level,
     no fade-in; ONE soft hit on the first frame; a hit on every beat change in rotating colours; a short tail. Every Short's colours follow its id,
@@ -307,6 +307,7 @@ def short_bed(total, beats, text, seed, path, sr=48000):
     n = max(2, int(float(total) * sr)); rng = np.random.default_rng(_seed(f"{seed}|short")); kind = guess(text) or ("rumble", "hum", "wind")[_seed(seed) % 3]
     head = int(0.3 * sr); tex = texture(kind, float(total) + 0.6, f"{seed}|bed", sr)[head:head + n]      # cut behind the texture's own fade-in: the place sounds at once
     out = np.zeros((n, 2), np.float32); out[:len(tex)] += tex * SHORT_BED_LEVEL
+    if keep is not None: out[:len(tex)] *= keep[:len(tex), None].astype(np.float32)      # TOOLS S1: a clip's own sound (clipsound) takes the place's texture over for its seconds
     air = rng.standard_normal(n).astype(np.float32); out += ((_smooth(air, 8) - _smooth(air, 120)) * (0.16 if kind in LOW_KINDS else 0.10))[:, None]      # the air of a place: noise in the band a phone plays, never digital silence
     pal = float(rng.uniform(0.85, 1.2))
     def hit(at, colour, level):

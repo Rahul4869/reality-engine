@@ -151,7 +151,7 @@ article.case.money { border-left-color: var(--brass); }
 article.case.done { opacity: .7; }
 .case-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .case h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.35; }
-.case .why { margin: 0; color: var(--muted); font-size: 15px; }
+.case .why { margin: 0; color: var(--muted); font-size: 15px; white-space: pre-line; }
 .fuse { margin-top: 16px; font-size: 14px; }
 .fuse p { margin: 8px 0 0; }
 .fuse-line { height: 4px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
@@ -165,6 +165,10 @@ article.case.done { opacity: .7; }
 .calm p { margin: 0; }
 /* Home: the glance tiles, the rows that wait, the two video lines */
 .glance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.glance.wide { grid-column: 1 / -1; }      /* JOB 4 (b): Published, the width of the grid */
+.glance .prow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.glance .prow .pt { display: flex; flex-direction: column; min-width: 0; } .glance .prow .pt b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glance .prow .pv { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
 .glance { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 4px; cursor: pointer; box-shadow: var(--shadow); }
 .glance.hot { border-color: var(--accent); }
 .glance.warn { border-color: var(--brass); }
@@ -487,12 +491,12 @@ const DEMO = {
              { text: "A new picture right after a number lands holds viewers better than a reused crop.", confidence: "medium", loop: "medium" } ],
   lab: { experiments: [], boosters: [ { text: "New picture after a number lands", effect: "+6% vs usual", videos: 6 } ], killers: [ { text: "Graphic shots longer than 6 s", effect: "-9% vs usual", videos: 6 } ] },
   money: {
-    month_spend: 2140, cap: 5350, credit_cover: 0,
+    month_spend: 2140, cap: 6370, credit_cover: 0,
     lines: [ { label: "Writers' room", inr: 620 }, { label: "Kling clips", inr: 560 }, { label: "Pictures", inr: 340 }, { label: "Voices", inr: 190 },
              { label: "Research and ideas", inr: 120 }, { label: "Your chats", inr: 95 }, { label: "Shorts Lab", inr: 70 }, { label: "Other", inr: 145 } ],
     revenue: { affiliate: 0, ads: null, clients: 0 },
     modes: [ { id: "lean", name: "Runway", cost: 2400, text: "One long case a week (Saturdays), Shorts kept, smaller research and chat caps." },
-             { id: "standard", name: "Standard", cost: 5350, text: "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat." },
+             { id: "standard", name: "Standard", cost: 6370, text: "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat." },
              { id: "growth", name: "Growth", cost: null, text: "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives." } ],
     credit: {}, savings: { line: "", src: "Cost_Log, Cache_Stats, Decisions" } },
   health: { expiring: [ { name: "Google sign-in (YouTube upload)", date: "2027-01-14" }, { name: "Meta page key (WhatsApp)", date: "2027-02-20" } ],
@@ -509,12 +513,12 @@ const DEMO = {
   inputs: [ { n: 3, at: iso(now - 2 * H), text: "More wonder, less lecture please, especially in the first minute.", verdict: "TAKEN",
               answer: "Kept word for word as your standing wish for the writers; it leads every brief from the next script.", channel: "whatsapp" } ],
   learning: { lessons: [], research: { topics: [ { topic: "Phones that survive a fall", why: "Rising searches this week.", kind: "search", src: "Trend_Brief", date: day(now - 2 * D) } ], outliers: [], observations: [], empty: "" },
-              experiments: [], appetite: { note: "The appetite readings come with batch V4b." }, features: { note: "The feature watch comes after the launch. It needs nothing from you." },
+              experiments: [], appetite: { note: "Each new long video is read every hour of its first 48 hours: its views, likes, comments and the viewers asking for more. It needs nothing from you." }, features: { note: "The feature watch comes after the launch. It needs nothing from you." },
               department_line: { note: "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you." }, register: [] },
   plan: { lines: ["Next: a long video about the Short viewers picked most."], slots: [ { at: iso(now + 28 * H + 12 * MIN) }, { at: iso(now + 4 * D + 28 * H) }, { at: iso(now + 8 * D + 28 * H) } ],
           department_line: { note: "" }, dept_line: {}, changes: {}, scorecard: {} },
   desk: { line: "3 of 3 inputs answered", memos: "" },
-  program: { shorts_series: false, hype_ask: false }, switches: { affiliate_block: false, auto_reload: false, upload_lock: false, skip_below_bar: false, character_theater: true },
+  program: { shorts_series: false, hype_ask: false }, switches: { affiliate_block: false, auto_reload: false, upload_lock: false, skip_below_bar: false, character_theater: true, clip_sound: true },
   /* the panel's sections (whatifs/dash.py panel()) */
   channel: { name: "Your channel",
     tiles: [ { id: "views_28", label: "Views, last 28 days", v: 48200, change_7d: 6300, unit: "", src: "YouTube Analytics" },
@@ -549,7 +553,7 @@ const DEMO = {
     reminder: { id: "fal", state: "LOW", text: "fal (pictures and clips) runs out first: recharge by " + day(now + 6 * D) + ".", by: day(now + 6 * D) },
     keys: { name: "Google sign-in (YouTube upload)", date: "2027-01-14", renew: "Sign in again on the Setup page; a reminder comes 14 and 3 days before.", days: 39 } },
   events: { src: "Run_Log, Dash_Acks, Owner_Actions", rows: [
-    { at: iso(now - 6 * MIN), kind: "ok", text: "The half-hourly check ran fine." },
+    { at: iso(now - 6 * MIN), kind: "ok", text: "The regular check ran fine." },
     { at: iso(now - 3 * H), kind: "info", text: "Video scheduled: What If Your Phone Weighed 400 Kilos? goes public on Sat 12 Dec at 19:30." },
     { at: iso(now - 5 * H), kind: "ok", text: "The daily learning ran fine." },
     { at: iso(now - 9 * H), kind: "ok", text: "The money check ran fine." },
@@ -557,7 +561,7 @@ const DEMO = {
     { at: iso(now - 26 * H), kind: "tap", text: "You picked cover B for The Day the Moon Came 10 km Closer: done." } ] } };
 DEMO.money.whatsapp = { spent: 6, cap: 100, templates: 6, replies: 14, free_left: 986, src: "Cost_Log (item whatsapp)" };
 DEMO.money.machine = { line: "Machine time (GitHub): USD 4.12 of 12.00 used this month. The clock and your taps need about USD 5.30 more until 1 Jan. At this pace it lasts the month.", tag: "", src: "GitHub Actions job times, counted by the pipeline" };
-DEMO.money.treasury = { note: "The savings line, the two pockets and the monthly recharge advice come with the treasury batch after the launch. Building it needs nothing from you; until then the top-up reminders reach you as they do today." };
+DEMO.money.treasury = { note: "The savings line is below. Once a month the recharge advice comes in your morning message: each balance, how long it lasts and one suggested top-up. It needs nothing from you." };
 
 /* ------------------------------------------------------------------ API adapter */
 const API = {
@@ -873,18 +877,15 @@ function glancePart() {      // four tiles, each one tap from its view
   const chan = `<div class="glance" data-go="videos" data-anchor="channel">${head("videos", "channel", "Channel")}
     ${known(vw.v) ? `<span class="gline muted">Views, 28 days</span><b class="gbig" style="font-size:20px">${short(vw.v)}</b>${delta(vw.change_7d)}` : ""}
     <span class="gline muted">Subscribers</span><b class="gbig" style="font-size:20px">${known(sb.v) ? num(sb.v) : `<span class="muted" style="font-size:15px">no data yet</span>`}</b>${known(sb.v) ? delta(sb.change_7d) : ""}</div>`;
-  return `<div class="blk b-glance"><div class="glance-grid">${needs}${goal}${money}${chan}</div></div>`;
+  return `<div class="blk b-glance"><div class="glance-grid">${needs}${money}${publishedTile(head)}${goal}${chan}</div></div>`;      // JOB 4 (b): what waits for a tap and the month's money first
 }
-function homeLines() {       // one row "Next up", one row "Last video"
+function homeLines() {       // one row "Next up" (JOB 4 (b): what went out is the Published block at the top of Home)
   const v = S.videos || {}, nx = v.next, nr = (S.engine || {}).next_release || {};
   const n = nx || (nr.slot_iso ? { title: nr.title, slot: nr.slot_iso, steps: [] } : null);
   const stage = n && Array.isArray(n.steps) ? ((n.steps.find(x => x && (x.state === "now" || x.state === "held")) || {}).name || "") : "";
-  const last = (Array.isArray(v.recent) ? v.recent : []).filter(r => r && r.at).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
-  const vt = { Strong: "high", Good: "high", Below: "med" };
   return `<div class="blk b-lines">
     <button class="lrow" data-go="videos" data-anchor="nextup"><span class="lt"><small class="lk">Next up${n && n.slot ? DOT + esc(when(n.slot)) : ""}</small>${n ? `<b>${esc(n.title || "The next video")}</b><small>${stage ? "Now: " + esc(stage) : n.kind === "short" ? "Short" : "Long video"}</small>` : `<b>Nothing scheduled yet</b><small>The pipeline plans the next slot</small>`}</span>${ICON.right}</button>
-    <button class="lrow" data-go="videos" data-anchor="recent"><span class="lt"><small class="lk">Last video${last ? DOT + esc(ago(last.at)) : ""}</small>${last ? `<b>${esc(last.title || "Untitled")}</b><small>${last.kind === "short" ? "Short" : "Long video"}</small>` : `<b>No video is public yet</b><small>The first shows here with its views</small>`}</span>
-      ${last ? `<span class="views"><b>${known(last.views) ? short(last.views) : "-"}</b>${last.verdict ? `<span class="tag ${vt[last.verdict] || ""}">${esc(last.verdict)}</span>` : ""}</span>` : ""}</button></div>`;
+</div>`;
 }
 function delta(n, unit = "") {
   if (!known(n)) return "";
@@ -914,9 +915,13 @@ function goalPart() {
       <div class="goal-head"><div><b>${esc(g.name || "YouTube Partner Programme")}</b><br><small>${g.deadline ? "Today's bar holds until " + esc(dateWord(g.deadline)) + " " + esc(String(g.deadline).slice(0, 4)) + "." : ""} ${esc(g.after || "")}</small></div>
         ${days != null ? `<div class="days"><b>${days}</b><small>days left</small></div>` : ""}</div>
       ${bars.map(meter).join("")}${fallback}
-      ${g.pace ? `<p class="small muted" style="margin-top:16px">${esc(g.pace)}</p>` : ""}
+      ${g.pace ? `<p class="small muted" style="margin-top:16px">${esc(g.pace)}</p>` : ""}${measuresPart()}
       <p class="small" style="margin-top:16px">${income}</p>
     </div></div>`;
+}
+function measuresPart() {      /* PART O O4: his two measures, one line each (absent with MEASURES_ON FALSE) */
+  const m = (S.goal || {}).measures || {}, line = (w, x) => x && x.text ? `<p class="small" style="margin-top:12px"><b>${w}</b> ${esc(x.text)}</p>` : "";
+  return line("Effect.", m.effect) + line("Efficiency.", m.efficiency);
 }
 function spark(series) {
   const pts = (series.points || []).filter(x => Array.isArray(x) && known(x[1]));
@@ -947,6 +952,14 @@ function channelPart() {
     ${spark(se) ? `<div class="card"><div class="row"><span class="small muted">${esc(se.label)}</span><span class="small muted">${esc(se.src || "")}</span></div>${spark(se)}</div>` : ""}
     ${kp ? fold("kpis", "How viewers respond", Object.keys(k).length + " numbers", `<div class="kpis">${kp}</div>`) : ""}</div>`;
 }
+function publishedTile(head) {   // JOB 4 (b): what went out and how it did - the newest three, each with its views and its word against his usual
+  const v = S.videos || {}, vt = { Strong: "high", Good: "high", Below: "med" };
+  const rows = (Array.isArray(v.recent) ? v.recent : []).filter(r => r && r.at).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 3);
+  const row = r => `<div class="prow"><span class="pt"><small class="muted">${r.kind === "short" ? "Short" : "Long video"}${DOT}${esc(ago(r.at))}</small><b>${esc(r.title || "Untitled")}</b></span>
+      <span class="pv"><b>${known(r.views) ? short(r.views) : "-"}</b>${r.verdict ? `<span class="tag ${vt[r.verdict] || ""}">${esc(r.verdict === "Waiting" ? "Not read yet" : r.verdict)}</span>` : ""}</span></div>`;
+  return `<div class="glance wide" id="published" data-go="videos" data-anchor="recent">${head("videos", "recent", "Published")}
+    ${rows.length ? rows.map(row).join("") : `<span class="gline muted">Nothing is public yet. The first video shows here with its views.</span>`}</div>`;
+}
 function partHome() { return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines(); }
 
 /* ------------------------------------------------------------------ Videos */
@@ -955,7 +968,8 @@ function partVideos() {
   const mbar = (label, x) => {
     if (!x || !known(x.plan)) return `<div class="meter"><div class="row"><span>${label}</span><span class="of">no plan read yet</span></div></div>`;
     const done = known(x.done) ? x.done : 0, pct = x.plan > 0 ? Math.min(100, done / x.plan * 100) : 0;
-    return `<div class="meter"><div class="row"><span>${label}</span><span><b>${done}</b> <span class="of">of ${x.plan}</span></span></div><div class="bar ${done >= x.plan ? "good" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+    const mk = known(x.making) && x.making > 0 ? ` out, ${x.making} in the making,` : (known(x.making) ? " out," : "");      // REVIEW1 A7: "2 out, 2 in the making, of 4" - the count the money door keeps
+    return `<div class="meter"><div class="row"><span>${label}</span><span><b>${done}</b> <span class="of">${mk} of ${x.plan}</span></span></div><div class="bar ${done >= x.plan ? "good" : ""}"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
   };
   const n = nx || (nr.slot_iso ? { title: nr.title, kind: "long", slot: nr.slot_iso, steps: [] } : null);
   const steps = n && Array.isArray(n.steps) && n.steps.length ? `<div class="steps" role="list" aria-label="Its stage">${n.steps.map(s => `<div class="step ${esc(s.state || "")}" role="listitem"><i></i><span>${esc(s.name)}</span></div>`).join("")}</div>` : "";
@@ -989,7 +1003,7 @@ function rechargeLink(b) {    // a plain link to the provider's own page: https 
 }
 function fundBox(b) {
   const k = "fund:" + b.id;
-  return `<div class="fund"><input type="number" inputmode="decimal" min="1" max="1000" step="0.01" data-fund-amt="${esc(b.id)}" value="${esc(said[k] || "")}" placeholder="${b.id === "github" ? "USD added to the budget" : "USD you added"}" aria-label="Amount in US dollars">
+  return `<div class="fund"><input type="number" inputmode="decimal" min="1" max="1000" step="0.01" data-fund-amt="${esc(b.id)}" value="${esc(said[k] || "")}" placeholder="${b.id === "github" ? "USD added to the budget" : "Balance its page shows, USD"}" aria-label="Amount in US dollars">
     <button class="btn primary" data-fund-go="${esc(b.id)}">Save</button></div>`;
 }
 function balancesBlock() {
@@ -1026,9 +1040,10 @@ function partMoney() {
   return `<div class="blk"><div class="sec-head"><h2>Money</h2><span>${capv ? "this month" : ""}</span></div>
     ${banner}
     <div class="card"><div class="row"><div><span class="small muted">Spent this month</span><div class="big">${spent != null ? inr(spent) : "-"}</div></div>
-      <div style="text-align:right"><span class="small muted">of the month's money</span><div class="num" style="font-weight:700">${capv ? inr(capv) : "-"}</div></div></div>
+      <div style="text-align:right"><span class="small muted">of the month's money${m.label ? " for " + esc(m.label) : ""}</span><div class="num" style="font-weight:700">${capv ? inr(capv) : "-"}</div></div></div>
       <div class="stackbar" role="img" aria-label="Spent by line">${stack}</div>
       <div class="row small"><span class="muted">${capv && spent != null ? Math.round(pct) + "% used" : ""}</span><span class="muted">${capv && spent != null ? inr(Math.max(0, capv - spent)) + " left" : ""}</span></div>
+      ${[m.all_in_line, m.reserve_line].filter(Boolean).map(x => `<p class="small muted">${esc(x)}</p>`).join("")}
       ${legend ? `<details class="inline" data-fold="lines" ${opened.has("lines") ? "open" : ""}><summary>Where it went ${ICON.down}</summary><div class="legend">${legend}</div></details>` : ""}</div></div>
     <div class="blk">${balancesBlock()}</div><div class="blk">
     ${keys && keys.name ? `<div class="card"><div class="row"><div><span class="small muted">${ICON.key} Next key that ends</span><h3 style="margin:4px 0">${esc(keys.name)}</h3><p class="small muted">${esc(keys.renew || "")}</p></div>
@@ -1075,7 +1090,7 @@ function healthCard() {
       ${h.expiry_read === false ? `<p class="small">The renewal dates could not be read this time. They are read again on the next run.</p>` : ""}
       ${events ? `<details class="inline" data-fold="events" ${opened.has("events") ? "open" : ""}><summary>The last ${ev.length} events ${ICON.down}</summary>${events}</details>` : ""}</div>`;
 }
-const JOBS = { tick: "The half-hourly check", learn: "The daily learning", money: "The money check", release: "Publishing", trends: "The weekly trend scout", brief: "The monthly brief",
+const JOBS = { tick: "The regular check", learn: "The daily learning", money: "The money check", release: "Publishing", trends: "The weekly trend scout", brief: "The monthly brief",
                setup: "Setup", prready: "A change you ordered", produce: "Making a video", dash: "Your dashboard taps" };
 function controlsCard() {
   const e = S.engine || {}, st = S.settings || {}, sw = S.switches || {}, paused = e.status === "paused";
@@ -1095,6 +1110,7 @@ function controlsCard() {
       ${"upload_lock" in st || "upload_lock" in sw ? tg("upload_lock", "Upload lock", "On while YouTube keeps uploads private: new videos wait. Switch it off once Google has approved the audit.") : ""}
       ${"skip_below_bar" in st || "skip_below_bar" in sw ? tg("skip_below_bar", "Skip a slot below the bar", "Off: the best version is always made. On: a slot whose best idea is below the quality bar is skipped.") : ""}
       ${"character_theater" in st || "character_theater" in sw ? tg("character_theater", "Characters on screen", "Your approved character portraits appear in the videos.") : ""}
+      ${"clip_sound" in st || "clip_sound" in sw ? tg("clip_sound", "Real sound under every clip", "A sound model watches each moving clip and makes the sound of what it shows, under the voice. About Rs 2.5 a Short. Off: the sound made by code.") : ""}
       ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
       ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>Every topic starts as a Short. Each one is animated in every second.</small></p>
         <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>` : ""}
@@ -1249,14 +1265,14 @@ async function sendWords(text, card, clear) {      // his words reach the desk; 
   if (r.ok && (API.demo || (r.stored && r.id))) { clear(); toast("Saved word for word. The answer comes on both screens" + (API.demo ? " (sample)." : ".")); if (!API.demo) { sentIds[r.id] = Date.now(); setTimeout(load, 75e3); } }
   else toast(r.error || "That did not go through.", 4000);
 }
-async function fund(id) {     // "I have recharged": the amount he added, through the tap FUNDED|<service>|<USD> (dash.route)
+async function fund(id) {     // "I have recharged": the balance the provider's own page shows now (REVIEW1 A2; "I raised it": the USD added), through the tap FUNDED|<service>|<USD> (dash.route)
   const b = balRows().find(x => x.id === id); if (!b) return;
   const box = [...document.querySelectorAll("input[data-fund-amt]")].find(i => i.dataset.fundAmt === id);
   const v = Math.round(Number((box && box.value) || said["fund:" + id] || 0) * 100) / 100;
-  if (!(v >= 1 && v <= 1000)) { toast("Type the US dollars you added: 1 to 1,000.", 3500); return; }
   const gh = id === "github";
-  const okc = await confirmSheet(gh ? `Count USD ${v.toFixed(2)} more of GitHub budget?` : `Record USD ${v.toFixed(2)} added to ${b.name}?`,
-    gh ? "The pipeline counts with your raised GitHub budget from now on. GitHub's own page stays the final word." : `The pipeline adds it to what it counts for ${b.name}. The provider's own page stays the final word.`, "Record it");
+  if (!(v >= 1 && v <= 1000)) { toast(gh ? "Type the US dollars you added: 1 to 1,000." : `Type the balance ${b.name}'s own page shows now, in US dollars: 1 to 1,000.`, 3500); return; }
+  const okc = await confirmSheet(gh ? `Count USD ${v.toFixed(2)} more of GitHub budget?` : `Record USD ${v.toFixed(2)} as ${b.name}'s balance now?`,
+    gh ? "The pipeline counts with your raised GitHub budget from now on. GitHub's own page stays the final word." : `The pipeline counts ${b.name} from this balance on. The provider's own page stays the final word.`, "Record it");
   if (!okc) return;
   if (await send(`FUNDED|${id}|${v.toFixed(2)}`, "Recorded")) { funding = ""; delete said["fund:" + id]; render(); }
 }

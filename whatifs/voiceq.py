@@ -70,6 +70,15 @@ def limiter(a, sr, ceiling_db=-1.0, look_ms=5.0, release_ms=60.0):
         out[i] = cur
     return np.clip(a * out, -c, c).astype(np.float32)
 
+def take_gain(parts):
+    """K12 V2: ONE gain (dB) for a whole take, by level()'s own rule on all its lines together: RMS to VOICE_TARGET_RMS_DB (cut up to 24 dB, boost up
+    to 12), minus VOICE_HEADROOM_DB. The caller applies it to every line, then the limiter: a directed whisper stays quieter than a directed shout."""
+    ps = [np.asarray(p, np.float32) for p in (parts or []) if np.asarray(p).size]
+    if not ps: return 0.0
+    st = stats(np.concatenate(ps))
+    if st["rms_db"] < -70: return 0.0
+    return max(-24.0, min(12.0, S("VOICE_TARGET_RMS_DB", float) - st["rms_db"])) - S("VOICE_HEADROOM_DB", float)
+
 def level(a, sr):
     """One voiced line: RMS to VOICE_TARGET_RMS_DB (gain between -24 and +12 dB), minus VOICE_HEADROOM_DB, then the limiter at VOICE_PEAK_DBFS."""
     a = np.asarray(a, np.float32)

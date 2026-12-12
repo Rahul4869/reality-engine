@@ -107,6 +107,7 @@ def go_public(vid, now=None, why="public"):
                      tier="now", urgent=True, dedupe_key=f"kids|{vid}")
         except Exception as e: log(f"the made-for-kids alarm of {vid} was not sent: {scrub(e)[:120]}", "WARN")
         return False, "blocked: " + block(vid, "YouTube marked it made for kids", got, now)
+    if got.get("kids") is False: NT.close_key(f"kids|{vid}", "YouTube no longer marks it made for kids")      # FACE2 F5: the door's own read closes the made-for-kids alarm
     asked = (str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool)
     if asked and got.get("ai") is False:                                            # None = YouTube left the field out: no failure (as verify_upload reads it)
         PUB.yt_set_label(vid, True); again = PUB.yt_read(vid)
@@ -213,20 +214,21 @@ def window(e, slot, got, now):
     optional - with DONE (R18 (6): it stands under "Needs you" and in the 18:00 list; made before 09:00 it is in the morning list), the default "it goes
     out without an end screen", expiring at the slot. Not ready by 08:30 India time on its day: one `hd_late` row. Nothing after the slot."""
     from whatifs import notify as NT
-    ep, vid = e["episode_id"], e["yt_id"]; title = e.get("title") or ep; at = slot.astimezone(NT.IST).strftime("%H:%M")
+    ep, vid = e["episode_id"], e["yt_id"]; title = e.get("title") or ep; at = NT.his_time(slot)      # TOOLS PART B W7: his India clock words, never "Tonight 09:58"
     if now >= slot or _told(f"prepublic|{ep}"): return
     if not got or (got.get("privacy") or "") != "private": return                  # R18 (5): a failed read tells him nothing; his window is the private time before it goes public (item 156)
     if ready(got):
         # RUL-U1d 3 (AFB-3): this covers a video YouTube kept on its schedule too (await_approval could not make it private) - it stays AWAITING_APPROVAL with only its urgent `unscheduled|` alarm, never this card beside it, and gets its ONE card at the first tick after it turns SCHEDULED
         if e.get("status") != "SCHEDULED": return                                 # AFB F1 (the B-OWNER audit): "before it goes public" only to a video that goes public - one awaiting his approval or refused his silence gets it at the first tick after his Approve or his silence (`_told` keeps it one)
-        NT.send("prepublic", f"Tonight {at}: {title}. Optional before it goes public: the end screen, about 30 seconds in Studio: "
+        NT.send("prepublic", f"'{title}' goes public on {at}. Optional before that: its end screen, about 30 seconds in Studio, then tap Done: "
                              f"https://studio.youtube.com/video/{vid}/edit", [("Done", "DONE")], episode=ep,
                 default="it goes out without an end screen", expires_h=max(0.25, (slot - now).total_seconds() / 3600), dedupe_key=f"prepublic|{ep}")
     elif now.astimezone(NT.IST).time() >= dt.time(8, 30) and not _told(f"hd_late|{ep}"):
         says = "It still goes out tonight" if e.get("status") == "SCHEDULED" else "If it is approved it goes out tonight"      # a video still awaiting his approval is promised nothing (PART 7)
-        tail = (f"; while it waits for HD its time moves by up to {S('HD_LONG_CAP_MIN', int)} minutes past {at}." if S("HD_GATE_ON", bool)
-                else f" at {at}: the wait for HD is switched off, so its time does not move.")                       # DQ-D1: R22's words with the gate off
-        NT.send("hd_late", f"{title}: YouTube does not show it in HD yet ({now.astimezone(NT.IST).strftime('%H:%M')} India time). " + says + tail, episode=ep, dedupe_key=f"hd_late|{ep}")
+        tn = NT.his_time(slot, day=False)                                                       # TOOLS PART B W7: "tonight at 8:00 pm", never "tonight at Wed 16 Dec, 8:00 pm"
+        tail = (f"; while it waits for HD its time moves by up to {S('HD_LONG_CAP_MIN', int)} minutes past {tn}." if S("HD_GATE_ON", bool)
+                else f" at {tn}: the wait for HD is switched off, so its time does not move.")                       # DQ-D1: R22's words with the gate off
+        NT.send("hd_late", f"{title}: YouTube does not show it in HD yet (at {NT.his_time(now, day=False)}). " + says + tail, episode=ep, dedupe_key=f"hd_late|{ep}")
 
 def long_tick(now=None):
     """The long video's gate and his window, at every tick, with HD_GATE_ON (switched off, the gate stops moving times and YouTube's own schedule

@@ -20,7 +20,7 @@ REVALIDATE_KINDS = ("tool_fact", "plan", "policy_rule")
 FACT_KINDS = ("policy", "tool", "revalidate")            # questions about facts: the only ones the Review Board may "accept"
 ORG_CHECKS = ("docs_current", "palace_health", "dept_contract", "takeaways_written", "decisions_executed", "lever_verified", "research_cadence",
               "palace_injected", "palace_cited", "canon_in_brief", "short_contract", "strategy_live", "appetite_plan", "depth_frozen", "aspect_map", "council_held", "problem_loop_closed", "learning_due", "card_fields", "owner_memos_honoured", "doctor_learned")   # checks on the organisation's own machinery: code faults, never research topics or prediction metrics
-SHOW_CHECKS = 73           # MG-3 (measured on the merged tree, 94 - 21): 72 + 1 (GJ-J7 13ff9b5 compilation_words, stage compilation, a promise about the show). MG-1 (measured on the merged tree, 93 - 21): 67 + 1 (J1 evidence_first) + 2 (J2 look_variety, short_variety) + 2 (J6 compilation_new, compilation_shape); J8 card_fields and J10 doctor_learned are ORG checks. v12 F301-b: + compilation_words. v12 V5 step 12 (miss 307): + evidence_first (67 -> 68; a promise about the show). v12 F301: + compilation_new, compilation_shape. v12 B8 step 3: + learning_due is an ORG check, not a show check (67 stays). v12 DRAWN-b L3: + look_bar. v12 DRAWN-b L1a: + short_look. v12 V4b step 7: + psyche_tags, short_psyche. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V4b step 3b: + cliffhanger. RB-U1-c: 62 + 2 (DRAWN-b) + 3 (V4b) = 67 on the U1 stack. v12 V5 step 11: + look_variety, short_variety (67 -> 69 on its own base). Every other contract check is a promise about the show; a NEW check must be put on one side (tests/test_v12_rnd.py counts)
+SHOW_CHECKS = 82           # K11 (MEND list): 80 + 2 (short_stranger, stage short_file; film_stranger, stage final - promises about the show). JOB 3: 75 + 5 (short_story, stage short; short_type, short_open_move, short_scenes, short_bed, stage short_file - promises about the show). PR14: 73 + 2 (short_sights, stage short; short_first, stage short_file - promises about the show). MG-3 (measured on the merged tree, 94 - 21): 72 + 1 (GJ-J7 13ff9b5 compilation_words, stage compilation, a promise about the show). MG-1 (measured on the merged tree, 93 - 21): 67 + 1 (J1 evidence_first) + 2 (J2 look_variety, short_variety) + 2 (J6 compilation_new, compilation_shape); J8 card_fields and J10 doctor_learned are ORG checks. v12 F301-b: + compilation_words. v12 V5 step 12 (miss 307): + evidence_first (67 -> 68; a promise about the show). v12 F301: + compilation_new, compilation_shape. v12 B8 step 3: + learning_due is an ORG check, not a show check (67 stays). v12 DRAWN-b L3: + look_bar. v12 DRAWN-b L1a: + short_look. v12 V4b step 7: + psyche_tags, short_psyche. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V4b step 3b: + cliffhanger. RB-U1-c: 62 + 2 (DRAWN-b) + 3 (V4b) = 67 on the U1 stack. v12 V5 step 11: + look_variety, short_variety (67 -> 69 on its own base). Every other contract check is a promise about the show; a NEW check must be put on one side (tests/test_v12_rnd.py counts)
 OFFICIAL = ("youtube.com", "youtu.be", "blog.youtube", "google.com", "googleblog.com", "ai.google.dev", "anthropic.com", "claude.com", "fal.ai", "meta.com",
             "facebook.com", "instagram.com", "fb.com", "tiktok.com", "openai.com", "artificialanalysis.ai", "x.ai", "elevenlabs.io", "ftc.gov", "europa.eu")
 MEASURED = ("arxiv.org", "doi.org", "aclanthology.org", "openreview.net", "nature.com", "science.org", "acm.org", "ieee.org", "springer.com", "sciencedirect.com",
@@ -205,6 +205,68 @@ def _recent(rows, days, now, key="ts"):
     since = now - dt.timedelta(days=days)
     return [r for r in rows if (parse_iso(r.get(key)) or since) > since]
 
+def results_questions(st=None, now=None):
+    """ROLES R5 (item 636): the research questions of the results digest (learning.results_data) as add() arguments - why the worst video of a kind lost its
+    viewers where it did (its 7 d line marks when read), what the best did, and what the current winners of our two leading Short formats do that ours do
+    not; at most RESEARCH_RESULTS_N, [] when the cell is 0 or YouTube has measured none of our videos."""
+    n = S("RESEARCH_RESULTS_N", int)
+    if n <= 0: return []
+    from whatifs.org import learning as LRN
+    from whatifs import formats as FMT
+    from whatifs.core import DEFAULTS
+    st = st or store(); d = LRN.results_data(st)
+    if not int(d.get("measured") or 0): return []
+    vids = {v.get("key"): v for v in d.get("videos") or []}; out = []
+    def pct(v): return round(float(v["m"]["engaged"]) * 100)
+    for kind in ("short", "long"):
+        w, b = vids.get((d.get("worst") or {}).get(kind)), vids.get((d.get("best") or {}).get(kind))
+        if not w or not b: continue
+        word = "Short" if kind == "short" else "long video"; dept = ["D14"] if kind == "short" else ["D4", "D5"]
+        lost = next((l for l in LRN.teach_lines(w["yt"], st) if l.startswith("lost")), "")
+        head = (f"Why did viewers leave our {word} \"{str(w['line'])[:70]}\" (format {w['fmt'] or 'unknown'}) where they did? It kept {pct(w)}% engaged against our "
+                f"best's {pct(b)}%")
+        tail = ". What held viewers at that moment in comparable videos (evidence), and what exact change should our next one make?"
+        room = 300 - len(head) - len(tail) - 2                        # the agenda keeps 300 characters of a question: the line marks fill only the room left
+        out.append(("results", f"worst|{w['key']}", head + (f"; {lost[:room]}" if lost and room > 20 else "") + tail, "technique", dept, "P1", 9))
+        out.append(("results", f"best|{b['key']}", f"What did our {word} \"{str(b['line'])[:70]}\" (format {b['fmt'] or 'unknown'}) do that our others did not? It kept {pct(b)}% "
+                    f"engaged, the best of our last {len(vids)} videos. Is there evidence it works beyond one video, and how do we repeat it without copying it?",
+                    "technique", dept, "P1", 8))
+    top = sorted(((S(k, float), k[len("SHORT_SHARE_"):]) for k in DEFAULTS if k.startswith("SHORT_SHARE_") and S(k, float) > 0), reverse=True)[:2]
+    if top:
+        names = " and ".join(f"'{FMT.short_name(f)}'" for _s, f in top)
+        out.append(("results", "formats|" + "+".join(f for _s, f in top), f"Which Shorts in our two leading formats ({names}) broke out on small channels in the last 30 days, "
+                    "and what do they do in the first three seconds, in the pictures and in the voice that ours do not? Evidence with views against the channel's size.",
+                    "technique", ["D14"], "P1", 7))
+    return out[:n]
+
+def mark_use(st=None, now=None):
+    """ROLES R5 (item 636): an answered question whose research memo became a playbook item the doorway serves (a Palace item of a servable status derived from
+    it) is marked "served <item id>" in column `use`; one the Review Board rejected, or with no such item RESEARCH_NO_USE_DAYS after it was asked, "no use: <why>"
+    (refresh then asks its source and kind less). 0 days = nothing marked (today). Returns {served, no_use}."""
+    days = S("RESEARCH_NO_USE_DAYS", int)
+    if days <= 0: return {}
+    st = st or store(); now = now or now_utc(); rep = Counter()
+    rows = [r for r in st.rows(TAB) if r.get("status") == "answered" and str(r.get("memo_id") or "").strip() and not str(r.get("use") or "").strip()]
+    if not rows: return {}
+    items = [p for p in PAL.rows(st) if p.get("status") in PAL.SERVABLE]
+    rejected = {str((m.get("body") or {}).get("memo_ref")) for m in MEM.find(st, live=False, type="assessment_memo") if (m.get("body") or {}).get("verdict") == "reject"}
+    for r in rows:
+        mid = str(r["memo_id"]); iid = PAL.item_id(f"rnd|{r['id']}")
+        hit = next((p["id"] for p in items if p.get("id") == iid or mid in [str(x) for x in p.get("derived_from") or []]), "")
+        if hit: use = f"served {hit}"
+        elif mid in rejected: use = "no use: the Review Board rejected it"
+        elif (parse_iso(r.get("asked_at") or r.get("updated")) or now) + dt.timedelta(days=days) <= now: use = f"no use: no playbook item in {days} days"
+        else: continue
+        st.update(TAB, "id", r["id"], {"use": use}); rep["served" if hit else "no_use"] += 1
+    return dict(rep)
+
+def _less(st):
+    """ROLES R5: the factor each (source, kind) of question is asked with - halved per "no use" of its kind, at most three times; never the owner's (1.0 when
+    RESEARCH_NO_USE_DAYS is 0)."""
+    if S("RESEARCH_NO_USE_DAYS", int) <= 0: return lambda source, kind: 1.0
+    n = Counter((r.get("source"), r.get("kind")) for r in st.rows(TAB) if str(r.get("use") or "").startswith("no use"))
+    return lambda source, kind: 1.0 if source == "owner" else 0.5 ** min(3, n[(source, kind)])
+
 def gaps(st=None, now=None):
     """Every research gap code can see today: failed promises, the weakest breakout component, recurring problems, the owner's open instructions,
     outlier videos, expiring Palace facts, new models and the standing platform-policy question. -> [{source, ref, question, kind, target_depts,
@@ -216,6 +278,9 @@ def gaps(st=None, now=None):
             log(f"research agenda: the {source} gap '{str(ref)[:40]}' reads like an instruction to a model - not asked", "WARN"); return
         out.append({"source": source, "ref": str(ref)[:200], "question": q[:300], "kind": kind, "target_depts": _depts(target),
                     "urgency": urgency, "priority": round(float(priority), 2), "palace_ref": palace_ref})
+    try:                                                              # ROLES R5 (item 636): the channel's own questions - what the results digest shows - come first (deep orders them)
+        for q in results_questions(st, now): add(*q)
+    except Exception as e: log(f"research agenda: the results digest not read: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import contract as CON
         desc = {f[0]: f[3] for f in CON.FEATURES}
@@ -288,6 +353,10 @@ def gaps(st=None, now=None):
         from whatifs import aspects as ASP
         for a, age in ASP.stale(st, now): add("aspect", a["id"], ASP.question(a, age), "technique", [a["owner"]], "P2", 2 + min(3, (135 if age is None else age) // 45))
     except Exception as e: log(f"research agenda: the aspect map not read: {scrub(e)[:120]}", "WARN")
+    try:                                                              # SEED (12 Dec): the seed's one open question (the length of a Short), for the strategy and the Shorts Studio
+        from whatifs import seedbook as SEED
+        for q in SEED.questions(st, now): add(*q)
+    except Exception as e: log(f"research agenda: the seed's question not read: {scrub(e)[:120]}", "WARN")
     period = now.toordinal() // POLICY_EVERY_DAYS                    # counted from a fixed day, not from 1 January: no short period (a second question) at New Year
     add("policy", f"p{period}", f"What changed in the last {POLICY_EVERY_DAYS + 2} days in YouTube's monetisation, AI-content, Shorts and made-for-kids "
         f"policies that affects an AI-assisted animated channel, and what must we do about it?", "policy", ["D9", "D8"], "P1", 6)
@@ -296,11 +365,14 @@ def gaps(st=None, now=None):
 def refresh(st=None, now=None):
     """Bring the agenda up to date with today's gaps: a new gap becomes an open row; an open row whose gap closed is dropped; a question answered
     more than RESEARCH_REPEAT_DAYS ago opens again when its gap is still there. Returns {open, new, reopened, dropped}."""
-    st = st or store(); now = now or now_utc(); have = {r.get("signature"): r for r in st.rows(TAB)}; seen = set(); new = []; rep = Counter()
+    st = st or store(); now = now or now_utc()
+    try: mark_use(st, now)                                            # ROLES R5: a memo that reached the playbook is served, one that did not is "no use"
+    except Exception as e: log(f"research agenda: the use of answered questions not marked: {scrub(e)[:120]}", "WARN")
+    have = {r.get("signature"): r for r in st.rows(TAB)}; seen = set(); new = []; rep = Counter(); less = _less(st)
     repeat = dt.timedelta(days=max(1, S("RESEARCH_REPEAT_DAYS", int)))
     for g in gaps(st, now):
-        sg = _sig(g["source"], g["ref"]); seen.add(sg); r = have.get(sg)
-        upd = {"question": g["question"], "priority": g["priority"], "urgency": g["urgency"], "target_depts": json.dumps(g["target_depts"]), "updated": iso(now)}
+        sg = _sig(g["source"], g["ref"]); seen.add(sg); r = have.get(sg); f = less(g["source"], g["kind"])
+        upd = {"question": g["question"], "priority": g["priority"] if f == 1.0 else round(g["priority"] * f, 2), "urgency": g["urgency"], "target_depts": json.dumps(g["target_depts"]), "updated": iso(now)}
         if r is None:
             new.append(dict(upd, id="RA-" + sg.upper(), ts=iso(now), source=g["source"], ref=g["ref"], signature=sg, kind=g["kind"], status="open",
                             memo_id="", asked_at="", cost_inr="", note="", palace_ref=g["palace_ref"])); rep["new"] += 1
@@ -434,6 +506,15 @@ def daily(brief):
                measures={"agenda_open": rep.get("open", 0), "agenda_new": rep.get("new", 0), "agenda_dropped": rep.get("dropped", 0), "outliers_watched": done["outliers"],
                          "brief_renewed": done["brief"]})
 
+def _pick(open_rows, now):
+    """The week's questions: the owner's (P0) all, then the top RESEARCH_PER_WEEK by urgency and priority (one less when the feature watch took one). ROLES R5
+    (item 636): with RESEARCH_RESULTS_N above 0 the channel's own questions (source results) come first; the organisation's gaps only in the room left."""
+    from whatifs import facts_watch as FW
+    rows = sorted(open_rows, key=lambda r: (_URG.get(r.get("urgency"), 1), -float(r.get("priority") or 0), r.get("ts") or ""))
+    rest = [r for r in rows if r.get("urgency") != "P0"]
+    if S("RESEARCH_RESULTS_N", int) > 0: rest = [r for r in rest if r.get("source") == "results"] + [r for r in rest if r.get("source") != "results"]
+    return [r for r in rows if r.get("urgency") == "P0"] + rest[:max(0, S("RESEARCH_PER_WEEK", int) - (1 if S("FEATURE_WATCH_ON", bool) and FW.took_a_question(now) else 0))]
+
 def deep(brief):
     """D2 weekly: the owner's questions first (P0, asked even past the cap), then the top RESEARCH_PER_WEEK open questions by priority while the R&D
     budget left covers the estimate. Every answer goes through verify(); each surviving answer is a research memo to the Review Board."""
@@ -441,9 +522,7 @@ def deep(brief):
     from whatifs.org import runner as RUN
     pb = brief.take(); st = store(); now = now_utc()
     refresh(st, now)
-    rows = sorted([r for r in st.rows(TAB) if r.get("status") == "open"], key=lambda r: (_URG.get(r.get("urgency"), 1), -float(r.get("priority") or 0), r.get("ts") or ""))
-    from whatifs import facts_watch as FW
-    pick = [r for r in rows if r.get("urgency") == "P0"] + [r for r in rows if r.get("urgency") != "P0"][:max(0, S("RESEARCH_PER_WEEK", int) - (1 if S("FEATURE_WATCH_ON", bool) and FW.took_a_question(now) else 0))]
+    pick = _pick([r for r in st.rows(TAB) if r.get("status") == "open"], now)
     cap = float(REG.caps().get("D2") or 0); spent = REG.spent("D2", st, now); est = _cost_estimate(st)
     memos, stat, inr, why = [], Counter(), 0.0, []
     for r in pick:

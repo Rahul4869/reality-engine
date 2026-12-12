@@ -15,9 +15,14 @@ class FalUnsettled(RuntimeError):
 def fal_run(model_id, args, timeout=900):
     try: r = requests.post(FAL + model_id, headers=FH(), json=args, timeout=60)
     except requests.exceptions.ReadTimeout as e: raise FalUnsettled(f"fal submit unread: the job was sent and may be queued and billed ({str(e)[:120]})")      # PATCH2 P2: the buyer writes its row, marked unsettled
-    if r.status_code >= 400: raise RuntimeError(f"fal submit {r.status_code}: {r.text[:300]}")
+    if r.status_code >= 400:
+        err = RuntimeError(f"fal submit {r.status_code}: {r.text[:300]}")
+        from whatifs import steward as STW; STW.tell_account("fal", err)      # JOB 19 (1): fal's balance ran out - one recharge card, never a model's fault
+        raise err
     try: j = r.json(); st_url, res_url = j.get("status_url"), j.get("response_url")
     except (ValueError, AttributeError) as e: raise FalUnsettled(f"fal submit answer unreadable: fal took the job and bills it ({str(e)[:120]})")      # PATCH2 P2: a 2xx answer that cannot be read
+    if not all(isinstance(u, str) and u.startswith("http") for u in (st_url, res_url)):      # JOB 19 (12, job 15 F8): no job address - never 15 minutes of asking the status of nothing
+        raise FalUnsettled("fal submit answer names no job address: fal took the job and may bill it")
     t0 = time.time()
     while time.time() - t0 < timeout:
         try: s = requests.get(st_url, headers=FH(), timeout=30).json()
@@ -26,7 +31,8 @@ def fal_run(model_id, args, timeout=900):
         if s.get("status") == "COMPLETED": break
         if s.get("status") in ("FAILED", "ERROR"): raise RuntimeError(f"fal failed: {s}")
         time.sleep(3)
-    else: raise FalUnsettled("fal timeout: the job stays in fal's queue and is billed when it finishes")      # PATCH1 A1 (M4): the buyer writes its row, marked unsettled
+    else:
+        u = FalUnsettled("fal timeout: the job stays in fal's queue and is billed when it finishes"); u.poll = (st_url, res_url); raise u      # PATCH1 A1 (M4): the buyer writes its row, marked unsettled; JOB 19 (4): with the job's addresses, so it is asked again, never bought again
     res = None
     for a in range(3):
         try:
@@ -35,11 +41,35 @@ def fal_run(model_id, args, timeout=900):
         except requests.RequestException as e: log(f"fal result fetch failed ({str(e)[:120]})", "WARN")
         time.sleep(5 * (a + 1))
     if res is None or res.status_code >= 500:                          # PATCH1 A1 (M4): a COMPLETED job whose result cannot be fetched is billed all the same
-        raise FalUnsettled(f"fal result {getattr(res, 'status_code', 'unreachable')}: {(res.text if res is not None else '')[:300]}")
+        u = FalUnsettled(f"fal result {getattr(res, 'status_code', 'unreachable')}: {(res.text if res is not None else '')[:300]}"); u.poll = (st_url, res_url); raise u
     if res.status_code >= 400:                                         # v8.9.3: a failed generation answers here with an error, not with images (not billed)
         raise RuntimeError(f"fal result {res.status_code}: {res.text[:300]}")
     try: return res.json()
     except ValueError as e: raise FalUnsettled(f"fal reply unreadable: the job is finished and billed ({str(e)[:120]})")      # PATCH2 P2: a COMPLETED job whose answer cannot be read is billed all the same
+
+def fal_settle(err, timeout=600):
+    """JOB 19 (4): a job fal TOOK (FalUnsettled with its addresses) asked again - its status until it is COMPLETED, then its result - with no new
+    submit: nothing is bought. The result, or None when it still holds none (failed, not finished in `timeout`, unreadable)."""
+    st_url, res_url = getattr(err, "poll", None) or (None, None)
+    if not (st_url and res_url) or FAKE: return None
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try: s = requests.get(st_url, headers=FH(), timeout=30).json()
+        except (requests.RequestException, ValueError) as e: log(f"fal status check failed ({str(e)[:120]}) - asking again", "WARN"); time.sleep(5); continue
+        if s.get("status") == "COMPLETED": break
+        if s.get("status") in ("FAILED", "ERROR"): return None
+        time.sleep(3)
+    else: return None
+    try:
+        res = requests.get(res_url, headers=FH(), timeout=60)
+        return res.json() if res.status_code < 400 else None
+    except (requests.RequestException, ValueError): return None
+
+def settled(err):
+    """JOB 19 (4): what the buyer that raised `err` would have returned, from the job fal already took (`err.settle`, set by `still` and
+    `_fal_video`), or None. Never buys, never raises."""
+    try: return err.settle() if callable(getattr(err, "settle", None)) else None
+    except Exception as e: log(f"a job fal took could not be read again: {str(e)[:120]}", "WARN"); return None
 
 def _dl(url, path):
     """One download, one try (PATCH2 P3): free footage (NASA, Pexels) - a dead link fails at once and its caller takes the next one. A PAID file
@@ -62,7 +92,12 @@ def _paid_dl(url, path):
     raise last
 
 # ---------------- fake assets (rehearsal) ----------------
-def fake_image(path, w, h, seed, label=""):
+FAKE_FINE = (500, 200, 60, 24, 40)   # PR14 step 4: an offline SHORT picture's fine detail - this many small spots, h/200 to h/60 across, each 24 to 40 grey levels lighter or darker than what lies under it
+
+def fake_image(path, w, h, seed, label="", fine=False):
+    """An offline picture: a gradient and 18 large soft shapes. fine = True (a Short's picture, PR14 step 4): small spots on top as well, so that
+    any part of it has detail as a real picture does - the long video's opening window cuts the middle of a Short's upright picture and enlarges
+    it 1.78 times, and the large shapes alone can leave that window almost bare (check opening_shown then reads the film's grade, not the picture)."""
     rng = random.Random(seed); img = Image.new("RGB", (w, h))
     d = ImageDraw.Draw(img)
     c1 = (rng.randint(0, 60), rng.randint(20, 90), rng.randint(60, 140)); c2 = (rng.randint(150, 255), rng.randint(80, 180), rng.randint(20, 90))
@@ -71,19 +106,49 @@ def fake_image(path, w, h, seed, label=""):
     for _ in range(18):
         x, y, r = rng.randint(0, w), rng.randint(0, h), rng.randint(h // 30, h // 6)
         d.ellipse([x - r, y - r, x + r, y + r], fill=(rng.randint(0, 255), rng.randint(0, 255), rng.randint(0, 255)))
+    if fine:                                                   # drawn after the shapes from the same seed: the shapes and the gradient are as before
+        px = img.load(); n, a, b, k0, k1 = FAKE_FINE
+        for _ in range(n):
+            x, y, r = rng.randrange(w), rng.randrange(h), rng.randint(max(2, h // a), max(3, h // b)); k = rng.choice((-1, 1)) * rng.randint(k0, k1)
+            d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(max(0, min(255, v + k)) for v in px[x, y]))
     img = img.filter(ImageFilter.GaussianBlur(2))
     if label: ImageDraw.Draw(img).text((20, 20), label[:60], fill=(255, 255, 255))
     img.save(path, quality=92); return path
 
 FAKE_DRIFT_S = 16.0          # an offline clip crosses its picture once in this many seconds (longer than the longest clip any model sells)
+FAKE_ZOOM = 1.3              # an offline clip shows its picture this much larger than its frame (the room it travels in)
 
 def fake_clip(path, w, h, seed, sec=5):
     """An offline clip: one made picture under a camera that never stops. v12 V2d-b: it travels at ONE steady speed (before: a slow swing that stood
-    still twice in five seconds - a rule about what really moves could not tell such a clip from a frozen one)."""
-    img = fake_image(path + ".jpg", w, h, seed)
+    still twice in five seconds - a rule about what really moves could not tell such a clip from a frozen one). PR14: `seed` may be a picture FILE -
+    then the clip is made from that picture file (it is kept); else from a picture drawn from `seed`, as always."""
+    own = not (isinstance(seed, str) and os.path.isfile(seed))
+    img = fake_image(path + ".jpg", w, h, seed) if own else seed
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", img, "-t", str(sec), "-vf",
-                    f"scale={w*1.3:.0f}:-2,crop={w}:{h}:'(iw-ow)*min(1,t/{FAKE_DRIFT_S})':'(ih-oh)*(0.5+0.4*min(1,t/{FAKE_DRIFT_S}))',format=yuv420p", "-r", "30", path], check=True)
-    os.remove(img); return path
+                    f"scale={w*FAKE_ZOOM:.0f}:-2,crop={w}:{h}:'(iw-ow)*min(1,t/{FAKE_DRIFT_S})':'(ih-oh)*(0.5+0.4*min(1,t/{FAKE_DRIFT_S}))',format=yuv420p", "-r", "30", path], check=True)
+    if own: os.remove(img)
+    return path
+
+def _fake_start(pic, w, h, out):
+    """PR14: the first picture of an offline Short clip, in the offline clip's own w x h frame: the given picture WHOLE, at the full height of the
+    frame and in its middle, so an upright window cut from the middle of frame 1 is that picture; around it the same picture, blurred.
+    J2 (the join): _fake_push's camera pushes in on that middle, so the window never leaves the picture."""
+    with Image.open(pic) as im: im = im.convert("RGB")
+    k = max(w / im.width, h / im.height); bw, bh = max(w, round(im.width * k)), max(h, round(im.height * k))
+    bg = im.resize((bw, bh), Image.LANCZOS).crop(((bw - w) // 2, (bh - h) // 2, (bw - w) // 2 + w, (bh - h) // 2 + h)).filter(ImageFilter.GaussianBlur(max(2, h // 40)))
+    fh = h; fw = min(w, round(im.width * fh / im.height))
+    bg.paste(im.resize((fw, fh), Image.LANCZOS), ((w - fw) // 2, 0))
+    bg.save(out, quality=95); return out
+
+def _fake_push(path, w, h, start, sec):
+    """J2 (the join): an offline SHORT clip - its start picture (_fake_start) under a camera that pushes in on the picture's middle at one steady
+    speed (FAKE_ZOOM - 1 more of the frame every FAKE_DRIFT_S seconds), so the upright window a Short cuts from the middle shows the picture on
+    every frame - as a real clip does, bought in its start picture's own shape (clips.shape_ok) and moving inside it. Before, the offline camera
+    travelled sideways over the blurred copy and the made Short showed a band of blur at its edge (the desk's finding of 10 Dec)."""
+    k = (FAKE_ZOOM - 1.0) / FAKE_DRIFT_S / 30.0
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-framerate", "30", "-i", start, "-t", str(sec), "-vf",
+                    f"zoompan=z='1+{k:.6f}*on':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={w}x{h}:fps=30,format=yuv420p", "-r", "30", path], check=True)
+    return path
 
 # ---------------- images ----------------
 def still_usd(w, h):
@@ -125,7 +190,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
             prompt = with_directive(prompt, S("IMAGE_PROMPT_MAX_CHARS", int) - (len(lock_) + 2 if lock_ and not premium else 0) - sw_len, vertical=h > w, keep=_nb)
     if FAKE:
         cost("image_premium" if premium else "image", "fal", 1, 0.0, episode)      # v12 V2d: offline, what WOULD be paid is on record without a rupee - the estimate is checked against it (costguard.reconcile)
-        return fake_image(path, w, h, seed or prompt, prompt), None
+        return fake_image(path, w, h, seed or prompt, prompt, fine=str(episode or "").startswith("SH")), None      # PR14 step 4: a Short's picture carries fine detail; a long video's is byte for byte as before
     if not fal_allowed(): raise RuntimeError("fal credit exhausted")
     watched = model is None and S("MODEL_STEWARD_ON", bool)         # AF-L4 (audit e): a picture model's failure is told to the Model Steward like a clip's; never the bake-off's explicit model
     model = model or (S("FAL_PREMIUM_MODEL") if premium else S("FAL_STILL_MODEL"))      # v10: an explicit model only for the bake-off
@@ -142,8 +207,13 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
     if seed is not None: args["seed"] = int(hashlib.md5(str(seed).encode()).hexdigest()[:7], 16)
     def _run(m):                                             # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
         try: return fal_run(m, args)
-        except FalUnsettled:
-            cost("image_premium" if premium else "image", "fal", 1, (S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)), episode, basis="unsettled"); raise
+        except FalUnsettled as u:
+            cost("image_premium" if premium else "image", "fal", 1, (S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)), episode, basis="unsettled")
+            def _settle(u=u):                                # JOB 19 (4): the same job, asked again - its picture fetched, nothing bought (its row is the one above; u is bound now: the except's name is gone after it)
+                o = fal_settle(u)
+                if not o: return None
+                url_ = o["images"][0]["url"]; _paid_dl(url_, path); return path, url_
+            u.settle = _settle; raise
     if not watched: out = _run(model)
     else:
         from whatifs import steward as STW
@@ -175,6 +245,15 @@ def animate(image_url, image_path, prompt, path, episode, hero=False, model=None
     n = CL.buy(seconds)[1] if hero else (CL.secs(lr, CL.SCENE_S if seconds is None else seconds) if lr else int(CL.OLD_CLIP_S))
     if FAKE:
         cost("hero_clip" if hero else "living_clip", "fal", n if (hero or lr) else 1, 0.0, episode)      # offline: the seconds that WOULD be paid, without a rupee (costguard.reconcile reads them)
+        if image_path and os.path.isfile(image_path):                                            # PR14: an offline SHORT clip starts on the picture it is given (frame 1 is the picture
+            with Image.open(image_path) as im: lo, hi = im.convert("L").getextrema(); upright = im.height > im.width      # measured before the buy), in the offline clip's own frame
+            if (str(episode).startswith("SH") or upright) and hi - lo > 8:                     # as before; a one-grey card has nothing a camera could move: it keeps a drawn picture.
+                # K0 (MEND list): a Short is known by its upright picture (shorts2._still_size), not only by an "SH" id - the sweep's Short under test carries its
+                # EP id, and its offline clip was drawn from the PROMPT instead (frame 1 of its film was not the picture measured before the buy). Long videos'
+                # pictures are landscape (STILL_W x STILL_H): as always.
+                w, h = S("STILL_W", int), S("STILL_H", int); start = _fake_start(image_path, w, h, path + ".start.jpg")
+                try: return _fake_push(path, w, h, start, n)
+                finally: os.remove(start)
         return fake_clip(path, S("STILL_W", int), S("STILL_H", int), prompt, n)
     if not image_url:              # v8.9.1 (fix): a missing URL in production used to return the offline TEST clip; now the real picture is sent, or it fails loudly
         if not image_path or not os.path.exists(image_path): raise RuntimeError("no picture to animate (no URL and no file)")
@@ -225,8 +304,18 @@ def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_
         usd = price_usd if price_usd is not None else (S("PRICE_KLING_USD", float) if hero else S("PRICE_LIVING_USD", float))
     units = n if (hero or (market and r is not None and CL.usd_s(r) is not None)) else 1
     try: out = fal_run(model, args, timeout=1500)
-    except FalUnsettled:                                             # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
-        cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode, basis="unsettled"); raise
+    except FalUnsettled as u:                                        # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
+        cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode, basis="unsettled")
+        def _settle(u=u):                                            # JOB 19 (4): the same job, asked again - its clip fetched, nothing bought (u bound now)
+            o = fal_settle(u, timeout=900)
+            url_ = ((o or {}).get("video") or {}).get("url")
+            if not url_: return None
+            _paid_dl(url_, path)
+            if market and CL.on() and image_path and os.path.exists(image_path):      # the same measured guard as a clip bought now (animate)
+                same, words = CL.shape_ok(path, image_path)
+                if not same: raise RuntimeError(f"the clip came back in another shape than its start picture ({words})")
+            return path
+        u.settle = _settle; raise
     cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode)      # v8.3: logged before the download; v12 V2d: a clip of the market is logged in SECONDS
     url = (out.get("video") or {}).get("url")
     if not url: raise RuntimeError(f"no video in fal reply: {str(out)[:200]}")
@@ -341,8 +430,10 @@ def depth_map(img_path):
 
 # ---------------- motion graphics ----------------
 def font(size, bold=True):
-    for f in (["fonts/Anton-Regular.ttf"] if bold else []) + ["fonts/Inter-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]:
+    want = (["fonts/Anton-Regular.ttf"] if bold else []) + ["fonts/Inter-Bold.ttf"]
+    for f in want + ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]:
         if os.path.exists(f):
+            if f != want[0]: _plain_font(want[0], f)                # LONG L6 (G3): a film drawn with a fallback font says so on its record
             ft = ImageFont.truetype(f, size)
             if "Inter" in f:   # the downloaded Inter file is the variable font: select its Bold instance
                 try: ft.set_variation_by_name("Bold")
@@ -350,7 +441,16 @@ def font(size, bold=True):
                     try: ft.set_variation_by_axes([min(size, 32), 700])
                     except Exception: pass
             return ft
+    _plain_font(want[0], "the built-in bitmap font")
     return ImageFont.load_default()
+
+def _plain_font(wanted, used):
+    """LONG L6 (G3): the house font was not on this machine although its folder was made (the job's download failed): the episode's notes say which
+    font drew the text (core.note_degraded, once a kind - the drawing asks for a font many times)."""
+    from whatifs import core as _c
+    if not os.path.isdir("fonts"): return                       # a machine the house fonts were never fetched to (the unit tests, a laptop): nothing failed
+    t = f"plain font: {os.path.basename(wanted)} missing, {os.path.basename(used) if used.startswith(('/', 'fonts')) else used} used"[:90]
+    if t not in _c._degraded and len(_c._degraded) < 12: _c.note_degraded(t)
 
 def _fmt(v, unit):
     a = abs(v)

@@ -17,7 +17,7 @@ def test_h1_the_secrets_live_only_in_a_fresh_job_that_checks_out_main():
             if "secrets." in str(j): held.append(name)
             continue
         assert not [k for k, v in (j.get("env") or {}).items() if "secrets." in str(v)], name
-        assert list(claude[0]["env"]) == ["CC_OAUTH_TOKEN"], name
+        assert list(claude[0]["env"]) == ["ANTHROPIC_KEY"], name          # item 630 (TOOLS I1): the pay-per-use key, the ONE credential of the Claude step (was CC_OAUTH_TOKEN)
         for s in steps:
             assert s is claude[0] or "secrets." not in str(s), (name, s.get("name"))
             assert "whatifs.cli" not in str(s.get("run", "")), (name, s.get("name"))
@@ -44,9 +44,10 @@ def test_m1b_a_guarded_file_is_never_merged_by_on_default(monkeypatch, path):
     monkeypatch.setattr(BD, "pr_files", lambda n: [{"filename": "whatifs/dash.py"}, {"filename": path}])
     monkeypatch.setattr(BD, "merge_pr", lambda n, why="": merged.append(n) or (True, f"merged #{n}"))
     monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: cards.append((kind, text, list(buttons), k)) or "A1")
+    kept = []; monkeypatch.setattr(BD, "_keep_open", lambda row, why=None, hours="keep", default=None: kept.append((why, default)))      # TO2 M5 (a pin moved BY DESIGN): the card he has stays his ONE card, open with the reason - never a second card
     BD._on_default({"default_action": "auto-merge after 24 h green", "text": "Change #61 (tweak) is built"})
-    assert merged == [] and len(cards) == 1 and cards[0][0] == "build_ready" and ("Merge", "MERGE #61") in cards[0][2], cards
-    assert cards[0][3]["default"].startswith("waits") and path in cards[0][1]
+    assert merged == [] and cards == [] and len(kept) == 1, (cards, kept)
+    assert kept[0][1].startswith("waits") and path in kept[0][0]
 
 def test_m1b_an_unguarded_tweak_still_merges_by_itself(monkeypatch):
     merged = []
@@ -60,8 +61,9 @@ def test_m1b_an_unread_diff_never_merges_by_itself_in_real_mode(monkeypatch):
     monkeypatch.setattr(BD, "FAKE", False); monkeypatch.setattr(BD, "pr_files", lambda n: [])
     monkeypatch.setattr(BD, "merge_pr", lambda n, why="": merged.append(n) or (True, f"merged #{n}"))
     monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: cards.append((kind, list(buttons))) or "A1")
+    kept = []; monkeypatch.setattr(BD, "_keep_open", lambda row, why=None, hours="keep", default=None: kept.append((why, default)))      # TO2 M5 (a pin moved BY DESIGN): one card, kept open
     BD._on_default({"default_action": "auto-merge after 24 h green", "text": "Change #63 (tweak) is built"})
-    assert merged == [] and cards == [("build_ready", [("Merge", "MERGE #63"), ("Reject", "REJECT #63")])], (merged, cards)
+    assert merged == [] and cards == [] and len(kept) == 1 and "its whole diff" in kept[0][0] and kept[0][1].startswith("waits"), (merged, cards, kept)
 
 # ---------------- M2: a pull request whose branch lives in another repository is never merged
 class _R:

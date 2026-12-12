@@ -176,7 +176,7 @@ def _voice_line(who, text, style, path, episode):
     a, sec = TG.synth([(spk, text, style)], {spk: gv}, episode)
     sf.write(path, a, TG.SR); return path, float(sec)
 
-def _mix(bed, voices, out, sr=48000):
+def _mix(bed, voices, out, sr=48000, clips=None):
     """The code-made bed with each voice line placed at its beat start; the bed ducks under speech (about -10 dB)."""
     import soundfile as sf
     x, r = sf.read(bed, dtype="float32")
@@ -197,6 +197,15 @@ def _mix(bed, voices, out, sr=48000):
         if vr != r: v = np.interp(np.linspace(0, len(v) - 1, int(len(v) * r / vr)), np.arange(len(v)), v).astype(np.float32)
         k = int(at * r); e = min(len(x), k + len(v))
         if e > k: x[k:e] += np.stack([v[:e - k], v[:e - k]], 1) * 0.68
+    if clips:                                                    # TOOLS S1: each clip's own sound under the voice, ducked under its words (clipsound.layer)
+        from whatifs import clipsound as CS
+        vs = np.zeros(len(x))
+        for vp, at in voices:
+            v, vr = sf.read(vp, dtype="float32"); v = v.mean(1) if v.ndim > 1 else v
+            if vr != r: v = np.interp(np.linspace(0, len(v) - 1, int(len(v) * r / vr)), np.arange(len(v)), v)
+            k = int(at * r); e = min(len(x), k + len(v))
+            if e > k: vs[k:e] += v[:e - k] * 0.984                # as the two passes above leave it: 0.95 x 0.32 + 0.68
+        x += CS.layer(len(x), r, clips, vs)[:, None]
     x = x / (np.max(np.abs(x)) + 1e-9) * 0.89
     sf.write(out, x, r); return out
 
@@ -422,26 +431,85 @@ def due(now=None):
     return not any(str(r.get("ts", "")).startswith(now.strftime("%Y-%m-%d")) and r.get("kind") == "special" for r in store().rows("Specials"))
 
 # ---------------------------------------------------------------- v10.2: owner review before any special goes public
-def _await_review(path, c, kind, episode, beats, checks=""):
+SHORT_CHECK_WORDS = {      # item 619 (JOB 4): each check of a Short (contract.FEATURES) as he reads it on a held Short's card
+    "short_open": "its opening (the promise picture and a quick hook)", "short_plain": "easy to follow on one listen", "short_shape": "its length and its loop",
+    "short_sights": "a new picture every few seconds", "short_kept": "it fits its format and is not a repeat", "short_contract": "every team's own checklist",
+    "short_psyche": "what pulls the viewer in", "short_moving": "movement in every second", "short_first": "a first frame that reads on a phone",
+    "short_sound": "sound from the very first second", "short_variety": "pictures not copied from our recent Shorts", "short_look": "the look of its pictures",
+    "short_story": "every scene follows from its title's question", "short_type": "words big enough to read on a phone",      # J4 (the join): job 3's checks
+    "short_open_move": "movement in its first three seconds", "short_scenes": "every planned scene on screen", "short_bed": "music under the voice",
+    "short_stranger": "a stranger who saw only the film understood it"}
+
+def voice_line(voice):
+    """JOINB J4 (TV-b): one plain sentence for his ready card when the stand-by voice spoke the Short (voice.record's " (stand-by)"); '' otherwise."""
+    v = str(voice or "")
+    if "(stand-by)" not in v: return ""
+    return "Google's stand-by voice spoke it: the new voice could not speak this time." if v.startswith("gemini") else "A stand-by voice spoke it: the new voice could not speak this time."
+
+def held_words(why):
+    """item 619: why a Short is held (shorts2._not_checked's words) in plain words - never the code's name of a check."""
+    import re
+    w = str(why or "").strip()
+    if w.startswith("not every gate of the Short ran: "): return w.split(": ", 1)[1] + ", so it is not a checked video"      # JOINB J1: the gate that could not run, by name
+    m = re.search(r"\(([^()]*)\)\s*$", w)
+    if m and "gate" in m.group(1): return "one round of its checks could not run, so it is not a checked video"      # TOOLS PART B W9 (the desk's yes): kept_status's "(not every gate ran)" is no check's name
+    if m and m.group(1).strip():
+        names = [n.strip() for n in m.group(1).split(",") if n.strip()]
+        return "it did not pass these checks: " + "; ".join(SHORT_CHECK_WORDS.get(n, n.replace("_", " ")) for n in names)
+    if "gate" in w or not w or "no check" in w: return "not all of its checks ran"
+    return w[:1].lower() + w[1:]
+
+def kept_status(why):
+    """K1 (MEND list, review 1): the status of a Short KEPT by the release rule - 'HELD (<the checks that did not run and pass>)', as FILE_HELD names its
+    own. A made Short with this status is kept (shorts2._kept): it costs him no Short of the cadence (K3). The bare 'HELD' stays the older door's."""
+    import re
+    w = str(why or "").strip(); m = re.search(r"\(([^()]*)\)\s*$", w)
+    return ("HELD (" + (m.group(1).strip() if m and m.group(1).strip() else "not every gate ran" if "gate" in w else "not checked") + ")")[:120]
+
+def keep_short(path, episode, why, fid=None, seen=""):
+    """K1 (MEND list, review 1 and 2; item 619): a Short whose checks did not ALL run and pass is KEPT - whatever SHORTS_REVIEW_FIRST_N and TWO_SCREENS_ON
+    say: one row (`special_held`) that asks nothing, the checks in plain words (`held_words`), the film's link; no button, no clock, nothing posts it.
+    `fid` = its Drive file when the caller has it already, else `path` is kept in his Drive (private). Returns what changes on its record."""
+    from whatifs import publish as PUB, notify as NT
+    if fid is None:
+        try: fid = PUB.drive_upload(path, f"{episode}.mp4", public=False)[0] if path else ""
+        except Exception as e: fid = ""; log(f"Short {episode}: its film was not kept in Drive ({scrub(e)[:100]}) - it is kept all the same, told without its link", "WARN", episode)      # REVIEW1 S4: never UPLOAD_WAITING for this
+    why = str(why or "").strip() or "it has no check on record"
+    log(f"Short {episode} is made and HELD, no tap put to the owner: {why}", "WARN", episode)
+    NT.send("special_held", f"Your new Short is kept, not posted - {held_words(why)}." + (f" {seen}" if seen else "") + " Nothing for you to do."      # K11: the stranger's line, when it looked
+            + (f" Watch it: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=episode, dedupe_key=f"special|{episode}")
+    return {"status": kept_status(why), **({"file": f"drive:{fid}"} if fid else {})}
+
+def _await_review(path, c, kind, episode, beats, checks="", seen="", wait_h=None, fid=None):
     """v12 B-OWNER (PART 7, R18 (7 c)): with TWO_SCREENS_ON a special whose check result recorded at making is "pass" is a `special_ready` card that
     is posted by his silence after 72 hours (`_ready_silence`); every other one is `special_review` - a hold with no expiry that waits for his tap.
     RUL-U1f 3: with the switch off every special is a `special_review` of 72 hours that closes "not posted" and is never sent again, and the card
     says that his silence posts nothing."""
     from whatifs import publish as PUB, notify as NT
-    fid, _ = PUB.drive_upload(path, f"{episode}.mp4", public=False)
+    if not fid: fid, _ = PUB.drive_upload(path, f"{episode}.mp4", public=False)      # LIST D (D6): a retried hand-over passes the film it has in Drive (`fid`) - never a second upload
     script = " | ".join(f"{b.get('who')}: {b.get('line', '')}" for b in beats if b.get("line"))
     btn = [("Approve", f"SPECIAL APPROVE {episode}"), ("Remake", f"SPECIAL REMAKE {kind}")]
     head = f"Your new {'Short' if kind == 'short' else kind.replace('_', ' ')} waits for your Approve (nothing is posted yet)."      # finish-7dec 12: the thing and his tap first - the e-mail's subject is this sentence
+    if seen: head += f" {seen}"                                    # K11 (MEND list): the stranger's one line, right after the thing and his tap
+    if kind == "short":                                            # PART O O1: a Short made from his idea says so on its card
+        from whatifs import touches as TO
+        head += TO.idea_line(episode)
     tail = f" Watch: https://drive.google.com/file/d/{fid}/view  Script: {script[:600]}"; text = head + tail
     if not S("TWO_SCREENS_ON", bool):                              # RUL-U1f 3: his silence holds it for good - the card says so, before the script any cut meets first
         NT.send("special_review", head + " If you do nothing it stays unposted for good: while the line TWO_SCREENS_ON in your Sheet's Settings tab is FALSE, your silence posts nothing. Tap Approve to post it." + tail,
                 btn, tier="now", urgent=True, episode=episode, default="not posted", expires_h=72, dedupe_key=f"special|{episode}")
     elif str(checks or "").lower() == "pass":                      # he is told what his silence does, and what no button can take back afterwards (item 150: an Undo wherever undoing is possible)
-        NT.send("special_ready", head + " If you do nothing for 72 hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
-                btn, tier="now", urgent=True, episode=episode, default="posted after 72 hours when its checks passed", expires_h=72, dedupe_key=f"special|{episode}")
+        h = max(1.0, float(wait_h or 0) or S("CREATIVE_REVIEW_WAIT_H", float))      # LIVE_AUDIT M2 (item 223): the pipeline's own cell for how long a checked video waits for his tap (never under 1 hour, as the cell says); PART O O3: a Short past the first ones waits SHORT_EYE_WAIT_H
+        from whatifs import touches as TO
+        if kind == "short" and TO.eye_on(): TO.eye_card(episode, str(c.get("title") or ""), h, tail, seen)      # PART O O3: the same ONE row, reworked to Good / Don't publish
+        else: NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence, and Remake makes a new one instead; once it is public, only your own hand in each app takes it down." + tail,
+                btn, tier="now", urgent=True, episode=episode, default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{episode}")
+    elif kind == "short":                                          # item 619 (the desk, JOB 4): a Short whose checks did not all run and pass is never put to him with an Approve
+        return keep_short(None, episode, checks, fid=fid)
     else:                                                          # A SPECIAL WITH NO RECORDED CHECK RESULT IS NOT POSTED BY SILENCE (no expiry, no renewal)
-        NT.send("special_review", text, btn, tier="now", urgent=True, episode=episode, default="not posted: it has no check on record, so it waits for your tap",
-                dedupe_key=f"special|{episode}")
+        why = str(checks or "").strip() or "it has no check on record"      # LIVE_AUDIT M2: a Short whose checks did not all run and pass says which
+        NT.send("special_review", (head + f" Your silence does not post it: {why}." + tail) if checks else text, btn, tier="now", urgent=True, episode=episode,
+                default=f"not posted: {why}, so it waits for your tap", dedupe_key=f"special|{episode}")
     return {"status": "AWAITING_APPROVAL", "file": f"drive:{fid}"}
 
 def _ready_silence(row):
@@ -461,13 +529,36 @@ def _ready_silence(row):
     NT.outcome(row, (row.get("default_action") or out) if out.startswith("posted") else out)      # "Decided for you" says what his silence really did
     return out
 
+def _close_unchecked(row, cards):
+    """K13 (MEND list; the face audit's F7): a Short with an OPEN Approve card (`special_review` / `special_ready`, e.g. one the older code sent for a
+    Short whose made file failed a check) whose record carries no pass of every check: each card is closed with one plain line, the Short is KEPT
+    and he gets the existing held line (`keep_short`: no button, the checks in plain words, its film). The checks named are the Short's FAIL rows
+    on Feature_Ledger; none on record = 'it has no check on record'."""
+    sid = str(row.get("id") or ""); st = store()
+    for m in cards: st.update("Owner_Actions", "id", m["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "closed: not every check of this Short ran and passed", "channel": "self"})
+    bad = sorted({str(x.get("feature")) for x in st.rows("Feature_Ledger") if x.get("episode_id") == sid and x.get("stage") in ("short", "short_file") and x.get("status") == "FAIL"})
+    why = f"not every check ran and passed ({', '.join(bad)})" if bad else "it has no check on record"
+    fid = str(row.get("file") or "").replace("drive:", "")
+    upd = keep_short(None, sid, why, fid=fid); upd.pop("file", None)
+    st.update("Specials", "id", sid, upd)
+    return upd
+
 def ready_sweep():
     """v12 B-OWNER (G8-1; the pattern of contract.review_sweep): every tick, a special or a Short that still waits and whose newest card is a
     `special_ready` that DEFAULTED is asked again - uploads that opened or a pause that ended lets it out; one without its check on record never.
     Returns how many were posted."""
+    try:                                                            # LIST D (D6): a checked Short whose hand-over failed is handed over once more (shorts2.hand_again)
+        from whatifs import shorts2 as SH2; SH2.hand_again()
+    except Exception as e: log(f"the failed hand-overs were not tried again: {scrub(e)[:160]}", "WARN")
     if not S("TWO_SCREENS_ON", bool): return 0
     st = store(); msgs = st.rows("Owner_Actions"); n = 0
     for r in st.rows("Specials"):
+        if r.get("kind") == "short" and str(r.get("checks") or "").strip().lower() != "pass":      # K13 (MEND list; F7): an open review of a Short that is NOT checked - a card of the older code
+            mine = [m for m in msgs if m.get("kind") in ("special_ready", "special_review") and m.get("episode_id") == r.get("id") and m.get("status") in ("OPEN", "QUEUED")]
+            if mine:
+                try: _close_unchecked(r, mine)
+                except Exception as e: log(f"the open review of the unchecked Short {r.get('id')} was not closed: {scrub(e)[:160]}", "WARN", r.get("id"))
+                continue
         if r.get("status") != "AWAITING_APPROVAL": continue
         mine = [m for m in msgs if m.get("kind") in ("special_ready", "special_review") and m.get("episode_id") == r.get("id")]
         if not mine or mine[-1].get("kind") != "special_ready" or mine[-1].get("status") != "DEFAULTED": continue
@@ -478,6 +569,9 @@ def ready_sweep():
 
 def _answer(row, choice):
     p = str(choice).split()
+    if len(p) >= 3 and p[0].upper() == "SPECIAL" and p[1].upper() in ("GOOD", "STOP"):      # PART O O3: his eye on a ready Short
+        from whatifs import touches as TO
+        return TO.eye_good(p[2]) if p[1].upper() == "GOOD" else TO.eye_stop(p[2])
     if len(p) >= 3 and p[0].upper() == "SPECIAL" and p[1].upper() == "APPROVE":
         return approve(p[2], replace=len(p) > 3 and p[3].upper() == "REPLACE")
     if len(p) >= 3 and p[0].upper() == "SPECIAL" and p[1].upper() == "REMAKE":
@@ -486,7 +580,21 @@ def _answer(row, choice):
         except Exception as e: return f"remake could not start: {scrub(e)[:80]}"
     return "recorded"
 
-def approve(sid, replace=False):
+def _kept_answer(row, choice):
+    """K3 (c): his answer to the breaker card. "Post it" posts the last kept Short through the existing approve path (his word over its failed
+    check: release.approved(kept_ok=True)); "Keep it" keeps it. Either clears the stop (shorts2._breaker_said reads the answered card)."""
+    p = str(choice).split()
+    if len(p) >= 4 and p[0].upper() == "SHORTS" and p[1].upper() == "KEPT" and p[2].upper() == "POST":
+        from whatifs import shorts2 as SH2                          # REVIEW1 S3: his word overrules a JUDGEMENT only - never a measured fault or a check that did not run
+        row = next((r for r in store().rows("Specials") if r.get("id") == p[3]), None)
+        if not row or not SH2.judged_only(row): return "kept: it has a fault the pipeline found, so it is not posted; the next Short is made at once"
+        out = str(approve(p[3], kept=True))
+        if out.startswith("posted ") or " is approved and waits" in out:      # REVIEW1 S11: posted on his word - its "kept, not posted" row leaves his list
+            from whatifs import notify as NT; NT.close_key(f"special|{p[3]}", "you posted it")
+        return out
+    return "kept: nothing is posted; the next Short is made at once"
+
+def approve(sid, replace=False, kept=False):
     """v12 B10 (REV1 6): an approved SHORT goes out through the release sheet (`release.approved`). Code posts no special, and no Short by the
     older door: a tap on a card sent before B10 gets the plain line and changes nothing - no file is fetched, no earlier intro is hidden."""
     st = store(); row = next((r for r in st.rows("Specials") if r.get("id") == sid), None)
@@ -494,7 +602,7 @@ def approve(sid, replace=False):
     what = "Short" if row.get("kind") == "short" else "Special"
     if what == "Short":
         from whatifs import release as REL
-        if REL.on(): return REL.approved(sid)
+        if REL.on(): return REL.approved(sid) if not kept else REL.approved(sid, kept_ok=True)      # K13: the release rule is asked there; kept=True only for his "Post it" on the kept Shorts' card (K3)
     st.update("Specials", "id", sid, {"status": "HELD"})
     return f"{what} {sid} is made and kept. Code posts no {what.lower()}: post it by hand, or leave it."
 
@@ -502,4 +610,5 @@ def register():
     from whatifs import notify as NT
     NT.register("special_review", on_answer=_answer)
     NT.register("special_ready", on_answer=_answer, on_default=_ready_silence)      # v12 B-OWNER (R17 (7 d)): his Approve on the turned card posts it
+    NT.register("shorts_kept", on_answer=_kept_answer)                              # K3 (c): the breaker card - Post it / Keep it
 

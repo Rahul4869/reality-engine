@@ -92,7 +92,7 @@ def test_runway_by_tap_and_growth_by_revenue(setting, monkeypatch):
     PV.decide("MODE STANDARD"); assert G.budget_mode() == "standard"
     last = (core.now_utc().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
     core.store().append("Revenue_Log", [{"month": last, "inr_received": "10000"}])
-    assert G.budget_mode() == "growth" and G.cap_inr() == pytest.approx(5350 + 10000 * 0.25)      # his item 379: cap 5200: 5200 + 2500 = 7700; his item 395 (RULING_PR1C RED A): cap 5350: 5350 + 2500 = 7850
+    assert G.budget_mode() == "growth" and G.cap_inr() == pytest.approx(6370 + 10000 * 0.25)      # his item 379: cap 5200: 5200 + 2500 = 7700; his item 395 (RULING_PR1C RED A): cap 5350: 5350 + 2500 = 7850; the tools join part B (h6): the seed is the standing need, 6370
     setting("GROWTH_AUTO_ON", "FALSE"); assert G.budget_mode() == "standard"
 
 def test_standard_makes_at_most_4_long_videos(setting):                  # v12: the owner's cadence (10 Nov 2026: 4 a month); was 8
@@ -154,7 +154,7 @@ def test_answer_routes_known_verbs_and_handlers(monkeypatch, setting):
     NT.register("approve", on_answer=lambda row, choice: seen.append(choice) or "done")
     aid = NT.send("approve", "Raise the 4th clip?", [("Yes", "YES"), ("No", "NO")], tier="week")
     assert PV.decide(f"ACT {aid} YES") == "done" and seen == ["YES"]
-    assert NT.answer(aid, "NO").startswith(f"{aid} already")                                                   # answered once
+    out = NT.answer(aid, "NO"); assert out.startswith("That was already settled: ") and aid not in out, out                                                   # answered once - JOIN4: REVIEW1 A11 (996d8f4) answers a second tap in plain words on purpose, never the id or "already ANSWERED"
     monkeypatch.setattr(PV, "decide", lambda title: "mode-ok")
     a2 = NT.send("mode", "Switch?", tier="week"); out = NT.answer(a2, "MODE RUNWAY"); assert out == "mode-ok", out
 
@@ -210,7 +210,8 @@ def test_builds_switch_and_repair_engine_default():
     wf = yaml.safe_load(open(".github/workflows/claude-build.yml"))
     job = wf["jobs"]["build"]; assert job["concurrency"]["group"] == "build"
     claude = next(s for s in job["steps"] if "claude-code-action" in str(s.get("uses", "")))          # v12: the model credential goes to the Claude step only
-    assert "CC_OAUTH_TOKEN" in claude["with"]["claude_code_oauth_token"] and list(claude["env"]) == ["CC_OAUTH_TOKEN"] and "CC_OAUTH_TOKEN" not in job["env"]
+    assert "ANTHROPIC_KEY" in claude["with"]["anthropic_api_key"] and list(claude["env"]) == ["ANTHROPIC_KEY"] and "ANTHROPIC_KEY" not in job["env"]      # item 630 (TOOLS I1): moved from CC_OAUTH_TOKEN
+    assert "claude_code_oauth_token" not in claude["with"] and "CC_OAUTH_TOKEN" not in open(".github/workflows/claude-build.yml").read()      # no plan token is used anywhere in the job
     assert any("gh workflow run checks.yml" in str(s.get("run", "")) for s in wf["jobs"]["report"]["steps"])      # AF-L7a (audit H1): moved to job report BY DESIGN
 
 def test_builds_off_means_nothing_is_dispatched(setting, monkeypatch):

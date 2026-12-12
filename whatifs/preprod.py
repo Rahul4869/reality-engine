@@ -22,6 +22,8 @@ def due(now=None):
         if lo <= h <= lead and not _slot_taken(slot): return slot
     return None
 
+PREPROD_MAX_H = 5.0      # JOB 19 (12, job 6): preprod.yml's job stops at 330 minutes - the guard (15 minutes before these hours), the close and the save fit inside 5 h; a larger Sheet value is held to it
+
 def run(force=False, check_only=False):
     """python -m whatifs.cli preprod [--check] [--force]. --check prints yes/no and spends nothing."""
     slot = due()
@@ -30,7 +32,7 @@ def run(force=False, check_only=False):
         log("pre-production: nothing due"); return {"ok": True, "due": False}
     from whatifs import models as M, preview as PV
     M.PREPROD["on"] = True
-    M.PREPROD["deadline"] = time.time() + max(0.5, S("PREPROD_JOB_MAX_HOURS", float)) * 3600 - 900
+    M.PREPROD["deadline"] = time.time() + min(PREPROD_MAX_H, max(0.5, S("PREPROD_JOB_MAX_HOURS", float))) * 3600 - 900      # JOB 19 (12, job 6): never past the job's own limit
     try:
         return PV.run(mode="preprod")
     except Exception as e:

@@ -96,7 +96,9 @@ def test_upgrade_from_v9_sheet_is_additive_and_idempotent(tmp_path):
     st.append("Episodes", [{"episode_id": "EP202611010900", "status": "LIVE", "title": "old"}])
     MG.setup(); snap1 = {t: st.rows(t) for t in st.d}
     MG.setup(); snap2 = {t: st.rows(t) for t in st.d}
-    assert {t: len(r) for t, r in snap1.items()} == {t: len(r) for t, r in snap2.items()}       # Setup twice: nothing duplicated
+    assert {t: len(r) for t, r in snap1.items() if t != "Run_Log"} == {t: len(r) for t, r in snap2.items() if t != "Run_Log"}       # Setup twice: nothing duplicated
+    again = [r for r in snap2["Run_Log"] if r not in snap1["Run_Log"]]      # JOINB J2 (6bce19f, ab06bb1, the desk's ruling): a paused Setup says each time that the bench and the seed wait for his Resume
+    assert all(r["level"] == "INFO" and "paused" in r["message"] for r in again) and len(again) <= 2, again
     vals = {r["key"]: r["value"] for r in st.rows("Settings")}
     olds = {}
     for k, o, n in tuple(MG.V931_FLIPS) + tuple(MG.V101_FLIPS) + tuple(MG.V102_FLIPS) + (MG.V11_KEEP_FLIP,) + tuple(MG.V111_FLIPS) + tuple(MG.V12_FLIPS) + tuple(MG.V12V1_FLIPS) + tuple(MG.V12V2C_FLIPS) + tuple(MG.V12V2DB_FLIPS) + (("BUDGET_FLOOR_INR", "4000", "5000"), ("BUDGET_CEILING_INR", "4000", "5000")):   # v11: + Drive archive 2 -> 12

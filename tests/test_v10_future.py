@@ -21,11 +21,11 @@ def test_resume_from_the_policy_card(monkeypatch, setting):
 
 def test_expiry_reminders_14_then_3_days_once_each(monkeypatch):
     _quiet(monkeypatch); CT.ensure_expiry_seed(); CT.ensure_expiry_seed()
-    assert len([r for r in core.store().rows("Expiry_Calendar") if r["item"].startswith("Claude Max")]) == 1
+    assert len([r for r in core.store().rows("Expiry_Calendar") if r["item"].startswith("Anthropic key balance")]) == 1      # item 630 (TOOLS I3): the row once named after a Claude plan
     assert CT.expiry_check(dt.datetime(2026, 11, 20, tzinfo=dt.timezone.utc)) == []
-    assert CT.expiry_check(dt.datetime(2026, 11, 27, tzinfo=dt.timezone.utc)) == ["Claude Max plan (back to Pro):14"]
+    assert CT.expiry_check(dt.datetime(2026, 11, 27, tzinfo=dt.timezone.utc)) == ["Anthropic key balance check:14"]
     assert CT.expiry_check(dt.datetime(2026, 11, 28, tzinfo=dt.timezone.utc)) == []
-    assert CT.expiry_check(dt.datetime(2026, 12, 8, tzinfo=dt.timezone.utc)) == ["Claude Max plan (back to Pro):3"]
+    assert CT.expiry_check(dt.datetime(2026, 12, 8, tzinfo=dt.timezone.utc)) == ["Anthropic key balance check:3"]
     urgent = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "expiry" and r["tier"] == "now"]; assert len(urgent) == 1
 
 def test_weekly_backup_zip_excludes_the_private_chat_and_keeps_8(tmp_path, monkeypatch, setting):
@@ -45,7 +45,7 @@ def test_advisor_weekly_card_mentions_money_and_once(monkeypatch):
 def test_dashboard_health_has_expiry_and_runs():
     from whatifs import dash as DS
     CT.ensure_expiry_seed(); core.store().append("Run_Log", [{"ts": core.iso(), "job": "tick", "level": "INFO", "message": "x"}])
-    h = DS.build_snapshot()["health"]; assert any(x["name"].startswith("Claude Max") for x in h["expiring"]) and any(x["workflow"] == "tick" for x in h["last_runs"])
+    h = DS.build_snapshot()["health"]; assert any(x["name"].startswith("Anthropic key balance") for x in h["expiring"]) and any(x["workflow"] == "tick" for x in h["last_runs"])
 
 # ---------------- pilots (K141), Outlier Lab (K142), bake-off (K143)
 from whatifs import pilots as PL, outlier_lab as OL, bakeoff as BK

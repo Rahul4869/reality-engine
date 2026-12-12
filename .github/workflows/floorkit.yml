@@ -75,7 +75,7 @@ jobs:
         uses: ./.github/actions/ffmpeg
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
       - name: File the canary's kit
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
@@ -131,7 +131,7 @@ jobs:
           cache: pip
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
       - name: "Run the one command (an unknown command or episode id is refused first)"
         env:

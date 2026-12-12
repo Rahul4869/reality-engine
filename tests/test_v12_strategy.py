@@ -232,7 +232,7 @@ def test_the_cover_ceiling_is_its_own_arithmetic_recomputed():
     import math
     L, Sh = int(core.DEFAULTS["STANDARD_MAX_LONG_PER_MONTH"][0]), int(core.DEFAULTS["SHORTS_PER_MONTH"][0])
     x = 1.5 * (L * (166 + 4 + 0.5) * 1.10 + Sh * (36 + 4 * 12) + 300 + 120)
-    assert round(x, 1) == 2763.3 and float(core.DEFAULTS["CREDIT_COVER_MONTH_MAX_INR"][0]) == math.ceil(x / 100) * 100, x
+    assert round(x, 1) == 3267.3 and float(core.DEFAULTS["CREDIT_COVER_MONTH_MAX_INR"][0]) == math.ceil(x / 100) * 100, x
 
 def test_the_cover_ceilings_note_says_it_was_measured():
     n = core.DEFAULTS["CREDIT_COVER_MONTH_MAX_INR"][1]; assert "TO BE CONFIRMED" not in n and "MEASURED on 369ee3e" in n, n
@@ -274,7 +274,7 @@ def test_one_boost_ends_by_itself_on_the_windows_last_day(monkeypatch, setting):
     assert L["boost_variants"]["inr"] == 2 * core.S("SHORT_VARIANT_EST_INR", float) and L["boost_variants"]["calls"] == {"text:short_writer": 2}
     setting("CLAUDE_CREDIT_UNTIL", day(now - dt.timedelta(days=1))); FIN.forget()                      # the day after UNTIL: the cell still says 2
     asked.clear(); SH.write({"premise": MOON}, "S1", "you_pov", "SHT2", []); assert asked.count("short_script") == 3
-    assert [l["key"] for l in CG.lines("short", fmt="S1")] == ["hero_clips", "pictures", "writing", "voice", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line)
+    assert [l["key"] for l in CG.lines("short", fmt="S1")] == ["hero_clips", "pictures", "writing", "voice", "stranger", "stranger_ear", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line); the join: + the stranger's look and hearing (the MEND list's K11, K14 lines)
     setting("CLAUDE_CREDIT_UNTIL", day(now + dt.timedelta(days=5))); setting("STRATEGY_ON", "FALSE")
     asked.clear(); SH.write({"premise": MOON}, "S1", "you_pov", "SHT3", []); assert asked.count("short_script") == 3
 
@@ -467,7 +467,7 @@ def test_the_ticket_is_told_once_it_exists_and_the_brief_carries_the_whole_text_
     assert STR.tell(JAN) == 0 and not [a for a in core.store().rows("Owner_Actions") if a.get("kind") == "strategy"]     # the ticket write failed: nothing is said
     MEMO.write(memo); assert STR.tell(JAN) == 1 and STR.tell(JAN) == 0
     a = next(a for a in core.store().rows("Owner_Actions") if a.get("kind") == "strategy")
-    assert a["text"] == STR.text_of(decisions()[0]) and a["text"].startswith("Strategy decided: 5 long videos a month instead of 4 (STANDARD_MAX_LONG_PER_MONTH 4 -> 5). Why: ")
+    assert a["text"] == STR.text_of(decisions()[0]) and a["text"].startswith("Strategy decided: 5 long videos a month instead of 4. Why: ")      # REVIEW1 A8: no cell name or "4 -> 5" line
     assert a["text"].endswith(" free). It should move the long watch hours: the watch hours a long video earns in its first 28 days up. Nothing to do - tap Undo to take it back."), a["text"]      # audit F10: the sentence typed out, word for word
     assert "Nothing to do - tap Undo to take it back." in a["text"] and json.loads(a["buttons"]) == [["Undo", f"STRATEGY UNDO {row['id']}"]] and not a["expires_at"]
     b = STR.brief(JAN + dt.timedelta(hours=20))
@@ -485,7 +485,7 @@ def test_a_decision_reaches_the_brief_only_with_its_undo_link_and_a_late_tell_st
 
 def test_a_day_without_a_decision_says_no_change_or_the_first_refusal(monkeypatch, setting):
     ceo(setting); setting("STRATEGY_WEEKLY_AT", core.iso(JAN))
-    assert STR.brief(JAN).startswith("*Decisions*\n- Strategy today: no change. Counting: S1 0 of 8 Shorts, ")     # a fresh Sheet: every arm counts toward its point
+    assert STR.brief(JAN).startswith("*Decisions*\n- Strategy today: no change. Counting: A 0 of 8 Shorts, B 0 of 8 Shorts, S1 0 of 8 Shorts, ")     # a fresh Sheet: every arm counts toward its point (JOB 3: + format A, the arms in their order - a pin moved BY DESIGN)
     monkeypatch.setattr(STR, "counting", lambda now=None: [])                                         # no rule counting
     assert STR.brief(JAN) == "*Decisions*\n- Strategy today: no change."
     setting("STRATEGY_TODAY", json.dumps({"refused": ["not taken: X 1 -> 2 changes nothing the code does (1)"], "counting": []}))
@@ -578,7 +578,7 @@ def test_undo_before_the_change_rejects_the_ticket_and_freezes_the_key(monkeypat
     out = NTF.answer(a["id"], f"STRATEGY UNDO {row['id']}"); r = decisions()[0]
     assert out == "undone: it had not been changed yet" and r["state"] == "undone" and MEMO.get(row["ticket"])["status"] == "rejected"
     assert core.S("STANDARD_MAX_LONG_PER_MONTH") == "4" and (STR.next_move(JAN + dt.timedelta(days=1))[0] or {}).get("key") != "STANDARD_MAX_LONG_PER_MONTH"            # the review the day after decides nothing on that key (V4's finish C12: SPLIT may move another key - BY DESIGN)
-    assert NTF.answer(a["id"], f"STRATEGY UNDO {row['id']}").endswith("already ANSWERED")
+    assert NTF.answer(a["id"], f"STRATEGY UNDO {row['id']}") == 'That was already settled: you tapped "Undo".'      # REVIEW1 A11: plain words (was "<id> already ANSWERED")
 
 def test_undo_of_the_oldest_decision_takes_the_whole_stack_back_one_ticket_at_a_time(monkeypatch, setting):
     from whatifs.org import memos as MEMO, runner as RN
@@ -900,7 +900,7 @@ def test_the_replanner_steps_aside_and_the_spin_offs_are_paused_once(setting):
 def test_the_lever_table_is_strategys_where_the_plan_is(setting):
     for k in ("SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "MOVING_SHARE_LONG", "DEEP_TRIAL_ON", "CASEFILES_ON", "THINK_BOOST_VARIANTS", "STANDARD_MAX_LONG_PER_MONTH"): assert LV.owner_of(k) == "D1", k
     assert (LV.LEVERS["SHORTS_PER_WEEK"]["lo"], LV.LEVERS["SHORTS_PER_WEEK"]["hi"], LV.LEVERS["SHORTS_PER_MONTH"]["lo"], LV.LEVERS["SHORTS_PER_MONTH"]["hi"]) == (2, 4, 8, 16)
-    assert LV.LEVERS["DEEP_TRIAL_ON"]["owner"] == "on" and LV.LEVERS["CASEFILES_ON"]["owner"] == "on" and len(LV.LEVERS) == 126 and LV.issues() == []      # RB-U2-V4c: re-counted on the U1 stack with V4c, 102 + 17 = 119 (V4c adds EXPLORE_ROUNDS_WEEK step 5, DOCTOR_SHARE_PCT step 4, GOLD_PAIRS_PER_CARD + EXAM_PASS_PCT step 3, the five DRIFT_BAND step 8, DEPT_LINE_N + DEPT_LINE_HIST_MIN + DEPT_LINE_BAND_PCT step 9, PROMISE_MIN_PCT step 11, AUDIT_EVERY_M + FEATURES_EVERY_D + EXAM_EVERY_D step 14, BUILD_CAPS step 17; a pin moved BY DESIGN)      # RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c steps 14 and 17: 112 -> 116 (step 17: + BUILD_CAPS, D11; step 14: + AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, D11; a pin moved BY DESIGN)      # v12 V4c step 3: 99 -> 101 (+ GOLD_PAIRS_PER_CARD, EXAM_PASS_PCT; a pin moved BY DESIGN). v12 V4b step 8b: 96 -> 99 (+ CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1; a pin moved BY DESIGN). v12 V4b step 1: + SHORT_TELLS_MAX (a pin moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c step 8: 96 -> 101, the five DRIFT_BAND levers of D8 (a pin moved BY DESIGN)      # v12 V4c M1: 99 + 11 = 110 (step 3: 2, step 4: 1, step 8: 5, step 9: 3; the sum of both chains' levers)      # RB-MU2-a: V5 merged onto V4c, 119 (V4c) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 124 (a pin moved BY DESIGN)      # RB-V5 (rebase onto U1 8291a6c): 102 (U1) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 107. RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 F302: 124 -> 125 (+ SHORT_LOCALIZE_ON, D9; a pin moved BY DESIGN)      # v12 V5 step 11: + LOOK_SIMILAR_MAX, 125 -> 126 (a pin moved BY DESIGN)
+    assert LV.LEVERS["DEEP_TRIAL_ON"]["owner"] == "on" and LV.LEVERS["CASEFILES_ON"]["owner"] == "on" and len(LV.LEVERS) == 128 and LV.issues() == []      # JOB 3: + SHORT_SHARE_A, SHORT_SHARE_B, 126 -> 128 (a pin moved BY DESIGN). RB-U2-V4c: re-counted on the U1 stack with V4c, 102 + 17 = 119 (V4c adds EXPLORE_ROUNDS_WEEK step 5, DOCTOR_SHARE_PCT step 4, GOLD_PAIRS_PER_CARD + EXAM_PASS_PCT step 3, the five DRIFT_BAND step 8, DEPT_LINE_N + DEPT_LINE_HIST_MIN + DEPT_LINE_BAND_PCT step 9, PROMISE_MIN_PCT step 11, AUDIT_EVERY_M + FEATURES_EVERY_D + EXAM_EVERY_D step 14, BUILD_CAPS step 17; a pin moved BY DESIGN)      # RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c steps 14 and 17: 112 -> 116 (step 17: + BUILD_CAPS, D11; step 14: + AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, D11; a pin moved BY DESIGN)      # v12 V4c step 3: 99 -> 101 (+ GOLD_PAIRS_PER_CARD, EXAM_PASS_PCT; a pin moved BY DESIGN). v12 V4b step 8b: 96 -> 99 (+ CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1; a pin moved BY DESIGN). v12 V4b step 1: + SHORT_TELLS_MAX (a pin moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 V4c step 8: 96 -> 101, the five DRIFT_BAND levers of D8 (a pin moved BY DESIGN)      # v12 V4c M1: 99 + 11 = 110 (step 3: 2, step 4: 1, step 8: 5, step 9: 3; the sum of both chains' levers)      # RB-MU2-a: V5 merged onto V4c, 119 (V4c) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 124 (a pin moved BY DESIGN)      # RB-V5 (rebase onto U1 8291a6c): 102 (U1) + 5 (V5: ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA) = 107. RB-U1-c: re-counted on the U1 stack, 95 (S0) + 3 (DRAWN-b) + 4 (V4b) = 102. v12 V4b step 8b: + CHALLENGER_SHARE_HOOK, _TITLE, _SHORT, D1. v12 V4b step 1: + SHORT_TELLS_MAX. v12 DRAWN-b B2: + RESTYLE_SHARE_PCT (D6) (pin moved BY DESIGN). v12 DRAWN-b L2: + LOOK_BAR_PCT (D13), SHORT_GRADE_ON (D6) (pins moved BY DESIGN). v12 DRAWN step 1: + DRAWN_SHARE_PCT, DRAWN_TEXT_MIN_PCT (a pin moved BY DESIGN)      # v12 F302: 124 -> 125 (+ SHORT_LOCALIZE_ON, D9; a pin moved BY DESIGN)      # v12 V5 step 11: + LOOK_SIMILAR_MAX, 125 -> 126 (a pin moved BY DESIGN)
     assert [r["id"] for r in STR.RULES] == ["CREDIT", "SHORT_ARMS", "SLOTS", "SPLIT", "ARMS", "TRIAL"]
     for k in ("SHORT_ARM_MIN", "ARM_MIN_VIDEOS", "RISK_MIN_VIEWS", "STRATEGY_WINDOW_END", "CREDIT_TAPER_DAYS"): assert k in core.DEFAULTS and k not in LV.LEVERS, k
     setting("STRATEGY_ON", "TRUE"); from whatifs import dash as DS
@@ -1125,7 +1125,7 @@ def test_a_long_video_about_a_short_that_wins_at_48_hours_gets_one_order_under_i
     q = [x for x in st.rows("Breakout_Queue") if x["video_key"] == "E9"]
     assert [f["key"] for f in found] == ["E9"] and len(q) == 1 and q[0]["status"] == "ORDERED" and q[0]["due"]
     assert not [r for r in st.rows("Owner_Actions") if r["kind"] == "breakout" and "approve" in r["text"].lower()]
-    msg = [r for r in st.rows("Owner_Actions") if r["kind"] == "breakout"]; assert len(msg) == 1 and msg[0]["text"].startswith("A long video is taking off: E9 is at 9.0 times the usual 100")
+    msg = [r for r in st.rows("Owner_Actions") if r["kind"] == "breakout"]; assert len(msg) == 1 and msg[0]["text"].startswith("Your long video is taking off: it is at 9.0 times the usual 100")
     assert json.loads(msg[0]["buttons"]) == [["Stop it", "BREAKOUT NO E9"]] and float(LAD.row("SHW")["multiple"]) == 7.5      # the Short's own multiple is not written over
     assert SH._order_premise(q[0]) == "What if the Moon left tonight?" and LAD.order_row("E9")["id"] == "SHW"
 
@@ -1359,6 +1359,35 @@ def test_the_ceos_month_still_fails_check_a_on_two_real_decisions_beside_a_savin
     core.store().append("Decisions", [_saving_row(core), x])
     ok, said = SW.strategy_of(core, "EP209912310900", org=True)
     assert not ok and said.startswith("(a) ") and "FORMAT_SHARE_F1" in said and "SHORT_SHARE_S2" in said and "SAVING_ROW_KEY" not in said, said
+
+def _strategy_row(core, i, text, key):
+    r = {c: "" for c in core.TABS["Owner_Actions"]}
+    r.update({"id": i, "created": core.iso(core.now_utc()), "tier": "week", "kind": "strategy", "text": text, "buttons": "[]", "status": "OPEN", "dedupe_key": key})
+    return r
+
+def test_the_ceos_month_counts_only_the_decisions_own_row_beside_another_strategy_inform_row(setting):
+    """JOIN4 (the desk's ruling on the rehearsal's red at tools/rehearsal.py:353, EP202612111737): "strategy" is an INFORM kind that other parts send
+    too (REVIEW1 A6's Decided row about the two new Short shapes; org/salvo.py's lines) - check (a) counts only the rows that say "Strategy decided:"."""
+    from tools import sweep as SW
+    core.store().append("Owner_Actions", [_strategy_row(core, "A6ROW", "From today your Shorts come in two new shapes: 'If this happened to you' and "
+                                                         "'Your first day'. Nothing to do.", "strategy|job3_short_formats")])
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert ok and said.startswith("the month's decision held:"), said
+
+def test_the_ceos_month_still_fails_check_a_on_a_second_decided_row(setting):
+    """JOIN4, the over-exclusion side: still exactly ONE "Strategy decided:" row - a second one fails."""
+    from tools import sweep as SW
+    core.store().append("Owner_Actions", [_strategy_row(core, "DECX", "Strategy decided: a planted second decision.", "strategy|DEC-planted")])
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert not ok and said == "(a) the ticket or the action is missing (2 action(s))", said
+
+def test_the_ceos_month_still_fails_check_a_when_no_row_says_strategy_decided(monkeypatch, setting):
+    """JOIN4, the other side: the decision's row must say "Strategy decided:" - a strategy row that says something else is not counted, so none fails."""
+    from tools import sweep as SW
+    from whatifs.org import strategy as STR
+    monkeypatch.setattr(STR, "text_of", lambda r, st=None: "Seen: the decision's row says something else")
+    ok, said = SW.strategy_of(core, "EP209912310900", org=True)
+    assert not ok and said == "(a) the ticket or the action is missing (0 action(s))", said
 
 class _StubStore:
     """Just the two tabs the judge helper `_his_undo` reads."""
@@ -1932,6 +1961,6 @@ def test_a_slots_decision_is_told_in_these_exact_words(monkeypatch, setting):
     planted SLOTS decision is held here as literal words (V4's own break at "tap Undo" stands in proving/breaks/V4.json; no break of its own)."""
     ceo(setting); plant_target(monkeypatch, "STANDARD_MAX_LONG_PER_MONTH", 5, why="January has five Saturdays and the money holds five")
     c, _ = STR.next_move(JAN); row, _memo = STR.decide(c, JAN); assert row["rule"] == "SLOTS", row
-    assert STR.text_of(row) == ("Strategy decided: 5 long videos a month instead of 4 (STANDARD_MAX_LONG_PER_MONTH 4 -> 5). Why: January has five Saturdays and "
+    assert STR.text_of(row) == ("Strategy decided: 5 long videos a month instead of 4. Why: January has five Saturdays and "      # REVIEW1 A8: no "(STANDARD_MAX_LONG_PER_MONTH 4 -> 5)"
                                 "the money holds five. It should move the long watch hours: the watch hours a long video earns in its first 28 days up. "
                                 "Nothing to do - tap Undo to take it back."), STR.text_of(row)

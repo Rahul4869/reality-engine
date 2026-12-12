@@ -64,10 +64,10 @@
    "summary": "YouTube's altered-or-synthetic content label applies to realistic content only.",
    "departments": ["D9", "D8"], "stages": ["publishing", "qa"], "topic_tags": ["policy", "label", "youtube"],
    "evidence": [{"source": "Growth and money research, 9 Nov 2026 (handoff research digest)", "date": "2026-11-09", "type": "research digest"}]},
-  {"key": "plat.claude_plan", "title": "Claude Max until 10 Dec 2026, then Pro",
-   "summary": "The owner's Claude plan is Max until 10 Dec 2026 and Pro after that: code builds through Claude Code must stay small and efficient from then on.",
+  {"key": "plat.claude_plan", "title": "Code builds run on the pipeline's own pay-per-use Claude key",
+   "summary": "Code builds through Claude Code run on the pipeline's own pay-per-use Claude key (the key the writing uses), never on a personal plan: each build is a maintenance job inside the build money door (an estimate, a hard cap a build, an upper stop a month) and must stay small and efficient.",
    "departments": ["D12", "D11"], "stages": ["ops", "finance"], "topic_tags": ["plan", "builds"],
-   "evidence": [{"source": "owner, standing requirements 6-9 Nov 2026 (handoff 02, B)", "date": "2026-11-09", "type": "owner decision", "finding": "Claude Max until 10 Dec 2026 then Pro (keep Claude Code use efficient after that)"}],
+   "evidence": [{"source": "owner, item 630 (handoff 02)", "date": "2026-12-11", "type": "owner decision", "finding": "nothing of the pipeline rests on a personal Claude account, also after the build is delivered, ever: builds run on the pipeline's own key"}],
    "applied_in": ["whatifs/builds.py"]}
  ]
 }

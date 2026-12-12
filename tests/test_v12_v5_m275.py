@@ -92,7 +92,8 @@ def test_a_short_is_compared_with_shorts_only(monkeypatch, tmp_path):
     assert [(r["episode_id"], r["kind"]) for r in _rows()] == [(LONG_ON_A, "long"), ("SH202612010001", "short"), ("SH202612010002", "short")]
     s, why = CON.p_look_variety({"ep": LONG_ON_B, "master": "s1.mp4"})          # and a long film is compared with long films only
     assert s == CON.FAIL and why == f"100% of its pictures are near-copies of {LONG_ON_A}'s (limit 60%)", why
-    monkeypatch.setattr(MOT, "on", lambda: False); assert short("SH202612010003", "s3.mp4")[0] == CON.NA          # the Short's file gate off: not applicable, as for the other Short checks
+    monkeypatch.setattr(MOT, "on", lambda: False); s, why = short("SH202612010003", "s1.mp4")          # JOINB J1 (a71fb44): the motion ladder's switch holds only the motion check -
+    assert s == CON.FAIL and "near-copies of SH20261201000" in why, (s, why)                                    # the Short's file is still judged, the same pictures still caught
     monkeypatch.setattr(MOT, "on", lambda: True)
     assert CON.p_short_variety({"ep": "SH202612010004", "short_file": {}})[0] == CON.FAIL          # no finished Short at the gate of its file: held, never passed
 
@@ -142,7 +143,7 @@ def test_before_the_pairs_are_measured_the_share_is_said_and_nothing_is_held(mon
     _real(monkeypatch, {"a.mp4": _sig(range(0, 50)), "b.mp4": _sig(list(range(0, 40)) + list(range(300, 310)))})
     CON._pictures_alike({"ep": LONG_ON_A}, "long", "a.mp4")
     s, why = CON._pictures_alike({"ep": LONG_ON_B}, "long", "b.mp4")
-    assert s == CON.PASS and why == f"MEASURED, NOT HELD: 80% of its pictures are near-copies of {LONG_ON_A}'s (the limit is set from real films first)", why
+    assert s == CON.NA and why == f"measured, not held: 80% of its pictures are near-copies of {LONG_ON_A}'s (limit 60%; it holds once LOOK_HOLD_ON is TRUE)", why      # LIST D (D5; F3): N/A, never a pass
     assert [r["episode_id"] for r in _rows()] == [LONG_ON_A, LONG_ON_B]          # the share is measured and stored all the same
     core.set_setting("LOOK_HOLD_ON", "TRUE"); assert CON._pictures_alike({"ep": LONG_ON_B}, "long", "b.mp4")[0] == CON.FAIL          # the switch of the hold
 
@@ -159,7 +160,7 @@ def test_the_two_checks_sit_on_the_variety_row_and_are_promises_about_the_show()
     assert (lv["kind"], lv["lo"], lv["hi"], lv["step"], lv["owner"], lv["checks"]) == ("float", 0.3, 0.95, 0.1, "up", ("look_variety",)) and "LOOK_SIMILAR_MAX" in REG.DEPTS["D6"]["levers"]
     assert LV.issues() == [] and REG.data_issues() == []
     # DRAWN-b's look bar is untouched by the names of this step (RUL-J2): its one-argument `_look`, its Short check and its row stay where they were
-    assert list(inspect.signature(CON._look).parameters) == ["ctx"] and list(inspect.signature(CON._pictures_alike).parameters) == ["ctx", "kind", "path"]
+    assert list(inspect.signature(CON._look).parameters) == ["ctx", "short"] and list(inspect.signature(CON._pictures_alike).parameters) == ["ctx", "kind", "path"]      # JOIN4: bfe2d2d (K1 K13 K2, MEND list) gave _look its "short" keyword on purpose (K2)
     assert ids.count("short_look") == 1 and ids.count("look_bar") == 1 and stage["short_look"] == "short_file" and REG.CHECK_OWNER["short_look"] == "D13" and REG.CHECK_OWNER["look_bar"] == "D13"
 
 

@@ -81,6 +81,29 @@ def short_items(st=None):
         except (TypeError, ValueError): continue
     return sorted(out, key=lambda x: x[1])
 
+def short_arm_items(st=None):
+    """ROLES R4 (item 636): the Short arms' items as the SHORT_ARMS rule judges them - short_items, each measure times its subscriber lift to the power
+    SUBS_EVIDENCE_WEIGHT: lift = (its first-days subscribers + 1) / (its first-days views + 1 / pooled) / pooled, pooled = subscribers per view of every
+    item whose subscribers are read. Only once SHORT_ARM_MIN such items exist and pooled > 0; an item without a reading keeps its measure; 0 = short_items
+    byte for byte. The scoreboard's first-days metric keeps short_items."""
+    w = min(1.0, max(0.0, S("SUBS_EVIDENCE_WEIGHT", float)))
+    if w <= 0: return short_items(st)
+    rows = []
+    for r in (st or store()).rows("Ladder"):                          # short_items' own reading of the Ladder, with each row's first-days subscribers and views
+        if r.get("evidence") != "measured" or not r.get("format"): continue
+        f = _js(r.get("first"), {}); t = parse_iso(r.get("posted"))
+        if "engaged" not in f or t is None: continue
+        try: v = float(f["engaged"])
+        except (TypeError, ValueError): continue
+        try: sn = (float(f["subs"]), float(f["views"]))
+        except (TypeError, ValueError, KeyError): sn = None
+        rows.append((str(r["format"]), t, v, sn if sn and sn[1] > 0 else None))
+    rows.sort(key=lambda x: x[1])
+    read = [x[3] for x in rows if x[3]]; s_all = sum(s for s, _n in read); n_all = sum(n for _s, n in read)
+    if len(read) < S("SHORT_ARM_MIN", int) or s_all <= 0 or n_all <= 0: return [x[:3] for x in rows]
+    pooled = s_all / n_all
+    return [(a, t, v * (((sn[0] + 1.0) / (sn[1] + 1.0 / pooled) / pooled) ** w) if sn else v) for a, t, v, sn in rows]
+
 def long_items(st=None):
     """[(arm, slot, h, ripe_at)]: a LIVE long video of the new code (its draw_json carries a format) with a RIPE reading; h = ripe_views x ripe_sec / 3600."""
     st = st or store(); an = {a.get("episode_id"): a for a in st.rows("Analytics") if a.get("ripe_at")}; out = []
@@ -141,14 +164,14 @@ def arm_targets(rule, prefix, items, p1, omin, noun, now=None, st=None):
     return out
 
 def _short_arms_target(now):
-    return arm_targets("SHORT_ARMS", "SHORT_SHARE_", short_items(), S("SHORT_ARM_MIN", int), S("SHORT_ARM_MIN", int), "Shorts", now)
+    return arm_targets("SHORT_ARMS", "SHORT_SHARE_", short_arm_items(), S("SHORT_ARM_MIN", int), S("SHORT_ARM_MIN", int), "Shorts", now)
 
 def _arms_target(now):
     return arm_targets("ARMS", "FORMAT_SHARE_", long_items(), S("ARM_MIN_VIDEOS", int), S("ARM_OTHERS_MIN", int), "long videos", now)
 
 def judge(now=None, st=None):
     """The review's judging pass (both arm rules, the risk line once a week)."""
-    n = judge_arms("SHORT_ARMS", "SHORT_SHARE_", short_items(st), S("SHORT_ARM_MIN", int), S("SHORT_ARM_RETIRE", int), S("SHORT_ARM_MIN", int), "Shorts", now, st)
+    n = judge_arms("SHORT_ARMS", "SHORT_SHARE_", short_arm_items(st), S("SHORT_ARM_MIN", int), S("SHORT_ARM_RETIRE", int), S("SHORT_ARM_MIN", int), "Shorts", now, st)
     n += judge_arms("ARMS", "FORMAT_SHARE_", [x[:3] for x in long_items(st)], S("ARM_MIN_VIDEOS", int), S("ARM_RETIRE_VIDEOS", int), S("ARM_OTHERS_MIN", int), "long videos", now, st)
     risk_row(now, st); return n
 
@@ -333,7 +356,7 @@ def _wide_gate_safe(k, now):
 
 RULES = (
     {"id": "CREDIT", "keys": ("THINK_BOOST_VARIANTS",) + CHALLENGER_KEYS + WIDE_KEYS, "target": _credit_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},
-    {"id": "SHORT_ARMS", "keys": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3"), "target": _short_arms_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},
+    {"id": "SHORT_ARMS", "keys": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_SHARE_A", "SHORT_SHARE_B"), "target": _short_arms_target, "metric": "shorts_engaged_first_days", "board": "shorts", "direction": "up", "horizon": 8},
     {"id": "SLOTS", "keys": ("STANDARD_MAX_LONG_PER_MONTH",), "target": _slots_target, "metric": "long_hours_per_video_28d", "board": "hours", "direction": "up", "horizon": 4},
     {"id": "SPLIT", "keys": ("SHORTS_PER_MONTH", "SHORTS_PER_WEEK"), "target": _split_target, "metric": "shorts_engaged_90d", "board": "shorts", "direction": "up", "horizon": 12},
     {"id": "ARMS", "keys": ("FORMAT_SHARE_F1", "FORMAT_SHARE_F2", "FORMAT_SHARE_F3"), "target": _arms_target, "metric": "long_hours_per_video_28d", "board": "hours", "direction": "up", "horizon": 8},
@@ -345,11 +368,15 @@ WORDS = {"STANDARD_MAX_LONG_PER_MONTH": "{new} long videos a month instead of {o
          "CHALLENGER_SHARE_HOOK": "the challenger's hook lines on {new}% of the long videos instead of {old}%", "CHALLENGER_SHARE_TITLE": "the challenger's title set on {new}% of the long videos instead of {old}%",
          "CHALLENGER_SHARE_SHORT": "the challenger's first line on {new}% of the Shorts instead of {old}%",
          **{f"SHORT_SHARE_S{i}": "Short format S%d: %s%% of the Shorts instead of %s%%" % (i, "{new}", "{old}") for i in (1, 2, 3)},
+         "SHORT_SHARE_A": "Short format A: {new}% of the Shorts instead of {old}%", "SHORT_SHARE_B": "Short format B: {new}% of the Shorts instead of {old}%",
          **{f"FORMAT_SHARE_F{i}": "format F%d: %s%% of the long videos instead of %s%%" % (i, "{new}", "{old}") for i in (1, 2, 3)}}
 
 def rule_of(key): return next((r for r in RULES if key in r["keys"]), None)
 
 def plain(key, old, new):
+    if str(key).startswith("playbook:") and key not in WORDS:                 # REVIEW1 A8: a playbook rule in words, never "playbook:<role> from empty to ..."
+        role = str(key).split(":", 1)[1].replace("_", " ")
+        return f"a new rule for the {role}: {str(new).rstrip('.')}" if not old else f"the {role}'s rule now reads: {str(new).rstrip('.')} (it read: {str(old).rstrip('.')})"      # TOOLS PART B W8: never ".." before the card's own stop
     return WORDS.get(key, "{key} from {old} to {new}").format(key=key, old=old or "empty", new=new or "empty")
 
 def targets(now=None):
@@ -523,7 +550,7 @@ def text_of(r, st=None):
         cand = next((c for c in (st or store()).rows(CAND) if c.get("id") == cid), None) if cid else None          # FIX-V5b (CR 16): the caller's own Sheet
         if (cand or {}).get("filed_by") == "observatory": return OBS.seen_line(cand, r)
     p = _js(r.get("prediction"), {}); up = "up" if p.get("direction") == "up" else "down"
-    return (f"Strategy decided: {plain(r['key'], r['old'], r['new'])} ({r['key']} {r['old']} -> {r['new']}). Why: {r['why']}. It should move "
+    return (f"Strategy decided: {plain(r['key'], r['old'], r['new'])}. Why: {r['why']}. It should move "      # REVIEW1 A8: no cell name, no "old -> new" code line
             f"{BOARD_WORDS.get(p.get('board'), p.get('board'))}: {METRIC_WORDS.get(p.get('metric'), p.get('metric'))} {up}. Nothing to do - tap Undo to take it back.")
 
 def tell(now=None, st=None):
@@ -607,7 +634,7 @@ def weekly(now=None, st=None):
     if not _weekly_due(now): return ""
     L, sh = effect("STANDARD_MAX_LONG_PER_MONTH", _cell("STANDARD_MAX_LONG_PER_MONTH"), now), S("SHORTS_PER_MONTH", int)
     sp = G.split(now); mf = G.month_fit(L, sh, now=now)
-    money = f"it fits, Rs {mf['free_inr']:.0f} free (it buys moving seconds)" if mf["fits"] else f"the money pays {sp['fit']} Shorts, not {sh}"
+    money = f"it fits, Rs {mf['free_inr']:.0f} free (it buys moving seconds)" if mf["fits"] else (f"the money pays {sp['fit']} Shorts, not {sh}" if sp["fit"] < sh else f"Rs {-mf['free_inr']:.0f} short of it: the reserve and shorter Short clips bridge it until his budget tap")      # hook (the tools join part B, the desk's ruling: the count is never reduced)
     fm = " / ".join(f"{k} {v}" for k, v in sorted(FMT.shares().items())); sm = " / ".join(f"{k} {v}" for k, v in sorted(FMT.short_shares().items()))
     out = [f"Strategy, week of {now:%d %b}: the plan is {L} long videos and {sh} Shorts this month - {money}. Formats {fm}; Short formats {sm}."]
     cnt = counting(now)

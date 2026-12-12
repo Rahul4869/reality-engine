@@ -12,7 +12,7 @@ DEFAULTS = {}          # kind -> callable(row) run when the row expires unanswer
 
 def _ensure_handlers():
     """Every feature's answer/default handlers are known before an answer or a default runs (any entry point: email, dashboard, WhatsApp, tick)."""
-    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register")):
+    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.voice_trial", "register"), ("whatifs.community", "register"), ("whatifs.push", "register")):
         try: getattr(__import__(mod, fromlist=[fn]), fn)()
         except Exception as e: log(f"handlers from {mod} not loaded: {scrub(e)[:80]}", "WARN")
 
@@ -35,27 +35,29 @@ KINDS = {
     **_kinds(HOLD, "needs", "contract_hold", "floor_hold", "look_hold", "special_review", "hd_blocked", "org_lever", "api_audit", "ypp_tier"),
     # CARD, a decision with a deadline and a default
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
-             "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "script_preview",
-             "sheets_review", "voice_pick", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
-    **_kinds(CARD, "needs", "duty"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
-    **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price"),
+             "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview",
+             "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
+    **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
+    **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep the present plan; "push_on" (plan): his panel line with Stop
+    **_kinds(CARD, "money", "budget"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself
+    **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
     # INFORM, what was done - by group
     **_kinds(INFORM, "decided", "strategy", "decided_post", "pick_ack", "sheets_locked", "special_held", "appetite", "dept_line"),      # v12 V4b step 6c: "appetite" - the early release told, its Undo and Bring it back
-    **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift"),
-    **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss"),      # RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
+    **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
+    **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "research", "comments_digest", "region", "similar_script", "slop"),
-    **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "repair_waiting", "org_cap", "org_build_held", "occasion_dates", "card_rule"),
-    **_kinds(INFORM, "money", "budget_pct", "cost_overrun", "cost_check", "headroom", "topup", "mode_ack", "wa_cap", "advice", "credit_expiry", "credit_window", "machine_time", "credit_line"),
+    **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "repair_waiting", "org_cap", "org_build_held", "occasion_dates", "card_rule", "carry", "push_on", "week_pick"),      # PART O O2: "week_pick" - the topics coming up, his optional taps; ROLES B3: "carry" - last month's lost videos made in this month's first week (one line a month)
+    **_kinds(INFORM, "money", "voice_month", "budget_pct", "cost_overrun", "cost_check", "headroom", "topup", "mode_ack", "wa_cap", "advice", "credit_expiry", "credit_window", "machine_time", "credit_line", "part_quiet"),      # PART O O5n: "part_quiet" - a paid part made quiet, its Turn back on
 }
 ALARM_KINDS = tuple(k for k, v in KINDS.items() if v[0] == ALARM)
 HOLD_KINDS = tuple(k for k, v in KINDS.items() if v[0] == HOLD)
-DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "occasion")      # kinds whose text holds a script or an unreleased premise: the dashboard shows their plain name only
+DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "occasion", "week_pick")      # kinds whose text holds a script or an unreleased premise: the dashboard shows their plain name only (PART O O2: + the weekly pick's coming topics)
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
-WAITS = ("org_stuck", "duty")       # v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+WAITS = ("org_stuck", "duty")       # REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
 ALARM_REGROUP_H = 24         # an open alarm fired again is pushed again only this many hours after the push he was given (S8's grouping window); a repeat is counted, never dropped
 
 def klass(kind):
@@ -74,14 +76,28 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
     "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link the winning Shorts",
     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
-    "floor_eye": "Watch before it posts", "special_ready": "A special is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
-    "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "script_preview": "A script preview",
-    "sheets_review": "Character pictures", "voice_pick": "Voice samples", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
-    "duty": "A dated duty of yours", "budget_guard": "Budget guard", "split": "Shorts this month", "clip_price": "A clip price changed", "scout_price": "A price changed",
+    "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
+    "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
+    "sheets_review": "Character pictures", "voice_pick": "Voice samples", "voice_trial": "Pick the Shorts' voice", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
+    "duty": "A dated duty of yours", "shorts_kept": "Shorts are being kept", "budget_guard": "Budget guard", "split": "Shorts this month", "voice_budget": "Budget for new voice", "clip_price": "A clip price changed", "recharge": "A balance ran out", "scout_price": "A price changed",
     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
+    "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
+    "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
+    "budget": "New tools wait: money",      # the tools join part B (h2)
 }
+
+def title_of(ref, start=False):
+    """JOINB J8 (W-c, W's words rule): the video a card is about, by its TITLE in quotes - never its id - from the episode id, a Short's id or a YouTube
+    id; 'a video' when no row names it ('A video' at the start of a sentence: start=True)."""
+    ref = str(ref or "")
+    if ref:
+        st = store()
+        for tab, keys in (("Episodes", ("episode_id", "yt_id")), ("Specials", ("id", "yt_id"))):
+            t = next((str(r.get("title") or "").strip() for r in st.rows(tab) if any(str(r.get(k) or "") == ref for k in keys)), "")
+            if t: return f"'{t}'"
+    return "A video" if start else "a video"
 
 def name(kind):
     """The kind's plain name, as a list row and the dashboard show it (within 24 characters, WhatsApp's limit): `NAMES`; a kind outside it keeps its own
@@ -126,6 +142,18 @@ def _on():
 
 def _india_day(): return now_utc().astimezone(IST).date().isoformat()
 
+def his_time(t, day=True):
+    """JOIN3 P3 (his item 638): a clock time as he reads it - India's time (IST: the zone his quiet hours, digest and day run on; no cell names
+    another), short and human, no zone letters: "Mon 14 Dec, 5:49 pm" (day=False: "5:49 pm"). `t`: an aware datetime, one with no zone (UTC,
+    as the Sheet keeps it) or an ISO time ("...Z"); what cannot be read is shown as it came."""
+    x = t if isinstance(t, dt.datetime) else parse_iso(str(t or "").strip())
+    if x is None:
+        try: x = dt.datetime.fromisoformat(str(t or "").strip().replace("Z", "+00:00"))      # "...00.000Z", "2026-12-12 15:00"
+        except ValueError: return str(t or "")
+    x = (x if x.tzinfo else x.replace(tzinfo=dt.timezone.utc)).astimezone(IST)
+    clock = f"{x.hour % 12 or 12}:{x:%M} {'am' if x.hour < 12 else 'pm'}"
+    return f"{x:%a} {x.day} {x:%b}, {clock}" if day else clock
+
 def link(verb, aid):
     """The one-tap link of an owner action (v12 V4: public - the brief's Undo links use it)."""
     from urllib.parse import quote
@@ -166,11 +194,28 @@ def open_rows(tier=None):
     return [r for r in store().rows("Owner_Actions") if r.get("status") in ("OPEN", "QUEUED") and (tier is None or r.get("tier") == tier)]
 
 
+def close_key(key, why, prefix=False):
+    """FACE2 F5: the point that SAW a cause gone closes the open rows of its key (`prefix`: every key that starts with `key`), as manage.kill_check
+    closes its own: status ANSWERED, answer "done: <why>". The morning message and both screens then stop showing it. Never raises; returns how many closed."""
+    n = 0
+    try:
+        for r in open_rows():
+            k = str(r.get("dedupe_key") or "")
+            if k == key or (prefix and k.startswith(key)):
+                store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": ("done: " + str(why))[:120]}); n += 1
+    except Exception as e: log(f"the rows of {key} were not closed: {scrub(e)[:120]}", "WARN")
+    return n
+
+
 def send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False):
     """Create the owner action (and deliver it if its tier says so). Returns the row id, or the id of an identical open row.
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of
     the ALARM list is an incident (`_alarm`): it can never be muted, and a repeat is counted on it."""
     tier = tier if tier in TIERS else "week"
+    if kind != "org_stuck" and kind in quiet_kinds():             # ROLES B2 (item 636): an organisation notice that needs no act of his is the desk's log line, never a message (cell ORG_QUIET_KINDS)
+        log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
+    if phone_on() and kind in TECH_KINDS:                         # JOB 4 (a): a technical note that needs no act of his never reaches him - the desk reads it in the log
+        log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
     if _on(): buttons, default, expires_h, dedupe_key = _shape(kind, episode, buttons, default, expires_h, dedupe_key)
     st = store(); key = dedupe_key or f"{kind}|{episode or ''}"
@@ -228,6 +273,7 @@ def _shape(kind, episode, buttons, default, expires_h, dedupe_key):
     if k == HOLD and not buttons: buttons = [("Done", "OK")]
     if k == HOLD and kind != "org_lever": expires_h = None                              # v12 B-OWNER (DQ-CR1): a hold never closes by time - its row stays OPEN until his tap, or until contract.hold_sweep finds the video no longer held
     if kind in WAITS: expires_h = None                              # FINISHED BY FABLE (CA2-12): a card for a thing still open never closes by time, whatever its caller gave
+    if k == CARD and not buttons and kind not in WAITS and not expires_h: expires_h = INFORM_KEEP_H      # FACE2 F8: a card with no answer to give closes as an inform row does, never stays for ever
     if k == INFORM and kind not in STANDING_KINDS:
         if expires_h is None: expires_h = INFORM_KEEP_H
         if dedupe_key is None: dedupe_key = f"{kind}|{episode or ''}|{_india_day()}"
@@ -249,11 +295,26 @@ def whole(text, n):
     if len(text) > n and s >= 0 and s + len(re.match(r"\S+", text[s:]).group(0)) > n: return text[:s].rstrip()
     return text[:n]
 
+_BREAK = re.compile(r"<br\s*/?>|</(?:p|div|li|tr|h[1-6]|ul|ol|table)\s*>", re.I)      # TOOLS PART B W1: the tags that end a line
+
+def lines_of(text):
+    """TOOLS PART B W1/W13: a text or a mail's html as its plain lines - a line break, <br> and the end of a paragraph, a list item or a table row end
+    a line (a tag that ends a line never glues two words: "Late?Uploaded" was one); every other tag goes; the spaces of a line run together; no
+    empty line. `core._plain` stays the one plain line of each."""
+    t = _BREAK.sub("\n", str(text or "")).replace("\r", "\n")
+    return [x for x in (" ".join(_plain(p).split()) for p in t.split("\n")) if x]
+
+def one_line(text):
+    """TOOLS PART B W1: the lines as ONE line, for a place that takes no line break (a template's parameter, an e-mail subject): a line that does not
+    end in its own stop ends in " -", so no two lines run together."""
+    ls = lines_of(text)
+    return " ".join(x if k == len(ls) - 1 or x.rstrip("\"')")[-1:] in ".!?:;" else x + " -" for k, x in enumerate(ls))
+
 def subject(text, n=70):
     """finish-7dec 12 (02 item 596): an e-mail subject from a row's words, at most `n` characters: the whole sentences that fit; when the first one
     alone is longer, its whole words that fit and "..." - never a cut inside a word (the cut at 70 made "If you do nothing" read "If you do not": the
     opposite of the card)."""
-    t = " ".join(str(text).split())
+    t = " ".join(one_line(text).split())
     if len(t) <= n: return t
     ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", t) if m.end() <= n]
     if ends: return t[:ends[-1]]
@@ -263,11 +324,11 @@ def _screen_text(subject, html, buttons=()):
     """R1-52 (4), inside PART 2 (item 149: the screens are the road, the mail the copy): a mail's words as its row shows them. A link he must follow is
     written out as the memo writes one in a row - "<the link's words>: <address>" - before the tags go: only https, never an address with a query or a
     fragment, and never in a row that carries a button that asks (there the button is the road). The cut at 1,500 characters never leaves half an
-    address. `core._plain` stays the one definition of a plain line."""
+    address. `core._plain` stays the one definition of a plain line. TOOLS PART B W1/W13: the mail's lines stay lines (`lines_of`)."""
     body = str(html)
     if not asks({"buttons": json.dumps([[str(l), str(v)] for l, v in (buttons or ())])}):
         body = _LINK.sub(lambda m: m.group(2) if _plain(m.group(2)) == m.group(1) else f"{m.group(2)}: {m.group(1)}", body)
-    return whole(_plain(str(subject) + ". " + body), 1500)
+    return whole("\n".join(lines_of(str(subject) + ". " + body)), 1500)
 
 
 def mail(kind, subject, html, level="essential", screens=True, buttons=(), episode=None, default=None, expires_h=None, dedupe_key=None, text=None):
@@ -305,7 +366,7 @@ def _alarm(kind, text, buttons, episode, default, expires_h, key, mailed=False, 
         t = parse_iso(r.get("delivered_at"))
         if t and (now - t).total_seconds() >= ALARM_REGROUP_H * 3600:
             since = (parse_iso(r.get("created")) or now).astimezone(IST)
-            _tell(r, now, f"x{n} since {since:%a %H:%M}: {str(text)[:1400]}")
+            _tell(r, now, f"x{n} since {his_time(since)}: {str(text)[:1400]}")      # TOOLS PART B W7: his India clock words
         return r["id"]
     aid = _new_id(); exp = (now + dt.timedelta(hours=float(expires_h))).strftime("%Y-%m-%dT%H:%M:%SZ") if expires_h else ""
     btns = list(buttons or ()) or [("Seen", "SEEN")]
@@ -360,17 +421,126 @@ def alarm_retry(now=None):
         if r.get("id") in last and last[r["id"]].get("status") != "failed" and not owed: continue
         if recent.get(r.get("id"), 0) >= 3: continue                   # R1-116: three pushes in 24 h - it waits; the e-mail and the dashboard carry it
         k = int(r.get("count") or 1)
-        words = f"x{k} since {(parse_iso(r.get('created')) or now).astimezone(IST):%a %H:%M}: {str(r.get('last_text') or r.get('text'))}" if k > 1 else None
+        words = f"x{k} since {his_time(parse_iso(r.get('created')) or now)}: {str(r.get('last_text') or r.get('text'))}" if k > 1 else None      # TOOLS PART B W7
         if _tell(r, now, words): n += 1
     return n
 
+
+# ------------------------------------------------------------------ JOB 4 (a): every message reads on a phone (cell PHONE_SHAPE_ON)
+PHONE_LINES = 3            # a message on his phone: a headline, at most this many lines, one action
+PHONE_LINE_CHARS = 160     # a line longer than this ends with its whole words that fit and " ..." (an https address is never cut)
+TECH_KINDS = ("card_rule", "org_cap")      # technical notes that need no act of his: the desk's log line, never a message to him
+OUTSIDE_WORDS = ("comment_reply",)      # K8: kinds whose text carries words written by someone outside (a viewer's comment): escaped in every e-mail body
+PHONE_HEADS = {"voice_month": "The voice and sound this month", "special_held": "Kept, not posted", "ab_ready": "A/B test is ready", "comment_reply": "A reply is ready",
+               "desk_late": "About your input", "similar_script": "A script was too alike"}      # REVIEW1 A8: never a headline made from a kind name      # the headline of a row that asks nothing (NAMES names the kinds that ask)
+
+def phone_on(): return _on() and S("PHONE_SHAPE_ON", bool)
+
+def quiet_kinds():
+    """ROLES B2 (item 636): the organisation's notice kinds that need no act of his (cell ORG_QUIET_KINDS); empty = every one is sent as before."""
+    return {x.strip() for x in str(S("ORG_QUIET_KINDS") or "").split(",") if x.strip()}
+
+def sentences(text):
+    """The sentences of a text, in order - a line of the text (`lines_of`) always ends one; never a cut inside quotes, nor before a small letter
+    (a quoted sentence inside a sentence: 'It opens "The moon stops." and promises ...')."""
+    out = []
+    for t in lines_of(text):
+        cuts = [m for m in re.finditer(r"(?<=[.!?])\s+(?![a-z])|(?<=[.!?]\")\s+(?![a-z])", t) if t[:m.start()].count('"') % 2 == 0      # never inside quotes
+                and not re.fullmatch(r"\s*\d{1,3}[.)]", t[:m.start()])]                                       # W2: nor after a list's "1." at a line's start
+        out += [x for x in (t[a:b].strip() for a, b in zip([0] + [m.end() for m in cuts], [m.start() for m in cuts] + [len(t)])) if x]
+    return out
+
+def labels(row):
+    """The words of a row's buttons, as he sees them."""
+    try: return [str(l) for l, _v in json.loads(row.get("buttons") or "[]") if str(l).strip()]
+    except Exception: return []
+
+def says_button(s, names):
+    """TOOLS PART B W2 (ruling A5): does sentence `s` say what one of his buttons does - it names the button's words, as they are written on it
+    (a numbered one also by its range: "Topic 1 to Topic 8" names "Topic 3")?"""
+    def _in_range(b):
+        m = re.fullmatch(r"(.+) (\d+)", str(b))
+        return bool(m) and any(int(a) <= int(m.group(2)) <= int(z) for a, z in re.findall(re.escape(m.group(1)) + r" (\d+) to " + re.escape(m.group(1)) + r" (\d+)", s))
+    return any(re.search(r"(?<![A-Za-z0-9])" + re.escape(b) + r"(?![A-Za-z0-9])", s) or _in_range(b) for b in names)
+
+def phone_lines(text, n=PHONE_LINES, width=PHONE_LINE_CHARS, buttons=()):
+    """A row's words as at most `n` lines for a phone: its first sentences, each whole when it fits `width` characters, else its whole words that
+    fit and " ..." - an https address is whole or not there. Returns (lines, cut): cut = some words were left out.
+    TOOLS PART B W2 (ruling A5): a sentence that says what one of his `buttons` does is always kept, whole and in its place (never cut, never
+    left for another screen); the first sentence (what the card is) stays too; the next sentences fill the room left, and only these make the lines
+    more than `n`."""
+    sents = sentences(text)
+    if n <= 0 or not sents: return [], bool(sents)
+    said = [k for k, s in enumerate(sents) if buttons and says_button(s, buttons)]
+    need = ([0] if said and 0 not in said else []) + said
+    keep = sorted(set(need) | set([k for k in range(len(sents)) if k not in need][:max(0, n - len(need))]))
+    out = []
+    for k in keep:
+        s = sents[k]
+        if len(s) > width and k not in said:
+            keep_ = ""
+            for w in s.split(" "):
+                if keep_ and len(keep_) + 1 + len(w) > width:
+                    if w.startswith("https://"): keep_ += " " + w
+                    break
+                keep_ = f"{keep_} {w}".strip()
+            s = keep_.rstrip(" ,;:-") + " ..."
+        out.append(s)
+    return out, out != sents
+
+def fit(text, n, buttons=()):
+    """TOOLS PART B W2: `text` in at most `n` characters, its lines kept - whole sentences only, never half of one (the first alone longer: its whole
+    words and " ..."); a sentence that says what one of his `buttons` does is kept whole even past `n`."""
+    t = str(text or "")
+    if len(t) <= n: return t
+    out, size, full = [], 0, False
+    for line in t.split("\n"):
+        keep = []
+        for s in sentences(line):
+            if says_button(s, buttons) or (not full and size + len(s) + 1 <= n): keep.append(s); size += len(s) + 1
+            elif not full and size == 0: keep.append(subject(s, n).rstrip(".") + " ..."); size = n; full = True
+            else: full = True
+        if keep: out.append(" ".join(keep))
+    return "\n".join(out)
+
+WATCH_RE = re.compile(r"\bWatch[^:.<]{0,40}: (https://[^\s<>\"']+?)(?=[.,;]?(?:\s|$|<))")      # K5: 'Watch: <link>', 'Watch it (private): <link>', 'Watch that minute: <link>'
+
+def watch(text):
+    """K5 (MEND list): (the text without its Watch phrase, the film's link or "") - a card about a made film shows 'Watch: <link>' on a line of its
+    own, on WhatsApp, in the e-mail and on the dashboard, never cut and never counted in the PHONE_LINES."""
+    t = str(text or ""); m = WATCH_RE.search(t)
+    if not m: return t, ""
+    return (t[:m.start()].rstrip() + " " + t[m.end():].lstrip(".,; ")).strip(), m.group(1)
+
+def phone(row, tail=None):
+    """His WhatsApp words of a row: the headline (its plain name), at most PHONE_LINES lines - what his silence does (`tail`; by default its
+    default_action) is the last - and, where words were left out, where the whole text is (the dashboard).
+    TOOLS PART B W2 (ruling A5): the card ITSELF says what each of his buttons does (`phone_lines` keeps those sentences) and what his silence does;
+    it never sends him to the e-mail - a kind whose text no screen shows (DASH_PRIVATE) names no other place."""
+    d = str(row.get("default_action") or "")
+    tail = (f"If you do nothing: {d}." if d else "") if tail is None else tail
+    words, film = watch(row.get("text"))                          # K5: the film's link is a line of its own, outside the PHONE_LINES
+    btn = labels(row); lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0), buttons=btn)
+    if btn == ["Seen"] and lines and not says_button(words, btn): lines[-1] += " Seen closes this message."      # TOOLS PART B W2: an alarm's one button, said
+    if cut and lines and row.get("kind") not in DASH_PRIVATE: lines[-1] += " (whole text: your dashboard)"
+    return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or name(row.get('kind'))}*"] + lines + ([f"Watch: {film}"] if film else []) + ([tail] if tail else []))
 
 def _email_body(row):
     btns = json.loads(row.get("buttons") or "[]")
     links = " ".join(f"<a href='{link(v, row['id'])}'>{l}</a>" for l, v in btns if link(v, row["id"]))      # dashboard redesign: the mail template makes the first answer its one button
     d = str(row.get("default_action") or ""); said = next((l for l, v in btns if v == d), "")      # the default in his words: the answer it stands for
-    dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (at {row['expires_at'][:16].replace('T', ' ')} UTC)" if row.get("expires_at") else "") + ".</i></p>") if d else ""
-    return f"<p>{row['text']}</p>" + (f"<p data-answers='1'>{links}</p>" if links else "") + dflt
+    dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (by {his_time(row['expires_at'])})" if row.get("expires_at") else "") + ".</i></p>") if d else ""
+    words = row["text"]
+    if row.get("kind") in OUTSIDE_WORDS and not (phone_on() and row.get("kind") not in DASH_PRIVATE):
+        from html import escape                                   # K8 (MEND list, review 12): a viewer's words are text, never mark-up, on this path too
+        words = escape(str(words or ""), quote=False)
+    if phone_on() and row.get("kind") not in DASH_PRIVATE:        # JOB 4 (a): three lines and one button; the e-mail of a kind no screen shows keeps every word
+        words, film = watch(words)                                # K5: the film's link on a line of its own, outside the three lines
+        lines, cut = phone_lines(words, PHONE_LINES - (1 if d else 0), buttons=labels(row))      # TOOLS PART B W2: what each button does stays
+        from html import escape
+        words = "<br>".join(escape(x, quote=False) for x in lines) + (" <i>(whole text: your dashboard)</i>" if cut else "") + (f"<br>Watch: <a href='{escape(film)}'>{escape(film)}</a>" if film else "")
+    else: words = str(words or "").replace("\n", "<br>")          # TOOLS PART B W13: a row's lines stay lines in the mail
+    return f"<p>{words}</p>" + (f"<p data-answers='1'>{links}</p>" if links else "") + dflt
 
 
 def _deliver_now(row):
@@ -402,17 +572,36 @@ def flush():
     return n
 
 
+SETTLED = "That was already settled: "      # REVIEW1 A11: the first words of the answer to a late or second tap
+
+def settled(row):
+    """REVIEW1 A11: what a late or second tap is told, in plain words - what happened to the message (never its id, never "already ANSWERED")."""
+    st, a = str(row.get("status") or ""), str(row.get("answer") or "").strip().rstrip(".")
+    try: label = next((str(l) for l, v in json.loads(row.get("buttons") or "[]") if str(v) == a), "")
+    except Exception: label = ""
+    if st == "DEFAULTED": what = f"it ran by default ({a or row.get('default_action') or 'nothing changed'})"
+    elif st == "EXPIRED": what = "it closed by itself; nothing was needed"
+    elif a.startswith(SELF_CLOSED): what = "it " + a
+    elif a.startswith("done: "): what = a[len("done: "):]
+    elif a == "cleared": what = "a newer message took its place"
+    elif label: what = f'you tapped "{label}"'
+    elif not a or re.match(r"^[A-Z]{2,}(\s|\||$)", a): what = "it was answered"      # a verb no button names is never shown to him
+    else: what = a
+    return SETTLED + what.rstrip(".") + "."
+
 def answer(aid, choice, who="owner"):
     """The owner's tap. Verbs the old flows understand (PICK..., MODE..., APPROVE DRAFT...) are passed to preview.decide; others are recorded + handled."""
     _ensure_handlers()
     st = store(); row = next((r for r in st.rows("Owner_Actions") if r.get("id") == aid), None)
     if not row: raise RuntimeError(f"unknown action {aid}")
     if row.get("status") == "ANSWERED" and row.get("answer") == "cleared" and row.get("kind") in WAITS:      # FINISHED BY FABLE (CA3-3; R1-104 (b)): a tap on a card a newer reminder replaced reaches the card that stands - its verb names the memo
-        pre = str(row.get("dedupe_key") or "").rsplit("|", 1)[0] + "|"
-        new = next((r for r in open_rows() if r.get("kind") == row["kind"] and str(r.get("dedupe_key") or "").startswith(pre)), None)
+        pre = str(row.get("dedupe_key") or "").rsplit("|", 1)[0] + "|"; tail = str(row.get("dedupe_key") or "").split("|", 1)[-1]      # JOB 19 (12, C6): or the same matter under a
+        new = next((r for r in open_rows() if r.get("kind") == row["kind"] and (str(r.get("dedupe_key") or "").startswith(pre)                # later key (duty|<day>|<what> -> duty_late|<day>|<what>)
+                    or (row["kind"] == "duty" and str(r.get("dedupe_key") or "").split("|", 1)[-1] == tail))), None)
         if new: return answer(new["id"], choice, who)
-    if row.get("status") not in ("OPEN", "QUEUED"): return f"{aid} already {row.get('status')}"
+    if row.get("status") not in ("OPEN", "QUEUED"): return settled(row)
     st.update("Owner_Actions", "id", aid, {"status": "ANSWERED", "answered_at": iso(), "answer": str(choice)[:120], "channel": who})
+    _default_alarms_gone()                                        # REVIEW1 A9: his tap settles the card - an alarm of its failed default leaves now
     out = ""
     try:
         if re.match(r"^(PICK |MODE |APPROVE DRAFT|REJECT DRAFT|APPROVE SHEET|REDO SHEET)", str(choice).upper()):
@@ -441,12 +630,31 @@ def expire_defaults(now=None):
                 log(f"default action failed for {r['id']}: {scrub(e)[:160]}", "WARN")
                 try: st.update("Owner_Actions", "id", r["id"], {"status": r.get("status"), "answered_at": r.get("answered_at") or "", "answer": r.get("answer") or ""})
                 except Exception as x: log(f"the card {r['id']} whose default failed was not opened again: {scrub(x)[:120]}", "WARN")
-                try: send("pipeline_stop", f"A default stopped with an error: \"{name(r.get('kind'))}\" - \"{r.get('default_action') or 'its expiry'}\" may not have been applied ({type(e).__name__}). "
+                try: send("pipeline_stop", f"A default stopped with an error: \"{name(r.get('kind'))}\" - \"{r.get('default_action') or 'its expiry'}\" may not have been applied. "      # FACE2 T2: the error's name is in the log line above
                           "The message stays open: you can still answer it, and the default is tried again at the next run.", tier="now", urgent=True,
                           episode=r.get("episode_id") or None, dedupe_key=f"pipeline_stop|default|{r['id']}")
                 except Exception as x: log(f"the alarm for the failed default of {r['id']} was not sent: {scrub(x)[:120]}", "WARN")
                 continue
         n += 1
+    _default_alarms_gone(now)
+    return n
+
+def _default_alarms_gone(now=None):
+    """REVIEW1 A9 (Duet job 16 A4): the alarm "A default stopped with an error" (key pipeline_stop|default|<card>) closes by itself once its card is no
+    longer open - the default ran at a later try, his tap answered the card, or its sender closed it: status ANSWERED, channel "self", "closed by
+    itself: ..." (both screens show it 48 hours as the other self-closed alarms). Never raises. Returns how many closed."""
+    n = 0
+    try:
+        rows = store().rows("Owner_Actions"); by = {r.get("id"): r for r in rows}; pre = "pipeline_stop|default|"
+        for a in rows:
+            k = str(a.get("dedupe_key") or "")
+            if a.get("status") not in ("OPEN", "QUEUED") or not k.startswith(pre): continue
+            c = by.get(k[len(pre):])
+            if not c or c.get("status") in ("OPEN", "QUEUED"): continue      # a card not on record is never closed by a guess; an open card keeps its alarm
+            why = ("the default ran at a later try" if c.get("status") == "DEFAULTED" else "you answered the message" if c.get("channel") not in ("", "self", None)
+                   and not str(c.get("answer") or "").startswith("done: ") else "the message was settled")
+            store().update("Owner_Actions", "id", a["id"], {"status": "ANSWERED", "answered_at": iso(now), "answer": (SELF_CLOSED + ": " + why)[:120], "channel": "self"}); n += 1
+    except Exception as e: log(f"the alarms of failed defaults were not closed: {scrub(e)[:120]}", "WARN")
     return n
 
 
@@ -497,6 +705,31 @@ def _digest_due(now=None):
     return str(S("DIGEST_SENT_AT") or "")[:10] != now.date().isoformat()
 
 
+STATUS_WORDS = {"RESUMING": "the job's time ran out mid-way; it carries on from where it stopped at the next run, nothing is bought again - nothing to do"}      # the join (LONG L5)
+
+def plain_status(status):
+    """The join: a long video's status as he reads it - STATUS_WORDS, else the status as it is."""
+    return STATUS_WORDS.get(str(status or "").strip().upper(), str(status or ""))
+
+def plain_notes(text):
+    """The join (LONG L2, L5, L6): an Episodes note as he reads it - never "attempts=N", "moved=1", "stops=N" or "degraded: ..."; each says what happened
+    and what he gets, with nothing for him to do."""
+    out = []; kept = 0
+    for part in [x.strip() for x in str(text or "").split(" | ") if x.strip()]:
+        low = part.lower()
+        if re.fullmatch(r"attempts=\d+", low): out.append(""); continue
+        if low == "moved=1": out.append("It was moved once to the next free slot."); continue
+        m = re.fullmatch(r"stops=(\d+)", low)
+        if m: out.append(f"The job's clock stopped it cleanly {m.group(1)} time(s); each time it went on from where it stopped."); continue
+        if low.startswith("stopped by the job clock: "):
+            out.append(f"The job's time ran out ({part[len('stopped by the job clock: '):].strip()}): it carries on at the next run, nothing is bought again."); continue
+        if low.startswith("degraded: "):
+            said = [("its on-screen words used a plain font (the house font could not be fetched)" if x.strip().lower().startswith("plain font") else x.strip())
+                    for x in part[len("degraded: "):].split("; ") if x.strip()]
+            out.append("Made with a stand-in: " + "; ".join(said) + ". Nothing to do."); continue
+        out.append(part if part.endswith(".") else part + "."); kept += 1
+    return str(text or "").strip() if kept == len(out) else " ".join(x for x in out if x)      # no mark in it: his words exactly as they were written
+
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
     if not force and not _digest_due(now): return False
@@ -525,7 +758,7 @@ def digest(now=None, force=False):
         lines.append(f"<p><b>Mode:</b> {G.budget_mode()} · Your money this month: Rs {spent:.0f} of Rs {G.cap_inr():.0f}." + (f" Claude credit paid another Rs {cover:.0f}." if cover > 0 else "") + "</p>")
     else: lines.append(f"<p><b>Mode:</b> {G.budget_mode()} · <b>spend this month:</b> Rs {spent:.0f} of Rs {G.cap_inr():.0f}"
                        + (f" (about Rs {cover:.0f} of it covered by free credits)" if cover > 0 else "") + "</p>")
-    lines.append("<p><b>This week:</b> " + (", ".join(f"{str(e.get('title') or e.get('episode_id'))[:50]} [{e.get('status')}]" for e in recent) or "no videos yet") + "</p>")
+    lines.append("<p><b>This week:</b> " + (", ".join(f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent) or "no videos yet") + "</p>")
     if _on():                                                                              # PK1: every self-close since the previous digest, once
         try:
             from html import escape as _esc
@@ -573,7 +806,7 @@ def out_of_band(kind, text, kv=None):
     try: seen = (kind, day) in _OOB_SENT or (kv is not None and kv.get(key) == day)
     except Exception: seen = (kind, day) in _OOB_SENT
     if seen: return None
-    line = whole(re.sub(r"\s+", " ", _plain(scrub(text))).strip(), 700) or "-"
+    line = whole(one_line(scrub(text)), 700) or "-"                  # TOOLS PART B W1: a template's parameter is one line, no two lines run together
     d0 = C.DEFAULTS
     body = {"type": "template", "template": {"name": d0["WA_OPEN_TEMPLATE"][0], "language": {"code": d0["WA_TEMPLATE_LANG"][0]}, "components": [
         {"type": "body", "parameters": [{"type": "text", "text": "Alarm"}, {"type": "text", "text": line}]},

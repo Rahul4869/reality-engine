@@ -40,7 +40,9 @@ def _mean(xs):
     return sum(xs) / len(xs) if xs else 0.0
 
 def _day(d): return f"{d.day} {d:%b}"
-def _when(t): return f"{t.day} {t:%b %H:%M} UTC"
+def _when(t):
+    from whatifs.notify import his_time      # JOIN3 P3 (his item 638): his time, never a UTC clock
+    return his_time(t)
 
 def klass(wf, job):
     """Which share of the month a job's minutes belong to: "test" (a change's tests and builds), "prod" (a long video, a Short, a fix) or "base"."""
@@ -278,3 +280,7 @@ def each_tick(now=None):
             from whatifs import builds as BLD
             if BLD.dispatch("claude-build.yml", kept[0]): set_setting("MACHINE_HELD_BUILDS", json.dumps(kept[1:]))
     except Exception as x: log(f"machine time: a held change was not started ({scrub(x)[:160]})", "WARN")
+    try:                                                    # item 630 (TOOLS I2, AMENDMENT 1): a build that waited for the 1st starts at the first tick of a later month, through the build money door again
+        from whatifs import builds as BLD
+        BLD.start_waiting(now)
+    except Exception as x: log(f"a build waiting for the 1st was not started ({scrub(x)[:160]})", "WARN")

@@ -925,8 +925,8 @@ def test_one_ask_a_day_oldest_first_and_never_the_last_now_place(verdict_on):
     a = next(x for x in core.store().rows("Owner_Actions") if x["id"] == r["action_id"])
     assert a["kind"] == "owner_verdict" and a["tier"] == "now" and a["episode_id"] == "SHA" and a["default_action"] == "" and a["dedupe_key"] == "verdict|SHA"
     assert json.loads(a["buttons"]) == [["Good", "VERDICT SHA UP"], ["Not good", "VERDICT SHA DOWN"]]
-    assert a["text"] == ("Your verdict on the new Short 'A pillow Short': https://youtu.be/ytS - one tap. If you want to say why: tab Owner_Verdicts, row SHA, column text - "
-                         "your Sheet is private; the mail link's title is a public page, never type the why there.")
+    assert a["text"] == ("Your verdict on the new Short 'A pillow Short': https://youtu.be/ytS - tap Good or Not good. To say why, type it in your Sheet's "      # TOOLS PART B W6 (moved BY DESIGN): no "row SHA, column text"
+                         "Owner_Verdicts tab, on the row of 'A pillow Short', under 'text' (your Sheet is private; the mail link's title is a public page, never type the why there).")
     h = (core.parse_iso(a["expires_at"]) - core.parse_iso(a["created"])).total_seconds() / 3600; assert abs(h - 336) < 0.02
     V.sync(); assert len(core.store().rows("Owner_Verdicts")) == 1                                # OWNER_VERDICT_ASK_MAX_PER_DAY = 1
     verdict_on("OWNER_VERDICT_ASK_MAX_PER_DAY", "9"); verdict_on("NOTIFY_NOW_MAX_PER_DAY", "2")
@@ -964,7 +964,7 @@ def test_an_unreadable_tap_asks_once_more_then_points_to_the_tab(verdict_on):
     assert NT.answer(a1, "VERDICT SHU MAYBE") == "I could not read that: tap Good or Not good on the new message"
     a2 = _vrow("SHU")["action_id"]; asks = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "owner_verdict" and x.get("episode_id") == "SHU"]
     assert a2 != a1 and len(asks) == 2 and asks[1]["dedupe_key"] == "verdict|SHU|2" and asks[1]["text"] == asks[0]["text"]
-    assert NT.answer(a2, "hmm") == "type up or down in tab Owner_Verdicts, row SHU"
+    assert NT.answer(a2, "hmm") == "type up or down in your Sheet's Owner_Verdicts tab, on that video's row, under 'verdict'"      # TOOLS PART B W6 (moved BY DESIGN)
     assert len([x for x in core.store().rows("Owner_Actions") if x.get("kind") == "owner_verdict" and x.get("episode_id") == "SHU"]) == 2 and not _vrow("SHU")["seen"]
 
 def test_a_typed_verdict_is_read_closes_its_message_and_his_words_are_never_overwritten(verdict_on):
@@ -1203,14 +1203,14 @@ def test_the_second_message_and_his_line_through_the_link(line_on):
     assert [a["kind"] for a in acts] == ["owner_verdict", "maker_line"]
     a = acts[1]
     assert (a["tier"], a["dedupe_key"], json.loads(a["buttons"])) == ("week", "makerline|SHL", [["My line", "LINE SHL"]])
-    assert a["text"] == ("Your own last words for 'Pillow Short' (optional): add ONE sentence after LINE SHL in this link's title, or type it in tab Owner_Verdicts, row SHL, "
-                         "column maker_line. If viewers pick this topic it becomes a long video and your sentence ends it: would you keep this world? At most 30 words through this link "
-                         "(its title is a public page, like your line will be); up to 40 words in the tab. No line from you = none in the video.")
+    assert a["text"] == ("Your last words for 'Pillow Short', if you like: a long video of its topic would end on your answer to: would you keep this world? "      # TOOLS PART B W10/W6 (moved BY DESIGN): compact, no id
+                         "Silence is fine; to give it, type ONE sentence (up to 40 words) in your Sheet's Owner_Verdicts tab, on that Short's row, under 'maker_line', "
+                         "or tap My line in the e-mail and end its link's title with it (30 words at most; that title is public).")
     h = (core.parse_iso(a["expires_at"]) - core.parse_iso(a["created"])).total_seconds() / 3600; assert abs(h - 336) < 0.02
     out = NT.answer(a["id"], "LINE SHL")                                                                 # a tap without words has spent the message: the same ask once more
     again = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "maker_line" and x.get("episode_id") == "SHL"]
     assert "No words came with your tap" in out and len(again) == 2 and again[1]["dedupe_key"] == "makerline|SHL|2" and again[1]["text"] == a["text"]
-    assert NT.answer(again[1]["id"], "LINE SHL") == "Type your sentence in tab Owner_Verdicts, row SHL, column maker_line."
+    assert NT.answer(again[1]["id"], "LINE SHL") == "Type your sentence in your Sheet's Owner_Verdicts tab, on the row of 'Pillow Short', under 'maker_line'."      # TOOLS PART B W6 (moved BY DESIGN)
     assert len([x for x in core.store().rows("Owner_Actions") if x.get("kind") == "maker_line" and x.get("episode_id") == "SHL"]) == 2
     ans = lambda c: MK._answer({"episode_id": "SHL"}, c)
     assert ans("LINE SHL " + GOOD_LINES[0]) == f"Kept: \"{GOOD_LINES[0]}\". If viewers pick this topic, its long video ends on your sentence."
@@ -1224,7 +1224,7 @@ def test_the_second_message_and_his_line_through_the_link(line_on):
     assert _vrow("SHL")["line_used"] == "" and _vrow("SHL")["maker_line"] == "Never - my coffee is sacred."
     core.store().append("Owner_Verdicts", [_mkrow("SHX", "other", "", "")])                              # (V1c finish, C8) the message's own ref decides, never the ref typed after LINE
     out = MK._answer({"episode_id": "SHL"}, "LINE SHX No.")
-    assert out.startswith("That link is for SHL") and _vrow("SHX")["maker_line"] == "" and _vrow("SHL")["maker_line"] == "Never - my coffee is sacred.", out
+    assert out.startswith("That link is for another video: nothing was changed.") and _vrow("SHX")["maker_line"] == "" and _vrow("SHL")["maker_line"] == "Never - my coffee is sacred.", out
 
 def test_a_typed_line_is_seen_once_and_a_refused_or_late_one_is_told_once(line_on):
     V = _VER(); line_on("OWNER_VERDICT_SINCE", _ago(days=3)); line_on("OWNER_VERDICT_ASK_MAX_PER_DAY", "9"); line_on("NOTIFY_NOW_MAX_PER_DAY", "9")
@@ -1554,6 +1554,42 @@ def test_the_rescue_swaps_to_a_runner_up_of_the_same_scene(story_on, monkeypatch
     calls = T85._fakes(monkeypatch, 40 * 20, tmp_path); T85._hist(3); T85._live("EPRESC", 40)
     monkeypatch.setattr(MG, "_fetch_some", lambda ep, a, names: {"release.json": str(tmp_path / "release.json"), "thumb_b.jpg": b})
     assert MG.pkg_rescue() == [("EPRESC", "swapped title + thumbnail")] and calls["thumb"] == [b]           # ... and the lagging video's swap sets exactly that picture
+
+
+def _b_pictures(monkeypatch, phones, redraws=None):
+    """JOIN5: ART.thumbnail drawn by seed (its phone score from `phones`); a free redraw (ART.recompose) of the picture last drawn scores
+    `redraws[that seed]` (30 by default); the real QC.check_thumb judges them."""
+    from whatifs import art as ART
+    from PIL import Image
+    drawn = []
+    def pic(out_dir, phone):
+        os.makedirs(out_dir, exist_ok=True); p = os.path.join(out_dir, "thumb.jpg"); Image.new("RGB", (64, 36)).save(p); return p, p, phone
+    def thumb(prompt, text, out_dir, ep, side="left", seed=None): drawn.append((seed, prompt)); return pic(out_dir, phones[seed])
+    def redraw(out_dir, text, boost, side="left"): return pic(out_dir, (redraws or {}).get(drawn[-1][0], 30.0))
+    monkeypatch.setattr(ART, "thumbnail", thumb); monkeypatch.setattr(ART, "recompose", redraw)
+    return drawn
+
+def test_a_runner_up_too_dull_after_both_free_redraws_has_its_key_art_made_again_once(tmp_path, monkeypatch):
+    """JOIN5 (PR 15's practice run, found offline with the fonts in place: the film after the trial was held by chance of the clock minute - its
+    runner-up's stand-in picture too dull for the phone check, so no runner-up, contract.p_thumbs FAIL, Breakout 78.1 under 80): the main thumbnail
+    has a third step (new key art once) and the runner-up had none. Now _thumb_b makes the B key art again ONCE, as the main thumbnail does."""
+    ep = "EPBB1"; drawn = _b_pictures(monkeypatch, {ep + "B": 30.0, ep + "Bb": 45.0}); out = _dir(tmp_path / "ep")
+    b = EP._thumb_b({"thumb_prompt_b": "a pillow passing the Moon", "thumb_text_b": "LOOK UP"}, {}, out, ep, False)
+    assert b == os.path.join(out, "thumb_b.jpg") and os.path.exists(b), b
+    assert [s for s, _ in drawn] == [ep + "B", ep + "Bb"] and drawn[1][1] == "a pillow passing the Moon, higher contrast, brighter subject", drawn
+
+def test_a_runner_up_whose_remade_key_art_is_dull_too_is_not_used_and_no_third_picture_is_drawn(tmp_path, monkeypatch):
+    ep = "EPBB2"; drawn = _b_pictures(monkeypatch, {ep + "B": 30.0, ep + "Bb": 30.0})
+    assert EP._thumb_b({"thumb_prompt_b": "a pillow passing the Moon", "thumb_text_b": "LOOK UP"}, {}, _dir(tmp_path / "ep"), ep, False) == ""
+    assert [s for s, _ in drawn] == [ep + "B", ep + "Bb"], drawn                                              # at most ONE re-made picture, never a loop
+
+def test_a_remade_runner_up_just_under_the_bar_gets_the_same_two_free_redraws_before_it_is_given_up(tmp_path, monkeypatch):
+    """JOIN5 (the desk's proof on d630816: the re-made picture was checked once with no redraws, and for three of the four minutes that lost
+    the runner-up it landed just under 38 - EP202612120232, 0247, 0401 with Impact as Anton 37.60 / 37.09 / 35.41 - where a free redraw of it
+    passes, 41.28 / 41.09 / 38.44): the two free redraws run again on the RE-MADE picture; still at most one re-made picture."""
+    ep = "EPBB3"; drawn = _b_pictures(monkeypatch, {ep + "B": 30.0, ep + "Bb": 35.0}, {ep + "B": 30.0, ep + "Bb": 40.0}); out = _dir(tmp_path / "ep")
+    b = EP._thumb_b({"thumb_prompt_b": "a pillow passing the Moon", "thumb_text_b": "LOOK UP"}, {}, out, ep, False)
+    assert b == os.path.join(out, "thumb_b.jpg") and [s for s, _ in drawn] == [ep + "B", ep + "Bb"], (b, drawn)
 
 # ================================================================== STEP 6. THE SWEEP AND THE REHEARSAL WALK THE FLOOR, HIS LINE AND ONE STORY (3.10)
 JUDGED = "two first-time viewers (gemini, claude) named this video over the rejected one in 4 of 4 looks; the rejected video beat its frozen picture"

@@ -646,7 +646,7 @@ def test_the_camera_path_is_wired_owners_levers_protected_and_classified():
     a, p = LV.LEVERS["ACT_MIN_S"], LV.LEVERS["PLACE_CHANGES_PER_MIN_MAX"]
     assert REG.may_change("D6", "ACT_MIN_S") and REG.may_change("D6", "PLACE_CHANGES_PER_MIN_MAX")
     assert (a["lo"], a["hi"], a["step"], a["checks"]) == (6, 30, 2, ("camera_path",)) and (p["lo"], p["hi"], p["step"], p["owner"], p["checks"]) == (0.5, 3, 0.25, "up", ("camera_path",))
-    assert all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("camera_path", "camera_shown")) and RND.SHOW_CHECKS == 73          # RB-U1-c: 62 + 2 (DRAWN-b: short_look, look_bar) + 3 (V4b: cliffhanger, psyche_tags, short_psyche) = 67 on the U1 stack. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V1c step 1: + viewer_floor; step 3: + makers_line; step 4: + one_story (pins moved BY DESIGN)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)
+    assert all(k not in RND.ORG_CHECKS and k in RND.metrics() for k in ("camera_path", "camera_shown")) and RND.SHOW_CHECKS == 82          # RB-U1-c: 62 + 2 (DRAWN-b: short_look, look_bar) + 3 (V4b: cliffhanger, psyche_tags, short_psyche) = 67 on the U1 stack. v12 DRAWN step 1: + drawn_plan; step 2: + drawn_shown. v12 V1c step 1: + viewer_floor; step 3: + makers_line; step 4: + one_story (pins moved BY DESIGN)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)  # JOB 3: 75 -> 80 BY DESIGN (+ short_story, short_type, short_open_move, short_scenes, short_bed)
     assert (core.DEFAULTS["CAMERA_PATH_ON"][0], core.DEFAULTS["ACT_MIN_S"][0], core.DEFAULTS["PLACE_CHANGES_PER_MIN_MAX"][0]) == ("TRUE", "12", "1.5")
 
 def test_the_render_draws_a_path_still_from_the_pool_in_its_direction_never_pull_or_roll(camera, setting):
@@ -913,9 +913,8 @@ def test_a_real_offline_short_keeps_its_spoken_first_line_and_the_long_videos_wr
     right after the room. The writer is handed the Short's spoken first sentence, never its archetype's name; a script that begins with it does not
     carry it twice."""
     from tests import test_v12_opening_e2e as E2E
-    from tools.sweep import climb
     E2E._start(monkeypatch, setting); ep = OWN_IDS[4]; sid = "SH" + ep[2:]
-    assert climb(core, ep) is True
+    assert E2E.climb_shipped(ep, setting) is True          # the join: the climbed Short is made on the shipped cells (K1: only a fully checked Short goes out)
     row = LAD.row(sid); man = OPEN.fetch({"ladder": sid}, str(tmp_path))
     assert row["hook_line"] and row["hook_line"] == man["hook"] and row["hook"] in FMT.SHORT_HOOKS and row["hook"] not in row["hook_line"], (row.get("hook_line"), row.get("hook"), man.get("hook"))
     wp = _writer_prompts(monkeypatch)

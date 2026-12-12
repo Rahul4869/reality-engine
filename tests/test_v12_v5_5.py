@@ -114,7 +114,7 @@ def test_the_older_video_call_is_not_changed(real):
     M.ask_video("s", "p", URL + "abc", 45)
     body = real[-1][1]
     assert "mediaResolution" not in body["generationConfig"] and body["contents"][0]["parts"][0]["videoMetadata"]["endOffset"] == "45s"
-    assert list(inspect.signature(M.ask_video).parameters) == ["system", "prompt", "youtube_url", "seconds", "episode"]
+    assert list(inspect.signature(M.ask_video).parameters) == ["system", "prompt", "youtube_url", "seconds", "episode", "role", "fake", "max_tokens", "think"]      # JOIN4: 8bec652 (K11, MEND list) added four keywords with defaults on purpose; the older call and its body are unchanged
 
 
 def test_a_trait_is_true_false_or_unclear_never_a_guess():

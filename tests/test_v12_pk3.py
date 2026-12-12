@@ -120,7 +120,9 @@ def test_pk3_posts_no_reply(monkeypatch, setting, mode):
     assert calls == [] and core.store().rows("Comment_Queue")[0]["status"] == "QUEUED"               # and nothing was posted, the draft untouched
 
 
-def test_pk3_the_viewer_short_takes_the_same_gate_and_card(monkeypatch):
+def test_pk3_the_viewer_short_takes_the_same_gate_and_card(monkeypatch, setting):
+    from tests.conftest import OLD_CLIPS, OLD_MOTION          # K1 (MEND list): only a fully checked Short waits for his Approve - made on the SHIPPED
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])      # clip and motion cells, its file gate runs (as tests/test_v12_motion.py)
     _quiet(monkeypatch); _at(monkeypatch, T0); long_q = "What if the Moon left tonight and never returned?"
     _bench(_row(1, long_q, 9, "comment", "cQ1"))
     r = SH.run(force=True, now=T0)

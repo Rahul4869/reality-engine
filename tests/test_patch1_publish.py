@@ -194,3 +194,18 @@ def test_a_short_is_not_started_when_the_upload_check_cannot_run(monkeypatch):
     assert SH.run(force=True, now=now) == {"ok": False, "skipped": "upload_check_unread"} and _spent() == before
     monkeypatch.setattr(LA, "uploads_open", lambda: True)
     with pytest.raises(_Past): SH.run(force=True, now=now)
+
+
+# ---------------------------------------------------------------- LIVE_AUDIT M5 (D3): a video with no count is skipped, never a crash
+def test_m5_the_view_reader_skips_a_video_whose_count_is_none_and_goes_on(monkeypatch):
+    """LIVE_AUDIT M5 (D3; every learn run, e.g. 47553307087: 'view count failed for b60bT4S-lq4: int() argument must be ... not 'NoneType'').
+    MENDED: a video YouTube does not answer (private, removed) or whose count it hides gives None with one plain line naming it - no crash text -
+    and the next video is still read; a count YouTube gives is returned as before."""
+    from whatifs import publish as PUB
+    lines = []; monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda: {})
+    monkeypatch.setattr(PUB, "log", lambda m, lvl="INFO", *a, **k: lines.append((lvl, str(m))))
+    answers = {"gone1": {"items": []}, "hid22": {"items": [{"statistics": {"likeCount": "3"}}]}, "seen3": {"items": [{"statistics": {"viewCount": "41"}}]}}
+    monkeypatch.setattr(PUB.requests, "get", lambda url, **k: _R(200, answers[url.rsplit("id=", 1)[1]]))
+    assert [PUB.yt_views(v) for v in ("gone1", "hid22", "seen3")] == [None, None, 41]
+    assert len(lines) == 2 and not any("int()" in m or "NoneType" in m or "failed" in m for _, m in lines), lines
+    assert lines[0] == ("INFO", "no public view count for gone1 (YouTube gave none: private, removed or hidden) - skipped"), lines

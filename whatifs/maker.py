@@ -67,9 +67,9 @@ def k(mk):
 
 # ------------------------------------------------------------------ asked at the Short
 def _ask_text(ref, title):
-    return (f"Your own last words for '{title}' (optional): add ONE sentence after LINE {ref} in this link's title, or type it in tab Owner_Verdicts, row {ref}, "
-            f"column maker_line. If viewers pick this topic it becomes a long video and your sentence ends it: {question()} At most 30 words through this link "
-            f"(its title is a public page, like your line will be); up to {S('MAKER_LINE_MAX_WORDS', int)} words in the tab. No line from you = none in the video.")
+    return (f"Your last words for '{title}', if you like: a long video of its topic would end on your answer to: {question()} "      # TOOLS PART B W10/W6: compact, no id
+            f"Silence is fine; to give it, type ONE sentence (up to {S('MAKER_LINE_MAX_WORDS', int)} words) in your Sheet's Owner_Verdicts tab, on that Short's row, under "
+            f"'maker_line', or tap My line in the e-mail and end its link's title with it (30 words at most; that title is public).")
 
 def ask(ref, title, key=None):
     """The SECOND message at a Short's row (one message takes one answer): the how-to first - the digest shows 160 characters of a queued message."""
@@ -89,7 +89,7 @@ def typed(r):
     from whatifs.org import verdicts as VER
     line = " ".join(str(r.get("maker_line") or "").split()); ok, why = usable(line)
     title = r.get("title") or r.get("ref")
-    if not ok: VER.note(r["ref"], f"refused|{_sha(line)}", "maker_line", f"Your line for '{title}' is not used: {why}. Your words stay in tab Owner_Verdicts, row {r['ref']}; type another there.")
+    if not ok: VER.note(r["ref"], f"refused|{_sha(line)}", "maker_line", f"Your line for '{title}' is not used: {why}. Your words stay in your Sheet's Owner_Verdicts tab, on the row of '{title}'; type another there.")
     elif late(r.get("topic")): VER.note(r["ref"], "late", "maker_line", f"Your line for '{title}' came after its long video was planned: it is kept, but that video carries none.")
 
 def _answer(row, choice):
@@ -98,24 +98,24 @@ def _answer(row, choice):
     from whatifs.org import verdicts as VER
     p = str(choice or "").split(None, 2); ref = str((row or {}).get("episode_id") or "")
     if len(p) >= 2 and p[0].upper() == "LINE":
-        if ref and p[1] != ref: return f"That link is for {ref}: nothing was changed. Type your sentence after LINE {ref}, or in tab Owner_Verdicts, row {ref}, column maker_line."
+        if ref and p[1] != ref: return "That link is for another video: nothing was changed. Add your sentence at the end of this message's own link, or type it in your Sheet's Owner_Verdicts tab under 'maker_line'."
         ref = ref or p[1]
     r = VER._row(ref)
-    if r is None: return f"{ref}: no row on tab Owner_Verdicts - nothing kept"
+    if r is None: return "That video has no row in your Sheet's Owner_Verdicts tab: nothing was kept."
     title = r.get("title") or ref
     if len(str(choice or "")) > MAIL_MAX:
-        return f"Your sentence may have been cut on the mail route: type it in tab Owner_Verdicts, row {ref}, column maker_line."
+        return f"Your sentence may have been cut on the mail route: type it in your Sheet's Owner_Verdicts tab, on the row of '{title}', under 'maker_line'."
     if len(p) < 3 or p[0].upper() != "LINE" or not p[2].strip():
         if not VER.told(ref, "line2"):
             ask(ref, title, key=f"makerline|{ref}|2")                   # the same ask, once more
-            return f"No words came with your tap: type your sentence after LINE {ref} on the new message, or in tab Owner_Verdicts, row {ref}, column maker_line."
-        return f"Type your sentence in tab Owner_Verdicts, row {ref}, column maker_line."
+            return f"No words came with your tap: type your sentence in your Sheet's Owner_Verdicts tab, on the row of '{title}', under 'maker_line' (or at the end of the new e-mail's link)."
+        return f"Type your sentence in your Sheet's Owner_Verdicts tab, on the row of '{title}', under 'maker_line'."
     words = p[2].strip(); line = " ".join(words.split())
     store().update(VER.TAB, "ref", ref, {"maker_line": words, "line_seen": iso()})
     ok, why = usable(line)
     if not ok:
         VER.told(ref, f"refused|{_sha(line)}")
-        return f"Your line for '{title}' is not used: {why}. Type another after LINE {ref}, or in tab Owner_Verdicts, row {ref}, column maker_line."
+        return f"Your line for '{title}' is not used: {why}. Type another in your Sheet's Owner_Verdicts tab, on the row of '{title}', under 'maker_line'."
     if late(r.get("topic")):
         if not VER.told(ref, "late"): return f"Your line for '{title}' came after its long video was planned: it is kept, but that video carries none."
         return f"Kept: \"{line}\" (its long video was planned already)."
@@ -125,8 +125,24 @@ def register():
     from whatifs import notify as NT
     NT.register("maker_line", on_answer=_answer)
 
+def passed(rows):
+    """TOOLS PART B W10 (item 638: a settled matter leaves by itself): the ask for his line closes once its use has passed - his line is on record
+    (typed in the Sheet and seen: `line_seen`) or the topic's long video is planned already (`late`); WhatsApp and the dashboard then drop it.
+    `rows` = tab Owner_Verdicts as verdicts.sync read it. Never raises; returns how many asks closed."""
+    from whatifs import notify as NT
+    n = 0
+    try:
+        open_ = {str(a.get("episode_id")) for a in NT.open_rows() if a.get("kind") == "maker_line"}
+        for r in rows:
+            ref = str(r.get("ref") or "")
+            if ref not in open_: continue
+            why = "your line is on record" if str(r.get("line_seen") or "").strip() else "its long video is planned already" if late(r.get("topic")) else ""
+            if why: n += NT.close_key(f"makerline|{ref}", why) + NT.close_key(f"makerline|{ref}|2", why)
+    except Exception as e: log(f"the asks for his line were not closed: {str(e)[:120]}", "WARN")
+    return n
+
 # ------------------------------------------------------------------ taken once, on record; into the voice; the mark
-UNUSED = "Your line for '{t}' was not used in this video: {why}. Your words stay in tab Owner_Verdicts, row {ref}; change them there and the next video of this topic takes them."
+UNUSED = "Your line for '{t}' was not used in this video: {why}. Your words stay in your Sheet's Owner_Verdicts tab, on the row of '{t}'; change them there and the next video of this topic takes them."
 
 def _newest(d):
     """v12 B9: the newest line he gave for the draw's topic - (its row, the line with single spaces) or None (no ladder row, an override, no line)."""

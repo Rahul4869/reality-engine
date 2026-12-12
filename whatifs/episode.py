@@ -105,82 +105,156 @@ def _preflight_mail(why):
                   "If it says a key is missing, add it under Settings > Secrets and variables > Actions on GitHub.</p>")
 
 def _resumable(slot_iso):
-    """A failed attempt for this slot that left a checkpoint: a retry resumes from it (the AI writing and the paid pictures are not paid for twice)."""
+    """A failed attempt for this slot that left a checkpoint: a retry resumes from it (the AI writing and the paid pictures are not paid for twice).
+    LONG L2 (B2): when none is for this slot, the try adopts the failed row whose slot has passed (adopted())."""
     for e in reversed(store().rows("Episodes")):
-        if e.get("slot_et") == slot_iso and e.get("status") == "FAILED" and not e.get("yt_id") and CK.has(e) and CK.attempts(e) < 2: return e
+        if e.get("slot_et") == slot_iso and e.get("status") in ("FAILED", RESUMING) and not e.get("yt_id") and CK.has(e) and CK.counted(e) < 2: return e      # LONG L5: a clean stop is resumed the same way; JOB 19 (2): a try an outside service failed is not counted
+    return adopted()
+
+MOVED = "moved=1"        # LONG L2 (B2): the notes mark of a row adopted by a later slot - it is adopted once, never moved again
+def _moved(row): return MOVED in str((row or {}).get("notes") or "")
+
+def _adoptable(eps=None, now=None):
+    """LONG L2 (B2): the NEWEST failed try whose slot has passed, when its checkpoint can still be used: no yt_id (AF-L2: an uploaded row is never
+    made twice), a checkpoint, fewer than two attempts, never moved before, not a film of the launch pair (SALVO_FLAGSHIP / SALVO_PART2 keep their
+    own road), and no film made after it. None otherwise. Reads only; checkpoint cleaning keeps this row's checkpoint."""
+    from whatifs.core import parse_iso
+    rows = store().rows("Episodes") if eps is None else eps; now = now or now_utc()
+    pair = {str(S(c) or "").strip() for c in ("SALVO_FLAGSHIP", "SALVO_PART2")} - {""}
+    for e in reversed(rows):
+        if e.get("status") in ("DROPPED", "SKIPPED", "KILLED"): continue
+        t = parse_iso(str(e.get("slot_et") or ""))
+        if e.get("status") not in ("FAILED", RESUMING) or e.get("yt_id") or not t or t > now: return None       # a film made (or in the making) after it: the try is not the next one (LONG L5: a clean stop is a failed try here)
+        if not CK.has(e): continue
+        return e if (CK.counted(e) < 2 and not _moved(e) and e.get("episode_id") not in pair) else None      # JOB 19 (2): outside failures not counted
     return None
 
-def _stage_plan(ep, out, eps_left, slot_iso):
-    """Steps 1-3 of an episode. Returns a JSON-able state dict (this is what the 'plan' checkpoint stores)."""
+def adopted(eps=None):
+    """LONG L2 (B2): the failed row the next try adopts (its checkpoint resumed in the new slot: nothing bought twice), or None. Never while the next
+    long video is the launch pair's (flagship_due / owed): the pair's rule is unchanged."""
+    try:
+        e = _adoptable(eps)
+        return e if e and not (SAL.flagship_due() or SAL.owed(eps)) else None
+    except Exception as x:
+        log(f"the failed try could not be read for a resume ({type(x).__name__}: {scrub(x)[:100]}) - a new episode is made", "WARN"); return None
+
+STOP = "stop"                  # LONG L5: what a clip the clock did not start returns
+RESUMING = "RESUMING"          # LONG L5 (G2): a try the job clock stopped cleanly - not FAILED, its try not used; the next tick resumes it from its checkpoint
+CLOCK = {"stops": 0}           # the clean stops the episode in the making had before this job (its notes' "stops=N")
+
+class Resume(Exception):
+    """LONG L5 (G2): a stage cannot finish in the job's time left: the try stops cleanly before it (produce saves nothing new to buy twice)."""
+
+def _stops(row):
+    m = re.search(r"stops=(\d+)", str((row or {}).get("notes") or "")); return int(m.group(1)) if m else 0
+
+def time_left_min():
+    """LONG L5 (G2): minutes this produce job still has for its stages - PRODUCE_JOB_MIN from the job's start (PRODUCE_T0, written by the first step of
+    pipeline.yml's produce job). None where no job clock is set (another workflow, a laptop, a test): nothing is stopped there."""
+    t0 = env("PRODUCE_T0")
+    try: return S("PRODUCE_JOB_MIN", float) - (time.time() - float(t0)) / 60 if t0 else None
+    except ValueError: return None
+
+def stage_min(stage):
+    """LONG L5: the bound of one stage in minutes, from PRODUCE_STAGE_MIN ("assets=20,clip=30,finish=120"); 0 when it names none."""
+    for part in str(S("PRODUCE_STAGE_MIN") or "").split(","):
+        k, _, v = part.partition("=")
+        if k.strip() == stage:
+            try: return float(v)
+            except ValueError: return 0.0
+    return 0.0
+
+def fits(stage):
+    """LONG L5 (G2): does the stage fit in the job's time left? A try stopped twice already (stops=2) is never stopped again (no loop of resumes)."""
+    left = time_left_min()
+    return left is None or CLOCK["stops"] >= 2 or left >= stage_min(stage)
+
+def _stage_plan(ep, out, eps_left, slot_iso, vstate=None):
+    """Steps 1-3 of an episode. Returns a JSON-able state dict (this is what the 'plan' checkpoint stores). JOINB J5 (TV-a): `vstate` = the saved
+    state of the checkpoint stage "voice" (saved the moment the narration is final): a resume takes the draw, the room's script and the narration
+    as saved - nothing before them is written, voiced or paid again - and the plan goes on from there."""
     st = store(); eps_left = eps_left or episodes_left_this_month()
-    d = DRAW(ep, "collective"); d["slot"] = slot_iso
-    try:                                                     # v11 (K163): the monthly Deep Trial
-        from whatifs import deeptrial as DT; DT.maybe(d, ep, slot_iso)
-    except Exception as x: log(f"Deep Trial check skipped: {scrub(x)}", "WARN", ep)
-    SAL.mark(d, ep)                                          # v12 V4b (step 3a): THE DRAW, BEFORE THE FORMAT - the launch flagship is marked before an approved draft or the format is taken
-    mp = G.moving_plan(None, d.get("runtime_sec"), mine=True, ep=ep)       # v12 V4c (P-E): its OWN estimate (the drawn line follows its arm) | v12 V2d-b: the moving seconds this video gets - the floor, plus what the month's split leaves free, up to the target
-    if mp["on"]: d["living_s"] = mp["living_s"]
-    plan = plan_for_episode(est_cost_inr(d), eps_left, living_s=d.get("living_s"), floor_s=mp.get("living_floor_s"))
-    if plan.get("hold"): raise RuntimeError(plan["reason"] + " - nothing was spent; the slot is skipped (budget gate)")
-    d["kling"], d["living"] = plan["kling"], plan["living"]; _apply_tier(d, plan)
-    if mp["on"]:
-        d["living_s"] = plan["living_s"]
-        d["moving"] = {"floor_pct": mp["floor_pct"], "target_pct": mp["target_pct"], "own_s": mp["own_s"], "living_s": plan["living_s"], "living_floor_s": mp["living_floor_s"],
-                       "bought_pct": round(100.0 * (mp["own_s"] + plan["living_s"]) / max(1.0, mp["runtime_s"]), 1), "free_inr": mp["free_inr"]}
-    from whatifs import preview as PV
-    took = PV.take_approved(ep) if not fix_mode() and not d.get("salvo") else None          # v8.10: an approved Script Preview is used as written (not paid for twice) - v12 V4b: never for a salvo draw (the pair is written inside production; a stray draft keeps its status)
-    if took:
-        sd, room = took
-        for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec", "format", "ladder", "room_v2", "doctor_learned"):
-            if k in sd: d[k] = sd[k]
-        d["from_preview"] = True; d["preview_room_ts"] = sd.get("_t_last")      # v10.2: when the approved draft was written
-    log(f"draw: {json.dumps(d)} | spend plan: {plan['reason']}")
-    if not took and "format" not in d: d["format"] = FMT.pick(ep, d)      # v12 V2b (issue 77): the format is known when D4 loads its playbook (run_room finds it in the draw and picks nothing)
-    with FMT.using(d.get("format") or ""):
-        SAL.use(d)                                           # v12 V4b (step 3a): the salvo role is kept beside the format
-        room = ORG.work("D4", "write", ep, (lambda b: took[1]) if took else (lambda b: ROOM.run_room(d, ep)), measure=WR.m_room, topic=str(d.get("ptype") or ""),
-                        adopt=(took[1] or {}).get("org_session") if took else None, legacy=(took[1] or {}).get("_legacy_draft") if took else None)      # v12: an approved Script Preview is adopted as written - with its D4 draft run's proof (B6a); an owner-approved draft from before B6a is recorded as such
-    FMT.use(d.get("format") or ""); SAL.use(d)              # v12 V2a: everything after the room (voice, package, shots) is made in the episode's format
-    if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))          # v12 B6a: D4's continuity takeaway - the case record (canon once it is on air)
-    from whatifs import ladder as LAD                       # v12 V2c-b: where this video's topic comes from - its promoted Short, else the override on record ('' = neither: check topic_ladder holds it)
-    d["ladder"] = str(room["spine"].get("ladder") or (d.get("ladder") if took else "") or LAD.claim() or "")
-    d["ptype"] = room["spine"].get("ptype", d["ptype"])
-    if room["spine"].get("family"): d["strategies"]["family"] = room["spine"]["family"]; d["family"] = room["spine"]["family"]
-    st.update("Episodes", "episode_id", ep, {"premise": room["spine"]["premise"], "ptype": d["ptype"], "presentation_format": room["spine"].get("presentation_format", "classic"),
-                                              "status": "VOICING", "draw_json": d, "updated": iso()})
-    _mark_premise(room["spine"]["premise"], ep)
-    script = room["script"]["script"]
-    if not took:                                            # v12 V4c step 4: the script doctor - BEFORE the hook lab, the fact gates and every later gate; an adopted draft was read at its writing (the Doctor row)
-        from whatifs import doctor as DOC
-        script = DOC.run(script, ep)
-    from whatifs import opening as OPEN                     # v12 V2c-b2b: the footage of the Short this video is about - its pictures open the video and its hook is the first line
-    from whatifs.org import repairs as RP                   # v12 B7 step 2: an archive that could not be read is fetched once more (free), ONE try an episode
-    opn = RP.refetch(ep, d, out, OPEN.fetch(d, out))
-    script, hook_rec = HOOKS.run_hooks(script, room["spine"], ep, out, proven=OPEN.proven(opn))
-    room["script"]["script"] = script
-    beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
-    clean, beat_marks, beats = _strip_beats(script)
-    from whatifs import maker as MAKER                      # v12 V1c (D7): his own last words for this topic - taken once, on record; into the VOICE, never into the script
-    mk = MAKER.take(d, ep, clean) if MAKER.on() and (d.get("salvo") or {}).get("role") != "flagship" else None          # v12 V4b (step 3b, R15): a flagship carries no maker's line (it would be heard after its cliff); his line waits, unused
-    mk_no = MAKER.refusal(d) if MAKER.on() and not mk else None      # v12 B9 (MISS B 195): the reason a line of his was not taken travels with the plan
-    voiced, vbeats = MAKER.attach(clean, beats, mk)
-    hook = RX.ensure_units if FE.mode() != "classic" else None
-    vkw = dict(style=d["strategies"]["voice"] or "slow_burn", seed=ep, speaker_blends=speaker_blends(d.get("guest"), d.get("cast")), unit_hook=hook)
-    vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 V2b: every unit knows its beat
-    floor = 20 if SMALL else S("RUNTIME_MIN_SEC", int) + 3
-    for attempt in range(2):
-        if vo.duration >= floor: break
-        short = floor - vo.duration; add_words = int(short / 60 * S("WPM_ESTIMATE", float) * 1.25) + 40
-        log(f"narration {vo.duration:.0f}s is under {floor}s - asking the writer for ~{add_words} more words (free step)", "WARN")
-        longer = ROOM.extend(room, script, add_words, ep)
-        if longer: script = longer; clean, beat_marks, beats = _strip_beats(script); voiced, vbeats = MAKER.attach(clean, beats, mk)
-        vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 B6b (open issue 14): the longer script is narrated inside Sound's own run
-    if vo.duration < floor:
-        raise RuntimeError(f"narration {vo.duration:.0f}s still under {floor}s - not spending on visuals; will retry")
-    room["script"]["script"] = script
-    tl = json.load(open(vo.timeline_path)); units = tl["units"]
-    if tl.get("voice_fallback") and not S("VOICE_FALLBACK_OK", bool):
-        raise RuntimeError(f"character voice {tl['voice_fallback']} could not load - stopping before any picture money is spent (a third narrator voice is never used); will retry")
+    if vstate:                                               # JOINB J5 (TV-a): a resume after the narration
+        d, plan, room, hook_rec, opn, mk, mk_no = (vstate[k] for k in ("d", "plan", "room", "hook_rec", "opening", "maker", "maker_no"))
+        FMT.use(d.get("format") or ""); SAL.use(d)
+        from whatifs import maker as MAKER, opening as OPEN      # what the rest of the plan stage uses of the part not made again
+        script = room["script"]["script"]; clean, beat_marks, beats = _strip_beats(script)
+        beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
+        vo = _vo_of(vstate, out); tl = json.load(open(vo.timeline_path)); units = tl["units"]
+        log(f"resuming from the saved 'voice' checkpoint: the script and its narration ({vo.duration:.1f}s) are not paid for again", "INFO", ep)
+    else:
+        d = DRAW(ep, "collective"); d["slot"] = slot_iso
+        try:                                                     # v11 (K163): the monthly Deep Trial
+            from whatifs import deeptrial as DT; DT.maybe(d, ep, slot_iso)
+        except Exception as x: log(f"Deep Trial check skipped: {scrub(x)}", "WARN", ep)
+        SAL.mark(d, ep)                                          # v12 V4b (step 3a): THE DRAW, BEFORE THE FORMAT - the launch flagship is marked before an approved draft or the format is taken
+        mp = G.moving_plan(None, d.get("runtime_sec"), mine=True, ep=ep)       # v12 V4c (P-E): its OWN estimate (the drawn line follows its arm) | v12 V2d-b: the moving seconds this video gets - the floor, plus what the month's split leaves free, up to the target
+        if mp["on"]: d["living_s"] = mp["living_s"]
+        plan = plan_for_episode(est_cost_inr(d), eps_left, living_s=d.get("living_s"), floor_s=mp.get("living_floor_s"))
+        if plan.get("hold"): raise RuntimeError(plan["reason"] + " - nothing was spent; the slot is skipped (budget gate)")
+        d["kling"], d["living"] = plan["kling"], plan["living"]; _apply_tier(d, plan)
+        if mp["on"]:
+            d["living_s"] = plan["living_s"]
+            d["moving"] = {"floor_pct": mp["floor_pct"], "target_pct": mp["target_pct"], "own_s": mp["own_s"], "living_s": plan["living_s"], "living_floor_s": mp["living_floor_s"],
+                           "bought_pct": round(100.0 * (mp["own_s"] + plan["living_s"]) / max(1.0, mp["runtime_s"]), 1), "free_inr": mp["free_inr"]}
+        from whatifs import preview as PV
+        took = PV.take_approved(ep) if not fix_mode() and not d.get("salvo") else None          # v8.10: an approved Script Preview is used as written (not paid for twice) - v12 V4b: never for a salvo draw (the pair is written inside production; a stray draft keeps its status)
+        if took:
+            sd, room = took
+            for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec", "format", "ladder", "room_v2", "doctor_learned"):
+                if k in sd: d[k] = sd[k]
+            d["from_preview"] = True; d["preview_room_ts"] = sd.get("_t_last")      # v10.2: when the approved draft was written
+        log(f"draw: {json.dumps(d)} | spend plan: {plan['reason']}")
+        if not took and "format" not in d: d["format"] = FMT.pick(ep, d)      # v12 V2b (issue 77): the format is known when D4 loads its playbook (run_room finds it in the draw and picks nothing)
+        with FMT.using(d.get("format") or ""):
+            SAL.use(d)                                           # v12 V4b (step 3a): the salvo role is kept beside the format
+            room = ORG.work("D4", "write", ep, (lambda b: took[1]) if took else (lambda b: ROOM.run_room(d, ep)), measure=WR.m_room, topic=str(d.get("ptype") or ""),
+                            adopt=(took[1] or {}).get("org_session") if took else None, legacy=(took[1] or {}).get("_legacy_draft") if took else None)      # v12: an approved Script Preview is adopted as written - with its D4 draft run's proof (B6a); an owner-approved draft from before B6a is recorded as such
+        FMT.use(d.get("format") or ""); SAL.use(d)              # v12 V2a: everything after the room (voice, package, shots) is made in the episode's format
+        if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))          # v12 B6a: D4's continuity takeaway - the case record (canon once it is on air)
+        from whatifs.org import repairs as RP                   # ROLES B1 (item 636): what went INTO the video is judged BEFORE the voice is paid and repairs itself once
+        room = RP.before_voice(ep, d, room, took, lambda: ORG.work("D4", "write", ep, lambda b: ROOM.run_room(d, ep), measure=WR.m_room, topic=str(d.get("ptype") or "")))
+        from whatifs import ladder as LAD                       # v12 V2c-b: where this video's topic comes from - its promoted Short, else the override on record ('' = neither: check topic_ladder holds it)
+        d["ladder"] = str(room["spine"].get("ladder") or (d.get("ladder") if took else "") or LAD.claim() or "")
+        d["ptype"] = room["spine"].get("ptype", d["ptype"])
+        if room["spine"].get("family"): d["strategies"]["family"] = room["spine"]["family"]; d["family"] = room["spine"]["family"]
+        st.update("Episodes", "episode_id", ep, {"premise": room["spine"]["premise"], "ptype": d["ptype"], "presentation_format": room["spine"].get("presentation_format", "classic"),
+                                                  "status": "VOICING", "draw_json": d, "updated": iso()})
+        _mark_premise(room["spine"]["premise"], ep)
+        script = room["script"]["script"]
+        if not took:                                            # v12 V4c step 4: the script doctor - BEFORE the hook lab, the fact gates and every later gate; an adopted draft was read at its writing (the Doctor row)
+            from whatifs import doctor as DOC
+            script = DOC.run(script, ep)
+        from whatifs import opening as OPEN                     # v12 V2c-b2b: the footage of the Short this video is about - its pictures open the video and its hook is the first line
+        from whatifs.org import repairs as RP                   # v12 B7 step 2: an archive that could not be read is fetched once more (free), ONE try an episode
+        opn = RP.refetch(ep, d, out, OPEN.fetch(d, out))
+        script, hook_rec = HOOKS.run_hooks(script, room["spine"], ep, out, proven=OPEN.proven(opn))
+        room["script"]["script"] = script
+        beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
+        clean, beat_marks, beats = _strip_beats(script)
+        from whatifs import maker as MAKER                      # v12 V1c (D7): his own last words for this topic - taken once, on record; into the VOICE, never into the script
+        mk = MAKER.take(d, ep, clean) if MAKER.on() and (d.get("salvo") or {}).get("role") != "flagship" else None          # v12 V4b (step 3b, R15): a flagship carries no maker's line (it would be heard after its cliff); his line waits, unused
+        mk_no = MAKER.refusal(d) if MAKER.on() and not mk else None      # v12 B9 (MISS B 195): the reason a line of his was not taken travels with the plan
+        voiced, vbeats = MAKER.attach(clean, beats, mk)
+        hook = RX.ensure_units if FE.mode() != "classic" else None
+        vkw = dict(style=d["strategies"]["voice"] or "slow_burn", seed=ep, speaker_blends=speaker_blends(d.get("guest"), d.get("cast")), unit_hook=hook)
+        vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 V2b: every unit knows its beat
+        floor = 20 if SMALL else S("RUNTIME_MIN_SEC", int) + 3
+        for attempt in range(2):
+            if vo.duration >= floor: break
+            short = floor - vo.duration; add_words = int(short / 60 * S("WPM_ESTIMATE", float) * 1.25) + 40
+            log(f"narration {vo.duration:.0f}s is under {floor}s - asking the writer for ~{add_words} more words (free step)", "WARN")
+            longer = ROOM.extend(room, script, add_words, ep)
+            if longer: script = longer; clean, beat_marks, beats = _strip_beats(script); voiced, vbeats = MAKER.attach(clean, beats, mk)
+            vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 B6b (open issue 14): the longer script is narrated inside Sound's own run
+        if vo.duration < floor:
+            raise RuntimeError(f"narration {vo.duration:.0f}s still under {floor}s - not spending on visuals; will retry")
+        room["script"]["script"] = script
+        tl = json.load(open(vo.timeline_path)); units = tl["units"]
+        if tl.get("voice_fallback") and not S("VOICE_FALLBACK_OK", bool):
+            raise RuntimeError(f"character voice {tl['voice_fallback']} could not load - stopping before any picture money is spent (a third narrator voice is never used); will retry")
+        CK.save(out, ep, "voice", {"voice_stage.json": {"ep": ep, "slot": slot_iso, "d": d, "plan": plan, "room": room, "hook_rec": hook_rec, "opening": opn, "maker": mk, "maker_no": mk_no,
+                                                       "vo": {"wav": os.path.basename(vo.wav_path), "timeline": os.path.basename(vo.timeline_path), "duration": vo.duration, "voiceprint": vo.voiceprint, "style": vo.style}}})      # JOINB J5 (TV-a): the narration is banked the moment it is final
     if hook_rec: HOOKS.verify_in_narration(hook_rec, units); _save_hook_final(hook_rec, out)
     SAL.seal(d, clean, room, ep)                            # v12 V4b (step 3b, R15 review 9): the flagship's cliff and sequel record - the narration is final; written to draw_json below
     log(f"narration {vo.duration:.1f}s, {len(units)} units, voice {vo.voiceprint}" + (f", character voice fallback for {tl['voice_fallback']}" if tl.get("voice_fallback") else ""))
@@ -205,7 +279,8 @@ def _stage_plan(ep, out, eps_left, slot_iso):
     if S("SOUND_DESIGN_ON", bool): shots = SD.plan_sounds(shots, units, SD.density_of(d["strategies"].get("sound")))      # v8.7: close textures under the shots that show them
     from whatifs.org import learning as LRN11; d["line_map"] = LRN11.line_map(units, shots); LRN11.fit_line_map(d)      # v12 B8 step 11 (miss 311): each line's seconds, picture and sound - the teacher loop ties the watching curve to them
     if not pkg.get("thumb_prompt") and (d.get("promise") or {}).get("thumb_scene"): pkg["thumb_prompt"] = d["promise"]["thumb_scene"]
-    st.update("Episodes", "episode_id", ep, {"draw_json": d, "updated": iso()})          # v8.7: promise, rhythm plan, retention check, beat map, playbook flags
+    from whatifs import voice as VO_
+    st.update("Episodes", "episode_id", ep, {"draw_json": d, "voice": VO_.record(tl), "updated": iso()})          # v8.7: promise, rhythm plan, retention check, beat map, playbook flags; JOINB J4 (TV-c): the engine that spoke
     S0 = {"ep": ep, "slot": slot_iso, "d": d, "plan": plan, "room": room, "hook_rec": hook_rec, "shots": shots, "pkg": pkg, "chs": chs, "opening": opn,
           "vo": {"wav": os.path.basename(vo.wav_path), "timeline": os.path.basename(vo.timeline_path), "duration": vo.duration, "voiceprint": vo.voiceprint, "style": vo.style}}
     S0["maker"] = mk                           # v12 V1c: his line as taken (None = none) - the key is always there (check makers_line: a plan without it was made before the line existed)
@@ -305,6 +380,10 @@ def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
                     from whatifs import anim as ANIM
                     path, how = ANIM.start_frame(s, p, ep, out); s["anim"]["frame"] = how; return i, path, None
                 path, url = M.still(s.get("prompt") or units[i]["text"], p, ep, seed=f"{ep}{i}{attempt}"); return i, path, url
+            except M.FalUnsettled as e:                          # JOB 19 (4): fal took the job and may bill it - asked again, never bought anew
+                got = M.settled(e)
+                if got: return i, got[0], got[1]
+                log(f"image {i}: fal took the job but its picture could not be read - not bought again ({e})", "WARN"); return i, None, None
             except Exception as e: last = e; time.sleep(2)
         log(f"image {i} failed twice: {last}", "WARN"); return i, None, None
     todo = [i for i in sorted(set(anchors) | {k for k, s in enumerate(shots) if s.get("anim")}) if i not in img_paths]      # v8.9.1: a restored picture without its URL is animated from the file itself (media.animate), never paid for again
@@ -313,6 +392,7 @@ def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
             if p: img_paths[i] = p; img_urls[i] = u
     def get_clip(i):
         s = shots[i]; p = os.path.join(out, f"clip{i:03d}.mp4"); tries = 1 + (S("KLING_RETRY_MAX", int) if s["type"] == "kling" else 1)
+        if s["type"] in ("living", "kling") and not fits("clip"): return i, STOP      # LONG L5 (G2): a paid clip is not started when it cannot come back in the job's time
         for attempt in range(tries):
             try:
                 if s["type"] == "stock": return i, M.stock(s.get("search", "space"), p, ep, need_s=(float(units[i + 1]["start"]) - float(units[i]["start"])) if i + 1 < len(units) else None)
@@ -320,16 +400,35 @@ def _assets(shots, units, out, ep, budget=56, have=None, footage=None):
                     mp = __import__("whatifs.anim", fromlist=["x"]).clip_request(s, units[i]["text"]) if s.get("anim") else motion_prompt(s, units[i]["text"], i in opening)      # v12 V1c: one function says what a scene's clip is asked with
                     return i, M.animate(img_urls.get(i), img_paths[i], mp, p, ep, hero=s["type"] == "kling", seconds=s.get("buy") if s["type"] == "living" else None)      # v12 V2d-b: a living clip is bought as long as its line
                 return i, None
+            except M.FalUnsettled as e:                          # JOB 19 (4): fal took the clip and may bill it - asked again, never bought anew
+                got = M.settled(e)
+                if got: return i, got
+                log(f"clip {i}: fal took the job but its clip could not be read - not bought again ({e}) -> still", "WARN"); return i, None
             except Exception as e: log(f"clip {i} failed ({s['type']}, try {attempt + 1}/{tries}): {e}", "WARN"); time.sleep(3)
         log(f"clip {i} gave up ({s['type']}) -> still", "WARN"); return i, None
     need_clip = [i for i, s in enumerate(shots) if s["type"] in ("stock", "living", "kling") and i not in clips]
-    with cf.ThreadPoolExecutor(max_workers=3) as ex:
-        for i, c in ex.map(get_clip, need_clip):
-            if c: clips[i] = c
-    delivered = {"kling": sum(1 for i, s in enumerate(shots) if s["type"] == "kling" and i in clips), "living": sum(1 for i, s in enumerate(shots) if s["type"] == "living" and i in clips)}
     from whatifs import stock as STK                            # v12 V2d-b: where every clip of real footage came from (its record is written beside the file when it is fetched)
+    got, kept = {}, {"n": None}; stop_ = False
+    def keep_():                                                # LONG L3 (B3): what is bought is saved as it arrives - a job cut after a clip never buys it again
+        cl = {**clips, **got}; n = len(img_paths) + len(cl)
+        st_ = {i: STK.record_of(c) for i, c in cl.items() if i < len(shots) and shots[i]["type"] == "stock"}
+        if CK.save(out, ep, "assets", {"assets.json": _assets_state({"img": img_paths, "clips": cl, "anchors": anchors, "urls": img_urls, "opening": oc.get("opening") or {}, "stock": st_})}): kept["n"] = n
+    with cf.ThreadPoolExecutor(max_workers=3) as ex:
+        futs = [ex.submit(get_clip, i) for i in need_clip]
+        if any(i in img_paths for i in todo): keep_()           # the pictures just bought, saved while the clips are made
+        for f_ in cf.as_completed(futs):
+            i, c = f_.result()
+            if c is STOP: stop_ = True; continue
+            if c:
+                got[i] = c
+                if shots[i]["type"] in ("living", "kling"): keep_()      # a paid clip, saved the moment it returns
+    for i in need_clip:                                         # the clips in the order they were asked (as before)
+        if got.get(i): clips[i] = got[i]
+    if stop_: raise Resume(f"a paid clip needs up to {stage_min('clip'):.0f} min and the job has {time_left_min():.0f} min left - {len(got)} clip(s) of this job are saved")      # LONG L5
+    delivered = {"kling": sum(1 for i, s in enumerate(shots) if s["type"] == "kling" and i in clips), "living": sum(1 for i, s in enumerate(shots) if s["type"] == "living" and i in clips)}
     stock = {i: STK.record_of(c) for i, c in clips.items() if i < len(shots) and shots[i]["type"] == "stock"}
-    return {"img": img_paths, "clips": clips, "anchors": anchors, "missing": [i for i in anchors if i not in img_paths], "delivered": delivered, "urls": img_urls, "opening": oc.get("opening") or {}, "stock": stock}
+    return {"img": img_paths, "clips": clips, "anchors": anchors, "missing": [i for i in anchors if i not in img_paths], "delivered": delivered, "urls": img_urls, "opening": oc.get("opening") or {}, "stock": stock,
+            "saved": kept["n"]}
 
 class Job:
     """The finishing stage's working state: what the render needs and what the QC fixes act on."""
@@ -346,7 +445,7 @@ class Job:
                 "teacups": getattr(getattr(self, "show_overlay", None), "cups", None), "atmosphere": getattr(self, "atmosphere", None)}
     # ---- fixes
     def remix(self, lufs):
-        mix = RN.score(self.vo.duration, self.ep, self.events, self.vo.wav_path, design=getattr(self, "design", None)); aud = RN.write_mix(mix, os.path.join(self.out, "mix.wav"), lufs=lufs)
+        mix = RN.score(self.vo.duration, self.ep, self.events, self.vo.wav_path, design=getattr(self, "design", None), **({"clips": self.clip_sounds} if getattr(self, "clip_sounds", None) else {})); aud = RN.write_mix(mix, os.path.join(self.out, "mix.wav"), lufs=lufs)      # TOOLS S1: a remix keeps the clips' own sounds
         self.master = RN.mux(self.video, aud, os.path.join(self.out, "master.mp4")); return self.master
     def rebuild_captions(self): RN.srt(self.tl, self.srt); return self.srt
     def rebuild_video(self):
@@ -604,7 +703,9 @@ def _render(job):
     job.events = events; files["events"] = events
     job.design = SD.design(shots, units, total, getattr(job, "rhythm", None), seed=ep) if S("SOUND_DESIGN_ON", bool) else None
     if job.design is not None and S("SOUND_IMMERSIVE_ON", bool): job.design.update(SD.immersive(shots, units, total, seed=ep))
-    mix = RN.score(total, ep, events, vo.wav_path, design=job.design)
+    from whatifs import clipsound as CS
+    job.clip_sounds = CS.long_pieces(job) if CS.on() else None      # TOOLS S1: each clip's own sound where the render played it (None = today's mix)
+    mix = RN.score(total, ep, events, vo.wav_path, design=job.design, **({"clips": job.clip_sounds} if job.clip_sounds else {}))
     aud = RN.write_mix(mix, os.path.join(out, "mix.wav"))
     return RN.mux(job.video, aud, os.path.join(out, "master.mp4"))
 
@@ -683,7 +784,7 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         try: OV10.sync()
         except Exception as e: log(f"the first tick's step could not run: {e}", "WARN")
         if OV10.since() is None:
-            try: NT.send("watch_blind", "No video was made: the pipeline's first half-hourly check has not finished its first step, so nothing is made and nothing is spent. The check runs again by itself on its schedule.", tier="week", dedupe_key=f"watch_blind|first_tick|{now_utc().date()}")      # RULING_B10D B11: he is told once a day, never only a WARN
+            try: NT.send("watch_blind", "No video was made: the pipeline's first regular check has not finished its first step, so nothing is made and nothing is spent. The check runs again by itself on its schedule.", tier="week", dedupe_key=f"watch_blind|first_tick|{now_utc().date()}")      # RULING_B10D B11: he is told once a day, never only a WARN
             except Exception as e2: log(f"first-tick blind card skipped: {e2}", "WARN")
             log("the first tick has not run yet: not producing (nothing spent)", "WARN"); return {"ok": False, "skipped": "first_tick"}
     if not fix and S("PREFLIGHT_ON", bool):
@@ -707,9 +808,13 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         log(f"episode {ep} was started in this same minute - a second one is not started (nothing spent; the next tick starts it)", "WARN")
         return {"ok": False, "skipped": "same_minute", "why": f"episode {ep} exists"}
     JOB["episode"] = ep; out = os.path.join(WORK, ep); os.makedirs(out, exist_ok=True)
+    CLOCK["stops"] = _stops(prev) if prev else 0                                # LONG L5: the clean stops this episode had before this job
     try: refresh_spend()           # v8.3: spend made by other jobs since this one started counts before any new paid step
     except Exception as e: log(f"spend refresh skipped: {scrub(e)}", "WARN")
-    if prev: st.update("Episodes", "episode_id", ep, {"status": "PLANNING", "slot_et": slot_iso, "notes": CK.set_attempts(prev.get("notes"), CK.attempts(prev) + 1), "updated": iso()})
+    if prev and not fix and prev.get("slot_et") != slot_iso:                  # LONG L2 (B2): adopted by a later slot - the slot keeps its own two tries; the row is marked moved (once)
+        log(f"the failed try of {prev.get('slot_et')} is resumed for this slot from its checkpoint: nothing it bought is bought again", "INFO", ep)
+        st.update("Episodes", "episode_id", ep, {"status": "PLANNING", "slot_et": slot_iso, "notes": CK.set_attempts(f"{prev.get('notes') or ''} | {MOVED}".strip(" |"), 1), "updated": iso()})
+    elif prev: st.update("Episodes", "episode_id", ep, {"status": "PLANNING", "slot_et": slot_iso, "notes": CK.set_attempts(prev.get("notes"), CK.attempts(prev) + 1), "updated": iso()})
     else: st.append("Episodes", [{"episode_id": ep, "slot_et": slot_iso, "status": "PLANNING", "notes": "attempts=1", "updated": iso()}])
     if pf_ok:                                                                  # PK1 (F4): only a check that RAN and passed, and a row that was written
         try:
@@ -717,19 +822,24 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         except Exception as e: log(f"the health-check alarm was not closed: {scrub(e)[:100]}", "WARN")
     try:
         stage = CK.restore(ep, out) if prev else None
-        if fix and not stage: raise RuntimeError("no saved checkpoint for this held video (checkpoints are kept in your Drive; they may have been deleted)")
+        if fix and stage in (None, "voice"): raise RuntimeError("no saved checkpoint for this held video (checkpoints are kept in your Drive; they may have been deleted)")
+        vstate = None
+        if stage == "voice":                                   # JOINB J5 (TV-a): only the narration was banked - the plan is made from it (a fresh plan from here on)
+            try: vstate = json.load(open(os.path.join(out, "voice_stage.json")))
+            except (OSError, ValueError) as e: log(f"the saved narration could not be read ({type(e).__name__}) - the plan is made afresh", "WARN", ep)
+            stage = None
         if stage:
             S_ = json.load(open(os.path.join(out, "plan.json")))
             log(f"resuming from the saved '{stage}' checkpoint: the AI writing is not paid for again" + (" and neither are the saved pictures and clips" if stage != "plan" else ""))
             if not fal_allowed(): raise RuntimeError("image credit is empty or the monthly cap is reached - nothing more will be spent; will retry next hour")
         else:
             if not fal_allowed(): raise RuntimeError("image credit is empty - top up fal.ai (reminder email sent); will retry next hour")
-            if S("CONTRACT_ON", bool) and S("RESEARCH_ON", bool):   # v10.2: research is mandatory; the room only READS the brief (v9.2), so production makes sure one exists
+            if S("CONTRACT_ON", bool) and S("RESEARCH_ON", bool) and not vstate:   # v10.2: research is mandatory; the room only READS the brief (v9.2), so production makes sure one exists
                 try:
                     from whatifs import research as RS_
                     RS_.room_research(ep, allow_run=True)
                 except Exception as e: log(f"research before the room failed: {scrub(e)[:120]} (the contract will report it)", "WARN", ep)
-            S_ = _stage_plan(ep, out, eps_left, slot_iso); CK.save(out, ep, "plan", {"plan.json": S_})
+            S_ = _stage_plan(ep, out, eps_left, slot_iso, vstate=vstate); CK.save(out, ep, "plan", {"plan.json": S_})
             set_setting("OWNER_BRIEF_ACTIVE", "")                  # v10.3: the owner brief was used by this episode's room
             consume_tease(S_)              # v8.9.1: the teased premise is used up only now that the plan (which made it) is safely saved
             from whatifs import ladder as LAD; LAD.use(S_["d"].get("ladder"), ep)      # v12 V2c-b: and so is the promoted Short's topic (or the override)
@@ -769,16 +879,23 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         g = ORG.work("D8", "script_gate", ep, lambda b: CON.run("script", {"d": d, "room": S_["room"], "hook_rec": S_.get("hook_rec"), "ep": ep, "shots": shots, "units": units, "pkg": S_.get("pkg") or {}, "probe": S_.get("probe"), "opening": S_.get("opening"),
                                                                            "plan": plan, "total": vo.duration}, ep),
                      measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "script"), settle=WR.gate_settle(ep, "script"))
+        rs_ = _script_reasons(S_, ep, vo if g["ok"] else None, out, stage)      # LONG L1 (B1): beside the gate's own failed rows, the LIST of reasons its one rewrite acts on before any picture is paid; REVIEW1 B4: the ear only for a script the gate passed
+        if rs_: g = dict(g, ok=False, failed=list(g["failed"]) + [(f_, w_) for f_, w_, _h in rs_], held=(list(g["failed"]) if not g["ok"] else []) + [(f_, w_) for f_, w_, h_ in rs_ if h_])
         if not g["ok"]:
             from whatifs.org import salvo as SAL_                # RUL-MU2fix 21: a pair video keeps the salvo's own clock and counted tries
             if not fix and stage not in ("assets", "hold") and not SAL_.hold_card(d) and RP.rewrite(ep, slot_iso, g["failed"], _ep_cost(ep)):      # v12 B7 step 4: the viewer's seat held it - written once more, once a slot, before any card
-                return {"ok": False, "skipped": "rewrite", "why": "the viewer's seat held the script: the slot is written once more", "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
+                return {"ok": False, "skipped": "rewrite", "why": "the script gate held the script: the slot is written once more", "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
+            if rs_:                                              # LONG L1: not written once more - the hold names only what holds; a reason the final gate would pass goes on (the room's fail-forward)
+                g = dict(g, failed=g["held"])
+                if not g["failed"]: log("the script gate's reasons asked for a revision and the slot could not be written once more - it goes on: " + "; ".join(w_ for _f, w_, _h in rs_)[:300], "WARN", ep)
+        if not g["ok"] and g["failed"]:
             st.update("Episodes", "episode_id", ep, {"status": "HOLD_QC", "notes": CK.set_attempts("contract hold (script): " + ", ".join(f for f, _ in g["failed"]), 1), "updated": iso()})
             from whatifs.org import salvo as SAL_                # v12 V4b step 6a (0b), R23 (3)/R24: a pair video's card says its clock; every other card is the base's
             _hc = SAL_.hold_card(d)
             if _hc: CON.owner_card(ep, "script", g["failed"], _hc[0], default=_hc[1], expires_h=_hc[2])
             else: extra_, rw_ = RP.card(ep, g["failed"], S_.get("opening")); CON.owner_card(ep, "script", g["failed"], extra_, rewrite=rw_)      # v12 B7 step 2: the base card (No picture money was spent.) and its Rewrite button, said by one function
             return {"ok": False, "held": True, "episode": ep, "problems": ["contract:" + f for f, _ in g["failed"]]}
+        if not fits("assets"): raise Resume(f"the pictures need up to {stage_min('assets'):.0f} min and the job has {time_left_min():.0f} min left")      # LONG L5 (G2): before the picture money
         st.update("Episodes", "episode_id", ep, {"status": "VISUALS", "updated": iso()})
         # ---- assets (only what is missing is made on a resume)
         have = _load_assets(out) if stage in ("assets", "hold") else None
@@ -786,6 +903,7 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         except Exception: pass
         files = ORG.work("D6", "assets", ep, lambda b: _assets(shots, units, out, ep, budget=d["stills"] + plan["living"] + plan["kling"], have=have, footage=S_.get("opening")),
                          measure=lambda f_: dict(WR.m_assets(f_), **OPEN.m_cut(f_)))
+        from whatifs import clipsound as CS; CS.prefetch(shots, units, files, ep)      # TOOLS S1: each bought clip's own sound, kept beside it before the checkpoint (never raises; off = nothing)
         need_img = files["anchors"]; miss = [i for i in need_img if i not in files["img"]]
         log(f"images: {len(files['img'])} for {len(shots)} shots (budget {d['stills'] + plan['living'] + plan['kling']}, Kling delivered {files['delivered']['kling']}/{plan['kling']})")
         if need_img and len(miss) / len(need_img) > 0.15:
@@ -795,22 +913,102 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if first_miss:
             CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})        # keep what was made: the retry only makes the rest
             raise RuntimeError(f"act {shots[first_miss[0]]['path']['act']}'s first picture could not be made - not rendering a film that opens an act on another act's picture; will retry (the pictures that worked are saved)")
-        if stage not in ("assets", "hold") or (have and len(files["img"]) + len(files["clips"]) > len(have["img"]) + len(have["clips"])):
-            CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})
+        if (stage not in ("assets", "hold") or (have and len(files["img"]) + len(files["clips"]) > len(have["img"]) + len(have["clips"]))) and files.get("saved") != len(files["img"]) + len(files["clips"]):
+            CK.save(out, ep, "assets", {"assets.json": _assets_state(files)})      # LONG L3: not again when the step saved it all as it arrived
+        if not fits("finish"): raise Resume(f"the render to the upload needs up to {stage_min('finish'):.0f} min and the job has {time_left_min():.0f} min left")      # LONG L5 (G2): every picture and clip is saved above
         res = _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage)
         _cleanup_work(out)
         return res
+    except Resume as e:                                         # LONG L5 (G2): a clean stop - RESUMING (not FAILED), its try not used; the next tick resumes it from its checkpoint
+        cur_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {})
+        st.update("Episodes", "episode_id", ep, {"status": RESUMING, "notes": CK.set_attempts(f"stopped by the job clock: {scrub(e)[:200]} | stops={_stops(cur_) + 1}" + (f" | {MOVED}" if _moved(cur_) else ""),
+                                                                                         max(0, CK.attempts(cur_) - 1)), "updated": iso()})
+        log(f"the job clock stopped this try cleanly: {e}; it is resumed at the next tick from its checkpoint (nothing is bought again)", "WARN", ep)
+        return {"ok": False, "skipped": "resume", "why": str(e), "episode": ep}
     except Exception as e:
         from whatifs import premise as PR, craft as CR
         if isinstance(e, (PR.SkipSlot, CR.BelowBar)):           # v8.10: below the quality bar = a skipped slot + an email, never a crash (no Repair Bot, no retry)
             return PR.skip_slot(str(e), ep, slot_iso)
-        log(f"episode failed: {e}", "ERROR"); st.update("Episodes", "episode_id", ep, {"status": "FAILED", "notes": CK.set_attempts(str(e)[:360], CK.attempts(next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {}))), "updated": iso()})
+        cur_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep), {})          # LONG L2: a moved row keeps its mark (it is never moved twice)
+        from whatifs.steward import outside_cause                 # JOB 19 (2): a try an OUTSIDE service failed is marked (outside=N): it does not use up the slot's two tries
+        n_out = CK.outside(dict(cur_, status="FAILED")) + (1 if outside_cause(str(e)) else 0)
+        log(f"episode failed: {e}", "ERROR"); st.update("Episodes", "episode_id", ep, {"status": "FAILED", "notes": CK.set_attempts(CK.set_outside(str(e)[:360] + (f" | {MOVED}" if _moved(cur_) else ""), n_out), CK.attempts(cur_)), "updated": iso()})
         try:                                                    # AF-L2 (audit ruling 1b step 4): a row that holds a yt_id was uploaded - kept private, he is told once, its slot is owned (never made again)
             up_ = next((r for r in st.rows("Episodes") if r["episode_id"] == ep and r.get("yt_id")), None)
             if up_: _kept_private(st, ep, up_["yt_id"], up_.get("title") or ep, f"it failed after the upload ({scrub(e)[:120]})")
         except Exception as x: log(f"{ep}: uploaded-row check failed: {scrub(x)[:120]}", "WARN", ep)
         raise
     finally: FMT.use(""); SAL.use(None); flush_log()
+
+def _script_reasons(S_, ep, vo=None, out=None, stage=None):
+    """LONG L1 (B1) + the join (K14b): the LIST of reasons beside the script gate's own failed rows - the room critic's verdict, then the stranger's
+    ear on the film's opening."""
+    return _critic_reasons(S_, ep) + _ear_reasons(S_, ep, vo, out, stage)
+
+def _stranger_look(master, premise, title, ep):
+    """REVIEW1 B4 (review 1 area 2 no. 6): the stranger's look at a long video's opening (stranger.look, kind long), its verdict kept by the master's
+    SHA-256 on the Episodes row (assets["_stranger"]: a name with "_" is no release file): a _finish of the SAME master (a resume, a retry) reads it
+    and pays nothing; a changed master, or a look that could not look, is asked again. Never raises (stranger.look never does)."""
+    from whatifs import stranger as STRG, release as REL
+    try: sha = REL.sha(master)
+    except OSError: sha = ""
+    try: c = CK._assets_of(next((r for r in store().rows("Episodes") if r.get("episode_id") == ep), {})).get("_stranger")
+    except Exception: c = None
+    if sha and isinstance(c, dict) and c.get("sha") == sha and isinstance(c.get("res"), dict) and c["res"].get("status") in ("pass", "fail"):
+        log(f"{ep}: the stranger already looked at this very film ({c['res']['status']}) - its verdict is read, nothing is paid again", "INFO", ep)
+        return dict(c["res"], answer=None)
+    res = STRG.look(master, premise, title, ep, os.path.dirname(str(master)) or ".", "long")
+    if sha and res.get("status") in ("pass", "fail"):
+        try:
+            st = store(); row = next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), None)
+            if row is not None: st.update("Episodes", "episode_id", ep, {"assets": dict(CK._assets_of(row), _stranger={"sha": sha, "res": {k: res.get(k) for k in ("status", "why", "line")}})})
+        except Exception as e: log(f"{ep}: the stranger's verdict was not kept for a retry ({scrub(e)[:120]}) - a retry asks again", "WARN", ep)
+    return res
+
+_EAR_HEARD = set()
+def _ear_reasons(S_, ep, vo, out, stage):
+    """The join (K14b): the stranger's ear (whatifs.stranger, the judge that hears a Short's take) HEARS the OPENING of the film's voice take BEFORE any
+    picture is paid - once a film, on a fresh plan (a resumed film was heard on its first try: nothing is paid twice). A miss is one more reason of the
+    list (check film_ear, holds False): the gate's one rewrite sends the script back; when the slot cannot be written once more the film goes on - never
+    a held or failed film, the same rule as a Short. A pass, or an ear that could not hear, adds nothing. Its cost is the cost model's line
+    stranger_ear. Never raises."""
+    if vo is None or stage is not None or ep in _EAR_HEARD: return []
+    try:
+        from whatifs import stranger as STRG
+        _EAR_HEARD.add(ep)
+        d = (S_ or {}).get("d") or {}; room = (S_ or {}).get("room") or {}; spine = (room.get("spine") or {}) if isinstance(room, dict) else {}
+        title = (d.get("promise") or {}).get("title") or spine.get("headline") or ""
+        from whatifs import release as REL                  # JOINB J5 (TV-a): the ear's verdict is kept by the take's SHA-256 on the Episodes row (assets["_ear"]):
+        try: sha = REL.sha(vo.wav_path)                      # a resume that hears the SAME take (the "voice" checkpoint) reads it and pays nothing
+        except OSError: sha = ""
+        row = next((r for r in store().rows("Episodes") if r.get("episode_id") == ep), None)
+        c = CK._assets_of(row).get("_ear") if row is not None else None
+        if sha and isinstance(c, dict) and c.get("sha") == sha and isinstance(c.get("res"), dict) and c["res"].get("status") in ("pass", "fail"):
+            log(f"{ep}: the stranger's ear already heard this very take ({c['res']['status']}) - its verdict is read, nothing is paid again", "INFO", ep); res = c["res"]
+        else:
+            res = STRG.hear_long(vo.wav_path, spine.get("premise") or d.get("premise") or "", title, ep, out or os.path.dirname(str(vo.wav_path)) or ".")
+            if sha and row is not None and res.get("status") in ("pass", "fail"):
+                store().update("Episodes", "episode_id", ep, {"assets": dict(CK._assets_of(row), _ear={"sha": sha, "res": {k: res.get(k) for k in ("status", "why", "line")}})})
+        S_["ear"] = {"status": res.get("status"), "why": res.get("why"), "answer": res.get("answer")}
+        return [(STRG.KEY_EAR_LONG, str(res.get("line") or res.get("why") or "")[:400], False)] if res.get("status") == "fail" else []
+    except Exception as e:
+        log(f"the stranger's ear on the opening was not asked ({type(e).__name__}: {scrub(e)[:120]}) - the making goes on", "WARN", ep); return []
+
+def _critic_reasons(S_, ep):
+    """LONG L1 (B1): the reasons beside the script gate's own failed rows that its one rewrite acts on BEFORE any picture is paid - a LIST of
+    (check, why, holds); the room's critic verdict today (room.run_room returns it as room["critic"]; the plan checkpoint keeps it). holds = the final
+    gate would hold the film for it (check self_review reads the same stored verdict, contract.critique): when the slot cannot be written once more
+    it is held HERE, before the money; a reason the final gate would pass goes on, as the room's own fail-forward. Never raises (no reason then)."""
+    try:
+        from whatifs import contract as CON
+        room = (S_ or {}).get("room") or {}
+        v = room.get("critic") if isinstance(room, dict) else None
+        if not S("CONTRACT_ON", bool) or not isinstance(v, dict) or str(v.get("verdict") or "") != "REVISE": return []
+        cr = CON.critique({"room": room}, ep)
+        held = CON.run("final", {"d": (S_ or {}).get("d") or {}, "room": room, "critique": cr}, ep, write=False, only=(CON.p_critique,))["failed"]
+        return [("self_review", f"the room's critic asked for a revision (mean {v.get('mean')}): " + "; ".join(f"{k} {cr[k]:g}" for k in CON.CRIT_KEYS if isinstance(cr.get(k), float)), bool(held))]
+    except Exception as e:
+        log(f"the script gate's reasons could not be read ({type(e).__name__}: {scrub(e)[:120]}) - none is added", "WARN", ep); return []
 
 def _look_lever_acts(x, ep):
     """Can this lever of the look's free fix change THIS film? light: the Atmosphere pack is on and its level follows the plan (a fixed ATMOSPHERE_LEVEL
@@ -848,9 +1046,56 @@ def reaction_events(units, shots):
 
 def _held_words(d, title, slot_iso):
     """v12 V4b step 6a (memo 996; R23 (1), R1-60): the row of a launch pair video says true words - it has no time on YouTube, so never "Goes live"."""
+    from whatifs.contract import _ist                          # FACE2 T4: his clock is India time - never a UTC stamp
     if ((d or {}).get("salvo") or {}).get("role") == "part2":
-        return f"{title} is uploaded and private. It goes public early if Part 1 breaks out, else on {slot_iso} (UTC), after its own review card."
-    return f"{title} is uploaded and private. It goes public on {slot_iso} (UTC) once its Part 2 is ready and its review card is approved - by you or by your silence."
+        return f"{title} is uploaded and private. It goes public early if Part 1 breaks out, else at {_ist(slot_iso)}, after its own review card."
+    return f"{title} is uploaded and private. It goes public at {_ist(slot_iso)} once its Part 2 is ready and its review card is approved - by you or by your silence."
+
+
+def _main_thumb(pkg, room, out, ep, fix, again=False):
+    """The main thumbnail (A) of a long video: reused on a one-click fix; a weak one is first redrawn from the same key art (free, twice) and only
+    then made once more from new key art (paid). LIST D (D9b): that new picture is checked like the first, and its result is what `thumb_ok` carries
+    (before, okt stayed False: a good new picture still held the film "the thumbnail failed the phone-size check"). Returns (thumb, okt, have_art).
+    LIST D (D3): again = a retry of a film an earlier pass finished (_finish_kept): its kept thumbnail is reused and checked again (free), nothing bought;
+    have_art (thumb_ok without a check: his one-click fix) stays the fix's alone."""
+    have_art = (fix or again) and os.path.exists(os.path.join(out, "thumb.jpg"))
+    if have_art: thumb = os.path.join(out, "thumb.jpg"); thumb_master = thumb; phone = ART.phone_check(Image.open(thumb))
+    else: thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", room["spine"]["premise"]), pkg.get("thumb_text", ""), out, ep)
+    okt, tinfo = QC.check_thumb(thumb, phone)
+    for boost in (1, 2):
+        if okt or have_art: break
+        log(f"thumbnail weak {tinfo}: redrawing the same key art with stronger contrast (free, try {boost})", "WARN")
+        thumb, thumb_master, phone = ART.recompose(out, pkg.get("thumb_text", ""), boost); okt, tinfo = QC.check_thumb(thumb, phone)
+    if not okt and not have_art:
+        log(f"thumbnail still weak {tinfo}, making new key art once", "WARN")
+        thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", "") + ", higher contrast, brighter subject", pkg.get("thumb_text", ""), out, ep, seed=ep + "b")
+        okt, tinfo = QC.check_thumb(thumb, phone)      # LIST D (D9b): the new key art is checked like the first
+        if not okt: log(f"the new key art is weak too {tinfo}: the film is held for its main thumbnail", "WARN")
+    return thumb, okt, bool(have_art and fix)
+
+
+def _finish_kept(st, ep):
+    """LIST D (D3; job 8 B1): what an earlier pass of _finish over this film bought and kept on its Episodes row (assets["_finish"]; a name with "_" is no
+    release file, and the row's assets are replaced when the film is scheduled): "thumbs" {"A": Drive id, "B": Drive id or ""} and "qc" {"sha": the
+    master's SHA-256, "chk": its final QC before any fix}. {} when there is none. Never raises."""
+    try: return dict(CK._assets_of(next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), {})).get("_finish") or {})
+    except Exception as e: log(f"{ep}: an earlier finish's record was not read ({scrub(e)[:120]}) - what it kept is made again", "WARN", ep); return {}
+
+def _finish_keep(st, ep, **part):
+    """LIST D (D3): adds `part` to the film's assets["_finish"]. Never raises: a record not written only costs a retry what it would have saved."""
+    try:
+        row = next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), None)
+        if row is None: return
+        a = CK._assets_of(row); st.update("Episodes", "episode_id", ep, {"assets": dict(a, _finish=dict(a.get("_finish") or {}, **part))})
+    except Exception as e: log(f"{ep}: what this finish bought was not kept for a retry ({scrub(e)[:120]}) - a retry would buy it again", "WARN", ep)
+
+def _finish_file(fin, out, name, key):
+    """LIST D (D3): the thumbnail an earlier pass kept (Drive id fin["thumbs"][key]) as out/name - the file there, else fetched from Drive; "" when none."""
+    fid = str((fin.get("thumbs") or {}).get(key) or ""); p = os.path.join(out, name)
+    if not fid: return ""
+    if os.path.exists(p): return p
+    try: PUB.drive_download(fid, p); return p if os.path.exists(p) else ""
+    except Exception as e: log(f"the kept thumbnail {name} could not be fetched ({scrub(e)[:100]}) - it is made again", "WARN"); return ""
 
 
 def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
@@ -879,23 +1124,32 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                    "dropped": atm_.dropped, "pulses": len({p for p, _ in atm_.pulse_log})}) if atm_ else ""})
     except Exception as e: log(f"render minutes not logged: {e}", "WARN", ep)
     # ---- packaging art: reuse on a one-click fix; a weak thumbnail is first redrawn from the same key art (free) and only then re-made (paid)
-    have_art = fix and os.path.exists(os.path.join(out, "thumb.jpg"))
-    if have_art: thumb = os.path.join(out, "thumb.jpg"); thumb_master = thumb; phone = ART.phone_check(Image.open(thumb))
-    else: thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", room["spine"]["premise"]), pkg.get("thumb_text", ""), out, ep)
-    okt, tinfo = QC.check_thumb(thumb, phone)
-    for boost in (1, 2):
-        if okt or have_art: break
-        log(f"thumbnail weak {tinfo}: redrawing the same key art with stronger contrast (free, try {boost})", "WARN")
-        thumb, thumb_master, phone = ART.recompose(out, pkg.get("thumb_text", ""), boost); okt, tinfo = QC.check_thumb(thumb, phone)
-    if not okt and not have_art:
-        log(f"thumbnail still weak {tinfo}, making new key art once", "WARN")
-        thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", "") + ", higher contrast, brighter subject", pkg.get("thumb_text", ""), out, ep, seed=ep + "b")
-    thumb_b = _thumb_b(pkg, room, out, ep, fix)          # v8.5 packaging rescue: a runner-up thumbnail with a DIFFERENT idea, used only if the video lags
+    fin = {} if fix else _finish_kept(st, ep)            # LIST D (D3; job 8 B1): a retry of a film finished once reads what that pass bought - nothing is paid again
+    pk_ = hashlib.sha256(json.dumps([pkg.get(k) for k in ("thumb_prompt", "thumb_text", "thumb_prompt_b", "thumb_text_b")], default=str).encode()).hexdigest()[:16]
+    if (fin.get("thumbs") or {}).get("key") != pk_: fin = dict(fin, thumbs={})      # D3: thumbnails kept for ANOTHER package (words, pictures) are never this film's
+    thumb, okt, have_art = _main_thumb(pkg, room, out, ep, fix, again=bool(_finish_file(fin, out, "thumb.jpg", "A")))
+    if "B" in (fin.get("thumbs") or {}): thumb_b = _finish_file(fin, out, "thumb_b.jpg", "B")      # D3: the runner-up as that pass left it ("" = none was made)
+    else: thumb_b = _thumb_b(pkg, room, out, ep, fix)    # v8.5 packaging rescue: a runner-up thumbnail with a DIFFERENT idea, used only if the video lags
+    kept_ids = dict(fin.get("thumbs") or {})
+    if not fix and not kept_ids:                          # D3: both thumbnails kept in Drive at once (the packaging step below reuses these files)
+        try: kept_ids = {k_: (PUB.drive_upload(p_, f"{ep}_thumb_{k_}.jpg")[0] if p_ else "") for k_, p_ in (("A", thumb), ("B", thumb_b))}; _finish_keep(st, ep, thumbs=dict(kept_ids, key=pk_))
+        except Exception as e: kept_ids = {}; log(f"{ep}: the thumbnails were not kept for a retry ({scrub(e)[:120]}) - a retry would buy them again", "WARN", ep)
     # ---- final QC of the long video: full check, free fixes, small capped paid fixes; anything left = HOLD (never uploaded)
-    chk = QC.full_check(job.qc_ctx()); notes = []
-    for wait in (90, 240):          # v8.3: if the ONLY problem is that the independent picture judge was unreachable, give it time to come back before holding
-        if chk["ok"] or not all(p["code"] == "vision_unavailable" for p in chk["problems"]): break
-        log(f"picture judge unreachable - waiting {wait}s and asking again", "WARN"); time.sleep(wait); chk = QC.full_check(job.qc_ctx())
+    from whatifs import release as REL_
+    try: msha = "" if fix else REL_.sha(job.master)        # D3: the final QC of THIS very file is read from the record (its picture judge is a paid call)
+    except Exception: msha = ""
+    q_ = fin.get("qc") or {}
+    if msha and q_.get("sha") == msha and isinstance(q_.get("chk"), dict):
+        chk = q_["chk"]; notes = []; log(f"{ep}: the final QC of this very film is on record ({'PASS' if chk.get('ok') else 'problems'}) - read, its picture judge not paid again", "INFO", ep)
+    else:
+        chk = QC.full_check(job.qc_ctx()); notes = []
+        for wait in (90, 240):          # v8.3: if the ONLY problem is that the independent picture judge was unreachable, give it time to come back before holding
+            if chk["ok"] or not all(p["code"] == "vision_unavailable" for p in chk["problems"]): break
+            log(f"picture judge unreachable - waiting {wait}s and asking again", "WARN"); time.sleep(wait); chk = QC.full_check(job.qc_ctx())
+        if msha and not any(p.get("code") == "vision_unavailable" for p in chk.get("problems") or []):      # D3: an unreachable judge is never kept as its answer
+            try: js = json.loads(json.dumps(chk, default=str))
+            except Exception: js = None
+            if js is not None and len(json.dumps(js)) <= 20000: _finish_keep(st, ep, qc={"sha": msha, "chk": js})
     log(f"QC long video: {'PASS' if chk['ok'] else 'problems: ' + '; '.join(p['code'] for p in chk['problems'])} | {chk['info']}")
     if not chk["ok"]:
         cap = S("FIX_MAX_PAID_INR", float) if fix else S("AUTO_FIX_PAID_INR", float)
@@ -968,6 +1222,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     cctx["ledger_rows"] = pre["rows"]; cctx["critique"] = CON.critique(cctx, ep)
     from whatifs.org import floor as FLOOR, verdicts as VER     # v12 V1c (D13): the judged floor - only a film every measured check passed is paid a jury; his approved films are its references
     if FLOOR.on() and not pre["failed"] and not CON.run("final", cctx, ep, write=False, only=(CON.p_critique, CON.p_breakout_bar))["failed"]: cctx["floor"] = FLOOR.plain(ORG.work("D13", "floor", ep, lambda b: FLOOR.run(b, ep, master, out, VER.references(ep), VER.downs(ep)), measure=FLOOR.m_run))
+    from whatifs import stranger as STRG                        # K11b (MEND list): the stranger sees ONLY the first LONG_STRANGER_S s of the finished film - one call, and only for a film every measured check passed
+    if not pre["failed"] and not CON.run("final", cctx, ep, write=False, only=(CON.p_critique, CON.p_breakout_bar))["failed"]: cctx["stranger"] = _stranger_look(master, room["spine"].get("premise", ""), title, ep)      # REVIEW1 B4: the floor's condition - never paid for a film the self-review or the Breakout bar holds
     g = ORG.work("D8", "final_gate", ep, lambda b: CON.run("final", cctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=WR.gate_memos(ep, "final"), settle=WR.gate_settle(ep, "final"))
     if CON.floor_waived(cctx.get("floor"), g.get("rows")): cctx["floor"] = dict(cctx["floor"], waived=True)      # RUL-U1p2: only HIS waiver of THIS refusal ("Publish anyway") silences the report - never a waiver of another check, an integrity or a crash FAIL
     try:                                                         # v11 (K158): the Breakout Score - ranks and alerts, never holds by itself
@@ -977,11 +1233,11 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         if b.get("score") is not None:
             log(f"Breakout Score {b['score']} ({b['grade']}; weakest: {b.get('weakest')}; no evidence for: {', '.join(b.get('missing') or []) or 'none'})", episode=ep)
     except Exception as e: log(f"breakout score skipped: {scrub(e)}", "WARN", ep)
-    if not g["ok"]:
-        if [f for f, _ in g["failed"]] == ["viewer_floor"]:        # v12 V1c: held by the floor alone - its own card (watch the minute; publish anyway or drop it), ONE message, no mail
+    if [f for f, _ in g["failed"] if f != STRG.KEY_LONG]:      # K11b: the stranger's miss never holds the upload and never starts a repair (the review road below); every other failure holds as before
+        if [f for f, _ in g["failed"] if f != STRG.KEY_LONG] == ["viewer_floor"]:        # v12 V1c: held by the floor alone - its own card (watch the minute; publish anyway or drop it), ONE message, no mail
             FLOOR.hold_card(ep, title, cctx.get("floor"))
             return _hold(st, ep, out, {"problems": [{"code": "contract:" + f, "detail": str(ev)} for f, ev in g["failed"]]}, notes, fix, mail=False)
-        if [f for f, _ in g["failed"]] == ["look_bar"]:            # v12 DRAWN-b (L3): held by the look alone - its own card (publish anyway or drop it), ONE message, no mail
+        if [f for f, _ in g["failed"] if f != STRG.KEY_LONG] == ["look_bar"]:            # v12 DRAWN-b (L3): held by the look alone - its own card (publish anyway or drop it), ONE message, no mail
             LOOK.hold_card(ep, title, cctx.get("look"))
             return _hold(st, ep, out, {"problems": [{"code": "contract:" + f, "detail": str(ev)} for f, ev in g["failed"]]}, notes, fix, mail=False)
         held = _hold(st, ep, out, {"problems": [{"code": "contract:" + f, "detail": str(ev)} for f, ev in g["failed"]]}, notes, fix)   # AFB F2 (the B-OWNER audit): the hold first, as CA3-1's quality hold - a `hold_sweep` in the gap never closes the card of a video still read VISUALS
@@ -997,6 +1253,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         except Exception as y: log(f"line map not cleared: {str(y)[:160]}", "WARN")
     try: rev = bool(_pair or CON.review_needed("long", plus=1) or CON._channel_lock())      # AF-L2 (audit ruling 1b step 1 + rider M1): the review is decided BEFORE the upload and fails closed; a video finished during a pause or a lock goes up private too
     except Exception as e: rev = True; log(f"review need not read - the video goes up private and waits for his review: {scrub(e)[:160]}", "WARN", ep)
+    _sg = STRG.long_card(cctx)                                   # K11b: a miss or a call that could not look - private, no clock, his review card; his silence cannot post it (clear_to_post)
+    if _sg: rev = True
     _ssha = PUB.spoken_sha(" ".join(str(u.get("text") or "") for u in MAKER.script_units(shots, units)))      # PATCH1 B4 (M7-cut): the same words the upload line below hashes
     vid = PUB.orphan(_ssha)                                      # PATCH1 B4: an upload of this script that went through and no row holds - adopted, never uploaded again (a read error raises: nothing is uploaded)
     if vid:
@@ -1065,7 +1323,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                 thumbs = {"A": thumb}
                 if thumb_b: thumbs["B"] = thumb_b
                 for k_, p_ in list(thumbs.items()):
-                    try: thumbs[k_] = "drive:" + PUB.drive_upload(p_, f"{ep}_thumb_{k_}.jpg")[0]
+                    try: thumbs[k_] = "drive:" + (kept_ids.get(k_) or PUB.drive_upload(p_, f"{ep}_thumb_{k_}.jpg")[0])      # D3: the files kept at the finish, never a second copy
                     except Exception: thumbs[k_] = ""
                 PK.record(ep, vid, vs, thumbs)
                 if len(vs) > 1 and S("PKG_ROTATE_ON", bool): st.update("Episodes", "episode_id", ep, {"pkg_check": "v9 rotation test"})      # the v8.5 rescue stands aside
@@ -1114,8 +1372,10 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     except Exception as e: log(f"bookkeeping after the upload not written (the video is kept, the review gate is still asked): {scrub(e)[:160]}", "WARN", ep)
     try:
         if _pair: NT.mail("scheduled", "Video uploaded and held", f"<p>{_held_words(d, title, slot_iso)}</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")      # v12 V4b step 6a (memo 996, R23 (1)): no time on YouTube - never "Goes live"; the kind, the key and the review note do not move
-        elif rev: NT.mail("scheduled", "Video uploaded and held", f"<p>{title}<br>Uploaded private with no publish time: it waits for your review. Its slot is {slot_iso} (UTC).</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")      # AF-L2: a reviewed video holds no time on YouTube - never "Goes live"
-        else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {slot_iso} (UTC). To stop it, type KILL in the Episodes tab, kill column.</p>"
+        elif rev: NT.mail("scheduled", "Video uploaded and held", f"<p>{title}<br>Uploaded private with no publish time: it waits for your review. Its slot is {CON._ist(slot_iso)}.</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")      # AF-L2: a reviewed video holds no time on YouTube - never "Goes live"
+        elif S("TWO_SCREENS_ON", bool): NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {CON._ist(slot_iso)}. To stop it, tap Take it down.</p>"      # FACE2 T4: India time; the answer
+                 f"<p>{_review_note(hook_rec, cut_map)}</p>", level="info", buttons=[("Take it down", f"UNPOST {ep}")], episode=ep, dedupe_key=f"scheduled|{ep}")      # button that exists (contract.unpost), never "type KILL"
+        else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {NT.his_time(slot_iso)}. To stop it, type KILL in the Episodes tab, kill column.</p>"      # TWO_SCREENS_ON FALSE: e-mail only, no button - the call of before, word for word
                  f"<p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")
     except Exception as e:                                       # FINISHED BY FABLE (CA2-2, R1-90 (1)): the message never raises past the review gate below (R22 (10)'s form)
         if not S("TWO_SCREENS_ON", bool): raise                  # the older path: as today
@@ -1125,7 +1385,8 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         summ_ = (f"'{title}'. Self-review: " + ", ".join(f"{k} {cr.get(k)}" for k in CON.CRIT_KEYS if k in cr) +
                  f". {cr.get('notes', '')} Checks: {sum(1 for r in g['rows'] if r['status'] != 'FAIL')}/{len(g['rows'])} pass.")
         if rev:                                                   # AF-L2 (audit ruling 1b step 2): the answer read before the upload, never a second read | v12 V4b step 6a (memo 995): EVERY PAIR VIDEO TAKES THE REVIEW ROAD, whatever CREATIVE_REVIEW_FIRST_N says
-            CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_)
+            CON.await_approval(ep, vid, slot_iso, _sg + FLOOR.report_line(cctx.get("floor")) + summ_,
+                               **({"default": CON.STRANGER_DROP, "expires_h": S("CREATIVE_REVIEW_WAIT_H", float)} if _sg else {}))      # K11b: no line on it promises his silence posts it; REVIEW1 B2 (i): on his silence it is dropped, never private for ever
         elif FLOOR.report_line(cctx.get("floor")):                # audit F10, the report state: a film the unmeasured jury refused goes to his eye with the clock, as a void does
             CON.await_approval(ep, vid, slot_iso, FLOOR.report_line(cctx.get("floor")) + summ_, kind="floor_eye", default="goes public by itself", expires_h=FLOOR.eye_hours(slot_iso))
         elif FLOOR.on() and (cctx.get("floor") or {}).get("status") not in ("pass", "fail"):      # v12 V1c: the floor could not judge it - his eye, with a clock (silence = it goes public)
@@ -1187,6 +1448,12 @@ def _thumb_b(pkg, room, out, ep, fix):
             for boost in (1, 2):
                 up_b, _, phone = ART.recompose(b_dir, txt, boost, side="right"); ok, info = QC.check_thumb(up_b, phone)
                 if ok: break
+        if not ok:                                   # JOIN5: as the main thumbnail (produce): new B key art ONCE, booked to this video (media.still's image_premium row), never a loop
+            log(f"B thumbnail still weak {info}, making new key art once", "WARN")
+            up_b, _, phone = ART.thumbnail(prompt + ", higher contrast, brighter subject", txt, b_dir, ep, side="right", seed=ep + "Bb"); ok, info = QC.check_thumb(up_b, phone)
+            for boost in (1, 2):                     # JOIN5: the same two free redraws, now of the RE-MADE picture (ART.thumbnail rewrote b_dir/thumb_raw.jpg, which recompose redraws)
+                if ok: break
+                up_b, _, phone = ART.recompose(b_dir, txt, boost, side="right"); ok, info = QC.check_thumb(up_b, phone)
         if not ok: log(f"B thumbnail failed the phone-size check {info} - no rescue package for this video", "WARN"); return ""
         shutil.copyfile(up_b, p); return p          # the upload-sized copy (YouTube's 2 MB thumbnail limit)
     except Exception as e: log(f"B thumbnail skipped: {e}", "WARN"); return ""
@@ -1205,13 +1472,13 @@ def _hold(st, ep, out, chk, notes, fix, mail=True):
     st.update("Episodes", "episode_id", ep, {"status": "HOLD_QC", "notes": CK.set_attempts("QC hold: " + probs, 1), "updated": iso()})
     if not mail: return {"ok": False, "held": True, "episode": ep, "problems": [p["code"] for p in chk["problems"]]}
     link = _fix_link(ep)
-    items = "".join(f"<li><b>{p['code']}</b>: {p['detail']}</li>" for p in chk["problems"]) + "".join(f"<li>degraded: {x}</li>" for x in take_degraded())
+    items = "".join(f"<li><b>{p['code']}</b>: {p['detail']}</li>" for p in chk["problems"]) + "".join(f"<li>{NT.plain_notes('degraded: ' + x)}</li>" for x in take_degraded())      # the join: plain words
     act = (f"<p><a href='{link}'>Click here, then press the green <b>Submit new issue</b> button</a>. A robot repairs the video "
            "(re-makes failed pictures within a Rs " + str(int(S('FIX_MAX_PAID_INR', float))) + " limit), checks it again, and schedules it only if it passes.</p>") if link else \
           "<p>Open GitHub, Actions, 'Fix held video', and run it with this episode id.</p>"
     NT.mail("contract_hold", "Video held: the final check failed (one click to fix)" if not fix else "Fix attempt failed: video still held", screens=False, html=
               f"<p>Episode <b>{ep}</b> was NOT uploaded.</p><ul>{items}</ul><p>Already tried automatically: {', '.join(notes) or 'nothing applied'}.</p>{act}"
-              "<p>To drop this video instead, type KILL in its kill cell in the Episodes tab. New videos wait until you decide.</p>")
+              "<p>To drop this video instead, tap Drop it on its card. New videos wait until you decide.</p>")      # the join (FACE2 T4): a button, never a typed KILL
     return {"ok": False, "held": True, "episode": ep, "problems": [p["code"] for p in chk["problems"]]}
 
 def _fix_slot(slot_iso):
@@ -1237,7 +1504,7 @@ def _review_note(hook_rec, cut_map):
     """One plain sentence for the owner: what to look at before the slot. Counts only; no hook text or topic in the email log."""
     bits = []
     if hook_rec and hook_rec.get("candidates"):
-        bits.append(f"Opening hooks: {len(hook_rec['candidates'])} scored candidates saved (status: {hook_rec.get('status')}) in the Hook_Candidates tab.")
+        n = len(hook_rec['candidates']); bits.append(f"Its opening line was picked from {n} scored openings." if hook_rec.get("status") == "applied" else f"Its opening line is the one first written ({n} other openings were scored).")      # REVIEW1 A8: never a tab name or a status word
     if cut_map:
         s = cut_map["summary"]; bits.append(f"Cut map ({cut_map['method']}{', estimate' if cut_map.get('estimate') else ''}): {s['trim_suggested']} suggested trim(s), {s['review_only']} review-only, in the Cut_Map tab. Nothing was cut automatically.")
     return " ".join(bits) or "No hook or cut-map report was produced for this episode."

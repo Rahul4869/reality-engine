@@ -1137,7 +1137,7 @@ def test_the_done_tap_closes_a_duty_through_the_answer_door_and_a_row_with_every
     rows = st.rows("Duties"); closed = _duty(st, date="2027-01-01"); assert closed["done"] and len(rows) == 2, rows
     day = dt.date.fromisoformat(closed["done"][:10]); nxt = _duty(st, date=(day + dt.timedelta(days=90)).isoformat())
     assert nxt["every"] == "90" and not nxt["done"] and not nxt["told"], "ONE new row, dated the closing day + every"
-    assert NT11.answer(aid, "DONE", who="owner").startswith(aid) and len(st.rows("Duties")) == 2 and _duty(st, date="2027-01-01") == closed, "the closed row is never edited again"
+    assert NT11.answer(aid, "DONE", who="owner") == 'That was already settled: you tapped "Done".' and len(st.rows("Duties")) == 2 and _duty(st, date="2027-01-01") == closed, "the closed row is never edited again"      # JOIN4: REVIEW1 A11's plain words for a second tap (was: "<id> already ANSWERED")
     assert DUT._close(st, "2027-01-01", WHAT11, _d(2027, 3, 1), "again") is False and len(st.rows("Duties")) == 2
 
 def test_a_row_waiting_for_an_event_is_dated_once_and_never_told_before(tmp_path):
@@ -1191,9 +1191,9 @@ def test_a_duty_first_seen_after_its_day_is_told_late_once_with_its_snapshot(tmp
 def test_a_duty_card_has_no_clock_and_is_still_open_after_the_inform_keep_time(tmp_path):                 # RULING_B10D B18 (READER_RD-B10M-B-TG F13)
     assert "duty" in NT11.WAITS, "a duty card is a card with no clock: it waits on his list until he taps Done"
     st = _duty_store(tmp_path, "d13"); assert DUT.sweep(_d(2026, 12, 25), st) == 1 and DUT.sweep(_d(2027, 1, 2), st) == 1
-    m = _msgs(st); assert len(m) == 2 and all(r["status"] == "OPEN" and not r["expires_at"] for r in m), m
+    m = _msgs(st); assert len(m) == 2 and [r["status"] for r in m] == ["ANSWERED", "OPEN"] and not any(r["expires_at"] for r in m), m      # JOB 19 (12, job 16 C6): the late card replaces the first
     NT11.expire_defaults(dt.datetime(2100, 1, 1, tzinfo=dt.timezone.utc))                                  # a day long after INFORM_KEEP_H (and after any 72 h default): the clock is the test's own, never today's
-    assert [r["status"] for r in _msgs(st)] == ["OPEN", "OPEN"], "a duty card is never closed by time (not by INFORM_KEEP_H, not by a 72 h card default)"
+    assert [r["status"] for r in _msgs(st)] == ["ANSWERED", "OPEN"], "a duty card is never closed by time (not by INFORM_KEEP_H, not by a 72 h card default)"
 
 
 # ------------------------------------------------------------------ K8 patch P1 (RULING_K8 M0, M5): the Council is refused what the engine refuses; a refused ticket nobody was told of is a problem

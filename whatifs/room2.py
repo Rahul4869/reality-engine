@@ -70,10 +70,18 @@ def write(spine, wbrief, d, episode):
     """Returns (script_dict, verdict_like). The verdict carries the jury's scores so the room's logs keep working."""
     from whatifs.models import ask_many, ask
     from whatifs import brain as BR, growth as GR
-    n = max(1, S("ROOM_V2_DRAFTS", int)); arch = _archetypes(n, episode)
-    reqs = [dict(role="writer", system=wbrief, episode=episode, fake_key="writer", max_tokens=16000,
-                 prompt=f"Write the full narration. COLD-OPEN ARCHETYPE (mandatory, it shapes the first 10 seconds): {a} - {BR.HOOK_ARCHETYPES.get(a, '')}. "
-                        "Everything after the cold open follows the bible and the rules above.") for a in arch]
+    n = max(1, S("ROOM_V2_DRAFTS", int))
+    from whatifs import room as ROOM
+    if ROOM.proven_line(spine):                                               # MEND2 M2 ruling 1 (Fable desk, 11 Dec): a proven first line beats an archetype - the
+        arch = [f"first_line_{k + 1}" for k in range(n)]                      # FIRST LINE of the brief stays first and no cold-open archetype is sent beside it
+        reqs = [dict(role="writer", system=wbrief, episode=episode, fake_key="writer", max_tokens=16000,
+                     prompt="Write the full narration. It opens on the FIRST LINE above, word for word, as its cold open; everything after it follows the bible "
+                            "and the rules above.") for _ in arch]
+    else:
+        arch = _archetypes(n, episode)
+        reqs = [dict(role="writer", system=wbrief, episode=episode, fake_key="writer", max_tokens=16000,
+                     prompt=f"Write the full narration. COLD-OPEN ARCHETYPE (mandatory, it shapes the first 10 seconds): {a} - {BR.HOOK_ARCHETYPES.get(a, '')}. "
+                            "Everything after the cold open follows the bible and the rules above.") for a in arch]
     from whatifs.org import salvo as SAL
     deep = SAL.depth_split(d, spine, episode, reqs)                           # v12 V4b step 8a (memo 3.8 B7; DQ 7): a launch pair video's k drafts carry the depth brief
     if isinstance(d.get("depth"), dict) and not d["depth"].get("skipped"): d["depth"]["sent"] = SAL.marked(reqs)    # the call site hashes the text between the markers of each prompt it really sends
@@ -87,7 +95,7 @@ def write(spine, wbrief, d, episode):
     chosen_arch, script = ok[win]
     SAL.depth_contest(d, episode, carried, win)                                # v12 V4b step 8a: ONE Contests row (card depth); the blind jury picked as today
     d["room_v2"] = {"drafts": [a for a, _ in ok], "winner": chosen_arch, "scores": [round(s, 1) for s in info["scores"]]}
-    d["hook_archetype"] = chosen_arch
+    d["hook_archetype"] = "" if chosen_arch.startswith("first_line_") else chosen_arch      # no archetype was sent: none is recorded (check no_retired: N/A)
     fixes = list(dict.fromkeys(info.get("notes", {}).get(win, [])))[:4]
     if S("RETENTION_GATE_ON", bool):
         fixes += GR.retention_issues(script.get("script", ""), spine.get("promise"), S("WPM_ESTIMATE", float), script.get("loops"))["issues"][:4]

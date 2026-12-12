@@ -158,7 +158,7 @@ def test_metadata_is_cleaned_before_it_can_cause_a_400_after_the_money_is_spent(
 def test_a_retried_upload_resumes_the_same_session_and_never_makes_a_second_video(monkeypatch, tmp_path):
     f = tmp_path / "m.mp4"; f.write_bytes(b"x" * 2000)
     monkeypatch.setattr(core, "FAKE", False); monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda: {"Authorization": "Bearer t"})
-    monkeypatch.setattr(PUB, "retry", lambda fn, tries=3, wait=1, what="": _retry2(fn))
+    monkeypatch.setattr(PUB, "retry", lambda fn, tries=3, wait=1, what="", stop=(): _retry2(fn))
     calls = {"post": 0, "put": 0}
     class R:
         def __init__(s, code, js=None, hdr=None): s.status_code = code; s._j = js or {}; s.headers = hdr or {}; s.text = ""
@@ -306,5 +306,5 @@ def test_old_checkpoints_of_failed_episodes_are_cleared(monkeypatch):
     from whatifs import manage as MG, checkpoint as CK2
     cleared = []; monkeypatch.setattr(CK2, "clear", lambda ep: cleared.append(ep)); monkeypatch.setattr(MG, "_CK", CK2)
     t = (core.now_utc() + dt.timedelta(hours=-30)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    row = {"episode_id": "EPD", "slot_et": t, "status": "FAILED", "assets": {"_ckpt_plan.zip": "x"}}
+    row = {"episode_id": "EPD", "slot_et": t, "status": "FAILED", "assets": {"_ckpt_plan.zip": "x"}, "notes": "attempts=2"}      # LONG L2: its two tries used (a row the next try can still adopt is kept: tests/test_long_l2.py)
     monkeypatch.setattr(CK2, "has", lambda r: True); MG.clean_dead_checkpoints([row]); assert cleared == ["EPD"]

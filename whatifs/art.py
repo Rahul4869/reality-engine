@@ -32,11 +32,12 @@ def _type(im, text, side="left", accent=(255, 214, 0), vertical=False):
         size = int(size * 0.9)
     lh = int(size * 1.02); block = lh * len(lines)
     x = W * 0.05 if side == "left" and not vertical else None
+    right = side == "right" and not vertical          # LIST D (D9c): B's subject fills the LEFT two-thirds (thumbnail()), so its words sit right - mirrored from "left" (were centred, on the subject)
     y = H * (0.07 if vertical else 0.5 - block / (2 * H) * 1.0 if False else (H - block) / 2 / H)
     y = int(H * 0.08) if vertical else int((H - block) / 2)
     glow = Image.new("RGBA", im.size, (0, 0, 0, 0)); g = ImageDraw.Draw(glow); top = Image.new("RGBA", im.size, (0, 0, 0, 0)); t = ImageDraw.Draw(top)
     for i, ln in enumerate(lines):
-        lw = t.textlength(ln, font=f); xx = (W - lw) / 2 if x is None else x; yy = y + i * lh
+        lw = t.textlength(ln, font=f); xx = (W - W * 0.05 - lw) if right else ((W - lw) / 2 if x is None else x); yy = y + i * lh
         col = accent if i == len(lines) - 1 else (255, 255, 255)
         g.text((xx, yy), ln, font=f, fill=(0, 0, 0, 255), stroke_width=int(size * 0.16), stroke_fill=(0, 0, 0, 255))
         t.text((xx, yy), ln, font=f, fill=col + (255,), stroke_width=int(size * 0.05), stroke_fill=(0, 0, 0, 255))

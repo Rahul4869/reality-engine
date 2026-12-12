@@ -42,8 +42,11 @@ def climb(core, ep):
     core.store().append("Premise_Bench", [{"bench_id": f"SW{i}", "premise": SHORT_PREMISES[(h + i * 5) % len(SHORT_PREMISES)], "headline": "", "family": "", "ptype": "collective",
                                            "status": "READY", "claude_score": 9.6 - i / 10, "gemini_score": 9.4 - i / 10, "combined": 9.5 - i / 10, "added": core.iso()} for i in range(3)])
     core.set_setting("SHORTS_REVIEW_FIRST_N", "0")
-    r = SH.run(force=True, publish=True, now=core.now_utc() - dt.timedelta(days=7), episode_id="SH" + ep[2:])
+    t = core.now_utc() - dt.timedelta(days=7); r = SH.run(force=True, publish=True, now=t, episode_id="SH" + ep[2:])
     if not r.get("ok"): raise AssertionError("the Short of this id was not made: " + json.dumps({k: v for k, v in r.items() if k != "script"}, default=str)[:240])
+    from tools.rehearsal import eye_good                                            # PART O O3 (the desk's ruling at the tools join): with SHORT_EYE_ON it waits for his eye -
+    said = eye_good(core.store(), r["id"], when=t)                                  # asserted, then his Good through the answer route, released at the moment it was made
+    if said and not said.startswith("posted"): raise AssertionError("his Good did not post the Short of this id: " + said[:200])
     BR.ingest_shorts()
     return True
 
@@ -453,6 +456,12 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             from whatifs import release as REL, launch as LA
             core.set_setting("SHORTS_REVIEW_FIRST_N", "0"); core.set_setting("UPLOAD_CHECK_AT", core.iso())      # the check 'could not run' a moment ago: it is not tried again for 6 hours
             r0 = SH.run(force=True, publish=True, episode_id="SHW" + ep[2:]); late = []
+            from tools.rehearsal import eye_good                                     # PART O O3 (the desk's ruling at the tools join): with SHORT_EYE_ON a checked Short waits for his eye;
+            from whatifs import touches as TOW                                       # his Good goes through the answer route - while uploads are closed it is approved and waits
+            if r0.get("ok") and TOW.eye_on():
+                try: said0 = eye_good(core.store(), r0["id"])
+                except AssertionError as e: said0 = ""; late.append(str(e)[:240])
+                if said0 and "waits" not in said0: late.append(f"his Good on the first Short while uploads were closed did not leave it waiting: {said0[:120]}")
             if r0.get("ok"):
                 row0 = next((x for x in core.store().rows("Specials") if x.get("id") == r0["id"]), {}); rec0 = {x["platform"]: x for x in REL.records(r0["id"])}
                 if not (row0.get("made") and not row0.get("yt_id") and (rec0.get("youtube") or {}).get("state") == REL.QUEUED and SH._made(row0) and REL.settle() == []):
@@ -465,10 +474,12 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             approve = h % 2 == 1                                                         # every second id: the Short under test waits for the owner's Approve and goes out by his tap
             if approve: core.set_setting("SHORTS_REVIEW_FIRST_N", "99")
             r = SH.run(force=True, publish=True, episode_id=ep)
-            if approve and r.get("ok"):
+            if (approve or TOW.eye_on()) and r.get("ok"):                             # PART O O3: with SHORT_EYE_ON every id's Short waits for his eye (the first ones SHORTS_REVIEW_FIRST_N: CREATIVE_REVIEW_WAIT_H)
                 from whatifs import specials as SPW
                 if r.get("status") != "AWAITING_APPROVAL" or REL.records(ep) or REL.settle(): late.append(f"a Short that waits for the owner's Approve was touched by Publishing (status {r.get('status')})")
-                said = SPW.approve(ep); r = dict(r, **next((x for x in core.store().rows("Specials") if x.get("id") == ep), {}))
+                try: said = eye_good(core.store(), ep, hours=core.S("CREATIVE_REVIEW_WAIT_H", float) if approve else None) if TOW.eye_on() else SPW.approve(ep)
+                except AssertionError as e: said = ""; late.append(str(e)[:240])
+                r = dict(r, **next((x for x in core.store().rows("Specials") if x.get("id") == ep), {}))
                 if not str(said).startswith("posted"): late.append(f"the approved Short did not go out: {str(said)[:120]}")
             okr, whyr = REL.report(ep) if r.get("ok") else (False, "not made")
             if r0.get("ok") and r.get("ok"):                                             # v12 V2d: THE SWEEP WALKS THE MONEY - both Shorts' estimates against what their runs paid
@@ -690,7 +701,7 @@ def _strategy_of(core, ep, org=True):
     js = [r for r in st.rows("Decisions") if r.get("state") == "judged" and r.get("rule") in ("SHORT_ARMS", "ARMS")]
     ds = [r for r in st.rows("Decisions") if r.get("rule") not in ("HAND", "WATCH", "RISK", "PROMISE", "SAVING") and r.get("state") not in ("judged", "hand", "watch")]
     if len(js) != 1 or len(ds) != 1 or (ds[0]["key"], ds[0]["old"], ds[0]["new"]) != ("SHORT_SHARE_S2", "40", "20"): return False, f"(a) {len(js)} judgement(s), decisions {[(d['key'], d['old'], d['new']) for d in ds]}"
-    d = ds[0]; sa = acts("strategy")
+    d = ds[0]; sa = [a for a in acts("strategy") if str(a.get("text") or "").startswith("Strategy decided:")]      # JOIN4: the decision's own rows - "strategy" is an inform kind others send too (REVIEW1 A6's Decided row, salvo's lines)
     if not MEM.get(d["ticket"]) or len(sa) != 1 or not sa[0]["text"].startswith("Strategy decided:"): return False, f"(a) the ticket or the action is missing ({len(sa)} action(s))"
     EX.engine_tick()                                                                                              # (b)
     if core.S("SHORT_SHARE_S2") != "20": p.append(f"(b) after the engine's pass SHORT_SHARE_S2 reads {core.S('SHORT_SHARE_S2')}")

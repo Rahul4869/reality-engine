@@ -17,7 +17,7 @@ def below_bar_mail(episode, notes, title=""):
         from whatifs import publish as PUB
         li = "".join(f"<li>{n['kind']}: best score {n['best']} (bar {n['bar']})</li>" for n in notes)
         NT.mail("below_bar", "A video was made below the quality bar (best version used)", episode=episode, html=
-                  f"<p>Episode {episode or ''} {title or ''}: no slot was skipped, so the best-scoring version was made.</p><ul>{li}</ul>"
+                  f"<p>{repr(str(title)) if title else 'Your next long video'}: no slot was skipped, so the best-scoring version was made.</p><ul>{li}</ul>"      # TOOLS PART B W6: no id
                   "<p>Every score is kept in your Sheet. To steer the next one, write what you want in your dashboard's box (More, Write to the pipeline). "
                   "To skip such slots instead, switch on \"Skip a slot below the bar\" in your dashboard (More, Controls).</p>")
         return True
@@ -167,7 +167,7 @@ def bench_rows(mark_stale=True):
     st = store(); out = []
     for r in safe_rows("Premise_Bench"):
         if str(r.get("status")) != "READY": continue
-        if _age_days(r.get("added")) > S("PREMISE_BENCH_MAX_AGE_DAYS", int):
+        if _age_days(r.get("added")) > S("PREMISE_BENCH_MAX_AGE_DAYS", int) and r.get("src") != "owner":      # PART O O1: his own topic waits for its Short, never stale
             if mark_stale:
                 try: st.update("Premise_Bench", "bench_id", r["bench_id"], {"status": "STALE"})
                 except Exception: pass
@@ -176,7 +176,10 @@ def bench_rows(mark_stale=True):
     def num(x):
         try: return float(x)
         except Exception: return 0.0
-    return sorted(out, key=lambda r: -num(r.get("combined")))
+    try:                                                                   # SEED (12 Dec): a seed's rank is a prior on its judged score until our own Shorts have results
+        from whatifs import seedbook as SEED; pr = SEED.priors(out)
+    except Exception as e: log(f"seed prior not read: {scrub(e)[:120]}", "WARN"); pr = {}
+    return sorted(out, key=lambda r: -(num(r.get("combined")) + pr.get(r.get("bench_id"), 0.0)))
 
 def _demand_by_id():
     return {str(r.get("video_id")): r for r in safe_rows("Demand_Signals") if r.get("video_id")}
@@ -198,12 +201,16 @@ def _mix_order(rows):
     want = "outlier" if share < S("PREMISE_SOURCE_MIX", float) else "original"
     return sorted(rows, key=lambda r: 0 if (r.get("src") or "original") == want else 1)
 
+def own_rows(rows):
+    """SEED (12 Dec): the bench rows that are the pipeline's own (not a seed of whatifs/seedbook.py) - what the refill and the explore round count."""
+    return [r for r in rows if r.get("src") != "seed"]
+
 def bench_pitches(banned, recent, past, family_ok, k=5):
     """Up to k bench premises that still pass the channel rules today (banned list, not like a recent or past video, topic-family spacing), as pitches
     that already carry both blind judges' scores. [] when the bench is off or empty: the scout then pitches as before."""
     if not S("PREMISE_BENCH_ON", bool): return []
     out = []
-    for r in _mix_order(bench_rows()):
+    for r in _mix_order(own_rows(bench_rows())):                  # SEED: a seed is a Short's topic - the long video's room never draws it
         pr = r.get("premise", "")
         if any(b.lower() in pr.lower() for b in banned) or similar(pr, recent) or similar(pr, past) or not family_ok(r.get("family")): continue
         try: comb = float(r.get("combined") or 0)
@@ -280,9 +287,14 @@ def refill_bench(force=False, episode=None):
     them with BOTH blind judges, and keep only those at or above PREMISE_MIN_SCORE until PREMISE_BENCH_TARGET is reached. Only when the month can pay
     for every remaining video plus the refill. Never raises. Returns the number of premises added."""
     if not S("PREMISE_BENCH_ON", bool): return 0
-    have = bench_rows(); want = S("PREMISE_BENCH_TARGET", int) - len(have)
+    have = own_rows(bench_rows()); want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
     if not force and len(have) >= S("PREMISE_BENCH_MIN", int): return 0
     if want <= 0: return 0
+    from whatifs.manage import paused
+    if paused():                                            # JOINB J2 (the desk's ruling): nothing is paid while the channel is paused - the refill is owed to the
+        owed = "FORCE" if force or str(S("PREMISE_REFILL_OWED") or "").strip().upper() == "FORCE" else "TRUE"      # first tick after his Resume / Start (manage.tick), before its first pick
+        if str(S("PREMISE_REFILL_OWED") or "").strip().upper() != owed: set_setting("PREMISE_REFILL_OWED", owed)
+        log(f"premise bench: {len(have)} ready - no refill while the channel is paused (nothing is paid); it runs at the first run after his Resume"); return 0
     from whatifs import governor as G
     room = G.production_room_inr(); need = G.min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float) + S("PREMISE_BENCH_EST_INR", float)      # never blocks the next video
     if not force and room < need:
@@ -303,8 +315,14 @@ def skip_slot(why, episode=None, slot=None):
         try: store().update("Episodes", "episode_id", episode, {"status": "SKIPPED", "notes": str(why)[:380], "updated": iso()})
         except Exception: pass
     log(f"slot skipped: {why}", "WARN", episode)
+    from whatifs.core import parse_iso
+    at = parse_iso(str(slot)) if len(str(slot or "")) > 10 else None; when = NT.his_time(at) if at else str(slot or "")      # TOOLS PART B W6/W7: no id; his clock
+    if not at and len(when) == 10:                                                                 # W7: a slot's day alone in his form ("Fri 27 Nov"), never 2099-11-27
+        from datetime import date as _date
+        try: d_ = _date.fromisoformat(when); when = f"{d_:%a} {d_.day} {d_:%b}"
+        except ValueError: pass
     NT.mail("slot_skipped", "A slot was skipped: nothing reached the quality bar", episode=episode, html=
-              f"<p>Slot {slot or ''} ({episode or ''}) was <b>skipped</b>. Nothing was spent on pictures.</p><p>{why}</p>"
+              f"<p>The long video {('due on ' + when) if when else 'of this slot'} was <b>skipped</b>. Nothing was spent on pictures.</p><p>{why}</p>"
               "<p>Quality over quantity: no video was made below the bar. The next slot tries again with fresh ideas. To guide it, write what you want in "
               "your dashboard's box (More, Write to the pipeline).</p>")
     return {"ok": False, "skipped": "quality", "episode": episode, "why": str(why)[:300]}
@@ -344,12 +362,12 @@ def explore_bench(now=None):
         if not M.starts_on_claude(M.route(role)[0]): return {"closed": f"the {role} role does not start on a Claude chain"}
     def job():
         ep = FIN.wide_id("explore", now, 0); target = S("PREMISE_BENCH_TARGET", int); st = store()
-        made = _bench_make(max(1, target - len(bench_rows(mark_stale=False))), ep, M.ask, False, True)
+        made = _bench_make(max(1, target - len(own_rows(bench_rows(mark_stale=False)))), ep, M.ask, False, True)
         if made is None: raise RuntimeError("the explore bench call failed")
         if not made: return {"made": 0, "entered": 0, "displaced": 0}
         cands, keep = made; entered = displaced = 0
         for c in keep:
-            ready = bench_rows(mark_stale=False); score = _f(c.get("combined"))
+            ready = own_rows(bench_rows(mark_stale=False)); score = _f(c.get("combined"))      # SEED: a seed is never counted here, nor displaced
             if len(ready) >= target and score <= min(_f(r.get("combined")) for r in ready): continue
             if len(ready) >= target:
                 low = min(ready, key=lambda r: _f(r.get("combined"))); st.update("Premise_Bench", "bench_id", low["bench_id"], {"status": "DISPLACED"}); displaced += 1

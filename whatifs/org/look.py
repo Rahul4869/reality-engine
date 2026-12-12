@@ -5,6 +5,7 @@ from whatifs.core import S, log, store, iso, now_utc, scrub, FAKE
 from whatifs.org import floor as FL
 
 LOG = "Look_Log"
+NO_KIT = "no look kit"          # K2 (MEND list): his reference pictures were never filed (cell LOOK_REFS blank) - the look is not part of the run, never a void that keeps a Short
 N_PICS = 12                   # the pictures of a film: the middle of twelve equal stretches of it
 CELL = 320                    # a picture's long side: 180 x 320 or 320 x 180 = 84 tokens (source 1)
 THINK = 4000                  # the thinking room of a session
@@ -154,7 +155,7 @@ def kit(out):
     raw = str(S("LOOK_REFS") or "").strip()
     if not raw:
         if FAKE: return [{"name": f"stand-in {i}", "pics": stand_ref(os.path.join(d, f"stand{i}"), f"stand-in {i}"), "keys": list(ASKED["canary"])} for i in (1, 2)], ""
-        return [], "no look kit"
+        return [], NO_KIT
     try: specs = json.loads(raw)
     except Exception: specs = []
     known = {k for k, _q, _l in RUBRIC}; refs = []
@@ -354,7 +355,7 @@ def run(brief, ep, master, out, kind, fixed=""):
         if spent >= cap: res = {"status": "void", "why": f"the month's look money is spent (Rs {spent:.0f} of Rs {cap:.0f})"}
         else:
             refs, why = kit(out)
-            if not refs: res = {"status": "void", "why": why}
+            if not refs: res = {"status": "void", "why": why, **({"kit": NO_KIT} if why == NO_KIT else {})}      # K2: no kit filed is told apart where it is written (a kit filed but unread stays a void)
             else:
                 d_ = os.path.join(out, "look"); os.makedirs(d_, exist_ok=True)
                 pics = pictures(master, os.path.join(d_, "film"))

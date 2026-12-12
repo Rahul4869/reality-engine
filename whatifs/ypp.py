@@ -55,6 +55,9 @@ def check(now=None):
     if ok:
         try: bar = SB.bars(now); silent = bool(SB.can_tell() and int(bar["subs"]) <= 500 and SB.met(SB._rows()[-1], bar))      # READERS_B9_sf 1+2: silent ONLY while the Scoreboard's own newest row meets that bar (apply_now tells it); a bar or a row that cannot be read tells him here
         except Exception as e: log(f"ypp: the Scoreboard's bar could not be read, the 500-tier card is sent: {scrub(e)[:100]}", "WARN")
+    if ok and not silent:          # ROLES B4 (item 636): the Scoreboard's first tier tells the 500 tier while its newest row meets it (YPP_FIRST_BARS)
+        try: fb = SB.first_bar(now); silent = bool(fb is not None and SB.can_tell() and int(fb["subs"]) <= 500 and SB.met(SB._rows()[-1], fb))
+        except Exception as e: log(f"ypp: the Scoreboard's first tier could not be read, the 500-tier card is sent: {scrub(e)[:100]}", "WARN")
     if ok and not silent:          # v12 B9 (step 8b) + RULINGS_U3d 7: one teller PER BAR - the Scoreboard's apply_now tells only the bar of the day; the 500 tier is ypp.check's unless that bar IS the tier and its row meets it
         from whatifs import notify as NT
         NT.send("ypp_tier", f"You may now qualify for YouTube's 500-subscriber tier ({p['subs']} subs, ~{p['hours']:.0f} long-form hours). Open Studio > Earn: if it says eligible, apply. This unlocks Hype, Shopping affiliate and memberships.",

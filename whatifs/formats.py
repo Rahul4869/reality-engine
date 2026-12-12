@@ -116,6 +116,22 @@ def ending(fmt=None):
     k = current() if fmt is None else str(fmt or "")
     return FORMATS[k]["ending"] if k in FORMATS else "tease"
 
+_STORY_ENDS = (re.compile(r";\s*end on [^.;]*"), re.compile(r"\s*Final answer loops to the first\.?"))
+
+def story_def(text):
+    """MEND2 M2 ruling 3 (Fable desk, 11 Dec): a story strategy's definition as the writer gets it - without a last line of its own when a format is in
+    force, because the format's ending (ending(): the question, the tease, the arrival) is the ONE ending rule; no format = byte for byte as before."""
+    t = str(text or "")
+    if current() not in FORMATS: return t
+    for rx in _STORY_ENDS: t = rx.sub("", t)
+    return t.strip()
+
+def asks_only(bible):
+    """MEND2 M2 ruling 3 (no second ask): the bible as the WRITER reads it - its "cta" lines only for the kinds of ask the format carries (asks():
+    F1 subscribe, F3 none, the trial all three); the bible itself stays whole (cta.ensure starts from its lines). Anything else is returned as it is."""
+    if not isinstance(bible, dict) or not isinstance(bible.get("cta"), dict): return bible
+    keep = set(asks()); return dict(bible, cta={k: v for k, v in bible["cta"].items() if k in keep})
+
 def asks(fmt=None):
     """v12 V2b: the kinds of audience ask a format carries (its row's data); all three when no format or ENDINGS_ON is FALSE."""
     k = current() if fmt is None else str(fmt or "")
@@ -298,6 +314,8 @@ def format_issues(text):
 # beats = the roles of the script's beats, in order; ending = what the last line must be; max_s = the cell that holds its longest length;
 # camera: "cut" = every beat opens on its own picture, "one_shot" = every clip starts on the last frame of the clip before (one continuous move).
 SHORT_HOOKS = ("you_pov", "verdict_first", "impossible_number", "countdown")      # the learning core's hook archetypes a Short may open on (never the trial's own)
+# COMPANY C3 (audit S6): a format names the hook kinds its writer can follow ("hooks"; none named = all of SHORT_HOOKS, as S1-S3). A and B keep
+# the numbers in the labels and the verdict last, so a number, a countdown or the verdict in the first sentence is no hook of theirs: they open on you.
 SHORTS = {
     "S1": {"name": "The second it changed", "status": "on", "share": "SHORT_SHARE_S1", "max_s": "SHORT_MAX_S_S1", "camera": "cut",
            "beats": ("picture", "consequence", "consequence", "question"), "ending": "question"},
@@ -305,12 +323,21 @@ SHORTS = {
            "beats": ("power", "personal", "turn", "choice"), "ending": "choice"},
     "S3": {"name": "The whole thing in 30 seconds", "status": "on", "share": "SHORT_SHARE_S3", "max_s": "SHORT_MAX_S_S3", "camera": "one_shot",
            "beats": ("idea", "why", "scale", "return"), "ending": "return"},
+    # JOB 3 (DECISION.md, anchor WINNERS.md row 1): a camera of "scenes" = one made picture a scene, the first beat, then the middle beat once a scene
+    # (as many as "scenes" allows), then the last beat; big words, a music bed and the checks of the made file (whatifs/shortab.py)
+    "A": {"name": "If this happened to you", "status": "on", "share": "SHORT_SHARE_A", "max_s": "SHORT_MAX_S_A", "min_s": "SHORT_MIN_S_A", "camera": "scenes",
+          "beats": ("shock", "clock", "verdict"), "ending": "unfinished", "scenes": (7, 10), "caption_words": 2, "top_s": 3.0, "label": "clock", "hooks": ("you_pov",),
+          "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone")},      # COMPANY C1: a thing that comes to you
+    # JOB 3 (DECISION.md, anchor WINNERS.md row 13, row 11's wrong way / right way): a numbered series told to you, a bar that fills; J3 (the join): its captions two or three words a group, as A's
+    "B": {"name": "Your first day", "status": "on", "share": "SHORT_SHARE_B", "max_s": "SHORT_MAX_S_B", "min_s": "SHORT_MIN_S_B", "camera": "scenes",
+          "beats": ("arrive", "hour", "next"), "turn": ("wrong", "right"), "ending": "next_day", "scenes": (12, 16), "caption_words": 2, "top_s": 2.0, "label": "hour",
+          "bar": True, "hooks": ("you_pov",), "fits": ("F02_time", "F07_places", "F08_rules")},      # COMPANY C1: a place or a rule to live in, day after day
 }
 SHORT_VOICE = "DIRECTOR"                                   # one guide speaks to "you"; nobody is on screen
 SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel <<CHANNEL>>: one law of nature is different and it happens to "
                "the VIEWER. He is swiping a feed and does not know what comes next: the first sentence and the first picture are everything.\n"
                "RULES. ONE voice, the guide, speaking to 'you' in the present tense. The FIRST sentence is the hook: at most {hook} words, short enough to be said inside "
-               "{by:g} seconds, and it says the impossible thing the first picture shows. ONE idea; at most {nums} number in the whole Short; everyday words only - no expert "
+               "{by:g} seconds (about {hw} words at the guide's pace), and it says the impossible thing the first picture shows. ONE idea; at most {nums} spoken number in the whole Short; everyday words only - no expert "
                "word a viewer who never studied science would not know. No greeting, no channel name, and never an ask (no like, follow, subscribe, comment, 'full video', "
                "'link'). HUMAN VOICE: one sharp, warm person talking to a friend - never an announcer, a textbook or an AI. Never use these phrases: {tells}. The LAST line hands back to the first picture: a word of the first sentence returns in it, so that the video loops into its own beginning. "
                "A complete story in {lo:g} to {hi:g} seconds of speech (about {wlo} to {whi} words) - never a trailer and never a cut-down of a longer video.\n"
@@ -326,12 +353,56 @@ SHORT_BRIEF = {
     "S3": ("FORMAT S3 \"THE WHOLE THING IN 30 SECONDS\". ONE big idea told as ONE continuous camera move through one place, without a cut. Four beats, in this order: "
            "(1) idea - the whole idea in the hook; (2) why - the one reason it is true, as a picture; (3) scale - how big it gets; (4) return - the camera arrives back "
            "where it started and the last line says what the viewer now sees differently. No question is needed."),
+    "A": ("FORMAT A \"IF THIS HAPPENED TO YOU\", WITH A CLOCK. The title asks the premise as ONE plain question, in the viewer's own place (your room, your bath, "
+          "your street): name that thing in \"subject\" (at most four words) and let the title ask about it. 7 to 10 SCENES, one beat each, each ONE sentence of "
+          "about 8 to 11 words (3 to 4 seconds; the hook shorter), in this order: (1) shock - the thing already there in the viewer's own place at second 0, its sentence spoken to the viewer: it speaks to 'you' (your table, your bath); the promise on top of the "
+          "screen is \"IF THIS ...\" in at most six words; (2) clock - one scene for each moment after it, each bigger than the last, each with \"label\": the TIME "
+          "PASSED since second 0 as a number and a unit (0.3 seconds, 5 minutes, 6 days), climbing from scene to scene; (3) verdict - the largest consequence, with its "
+          "label, and \"verdict\": the answer to the title's question in exactly two words, stamped on the last scene; its line is left unfinished, ending in '...', "
+          "so that the end runs into the start. Every scene's picture shows the subject in the viewer's world at that moment: every scene follows from the "
+          "title's question, in order. The numbers live in the labels (the hook may say one)."),
+    "B": ("FORMAT B \"YOUR FIRST DAY ...\", A NUMBERED SERIES TOLD TO YOU. The premise becomes a place the viewer lives in for a day (your first day on Mars, "
+          "4,000 m under the sea, with no gravity): give the series its stem in \"series\" (at most 40 characters, beginning with 'Your'); the title is the stem "
+          "and the day of the series as the prompt names it (SERIES DAY), e.g. 'Your First Days on Mars (Day 1)'. Name the place or thing of the premise in "
+          "\"subject\" (at most four words): every scene's picture shows it. 12 to 16 SCENES, one beat each, each ONE sentence of about 8 to 11 words (about four "
+          "seconds; the hook shorter), in this order: (1) arrive - the viewer arrives, a person-height view of the place, its sentence spoken to the viewer: it speaks to 'you' (you step out, your window); (2) hour - one scene for each moment of the day, each "
+          "with \"label\": the clock of the day (07:00, 09:30), climbing; exactly once, two scenes in a row have the roles \"wrong\" - the way most people would do it - and "
+          "\"right\" - the right way (each with its own label); (3) next - the evening, its line says what tomorrow brings. Give \"bar\": ONE word for what fills "
+          "through the day (OXYGEN, HEAT, LOAD); the screen shows it filling. The numbers live in the labels (the hook may say one)."),
 }
+SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright, in the viewer's "
+                "own world (a phone screen in daylight shows it plainly), never the same picture twice. No faces of people, no text or logo in a picture, no "
+                "courtroom.")      # JOB 3: the PICTURES paragraph of SHORT_HOUSE for a format whose camera is scenes
+SHORT_JSON_SCENES = ("JSON only: {{\"title\": \"<= 60 characters, the plain question\", \"subject\": \"the thing the title asks about, at most four words\", "
+                     "\"promise\": \"IF THIS ..., at most {pw} words, on top of the screen for the first seconds\", \"beats\": [{{\"role\": \"<the beat's name from the "
+                     "format>\", \"line\": \"what the guide says: one sentence\", \"picture\": \"what the scene shows\", \"label\": \"the scene's label (none on the "
+                     "first scene)\"}}], \"verdict\": \"two words\"}}")
 SHORT_JSON = ("JSON only: {{\"title\": \"<= 60 characters\", \"promise\": \"the promise in at most {pw} words, shown as text on the first frame\", \"beats\": [{{\"role\": "
               "\"<the beat's name from the format>\", \"line\": \"what the guide says\", \"picture\": \"what the viewer sees\"}}]}}")
+SHORT_SIGHTS = ("SIGHTS. The camera is the viewer's own eyes and it TRAVELS and LOOKS: it walks in, looks up, looks at the thing the words name, looks down "
+                "at his own hands or body ONLY when the sentence is about them, turns, stumbles out. Give EVERY sentence of a beat its own sight - what his eyes see "
+                "while that sentence is said, in the field \"sights\" (one entry per sentence, in order). The FIRST sight is the most arresting sight of the "
+                "topic, the thing itself, in light a phone screen shows in daylight. Never the same thing twice in a row. No faces of people, no text or logo in a "
+                "picture, no courtroom.")      # PR14: the PICTURES paragraph of SHORT_HOUSE for a format whose camera is cut, with SHORT_SIGHTS_ON
+SHORT_JSON_SIGHTS = ("JSON only: {{\"title\": \"<= 60 characters\", \"promise\": \"the promise in at most {pw} words, shown as text on the first frame\", \"beats\": [{{\"role\": "
+                     "\"<the beat's name from the format>\", \"line\": \"what the guide says\", \"picture\": \"the beat's first sight\", \"sights\": [\"what the viewer's eyes "
+                     "see during the line's first sentence\", \"... its second sentence\"]}}]}}")
+SHORT_SIGHTS_VIEWS = ("SIGHTS. Give EVERY sentence of a beat its own sight - the picture on screen while that sentence is said - in the field \"sights\" "
+                      "(one entry per sentence, in order), and give every sight a VIEW in the field \"views\" (one per sight, in order), chosen for what makes a "
+                      "stranger stop and watch: \"close\" = an outside camera close on the thing the sentence is about, the thing fills the frame (the usual "
+                      "view); \"unseen\" = inside the thing or a cutaway of it, what eyes cannot see; \"eyes\" = through the viewer's own eyes, ONLY "
+                      "where that is the stronger picture. The FIRST sight shows the thing the promise names, close and bright - never \"eyes\", never an empty "
+                      "room or a dark place. At least one of the first three sights is \"unseen\". Never the same thing twice in a row. No faces of people, no "
+                      "text or logo in a picture, no courtroom.")      # PR14 step 3 (owner's item 606): the SIGHTS paragraph with SHORT_VIEWS_ON - first person is not a rule
+SHORT_PAYOFF = ("PROMISE AND PAYOFF. The promise now stands at the top of the screen for seconds, until the payoff is said: write it for the screen - "
+                "a plain question or claim of at most {pw} words with the viewer in it (you, your), about a thing the viewer knows from their own life "
+                "(their body, food, home, a street, the weather, an animal they have met); no place name, no word a twelve-year-old would not know. "
+                "Then give the Short a \"payoff\": at most {n} words shown big at the top of the screen once it is said - the answer in the viewer's "
+                "terms, with the number when the film has one, never the promise again - and \"payoff_at\": the number of the sentence that says it (counting every "
+                "sentence of every beat, 1 = the first; never the first).")      # PR14 step 3: with SHORT_PAYOFF_ON
 SHORT_RUBRIC = ("Rank these scripts for a vertical Short of a first-person science what-if channel, best first, as a viewer swiping a feed. Judge ONLY what a viewer would "
-                "feel: (1) would you stop on the first sentence; (2) does it happen to YOU; (3) one clear idea a stranger gets on one listen; (4) does every beat give the "
-                "eye something new; (5) does the last line make you want to see the first picture again; (6) is it true to the science; (7) does it sound like a person talking, not like an AI or an advert. Scripts are anonymous; never guess "
+                "feel: (1) would you stop on the first sentence; (2) does it happen to YOU; (3) one clear idea a stranger gets on one listen; (4) does every line bring "
+                "something new; (5) does the last line make you want to hear the first line again; (6) is it true to the science; (7) does it sound like a person talking, not like an AI or an advert. Scripts are anonymous; never guess "
                 "who wrote them.")
 _SCUR = {"key": ""}          # the Short format of the Short being made in this process
 _W3 = re.compile(r"[a-z']+")
@@ -350,21 +421,42 @@ class short_using:
 
 def short_name(key): return SHORTS[key]["name"] if key in SHORTS else ""
 
+def short_hooks(key):
+    """COMPANY C3: the hook archetypes a Short of format `key` can open on (the format's own "hooks", else every one of SHORT_HOOKS)."""
+    return tuple((SHORTS.get(key) or {}).get("hooks") or SHORT_HOOKS)
+
 def short_len(key):
     """(shortest, longest) seconds a Short of this format may be (SHORT_MIN_S and the format's own cell: levers of D14)."""
+    if SHORTS.get(key, {}).get("camera") == "scenes": _, lo, hi = scenes_cells(key); return lo, max(lo, hi)        # JOB 3: a format of scenes has its own shortest
     lo = S("SHORT_MIN_S", float); hi = S(SHORTS[key]["max_s"], float) if key in SHORTS else lo
     return lo, max(lo, hi)
 
+def scenes_cells(key):
+    """JOB 3: (share, shortest s, longest s) of a format whose camera is "scenes", each read from its own cell by name (levers of D14)."""
+    if key == "B": return S("SHORT_SHARE_B", int), S("SHORT_MIN_S_B", float), S("SHORT_MAX_S_B", float)
+    return S("SHORT_SHARE_A", int), S("SHORT_MIN_S_A", float), S("SHORT_MAX_S_A", float)
+
 def short_shares():
     """{format: share} of the Short formats that can be picked now (switched on, share above 0)."""
-    return {k: v for k, v in ((k, max(0, S(f["share"], int))) for k, f in SHORTS.items() if f["status"] == "on") if v}
+    return {k: v for k, v in ((k, max(0, scenes_cells(k)[0] if f.get("camera") == "scenes" else S(f["share"], int))) for k, f in SHORTS.items() if f["status"] == "on") if v}
 
-def short_pick(episode, history=()):
+# MEND2 M2 ruling 6: format B ("Your first day": you arrive, hour by hour, the next day) is made only of a premise that names a place you arrive at or
+# a span of a day or more; "mercury" is not in the list (a pool of the metal is no place to spend a day; the planet is said with "planet")
+B_PREMISE = re.compile(r"\b(day|days|week|weeks|weekend|month|months|year|years|night|nights|morning|planet|planets|moon|moons|mars|venus|jupiter|saturn|titan|"
+                       r"europa|pluto|neptune|uranus|orbit|space\s+station|spaceship|ocean|oceans|sea|seabed|seafloor|island|desert|jungle|antarctica|arctic|"
+                       r"city|cities|town|village)\b", re.I)
+
+def short_pick(episode, history=(), premise=""):
     """The format of a new Short. SHORT_FORMAT_FORCE (or the env var WI_SHORT_FORMAT) wins. Otherwise the format furthest below its share among the last
-    ten Shorts (`history`: their formats, newest first), so 40 / 40 / 20 is 4, 4 and 2 of ten and never a coin; the first Short of a Sheet is drawn by its id."""
+    ten Shorts (`history`: their formats, newest first), so 40 / 40 / 20 is 4, 4 and 2 of ten and never a coin; the first Short of a Sheet is drawn by its id.
+    MEND2 M2 ruling 6: a premise (given) that names no place and no day (B_PREMISE) skips B - unless B is the only format with a share."""
     force = str(os.environ.get("WI_SHORT_FORMAT") or S("SHORT_FORMAT_FORCE") or "").strip().upper()
     if force in SHORTS and SHORTS[force]["status"] == "on": return force
-    sh = short_shares(); total = sum(sh.values())
+    sh = short_shares()
+    if premise and "B" in sh and not B_PREMISE.search(str(premise)):
+        alt = {k: v for k, v in sh.items() if k != "B"}
+        if sum(alt.values()): sh = alt
+    total = sum(sh.values())
     if not total: return "S1"
     hist = [h for h in history if h in SHORTS][:10]
     if not hist:
@@ -380,13 +472,26 @@ def short_brief(key, hook="", avoid=()):
     picked, the openers of the last Shorts to stay away from, and the JSON shape."""
     from whatifs import brain as BR
     from whatifs.data import AI_TELLS
-    lo, hi = short_len(key); wps = max(60.0, S("WPM_ESTIMATE", float)) / 60.0
-    house = SHORT_HOUSE.format(hook=S("SHORT_HOOK_WORDS_MAX", int), by=S("SHORT_HOOK_BY_S", float), nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
+    from whatifs.org.shortseat import LEAD_S
+    lo, hi = short_len(key); wps = max(60.0, S("WPM_ESTIMATE", float)) / 60.0; by = S("SHORT_HOOK_BY_S", float)
+    hw = min(S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by * 1.15 - LEAD_S) * wps)))      # JOB 5: the words the seat's own clock lets the hook have (shortseat.script_issues)
+    house = SHORT_HOUSE.format(hook=S("SHORT_HOOK_WORDS_MAX", int), by=by, hw=hw, nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
                                wlo=int(lo * wps * 0.9), whi=int(hi * wps * 0.85), tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
     house = channel_text(house)                                       # RULING_B10D (6): the channel's own name goes in where the house rules are used
     arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook, '')}." if hook else ""
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")
+    if SHORTS[key]["camera"] == "scenes":                                   # JOB 3: one picture a scene, the clock, the verdict (DECISION.md)
+        j = SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
+        if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)
+            j = re.sub(r'"promise": "[^"]*", ', "", j.replace("the plain question", "the series' stem and its day")).replace('"verdict": "two words"', '"series": "the stem", "bar": "ONE word"')
+        return house.split("\nPICTURES.")[0] + "\n" + SHORT_SCENES + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + j
+    if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
+        views, pay = S("SHORT_VIEWS_ON", bool), S("SHORT_PAYOFF_ON", bool); j = SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))      # PR14 step 3: the views, the payoff
+        if views: j = j.replace("what the viewer's eyes see during", "what the screen shows during").replace('"... its second sentence"]', '"... its second sentence"], "views": ["close, unseen or eyes: the first sight\'s view", "... the second\'s"]')
+        if pay: j = j[:-1] + ', "payoff": "at most ' + str(S("SHORT_PAYOFF_WORDS_MAX", int)) + ' words", "payoff_at": "<the number of the sentence that says it>"}'
+        return (house.split("\nPICTURES.")[0] + "\n" + (SHORT_SIGHTS_VIEWS if views else SHORT_SIGHTS) + ("\n" + SHORT_PAYOFF.format(n=S("SHORT_PAYOFF_WORDS_MAX", int), pw=min(8, S("SHORT_PROMISE_WORDS_MAX", int))) if pay else "")
+                + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + j)
     return house + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + SHORT_JSON.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
 
 def short_rubric(key=None): return SHORT_RUBRIC
@@ -422,7 +527,13 @@ def short_kept_report(sc, fmt, hook="", last=()):
     if fmt not in SHORTS: return {"format": "", "roles": [], "trial_words": [], "alike": [], "problems": []}
     beats = [b for b in ((sc or {}).get("beats") or []) if isinstance(b, dict)]; want = list(SHORTS[fmt]["beats"])
     roles = [str(b.get("role") or "").strip().lower() for b in beats]; text = short_text(sc); lines = short_lines(sc)
-    if roles != want: p.append(f"the beats are {', '.join(roles) or 'missing'}; format {fmt} is {', '.join(want)}, in this order")
+    if SHORTS[fmt]["camera"] == "scenes":                                   # JOB 3: the first beat, the middle beat once a scene, the last beat
+        turn = list(SHORTS[fmt].get("turn") or ()); mid = roles[1:-1]; pairs = sum(1 for a, b in zip(mid, mid[1:]) if [a, b] == turn) if turn else 0
+        if (not roles or roles[0] != want[0] or roles[-1] != want[-1] or any(r != want[1] and r not in turn for r in mid) or len(roles) < 3
+                or (turn and (pairs != 1 or mid.count(turn[0]) != 1 or mid.count(turn[1]) != 1))):
+            p.append(f"the beats are {', '.join(roles) or 'missing'}; format {fmt} is {want[0]}, then {want[1]} once a scene"
+                     + (f" with {turn[0]} then {turn[1]} once, side by side" if turn else "") + f", then {want[-1]}, in this order")
+    elif roles != want: p.append(f"the beats are {', '.join(roles) or 'missing'}; format {fmt} is {', '.join(want)}, in this order")
     end = (lines[-1] if lines else "").rstrip(" \"')")
     if SHORTS[fmt]["ending"] == "question" and not end.endswith("?"): p.append("the last line is not a question to the viewer")
     if SHORTS[fmt]["ending"] == "choice" and not (end.endswith("?") and re.search(r"\bor\b", end, re.I)): p.append("the last line is not the viewer's choice between two things (a question with 'or')")
@@ -438,7 +549,7 @@ def short_kept_report(sc, fmt, hook="", last=()):
         lk = likeness(text, other)
         if lk >= lim: alike.append(str(r.get("id") or "")); p.append(f"it reads like Short {r.get('id')}: {lk:.0%} of the three-word phrases are the same (limit {lim:.0%})")
         elif op and op == opener(other): alike.append(str(r.get("id") or "")); p.append(f"it opens with the same three words as Short {r.get('id')} ('{op}')")
-    if hook and (fmt, str(hook)) in [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]:
+    if hook and len(short_hooks(fmt)) > 1 and (fmt, str(hook)) in [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]:      # COMPANY C3: a format of ONE hook kind cannot rotate it
         p.append(f"format {fmt} with the hook '{hook}' was one of the last two Shorts: the pick must rotate")
     return {"format": fmt, "roles": roles, "trial_words": words, "alike": alike, "problems": p}
 
@@ -448,4 +559,4 @@ def short_kept_issues(sc, fmt, last=()):
     r = short_kept_report(sc, fmt, "", last)
     if not r["problems"]: return []
     return [f"NOT THE FORMAT, OR TOO MUCH LIKE AN EARLIER SHORT: this Short is format {fmt} \"{short_name(fmt)}\" - " + "; ".join(r["problems"])
-            + f". Keep exactly the beats {', '.join(SHORTS[fmt]['beats'])} with that ending, one guide voice, no courtroom, and write it in other words than the earlier Shorts"]
+            + ". Keep exactly the format's beats and ending, one guide voice, no courtroom, and write it in other words than the earlier Shorts"]
