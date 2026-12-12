@@ -41,17 +41,22 @@ def test_c5_a_whole_story_is_priced_from_the_same_cells_its_writing_for_its_scen
     assert CG.total(CG.lines("short", fmt="C")) > CG.total(CG.lines("short", fmt="B")) > CG.total(CG.lines("short", fmt="A"))
 
 
-def drawn(monkeypatch, setting, free_for):
-    """Twelve Shorts drawn one after another in a month whose money leaves room for `free_for` more whole stories (the month's free money set so)."""
+def drawn(monkeypatch, setting, free_for, n=12, move=False):
+    """`n` Shorts (twelve) drawn one after another in a month whose money leaves room for `free_for` more whole stories (the month's free money set
+    so); move=True: the shares are the first-run move's (manage.j3_short_formats, the decided mix), else mix()'s."""
     from whatifs import governor as G
     made = []
     monkeypatch.setattr(SH, "_rows", lambda: list(made))
     monkeypatch.setattr(SH, "_made", lambda r: True); monkeypatch.setattr(SH, "_kept", lambda r: False)
-    mix(setting); w0 = FMT.whole_carried(); extra = w0["c_inr"] - w0["other_inr"]; assert extra > 0, w0
+    if move:
+        from whatifs import manage as MG
+        MG.j3_short_formats(core.store()); setting("SHORTS_PER_MONTH", str(n))
+    else: mix(setting)
+    w0 = FMT.whole_carried(); extra = w0["c_inr"] - w0["other_inr"]; assert extra > 0, w0
     real = G.month_fit
-    monkeypatch.setattr(G, "month_fit", lambda nl, ns, extra_inr=0.0, now=None: dict(real(nl, ns, extra_inr, now), free_inr=round((free_for - sum(r["format"] == "C" for r in made)) * extra + 1.0), short_left=12 - len(made)))      # a C made has spent its extra
+    monkeypatch.setattr(G, "month_fit", lambda nl, ns, extra_inr=0.0, now=None: dict(real(nl, ns, extra_inr, now), free_inr=round((free_for - sum(r["format"] == "C" for r in made)) * extra + 1.0), short_left=n - len(made)))      # a C made has spent its extra
     hist = []
-    for i in range(12):
+    for i in range(n):
         f = FMT.short_pick(f"SH{i:03d}", hist); hist.insert(0, f)
         made.append({"id": f"SH{i:03d}", "format": f, "ts": core.iso()})
     return hist
@@ -273,3 +278,33 @@ def test_c6_a_trailing_format_keeps_one_slot_in_ten_and_is_judged_only_on_its_ow
     assert STR.SHORT_FLOOR_IN_TEN == 1
     src = open(STR.__file__, encoding="utf-8").read()
     assert 'S("SHORT_ARM_MIN", int), "Shorts", now, st,\n                   floor_in_ten=SHORT_FLOOR_IN_TEN)' in src                       # the rule's own judgement carries the floor
+
+
+# ------------------------------------------------------------------ THE DECIDED MIX (the desk, 12 Dec 2026, from the count of 1,168 small-channel Shorts)
+def test_mix_the_first_run_move_writes_the_decided_mix_and_c_ships_at_0(setting):
+    from whatifs import manage as MG
+    assert core.DEFAULTS["SHORT_SHARE_C"][0] == "0" and "C" not in FMT.short_shares()                                     # as shipped in code: C at 0
+    assert MG.j3_short_formats(core.store()) == ["SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_SHARE_C"] and MG.j3_short_formats(core.store()) == []
+    assert FMT.short_shares() == MG.J3_MIX == {"A": 42, "B": 25, "C": 33}                                                 # 5 / 3 / 4 of every 12 Shorts
+    assert MG.J3_TOLD == "From today your Shorts come in three shapes: 'If this happened to you', 'Your first day' and 'The whole story'. Nothing to do."
+
+
+@pytest.mark.parametrize("n, want", [(12, {"A": 5, "B": 3, "C": 4}), (22, {"A": 9, "B": 6, "C": 7})])
+def test_mix_the_fair_count_draw_gives_the_decided_mix_in_a_month_the_money_carries_it(setting, monkeypatch, n, want):
+    h = drawn(monkeypatch, setting, 99, n=n, move=True)
+    assert {k: h.count(k) for k in "ABC"} == want and len(h) == n, h                                                   # of 12: 5 / 3 / 4; of January's 22: 9 / 6 / 7
+    assert FMT.whole_carried()["wanted"] == want["C"]
+
+
+def test_mix_no_title_of_a_or_c_carries_a_part_or_day_number(setting):
+    for t in ("What If a Moon Grew in Your Garden? Part 2", "What if the Sun went out (Day 3)", "What if gravity flipped #4", "What If Ep 2: The Moon Left",
+              "What if the Moon left - Pt. 3", "What if the sea froze (2/3)", "What if Mars was close, part two"):
+        assert AB.SERIES_NO.search(t), t
+    for t in ("What if you lived 100 days on Mars?", "What if the Moon left tonight?", "What if 2 suns rose over your town?", "What if a day lasted a year?"):
+        assert not AB.SERIES_NO.search(t), t
+    for fmt in ("A", "C"):
+        sc = script(fmt); assert AB.story_report(sc, fmt)["problems"] == []
+        sc["title"] = str(sc["title"]).rstrip("?") + " (Day 3)?"
+        assert any("part or day number" in x for x in AB.story_report(sc, fmt)["problems"]), (fmt, AB.story_report(sc, fmt))
+        st, ev = story(sc, fmt); assert st == CON.FAIL and "part or day number" in ev, ev                                  # the short gate holds it
+    b = script("B"); assert "day 1" in str(b["title"]).lower() and AB.story_report(b, "B")["problems"] == []      # B asks its day: its rule is not rewritten (the desk)
