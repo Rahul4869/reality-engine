@@ -275,6 +275,7 @@ def send_card(aid):
     pairs = [(str(lbl), f"ACT|{aid}|{i}") for i, (lbl, _v) in enumerate(btns)] if row.get("status") in ("OPEN", "QUEUED") else []
     if len(pairs) > 3: send_list(text, "Choose", [(p, lbl, "") for lbl, p in pairs])
     elif pairs: send_buttons(text, pairs)
+    elif btns and row.get("status") not in ("OPEN", "QUEUED"): text = NT.settled(row); send_text(text)      # TOOLS JOIN list R (job 16 T4; Duet's 4bb2f7a, on REVIEW1 A11's words): a settled question is never asked again - he reads what happened to it
     else: send_text(text + ("" if row.get("status") in ("OPEN", "QUEUED") else f"\n({str(row.get('status')).lower()})"))
     return text
 
