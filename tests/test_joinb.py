@@ -352,6 +352,19 @@ def NT_title(ref):
     return NT.title_of(ref)
 
 
+def test_j8_m_c_the_money_page_shows_the_label_the_all_in_line_and_the_reserve_line(monkeypatch, setting, tmp_path):
+    """M-c: dash._money built m.label, m.all_in_line and m.reserve_line; the page showed none of them. The page stays under 150,000 bytes."""
+    from whatifs import dash as DS
+    from tests.test_dash_panel import _render, _rows
+    setting("TWO_SCREENS_ON", "TRUE"); _rows(monkeypatch)
+    snap = json.loads(json.dumps(DS.build_snapshot()))
+    snap["money"].update(label="AI and services", all_in_line="Your all-in this month: Rs 6,500, GitHub's machines included",
+                         reserve_line="Month's reserve: Rs 120 of Rs 300 holds this month's plan until your budget tap")
+    page = _render(snap, tmp_path, "joinb_mc")["money"]
+    assert "of the month's money for AI and services" in page and "Your all-in this month: Rs 6,500" in page and "Rs 120 of Rs 300 holds this month" in page, page[:900]
+    assert len(open("mission_control/mission_control.html", encoding="utf-8").read().encode("utf-8")) < 150_000
+
+
 def test_j8_the_budget_reached_alarm_says_its_reason_once(monkeypatch):
     """W's words rule (coordinator A): the money_stop alarm said "is used up" in its sentence and again in a "(why.)" paragraph of the governor's reason."""
     from whatifs import publish as PUB
