@@ -469,6 +469,9 @@ def _down(ok):
         after = S("DASH_DOWN_TELL_AFTER", int); n = S("DASH_DOWN_COUNT", int) or 0
         if ok or after <= 0:
             if n: set_setting("DASH_DOWN_COUNT", "0")
+            if ok and after > 0 and n >= after:                    # list R: he was told - the note leaves once the store takes updates again
+                from whatifs import notify as NT
+                NT.close_key("dash_down", "the dashboard updates again")
             return
         n += 1; set_setting("DASH_DOWN_COUNT", str(n))
         if n == after:

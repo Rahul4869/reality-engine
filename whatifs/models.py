@@ -941,6 +941,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 else: res = txt
                 if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic"): note_degraded(f"{task} answered by backup model {r}")
                 _drift_report(r)
+                from whatifs import steward as STW; STW.account_ok("claude" if prov == "c" else "google")      # list R: its recharge card, if one stands, leaves by itself
                 return _rtap(task, res) if (REPLY_TAPS and want_json) else res
             except Declined as e:
                 last = e; log(f"{task} via {r}: {e} - trying the next model", "WARN", episode); break

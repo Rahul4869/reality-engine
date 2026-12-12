@@ -60,9 +60,25 @@ def tell_account(provider, err):
                 [("Seen", "SEEN")], tier="now", default=f"nothing changes: every run tries {name} again by itself and goes on once it answers",
                 expires_h=72, dedupe_key=f"recharge|{provider}")
         log(f"{name}'s balance ran out: the owner is told once ({scrub(err)[:120]})", "WARN")
+        _ANSWERED.discard(provider)                                # list R: the next call that works closes this card
         return True
     except Exception as e:
         log(f"the recharge card was not written: {scrub(e)[:120]}", "WARN"); return False
+
+_ANSWERED = set()          # list R (rework of JOB 19 (1)): the providers this process has seen answer since their last recharge card - one look a process
+
+def account_ok(provider):
+    """List R (rework of JOB 19 (1)): a call to `provider` just worked, so its account answers again: its open recharge card leaves WhatsApp, the
+    dashboard and the morning count by itself (notify.close_key; a late tap on it reads "That was already settled: fal answers again."). The
+    Owner_Actions tab is read once a process for a provider, and again only after `tell_account` sent its card. Returns the cards closed; never raises."""
+    if provider in _ANSWERED: return 0
+    _ANSWERED.add(provider)
+    try:
+        from whatifs import notify as NT
+        from whatifs.dash import RECHARGE
+        return NT.close_key(f"recharge|{provider}", f"{RECHARGE[provider][0]} answers again")
+    except Exception as e:
+        log(f"the recharge card was not closed: {scrub(e)[:120]}", "WARN"); return 0
 
 def price_of(role, mid):
     for e in ladders().get(role, []):
@@ -129,6 +145,7 @@ def report_success(mid):
             e.update(status="ok", note="worked again", checked=iso()); e.pop("noreplace", None)
         _save(h)
     _account_back()
+    account_ok("fal")                                              # list R: fal answered - its recharge card, if one stands, leaves by itself
 
 def _entry(role, mid):
     """The ladder entry of `mid` for `role`, with its price the way the switch away from it was priced (the clip market's row for a hero or living clip)."""
