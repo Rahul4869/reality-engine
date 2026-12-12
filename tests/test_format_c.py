@@ -72,6 +72,10 @@ def test_c5_rule_h10_no_room_no_whole_story_and_twelve_shorts_still(setting, mon
     note = FMT.whole_note(); assert note.startswith("the plan carries 0 whole stories this month; 4 were wanted"), note
     a_b = (CG.total(CG.lines("short", fmt="A")) + CG.total(CG.lines("short", fmt="B"))) / 2
     assert abs(G.short_inr() - a_b) < 0.05                                                                    # the month's plan counts the Shorts it will make: A and B
+    line = G.line_usd_s(); assert core.S("SHORTS_TRACK_ON", bool) and line > 0, line                          # THE LINE: the price of a hero second the clip market may pick
+    setting("SHORT_SHARE_C", "0"); assert abs(G.line_usd_s() - line) < 1e-9, (G.line_usd_s(), line)           # the mix yields before any tool: a whole story the month
+    setting("SHORT_SHARE_C", "34"); monkeypatch.setattr(FMT, "plan_shares", FMT.short_shares)                  # does not carry never lowers the clip line; were it
+    assert G.line_usd_s() < line, (G.line_usd_s(), line)                                                       # counted at its share, the line would drop
 
 
 def test_c5_c_at_zero_changes_nothing(setting):
