@@ -883,6 +883,8 @@ def learn():
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
     try: j3_short_formats(st)                                    # JOB 3: the Shorts are made in the formats of scenes from now on (once)
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
+    try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
+    except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
@@ -1225,6 +1227,27 @@ def j3_short_formats(st):
     try:      # REVIEW1 A6: one Decided row (the two screens; TWO_SCREENS_ON FALSE = the log line only, as before); it leaves by itself after INFORM_KEEP_H
         if S("TWO_SCREENS_ON", bool): NT.send("strategy", J3_TOLD, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="strategy|job3_short_formats")
     except Exception as e: log(f"JOB 3: the Decided row was not written: {scrub(e)[:120]}", "WARN")
+    return ["SHORT_SHARE_" + k for k in J3_MIX]
+
+J3_LEFT = {"A": 50, "B": 50, "C": 0, "S1": 0, "S2": 0, "S3": 0}      # THIRD PR T4: the shares the JOB 3 move left before format C existed (his live Sheet)
+
+def mix_c_move(st):
+    """ONE time (THIRD PR T4, C-f), with its own done cell MIX_C_DONE: the decided mix J3_MIX reaches a Sheet whose JOB 3 move already ran before
+    format C existed (his live Sheet: JOB3_SHORTS_DONE set, the shares A 50 / B 50) - written only while the shares stand exactly as that move left
+    them (J3_LEFT); a share he or the learner moved since is never overwritten (the done cell keeps what it found). On a Sheet whose JOB 3 move ran
+    with the mix (j3_short_formats), nothing to write. Waits while the JOB 3 move has not run. Never runs twice. Returns the cells written."""
+    if str(S("MIX_C_DONE") or "").strip() or not str(S("JOB3_SHORTS_DONE") or "").strip(): return []
+    now = {k: S("SHORT_SHARE_" + k, int) for k in J3_LEFT}; found = ",".join(f"{k}={v}" for k, v in now.items())
+    if now == dict(J3_LEFT, **J3_MIX):
+        set_setting("MIX_C_DONE", iso() + " the mix was already there"); return []
+    if now != J3_LEFT:
+        set_setting("MIX_C_DONE", iso() + " kept " + found); log(f"JOB 3 mix: the Shorts' shares were moved after the JOB 3 move ({found}) - kept, not overwritten"); return []
+    for k, v in J3_MIX.items(): set_setting("SHORT_SHARE_" + k, str(v))
+    set_setting("MIX_C_DONE", iso() + " was " + found)
+    log("JOB 3 mix: the Shorts are made in formats A, B and C (" + " / ".join(f"{k} {v}" for k, v in J3_MIX.items()) + ") from now on (A 50 / B 50 before)")
+    try:      # as the JOB 3 move: one Decided row on the two screens, leaving by itself after INFORM_KEEP_H
+        if S("TWO_SCREENS_ON", bool): NT.send("strategy", J3_TOLD, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="strategy|mix_c_move")
+    except Exception as e: log(f"JOB 3 mix: the Decided row was not written: {scrub(e)[:120]}", "WARN")
     return ["SHORT_SHARE_" + k for k in J3_MIX]
 
 # JOB 2B N3 (LIVE_AUDIT M9 item 11, rows C9/F3): the two live Gemini ids with no MODEL_PRICES row, read on Google's own pricing page on 10 Dec 2026
@@ -2053,6 +2076,8 @@ def setup():
     except Exception as x: log(f"LIVE_AUDIT M8 move skipped: {scrub(x)}", "WARN")
     try: j3_short_formats(st)                                    # JOB 3: the Shorts are made in the formats of scenes from now on (once)
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
+    try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
+    except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)

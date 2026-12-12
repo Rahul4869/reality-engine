@@ -351,6 +351,50 @@ def test_mix_the_first_run_move_writes_the_decided_mix_and_c_ships_at_0(setting)
     assert FMT.short_shares() == MG.J3_MIX == {"A": 42, "B": 25, "C": 33}                                                 # 5 / 3 / 4 of every 12 Shorts
     assert MG.J3_TOLD == "From today your Shorts come in three shapes: 'If this happened to you', 'Your first day' and 'The whole story'. Nothing to do."
 
+def test_t4_the_mix_reaches_his_live_sheet_where_job3_already_ran_once_and_never_over_a_later_change(setting):
+    """THIRD PR T4 (C-f): his live Sheet ran the JOB 3 move before format C existed (JOB3_SHORTS_DONE set, A 50 / B 50): a one-time move with its own
+    done cell writes A 42 / B 25 / C 33 there; a change of his or of the learner after it is never overwritten; shares moved before it are kept, said so."""
+    import inspect
+    from whatifs import manage as MG
+    st = core.store()
+    def left():
+        for k, v in (("S1", 0), ("S2", 0), ("S3", 0), ("A", 50), ("B", 50), ("C", 0)): setting("SHORT_SHARE_" + k, str(v))
+        setting("JOB3_SHORTS_DONE", "2026-12-08T10:00:00Z was S1=40,S2=40,S3=20")
+    left(); assert core.S("SHORT_SHARE_C", int) == 0 and MG.j3_short_formats(st) == []                                   # the old move: never again
+    assert MG.mix_c_move(st) == ["SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_SHARE_C"] and FMT.short_shares() == {"A": 42, "B": 25, "C": 33}
+    assert "was A=50,B=50,C=0" in core.S("MIX_C_DONE")
+    setting("SHORT_SHARE_C", "20"); setting("SHORT_SHARE_A", "55")                                                         # the learner (or he) moves it later
+    assert MG.mix_c_move(st) == [] and FMT.short_shares() == {"A": 55, "B": 25, "C": 20}                                  # never overwritten: once
+    setting("MIX_C_DONE", ""); left(); setting("SHORT_SHARE_A", "60"); setting("SHORT_SHARE_B", "40")                     # moved BEFORE the move ran
+    assert MG.mix_c_move(st) == [] and FMT.short_shares() == {"A": 60, "B": 40} and core.S("MIX_C_DONE").split(" ", 1)[1].startswith("kept A=60,B=40")
+    setting("MIX_C_DONE", ""); setting("JOB3_SHORTS_DONE", ""); assert MG.mix_c_move(st) == []                             # the JOB 3 move has not run: it waits
+    assert MG.j3_short_formats(st) and MG.mix_c_move(st) == [] and core.S("MIX_C_DONE").endswith("the mix was already there")      # a new Sheet: JOB 3 wrote it
+    for fn in (MG.setup, MG.learn):                                                                                       # both jobs run it, after the JOB 3 move
+        body = inspect.getsource(fn); assert body.index("mix_c_move(st)") > body.index("j3_short_formats(st)"), fn
+
+
+@pytest.mark.parametrize("n, want", [(12, {"A": 5, "B": 3, "C": 4}), (22, {"A": 9, "B": 6, "C": 7})])
+def test_mix_the_fair_count_draw_gives_the_decided_mix_in_a_month_the_money_carries_it(setting, monkeypatch, n, want):
+    h = drawn(monkeypatch, setting, 99, n=n, move=True)
+    assert {k: h.count(k) for k in "ABC"} == want and len(h) == n, h                                                   # of 12: 5 / 3 / 4; of January's 22: 9 / 6 / 7
+    assert FMT.whole_carried()["wanted"] == want["C"]
+
+
+def test_mix_no_title_of_a_or_c_carries_a_part_or_day_number(setting):
+    for t in ("What If a Moon Grew in Your Garden? Part 2", "What if the Sun went out (Day 3)", "What if gravity flipped #4", "What If Ep 2: The Moon Left",
+              "What if the Moon left - Pt. 3", "What if the sea froze (2/3)", "What if Mars was close, part two"):
+        assert AB.SERIES_NO.search(t), t
+    for t in ("What if you lived 100 days on Mars?", "What if the Moon left tonight?", "What if 2 suns rose over your town?", "What if a day lasted a year?"):
+        assert not AB.SERIES_NO.search(t), t
+    for fmt in ("A", "C"):
+        sc = script(fmt); assert AB.story_report(sc, fmt)["problems"] == []
+        sc["title"] = str(sc["title"]).rstrip("?") + " (Day 3)?"
+        assert any("part or day number" in x for x in AB.story_report(sc, fmt)["problems"]), (fmt, AB.story_report(sc, fmt))
+        st, ev = story(sc, fmt); assert st == CON.FAIL and "part or day number" in ev, ev                                  # the short gate holds it
+    b = script("B"); assert "day 1" in str(b["title"]).lower() and AB.story_report(b, "B")["problems"] == []      # B asks its day: its rule is not rewritten (the desk)
+
+
+
 # ------------------------------------------------------------------ C10: the whole-story line on the budget card, read from cell WHOLE_CARRIED
 def test_c10_the_budget_card_says_how_many_whole_stories_the_month_carries(setting, tmp_path):
     import shutil, subprocess

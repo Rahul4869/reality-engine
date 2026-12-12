@@ -1009,6 +1009,7 @@ DEFAULTS = {
  "V11_FLIPS_DONE": ("", "auto"), "V12_FLIPS_DONE": ("", "auto"),
  "LIVE_AUDIT_N3_DONE": ("", "auto - when the one-time JOB 2B N3 move ran (the two live Gemini ids got their MODEL_PRICES rows from Google's pricing page)"),
  "JOB3_SHORTS_DONE": ("", "auto - when Setup's one-time JOB 3 switch ran (from then on the Shorts are made in the formats of scenes: SHORT_SHARE_S1/S2/S3 to 0, SHORT_SHARE_A and SHORT_SHARE_B to 50; the shares it found are kept here)"),
+ "MIX_C_DONE": ("", "auto - THIRD PR T4 (manage.mix_c_move): when the one-time move wrote the decided mix A 42 / B 25 / C 33 on a Sheet whose JOB 3 move ran before format C (and what it found), or that it kept shares moved since by him or the learner - never runs twice"),
  "LIVE_AUDIT_M8_DONE": ("", "auto - when the one-time LIVE_AUDIT M8 move ran (four YouTube Help pages joined the weekly page watch)"),
  "BREAKOUT_FUND_ON": ("TRUE", "v11 (owner-approved): last month's unspent money carries in as a breakout fund, only for breakout follow-ups and extra episodes on proven topics"),
  "BREAKOUT_FUND_CAP_INR": ("1000", "v11: the most that carries over"),
