@@ -20,6 +20,7 @@ from the code), CONCEPT.md (the show). Anything in docs/ARCHIVE is history and i
 9. **Memo / department idea (owner suggestion):** separate sessions passing structured memos, judged objectively by another session in its role -
    adopted where research supports it (parallel drafting + blind cross-family jury), with cost/timing planned.
 10. Mobile replies: answer first, short, minimal formatting.
+11. **The roles are means to winning, never a namesake (his item 636, 11 Dec 2026).** The pipeline manages buffers, costs and quality itself; the roles, features and writers room he named are integrated functions of winning pipelines, managed by the desk for virality and quick YPP enrolment (a MUST) inside his budget, his no-touch comfort (a few optional clicks), hosted online with nothing resting on his laptop or on a build assistant's account; a role that only complies by name is reshaped and he is told (ROLES B1: nine record rows hold no video; ROLES B2: the auditor and the pre-mortem off; ROLES R1 to R7: the results reach the writers). His words: "My goal achievement is the ONLY thing that would matter to me."
 
 ## B. CONCEPT (decided)
 - **Channel:** "Reality on Trial" (brand Reality Engine). Courtroom where a science what-if is on trial. Cast: Inspector Vale (calm noir detective),
@@ -37,7 +38,7 @@ from the code), CONCEPT.md (the show). Anything in docs/ARCHIVE is history and i
 
 ## C. MONEY (decided)
 - November 2026: Rs 4,000 approved for the rest of the month on top of ~Rs 1,226 spent -> cap 2026-11 = Rs 5,226 (MONTH_CAP_OVERRIDES, written once).
-- 6 Dec 2026: Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); 4 long videos and 12 Shorts a month (his item 547). The Settings defaults still seed a new Sheet with 5350 and 8.
+- 6 Dec 2026: Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); 4 long videos and 12 Shorts a month (his item 547). The Settings defaults now seed a new Sheet with 6370 (the cap cells) and 12 (Shorts a month).
 - From 1 Dec 2026: Rs 5,000/month all-in; Rs 5,200 by his item 379; Rs 5,350 by his item 395 (2 Dec 2026). No new subscriptions. Stack: Claude API, Gemini (text/image/designed TTS), fal (the hero clip model is
   picked by value from the table `CLIP_MODELS` and bought by the second - batch V2d-a, section H; stills brought to life by a model of the same table, licensed for commercial use - batch V2d-b; FLUX stills), ffmpeg, GitHub Actions, Google Sheet + Drive,
   Cloudflare Worker, WhatsApp, Meta.
