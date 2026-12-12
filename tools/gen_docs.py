@@ -11,7 +11,7 @@ KEY_SETTINGS = [
     ("Money", ["BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_GUARD_PCT", "BREAKOUT_FUND_CAP_INR", "BUDGET_MODE", "STANDARD_MAX_LONG_PER_MONTH"]),
     ("Schedule and formats", ["PUBLISH_DAYS", "SHORTS_TRACK_ON", "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "LADDER_ON", "LADDER_WINDOW_DAYS", "SHORT_MASTER_KEEP_DAYS", "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CASEFILES_ON", "DEEP_TRIAL_ON", "PREPROD_ON", "PAUSED"]),
     ("Writers' room and show", ["ROOM_MODE", "ROOM_V2_DRAFTS", "SHOW_MODE", "CONSTITUTION", "BRAIN_ON", "BRAIN_HOLDOUT"]),
-    ("Pictures, motion, voice", ["ART_STYLE", "FAL_HERO_MODEL", "FAL_STILL_MODEL", "ANIM_SHOTS", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "LIFE_LAYER_ON", "TTS_ENGINE"]),
+    ("Pictures, motion, voice", ["ART_STYLE", "FAL_HERO_MODEL", "FAL_STILL_MODEL", "ANIM_SHOTS", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "LIFE_LAYER_ON", "VOICE_ENGINE_PICK", "TTS_ENGINE"]),
     ("Quality gates", ["CONTRACT_ON", "CONTRACT_OFF", "BREAKOUT_HARD_BAR", "REHOOK_MAX_GAP_SEC", "JOKE_EVERY_SEC_LONG", "VISUAL_CHANGE_MAX_S", "PROMISE_BY_SEC", "IDEA_MIN_MULTIPLE"]),
     ("Owner", ["WA_ON", "BUILDS_ON", "DASH_ON"]),
     ("Knowledge Palace", ["PALACE_ON", "PALACE_PLAYBOOK_TOKENS", "PALACE_PLAYBOOK_TOKENS_BY_DEPT", "PALACE_LIMITS_SHARE", "PALACE_CANON_TOKENS", "PALACE_REVIEW_DAYS", "PALACE_KIND_CAPS"]),
@@ -282,7 +282,8 @@ def render():
       f"standalone Short and {len(rel)} at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; "
       f"a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score {val('BREAKOUT_HARD_BAR')}.")
     A(f"- Writers' room: mode `{val('ROOM_MODE')}` ({val('ROOM_V2_DRAFTS')} drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.")
-    A(f"- Animated scenes: {val('ANIM_SHOTS')} per long video on `{val('FAL_HERO_MODEL')}`; stills on `{val('FAL_STILL_MODEL')}`; look `{val('ART_STYLE')}`; voice engine `{val('TTS_ENGINE')}`.")
+    A(f"- Animated scenes: {val('ANIM_SHOTS')} per long video on `{val('FAL_HERO_MODEL')}`; stills on `{val('FAL_STILL_MODEL')}`; look `{val('ART_STYLE')}`; voice: the pick `{val('VOICE_ENGINE_PICK')}` (eleven = ElevenLabs `{val('ELEVEN_MODEL')}` on fal while fal's key is set "
+      f"and the month's ElevenLabs money is under USD {val('ELEVEN_MONTH_USD')}; Google's voice, engine `{val('TTS_ENGINE')}`, is its whole stand-by).")
     A(f"- Cadence: at most {val('STANDARD_MAX_LONG_PER_MONTH')} long videos a month, on {val('PUBLISH_DAYS')} (US Eastern); "
       f"{val('SHORTS_PER_WEEK')} standalone Shorts a week, {val('SHORTS_PER_MONTH')} a month at most - every topic starts as a Short and the promote rule picks the long video's topic "
       f"(`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.")
