@@ -397,6 +397,12 @@ STALL_KEY = "pipeline_stop|stall|"
 MADE = PASSED + ("HOLD_QC", "HELD_BY_OWNER", "STUCK_PRIVATE")      # a long video that was made (uploaded or waiting with its film)
 STALL_TOLD_BY = ("ladder", "money_stop")      # an open card of these kinds already told him why no long video starts (the ladder's Make it anyway; the month's money)
 
+def _made_at(r):
+    """DUET 20 (8): when this long video was MADE - its `uploaded_at`, written only by its upload (episode.py, the column's one writer); None for a
+    row not in MADE or never uploaded (a film held at QC is in PRODUCING instead). Never `updated`: the packaging check, the swap judge and
+    recover_stuck rewrite it on an old row with no new video, which closed a stall alarm falsely and opened a second one for the same stall."""
+    return parse_iso(r.get("uploaded_at")) if r.get("status") in MADE else None
+
 def _money_stops(rows, now):
     """DUET 20 (9): was the month's money stop told THIS month (BUDGET_MAIL_MONTH, or its alarm money_stop|<month> in any state - answered, lapsed)
     and does the month's money still hold a new long video back (governor.can_start_episode refused for money)? Then nothing starts until the 1st
@@ -411,13 +417,13 @@ def _money_stops(rows, now):
 def stall(st=None, now=None):
     """TOOLS PART B W12 (REVIEW1 area 3 no. 12): a stall reaches him ONCE. A long video was due (a slot passed in the last STALL_DAYS days), none
     was made in those days and none is in the making, the pipeline is not paused, and no open card already says why (STALL_TOLD_BY): ONE alarm
-    "Production stopped" (key pipeline_stop|stall|<the newest made video's time>: the stall's own start) - never a second for that stall, whatever
+    "Production stopped" (key pipeline_stop|stall|<the newest made video's upload time, _made_at>: the stall's own start) - never a second for that stall, whatever
     its state and however many slots it misses. When a long video is in the making or made again, an open stall alarm closes by itself
     (notify.close_key); a later stall starts from a newer made video, so it is a new key. Never raises. Returns the alarm's id, or ''."""
     from whatifs import notify as NT
     try:
         st = st or store(); now = now or now_utc(); since = now - dt.timedelta(days=STALL_DAYS); eps = st.rows("Episodes")
-        made = any(r.get("status") in MADE and (parse_iso(r.get("updated")) or parse_iso(r.get("slot_et")) or now) >= since for r in eps)
+        made = any(t is not None and t >= since for t in map(_made_at, eps))      # DUET 20 (8): the upload's own stamp, never `updated`
         if made or _in_production(st, now):
             if any(r.get("status") in ("OPEN", "QUEUED") and str(r.get("dedupe_key") or "").startswith(STALL_KEY) for r in st.rows("Owner_Actions")):
                 NT.close_key(STALL_KEY, "a long video is in the making again", prefix=True)
@@ -426,7 +432,7 @@ def stall(st=None, now=None):
         from whatifs.manage import next_slots, paused
         slot = next((s for s in next_slots(1, after=since) if s < now), None)
         if slot is None or paused(): return ""
-        last = max((t for t in (parse_iso(r.get("updated")) or parse_iso(r.get("slot_et")) for r in eps if r.get("status") in MADE) if t), default=None)
+        last = max((t for t in (_made_at(r) for r in eps) if t), default=None)
         rows = st.rows("Owner_Actions"); key = STALL_KEY + (last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else "never")
         if any(r.get("dedupe_key") == key for r in rows) or any(r.get("kind") in STALL_TOLD_BY and r.get("status") in ("OPEN", "QUEUED") for r in rows): return ""
         if _money_stops(rows, now): return ""                       # DUET 20 (9): the month's money alarm told him why; "tries again at every run" would be a false cause
