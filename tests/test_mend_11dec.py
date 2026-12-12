@@ -21,7 +21,7 @@ def test_k1_the_fourth_short_that_could_not_look_is_kept_never_queued_on_both_sw
     n = 0
     for on in ("TRUE", "FALSE"):
         for gates, words in ((_gates8(short_look=(CON.NA, "the look bar could not run: TimeoutError")), "the look of its pictures"),
-                             ((_GATES8[0], None), "not all of its checks ran"),
+                             ((_GATES8[0], None), "could not run, so it is not a checked video"),      # JOINB J1 (a71fb44): the gate that could not run, by name
                              (_gates8(short_sound=(CON.WAIVED, "waived by the owner (x)")), "sound from the very first second")):
             for reviewed in (0, 3, 7):
                 n += 1; SH, SP, sid, posted = _short8(monkeypatch, setting, on=on, sid=f"SH2099121101{n:02d}"); q = _queued(monkeypatch)
