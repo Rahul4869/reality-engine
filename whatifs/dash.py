@@ -215,6 +215,17 @@ def _cover():
     from whatifs.org import finance as FIN
     return FIN.cover() if FIN.on() else G.credit_cover_inr()
 
+def _whole_line():
+    """PART B C10 (the desk, 12 Dec 2026): the budget card's whole-story line, read from cell WHOLE_CARRIED (formats.whole_carried writes it at each draw,
+    rule h10) and never worked out again here: 'Whole-story Shorts this month: N of M carried.' and, when N is under M, 'Rs X more a month would carry
+    all M.' - '' when no whole story is wanted this month (M 0, the cell of another month, or format C at 0)."""
+    from whatifs import formats as FMT
+    p = str(S("WHOLE_CARRIED") or "").split("|")
+    try: n, m = (int(x) for x in p[0].split(" of ")); x = int(float(p[1] or 0))
+    except (ValueError, IndexError): return ""
+    if m <= 0 or p[2:3] != [now_utc().strftime("%Y-%m")] or not FMT.short_shares().get("C"): return ""
+    return f"Whole-story Shorts this month: {n} of {m} carried." + (f" Rs {x:,} more a month would carry all {m}." if n < m and x > 0 else "")
+
 def _money():
     from whatifs import governor as G
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
@@ -248,6 +259,7 @@ def _money():
                             else f"Rs {G.cells_most_inr():,} + GitHub's machines (at most Rs {gh:,.0f}) = your Rs {allin:,.0f}, everything included"),
             "reserve_line": res_line,
             "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
+            "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
             "modes": [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
                       {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
                       {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]}
