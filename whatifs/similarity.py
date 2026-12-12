@@ -26,16 +26,25 @@ def title(ep, other="the new video"):
         if t: return f"'{t}'"
     return other
 
+def _rewritten():
+    """JOIN6: the episodes dropped for a rewrite before anything was published (contract._drop_for_rewrite: the script gate's one rewrite, his [Rewrite]
+    tap, the salvo's clock) - their scripts never became a video of ours, so the slot's fresh script on the same topic is not compared with them.
+    A published, scheduled or held film, and a finished film dropped on his silence, still are."""
+    return {str(e.get("episode_id")) for e in store().rows("Episodes")
+            if e.get("status") == "DROPPED" and not e.get("yt_id") and str(e.get("notes") or "").startswith("dropped for a rewrite")}
+
 def check(script_text, episode=""):
     """Returns (max_similarity, most_similar_episode). Stores the signature. Raises when the tab of earlier fingerprints cannot be read (v12 V5, open issue 217): a guard that could not look never answers 0. A likeness it HAS found stands even when writing its own row or the owner's card fails (FX-B)."""
     rows = store().rows("Script_Fingerprints") if S("SIMILARITY_STRICT_ON", bool) else None      # v12 V5 step 10 (miss 194): read BEFORE the try - an unread tab raises; SIMILARITY_STRICT_ON FALSE = read inside it as built
+    gone = _rewritten() if S("SIMILARITY_STRICT_ON", bool) else None                             # JOIN6: read BEFORE the try too - a guard that could not look never answers 0
     best, who = 0.0, ""          # FX-B: set BEFORE the try, so a write that fails after a near copy was found cannot throw the likeness away
     try:
         sig = signature(script_text)
         if not sig: return 0.0, ""
         rows = store().rows("Script_Fingerprints") if rows is None else rows
+        gone = _rewritten() if gone is None else gone
         mine = [r for r in rows if episode and str(r.get("episode_id") or "") == str(episode)]
-        for r in [r for r in rows if not (episode and str(r.get("episode_id") or "") == str(episode))][-10:]:      # v12 B6a: never compared with its OWN earlier draft
+        for r in [r for r in rows if not (episode and str(r.get("episode_id") or "") == str(episode)) and str(r.get("episode_id") or "") not in gone][-10:]:      # v12 B6a: never compared with its OWN earlier draft; JOIN6: nor with a script dropped for a rewrite
             try: other = [int(x) for x in str(r.get("sig") or "").split(",") if x]
             except ValueError: continue
             s = similarity(sig, other)
