@@ -292,7 +292,8 @@ def _probe(S_, ep, units):
     """v12 V1b (the layman test, D13): do the first 30 seconds say what the video is about? Two cheap readers, a planted opening, a verdict by code."""
     from whatifs.org import layman as LAY
     title, words = LAY.promise_words(S_.get("pkg") or {}, S_.get("d") or {})
-    return ORG.work("D13", "probe", ep, lambda b: LAY.probe_run(b, title, units, S_["room"]["script"]["script"], ep, words))
+    premise = str(((S_.get("room") or {}).get("spine") or {}).get("premise") or "")      # THIRD PR T6 (C-g): no decoy that is this episode's own premise
+    return ORG.work("D13", "probe", ep, lambda b: LAY.probe_run(b, title, units, S_["room"]["script"]["script"], ep, words, premise))
 
 def fix_mode(): return False      # the plan stage never runs in a one-click fix (the fix always restores a checkpoint)
 
