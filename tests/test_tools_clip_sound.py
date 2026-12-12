@@ -97,6 +97,7 @@ def test_a_clip_longer_than_the_models_thirty_seconds_goes_in_parts(monkeypatch,
 
 
 def test_the_cost_model_has_a_clip_sound_line_for_a_short_and_a_long_video_and_none_switched_off(setting):
+    setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")      # the tools join part B: both sides at a month that pays its plan (a short month bridges with fewer clip seconds in its Shorts)
     setting("CLIP_SOUND_ON", "FALSE"); off = {k: CG.lines(k, fmt="A" if k == "short" else None) for k in ("short", "long", "ladder")}
     _on(setting); on = {k: CG.lines(k, fmt="A" if k == "short" else None) for k in ("short", "long", "ladder")}
     u = core.S("USD_INR", float)
