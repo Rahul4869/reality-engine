@@ -1023,11 +1023,13 @@ def _held_words(d, title, slot_iso):
     return f"{title} is uploaded and private. It goes public at {_ist(slot_iso)} once its Part 2 is ready and its review card is approved - by you or by your silence."
 
 
-def _main_thumb(pkg, room, out, ep, fix):
+def _main_thumb(pkg, room, out, ep, fix, again=False):
     """The main thumbnail (A) of a long video: reused on a one-click fix; a weak one is first redrawn from the same key art (free, twice) and only
     then made once more from new key art (paid). LIST D (D9b): that new picture is checked like the first, and its result is what `thumb_ok` carries
-    (before, okt stayed False: a good new picture still held the film "the thumbnail failed the phone-size check"). Returns (thumb, okt, have_art)."""
-    have_art = fix and os.path.exists(os.path.join(out, "thumb.jpg"))
+    (before, okt stayed False: a good new picture still held the film "the thumbnail failed the phone-size check"). Returns (thumb, okt, have_art).
+    LIST D (D3): again = a retry of a film an earlier pass finished (_finish_kept): its kept thumbnail is reused and checked again (free), nothing bought;
+    have_art (thumb_ok without a check: his one-click fix) stays the fix's alone."""
+    have_art = (fix or again) and os.path.exists(os.path.join(out, "thumb.jpg"))
     if have_art: thumb = os.path.join(out, "thumb.jpg"); thumb_master = thumb; phone = ART.phone_check(Image.open(thumb))
     else: thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", room["spine"]["premise"]), pkg.get("thumb_text", ""), out, ep)
     okt, tinfo = QC.check_thumb(thumb, phone)
@@ -1040,7 +1042,31 @@ def _main_thumb(pkg, room, out, ep, fix):
         thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", "") + ", higher contrast, brighter subject", pkg.get("thumb_text", ""), out, ep, seed=ep + "b")
         okt, tinfo = QC.check_thumb(thumb, phone)      # LIST D (D9b): the new key art is checked like the first
         if not okt: log(f"the new key art is weak too {tinfo}: the film is held for its main thumbnail", "WARN")
-    return thumb, okt, have_art
+    return thumb, okt, bool(have_art and fix)
+
+
+def _finish_kept(st, ep):
+    """LIST D (D3; job 8 B1): what an earlier pass of _finish over this film bought and kept on its Episodes row (assets["_finish"]; a name with "_" is no
+    release file, and the row's assets are replaced when the film is scheduled): "thumbs" {"A": Drive id, "B": Drive id or ""} and "qc" {"sha": the
+    master's SHA-256, "chk": its final QC before any fix}. {} when there is none. Never raises."""
+    try: return dict(CK._assets_of(next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), {})).get("_finish") or {})
+    except Exception as e: log(f"{ep}: an earlier finish's record was not read ({scrub(e)[:120]}) - what it kept is made again", "WARN", ep); return {}
+
+def _finish_keep(st, ep, **part):
+    """LIST D (D3): adds `part` to the film's assets["_finish"]. Never raises: a record not written only costs a retry what it would have saved."""
+    try:
+        row = next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), None)
+        if row is None: return
+        a = CK._assets_of(row); st.update("Episodes", "episode_id", ep, {"assets": dict(a, _finish=dict(a.get("_finish") or {}, **part))})
+    except Exception as e: log(f"{ep}: what this finish bought was not kept for a retry ({scrub(e)[:120]}) - a retry would buy it again", "WARN", ep)
+
+def _finish_file(fin, out, name, key):
+    """LIST D (D3): the thumbnail an earlier pass kept (Drive id fin["thumbs"][key]) as out/name - the file there, else fetched from Drive; "" when none."""
+    fid = str((fin.get("thumbs") or {}).get(key) or ""); p = os.path.join(out, name)
+    if not fid: return ""
+    if os.path.exists(p): return p
+    try: PUB.drive_download(fid, p); return p if os.path.exists(p) else ""
+    except Exception as e: log(f"the kept thumbnail {name} could not be fetched ({scrub(e)[:100]}) - it is made again", "WARN"); return ""
 
 
 def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
@@ -1069,13 +1095,32 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                    "dropped": atm_.dropped, "pulses": len({p for p, _ in atm_.pulse_log})}) if atm_ else ""})
     except Exception as e: log(f"render minutes not logged: {e}", "WARN", ep)
     # ---- packaging art: reuse on a one-click fix; a weak thumbnail is first redrawn from the same key art (free) and only then re-made (paid)
-    thumb, okt, have_art = _main_thumb(pkg, room, out, ep, fix)
-    thumb_b = _thumb_b(pkg, room, out, ep, fix)          # v8.5 packaging rescue: a runner-up thumbnail with a DIFFERENT idea, used only if the video lags
+    fin = {} if fix else _finish_kept(st, ep)            # LIST D (D3; job 8 B1): a retry of a film finished once reads what that pass bought - nothing is paid again
+    pk_ = hashlib.sha256(json.dumps([pkg.get(k) for k in ("thumb_prompt", "thumb_text", "thumb_prompt_b", "thumb_text_b")], default=str).encode()).hexdigest()[:16]
+    if (fin.get("thumbs") or {}).get("key") != pk_: fin = dict(fin, thumbs={})      # D3: thumbnails kept for ANOTHER package (words, pictures) are never this film's
+    thumb, okt, have_art = _main_thumb(pkg, room, out, ep, fix, again=bool(_finish_file(fin, out, "thumb.jpg", "A")))
+    if "B" in (fin.get("thumbs") or {}): thumb_b = _finish_file(fin, out, "thumb_b.jpg", "B")      # D3: the runner-up as that pass left it ("" = none was made)
+    else: thumb_b = _thumb_b(pkg, room, out, ep, fix)    # v8.5 packaging rescue: a runner-up thumbnail with a DIFFERENT idea, used only if the video lags
+    kept_ids = dict(fin.get("thumbs") or {})
+    if not fix and not kept_ids:                          # D3: both thumbnails kept in Drive at once (the packaging step below reuses these files)
+        try: kept_ids = {k_: (PUB.drive_upload(p_, f"{ep}_thumb_{k_}.jpg")[0] if p_ else "") for k_, p_ in (("A", thumb), ("B", thumb_b))}; _finish_keep(st, ep, thumbs=dict(kept_ids, key=pk_))
+        except Exception as e: kept_ids = {}; log(f"{ep}: the thumbnails were not kept for a retry ({scrub(e)[:120]}) - a retry would buy them again", "WARN", ep)
     # ---- final QC of the long video: full check, free fixes, small capped paid fixes; anything left = HOLD (never uploaded)
-    chk = QC.full_check(job.qc_ctx()); notes = []
-    for wait in (90, 240):          # v8.3: if the ONLY problem is that the independent picture judge was unreachable, give it time to come back before holding
-        if chk["ok"] or not all(p["code"] == "vision_unavailable" for p in chk["problems"]): break
-        log(f"picture judge unreachable - waiting {wait}s and asking again", "WARN"); time.sleep(wait); chk = QC.full_check(job.qc_ctx())
+    from whatifs import release as REL_
+    try: msha = "" if fix else REL_.sha(job.master)        # D3: the final QC of THIS very file is read from the record (its picture judge is a paid call)
+    except Exception: msha = ""
+    q_ = fin.get("qc") or {}
+    if msha and q_.get("sha") == msha and isinstance(q_.get("chk"), dict):
+        chk = q_["chk"]; notes = []; log(f"{ep}: the final QC of this very film is on record ({'PASS' if chk.get('ok') else 'problems'}) - read, its picture judge not paid again", "INFO", ep)
+    else:
+        chk = QC.full_check(job.qc_ctx()); notes = []
+        for wait in (90, 240):          # v8.3: if the ONLY problem is that the independent picture judge was unreachable, give it time to come back before holding
+            if chk["ok"] or not all(p["code"] == "vision_unavailable" for p in chk["problems"]): break
+            log(f"picture judge unreachable - waiting {wait}s and asking again", "WARN"); time.sleep(wait); chk = QC.full_check(job.qc_ctx())
+        if msha and not any(p.get("code") == "vision_unavailable" for p in chk.get("problems") or []):      # D3: an unreachable judge is never kept as its answer
+            try: js = json.loads(json.dumps(chk, default=str))
+            except Exception: js = None
+            if js is not None and len(json.dumps(js)) <= 20000: _finish_keep(st, ep, qc={"sha": msha, "chk": js})
     log(f"QC long video: {'PASS' if chk['ok'] else 'problems: ' + '; '.join(p['code'] for p in chk['problems'])} | {chk['info']}")
     if not chk["ok"]:
         cap = S("FIX_MAX_PAID_INR", float) if fix else S("AUTO_FIX_PAID_INR", float)
@@ -1249,7 +1294,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                 thumbs = {"A": thumb}
                 if thumb_b: thumbs["B"] = thumb_b
                 for k_, p_ in list(thumbs.items()):
-                    try: thumbs[k_] = "drive:" + PUB.drive_upload(p_, f"{ep}_thumb_{k_}.jpg")[0]
+                    try: thumbs[k_] = "drive:" + (kept_ids.get(k_) or PUB.drive_upload(p_, f"{ep}_thumb_{k_}.jpg")[0])      # D3: the files kept at the finish, never a second copy
                     except Exception: thumbs[k_] = ""
                 PK.record(ep, vid, vs, thumbs)
                 if len(vs) > 1 and S("PKG_ROTATE_ON", bool): st.update("Episodes", "episode_id", ep, {"pkg_check": "v9 rotation test"})      # the v8.5 rescue stands aside
