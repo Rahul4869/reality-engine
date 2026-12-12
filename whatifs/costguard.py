@@ -469,8 +469,8 @@ def weekly_deviation_mail():
     dev = deviation_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
     if not dev: return False
     from whatifs import publish as PUB
-    li = "".join(f"<li>{s}: measured Rs {m} per video vs estimated Rs {e} ({p:+d}%)</li>" for s, m, e, p in dev)
-    NT.mail("cost_check", "Weekly cost check: estimate vs measured", f"<ul>{li}</ul><p>Estimates are planning numbers in Settings; nothing was changed automatically.</p>")
+    li = (sum(m for _s, m, _e, _p in dev), sum(e for _s, _m, e, _p in dev))      # TOOLS PART B W4: one plain line - over or under the plan, by how much, what was done
+    NT.mail("cost_check", "Weekly cost check", f"<p>Last week the parts of a video that moved cost {'more' if li[0] > li[1] else 'less'} than planned: about Rs {li[0]:,.0f} a video against Rs {li[1]:,.0f}. The plan's numbers are not changed and the month's budget ceiling holds either way. Nothing to do.</p>")
     return True
 
 def preview_cost_flags(draft_id):

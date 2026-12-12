@@ -78,3 +78,14 @@ def test_w3_the_undated_keys_are_one_card_that_leaves_when_every_key_has_its_dat
     for i in items: core.store().update("Expiry_Calendar", "item", i, {"expires": "2027-06-30"})
     CT.expiry_check(t0 + dt.timedelta(days=1))
     assert _open("token_undated") == [] and len(_all("token_undated")) == 1, _all("token_undated")      # settled: it left by itself
+
+
+# ------------------------------------------------------------------ W4: the weekly cost check is one plain line
+def test_w4_the_weekly_cost_check_is_one_plain_line(monkeypatch, setting):
+    from whatifs import costguard as CG
+    setting("TWO_SCREENS_ON", "TRUE")
+    monkeypatch.setattr(CG, "deviation_report", lambda days=7: [("visuals", 300.0, 200.0, 50), ("voice", 20.0, 25.0, -20)])
+    assert CG.weekly_deviation_mail()
+    r = _all("cost_check")[0]; t = r["text"]
+    assert "\n" not in t and "<" not in t and "%" not in t and "visuals" not in t, t
+    assert "cost more than planned: about Rs 320 a video against Rs 225" in t and t.endswith("Nothing to do."), t
