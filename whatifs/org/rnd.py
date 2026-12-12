@@ -353,6 +353,10 @@ def gaps(st=None, now=None):
         from whatifs import aspects as ASP
         for a, age in ASP.stale(st, now): add("aspect", a["id"], ASP.question(a, age), "technique", [a["owner"]], "P2", 2 + min(3, (135 if age is None else age) // 45))
     except Exception as e: log(f"research agenda: the aspect map not read: {scrub(e)[:120]}", "WARN")
+    try:                                                              # SEED (12 Dec): the seed's one open question (the length of a Short), for the strategy and the Shorts Studio
+        from whatifs import seedbook as SEED
+        for q in SEED.questions(st, now): add(*q)
+    except Exception as e: log(f"research agenda: the seed's question not read: {scrub(e)[:120]}", "WARN")
     period = now.toordinal() // POLICY_EVERY_DAYS                    # counted from a fixed day, not from 1 January: no short period (a second question) at New Year
     add("policy", f"p{period}", f"What changed in the last {POLICY_EVERY_DAYS + 2} days in YouTube's monetisation, AI-content, Shorts and made-for-kids "
         f"policies that affects an AI-assisted animated channel, and what must we do about it?", "policy", ["D9", "D8"], "P1", 6)
