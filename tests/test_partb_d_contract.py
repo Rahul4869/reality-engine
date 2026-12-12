@@ -43,7 +43,7 @@ def test_d5_f5_a_switched_off_check_is_in_the_ledger_as_not_checked_and_keeps_no
     assert SH._not_checked((short, filed)) == ""                                                                    # the Short is checked, as when the row was absent
     off = [f for f, stg, _, _ in CON.FEATURES if stg == "short_file"]
     setting("CONTRACT_OFF", ",".join(off)); gf = CON.run("short_file", {"ep": ep}, ep)
-    assert gf["rows"] and SH._not_checked((short, gf)) == "not every gate of the Short ran", gf["rows"][:2]          # every row off: the gate did not run, as before
+    assert gf["rows"] and SH._not_checked((short, gf)) == "", gf["rows"][:2]          # every row off: JOINB J1 (the desk's ruling on D-a) - the gate ran with his own switches; it holds nothing (pin moved BY DESIGN)
     core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": ep, "stage": "short_file", "feature": "short_look", "status": "N/A",
                                             "evidence": "switched off (CONTRACT_OFF): not checked"}])
     assert REL.looked_not(ep) == []                                                                                 # a look he switched off is none of a Short's looks

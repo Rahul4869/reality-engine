@@ -1232,28 +1232,28 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             from whatifs import costguard as CG
             CG.reconcile(ep, CG.lines("short", fmt=fmt, shots=pl["shots"], seconds=pl.get("seconds")), "short " + fmt)      # what was really paid against the lines said before
             gf = None
-            from whatifs import motion as MOT                    # v12 V2d-b: THE FINISHED FILE has a gate of its own - does every half second move, does it sound from its first frame?
-            if MOT.on():
-                lk = None
-                from whatifs.org import look as LOOK                 # v12 DRAWN-b (L1a, L2): the look bar - one strong judge looks at the finished Short blind, beside his reference sheets; below it once, the Short is re-graded for free and looked at again
-                if LOOK.on():
-                    again_ok = True; always = S("SHORT_GRADE_ON", bool)              # with the lever on, `make` has graded this Short already: nothing free is left to change
-                    if "grade" in LOOK.logged_fix(ep) and not always:                # change 11: a later pass makes the Short its stored verdict was given to
-                        try: made.update(regrade(made, pl["shots"]))
-                        except Exception as e: again_ok = False; log(f"Short {ep}: its logged look fix could not be made again ({scrub(e)[:100]}) - not judged, not held", "WARN", ep)
-                    if again_ok:
-                        lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short"), measure=LOOK.m_run))
-                        if lk.get("status") == "fail" and not lk.get("fix"):
-                            fx = "none" if always else "grade"
-                            try:
-                                if fx == "grade": made.update(regrade(made, pl["shots"]))
-                                lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))
-                            except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
-                from whatifs import stranger as STRG                 # K11 (MEND list, his item 623): ONE call sees ONLY the finished film with its sound; code decides; every answer on the record
-                sg = STRG.look(made["path"], topic["premise"], sc["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)
-                fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt, "plan": pl}, "look": lk}      # JOB 3: the plan, for the checks of a scenes Short
-                fctx["stranger"] = sg
-                gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
+            # v12 V2d-b: THE FINISHED FILE has a gate of its own - does every half second move, does it sound from its first frame? JOINB J1 (W-a, D-a): it runs for
+            # EVERY made Short - a switched-off clip market or motion ladder (motion.on() False) once skipped it and kept every Short; each check, the look bar and the stranger keep their own switch
+            lk = None
+            from whatifs.org import look as LOOK                 # v12 DRAWN-b (L1a, L2): the look bar - one strong judge looks at the finished Short blind, beside his reference sheets; below it once, the Short is re-graded for free and looked at again
+            if LOOK.on():
+                again_ok = True; always = S("SHORT_GRADE_ON", bool)              # with the lever on, `make` has graded this Short already: nothing free is left to change
+                if "grade" in LOOK.logged_fix(ep) and not always:                # change 11: a later pass makes the Short its stored verdict was given to
+                    try: made.update(regrade(made, pl["shots"]))
+                    except Exception as e: again_ok = False; log(f"Short {ep}: its logged look fix could not be made again ({scrub(e)[:100]}) - not judged, not held", "WARN", ep)
+                if again_ok:
+                    lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short"), measure=LOOK.m_run))
+                    if lk.get("status") == "fail" and not lk.get("fix"):
+                        fx = "none" if always else "grade"
+                        try:
+                            if fx == "grade": made.update(regrade(made, pl["shots"]))
+                            lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))
+                        except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
+            from whatifs import stranger as STRG                 # K11 (MEND list, his item 623): ONE call sees ONLY the finished film with its sound; code decides; every answer on the record
+            sg = STRG.look(made["path"], topic["premise"], sc["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)
+            fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt, "plan": pl}, "look": lk}      # JOB 3: the plan, for the checks of a scenes Short
+            fctx["stranger"] = sg
+            gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
         out = made["path"]
         footage = LAD.keep(ep, wd, sc, pl, v["timeline"])          # v12 V2c-b: what the Short was made of is kept - the opening of the long video its topic may earn
         BR.tag(ep, "short", title=sc["title"], premise=topic["premise"], hook=arch, sec=made["seconds"], lead=fmt, origin=topic.get("origin", "ai"),
@@ -1323,6 +1323,8 @@ def _keep_master(ep, out, cov, now):
         except Exception as e: log(f"the {key} of Short {ep} was not kept in Drive ({scrub(e)[:100]}): it can only go out from this job", "WARN", ep)
     return rec
 
+GATE_NAMES = ("the checks of its script", "the checks of its finished file")      # JOINB J1: the two gates of a Short, as his words name one that could not run
+
 def _not_checked(gates):
     """LIVE_AUDIT M2 (the desk's change of 10 Dec): '' when every check of the Short truly ran and passed at BOTH its gates (the script's and the
     finished file's, the look bar included); else why it is NOT a checked video - a gate that did not run, or the checks by name whose row is not
@@ -1330,9 +1332,10 @@ def _not_checked(gates):
     belong to the format, its own switch is off, S3's one continuous move, the look bar with no kit filed) is no check of this Short; every other row
     that is not PASS - COULD NOT LOOK (a gate or tool that did not run, a void judge, a kit filed but unread, a waived row) or FAIL - keeps it."""
     from whatifs import contract as CON
-    gs = list(gates or ())
-    if len(gs) < 2 or any(not isinstance(x, dict) or not [r for r in x.get("rows") or [] if not str(r.get("evidence") or "").startswith(CON.OFF_NOTE)] for x in gs):
-        return "not every gate of the Short ran"                # LIST D (D5; F5): a gate whose every row he switched off (CONTRACT_OFF) did not run, as when its rows were dropped
+    gs = list(gates or ()) + [None] * max(0, 2 - len(list(gates or ())))
+    gone = [n for n, x in zip(GATE_NAMES, gs) if not isinstance(x, dict) or not (x.get("rows") or [])]
+    if gone: return "not every gate of the Short ran: " + " and ".join(gone) + " could not run"      # JOINB J1: the gate that truly did not run, named (specials.held_words says it to him)
+    # JOINB J1 (D-a; the desk's ruling): a gate whose every row he switched off (CONTRACT_OFF) RAN - his own switches; it carries no check of the Short and holds nothing
     bad = [str(r.get("feature")) for x in gs for r in x["rows"] if r.get("status") != CON.PASS and r.get("part", True) is not False
            and not str(r.get("evidence") or "").startswith(("not part of format", CON.RECORD_NOTE))]      # K2: a row written part=False is no check of the Short; ROLES B1: nor a row a format never has, nor a record row ("a record, never a hold")
     return ("not every check ran and passed (" + ", ".join(bad) + ")") if bad else ""

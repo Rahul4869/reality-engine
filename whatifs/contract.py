@@ -964,8 +964,6 @@ def p_makers_line(ctx):
 
 # ------------------------------------------------------------------ v12 V2d-b: the gate of a Short's FINISHED FILE (stage "short_file": after it is made, before it is handed to Publishing)
 def _short_file(ctx):
-    from whatifs import motion as MOT
-    if not MOT.on(): return None, (NA, "the motion ladder is switched off (MOTION_LADDER_ON; it needs CLIP_VALUE_ON)")
     f = ctx.get("short_file") if isinstance(ctx.get("short_file"), dict) else {}
     if not f.get("path") or not os.path.exists(str(f["path"])): return None, (FAIL, "no finished Short reached the gate of its file")
     return f, None
@@ -974,6 +972,7 @@ def p_short_moving(ctx):
     """v12 V2d-b (D6): A SHORT MOVES IN EVERY SECOND - measured on its finished file, half second by half second, in the band of the picture that never
     carries words: a clip that came back shorter than it was bought and was held on its last frame, or a clip that does not move, is found."""
     from whatifs import motion as MOT
+    if not MOT.on(): return off("the motion ladder is switched off (MOTION_LADDER_ON; it needs CLIP_VALUE_ON)")      # JOINB J1: its own switch - not part of this run (every other check of the file still runs)
     f, out = _short_file(ctx)
     if f is None: return out
     try: r = MOT.short_report(f["path"])

@@ -444,6 +444,7 @@ def held_words(why):
     """item 619: why a Short is held (shorts2._not_checked's words) in plain words - never the code's name of a check."""
     import re
     w = str(why or "").strip()
+    if w.startswith("not every gate of the Short ran: "): return w.split(": ", 1)[1] + ", so it is not a checked video"      # JOINB J1: the gate that could not run, by name
     m = re.search(r"\(([^()]*)\)\s*$", w)
     if m and "gate" in m.group(1): return "one round of its checks could not run, so it is not a checked video"      # TOOLS PART B W9 (the desk's yes): kept_status's "(not every gate ran)" is no check's name
     if m and m.group(1).strip():

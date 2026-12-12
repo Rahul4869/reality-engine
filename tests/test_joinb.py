@@ -1,0 +1,57 @@
+"""TOOLS JOIN PART B, the join's own mends (JOINB J1-J9): the cross-faults between the seven builders' lists, each red first on the joined head.
+No keys, no network: fake mode, the offline stand-ins of the tests (tests/conftest.py)."""
+import datetime as dt, json, os
+import pytest
+from whatifs import core, contract as CON, governor as G, motion as MOT, shorts2 as SH, specials as SP
+
+DEC = dt.datetime(2026, 12, 1, 6, 0, tzinfo=dt.timezone.utc)
+OWN_IDS = ("SH209912129101", "SH209912129102", "SH209912129103")      # the whole Shorts of this file: ids no other test file uses
+
+
+def _led(ep): return {x["feature"]: (x["status"], str(x["evidence"])) for x in core.store().rows("Feature_Ledger") if x.get("episode_id") == ep}
+
+
+def _row(ep): return next(x for x in core.store().rows("Specials") if x["id"] == ep)
+
+
+def _every_yield(monkeypatch):
+    """Every tool of the month's plan yields (governor.YIELD_STEPS: sound variety, the new voice on long videos and on Shorts, the Shorts' music,
+    the clips' own sound) - as at his live Rs 5,800 in January."""
+    monkeypatch.setattr(G, "tool_on", lambda item, now=None: False)
+
+
+# ------------------------------------------------------------------ J1: a switched-off or yielding tool never holds every Short (W-a, D-a)
+@pytest.mark.parametrize("clip_market", [False, True])
+def test_j1_a_short_with_the_motion_ladder_off_and_every_yield_active_gets_its_file_gate_and_can_pass(clip_market, setting, monkeypatch):
+    """CLIP_VALUE_ON FALSE (the tests' own cells), or the clip market on and MOTION_LADDER_ON FALSE: motion.on() is False. Before the join's mend the
+    finished file's gate never ran then (shorts2.run asked MOT.on() around it) and EVERY Short was kept "HELD (not every gate ran)"."""
+    from tests.test_v12_short import _quiet, _bench
+    _quiet(monkeypatch); _bench("What if the Moon left tonight?", "What if gravity doubled for one hour?"); setting("SHORTS_REVIEW_FIRST_N", "0")
+    if clip_market: setting("CLIP_VALUE_ON", "TRUE"); setting("SPLIT_ON", core.DEFAULTS["SPLIT_ON"][0]); setting("MONTH_CAP_OVERRIDES", "")
+    setting("MOTION_LADDER_ON", "FALSE"); _every_yield(monkeypatch)
+    fmt = "B" if clip_market else "A"; setting("SHORT_FORMAT_FORCE", fmt)                           # the formats he ships (A 50, B 50; S1-S3 at 0 since JOB 3)
+    assert not MOT.on() and not G.tool_on("clip_sound") and not G.tool_on("voice_short")
+    ep = OWN_IDS[int(clip_market)]
+    r = SH.run(force=True, publish=True, now=DEC + dt.timedelta(days=int(clip_market)), episode_id=ep)
+    row = _row(ep); led = _led(ep)
+    assert r.get("ok") and row.get("made") and row.get("format") == fmt, (r, row)
+    file_rows = [f for f, stg, _, _ in CON.FEATURES if stg == "short_file"]
+    assert all(f in led for f in file_rows), sorted(set(file_rows) - set(led))                     # the gate of the finished file ran: every one of its rows
+    assert led["short_moving"][0] == CON.NA and "motion ladder" in led["short_moving"][1], led["short_moving"]      # its own switch is off: not part of the run
+    assert "not every gate" not in str(row["status"]) and row["status"] == "POSTED" and row.get("yt_id"), (row["status"], {k: v for k, v in led.items() if v[0] != CON.PASS})
+
+
+def test_j1_a_file_stage_wholly_switched_off_by_him_holds_nothing_and_a_gate_that_could_not_run_is_named(setting):
+    from tests.test_v12_owner import _gates8
+    short, filed = _gates8()
+    assert SH._not_checked((short, filed)) == ""
+    off = [f for f, stg, _, _ in CON.FEATURES if stg == "short_file"]
+    setting("CONTRACT_OFF", ",".join(off)); gf = CON.run("short_file", {"ep": "SH209912129111"}, "SH209912129111")
+    assert gf["rows"] and all(x.get("part") is False for x in gf["rows"])
+    assert SH._not_checked((short, gf)) == "", SH._not_checked((short, gf))                         # his own switches: the gate ran, nothing of it holds (was "not every gate ran")
+    why = SH._not_checked((short, None))                                                             # a gate that truly did not run keeps the Short ...
+    assert why and SP.kept_status(why) == "HELD (not every gate ran)", why                           # ... under the status every face reads
+    words = SP.held_words(why)
+    assert "finished file" in words and "could not run" in words, words                             # ... and his words name WHICH gate could not run
+    assert "script" in SP.held_words(SH._not_checked((None, filed)))
+    assert "could not run" in SP.held_words("(not every gate ran)")                                  # a status read back later keeps W's words
