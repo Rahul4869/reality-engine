@@ -120,6 +120,17 @@ def test_w6_the_ladder_reason_and_the_title_pick_name_no_rank_sum_and_no_id():
     assert '"Pick the title + thumbnail of your next long video"' in inspect.getsource(PK) and 'f"Pick the title + thumbnail ({ep})"' not in inspect.getsource(PK)
 
 
+# ------------------------------------------------------------------ W7: every clock word in his India form
+def test_w7_every_clock_word_is_his_india_form():
+    import inspect
+    from whatifs import contract as CON, hdgate as HD, digests as DG, drift as DR, owner_view as OV
+    assert CON._ist("2026-12-12T04:28:00Z") == "Sat 12 Dec, 9:58 am"
+    for f in (HD, DG, DR, OV):
+        src = inspect.getsource(f)
+        assert not re.search(r"strftime\(\"%H:%M\"\)|:%a %H:%M\}|:%d %b %H:%M\}|%H:%M IST|Tonight \{at\}", src), f.__name__
+    assert "NT.his_time(slot)" in inspect.getsource(HD)
+
+
 # ------------------------------------------------------------------ W10: his line's card is compact and leaves once its use has passed
 def test_w10_the_line_card_is_compact_and_leaves_once_his_line_is_on_record(monkeypatch, setting):
     from whatifs.org import verdicts as V
