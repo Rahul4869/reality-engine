@@ -61,3 +61,20 @@ def test_w2_a_script_preview_card_shows_its_opening_and_its_promise_and_stays_of
     assert "'The Moon Stops'" in out and '"Tonight the moon stops. Everyone looks up."' in out and "promises what one night without the moon would cost us" in out, out
     assert "Approve makes it your next long video; Reject drops it." in out and "e-mail" not in out, out
     assert "Moon" not in DS._text(row) and "Approve" in json.dumps(json.loads(row["buttons"]))      # the privacy choice stays: the dashboard shows its plain name only
+
+
+# ------------------------------------------------------------------ W3: the keys with no end date are ONE card, which leaves by itself when settled
+def test_w3_the_undated_keys_are_one_card_that_leaves_when_every_key_has_its_date(monkeypatch):
+    from whatifs import caretaker as CT
+    from tests.conftest import OLD_DRIFT
+    for k in OLD_DRIFT: core.set_setting(k, core.DEFAULTS[k][0])                        # the shipped cells (DRIFT_ON TRUE), as tests/test_v12_drift.py runs
+    for k in CT.READ_BY_PROBE: monkeypatch.delenv(k, raising=False)
+    CT.ensure_expiry_seed(); t0 = dt.datetime(2026, 12, 1, 9, 0, tzinfo=dt.timezone.utc)
+    sent = CT.expiry_check(t0); items = [x[:-len(":nodate")] for x in sent if x.endswith(":nodate")]
+    und = _all("token_undated")
+    assert len(items) >= 2 and len(und) == 1 and all(i in und[0]["text"] for i in items), (sent, und)
+    assert "under 'expires'" in und[0]["text"] and und[0]["default_action"] and und[0]["expires_at"], und
+    assert CT.expiry_check(t0 + dt.timedelta(hours=1)) == [] and len(_all("token_undated")) == 1      # asked once
+    for i in items: core.store().update("Expiry_Calendar", "item", i, {"expires": "2027-06-30"})
+    CT.expiry_check(t0 + dt.timedelta(days=1))
+    assert _open("token_undated") == [] and len(_all("token_undated")) == 1, _all("token_undated")      # settled: it left by itself

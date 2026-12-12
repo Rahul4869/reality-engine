@@ -82,18 +82,30 @@ def _undated(st, r, NT):
     if not S("DRIFT_ON", bool) or {"noend", "nodate"} & set(tags) or not r.get("item"): return []
     k = row_key(r["item"])
     if k in READ_BY_PROBE and os.environ.get(k): return []
-    NT.send("token_undated", f"{r['item']}: this key has no end date on record: type the date it shows where it was made (its Expiry_Calendar row, "
-            "'expires', as YYYY-MM-DD)", tier="week", default="it is asked once, never again", expires_h=168, dedupe_key=f"expiry|{r['item']}|nodate")
-    st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join(tags + ["nodate"])}); return [f"{r['item']}:nodate"]
+    st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join(tags + ["nodate"])}); return [f"{r['item']}:nodate"]      # TOOLS PART B W3: told on ONE card (`_undated_card`)
+
+UNDATED_KEY = "expiry|nodate|"      # TOOLS PART B W3: the one card of the keys with no end date
+
+def _undated_card(st, items, NT, now):
+    """TOOLS PART B W3 (item 638: nothing piles up): the keys a pass found with no end date, on ONE card that lists them (asked once, as each row's
+    tag nodate says); the card leaves by itself once no key it could list waits for a date (`expiry_check`)."""
+    if items:
+        NT.send("token_undated", "These keys have no end date on record, so no reminder can come before one stops: " + "; ".join(items) + ". Where each was made, "
+                "it shows its end date: type it in your Sheet's Expiry_Calendar tab, beside the key, under 'expires' (as 2027-01-31).", tier="week",
+                default="it is asked once, never again", expires_h=168, dedupe_key=UNDATED_KEY + now.strftime("%Y-%m-%d"))
+        return
+    waits = [r for r in st.rows("Expiry_Calendar") if not retired(r.get("item")) and not str(r.get("expires") or "").strip()
+             and "nodate" in str(r.get("reminded") or "").split(",") and "noend" not in str(r.get("reminded") or "").split(",")]
+    if not waits: NT.close_key(UNDATED_KEY, "every key on it has its end date", prefix=True)
 
 def expiry_check(now=None):
     """14 days before = 'week' card; 3 days before = 'now' card (urgent); each once. Returns the cards sent."""
     from whatifs import notify as NT
-    now = now or now_utc(); st = store(); sent = []
+    now = now or now_utc(); st = store(); sent = []; und = []
     for r in st.rows("Expiry_Calendar"):
         if retired(r.get("item")): continue                                  # item 630 (TOOLS I3): nothing asks him for a plan token again
         try: d = dt.date.fromisoformat(str(r.get("expires") or ""))
-        except ValueError: sent += _undated(st, r, NT); continue
+        except ValueError: und += _undated(st, r, NT); continue
         left = (d - now.date()).days; done = str(r.get("reminded") or "")
         if renewed(r): continue                                                # FACE2 F6: his Done on this date's card - no further card for this date
         for days, tier, tag in ((14, "week", "14"), (3, "now", "3")):
@@ -102,7 +114,8 @@ def expiry_check(now=None):
                         default="reminder again nearer the date" if tier == "week" else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{tag}")
                 st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [tag])}); sent.append(f"{r['item']}:{tag}")
                 break
-    return sent
+    _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
+    return sent + und
 
 def renewed(r):
     """FACE2 F6: True when his Done ("RENEWED") was given for the date this calendar row holds now (tag renewed:<date>); a new date typed in its
