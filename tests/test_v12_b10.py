@@ -975,7 +975,7 @@ def test_firstrun_is_green_after_a_rehearsal_and_names_each_fault(tmp_path, monk
     st.d["Takeaways"] = []; rows = FR.check(st, now=N10); assert not _reds(rows) and "Takeaways: not yet" in [r["line"] for r in rows]
     monkeypatch.delitem(core.DEFAULTS, "RESTYLE_ID_EST_INR"); rows = FR.check(st, now=N10); assert not _reds(rows) and "the identity unit: not in this build" in [r["line"] for r in rows]
     # group 7 (a reading, typed with step 11; REV2 16 c): the seed is on the Sheet after setup; a duty due tomorrow is LISTED and the result is GREEN
-    assert len(st.rows("Duties")) == 4 and [r["date"] for r in st.rows("Duties") if r["cells"]] == ["2027-01-01"]
+    assert len(st.rows("Duties")) == 5 and [r["date"] for r in st.rows("Duties") if r["cells"]] == ["2027-01-01"]      # THIRD PR (the desk, 12 Dec 2026): + GitHub two-factor sign-in (pin moved BY DESIGN)
     st.append("Duties", [{"date": "2026-11-03", "what": "plant the tomorrow duty", "where": "nowhere", "cells": "", "done": "", "told": "", "late": "", "was": "", "every": ""}])
     rows = FR.check(st, now=N10); lines7 = [r["line"] for r in rows if r["group"] == 7]
     assert not _reds(rows) and "due 2026-11-03: plant the tomorrow duty" in lines7 and "waits for: first_weekly" in " ".join(lines7), lines7
