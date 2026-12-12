@@ -199,7 +199,8 @@ def plan(sc, tl, fmt):
     loop_at = round(max(edges[-1] + 1.0, total - min(max(0.0, S("SHORT_LOOP_S", float)), back, total)), 2)
     rows = [(edges[i], edges[i + 1] if i + 1 < len(edges) else loop_at) for i in range(len(edges))]
     def bought(i): return float(CL.buy(rows[i][1] - rows[i][0])[1]) if CL.hero() else SEAT.CLIP_S
-    paid, spent, budget, order = {0}, bought(0) if rows else 0.0, max(0.0, S("SHORT_CLIP_S_MAX", float)), []
+    from whatifs import governor as G
+    paid, spent, budget, order = {0}, bought(0) if rows else 0.0, max(0.0, G.short_clip_s_max()), []      # hook (the tools join part B, the desk's ruling: the count is never reduced): SHORT_CLIP_S_MAX, or fewer seconds while the month's gap is bridged past its reserve; the first scene's clip is always paid
     for m in range(2, len(rows) + 1):
         for j in range(m):
             x = int(round(j * len(rows) / m))
