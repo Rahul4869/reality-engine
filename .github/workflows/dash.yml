@@ -1,0 +1,49 @@
+name: Dashboard action
+# v9.4b (K130): one tap from Mission Control. The Worker encrypts it (AES-GCM, WA_RELAY_KEY) and sends repository_dispatch 'dash_action';
+# this job decrypts, routes and records the answer; the page shows "Done" from the next snapshot. The payload is ciphertext (AES-GCM); GitHub prints it, still encrypted, in this job's public log -
+# whoever later holds WA_RELAY_KEY could read old taps, so that key is changed if it ever leaks (K32).
+on:
+  repository_dispatch:
+    types: [dash_action]
+permissions:
+  contents: read
+  actions: write
+jobs:
+  act:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: owner-actions
+      cancel-in-progress: false
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      # CH-5: this run's drain also answers a kept WhatsApp message of his - the chat needs the key the WhatsApp run has
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      WA_RELAY_KEY: ${{ secrets.WA_RELAY_KEY }}
+      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+      CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
+      GH_TOKEN: ${{ github.token }}
+      AA_API_KEY: ${{ secrets.AA_API_KEY }}
+      DASH_PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+      # JOB 6: an Approve tap releases the Short inline (specials.approve -> release.approved -> release.short); without the key Instagram and
+      # Facebook were recorded 'not connected' and never sent (publish.meta_ready, release.connected) - tests/test_mend2_11dec.py
+      META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "cryptography>=42,<46" "pillow>=10,<13"        # cv2: the dashboard snapshot each tap publishes (tests/test_job_imports.py)
+      - run: python -m whatifs.cli dash_action
