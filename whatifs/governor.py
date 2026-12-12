@@ -526,8 +526,8 @@ def full_episode_inr(kling=None, kind=None, ep=None):
 def short_inr():
     """What one Short costs as the month's plan counts it: the estimate of each Short format, weighted by the formats' shares."""
     from whatifs import costguard as CG, formats as FMT
-    sh = FMT.short_shares(); tot = sum(sh.values()) or 1
-    return sum(CG.total(CG.lines("short", fmt=f)) * w for f, w in sh.items()) / tot
+    sh = FMT.plan_shares(); tot = sum(sh.values()) or 1                # PART B C, rule h10: a whole story is counted as the month carries it (formats.whole_carried)
+    return sum(CG.total(CG.lines("short", fmt=f)) * w for f, w in sh.items() if w) / tot
 
 def _org_caps_inr():
     """The monthly caps of the wired departments that think for money (their whole caps: the month's plan is made before anything is spent)."""
