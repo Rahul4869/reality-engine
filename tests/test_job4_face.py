@@ -11,7 +11,7 @@ def test_619_a_held_short_is_told_in_plain_words_and_asks_nothing(monkeypatch, s
     cases = ((_gates8(short_look=(CON.NA, "no look kit")), "the look of its pictures", "short_look"),          # the void look of both real Shorts
              (_gates8(short_sound=(CON.FAIL, "the first sound comes at 0.4 s")), "sound from the very first second", "short_sound"),
              (_gates8(short_psyche=(CON.WAIVED, "waived")), "what pulls the viewer in", "short_psyche"),
-             ((_GATES8[0], None), "not all of its checks ran", "gate"), (None, "not all of its checks ran", "gate"))
+             ((_GATES8[0], None), "could not run, so it is not a checked video", "gate"), (None, "could not run, so it is not a checked video", "gate"))      # JOINB J1 (a71fb44): a gate missing, or both, is named
     for n, (gates, words, code) in enumerate(cases):
         SH, SP, sid, posted = _short8(monkeypatch, setting, sid=f"SH20991211091{n}")
         upd = SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=gates)
