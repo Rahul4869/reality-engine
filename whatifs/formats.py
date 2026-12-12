@@ -1,6 +1,6 @@
 """Formats: the show's formats as data - which one an episode is, what it tells the writers, and which devices it requires, allows or leaves out (the three-tier contract). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, json, os, re
+import hashlib, json, os, re, threading
 from whatifs.core import S, store, channel_text
 
 # TIER 3 of the contract: the show's DEVICES. A format says for each one "must" (hard, holds the video), "advisory" (judged and reported, never holds) or
@@ -477,6 +477,9 @@ def short_pick(episode, history=(), premise=""):
     if premise and "B" in sh and not B_PREMISE.search(str(premise)):
         alt = {k: v for k, v in sh.items() if k != "B"}
         if sum(alt.values()): sh = alt
+    if not premise and sh.get("C") and sum(v for k, v in sh.items() if k != "C"):      # PART B C, rule h10 (the desk, 12 Dec): the mix yields before any tool -
+        w = whole_carried(write=True)                                                 # a whole story only while the month's money carries one more with every tool on
+        if w["made"] >= w["carried"]: sh = {k: v for k, v in sh.items() if k != "C"}
     total = sum(sh.values())
     if not total: return "S1"
     hist = [h for h in history if h in SHORTS][:10]
@@ -487,6 +490,64 @@ def short_pick(episode, history=(), premise=""):
             if x < acc: return k
     n = len(hist) + 1; order = list(sh)
     return max(order, key=lambda k: (round(sh[k] / total - hist.count(k) / n, 6), -order.index(k)))
+
+_CARRY = threading.local()
+
+def plan_shares():
+    """PART B C, rule h10: the shares the month's MONEY PLAN counts (governor.short_inr) - short_shares() as they are, except format C, which is counted
+    at the whole stories the month carries (whole_carried), its other slots at the other formats' price. C at 0 (as it ships): short_shares(), as before."""
+    sh = short_shares()
+    if not sh.get("C"): return sh
+    rest = {k: v for k, v in sh.items() if k != "C"}
+    if not sum(rest.values()): return sh
+    if getattr(_CARRY, "busy", False): return rest
+    w = whole_carried(); n = max(1, S("SHORTS_PER_MONTH", int)); tot = float(sum(sh.values())); c = min(n, w["carried"]) / n; r = float(sum(rest.values()))
+    return dict({k: tot * (1 - c) * v / r for k, v in rest.items()}, C=tot * c)
+
+def whole_carried(now=None, write=False):
+    """PART B C, rule h10 (the desk, 12 Dec 2026): THE MIX YIELDS BEFORE ANY TOOL. How many whole stories (format C) this month's money carries WITH
+    EVERY TOOL ON AND THE HERO CLIPS PAID: the month as governor.month_fit counts it (the long videos still to make with the safety margin, the Shorts
+    still to make, the reserve of the days left, against the production room left), every Short still to make priced as the other formats, and each
+    C still to make adding what a C costs more (costguard's own lines). `wanted` = the whole stories the lever's share asks of SHORTS_PER_MONTH;
+    `carried` = the most of them that fit (those made this month count); `more_inr` = what more a WHOLE month's plan needs to carry `wanted` (rounded
+    up to Rs 25; 0 when it carries them). write=True keeps the reading in cell WHOLE_CARRIED for the owner's budget card. The draw (short_pick) gives
+    a C only while fewer than `carried` were made this month - else the slot goes to A or B: the month's Shorts are always made, no tool is switched
+    off and no hero second is lost for a whole story."""
+    from whatifs import governor as G, costguard as CG
+    from whatifs.core import now_utc, set_setting, iso
+    sh = short_shares(); n = max(0, S("SHORTS_PER_MONTH", int)); tot = sum(sh.values()) or 1
+    wanted = int(round(n * sh.get("C", 0) / tot)) if sh.get("C") else 0
+    out = {"wanted": wanted, "carried": 0, "made": 0, "more_inr": 0, "c_inr": 0.0, "other_inr": 0.0, "free_inr": 0.0}
+    if not wanted: return out
+    now = now or now_utc(); mk = now.strftime("%Y-%m")
+    from whatifs import shorts2 as SH
+    from whatifs.core import parse_iso
+    out["made"] = sum(1 for r in SH._rows() if str(r.get("format") or "") == "C" and not SH._followup(r) and SH._made(r) and not SH._kept(r)
+                      and parse_iso(r.get("ts")) and parse_iso(r["ts"]).strftime("%Y-%m") == mk)
+    was = getattr(_CARRY, "busy", False); _CARRY.busy = True
+    try:
+        c_inr = CG.total(CG.lines("short", fmt="C")); other = G.short_inr(); fit = G.month_fit(G.max_long_videos(), n, now=now)
+        whole = G.month_room_inr() - max(0.0, S("MONTH_RESERVE_INR", float)) - G.max_long_videos() * G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float) - n * other
+    finally: _CARRY.busy = was
+    extra = max(0.0, c_inr - other); free = float(fit["free_inr"]); left = max(0, int(fit["short_left"]))
+    more = max(0, min(left, wanted - out["made"]))                                       # the whole stories still to make, at most the Shorts still to make
+    while more and more * extra > free: more -= 1
+    out.update(carried=min(wanted, out["made"]) + more, c_inr=round(c_inr, 1), other_inr=round(other, 1), free_inr=round(free, 0))
+    short_ = wanted * extra - whole
+    out["more_inr"] = int(-(-short_ // 25) * 25) if out["carried"] < wanted and short_ > 0 else 0
+    if write:
+        val = f"{out['carried']} of {out['wanted']}|{out['more_inr']}|{mk}"
+        if str(S("WHOLE_CARRIED") or "").split("|")[:3] != val.split("|"): set_setting("WHOLE_CARRIED", val + "|" + iso())
+    return out
+
+def whole_note():
+    """PART B C, rule h10: the line of data for the owner's budget card (another builder words the card): the plan carries N whole stories this month,
+    M were wanted, Rs X more a month would carry them - read from cell WHOLE_CARRIED ('' when no whole story is wanted)."""
+    p = str(S("WHOLE_CARRIED") or "").split("|")
+    if len(p) < 3 or " of " not in p[0]: return ""
+    n, m = p[0].split(" of "); x = int(p[1] or 0)
+    if int(m) <= 0: return ""
+    return f"the plan carries {n} whole stories this month; {m} were wanted" + (f"; Rs {x:,} more a month would carry them" if int(n) < int(m) and x > 0 else "")
 
 def short_brief(key, hook="", avoid=()):
     """The writer's brief of a Short in format `key`: the house rules with the seat's numbers, the format's beats, the hook archetype the learning core
