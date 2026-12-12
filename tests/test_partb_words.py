@@ -102,8 +102,36 @@ def test_w6_the_similar_script_card_names_the_two_titles_and_the_likeness_in_wor
     assert "EPA1" not in c[-1]["text"] and "EPB2" not in c[-1]["text"], c
 
 
+def test_w6_the_verdict_and_line_cards_never_name_a_row_or_an_id(monkeypatch, setting):
+    from whatifs.org import verdicts as V
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    setting("OWNER_VERDICT_ON", "TRUE"); setting("MAKER_LINE_ON", "TRUE"); setting("OWNER_VERDICT_SINCE", (core.now_utc() - dt.timedelta(days=3)).strftime(Z))
+    core.store().append("Ladder", [{"id": "SHW6", "topic": "pillows", "title": "Pillow Short", "yt_id": "ytS", "posted": (core.now_utc() - dt.timedelta(days=1)).strftime(Z), "state": "POSTED"}])
+    V.sync()
+    for r in _all("owner_verdict") + _all("maker_line"):
+        assert "SHW6" not in r["text"] and "row SH" not in r["text"] and "column" not in r["text"] and "LINE " not in r["text"], r["text"]
+        assert "'Pillow Short'" in r["text"], r["text"]
+
+
 def test_w6_the_ladder_reason_and_the_title_pick_name_no_rank_sum_and_no_id():
     import inspect
     from whatifs import ladder as LAD, packaging as PK
     assert 'f"rank sum {tot}' not in inspect.getsource(LAD.rank) and "processed days" not in inspect.getsource(LAD.rank)
     assert '"Pick the title + thumbnail of your next long video"' in inspect.getsource(PK) and 'f"Pick the title + thumbnail ({ep})"' not in inspect.getsource(PK)
+
+
+# ------------------------------------------------------------------ W10: his line's card is compact and leaves once its use has passed
+def test_w10_the_line_card_is_compact_and_leaves_once_his_line_is_on_record(monkeypatch, setting):
+    from whatifs.org import verdicts as V
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    setting("OWNER_VERDICT_ON", "TRUE"); setting("MAKER_LINE_ON", "TRUE"); setting("OWNER_VERDICT_SINCE", (core.now_utc() - dt.timedelta(days=3)).strftime(Z))
+    for sid, topic in (("SHW10", "pillows"), ("SHW11", "spoons")):
+        core.store().append("Ladder", [{"id": sid, "topic": topic, "title": f"Short {sid}", "yt_id": "yt" + sid, "posted": (core.now_utc() - dt.timedelta(days=1)).strftime(Z), "state": "POSTED"}])
+    setting("OWNER_VERDICT_ASK_MAX_PER_DAY", "9"); setting("NOTIFY_NOW_MAX_PER_DAY", "9"); V.sync()
+    a = _open("maker_line"); assert len(a) == 2, a
+    t = a[0]["text"]
+    assert len(t) <= 400 and "Silence is fine" in t and "would end on your answer to" in t and "My line" in t, (len(t), t)
+    core.store().update("Owner_Verdicts", "ref", "SHW10", {"maker_line": "I would keep it for one day, then beg for gravity back."}); V.sync()
+    assert [r["episode_id"] for r in _open("maker_line")] == ["SHW11"], _open("maker_line")      # his line is on record: its card left
+    core.store().update("Ladder", "id", "SHW11", {"state": "USED"}); V.sync()
+    assert _open("maker_line") == [] and len(_all("maker_line")) == 2                            # its long video is planned: its card left

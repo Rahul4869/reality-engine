@@ -115,8 +115,8 @@ def _short_row(r):
 
 def _ask(ref, kind, title, url, key=None):
     from whatifs import notify as NT
-    text = (f"Your verdict on the new {'Short' if kind == 'short' else 'video'} '{title}': {url} - one tap. If you want to say why: tab Owner_Verdicts, row {ref}, "
-            f"column text - your Sheet is private; the mail link's title is a public page, never type the why there.")
+    text = (f"Your verdict on the new {'Short' if kind == 'short' else 'video'} '{title}': {url} - tap Good or Not good. To say why, type it in your Sheet's "      # TOOLS PART B W6: no id, no "row SH..."
+            f"Owner_Verdicts tab, on the row of '{title}', under 'text' (your Sheet is private; the mail link's title is a public page, never type the why there).")
     if kind == "short":                                            # PART O O1: a Short made from his idea says so on its card
         from whatifs import touches as TO
         text = TO.idea_line(ref).strip() + (" " if TO.idea_line(ref) else "") + text
@@ -189,6 +189,7 @@ def sync(now=None):
         for r in st.rows(TAB):
             if str(r.get("maker_line") or "").strip() and not str(r.get("line_seen") or "").strip():
                 st.update(TAB, "ref", r["ref"], {"line_seen": iso(now)}); MAKER.typed(r)
+        MAKER.passed(st.rows(TAB))                                  # TOOLS PART B W10: the ask for his line leaves once its use has passed
     return n
 
 # ------------------------------------------------------------------ his verdict, kept; D13's run scores the floor against it
@@ -268,14 +269,14 @@ def _answer(row, choice):
     spent the message: the same ask is sent ONCE more, then he is pointed to the tab."""
     ref = str(row.get("episode_id") or ""); p = str(choice).split(None, 3)
     if len(p) >= 3 and p[0].upper() == "VERDICT" and p[1] == ref and p[2].upper() in ("UP", "DOWN"):
-        out = record(ref, p[2].lower(), "", "tap") or f"{ref}: your verdict is already kept"
-        if len(p) > 3: out += f" Your words after {p[2].upper()} were not stored: the mail link's title is a public page - type the why in tab Owner_Verdicts, row {ref}, column text."
+        out = record(ref, p[2].lower(), "", "tap") or "Your verdict on that video is already kept."
+        if len(p) > 3: out += f" Your words after {p[2].upper()} were not stored: the mail link's title is a public page - type the why in your Sheet's Owner_Verdicts tab, under 'text'."
         return out
     if not told(ref, "ask2"):
         r = _row(ref) or {}
         store().update(TAB, "ref", ref, {"action_id": _ask(ref, r.get("kind") or "long", r.get("title") or ref, r.get("url") or "", key=f"verdict|{ref}|2")})
         return "I could not read that: tap Good or Not good on the new message"
-    return f"type up or down in tab Owner_Verdicts, row {ref}"
+    return "type up or down in your Sheet's Owner_Verdicts tab, on that video's row, under 'verdict'"
 
 def register():
     from whatifs import notify as NT

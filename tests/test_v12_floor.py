@@ -925,8 +925,8 @@ def test_one_ask_a_day_oldest_first_and_never_the_last_now_place(verdict_on):
     a = next(x for x in core.store().rows("Owner_Actions") if x["id"] == r["action_id"])
     assert a["kind"] == "owner_verdict" and a["tier"] == "now" and a["episode_id"] == "SHA" and a["default_action"] == "" and a["dedupe_key"] == "verdict|SHA"
     assert json.loads(a["buttons"]) == [["Good", "VERDICT SHA UP"], ["Not good", "VERDICT SHA DOWN"]]
-    assert a["text"] == ("Your verdict on the new Short 'A pillow Short': https://youtu.be/ytS - one tap. If you want to say why: tab Owner_Verdicts, row SHA, column text - "
-                         "your Sheet is private; the mail link's title is a public page, never type the why there.")
+    assert a["text"] == ("Your verdict on the new Short 'A pillow Short': https://youtu.be/ytS - tap Good or Not good. To say why, type it in your Sheet's "      # TOOLS PART B W6 (moved BY DESIGN): no "row SHA, column text"
+                         "Owner_Verdicts tab, on the row of 'A pillow Short', under 'text' (your Sheet is private; the mail link's title is a public page, never type the why there).")
     h = (core.parse_iso(a["expires_at"]) - core.parse_iso(a["created"])).total_seconds() / 3600; assert abs(h - 336) < 0.02
     V.sync(); assert len(core.store().rows("Owner_Verdicts")) == 1                                # OWNER_VERDICT_ASK_MAX_PER_DAY = 1
     verdict_on("OWNER_VERDICT_ASK_MAX_PER_DAY", "9"); verdict_on("NOTIFY_NOW_MAX_PER_DAY", "2")
@@ -964,7 +964,7 @@ def test_an_unreadable_tap_asks_once_more_then_points_to_the_tab(verdict_on):
     assert NT.answer(a1, "VERDICT SHU MAYBE") == "I could not read that: tap Good or Not good on the new message"
     a2 = _vrow("SHU")["action_id"]; asks = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "owner_verdict" and x.get("episode_id") == "SHU"]
     assert a2 != a1 and len(asks) == 2 and asks[1]["dedupe_key"] == "verdict|SHU|2" and asks[1]["text"] == asks[0]["text"]
-    assert NT.answer(a2, "hmm") == "type up or down in tab Owner_Verdicts, row SHU"
+    assert NT.answer(a2, "hmm") == "type up or down in your Sheet's Owner_Verdicts tab, on that video's row, under 'verdict'"      # TOOLS PART B W6 (moved BY DESIGN)
     assert len([x for x in core.store().rows("Owner_Actions") if x.get("kind") == "owner_verdict" and x.get("episode_id") == "SHU"]) == 2 and not _vrow("SHU")["seen"]
 
 def test_a_typed_verdict_is_read_closes_its_message_and_his_words_are_never_overwritten(verdict_on):
