@@ -157,34 +157,39 @@ def _by_url(clip, a, sec, text, seed, ep):
 
 def _buy(clip, a, sec, text, seed, ep, tmp):
     """One request (one part of a clip): the money door, the call, its Cost_Log row before the download, the reply's sound track as a wav. A failure
-    after the row is written raises Billed."""
+    after the row is written raises Billed (DUET 20 (1): the download, the decode, a time-out included)."""
     from whatifs import media as MD
-    reply = os.path.join(tmp, f"reply_{a:.0f}.mp4")
-    if FAKE:
-        cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), 0.0, ep)      # offline: the seconds that WOULD be paid, without a rupee
-        out = _fake_reply(clip, a, sec, text, seed, reply + ".fake.mp4")
-    else:
-        from whatifs.governor import fal_allowed
-        if not fal_allowed(): raise RuntimeError("fal credit exhausted")
-        out = _by_url(clip, a, sec, text, seed, ep)                    # THIRD PR T9 (TV-e): the clip's own fal address first - nothing uploaded
-    if not FAKE and out is None:
-        small = os.path.join(tmp, f"part_{a:.0f}.mp4")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{float(sec):.3f}", "-i", clip, "-vf", f"scale=-2:{SIDE}", "-an", "-c:v", "libx264",
-                        "-preset", "veryfast", "-crf", "23", small], check=True, timeout=300)
-        with open(small, "rb") as f: url = "data:video/mp4;base64," + base64.b64encode(f.read()).decode("ascii")      # a file we hold, as the client hands one (media.restyle)
-        try: out = MD.fal_run(model(), args(url, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
-        except MD.FalUnsettled as e:                                  # fal took the job and may bill it: its row, marked unsettled, then the clip keeps the code-made sound
-            cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep, basis="unsettled"); raise Billed(f"unsettled: {scrub(e)[:120]}") from e
-        cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep)      # logged before the download (it is billed)
-    url = ((out or {}).get("video") or {}).get("url")
-    if not url: raise Billed(f"no video in the reply: {str(out)[:160]}")
-    if FAKE: shutil.copyfile(url, reply)
-    else: MD._paid_dl(url, reply)
-    wav = os.path.join(tmp, f"part_{a:.0f}.wav")
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", reply, "-vn", "-map", "0:a:0", "-ac", "2", "-ar", str(SR), "-t", f"{float(sec):.3f}", wav],
-                       capture_output=True, text=True, timeout=300)
-    if r.returncode or not os.path.isfile(wav): raise Billed("the reply carries no sound track: " + (r.stderr or "")[-160:])
-    return wav
+    reply = os.path.join(tmp, f"reply_{a:.0f}.mp4"); rowed = False
+    try:
+        if FAKE:
+            cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), 0.0, ep); rowed = True      # offline: the seconds that WOULD be paid, without a rupee
+            out = _fake_reply(clip, a, sec, text, seed, reply + ".fake.mp4")
+        else:
+            from whatifs.governor import fal_allowed
+            if not fal_allowed(): raise RuntimeError("fal credit exhausted")
+            out = _by_url(clip, a, sec, text, seed, ep); rowed = out is not None      # THIRD PR T9 (TV-e): the clip's own fal address first - nothing uploaded; a reply = its row is written
+        if not FAKE and out is None:
+            small = os.path.join(tmp, f"part_{a:.0f}.mp4")
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{float(sec):.3f}", "-i", clip, "-vf", f"scale=-2:{SIDE}", "-an", "-c:v", "libx264",
+                            "-preset", "veryfast", "-crf", "23", small], check=True, timeout=300)
+            with open(small, "rb") as f: url = "data:video/mp4;base64," + base64.b64encode(f.read()).decode("ascii")      # a file we hold, as the client hands one (media.restyle)
+            try: out = MD.fal_run(model(), args(url, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
+            except MD.FalUnsettled as e:                                  # fal took the job and may bill it: its row, marked unsettled, then the clip keeps the code-made sound
+                cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep, basis="unsettled"); raise Billed(f"unsettled: {scrub(e)[:120]}") from e
+            cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep); rowed = True      # logged before the download (it is billed)
+        url = ((out or {}).get("video") or {}).get("url")
+        if not url: raise Billed(f"no video in the reply: {str(out)[:160]}")
+        if FAKE: shutil.copyfile(url, reply)
+        else: MD._paid_dl(url, reply)
+        wav = os.path.join(tmp, f"part_{a:.0f}.wav")
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", reply, "-vn", "-map", "0:a:0", "-ac", "2", "-ar", str(SR), "-t", f"{float(sec):.3f}", wav],
+                           capture_output=True, text=True, timeout=300)
+        if r.returncode or not os.path.isfile(wav): raise Billed("the reply carries no sound track: " + (r.stderr or "")[-160:])
+        return wav
+    except Billed: raise
+    except Exception as e:                                                # DUET 20 (1): its row is written - paid: never bought again
+        if rowed: raise Billed(f"failed after its row was written: {type(e).__name__}: {scrub(e)[:120]}") from e
+        raise
 
 
 def sound_of(clip, seen, ep):
@@ -192,7 +197,7 @@ def sound_of(clip, seen, ep):
     failure, a time-out or a silent reply (the clip keeps the code-made sound). A kept sound is never bought again. Never raises."""
     import soundfile as sf
     if not on() or not clip or not os.path.isfile(clip): return None
-    tmp = None
+    tmp = None; paid = False
     try:
         k = key(clip); hit = _found(clip, k)
         if hit: return hit if loud(hit) else None
@@ -202,7 +207,8 @@ def sound_of(clip, seen, ep):
         if sec < 0.5: return None
         tmp = os.path.join(_cache_dir(), f"tmp_{k}"); os.makedirs(tmp, exist_ok=True); seed = int(k[:7], 16); got = []
         for a, ln in parts(sec):
-            x, _ = sf.read(_buy(clip, a, ln, seen, seed, ep, tmp), dtype="float32")
+            w = _buy(clip, a, ln, seen, seed, ep, tmp); paid = True              # DUET 20 (1): a part bought - whatever fails from here on, the clip is paid
+            x, _ = sf.read(w, dtype="float32")
             x = x if x.ndim > 1 else np.stack([x, x], 1); n = int(round(ln * SR)); got.append(np.pad(x[:n], ((0, max(0, n - len(x))), (0, 0))))
         snd = np.concatenate(got); dst = os.path.join(os.path.dirname(os.path.abspath(clip)), _name(k))
         sf.write(dst, snd, SR, format="FLAC", subtype="PCM_16")
@@ -212,7 +218,7 @@ def sound_of(clip, seen, ep):
             log(f"the clip sound of {os.path.basename(clip)} came back silent: the clip keeps the code-made sound", "WARN", ep); return None
         return dst
     except Exception as e:
-        if isinstance(e, Billed): _mark_paid(clip, k, e)
+        if isinstance(e, Billed) or paid: _mark_paid(clip, k, e)
         log(f"no clip sound for {os.path.basename(str(clip))} ({scrub(e)[:140]}): the clip keeps the code-made sound", "WARN", ep); return None
     finally:
         if tmp: shutil.rmtree(tmp, ignore_errors=True)
