@@ -417,7 +417,8 @@ def test_a_creative_run_that_goes_first_on_an_empty_sheet_gets_the_founding_know
     r = SH.run(force=True, publish=False, now=T0); assert r["ok"], r
     w = next(s for s in st.rows("Sessions") if s["trigger"] == "write"); load = CITE._receipt(w, "LOAD")
     mine = {x["id"] for x in P.rows(st) if "D14" in x["departments"]}
-    assert load["items"] >= 5 and len(mine) >= 5 and mine <= set(P.playbook("D14", "writing", record=False)["items"])          # not the cast alone
+    pb = set(P.playbook("D14", "writing", record=False)["items"])      # JOINB (S's seed: the title habits are founding files - D14 holds more than the writer's capped playbook)
+    assert load["items"] >= 5 and len(mine) >= 5 and len(mine & pb) >= 5          # not the cast alone: at least five of D14's own founding items reach the writer
 
 
 # ------------------------------------------------------------------ V4b step 1 (item 194): a Short gets the long video's AI-phrase guard (D13 with D14)
