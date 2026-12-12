@@ -176,7 +176,10 @@ def bench_rows(mark_stale=True):
     def num(x):
         try: return float(x)
         except Exception: return 0.0
-    return sorted(out, key=lambda r: -num(r.get("combined")))
+    try:                                                                   # SEED (12 Dec): a seed's rank is a prior on its judged score until our own Shorts have results
+        from whatifs import seedbook as SEED; pr = SEED.priors(out)
+    except Exception as e: log(f"seed prior not read: {scrub(e)[:120]}", "WARN"); pr = {}
+    return sorted(out, key=lambda r: -(num(r.get("combined")) + pr.get(r.get("bench_id"), 0.0)))
 
 def _demand_by_id():
     return {str(r.get("video_id")): r for r in safe_rows("Demand_Signals") if r.get("video_id")}
@@ -198,12 +201,16 @@ def _mix_order(rows):
     want = "outlier" if share < S("PREMISE_SOURCE_MIX", float) else "original"
     return sorted(rows, key=lambda r: 0 if (r.get("src") or "original") == want else 1)
 
+def own_rows(rows):
+    """SEED (12 Dec): the bench rows that are the pipeline's own (not a seed of whatifs/seedbook.py) - what the refill and the explore round count."""
+    return [r for r in rows if r.get("src") != "seed"]
+
 def bench_pitches(banned, recent, past, family_ok, k=5):
     """Up to k bench premises that still pass the channel rules today (banned list, not like a recent or past video, topic-family spacing), as pitches
     that already carry both blind judges' scores. [] when the bench is off or empty: the scout then pitches as before."""
     if not S("PREMISE_BENCH_ON", bool): return []
     out = []
-    for r in _mix_order(bench_rows()):
+    for r in _mix_order(own_rows(bench_rows())):                  # SEED: a seed is a Short's topic - the long video's room never draws it
         pr = r.get("premise", "")
         if any(b.lower() in pr.lower() for b in banned) or similar(pr, recent) or similar(pr, past) or not family_ok(r.get("family")): continue
         try: comb = float(r.get("combined") or 0)
@@ -280,7 +287,7 @@ def refill_bench(force=False, episode=None):
     them with BOTH blind judges, and keep only those at or above PREMISE_MIN_SCORE until PREMISE_BENCH_TARGET is reached. Only when the month can pay
     for every remaining video plus the refill. Never raises. Returns the number of premises added."""
     if not S("PREMISE_BENCH_ON", bool): return 0
-    have = bench_rows(); want = S("PREMISE_BENCH_TARGET", int) - len(have)
+    have = own_rows(bench_rows()); want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
     if not force and len(have) >= S("PREMISE_BENCH_MIN", int): return 0
     if want <= 0: return 0
     from whatifs import governor as G
@@ -344,12 +351,12 @@ def explore_bench(now=None):
         if not M.starts_on_claude(M.route(role)[0]): return {"closed": f"the {role} role does not start on a Claude chain"}
     def job():
         ep = FIN.wide_id("explore", now, 0); target = S("PREMISE_BENCH_TARGET", int); st = store()
-        made = _bench_make(max(1, target - len(bench_rows(mark_stale=False))), ep, M.ask, False, True)
+        made = _bench_make(max(1, target - len(own_rows(bench_rows(mark_stale=False)))), ep, M.ask, False, True)
         if made is None: raise RuntimeError("the explore bench call failed")
         if not made: return {"made": 0, "entered": 0, "displaced": 0}
         cands, keep = made; entered = displaced = 0
         for c in keep:
-            ready = bench_rows(mark_stale=False); score = _f(c.get("combined"))
+            ready = own_rows(bench_rows(mark_stale=False)); score = _f(c.get("combined"))      # SEED: a seed is never counted here, nor displaced
             if len(ready) >= target and score <= min(_f(r.get("combined")) for r in ready): continue
             if len(ready) >= target:
                 low = min(ready, key=lambda r: _f(r.get("combined"))); st.update("Premise_Bench", "bench_id", low["bench_id"], {"status": "DISPLACED"}); displaced += 1
