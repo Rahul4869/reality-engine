@@ -361,20 +361,20 @@ def fix_sweep(now=None):
         state[num] = [int(n) + 1, iso(now)]; set_setting("FIX_RETRY_STATE", json.dumps(state)); return 1
     return 0
 
+DASH_TABS = ("Lessons", "Playbook", "Dash_Acks", "Analytics", "Scoreboard", "Data_Rules", "Cache_Stats", "Decisions", "Run_Log", "Expiry_Calendar", "Risks", "Features",
+             "Trend_Brief", "Demand_Signals", "Slop_Scores", "Model_Changes", "Experiments", "Palace_Items", "Exams", "Core_Screens", "Breakout_Scores", "Premise_Bench", "Outlier_Lab", "Gold")      # THIRD PR T13: the dashboard snapshot's 24 tabs (dash.publish, every tick on the live road)
+#                                                         came alone, one Sheet request each; the tick's one batch reads them with TICK_TABS (tick() below)
+
 TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk", "Owner_Verdicts", "WA_Outbox", "Specials", "Appetite", "Appetite_Plans",
              "Breakout_Queue", "Monitor48", "Ladder", "Release_Sheet", "HD_Wait", "Revenue_Log", "Cost_Log", "Memos", "Tickets", "Org_Audit", "Duties",
              "Sessions", "Pilots", "Video_Features", "Character_Sheets", "Localizations",
-             "Packaging_Tests", "Sound_Library",
-             "Lessons", "Playbook", "Dash_Acks", "Analytics", "Scoreboard", "Data_Rules", "Cache_Stats", "Decisions", "Run_Log", "Expiry_Calendar",
-             "Risks", "Features", "Trend_Brief", "Demand_Signals", "Slop_Scores", "Model_Changes", "Experiments", "Palace_Items", "Exams",
-             "Core_Screens", "Breakout_Scores", "Premise_Bench", "Outlier_Lab", "Gold")      # THIRD PR T13: the dashboard snapshot's 24 tabs (dash.publish, every tick on the live road) came alone
-#                                                         JOB 2B N1: the 27 tabs every idle tick reads (tests/test_job2b_tick.py); JOIN4 J2: Packaging_Tests, read alone by PK.ab_ready (a461974) in every tick;
+             "Packaging_Tests", "Sound_Library")      # JOB 2B N1: the 27 tabs every idle tick reads (tests/test_job2b_tick.py); JOIN4 J2: Packaging_Tests, read alone by PK.ab_ready (a461974) in every tick;
 #                                                         JOINB (the desk's word, 12 Dec): Sound_Library, read alone in every tick by governor's yield memo key (0bdf990 h7)
 
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
     JOB["name"] = "tick"
-    try: store().hold(TICK_TABS, TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
+    try: store().hold(TICK_TABS + DASH_TABS, TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
     kill_check()
     if S("TWO_SCREENS_ON", bool):
