@@ -44,7 +44,8 @@ def test_the_dashboard_builds_exactly_the_idea_text_it_shows(monkeypatch, settin
     aid = NT.send("idea", words, [("Build it", "BUILD"), ("Not now", "PARK")], tier="fyi", dedupe_key="idea|planted-1200|" + json.dumps({"spec": "x", "kind": "feature"}))
     row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     assert len(row["text"]) == 1200 and DS._text(row) == row["text"], len(DS._text(row))
-    assert DS._text({"kind": "bakeoff", "text": "y" * 1200}) == "y" * 400 and DS._text(row, 90) == row["text"][:90]      # other rows and named lengths: unchanged
+    other, short = DS._text({"kind": "bakeoff", "text": "y" * 1200}), DS._text(row, 90)      # JOINB: W2 (6bb4297) - whole sentences, a cut marked " ..."
+    assert other.startswith("y" * 390) and other.endswith(" ...") and len(other) <= 401 and len(short) <= 90 and row["text"].startswith(short)      # other rows and named lengths: still cut
     calls = []
     monkeypatch.setattr(BD, "request_build", lambda spec, kind="tweak": calls.append((kind, spec)) or True)      # every build of the tap is seen here: the real handler's too
     assert DS.route(f"BUILD|{aid}") == (True, "build started")
@@ -53,7 +54,7 @@ def test_the_dashboard_builds_exactly_the_idea_text_it_shows(monkeypatch, settin
     assert (done["status"], done["answer"], done["channel"]) == ("ANSWERED", "BUILD", "dash"), done              # his tap is recorded on the row
     core.store().update("Owner_Actions", "id", aid, {"status": "OPEN", "text": words + " " + "z" * 399})      # a row longer than it can show (a hand edit, another writer): the tap builds what it shows, never more
     calls.clear(); long_row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
-    assert DS.route(f"BUILD|{aid}") == (True, "build started") and calls == [("feature", DS._text(long_row))] and len(calls[0][1]) == 1500, [len(c[1]) for c in calls]
+    assert DS.route(f"BUILD|{aid}") == (True, "build started") and calls == [("feature", DS._text(long_row))] and len(calls[0][1]) <= 1500, [len(c[1]) for c in calls]      # JOINB: W2 (6bb4297) cuts at a whole sentence
     private = NT.send("special_ready", "Script: the jar opens at midnight", [("Approve", "APPROVE S1")], tier="week", dedupe_key="special|planted")
     calls.clear()
     assert DS.route(f"BUILD|{private}") == (False, "that card cannot be built from the dashboard") and calls == []
@@ -70,7 +71,7 @@ def _button_text(bodies):
     assert taps, bodies
     return taps[-1]["interactive"]["body"]["text"]
 
-ASK_TAIL = "on your Claude plan, ₹0 API)?"
+ASK_TAIL = "from the month's build money)?"      # item 630 (TOOLS I3): was "on your Claude plan, Rs 0 API)?" - its rupees, never a plan
 
 def test_the_whatsapp_build_card_shows_the_spec_it_builds(monkeypatch, setting):
     """The chat answers with a SPEC of 500 characters: the card keeps 300 of them, the message he taps under holds those 300 whole (and its question

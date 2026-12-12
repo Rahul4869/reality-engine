@@ -118,7 +118,10 @@ def sweep(now=None, st=None):
         if cells and was and None not in cur.values() and all(was.get(c) not in (None, "") for c in cells) and all(cur[c] != was.get(c) for c in cells):
             _close(st, r["date"], r["what"], now, "by code: the cells changed"); continue
         if d < today and not str(r.get("late") or "").strip():
-            NT.send("duty", _text(r, True), buttons=[("Done", "DONE")], tier="now", default="stays on your list until you tap Done", urgent=True, dedupe_key=_key("duty_late", r)); sent += 1
+            late_id = NT.send("duty", _text(r, True), buttons=[("Done", "DONE")], tier="now", default="stays on your list until you tap Done", urgent=True, dedupe_key=_key("duty_late", r)); sent += 1
+            for o in (NT.open_rows() if late_id else []):                # JOB 19 (12, job 16 C6): the late card REPLACES the first - one duty, one card; a Done
+                if o.get("kind") == "duty" and o.get("dedupe_key") == _key("duty", r) and o.get("id") != late_id:      # on the first reaches the late one (notify.answer)
+                    st.update("Owner_Actions", "id", o["id"], {"status": "ANSWERED", "answered_at": iso(now), "answer": "cleared"})
             st.update_where(TAB, {"date": r["date"], "what": r["what"]}, dict({"late": iso(now)}, **({} if str(r.get("told") or "").strip() else {"told": iso(now), "was": _snapshot(cells)})))
         elif d >= today and not str(r.get("told") or "").strip():
             NT.send("duty", _text(r, False), buttons=[("Done", "DONE")], tier="week", default="stays on your list until you tap Done", dedupe_key=_key("duty", r)); sent += 1

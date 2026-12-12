@@ -293,7 +293,7 @@ def arrivals(now=None):
             if days not in ASK_DAYS: continue
             key = f"credit_line|{p['from']}|{p['until']}|{days}"
             if _told(key): continue
-            html = (f"<p>Your Claude plan's API credit of USD {p['usd']:.0f} is due from {p['from']} and counts until {p['until']}.</p>"
+            html = (f"<p>Your Claude API credit of USD {p['usd']:.0f} is due from {p['from']} and counts until {p['until']}.</p>"
                     "<p>Look at platform.claude.com, Settings, Billing. Tap It has arrived only when the page shows it. Until you tap, nothing changes: every "
                     "Claude call counts against your monthly cap as it does now.</p>")
             NT.mail("credit_line", "Has your Claude credit arrived?", html, buttons=ARRIVE_BUTTONS, dedupe_key=key); n += 1
@@ -696,6 +696,7 @@ def _providers():
     for prov in ("fal", "anthropic"):
         try: bal = G._balance(prov); days = G.runway_days(prov)
         except Exception as e: log(f"finance: the advice could not read {prov}: {scrub(e)[:100]}", "WARN"); out.append({"provider": prov, "balance_usd": 0.0, "runway_days": None, "unread": True}); continue
+        if bal is None: out.append({"provider": prov, "balance_usd": None, "runway_days": None, "untold": True}); continue      # REVIEW1 A2: no recharge told - never a balance from a shipped default
         out.append({"provider": prov, "balance_usd": round(bal, 2), "runway_days": None if days >= 999 else float(days), "burn_usd_day": _burn_usd_day(prov)})
     try: left = G.gemini_left_usd()
     except Exception as e: left = None; log(f"finance: the advice could not read gemini: {scrub(e)[:100]}", "WARN")
@@ -715,6 +716,9 @@ def advice(now=None, fuel=False):
     parts = []; pick = None
     for p in _providers():
         if p.get("unread"): parts.append(f"{p['provider']}: the balance could not be read today"); continue
+        if p.get("untold"):
+            from whatifs.dash import FUND_WORDS
+            parts.append(f"{p['provider']}: not counted yet (after a recharge, tap I have recharged on your dashboard and {FUND_WORDS.format(whose='its')})"); continue
         run = "no spend to measure by yet" if p["runway_days"] is None else ("empty now" if p["runway_days"] <= 0 or p["balance_usd"] <= 0 else f"about {p['runway_days']:.0f} days")
         exp = f", the credit line ends {near}" if p["provider"] == "anthropic" and near else ""
         parts.append(f"{p['provider']}: Rs {p['balance_usd'] * rate:,.0f} left, runway {run}{exp}")
@@ -722,7 +726,7 @@ def advice(now=None, fuel=False):
     if not parts: return ""
     try: m = re.search(r"cost per 1,000 engaged views (unknown|Rs [\d,\.]+)", STR.company_line(now)); per_k = m.group(1) if m else "unknown"
     except Exception as e: per_k = "unknown"; log(f"finance: the advice's cost per 1,000 views was not read: {scrub(e)[:100]}", "WARN")
-    try: plan = "; ".join(f"{k} {v.get('target')}" for k, v in list(STR.targets(now).items())[:4]) or "the targets in force are unchanged"
+    try: plan = "; ".join([STR.plain(k, S(k), v.get("target")) for k, v in STR.targets(now).items() if str(v.get("target")) != str(S(k))][:4]) or "the targets in force are unchanged"      # REVIEW1 A8: in words, only what moves
     except Exception as e: plan = "the targets in force are unchanged"; log(f"finance: the advice's plan was not read: {scrub(e)[:100]}", "WARN")
     text = "Recharge advice for the month - " + "; ".join(parts) + f". Cost per 1,000 engaged views {per_k}. Next month's plan: {plan}. "
     if pick:

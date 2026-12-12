@@ -18,7 +18,7 @@ def test_checks_job_has_room():
 
 # ------------------------------------------------------------------ step 1: THE REGISTER (PART 1) - one table of every kind of message to him
 VARIABLE_KINDS = {"whatifs/contract.py": ("creative_review", "floor_eye"), "whatifs/org/verdicts.py": ("maker_line", "owner_verdict"),
-                  "whatifs/drift.py": ()}      # the three calls that pass the kind as a variable; drift.alarm sends its book row's kind - none before the section that gives a row its probe (tests/test_v12_drift.py checks each is in KINDS)
+                  "whatifs/drift.py": (), "whatifs/shorts2.py": ("shorts_kept",)}      # the join: + the MEND list's breaker card (shorts2.BREAKER), registered      # the three calls that pass the kind as a variable; drift.alarm sends its book row's kind - none before the section that gives a row its probe (tests/test_v12_drift.py checks each is in KINDS)
 ALARMS = ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "money_stop", "pipeline_stop", "org_watchdog", "input_unread")      # item 180: a FIXED list; U1b finding 4 adds input_unread on purpose
 HOLDS = {"contract_hold": "(a) a check of the video failed", "floor_hold": "(a) the first-time viewer floor held the film",
          "look_hold": "(a) a quality hold: the look bar held a long video after its free fix",
@@ -294,7 +294,7 @@ def _r38(mp, setting):                                                         #
 def _r39(mp, setting):
     import tools.repair as RP
     RP._tell_owner("whatifs/premise.py", "this file guards money, quality or publishing")
-VOICE_TEXT = "Voice samples are in your e-mail. To choose one, type A, B, C or D in the Sheet's VOICE cell."
+VOICE_TEXT = "Voice samples are in your e-mail. To choose one, type A, B, C or D in the Sheet's VOICE cell. Noted closes this message."      # JOINB J8 (W-b): its button said
 
 # THE TABLE OF PART 2 (one table: step 2a types the 17 rows of manage.py and episode.py, step 2b the other 22):
 # (#, place, kind, subject, "row" = one row of its kind / "copy" = no new row (the screens carry it through another row), its key, what else the row holds, the call)
@@ -315,7 +315,7 @@ ROAD = [
     (14, "manage.py audit_nudge", "api_audit", "Reminder: send the YouTube API audit form", "row", "api_audit", {"buttons": [["Done", "OK"]]}, _r14),
     (15, "manage.py audit_nudge", "api_audit_wait", "Waiting for the YouTube API audit", "row", None, {}, _r15),
     (16, "manage.py _produce_slot", "contract_hold", "Reminder: a video is waiting for your fix click", "copy", None, {}, _r16),
-    (17, "manage.py _produce_slot", "money_stop", "Monthly budget reached", "row", "money_stop|{month}", {}, _r17),
+    (17, "manage.py _produce_slot", "money_stop", "Monthly budget reached", "row", "money_stop|{month}", {"text": "This month's money for AI and services (Rs 6,370) is used up: new videos wait for the 1st; videos already made still publish. Tap Set Rs 6,375 to go on now (Rs 6,375 + GitHub's machines = your Rs 6,500, everything included); Keep Rs 6,370 leaves it as it is until the 1st."}, _r17),      # the tools join part B (W5): the row's own words carry the budget card's tap
     (18, "manage.py release", "uploads_private", "Video not public yet", "row", "uploads_private|EPROW18", {}, _r18),
     (19, "manage.py release", "live", "We're live", "row", None, {}, _r19),
     (20, "manage.py pr_ready", "build_ready", "Change ready to merge: #7", "row", "build|7",
@@ -326,14 +326,14 @@ ROAD = [
     (24, "manage.py money_check (auto-reload)", "topup", "Top-up reminder", "row", "topup|{india_day}", {}, _r24),
     (25, "manage.py money_check", "topup", "Top-up reminder", "row", "topup|{india_day}", {}, _r25),
     (26, "manage.py monthly_brief", "monthly_brief", "Monthly brief", "row", None, {}, _r26),
-    (27, "packaging.py record", "title_pick", "Pick the title + thumbnail (EPROW27)", "row", "title_pick|EPROW27",
+    (27, "packaging.py record", "title_pick", "Pick the title + thumbnail of your next long video", "row", "title_pick|EPROW27",
      {"buttons": [["Keep A", "PICK EPROW27 A"], ["Pick B", "PICK EPROW27 B"], ["Pick C", "PICK EPROW27 C"]], "default_action": "A goes out"}, _r27),
-    (28, "packaging.py _pick_reply", "pick_ack", "Your pick for EPROW28: applied: B", "row", "pick_ack|EPROW28|applied: B|1", {}, _r28),
+    (28, "packaging.py _pick_reply", "pick_ack", "Your pick for your next long video: applied: B", "row", "pick_ack|EPROW28|applied: B|1", {}, _r28),
     (29, "premise.py below_bar_mail", "below_bar", "A video was made below the quality bar", "row", "below_bar|EPROW29|{india_day}", {}, _r29),
     (30, "premise.py skip_slot", "slot_skipped", "A slot was skipped", "row", "slot_skipped|EPROW30|{india_day}", {}, _r30),
     (31, "preview.py run (nothing reached the bar)", "preview_none", "Script Preview: nothing reached the bar", "row", None, {}, _r31),
     (32, "preview.py run", "script_preview", "Script Preview: ", "row", "preview|DRAFT209911270900",
-     {"text": "A script preview is ready. It is in your e-mail.", "buttons": [["Approve", "APPROVE DRAFT209911270900"], ["Reject", "REJECT DRAFT209911270900"]],
+     {"text": "A script for your next long video is ready: 'What If Every Pillow Floated Away?'. It opens \"YOU wake up.\": Approve makes it your next long video; Reject drops it.", "buttons": [["Approve", "APPROVE DRAFT209911270900"], ["Reject", "REJECT DRAFT209911270900"]],
       "default_action": "the draft is not used: the next slot writes its own script"}, _r32),
     (33, "preview.py decide (MODE)", "mode_ack", "Budget mode: Standard", "row", None, {}, _r33),
     (34, "sheets.py masters", "sheets_review", "New Toybox Noir character masters to approve", "row", "sheets|masters|VALE|{india_day}",
@@ -648,7 +648,7 @@ def test_a_day_later_it_is_said_again(monkeypatch, setting):
     at(0); a = NT.send("money_stop", "Monthly budget reached", dedupe_key="money_stop|2026-11")
     at(1); NT.send("money_stop", "Monthly budget reached (again)", dedupe_key="money_stop|2026-11"); assert len(bodies) == 1
     at(25); assert NT.send("money_stop", "Still at the month's cap", dedupe_key="money_stop|2026-11") == a and len(bodies) == 2
-    assert bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x3 since Fri 10:30: Still at the month's cap"), bodies[-1]
+    assert bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x3 since Fri 20 Nov, 10:30 am: Still at the month's cap"), bodies[-1]      # TOOLS PART B W7 (moved BY DESIGN): his India clock words
     assert [x["action_id"] for x in _alarms_told()] == [a, a] and _row(a)["delivered_at"] == core.iso(T + dt.timedelta(hours=25))
     at(26); NT.send("money_stop", "Still at the cap", dedupe_key="money_stop|2026-11"); assert len(bodies) == 2 and int(_row(a)["count"]) == 4
 
@@ -931,7 +931,7 @@ def test_both_screens_show_the_same_and_what_ran_by_default(monkeypatch, setting
     from whatifs import manage as MG                                                                    # the next five slots inside next_slots' 21 days (3 at one a week)
     assert snap["plan"]["slots"] and [s["at"] for s in snap["plan"]["slots"]] == [s.strftime("%Y-%m-%dT%H:%M:%SZ") for s in MG.next_slots(5)]
     assert snap["money"]["whatsapp"]["src"] and "cap" in snap["money"]["whatsapp"]
-    assert snap["learning"]["appetite"]["note"].endswith("batch V4b.") and snap["plan"]["department_line"]["note"]
+    assert snap["learning"]["appetite"]["note"].endswith("It needs nothing from you.") and "batch" not in snap["learning"]["appetite"]["note"] and snap["plan"]["department_line"]["note"]      # FACE2 T5 (moved): the appetite reading has landed; never a batch name
 
 def test_no_number_without_its_source(monkeypatch, setting):
     """PART 6 (P13's lesson: never a number without its source). PLANTED: a research item with views and no `src` is left out of the snapshot and an
@@ -1002,7 +1002,7 @@ def test_every_decision_has_a_plain_name():
     name of its own within WhatsApp's 24 characters - never the code's word ("Floor eye", "Hd blocked", "Ypp tier"); a kind outside the table keeps
     its own word with spaces."""
     asked = [k for k, (c, _g) in NT.KINDS.items() if c in (NT.ALARM, NT.HOLD, NT.CARD)]
-    assert len(asked) == 69 and "input_unread" in asked and set(NT.NAMES) == set(asked), sorted(set(asked) ^ set(NT.NAMES))      # U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)
+    assert len(asked) == 77 and "input_unread" in asked and set(NT.NAMES) == set(asked), sorted(set(asked) ^ set(NT.NAMES))      # the join: + shorts_kept (the MEND list's card: Shorts are being kept), 71 -> 72; U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)      # JOB 4B F3: short_title 69 -> 70; F4: voice_trial 70 -> 71      # tools V5: voice_budget (CARD, the budget card of the new voice and sound): the tools join 72 -> 73 (a pin moved BY DESIGN; on its own base 71 -> 72)      # TOOLS I2 (item 630, AMENDMENT 1): build_wait (CARD, a build that waits for the 1st): the tools join 73 -> 74 (a pin moved BY DESIGN; on its own base 71 -> 72)      # ROLES B5 (item 639): push (CARD, the push's one card): the tools join 74 -> 75 (a pin moved BY DESIGN; on its own base 71 -> 72)      # JOB 19 (1): + recharge (CARD, a provider says its balance ran out): 75 -> 76 (a pin moved BY DESIGN; Duet's 847c53e on its base: 72 -> 73)      # TOOLS JOIN PART B (the join): R's recharge AND M's budget (the tools join part B h2: the one plain line while a tool waits for money) both: 76 -> 77 (a pin moved BY DESIGN at the join; each on its own base 75 -> 76)
     for k in asked:
         n = NT.name(k); assert n == NT.NAMES[k] and 3 < len(n) <= 24 and "_" not in n and n[0].isupper(), (k, n)
     assert NT.name("floor_eye") == "Watch before it posts" and NT.name("hd_blocked") == "Video kept private" and NT.name("ypp_tier") == "Apply for monetisation"
@@ -1377,6 +1377,8 @@ def test_the_sparse_clock_loses_nothing(monkeypatch, setting):
     between 00:30 and 08:00; every card is DEFAULTED at the first tick after its expiry (the fifth, kept open for day 3's list, closes after the walk);
     the Short is public at the 16:50 tick (its cap); the video is SCHEDULED for its OWN slot - its silence was taken at the 09:40 tick of day 3
     (20:30 - SILENCE_LEAD_H 12 = 08:30). R24: the key-expiry check and the occasion's heads-up are no-ops here (this test counts whole lists)."""
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])      # the join (the MEND list's K1): its Short is made on the SHIPPED clip and motion cells - its file gate runs
     from whatifs import manage as MG, hdgate as HG, release as REL, shorts2 as SH, caretaker as CT, steward as STWD, occasions as OC
     UTC = dt.timezone.utc
     def ist(d, h, m): return dt.datetime(2026, 12, d, h, m, tzinfo=NT.IST).astimezone(UTC)
@@ -1437,7 +1439,7 @@ def test_one_whatsapp_line_is_one_build_card(monkeypatch, setting):
     assert len(ideas) == 1 and ideas[0]["id"] == _desk_rows()[-1]["action"], ideas
     taps = [b for b in bodies if b.get("type") == "interactive" and b["interactive"]["type"] == "button"][-1]
     assert [x["reply"]["id"] for x in taps["interactive"]["action"]["buttons"]] == [f"ACT|{ideas[0]['id']}|0", f"ACT|{ideas[0]['id']}|1"], taps
-    assert "(feature, on your Claude plan" in taps["interactive"]["body"]["text"]                          # the card's own kind, not the chat's
+    assert "(feature, about Rs" in taps["interactive"]["body"]["text"]      # item 630 (TOOLS I3): was "(feature, on your Claude plan"                          # the card's own kind, not the chat's
     _labels(monkeypatch, kind="other")
     _inbound(monkeypatch, "wamid.B2", "what about a clock in the corner of cold opens")
     assert len([r for r in core.store().rows("Owner_Actions") if r["kind"] == "idea"]) == 2                 # the chat's card, where the desk made none
@@ -1498,7 +1500,7 @@ def test_an_after_launch_note_says_what_it_asks_of_him(setting):
     assert s["learning"]["department_line"]["note"] == "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you."
     assert s["plan"]["department_line"]["note"] == s["learning"]["department_line"]["note"]
     assert s["learning"]["features"]["note"] == "The feature watch comes after the launch. It needs nothing from you."
-    assert s["money"]["treasury"]["note"].endswith("Building it needs nothing from you; until then the top-up reminders reach you as they do today.")
+    assert s["money"]["treasury"]["note"] == DS.NOTES["treasury_off"] == "The monthly recharge advice is switched off; the top-up reminders reach you as before."      # FACE2 T5 (moved): the treasury has landed; conftest runs RECHARGE_ADVICE_ON FALSE, so the note says what holds (its ON words: tests/test_face2.py T5)
     assert all("after the launch" not in n or "nothing from you" in n for n in DS.NOTES.values()), DS.NOTES
 
 # ------------------------------------------------------------------ FINISHED BY FABLE: the corrections of the finishing pass (steps 0 to 4, PART A2 - the third finisher)
@@ -1520,8 +1522,8 @@ def test_a_video_held_by_the_final_qc_is_on_both_screens(monkeypatch, setting):
     finally: shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True)
     assert next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep)["status"] == "HOLD_QC"           # the hold's own state never waits on the card
     cards = [r for r in NT.needs() if r["kind"] == "contract_hold" and r["episode_id"] == ep]
-    assert len(cards) == 1 and cards[0]["dedupe_key"] == f"contract|{ep}|quality" and "black_frames" in cards[0]["text"], cards
-    assert [v for _l, v in json.loads(cards[0]["buttons"])] == [f"CONTRACT FIX {ep} quality", f"DISCUSS contract {ep}"]
+    assert len(cards) == 1 and cards[0]["dedupe_key"] == f"contract|{ep}|quality" and CON.check_words("black_frames") in cards[0]["text"] and "black_frames" not in cards[0]["text"], cards      # FACE2 T1 (moved): plain words, never the code
+    assert [v for _l, v in json.loads(cards[0]["buttons"])] == [f"CONTRACT FIX {ep} quality", f"FLOOR DROP {ep}", f"DISCUSS contract {ep}"]      # the join (FACE2 T4): Drop it, never a typed KILL
     assert "Approve anyway" not in [l for l, _v in json.loads(cards[0]["buttons"])]                       # R1-102: no waiver tap on a quality hold
 
 def test_a_waive_typed_by_hand_on_a_quality_hold_waives_nothing(monkeypatch, setting):
@@ -1566,7 +1568,7 @@ def test_two_different_messages_of_one_kind_on_one_day_both_stand(monkeypatch, s
     assert [r["text"].split(".")[0] for r in of("mode_ack")] == ["Budget mode: Runway", "Budget mode: Standard", "Budget mode: Runway"], [r["text"][:40] for r in of("mode_ack")]
     assert all(r["status"] == "OPEN" for r in of("mode_ack"))
     for t in ("applied: B", "applied: C", "applied: C"): PK._pick_reply("EP209911261100", t)
-    assert [r["text"].split(". ")[0] for r in of("pick_ack")] == ["Your pick for EP209911261100: applied: B", "Your pick for EP209911261100: applied: C"]
+    assert [r["text"].split(". ")[0] for r in of("pick_ack")] == ["Your pick for your next long video: applied: B", "Your pick for your next long video: applied: C"]
     RP._tell_owner("whatifs/premise.py", "this file guards money, quality or publishing"); RP._tell_owner("whatifs/preview.py", "this file guards money, quality or publishing")
     assert ["premise.py" in of("repair_waiting")[0]["text"], "preview.py" in of("repair_waiting")[1]["text"]] == [True, True]
     setting("TWO_SCREENS_ON", "FALSE"); assert NT.said_key("mode_ack", "budget", "RUNWAY") is None
@@ -1688,9 +1690,9 @@ def test_a_hold_raised_again_says_what_failed_now(setting):
     assert len(holds()) == 2, [(r["status"], r["text"][:60]) for r in holds()]
     first, new = holds()
     assert first["status"] == "ANSWERED" and first["answer"] == "held again - a newer card took its place" and new["status"] == "OPEN", (first, new)
-    assert "exhibits: second" in new["text"] and "aliveness" not in new["text"] and "CONTRACT WAIVE EPDQ5 exhibits" in [v for _l, v in json.loads(new["buttons"])]
-    gone = f"{first['id']} already ANSWERED"                                                          # "Approve anyway" on the FIRST message, still on his phone
-    assert NT.answer(first["id"], "CONTRACT WAIVE EPDQ5 aliveness") == gone and DS.route(f"ACT|{first['id']}|1") == (True, gone)
+    assert CON.check_words("exhibits") in new["text"] and CON.check_words("aliveness") not in new["text"] and "CONTRACT WAIVE EPDQ5 exhibits" in [v for _l, v in json.loads(new["buttons"])]
+    gone = "That was already settled: held again - a newer card took its place."                     # "Approve anyway" on the FIRST message, still on his phone; REVIEW1 A11: plain words (was "<id> already ANSWERED")
+    assert NT.answer(first["id"], "CONTRACT WAIVE EPDQ5 aliveness") == gone and DS.route(f"ACT|{first['id']}|1") == (False, gone)      # a late tap did nothing: "Not done: ..." (was True)
     assert "EPDQ5" not in json.loads(core.S("CONTRACT_WAIVERS") or "{}")                               # it waived nothing
     CON.owner_card("EPDQ5", "final", [("exhibits", "second")])                                         # held again with the SAME failures: still that one card
     assert [r["status"] for r in holds()] == ["ANSWERED", "OPEN"], [(r["status"], r["text"][:50]) for r in holds()]
@@ -1765,7 +1767,7 @@ def test_an_alarm_meta_refused_or_a_repeat_that_did_not_go_is_said_again(monkeyp
     monkeypatch.setattr(WA, "_wire", lambda body: "")                                                                                  # WhatsApp takes nothing
     at(25); assert NT.send("kids_flag", "Still made for kids", dedupe_key="kids|CA316") == b and len(bodies) == 3                     # the day-later repeat: its push returned ''
     monkeypatch.setattr(WA, "_wire", lambda body: bodies.append(body) or f"wamid.T{len(bodies)}")
-    at(26); assert NT.alarm_retry() == 1 and bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x2 since Fri 10:30: Still made for kids"), bodies[-1]
+    at(26); assert NT.alarm_retry() == 1 and bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x2 since Fri 20 Nov, 10:30 am: Still made for kids"), bodies[-1]      # TOOLS PART B W7 (moved BY DESIGN)
     assert NT.alarm_retry() == 0 and len(bodies) == 4                                                                                 # said: never a third push
     monkeypatch.setattr(NT, "now_utc", core.now_utc)                                     # R1-116's bound reads WA_Outbox's `ts`, written by `iso()`: one clock
     c = NT.send("risk_gone", "planted: Meta refuses it every time", dedupe_key="gone|CA316")
@@ -2044,6 +2046,12 @@ def _short8(monkeypatch, setting, on="TRUE", sid="SH209911200900"):
 def _sp_row(sid): return next(r for r in core.store().rows("Specials") if r.get("id") == sid)
 def _cards8(sid): return [r for r in core.store().rows("Owner_Actions") if r.get("episode_id") == sid]
 _SC8 = {"title": "You wake up at noon", "beats": [{"line": "You wake up at noon."}]}
+def _gates8(**odd):
+    """LIVE_AUDIT M2: the Short's two gates as `contract.run` returns them - every row PASS unless `odd` gives a check another (status, evidence)."""
+    def row(f): o = odd.get(f, (CON.PASS, "ok")); return {"feature": f, "status": o[0], "evidence": o[1], **({"part": False} if len(o) > 2 and o[2] is False else {})}      # K2: (status, evidence, False) = written not part of the run
+    def gate(names): return {"ok": True, "failed": [], "rows": [row(f) for f in names]}
+    return (gate(["short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche"]), gate(["short_moving", "short_sound", "short_variety", "short_look"]))
+_GATES8 = _gates8()
 
 def test_what_ran_by_default_says_what_his_silence_really_did(monkeypatch, setting):
     """PART 6 ("Decided for you": "ran by default") with PART 7 (FN2-6-2, the second finisher's). FOUND AT THE FINISH: `expire_defaults` writes the
@@ -2066,7 +2074,7 @@ def test_a_passed_short_of_the_first_three_is_posted_by_his_silence(monkeypatch,
     while uploads were closed is asked again at every tick (the pattern of `contract.review_sweep`). The card says what it cannot take back."""
     from whatifs import launch as LA
     SH, SP, sid, posted = _short8(monkeypatch, setting)
-    upd = SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc())
+    upd = SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_GATES8)      # LIVE_AUDIT M2: every check of both gates ran and passed
     c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_ready" and c[0]["expires_at"] and c[0]["default_action"] == "posted after 72 hours when its checks passed", c
     assert "it is posted by your silence" in c[0]["text"] and "only your own hand in each app takes it down" in c[0]["text"] and "no check on record" not in str(c[0])
     assert upd["checks"] == "pass" and _sp_row(sid)["checks"] == "pass" and _sp_row(sid)["status"] == "AWAITING_APPROVAL"
@@ -2077,8 +2085,43 @@ def test_a_passed_short_of_the_first_three_is_posted_by_his_silence(monkeypatch,
     assert _row(c[0]["id"])["answer"] == "posted after 72 hours when its checks passed"
     setting("TWO_SCREENS_ON", "FALSE"); assert SP.ready_sweep() == 0
     SH2, _SP2, sid2, _p2 = _short8(monkeypatch, setting, on="FALSE", sid="SH209911200901")         # the switch off: today's card and record, word for word
-    upd2 = SH2._hand_over({"id": sid2}, _SC8, "x.mp4", None, 0, core.now_utc()); o = _cards8(sid2)
-    assert [(x["kind"], x["default_action"]) for x in o] == [("special_review", "not posted")] and o[0]["expires_at"] and "checks" not in upd2 and not _sp_row(sid2).get("checks")
+    upd2 = SH2._hand_over({"id": sid2}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_GATES8); o = _cards8(sid2)
+    assert [(x["kind"], x["default_action"]) for x in o] == [("special_review", "not posted")] and o[0]["expires_at"] and upd2.get("checks") == "pass" == _sp_row(sid2).get("checks")      # the join: the MEND list's K13 puts the release rule's record on EVERY fully checked Short, the switch on or off (was: no record with the switch off)
+
+def test_m2_a_checked_short_is_released_by_his_silence_after_the_pipelines_own_wait_cell(monkeypatch, setting):
+    """LIVE_AUDIT M2 (list 2; his item 223: "a checked video he has not answered goes public"; run 48455788308: SH202612100222 -> AWAITING_APPROVAL
+    10 Dec 02:31, no release by 17:23). The Short's `special_ready` card closed after a 72 typed in the code, not after the pipeline's existing cell
+    for how long a checked video waits for his tap (CREATIVE_REVIEW_WAIT_H). MENDED: the card's clock, its default and its words read that cell;
+    no number of the mend's own. Silence past it posts the Short; before it nothing is posted."""
+    SH, SP, sid, posted = _short8(monkeypatch, setting)
+    setting("CREATIVE_REVIEW_WAIT_H", "20")
+    SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_GATES8)
+    c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_ready", c
+    left = (core.parse_iso(c[0]["expires_at"]) - core.now_utc()).total_seconds() / 3600.0; assert 19.9 < left <= 20.0, left
+    assert c[0]["default_action"] == "posted after 20 hours when its checks passed" and "If you do nothing for 20 hours it is posted by your silence" in c[0]["text"]
+    NT.expire_defaults(now=_later(19)); assert posted == [] and _row(c[0]["id"])["status"] == "OPEN"
+    NT.expire_defaults(now=_later(21)); assert posted == [sid] and _row(c[0]["id"])["status"] == "DEFAULTED"      # his silence released it
+    setting("CREATIVE_REVIEW_WAIT_H", "72"); SH2, _s, sid2, _p = _short8(monkeypatch, setting, sid="SH209911200902")
+    SH2._hand_over({"id": sid2}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_GATES8); assert _cards8(sid2)[0]["default_action"] == "posted after 72 hours when its checks passed"      # the shipped cell: today's words
+
+def test_m2_a_short_with_a_void_missing_or_failed_check_is_never_released_by_his_silence(monkeypatch, setting):
+    """LIVE_AUDIT M2 as the desk changed it (10 Dec ~18:57 UTC, after he judged SH202612100222 unwatchable): his silence releases a held Short ONLY
+    when every check of both its gates truly ran and passed, the look bar included. The two Shorts made so far (SH202612070132, SH202612100222)
+    both had 'look bar: void (no look kit)': such a Short is NOT a checked video. JOB 4 (the desk's item 619): it is HELD and never put to him with an
+    Approve - its card says in plain words which check did not pass and asks nothing (tests/test_job4_face.py); nothing posts it, whatever the wait."""
+    for n, (gates, named) in enumerate(((_gates8(short_look=(CON.NA, "no look kit")), "the look of its pictures"),         # the void look of both real Shorts
+                                        (_gates8(short_psyche=(CON.NA, "switched off")), "what pulls the viewer in"),       # a check that did not run
+                                        (_gates8(short_sound=(CON.WAIVED, "waived")), "sound from the very first second"),  # not a pass that ran
+                                        ((_GATES8[0], None), "could not run, so it is not a checked video"), (None, "could not run, so it is not a checked video"))):      # JOINB J1 (a71fb44): a gate missing, or both, is named      # a gate missing, no gates at all
+        SH, SP, sid, posted = _short8(monkeypatch, setting, sid=f"SH20991120091{n}")
+        upd = SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=gates)
+        c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_held" and not NT.asks(c[0]), c                     # item 619: no tap, no clock that posts
+        assert named in c[0]["text"] and "Approve" not in c[0]["text"] and "checks" not in upd and not _sp_row(sid).get("checks"), (c, upd)
+        NT.expire_defaults(now=_later(24 * 365)); SP.ready_sweep()
+        assert posted == [] and _sp_row(sid)["status"].startswith("HELD ("), (posted, _sp_row(sid))      # K1 (MEND list): the kept status names its checks
+    SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209911200919")                                                  # every check ran and passed: released by his silence
+    SH._hand_over({"id": sid}, _SC8, "x.mp4", None, 0, core.now_utc(), gates=_gates8(short_variety=(CON.NA, "not part of format S2 (What would you do?)", False)))
+    assert _cards8(sid)[0]["kind"] == "special_ready"; NT.expire_defaults(now=_later(73)); assert posted == [sid]                # a check not part of its format is no check of it
 
 def test_the_tick_asks_both_silences_again(monkeypatch, setting):
     """R17 (7 a) and G8-1 (the family of CA-1: a call inside a try whose test never asked whether it RAN). The real `manage.tick` calls
@@ -2089,22 +2132,22 @@ def test_the_tick_asks_both_silences_again(monkeypatch, setting):
     MG.tick(); assert ran == ["review", "ready"], ran
 
 def test_the_held_short_still_waits(monkeypatch, setting):
-    """PART 7 ("The held Short keeps `special_review` and waits for him: its file failed a check"; left untyped by step 8b). A Short whose FINISHED FILE
-    failed a check is a hold with its reason; no silence posts it, no sweep takes it, it carries no pass - and with the switch on its card has NO
-    expiry (FOUND AT THE FINISH: after 72 hours the card closed, and a Short that was paid for could no longer be approved from either screen)."""
+    """PART 7 ("The held Short keeps `special_review` and waits for him: its file failed a check"; left untyped by step 8b) - CHANGED BY HIS ITEM
+    619 (J4 of the join, job 4's gap): a Short whose FINISHED FILE failed a check is a hold with its reason that is never put to him with an Approve,
+    as a Short not fully checked is not (tests/test_job4_face.py): ONE row that asks nothing, the check in plain words, and nothing posts it - no
+    silence, no sweep, no clock, on either switch; it carries no pass. (Before: a `special_review` card with Approve and no expiry.)"""
     SH, SP, sid, posted = _short8(monkeypatch, setting)
     gf = {"ok": False, "failed": [("short_sound", "the first sound comes at 0.4 s")]}
-    seen = []; real_send = NT.send                                                                   # R1-291 (4): the caller's own None is CC-3's line - notify._shape drops a HOLD's expiry as well
-    monkeypatch.setattr(NT, "send", lambda kind, *a, **k: seen.append((kind, k.get("expires_h", "none given"))) or real_send(kind, *a, **k))
+    seen = []; real_send = NT.send
+    monkeypatch.setattr(NT, "send", lambda kind, *a, **k: seen.append(kind) or real_send(kind, *a, **k))
     upd = SH._file_hold({"id": sid, "file": "drive:f8c"}, gf, True)
-    c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_review" and NT.klass(c[0]["kind"]) == NT.HOLD and "short_sound" in c[0]["text"], c
-    assert not c[0]["expires_at"] and c[0]["default_action"] == "not posted: its finished file failed a check, so it waits for your tap"
-    assert upd == {"status": "AWAITING_APPROVAL"} and not _sp_row(sid).get("checks") and any(r["id"] == c[0]["id"] for r in NT.needs())
-    NT.expire_defaults(now=core.now_utc() + dt.timedelta(days=30)); assert _row(c[0]["id"])["status"] == "OPEN" and SP.ready_sweep() == 0 and posted == []
-    assert "posted" in NT.answer(c[0]["id"], f"SPECIAL APPROVE {sid}") and posted == [sid]          # his one tap still sends it out, as it is
-    SH2, _SP2, sid2, _p2 = _short8(monkeypatch, setting, on="FALSE", sid="SH209911200901")         # the switch off: today's card, word for word
-    SH2._file_hold({"id": sid2}, gf, True); o = _cards8(sid2)[0]; assert o["default_action"] == "not posted" and o["expires_at"]
-    assert [e for e in seen if e[0] == "special_review"] == [("special_review", None), ("special_review", 72)], seen
+    c = _cards8(sid); assert len(c) == 1 and c[0]["kind"] == "special_held" and NT.klass(c[0]["kind"]) == NT.INFORM and not NT.asks(c[0]), c
+    assert "sound from the very first second" in c[0]["text"] and "the first sound comes at 0.4 s" in c[0]["text"] and "Approve" not in c[0]["text"], c[0]["text"]
+    assert upd == {"status": "FILE_HELD (short_sound)"} and not _sp_row(sid).get("checks") and not any(r["id"] == c[0]["id"] for r in NT.needs())
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(days=30)); assert SP.ready_sweep() == 0 and posted == []
+    SH2, _SP2, sid2, _p2 = _short8(monkeypatch, setting, on="FALSE", sid="SH209911200901")         # the switch off: the same row, no Approve either
+    SH2._file_hold({"id": sid2}, gf, True); o = _cards8(sid2); assert len(o) == 1 and o[0]["kind"] == "special_held" and not NT.asks(o[0]), o
+    assert seen == ["special_held", "special_held"], seen
 
 def test_a_take_down_that_youtube_refused_is_never_reported_as_done(monkeypatch, setting):
     """PART 7, UNDO (item 150). FOUND AT THE FINISH: `publish.yt_set_privacy` answers False when YouTube refuses the change (it does not raise), and
@@ -2131,7 +2174,7 @@ def test_the_card_names_the_day_and_a_moved_slot_its_true_reason(monkeypatch, se
     import re
     slot, sched = _ep8(monkeypatch, setting, hours=120.0)
     CON.await_approval("EP8", "ytEP8", slot, "s"); t = _kind("creative_review", "EP8")[0]["text"]
-    assert re.search(r"approved by your silence from [A-Z][a-z]{2} \d{2} [A-Z][a-z]{2} \d{2}:\d{2} on - at the pipeline's next run", t), t
+    assert re.search(r"approved by your silence from [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d{2} [ap]m on - at the pipeline's next run", t), t      # JOINB: W7 (cd7ce41) - his one clock form, "Tue 15 Dec, 6:03 pm"
     core.store().append("Episodes", [{"episode_id": "EPB", "status": "SCHEDULED", "yt_id": "ytB", "slot_et": slot, "title": "B"}])
     NT.expire_defaults(now=_later(73)); d = _decided("EP8")[0]["text"]
     assert _epi("EP8")["slot_et"] != slot and "was given to another video meanwhile" in d and "had passed" not in d and CON._ist(slot) in d, d

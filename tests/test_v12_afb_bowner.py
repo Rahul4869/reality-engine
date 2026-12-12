@@ -46,7 +46,7 @@ def test_f1_his_window_card_waits_until_the_video_is_scheduled(monkeypatch, sett
     HG.tick(_t(3, 5)); assert not _rows("prepublic") and not _rows("hd_late")                              # 08:35: still nothing - and no `hd_late` (it is in HD)
     core.store().update("Episodes", "episode_id", "EPAF1", {"status": "SCHEDULED"})                       # his Approve, or his silence (`clear_to_post`)
     HG.tick(_t(3, 30)); c = _rows("prepublic")
-    assert len(c) == 1 and c[0]["episode_id"] == "EPAF1" and c[0]["text"].startswith("Tonight 20:00: Title EPAF1. Optional before it goes public"), c
+    assert len(c) == 1 and c[0]["episode_id"] == "EPAF1" and c[0]["text"].startswith("'Title EPAF1' goes public on ") and "Optional before that: its end screen" in c[0]["text"], c      # TOOLS PART B W7 (moved BY DESIGN): his India clock words, never "Tonight 20:00"
     assert vid in c[0]["text"]
     HG.tick(_t(4, 0)); assert len(_rows("prepublic")) == 1
 
@@ -93,7 +93,7 @@ def test_f2_a_tick_in_the_gap_never_closes_the_final_gates_card(monkeypatch, set
     finally: shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True)
     assert next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep)["status"] == "HOLD_QC"
     cards = [r for r in NT.needs() if r["kind"] == "contract_hold" and r["episode_id"] == ep]
-    assert [c["dedupe_key"] for c in cards] == [f"contract|{ep}|final"] and "aliveness" in cards[0]["text"], (cards, swept)
+    assert [c["dedupe_key"] for c in cards] == [f"contract|{ep}|final"] and CON.check_words("aliveness") in cards[0]["text"] and "aliveness" not in cards[0]["text"], (cards, swept)      # JOIN4: FACE2 T1 (82aae88, his item 570) - the check in his words, never its code name (was: "aliveness" in the text)
     assert swept == [0], swept                                                                              # the sweep ran in the gap and closed nothing
 
 # ------------------------------------------------------------------ F3: the pre-flight names the silent hold of TWO_SCREENS_ON FALSE

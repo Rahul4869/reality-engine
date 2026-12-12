@@ -27,7 +27,8 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "snapshot"],
              ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
-             ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"]}
+             ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
+             ("pipeline.yml", "release"): ["release"]}          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
@@ -158,6 +159,19 @@ for scenario in SCEN:
         _record(scenario, go)
     elif scenario == "repair_imports": _record(scenario, lambda: importlib.import_module("tools.repair"))
     elif scenario == "signin_imports": _record(scenario, lambda: importlib.import_module("tools.google_signin"))
+    elif scenario == "release":                             # LONG L7 (G4): a SCHEDULED long video that YouTube shows public is released (comment, carousel, LIVE);
+        import subprocess as _sp                            # a program the release job does not install (ffmpeg, ffprobe, espeak) is red like a blocked import
+        from whatifs import publish as PUB
+        os.makedirs(os.environ["WI_WORK"], exist_ok=True); rj = os.path.join(os.environ["WI_WORK"], "release.json"); json.dump({"pinned": "A test comment"}, open(rj, "w"))
+        fid, _ = PUB.drive_upload(rj, "EPREL_release.json")
+        st.append("Episodes", [{"episode_id": "EPREL", "status": "SCHEDULED", "yt_id": "FAKE_EPREL", "slot_et": core.iso(now), "assets": json.dumps({"release.json": fid})}])
+        real_init = _sp.Popen.__init__
+        def spy(self, args, *a, **k):
+            if any(x in str(args) for x in ("ffmpeg", "ffprobe", "espeak")): BLOCKED.append(f"{str(args)[:80]} (a program the release job does not install)")
+            return real_init(self, args, *a, **k)
+        _sp.Popen.__init__ = spy
+        cli(scenario, "release1", "EPREL")
+        results[-1]["action"] = next(e["status"] for e in st.rows("Episodes") if e["episode_id"] == "EPREL")
     else:
         if scenario == "previewdecide": st.append("Script_Previews", [{"draft_id": "DRAFT20261206", "status": "DRAFT"}])      # his tap on an open draft
         if scenario == "prready":                           # a pull request run, as Checks passes it (the mail itself is fake)
@@ -234,6 +248,8 @@ def test_every_job_imports_only_its_own_pip_line(tmp_path):
         if wf_job[0] == "preprod.yml":                      # the armed looks really priced Part 2, both ways (salvo.part2_fits -> governor.month_fit)
             acts = {r["scenario"]: r["action"] for r in results}
             assert acts["look_armed_this_month"] == "this month" and acts["look_armed_next_month"] == "next month", (wf_job, acts)
+        if wf_job == ("pipeline.yml", "release"):           # LONG L7: the release really ran to its end
+            assert [r["action"] for r in results] == ["LIVE"], results
         if wf_job == ("research.yml", "run"):               # finish-7dec 6: the new picture model's test really ran (drift._draw imports PIL)
             assert "gem_image" in {r["scenario"]: r["action"] for r in results}["research_new_models"].split(","), results
     assert not red, red

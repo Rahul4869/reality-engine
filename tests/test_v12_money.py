@@ -94,11 +94,11 @@ def test_a_row_that_cannot_be_the_hero_says_why(market):
     assert "failing or retired" in CL.issues(CL.row(HEY), dead={HEY})[0] and CL.pick(_rows(), 0.07, dead={HEY})["row"]["id"] == H3
 
 def test_the_line_is_what_the_months_plan_can_pay_for_a_second_of_hero_clip(market, setting):
-    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.047 < line < 0.049 and G.month_room_inr() == 5350 - 100 - 200 - 420, line          # his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps; his item 395, cap 5350 (RULING_PR1C RED A): line measured 0.048387, room 5350 - 720 = 4630
+    setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.067 < line < 0.069 and G.month_room_inr() == 6370 - 100 - 200 - 420, line          # the join: measured 0.045704 (was 0.048387): the stranger's look and hearing are paid lines of every video now (the MEND list's K11/K14 on the Short and the long video, the join's K14b; the mend's base read 0.046062) - the band moved with the truth, its width kept; his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps; his item 395, cap 5350 (RULING_PR1C RED A): line measured 0.048387, room 5350 - 720 = 4630; the tools join part B (h6): at the seed 6370 (the standing need) measured 0.067986
     setting("FAL_HERO_MODEL", H3); assert G.line_usd_s() == pytest.approx(line)                                    # it does not depend on the PRICE of the model in use
     setting("SHORTS_PER_MONTH", "20"); more = G.line_usd_s(); assert more < line
     setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "900"); assert G.line_usd_s() < line
-    setting("MONTH_RESERVE_INR", "300"); setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=6000"); assert G.line_usd_s() > line
+    setting("MONTH_RESERVE_INR", "300"); setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=7000"); assert G.line_usd_s() > line      # the tools join part B (h6): a cap above the seed 6370 (was 6000 above 5350)
     setting("MONTH_CAP_OVERRIDES", ""); setting("LLM_EST_INR", "400"); assert G.line_usd_s() < line                    # dearer writing leaves less for a second of clip
 
 def test_the_stewards_replacement_for_the_hero_follows_the_same_rule(market, setting, monkeypatch):
@@ -106,7 +106,7 @@ def test_the_stewards_replacement_for_the_hero_follows_the_same_rule(market, set
     _quiet(monkeypatch); assert CL.choice()["row"]["id"] == HEY
     nxt = STW.next_candidate("hero", after=HEY); assert nxt == {"id": H3, "usd": pytest.approx(0.30)} == STW.next_candidate("hero")      # the best OTHER model by the same rule; three times the price: the price-ratio rule would have refused it
     h = STW.health(); h[HEY] = {"status": "dead"}; STW._save(h)
-    p = CL.choice(); assert p["row"]["id"] == H3 and p["fits"] is False                                              # a dead model sets no floor and is not eligible
+    p = CL.choice(); assert p["row"]["id"] == H3 and p["fits"] is True                                               # a dead model sets no floor and is not eligible (the tools join part B: the seed 6370 pays H3's USD 0.06 a second - the line is 0.068)
     assert STW.ensure("hero") == H3 and core.S("FAL_HERO_MODEL") == H3 and core.S("PRICE_KLING_USD", float) == pytest.approx(0.30)
     assert [r["to"] for r in core.store().rows("Model_Changes")] == [H3] and any(r["kind"] == "model_switch" for r in core.store().rows("Owner_Actions"))
     STW._save({H3: {"status": "dead"}}); setting("CLIP_MODELS", json.dumps(_rows(hey={"elo": 1000}, max={"elo": 1001})))      # now the model in use (H3) is dead and everything left ranks far below it:
@@ -207,7 +207,7 @@ def test_a_clip_of_another_shape_than_its_start_picture_is_a_failed_clip(market,
 
 # ------------------------------------------------------------------ a Short: one clip as long as its shot
 def test_a_short_buys_each_shot_one_clip_as_long_as_the_shot_and_slows_nothing(market):
-    for fmt in FMT.SHORTS:
+    for fmt in [f for f in FMT.SHORTS if FMT.SHORTS[f]["camera"] != "scenes"]:          # JOB 3: a Short of scenes buys clips for some scenes only (at most SHORT_CLIP_S_MAX s): tests/test_job3_short_formats.py
         sc = good(fmt); t = tl(sc); pl = SH.plan(sc, t, fmt); shots = pl["shots"]; paid = shots[:-1]; loop = shots[-1]
         for s in paid:
             ln = s["end"] - s["start"]; assert s["buy"] == CL.secs(CL.row(HEY), ln) >= ln and s["slow"] == 1.0 and ln <= 10.01, (fmt, s)
@@ -275,13 +275,13 @@ def test_start_pictures_stills_and_the_voice_are_counted_at_what_is_really_paid(
 
 def test_a_short_has_lines_of_its_own(market, setting):
     for fmt, secs_, pics in (("S1", 28, 4), ("S2", 36, 4), ("S3", 28, 1)):          # the middle of the band, every beat a paid clip of whole seconds (the loop's saving is not counted: upward only)
-        L = {l["key"]: l for l in CG.lines("short", fmt=fmt)}; assert list(L) == ["hero_clips", "pictures", "writing", "voice", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line)
+        L = {l["key"]: l for l in CG.lines("short", fmt=fmt)}; assert list(L) == ["hero_clips", "pictures", "writing", "voice", "stranger", "stranger_ear", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line); the join: + the stranger's look and hearing (the MEND list's K11, K14 lines)
         assert (L["hero_clips"]["n"], L["hero_clips"]["unit"], L["hero_clips"]["item"], L["pictures"]["n"]) == (secs_, "s", "hero_clip", pics), (fmt, L["hero_clips"])
         assert L["writing"]["inr"] == core.S("REPLAN_SHORT_INR", float) and L["writing"]["calls"] == {"text:short_writer": core.S("SHORTS_VARIANTS", int) + 1}
         lo, hi = FMT.short_len(fmt); assert L["voice"]["inr"] == pytest.approx(2 * T.est_inr((lo + hi) / 2), abs=0.01) and L["voice"]["calls"] == {"voice_job": 1}
-    assert 90 < SH.est_inr("S1") < 100 and SH.est_inr("S2") > SH.est_inr("S1") > SH.est_inr("S3")
+    assert 100 < SH.est_inr("S1") < 110 and SH.est_inr("S2") > SH.est_inr("S1") > SH.est_inr("S3")      # the join (JOIN3 F2): was 90..100 (Rs 99.08); measured 106.1 = 99.08 + the stranger's look 3.69 + its hearing 3.32 - two paid calls of every Short (the MEND list's K11, K14, commit 8bec652; his item 623), nothing else moved
     setting("CLIP_VALUE_ON", "FALSE"); setting("FAL_HERO_MODEL", KLING); setting("PRICE_KLING_USD", "0.42")
-    old = {l["key"]: l for l in CG.lines("short", fmt="S1")}; assert old["hero_clips"]["n"] == 30 and old["hero_clips"]["calls"] == {"clip_kling": 6} and 280 < SH.est_inr("S1") < 295
+    old = {l["key"]: l for l in CG.lines("short", fmt="S1")}; assert old["hero_clips"]["n"] == 30 and old["hero_clips"]["calls"] == {"clip_kling": 6} and 287 < SH.est_inr("S1") < 302      # the join (JOIN3 F2): was 280..295 (Rs 292.5 on b2394b8); measured 299.5 = 292.5 + the stranger's look 3.69 + its hearing 3.32 (the MEND list's K11, K14, 8bec652), the band moved by those 7.01
 
 def test_reconcile_names_a_paid_item_without_a_line_and_a_counted_line_that_was_exceeded(market):
     def paid(ep, *rows): core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": ep, "item": i, "provider": p, "units": n, "inr": 0} for i, p, n in rows])
@@ -304,17 +304,19 @@ def test_a_thumbnail_is_booked_to_the_video_that_ordered_it_and_stays_the_same_p
     assert REL.sha(os.path.join(a, "thumb_raw.jpg")) == REL.sha(os.path.join(b, "thumb_raw.jpg"))                    # the SEED makes the picture: it is what it always was
     core.flush_costs(); rows = [(r["episode_id"], r["item"]) for r in core.store().rows("Cost_Log") if r["item"] == "image_premium"]
     assert rows == [("EPT9B", "image_premium"), ("EPT9", "image_premium")]                                            # the EPISODE pays for it
-    src = inspect.getsource(EP); assert 'ep, side="right", seed=ep + "B")' in src and 'out, ep, seed=ep + "b")' in src and src.count("ART.thumbnail(") == 3
+    src = inspect.getsource(EP); assert 'ep, side="right", seed=ep + "B")' in src and 'out, ep, seed=ep + "b")' in src and src.count("ART.thumbnail(") == 4      # JOIN5: the runner-up's key art made again once (_thumb_b, seed ep + "Bb")
 
 # ------------------------------------------------------------------ the month's split
 def test_the_months_split_says_how_many_shorts_fit(market, setting, monkeypatch):
     monkeypatch.setattr(G, "episodes_left_this_month", lambda: 4)
-    sp = G.split(DEC); assert sp["fits"] and sp["fit"] == sp["plan"] == 8 and sp["long_left"] == 4 and sp["reserve_inr"] == 300 and sp["free_inr"] > 900, sp
+    sp = G.split(DEC); assert sp["fits"] and sp["fit"] == sp["plan"] == 12 and sp["long_left"] == 4 and sp["reserve_inr"] == 300 and sp["free_inr"] > 900, sp
     assert sp["need_long_inr"] == pytest.approx(4 * G.full_episode_inr() * 1.1, abs=1) and sp["short_inr"] == pytest.approx(G.short_inr(), abs=0.1)
-    setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); sp = G.split(DEC); assert not sp["fits"] and sp["fit"] == 9, sp           # at USD 0.06 a second: nine, not twelve (his item 379: cap 5200: room 4480 - 2117 - 300 = 2063 / 224.7 = 9.18; was 1863 / 224.7 = 8.29 = eight)
-    setting("FAL_HERO_MODEL", KLING); sp = G.split(DEC); assert not sp["fits"] and sp["fit"] == 6, sp        # at the price of the model this batch replaced: six (his item 379: cap 5200: Rs 200 more room; was five)
+    setting("BUDGET_FLOOR_INR", "5350"); setting("BUDGET_CEILING_INR", "5350")                                  # the tools join part B: the old cap, which does not pay 12 Shorts at H3 (the seed 6370 does)
+    setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); setting("SHORT_SIGHTS_ON", "TRUE"); sp = G.split(DEC); b = G.yields(DEC)["bridge"]      # sights on (as shipped): S1 and S2 buy SHORT_CLIP_S_MAX seconds; S3's one shot does not follow it
+    assert sp["fits"] and sp["fit"] == sp["plan"] == 12 and b and b["reserve_inr"] > 0 and b["cut_s"] > 0, (sp, b)      # the desk's ruling: never nine of twelve - the reserve and fewer clip seconds in every Short bridge it           # at USD 0.06 a second: nine, not twelve (his item 379: cap 5200: room 4480 - 2117 - 300 = 2063 / 224.7 = 9.18; was 1863 / 224.7 = 8.29 = eight)
+    setting("FAL_HERO_MODEL", KLING); sp = G.split(DEC); assert sp["fit"] == 12 or (not sp["fits"] and sp["short_by_inr"] > sp["reserve_inr"] and G.yields(DEC)["bridge"]["short_inr"] > 0), sp      # dearer still: twelve while the bridge holds; fewer only past the reserve AND the first sight's clip        # at the price of the model this batch replaced: six (his item 379: cap 5200: Rs 200 more room; was five)
     setting("SHORTS_PER_MONTH", "4"); assert G.split(DEC)["fits"] and G.split(DEC)["fit"] == 4
-    setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "0"); assert G.split(DEC)["fit"] == 7      # his item 379: cap 5200: (4480 - 2117) / the model's Short = 7; was 6
+    setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); setting("MONTH_RESERVE_INR", "0"); assert G.split(DEC)["fit"] == 12      # his item 379: cap 5200: (4480 - 2117) / the model's Short = 7; was 6
     mid = DEC.replace(day=16); setting("MONTH_RESERVE_INR", "300"); assert G.split(mid)["reserve_inr"] == pytest.approx(300 * 16 / 31, abs=1)      # the reserve belongs to the days left
 
 def _made(n, now, apart_h=60):
@@ -395,10 +397,10 @@ def _cards_seeded():
     return CARDS.seed(core.store())
 
 def test_whole_long_videos_the_counter_and_the_lines_agree_call_by_call(market, setting, monkeypatch, tmp_path):
-    from tools.sweep import climb, money_of
+    from tools.sweep import money_of
     from tests import test_v12_opening_e2e as E2E
     E2E._start(monkeypatch, setting); A, B, sid = OWN_IDS; _cards_seeded()
-    assert climb(core, A) is True; c = watch(monkeypatch); r = EP.produce(E2E._slot(10), episode_id=A); a = dict(c); assert r.get("ok"), r
+    assert E2E.climb_shipped(A, setting) is True; c = watch(monkeypatch); r = EP.produce(E2E._slot(10), episode_id=A); a = dict(c); assert r.get("ok"), r      # the join (K1 meets the ladder): the climbed Short on the shipped cells
     L = CG.lines("ladder"); assert _covered(a, L) == [], (_covered(a, L), a)
     assert (a["clip_kling"], a["image_ref"], a["image_premium"], a["voice_job"], a.get("text:hooks", 0)) == (3, 3, 2, 1, 0), a
     j, row = _summary(A); assert j["unlisted"] == [] and j["over"] == [] and j["paid"]["hero_clip"] == 15 == j["lines"]["hero_clip"] and row["role"].startswith("ladder: ")

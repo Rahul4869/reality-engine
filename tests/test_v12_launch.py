@@ -594,7 +594,7 @@ def test_check_cliffhanger_holds_a_false_cliff_an_owed_flagship_and_a_part2_that
         s, ev = CON.p_cliffhanger(p2(opens)); assert s == CON.FAIL and "cliff note" in ev, ev
     finally: SAL.use(None)
     assert {f[0]: f[1] for f in CON.FEATURES}["cliffhanger"] == "script" and REG.CHECK_OWNER["cliffhanger"] == "D4"
-    assert "cliffhanger" not in RND.ORG_CHECKS and "cliffhanger" in RND.metrics() and RND.SHOW_CHECKS == 73          # a promise about the show (RB-U1-c: re-counted on the U1 stack - 62 + 2 of DRAWN-b + 3 of V4b)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)
+    assert "cliffhanger" not in RND.ORG_CHECKS and "cliffhanger" in RND.metrics() and RND.SHOW_CHECKS == 82          # a promise about the show (RB-U1-c: re-counted on the U1 stack - 62 + 2 of DRAWN-b + 3 of V4b)  # GJ-J1 (v12 V5 step 12, miss 307): + evidence_first, moved by its MEASURED value  # MG-3: 72 -> 73 MEASURED on the merged tree (94 - 21; GJ-J7 13ff9b5 compilation_words, a show check)  # JOB 3: 75 -> 80 BY DESIGN (+ short_story, short_type, short_open_move, short_scenes, short_bed)
 
 def test_three_wrong_shape_sequel_replies_fail_owed_at_the_script_gate_and_no_picture_is_paid(monkeypatch, setting):
     """3b (R15 TO CORRECT 13; R23 change 3 (a)): the flagship's sequel reply of the wrong shape three times leaves no Part 2 written down - check
@@ -1042,14 +1042,14 @@ def test_a_pair_video_is_uploaded_private_with_no_time_takes_the_review_road_and
     assert 'publish_at=(None if rev else slot_iso), privacy=("private" if rev else None)' in src      # AF-L2 (audit ruling 1b step 1, pin moved by design): `rev` holds `_pair`, read before the upload
     assert 'try: rev = bool(_pair or CON.review_needed("long", plus=1) or CON._channel_lock())' in src and "        if rev:" in src      # AF-L2 step 2: the gate reads that one answer
     assert 'if _pair: NT.mail("scheduled", "Video uploaded and held", f"<p>{_held_words(d, title, slot_iso)}</p><p>{_review_note(hook_rec, cut_map)}</p>", level="info", episode=ep, dedupe_key=f"scheduled|{ep}")' in src
-    assert 'else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {slot_iso} (UTC). To stop it' in src
+    assert 'else: NT.mail("scheduled", "Video scheduled", f"<p>{title}<br>Goes live {NT.his_time(slot_iso)}. To stop it' in src
     b = PUB.yt_body("t", "d", [], publish_at=None, privacy="private")["status"]; assert b["privacyStatus"] == "private" and not b.get("publishAt")
     assert '(privacy or "public") == "public"' in inspect.getsource(PUB.yt_upload)          # B-OWNER's HD gate: an upload that ASKS for private gets no HD_Wait row
     s = "2026-12-12T15:00:00Z"
     f = EP._held_words({"salvo": {"role": "flagship"}}, "The Sun", s); p = EP._held_words({"salvo": {"role": "part2"}}, "The Sun 2", s)
-    assert f == ("The Sun is uploaded and private. It goes public on 2026-12-12T15:00:00Z (UTC) once its Part 2 is ready and its review card is "
+    assert f == ("The Sun is uploaded and private. It goes public at Sat 12 Dec, 8:30 pm once its Part 2 is ready and its review card is "      # FACE2 T4 (moved): India time, never a UTC stamp
                  "approved - by you or by your silence."), f
-    assert p == "The Sun 2 is uploaded and private. It goes public early if Part 1 breaks out, else on 2026-12-12T15:00:00Z (UTC), after its own review card.", p
+    assert p == "The Sun 2 is uploaded and private. It goes public early if Part 1 breaks out, else at Sat 12 Dec, 8:30 pm, after its own review card.", p      # FACE2 T4 (moved)
     assert "Goes live" not in f + p
 
 
@@ -1566,7 +1566,7 @@ def test_the_variety_floor_is_told_first_repaired_once_and_every_tag_reaches_the
     EP.produce((core.now_utc() + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ"), episode_id="EP209912270600")
     assert keys.count("psyche_tags") == 2, keys.count("psyche_tags")                            # the early tag inside the room + the ONE plan-stage tag
     assert any(line in s and p == "Choose and set the spine." for s, p in seen)                  # the Showrunner told first
-    assert any(line in s and "HUMOUR SHARE" in s for s, p in seen)                               # ... and the writers' brief
+    assert any(line in s and "ROLE: WRITER. Write the full narration" in s for s, p in seen)     # ... and the writers' brief (MEND2 M2 ruling 4: its HUMOUR SHARE line is gone)
     fx = [p for s, p in seen if p.startswith("MANDATORY FIX (") and "FEELING FIX" in p]
     assert len(fx) == 1 and "Lead on another feeling than " + PSY.DRIVES["awe_scale"] in fx[0] and PSY.DRIVES["unfinished_loop"] in fx[0], len(fx)
     vf = [r for r in core.store().rows("Video_Features") if r.get("video_key") == "EP209912270600"]; assert len(vf) == 1, vf

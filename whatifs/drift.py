@@ -486,7 +486,7 @@ def revive(role, failed, found=None, probe=None, now=None):
         return _REVIVED[(role, failed)] or None
     key = "gemini" if role.startswith("gem_") else "claude"
     ranked = ((((found or {}).get(key) or {}).get("ranked") or {}).get(role)) or []
-    skip = set((_tstate().get(role) or {}).get("rejected") or ()) | {failed}
+    skip = set((_tstate().get(role) or {}).get("rejected") or ()) | set((_tstate().get(role) or {}).get("not_found") or ()) | {failed}      # JOB 2B N3: never an id that answered 'not found'
     for mid in [m for m in ranked if m not in skip]:
         ok, why = (probe or _answers)(role, mid)
         if not ok: log(f"drift: {mid} does not answer for {role} either ({str(why)[:160]})", "WARN"); continue
@@ -502,6 +502,15 @@ def revive(role, failed, found=None, probe=None, now=None):
     gone(role, failed, now)
     return None
 
+def not_found(role, mid):
+    """JOB 2B N3 (LIVE_AUDIT C9, run 47875228775): did `mid` answer 'not found' for the role? Remembered by mark_not_found; the refresh never picks it again."""
+    return bool(mid) and str(mid) in ((_tstate().get(role) or {}).get("not_found") or ())
+
+def mark_not_found(role, mid):
+    """JOB 2B N3: `mid` answered 'not found' for the role (models.discover_models, after the 404 of a call) - written once into TEXT_MODEL_STATE."""
+    have = (_tstate().get(role) or {}).get("not_found") or []
+    if mid and str(mid) not in have: _put(role, not_found=sorted(set(have) | {str(mid)}))
+
 def gone(role, failed, now=None):
     """F1 (c): no id of the role's tier answered - the backup model carries on as before and he is told ONCE a day (the drift alarms' road, alarm_kind:
     a row of tier "now" - mail, WhatsApp, the dashboard; one key a day for the role). `gone_since` = when it was first told, kept until an id answers."""
@@ -512,12 +521,13 @@ def gone(role, failed, now=None):
     key = f"drift|gone|{role}|{failed}|{now.astimezone(IST):%Y-%m-%d}"
     if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
     who, still = GONE_WHO.get(role, (f"The model {role}", "That work still goes on."))
+    asks = False                                                             # JOB 2B N2 (LIVE_AUDIT G6, run 47729475097): does the card ask anything of him?
     if role == "gem_pro":                                                    # finish-7dec 4: what he gets while the judged floor cannot run
         from whatifs.org import floor as FLOOR
-        if FLOOR.on(): still += " " + GONE_FLOOR
+        if FLOOR.on(): still += " " + GONE_FLOOR; asks = True               # each long video comes to him to watch: told at once
     maker = "Google" if role.startswith("gem_") else "Anthropic"
-    return NT.send("model_dead", f"{who} is running on its backup model since {since.astimezone(IST):%d %b %H:%M} (India time): {maker} no longer serves {failed}. "
-                   f"{still} Nothing to do; the pipeline looks for the replacement at every run.", tier="now",
+    return NT.send("model_dead", f"{who} is running on its backup model since {NT.his_time(since)}: {maker} no longer serves {failed}. "      # TOOLS PART B W7: his India clock words
+                   f"{still} Nothing to do; the pipeline looks for the replacement at every run.", tier="now" if asks or not S("OWNER_ACT_ONLY_ON", bool) else "week",      # the backup carries it: on his list, no ping
                    default="the backup model answers; the replacement is looked for at every run", expires_h=24, dedupe_key=key)
 
 def tier_high(pro, cells):
@@ -639,7 +649,10 @@ def _mrows():
     """The cell MODEL_PRICES: {model id: {"in", "out", "read", "w5", "w1h"}} (voice {"out"}, pictures {"usd"}); an unreadable cell is empty."""
     try: rows = json.loads(S("MODEL_PRICES") or "{}")
     except ValueError: rows = {}
-    return rows if isinstance(rows, dict) else {}
+    rows = rows if isinstance(rows, dict) else {}
+    day = now_utc().date().isoformat()                                   # JOB 2B N3: a row's "then" {"from": day, ...} - the price its page gives from that day on
+    return {k: ({**r, **{x: y for x, y in r["then"].items() if x != "from"}} if isinstance(r, dict) and isinstance(r.get("then"), dict)
+                and str(r["then"].get("from") or "9999") <= day else r) for k, r in rows.items()}
 
 def _row_of(mid, fam=None):
     """MODEL_PRICES[mid] as numbers (None = no usable row); a text row without the cache shares takes its family's (they are shares of the input price)."""
@@ -1342,7 +1355,7 @@ def _build_move(row, choice):
     from whatifs import builds
     ok = builds.request_build(f"Move the setting {parts[1]} from {S(parts[1])} to {parts[2]} (drift card {row.get('id', '')}): read the provider's "
                               "migration notes, change what they name, run the whole suite.", kind="tweak")
-    return f"a build to move {parts[1]} to {parts[2]} was asked" if ok else "builds are off - nothing changes"
+    return f"a build to move {parts[1]} to {parts[2]} was asked" if ok else ("a build to move " + parts[1] + " " + builds.said(False)[3:] if builds.LAST.get("held") else "builds are off - nothing changes")
 
 def _probe_inr(now=None):
     """The rupees the paid drift probes spent in the last 7 days (Cost_Log item drift_probe)."""
@@ -1409,9 +1422,8 @@ def yt_day(now=None):
     return ((now or now_utc()) - dt.timedelta(hours=YT_DAY_SHIFT_H)).strftime("%Y-%m-%d")
 
 def yt_reset():
-    """When YouTube's quota starts again: in UTC, and in India's time for him."""
-    m = YT_DAY_SHIFT_H * 60 + 330
-    return f"{YT_DAY_SHIFT_H:02d}:00 UTC ({m // 60 % 24:02d}:{m % 60:02d} in India)"
+    """When YouTube's quota starts again (YT_DAY_SHIFT_H, a UTC hour), in his time: "1:30 pm" (JOIN3 P3, his item 638: never a UTC clock)."""
+    return NT.his_time(dt.datetime(2026, 1, 1, YT_DAY_SHIFT_H, tzinfo=dt.timezone.utc), day=False)
 
 def _yt_ledger(now=None):
     """The cell YT_QUOTA_LEDGER for YouTube's day of `now`: a ledger of another day starts again at 0 with no bucket exceeded."""

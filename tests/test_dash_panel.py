@@ -37,7 +37,7 @@ def _rows(monkeypatch):
     st.append("Episodes", [{"episode_id": "EP1", "yt_id": "v1", "slot_et": _iso(now - dt.timedelta(minutes=1)), "status": "LIVE", "title": "Your Phone Weighs 400 Kilos"},
                            {"episode_id": "EP2", "slot_et": _iso(now + dt.timedelta(hours=30)), "status": "VOICING", "title": "Rain That Falls Up"}])
     st.append("Analytics", [{"episode_id": "EP1", "yt_id": "v1", "views": "5200"}])
-    st.append("Specials", [{"ts": _iso(now - dt.timedelta(days=1)), "id": "S1", "kind": "short", "title": "A Short That Is Public", "yt_id": "s1", "views_7d": ""},
+    st.append("Specials", [{"ts": _iso(now - dt.timedelta(days=1)), "id": "S1", "kind": "short", "title": "A Short That Is Public", "yt_id": "s1", "views_7d": "", "status": "POSTED"},
                            {"ts": _iso(now - dt.timedelta(hours=2)), "id": "S2", "kind": "short", "title": "Glass that bends", "yt_id": ""}])
     st.append("Dash_Acks", [{"ts": _iso(now - dt.timedelta(minutes=2)), "id": "k1", "verb": "PAUSE", "ok": "TRUE", "note": ""}])
     monkeypatch.setattr(CT, "last_runs", lambda: [{"workflow": "tick", "ok": True, "at": _iso(now - dt.timedelta(minutes=10))},
@@ -63,8 +63,8 @@ def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
     assert set(v["month"]) == {"long", "shorts", "src"} and all(isinstance(v["month"][k][n], int) for k in ("long", "shorts") for n in ("done", "plan"))
     assert [r["id"] for r in snap["balances"]["rows"]] == ["fal", "google", "claude", "github"]
     assert [e["text"] for e in snap["events"]["rows"]] == ["You tapped Pause: done.", "The daily learning had an error. It is tried again at its next run.",
-                                                           "The half-hourly check ran fine."]
-    assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False}
+                                                           "The regular check ran fine."]      # FACE2 T6 (moved): the tick is not half-hourly on GitHub
+    assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False, "clip_sound": False}      # TOOLS S1: his clip-sound switch (off in the older tests: tests/conftest.py)
 
 def test_three_readings_make_a_verdict_against_his_own_usual():
     assert DS._verdict(None, [1, 2, 3]) == "Waiting" and DS._verdict(100, [100, 200]) == ""                                # too few read: no word
@@ -76,7 +76,7 @@ def test_a_section_that_fails_says_so_and_the_snapshot_still_builds(monkeypatch,
     def boom(*a): raise RuntimeError("planted")
     monkeypatch.setattr(DS, "_channel", boom); monkeypatch.setattr(DS, "_balance_rows", boom)
     snap = DS.build_snapshot()
-    assert snap["channel"] == {"empty": "Not available right now (RuntimeError)."} and snap["goal"]["bars"] and snap["videos"]["next"]
+    assert snap["channel"] == {"empty": "Not available right now."} and snap["goal"]["bars"] and snap["videos"]["next"]
     assert snap["balances"]["rows"] == [] and snap["balances"]["reminder"] is None
 
 def test_the_page_renders_with_any_section_missing_or_empty(monkeypatch, setting, tmp_path):
@@ -154,7 +154,9 @@ def _bal(monkeypatch, fal=(5.0, 30.0), claude=(20.0, 40.0), gem=None, gh=None):
     from whatifs import governor as G, machine_time as MT, manage as MG
     from whatifs.org import finance as FIN
     b = {"fal": fal, "anthropic": claude}
-    monkeypatch.setattr(G, "_balance", lambda p: b[p][0]); monkeypatch.setattr(G, "runway_days", lambda p: b[p][1])
+    for c, v in (("FAL_FUNDED_USD", "10"), ("ANTHROPIC_FUNDED_USD", "25")):
+        if not DS._fund_told(c): core.set_setting(c, v)                                    # FACE2 F13 (setup moved): his Sheet holds the two funded cells; absent, the tile says the amount is not told (test_face2 F13)
+    monkeypatch.setattr(G, "_balance",lambda p: b[p][0]); monkeypatch.setattr(G, "runway_days", lambda p: b[p][1])
     monkeypatch.setattr(G, "gemini_left_usd", lambda: gem); monkeypatch.setattr(MG, "_pace_days", lambda p, left: None if left is None else 20.0)
     monkeypatch.setattr(FIN, "lane", lambda *a, **k: False)
     read = {"used": 4.0, "limit": 12.0, "left": 8.0, "wall": None, "renew": "", "fresh": True, "line": "", "tag": "", "src": "GitHub's billing count"}
@@ -235,10 +237,10 @@ def test_the_page_draws_a_recharge_link_only_when_it_is_https(monkeypatch, setti
 # ---------------- the taps: "I have recharged" and the switches the e-mails name
 def test_i_have_recharged_adds_the_amount_to_its_cell(monkeypatch, setting):
     setting("FAL_FUNDED_USD", "10")
-    assert DS.route("FUNDED|fal|25.00") == (True, "fal: USD 25.00 counted") and core.S("FAL_FUNDED_USD", float) == 35.0
+    assert DS.route("FUNDED|fal|25.00") == (True, "fal: USD 25.00 counted") and core.S("FAL_FUNDED_USD", float) == 25.0      # REVIEW1 A2: the balance fal's page shows (nothing spent: the cell is it; was 10 + 25)
     for bad in ("FUNDED|fal|0.5", "FUNDED|fal|1001", "FUNDED|fal|abc", "FUNDED|nope|5"):
         assert DS.route(bad)[0] is False, bad
-    assert core.S("FAL_FUNDED_USD", float) == 35.0
+    assert core.S("FAL_FUNDED_USD", float) == 25.0
     setting("GEMINI_FUNDED_USD", "0"); monkeypatch.setattr(core, "lifetime_spend_usd", lambda p: 4.5 if p == "google" else 0.0)
     assert DS.route("FUNDED|google|10")[0] and core.S("GEMINI_FUNDED_USD", float) == 14.5                                    # not counted yet: what was spent is the start
     worker = open("mission_control/worker.js", encoding="utf-8").read()
@@ -281,7 +283,7 @@ def test_the_mail_template_shows_no_log_shapes_and_says_india_time():
             "<p>It stopped at 2026-12-06T10:00:00Z.</p><script>alert(1)</script>")
     body = PUB.email_html("Upload failed", html)
     assert "Traceback" not in body and "ValueError: " not in body and "<script" not in body and "2026-12-06T10:00" not in body
-    assert "Sun 6 Dec, 3:30 PM India time" in body and "#B3261E" in body and ">Act now<" in body
+    assert "Sun 6 Dec, 3:30 pm" in body and "UTC" not in body and "#B3261E" in body and ">Act now<" in body
     assert "Sent by your pipeline from your own Gmail account." in body and "@media" not in body
     assert PUB.email_mime("me@example.com", "Upload failed", html)["Subject"] == "[Reality Engine] Act now: Upload failed"
     assert PUB.email_mime("me@example.com", "URGENT: uploads stopped", "<p>x</p>")["Subject"] == "[Reality Engine] URGENT: uploads stopped"
@@ -293,10 +295,10 @@ def test_a_card_mail_has_its_first_answer_as_its_one_button(monkeypatch, setting
            "expires_at": "2026-12-07T10:00:00Z"}
     raw = NT._email_body(row)
     assert "<p data-answers='1'><a href='https://github.com/owner/repo/issues/new?title=ACT" in raw and "&nbsp;|&nbsp;" not in raw
-    assert "If you do nothing: &ldquo;Pick A&rdquo; is chosen for you (at 2026-12-07 10:00 UTC).</i>" in raw
+    assert "If you do nothing: &ldquo;Pick A&rdquo; is chosen for you (by Mon 7 Dec, 3:30 pm).</i>" in raw      # JOIN3 P3 (his item 638): his time, short and human (was "(at 2026-12-07 10:00 UTC)", which the mail turned into India time)
     body = PUB.email_html("Pick the clip model", raw)
     assert len(re.findall(r"<td style='background:#[0-9A-F]{6};border:2px", body)) == 1 and ">Pick A</a></td>" in body
-    assert "Other answers: <a href='https://github.com/owner/repo/issues/new?title=ACT" in body and "Mon 7 Dec, 3:30 PM India time" in body
+    assert "Other answers: <a href='https://github.com/owner/repo/issues/new?title=ACT" in body and "(by Mon 7 Dec, 3:30 pm)" in body and "UTC" not in body      # JOIN3 P3: the card writes his time itself (was the mail's "Mon 7 Dec, 3:30 PM India time")
     assert ">Needs you<" in body                                                                                             # an answer link always asks
 
 def test_the_mail_numbers_become_at_most_three_tiles():

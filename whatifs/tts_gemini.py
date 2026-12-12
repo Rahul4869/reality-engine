@@ -35,12 +35,43 @@ def pick_tts(names, allow_preview=False):
     c.sort(key=lambda n: ("flash" in n, _vernum(n)), reverse=True)
     return c[0] if c else None
 
-def price_out():
+def is_pro(model):
+    """K12 V4: is this voice model Google's Pro voice model (a preview today)? Its own price cells apply."""
+    m = str(model or "").lower(); return "tts" in m and "pro" in m
+
+def price_out(model=None):
+    if is_pro(model): return S("PRICE_GEM_TTS_PRO_OUT", float)          # K12 V4: the Pro voice model's own price (no dated step listed by Google)
     return S("PRICE_GEM_TTS_OUT_2027", float) if now_utc().date() >= dt.date(2027, 1, 1) else S("PRICE_GEM_TTS_OUT", float)
 
-def est_inr(seconds):
-    """Rupees for this many seconds of narration (audio output dominates; input text is about 2 % of it)."""
-    return seconds * TOK_PER_SEC * price_out() / 1e6 * S("USD_INR", float) * 1.03
+def price_in(model=None):
+    """JOB 4B F2: the text input price switches on 1 Jan 2027 the way the output price does (USD a million tokens)."""
+    if is_pro(model): return S("PRICE_GEM_TTS_PRO_IN", float)
+    return S("PRICE_GEM_TTS_IN_2027", float) if now_utc().date() >= dt.date(2027, 1, 1) else S("PRICE_GEM_TTS_IN", float)
+
+def est_inr(seconds, model=None):
+    """Rupees for this many seconds of narration (audio output dominates; input text is about 2 % of it); `model` = the Pro voice model prices it at its own cells."""
+    return seconds * TOK_PER_SEC * price_out(model) / 1e6 * S("USD_INR", float) * 1.03
+
+_PRO = {}
+def find_pro():
+    """K12 V4: the newest Pro voice model in Google's live model list (a preview is allowed here: only his tap on the voice trial uses it), else None.
+    Read once a process; a failed read is None (today's model speaks)."""
+    if "id" in _PRO: return _PRO["id"]
+    if FAKE: _PRO["id"] = "fake-tts-pro"; return _PRO["id"]
+    try:
+        from whatifs import drift as DR
+        from whatifs.models import _vernum
+        names = [str(m.get("name") or "").split("/")[-1] for m in DR.list_gemini(DR._get)]
+        c = sorted((n for n in names if is_pro(n)), key=_vernum, reverse=True); _PRO["id"] = c[0] if c else None
+    except Exception as e:
+        log(f"the Pro voice model was not found in the model list ({scrub(e)[:120]}) - today's voice model speaks", "WARN"); _PRO["id"] = None
+    return _PRO["id"]
+
+def pro_model():
+    """K12 V4: the voice model of a Short's guide when it is not today's: Google's Pro voice model ONLY while SHORT_VOICE_PRO_ON (his tap on the voice
+    trial); None = today's model (tts_model). A Pro model withdrawn from the list is None by itself; one that answers 'not found' falls back in GeminiBackend."""
+    if not S("SHORT_VOICE_PRO_ON", bool): return None
+    return find_pro()
 
 # ---------------------------------------------------------------- text preparation
 def _clean(text):
@@ -49,6 +80,10 @@ def _clean(text):
 
 def style_for(unit, base_style=""):
     """Turn-level style: the cast member's style direction + our delivery tag + the writer's emotion curve. Short (long style text makes voices drift)."""
+    d = str(getattr(unit, "direction", "") or "").strip()
+    if d:                                                                    # K12 V1: a directed line (a Short's guide): its own direction, the voice's base style after it
+        b = str(base_style or "").strip()[:60]
+        return (f"{d[:98]} ({b})" if b else d)[:160]
     from whatifs.data import TAG_STYLE, CURVE_WORDS
     tag = getattr(unit, "tag", "none") or "none"
     parts = [TAG_STYLE.get(tag, ("", ""))[0]]
@@ -64,7 +99,9 @@ def spoken_text(unit):
     ev = [TAG_STYLE.get(getattr(unit, "tag", "none") or "none", ("", ""))[1]]
     if S("EMOTION_CURVE_ON", bool): ev += [CURVE_EVENTS[w] for w in (getattr(unit, "events", None) or []) if w in CURVE_EVENTS]
     ev = [e for e in dict.fromkeys(ev) if e]
-    return (" ".join(ev) + " " + _clean(unit.text)).strip()
+    t = _clean(unit.text); st = str(getattr(unit, "stress", "") or "").strip()
+    if st: t = re.sub(r"\b" + re.escape(st) + r"\b", lambda m: m.group(0).upper(), t, count=1, flags=re.IGNORECASE)      # K12 V1: the stressed word in capitals (Google's page: emphasis); captions keep unit.text
+    return (" ".join(ev) + " " + t).strip()
 
 def syllables(word):
     w = re.sub(r"[^a-z]", "", word.lower())
@@ -126,12 +163,16 @@ def silences(a, min_len=0.12, hop=0.01):
             s = None
     return out
 
-def split_turns(a, weights, lead=0.0):
+WORDED = (0.5, 2.0)          # the TV join (REVIEW1 line 27): with worded=True each line's length stays within these times what its words say
+
+def split_turns(a, weights, lead=0.0, loose=False, worded=False):
     """Cut one chunk's audio into len(weights) lines at the pauses actually present. Dynamic programming over the candidate pauses: each boundary should
-    sit near its expected position (from the line weights) and prefer longer pauses. Returns [(start_s, end_s)] or None if the match is not convincing."""
+    sit near its expected position (from the line weights) and prefer longer pauses. Returns [(start_s, end_s)] or None if the match is not convincing.
+    K12 V3: loose=True (a Short's one take, before it would be voiced line by line) also takes shorter pauses and wider line lengths. The TV join:
+    worded=True (an ElevenLabs reply that came without timings) holds each line's length against its words (WORDED), else line by line."""
     n = len(weights); dur = len(a) / SR
     if n == 1: return [(0.0, dur)]
-    sil = [(s, e) for s, e in silences(a) if s > 0.05 and e < dur - 0.05]
+    sil = [(s, e) for s, e in silences(a, 0.07 if loose else 0.12) if s > 0.05 and e < dur - 0.05]
     if len(sil) < n - 1: return None
     voiced = dur - sum(e - s for s, e in silences(a)); tot = float(sum(weights))
     exp = []; acc = 0.0; gaps = (dur - voiced) / max(1, n)
@@ -152,8 +193,9 @@ def split_turns(a, weights, lead=0.0):
     cuts = [C[x][0] for x in reversed(picks)]
     b = [0.0] + cuts + [dur]; segs = [(b[k], b[k + 1]) for k in range(n)]
     for k, (s, e) in enumerate(segs):            # plausibility: every line is long enough and roughly as long as its words say
-        want = weights[k] / tot * voiced
-        if e - s < 0.25 or not (0.4 <= (e - s) / max(0.2, want + gaps) <= 2.4): return None
+        want = weights[k] / tot * voiced; lo, hi, short = (0.25, 4.0, 0.15) if loose else (0.4, 2.4, 0.25)
+        if worded: lo, hi = max(lo, WORDED[0]), min(hi, WORDED[1])
+        if e - s < short or not (lo <= (e - s) / max(0.2, want + gaps) <= hi): return None
     return segs
 
 # ---------------------------------------------------------------- word timings
@@ -245,8 +287,9 @@ def _pace():
     wait = start - time.time()
     if wait > 0 and not FAKE: time.sleep(wait)
 
-def _body(turns, voices):
-    """turns = [(speaker, text, style)], voices = {speaker: voice}. One speaker = single-speaker config; two = multi-speaker config."""
+def _body(turns, voices, model=None):
+    """turns = [(speaker, text, style)], voices = {speaker: voice}. One speaker = single-speaker config; two = multi-speaker config.
+    Every turn is its own text item with its own speech_metadata style (Google's page: a per-turn style). model = K12 V4's Pro voice model, else today's."""
     spk = list(dict.fromkeys(t[0] for t in turns))
     content = []
     for sp, text, style in turns:
@@ -255,7 +298,7 @@ def _body(turns, voices):
         if style: ann["style"] = style
         content.append({"type": "text", "text": text, "annotations": [ann]})
     sc = {"speakers": [{"speaker": s, "voice": voices[s]} for s in spk]} if len(spk) > 1 else [{"voice": voices[spk[0]]}]
-    return {"model": tts_model(), "input": [{"type": "user_input", "content": content}], "response_format": {"type": "audio"},
+    return {"model": model or tts_model(), "input": [{"type": "user_input", "content": content}], "response_format": {"type": "audio"},
             "generation_config": {"speech_config": sc}}
 
 def _audio_of(j):
@@ -282,9 +325,9 @@ def _in_estimate(turns):
     """PATCH1 A2 (M5): the input tokens of one request when no reply says them (its text and style words / 4, plus the request's frame)."""
     return int(sum(len(str(t[1] or "")) + len(str(t[2] or "")) for t in turns) / 4 + 30)
 
-def synth(turns, voices, episode=None):
-    """One request -> (audio array, seconds). Retries 429/5xx with back-off. Cost logged per request."""
-    body = _body(turns, voices); last = None
+def synth(turns, voices, episode=None, model=None):
+    """One request -> (audio array, seconds). Retries 429/5xx with back-off. Cost logged per request (at the prices of the model that spoke)."""
+    body = _body(turns, voices, model); last = None; mid = body["model"]
     for a in range(max(1, S("TTS_MAX_RETRIES", int))):
         _pace()
         try:
@@ -293,7 +336,7 @@ def synth(turns, voices, episode=None):
                 try: r = requests.post(GEM + "interactions", headers={"x-goog-api-key": env("GEMINI_KEY"), "content-type": "application/json"}, json=body, timeout=300)
                 except requests.exceptions.ReadTimeout:                     # PATCH1 A2 (M5): the request was sent - its input side is on record (units 0), then the retry loop goes on
                     in_e = _in_estimate(turns)
-                    cost("gemini_tts", "google", 0, in_e * S("PRICE_GEM_TTS_IN", float) / 1e6, episode, in_tok=in_e, out_tok=0, basis="timeout_unread"); raise
+                    cost("gemini_tts", "google", 0, in_e * price_in(mid) / 1e6, episode, in_tok=in_e, out_tok=0, basis="timeout_unread"); raise
                 if r.status_code in (429, 500, 502, 503, 504):
                     ra = r.headers.get("Retry-After"); wait = float(ra) if ra and ra.replace(".", "", 1).isdigit() else 8 * (2 ** a)
                     last = RuntimeError(f"Gemini TTS {r.status_code}: {r.text[:200]}"); log(f"TTS busy ({r.status_code}), waiting {wait:.0f}s (try {a + 1})", "WARN", episode)
@@ -303,10 +346,10 @@ def synth(turns, voices, episode=None):
             out_t, in_t = _usage_out(j)                                     # PATCH1 A2 (M5): the usage is read BEFORE the audio is decoded ...
             try: audio = wav_bytes_to_array(_audio_of(j)); sec = len(audio) / SR
             except Exception:                                               # ... so an answer whose audio cannot be read still leaves its cost row, then the retry loop goes on
-                cost("gemini_tts", "google", out_t or 0, ((out_t or 0) * price_out() + (in_t if in_t is not None else _in_estimate(turns)) * S("PRICE_GEM_TTS_IN", float)) / 1e6,
+                cost("gemini_tts", "google", out_t or 0, ((out_t or 0) * price_out(mid) + (in_t if in_t is not None else _in_estimate(turns)) * price_in(mid)) / 1e6,
                      episode, basis="unreadable_audio"); raise
             if out_t is None: out_t, in_t = int(sec * TOK_PER_SEC), _in_estimate(turns)
-            cost("gemini_tts", "google", out_t, (out_t * price_out() + (in_t or 0) * S("PRICE_GEM_TTS_IN", float)) / 1e6, episode)
+            cost("gemini_tts", "google", out_t, (out_t * price_out(mid) + (in_t or 0) * price_in(mid)) / 1e6, episode)
             return audio, sec
         except Exception as e:
             last = e
@@ -331,12 +374,15 @@ def _voice_check_rows():
 class GeminiBackend:
     """narrate() calls prime(units) once (all paid requests happen here, chunk by chunk), then take(i, unit) per line."""
     engine = "gemini"
-    def __init__(self, speakers, episode=None):
-        """speakers = {'DIRECTOR': (voice, style_direction), 'SKEPTIC': (...), 'NARRATOR': (...)}"""
+    def __init__(self, speakers, episode=None, model=None, take=False):
+        """speakers = {'DIRECTOR': (voice, style_direction), 'SKEPTIC': (...), 'NARRATOR': (...)}; K12: model = the Pro voice model (his tap) or None
+        (today's); take = a Short's one take (a looser split before any line is voiced alone)."""
         self.spk = {k.upper(): v for k, v in speakers.items() if v and v[0]}; self.ep = episode; self.parts = {}; self.align = {}
+        self.model, self.one_take = model or None, bool(take)
         if not self.spk: raise TTSFailed("no Gemini voice for any speaker")
         if not tts_model(): raise TTSFailed("no Gemini TTS model found in the live model list")
         self.stats = {"requests": 0, "chunks": 0, "line_by_line": 0, "seconds": 0.0}
+        if self.model: self.stats["model"] = self.model
     def _voice(self, speaker):
         return self.spk.get(str(speaker).upper()) or self.spk.get("DIRECTOR") or next(iter(self.spk.values()))
     def _turn(self, u):
@@ -344,11 +390,16 @@ class GeminiBackend:
     def _request(self, idx, units):
         turns = [self._turn(units[i]) for i in idx]
         voices = {t[0]: self._voice(t[0])[0] for t in turns}
-        key = _cache_key([self.ep] + turns, voices)                                 # v9: line-level audio cache (text + voice + style); a retry or a reel never re-buys it
+        key = _cache_key([self.ep] + turns, voices, self.model)                     # v9: line-level audio cache (text + voice + style); a retry or a reel never re-buys it
         hit = _cache_get(key)
         if hit is not None: self.stats["cache_hits"] = self.stats.get("cache_hits", 0) + 1; return hit, 0.0
         self.stats["requests"] += 1
-        a, sec = synth(turns, voices, self.ep)
+        try: a, sec = synth(turns, voices, self.ep, **({"model": self.model} if self.model else {}))
+        except TTSFailed as e:                                                      # K12 V4: the Pro voice model withdrawn ('not found'): today's model speaks, by itself
+            if not self.model: raise                                                # the TV join (REVIEW1 line 28): ANY failure of the Pro model - not only a 404 -
+            log(f"the voice model {self.model} failed ({scrub(e)[:120]}) - today's voice model speaks instead", "WARN", self.ep)      # is today's model, never Kokoro
+            self.model = None; self.stats["model"] = "fallback:" + str(tts_model()); self.stats["requests"] += 1
+            a, sec = synth(turns, voices, self.ep); key = _cache_key([self.ep] + turns, voices)
         _cache_put(key, a); return a, sec
     def prime(self, units):
         self.units = units
@@ -360,7 +411,11 @@ class GeminiBackend:
                                                                                                        # v9: a request never carries more than TWO speakers
             for g in groups:
                 audio, sec = self._request(g, units); self.stats["seconds"] += sec
-                segs = split_turns(audio, [_weight(spoken_text(units[i])) + (2 if "<" in spoken_text(units[i]) else 0) for i in g])
+                wts = [_weight(spoken_text(units[i])) + (2 if "<" in spoken_text(units[i]) else 0) for i in g]
+                segs = split_turns(audio, wts)
+                if segs is None and self.one_take:                       # K12 V3: a Short's one take is kept whole when its pauses allow - never 14 little recordings first
+                    segs = split_turns(audio, wts, loose=True)
+                    if segs is not None: self.stats["take_loose"] = self.stats.get("take_loose", 0) + 1
                 if segs is None:                                     # not convincing: every line on its own (durations measured exactly)
                     self.stats["line_by_line"] += 1
                     for i in g:
@@ -385,9 +440,9 @@ def _pairs(idx, units):
     if cur: out.append(cur)
     return out
 
-def _cache_key(turns, voices):
+def _cache_key(turns, voices, model=None):
     import hashlib, json as _j
-    return hashlib.sha256(_j.dumps([turns, sorted(voices.items()), tts_model()], sort_keys=True, default=str).encode()).hexdigest()[:24]
+    return hashlib.sha256(_j.dumps([turns, sorted(voices.items()), model or tts_model()], sort_keys=True, default=str).encode()).hexdigest()[:24]
 
 def _cache_dir():
     import os
@@ -491,16 +546,19 @@ def voice_check(probe=True):
 
 # ---------------------------------------------------------------- offline stand-in
 _FAKE_PITCH = {}
+_FAKE_LOUD = (("whisper", 0.4), ("hushed", 0.5), ("soft", 0.65), ("quiet", 0.65), ("projecting", 1.5), ("loud", 1.5), ("force", 1.25))
 def _fake_reply(body):
     sc = body["generation_config"]["speech_config"]
     vmap = {s["speaker"]: s["voice"] for s in sc["speakers"]} if isinstance(sc, dict) else {None: sc[0]["voice"]}
     if any(str(v).startswith("BROKEN") for v in vmap.values()): raise RuntimeError("Gemini TTS 400: voice not found (fake)")
+    if "withdrawn" in str(body.get("model") or ""): raise RuntimeError("Gemini TTS 404: model not found (fake)")      # K12 V4: a preview taken away
     pieces = [np.zeros(int(0.12 * SR), np.float32)]
     for c in body["input"][0]["content"]:
-        sp = (c.get("annotations") or [{}])[0].get("speaker"); v = vmap.get(sp, next(iter(vmap.values())))
+        ann = (c.get("annotations") or [{}])[0]; sp = ann.get("speaker"); v = vmap.get(sp, next(iter(vmap.values())))
         f0 = _FAKE_PITCH.setdefault(v, 105 + 9 * (len(_FAKE_PITCH) % 14))
+        sty = str(ann.get("style") or "").lower(); amp = next((k for w, k in _FAKE_LOUD if w in sty), 1.0)      # K12 V2: the stand-in acts the turn's loudness as Google does
         txt = _clean(c["text"]); n = int(max(0.35, len(txt) * 0.058) * SR); t = np.arange(n) / SR
-        pieces.append((0.25 * np.sin(2 * np.pi * f0 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 3.3 * t))).astype(np.float32))
+        pieces.append((0.25 * amp * np.sin(2 * np.pi * f0 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 3.3 * t))).astype(np.float32))
         pieces.append(np.zeros(int(0.42 * SR), np.float32))
     a = np.concatenate(pieces)
     return {"steps": [{"type": "model_output", "content": [{"type": "audio", "data": base64.b64encode(array_to_wav_bytes(a)).decode()}]}],

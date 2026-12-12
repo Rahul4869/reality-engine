@@ -1,6 +1,6 @@
 """The owner view: one evidence-labelled data layer for WhatsApp, the dashboard, the digests and the chat brain. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt, json, statistics
+import json, statistics
 from whatifs.core import S, store, iso, now_utc, parse_iso
 
 DEMO_NOTE = "DEMO DATA - a preview of the design, not your channel's numbers"
@@ -33,7 +33,8 @@ def today(now=None):
     out = {"now": iso(now), "paused": MG.paused() if hasattr(MG, "paused") else False}
     if nxt:
         hrs = max(0.0, (nxt - now).total_seconds() / 3600)
-        out["next_slot"] = {"utc": iso(nxt), "ist": (nxt + dt.timedelta(hours=5, minutes=30)).strftime("%a %d %b %H:%M IST"), "in_hours": round(hrs, 1)}
+        from whatifs import notify as NT                                     # TOOLS PART B W7: his India clock words ("Sat 12 Dec, 9:58 am")
+        out["next_slot"] = {"utc": iso(nxt), "ist": NT.his_time(nxt), "in_hours": round(hrs, 1)}
     out["in_progress"] = [{"episode": e.get("episode_id"), "title": e.get("title") or e.get("premise", "")[:60], "status": e.get("status"),
                            "slot": e.get("slot_et"), "src": "Episodes"} for e in making[-3:]]
     out["released_today"] = [{"episode": e.get("episode_id"), "title": e.get("title"), "yt": e.get("yt_id"), "src": "Episodes"}
@@ -182,7 +183,7 @@ def demo_view():
             ("What if Earth stopped spinning?", 6310, 44.0, 58.0, 6.2, 47), ("What if you fell into Jupiter?", 15200, 53.9, 70.0, 8.4, 140)]
     v = [{"title": t, "views": a, "avg_view_pct": b, "ret30": c, "ctr": d, "subs": e, "yt_id": "DEMO", "pulled": "DEMO", "src": "DEMO"} for t, a, b, c, d, e in vids]
     return {"demo": True, "note": DEMO_NOTE, "generated_at": iso(),
-            "today": {"next_slot": {"ist": "Sat 14 Nov 20:30 IST", "in_hours": 41.5}, "in_progress": [{"episode": "DEMO-5", "title": "What if oxygen doubled?", "status": "WRITING"}], "released_today": []},
+            "today": {"next_slot": {"ist": "Sat 14 Nov, 8:30 pm", "in_hours": 41.5}, "in_progress": [{"episode": "DEMO-5", "title": "What if oxygen doubled?", "status": "WRITING"}], "released_today": []},
             "numbers": {"videos": v, "totals": {"views": sum(x["views"] for x in v), "subs": sum(x["subs"] for x in v), "avg_view_pct": 48.9, "src": "DEMO"}, "specials": [], "pilots": []},
             "hot_topics": {"topics": [{"topic": "Comet sighting this week", "why": "search interest up 4x in 7 days (DEMO)", "src": "Google Trends (DEMO)", "date": "DEMO"},
                                       {"topic": "Mars at opposition (19 Feb 2027)", "why": "sky event: searches peak the week before (DEMO)", "src": "calendar (DEMO)", "date": "DEMO"},

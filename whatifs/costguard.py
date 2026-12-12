@@ -48,9 +48,11 @@ def lines_daily(now=None):
     rows = _month_rows(now); a = overhead_month(now); x = max(0.0, sum(_inr(r) for r in rows) - a)
     return f"Videos Rs {x:,.0f}; the organisation Rs {a:,.0f} of Rs {envelope():,.0f}."
 
-def _line(key, what, n, unit_inr, stage, unit="", item=None, calls=None):
-    return {"key": key, "what": what, "n": n, "unit": unit, "unit_inr": round(float(unit_inr), 4), "inr": round(float(n) * float(unit_inr), 2), "stage": stage,
-            "item": item, "calls": dict(calls or {})}
+def _line(key, what, n, unit_inr, stage, unit="", item=None, calls=None, most=None):
+    """One line of the cost model. `most` (JOINB J6): the most of a COUNTED item a video may pay by design - a ceiling reconcile allows beyond `n`,
+    the estimate's money staying `n` (the plain count)."""
+    return dict({"key": key, "what": what, "n": n, "unit": unit, "unit_inr": round(float(unit_inr), 4), "inr": round(float(n) * float(unit_inr), 2), "stage": stage,
+                 "item": item, "calls": dict(calls or {})}, **({"most": most} if most is not None else {}))
 
 def total(L): return round(sum(l["inr"] for l in L), 2)
 
@@ -70,11 +72,41 @@ def table_read_runs(arm_on=None):
     if str(S("ROOM_MODE") or "v1").strip().lower() == "v2": return False
     return str(S("TABLE_READ_MODE") or "").strip().lower() in ("on", "true", "yes", "1") if arm_on is None else bool(arm_on)
 
-def voice_inr(seconds):
-    """The voice of `seconds` of narration at the price of the day, the re-takes of TTS_RETAKES included (0 when the engine is not the paid one)."""
+def voice_inr(seconds, short=False, google=False):
+    """The voice of `seconds` of narration at the price of the day, the re-takes of TTS_RETAKES included (0 when the engine is not the paid one).
+    K12 V4: short=True (a Short's guide) is priced on the Pro voice model while his tap has it on (SHORT_VOICE_PRO_ON).
+    tools V1: while ElevenLabs on fal speaks (eleven.picked) the narration is priced by ITS characters; google=True = a voice only Google speaks.
+    The tools join part B (h2): while the month's plan has the new voice yield (governor.tool_on voice_long / voice_short) Google's voice is priced."""
+    from whatifs import eleven as EL, governor as G
+    if not google and EL.picked() and G.tool_on("voice_short" if short else "voice_long"): return EL.voice_inr(float(seconds)) * (1 + max(0, S("TTS_RETAKES", int)))
     if str(S("TTS_ENGINE") or "").strip().lower() != "gemini": return 0.0
     from whatifs import tts_gemini as T
-    return T.est_inr(float(seconds)) * (1 + max(0, S("TTS_RETAKES", int)))
+    pro = "pro-tts" if short and S("SHORT_VOICE_PRO_ON", bool) else None
+    return T.est_inr(float(seconds), pro) * (1 + max(0, S("TTS_RETAKES", int)))
+
+def _voice_item(short=False):
+    """tools V4: the Cost_Log item that pays the voice line - eleven_tts (provider fal) while ElevenLabs speaks, else gemini_tts as before (the tools
+    join part B, h2: gemini_tts while the month's plan has the new voice yield)."""
+    from whatifs import eleven as EL, governor as G
+    return "eleven_tts" if EL.picked() and G.tool_on("voice_short" if short else "voice_long") else "gemini_tts"
+
+def _sound_line(fmt, sec):
+    """tools V3; the tools join part B (h7): a Short's share of the month's SOUND LINE - the library's real need, governor.sound_line_usd (the 2nd and
+    3rd pieces of a kind it still lacks for the formats planned this month, at most ELEVEN_SOUND_USD_MONTH, less what yields), spread over the month's
+    Shorts of the formats whose library still lacks a piece (eleven.sound_inr above 0). The FIRST piece of a kind is no line: it is bought from the room MONTH_RESERVE_INR keeps free. A line only when
+    above 0, else none (the base's lines, key for key)."""
+    from whatifs import eleven as EL, formats as FMT, governor as G
+    fmt = fmt or FMT.short_current()
+    if not EL.sound_on() or fmt not in EL.MOOD: return []
+    sh = FMT.short_shares(); tot = sum(sh.values()) or 1; n = max(1, S("SHORTS_PER_MONTH", int))
+    lack = {f for f in sh if f in EL.MOOD and EL.sound_inr(f, short_shots(f)[3]) > 0} or {f for f in sh if f in EL.MOOD}      # the formats whose library still lacks (all full: what this month bought is spread over every format)
+    if fmt not in lack: return []                                 # this format's pieces all on file: it carries no share
+    w = sum(v for f, v in sh.items() if f in lack) / tot
+    try: n = max(1, G.push_shorts(n))                            # while the push runs, the month's line is spread over ITS count of Shorts
+    except Exception: pass
+    usd = G.sound_line_usd() / max(1e-9, n * w) if w > 0 else 0.0
+    return [_line("sound", "the Short's share of the month's sound line: the library's variety pieces still to buy (music, rise, hit), bought once and kept", 1,
+                  usd * S("USD_INR", float), "sound", "", "eleven_sound", None)] if usd > 0 else []
 
 def short_shots(fmt):
     """(paid hero clips, seconds each clip covers, pictures, seconds of the Short) for a Short of this format BEFORE it is written: the middle of the
@@ -84,6 +116,11 @@ def short_shots(fmt):
     import math
     from whatifs import formats as FMT, clips as CL
     lo, hi = FMT.short_len(fmt); sec = (lo + hi) / 2; beats = max(2, len(FMT.SHORTS[fmt]["beats"])); cut = FMT.SHORTS[fmt]["camera"] == "cut"
+    from whatifs.org import shortseat as SEAT
+    if FMT.SHORTS[fmt]["camera"] == "scenes":                             # JOB 3: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest (as S1), a picture for every scene of the most scenes and one remake of frame 1
+        return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(FMT.SHORTS[fmt]["scenes"][1]) + 1, sec
+    if SEAT.sights_on(fmt):                                               # PR14: SHORT_CLIP_S_MAX seconds of clips at the hero's shortest, a picture for every sight and one remake of frame 1
+        return SEAT.clip_count(), float(CL.buy(0.1)[1]), int(math.ceil(hi / max(0.5, S("SHORT_SIGHT_S", float)) - 1e-6)) + 1, sec      # the pictures of the LONGEST Short of the format: it may only err upward
     if CL.hero(): per = sec / beats; nb = beats
     else: nb = beats - 1; per = max(0.0, sec - CL.OLD_CLIP_S) / nb      # the older way: 5-second clips, the loop is one of them and the last beat is free
     each = max(1, math.ceil(per / CL.longest() - 1e-6))
@@ -119,6 +156,15 @@ def _challenger_line(kind):
     if kind == "short" and M.challenger_share("short") > 0:
         L.append(_line("short_first_line_jury", "the second jury on a Short's first line: two sentences, blind", 1, S("SHORT_LINE_JURY_EST_INR", float), "ai_writing"))
     return L
+
+def _clip_sound_line(sec):
+    """TOOLS S1: the clips' own sounds - every second of a moving clip bought from fal heard once by FAL_CLIP_SOUND_MODEL, in whole seconds (a
+    ceiling: a clip whose sound comes back from the cache or fails pays nothing). [] while CLIP_SOUND_ON is off (the lines are today's, key for key)."""
+    from whatifs import governor as G
+    if not S("CLIP_SOUND_ON", bool) or float(sec or 0) <= 0 or not G.tool_on("clip_sound"): return []      # the tools join part B (h2): no line while it yields
+    n = int(-(-float(sec) // 1))
+    return [_line("clip_sound", "the clips' own sounds: each second of a moving clip heard once by the video-to-audio model", n,
+                  S("PRICE_CLIP_SOUND_USD_S", float) * S("USD_INR", float), "visuals", "s", "clip_sound", None)]
 
 def _credit_lines():
     """v12 V4c (step 2, memo 3.M): the credit's wide lanes as lines of the one cost model - one line a lane (the doctor, the gold pairs, the exam, the
@@ -176,9 +222,17 @@ def _compilation_lines(seconds, cases):
     n = max(1, int(cases or 1)); t_in, t_out = (n * 9000 + 3000) / 3.0, 5000
     txt = (t_in * S("PRICE_SONNET_IN", float) + t_out * S("PRICE_SONNET_OUT", float)) / 1e6 * S("USD_INR", float)
     return [_line("compilation_text", "the month's commentary: one writer's call over every case's captions", 1, txt, "ai_writing", "", None, {"text:punchup": 1}),
-            _line("compilation_voice", "the guide's new commentary, by the second", float(seconds or 0), voice_inr(1.0), "tts", "s", "gemini_tts", None),
+            _line("compilation_voice", "the guide's new commentary, by the second", float(seconds or 0), voice_inr(1.0, google=True), "tts", "s", "gemini_tts", None),
             _line("compilation_judge", "the judges of the new words: one fact check, four blind looks", 1, S("COMPILATION_JUDGE_EST_INR", float), "ai_writing", "", None, {"text:research": 1, "text:jury": 2,
                   "text:jury_claude": 2})]
+
+def _build_lines():
+    """item 630 (TOOLS I2): ONE build of a change or a repair by Claude Code on the pipeline's own pay-per-use key, at BUILD_EST_USD (an estimate: the
+    action reports no cost to the pipeline; one build's hard cap is BUILD_MAX_USD, handed to Claude Code). A maintenance job: never a line of a video
+    or of month_fit; paid only from what governor.build_room_inr finds. Its Cost_Log item is build_claude; the paid-call counter does not see it
+    (the calls are made on GitHub's machine): its `calls` is empty."""
+    return [_line("build", "one build of a change or a repair by Claude Code (an estimate; one build's hard cap is BUILD_MAX_USD)", 1,
+                  S("BUILD_EST_USD", float) * S("USD_INR", float), "build", "", "build_claude", None)]
 
 def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
@@ -190,6 +244,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
+    if kind == "build": return _build_lines()      # item 630 (TOOLS I2): one build on the pay-per-use key - a maintenance job, never a line of a video
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
     if kind == "observatory":                                                 # v12 V5 step 9: THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE - each hit, its sibling, one video a week twice
@@ -199,21 +254,24 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if kind == "short":
         from whatifs import shorts2 as SH
         if shots is not None:
-            paid = [s for s in shots if s.get("src") != "loop"]; n_clips = len(paid); pics = sum(1 for s in paid if s.get("src") == "picture") or (1 if paid else 0)
+            paid = [s for s in shots if s.get("src") != "loop" and s.get("type") != "still"]; n_clips = len(paid); pics = sum(1 for s in paid if s.get("src") == "picture") or (1 if paid else 0)
+            if any(s.get("sight") for s in shots): pics = sum(1 for s in shots if s.get("src") == "picture") + 1      # PR14: every sight is a made picture (a clip's start or a moving still) and frame 1 may be made once more
             hero_s = sum(int(s.get("buy") or CL.buy(float(s["end"]) - float(s["start"]))[1]) for s in paid)
             sec = float(seconds or (shots[-1]["end"] if shots else 0))
         else:
             n_clips, per, pics, sec = short_shots(fmt); hero_s = CL.paid_s(per, n_clips)
         n_var = max(1, S("SHORTS_VARIANTS", int))
         from whatifs.org import finance as FIN, look as LOOK              # v12 DRAWN-b: the look bar's session is in every Short's estimate
+        from whatifs import stranger as STRG                              # K11 (MEND list): the stranger's one look at the finished Short
         boost = FIN.boost("THINK_BOOST_VARIANTS")                         # v12 V4: more scripts while the Claude credit's lane is open (closed: the base's lines, key for key)
         _short_L = [_line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips}),
                 _line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics}),
                 _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, S("REPLAN_SHORT_INR", float), "ai_writing", "", None, {"text:short_writer": n_var + 1}),
-                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec), "tts", "", "gemini_tts", {"voice_job": 1})] +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short")
+                _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(short=True), {"voice_job": 1})] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": 1}), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing", "", None, {"video:gem_pro": 1})]
         from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
         from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
+        _short_L += _clip_sound_line(hero_s)                             # TOOLS S1: the sound of every second of its paid clips
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)
@@ -231,8 +289,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
          _line("start_frames", "the reference-locked start picture of each animated scene", k, S("PRICE_GEM_IMAGE_USD", float) * u, "visuals", "", "image_ref", {"image_ref": k}),
          _line("stills", "pictures", st_n, MD.still_usd(S("STILL_W", int), S("STILL_H", int)) * u, "visuals", "", "image", {"image": st_n}),
          live,
-         _line("key_art", "the thumbnail and its runner-up", G.premium_images(), S("PRICE_THUMB_USD", float) * u, "visuals", "", "image_premium", {"image_premium": G.premium_images()}),
-         _line("voice", "the narration, by the second", 1, voice_inr(S("RUNTIME_MAX_SEC", float)), "tts", "", "gemini_tts", {"voice_job": 1}),
+         _line("key_art", "the thumbnail and its runner-up", G.premium_images(), S("PRICE_THUMB_USD", float) * u, "visuals", "", "image_premium", {"image_premium": G.premium_images()},
+               most=2 * G.premium_images()),      # JOINB J6: a key art whose two free redraws still fail the phone check is made again ONCE (the thumbnail: D9b; its runner-up: JOIN5) - known to the estimate as its ceiling
+         _line("voice", "the narration, by the second", 1, voice_inr(S("RUNTIME_MAX_SEC", float)), "tts", "", _voice_item(), {"voice_job": 1}),
          _line("writing", "the writers' room, the juries and every edit of the script", 1, max(0.0, S("LLM_EST_INR", float) - S("HOOK_LAB_EST_INR", float)), "ai_writing", "", None, {t: None for t in TEXT}),
          _line("thinking", "thinking tokens of the text models", 1, S("THINK_EST_INR", float), "thinking"),
          _line("room_extras", "the premise judges, the Immersion Director, the Owner's Cut", 1, S("ROOM_EXTRA_EST_INR", float), "ai_writing")]
@@ -261,6 +320,10 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
                        "image_ref", {"image_ref": n}))
         L.append(_line("living_identity", "the talking cast: the identity check of each blink or mouth picture", n, S("RESTYLE_ID_EST_INR", float),
                        "ai_writing", "", None, {"vision": None}))
+    from whatifs import stranger as SH2                                   # K11b (MEND list): the stranger who sees only the first LONG_STRANGER_S seconds of the finished film - one call
+    L.append(_line("stranger", "a stranger who sees only the opening of the finished film, with its sound: one call", 1, SH2.inr(S("LONG_STRANGER_S", float)), "ai_writing", "", None, {"video:gem_pro": 1}))      # Duet job 8 B3: its call is counted (tests/paid_calls.watch: video:<role>)
+    L.append(_line("stranger_ear", "the same stranger hears the opening of the voice take before any picture is paid: one call", 1,      # the join (K14b): the hearing
+                   SH2.inr(S("LONG_STRANGER_S", float), picture=False), "ai_writing", "", None, {"video:gem_pro": 1}))
     from whatifs.org import look as LOOK                                  # v12 DRAWN-b: the look bar's one session (one strong judge) - its estimate, not a bill
     if LOOK.on(): L.append(_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2}))
     from whatifs import scenes as SCN                                     # v12 DRAWN | v12 V4c (P-E): the drawn scenes' one writer's call - in an arm video's own estimate; the share's expected value where no video is named
@@ -276,6 +339,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     from whatifs.org import cite as CITE, registry as _REG                # v12 B7c (issue 52): the second ask for citations - at most one per judged run
     n_again = len(_REG.CREATIVE_RUNS) if CITE.again_on() else 0           # CR-B7c 6 (RULINGS_U3e 4): each judged run (D4 write, D5 package, D6 plan) may ask once - all are counted
     if n_again > 0: L.append(_line("cite_again", "one more ask for citations after a miss (at most one per judged run)", n_again, S("PRICE_CITE_AGAIN_INR", float), "ai_writing", "call", None, {t: None for t in TEXT}))
+    L += _clip_sound_line(CL.paid_s(CL.SCENE_S, k) + (ls if lr is not None else lv * CL.OLD_CLIP_S))      # TOOLS S1: the sound of every second of its hero and living clips
     return L + [_line(k_, "a small community line", 1, v, k_) for k_, v in v91_lines().items() if v]
 
 def estimate_lines():
@@ -300,13 +364,14 @@ def reconcile(episode, L, kind=""):
             if r.get("episode_id") != episode or stage_of(r.get("item"), r.get("provider")) != "visuals": continue      # pictures and clips only (a summary row is no paid item: its stage is 'other')
             try: paid[r["item"]] = paid.get(r["item"], 0.0) + float(r.get("units") or 0)
             except (TypeError, ValueError): pass
-        want = {}
+        want, most = {}, {}
         for l in L:
-            if l.get("item") and l["stage"] == "visuals": want[l["item"]] = want.get(l["item"], 0.0) + float(l["n"])
+            if l.get("item") and l["stage"] == "visuals":
+                want[l["item"]] = want.get(l["item"], 0.0) + float(l["n"]); most[l["item"]] = most.get(l["item"], 0.0) + float(l.get("most", l["n"]))      # JOINB J6: a line's ceiling by design
         unlisted = sorted(i for i in paid if i not in want and paid[i] > 0)
         from whatifs import clips as _CL
         counted = COUNTED + (("living_clip",) if _CL.living() is not None else ())          # v12 V2d-b: living seconds are a budget - more paid than planned is an overrun
-        over = sorted(f"{i}: {paid[i]:g} paid, {want[i]:g} estimated" for i in paid if i in want and i in counted and paid[i] > want[i] + 1e-6)
+        over = sorted(f"{i}: {paid[i]:g} paid, {want[i]:g} estimated" for i in paid if i in want and i in counted and paid[i] > max(want[i], most[i]) + 1e-6)
         out = {"paid": paid, "lines": want, "unlisted": unlisted, "over": over, "est_inr": total(L)}
         store().append("Cost_Log", [{"ts": iso(), "episode_id": episode, "item": "cost_lines_summary", "provider": "summary", "units": 0, "inr": 0, "basis": "summary",
                                      "est_inr": out["est_inr"], "role": (f"{kind}: " + json.dumps({"paid": paid, "lines": want, "unlisted": unlisted, "over": over}, sort_keys=True))[:900]}])
@@ -330,7 +395,8 @@ def v91_lines():
 def stage_of(item, provider=""):
     i = str(item or "")
     if i.startswith(("claude_", "gemini_pro", "gemini_flash")): return "ai_writing"
-    if i == "gemini_tts": return "tts"
+    if i in ("gemini_tts", "eleven_tts"): return "tts"                  # tools V1: ElevenLabs' voice is bought on fal, but it is a voice, never a picture
+    if i.startswith("eleven_sound"): return "sound"                     # tools V3: a Short's bed and moment sounds from ElevenLabs on fal
     if i.startswith(("comment_", "community")): return "community"
     if i.startswith(("kling", "fal", "image", "still", "living", "premium", "thumb")) or provider == "fal": return "visuals"
     return "other"
@@ -389,7 +455,7 @@ def ladder_mail(episode):
     steps = ["optional reviews (table-read objections, the Director's script read) were dropped", "Owner's Cut rewrites were limited to 1",
              "only cached / already-made assets were reused"][:lvl]
     try:
-        NT.mail("cost_overrun", "Video finished with AI-side savings (cost overrun)", dedupe_key=f"overrun|{episode}", html=f"<p>Episode {episode}: the AI writing cost ran above {S('OVERRUN_FACTOR')}x its estimate, so: "
+        NT.mail("cost_overrun", "Video finished with AI-side savings (cost overrun)", dedupe_key=f"overrun|{episode}", html=f"<p>{NT.title_of(episode, start=True)}: the AI writing cost ran above {S('OVERRUN_FACTOR')}x its estimate, so: "
                   + "; ".join(steps) + ". Pictures, living stills and Kling clips were NOT reduced. Your dashboard's Money tab shows the month's spending.</p>")
         return True
     except Exception as e:
@@ -421,8 +487,8 @@ def weekly_deviation_mail():
     dev = deviation_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
     if not dev: return False
     from whatifs import publish as PUB
-    li = "".join(f"<li>{s}: measured Rs {m} per video vs estimated Rs {e} ({p:+d}%)</li>" for s, m, e, p in dev)
-    NT.mail("cost_check", "Weekly cost check: estimate vs measured", f"<ul>{li}</ul><p>Estimates are planning numbers in Settings; nothing was changed automatically.</p>")
+    li = (sum(m for _s, m, _e, _p in dev), sum(e for _s, _m, e, _p in dev))      # TOOLS PART B W4: one plain line - over or under the plan, by how much, what was done
+    NT.mail("cost_check", "Weekly cost check", f"<p>Last week the parts of a video that moved cost {'more' if li[0] > li[1] else 'less'} than planned: about Rs {li[0]:,.0f} a video against Rs {li[1]:,.0f}. The plan's numbers are not changed and the month's budget ceiling holds either way. Nothing to do.</p>")
     return True
 
 def preview_cost_flags(draft_id):
@@ -445,7 +511,7 @@ def kids_check(vid, episode=None):
     if mfk is True:
         try:
             NT.mail("kids_flag", "URGENT: YouTube marked a video as made for kids", dedupe_key=f"kids|{vid}", html=
-                      f"<p>Video {vid} ({episode or ''}) is now 'made for kids' on YouTube (comments, notifications and personalised ads are off). "
+                      f"<p>{NT.title_of(episode or vid, start=True)} is now 'made for kids' on YouTube (comments, notifications and personalised ads are off). "
                       "We uploaded it as NOT made for kids. Check it in YouTube Studio; if you disagree, change the audience setting there.</p>")
         except Exception as e: log(f"kids alert not sent: {str(e)[:120]}", "WARN", episode)
     return mfk

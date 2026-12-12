@@ -3,10 +3,9 @@ from __future__ import annotations
 import csv, datetime as dt, html, io, json, os, re, statistics, zipfile
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
-EXPIRY_SEED = [("Claude Max plan (back to Pro)", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),
+EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
                ("Google AI Pro (Jio)", "2028-03-13", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"),
                ("GitHub merge key (GH_MERGE_TOKEN)", "", "GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Regenerate; paste as the secret"),
-               ("Claude Code key (CC_OAUTH_TOKEN)", "", "Run 'claude setup-token' (Codespaces or laptop) and paste as the secret"),
                ("Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "", "Regenerate the fine-grained token; paste into the Cloudflare Worker secret"),
                ("Meta WhatsApp token (WA_TOKEN)", "", "Business Settings -> System users -> Generate token; paste as the secret"),
                ("Meta Page key (META_PAGE_KEY)", "", "Business Settings -> System users -> Generate token with the Page's rights; paste as the secret"),   # v12 DRIFT S8 step 24
@@ -40,8 +39,8 @@ def _policy_answer(row, choice):
         from whatifs.manage import hold_scheduled
         set_setting("PAUSED_UNTIL", (now_utc() + dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")); return f"paused 7 days ({hold_scheduled('policy watch')} scheduled video(s) held)"
     if c.startswith("BUILDFIX"):
-        from whatifs.builds import request_build
-        return "fix build started" if request_build("POLICY FIX: " + str(row.get("text", ""))[:3000] + " Adapt the pipeline so it complies; keep every K-rule; tests.", "feature") else "build could not start"
+        from whatifs.builds import request_build, said
+        return "fix build started" if request_build("POLICY FIX: " + str(row.get("text", ""))[:3000] + " Adapt the pipeline so it complies; keep every K-rule; tests.", "feature") else said(False)
     return "recorded"
 
 # ------------------------------------------------------------------ Expiry calendar
@@ -52,6 +51,14 @@ def ensure_expiry_seed():
         from whatifs import drift as DR
         new += [r for r in DR.graph_rows() if r["item"] not in have]
     if new: st.append("Expiry_Calendar", new)
+
+# item 630 (TOOLS I3): rows the pipeline no longer uses - never reminded, never asked, never on his panel; kept in his Sheet (nothing is deleted)
+RETIRED_KEYS = ("CC_OAUTH_TOKEN",)
+RETIRED_ITEMS = ("Claude Max plan (back to Pro)",)      # the old name of "Anthropic key balance check" (a filter, never shown)
+
+def retired(item):
+    """A calendar row of a key or a plan the pipeline no longer rests on (RETIRED_KEYS, RETIRED_ITEMS): it is skipped everywhere."""
+    return str(item or "") in RETIRED_ITEMS or row_key(item) in RETIRED_KEYS
 
 READ_BY_PROBE = ("GH_MERGE_TOKEN", "META_PAGE_KEY", "META_TOKEN", "WA_TOKEN", "G_REFRESH")   # v12 DRIFT S8 step 24: keys a probe dates (drift.probe_tokens; G_REFRESH by preflight.signin_dated)
 _ROW_KEY = re.compile(r"\(([A-Z][A-Z0-9_]+)")
@@ -70,30 +77,63 @@ def mark_noend(st, r, now=None):
 def _undated(st, r, NT):
     """v12 DRIFT S8 step 24: a calendar row WITHOUT a date that no probe could date sends ONE card ever (tag nodate, kind token_undated) - before
     this it could never alarm. Skipped: a row tagged noend (read: no end) or nodate (asked once); a key a probe reads while it is set (it dates the
-    row or tags it noend); DRIFT_ON FALSE (the older behaviour). GH_DISPATCH_TOKEN and CC_OAUTH_TOKEN cannot be read from here. Returns the cards sent."""
+    row or tags it noend); DRIFT_ON FALSE (the older behaviour). GH_DISPATCH_TOKEN cannot be read from here (a retired row is never asked: retired). Returns the cards sent."""
     tags = [x for x in str(r.get("reminded") or "").split(",") if x]
     if not S("DRIFT_ON", bool) or {"noend", "nodate"} & set(tags) or not r.get("item"): return []
     k = row_key(r["item"])
     if k in READ_BY_PROBE and os.environ.get(k): return []
-    NT.send("token_undated", f"{r['item']}: this key has no end date on record: type the date it shows where it was made (its Expiry_Calendar row, "
-            "'expires', as YYYY-MM-DD)", tier="week", default="it is asked once, never again", expires_h=168, dedupe_key=f"expiry|{r['item']}|nodate")
-    st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join(tags + ["nodate"])}); return [f"{r['item']}:nodate"]
+    st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join(tags + ["nodate"])}); return [f"{r['item']}:nodate"]      # TOOLS PART B W3: told on ONE card (`_undated_card`)
+
+UNDATED_KEY = "expiry|nodate|"      # TOOLS PART B W3: the one card of the keys with no end date
+
+def _undated_card(st, items, NT, now):
+    """TOOLS PART B W3 (item 638: nothing piles up): the keys a pass found with no end date, on ONE card that lists them (asked once, as each row's
+    tag nodate says); the card leaves by itself once no key it could list waits for a date (`expiry_check`)."""
+    if items:
+        NT.send("token_undated", "These keys have no end date on record, so no reminder can come before one stops: " + "; ".join(items) + ". Where each was made, "
+                "it shows its end date: type it in your Sheet's Expiry_Calendar tab, beside the key, under 'expires' (as 2027-01-31).", tier="week",
+                default="it is asked once, never again", expires_h=168, dedupe_key=UNDATED_KEY + now.strftime("%Y-%m-%d"))
+        return
+    waits = [r for r in st.rows("Expiry_Calendar") if not retired(r.get("item")) and not str(r.get("expires") or "").strip()
+             and "nodate" in str(r.get("reminded") or "").split(",") and "noend" not in str(r.get("reminded") or "").split(",")]
+    if not waits: NT.close_key(UNDATED_KEY, "every key on it has its end date", prefix=True)
 
 def expiry_check(now=None):
     """14 days before = 'week' card; 3 days before = 'now' card (urgent); each once. Returns the cards sent."""
     from whatifs import notify as NT
-    now = now or now_utc(); st = store(); sent = []
+    now = now or now_utc(); st = store(); sent = []; und = []
     for r in st.rows("Expiry_Calendar"):
+        if retired(r.get("item")): continue                                  # item 630 (TOOLS I3): nothing asks him for a plan token again
         try: d = dt.date.fromisoformat(str(r.get("expires") or ""))
-        except ValueError: sent += _undated(st, r, NT); continue
+        except ValueError: und += _undated(st, r, NT); continue
         left = (d - now.date()).days; done = str(r.get("reminded") or "")
+        if renewed(r): continue                                                # FACE2 F6: his Done on this date's card - no further card for this date
         for days, tier, tag in ((14, "week", "14"), (3, "now", "3")):
             if 0 <= left <= days and tag not in done.split(","):
                 NT.send("expiry", f"{r['item']} expires on {d:%d %b %Y} ({left} days). How to renew: {r.get('renew', '')}", [("Done", "RENEWED")], tier=tier, urgent=tier == "now",
                         default="reminder again nearer the date" if tier == "week" else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{tag}")
                 st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [tag])}); sent.append(f"{r['item']}:{tag}")
                 break
-    return sent
+    _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
+    return sent + und
+
+def renewed(r):
+    """FACE2 F6: True when his Done ("RENEWED") was given for the date this calendar row holds now (tag renewed:<date>); a new date typed in its
+    row brings its reminders back."""
+    return f"renewed:{str(r.get('expires') or '').strip()}" in str(r.get("reminded") or "").split(",")
+
+def _expiry_answer(row, choice):
+    """FACE2 F6: his "Done" on an expiry card is heard: its Expiry_Calendar row is tagged renewed for the date it showed (expiry_check sends no
+    further card for it, the urgent 3-day one included; the keys line and the health list move on) and the item's other open expiry cards close."""
+    if str(choice).strip().upper() != "RENEWED": return "recorded"
+    from whatifs import notify as NT
+    item = str(row.get("dedupe_key") or "")[len("expiry|"):].rsplit("|", 1)[0]; st = store()
+    r = next((x for x in st.rows("Expiry_Calendar") if x.get("item") == item), None)
+    if not r: return "recorded"
+    tags = [x for x in str(r.get("reminded") or "").split(",") if x]
+    if not renewed(r): st.update("Expiry_Calendar", "item", item, {"reminded": ",".join(tags + [f"renewed:{str(r.get('expires') or '').strip()}"])})
+    NT.close_key(f"expiry|{item}|", "you renewed it", prefix=True)
+    return f"noted: {item} is renewed"
 
 # ------------------------------------------------------------------ Weekly backup
 def backup(now=None):
@@ -152,22 +192,31 @@ def advisor(now=None):
     return NT.send("advisor", text, [("Discuss", "DISCUSS advisor"), ("OK", "OK")], tier="week", default="noted", expires_h=24 * 6, dedupe_key=f"advisor|{now:%G-W%V}")
 
 # ------------------------------------------------------------------ Health (dashboard)
+RUN_GAP_MIN = 20      # FACE2 F10: Run_Log has no run id - a job's lines more than this many minutes apart belong to different runs
+
 def last_runs():
-    out = {}
+    """Each job of the last 400 Run_Log rows, judged on its NEWEST run only (FACE2 F10): its newest lines, each within RUN_GAP_MIN minutes of
+    the next; one ERROR of an older run no longer keeps the health tile red after good runs."""
+    by = {}
     for r in store().rows("Run_Log")[-400:]:
-        j = r.get("job") or ""
-        if not j: continue
-        o = out.setdefault(j, {"workflow": j, "ok": True, "at": r.get("ts")})
-        o["at"] = r.get("ts")
-        if str(r.get("level", "")).upper() == "ERROR": o["ok"] = False
-    return list(out.values())[-8:]
+        if r.get("job"): by.setdefault(r["job"], []).append(r)
+    out = []
+    for j, rows in by.items():
+        run = [rows[-1]]
+        for r in reversed(rows[:-1]):
+            a, b = parse_iso(r.get("ts")), parse_iso(run[-1].get("ts"))
+            if not a or not b or (b - a).total_seconds() > RUN_GAP_MIN * 60: break
+            run.append(r)
+        out.append({"workflow": j, "ok": not any(str(x.get("level", "")).upper() == "ERROR" for x in run), "at": rows[-1].get("ts")})
+    return out[-8:]
 
 def expiring():
     out = []
     for r in store().rows("Expiry_Calendar"):
-        if r.get("expires"): out.append({"name": r.get("item"), "date": r.get("expires")})
+        if r.get("expires") and not renewed(r) and not retired(r.get("item")): out.append({"name": r.get("item"), "date": r.get("expires")})      # FACE2 F6: a key he marked renewed is not "next to end"; item 630 (TOOLS I3): nor a retired plan row
     return sorted(out, key=lambda x: x["date"])[:6]
 
 def register():
     from whatifs import notify as NT
     NT.register("policy", on_answer=_policy_answer)
+    NT.register("expiry", on_answer=_expiry_answer)                          # FACE2 F6: the card's "Done" (RENEWED) had no handler

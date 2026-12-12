@@ -40,6 +40,19 @@ def _js_list(v):
 def _row(ref, rows=None):
     return next((r for r in (store().rows(TAB) if rows is None else rows) if str(r.get("ref")) == str(ref)), None)
 
+def eye_row(ref, title, action_id):
+    """PART O O3: the row of a Short put to his eye (touches.eye_card), made at the card - so the verdict ask after publication never comes for it;
+    its url and topic are filled when it is public (sync). Written here, where tab Owner_Verdicts is written (TOOLS JOIN: test_v12_floor pins one
+    writer). Nothing when the row exists."""
+    if _row(ref) is None:
+        store().append(TAB, [dict(EMPTY, ref=ref, kind="short", title=title, url="", topic="", floor="", asked=iso(), action_id=action_id, via="eye")])
+
+def eye_why(ref, words):
+    """PART O O3: his one tap of why a Short was not published (touches.eye_why), kept as the text of his verdict - never over words he typed.
+    Written here, the tab's one writer (TOOLS JOIN: test_v12_floor)."""
+    r = _row(ref)
+    if r is not None and not str(r.get("text") or "").strip(): store().update(TAB, "ref", ref, {"text": words})
+
 # ------------------------------------------------------------------ what the floor said of a long video (computed again, through floor.again alone)
 def _sessions(ep):
     """The floor sessions of one episode on tab Floor_Log, oldest first: [(session_id, rows)]."""
@@ -102,8 +115,11 @@ def _short_row(r):
 
 def _ask(ref, kind, title, url, key=None):
     from whatifs import notify as NT
-    text = (f"Your verdict on the new {'Short' if kind == 'short' else 'video'} '{title}': {url} - one tap. If you want to say why: tab Owner_Verdicts, row {ref}, "
-            f"column text - your Sheet is private; the mail link's title is a public page, never type the why there.")
+    text = (f"Your verdict on the new {'Short' if kind == 'short' else 'video'} '{title}': {url} - tap Good or Not good. To say why, type it in your Sheet's "      # TOOLS PART B W6: no id, no "row SH..."
+            f"Owner_Verdicts tab, on the row of '{title}', under 'text' (your Sheet is private; the mail link's title is a public page, never type the why there).")
+    if kind == "short":                                            # PART O O1: a Short made from his idea says so on its card
+        from whatifs import touches as TO
+        text = TO.idea_line(ref).strip() + (" " if TO.idea_line(ref) else "") + text
     return NT.send("owner_verdict", text, [("Good", f"VERDICT {ref} UP"), ("Not good", f"VERDICT {ref} DOWN")], episode=ref, tier="now",
                    expires_h=S("OWNER_VERDICT_EXPIRES_H", float), dedupe_key=key or f"verdict|{ref}",
                    default="no verdict is recorded" if S("TWO_SCREENS_ON", bool) else None)      # v12 B-OWNER (PART 7): a card says what his silence does
@@ -148,6 +164,16 @@ def sync(now=None):
         row = dict(EMPTY, **base, asked=iso(now), action_id=aid); st.append(TAB, [row])
         asked += 1; n += 1; log(f"owner verdicts: asked about the {kind} '{row['title'][:60]}' ({row['ref']})")
         if kind == "short" and MAKER.on(): MAKER.ask(row["ref"], row["title"])      # v12 V1c (3.3): the second message - his own last words for this topic
+    if MAKER.on():                                                  # TOOLS JOIN (the desk's ruling on V1c against O3, his item 557): a Short his eye saw (touches.eye_card made its
+        eye = {x.get("id") for x in st.rows("Owner_Actions") if x.get("kind") == "special_ready"}      # row at the card, so the ask above never comes) gets its public url and topic
+        pub = {str(x.get("id")): x for x in st.rows("Ladder") if x.get("yt_id") and x.get("state") != "MADE"}      # (his line is found by topic) and his line is asked ONCE once it is
+        sent = {str(x.get("episode_id")) for x in st.rows("Owner_Actions") if x.get("kind") == "maker_line"}      # public - by his Good or his silence; a Short he refused is never public
+        for r in st.rows(TAB):
+            src = pub.get(str(r.get("ref")))
+            if r.get("kind") != "short" or not src or not (r.get("via") == "eye" or r.get("action_id") in eye): continue
+            base = _short_row(src); fill = {k: base[k] for k in ("url", "topic") if not str(r.get(k) or "").strip() and base[k]}
+            if fill: st.update(TAB, "ref", r["ref"], fill)
+            if str(r["ref"]) not in sent: MAKER.ask(r["ref"], r.get("title") or base["title"]); sent.add(str(r["ref"]))
     for r in st.rows(TAB):                                          # (3) a verdict he typed in the Sheet
         if r.get("seen") or not str(r.get("verdict") or "").strip(): continue
         v = read(r["verdict"])
@@ -163,6 +189,7 @@ def sync(now=None):
         for r in st.rows(TAB):
             if str(r.get("maker_line") or "").strip() and not str(r.get("line_seen") or "").strip():
                 st.update(TAB, "ref", r["ref"], {"line_seen": iso(now)}); MAKER.typed(r)
+        MAKER.passed(st.rows(TAB))                                  # TOOLS PART B W10: the ask for his line leaves once its use has passed
     return n
 
 # ------------------------------------------------------------------ his verdict, kept; D13's run scores the floor against it
@@ -242,14 +269,14 @@ def _answer(row, choice):
     spent the message: the same ask is sent ONCE more, then he is pointed to the tab."""
     ref = str(row.get("episode_id") or ""); p = str(choice).split(None, 3)
     if len(p) >= 3 and p[0].upper() == "VERDICT" and p[1] == ref and p[2].upper() in ("UP", "DOWN"):
-        out = record(ref, p[2].lower(), "", "tap") or f"{ref}: your verdict is already kept"
-        if len(p) > 3: out += f" Your words after {p[2].upper()} were not stored: the mail link's title is a public page - type the why in tab Owner_Verdicts, row {ref}, column text."
+        out = record(ref, p[2].lower(), "", "tap") or "Your verdict on that video is already kept."
+        if len(p) > 3: out += f" Your words after {p[2].upper()} were not stored: the mail link's title is a public page - type the why in your Sheet's Owner_Verdicts tab, under 'text'."
         return out
     if not told(ref, "ask2"):
         r = _row(ref) or {}
         store().update(TAB, "ref", ref, {"action_id": _ask(ref, r.get("kind") or "long", r.get("title") or ref, r.get("url") or "", key=f"verdict|{ref}|2")})
         return "I could not read that: tap Good or Not good on the new message"
-    return f"type up or down in tab Owner_Verdicts, row {ref}"
+    return "type up or down in your Sheet's Owner_Verdicts tab, on that video's row, under 'verdict'"
 
 def register():
     from whatifs import notify as NT

@@ -41,14 +41,14 @@ LEVERS = {
     "MAKER_LINE_MAX_WORDS": _n("int", 20, 60, 5, "up", "a longer line of yours makes a longer ending of every film that carries one", ("makers_line",)),      # v12 V1c: the maker's line (D7)
     "ACT_MIN_S": _n("float", 6, 30, 2, "", "", ("camera_path",)), "PLACE_CHANGES_PER_MIN_MAX": _n("float", 0.5, 3, 0.25, "up", GATE, ("camera_path",)),      # v12 V2b: the camera path's acts (D6; DESIGN QUESTION 13 of V2b: ACT_MIN_S has no direction that needs the owner)
     "FORMAT_SHARE_F1": _n("int", 0, 100, 20), "FORMAT_SHARE_F2": _n("int", 0, 100, 20), "FORMAT_SHARE_F3": _n("int", 0, 100, 20),      # v12 V2a: Strategy moves the mix by small steps
-    "SHORT_SHARE_S1": _n("int", 0, 100, 20), "SHORT_SHARE_S2": _n("int", 0, 100, 20), "SHORT_SHARE_S3": _n("int", 0, 100, 20),         # v12 V2c: the Shorts Studio moves its own mix by small steps
+    "SHORT_SHARE_S1": _n("int", 0, 100, 20), "SHORT_SHARE_S2": _n("int", 0, 100, 20), "SHORT_SHARE_S3": _n("int", 0, 100, 20), "SHORT_SHARE_A": _n("int", 0, 100, 20), "SHORT_SHARE_B": _n("int", 0, 100, 20),         # v12 V2c: the Shorts Studio moves its own mix by small steps
     "CHALLENGER_SHARE_HOOK": _n("int", 0, 100, 50), "CHALLENGER_SHARE_TITLE": _n("int", 0, 100, 50), "CHALLENGER_SHARE_SHORT": _n("int", 0, 100, 50),      # v12 V4b step 8b: the challenger's three share levers (100 -> 50 -> 0)
     "SHORT_MIN_S": _n("int", 10, 40, 5, "down", GATE, ("short_shape",)), "SHORT_MAX_S_S1": _n("int", 20, 60, 5, "up", GATE, ("short_shape",)),
     "SHORT_MAX_S_S2": _n("int", 20, 60, 5, "up", GATE, ("short_shape",)), "SHORT_MAX_S_S3": _n("int", 20, 60, 5, "up", GATE, ("short_shape",)),
     "SHORT_HOOK_WORDS_MAX": _n("int", 4, 20, 2, "up", GATE, ("short_open",)), "SHORT_HOOK_BY_S": _n("float", 1.5, 6, 1, "up", GATE, ("short_open",)),
     "SHORT_NUMBERS_MAX": _n("int", 0, 4, 1, "up", GATE, ("short_plain",)), "SHORT_EXPERT_MAX": _n("int", 0, 3, 1, "up", GATE, ("short_plain",)),
     "EXPLORE_ROUNDS_WEEK": _n("int", 0, 14, 2),      # v12 V4c step 5: the explore rounds a week on the credit (D1: RULE CREDIT paces it)
-    "BUILD_CAPS": _j("build", 0, 600, "up", "a larger cap lets a build use more of your Claude plan"),      # v12 V4c step 17: the caps of a build the organisation asks for (D11)
+    "BUILD_CAPS": _j("build", 0, 600, "up", "a larger cap lets a build use more turns and minutes of the month's build money"),      # v12 V4c step 17; item 630 (TOOLS I3): a build is paid by the pipeline's own key, inside the build money door: the caps of a build the organisation asks for (D11)
     "DOCTOR_SHARE_PCT": _n("int", 0, 100, 50),      # v12 V4c step 4: the share of long videos whose script the doctor reads a second time on the credit (D4)
     "GOLD_PAIRS_PER_CARD": _n("int", 10, 100, 10),      # v12 V4c step 3: the gold pairs seeded for each card (30 to 100 pairs: a score near 80% has a standard error of 7.3 points on 30, 4.0 on 100)
     "EXAM_PASS_PCT": _n("int", 60, 95, 5, "down", GATE),      # v12 V4c step 3: the share of code-planted pairs a judge must get right; lowering it needs him
@@ -97,7 +97,7 @@ LEVERS = {
     "OBS_ALPHA": _n("float", 0.01, 0.2, 0.05, "up", GATE, ("research_cadence",)),       # v12 V5 step 7: the margin of a pattern (D2; loosening needs the owner)
 }
 
-# The eleven levers (v12 V4c step 17, RUL-H17R: + BUILD_CAPS -> locked_words; a build runs on his Claude plan, no rupee, so never above_cap) whose owner reason is its own sentence (not one of the four above) are all "locked_words" (RULINGS_U3h 1): each is a gate, a plan or something he
+# The eleven levers (v12 V4c step 17, RUL-H17R: + BUILD_CAPS -> locked_words; its turns and minutes are asked in locked words - item 630: a build's rupees are the build money door's, never above_cap) whose owner reason is its own sentence (not one of the four above) are all "locked_words" (RULINGS_U3h 1): each is a gate, a plan or something he
 # relies on - MONTH_RESERVE_INR's "it removes the month's safety reserve" buys nothing at a price, it lowers the floor under his money, so it is never "above_cap".
 ASK.update({LEVERS[k]["why"]: "locked_words" for k in ("VIEW_FLOOR_REFS_MAX", "VIEW_FLOOR_DOWNS_MAX", "MAKER_LINE_MAX_WORDS",
             "ROOM_MODE", "DRAWN_TEXT_MIN_PCT", "DEEP_TRIAL_ON", "CASEFILES_ON", "BRAIN_ON", "MONTH_RESERVE_INR", "PREFLIGHT_ON", "BUILD_CAPS")})

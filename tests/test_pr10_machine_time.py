@@ -553,3 +553,51 @@ def test_r9_a_ticks_code_crash_is_repaired_and_a_sheets_quota_error_is_skipped()
             .replace("ModuleNotFoundError: No module named 'cv2'", "RuntimeError: Sheets busy after retries").replace('"quota": 0', '"quota": 5'))
     google = real.replace("ModuleNotFoundError: No module named 'cv2'", "RuntimeError: Sheets 403: Quota exceeded for quota metric 'Read requests' and limit 'Read requests per minute per user'")
     assert (_skip_step_reads(real), _skip_step_reads(busy), _skip_step_reads(google)) == ("repaired", "skipped", "skipped")
+
+
+# ------------------------------------------------------------------ LIVE_AUDIT M3 (A2/A3): a no-op tick does not download Python and its packages again
+def test_m3_the_tick_restores_its_python_and_packages_and_installs_only_on_a_miss():
+    """LIVE_AUDIT M3 (A2/A3; run 48602839556 'ACTION {"action": "idle"}', 160 s = 3 billed minutes). MEASURED from the 81 saved idle ticks of 8-10 Dec
+    (medians): set up 1.5 s, checkout 4.0 s, setup-python 21.0 s (it downloads Python 3.11 on ubuntu-slim every tick), pip 18.6 s (the same four
+    packages every tick), the app 87.6 s; total 137.3 s = 3 billed minutes. MENDED: the tick restores the runner's Python folder - Python and the
+    four packages already installed - from GitHub's cache, keyed by the workflow's own text, BEFORE setup-python (which then finds it); pip runs only
+    on a miss. A due tick runs the same Python 3.11, the same pip line and the same command; the produce and release jobs are untouched."""
+    tick = _wf("pipeline.yml")["jobs"]["tick"]; steps = tick["steps"]
+    uses = [s.get("uses", "") for s in steps]
+    i_cache = next(i for i, s in enumerate(steps) if s.get("uses", "").startswith("actions/cache@"))
+    i_py = uses.index("actions/setup-python@v6")
+    i_pip = next(i for i, s in enumerate(steps) if str(s.get("run", "")).startswith("pip install"))
+    assert uses[0] == "actions/checkout@v6" and 0 < i_cache < i_py < i_pip, uses
+    c = steps[i_cache]; assert c["uses"] == "actions/cache@v5" and c["with"]["path"] == "${{ runner.tool_cache }}/Python" and c.get("id") == "pycache"
+    assert c["with"]["key"] == "tick-python-${{ runner.os }}-${{ hashFiles('.github/workflows/pipeline.yml') }}" and "restore-keys" not in c["with"]      # an exact hit only: the pip line is in the key
+    assert steps[i_py]["with"] == {"python-version": "3.11"}
+    assert "if" not in steps[i_pip]      # REVIEW1 B14: was `if: steps.pycache.outputs.cache-hit != 'true'` - on a hit a newer Python patch had no packages and every tick failed on import; pip now runs on every tick (a hit finds them installed)
+    assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"')
+    assert steps[i_pip + 1] == {"id": "t", "run": "python -m whatifs.cli tick"}          # the tick right after the install (M9 item 9 adds only its failure upload after it)
+    pl = _wf("pipeline.yml")["jobs"]
+    for j in ("owner_inbox", "produce", "release"): assert not any(str(s.get("with", {}).get("path", "")).endswith("/Python") for s in pl[j]["steps"]), j      # nothing else changed
+
+
+# ------------------------------------------------------------------ LIVE_AUDIT M9 item 10 (G10): firstrun's quota line reads only the last 24 hours
+def test_m9_10_firstrun_counts_only_the_quota_errors_of_the_last_24_hours():
+    """LIVE_AUDIT M9 item 10 (G10): one Sheets quota error days old kept firstrun's 'no quota error in the log' red on every later run. MENDED:
+    only a quota error of the last 24 hours makes it red; an older one is not counted (the line says so); a fresh one still is."""
+    from whatifs import firstrun as FR
+    now = core.now_utc(); st = core.store()
+    def line(): out = []; FR._g3(st, out); return next(r for r in out if r["what"] == "no quota error in the log")
+    st.append("Run_Log", [{"ts": core.iso(now - dt.timedelta(hours=30)), "job": "tick", "level": "ERROR", "message": "tick crashed: Sheets busy after retries"}])
+    r = line(); assert r["ok"] is True and r["line"] == "Run_Log: no Sheets quota error in the last 24 hours", r
+    st.append("Run_Log", [{"ts": core.iso(now - dt.timedelta(hours=2)), "job": "tick", "level": "ERROR", "message": "Sheets 429: busy"}])
+    r = line(); assert r["ok"] is False and r["line"].startswith("Run_Log: a Sheets quota error at ") and "the tick sent too many calls" in r["line"], r
+
+
+# ------------------------------------------------------------------ LIVE_AUDIT M9 item 9 (G9): a failing tick leaves its error for the Repair Bot
+def test_m9_9_a_failing_tick_uploads_its_last_error_before_it_exits():
+    """LIVE_AUDIT M9 item 9 (G9; repair runs 47639055902, 47647969208 after the tick's cv2 crash: 'no valid artifacts found to download'). The tick
+    wrote its crash nowhere and uploaded nothing. MENDED: the tick writes its crash to last_error.txt (WI_CRASH_FILE, as produce and release) and a
+    failed tick uploads it as error-<run id> - the artifact repair.yml downloads - before the job ends; a tick that passed uploads nothing."""
+    wf = _wf("pipeline.yml")["jobs"]; tick = wf["tick"]
+    assert tick["env"]["WI_CRASH_FILE"] == "last_error.txt"
+    last = tick["steps"][-1]; prod = wf["produce"]["steps"][-1]
+    assert last == prod and last["if"] == "failure()" and last["uses"] == "actions/upload-artifact@v6", (last, prod)
+    assert last["with"] == {"name": "error-${{ github.run_id }}", "path": "last_error.txt", "retention-days": 3}

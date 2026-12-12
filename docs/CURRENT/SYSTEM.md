@@ -5,12 +5,12 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 
 ## 1. Facts (read from the code)
 - Channel: "Reality on Trial" (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
-- Money: hard cap Rs 5,350 a month, everything included (`BUDGET_CEILING_INR`); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
-- Quality: 94 HARD contract checks (52 at the script stage and 28 on the final video of an episode, 6 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
+- Money: Rs 6,500 a month allowed as a ceiling, everything included, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); the cap cells for AI and services (`BUDGET_CEILING_INR`) hold Rs 5,800 on his Sheet (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
+- Quality: 103 HARD contract checks (52 at the script stage and 29 on the final video of an episode, 8 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
-- Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice engine `gemini`.
-- Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 8 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 168 code modules, 1243 settings, 118 Sheet tabs, 25 GitHub workflows.
+- Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 6; Google's voice, engine `gemini`, is its whole stand-by).
+- Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
+- Size: 179 code modules, 1382 settings, 120 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -39,7 +39,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Version labels and rule numbers inside code comments are history labels, not instructions.
 - Retired concepts (18 rules). Naming one in a current doc, a module docstring or a prompt fails Plan Guard, the tests and check `docs_current`:
   - `brand_what_ifs`: the brand is Reality Engine and the show is Reality on Trial.
-  - `old_month_cap`: the cap is Rs 5,350 a month as shipped (his item 395, 2 Dec 2026); the live Sheet holds Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); November 2026 only: Rs 5,226.
+  - `old_month_cap`: the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the live Sheet holds Rs 5,800 a month for AI and services (the cap cells) until his budget tap; Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); November 2026 only: Rs 5,226.
   - `kling_v3_path`: the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists.
   - `kling_25_hero`: the hero clip model is picked by value from the table CLIP_MODELS (whatifs/clips.py): the best-ranked model the month's plan can pay; older Kling models exist only as fallback rungs of MODEL_LADDERS.
   - `table_read_room`: the writers' room is v2 (diverse drafts + blind cross-family jury + one checklist revision); the table read belongs to the optional room v1.
@@ -146,22 +146,31 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | moving_share | final | the share of the finished film that really moves - measured on the file where the renderer played a clip made by a model - is at least MOVING_SHARE_MIN_LONG, and the seconds of clip the video paid for are on screen and moving (the motion ladder) |
 | stock_share | final | real footage (NASA, Pexels) is a short anchor: STOCK_SHARE_MAX_PCT of the film at most, never the first picture, never two in a row, changed, no clip whose title names a person, every credit in the description |
 | viewer_floor | final | the judged floor: two strong first-time viewers of two model families named the first minute of this film over the video the owner rejected in every look, and kept the planted ladder - a film they cannot tell from it is held (the judged floor) |
+| film_stranger | final | a stranger who sees ONLY the first LONG_STRANGER_S seconds of the finished long video, with its sound (one call), says what it is about, understood it by LONG_GET_IT_BY_S, heard a clear voice and would keep watching at least LONG_WATCH_MIN of 10 - a miss or a call that could not look keeps the film from his silence (private, his review card); never a hold of the upload, never a repair |
 | look_bar | final | the look bar for a long video: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the film's own flattened picture did not; its free fix is one more render with more light, a livelier place and more changes of framing; a long video still below the bar after it is kept and waits for his tap on its own card, never more than LOOK_HOLDS_MAX_RUN in a row |
 | makers_line | final | the maker's line: a film that carries his line ends on it word for word after its lead-in, over the film's last picture, with the line on his record and in the description that is sent; a film without one speaks and writes none (the maker's line) |
 | takeaways_written | final | every department run of this episode finished its six steps and wrote a valid takeaway |
 | short_open | short | a Short opens on the moving promise picture, its hook has at most SHORT_HOOK_WORDS_MAX words and ends inside SHORT_HOOK_BY_S seconds of the real voice, the promise text is on screen in the first second (the viewer's seat for a Short) |
 | short_plain | short | a Short a layman follows on one listen: one number at most, no expert word (the viewer's seat for a Short) |
 | short_shape | short | a Short has its format's length, hands its last line back to the first, asks for nothing, is an animated clip in every second and loops into its first frame, captions above the buttons (the viewer's seat for a Short) |
+| short_sights | short | a Short shows a new sight every few seconds, each planned from the sentence it is under: at least SHORT_SIGHTS_MIN different pictures per 30 s, none longer than SHORT_HOLD_MAX_S, at most SHORT_REPEAT_MAX_PCT replayed (the loop included), no two neighbours of the same subject and framing, the viewer's body only where a line is about it (PR14) |
 | short_kept | short | a Short is what its Short format says and is not like the last ten Shorts (Short formats as data) |
+| short_story | short | a Short of format A follows from its title's question: its format's count of scenes, the subject the title asks about in every scene's picture, the label of the time passed climbing, the verdict in two words, the last line unfinished (JOB 3; another format: not part of it) |
 | short_contract | short | every department that worked on a Short (the Shorts Studio, Sound, Audience) ran under the department contract before the short gate |
 | short_psyche | short | every Short carries its drives: one tag of psyche.DRIVES for the premise, the title, the hook and each line, the lead never the house constant - checked before anything is made |
 | compilation_new | compilation | 35%+ of the month's compilation is new spoken commentary (COMPILATION_NEW_MIN), measured on its finished file |
 | compilation_shape | compilation | the month's compilation runs at least COMPILATION_MIN_S seconds, holds at least COMPILATION_CASES_MIN cases, shows none twice and frames each by a comment before and after |
 | compilation_words | compilation | the month's compilation was judged before its voice was bought: its new words repeat no earlier compilation, no claim is judged wrong, and every look of two strong models put them above the cases' own words and above a fixed frame |
 | short_moving | short_file | a Short moves in every second: every half second of its finished file changes (the motion ladder) |
+| short_first | short_file | frame 1 of a Short reads on a phone in daylight: at least SHORT_FIRST_LUMA_MIN bright and SHORT_FIRST_CONTRAST_MIN spread of grey in the band that never carries words, measured on the finished file (PR14) |
 | short_sound | short_file | a Short sounds from its first frame: its place's own sound inside SHORT_SOUND_BY_S seconds at full level, the guide's first word inside SHORT_VOICE_BY_S seconds - measured on the finished file |
 | short_variety | short_file | the Short's pictures are not mostly near-copies of the pictures of one of our last ten Shorts |
 | short_look | short_file | the look bar for a Short: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the Short's own flattened picture did not; a Short below the bar twice - the second time after its free re-grade - is kept and waits for his tap, never more than LOOK_HOLDS_MAX_RUN Shorts in a row; a call that cannot be calibrated holds nothing |
+| short_type | short_file | the top line and the captions of a Short of format A read at a glance on a phone: each at least SHORT_TYPE_MIN_PCT of the frame height, measured on the made file (JOB 3; another format: not part of it) |
+| short_open_move | short_file | the first three seconds of a Short of format A move: every half second changes and the frame at 3 s has travelled from frame 1, measured on the made file (JOB 3) |
+| short_scenes | short_file | a Short of format A shows its planned scenes: the scenes counted on the made file are the plan's, inside the format's range (JOB 3) |
+| short_stranger | short_file | a stranger who sees ONLY the finished Short, with its sound (one call), says in one sentence its premise's subject and event, understood it by SHORT_GET_IT_BY_S, found at most SHORT_MISMATCH_MAX scenes whose picture does not show what the voice says, heard a clear voice and would watch again at least SHORT_WATCH_MIN of 10 - code decides (his item 623) |
+| short_bed | short_file | a Short of format A sounds a music bed 6 to 26 dB under the voice and an accent on every scene change, measured on the made file (JOB 3) |
 | release_sheet | release | every setting of a Short's release sheet that code sets was kept by YouTube, Instagram and Facebook as each platform itself answers (or was repaired once), and each got the one master file (the release sheet) |
 
 ## 6. Settings that matter (defaults from `core.DEFAULTS`; the live Sheet wins)
@@ -169,9 +178,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 
 | setting | default | meaning |
 |---|---|---|
-| BUDGET_CEILING_INR | 5350 | hard monthly spending cap: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, retries and repairs (Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026): the live Sheet holds 5800; this default only seeds a new Sheet; the 5350 here is his item 395 of 2 Dec 2026; it stays the hard cap: the plan is costed with the 1.10 margin, and the Rs 300 reserve, the organisation's caps and the chat's cap sit inside it; a single month can be overridden in MONTH_CAP_OVERRIDES) |
-| BUDGET_FLOOR_INR | 5350 | monthly budget floor; paired with the ceiling for a hard cap (Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026): the live Sheet holds 5800; this default only seeds a new Sheet; the 5350 here is his item 395 of 2 Dec 2026; Rs 300 of it for special reels and the organisation features) |
-| MONTH_CAP_OVERRIDES | (blank) | one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 5,350 as shipped, his item 395; the live Sheet holds Rs 5,800, his items 548 and 560)) |
+| BUDGET_CEILING_INR | 6370 | hard monthly spending cap: pictures, clips, Claude writing incl. thinking, Gemini incl. TTS, the new voice and sound, retries and repairs - the same seed as BUDGET_FLOOR_INR (the standing need, a NEW Sheet only; his live Sheet holds 5800 and changes only by his tap). It stays the hard cap: the plan is costed with the 1.10 margin, the Rs 300 reserve, the organisation's caps and the chat's cap sit inside it; what yields first when it is too small is governor.YIELD_STEPS (the new tools, never a video, a Short or a hero second); a single month can be overridden in MONTH_CAP_OVERRIDES |
+| BUDGET_FLOOR_INR | 6370 | monthly budget floor; paired with the ceiling for a hard cap (the cap cells: AI and services). THE TOOLS JOIN PART B (h6, h8): this default only seeds a NEW Sheet - his live Sheet holds 5800 (his items 548 and 560, 6 Dec 2026) and changes only by HIS tap on the budget card (governor.budget_figure, never above BUDGET_ALL_IN_INR less GITHUB_MONTH_MOST_INR: Rs 6,375). 6370 = the STANDING NEED (governor.month_need_inr(full_library=True)): the smallest limit, to Rs 10, at which 4 long videos and 12 Shorts with every new tool on (the new voice, the clips' own sound, the Shorts' music) and the sound library full pay the hero clip model (USD 0.02 a second), measured on both clocks, Dec 2026 and Jan 2027 prices; it was 5350, his item 395 of 2 Dec 2026 |
+| MONTH_CAP_OVERRIDES | (blank) | one-month caps 'YYYY-MM=INR,...' set by the owner (the v11 upgrade writes 2026-11=5226: Rs 1,226 already spent + Rs 4,000 approved on 9 Nov for the rest of November; December is back to the BUDGET_CEILING_INR cap (Rs 6,370 as shipped, the tools join part B h6, was Rs 5,350, his item 395; the live Sheet holds Rs 5,800, his items 548 and 560)) |
 | BUDGET_GUARD_PCT | 90 | at this % of the cap, extras pause (spin-offs, tool tests, follow-up Shorts); long episodes and the Shorts of the cadence keep their money; one alert per month |
 | BREAKOUT_FUND_CAP_INR | 1000 | the most that carries over |
 | BUDGET_MODE | standard | standard / runway (owner's tap: email link 'MODE RUNWAY' / dashboard) / growth (set by itself when revenue exists, GROWTH_AUTO_ON) |
@@ -184,7 +193,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | PUBLISH_DAYS | Sat | US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor |
 | SHORTS_TRACK_ON | TRUE | standalone Shorts - every topic starts as a Short (v12 V2c-b: SHORTS_PER_WEEK and SHORTS_PER_MONTH set how many) |
 | SHORTS_PER_WEEK | 3 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in any 7 days (3 = inside the band of 2 to 4 a week in which a Short does best per post). They are spaced 24 x floor(7 / this) hours apart; a follow-up of a winner comes on top |
-| SHORTS_PER_MONTH | 8 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top); his plan is 12 a month (item 547) and the live Sheet holds 12 - this default only seeds a new Sheet. MR-U1e: 8, not 12 - at the shipped defaults the month's money pays 8 Shorts beside 4 long videos on the hero clip model (governor.split already made 8 of the 12); at 8 the line is USD 0.0215 a second, over HeyGen Video 1's 0.02 (9 does not fit). Strategy raises it when month_fit says the money pays more |
+| SHORTS_PER_MONTH | 12 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top); his plan is 12 a month (item 547) and the live Sheet holds 12 - this default only seeds a new Sheet. THE TOOLS JOIN PART B (h6): 12 again (MR-U1e had seeded 8 while the seed cap was 5350): at the seed cap, the standing need (BUDGET_FLOOR_INR), 4 long videos and 12 Shorts pay the hero clip with every new tool on. Strategy raises it when month_fit says the money pays more |
 | LADDER_ON | TRUE | v12 V2c-b (the ladder, D10): TRUE = every topic starts as a Short; a long video is made only about a topic the promote rule took from the Shorts of the last LADDER_WINDOW_DAYS days, or with your recorded override (check topic_ladder) [FALSE = long videos take their topics from the premise bench as before; Shorts are still measured] |
 | LADDER_WINDOW_DAYS | 30 | v12 V2c-b (a lever of Growth and Learning, D10): a Short can be promoted to a long video for this many days after it went public; then its topic is passed over and its kept footage is deleted |
 | SHORT_MASTER_KEEP_DAYS | 0 | v12 B10 (issue 114): 0 = keep everything (as shipped). Set a number of days, for example 90: a Short's master and cover then leave your Drive that many days after the Short went public on every platform and was read back - only files this pipeline made, by their recorded id. They do not go to Drive's bin: this cannot be undone. |
@@ -217,7 +226,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | PARTICLES_ON | TRUE | world particle layer on every still (dust in court/case, embers in the lab, rain in the office, wind outdoors) - independent motion that reads as alive |
 | LIVING_CHARACTERS_ON | TRUE | reaction cutaways show the LOCKED expression still with blinks, breathing and word-synced mouth movement. v12 DRAWN-b (B1, F-2): ON again - the approved art is shown whole at its own shape (living.frame_of) and only portraits the owner locked himself talk (LIVING_HIS_LOCK_ONLY); FALSE turns the cast's cutaways off |
 | LIFE_LAYER_ON | FALSE | breathing warp of the near part of a still. OFF: measured on 9 Nov it reads like a camera zoom (the still detector cannot tell it apart, and neither can a viewer); the world particle layer replaces it |
-| TTS_ENGINE | gemini | gemini = Gemini TTS (two speakers per request, expression tags, word timings derived by code) with automatic fallback to Kokoro on failure; kokoro = the Kokoro blended voices [kokoro] |
+| VOICE_ENGINE_PICK | eleven | tools V1: which voice speaks the videos: eleven = ElevenLabs Eleven v4 on fal (the desk's pick; his tap on the voice card changes it); google = Google's voice exactly as before [google; also what an absent FAL_KEY means] |
+| TTS_ENGINE | gemini | gemini = Gemini TTS (two speakers per request, expression tags, word timings derived by code) with automatic fallback to Kokoro on failure (a long video; a Short is never voiced by Kokoro: it is not made, and the next pass makes one); kokoro = the Kokoro blended voices [kokoro] |
 
 **Quality gates**
 
@@ -237,7 +247,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | setting | default | meaning |
 |---|---|---|
 | WA_ON | TRUE | WhatsApp messages and chat (only once WA_TOKEN / WA_PHONE_ID / OWNER_WA secrets exist); email always goes too |
-| BUILDS_ON | TRUE | owner-ordered changes and repairs are built by Claude Code in GitHub Actions on the owner's Claude plan (secret CC_OAUTH_TOKEN); FALSE = nothing is built automatically |
+| BUILDS_ON | TRUE | owner-ordered changes and repairs are built by Claude Code in GitHub Actions on the pipeline's own pay-per-use Claude key (secret ANTHROPIC_KEY, the key the writing uses; item 630), inside the build money door (BUILD_EST_USD, BUILD_MAX_USD, BUILDS_MONTH_INR); FALSE = nothing is built automatically |
 | DASH_ON | TRUE | the pipeline writes the dashboard snapshot to Cloudflare KV after each tick (only once CF_ACCOUNT_ID / CF_KV_NAMESPACE_ID / CF_KV_TOKEN exist) |
 
 **Knowledge Palace**
@@ -312,8 +322,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Premises | 10 | premise_id, grid, anchor, rule, lens, premise ... |  |
 | Banned | 2 | phrase, reason |  |
 | Strategies | 9 | dimension, name, definition, status, plays, score_sum ... |  |
-| Episodes | 37 | episode_id, slot_et, premise, ptype, presentation_format, title ... |  |
-| Cost_Log | 16 | ts, episode_id, item, provider, units, inr ... |  |
+| Episodes | 38 | episode_id, slot_et, premise, ptype, presentation_format, title ... |  |
+| Cost_Log | 17 | ts, episode_id, item, provider, units, inr ... |  |
 | Run_Log | 5 | ts, job, episode_id, level, message |  |
 | Revenue_Log | 4 | month, source, inr_received, note |  |
 | Trend_Brief | 5 | week, kind, item, detail, source |  |
@@ -362,7 +372,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 21 | ts, id, kind, title, format, ask ... |  |
+| Specials | 23 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
@@ -391,7 +401,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Lever_Changes | 12 | ts, change_id, ticket_id, lever_class, dept, target ... |  |
 | Watch_Pages | 3 | url, hashes, ts |  |
 | Features | 9 | id, week, url, class, what, claim ... |  |
-| Research_Agenda | 17 | id, ts, updated, source, ref, signature ... |  |
+| Research_Agenda | 18 | id, ts, updated, source, ref, signature ... |  |
 | Gold | 9 | id, card, flaw, good, bad, source_ref ... |  |
 | Exams | 13 | id, card, judge, chain, pairs, right_both ... |  |
 | Doctor | 9 | id, episode, line, edits_offered, edits_taken, refused ... |  |
@@ -411,12 +421,13 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Line_Marks | 12 | episode_id, yt_id, ts, start, end, units ... |  |
 | Traffic | 7 | yt_id, kind, window, source, views, share ... |  |
 | Decisions | 18 | id, ts, rule, key, old, new ... |  |
-| Card_Contests | 9 | id, ts, card, episode_id, maker_win, maker_lose ... |  |
+| Card_Contests | 10 | id, ts, card, episode_id, maker_win, maker_lose ... |  |
 | Optimizer | 11 | id, ts, card, round, old_hash, new_hash ... |  |
 | Card_Text | 5 | card, version, text, state, ts |  |
+| Results_Digest | 6 | ts, text, hash, measured, videos, json |  |
 | Candidates | 11 | id, ts, kind, title, how, sources ... |  |
 | Owner_Input | 1 | input |  |
-| Owner_Desk | 15 | n, ts, sha, verbatim, verdict, how ... |  |
+| Owner_Desk | 16 | n, ts, sha, verbatim, verdict, how ... |  |
 | HD_Wait | 10 | vid, kind, uploaded, cap_min, ai, state ... |  |
 | Upload_Hashes | 6 | ts, yt_id, kind, file_sha, script_sha, public_at |  |
 | Appetite_Plans | 12 | ts, ep, role, yt_id, plan, sha ... |  |
@@ -424,6 +435,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Contests | 7 | ts, card, video_key, n, k, won ... |  |
 | Cards | 11 | card, version, ts, by, expert_move, raw_material ... |  |
 | Replays | 9 | ts, card, case, a, b, a_value ... |  |
+| Sound_Library | 9 | ts, kind, mood, bucket, file, seconds ... |  |
 
 ## 9. Modules
 | module | purpose |
@@ -445,6 +457,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/checkpoint.py | Saves and restores an episode's expensive state (plan, assets) in the owner's Drive so a retry never pays twice. |
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |
 | whatifs/clips.py | The clip market (D6): the clip models as the provider's own pages state them, the rule that picks the best-ranked model the month's plan can pay, the request built from a model's row, and clips bought and priced by the second. |
+| whatifs/clipsound.py | Real sound for each moving clip: a video-to-audio model on fal makes the sound of what the clip shows, laid under the voice (CLIP_SOUND_ON). |
 | whatifs/community.py | The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. |
 | whatifs/contract.py | Feature Contract: every promised feature is a named HARD check at a stage, judged from real evidence; a FAIL holds the episode and sends the owner a decision message. |
 | whatifs/core.py | Settings, storage (Google Sheet or local rehearsal store), logging, cost log and Google sign-in. |
@@ -460,6 +473,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/doctor.py | v12 V4c step 4: the script doctor reads a finished long script once on the credit, offers single-line edits and keeps one only when code and a blind pair agree; it never holds a video. |
 | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
 | whatifs/drift.py | Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. |
+| whatifs/eleven.py | ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the stand-by, whole. |
 | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
 | whatifs/engage.py | Engagement engine and emotion beats: typed, in-character audience prompts and one earned emotion beat in the writer brief. |
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
@@ -483,6 +497,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/lookalike.py | The look guard: a fingerprint of a finished film's sampled pictures, compared with our last ten films of its kind. |
 | whatifs/machine_time.py | Machine time: the month's GitHub machine minutes counted from job times, the warnings before the monthly limit and the room check before big jobs. |
 | whatifs/maker.py | The maker's line (D7): one sentence of his own, asked at a topic's Short, spoken after a lead-in as the long video's last words and kept in its description - never cut, never mended. |
+| whatifs/makeup.py | The buffer (ROLES B3, his item 636): a Short or a long video that failed or was held does not lose the month its place - it is made up in the same month at the next free slot while the month's money holds it; what the month's end leaves is carried into the next month's first week only when that month's free money holds it, and he gets ONE line with the count. |
 | whatifs/manage.py | Scheduler and upkeep: tick, release, packaging rescue, hold/resume, trend scout, learning loop, guardian, setup, self-test and the one-time setting moves. |
 | whatifs/media.py | fal.ai images and clips, free NASA/Pexels footage, depth maps, motion graphics and fake assets for rehearsal. |
 | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
@@ -507,6 +522,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/preview.py | Script Preview: scout and writers' room only, then one email with title, hook, script, shot list and estimated cost. |
 | whatifs/prompts.py | Every role's brief (the prompt templates), packed for prompt caching; filled with fill(), never str.format. |
 | whatifs/publish.py | Publishing: YouTube upload (scheduled, verified), thumbnail, captions, playlist, AI label; Instagram and Facebook Reels; Drive archive; Gmail notices. |
+| whatifs/push.py | The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it for PUSH_WINNER_DAYS, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. |
 | whatifs/qc.py | Quality checks before anything goes public; any FAIL stops the upload of that file. |
 | whatifs/reach.py | Impressions and thumbnail click-through per video per day from the YouTube Reporting API. |
 | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
@@ -520,9 +536,12 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/scenes.py | Drawn by code (D6): which explaining moments of a long video carry a drawn scene - the arm, the writer's one call, the check that every word, number, pair and arrow is the script's own, the plan's report. |
 | whatifs/scoreboard.py | The scoreboard: the Partner Program's own numbers every morning, each beside the pace its bar needs. |
 | whatifs/scout.py | The weekly tool scout: new models, prices and deprecations from the fal catalog and Artificial Analysis. |
+| whatifs/seedbook.py | The seed: 30 measured-pattern Short topics loaded once onto the premise bench as priors, through every gate a topic passes today. |
 | whatifs/sheets.py | The one-time character sheets workflow: expression sheets and the courtroom set under a hard lifetime image cap. |
+| whatifs/shortab.py | JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. |
 | whatifs/shorts2.py | Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second an animated clip planned by code, the loop closed by code, and the viewer's seat for a Short before any picture is paid. |
 | whatifs/shortslab.py | Shorts Lab: the weekly list of winning Shorts for the owner to link to the full episode. |
+| whatifs/shortvoice.py | The voice of a Short: every line directed by code from what its script already carries, one take, a voice per format, the Pro voice model only on his tap. |
 | whatifs/shotplan.py | Shot-plan rules: where the animated clips go, shot pacing (pieces_for) and related fixes; never adds a paid shot. |
 | whatifs/show.py | Reality on Trial as code: the Show Plan contract with its validator, the character bible, the script-tag contract and the IP-similarity guard. |
 | whatifs/showfx.py | The trial's signature devices drawn by code at render time (reconstruction stack, HUD, jury meter, exhibit pins, teacup, letterbox). |
@@ -534,7 +553,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/steward.py | Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. |
 | whatifs/stock.py | Real footage (Visual Production, D6): free NASA and Pexels footage as a short 'reality anchor' of a long video - placed by code under its rules, kept with a record of where it came from, changed by the renderer and credited in the description. |
 | whatifs/story.py | One story (D5): the thumbnail a viewer taps is the picture the long video opens on - the first picture of the promoted Short whose footage opens it - and its runner-up is another look at the same scene. |
+| whatifs/stranger.py | The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. |
 | whatifs/tableread.py | The optional table read of writers' room v1 (off by default; room v2 does not use it) and its with/without comparison. |
+| whatifs/touches.py | His touches (PART O): his words read back before they act, and every tap of his optional - no tap, no reminder, the pipeline's own choice stands. |
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
 | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
 | whatifs/v91.py | Feature switchboard: on(flag) and the fail-safe guard(feature, episode) wrapper for flag-gated features. |
@@ -542,6 +563,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/visual_lab.py | Visual Lab: weekly ranking of picture treatments by how viewers held during them, proposed at the same cost. |
 | whatifs/voice.py | Narration voice and pacing: the TTS engine with its fallback, human-style timing, markers and the master chain. |
 | whatifs/voice_lab.py | Voice samples and the voice check: samples emailed, uploaded to Drive and kept as a GitHub artifact. |
+| whatifs/voice_trial.py | The one voice trial: the same lines of a Short three ways (directed, on the Pro voice model, a second voice), one tap each; his silence keeps the first. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
 | whatifs/ypp.py | The North-Star tracker: weekly YouTube Analytics progress toward the Partner Program thresholds. |
@@ -557,6 +579,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/org/cycle.py | v12 B10 step 8: the organisation's whole cycle (owner memo to playbook version + 1) as fourteen named links of data and ONE reader, walk, that only reads and names the first missing link. |
 | whatifs/org/desk.py | The owner's desk: what he types in tab Owner_Input is kept word for word, judged by code and answered in the next brief. |
 | whatifs/org/duties.py | The dated duties: a duty is a row with a clock on tab Duties, never a sentence in a guide (v12 B10 step 11; issue 159). |
+| whatifs/org/earn.py | Every paid part earns its place (PART O O5n, his items 645, 646): the trace, the monthly ledger and the rule that quiets a traced part that reached no video. |
 | whatifs/org/exam.py | Gold sets and exams (V4c step 3): pairs whose right answer is made, and the share of them a judge gets right - every call a credit-only call. |
 | whatifs/org/execute.py | Execution Engine: turns a ticket into a typed change, writes it down before and after, verifies it with evidence another component wrote later, and rolls it back when that fails. |
 | whatifs/org/finance.py | Finance (D11): the money is his own - the Claude credit's lane and meter, one boost that ends by itself, the daily watch. |
@@ -612,8 +635,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Every wired department run loads its playbook (section 11); the creative runs (D4 write and draft, D5 package, D6 plan) put it INTO their model
   prompts and cite what they applied (v12 B6a). Not yet wired (later batches): the Librarian's merges, outcome scores.
 
-**Founding knowledge** (241 items in `whatifs/org/seed/`; 0 invalid): breakout.json 15, build.json 165, feel.json 15, owner.json 31, platform.json 15.
-By kind: audience_insight 8, failure_lesson 7, owner_preference 27, plan 2, policy_rule 12, strategy 52, takeaway 26, technique 79, tool_fact 28.
+**Founding knowledge** (254 items in `whatifs/org/seed/`; 0 invalid): breakout.json 15, build.json 165, feel.json 15, owner.json 31, platform.json 15, title_habits.json 13.
+By kind: audience_insight 15, failure_lesson 7, owner_preference 27, plan 2, policy_rule 12, strategy 52, style_rule 6, takeaway 26, technique 79, tool_fact 28.
 **Pinned core** (12 rows of `whatifs/enforce.py:CORE`, served as Palace items of priority 3 while CORE_PIN_ON is TRUE; v12 V4c step 6, owner's item 146): ai_label, not_for_kids, no_reused_or_repetitive, no_reupload_no_delete, c6_no_bait, slop_guard, accuracy_and_sources, his_taste, the_cast, money_caps, the_floor, breakout_test.
 
 **Life cycle** (`palace.MOVES`; a move that is not listed is illegal for everyone)
@@ -722,7 +745,7 @@ By kind: audience_insight 8, failure_lesson 7, owner_preference 27, plan 2, poli
 | D11 | Finance | daily | watch (whatifs/cli.py) | brief | - | BUDGET_GUARD_PCT, BREAKOUT_FUND_CAP_INR, AUTO_FIX_PAID_INR, MONTH_RESERVE_INR, AUDIT_EVERY_M, FEATURES_EVERY_D, EXAM_EVERY_D, BUILD_CAPS |
 | D12 | Operations | tick | operate (whatifs/org/execute.py) | brief | - | PREFLIGHT_ON |
 | D13 | Audience | episode | seat (whatifs/episode.py), probe (whatifs/episode.py), short_seat (whatifs/shorts2.py), floor (whatifs/episode.py), verdict (whatifs/org/verdicts.py), short_look (whatifs/shorts2.py), look (whatifs/episode.py), repair (whatifs/org/repairs.py) | brief | - | NUMBERS_PER_MIN_MAX, GRAPHICS_MAX_LONG, GRAPHICS_FREE_SEC, BREATH_EVERY_S, PLAIN_HARD_PER_MIN_MAX, PLAIN_OPENING_HARD_MAX, PLAIN_HARD_PER_SENTENCE_MAX, SHORT_HOOK_WORDS_MAX, SHORT_HOOK_BY_S, SHORT_NUMBERS_MAX, SHORT_EXPERT_MAX, SHORT_PROMISE_WORDS_MAX, SHORT_TELLS_MAX, INSIDE_MIN_PCT_F1, INSIDE_MIN_PCT_F2, INSIDE_MIN_PCT_F3, LECTURE_MAX_F1, LECTURE_MAX_F2, LECTURE_MAX_F3, ENDING_FREE_S, VIEW_FLOOR_WATCH_S, VIEW_FLOOR_EYE_WAIT_H, VIEW_FLOOR_REFS_MAX, VIEW_FLOOR_DOWNS_MAX, LOOK_BAR_PCT |
-| D14 | Shorts Studio | episode | write (whatifs/shorts2.py), make (whatifs/shorts2.py), special (whatifs/cli.py), casefiles (whatifs/cli.py) | brief | - | SHORT_SHARE_S1, SHORT_SHARE_S2, SHORT_SHARE_S3, SHORT_MIN_S, SHORT_MAX_S_S1, SHORT_MAX_S_S2, SHORT_MAX_S_S3, SHORTS_BREAKOUT_X, FOLLOWUP_WITHIN_H, CHALLENGER_SHARE_HOOK, CHALLENGER_SHARE_TITLE, CHALLENGER_SHARE_SHORT |
+| D14 | Shorts Studio | episode | write (whatifs/shorts2.py), make (whatifs/shorts2.py), special (whatifs/cli.py), casefiles (whatifs/cli.py) | brief | - | SHORT_SHARE_S1, SHORT_SHARE_S2, SHORT_SHARE_S3, SHORT_SHARE_A, SHORT_SHARE_B, SHORT_MIN_S, SHORT_MAX_S_S1, SHORT_MAX_S_S2, SHORT_MAX_S_S3, SHORTS_BREAKOUT_X, FOLLOWUP_WITHIN_H, CHALLENGER_SHARE_HOOK, CHALLENGER_SHARE_TITLE, CHALLENGER_SHARE_SHORT |
 | C | The Council | weekly | session (whatifs/cli.py) | brief | 150 | ORG_SLA_HOURS, PROMISE_MIN_PCT |
 | L | The Librarian | weekly | librarian (whatifs/cli.py) | brief | 40 | PALACE_PLAYBOOK_TOKENS, PALACE_PLAYBOOK_TOKENS_BY_DEPT, PALACE_LIMITS_SHARE, PALACE_REVIEW_DAYS, PALACE_KIND_CAPS |
 | A | The Independent Auditor | monthly | audit (whatifs/manage.py) | brief | - | - |
@@ -745,7 +768,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | build_request | D12 | D12 | ask | 24 / 72 | merged_verified, owner_answer | a code change that no lever can make: the spec, the files, the tests to add and the acceptance |
 | takeaway | any | L | record | 0 / 0 | - | one atomic learning from one department run (kept in the Takeaways tab, proposed to the Palace when it is new) |
 
-**Who owns each contract check** (a failed check becomes a problem memo to that department): D0: owner_memos_honoured; D1: appetite_plan, breakout_bar, strategy_live; D2: aspect_map, research, research_cadence; D4: audience_asks, canon_in_brief, cliffhanger, cold_open, depth_frozen, emotion_beat, end_tease, evidence_first, exhibits, format_ending, format_kept, grimm_prototype, hook_lab, idea_evidence, joke_density, no_retired, originality, owners_cut, palace_cited, palace_injected, psyche_tags, retention, send_and_awe, short_psyche, time_ladder, verdict_line, verdict_style; D5: chapters, one_story, thumbnails, titles; D6: aliveness, animation, camera_path, camera_shown, drawn_plan, drawn_shown, impact_map, living_characters, look_variety, moving_share, no_frozen_frames, opening_footage, opening_shown, promise_paid, real_motion, short_moving, short_variety, slop_guard, stock_share, visual_change; D7: designed_voices, makers_line, music_bed, short_sound; D8: dept_contract, problem_loop_closed, self_review, short_contract, takeaways_written; D9: compilation_new, compilation_shape, compilation_words, release_sheet; D10: brain_playbook, card_fields, doctor_learned, learning_due, topic_ladder; D12: docs_current, lever_verified; D13: look_bar, short_look, short_open, short_plain, short_shape, viewer_breath, viewer_floor, viewer_inside, viewer_numbers, viewer_plain, viewer_probe, viewer_promise; D14: short_kept; C: council_held, decisions_executed; L: palace_health.
+**Who owns each contract check** (a failed check becomes a problem memo to that department): D0: owner_memos_honoured; D1: appetite_plan, breakout_bar, strategy_live; D2: aspect_map, research, research_cadence; D4: audience_asks, canon_in_brief, cliffhanger, cold_open, depth_frozen, emotion_beat, end_tease, evidence_first, exhibits, format_ending, format_kept, grimm_prototype, hook_lab, idea_evidence, joke_density, no_retired, originality, owners_cut, palace_cited, palace_injected, psyche_tags, retention, send_and_awe, short_psyche, time_ladder, verdict_line, verdict_style; D5: chapters, one_story, thumbnails, titles; D6: aliveness, animation, camera_path, camera_shown, drawn_plan, drawn_shown, impact_map, living_characters, look_variety, moving_share, no_frozen_frames, opening_footage, opening_shown, promise_paid, real_motion, short_moving, short_variety, slop_guard, stock_share, visual_change; D7: designed_voices, makers_line, music_bed, short_bed, short_sound; D8: dept_contract, problem_loop_closed, self_review, short_contract, takeaways_written; D9: compilation_new, compilation_shape, compilation_words, release_sheet; D10: brain_playbook, card_fields, doctor_learned, learning_due, topic_ladder; D12: docs_current, lever_verified; D13: film_stranger, look_bar, short_first, short_look, short_open, short_open_move, short_plain, short_scenes, short_shape, short_sights, short_stranger, short_type, viewer_breath, viewer_floor, viewer_inside, viewer_numbers, viewer_plain, viewer_probe, viewer_promise; D14: short_kept, short_story; C: council_held, decisions_executed; L: palace_health.
 
 ## 12. The Execution Engine: from a decision to a change that runs (`whatifs/org/levers.py`, `execute.py`)
 - A ticket is ONE change: lever class, target, value. The engine compiles it into a typed operation with a registered way to verify and to undo it,
@@ -864,7 +887,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | AUDIT_EVERY_M | D11 | int | 1 to 2 | 1 | - | the next complete run |
 | FEATURES_EVERY_D | D11 | int | 7 to 14 | 7 | - | the next complete run |
 | EXAM_EVERY_D | D11 | int | 30 to 60 | 30 | - | the next complete run |
-| BUILD_CAPS | D11 | json | 0 to 600 | - | up: a larger cap lets a build use more of your Claude plan | the next complete run |
+| BUILD_CAPS | D11 | json | 0 to 600 | - | up: a larger cap lets a build use more turns and minutes of the month's build money | the next complete run |
 | PREFLIGHT_ON | D12 | bool | - | - | off: paid steps would start without the free health checks | the next complete run |
 | NUMBERS_PER_MIN_MAX | D13 | float | 1 to 8 | 1 | up: it weakens a quality gate | viewer_numbers |
 | GRAPHICS_MAX_LONG | D13 | int | 0 to 8 | 1 | up: it weakens a quality gate | viewer_numbers |
@@ -894,6 +917,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | SHORT_SHARE_S1 | D14 | int | 0 to 100 | 20 | - | the next complete run |
 | SHORT_SHARE_S2 | D14 | int | 0 to 100 | 20 | - | the next complete run |
 | SHORT_SHARE_S3 | D14 | int | 0 to 100 | 20 | - | the next complete run |
+| SHORT_SHARE_A | D14 | int | 0 to 100 | 20 | - | the next complete run |
+| SHORT_SHARE_B | D14 | int | 0 to 100 | 20 | - | the next complete run |
 | SHORT_MIN_S | D14 | int | 10 to 40 | 5 | down: it weakens a quality gate | short_shape |
 | SHORT_MAX_S_S1 | D14 | int | 20 to 60 | 5 | up: it weakens a quality gate | short_shape |
 | SHORT_MAX_S_S2 | D14 | int | 20 to 60 | 5 | up: it weakens a quality gate | short_shape |
@@ -938,14 +963,17 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
+| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
+| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 3.72 | 3.72 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
 | the blind judge's second look at a free-written scene: another slot, a planted picture beside it | 0.5 | 10.0 | 5.0 |
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 108 s | 0.099 | 10.69 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 687.29 |
+| one video | | | 706.63 |
 ### ladder
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -963,36 +991,45 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
 | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
+| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 4.93 | 4.93 |
+| the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 3.72 | 3.72 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
 | the blind judge of the drawn scenes: one look a judged moment | 1.5 | 10.0 | 15.0 |
 | the blind judge's second look at a free-written scene: another slot, a planted picture beside it | 0.5 | 10.0 | 5.0 |
 | one more ask for citations after a miss (at most one per judged run) | 3 call | 6.0 | 18.0 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 96 s | 0.099 | 9.5 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 656.31 |
+| one video | | | 674.46 |
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 28 s | 1.98 | 55.44 |
-| the start picture of each beat | 4 | 0.594 | 2.38 |
+| every second of the Short but the loop's: clips of the hero model | 25 s | 1.98 | 49.5 |
+| the start picture of each beat | 15 | 0.594 | 8.91 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
 | the guide's voice, by the second | 1 | 1.2619 | 1.26 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.69 | 3.69 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 113.08 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 25 s | 0.099 | 2.48 |
+| one video | | | 123.16 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 36 s | 1.98 | 71.28 |
-| the start picture of each beat | 4 | 0.594 | 2.38 |
+| every second of the Short but the loop's: clips of the hero model | 25 s | 1.98 | 49.5 |
+| the start picture of each beat | 19 | 0.594 | 11.29 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
 | the guide's voice, by the second | 1 | 1.4913 | 1.49 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.79 | 3.79 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.35 | 3.35 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 129.15 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 25 s | 0.099 | 2.48 |
+| one video | | | 125.9 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1002,19 +1039,22 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the guide's voice, by the second | 1 | 1.2619 | 1.26 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 3.69 | 3.69 |
+| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
-| one video | | | 111.29 |
+| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 28 s | 0.099 | 2.77 |
+| one video | | | 121.07 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| long videos | 4 | 687.29 | 2749.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 119.15 | 1548.95 |
+| long videos | 4 | 706.63 | 2826.52 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 123.84 | 1609.89 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
-| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 399.99 |
-| one month | | | 4887.8 |
-| the ceiling (`BUDGET_CEILING_INR`) | | | 5350 |
+| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
+| one month | | | 4956.1 |
+| the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
 | Card | Kind | Class | Group | If you do not answer |
@@ -1049,21 +1089,26 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
 | Review the new video | creative_review | card | needs | what the card itself says will happen |
 | Watch before it posts | floor_eye | card | needs | what the card itself says will happen |
-| A special is ready | special_ready | card | needs | what the card itself says will happen |
+| Your new Short is ready | special_ready | card | needs | what the card itself says will happen |
 | Your line for the film | maker_line | card | needs | nothing changes; it is reported in the morning message |
 | Your verdict | owner_verdict | card | needs | nothing changes; it is reported in the morning message |
 | A department is stuck | org_stuck | card | needs | it waits on your list |
 | Pin a comment | pin_comment | card | needs | nothing changes; it is reported in the morning message |
 | Pick title + thumbnail | title_pick | card | needs | nothing changes; it is reported in the morning message |
+| Pick a Short's title | short_title | card | needs | nothing changes; it is reported in the morning message |
 | A script preview | script_preview | card | needs | nothing changes; it is reported in the morning message |
 | Character pictures | sheets_review | card | needs | nothing changes; it is reported in the morning message |
 | Voice samples | voice_pick | card | needs | nothing changes; it is reported in the morning message |
+| Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it is reported in the morning message |
 | Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
 | A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
+| Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
 | Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
+| Budget for new voice | voice_budget | card | money | nothing changes; it is reported in the morning message |
 | A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
+| A balance ran out | recharge | card | money | nothing changes; it is reported in the morning message |
 | A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
 | A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
 | A model was switched | model_switch | card | plan | nothing changes; it is reported in the morning message |
@@ -1088,3 +1133,6 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | A key has no end date | token_undated | card | needs | nothing changes; it is reported in the morning message |
 | A cast voice is gone | voice_gone | card | needs | nothing changes; it is reported in the morning message |
 | A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
+| A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
+| Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
+| New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |

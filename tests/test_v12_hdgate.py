@@ -15,6 +15,13 @@ M = dt.timedelta(minutes=1)
 def _no_faults():
     import shutil; shutil.rmtree(os.path.join(core.WORK, "_platform"), ignore_errors=True)      # RUL-M2R: the offline stand-in's records (WORK/_platform, merged by id) never leak between tests - EPL12, SHHD14, SHHD21 are each used by two tests
     PUB.FAKE_FAULTS.clear(); yield; PUB.FAKE_FAULTS.clear()
+@pytest.fixture(autouse=True)
+def _both_gates(setting):
+    """JOIN4 (the desk's ruling): since bfe2d2d (K1, the release rule for every Short) a Short whose finished-file gate did not run is KEPT, never
+    uploaded. That gate runs only with the motion ladder on (motion.on(): CLIP_VALUE_ON and MOTION_LADDER_ON, both TRUE as shipped); tests/conftest.py
+    pins both FALSE for the older files. This file walks the HD gate of a fully checked Short, so it runs with both at their shipped TRUE."""
+    for k in ("CLIP_VALUE_ON", "MOTION_LADDER_ON"): setting(k, core.DEFAULTS[k][0])
+    yield setting
 
 @pytest.fixture
 def gate_on(setting):
@@ -499,7 +506,8 @@ def test_his_window_card(monkeypatch, setting, gate_on):
     vid = _long("EPL04")
     assert HG.tick(_t(2, 0)) == []; c = _rows("prepublic")                                                       # 07:30 India time - through the tick (no Short waits)
     assert len(c) == 1 and c[0]["episode_id"] == "EPL04" and json.loads(c[0]["buttons"]) == [["Done", "DONE"]] and c[0]["default_action"] == "it goes out without an end screen"
-    assert c[0]["text"] == f"Tonight 20:00: Title EPL04. Optional before it goes public: the end screen, about 30 seconds in Studio: https://studio.youtube.com/video/{vid}/edit"
+    assert __import__("re").fullmatch(r"'Title EPL04' goes public on \w{3} \d+ \w{3}, 8:00 pm\. Optional before that: its end screen, about 30 seconds in Studio, then tap Done: "
+                                      r"https://studio\.youtube\.com/video/" + vid + "/edit", c[0]["text"]), c[0]["text"]      # TOOLS PART B W7 (moved BY DESIGN): his India clock words, never "Tonight 20:00"
     assert c[0]["id"] in {r["id"] for r in NT.needs()} and c[0]["expires_at"]
     bodies = []; monkeypatch.setattr(WA, "in_window", lambda now=None: True); monkeypatch.setattr(WA, "_wire", lambda body: bodies.append(body) or "wamid.N")
     assert WA.push("needs", now=_t(12, 35)) and f"CARD|{c[0]['id']}" in json.dumps(bodies[-1])
@@ -694,7 +702,7 @@ def test_his_window_runs_with_the_gate_off(monkeypatch, setting):
     setting("TWO_SCREENS_ON", "TRUE")
     assert HG.long_tick(_t(13, 46)) == [] and calls == []                                                          # inside the lead: no push, no pull
     assert [r["episode_id"] for r in _rows("prepublic")] == ["EPL18"] and [r["episode_id"] for r in _rows("hd_late")] == ["EPL19"]
-    assert "at 20:00: the wait for HD is switched off, so its time does not move" in _rows("hd_late")[0]["text"]
+    assert "tonight at 8:00 pm: the wait for HD is switched off, so its time does not move" in _rows("hd_late")[0]["text"]      # TOOLS PART B W7 (moved BY DESIGN): his clock words
     assert not _ep("EPL18").get("public_at") and not _ep("EPL19").get("public_at")
     PUB.yt_set_privacy(vid, "public"); monkeypatch.setattr(MG, "now_utc", lambda: SLOT + 20 * M); MG.release("EPL18")
     assert _ep("EPL18")["hd_gate"] == "public 1800 min after upload; HD yes"

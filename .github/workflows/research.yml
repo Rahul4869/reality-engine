@@ -8,10 +8,12 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
+    permissions:                  # MEND2 M3 / ruling h2: this job reads web pages through models and makes no GitHub call at all (tests/test_mend2_11dec.py, M5): the code, read
+      contents: read
     concurrency:
       group: sheet-heavy          # v9.4a (ORCHESTRA): one Sheet-heavy job at a time (queue, never cancel)
       cancel-in-progress: false
-    timeout-minutes: 15
+    timeout-minutes: 30          # JOB 6: an overhead call of this job (costguard.BATCH_JOBS) is a batch polled up to ORG_BATCH_WAIT_MIN (20; palace.py:572; tests/test_mend2_11dec.py)
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
@@ -21,6 +23,12 @@ jobs:
       ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
       GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      # JOB 6: the departments' run reaches notify.send (runner._cap_message: WhatsApp first, notify.link names the run by GH_REPO). MEND2 M5 / ruling h2:
+      # the research run does NOT reach the build check (only the tick's engine pass does) - no GitHub token here, never the merge token (tests/test_mend2_11dec.py)
+      GH_REPO: ${{ github.repository }}
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6

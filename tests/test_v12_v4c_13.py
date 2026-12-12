@@ -116,7 +116,7 @@ def test_there_are_eighteen_departments_and_the_auditor_is_wired():
     assert len(DEPARTMENTS) == 18 and "A" in DEPARTMENTS and "A" in REG.ENTRY and "A" in REG.DEPTS and "A" in PAL.ACTORS
     assert REG.entry_issues() == [] and REG.data_issues() == [] and "A" not in REG.PENDING
     assert M.ROUTES["auditor"] == ("opus", "judge") and "auditor" in CG.OVERHEAD and "auditor" in CG.UNCAPPED and "auditor" not in CG.PRODUCTION
-    assert core.DEFAULTS["AUDITOR_ON"][0] == "TRUE" and core.DEFAULTS["AUDIT_EST_INR"][0] == "25" and core.DEFAULTS["AUDIT_TRIES_MONTH"][0] == "2" and core.DEFAULTS["AUDIT_MONTH"][0] == ""
+    assert core.DEFAULTS["AUDITOR_ON"][0] == "FALSE" and core.DEFAULTS["AUDIT_EST_INR"][0] == "25" and core.DEFAULTS["AUDIT_TRIES_MONTH"][0] == "2" and core.DEFAULTS["AUDIT_MONTH"][0] == ""      # ROLES B2 (item 636): the auditor ships OFF (nobody acts on it); this file turns it on for its own tests
     line = [l for l in CG._org_lines() if l["key"] == "auditor"][0]; assert line["n"] == 2 and line["unit_inr"] == 25.0 and line["inr"] == 50.0
     core.set_setting("AUDITOR_ON", "FALSE"); assert AUD.run(NOW, core.store()) is None and not [l for l in CG._org_lines() if l["key"] == "auditor"]
 

@@ -133,7 +133,7 @@ def test_a_cap_moved_up_needs_him_and_down_does_not():
         j = copy.deepcopy(base); j[kind][f] = v; return LV.check("D11", "BUILD_CAPS", json.dumps(j))
     for f, v in (("max_turns", 61), ("max_minutes", 91), ("a_week", 2)): assert moved("feature", f, v)["owner"] != "", f
     r = moved("feature", "max_turns", 45); assert r["why"] == "" and r["owner"] == "", r
-    assert LV.LEVERS["BUILD_CAPS"]["owner"] == "up" and LV.LEVERS["BUILD_CAPS"]["why"] == "a larger cap lets a build use more of your Claude plan" and LV.ASK.get(LV.LEVERS["BUILD_CAPS"]["why"]) == "locked_words", LV.ASK.get(LV.LEVERS["BUILD_CAPS"]["why"])      # RUL-H17R: a raised cap is asked in locked words, never as a rupee cost (above_cap)
+    assert LV.LEVERS["BUILD_CAPS"]["owner"] == "up" and LV.LEVERS["BUILD_CAPS"]["why"] == "a larger cap lets a build use more turns and minutes of the month's build money" and LV.ASK.get(LV.LEVERS["BUILD_CAPS"]["why"]) == "locked_words", LV.ASK.get(LV.LEVERS["BUILD_CAPS"]["why"])      # RUL-H17R: a raised cap is asked in locked words, never as a rupee cost (above_cap)
     bad = dict(base); bad.pop("test"); assert LV.check("D11", "BUILD_CAPS", json.dumps(bad))["why"]
     assert "from 1 to 600" in moved("fix", "max_minutes", 601)["why"] and moved("fix", "max_turns", "x")["why"] and moved("fix", "a_week", -1)["why"]
 

@@ -11,6 +11,8 @@ BOOK = {"opening_footage": {"act": "refetch", "tries": 1, "paid": False, "fix": 
 
 REWRITE = ("viewer_promise", "viewer_breath", "viewer_numbers", "viewer_plain", "viewer_probe", "viewer_inside")      # v12 B7 step 4: the viewer's seat - what his Rewrite tap does, once a slot (canon_in_brief NEVER: a rewrite cannot change tab Characters)
 BOOK.update({f: {"act": "rewrite", "tries": 1, "paid": True, "fix": "the slot was written once more: a fresh episode takes it at the next tick"} for f in REWRITE})
+BOOK["film_ear"] = dict(BOOK[REWRITE[0]])      # the join (K14b): the stranger's ear missed the long video's opening - the same one rewrite, before any picture is paid
+BOOK["self_review"] = dict(BOOK[REWRITE[0]])      # LONG L1 (B1): the room's critic asked for a revision - the script gate's one rewrite acts on it before any picture is paid (episode._script_reasons)
 
 def row(fid): return BOOK.get(str(fid)) or {}
 
@@ -330,3 +332,48 @@ def rolled(st=None, now=None):
     refused = [d for d in done if d.get("result") == "refused"]
     if refused: log("repair loop: the Palace refused " + str(len(refused)) + " rollback lesson(s): " + "; ".join(f"{d['id']} ({d.get('why') or '?'})" for d in refused)[:300], "WARN")
     return done
+
+# ------------------------------------------------------------------ ROLES B1 (his item 636): what went INTO the video, judged before the voice
+PRE_VOICE = ("palace_injected", "canon_in_brief")
+
+def pre_voice_on(): return S("PRE_VOICE_CHECK_ON", bool)
+
+def pre_voice_issues(ep, script, fmt=None):
+    """[(check, why)] of the rows about what went INTO this video that already fail once the writer has run: palace_injected for D4's write
+    alone (the packager and the director run after the voice; the script gate judges them as before) and canon_in_brief on the writer's script.
+    A row named in GATE_RECORD_ROWS is left out (it holds nothing)."""
+    from whatifs.org import cite as CITE, canon as CANON
+    from whatifs import contract as CON
+    rec = CON.record_rows(); out = []
+    r = CITE.episode_issues(ep, "injected", only=("D4",))
+    if "palace_injected" not in rec and not r["na"] and r["problems"]: out.append(("palace_injected", " | ".join(r["problems"][:3])))
+    c = CANON.episode_issues(ep, script, fmt=fmt)
+    if "canon_in_brief" not in rec and not c["na"] and c["problems"]: out.append(("canon_in_brief", " | ".join(c["problems"][:3])))
+    return out
+
+def before_voice(ep, d, room, took, rewrite):
+    """ROLES B1: the rows about what went INTO the video, judged after the writer and BEFORE the voice is paid, repair themselves ONCE: the case
+    record is written again (free), then - only for a script of our own room (not his approved draft, not a launch-pair video) and not for a
+    character bible only he can mend - the writer runs once more through the same door (`rewrite`, the D4 write as production calls it). What
+    still fails goes on to the script gate, which holds it with his card as before (the card's "Approve anyway" resumes from the plan saved
+    after the voice: no hold of its own is made here). Returns the room to go on with. Never raises; never repairs twice. PRE_VOICE_CHECK_ON
+    FALSE = nothing is judged here (as before)."""
+    if not pre_voice_on(): return room
+    from whatifs.org import canon as CANON, runner as ORG
+    def judge():
+        try: return pre_voice_issues(ep, room["script"]["script"], (d or {}).get("format"))
+        except Exception as e: log(f"before the voice: the rows could not be judged ({scrub(e)[:120]}) - the script gate judges them", "WARN", ep); return []
+    bad = judge()
+    if not bad: return room
+    log("before the voice: " + "; ".join(f"{f}: {str(w)[:160]}" for f, w in bad) + " - one repair before any voice money", "WARN", ep)
+    if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))          # free: the case record of this write, again
+    bad = judge()
+    if bad and not took and not (d or {}).get("salvo") and not any("the character bible is unsafe" in str(w) for _, w in bad):
+        try:
+            room = rewrite()
+            if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))
+            bad = judge()
+        except Exception as e: log(f"before the voice: the writer's second run failed ({scrub(e)[:120]}) - the first script goes on to the script gate", "WARN", ep)
+    log(("before the voice: repaired - " + ", ".join(PRE_VOICE) + " pass") if not bad else
+        ("before the voice: still " + ", ".join(f for f, _ in bad) + " after its one repair - the script gate judges it and holds it with his card as before"), "INFO" if not bad else "WARN", ep)
+    return room

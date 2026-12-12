@@ -512,7 +512,7 @@ def test_10_the_house_grade_stands_under_the_captions_and_one_source_grades_the_
     for g in ("", RN.GRADE): SH._assemble(shots, ["a.mp4", "b.mp4"], "m.wav", "c.ass", "F", "o.mp4", 3.5, grade=g)
     W, H = SP._vsize()
     today = ";".join([f"[{k}:v]setpts={SH.slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={SH.FPS},tpad=stop_mode=clone:stop_duration=6,"
-                      f"trim=0:{float(s['end']) - float(s['start']):.3f},setpts=PTS-STARTPTS,format=yuv420p[v{k}]" for k, s in enumerate(shots)]
+                      f"trim=end_frame={n},setpts=PTS-STARTPTS,format=yuv420p[v{k}]" for k, (s, n) in enumerate(zip(shots, (60, 45)))]          # DUET job 1: cut by frames (2.0 s and 1.5 s at 30)
                      + ["[v0][v1]concat=n=2:v=1:a=0[body]", "[body]ass=c.ass:fontsdir=F[vout]"])          # today's `make`, built by hand
     assert seen[0] == today, seen[0]                                                                         # no grade: the filter of today, byte for byte
     assert seen[1] == today.replace("[body]ass=", f"[body]{RN.GRADE},ass="), seen[1]                          # the grade UNDER the captions, never over them
@@ -538,9 +538,9 @@ def test_12_still_below_after_its_free_fix_the_short_is_kept_and_held_and_with_t
     _judge(monkeypatch, films, "fail", "fail", "fail", "fail"); free = _regrades(monkeypatch)
     try:
         r, rows, led, rec = _whole(eps[0], publish=True)
-        assert rec.get("status") == "AWAITING_APPROVAL" and [x["fix"] for x in rows] == ["", "grade"] and free == [True], (rec.get("status"), rows, free)      # held: its card waits for his tap
+        assert rec.get("status") == "FILE_HELD (short_look)" and [x["fix"] for x in rows] == ["", "grade"] and free == [True], (rec.get("status"), rows, free)      # held and kept: J4 (item 619) - no tap is put to him
         assert led["short_look"][0] == CON.FAIL and led["short_look"][1].endswith(" - after its free fix"), led["short_look"]
-        cards = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_review" and x.get("episode_id") == eps[0]]
+        cards = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_held" and x.get("episode_id") == eps[0]]
         assert len(cards) == 1 and "below your look bar" in str(cards[0].get("text")), cards                   # ONE card, the check's own words
         assert "after its free fix" in str(cards[0].get("text")), cards[0].get("text")                      # RULINGS_U2c 2 (b): the card says what was tried
         bar("SHORT_GRADE_ON", "TRUE")                                                                          # the arm: `make` graded it already
@@ -552,7 +552,7 @@ def test_12_still_below_after_its_free_fix_the_short_is_kept_and_held_and_with_t
         assert led["short_look"][0] == CON.FAIL and led["short_look"][1].endswith(" - a second look agreed; no free fix exists for these points"), led["short_look"]
         assert rec.get("status") == "FILE_HELD (short_look)", rec.get("status")
         real_hold({"id": eps[1]}, held[0], True)                                                              # the same words on his card (memo 815: "and the card carries them")
-        cards = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_review" and x.get("episode_id") == eps[1]]
+        cards = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "special_held" and x.get("episode_id") == eps[1]]
         assert len(held) == 1 and len(cards) == 1 and NONE_FORM.lstrip(" -") in str(cards[0].get("text")), (held, cards)
     finally: _gone(*eps)
 
@@ -644,7 +644,7 @@ def test_18_a_void_look_of_a_long_video_holds_nothing_and_the_check_is_wired(bar
     st, ev = CON.p_look_bar({"look": void}); assert (st, ev) == (CON.NA, void["why"]) and CON.failed([{"feature": "look_bar", "status": st, "evidence": ev}]) == []
     assert CON.p_look_bar({}) == (CON.NA, "not judged")
     names = [f[0] for f in CON.FEATURES]; f = {x[0]: x for x in CON.FEATURES}
-    assert f["look_bar"][1:3] == ("final", CON.p_look_bar) and names.index("look_bar") == names.index("viewer_floor") + 1
+    assert f["look_bar"][1:3] == ("final", CON.p_look_bar) and names.index("film_stranger") == names.index("viewer_floor") + 1 and names.index("look_bar") == names.index("viewer_floor") + 2      # JOIN4: 8bec652 (the MEND list K-items) put film_stranger right after viewer_floor on purpose
     assert RG.CHECK_OWNER["look_bar"] == "D13" and ("whatifs/episode.py", "look") in RG.ENTRY["D13"] and ("whatifs/episode.py", "look_fix") in RG.ENTRY["D6"]
 
 def test_22_l3_the_sweep_also_asks_look_bar_of_every_long_video_and_the_rehearsal_asserts_it(bar):
@@ -711,7 +711,7 @@ def test_the_hold_card_keeps_the_end_of_a_checks_words(monkeypatch):
     sent = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: sent.append((kind, text)))
     gf = {"ok": False, "failed": [("short_moving", "m" * 200), ("short_sound", "s" * 200), ("short_look", "w" * 300 + NONE_FORM)]}
     SH2._file_hold({"id": "SHX9", "file": "drive:f9"}, gf, True)                                                    # three checks with their names: 493 characters
-    assert [k for k, _ in sent] == ["special_review"] and NONE_FORM.lstrip(" -") in sent[0][1], sent                # ONE card; short_look is the LAST, its end kept
+    assert [k for k, _ in sent] == ["special_held"] and NONE_FORM.lstrip(" -") in sent[0][1], sent                # ONE row (J4: no tap); short_look is the LAST, its end kept
 
 def test_the_look_bar_keeps_its_form_whole_when_the_why_is_long(monkeypatch):
     w = "below your look bar: " + "q" * 379                                                                         # a why of 400 characters
@@ -935,3 +935,23 @@ def test_a_lost_second_look_with_no_lever_that_can_act_says_no_fix_ran_and_rende
         assert any("the film stays as rendered" in w for w in warns) and not any("rendered again" in w or "fixed film stands" in w for w in warns), warns
         assert r.get("ok"), r
     finally: _gone(ep)
+
+
+# ---------------------------------------------------------------- LIVE_AUDIT M6 (C3): a look that was not judged as a pass is never counted as passed
+def test_m6_a_void_look_check_counts_as_not_passed_in_the_summary(monkeypatch):
+    """LIVE_AUDIT M6 (C3; run 48455788308: 'look bar: void (no look kit) - the film is not held for its look' then 'contract short_file: 4/4 pass').
+    MENDED: the gate's summary counts a look row as passed only when its status is PASS - a void session, no session, a first fail or a switched-off
+    bar is named NOT PASSED and never counted in the passes. What holds a film is unchanged (a void look holds nothing, as the owner's rule says)."""
+    from whatifs import contract as CON
+    lines = []; monkeypatch.setattr(CON, "log", lambda m, *a, **k: lines.append(str(m)))
+    monkeypatch.setattr(CON, "FEATURES", [("short_moving", "short_file", lambda c: (CON.PASS, "every half second moves"), "moves"),
+                                          ("short_look", "short_file", CON._look, "the look bar")])
+    monkeypatch.setattr(LOOK, "on", lambda: True)
+    g = CON.run("short_file", {"look": {"status": "void", "why": "no look kit"}}, "SHM6A", write=False)
+    assert g["ok"] is True and g["failed"] == [] and [r["status"] for r in g["rows"]] == [CON.PASS, CON.NA]          # nothing held, as before
+    assert lines[0] == "contract short_file: 1/2 pass; NOT PASSED: short_look (no look kit)", lines
+    lines.clear(); g = CON.run("short_file", {}, "SHM6B", write=False)
+    assert lines[0] == "contract short_file: 1/2 pass; NOT PASSED: short_look (not judged)", lines                   # no session at all
+    lines.clear(); monkeypatch.setattr(CON, "_look", lambda c: (CON.PASS, "8 of 8 look points"))
+    monkeypatch.setattr(CON, "FEATURES", [(f, s, (CON._look if f == "short_look" else p), w) for f, s, p, w in CON.FEATURES])
+    CON.run("short_file", {}, "SHM6C", write=False); assert lines[0] == "contract short_file: 2/2 pass", lines        # a judged pass is a pass

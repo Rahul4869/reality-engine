@@ -194,8 +194,8 @@ def rank(cands, min_engaged=None):
         out = []; lo = max(lo, THIN_OF_BEST * max(_n(r.get("engaged")) for r in meas))
         for thin, group in ((False, [r for r in meas if _n(r.get("engaged")) >= lo]), (True, [r for r in meas if _n(r.get("engaged")) < lo])):
             for r, tot in _borda(group):
-                out.append((r, f"rank sum {tot} over {len(MEASURES)} measures among {len(group)}: {int(_n(r.get('engaged')))} engaged views, {_n(r.get('watched')):.0f}% watched, "
-                               f"{int(_n(r.get('subs')))} subscribers, {int(_n(r.get('shares')))} shares in {int(_n(r.get('days')))} processed days"
+                out.append((r, f"{int(_n(r.get('engaged')))} engaged views, {_n(r.get('watched')):.0f}% watched, "      # TOOLS PART B W6: its numbers in words, never "rank sum 5 over 4 measures among 2"
+                               f"{int(_n(r.get('subs')))} subscribers, {int(_n(r.get('shares')))} shares in {int(_n(r.get('days')))} days"
                                + (f"; THIN EVIDENCE (under {lo:.0f} engaged views)" if thin else "")))
         return "measured", out
     pub = sorted((r for r in cands if r.get("evidence") == "public"), key=lambda r: -_n(r.get("v48")))
@@ -254,7 +254,7 @@ def promote(now=None):
         try:
             from whatifs import notify as NT
             NT.send("ladder", f"Next long video: \"{r.get('title') or r.get('premise')}\" - its Short did best of {out.get('pool')} ({out.get('class')}: {str(out.get('why'))[:200]}). "
-                    "Nothing to do. Tap only if you want another topic.", [("Not this one", f"LADDER SKIP {r['id']}")], tier="digest", default="this topic is made",
+                    "Nothing to do: tap Not this one only if you want another topic.", [("Not this one", f"LADDER SKIP {r['id']}")], tier="digest", default="this topic is made",
                     expires_h=72, dedupe_key=f"ladder|promote|{r['id']}")
         except Exception as e: log(f"promotion not announced: {scrub(e)[:100]}", "WARN")
     return r
@@ -339,6 +339,21 @@ def used_by(episode):
     """Has this long video already taken its ladder row (a retry keeps the topic its first attempt took)?"""
     return bool(episode) and any(r.get("episode_id") == episode for r in rows())
 
+def release(episode, why="dropped for a rewrite"):
+    """JOIN6: the long video `episode` was dropped for a rewrite before any picture was paid (contract._drop_for_rewrite: the script gate's one
+    rewrite, his [Rewrite] tap, the salvo's clock): the ladder row IT used is given back - a promoted Short to PROMOTED, an override to OVERRIDE,
+    its episode id cleared - so the slot's fresh episode writes the same topic and `use` marks it its own. Before this the row stayed USED by a
+    dropped video: the ladder gate found no waiting Short and the slot waited for one. A row of another video, a Short passed over or set aside
+    is never touched. Returns the ids given back."""
+    if not episode: return []
+    out = []
+    for r in rows():
+        if r.get("episode_id") != episode: continue
+        if r.get("state") == "USED": _set(r["id"], state="PROMOTED", episode_id="", note=_note(r, f"given back: {episode} {why}")); out.append(r["id"])
+        elif r.get("state") == "OVERRIDE_USED": _set(r["id"], state="OVERRIDE", episode_id=""); out.append(r["id"])         # its note is his reason: kept as it was
+    if out: log(f"ladder: {', '.join(out)} given back - {episode} was {why}; the slot's fresh episode writes the same topic")
+    return out
+
 def runner_ups(n=3):
     """The other Shorts that could be promoted next, best first, as pitches: what a long video can truthfully tease as 'next'."""
     rs = rows(); w = waiting(rs); _k, order = rank(candidates(rs))
@@ -405,8 +420,9 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
     except Exception as e: log(f"winner memo not written: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import notify as NT
-        NT.send("breakout", f"{'A Short' if short else 'A long video'} is taking off: {key} is at {rel} after {int(mark)} hours. ONE follow-up Short on its topic is being made within {int(hours)} hours "
-                f"(paid from the breakout fund or the reserve). Nothing to do. https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
+        name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
+        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short on its topic is being made within {int(hours)} hours "
+                f"(paid from the breakout fund or the reserve). Nothing to do; Stop it means no follow-up is made. https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
                 tier="now", urgent=True, default="the follow-up is made", expires_h=hours, dedupe_key=f"breakout|{yt_id}")
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
@@ -423,12 +439,14 @@ def order_tried(key, why, now=None):
     try: store().update(QUEUE, "video_key", key, {"plan": f"1 follow-up Short; last try {iso(now or now_utc())}: {str(why)[:160]}"})
     except Exception as e: log(f"order note not written: {scrub(e)[:80]}", "WARN")
 
-def order_done(key, short_id, now=None):
-    """The follow-up Short was made: the order is closed with the Short that paid it, and its overdue memo (if one was written) with that proof."""
+def order_done(key, short_id, now=None, kept=""):
+    """The follow-up Short was made: the order is closed with the Short that paid it, and its overdue memo (if one was written) with that proof.
+    LIST D (D4): `kept` = the status of a follow-up that was made and KEPT - it paid its pictures, so it closes the order too (on the plan's words)."""
     st = store(); q = next((x for x in st.rows(QUEUE) if x.get("video_key") == key and x.get("status") in ("ORDERED", "OVERDUE", "APPROVED", "FOLLOWUP 1")), None)
     if not q: return False
     left = max(0, int(_n(q.get("left"), 1)) - 1)
-    st.update(QUEUE, "video_key", key, {"left": left, "status": q["status"] if left > 0 else "DONE", "done": short_id})
+    st.update(QUEUE, "video_key", key, {"left": left, "status": q["status"] if left > 0 else "DONE", "done": short_id,
+                                        "plan": str(q.get("plan") or "").split("; last try ", 1)[0] + (f"; made and kept, not posted: {str(kept)[:100]}" if kept else "")})      # JOIN4: this try ended in a Short - its start mark (REVIEW1 S2) never makes the next follow-up wait ORDER_WAIT_H
     try:
         from whatifs.org import runner as ORG, memos as MEM
         if ORG.on():

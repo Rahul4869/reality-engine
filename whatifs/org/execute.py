@@ -70,6 +70,12 @@ def _log(st, row, action, now, by="engine", proof="", note="", old=None, new=Non
     st.append(LOG, [{"ts": iso(now), "change_id": row["change_id"], "ticket_id": row["id"], "lever_class": row["lever_class"], "dept": row["dept"], "target": row["target"],
                      "action": action, "old": row["old"] if old is None else old, "new": row["new"] if new is None else new, "by": by, "proof": str(proof)[:500], "note": str(note)[:400]}])
 
+def _same_failure(st, row, note):
+    """MEND2 ruling h1 (his item 638: nothing piles up, the ledger included): the newest ledger row of this change is a "merge_failed" with these
+    very words - the tick's pass then writes none again; a new reason (or any other row between) is written as before."""
+    mine = [r for r in st.rows(LOG) if r.get("ticket_id") == row["id"] and r.get("change_id") == row["change_id"]]
+    return bool(mine) and mine[-1].get("action") == "merge_failed" and str(mine[-1].get("note") or "") == str(note)[:400]
+
 def _audit(st, row, outcome, note, now):
     try: st.append(AUDIT, [{"ts": iso(now), "kind": "lever", "run_id": row["change_id"] or row["id"], "dept": row["dept"], "trigger": f"lever {row['lever_class']}", "outcome": outcome, "note": f"{row['target']}: {note}"[:400]}])
     except Exception as e: log(f"org audit row not written: {scrub(e)[:100]}", "WARN")
@@ -704,7 +710,10 @@ def _verify_build(row, st, now, m=None):
         except Exception as e: log(f"execution engine: the over-runs of build ticket {row['id']} were not counted: {type(e).__name__}: {scrub(e)[:120]}", "WARN")      # v12 V4c step 17: a side count never stops the build's own follow-up
     if row["state"] == "dispatched":
         return _retry_build(row, m, f"no pull request was opened within {wait // 3600} hours", st, now) if (now - t0).total_seconds() > wait else None
-    ps = BLD.pr_state(row["pr"])
+    try: ps = BLD.pr_state(row["pr"]) if row["state"] == "pr_open" else {}      # merged: the merge commit's checks decide below (no read of the pull request)
+    except Exception as e:                                                      # JOINB J8 (TO-b): an unread pull request is no evidence - the ticket waits, and on its
+        log(f"execution engine: pull request #{row['pr']} of ticket {row['id']} could not be read ({scrub(e)[:120]}); without an answer the ticket ends on {str(row.get('verify_by') or '')[:10]}", "WARN")
+        return None                                                             # verify_by day _judge ends it ("no evidence within N days") - never open for ever
     if row["state"] == "pr_open":
         if ps.get("merged"):
             _save(st, row, now, state="merged", new=str(ps.get("merge_sha") or ps.get("head") or "")); _log(st, row, "merged", now, by="owner" if row["owner_action"] else "engine", note=f"pull request #{row['pr']}")
@@ -715,13 +724,14 @@ def _verify_build(row, st, now, m=None):
         inside, why = LV.merge_scope(BLD.pr_files(row["pr"]), core_green=ps.get("checks") == "green")      # v12 V4c step 7: the state of the pull request head's Checks run (the one read above; unreadable = not green)
         if inside:
             ok, msg = BLD.merge_pr(row["pr"], f"organisation build inside the automatic scope (ticket {row['id']})")
-            _log(st, row, "auto_merge" if ok else "merge_failed", now, note=msg)
+            if ok or not _same_failure(st, row, msg): _log(st, row, "auto_merge" if ok else "merge_failed", now, note=msg)      # MEND2 ruling h1 (item 638): a refused merge is a new row only when its reason changes
             return None
         aid = BLD.build_ready(row["pr"], "feature", note="It needs your Merge because " + "; ".join(why[:2]) + ".")
         _save(st, row, now, owner_action=str(aid)); _log(st, row, "owner_asked", now, note="; ".join(why)[:400])
         _memo_move(MEM.note_owner_told, row["id"], aid, st, now)
         return None
-    cs = BLD.commit_state(row["new"])                                       # merged: the checks on the merge commit decide
+    try: cs = BLD.commit_state(row["new"])                                  # merged: the checks on the merge commit decide
+    except Exception as e: log(f"execution engine: the checks of merge commit {str(row['new'])[:10]} could not be read ({scrub(e)[:120]})", "WARN"); return None      # JOINB J8 (TO-b): as above
     if cs == "green": return "verified", f"pull request #{row['pr']} is merged and every check on the merge commit {row['new'][:10]} is green"
     if cs == "red": return "rollback", f"the checks on the merge commit {row['new'][:10]} of pull request #{row['pr']} are red"
     return None

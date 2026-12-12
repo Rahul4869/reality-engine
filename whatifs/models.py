@@ -27,6 +27,7 @@ def discover_models(write=True, dead=()) -> dict:
         chosen = {"gem_image": "fake-image", "opus": "fake-opus", "sonnet": "fake-sonnet", "haiku": "fake-haiku", "fable": "fake-fable", "gem_pro": "fake-pro", "gem_flash": "fake-flash", "gem_tts": "fake-tts"}
     elif DR.on():                                                   # v12 DRIFT S2: the lists to their last page, the providers' own fields
         found = DR.discover(dead=dead); chosen = dict(found["chosen"])
+        for k in [k for k, v in chosen.items() if DR.not_found(k, v)]: chosen.pop(k)      # JOB 2B N3 (LIVE_AUDIT C9): an id that answered 'not found' is never picked again (a role missing keeps its row)
     else:
         try:
             r = requests.get(ANTH + "models?limit=100", headers=AH(), timeout=30); r.raise_for_status()
@@ -53,8 +54,10 @@ def discover_models(write=True, dead=()) -> dict:
         try: old = {r["role"]: r for r in store().rows("Models") if r.get("model")}
         except Exception: old = {}
         done = set()                                                # SHORT_FIXES F1: a text model that answered 'not found' and the list gave no PRICED newer id
+        if DR.on() and found: dead = tuple(dead) + tuple(k for k in sorted(old) if k not in dead and DR.not_found(k, old[k].get("model")))      # JOB 2B N3: a role left on such an id is walked now
         for k in (dead if DR.on() and found else ()):               # for (the listed-but-not-served case): the newest id of its own tier that ANSWERS one token
             was = (old.get(k) or {}).get("model")
+            if k in DR.TEXT_ROLES and was: DR.mark_not_found(k, was)      # JOB 2B N3 (LIVE_AUDIT C9): remembered, so no later refresh picks it again
             if k not in DR.TEXT_ROLES or not was or (chosen.get(k) and chosen[k] != was and DR.price_known(chosen[k])): continue      # a priced newer id: step 14's emergency below, as before
             chosen[k] = DR.revive(k, was, found) or was; done.add(k)
         for k, v in list(chosen.items()):                           # v12 DRIFT S2: no model is switched silently - a changed one is a candidate
@@ -867,6 +870,26 @@ def _drift_report(r, e=None):
         return DR.report_success(r) if e is None else DR.report_failure(r, e)
     except Exception as x: log(f"drift report for {r} failed: {type(x).__name__}", "WARN")
 
+_REFUSED = {}            # JOB 19 (12, job 15 F6): provider ("c" / "g"), or (provider, model) for a quota refusal -> until when (time.monotonic) this job does not ask it again
+QUOTA_HOLD_S = 60        # TOOLS JOIN list R (rework of F6): Google's 429 "You exceeded your current quota" reads the same for a limit of the MINUTE and of the DAY in
+                         # the words a refusal keeps (models._gemini: the first 300 characters), and each limit is a MODEL's: one minute, that model only
+
+def _refusal(prov, e, r=None):
+    """JOB 19 (12, F6): True when the provider refused for want of money (any provider: the whole provider is not asked again by this job for
+    REFUSAL_HOLD_MIN minutes) or Google refused a model for its quota (a 429 RESOURCE_EXHAUSTED: that MODEL is not asked again for QUOTA_HOLD_S -
+    list R's rework: a burst over the minute's limit never takes Google away for half an hour, and one model's quota never closes the others).
+    REFUSAL_HOLD_MIN 0 = asked again by every call, as before. A refused key is not held."""
+    if S("REFUSAL_HOLD_MIN", float) <= 0: return False
+    from whatifs import steward as STW
+    t = str(e)
+    if STW.account_fault(t) == "money": _REFUSED[prov] = time.monotonic() + S("REFUSAL_HOLD_MIN", float) * 60; return True
+    if prov == "g" and re.search(r"\b429\b", t) and re.search(r"resource_exhausted|quota", t, re.I): _REFUSED[(prov, r)] = time.monotonic() + QUOTA_HOLD_S; return True
+    return False
+
+def _held(prov, r=None):
+    now = time.monotonic()
+    return any(now < _REFUSED.get(k, 0.0) for k in (prov, (prov, r)))
+
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
@@ -902,6 +925,8 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     if not claude_allowed(): chain = [x for x in chain if x[0] == "g"] + [x for x in chain if x[0] == "c"]     # v8.1: Claude stays the LAST resort (a stale balance estimate must never leave a role with no model)
     last = None; refreshed = False; parse_fails = 0; first = chain[0] if chain else None; eff = effort_for(task, ecls)
     for prov, r in chain:
+        if _held(prov, r):                                                     # JOB 19 (12, F6): its balance or quota ran out earlier in this job
+            last = last or RuntimeError(f"{'claude' if prov == 'c' else 'gemini'} refused earlier in this job: its balance or quota ran out"); continue
         mt = max_tokens
         for attempt in range(2):
             txt = None
@@ -916,6 +941,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 else: res = txt
                 if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic"): note_degraded(f"{task} answered by backup model {r}")
                 _drift_report(r)
+                from whatifs import steward as STW; STW.account_ok("claude" if prov == "c" else "google")      # list R: its recharge card, if one stands, leaves by itself
                 return _rtap(task, res) if (REPLY_TAPS and want_json) else res
             except Declined as e:
                 last = e; log(f"{task} via {r}: {e} - trying the next model", "WARN", episode); break
@@ -932,7 +958,10 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 if parse_fails >= 3: raise RuntimeError(f"all models failed for {task}: {last}")
                 time.sleep(3 + 5 * attempt)
             except Exception as e:
-                last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode); time.sleep(3 + 5 * attempt)
+                last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
+                from whatifs import steward as STW; STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
+                if _refusal(prov, e, r): break                         # JOB 19 (12, F6): not asked again, no wait
+                time.sleep(3 + 5 * attempt)
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
@@ -951,7 +980,7 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
     if FAKE or not (S("BATCH_ON", bool) or force) or chain_key not in CHAINS or CHAINS[chain_key][0][0] != "c":
         return ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
     from whatifs.governor import claude_allowed, monthly_cap_reached, opus_allowed
-    if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()):
+    if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()) or (PREPROD["on"] and PREPROD["deadline"] and PREPROD["deadline"] - BATCH_CLOSE_LOOKS * BATCH_CLOSE_GAP_S <= time.time() + 60):      # REVIEW1 B8: a job whose guard leaves under a minute of waiting never creates a batch only to cancel it
         return ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
     fam = CHAINS[chain_key][0][1]; bid = None; headers = {}; info = {}; mid = ""; read = False; shut = False      # AF-L3: `read` = the batch's results were read; `shut` = what _batch_close found (False until it ran: it returns an item, None or "open")
     def _use(item):                                                         # a succeeded result item -> its cost row, then the answer (the same lines for a batch that ended and one closed after a timeout or a failed read)
@@ -966,12 +995,14 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         return (_rtap(role, parse_json(txt)) if REPLY_TAPS else parse_json(txt)) if want_json else txt
     try:
         body, headers, info, room, mid, eff = _claude_body(fam, system, prompt, max_tokens, temperature, False, effort_for(role, ecls))
-        if mid in _NO_SAMPLING: body.pop("temperature", None)
+        from whatifs import drift as DR
+        if mid in _NO_SAMPLING or f"sampling|{mid}" in DR._known(): body.pop("temperature", None)      # LIVE_AUDIT M4 (F4): a batch has no 400 to fall back on - the drift book's known refusal is applied before it is sent
         r = requests.post(ANTH + "messages/batches", headers=headers, json={"requests": [{"custom_id": "r1", "params": body}]}, timeout=60)
         if r.status_code >= 300: raise RuntimeError(f"batch create {r.status_code}: {r.text[:200]}")
-        bid = r.json()["id"]; t0 = time.time()
-        while time.time() - t0 < float(max_wait_min or S("BATCH_MAX_WAIT_MIN", float)) * 60:
-            time.sleep(min(60, 10 + (time.time() - t0) / 10))
+        bid = r.json()["id"]; t0 = time.time(); end_ = t0 + float(max_wait_min or S("BATCH_MAX_WAIT_MIN", float)) * 60
+        if PREPROD["on"] and PREPROD["deadline"]: end_ = min(end_, PREPROD["deadline"] - BATCH_CLOSE_LOOKS * BATCH_CLOSE_GAP_S)      # LONG L4 (G1, B4): never past the job's own guard - the close (and the direct call, the save) fit before it
+        while time.time() < end_:
+            time.sleep(max(0.0, min(60, 10 + (time.time() - t0) / 10, end_ - time.time())))
             st = requests.get(ANTH + f"messages/batches/{bid}", headers=headers, timeout=60).json()
             if st.get("processing_status") == "ended": break
         else:
@@ -980,7 +1011,11 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
             read = True; return _use(shut)
         res = requests.get(st["results_url"], headers=headers, timeout=120).text.strip().splitlines(); read = True
         item = json.loads(res[0])["result"]
-        if item.get("type") != "succeeded": raise RuntimeError(f"batch result {item.get('type')}")
+        if item.get("type") != "succeeded":
+            why = _batch_error(item)                                         # LIVE_AUDIT M4 (F4): the errored result's own words, in the log line
+            if "temperature" in body and re.search(r"temperature|top_p|top_k|sampling", why, re.I):
+                _NO_SAMPLING.add(mid); DR.fell_back("sampling", mid, episode)      # learned as the direct call learns it: the next batch goes without it
+            raise RuntimeError(f"batch result {item.get('type')}" + (f": {why}" if why else ""))
         return _use(item)
     except Exception as e:
         log(f"batch path not used for {role} ({str(e)[:140]}) - normal call instead", "WARN", episode)
@@ -997,7 +1032,16 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         log(f"batch {bid} for {role} did not end after its cancel - it may still be billed: Rs {usd * S('USD_INR', float):.2f} is on the ledger as batch_unread", "WARN", episode)
     return out
 
-BATCH_CLOSE_LOOKS = 18          # AF-L3: _batch_close reads the status at most this many times, BATCH_CLOSE_GAP_S apart (about three minutes)
+def _batch_error(item):
+    """LIVE_AUDIT M4: the words of an errored batch result ({"type": "errored", "error": {"type": "error", "error": {"type": ..., "message": ...}}}):
+    '<error type>: <message>' of the innermost error that has a message; '' when it has none."""
+    e = item.get("error") if isinstance(item, dict) else None; out = ""
+    while isinstance(e, dict):
+        if e.get("message"): out = f"{e.get('type') or 'error'}: {e['message']}"
+        e = e.get("error")
+    return out[:300]
+
+BATCH_CLOSE_LOOKS = 18         # AF-L3: _batch_close reads the status at most this many times, BATCH_CLOSE_GAP_S apart (about three minutes)
 BATCH_CLOSE_GAP_S = 10
 
 def _batch_close(bid, headers, episode=None):
@@ -1033,14 +1077,28 @@ def ask_vision(system, prompt, images, episode=None):
         except Exception as e: log(f"vision check via {role} failed: {e}", "WARN", episode); time.sleep(8)
     return None
 
-def ask_video(system, prompt, youtube_url, seconds=60, episode=None):
-    """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises)."""
+INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
+
+def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None):
+    """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
+    K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
+    INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
+    the model that watches (gem_pro: the strongest that takes a video with its sound); `fake` = the offline answer (a dict) in fake mode."""
     if FAKE:
+        if fake is not None: return fake
         from whatifs.fakes import fake_reply
         return parse_json(fake_reply("outlier_video", prompt))
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=False): return None
-    try: return parse_json(_gemini("gem_flash", system, prompt, 2000, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
+    try:
+        if os.path.isfile(str(youtube_url)):
+            if os.path.getsize(youtube_url) + len(str(system)) + len(str(prompt)) > INLINE_MAX * 3 // 4:      # base64 grows the file by a third: the request stays under 20 MB
+                log(f"video look: {os.path.basename(str(youtube_url))} is too large to send inline - not sent", "WARN", episode); return None
+            ext = os.path.splitext(str(youtube_url))[1].lower(); mime = {".wav": "audio/wav", ".mp3": "audio/mp3", ".m4a": "audio/m4a", ".aac": "audio/aac"}.get(ext, "video/mp4")      # REVIEW1 B5: the types Google's audio page lists (read 11 Dec 2026): M4A is audio/m4a, never audio/aac
+            parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
+            return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
+                                      video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
+        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
     except Exception as e: log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
 
 def ask_sheet(system, prompt, youtube_url, seconds=60):

@@ -53,7 +53,7 @@ def manifest(meta, wd):
         if b - a >= 0.05: track.append({"clip": name, "start": round(a, 3), "end": round(b, 3), "slow": round(SH.slow_of(s), 4)})      # v12 V2d: how the Short really played it - on its own plan since clips are bought by the second
     if not track: raise RuntimeError("the archive holds no clip of the Short's plan")
     first = sorted(shots, key=lambda x: float(x.get("start") or 0))[0]          # v12 V1c (one story, D5): the words the Short's first clip was REALLY drawn from - its PLAN (shorts2 writes `picture` on every shot), never the script's first beat
-    return {"hook": hook_of((meta.get("timeline") or {}).get("units") or []), "seconds": track[-1]["end"], "clips": clips, "track": track,
+    return {"hook": hook_of((meta.get("timeline") or {}).get("units") or []), "seconds": track[-1]["end"], "clips": clips, "track": track, "scenes": bool((meta.get("plan") or {}).get("scenes")),
             "picture": str(first.get("picture") or "").strip()}
 
 def hook_of(units):
@@ -109,6 +109,7 @@ def lay(units, man):
     (and inside OPENING_SHORT_MAX_S). from / to are seconds of the clip as made. Pure: same units and manifest, same answer."""
     if not units or not man or man.get("none") or not man.get("track"): return {}
     L = min(float(man.get("seconds") or 0), max(0.0, S("OPENING_SHORT_MAX_S", float))); b = bounds(units); out = {}
+    if man.get("scenes"): L = min(L, max(0.0, S("SHORT_CLIP_S_MAX", float)))      # JOB 3: a Short of scenes hands over no more seconds than a Short of S1 (its clips)
     for i in range(len(units)):
         a, e = b[i], b[i + 1]
         if e > L + 1e-6: break
@@ -127,6 +128,7 @@ def mark(shots, units, man):
     Short's track (`short` = {id, parts}); the first one carries the promise - it is the picture real viewers stayed for. Marks of an earlier
     pass are rebuilt from the rule, so marking twice changes nothing and a video whose footage is gone loses its marks."""
     out = [dict(s) for s in shots or []]; want = lay(units, man)
+    under = [i for i in sorted(want) if i < len(out) and out[i].get("type") == "kling" and not out[i].get("short")]      # the film's own scenes the footage covers
     for i, s in enumerate(out):
         if i in want:
             s.update(type="kling", hero=True, short={"id": man["short"], "parts": want[i]})
@@ -137,7 +139,18 @@ def mark(shots, units, man):
     if want:
         for s in out: s.pop("promise", None)
         out[min(want)]["promise"] = True
+    if len(under) > 1: _move(out, units, want, len(under) - 1)
     return out
+
+def _move(out, units, want, k):
+    """THE JOIN (the free rehearsal's Kling placement): the footage replaces the opening's OWN clip - one paid scene fewer, as the money plan
+    counts it (governor: KLING_CLIPS - 1 for a ladder video) - never a second one. Every further scene of the film's own that the footage
+    covers is MOVED to the strongest free line after it (the stakes rule of the scenes), never lost: moved, never added, the cost is the same."""
+    from whatifs import shotplan as SP
+    own = [i for i, s in enumerate(out) if s.get("type") == "kling" and not s.get("short")]
+    for r in SP.stake_slots(out, units, k, None, own, exclude=set(want) | {max(want) + 1}):
+        if out[r].get("type") not in ("still", "living"): continue
+        out[r].update(type="kling", hero=True); out[r]["prompt"] = out[r].get("prompt") or str((units[r] if r < len(units) else {}).get("text") or "")
 
 def marked(shots): return [i for i, s in enumerate(shots or []) if isinstance(s, dict) and s.get("short")]
 

@@ -34,6 +34,55 @@ def _lines_inside(n):
             "[reveal] By the end of the hour, the coastline you know has moved.", "[tension] And the strangest part is what happens to you.", "[callback] So you keep both feet on the floor... just in case."]
     return [pool[i % len(pool)] for i in range(n)]
 
+TRIAL_LADDER = ("At hour 1 the tide clock stalls.", "By day 1 the beaches are strange.", "By year 1 the reefs go quiet.")      # JOIN6 (i): the trial's time ladder the stand-in writer adds (fake_reply "writer", the trial grammar) - its filler, as _filler reads it
+_FILLER = []
+
+def _filler():
+    """JOIN6 (i): the stand-in writer's own filler sentences as a viewer hears them (tags off), each as its lower-case words - the pool lines in both
+    voices and the trial's time ladder. The same whatever the topic: the hook, a forced pitch, the callback, the asks and the jokes are not filler."""
+    if not _FILLER:
+        for ln in _lines(10) + _lines_inside(10) + list(TRIAL_LADDER):
+            for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\[[^\]]*\]", " ", ln).strip()):
+                w = tuple(re.findall(r"[a-z']+", s.lower()))
+                if w and w not in _FILLER: _FILLER.append(w)
+    return _FILLER
+
+def _filler_only(op):
+    """JOIN6 (i): the words of the line-up's decoy titles (as growth._stems reads them) that the opening says ONLY inside the stand-in writer's filler.
+    Such a word stands for nothing a real reader hears - a real script about a shadow does not say 'the tide clock stalls' (on d76e3fc that one line
+    gave 'What If Clocks Ran Backward After Midnight?' 164 of 424 line-up seeds of the F2 shadow film). The offline reader leaves these out and weighs
+    every other word as before: the topic's words, and the filler's words of no decoy (the pillow film's fourth word 'once' stays - without it the
+    callback's rain title, said in full, would beat ours: the case RULING_B10N rules). The same as a filler with no decoy word, read where it matters."""
+    from whatifs.growth import _stems
+    from whatifs.org.layman import DECOYS
+    dec = set().union(*(_stems(d) for d in DECOYS))
+    words = re.findall(r"[a-z']+", str(op or "").lower()); keep = [True] * len(words)
+    for f in _filler():
+        n = len(f)
+        for i in range(len(words) - n + 1):
+            if tuple(words[i:i + n]) == f: keep[i:i + n] = [False] * n
+    return (_stems(" ".join(words)) - _stems(" ".join(w for w, k in zip(words, keep) if k))) & dec
+
+def _past_opening(parts, k):
+    """JOIN6 (ii): where the stand-in's continuity callback goes - the middle of the script (k) as before, but never inside the opening the promise
+    line-up reads: at least PLAIN_OPENING_SEC of speech at WPM_ESTIMATE before it, with half again as margin (a voice may run faster; the hook and the
+    forced lines put in front later only add to it), and a sixth or more of the words still after it. In a real-length script the middle is minutes
+    in; only a WI_SMALL script (about 12 lines) put the line on the 30-s edge - 71-74 words in, 28.0-33.5 s on 28 saved films - where the id's voice
+    timing decided whether the line-up heard the last case's title (a decoy, word for word, in the rehearsal). A script too short for both rules (a
+    WI_SMALL script of about 125 words: EP202612120423 in the 9cd3bb2 replay kept the middle, word 57, and was said at 28.98 s once the Short's hook
+    and headline were put in front) gets the first line past the margin with one spoken line still after it; shorter still, the latest such line."""
+    try:
+        from whatifs.core import S as _S
+        need = 1.5 * max(5.0, _S("PLAIN_OPENING_SEC", float)) / 60.0 * max(60.0, _S("WPM_ESTIMATE", float))
+    except Exception: return k
+    said = [0 if l.startswith(("## BEAT", "[pause")) else len(re.sub(r"^[A-Z]+:\s*", "", re.sub(r"\[[^\]]*\]", " ", l).strip()).split()) for l in parts]
+    spoken = [j for j in range(k, len(parts)) if not parts[j].startswith(("## BEAT", "[pause")) and any(said[j:])]
+    for j in spoken:
+        if sum(said[:j]) >= need and sum(said[j:]) >= sum(said) / 6.0: return j
+    for j in spoken:
+        if sum(said[:j]) >= need: return j
+    return spoken[-1] if spoken else k
+
 def _inside_on():
     try:
         from whatifs.org import inside as _IN
@@ -120,7 +169,9 @@ def fake_cite(res, system):
         line = "Remember the last case: " + " ".join(re.findall(r"[A-Za-z']+", summ)[2:9]) + "."
         parts = out["script"].split("\n"); k = max(1, len(parts) // 2)
         while k < len(parts) and parts[k].startswith(("## BEAT", "[pause")): k += 1
-        parts.insert(k, "[DIRECTOR] [calm] " + line); out["script"] = "\n".join(parts); cites.append({"id": iid, "where": line})
+        k = _past_opening(parts, k)                                  # JOIN6 (ii): the middle, but never inside the opening the line-up reads
+        if not any(x.endswith("] " + line) for x in parts): parts.insert(k, "[DIRECTOR] [calm] " + line)      # JOIN4 J1: a line it kept is not said twice
+        out["script"] = "\n".join(parts); cites.append({"id": iid, "where": line})
     tst = next((t for _i, st_, t in lines if st_ == "TESTING" and "first shot" in t.lower()), None)          # v12 B10 K8c (F-D1): told by its brief that the first shot is on trial, the director tries it - as a model told "the first shot shows it" does
     if tst and isinstance(out.get("shots"), list) and out["shots"] and isinstance(out["shots"][0], dict):
         out["shots"] = [dict(out["shots"][0], prompt=tst[:160])] + list(out["shots"][1:])
@@ -131,6 +182,7 @@ def fake_cite(res, system):
     q = _quote(out)
     if q:
         free = [(i, t) for i, _st, t in lines if i not in must]
+        if _forced_pitch(s): free = [(i, t) for i, t in free if not re.match(r"Case \d+ \(", t) or q.startswith("Remember the last case: ")]      # JOIN4 J1: a past case is cited only with its callback
         words = set(re.findall(r"[a-z]{4,}", json.dumps(out).lower()))
         near = max(free, key=lambda x: len(set(re.findall(r"[a-z]{4,}", x[1].lower())) & words), default=None)      # the line closest to what it wrote
         for iid in dict.fromkeys([x[0] for x in free[:1]] + ([near[0]] if near and set(re.findall(r"[a-z]{4,}", near[1].lower())) & words else []) + [x[0] for x in free if len(x[1]) >= 20 and x[1][:40].lower() in str(out).lower()]):          # v12 B10 K8c (F-D2): a line whose first 40 characters stand in the reply as written is a line it applied
@@ -155,7 +207,8 @@ def _fake_probe(prompt):
     from whatifs.growth import _stems, _STOP
     titles = dict(re.findall(r"(?m)^([A-D])\. (.+)$", prompt))
     def pick(op):
-        s = _stems(op); sc = sorted(((round(len(_stems(t) & s) / max(1, len(_stems(t))), 6), l) for l, t in titles.items()), reverse=True)      # v12 B10 RULING_B10M: the offline reader weighs the SHARE of a title's own words the opening speaks (a reader who hears the title said picks it) - never a raw count a decoy's everyday words can tie; the planted opening shares no word with any title (layman.lineup), so it still gets none
+        s = _stems(op) - _filler_only(op)          # JOIN6 (i): a decoy's word that only the stand-in writer's filler says is no evidence (RULING_B10M and N weigh what is left, as before)
+        sc = sorted(((round(len(_stems(t) & s) / max(1, len(_stems(t))), 6), l) for l, t in titles.items()), reverse=True)      # v12 B10 RULING_B10M: the offline reader weighs the SHARE of a title's own words the opening speaks (a reader who hears the title said picks it) - never a raw count a decoy's everyday words can tie; the planted opening shares no word with any title (layman.lineup), so it still gets none
         seq = [w[:5] for w in re.findall(r"[a-z]{4,}", op.lower()) if w not in _STOP]      # v12 B10 RULING_B10N: the opening's own words (as _stems reads them) in the order a reader hears them
         top = sorted((max([seq.index(x) for x in _stems(titles[l]) & s] or [len(seq)]), l) for v, l in sc if v == sc[0][0])      # RULING_B10N: the titles of the top share, each with the word at which the opening has said all of it - on an equal share a reader takes the title the opening finished saying FIRST (its subject is in the hook; a call-back to the last case comes later: F3/S1 ep10b, F1/S1 ep10a), never the letter, so no seed decides it
         return top[0][1] if sc and sc[0][0] > 0 and (len(top) < 2 or top[0][0] < top[1][0]) else "E"
@@ -238,6 +291,43 @@ _SHORT_FAKE = {
              ("return", "Back at your table, the {w} is still there, and now you can feel it working.", "the same move arriving back at the coffee cup on the table")])],
 }
 
+_SCENES_FAKE = {      # JOB 3: the offline writer of a format whose camera is scenes - (title, promise, subject, verdict, [(role, line, picture, label)])
+    "A": [("What If a Tiny {W} Appeared on Your Table?", "If this appeared on your table", "a tiny {w}", "Earth gone",
+           [("shock", "A tiny {w} landed on your table.", "a tiny glowing {w} resting on a wooden kitchen table in morning light", ""),
+            ("clock", "The cups beside it slide toward it and crack into pieces.", "cups sliding across the table into the tiny {w}", "0.3 seconds"),
+            ("clock", "Your whole table bends down into it with a long, low groan.", "the kitchen table bending and splitting around the tiny {w}", "5 minutes"),
+            ("clock", "Then it sinks through the floor and keeps on falling down.", "the tiny {w} falling through a broken kitchen floor", "30 minutes"),
+            ("clock", "Your street folds in toward it like paper pulled down a drain.", "the street outside folding in toward the tiny {w}", "5 hours"),
+            ("clock", "The whole town slides toward that bright spot.", "a whole town sliding toward the bright tiny {w}", "2 days"),
+            ("clock", "The sea pulls back from every beach and rushes toward it now.", "the sea pulling away from a beach toward the tiny {w}", "6 days"),
+            ("verdict", "And the kitchen table where all of this began is just...", "the planet folding into the tiny {w}, seen from high above", "40 days")]),
+          ("What If a {W} Fell Into Your Bathtub?", "If this fell in your bath", "a {w} in your bathtub", "City underwater",
+           [("shock", "A {w} dropped into your warm bathtub.", "a {w} splashing down into a full white bathtub", ""),
+            ("clock", "The water jumps out of the tub and soaks the whole floor.", "water bursting out of the bathtub around the {w}", "0.5 seconds"),
+            ("clock", "The bathtub cracks and the water keeps pouring out of it.", "the cracked bathtub pouring water around the {w}", "2 minutes"),
+            ("clock", "It runs down the stairs and fills your kitchen.", "the kitchen flooded under the {w} glowing in the bathtub upstairs", "20 minutes"),
+            ("clock", "Your neighbours wake up to water running down the street.", "the street flooded from your house, the {w} shining in the window", "3 hours"),
+            ("clock", "By now boats are rowing past the roofs of your whole town.", "boats rowing past roofs, the {w} glowing under the water", "4 days"),
+            ("clock", "The sea comes in to meet it and the coast starts to vanish.", "the coast under water, the {w} shining at the bottom", "3 weeks"),
+            ("verdict", "And the warm bathtub that started all of this is just...", "a whole city under water above the {w} in the bathtub", "2 years")])],
+    "B": [("Your First Days Without the {W}", "Day 1", "the missing {w}", "PANIC",
+           [("arrive", "Your {w} is gone this morning.", "a bedroom window at dawn, the sky where the {w} used to be", ""),
+            ("hour", "Outside, your whole street is quiet, everyone looking up.", "people on your street looking up for the {w}", "07:00"),
+            ("hour", "The radio says nobody knows where the {w} went.", "a kitchen radio by the window, the empty sky where the {w} was", "08:30"),
+            ("hour", "At the beach the water lies strangely low and still.", "a still, low sea under a sky without the {w}", "10:00"),
+            ("hour", "Fishing boats lie on their sides where the sea was.", "fishing boats on wet sand, no {w} above the bay", "11:30"),
+            ("wrong", "Most people walk out on the wet sand to look.", "people walking out on the wet sand under a sky without the {w}", "12:00"),
+            ("right", "You climb to the high road, because the water comes back.", "the high road above the bay, the sky without the {w}", "12:05"),
+            ("hour", "A long, slow wave rolls in and covers all the sand.", "a long wave rolling over the sand, no {w} in the sky", "13:30"),
+            ("hour", "Birds circle over the town and do not know where to land.", "birds circling a town under a sky without the {w}", "15:00"),
+            ("hour", "Your dog will not stop staring at the empty sky.", "a dog staring at the sky where the {w} used to be", "16:30"),
+            ("hour", "The sun goes down and the night comes darker than ever.", "a dark evening street, no {w} rising over the roofs", "18:00"),
+            ("hour", "Without the {w}, the whole night sky is only cold stars.", "a black night sky full of stars, no {w} anywhere", "19:30"),
+            ("hour", "You cannot see your own hand on the path home.", "a dark garden path under the stars, no {w} to light it", "21:00"),
+            ("hour", "Everyone in town leaves a light on, just to feel safer.", "houses with every window lit, no {w} above them", "22:30"),
+            ("next", "And tomorrow, without the {w}, the sea will rise even higher.", "the sea under starlight, no {w} above it, waiting for tomorrow", "23:30")])],
+}
+
 def _short_word(premise):
     """One plain word of the premise for the offline Short: a name inside the sentence first, else its first plain word - never a number word and never a
     word the layman test would count as expert."""
@@ -252,12 +342,70 @@ def _short_word(premise):
 def _fake_short(prompt):
     """The offline writer of a standalone Short: the script of the Short format named in the prompt, about the premise named in the prompt; the second
     script of a format when a Short of that format was made before (so that two Shorts in a row are not alike)."""
-    m = re.search(r"SHORT FORMAT: (S\d)", str(prompt)); fmt = m.group(1) if m and m.group(1) in _SHORT_FAKE else "S1"
+    m = re.search(r"SHORT FORMAT: (S\d|A|B)\b", str(prompt)); fmt = m.group(1) if m and (m.group(1) in _SHORT_FAKE or m.group(1) in _SCENES_FAKE) else "S1"
     pm = re.search(r"PREMISE: (.*)", str(prompt)); w = _short_word(pm.group(1) if pm else "")
     em = re.search(r"EARLIER SHORTS \(format: opener\): (.*)", str(prompt)); before = [x for x in (em.group(1).split(" | ") if em else []) if x.startswith(fmt + ":")]
+    if fmt in _SCENES_FAKE:                                                   # JOB 3: one sentence a scene, the label of each scene, the subject, the verdict
+        title, promise, subj, verdict, beats = _SCENES_FAKE[fmt][len(before) % len(_SCENES_FAKE[fmt])]
+        g = lambda t: t.replace("{W}", w.title()).replace("{w}", w)
+        bs = [dict({"role": r, "line": g(l), "picture": g(pc)}, **({"label": lb} if lb else {})) for r, l, pc, lb in beats]
+        if fmt == "B":                                                        # a part of a series: its stem, the day the prompt names, the word that fills
+            dm = re.search(r"SERIES DAY: (\d+)", str(prompt)); day = int(dm.group(1)) if dm else 1
+            return json.dumps({"title": f"{g(title)} (Day {day})", "series": g(title), "subject": g(subj), "promise": f"Day {day}", "bar": verdict, "beats": bs})
+        return json.dumps({"title": g(title), "subject": g(subj), "promise": g(promise), "verdict": verdict, "beats": bs})
     title, promise, beats = _SHORT_FAKE[fmt][len(before) % len(_SHORT_FAKE[fmt])]
     f = lambda t: t.replace("{W}", w.title()).replace("{w}", w)
-    return json.dumps({"title": f(title), "promise": f(promise), "beats": [{"role": r, "line": f(l), "picture": f(pc)} for r, l, pc in beats]})
+    from whatifs.voice import parse_script
+    def sights(line, pc):                                                     # PR14: a sight for every sentence - the beat's picture first, then what each sentence names
+        from whatifs.org.shortseat import body_words as bw                    # the beat's picture only where its body agrees with its sentence's (hands only where a line is about them)
+        return [pc if not j and bool(bw(pc)) == bool(bw(u.text)) else "looking at what the words name: " + u.text.rstrip(".?!") for j, u in enumerate(parse_script("[DIRECTOR] " + line))]
+    seen = [0]
+    def views(line):                                                          # PR14 step 3: sight 1 close, sight 2 unseen, the viewer's eyes only under a sentence about his body
+        from whatifs.org.shortseat import body_words as bw
+        out = []
+        for u in parse_script("[DIRECTOR] " + line): out.append("close" if not seen[0] else "unseen" if seen[0] == 1 else "eyes" if bw(u.text) else "close"); seen[0] += 1
+        return out
+    bs = [{"role": r, "line": f(l), "picture": f(pc), "sights": sights(f(l), f(pc)), "views": views(f(l))} for r, l, pc in beats]
+    pay = " ".join(re.sub(r"[^\w' ]", "", bs[1]["line"]).split()[:4])                    # PR14 step 3: the payoff - the first words of the second beat, said at its first sentence
+    return json.dumps({"title": f(title), "promise": f(promise), "beats": bs, "payoff": pay, "payoff_at": len(parse_script("[DIRECTOR] " + bs[0]["line"])) + 1})
+
+def _forced_pitch(src):
+    """JOIN4 J1 (the desk's ruling on MEND2 ruling 7): the pitch the ladder forces on the room, as the real writer's and packager's briefs carry it -
+    the promoted Short's spoken line (room.first_line_brief: FIRST LINE, fixed), the title its packaging speaks of (room.forced_packaging: the Short's
+    headline) and its premise. Read as the room reads it (room.scout_and_pick: LAD.pitch() unless his own topic is locked; a Part 2 has its own pitch).
+    {} when not forced: the stand-ins then answer byte for byte as before."""
+    try:
+        from whatifs.core import S
+        from whatifs import ladder as _LAD
+        if "THIS IS PART 2" in src or str(S("OWNER_NEXT_PREMISE") or "").strip(): return {}
+        p = _LAD.pitch() or {}
+        if not p.get("ladder"): return {}
+        return {"line": " ".join(str((_LAD.row(p["ladder"]) or {}).get("hook_line") or "").split()), "title": " ".join(str(p.get("headline") or p.get("premise") or "").split()),
+                "premise": " ".join(str(p.get("premise") or "").split())}
+    except Exception: return {}
+
+def _forced_open(body, fz):
+    """JOIN4 J1: a writer handed a forced pitch begins on the Short's line, word for word, and pays off the promise in words within the first 30 s (its
+    title, said once) - the stand-in readers (growth.retention_issues, fakes._fake_probe) then compare the forced premise with itself, never pillows."""
+    say = [x for x in (fz.get("line"), fz.get("title")) if x]
+    j = next((i for i, x in enumerate(body) if not x.startswith(("## BEAT", "[pause"))), len(body))
+    return body[:j] + [f"[DIRECTOR] [tension] {x}" + ("" if x[-1:] in ".?!" else ".") for x in say] + body[j:]
+
+def _keep_given_callback(body, prompt):
+    """JOIN4 J1: a writer handed a forced pitch, asked to rewrite a NARRATION it was given (to length, to a checklist), keeps the show's callback line
+    in it (fake_cite's 'Remember the last case: ...', the continuity debt already paid), as a real writer told 'same structure' does."""
+    given = [x.strip() for x in str(prompt).split("\n") if re.match(r"^(\[[^\]]*\]\s*)*Remember the last case: ", x.strip())]
+    if not given or any(x.strip() == given[0] for x in body): return body
+    k = max(1, len(body) // 2)
+    while k < len(body) and body[k].startswith(("## BEAT", "[pause")): k += 1
+    k = _past_opening(body, k)                                       # JOIN6 (ii): where fake_cite puts it - never inside the opening the line-up reads
+    return body[:k] + [given[0]] + body[k:]
+
+def _forced_titles(fz):
+    """JOIN4 J1: the stand-in packager's titles for a forced pitch - the Short's headline, then its premise in title case ([] when not forced)."""
+    if not fz.get("title"): return []
+    pt = " ".join(w[:1].upper() + w[1:] for w in fz.get("premise", "").split())
+    return [fz["title"]] + ([pt] if pt and pt.lower() != fz["title"].lower() else [])
 
 def _keep_given_asks(body, prompt):
     """v12 V1c repair (red round 2): a writer asked to rewrite a NARRATION keeps what it was not asked to change - the audience asks in it (cta.is_ask; a
@@ -513,6 +661,7 @@ def fake_reply(key, prompt):
         elif _ending() == "question": body.append("[DIRECTOR] [close] So... would you keep it?")          # v12 V2b: a writer who obeys F1's ending (DESIGN QUESTION 9)
         if _ending() == "arrival": body.append("[DIRECTOR] [close] You are home, and you see your street differently.")      # ... and F3's arrival (DESIGN QUESTION 16)
         _src = prompt + _FMT.block("writer")              # v12 V4b (step 3b, R15 (c)): told THIS IS PART 2, its first spoken line says the listed words of Part 1's cliff
+        fz = _forced_pitch(_src)                          # JOIN4 J1: a pitch the ladder forces - {} otherwise (nothing below changes then)
         _p2 = re.search(r"these words(?: of that question)?: (.+?)(?: - while|, while)", _src) if "THIS IS PART 2" in _src else None
         if _p2:
             say = ", ".join(w.strip() for w in _p2.group(1).split(",") if w.strip()).capitalize() + " - it is happening to you now. "
@@ -531,7 +680,7 @@ def fake_reply(key, prompt):
             body[L[3]] += " Behold, Prototype No. 41!"; body[L[-1]] += " Here's what's true: in a million years the tilt still wobbles."
         if "RETENTION FIX" in prompt:                                            # answered like a compliant writer: a <=14-word YOU line with the
             promise = (mt.group(1).strip().rstrip("?") + "?") if mt else "Something is wrong."     # promise first, and no exhibit/lore in the first 20 s
-            body.insert(1, f"[{'DIRECTOR' if f1 else 'WITNESS'}] [tension] YOU wake up. Your pillow floats. {promise}")
+            body.insert(1, f"[{'DIRECTOR' if f1 else 'WITNESS'}] [tension] YOU wake up.{'' if fz else ' Your pillow floats.'} {promise}")      # JOIN4 J1: no pillow in a forced pitch
             moved = []
             for j in range(2, min(len(body), 7)):                                # exhibits MOVE later (never deleted: the episode still needs them)
                 moved += re.findall(r"\[EXHIBIT[^\]]*\]", body[j]) + re.findall(r"Exhibit [A-H][^.]*\.", body[j])
@@ -540,6 +689,7 @@ def fake_reply(key, prompt):
                 k2 = next((j for j in range(max(8, len(body) // 2), len(body)) if not re.search(r"(?i)exhibit|^## BEAT|^\[pause", body[j])), len(body) - 2)
                 tags_ = " ".join(m for m in moved if m.startswith("[")); text_ = " ".join(m for m in moved if not m.startswith("["))
                 body[k2] = (tags_ + " " if tags_ else "") + body[k2] + (" " + text_ if text_ else "")
+        if fz: body = _keep_given_callback(_forced_open(body, fz), prompt)      # JOIN4 J1: before the joke rule measures it
         if _FMT.rule("joke_density") == "must":          # v12 V1c repair (red round 2): in a format whose joke rule holds the video, the narration the gate measures is the stand-in's
             body = _punch_to_rule(_keep_given_tease(_keep_given_asks(body, prompt), prompt))
         return json.dumps({"title_working": "Pillows", "script": "\n".join(body), "facts": [{"claim": "c", "reasoning": "r"}]})
@@ -582,8 +732,8 @@ def fake_reply(key, prompt):
             shots.append({"unit": off + i, "type": t, "prompt": f"A floating pillow over a city, shot {i}", "motion": "slow push in", "search": "ocean waves", "camera": ["whip_settle", "drift", "spin_wildly", "kb_roll"][i % 4],
                           "graphic": {"label": "Pillows airborne", "from": 0, "to": 8000000000, "unit": ""}})
         return json.dumps({"shots": shots})
-    if key == "packager":
-        return json.dumps({"titles": ["What If Every Pillow Floated Away At Once?", "8 Billion Pillows Just Left Earth"], "thumb_text": "WHERE'D IT GO?", "thumb_prompt": "giant pillow over New York at dusk",
+    if key == "packager":                                                # JOIN4 J1: a forced pitch is titled by its own premise (the spine ruling 7 made)
+        return json.dumps({"titles": _forced_titles(_forced_pitch(prompt)) or ["What If Every Pillow Floated Away At Once?", "8 Billion Pillows Just Left Earth"], "thumb_text": "WHERE'D IT GO?", "thumb_prompt": "giant pillow over New York at dusk",
             "thumb_text_b": "LOOK UP", "thumb_prompt_b": "a single pillow drifting past the Moon",
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})

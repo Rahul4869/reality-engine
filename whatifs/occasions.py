@@ -1,6 +1,6 @@
 """Calendar-aware special reels: the special-reel slots go first to the month's best-loved occasions. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt, json
+import datetime as dt, json, re
 from whatifs.core import S, log, store, now_utc, set_setting
 
 FAMILY_ASK = "Subscribe, so this little family gets to celebrate more of these with you."
@@ -115,9 +115,42 @@ def topical_hook():
             return str(r.get("item", ""))[:160]
     return ""
 
+TRAGEDY = re.compile(r"\b(died|dies|dead|deaths?|killed|kills?|killing|crash(es|ed)?|wars?|attacks?|disasters?|victims?|shooting|murders?|tragedy)\b", re.I)      # ROLES R2: never offered to a writer (whole words)
+
+def ahead(now=None, days=None):
+    """ROLES R2 (item 636): the occasions of the next OCCASION_AHEAD_DAYS days (today included), soonest first: [(date, key, name)]. [] when the cell is 0."""
+    now = now or now_utc(); n = S("OCCASION_AHEAD_DAYS", int) if days is None else int(days)
+    if n <= 0: return []
+    d0 = now.date(); d1 = d0 + dt.timedelta(days=n)
+    got = {(d, k) for y in {d0.year, d1.year} for k, d in dates_for_year(y).items() if d0 <= d <= d1}
+    return [(d, k, OCCASIONS[k][0]) for d, k in sorted(got)]
+
+def ahead_line(now=None):
+    """ROLES R2: the occasions ahead in one line ('Winter solstice on Mon 21 Dec; ...'), '' when none."""
+    return "; ".join(f"{name} on {d:%a %d %b}" for d, _k, name in ahead(now))
+
+def week_trends(now=None, n=4):
+    """ROLES R2: this week's rising angles and exploding videos of the trend scout (tab Trend_Brief; the newest week, at most 13 days old), at most `n`,
+    newest first - never one that names a tragedy and never a line that reads as an instruction to a model."""
+    from whatifs.org import palace as PAL
+    now = now or now_utc(); rows = [r for r in store().rows("Trend_Brief") if r.get("kind") in ("angle", "exploding") and str(r.get("item") or "").strip()]
+    if not rows: return []
+    wk = max(str(r.get("week") or "") for r in rows)
+    if wk < (now - dt.timedelta(days=13)).strftime("%G-W%V"): return []
+    out = []
+    for r in reversed(rows):
+        t = " ".join(str(r.get("item") or "").split())[:120]
+        if str(r.get("week") or "") != wk or t in out: continue
+        if TRAGEDY.search(t) or PAL.INJECT.search(t): continue
+        out.append(t)
+        if len(out) >= n: break
+    return out
+
 def heads_up(now=None):
-    """Three days before an occasion special: one 'This week' card with the idea ([OK] / [Change idea]); silence = it goes ahead."""
+    """Three days before an occasion special: one 'This week' card with the idea ([OK] / [Change idea]); silence = it goes ahead. ROLES R2 (item 636):
+    with OCCASION_HEADSUP_IF_MADE the card goes only when the special will really be made (SPECIALS_ON); FALSE = sent whatever it says (the old bytes)."""
     now = now or now_utc(); target = (now + dt.timedelta(days=3)).date()
+    if S("OCCASION_HEADSUP_IF_MADE", bool) and not S("SPECIALS_ON", bool): return None
     k = slot_for(target)
     if not k: return None
     from whatifs import notify as NT

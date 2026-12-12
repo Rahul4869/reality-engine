@@ -189,7 +189,7 @@ CRAFT = {
                "throat-clearing; 0:30-3:00 show, don't tell, and escalate fast; around 3:00 a re-engagement that genuinely impresses; 3:00-6:00 the most exciting "
                "simple consequences; around 6:00 a second re-engagement; a re-hook (a new question, a number, a turn) at least every 60-90 s; never make the viewer "
                "wait for a payoff that never lands (YouTube counts satisfaction, not just minutes): every question you open gets answered; the biggest consequence "
-               "and one human-sized image in the last minute, before the share ask."),
+               "and one human-sized image in the last minute."),          # MEND2 M2 ruling 3: the last line is the format's own (formats.ending); the asks are its asks_brief
  "writer": ("Vonnegut's story shapes (for example 'man in a hole': trouble, a climb out, then a bigger fall): pick one shape and keep it. "
             "Pixar story spine ('once upon a time... every day... until one day... because of that... because of that... until finally') for the cause-and-effect chain. "
             "'But / therefore' rule (Parker and Stone): link beats with 'but' or 'therefore', never 'and then'. "

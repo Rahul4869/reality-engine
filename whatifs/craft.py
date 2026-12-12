@@ -125,8 +125,12 @@ def _yt(path, params):
     if r.status_code != 200: raise RuntimeError(f"YouTube {r.status_code}: {r.text[:200]}")
     return r.json()
 
+SHORTS_SHARE = 0.5          # COMPANY C2 (d): beside the n medium videos, this share of n SHORT videos is read too (one more search: 100 quota units a week)
+EXTRACT_CHARS = 36000       # the most characters of the videos the one extraction call reads (24,000 for the 6 medium ones before; Rs 0.2 a week more at the cap)
+
 def fetch_videos(n=None):
-    """Top niche videos of the last 30 days: search (100 units) + videos (1) + commentThreads (1 each). About 110-120 quota units for 6 videos."""
+    """Top niche videos of the last 30 days: n medium ones and n x SHORTS_SHARE short ones (marked "form": "short") - two searches (100 units each) +
+    videos (1) + commentThreads (1 each). About 210 quota units for 6 + 3 videos."""
     n = n or S("TECHNIQUE_MAX_VIDEOS", int)
     if FAKE:
         return [{"video_id": "fakevid0001", "title": "What If You Fell Into Jupiter?", "channel": "Some Channel", "views": "2400000",
@@ -137,10 +141,14 @@ def fetch_videos(n=None):
     after = (now_utc() - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
     from whatifs import drift as DR
     if not DR.yt_allowed("search"): return []      # v12 DRIFT S7 step 22: a research read is skipped, never an upload
-    DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
-    s = _yt("search", {"part": "snippet", "q": "what if", "type": "video", "order": "viewCount", "publishedAfter": after, "maxResults": n,
-                       "relevanceLanguage": "en", "videoDuration": "medium"})
-    ids = [i["id"]["videoId"] for i in s.get("items", []) if i.get("id", {}).get("videoId")]
+    ids, short = [], set()
+    for dur, k in (("medium", n), ("short", int(n * SHORTS_SHARE))):      # COMPANY C2 (d): the Short's own niche too, never in place of the long videos
+        if k <= 0 or (dur == "short" and not DR.yt_allowed("search")): continue
+        DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
+        s = _yt("search", {"part": "snippet", "q": "what if", "type": "video", "order": "viewCount", "publishedAfter": after, "maxResults": k,
+                           "relevanceLanguage": "en", "videoDuration": dur})
+        got = [i["id"]["videoId"] for i in s.get("items", []) if i.get("id", {}).get("videoId") and i["id"]["videoId"] not in ids]
+        ids += got; short |= set(got) if dur == "short" else set()
     if not ids: return []
     v = _yt("videos", {"part": "snippet,statistics", "id": ",".join(ids)})
     out = []
@@ -152,7 +160,7 @@ def fetch_videos(n=None):
         except Exception as e: log(f"comments unavailable for one video: {scrub(e)[:100]}", "WARN")
         out.append({"video_id": x["id"], "title": x["snippet"]["title"][:140], "channel": x["snippet"]["channelTitle"][:80],
                     "views": x.get("statistics", {}).get("viewCount", ""), "description": x["snippet"].get("description", "")[:900], "comments": com,
-                    "channel_id": x["snippet"].get("channelId", ""), "published": x["snippet"].get("publishedAt", "")})
+                    "channel_id": x["snippet"].get("channelId", ""), "published": x["snippet"].get("publishedAt", ""), **({"form": "short"} if x["id"] in short else {})})
     return out
 
 def channel_median(channel_id, n=15):
@@ -198,12 +206,14 @@ def research_techniques():
     try:
         vids = fetch_videos()
         if not vids: return 0
+        shorts = [v for v in vids if v.get("form") == "short"]; vids = [v for v in vids if v.get("form") != "short"]      # COMPANY C2 (d): Short views are no demand of the bench
         if S("OUTLIER_RANK_ON", bool):                                  # v9: demand-first - outliers feed BOTH the technique library and the bench
             vids = outlier_rank(vids)
             try: log(f"demand signals: {file_demand(vids)} new outlier(s) filed")
             except Exception as e: log(f"demand signals not filed: {scrub(e)[:120]}", "WARN")
+        vids = [x for pair in zip(vids, shorts) for x in pair] + vids[len(shorts):] + shorts[len(vids):]      # long and short side by side: the cap never drops one kind
         from whatifs.models import ask
-        rep = ask("flash", P.fill(P.TECHNIQUES, videos=json.dumps(vids, ensure_ascii=False)[:24000]), "Extract now.", fake_key="techniques", temperature=0.2, max_tokens=4000)
+        rep = ask("flash", P.fill(P.TECHNIQUES, videos=json.dumps(vids, ensure_ascii=False)[:EXTRACT_CHARS]), "Extract now.", fake_key="techniques", temperature=0.2, max_tokens=4000)
         by = {v["video_id"]: v for v in vids}; rows = []
         for o in (rep.get("observations") or [])[:12]:
             v = by.get(o.get("video_id"))

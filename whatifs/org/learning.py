@@ -110,10 +110,14 @@ def daily(st=None, now=None):
         rr = reasons(st, now)                                       # B8 step 14 point 6: a repeated blind-judge reason goes to Strategy's door once
         if rr["filed"]: out["reasons"] = len(rr["filed"])
     except Exception as e: log(f"repeated reasons not filed: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
-    if not any((parse_iso(r.get("ts")) or now).isocalendar()[:2] == now.isocalendar()[:2] for r in st.rows(OPT_TAB)):      # RUL-GJ J12-5: the first daily run of each ISO week (B8 step 14b: the optimizer's weekly run)
+    if not any((parse_iso(r.get("ts")) or now).isocalendar()[:2] == now.isocalendar()[:2] for r in st.rows(OPT_TAB) if not str(r.get("state") or "").startswith("viewers")):      # RUL-GJ J12-5 (ROLES R6: a viewers' verdict is no round): the first daily run of each ISO week (B8 step 14b: the optimizer's weekly run)
         try:
             if optimize(now, st): out["optimizer"] = 1
         except Exception as e: log(f"optimizer stopped: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+    try:
+        ov = opt_viewers(st, now)                                   # ROLES R6 (item 636): a rule the contest kept is judged again by the viewers of the Shorts that used it
+        if ov: out["viewers"] = ov
+    except Exception as e: log(f"the viewers' judgement of the card rules stopped: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try:
         nr = note_rules(st, now)                                    # B8b step 5: a doctor note type that repeats goes to Strategy's door once; a running rule gets its exam
         if nr["filed"]: out["notes"] = len(nr["filed"])
@@ -1311,7 +1315,8 @@ def card_prompt(card):
 
 
 def card_set(card, new, why, st=None, now=None):
-    """The ONE writer of a card's text: the old live row becomes `old`, the new text a `live` row. Only `_opt_duel` calls it, only for a text that tied or beat the old."""
+    """The ONE writer of a card's text: the old live row becomes `old`, the new text a `live` row. `_opt_duel` calls it for a text that tied or beat the old;
+    ROLES R6: `opt_viewers` calls it to put back the text a kept rewrite replaced, when the Shorts made under the rewrite did worse with viewers."""
     st = st or store(); now = now or now_utc(); card = str(card)
     rows = [r for r in st.rows(TEXT_TAB) if r.get("card") == card]
     for r in rows:
@@ -1425,6 +1430,50 @@ def _opt_lines(st, now):
     return out
 
 
+
+def _short_shares(st, lo, hi):
+    """ROLES R6: the engaged-view share of their first processed days (Analytics first_json: engaged / views) of the Shorts made in [lo, hi), oldest first."""
+    an = {}
+    for a in st.rows("Analytics"):
+        f = _dict(a.get("first_json")); y = str(a.get("yt_id") or "")
+        if y and _num(f.get("views"), 0.0) > 0 and "engaged" in f: an[y] = _num(f["engaged"], 0.0) / _num(f["views"], 1.0)
+    out = []
+    for r in st.rows("Specials"):
+        t = parse_iso(r.get("made") or r.get("ts")); y = str(r.get("yt_id") or "")
+        if r.get("kind") == "short" and t and lo <= t < hi and y in an: out.append((t, an[y]))
+    return [v for _t, v in sorted(out)]
+
+
+def opt_viewers(st=None, now=None):
+    """ROLES R6 (item 636): the optimizer judged by viewers. The live text of each card whose writer reads it (OPT_SITES: the Short's), when the model
+    contest adopted it, is judged ONCE by the real numbers: the Shorts made while it is live against those made under the text before it, each side with at
+    least BRAIN_MIN_VIDEOS first-days readings; a lower median engaged-view share puts the text before it back (card_set) - "viewers_dropped" - else
+    "viewers_kept"; one Optimizer row either way. OPT_JUDGED_BY_VIEWERS FALSE = the model contest alone (today). Returns {card: "dropped"|"kept"}."""
+    if not S("OPT_JUDGED_BY_VIEWERS", bool): return {}
+    st = st or store(); now = now or now_utc(); _sites(); mn = S("BRAIN_MIN_VIDEOS", int); out = {}
+    opt = st.rows(OPT_TAB)
+    for card in sorted(OPT_SITES):
+        rows = [r for r in st.rows(TEXT_TAB) if r.get("card") == card]
+        live = [r for r in rows if r.get("state") == "live"]
+        if not live: continue
+        v = live[-1]; h = _hash(v.get("text")); t1 = parse_iso(v.get("ts"))
+        if not t1 or not any(r.get("card") == card and r.get("state") == "adopted" and r.get("new_hash") == h for r in opt): continue      # only a text the contest kept
+        if any(r.get("card") == card and str(r.get("state") or "").startswith("viewers") and r.get("new_hash") == h for r in opt): continue      # judged once
+        i = rows.index(v); prev = rows[i - 1] if i > 0 else None
+        t0 = parse_iso(prev.get("ts")) if prev else None
+        before = _short_shares(st, t0 or dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc), t1); after = _short_shares(st, t1, now + dt.timedelta(seconds=1))
+        if len(before) < mn or len(after) < mn: continue
+        mb, ma = _median(before), _median(after); old = str(prev.get("text") or "") if prev else ""
+        why = (f"viewers: the {len(after)} Shorts made under version {v.get('version')} kept {ma * 100:.0f}% engaged in their first days against {mb * 100:.0f}% "
+               f"for the {len(before)} made under the text before it")
+        if ma < mb:
+            card_set(card, old, why + " - the text before it is back", st, now); out[card] = "dropped"
+            _opt_row(st, card, now, "viewers_dropped", why + " - dropped", 0, old, v.get("text"), len(after), len(before))
+        else:
+            out[card] = "kept"; _opt_row(st, card, now, "viewers_kept", why + " - kept", 0, old, v.get("text"), len(after), len(before))
+    return out
+
+
 # ------------------------------------------------------------------ B8b step 5: a type that repeats is filed once, at Strategy's one door, with the policy reading B6b uses
 NOTE_RULES = {          # the rule's words, a CLOSED dict typed here: no model writes a rule (playbook.vet's `own` reads exactly these values)
     "logic_hole": "Every step of the argument follows from the one before it; a jump the viewer must take on trust is closed or cut.",
@@ -1484,3 +1533,126 @@ def _note_lines(st, now):
     out = [f"doctor note {t}: on {n[t]} scripts, not filed - no reading of a YouTube policy page stands in the Palace" for t in waiting]
     if n.get("other"): out.append(f"doctor notes of a type the list cannot name: on {n['other']} scripts of the last {S('DOCTOR_NOTE_DAYS', int)} days")
     return out
+
+
+# ------------------------------------------------------------------ ROLES R1 (his item 636): what our last videos did - ONE short digest the writers read
+DIGEST_TAB = "Results_Digest"
+DIGEST_HEAD = "WHAT OUR LAST VIDEOS DID"
+LINE_CHARS = 60          # the most characters of a video's first line in the digest
+
+
+def _dict(x):
+    if isinstance(x, dict): return x
+    try: v = json.loads(x or "{}")
+    except (TypeError, ValueError): return {}
+    return v if isinstance(v, dict) else {}
+
+
+def _public(st, n):
+    """The newest `n` videos of ours that have a YouTube id, newest first: {key, yt, kind, fmt, line, ts}. A Short is a Specials row of kind short (its format, its
+    first spoken line from its script); a long video an Episodes row (its format from its draw, its first line on the voice track, else its title)."""
+    out = []
+    for r in st.rows("Specials"):
+        y = str(r.get("yt_id") or "").strip()
+        if r.get("kind") != "short" or not y: continue
+        said = [x.strip() for x in str(r.get("script") or "").splitlines() if x.strip()]
+        out.append({"key": str(r.get("id") or y), "yt": y, "kind": "short", "fmt": str(r.get("format") or ""), "line": said[0] if said else str(r.get("title") or ""),
+                    "ts": parse_iso(r.get("ts"))})
+    for e in st.rows("Episodes"):
+        y = str(e.get("yt_id") or "").strip()
+        if not y: continue
+        d = _dict(e.get("draw_json")); lm = d.get("line_map") or []
+        first = str(lm[0][5]) if lm and isinstance(lm[0], (list, tuple)) and len(lm[0]) > 5 else ""
+        out.append({"key": str(e.get("episode_id") or y), "yt": y, "kind": "long", "fmt": str(d.get("format") or e.get("presentation_format") or ""),
+                    "line": first or str(e.get("title") or ""), "ts": parse_iso(e.get("public_at") or e.get("slot_et"))})
+    zero = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+    return sorted(out, key=lambda v: v["ts"] or zero, reverse=True)[:max(0, int(n))]
+
+
+def _measured(a):
+    """{views, engaged, watched, subs_k} of a video's Analytics row - engaged = the share of its views YouTube counts as engaged, watched = its average share
+    watched, subs_k = subscribers gained per 1,000 views; None while YouTube has given no number for it (never a zero)."""
+    a = a or {}; v = _num(a.get("views"), 0.0); e = a.get("engaged_views")
+    if v <= 0 or e in (None, ""): return None
+    w = _num(a.get("avg_view_pct"), None); s = _num(a.get("subs"), None)
+    return {"views": int(v), "engaged": round(min(1.0, max(0.0, _num(e, 0.0) / v)), 4), "watched": None if w is None else round(w, 1),
+            "subs_k": None if s is None else round(s * 1000.0 / v, 2)}
+
+
+def _said(line, n=LINE_CHARS):
+    t = " ".join(str(line or "").split()).replace('"', "'")
+    return t if len(t) <= n else t[:n - 3].rstrip() + "..."
+
+
+def results(st=None, now=None):
+    """ROLES R1: (text, data) of the digest of our newest RESULTS_DIGEST_N public videos, at most RESULTS_DIGEST_CHARS characters. Each video: its kind and
+    format, its first line, its engaged-view share, share watched and subscribers per 1,000 views (YouTube's own numbers, never invented); the best and the
+    worst of each kind with two or more measured, with the difference; with no real number yet ONE line says so. Pure: reads tabs, writes nothing."""
+    st = st or store(); now = now or now_utc(); cap = max(0, S("RESULTS_DIGEST_CHARS", int))
+    an = {}
+    for a in st.rows("Analytics"):
+        y = str(a.get("yt_id") or "").strip()
+        if y: an[y] = a                                                   # the newest pull of a video is its last row
+    vids = _public(st, S("RESULTS_DIGEST_N", int)); data = {"read": iso(now), "videos": [], "best": {}, "worst": {}, "measured": 0}
+    for v in vids:
+        m = _measured(an.get(v["yt"]))
+        data["videos"].append({k: v[k] for k in ("key", "yt", "kind", "fmt")} | {"line": _said(v["line"], 200), "m": m})
+    got = [x for x in data["videos"] if x["m"]]; data["measured"] = len(got)
+    if not got:
+        n = len(vids)
+        text = f"{DIGEST_HEAD}: no real number yet - " + (f"{n} of our videos is public and YouTube has measured none of them." if n == 1 else
+                                                          f"{n} of our videos are public and YouTube has measured none of them." if n else "none of our videos is public yet.")
+        return text[:cap], data
+    day = max((str(an[x["yt"]].get("pulled") or "")[:10] for x in got), default="") or iso(now)[:10]
+    word = {"short": "Short", "long": "long video"}
+    def vl(x):
+        m = x["m"]; head = f"- {word[x['kind']]} {x['fmt']}".rstrip() + f": \"{_said(x['line'])}\" - "
+        if not m: return head + "not measured yet (YouTube has given no number)"
+        return head + (f"engaged {m['engaged'] * 100:.0f}%, " + (f"watched {m['watched']:.0f}%, " if m["watched"] is not None else "watched not read, ")
+                       + (f"{m['subs_k']:.1f} subscribers per 1,000 views" if m["subs_k"] is not None else "subscribers not read"))
+    top = []
+    for kind in ("short", "long"):
+        ks = [x for x in got if x["kind"] == kind]
+        if len(ks) < 2: continue
+        b = max(ks, key=lambda x: x["m"]["engaged"]); w = min(ks, key=lambda x: x["m"]["engaged"])
+        data["best"][kind], data["worst"][kind] = b["key"], w["key"]
+        top.append(f"Best {word[kind]}: \"{_said(b['line'], 40)}\" kept {b['m']['engaged'] * 100:.0f}% (engaged views); worst: \"{_said(w['line'], 40)}\" "
+                   f"{w['m']['engaged'] * 100:.0f}% - {round((b['m']['engaged'] - w['m']['engaged']) * 100):.0f} points apart.")
+    lines = [f"{DIGEST_HEAD} (YouTube's own numbers, read to {day}; facts about our own videos, never orders):"] + top
+    for x in data["videos"]:                                              # newest first: what does not fit is the oldest
+        ln = vl(x)
+        if len("\n".join(lines + [ln])) > cap: break
+        lines.append(ln)
+    return "\n".join(lines)[:cap], data
+
+
+def results_hash(text): return hashlib.sha1(str(text).encode("utf-8")).hexdigest()[:12]
+
+
+def results_refresh(st=None, now=None):
+    """ROLES R1: the daily learning job's ONE write of the digest - a row of tab Results_Digest when the text changed. Returns the text ('' when the cell is 0:
+    nothing is written)."""
+    if S("RESULTS_DIGEST_CHARS", int) <= 0: return ""
+    st = st or store(); now = now or now_utc()
+    text, data = results(st, now); h = results_hash(text)
+    rows = st.rows(DIGEST_TAB)
+    if rows and str(rows[-1].get("hash") or "") == h: return text
+    st.append(DIGEST_TAB, [{"ts": iso(now), "text": text, "hash": h, "measured": data["measured"], "videos": len(data["videos"]),
+                            "json": json.dumps(data, ensure_ascii=False, default=str)[:45000]}])
+    return text
+
+
+def results_text(st=None):
+    """ROLES R1: the newest digest as the doorway serves it ('' when the cell is 0, before the first one, or when the tab cannot be read)."""
+    cap = S("RESULTS_DIGEST_CHARS", int)
+    if cap <= 0: return ""
+    try: rows = (st or store()).rows(DIGEST_TAB)
+    except Exception as e: log(f"the results digest was not read: {scrub(e)[:120]}", "WARN"); return ""
+    return str(rows[-1].get("text") or "")[:cap] if rows else ""
+
+
+def results_data(st=None):
+    """ROLES R1/R5: the data of the newest digest (its videos, the best and the worst of each kind) - {} before the first one or when it cannot be read."""
+    try: rows = (st or store()).rows(DIGEST_TAB)
+    except Exception: return {}
+    return _dict(rows[-1].get("json")) if rows else {}

@@ -60,6 +60,10 @@ class Unit:
     events: list = None             # v8.10: vocal events from {braces} (breath, gasp, laugh...) on the FIRST piece of the line only
     show: list = None               # v9: show tags on this line ([EXHIBIT A], [METER +1 vale], [JURY], [CLIPBAIT], [/CLIPBAIT]); never spoken
     beat: int = 0                   # v12 V2b: the script's beat this unit's line belongs to (inside.line_beats; 0 when none was handed over)
+    direction: str = ""             # K12 V1: how a Short's line is said (feeling, pace, loudness), sent as the turn's style; never spoken (shortvoice.direct)
+    stress: str = ""                # K12 V1: the one word said with weight (capitals in the request only; captions keep the text)
+    pause_after: float = 0.0        # K12 V1: a directed pause after the line (s)
+    loud: int = 0                   # K12 V1: the directed loudness step (-2 whisper .. +2 projecting), kept on the timeline
 
 # ---------- script parsing ----------
 SPEAKERS = ("DIRECTOR", "SKEPTIC", "HOST_A", "HOST_B", "JUDGE", "WITNESS")      # v9: the judge and the surprise witness
@@ -294,10 +298,35 @@ class NarrationResult:
     duration: float
     voiceprint: str
     style: str
+    engine: str = ""          # the TV join (B): which engine spoke (eleven = the new voice, gemini = Google's, kokoro) - also on the timeline as "engine"
+
+def short_pick(blend: Blend, speaker_blends: dict | None, seed: str):
+    """JOB 4B F4: his pick from the voice trial (cell SHORT_GUIDE_VOICE 'Voice|style'; empty = today's voice) for the guide of a Short - the one
+    narration whose seed ends '|short' (shorts2.voice). Returns (blend, speaker_blends): new objects when his pick applies, else the same ones."""
+    if not str(seed or "").endswith("|short"): return blend, speaker_blends
+    try:
+        from whatifs.core import S
+        v = str(S("SHORT_GUIDE_VOICE") or "").strip()
+    except Exception: return blend, speaker_blends
+    gv, _, gs = v.partition("|")
+    if not gv.strip(): return blend, speaker_blends
+    from dataclasses import replace
+    nb = replace(blend, gvoice=gv.strip(), gstyle=gs.strip())
+    return nb, {k: (replace(b, gvoice=gv.strip(), gstyle=gs.strip()) if (b is blend or k == "DIRECTOR") else b) for k, b in (speaker_blends or {}).items()}
+
+def record(tl):
+    """JOINB J4 (TV-b, TV-c): the engine that spoke, as the Specials and Episodes rows keep it (column `voice`): "eleven" (the new voice), "gemini"
+    (Google's), "kokoro"; " (stand-by)" when it spoke because the picked one could not (the timeline's engine_note says why). '' = no record."""
+    tl = tl if isinstance(tl, dict) else {}
+    eng = str(tl.get("engine") or "").strip()
+    return (eng + (" (stand-by)" if str(tl.get("engine_note") or "").strip() else "")) if eng else ""
 
 def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             seed: str = "lab", humanize: bool = True, breaths: bool = True,
-            backend=None, speaker_blends: dict[str, Blend] | None = None, unit_hook=None, line_beats=None) -> NarrationResult:
+            backend=None, speaker_blends: dict[str, Blend] | None = None, unit_hook=None, line_beats=None, take: bool = False, model: str | None = None) -> NarrationResult:
+    """K12: take=True (a Short's guide) = one flowing take leveled as a WHOLE (a directed whisper stays a whisper) and loosely split before any line
+    is voiced alone; model = the Pro voice model (his tap) or None = today's. Long videos call it without either: unchanged."""
+    blend, speaker_blends = short_pick(blend, speaker_blends, seed)      # JOB 4B F4: the guide of a Short speaks in his pick (SHORT_GUIDE_VOICE)
     rng = random.Random(hashlib.md5(f"{seed}|{style}".encode()).hexdigest())
     try:
         from whatifs.core import S
@@ -311,14 +340,34 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
     units = _AUD.breathe(units)
     if unit_hook:
         try: units = unit_hook(units) or units
-        except Exception: pass                          # a helper must never stop the narration
+        except Exception as e:                          # a helper must never stop the narration - REVIEW1 S12: but it is never silent
+            from whatifs.core import log, scrub
+            log(f"the voice direction of {seed or 'this narration'} failed ({type(e).__name__}: {scrub(e)[:120]}): its lines are voiced undirected", "WARN", seed or None)
     engine, be, engine_note = "kokoro", backend, ""
+    if be is None and _eleven_wanted(blend, speaker_blends, seed):     # tools V1: ElevenLabs on fal; on any failure the WHOLE narration is Google's (never a mix)
+        try:
+            from whatifs import eleven as EL
+            e11 = EL.ElevenBackend(EL.speakers(blend, speaker_blends, seed), episode=seed, take=take); e11.prime(_director_units(units, speaker_blends)); be, engine = e11, "eleven"
+            EL.spoke(seed)                                                 # the TV join (C): back after the stand-by - the month's one line (never raises)
+        except Exception as e:
+            try: from whatifs.core import scrub as _sc; why = _sc(e)[:160]      # Duet job 10: the note carries fal's or ElevenLabs' error text - scrubbed
+            except Exception: why = type(e).__name__
+            engine_note = f"ElevenLabs voice failed, whole narration re-voiced with Google's voice: {why}"
+            try:
+                from whatifs.core import log as _lg, note_degraded as _nd
+                _lg(engine_note, "WARN"); _nd("narration voiced by Google's voice (the ElevenLabs voice failed)")
+                from whatifs import eleven as EL
+                if not isinstance(e, EL.ElevenRefused): EL.missed("voice", seed)      # the TV join (Duet job 11 T-4): a failure is never silent; a refusal of the money door has its own note
+            except Exception: pass
+            be = None
+    elif be is None and _eleven_picked(blend, speaker_blends, seed):     # the TV join (T-5): the month is past its stop or closed - said on the timeline
+        engine_note = "ElevenLabs voice not used: this month's ElevenLabs money is used up - Google's voice speaks until the 1st"
     if be is None and _gemini_wanted(blend, speaker_blends):     # v8.10: Gemini TTS; the whole narration falls back to Kokoro on failure (never a mix)
         try:
             from whatifs.tts_gemini import GeminiBackend
             spk = {k: (b.gvoice, b.gstyle) for k, b in speaker_blends.items() if b.gvoice}
             if blend.gvoice: spk.setdefault("NARRATOR", (blend.gvoice, blend.gstyle))
-            g = GeminiBackend(spk, episode=seed); g.prime(_director_units(units, speaker_blends)); be, engine = g, "gemini"
+            g = GeminiBackend(spk, episode=seed, **({"model": model, "take": True} if take else {})); g.prime(_director_units(units, speaker_blends)); be, engine = g, "gemini"
         except Exception as e:
             try: from whatifs.core import log, scrub, note_degraded
             except Exception: log = scrub = note_degraded = None
@@ -326,7 +375,9 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
             try: fb = S("TTS_FALLBACK_ON", bool)
             except Exception: pass
             if not fb: raise
-            engine_note = f"Gemini TTS failed, whole narration re-voiced with Kokoro: {str(e)[:160]}"
+            if take and str(seed or "").endswith("|short"):            # the TV join (REVIEW1 line 28 RULING, item 624): a Short is never made on Kokoro -
+                raise                                                  # its voice fails this pass and the Short is voiced again on its next pass
+            engine_note = (engine_note + "; " if engine_note else "") + f"Gemini TTS failed, whole narration re-voiced with Kokoro: {scrub(e)[:160] if scrub else type(e).__name__}"
             if log: log(engine_note, "WARN"); note_degraded("narration voiced by Kokoro (Gemini TTS failed)")
             be = None
     be = be or KokoroBackend(blend)
@@ -345,6 +396,17 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         for u in units:
             if u.speaker == "NARRATOR": u.speaker = "DIRECTOR"     # v8.3: in the two-role format an unlabelled line is the Director's: there is never a third voice
     n = max(1, len(units))
+    take_db, took = None, []                                       # K12 V2: a Short's take is leveled as ONE (one gain for every line, then the peak rule)
+    if take and engine in ("gemini", "eleven"):                        # tools V1: ElevenLabs' take is levelled as one, too
+        try:
+            from whatifs import v91 as V91
+            if V91.on("VOICE_LEVEL_ON"):
+                from whatifs.voiceq import take_gain
+                take_db = take_gain([_trim(np.asarray(be.parts[i], np.float32)) for i in range(len(units)) if i in be.parts])
+        except Exception as e_:
+            take_db = None
+            try: from whatifs.core import log as _lg; _lg(f"take levelling not set ({str(e_)[:120]}) - every line levelled alone", "WARN")
+            except Exception: pass
     chunks, timeline, t = [], [], 0.0
     def add(a):
         nonlocal t
@@ -371,7 +433,7 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
                 if u.new_para: gap += rng.uniform(0.30, 0.55)
                 gap = max(0.0, gap) + gb + u.gap_before
                 brk = bool(i and breaths and gap >= 0.40 and len(u.text.split()) >= 7 and rng.random() < brate)
-            if i and breaths and brk and engine != "gemini":         # v8.10: Gemini breathes by itself (<breath> tags); no synthetic breath on top
+            if i and breaths and brk and engine not in ("gemini", "eleven"):         # v8.10: Gemini breathes by itself (<breath> tags); no synthetic breath on top (ElevenLabs neither)
                 b = _breath(rng, bdb); pre = max(0.05, gap - b.size / SR - 0.08)
                 add(_sil(pre)); add(b); add(_sil(0.08)); breath_here = True
             else:
@@ -379,7 +441,7 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         else:
             speed = 1.0; add(_sil((0.25 if i else 0) + u.gap_before))
         pause_before = t - t_gap0
-        if engine == "gemini":
+        if engine in ("gemini", "eleven"):
             audio, words = be.take(i, u)
         elif hasattr(be, "register_speaker") and hasattr(be, "packs"):
             audio, words = be.synth(u.text, min(1.15, max(0.85, speed * curve_speed(u))), speaker=u.speaker)
@@ -388,7 +450,10 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         audio, lead = _trim(audio, info=True)
         try:                                                                       # v9.2: per-line levelling + peak limiter (consistent loudness)
             from whatifs import v91 as V91
-            if V91.on("VOICE_LEVEL_ON"):
+            if take_db is not None:                                                # K12 V2: the take's one gain, then the limiter - the directed difference stays
+                from whatifs.voiceq import limiter as _lim
+                audio = _lim(audio * np.float32(10 ** (take_db / 20)), SR, S("VOICE_PEAK_DBFS", float)); took.append(audio)
+            elif V91.on("VOICE_LEVEL_ON"):
                 from whatifs.voiceq import level as _lvl
                 audio = _lvl(audio, SR)
         except Exception as e_: log(f"voice levelling skipped: {e_}", "WARN")
@@ -399,12 +464,14 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
                  "words": [{"w": x["w"], "s": round(start + x["s"], 3), "e": round(start + x["e"], 3)} for x in words],
                  "pause_before": round(pause_before, 3), "pause_before_reasons": why_before + (["breath"] if breath_here else []),
                  "pause_after": 0.0, "pause_after_reasons": [], "beat": int(getattr(u, "beat", 0) or 0)}
+        if getattr(u, "direction", ""): entry.update(direction=u.direction, stress=u.stress, loud=int(u.loud or 0))      # K12 V1: how the line was said (a Short's guide only)
         timeline.append(entry)
         if humanize:
-            tail = ga + ((pacer.hesitation() if natural else rng.uniform(0.35, 0.60)) if u.hesitate_after else 0.0)
+            pa = float(getattr(u, "pause_after", 0) or 0)
+            tail = ga + ((pacer.hesitation() if natural else rng.uniform(0.35, 0.60)) if u.hesitate_after else 0.0) + pa
             if tail:
                 add(_sil(tail)); entry["pause_after"] = round(tail, 3)
-                entry["pause_after_reasons"] = ([f"tag:{u.tag}"] if ga > 0 else []) + (["hesitation"] if u.hesitate_after else [])
+                entry["pause_after_reasons"] = ([f"tag:{u.tag}"] if ga > 0 else []) + (["hesitation"] if u.hesitate_after else []) + (["direction"] if pa > 0 else [])
     add(_sil(0.6))
     raw = np.concatenate(chunks)
     raw_path = out_base + "_raw.wav"
@@ -417,9 +484,13 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
           "humanized": humanize, "duration": dur, "units": timeline, "engine": engine, "engine_note": engine_note,
           "gemini_voices": {k: v.gvoice for k, v in speaker_blends.items() if v.gvoice} if engine == "gemini" else {},
           "align": getattr(be, "align", {}), "tts_stats": getattr(be, "stats", {})}
+    if engine == "eleven": tl.update(eleven_voices=dict(be.spk), eleven_notes=list(be.notes))      # tools V1: who spoke, and a voice replaced by the closest
+    if take_db is not None and took:                                   # K12 V2: the level rule, measured on the take as levelled (before the master chain)
+        from whatifs.voiceq import stats as _vst
+        tl["level"] = dict(_vst(np.concatenate(took)), mode="take", gain_db=round(float(take_db), 2))
     tl_path = out_base + "_timeline.json"
     json.dump(tl, open(tl_path, "w"), indent=1)
-    return NarrationResult(wav_path, tl_path, dur, blend.voiceprint(), style)
+    return NarrationResult(wav_path, tl_path, dur, blend.voiceprint(), style, engine)
 
 def _gemini_wanted(blend, speaker_blends):
     try: eng = str(S("TTS_ENGINE") or "gemini").strip().lower()
@@ -427,6 +498,23 @@ def _gemini_wanted(blend, speaker_blends):
     if eng != "gemini": return False
     roles = [b for b in (speaker_blends or {}).values()] or [blend]
     return all(b.gvoice for b in roles)
+
+def _eleven_wanted(blend, speaker_blends, seed):
+    """tools V1: ElevenLabs speaks a video's narration (a long video, a Short, the voice card's takes) when eleven.wanted() - the pick is eleven,
+    FAL_KEY is there, the month's ElevenLabs money is under its stop - and Google's voice could speak it too (its whole stand-by). The voice labs keep Google's."""
+    if str(seed or "") in ("lab", "castlab") or not _gemini_wanted(blend, speaker_blends): return False
+    try:
+        from whatifs import eleven as EL, governor as G
+        return EL.wanted() and G.tool_on("voice_short" if str(seed or "").endswith("|short") or str(seed or "").startswith("voice_trial|") else "voice_long")      # hook (the tools join part B, h2): Google's voice while the month's plan has the new voice yield
+    except Exception: return False
+
+def _eleven_picked(blend, speaker_blends, seed):
+    """The TV join (T-5): ElevenLabs is the pick and could speak this narration, but wanted() said no (the month's stop): never a Sheet read."""
+    if str(seed or "") in ("lab", "castlab") or not _gemini_wanted(blend, speaker_blends): return False
+    try:
+        from whatifs import eleven as EL
+        return EL.picked()
+    except Exception: return False
 
 def _director_units(units, speaker_blends):
     """The Gemini request must already know that an unlabelled line is the Director's (the same rule narrate applies below)."""

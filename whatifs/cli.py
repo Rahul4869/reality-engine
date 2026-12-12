@@ -114,6 +114,15 @@ def librarian_round(days=7):
         from whatifs.core import scrub
         log(f"the Librarian's week failed: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN")
 
+def parts_round():
+    """PART O O5n: every paid part earns its place - the monthly round (whatifs/org/earn.py), by code alone. Never stops the job."""
+    try:
+        from whatifs.org import earn as EARN
+        EARN.month_round()
+    except Exception as x:
+        from whatifs.core import scrub
+        log(f"the paid parts' month was not weighed: {type(x).__name__}: {scrub(str(x))[:160]}", "WARN")
+
 def research_catch_up():
     """v12 B5: the script gate judges research_cadence, but only the daily learning job ran the round - a dropped cron, or an organisation switched
     back on after days, would HOLD a video for work any job can do. A production job that would meet a stale round runs it first (level-triggered:
@@ -181,6 +190,7 @@ def main():
             from whatifs.org import runner as ORG, wraps as WR          # v12: the daily learning job is the Growth & Learning department's run
             research_round(); council_round()                           # v12 B5: R&D and the Review Board run first; v12 B6b: then the Council
             ORG.work("D10", "daily", "", lambda b: learn(), measure=WR.m_learn); strategy_round(); librarian_round(); ORG.daily_check(); money_check()      # v12 V4: then the CEO's round
+            parts_round()                                               # PART O O5n: once a month, every paid part weighed by code alone
         elif cmd == "brief":
             from whatifs.manage import monthly_brief; monthly_brief()
         elif cmd == "research":                                          # v12 B10 (issue 44): the hand-started topic brief is an R&D run like every other
@@ -278,7 +288,18 @@ def main():
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
-                print(json.dumps({k: v for k, v in SH2.run(force="--force" in sys.argv, skip_wait="--skip-wait" in sys.argv).items() if k != "path"}, default=str)); return      # SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
+                out_s = SH2.run(force="--force" in sys.argv, skip_wait="--skip-wait" in sys.argv)
+                if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
+                    try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
+                    except Exception as x: log(f"the Short's title row was not written: {str(x)[:160]}", "WARN")
+                    try:                                         # F4, K12 V5: the one voice trial (VOICE_TRIAL_ON, once) - K7 (MEND list): only in a job that really MADE a Short
+                        from whatifs import voice_trial as VL
+                        if out_s.get("ok") and str(out_s.get("made") or "").strip(): VL.trial(short=out_s)
+                    except Exception as x: log(f"the voice trial was not made: {str(x)[:160]}", "WARN")
+                    if (out_s or {}).get("ok"):                  # tools V5: the budget card of the new voice and sound, once, after a Short was made with the tools live
+                        try: from whatifs import eleven as EL11; EL11.budget_card()
+                        except Exception as x: log(f"the budget card was not made: {str(x)[:160]}", "WARN")
+                print(json.dumps({k: v for k, v in out_s.items() if k != "path"}, default=str)); return      # SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
             else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(res10[-1])
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)

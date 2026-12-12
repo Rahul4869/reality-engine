@@ -34,9 +34,11 @@ _OVL = {"obj": None, "start": 0}
 def set_overlay(o): _OVL["obj"] = o; _OVL["start"] = 0
 def set_cursor(frame_index): _OVL["start"] = int(frame_index)
 
-def _pipe(path, frames_iter, nframes, ww, wh):
-    W, H = out_size(); ovl, g0 = _OVL["obj"], _OVL["start"]
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{ww}x{wh}", "-r", str(fps()), "-i", "-"] + _enc_args(W, H) + ["-frames:v", str(nframes), path]
+def _pipe(path, frames_iter, nframes, ww, wh, plain=False):
+    """plain (PR14, a Short's moving still): encoded at its own size with no grade, no grain and no overlay - a Short has neither (its grade is the SHORT_GRADE_ON arm)."""
+    W, H = (ww, wh) if plain else out_size(); ovl, g0 = (None, 0) if plain else (_OVL["obj"], _OVL["start"])
+    enc = (["-vf", "format=yuv420p", "-r", str(fps()), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-an"] if plain else _enc_args(W, H))
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{ww}x{wh}", "-r", str(fps()), "-i", "-"] + enc + ["-frames:v", str(nframes), path]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     n = 0
     for fr in frames_iter:
@@ -237,15 +239,16 @@ class Particles:
         inv = cv2.multiply(cv2.bitwise_not(fr), cv2.bitwise_not(over), scale=1.0 / 255.0)     # screen blend in 8-bit: 255 - (255-a)(255-b)/255
         return cv2.bitwise_not(inv)
 
-def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, focus=None, look=None, energy="calm", move=None, world=None, sign=None, pool=None):
+def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, focus=None, look=None, energy="calm", move=None, world=None, sign=None, pool=None, size=None):
     """v8.9: one cinematic camera move per shot (push-in + depth parallax, pull, drift, subtle orbit, controlled handheld, rack-focus, variable-speed Ken Burns
     with a 1-2.5 degree roll, whip-and-settle). energy='high' (opening window, the shot before a reaction) = the strongest moves, ~45 % bigger.
     Never the same move twice in a row. Settings CAMERA_MOTION = gentle restores the v8.7 moves exactly. v12 V2b: with a `pool` (the camera path) the
-    move comes from it and follows `sign`, and 'gentle' draws it from this library at calm energy (the v8.7 mover knows no direction and records nothing)."""
+    move comes from it and follows `sign`, and 'gentle' draws it from this library at calm energy (the v8.7 mover knows no direction and records nothing).
+    PR14: `size` (w, h) = a Short's moving still - drawn at that upright size and encoded plain (_pipe); None = the long video's work size, as always."""
     if str(S("CAMERA_MOTION") or "dynamic").strip().lower() == "gentle":
-        if pool is None: return _parallax_v87(img_path, path, nframes, seed, detail=detail, depth=depth, focus=focus, look=look)
+        if pool is None and size is None: return _parallax_v87(img_path, path, nframes, seed, detail=detail, depth=depth, focus=focus, look=look)
         energy = "calm"
-    ww, wh = work_size(); rng = random.Random(seed)
+    ww, wh = (int(size[0]), int(size[1])) if size else work_size(); rng = random.Random(seed)
     detail = detail or (focus in _FOCUS); pad = 1.3 if not detail else 1.6
     src = _look(_load(img_path, ww, wh, pad), look)
     sh, sw = src.shape[:2]
@@ -282,7 +285,7 @@ def parallax_segment(img_path, path, nframes, seed, detail=False, depth=None, fo
                 fr = (fr.astype(np.float32) * (1 - w) + b.astype(np.float32) * w).astype(np.uint8)
             if parts is not None: fr = parts.apply(fr, k)
             yield fr
-    return _pipe(path, frames(), nframes, ww, wh)
+    return _pipe(path, frames(), nframes, ww, wh, plain=size is not None)
 
 # ---------------- v8.10 first-person camera EFFECTS (free; owner rule: every shot type - stills, living stills, Kling, stock, graphics) ----------------
 POV_FX = ("pov_rush", "impact_shake", "debris")
@@ -458,7 +461,7 @@ def concat(segs, path):
 
 # ---------------- original score + SFX (no licensing risk) ----------------
 SR = 48000
-def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=None):
+def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=None, clips=None):
     rng = np.random.default_rng(int(hashlib.md5(seed.encode()).hexdigest()[:8], 16)); n = int(duration * SR)
     t = np.arange(n, dtype=np.float32) / SR
     pal = float(rng.uniform(0.86, 1.22)); riser_rate = float(rng.uniform(450, 800)); pop_shift = float(rng.uniform(0.9, 1.12))      # v8.3: every episode gets its own boom / riser / pop colour
@@ -475,19 +478,23 @@ def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=
         noise = cv2.GaussianBlur(noise.reshape(1, -1), (0, 0), sigmaX=40).ravel() * 6
         ch += noise * 0.05
     bed = np.stack([L, Rr], 1); bed /= (np.abs(bed).max() + 1e-6); bed *= 10 ** (bed_db / 20)
+    kp_ = None
+    if clips:                       # TOOLS S1: a clip's own sound takes the place texture's seconds (clipsound.keep); None = today's mix, sample for sample
+        from whatifs import clipsound as CS
+        kp_ = CS.keep(n, SR, clips).astype(np.float32)
     if design:                      # v8.7: the bed moves (arc, section changes, near-silence before peaks, hush under [close]) and carries code-made textures
         from whatifs import sound as SD
         bed *= SD.bed_gain(t, duration, design, seed)[:, None]
         for kind, a, b in design.get("sensory", []):
             i0 = int(a * SR); i1 = min(n, int(b * SR))
             if i1 - i0 < int(0.4 * SR): continue
-            tex = SD.texture(kind, (i1 - i0) / SR, f"{seed}{i0}", SR); bed[i0:i0 + len(tex)] += tex[: n - i0] * SD.LEVEL
+            tex = SD.texture(kind, (i1 - i0) / SR, f"{seed}{i0}", SR); bed[i0:i0 + len(tex)] += tex[: n - i0] * SD.LEVEL if kp_ is None else tex[: n - i0] * SD.LEVEL * kp_[i0:i0 + len(tex)][:, None]
         # v8.10 immersive layers (ducked under the voice like the bed): ambient beds per scene, close-mic textures, and the impact's near-silence + hole
         for key, lvl in (("ambience", SD.AMB_LEVEL), ("close", SD.CLOSE_LEVEL)):
             for kind, a, b in design.get(key, []):
                 i0 = int(a * SR); i1 = min(n, int(b * SR))
                 if i1 - i0 < int(0.4 * SR): continue
-                tex = SD.texture(kind, (i1 - i0) / SR, f"{seed}{key}{i0}", SR); bed[i0:i0 + len(tex)] += tex[: n - i0] * lvl
+                tex = SD.texture(kind, (i1 - i0) / SR, f"{seed}{key}{i0}", SR); bed[i0:i0 + len(tex)] += tex[: n - i0] * lvl if (kp_ is None or key != "ambience") else tex[: n - i0] * lvl * kp_[i0:i0 + len(tex)][:, None]
         if design.get("impacts"): bed *= SD.impact_gain(t, design["impacts"])[:, None]
     sfx = np.zeros(n, np.float32); sfx2 = np.zeros((n, 2), np.float32)       # v8.10: stereo effects (Doppler pass, impact, foley)
     def put2(at, a2, lvl):
@@ -545,6 +552,11 @@ def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=
         g = 1 - (1 - 10 ** (-duck_db / 20)) * np.clip(env / (env.max() * 0.15 + 1e-6), 0, 1)
         mix *= g[:, None]
         mix += v[:, None]
+    if clips:                       # TOOLS S1: the clips' own sounds under the voice, ducked under its words, hushed with the bed before an impact
+        from whatifs import sound as SD
+        lay = CS.layer(n, SR, clips, v if voice_wav is not None else None)
+        if design and design.get("impacts"): lay = lay * SD.impact_gain(t, design["impacts"]).astype(np.float32)
+        mix += lay[:, None]
     mix += sfx[:, None] + sfx2
     return mix
 

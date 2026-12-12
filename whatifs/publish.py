@@ -35,7 +35,7 @@ def _resume_point(loc, size):
     except requests.RequestException: return ("unknown", None)
     if r.status_code in (200, 201):
         try: return ("done", r.json()["id"])
-        except Exception: return None
+        except Exception: return ("done", None)          # JOB 19 (3): a finished upload whose answer holds no id is DONE, id unknown - never "start a new one"
     if r.status_code == 308:
         rng = r.headers.get("Range"); return ("at", int(rng.split("-")[1]) + 1 if rng else 0)
     return None
@@ -177,7 +177,11 @@ def _ask_unknown(st, mark):
     st.update(LEDGER, "yt_id", mark, {"yt_id": vid})
     return vid
 
-def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=None):
+class UploadIdLost(RuntimeError):
+    """JOB 19 (3): YouTube said the upload is complete (200/201) but its answer holds no readable video id: the video is there, its id unknown.
+    Never tried again and never uploaded a second time: held, with ONE alarm (`_upload_unknown`)."""
+
+def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=None, why=None):
     """PATCH2 P1: an upload gave up while its open session could not be asked - the session may hold the whole video. With the ledger on, ONE row on
     tab Upload_Hashes whose yt_id is "upload_unknown <bytes> <session>" (a long video's next run, and a Short's next release pass, asks that session first: `orphan`), then ONE alarm a
     video (pipeline_stop, key upunknown|<episode>). status = the upload body's status: PATCH2 D3 (REVIEW_P) - a copy that may be there goes public by
@@ -185,7 +189,7 @@ def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=Non
     from whatifs.core import JOB
     ep = JOB.get("episode") or os.path.basename(str(path)); kept = False
     when = str((status or {}).get("publishAt") or "").replace("T", " ")[:16]
-    risk = (f" If it is there, it goes public by itself at {when} UTC unless it is looked at in YouTube Studio first." if when else
+    risk = (f" If it is there, it goes public by itself at {_his_time(when)} unless it is looked at in YouTube Studio first." if when else
             " If it is there, it may already be public." if (status or {}).get("privacyStatus") == "public" else "")
     if led:
         try:
@@ -195,7 +199,7 @@ def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=Non
         except Exception as e: log(f"upload ledger: the row of the unknown upload of {ep} was not written ({e})", "ERROR")
     try:
         from whatifs import notify as NT
-        NT.send("pipeline_stop", f"The upload of {ep} may or may not have reached YouTube: the connection was lost while asking." + risk + " " + (
+        NT.send("pipeline_stop", (why or f"The upload of {ep} may or may not have reached YouTube: the connection was lost while asking.") + risk + " " + (
                 "Nothing is uploaded again until YouTube has been looked at - the next run checks there first." if kept else
                 "Look in YouTube Studio before the next run: nothing here checks it first, so it can be uploaded a second time."),
                 tier="now", urgent=True, episode=JOB.get("episode") or None, dedupe_key=f"upunknown|{ep}")
@@ -288,6 +292,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         if session.get("loc"):
             rp = _resume_point(session["loc"], size); session["asked"] = rp[0] if rp else ""      # PATCH2 P1: the session's last answer ("unknown" at the give-up = a ledger row and one alarm)
             if rp and rp[0] == "unknown": raise RuntimeError("the open upload session could not be asked - the same session is asked again, never a second one")      # PATCH1 B3 (M7)
+            if rp and rp[0] == "done" and not str(rp[1] or "").strip(): raise UploadIdLost("YouTube says the upload is complete but did not say the video's id")      # JOB 19 (3)
             if rp and rp[0] == "done": return rp[1]
             if rp and rp[0] == "at": sent = rp[1]
             else: session.clear()
@@ -321,11 +326,18 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                     except requests.RequestException as e:
                         log("upload chunk retry: " + re.sub(r"upload_id=[^&\s')]+", "upload_id=***", str(e)), "WARN"); time.sleep(10 * (a + 1))      # PATCH2 D5 (REVIEW_P): the session's id never reaches the public Actions log
                 else: raise RuntimeError("upload chunk failed")
-                if rr.status_code in (200, 201): return rr.json()["id"]
+                if rr.status_code in (200, 201):
+                    try: return rr.json()["id"]
+                    except Exception: raise UploadIdLost("YouTube says the upload is complete but did not say the video's id")      # JOB 19 (3): done, id unknown - never a second upload
                 if rr.status_code != 308: raise RuntimeError(f"YouTube chunk {rr.status_code}: {rr.text[:300]}")
                 rng = rr.headers.get("Range"); sent = int(rng.split("-")[1]) + 1 if rng else 0; f.seek(sent)
         raise RuntimeError("upload ended without id")
-    try: vid = retry(go, tries=3, wait=30, what="youtube upload")
+    try: vid = retry(go, tries=3, wait=30, what="youtube upload", stop=(UploadIdLost,))
+    except UploadIdLost:                                                          # JOB 19 (3): the video is on YouTube, its id unknown - held, a ledger row (the next run asks the session first) and ONE alarm
+        from whatifs.core import JOB
+        _upload_unknown(path, session.get("loc") or "", "short" if short else "long", fsha, script_sha, led, now, body["status"],
+                        why=f"The upload of \"{str(title or 'your video').strip()[:80]}\" reached YouTube, but YouTube did not say which video it is, so it is not uploaded again by this run.")      # its title, never an id; list R: "by this run" - what the NEXT run does is the sentence after it (a long upload with no script, or the ledger off: nothing checks first)
+        raise
     except Exception:
         if session.get("loc") and session.get("asked") == "unknown": _upload_unknown(path, session["loc"], "short" if short else "long", fsha, script_sha, led, now, body["status"])      # PATCH2 P1: the question was lost on the last try - a row and ONE alarm, never a silent give-up
         raise
@@ -581,7 +593,9 @@ def yt_views(vid):
     if FAKE: return None
     try:
         r = requests.get(YT + f"videos?part=statistics&id={vid}", headers=gheaders(), timeout=30).json()
-        return int((r.get("items") or [{}])[0].get("statistics", {}).get("viewCount"))
+        c = (r.get("items") or [{}])[0].get("statistics", {}).get("viewCount")
+        if c is None: log(f"no public view count for {vid} (YouTube gave none: private, removed or hidden) - skipped"); return None      # LIVE_AUDIT M5 (D3): skipped, never a crash
+        return int(c)
     except Exception as e: log(f"view count failed for {vid}: {e}", "WARN"); return None
 
 def yt_set_title(vid, title):
@@ -649,6 +663,9 @@ def yt_channel():
 # ---------------- Google Drive (public link for Meta + archive) ----------------
 def _fake_drive(): d = os.path.join(WORK, "_drive"); os.makedirs(d, exist_ok=True); return d
 
+class DriveIdLost(RuntimeError):
+    """JOB 19 (12, job 15 F10): Drive answered 2xx to the file (it is stored) without its id - never sent again (a second copy in his Drive)."""
+
 def drive_upload(path, name, public=False, parent=None):
     if FAKE:      # rehearsal: a local folder stands in for Drive, so checkpoints and fixes can be tested end to end
         import shutil; shutil.copyfile(path, os.path.join(_fake_drive(), name)); return name, "https://example.invalid/" + name
@@ -662,8 +679,10 @@ def drive_upload(path, name, public=False, parent=None):
         r.raise_for_status()
         with open(path, "rb") as f:
             rr = requests.put(r.headers["Location"], headers={"Authorization": gdrive_headers()["Authorization"]}, data=f, timeout=1800)
-        rr.raise_for_status(); return rr.json()["id"]
-    fid = retry(go, tries=3, wait=10, what="drive upload")
+        rr.raise_for_status()
+        try: return rr.json()["id"]
+        except (ValueError, KeyError, TypeError): raise DriveIdLost(f"Drive stored {name} but did not say its id: it is not sent again")
+    fid = retry(go, tries=3, wait=10, what="drive upload", stop=(DriveIdLost,))      # JOB 19 (12, F10)
     if public:
         def share():      # PATCH1 B2 (B11): a link is handed out only when "anyone can read" was accepted
             p = requests.post(f"https://www.googleapis.com/drive/v3/files/{fid}/permissions", headers=gdrive_headers(), json={"role": "reader", "type": "anyone"}, timeout=30)
@@ -911,11 +930,9 @@ def mail_state(subject, html):
     return "info"
 
 def _ist_words(m):
-    try:
-        import datetime as _dt
-        t = _dt.datetime.fromisoformat(f"{m.group(1)}T{m.group(2)}:00+00:00").astimezone(_dt.timezone(_dt.timedelta(hours=5, minutes=30)))
-        return t.strftime("%a %d %b, %I:%M %p").replace(" 0", " ") + " India time"
-    except Exception: return m.group(0)
+    """A UTC stamp left in a mail's words, in his time as every card writes it (JOIN3 P3, his item 638: "Sun 6 Dec, 3:30 pm", no zone)."""
+    said = _his_time(f"{m.group(1)}T{m.group(2)}:00Z")
+    return said if said != f"{m.group(1)}T{m.group(2)}:00Z" else m.group(0)
 
 def _mail_clean(html):
     """No log shapes reach him: a Python traceback or an exception's class name is cut, a UTC stamp becomes India time in words, no script or style block."""
@@ -963,3 +980,9 @@ def email_html(subject, html):
             f"<tr><td style='{cell};padding:12px 24px 20px;border-top:1px solid #D8DEE6;font-size:12px;color:#525D6B'>"
             f"Sent by your pipeline from your own Gmail account.</td></tr></table></td></tr></table>")
 
+
+
+def _his_time(t):
+    """JOIN3 P3 (his item 638): a clock time in his time, never a UTC clock (notify.his_time; imported here, notify imports this module)."""
+    from whatifs.notify import his_time
+    return his_time(t)

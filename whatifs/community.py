@@ -76,7 +76,7 @@ def post_jury_comment(ep_row, plan):
     st.append("Comment_Queue", [{"ts": iso(), "episode_id": ep_row["episode_id"], "comment_id": "", "author": "channel", "kind": "jury_comment", "text": txt[:500],
                                  "draft": "", "status": "POSTED" if ok else "FAILED", "replied_at": ""}])
     if ok:
-        try: NT.mail("pin_comment", "Pin this comment (the API cannot pin)", level="info", buttons=[("Done", "DONE")], default="the comment stays unpinned", expires_h=48, dedupe_key=f"pin|{ep_row['yt_id']}", html=f"<p>Video {ep_row['yt_id']}: please pin the Nana Rosa comment that starts with “⚖️ Nana Rosa”.</p>")
+        try: NT.mail("pin_comment", "Pin this comment (YouTube lets only you pin it)", level="info", buttons=[("Done", "DONE")], default="the comment stays unpinned", expires_h=48, dedupe_key=f"pin|{ep_row['yt_id']}", html=f"<p>Under '{ep_row.get('title') or 'your new long video'}', pin the channel's comment that starts with “⚖️ Nana Rosa”, then tap Done.</p>")
         except Exception: pass
     return ok
 
@@ -247,7 +247,8 @@ def experiment_results(ep, vid, release, metrics):
         targets = [x.strip().upper() for x in str(S("TARGET_REGIONS") or "").split(",") if x.strip()]
         if share >= S("REGION_DOMINANCE_SHARE", float):
             from whatifs import publish as PUB
-            try: NT.mail("region", f"One region dominates ({top} {share:.0%})", level="info", dedupe_key=f"region|{ep}", html=f"<p>{ep}: {share:.0%} of views come from {top}" + ("" if top in targets else f", which is not one of the regions you aim at ({', '.join(targets)})")
+            t = next((str(x.get("title")) for x in store().rows("Episodes") if x.get("episode_id") == ep and x.get("title")), "")      # TOOLS PART B W6: its title, never its id
+            try: NT.mail("region", f"One region dominates ({top} {share:.0%})", level="info", dedupe_key=f"region|{ep}", html=f"<p>{repr(t) if t else 'Your long video'}: {share:.0%} of views come from {top}" + ("" if top in targets else f", which is not one of the regions you aim at ({', '.join(targets)})")
                            + ". Nothing was changed; consider the publish time and premise relevance.</p>")
             except Exception: pass
     return col
@@ -269,3 +270,35 @@ def variety_issues(plan, hist):
     except Exception: prev = []
     if prev and prev == [e["kind"] for e in plan.get("exhibits", [])] and len(prev) >= 3: out.append("the same exhibit sequence as last episode")
     return out
+
+# ---------------------------------------------------------------- JOB 4 (c): his optional one-tap - a ready reply for the first comments
+FIRST_REPLIES = 3      # the first comments of a video whose ready reply (Comment_Queue `draft`) is put to him, each once
+
+def reply_ready(e):
+    """Daily, after `process_comments`: each of the first FIRST_REPLIES comments of the video that has a ready reply and still waits (QUEUED) comes
+    to him once as a row he may answer with one tap - "Send this reply" posts it under the comment (`_reply_answer`). Nothing waits for him and
+    nothing is posted without his tap. With TWO_SCREENS_ON only, and REVIEW1 A1 (item 636): only with COMMENT_REPLY_ASK_ON (ships FALSE - the
+    pipeline decides; no canned reply is put to him). Returns how many were told."""
+    if not S("TWO_SCREENS_ON", bool) or not S("COMMENT_REPLY_ASK_ON", bool): return 0
+    st = store(); ep = e.get("episode_id"); n = 0
+    told = {str(r.get("dedupe_key") or "") for r in st.rows("Owner_Actions") if r.get("kind") == "comment_reply"}
+    for r in [x for x in st.rows("Comment_Queue") if x.get("episode_id") == ep and x.get("draft")][:FIRST_REPLIES]:
+        key = f"comment_reply|{r.get('comment_id')}"
+        if key in told or r.get("status") != "QUEUED": continue
+        NT.send("comment_reply", f"A viewer wrote: \"{str(r.get('text') or '').replace(chr(34), chr(39))[:200]}\". A reply is ready: \"{str(r.get('draft')).replace(chr(34), chr(39))[:200]}\". Optional: tap Send this reply to post it.",
+                [("Send this reply", f"REPLY {r.get('comment_id')}"), ("Leave it", "OK")], episode=ep, tier="week", dedupe_key=key)
+        n += 1
+    return n
+
+def _reply_answer(row, choice):
+    p = str(choice).split()
+    if len(p) < 2 or p[0].upper() != "REPLY": return "recorded"
+    st = store(); r = next((x for x in st.rows("Comment_Queue") if x.get("comment_id") == p[1]), None)
+    if not r or not r.get("draft"): return "that comment is not on record"
+    if r.get("status") != "QUEUED": return f"already {str(r.get('status')).lower()}"
+    from whatifs import publish as PUB
+    if not PUB.yt_reply(p[1], r["draft"]): return "the reply could not be posted: try again later"
+    st.update("Comment_Queue", "comment_id", p[1], {"status": "REPLIED", "replied_at": iso()}); return "your reply is posted"
+
+def register():
+    NT.register("comment_reply", on_answer=_reply_answer)

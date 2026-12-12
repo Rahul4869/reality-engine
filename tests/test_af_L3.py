@@ -44,6 +44,45 @@ def test_a_batch_whose_status_read_fails_is_cancelled_read_and_never_paid_twice(
     assert len(rows) == 1 and rows[0]["basis"] == "measured_batch", rows                         # booked exactly once
 
 
+def _m4_net(monkeypatch, result):
+    """The batch door with one planted result item; every batch body sent is kept."""
+    sent, direct = [], []
+    class Net:
+        def post(self, url, headers=None, json=None, timeout=None):
+            if url.endswith("messages/batches"): sent.append(json["requests"][0]["params"])
+            return _Rsp({"id": "b4"})
+        def get(self, url, headers=None, timeout=None):
+            if url.endswith("/b4"): return _Rsp({"processing_status": "ended", "results_url": "https://results.example/out"})
+            return _Rsp(text=__import__("json").dumps({"result": result}))
+    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "requests", Net()); monkeypatch.setattr(M.time, "sleep", lambda s: None)
+    monkeypatch.setattr(M, "env", lambda k, *a, **kw: "test-key"); monkeypatch.setattr(M, "model", lambda role, *a, **k: "claude-test-1")
+    monkeypatch.setattr(M, "_NO_SAMPLING", set())
+    monkeypatch.setattr(G, "claude_allowed", lambda *a, **k: True); monkeypatch.setattr(G, "monthly_cap_reached", lambda *a, **k: False); monkeypatch.setattr(G, "opus_allowed", lambda *a, **k: True)
+    monkeypatch.setattr(M, "ask", lambda *a, **k: direct.append(k) or "DIRECT")
+    lines = []; real = M.log; monkeypatch.setattr(M, "log", lambda m, *a, **k: (lines.append(str(m)), real(m, *a, **k))[1])
+    return sent, direct, lines
+
+
+def test_m4_a_batch_never_carries_the_temperature_its_model_refused_and_an_errored_result_says_why(monkeypatch):
+    """LIVE_AUDIT M4 (F4; runs 47942123245, 48166262245, 48438597370: 'batch path not used for premortem (batch result errored) - normal call
+    instead' - full price every time). The direct call drops `temperature` after the model's 400 (Opus 5.5 / Sonnet 5.5 refuse it) and the drift
+    book keeps 'sampling|<model>' in DRIFT_KNOWN, but the batch body still carried it, so every batch result errored. MENDED: a batch body leaves
+    out the temperature this job or the drift book knows its model refused; an errored result names its error in the log line, and one that
+    names the temperature teaches the job (and the drift book) at once."""
+    msg = {"content": [{"type": "text", "text": ANSWER}], "stop_reason": "end_turn", "usage": {"input_tokens": 1000, "output_tokens": 500}}
+    sent, direct, _ = _m4_net(monkeypatch, {"type": "succeeded", "message": msg})
+    core.set_setting("DRIFT_KNOWN", '{"sampling|claude-test-1": "2026-12-07"}')
+    assert M.ask_batch("premortem", "s", "p", want_json=False, force=True, episode="EPM4A") == ANSWER and direct == []
+    assert len(sent) == 1 and "temperature" not in sent[0], sent                                   # the half-price answer, no refused setting
+    err = {"type": "errored", "error": {"type": "error", "error": {"type": "invalid_request_error", "message": "temperature is not supported for this model"}}}
+    sent, direct, lines = _m4_net(monkeypatch, err)
+    core.set_setting("DRIFT_KNOWN", "{}"); core.set_setting("DRIFT_ON", "TRUE")      # the shipped drift book (conftest's OLD_DRIFT turns it off for older tests)
+    assert M.ask_batch("auditor", "s", "p", want_json=False, force=True, episode="EPM4B") == "DIRECT" and len(direct) == 1
+    said = [l for l in lines if l.startswith("batch path not used for auditor")]; assert len(said) == 1 and "temperature is not supported" in said[0], lines
+    assert "temperature" in sent[0] and "claude-test-1" in M._NO_SAMPLING and "sampling|claude-test-1" in core.S("DRIFT_KNOWN")      # learned once
+    M.ask_batch("auditor", "s", "p", want_json=False, force=True, episode="EPM4C"); assert "temperature" not in sent[1], sent      # the next batch goes without it
+
+
 def test_a_batch_that_never_ends_goes_direct_and_books_the_worst_case_once(monkeypatch):
     """Audit c, the "open" case, through the timeout branch: the wait is over and the batch does not end after its cancel. It is cancelled once and looked at
     BATCH_CLOSE_LOOKS times (the helper never runs twice), the direct call answers, and ONE row, basis batch_unread, books the batch's worst case: the

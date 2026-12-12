@@ -147,13 +147,14 @@ def creative_runs(ep, st=None):
         out.append((dept, trig, r, how))
     return out
 
-def episode_issues(ep, which, st=None):
-    """{'na', 'problems', 'stats'} for check palace_injected (which='injected') or palace_cited (which='cited')."""
+def episode_issues(ep, which, st=None, only=None):
+    """{'na', 'problems', 'stats'} for check palace_injected (which='injected') or palace_cited (which='cited'). only = the departments judged
+    (ROLES B1: ('D4',) before the voice, when only the writer has run); None = every creative run."""
     from whatifs.org import runner as ORG
     st = st or store(); ep = str(ep or ""); res = {"na": "", "problems": [], "stats": {"runs": 0, "verified": 0, "unverified": 0, "ghost": 0}}
     if not ORG.on(): res["na"] = "organisation switched off"; return res
     if not prompt_on(): res["na"] = "ORG_PROMPT_INJECT is FALSE: the creative departments hand their playbook over with the brief only (switched off by setting)"; return res
-    runs = creative_runs(ep, st)
+    runs = [x for x in creative_runs(ep, st) if only is None or x[0] in only]
     if not ep or all(r is None for _d, _t, r, _h in runs): res["na"] = "no creative department run is recorded for this episode (checked outside the production pipeline)"; return res
     if not ORG.born_under_org(ep): res["na"] = "this episode was started before the organisation was installed"; return res
     p = res["problems"]; s = res["stats"]; stored = {r.get("playbook_id") for r in st.rows("Palace_Playbooks")}

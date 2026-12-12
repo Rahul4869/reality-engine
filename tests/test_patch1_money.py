@@ -121,14 +121,14 @@ def test_a_voice_call_that_times_out_leaves_an_input_row(monkeypatch, setting):
     rows = _rows("EPV"); in_e = int(len(LONG) / 4 + 30)
     assert len(rows) == 1 and rows[0]["item"] == "gemini_tts" and rows[0]["provider"] == "google" and rows[0]["basis"] == "timeout_unread", rows
     assert int(rows[0]["units"]) == 0 and int(rows[0]["in_tok"]) == in_e and int(rows[0]["out_tok"]) == 0, rows
-    assert float(rows[0]["inr"]) == pytest.approx(_inr(in_e * core.S("PRICE_GEM_TTS_IN", float) / 1e6)), rows
+    assert float(rows[0]["inr"]) == pytest.approx(_inr(in_e * TG.price_in() / 1e6)), rows
 
 def test_a_voice_answer_that_cannot_be_read_still_leaves_its_cost_row(monkeypatch, setting):
     _voice(monkeypatch, setting, lambda url, **k: _R(200, {"usage": {"total_output_tokens": 500, "total_input_tokens": 40}}))
     with pytest.raises(TG.TTSFailed): TG.synth([("A", TEXT, "")], {"A": "Kore"}, episode="EPU")
     rows = _rows("EPU")
     assert len(rows) == 1 and rows[0]["item"] == "gemini_tts" and rows[0]["basis"] == "unreadable_audio" and int(rows[0]["units"]) == 500, rows
-    assert float(rows[0]["inr"]) == pytest.approx(_inr((500 * TG.price_out() + 40 * core.S("PRICE_GEM_TTS_IN", float)) / 1e6)), rows
+    assert float(rows[0]["inr"]) == pytest.approx(_inr((500 * TG.price_out() + 40 * TG.price_in()) / 1e6)), rows
 
 
 # ------------------------------------------------------------------ A3 (M6a): the Gemini row

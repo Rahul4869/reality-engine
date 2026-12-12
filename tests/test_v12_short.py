@@ -10,6 +10,7 @@ from tools import sweep as SW
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 T0 = dt.datetime(2026, 12, 2, 6, 0, tzinfo=dt.timezone.utc)
 MOON = "What if the Moon left tonight?"
+OLD = ("S1", "S2", "S3")          # JOB 3: the formats of clips; A and B (camera "scenes") has its own tests in tests/test_job3_short_formats.py
 
 def good(fmt="S1", premise=MOON, before=""):
     """The offline writer's own Short in a format (the second script of the format when `before` names an earlier Short of it)."""
@@ -53,7 +54,7 @@ def _writer(monkeypatch, first=None, fix=None):
 # ------------------------------------------------------------------ Short formats are data
 def test_short_formats_are_rows_of_data_and_the_pick_keeps_the_shares(setting, monkeypatch):
     ids = {f[0] for f in CON.FEATURES}
-    assert set(FMT.SHORTS) == {"S1", "S2", "S3"} and all(len(f["beats"]) == 4 and f["camera"] in ("cut", "one_shot") for f in FMT.SHORTS.values())
+    assert set(FMT.SHORTS) == set(OLD) | {"A", "B"} and all(len(FMT.SHORTS[k]["beats"]) == 4 and FMT.SHORTS[k]["camera"] in ("cut", "one_shot") for k in OLD)
     assert not any(set(f) & ids for f in FMT.SHORTS.values()) and not any("devices" in f for f in FMT.SHORTS.values())     # a Short format can loosen no check
     assert "object_on_trial" not in FMT.SHORT_HOOKS and set(FMT.SHORT_HOOKS) <= set(__import__("whatifs.brain", fromlist=["x"]).HOOK_ARCHETYPES)
     assert FMT.short_shares() == {"S1": 40, "S2": 40, "S3": 20} and FMT.short_len("S1") == (20.0, 35.0) and FMT.short_len("S2") == (20.0, 45.0) and FMT.short_len("S3") == (20.0, 35.0)
@@ -76,7 +77,7 @@ def test_the_offline_writer_passes_its_own_seat_in_every_format():
         for before in ("", f"{fmt}: something else here"):
             for prem in SW.SHORT_PREMISES + (MOON, "What if two million bees moved in?", "What if the sea froze?", "What if the sky fell?", "What if ice was hot?"):      # every premise the sweep uses, and short words
                 sc = good(fmt, prem, before)
-                assert SH.valid(sc) == [] and SEAT.script_issues(sc, fmt) == [], (fmt, before, prem, SEAT.script_issues(sc, fmt))
+                assert SH.valid(sc, fmt) == [] and SEAT.script_issues(sc, fmt) == [], (fmt, before, prem, SEAT.script_issues(sc, fmt))
     assert FK._short_word("What if photosynthesis stopped at noon?") == "stopped" and FK._short_word("What if two million bees moved in?") == "bees"      # never an expert word, never a number word
     assert good("S1")["beats"][0]["line"] != good("S1", before="S1: your moon just")["beats"][0]["line"]                # a second Short of a format is another script
 
@@ -140,7 +141,7 @@ def test_the_shape_of_a_short_length_hand_back_and_no_ask(setting):
         assert not any("an ask" in p for p in SEAT.shape_report(with_line(sc, 2, "By evening the street is quiet. " + fine), "S1", t["units"])["problems"]), fine
 
 def test_the_plan_is_an_animated_clip_in_every_second_and_ends_on_the_first_clip():
-    for fmt in FMT.SHORTS:
+    for fmt in OLD:
         sc = good(fmt); t = tl(sc); pl = SH.plan(sc, t, fmt); shots = pl["shots"]
         assert shots[0]["start"] == 0.0 and shots[0]["src"] == "picture" and shots[-1]["end"] == pl["seconds"] == t["duration"]
         assert all(abs(a["end"] - b["start"]) < 0.011 for a, b in zip(shots, shots[1:])) and all(s["type"] == "kling" for s in shots)
@@ -238,7 +239,7 @@ def test_the_writers_get_one_fix_with_every_measured_problem_named(monkeypatch):
 
 def test_a_clean_script_needs_no_fix_and_only_clean_scripts_reach_the_jury(monkeypatch):
     asked = _writer(monkeypatch); sc = SH.write({"premise": MOON}, "S1", "you_pov", "SHT1", [])
-    assert asked.count("short_fix") == 0 and sc["_write"]["clean"] == 3 and sc["_write"]["fixed"] == 0
+    assert asked.count("short_fix") == 1 and sc["_write"]["clean"] == 3 and sc["_write"]["fixed"] == 1      # the join: the MEND list's K15b asks the writer once to mend the blind judges' weakest point of a CLEAN winner too (was 0 asks); the fix is taken only if it stays clean - it stays clean here, so it is taken (JOIN3 F2: fixed was 0; K15b's own test, test_mend_11dec, pins the same "taken" = fixed 1)
     clean = good(); flawed = with_line(clean, 2, "By evening the street is quiet. Subscribe for more.")
     def first(prompt): return clean if "Variant 2 of 3" in prompt else flawed
     asked = _writer(monkeypatch, first=first); sc = SH.write({"premise": MOON}, "S1", "you_pov", "SHT2", [])
@@ -247,19 +248,20 @@ def test_a_clean_script_needs_no_fix_and_only_clean_scripts_reach_the_jury(monke
     with pytest.raises(RuntimeError, match="no Short script had the shape asked for"): SH.write({"premise": MOON}, "S1", "you_pov", "SHT3", [])
 
 # ------------------------------------------------------------------ the short gate
-def test_the_short_gate_judges_six_checks_before_any_picture(setting):
-    stage = {f[0]: f[1] for f in CON.FEATURES}; mine = ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche")          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): + short_psyche, the Short's drives at the short gate (a pin moved BY DESIGN)
+def test_the_short_gate_judges_seven_checks_before_any_picture(setting):
+    stage = {f[0]: f[1] for f in CON.FEATURES}; mine = ("short_open", "short_plain", "short_shape", "short_sights", "short_kept", "short_story", "short_contract", "short_psyche")      # JOB 3: + short_story (N/A on S1, a pin moved BY DESIGN). PR14: + short_sights          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): + short_psyche, the Short's drives at the short gate (a pin moved BY DESIGN)
     assert [k for k, v in stage.items() if v == "short"] == list(mine) and all(FMT.rule(c, "F1") == "must" and FMT.rule(c, "") == "must" for c in mine)
-    g = led(gate(good())); assert [g[c][0] for c in mine] == ["PASS"] * 4 + [CON.NA] * 2 and g["short_psyche"] == (CON.NA, "PSYCHE_TAGS_ON is FALSE"), g                    # no department run in this unit test: the organisation's check steps aside
+    g = led(gate(good())); assert [g[c][0] for c in mine] == ["PASS"] * 3 + [CON.NA] + ["PASS"] + [CON.NA] * 3 and g["short_psyche"] == (CON.NA, "PSYCHE_TAGS_ON is FALSE"), g                    # no department run in this unit test: the organisation's check steps aside
     assert "ends at" in g["short_open"][1] and "0 number(s) heard" in g["short_plain"][1] and "the last is the first clip returning" in g["short_shape"][1] and "format S1" in g["short_kept"][1]
     bad = with_line(with_line(good(), 1, "By breakfast two cups and three plates slide a quark away. Subscribe for more."), 3, "So tonight, do you sleep?")
     g = led(gate(bad)); assert g["short_plain"][0] == "FAIL" and g["short_shape"][0] == "FAIL" and g["short_open"][0] == "PASS" and g["short_kept"][0] == "PASS"
     g = led(gate(good(), fmt="S2")); assert g["short_kept"][0] == "FAIL" and "the beats are" in g["short_kept"][1]
     g = led(gate(good(), units=tl(good(), pace=0.55)["units"])); assert g["short_open"][0] == "FAIL" and "the hook ends at 3.6 s of the voice" in g["short_open"][1]      # judged on the REAL voice
-    g = led(gate(good(), units=[])); assert [g[c][0] for c in mine[:4]] == ["FAIL"] * 4 and "without its real voice timeline" in g["short_open"][1]
+    four = ("short_open", "short_plain", "short_shape", "short_kept")          # PR14: the four seat checks by name (short_sights is NA with SHORT_SIGHTS_ON off)
+    g = led(gate(good(), units=[])); assert [g[c][0] for c in four] == ["FAIL"] * 4 and "without its real voice timeline" in g["short_open"][1]
     g = led({"ep": "SHT1"}); assert g["short_open"] == ("FAIL", "no Short script reached the short gate")
-    setting("SHORT_SEAT_ON", "FALSE"); g = led(gate(bad)); assert [g[c][0] for c in mine[:4]] == [CON.NA] * 4; setting("SHORT_SEAT_ON", "TRUE")
-    setting("CONTRACT_OFF", "short_plain"); assert "short_plain" not in led(gate(bad))
+    setting("SHORT_SEAT_ON", "FALSE"); g = led(gate(bad)); assert [g[c][0] for c in four] == [CON.NA] * 4; setting("SHORT_SEAT_ON", "TRUE")
+    setting("CONTRACT_OFF", "short_plain"); assert led(gate(bad))["short_plain"] == (CON.NA, CON.OFF_NOTE)      # LIST D (D5; F5): in the ledger as not checked, holding nothing
 
 # ------------------------------------------------------------------ wiring, levers, the one-time move
 def test_the_shorts_studio_is_wired_and_its_levers_are_ruled(setting):
@@ -289,6 +291,8 @@ def _made(r):
     return {s["codec_type"] for s in o["streams"]}, float(o["format"]["duration"])
 
 def test_the_real_production_makes_a_short_in_every_format(monkeypatch, setting):
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])      # the join (the MEND list's K1): its Short is made on the SHIPPED clip and motion cells - its file gate runs
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?", "What if your shadow arrived one second late?")
     st = core.store(); calls = {"hero": 0, "other": 0, "still": 0}
     ra, rs = MD.animate, MD.still
@@ -302,11 +306,12 @@ def test_the_real_production_makes_a_short_in_every_format(monkeypatch, setting)
         assert r["ok"] and r["kind"] == "short" and r["format"] == fmt and r["status"] == "AWAITING_APPROVAL" and r["file"].startswith("drive:"), r
         kinds, dur = _made(r); lo, hi = FMT.short_len(fmt)
         assert kinds >= {"video", "audio"} and lo <= dur <= hi and abs(dur - float(r["sec"])) < 0.2
-        led_ = {x["feature"]: x for x in st.rows("Feature_Ledger") if x["episode_id"] == r["id"]}
-        assert {k: v["status"] for k, v in led_.items()} == dict({c: "PASS" for c in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract")}, short_psyche=CON.NA) and led_["short_psyche"]["evidence"] == "PSYCHE_TAGS_ON is FALSE", led_          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): the sixth check of the short gate, N/A under the older tests' switch (a pin moved BY DESIGN)
+        led_all = {x["feature"]: x for x in st.rows("Feature_Ledger") if x["episode_id"] == r["id"]}; led_ = {k: v for k, v in led_all.items() if v["stage"] == "short"}
+        assert {k: v["status"] for k, v in led_all.items() if v["stage"] == "short_file"} == dict({c: "PASS" for c in ("short_moving", "short_sound", "short_stranger")}, **{c: CON.NA for c in ("short_first", "short_variety", "short_look", "short_type", "short_open_move", "short_scenes", "short_bed")}), led_all      # the join (JOIN3 F2; the MEND list's K1, bfe2d2d): made on the shipped cells, the gate of its file runs too - its ten rows are pinned here, the short gate's rows below as they were
+        assert {k: v["status"] for k, v in led_.items()} == dict({c: "PASS" for c in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract")}, short_psyche=CON.NA, short_sights=CON.NA, short_story=CON.NA) and led_["short_psyche"]["evidence"] == "PSYCHE_TAGS_ON is FALSE" and led_["short_story"]["evidence"].startswith("not part of format"), led_          # JOB 3: + short_story, N/A on S1-S3 (a pin moved BY DESIGN)          # v12 V4b step 7 (DESIGN_V4b 3.7 (b), DQ 4): the sixth check of the short gate, N/A under the older tests' switch (a pin moved BY DESIGN)
         assert all(v["stage"] == "short" for v in led_.values()) and "3 department run(s) complete" in led_["short_contract"]["evidence"]
         ses = [(s["dept"], s["trigger"], s["status"]) for s in st.rows("Sessions") if s["episode_id"] == r["id"]]
-        assert ses == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok")], ses
+        assert ses == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"), ("D8", "short_file_gate", "ok")], ses      # the join (JOIN3 F2, K1): + the gate of the made file
         w = next(s for s in st.rows("Sessions") if s["episode_id"] == r["id"] and s["trigger"] == "write")
         act = CITE._receipt(w, "ACT"); load = CITE._receipt(w, "LOAD")
         assert w["inject"] == "prompt" and "short_writer" in act["injected_tasks"] and load["items"] >= 5          # the Shorts Studio's knowledge was inside the writer's prompt
@@ -344,6 +349,31 @@ def test_the_loop_is_closed_on_the_finished_file_and_an_open_loop_is_seen(monkey
         assert out[(fmt, "closed")]["loop_diff"] <= SH.LOOP_MAX < out[(fmt, "open")]["loop_diff"], {k: v["loop_diff"] for k, v in out.items()}
         assert SH.make_lessons(out[(fmt, "closed")]) == [] and SH.make_lessons(out[(fmt, "open")])[0][0] == "loop_open"          # an open loop is reported to the organisation
 
+def test_the_loop_stays_closed_when_shot_edges_fall_between_frames(tmp_path):
+    """DUET job 1 (run 47960822187: S1, 23.65 s, loop 0.013 against 0.01 on GitHub's ffmpeg 8): a shot's edges are hundredths of a second, not frames.
+    Cut by time, the shots drifted by whole frames and the file's closing `-t` cut the loop's last frames. Here every edge falls between two frames
+    and rounds up, on clips that move every frame and carry texture (as real footage does): the file must keep its planned frames and loop."""
+    def moving(path, hue):
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=30:duration=5", "-vf", f"hue=h={hue},scroll=vertical=0.004",
+                        "-pix_fmt", "yuv420p", path], check=True)
+        return path
+    shots, t = [], 0.0
+    for i in range(8): shots.append({"i": i, "src": "picture", "start": round(t, 2), "end": round(t + 2.72, 2), "slow": 1.0}); t = round(t + 2.72, 2)      # 81.6 frames each
+    total = round(t + 1.5, 2); shots.append({"i": 8, "src": "loop", "loop": True, "start": t, "end": total, "slow": 1.0})
+    clips = [moving(str(tmp_path / f"c{i}.mp4"), 47 * (i + 1)) for i in range(8)]
+    clips.append(SH._reverse(clips[0], str(tmp_path / "c8.mp4"), 1.5))
+    snd = str(tmp_path / "s.wav"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{total}", snd], check=True)
+    ass = str(tmp_path / "c.ass"); open(ass, "w").write("[Script Info]\nScriptType: v4.00+\nPlayResX: 360\nPlayResY: 640\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    fd = "/usr/share/fonts"
+    if os.name == "nt": ass, fd = ("'" + p.replace("\\", "/").replace(":", "\\:") + "'" for p in (ass, fd))      # as `make` quotes them on a Windows laptop: a drive colon breaks ffmpeg's ass= argument
+    out = SH._assemble(shots, clips, snd, ass, fd, str(tmp_path / "o.mp4"), total)
+    got = int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", out],
+                             capture_output=True, text=True, check=True).stdout.strip())
+    assert got == round(total * SH.FPS) == sum(SH._frames(s) for s in shots), (got, total)          # every planned frame, none cut, none added
+    assert SH._loop_diff(out) <= SH.LOOP_MAX, SH._loop_diff(out)                                         # the last frame is the first frame again
+    open_out = str(tmp_path / "open.mp4"); clips[-1] = clips[0]                                        # a loop shot that is NOT the first clip reversed is still seen
+    assert SH._loop_diff(SH._assemble(shots, clips, snd, ass, fd, open_out, total)) > SH.LOOP_MAX
+
 def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(monkeypatch, setting):
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?"); st = core.store(); setting("SHORT_FORMAT_FORCE", "S1")
     flawed = with_line(with_line(good(), 1, "By breakfast two cups and three plates have slid off the table. Subscribe for more."), 3, "So tonight, do you sleep?")
@@ -362,9 +392,14 @@ def test_a_short_the_seat_refuses_is_held_not_made_and_the_owner_is_not_asked(mo
     assert SH.pick_topic()["premise"] == "What if gravity doubled for one hour?"                                      # ... and then left (SHORT_HOLD_RETRIES 1)
     assert len(MEM.find(type="problem_memo", from_dept="D8")) == 2                                                    # one memo per class of failure, not per Short
     monkeypatch.undo(); _quiet(monkeypatch); setting("SHORT_FORMAT_FORCE", "S1")
+    from tests.conftest import OLD_CLIPS, OLD_MOTION
+    for k in list(OLD_CLIPS) + list(OLD_MOTION): setting(k, core.DEFAULTS[k][0])      # the join (the MEND list's K1): the Short that passes is made on the SHIPPED cells - its file gate runs, so it is not kept
     r3 = SH.run(force=True, now=T0 + dt.timedelta(minutes=2)); assert r3["ok"] and r3["premise"] == "What if gravity doubled for one hour?", r3
     assert all(m["status"] == "resolved" for m in MEM.find(type="problem_memo", from_dept="D8"))                     # the next Short that passes closes them
-    assert sum(1 for x in st.rows("Specials") if x["status"].startswith("HELD")) == 2 and len(SH.history()) == 1
+    held = [x["status"] for x in st.rows("Specials") if x["status"].startswith("HELD")]
+    assert held.count("HELD (short_plain, short_shape)") == 2 and len(SH.history()) == 1            # the two the seat refused: held, never made
+    assert held == ["HELD (short_plain, short_shape)"] * 2 and st.rows("Specials")[-1]["status"] == "AWAITING_APPROVAL"      # MEND2 M4 met the join's c8c9a94 (JOIN3 P1): the third Short is made on the SHIPPED cells,
+                                                                                                    # its file gate runs, so K1 (bfe2d2d) has no cause to keep it: no HELD row but the seat's two, and its own exact status
 
 def test_two_shorts_in_a_row_differ_and_a_copy_is_held(monkeypatch, setting):
     _quiet(monkeypatch); _bench(MOON, "What if gravity doubled for one hour?", "What if your shadow arrived one second late?"); st = core.store(); setting("SHORT_FORMAT_FORCE", "S1")
@@ -374,7 +409,7 @@ def test_two_shorts_in_a_row_differ_and_a_copy_is_held(monkeypatch, setting):
     _writer(monkeypatch, first=copy, fix=copy)
     c = SH.run(force=True, now=T0 + dt.timedelta(minutes=2)); assert c["held"] and c["failed"] == ["short_kept"], c
     assert "it reads like Short " + a["id"] in next(x["evidence"] for x in st.rows("Feature_Ledger") if x["episode_id"] == c["id"] and x["feature"] == "short_kept")
-    assert MEM.find(type="problem_memo", from_dept="D8")[0]["to_depts"] == ["D14"]
+    assert next(m for m in MEM.find(type="problem_memo", from_dept="D8") if "short_kept" in str(m.get("subject")))["to_depts"] == ["D14"]      # JOINB J1: the copy's memo (an S1 Short now also meets its file gate: short_sound, D7)
 
 def test_a_creative_run_that_goes_first_on_an_empty_sheet_gets_the_founding_knowledge(monkeypatch):
     from whatifs.org import palace as P
@@ -382,7 +417,8 @@ def test_a_creative_run_that_goes_first_on_an_empty_sheet_gets_the_founding_know
     r = SH.run(force=True, publish=False, now=T0); assert r["ok"], r
     w = next(s for s in st.rows("Sessions") if s["trigger"] == "write"); load = CITE._receipt(w, "LOAD")
     mine = {x["id"] for x in P.rows(st) if "D14" in x["departments"]}
-    assert load["items"] >= 5 and len(mine) >= 5 and mine <= set(P.playbook("D14", "writing", record=False)["items"])          # not the cast alone
+    pb = set(P.playbook("D14", "writing", record=False)["items"])      # JOINB (S's seed: the title habits are founding files - D14 holds more than the writer's capped playbook)
+    assert load["items"] >= 5 and len(mine) >= 5 and len(mine & pb) >= 5          # not the cast alone: at least five of D14's own founding items reach the writer
 
 
 # ------------------------------------------------------------------ V4b step 1 (item 194): a Short gets the long video's AI-phrase guard (D13 with D14)

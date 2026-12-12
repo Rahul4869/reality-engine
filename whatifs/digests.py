@@ -1,7 +1,7 @@
 """The daily and weekly WhatsApp briefs, built only from the owner view. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, FAKE, scrub
+from whatifs.core import S, log, store, iso, now_utc, set_setting, FAKE, scrub
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
@@ -96,8 +96,10 @@ def head(kind="daily", now=None):
         lines.append("ALARM open: " + NT.whole(r.get("text") or "", 120))
     need = sorted(NT.needs(), key=lambda r: str(r.get("expires_at") or "9999"))
     first = next((r for r in need if r.get("expires_at")), None)
-    lines.append(f"Needs you: {len(need)}" + (f" (the first closes {parse_iso(first['expires_at']).astimezone(IST):%a %H:%M}: {first.get('default_action') or 'it waits'})" if first else ""))
-    lines += [NT.whole(r.get("text") or "", 120) for r in NT.open_rows() if r.get("kind") in ("topup", "expiry")][:2]
+    lines.append(f"Needs you: {len(need)}" + (f" (the first closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
+    money = sorted([r for r in NT.open_rows() if r.get("kind") in ("topup", "expiry")], key=lambda r: str(r.get("created") or ""), reverse=True)      # FACE2 F2: the newest first,
+    money = [r for i, r in enumerate(money) if r.get("kind") != "topup" or not any(x.get("kind") == "topup" for x in money[:i])]                   # one top-up line: the newest says today's state
+    lines += [NT.whole(r.get("text") or "", 120) for r in money][:2]
     try:                                                                              # v12 V4b step 10 (memo 3.10 THE REPORT (c)): the money line, on the day the weekly line is due
         from whatifs.org import strategy as STR, finance as FIN
         ml = FIN.lapse_lines(now) if STR.weekly_day(now, IST) else []

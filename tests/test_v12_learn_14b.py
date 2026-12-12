@@ -162,8 +162,20 @@ def test_the_shorts_site_writes_with_the_text_and_names_the_gates_a_draft_breaks
     assert "PREMISE: What if the sea left for 2 days?" in seen[0][2] and 'SHORT FORMAT: S1 "' in seen[0][2] and d["_fmt"] == "S1"
     assert SH.opt_gates(d) == ["1 beats"]                                                                 # the shape gate names itself; a draft that is no object too
     assert SH.opt_gates("nope") == ["not an object"]
-    monkeypatch.setattr(SH.SEAT, "script_issues", lambda sc, fmt, last=(): ["THE HOOK: too long. rewrite", "PLAIN WORDS: x"]); monkeypatch.setattr(SH, "valid", lambda sc: [])
+    monkeypatch.setattr(SH.SEAT, "script_issues", lambda sc, fmt, last=(): ["THE HOOK: too long. rewrite", "PLAIN WORDS: x"]); monkeypatch.setattr(SH, "valid", lambda sc, fmt=None: [])
     assert SH.opt_gates(d) == ["THE HOOK", "PLAIN WORDS"]
+
+
+def test_the_shorts_site_judges_a_draft_by_its_own_format(setting):
+    """COMPANY C4 (audit S7): the optimizer's gate checked every draft against S1's shape (at most 6 beats), so a clean A draft (8 scenes) failed after
+    its 12 writes were paid and the Short rule text never improved. The draft's own format (`_fmt`, written by opt_write) is handed to `valid`."""
+    import json
+    from whatifs import shorts2 as SH, fakes as FK
+    sc = json.loads(FK.fake_reply("short_script", "PREMISE: What if the Moon left tonight?\nSHORT FORMAT: A\n")); assert len(sc["beats"]) == 8
+    clean = dict(sc, _fmt="A", _premise="What if the Moon left tonight?")
+    assert SH.valid(clean) != [] and SH.opt_gates(clean) == [], SH.opt_gates(clean)          # 8 scenes are no S1 shape, and an A draft is judged as an A
+    bad = dict(clean, beats=clean["beats"] * 2)                                               # 16 scenes: no A either
+    assert SH.opt_gates(bad) == ["16 beats"] and SH.opt_gates(dict(clean, beats=clean["beats"][:5]))      # a broken A draft still fails
 
 
 def test_the_shorts_site_never_refuses_a_draft_for_its_own_premises_short(monkeypatch, setting):

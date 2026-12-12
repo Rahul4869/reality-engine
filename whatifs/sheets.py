@@ -127,7 +127,8 @@ def masters(limit=None):
                      buttons=[(f"Remake {c}", f"REDO SHEET {c} master") for c, _, _ in low] + [(f"Approve {c}", f"APPROVE SHEET {c}") for c in sorted(set(done))],      # v12 F318: Remake first; more than three choices reach WhatsApp as a list (wa.send_buttons, RUL-U1h 1)
                      default=dflt, expires_h=hrs, dedupe_key=f"sheets|masters|{','.join(sorted(set(done)))}|{NT._india_day()}", html=f"<p>{made} master portrait(s) in your Drive, made from your approved portraits. "
                        f"Approve to LOCK them; animated scenes then use them as the face reference. Lifetime images used: {used()} of {cap}.</p>"
-                       + (f"<p>Identity against your portrait: {', '.join(f'{c} {s:.0f}/10' for c, s in scored)}. A low score means the face moved - look before it locks.</p>" if scored else "")      # FINISHED BY FABLE (CA3-5): silence locks a scored master - the card says each score first
+                       + (f"<p>Identity against your portrait: {', '.join(f'{c} {s:.0f}/10' for c, s in scored)}. A low score means the face moved - look before it locks.</p>" if scored else "")
+                       + "<p>" + "; ".join([f"Remake {c} draws {c}'s master again" for c, _, _ in low] + [f"Approve {c} locks {c}'s master" for c in sorted(set(done))]) + ".</p>"      # JOINB J8 (W-b): each button said      # FINISHED BY FABLE (CA3-5): silence locks a scored master - the card says each score first
                        + (f"<p>Still under {floor:.0f}/10 after every allowed try: {'; '.join(f'{c} ({n} picture(s), {w})' for c, n, w in low)}. The best one is shown. Tap Remake to try again{spare_note}; left alone, {dflt}.</p>" if low else ""))
         except Exception: pass
     return {"made": made, "have": used()}
@@ -165,7 +166,8 @@ def run(limit=None):
             dflt, hrs = _review_card()
             NT.mail("sheets_review", "Character sheets ready to review", buttons=[(f"Approve {c}", f"APPROVE SHEET {c}") for c in chars],
                     default=dflt, expires_h=hrs, dedupe_key=f"sheets|expressions|{NT._india_day()}", html=f"<p>{made} new image(s) in your Drive. Approving locks them; the characters stay off screen "
-                      f"until you switch on \"Characters on screen\" in your dashboard (More, Controls).</p><ul>{links}</ul><p>Lifetime images used: {used()} of {cap}.</p>")
+                      f"until you switch on \"Characters on screen\" in your dashboard (More, Controls).</p><ul>{links}</ul><p>Lifetime images used: {used()} of {cap}.</p>"
+                      + "<p>" + "; ".join(f"Approve {c} locks {c}'s sheets" for c in chars) + ".</p>")      # JOINB J8 (W-b): each button said
         except Exception: pass
     return {"made": made, "skipped_cap": skipped, "have": used()}
 
@@ -192,8 +194,22 @@ def auto_lock(now=None):
                       "To switch them off, use \"Characters on screen\" in your dashboard (More, Controls). "
                       "To remake one image: REDO SHEET VALE smug.</p>")
         except Exception: pass
-    if n: log(f"character sheets: {n} image(s) locked by default after {int(h)} h")
+    if n: log(f"character sheets: {n} image(s) locked by default after {int(h)} h"); settle_review()      # JOB 19 (12, C2): locked by the clock, the card leaves too
     return n
+
+def settle_review():
+    """JOB 19 (12, job 16 C2, C2b): an open "character pictures" card closes on every face once no portrait it asks about is still a draft - however
+    they were locked (the dashboard's Lock these, the e-mail's link, the clock). Returns the cards closed. Never raises."""
+    try:
+        drafts = {r.get("character") for r in store().rows("Character_Sheets") if str(r.get("status") or "").startswith("DRAFT")}
+        n = 0
+        for r in NT.open_rows():
+            if r.get("kind") != "sheets_review": continue
+            chars = set(re.findall(r"(?:APPROVE|REDO) SHEET ([A-Z]+)", str(r.get("buttons") or "")))
+            if chars & drafts or (not chars and drafts): continue
+            store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "portraits locked", "channel": "self"}); n += 1
+        return n
+    except Exception as x: log(f"character sheets: the review cards were not settled ({type(x).__name__})", "WARN"); return 0
 
 def decide(title):
     """'APPROVE SHEET <ID>' locks that character's images; 'REDO SHEET <ID> <expression>' clears ONE image so the next run remakes it (cap still counts)."""
@@ -204,6 +220,7 @@ def decide(title):
         for r in st.rows("Character_Sheets"):
             if r.get("character") == m.group(1) and str(r.get("status") or "").startswith("DRAFT"):      # FINISHED BY FABLE (CA2-4): a scored master is "DRAFT (identity N/10)"
                 st.update_where("Character_Sheets", {"hash": r["hash"]}, {"status": "LOCKED", "approved_at": iso()}); n += 1
+        settle_review()                                                  # JOB 19 (12, C2b)
         return f"{n} image(s) locked"
     m = re.match(r"^REDO SHEET ([A-Z]+) ([a-z]+)$", t)
     if m:

@@ -164,6 +164,9 @@ def _do(row, choice):
     """'Do it anyway': his own word overrides FIT (the cadence's split still never spends what the month does not have) - never RANGE or EFFECT."""
     parts = str(choice or "").split(); n = parts[2] if len(parts) >= 3 else ""
     if len(parts) >= 2 and parts[1].upper() == "UNDO": return _undo(n)                 # v12 B-OWNER (R17 (10 d)): "Take it back"
+    if len(parts) >= 2 and parts[1].upper() in ("MEANT", "ALWAYS", "YES", "NEW", "OLD"):      # PART O O1: his taps on a read-back (whatifs/touches.py)
+        from whatifs import touches as TO
+        return TO.tap(parts[1].upper(), n, row)
     st = store(); now = now_utc(); r = next((x for x in _rows(st) if str(x.get("n")) == n), None)
     if r is None: return f"no input {n}"
     rec = recognise(r.get("verbatim"))
@@ -388,6 +391,9 @@ def weigh(text):
         from whatifs import enforce as ENF
         system += (" Also reply with \"clashes\": the id of ONE of these pinned rules the message would break or weaken, else \"none\". PINNED RULES: "
                    + " | ".join(f"{c['id']}: {c['rule']}" for c in ENF.CORE))
+    if S("OWNER_READBACK_ON", bool) and S("TWO_SCREENS_ON", bool):      # PART O O1: an order, and which earlier word of his it goes against (the model LABELS)
+        from whatifs import touches as TO
+        system += TO.weigh_extra()
     w = ask("owner_desk", system, "OWNER INPUT:\n" + str(text)[:4000], want_json=True, max_tokens=600, fake_key="owner_desk")
     if not isinstance(w, dict) or "kind" not in w: raise ValueError("the reply was not the asked JSON")
     return w
@@ -470,9 +476,10 @@ def weigh_row(ref, now=None, waiting=False):
             try: MEM.ack(r["memo"], "D1", now=now)             # v12 B9 (F3): the desk has it - the memo's 1-hour alarm is not for a row the desk itself is weighing
             except Exception as e: log(f"desk: the owner memo of input {n} was not acknowledged: {scrub(e)[:120]}", "WARN")
     ch = {"briefed": ""}                                          # an answer written later reaches the next morning message
-    rec = recognise(text); bad = never(text)
+    rec = recognise(text); bad = never(text); o1 = _readback()
     try:
-        if rec:
+        if rec and o1: ch.update(o1.on_request(st, r, rec, now))           # PART O O1: an order is read back and waits for his Do it
+        elif rec:
             v, how, new = verdict(rec[0], rec[1], now)
             if v == "ADOPTED":
                 from whatifs.org import strategy as STR
@@ -481,6 +488,7 @@ def weigh_row(ref, now=None, waiting=False):
             if v == "PARKED" and new == "FIT":
                 ch["action"] = NT.send("desk", f"Your input {n}: {how}.", [("Do it anyway", f"DESK DO {n}")], tier="week", default="it stays parked", dedupe_key=f"desk|{n}")
             ch.update(verdict=v, how=how)
+        elif bad and o1: ch.update(o1.on_never(st, r, bad, now))
         elif bad:
             ch.update(verdict="PARKED", how=f"it asks for {bad[0]}, which this channel never does: {bad[1]}")
         else:
@@ -498,7 +506,8 @@ def weigh_row(ref, now=None, waiting=False):
                     log(f"desk: input {n} could not be weighed ({scrub(e)[:120]}); try {k} of 3", "WARN"); return None
                 ch.update(verdict="STORED", how="it could not be read; it is kept word for word")
                 w = None
-            if w is not None:
+            if w is not None and o1: ch.update(o1.on_labels(st, r, w, now, waiting))      # PART O O1: read back, then a note used once, a topic, a confirm card
+            elif w is not None:
                 v, how, act = decide(w, r)
                 if act == "palace":
                     v, how = _keep(r, how, now)
@@ -526,6 +535,11 @@ def weigh_row(ref, now=None, waiting=False):
     except Exception as e: log(f"desk: the owner memo of input {n} was not closed: {scrub(e)[:160]}", "WARN")
     return "" if not r.get("verdict") or (r.get("verdict") == "ANSWERED" and waiting) else _line(r)      # a question: the chat's reply is the answer (CA5-2: `wa` stamps a WhatsApp one)
 
+def _readback():
+    """PART O O1: the read-back module while OWNER_READBACK_ON (with the two screens) holds, else None - the desk as before."""
+    from whatifs import touches as TO
+    return TO if TO.readback_on() else None
+
 def _said(r):
     """FINISHED BY FABLE (CB-3): a row's `how` as he reads it - without the tick's own count of tries, ending in ONE full stop."""
     return re.sub(r"\s*\[tries \d+\]", "", str(r.get("how") or "")).rstrip(". ") + "."
@@ -552,6 +566,8 @@ def _tick_two(now=None):
         out.append(next(x for x in _rows(st) if x.get("ref") == r["ref"]))
         if line and WA.in_window(now): WA.reply_answer(line, now)
     late(now, st); _next_steps(st, now)
+    from whatifs import touches as TO                              # PART O: a note used once leaves, his topic's Short and its numbers reach his row (O1); the weekly pick (O2)
+    TO.tick(st, now)
     unsaid(now, st)
     return out
 
@@ -612,3 +628,5 @@ def run(now=None):
 def register():
     from whatifs import notify as NT
     NT.register("desk", on_answer=_do)
+    from whatifs import touches as TO                              # PART O: the read-back's row and his other touches answer through their own handlers
+    TO.register()

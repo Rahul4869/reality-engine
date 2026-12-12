@@ -53,7 +53,7 @@ DEPTS = {
                        "VIEW_FLOOR_WATCH_S", "VIEW_FLOOR_EYE_WAIT_H", "VIEW_FLOOR_REFS_MAX", "VIEW_FLOOR_DOWNS_MAX", "LOOK_BAR_PCT"), "takes": ()},      # v12 V1c: the judged floor's minute, the owner's eye, his references and down-canaries
     "D14": {"scoreboard": "views", "mission": "the short video as a product of its own: its formats, its brief, three scripts judged blind, every second animated, the loop - built to win alone, never a cut-down", "cadence": "episode", "cap_inr": None, "inject": "brief",
             "wraps": ("whatifs/shorts2.py",),
-            "levers": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_MIN_S", "SHORT_MAX_S_S1", "SHORT_MAX_S_S2", "SHORT_MAX_S_S3",
+            "levers": ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3", "SHORT_SHARE_A", "SHORT_SHARE_B", "SHORT_MIN_S", "SHORT_MAX_S_S1", "SHORT_MAX_S_S2", "SHORT_MAX_S_S3",
                        "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CHALLENGER_SHARE_HOOK", "CHALLENGER_SHARE_TITLE", "CHALLENGER_SHARE_SHORT"), "takes": ()},      # v12 V2c-b: the cadence and the double-down line
     "C":   {"scoreboard": "watch hours", "mission": "bring research, creative, owner, performance and problem memos together, decide, issue tickets - five jobs: the monthly plan with D1, medium decisions (DO, TEST FIRST, LATER, NO), act or explain, the company line and scorecard, answering the auditor", "cadence": "weekly", "cap_inr": 150, "inject": "brief",
             "wraps": ("whatifs/org/council.py",), "levers": ("ORG_SLA_HOURS", "PROMISE_MIN_PCT"), "takes": ("assessment_memo", "creative_memo")},
@@ -123,8 +123,8 @@ CHECK_OWNER = {
     "self_review": "D8", "breakout_bar": "D1", "dept_contract": "D8", "takeaways_written": "D8", "problem_loop_closed": "D8",
     "decisions_executed": "C", "lever_verified": "D12", "research_cadence": "D2", "strategy_live": "D1", "owner_memos_honoured": "D0", "aspect_map": "D2", "council_held": "C", "learning_due": "D10", "card_fields": "D10", "doctor_learned": "D10","palace_injected": "D4", "palace_cited": "D4", "canon_in_brief": "D4",
     "viewer_numbers": "D13", "viewer_breath": "D13", "viewer_promise": "D13", "viewer_plain": "D13", "viewer_probe": "D13", "viewer_inside": "D13", "format_kept": "D4", "format_ending": "D4",
-    "short_open": "D13", "short_plain": "D13", "short_shape": "D13", "short_kept": "D14", "short_contract": "D8", "topic_ladder": "D10", "release_sheet": "D9",
-    "moving_share": "D6", "stock_share": "D6", "short_moving": "D6", "short_sound": "D7",      # v12 V2d-b: the motion ladder, real footage, a Short's first second
+    "short_open": "D13", "short_plain": "D13", "short_shape": "D13", "short_sights": "D13", "short_first": "D13", "short_kept": "D14", "short_story": "D14", "short_contract": "D8", "topic_ladder": "D10", "release_sheet": "D9",
+    "moving_share": "D6", "stock_share": "D6", "short_moving": "D6", "short_sound": "D7", "short_type": "D13", "short_open_move": "D13", "short_scenes": "D13", "short_bed": "D7", "short_stranger": "D13", "film_stranger": "D13",      # v12 V2d-b: the motion ladder, real footage, a Short's first second
     "opening_footage": "D6", "opening_shown": "D6", "camera_path": "D6", "camera_shown": "D6",                                       # v12 V2c-b2b: the long video opens on its Short's footage
     "cliffhanger": "D4",                                                                                                           # v12 V4b step 3b: the launch pair's cliff - the writers' ending (as format_ending)
     "psyche_tags": "D4", "short_psyche": "D4",                                                                                    # v12 V4b step 7: the psyche tags (memo 3.7, D4)

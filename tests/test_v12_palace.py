@@ -317,7 +317,7 @@ def test_every_founding_item_is_valid_evidenced_and_points_at_real_code():
     refs = [(i["seed_key"], a) for i in items for a in i["applied_in"]]; assert len(refs) > 120 and [x for x in refs if not P.ref_ok(x[1])] == []
     own = [i for i in items if i["owner_input"]]; assert len(own) >= 25 and all(i["confidence"] == 1.0 and any(e["type"] == "owner decision" and e["finding"] for e in i["evidence"]) for i in own)
     kinds = {i["kind"] for i in items}; assert {"owner_preference", "policy_rule", "technique", "strategy", "tool_fact", "takeaway", "audience_insight"} <= kinds
-    assert {i["seed_file"] for i in items} == {"owner.json", "breakout.json", "feel.json", "platform.json", "build.json"} and sum(i["batch"] == "B2" for i in items) >= 10
+    assert {i["seed_file"] for i in items} == {"owner.json", "breakout.json", "feel.json", "platform.json", "build.json", "title_habits.json"} and sum(i["batch"] == "B2" for i in items) >= 10      # SEED (12 Dec): + the 13 title habits
     assert all(i["confidence"] < 0.6 for i in items if [e["type"] for e in i["evidence"]] == ["research digest"])       # honest: second-hand research is not 'proven'
 
 def test_seeding_is_idempotent_and_never_resurrects_a_status(monkeypatch):
@@ -454,7 +454,8 @@ def test_the_contract_check_fails_when_the_palace_is_not_fit(monkeypatch, settin
     o = next(i for i in P.seed_items()[0] if i["owner_input"])["id"]; force(o, summary="The brand is What Ifs and nothing else, said the owner once.")
     s, evd = CON.p_palace_health({}); assert s == CON.FAIL and o in evd and "retired concept" in evd      # the owner's words can not be auto-repaired: the episode is held
     g = CON.run("script", {"d": {}, "room": {"script": "x"}}, "EPPAL2"); assert g["ok"] is False and "palace_health" in [f for f, _ in g["failed"]]
-    setting("CONTRACT_OFF", "palace_health"); assert "palace_health" not in [r["feature"] for r in CON.run("script", {"d": {}, "room": {"script": "x"}}, "EPPAL3", write=False)["rows"]]
+    setting("CONTRACT_OFF", "palace_health"); g = CON.run("script", {"d": {}, "room": {"script": "x"}}, "EPPAL3", write=False)
+    assert "palace_health" not in [f for f, _ in g["failed"]] and [(r["status"], r["evidence"], r.get("part")) for r in g["rows"] if r["feature"] == "palace_health"] == [(CON.NA, CON.OFF_NOTE, False)]      # LIST D (D5; F5): in the ledger as not checked
 
 def test_health_names_what_is_wrong_in_the_index():
     P.maintain(); a = put(title="An item that will be damaged by hand")["id"]; assert P.health()["ok"]

@@ -112,11 +112,11 @@ def record(ep, vid, vs, thumbs):
     if approval_due() and len(vs) > 1 and S("THUMB_APPROVAL_ON", bool):
         from whatifs import publish as PUB
         li = "".join(f"<li><b>{v['key']}</b>: {v['title']} — thumbnail text “{v['thumb_text']}” <a href='{pick_link(ep, v['key'])}'>Pick {v['key']}</a></li>" for v in vs)
-        dl = pick_deadline(ep); when = dl.strftime("%a %d %b %H:%M UTC") if dl else f"{S('THUMB_APPROVAL_HOURS')} hours"
+        dl = pick_deadline(ep); when = NT.his_time(dl) if dl else f"{S('THUMB_APPROVAL_HOURS')} hours"
         btns = [("Keep A" if v["key"] == "A" else f"Pick {v['key']}", f"PICK {ep} {v['key']}") for v in vs]      # v12 B-OWNER: the mail's own picks, one tap each
         hrs = max(0.01, (dl - now_utc()).total_seconds() / 3600) if dl else S("THUMB_APPROVAL_HOURS", float)        # the card expires at the pick deadline
-        try: NT.mail("title_pick", f"Pick the title + thumbnail ({ep})", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html=f"<p>The video is scheduled with A. Pick another before <b>{when}</b> (2 hours before release) and it is "
-                       f"switched before release; no pick = A stays.</p><ul>{li}</ul>"
+        try: NT.mail("title_pick", "Pick the title + thumbnail of your next long video", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html="<p>The video is scheduled with A: Keep A leaves it so; " + " or ".join(f"Pick {v['key']}" for v in vs if v["key"] != "A") + f", tapped before <b>{when}</b> (2 hours before release), "
+                       f"switches it to that one before release; no pick = A stays.</p><ul>{li}</ul>"
                        f"<p>Optional, after release: YouTube's own A/B test (Studio on a computer, or Chrome on your phone with Desktop site): "
                        f"<a href='https://studio.youtube.com/video/{vid}/edit'>open this video in Studio</a> → Test &amp; Compare.</p>")
         except Exception as e: log(f"packaging pick email not sent: {str(e)[:120]}", "WARN", ep)
@@ -173,7 +173,8 @@ def _remember_pick(rows, key):
 def _pick_reply(ep, text):
     try:
         from whatifs import publish as PUB
-        NT.mail("pick_ack", f"Your pick for {ep}: {text}", f"<p>{text}</p>", episode=ep, dedupe_key=NT.said_key("pick_ack", ep, text))
+        t = next((str(x.get("title")) for x in store().rows("Episodes") if x.get("episode_id") == ep and x.get("title")), "")      # TOOLS PART B W6: its title, never its id
+        NT.mail("pick_ack", f"Your pick for {repr(t) if t else 'your next long video'}: {text}", "<p>Nothing to do.</p>", episode=ep, dedupe_key=NT.said_key("pick_ack", ep, text))      # TOOLS PART B W1: never "applied: B. applied: B"
     except Exception as e: log(f"pick reply not sent: {str(e)[:120]}", "WARN", ep)
 
 def apply_pick(title):
@@ -309,3 +310,104 @@ def shock_score(title):
 def rank_titles(titles):
     """Natural first, then the highest stop-scrolling score; ties keep the packager's order."""
     return sorted([t for t in titles if str(t or "").strip()], key=lambda t: (bool(natural_issues(t)), -shock_score(t)))
+
+# ---------------------------------------------------------------- JOB 4 (c): his optional one-tap - YouTube's own A/B test, kept ready (switch NATIVE_TEST_REMINDER_ON)
+AB_READY_DAYS = 14        # K8 (MEND list): YouTube's Test & Compare is told only for a long video out in the last this many days
+AB_FIRST_TICK_MAX = 2     # K8: the first tick (no A/B row ever told) tells at most this many, the newest - never a flood of old videos
+
+def ab_ready(now=None):
+    """Every tick: once a long video with two or more title and thumbnail pairs (Packaging_Tests) is out (its slot passed), ONE optional row tells
+    him YouTube's own Test & Compare is ready (Studio on a computer; Shorts are not eligible): the Studio link, each title and its thumbnail in his
+    Drive. His tap "I started it" marks the test (`native_test`), so code edits nothing of the video inside it (`may_edit`). Nothing waits for him.
+    Returns how many were told."""
+    if not S("NATIVE_TEST_REMINDER_ON", bool): return 0
+    from whatifs.dash import PUBLIC_LONG                                      # REVIEW1 A3: the one list of a long video's statuses once it is public
+    now = now or now_utc(); st = store(); n = 0
+    told = {r.get("episode_id") for r in st.rows("Owner_Actions") if r.get("kind") == "ab_ready"}
+    by = {}; due = []
+    for r in st.rows("Packaging_Tests"): by.setdefault(r.get("episode_id"), []).append(r)
+    for e in st.rows("Episodes"):
+        ep = e.get("episode_id"); rows = sorted(by.get(ep, []), key=lambda r: str(r.get("variant") or "")); rel = parse_iso(e.get("slot_et"))
+        if ep in told or not e.get("yt_id") or len(rows) < 2 or not rel or rel > now: continue
+        if str(e.get("status") or "").upper() not in PUBLIC_LONG: continue      # REVIEW1 A3: only a film that is really public (never killed, held, taken down or stuck private)
+        if (now - rel).total_seconds() > AB_READY_DAYS * 86400: continue      # K8 (MEND list, review 10): a long video out in the last AB_READY_DAYS only
+        due.append((rel, e, rows))
+    due.sort(key=lambda x: x[0], reverse=True)
+    for rel, e, rows in (due if told else due[:AB_FIRST_TICK_MAX]):           # K8: its first tick tells at most AB_FIRST_TICK_MAX, the newest
+        ep = e.get("episode_id")
+        pairs = " ".join(f"{r.get('variant')}: {str(r.get('title') or '')[:100]}" + (f" (thumbnail https://drive.google.com/file/d/{str(r.get('thumb_file'))[6:]}/view)"
+                         if str(r.get("thumb_file") or "").startswith("drive:") else "") + "." for r in rows)
+        NT.send("ab_ready", f"Optional: YouTube's own A/B test is ready for \"{str(e.get('title') or ep)[:80]}\" - {len(rows)} titles and thumbnails. "
+                f"On your phone: open https://studio.youtube.com/video/{e['yt_id']}/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare (or open it on a computer). "
+                f"Tap I started it and the pipeline changes nothing of this video while the test runs; Leave it closes this note. {pairs}",
+                [("I started it", f"NATIVETEST {ep}"), ("Leave it", "OK")], episode=ep, tier="week", dedupe_key=f"ab_ready|{ep}")
+        n += 1
+    return n
+
+def _ab_answer(row, choice):
+    p = str(choice).split()
+    if len(p) >= 2 and p[0].upper() == "NATIVETEST":
+        return f"noted: the pipeline changes nothing of this video for {S('PKG_TEST_DAYS', float):g} days" if native_test(p[1]) else "that video is not on record"
+    return "recorded"
+
+# ---------------------------------------------------------------- JOB 4B F3: his optional title pick for a Short (switch SHORT_TITLE_PICK_ON)
+SHORT_TITLE_STATES = ("AWAITING_APPROVAL", "APPROVED", "QUEUED", "POSTED", "UPLOAD_WAITING")      # a Short on its way out or out (never a held one); K8 (MEND list, review 11): never "MADE" - a Short not handed over, or kept, never goes out with title 1
+
+def short_titles(row):
+    """Up to three titles of a Short from what its record already holds (no paid call): 1 its own title (it goes out with it), then its premise and
+    its first spoken line where each reads as a title (at most 60 characters - the Short's own title rule - natural, not the same as another)."""
+    first = " ".join(str(row.get("title") or "").split())
+    if not first: return []
+    lines = [l.strip() for l in str(row.get("script") or "").splitlines() if l.strip()]
+    seen = {first.lower()}; out = [first]
+    cands = [" ".join(str(x or "").split()) for x in (row.get("premise"), lines[0] if lines else "")]
+    for t in rank_titles([c for c in cands if c and len(c) <= 60 and not natural_issues(c)]):
+        if t.lower() not in seen: seen.add(t.lower()); out.append(t)
+    return out[:3]
+
+def short_title_ready(now=None):
+    """Every tick and after each Short job: ONE optional card for a Short made in the last SHORT_TITLE_PICK_HOURS with two or three titles at hand -
+    Keep 1 / Use 2 / Use 3. The Short goes out with title 1 and waits for nothing; his silence keeps it. Returns how many were told."""
+    if not S("SHORT_TITLE_PICK_ON", bool): return 0
+    now = now or now_utc(); st = store(); n = 0; hrs = S("SHORT_TITLE_PICK_HOURS", float)
+    told = {r.get("episode_id") for r in st.rows("Owner_Actions") if r.get("kind") == "short_title"}
+    for r in st.rows("Specials"):
+        sid = r.get("id"); t0 = parse_iso(r.get("made"))
+        if r.get("kind") != "short" or not sid or sid in told or not t0 or (now - t0).total_seconds() > hrs * 3600: continue
+        if not str(r.get("status") or "").upper().startswith(SHORT_TITLE_STATES): continue
+        if str(r.get("format") or "").upper() == "B": continue      # REVIEW1 A1 (area 1 no. 8): a format B title carries its series and day - no other title keeps them
+        ts = short_titles(r)
+        if len(ts) < 2: continue
+        left = max(0.01, hrs - (now - t0).total_seconds() / 3600)
+        NT.send("short_title", f'Title 1 "{ts[0]}", or tap 2 "{ts[1]}".' + (f' Or 3 "{ts[2]}".' if len(ts) > 2 else "")      # on his phone: two lines carry the three
+                + " It goes out with 1 and nothing waits for you; a later tap switches it.",
+                [("Keep 1", f"STITLE {sid} 1")] + [(f"Use {k}", f"STITLE {sid} {k}") for k in range(2, len(ts) + 1)],
+                episode=sid, tier="now", default="title 1 stays", expires_h=left, dedupe_key=f"short_title|{sid}")
+        n += 1
+    return n
+
+def apply_short_title(sid, k, now=None):
+    """His tap Use 2 / Use 3: the Short's record carries the title (the upload reads it); a Short already on YouTube gets it there too."""
+    st = store(); r = next((x for x in st.rows("Specials") if x.get("id") == sid), None)
+    if not r: return f"{sid} is not on record"
+    ts = short_titles(r)
+    try: t = ts[int(k) - 1]
+    except (ValueError, IndexError): return f"no title {k} for this Short"
+    if int(k) == 1: return "kept: the Short keeps its title"
+    t0 = parse_iso(r.get("made")); now = now or now_utc()
+    if not t0 or (now - t0).total_seconds() > S("SHORT_TITLE_PICK_HOURS", float) * 3600: return "too late: the Short keeps its first title"
+    vid = str(r.get("yt_id") or "")
+    if vid:
+        from whatifs import publish as PUB
+        if not PUB.yt_set_title(vid, t): return "YouTube did not take the new title: the Short keeps its first title"
+    st.update("Specials", "id", sid, {"title": t})
+    return f'done: the Short\'s title is now "{t}"'
+
+def _short_title_answer(row, choice):
+    p = str(choice).split()
+    if len(p) == 3 and p[0].upper() == "STITLE": return apply_short_title(p[1], p[2])
+    return "recorded"
+
+def register():
+    NT.register("ab_ready", on_answer=_ab_answer)
+    NT.register("short_title", on_answer=_short_title_answer)

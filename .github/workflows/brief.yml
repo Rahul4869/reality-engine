@@ -11,7 +11,7 @@ jobs:
     concurrency:
       group: sheet-heavy          # v9.4a (ORCHESTRA): one Sheet-heavy job at a time (queue, never cancel)
       cancel-in-progress: false
-    timeout-minutes: 20
+    timeout-minutes: 60          # JOB 6: the brief is a batch polled up to BATCH_MAX_WAIT_MIN (40) then one direct call (manage.py:1881; REVIEW1 B10: tests/test_review1_b.py)
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
@@ -50,9 +50,10 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: ~/.cache/huggingface
-          key: models-v1
+          key: models-${{ hashFiles('.github/hf-models.txt') }}        # LONG L7 (G5): a new list of models is a new cache
+          restore-keys: models-
       - name: Python packages
         run: |
-          pip install -q "torch>=2.2,<3" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
       - run: python -m whatifs.cli brief

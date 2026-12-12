@@ -39,8 +39,8 @@ RESTYLE = {"id": "m/restyle", "min_s": 1, "max_s": 10, "usd_s": {"-": 0.1}}     
 
 # ------------------------------------------------------------------ P1: an upload lost while asking is told once; YouTube is asked before any new upload
 WORDS = ("The upload of EPPATCH2UP may or may not have reached YouTube: the connection was lost while asking. If it is there, it goes public by itself "
-         "at 2099-01-01 10:00 UTC unless it is looked at in YouTube Studio first. Nothing is uploaded again until YouTube has been looked at - the next "
-         "run checks there first.")
+         "at Thu 1 Jan, 3:30 pm unless it is looked at in YouTube Studio first. Nothing is uploaded again until YouTube has been looked at - the next "
+         "run checks there first.")      # JOIN4: his India time (JOIN3 P3, his item 638) - was "at 2099-01-01 10:00 UTC"
 
 def test_an_upload_lost_while_asking_is_told_once_and_youtube_is_asked_before_any_new_upload(monkeypatch, tmp_path, setting):
     """The REAL yt_upload on stand-in requests, the ledger on: the start answers a session, every chunk answers 500, the question to the session is

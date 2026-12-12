@@ -72,7 +72,8 @@ def _on_answer(row, choice):
     from whatifs.builds import request_build
     ok = request_build(f"Visual Lab idea '{item['name']}': {item['what']}. Build it as a code-only render effect behind a new Settings switch {item['flag']} "
                        f"(default FALSE until the owner switches it on), photosensitivity-safe, through v91.guard, with tests and a golden-frame check.", "feature")
-    return "build started" if ok else "build could not start"
+    from whatifs.builds import said
+    return said(ok)
 
 def register():
     from whatifs import notify as NT
