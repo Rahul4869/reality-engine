@@ -809,6 +809,23 @@ def run(ep_id=None):
         print(f"ORG REHEARSAL: {len(res10)} / 14 links GREEN")
         from whatifs import firstrun as FR10; red10 = [r10 for r10 in FR10.check(store()) if not r10["ok"]]
         assert not red10, ("the first-run check is red on the rehearsal's own store", red10[:1])
+        # THIRD PR T3 (C-a): ONE WHOLE-STORY SHORT (format C, "The whole story") is made and gated with the stand-ins, LAST - so no step above, no count of
+        # Shorts and none of the three long-film ids (the clock minute, +1, +2) moves. Its format is forced for this one run and put back; it goes to his eye
+        # and out by his Good as the others; YouTube and Instagram take it, Facebook skips it with a plain note (a Facebook Reel is 3 to 90 s).
+        import time as T3C
+        t3c = T3C.time(); fz3c = str(S("SHORT_FORMAT_FORCE") or ""); set_setting("SHORT_FORMAT_FORCE", "C")
+        try: rsc = SH12.run(force=True, publish=True, now=t12 + dt.timedelta(hours=96), episode_id="SHC" + epid[2:])
+        finally: set_setting("SHORT_FORMAT_FORCE", fz3c)
+        saidc = eye_good(st, rsc.get("id") if rsc.get("ok") else "", when=t12 + dt.timedelta(hours=96))
+        assert rsc.get("ok") and rsc.get("format") == "C" and os.path.exists(str(rsc.get("path") or "")), ("the whole-story Short was not made", {k: v for k, v in rsc.items() if k != "script"})
+        assert not saidc or saidc.startswith("posted"), ("his Good did not post the whole-story Short", saidc)
+        slc = {r["feature"]: r["status"] for r in st_rows("Feature_Ledger") if r.get("episode_id") == rsc["id"]}
+        assert slc == {**{k: "PASS" for k in ("short_open", "short_plain", "short_shape", "short_kept", "short_contract", "short_psyche", "short_moving", "short_sound", "short_look", "release_sheet", "short_stranger")}, "short_variety": "N/A", "short_sights": "PASS" if SEAT12.sights_on("C") else "N/A", "short_first": "PASS" if SEAT12.sights_on() else "N/A",
+                       **{k: "PASS" for k in AB12_ROWS if any(f[0] == k for f in CON12.FEATURES)}}, ("a check of the whole-story Short did not pass", slc)
+        loc, hic = FMT12.short_len("C"); assert loc <= float(rsc["sec"]) <= hic, ("the whole-story Short has the wrong length", rsc["sec"])
+        rlc = {x["platform"]: x for x in REL12.records(rsc["id"])}
+        assert rlc["youtube"]["state"] == rlc["instagram"]["state"] == REL12.DONE and rlc["facebook"]["state"] == REL12.SKIPPED and "90 s" in str(rlc["facebook"]["note"]), ("YouTube and Instagram did not take the whole story, or Facebook did not skip it plainly", {k: (v["state"], v["note"]) for k, v in rlc.items()})
+        print("whole story:", rsc["id"], "format C (" + FMT12.short_name("C") + "),", rsc["sec"], f"s; its checks {sum(v == 'PASS' for v in slc.values())} PASS; YouTube and Instagram took it, Facebook skipped it (over 90 s); made in {T3C.time() - t3c:.0f} s")
         print("REHEARSAL: GREEN")
     finally:
         V.KokoroBackend = real; replay.close()                                      # U1 J 202: a replay's wrap is undone
