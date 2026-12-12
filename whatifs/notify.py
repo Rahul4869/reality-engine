@@ -420,7 +420,7 @@ PHONE_LINES = 3            # a message on his phone: a headline, at most this ma
 PHONE_LINE_CHARS = 160     # a line longer than this ends with its whole words that fit and " ..." (an https address is never cut)
 TECH_KINDS = ("card_rule", "org_cap")      # technical notes that need no act of his: the desk's log line, never a message to him
 OUTSIDE_WORDS = ("comment_reply",)      # K8: kinds whose text carries words written by someone outside (a viewer's comment): escaped in every e-mail body
-PHONE_HEADS = {"voice_month": "The voice this month", "special_held": "Kept, not posted", "ab_ready": "A/B test is ready", "comment_reply": "A reply is ready",
+PHONE_HEADS = {"voice_month": "The voice and sound this month", "special_held": "Kept, not posted", "ab_ready": "A/B test is ready", "comment_reply": "A reply is ready",
                "desk_late": "About your input", "similar_script": "A script was too alike"}      # REVIEW1 A8: never a headline made from a kind name      # the headline of a row that asks nothing (NAMES names the kinds that ask)
 
 def phone_on(): return _on() and S("PHONE_SHAPE_ON", bool)

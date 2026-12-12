@@ -317,3 +317,7 @@ def test_j8_the_budget_reached_alarm_says_its_reason_once(monkeypatch):
     assert sent and all(x.count("used up") <= 1 for x in sent), sent
 
 
+def test_j8_tv_g_the_voice_month_note_is_headed_for_the_voice_and_the_sound():
+    """TV-g: the month's note of the voice also counts the sound (the new voice and sound tools share it): its phone head says both."""
+    from whatifs import notify as NT
+    assert NT.PHONE_HEADS["voice_month"] == "The voice and sound this month"
