@@ -304,7 +304,7 @@ def test_a_thumbnail_is_booked_to_the_video_that_ordered_it_and_stays_the_same_p
     assert REL.sha(os.path.join(a, "thumb_raw.jpg")) == REL.sha(os.path.join(b, "thumb_raw.jpg"))                    # the SEED makes the picture: it is what it always was
     core.flush_costs(); rows = [(r["episode_id"], r["item"]) for r in core.store().rows("Cost_Log") if r["item"] == "image_premium"]
     assert rows == [("EPT9B", "image_premium"), ("EPT9", "image_premium")]                                            # the EPISODE pays for it
-    src = inspect.getsource(EP); assert 'ep, side="right", seed=ep + "B")' in src and 'out, ep, seed=ep + "b")' in src and src.count("ART.thumbnail(") == 3
+    src = inspect.getsource(EP); assert 'ep, side="right", seed=ep + "B")' in src and 'out, ep, seed=ep + "b")' in src and src.count("ART.thumbnail(") == 4      # JOIN5: the runner-up's key art made again once (_thumb_b, seed ep + "Bb")
 
 # ------------------------------------------------------------------ the month's split
 def test_the_months_split_says_how_many_shorts_fit(market, setting, monkeypatch):
