@@ -1203,14 +1203,14 @@ def test_the_second_message_and_his_line_through_the_link(line_on):
     assert [a["kind"] for a in acts] == ["owner_verdict", "maker_line"]
     a = acts[1]
     assert (a["tier"], a["dedupe_key"], json.loads(a["buttons"])) == ("week", "makerline|SHL", [["My line", "LINE SHL"]])
-    assert a["text"] == ("Your own last words for 'Pillow Short' (optional): add ONE sentence after LINE SHL in this link's title, or type it in tab Owner_Verdicts, row SHL, "
-                         "column maker_line. If viewers pick this topic it becomes a long video and your sentence ends it: would you keep this world? At most 30 words through this link "
-                         "(its title is a public page, like your line will be); up to 40 words in the tab. No line from you = none in the video.")
+    assert a["text"] == ("Your last words for 'Pillow Short', if you like: a long video of its topic would end on your answer to: would you keep this world? "      # TOOLS PART B W10/W6 (moved BY DESIGN): compact, no id
+                         "Silence is fine; to give it, type ONE sentence (up to 40 words) in your Sheet's Owner_Verdicts tab, on that Short's row, under 'maker_line', "
+                         "or tap My line in the e-mail and end its link's title with it (30 words at most; that title is public).")
     h = (core.parse_iso(a["expires_at"]) - core.parse_iso(a["created"])).total_seconds() / 3600; assert abs(h - 336) < 0.02
     out = NT.answer(a["id"], "LINE SHL")                                                                 # a tap without words has spent the message: the same ask once more
     again = [x for x in core.store().rows("Owner_Actions") if x.get("kind") == "maker_line" and x.get("episode_id") == "SHL"]
     assert "No words came with your tap" in out and len(again) == 2 and again[1]["dedupe_key"] == "makerline|SHL|2" and again[1]["text"] == a["text"]
-    assert NT.answer(again[1]["id"], "LINE SHL") == "Type your sentence in tab Owner_Verdicts, row SHL, column maker_line."
+    assert NT.answer(again[1]["id"], "LINE SHL") == "Type your sentence in your Sheet's Owner_Verdicts tab, on the row of 'Pillow Short', under 'maker_line'."      # TOOLS PART B W6 (moved BY DESIGN)
     assert len([x for x in core.store().rows("Owner_Actions") if x.get("kind") == "maker_line" and x.get("episode_id") == "SHL"]) == 2
     ans = lambda c: MK._answer({"episode_id": "SHL"}, c)
     assert ans("LINE SHL " + GOOD_LINES[0]) == f"Kept: \"{GOOD_LINES[0]}\". If viewers pick this topic, its long video ends on your sentence."
@@ -1224,7 +1224,7 @@ def test_the_second_message_and_his_line_through_the_link(line_on):
     assert _vrow("SHL")["line_used"] == "" and _vrow("SHL")["maker_line"] == "Never - my coffee is sacred."
     core.store().append("Owner_Verdicts", [_mkrow("SHX", "other", "", "")])                              # (V1c finish, C8) the message's own ref decides, never the ref typed after LINE
     out = MK._answer({"episode_id": "SHL"}, "LINE SHX No.")
-    assert out.startswith("That link is for SHL") and _vrow("SHX")["maker_line"] == "" and _vrow("SHL")["maker_line"] == "Never - my coffee is sacred.", out
+    assert out.startswith("That link is for another video: nothing was changed.") and _vrow("SHX")["maker_line"] == "" and _vrow("SHL")["maker_line"] == "Never - my coffee is sacred.", out
 
 def test_a_typed_line_is_seen_once_and_a_refused_or_late_one_is_told_once(line_on):
     V = _VER(); line_on("OWNER_VERDICT_SINCE", _ago(days=3)); line_on("OWNER_VERDICT_ASK_MAX_PER_DAY", "9"); line_on("NOTIFY_NOW_MAX_PER_DAY", "9")
