@@ -46,7 +46,7 @@ def test_f1_his_window_card_waits_until_the_video_is_scheduled(monkeypatch, sett
     HG.tick(_t(3, 5)); assert not _rows("prepublic") and not _rows("hd_late")                              # 08:35: still nothing - and no `hd_late` (it is in HD)
     core.store().update("Episodes", "episode_id", "EPAF1", {"status": "SCHEDULED"})                       # his Approve, or his silence (`clear_to_post`)
     HG.tick(_t(3, 30)); c = _rows("prepublic")
-    assert len(c) == 1 and c[0]["episode_id"] == "EPAF1" and c[0]["text"].startswith("Tonight 20:00: Title EPAF1. Optional before it goes public"), c
+    assert len(c) == 1 and c[0]["episode_id"] == "EPAF1" and c[0]["text"].startswith("'Title EPAF1' goes public on ") and "Optional before that: its end screen" in c[0]["text"], c      # TOOLS PART B W7 (moved BY DESIGN): his India clock words, never "Tonight 20:00"
     assert vid in c[0]["text"]
     HG.tick(_t(4, 0)); assert len(_rows("prepublic")) == 1
 

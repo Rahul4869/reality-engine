@@ -506,7 +506,8 @@ def test_his_window_card(monkeypatch, setting, gate_on):
     vid = _long("EPL04")
     assert HG.tick(_t(2, 0)) == []; c = _rows("prepublic")                                                       # 07:30 India time - through the tick (no Short waits)
     assert len(c) == 1 and c[0]["episode_id"] == "EPL04" and json.loads(c[0]["buttons"]) == [["Done", "DONE"]] and c[0]["default_action"] == "it goes out without an end screen"
-    assert c[0]["text"] == f"Tonight 20:00: Title EPL04. Optional before it goes public: the end screen, about 30 seconds in Studio: https://studio.youtube.com/video/{vid}/edit"
+    assert __import__("re").fullmatch(r"'Title EPL04' goes public on \w{3} \d+ \w{3}, 8:00 pm\. Optional before that: its end screen, about 30 seconds in Studio, then tap Done: "
+                                      r"https://studio\.youtube\.com/video/" + vid + "/edit", c[0]["text"]), c[0]["text"]      # TOOLS PART B W7 (moved BY DESIGN): his India clock words, never "Tonight 20:00"
     assert c[0]["id"] in {r["id"] for r in NT.needs()} and c[0]["expires_at"]
     bodies = []; monkeypatch.setattr(WA, "in_window", lambda now=None: True); monkeypatch.setattr(WA, "_wire", lambda body: bodies.append(body) or "wamid.N")
     assert WA.push("needs", now=_t(12, 35)) and f"CARD|{c[0]['id']}" in json.dumps(bodies[-1])
