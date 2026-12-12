@@ -526,7 +526,7 @@ def gone(role, failed, now=None):
         from whatifs.org import floor as FLOOR
         if FLOOR.on(): still += " " + GONE_FLOOR; asks = True               # each long video comes to him to watch: told at once
     maker = "Google" if role.startswith("gem_") else "Anthropic"
-    return NT.send("model_dead", f"{who} is running on its backup model since {since.astimezone(IST):%d %b %H:%M} (India time): {maker} no longer serves {failed}. "
+    return NT.send("model_dead", f"{who} is running on its backup model since {NT.his_time(since)}: {maker} no longer serves {failed}. "      # TOOLS PART B W7: his India clock words
                    f"{still} Nothing to do; the pipeline looks for the replacement at every run.", tier="now" if asks or not S("OWNER_ACT_ONLY_ON", bool) else "week",      # the backup carries it: on his list, no ping
                    default="the backup model answers; the replacement is looked for at every run", expires_h=24, dedupe_key=key)
 
