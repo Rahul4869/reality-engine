@@ -250,3 +250,22 @@ def test_c4_facebook_skips_a_whole_story_with_a_plain_note_never_a_fail(monkeypa
     monkeypatch.setitem(RL._SEND, "facebook", lambda *a: (_ for _ in ()).throw(AssertionError("sent")))
     assert RL._one("facebook", {"id": "SHC"}, "x.mp4", "d", "c.png", pr, {}, None, None) == RL.SKIPPED and RL.SKIPPED in RL.GOOD
     assert saved[0][1]["state"] == RL.SKIPPED and saved[0][1]["note"] == "150 s is outside the 3 to 90 s of a Facebook Reel"
+
+
+# ------------------------------------------------------------------ C6: the lever - judged on its own readings, a trailing format keeps one slot in ten
+def test_c6_a_trailing_format_keeps_one_slot_in_ten_and_is_judged_only_on_its_own_readings(setting):
+    import datetime as dt
+    from whatifs.org import strategy as STR
+    setting("STRATEGY_ON", "TRUE")
+    for k in ("S1", "S2", "S3"): setting("SHORT_SHARE_" + k, "0")
+    setting("SHORT_SHARE_A", "35"); setting("SHORT_SHARE_B", "35"); setting("SHORT_SHARE_C", "30"); n0 = core.now_utc() - dt.timedelta(days=60)
+    oth = [("A" if i % 2 else "B", n0 + dt.timedelta(hours=i), 100.0 + i) for i in range(16)]
+    STR.judge_arms("SHORT_ARMS", "SHORT_SHARE_", oth + [("C", n0 + dt.timedelta(hours=20 + i), 10.0) for i in range(3)], 8, 16, 8, "Shorts", floor_in_ten=STR.SHORT_FLOOR_IN_TEN)
+    assert not [r for r in core.store().rows("Decisions") if r["key"] == "SHORT_SHARE_C"]                                          # 3 readings of C: C is not judged
+    bad = [("C", n0 + dt.timedelta(hours=20 + i), 10.0) for i in range(16)]
+    assert STR.judge_arms("SHORT_ARMS", "SHORT_SHARE_", oth + bad, 8, 16, 8, "Shorts", floor_in_ten=STR.SHORT_FLOOR_IN_TEN) >= 2
+    js = sorted((json.loads(r["numbers"]) for r in core.store().rows("Decisions") if r["key"] == "SHORT_SHARE_C"), key=lambda x: x["point"])
+    assert [(j["point"], j["verdict"], j["target"]) for j in js] == [(8, "below", 15), (16, "below", 10)], js                        # never under one slot in ten
+    assert STR.SHORT_FLOOR_IN_TEN == 1
+    src = open(STR.__file__, encoding="utf-8").read()
+    assert 'S("SHORT_ARM_MIN", int), "Shorts", now, st,\n                   floor_in_ten=SHORT_FLOOR_IN_TEN)' in src                       # the rule's own judgement carries the floor

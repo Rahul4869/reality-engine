@@ -120,11 +120,15 @@ def q1(xs): return statistics.quantiles(xs, n=4, method="inclusive")[0]
 def _judged(rows, rule, key):
     return sorted([r for r in rows if r.get("rule") == rule and r["key"] == key and r["state"] == "judged"], key=lambda r: int(_js(r.get("numbers"), {}).get("point") or 0))
 
-def judge_arms(rule, prefix, items, p1, p2, omin, noun, now=None, st=None):
+SHORT_FLOOR_IN_TEN = 1      # PART B C (the desk, 12 Dec): a Short format that is on never falls under ONE slot in ten by the lever's judgement - so it can come back
+
+def judge_arms(rule, prefix, items, p1, p2, omin, noun, now=None, st=None, floor_in_ten=0):
     """JUDGEMENT POINTS (research 7): an arm X is judged ONCE at each point p - its FIRST p items (by publishing time) against every item of the OTHER
     arms published up to X's p-th. BELOW = median(X) < Q1(others). At p1: below -> half the share it held, down to a multiple of 5; at p2: below -> 0
-    (never for the last arm above 0), not below -> the share it held before p1. Writes the rows (state judged); returns how many."""
+    (never for the last arm above 0), not below -> the share it held before p1. PART B C: floor_in_ten (SHORT_ARMS: SHORT_FLOOR_IN_TEN) - an arm that is on
+    (its cell above 0) is never judged under that many slots in ten of the arms' shares together. Writes the rows (state judged); returns how many."""
     st = st or store(); now = now or now_utc(); rows = _rows(st); n = 0
+    tot = sum(max(0, int(float(_cell(k) or 0))) for k in DEFAULTS if k.startswith(prefix)); fl = int(math.ceil(tot * floor_in_ten / 10.0)) if floor_in_ten else 0
     arms = sorted({a for a, *_r in items} | {k[len(prefix):] for k in DEFAULTS if k.startswith(prefix)})
     for arm in arms:
         key = prefix + arm; mine = [x for x in items if x[0] == arm]; done = {int(_js(r.get("numbers"), {}).get("point") or 0) for r in _judged(rows, rule, key)}
@@ -138,6 +142,7 @@ def judge_arms(rule, prefix, items, p1, p2, omin, noun, now=None, st=None):
                 held = int(_js((_judged(rows, rule, key) or [{}])[0].get("numbers"), {}).get("held") or cell)
                 last = all(int(float(_cell(k) or 0)) == 0 for k in DEFAULTS if k.startswith(prefix) and k != key)
                 target = (cell if last else 0) if below else held
+            if fl and cell > 0 and below: target = max(int(target), min(cell, fl))      # PART B C: never under one slot in ten while the format is on
             verdict = (f"below: the median of its first {p} {noun} ({med:g}) is under the others' first quartile ({q:g}, {len(others)} {noun})" if below
                        else f"not below: the median of its first {p} {noun} ({med:g}) against the others' first quartile ({q:g}, {len(others)} {noun})")
             if p == p2 and below and target: verdict += " - the last arm above 0 keeps its share"
@@ -171,7 +176,8 @@ def _arms_target(now):
 
 def judge(now=None, st=None):
     """The review's judging pass (both arm rules, the risk line once a week)."""
-    n = judge_arms("SHORT_ARMS", "SHORT_SHARE_", short_arm_items(st), S("SHORT_ARM_MIN", int), S("SHORT_ARM_RETIRE", int), S("SHORT_ARM_MIN", int), "Shorts", now, st)
+    n = judge_arms("SHORT_ARMS", "SHORT_SHARE_", short_arm_items(st), S("SHORT_ARM_MIN", int), S("SHORT_ARM_RETIRE", int), S("SHORT_ARM_MIN", int), "Shorts", now, st,
+                   floor_in_ten=SHORT_FLOOR_IN_TEN)
     n += judge_arms("ARMS", "FORMAT_SHARE_", [x[:3] for x in long_items(st)], S("ARM_MIN_VIDEOS", int), S("ARM_RETIRE_VIDEOS", int), S("ARM_OTHERS_MIN", int), "long videos", now, st)
     risk_row(now, st); return n
 
