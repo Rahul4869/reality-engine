@@ -34,6 +34,50 @@ def _lines_inside(n):
             "[reveal] By the end of the hour, the coastline you know has moved.", "[tension] And the strangest part is what happens to you.", "[callback] So you keep both feet on the floor... just in case."]
     return [pool[i % len(pool)] for i in range(n)]
 
+TRIAL_LADDER = ("At hour 1 the tide clock stalls.", "By day 1 the beaches are strange.", "By year 1 the reefs go quiet.")      # JOIN6 (i): the trial's time ladder the stand-in writer adds (fake_reply "writer", the trial grammar) - its filler, as _filler reads it
+_FILLER = []
+
+def _filler():
+    """JOIN6 (i): the stand-in writer's own filler sentences as a viewer hears them (tags off), each as its lower-case words - the pool lines in both
+    voices and the trial's time ladder. The same whatever the topic: the hook, a forced pitch, the callback, the asks and the jokes are not filler."""
+    if not _FILLER:
+        for ln in _lines(10) + _lines_inside(10) + list(TRIAL_LADDER):
+            for s in re.split(r"(?<=[.!?])\s+", re.sub(r"\[[^\]]*\]", " ", ln).strip()):
+                w = tuple(re.findall(r"[a-z']+", s.lower()))
+                if w and w not in _FILLER: _FILLER.append(w)
+    return _FILLER
+
+def _filler_only(op):
+    """JOIN6 (i): the words of the line-up's decoy titles (as growth._stems reads them) that the opening says ONLY inside the stand-in writer's filler.
+    Such a word stands for nothing a real reader hears - a real script about a shadow does not say 'the tide clock stalls' (on d76e3fc that one line
+    gave 'What If Clocks Ran Backward After Midnight?' 164 of 424 line-up seeds of the F2 shadow film). The offline reader leaves these out and weighs
+    every other word as before: the topic's words, and the filler's words of no decoy (the pillow film's fourth word 'once' stays - without it the
+    callback's rain title, said in full, would beat ours: the case RULING_B10N rules). The same as a filler with no decoy word, read where it matters."""
+    from whatifs.growth import _stems
+    from whatifs.org.layman import DECOYS
+    dec = set().union(*(_stems(d) for d in DECOYS))
+    words = re.findall(r"[a-z']+", str(op or "").lower()); keep = [True] * len(words)
+    for f in _filler():
+        n = len(f)
+        for i in range(len(words) - n + 1):
+            if tuple(words[i:i + n]) == f: keep[i:i + n] = [False] * n
+    return (_stems(" ".join(words)) - _stems(" ".join(w for w, k in zip(words, keep) if k))) & dec
+
+def _past_opening(parts, k):
+    """JOIN6 (ii): where the stand-in's continuity callback goes - the middle of the script (k) as before, but never inside the opening the promise
+    line-up reads: at least PLAIN_OPENING_SEC of speech at WPM_ESTIMATE before it, with half again as margin (a voice may run faster; the hook and the
+    forced lines put in front later only add to it), and a sixth or more of the words still after it. In a real-length script the middle is minutes
+    in; only a WI_SMALL script (about 12 lines) put the line on the 30-s edge - 71-74 words in, 28.0-33.5 s on 28 saved films - where the id's voice
+    timing decided whether the line-up heard the last case's title (a decoy, word for word, in the rehearsal). A script too short keeps the middle."""
+    try:
+        from whatifs.core import S as _S
+        need = 1.5 * max(5.0, _S("PLAIN_OPENING_SEC", float)) / 60.0 * max(60.0, _S("WPM_ESTIMATE", float))
+    except Exception: return k
+    said = [0 if l.startswith(("## BEAT", "[pause")) else len(re.sub(r"^[A-Z]+:\s*", "", re.sub(r"\[[^\]]*\]", " ", l).strip()).split()) for l in parts]
+    for j in range(k, len(parts)):
+        if sum(said[:j]) >= need and not parts[j].startswith(("## BEAT", "[pause")) and sum(said[j:]) >= sum(said) / 6.0: return j
+    return k
+
 def _inside_on():
     try:
         from whatifs.org import inside as _IN
@@ -120,6 +164,7 @@ def fake_cite(res, system):
         line = "Remember the last case: " + " ".join(re.findall(r"[A-Za-z']+", summ)[2:9]) + "."
         parts = out["script"].split("\n"); k = max(1, len(parts) // 2)
         while k < len(parts) and parts[k].startswith(("## BEAT", "[pause")): k += 1
+        k = _past_opening(parts, k)                                  # JOIN6 (ii): the middle, but never inside the opening the line-up reads
         if not any(x.endswith("] " + line) for x in parts): parts.insert(k, "[DIRECTOR] [calm] " + line)      # JOIN4 J1: a line it kept is not said twice
         out["script"] = "\n".join(parts); cites.append({"id": iid, "where": line})
     tst = next((t for _i, st_, t in lines if st_ == "TESTING" and "first shot" in t.lower()), None)          # v12 B10 K8c (F-D1): told by its brief that the first shot is on trial, the director tries it - as a model told "the first shot shows it" does
@@ -157,7 +202,8 @@ def _fake_probe(prompt):
     from whatifs.growth import _stems, _STOP
     titles = dict(re.findall(r"(?m)^([A-D])\. (.+)$", prompt))
     def pick(op):
-        s = _stems(op); sc = sorted(((round(len(_stems(t) & s) / max(1, len(_stems(t))), 6), l) for l, t in titles.items()), reverse=True)      # v12 B10 RULING_B10M: the offline reader weighs the SHARE of a title's own words the opening speaks (a reader who hears the title said picks it) - never a raw count a decoy's everyday words can tie; the planted opening shares no word with any title (layman.lineup), so it still gets none
+        s = _stems(op) - _filler_only(op)          # JOIN6 (i): a decoy's word that only the stand-in writer's filler says is no evidence (RULING_B10M and N weigh what is left, as before)
+        sc = sorted(((round(len(_stems(t) & s) / max(1, len(_stems(t))), 6), l) for l, t in titles.items()), reverse=True)      # v12 B10 RULING_B10M: the offline reader weighs the SHARE of a title's own words the opening speaks (a reader who hears the title said picks it) - never a raw count a decoy's everyday words can tie; the planted opening shares no word with any title (layman.lineup), so it still gets none
         seq = [w[:5] for w in re.findall(r"[a-z]{4,}", op.lower()) if w not in _STOP]      # v12 B10 RULING_B10N: the opening's own words (as _stems reads them) in the order a reader hears them
         top = sorted((max([seq.index(x) for x in _stems(titles[l]) & s] or [len(seq)]), l) for v, l in sc if v == sc[0][0])      # RULING_B10N: the titles of the top share, each with the word at which the opening has said all of it - on an equal share a reader takes the title the opening finished saying FIRST (its subject is in the hook; a call-back to the last case comes later: F3/S1 ep10b, F1/S1 ep10a), never the letter, so no seed decides it
         return top[0][1] if sc and sc[0][0] > 0 and (len(top) < 2 or top[0][0] < top[1][0]) else "E"
@@ -347,6 +393,7 @@ def _keep_given_callback(body, prompt):
     if not given or any(x.strip() == given[0] for x in body): return body
     k = max(1, len(body) // 2)
     while k < len(body) and body[k].startswith(("## BEAT", "[pause")): k += 1
+    k = _past_opening(body, k)                                       # JOIN6 (ii): where fake_cite puts it - never inside the opening the line-up reads
     return body[:k] + [given[0]] + body[k:]
 
 def _forced_titles(fz):
