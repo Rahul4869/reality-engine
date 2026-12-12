@@ -238,7 +238,7 @@ def test_t4_the_scheduled_row_names_india_time_and_offers_take_it_down(monkeypat
     from whatifs import episode as EP, contract as CON
     setting("TWO_SCREENS_ON", "TRUE"); s = "2026-12-12T15:00:00Z"
     words = EP._held_words({"salvo": {"role": "flagship"}}, "The Sun", s) + EP._held_words({"salvo": {"role": "part2"}}, "The Sun 2", s)
-    assert "Sat 12 Dec 20:30" in words and "UTC" not in words and "2026-12-12T" not in words, words
+    assert "Sat 12 Dec, 8:30 pm" in words and "UTC" not in words and "2026-12-12T" not in words, words
     src = inspect.getsource(EP._finish)
     assert 'Goes live {CON._ist(slot_iso)}. To stop it, tap Take it down.</p>"' in src and 'buttons=[("Take it down", f"UNPOST {ep}")]' in src
     assert 'Its slot is {CON._ist(slot_iso)}.</p>' in src

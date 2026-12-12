@@ -1047,9 +1047,9 @@ def test_a_pair_video_is_uploaded_private_with_no_time_takes_the_review_road_and
     assert '(privacy or "public") == "public"' in inspect.getsource(PUB.yt_upload)          # B-OWNER's HD gate: an upload that ASKS for private gets no HD_Wait row
     s = "2026-12-12T15:00:00Z"
     f = EP._held_words({"salvo": {"role": "flagship"}}, "The Sun", s); p = EP._held_words({"salvo": {"role": "part2"}}, "The Sun 2", s)
-    assert f == ("The Sun is uploaded and private. It goes public at Sat 12 Dec 20:30 once its Part 2 is ready and its review card is "      # FACE2 T4 (moved): India time, never a UTC stamp
+    assert f == ("The Sun is uploaded and private. It goes public at Sat 12 Dec, 8:30 pm once its Part 2 is ready and its review card is "      # FACE2 T4 (moved): India time, never a UTC stamp
                  "approved - by you or by your silence."), f
-    assert p == "The Sun 2 is uploaded and private. It goes public early if Part 1 breaks out, else at Sat 12 Dec 20:30, after its own review card.", p      # FACE2 T4 (moved)
+    assert p == "The Sun 2 is uploaded and private. It goes public early if Part 1 breaks out, else at Sat 12 Dec, 8:30 pm, after its own review card.", p      # FACE2 T4 (moved)
     assert "Goes live" not in f + p
 
 
