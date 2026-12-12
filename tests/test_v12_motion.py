@@ -778,7 +778,7 @@ def test_with_the_ladder_switched_off_a_short_sounds_and_is_gated_as_before(sett
     from tests.test_v12_short import _quiet as q2, _bench
     q2(monkeypatch); _bench("What if the Moon left tonight?"); assert not MOT.on()                                # the older tests' cells (tests/conftest.py)
     r = SH.run(force=True, publish=False, now=DEC, episode_id="SHOFF1"); assert r.get("ok")
-    assert ("D8", "short_file_gate", "ok") not in _runs("SHOFF1") and "short_moving" not in _led("SHOFF1")
+    led = _led("SHOFF1"); assert ("D8", "short_file_gate", "ok") in _runs("SHOFF1") and led["short_moving"][0] == CON.NA and "motion ladder" in led["short_moving"][1], led.get("short_moving")      # JOINB J1 (a71fb44): every made Short gets its file gate; the ladder's switch holds only short_moving (N/A, not part of the run)
     shutil.rmtree(os.path.join(core.WORK, "SHOFF1"), ignore_errors=True)
 
 # ------------------------------------------------------------------ 11. AUDIT F1 OF V2d-b: what was PAID is the clip files bought, never only what reached the screen
