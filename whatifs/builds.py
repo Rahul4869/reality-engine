@@ -158,14 +158,19 @@ def wait(inputs, est, now=None, room=None):
     does not hold it, with the budget that would (when one inside Rs 6,350 does) and Drop it; his silence drops it after AGAIN_CARD_H hours."""
     from whatifs import notify as NT, governor as G
     now = now or now_utc(); m = now.strftime("%Y-%m"); k = _key(inputs)
+    had = _card_this_month(k, m)                                                     # DUET 20 (4): ONE card a month per waiting build, in ANY state
+    drop = had is not None and _dropped(had)
     again = any(x.get("key") == k and str(x.get("month") or "") < m for x in waiting())
-    q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd")}, **({"again": m} if again else {})}]
-    set_setting("BUILD_WAITING", json.dumps(q[-5:]))
+    if not drop:                                                                     # his Drop of this month stands: asked again, it is not queued again
+        q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd")}, **({"again": m} if again else {})}]
+        set_setting("BUILD_WAITING", json.dumps(q[-5:]))
     try:
         held = json.loads(S("MACHINE_HELD_BUILDS") or "[]")
         if isinstance(held, list) and [x for x in held if isinstance(x, dict) and _key(x) == k]:
             set_setting("MACHINE_HELD_BUILDS", json.dumps([x for x in held if not (isinstance(x, dict) and _key(x) == k)]))
     except ValueError: pass
+    if had is not None:
+        log("a build asked again this month: " + ("he dropped it, so it is not built" if drop else "it waits for the 1st; his card of this month stands (no second card)")); return
     NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default)
     repair = inputs.get("kind") == "repair"
     what = "A repair of a failed run" if repair else f"Your change \"{scrub(str(inputs.get('spec') or ''))[:160].strip()}\""
@@ -189,6 +194,17 @@ def wait(inputs, est, now=None, room=None):
                     dedupe_key=f"build_wait|{k}|{m}")
     except Exception as x: log(f"the card of a waiting build was not sent ({scrub(x)[:160]})", "WARN")
     log(f"a build waits for the 1st ({rs}): the month's build money does not hold it" + (" - the second month: his card asks" if again else ""))
+
+def _card_this_month(k, m):
+    """DUET 20 (4): this month's card of the waiting build k (its key build_wait|k|m) in any state (open, answered, lapsed, cleared), else None.
+    A read that fails is None: the card is asked of notify, whose own key still keeps an open card single."""
+    key = f"build_wait|{k}|{m}"
+    try: return next((r for r in store().rows("Owner_Actions") if r.get("kind") == "build_wait" and str(r.get("dedupe_key") or "") == key), None)
+    except Exception as e: log(f"this month's card of a waiting build was not read ({scrub(e)[:120]})", "WARN"); return None
+
+def _dropped(row):
+    """DUET 20 (4): did this card end in a drop - his tap "Drop it" (DROP <key>), or the second month's card's silence (its default drops it)?"""
+    return str(row.get("answer") or "").upper().startswith("DROP") or (row.get("status") == "DEFAULTED" and str(row.get("default_action") or "").startswith("dropped"))
 
 def _on_wait_answer(row, choice):
     c = str(choice).upper().split()
