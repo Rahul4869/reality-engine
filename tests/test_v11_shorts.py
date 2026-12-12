@@ -61,6 +61,8 @@ def test_a_short_of_the_cadence_is_core_production_and_a_follow_up_obeys_the_gua
     r = SH.run(force=True); assert r == {"ok": False, "skipped": "budget", "why": "guard"}          # a follow-up is an extra: the guard decides
 
 def test_the_estimate_counts_every_paid_clip_and_a_refusal_makes_nothing(monkeypatch, setting):
+    from whatifs import governor as G
+    monkeypatch.setattr(G, "short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # JOINB (34adf3c, the desk's ruling: seconds, never the count): the month's bridge held still - here the estimate of a whole Short is pinned
     fx = core.S("USD_INR", float); clip = core.S("PRICE_KLING_USD", float) * fx
     for fmt in FMT.SHORTS: assert SH.est_inr(fmt) >= 3 * clip + core.S("REPLAN_SHORT_INR", float), fmt          # at least three hero clips, the writing and the voice
     assert SH.est_inr("S2") >= SH.est_inr("S1")                                        # the longer band never costs less
