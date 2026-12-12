@@ -415,7 +415,7 @@ def test_k12_a_default_never_says_ran_by_default_for_a_refused_merge_and_never_e
     NT.expire_defaults(now=_later(24 * 8))
     c = _card(tw)
     assert c["status"] == "OPEN" and c["text"].endswith("Not merged yet: a check failed.") and c["expires_at"], c          # tried again in 24 h, never "ran by default"
-    c = _card(ft["22"]); assert c["status"] == "OPEN" and not c["expires_at"], c                              # open on GitHub: it never expires
+    c = _card(ft["22"]); assert c["status"] == "OPEN" and c["expires_at"] and BD._left_h(c) > 0, c            # open on GitHub: it waits - TO2 (a pin moved BY DESIGN): until its 7 days from the card end, then the change and the card close (tests/test_partb_to.py)
     c = _card(ft["23"]); assert c["status"] == "DEFAULTED" and c["answer"] == "merged on GitHub", c
 
 

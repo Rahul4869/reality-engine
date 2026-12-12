@@ -59,8 +59,8 @@ def test_m1_an_approve_tap_releases_with_the_meta_page_key_in_all_three_jobs_tha
 def test_m3_the_research_job_reads_github_with_its_own_read_only_token_and_holds_no_merge_token(monkeypatch):
     assert "GH_MERGE_TOKEN" not in open(os.path.join(ROOT, ".github", "workflows", "research.yml"), encoding="utf-8").read()
     job = _wf("research.yml")["jobs"]["run"]; env = job["env"]
-    assert job["permissions"] == {"contents": "read", "pull-requests": "read", "checks": "read"}, job.get("permissions")      # read only, nothing more
-    assert env.get("GH_ACTIONS_TOKEN") == "${{ github.token }}" and env.get("GH_REPO") == "${{ github.repository }}", env
+    assert job["permissions"] == {"contents": "read"}, job.get("permissions")      # MEND2 ruling h2 (a pin moved BY DESIGN): the code, read - it makes no GitHub call (the M5 test below is the guard)
+    assert "GH_ACTIONS_TOKEN" not in env and "GH_TOKEN" not in env and env.get("GH_REPO") == "${{ github.repository }}", env
     assert all(env.get(k) == "${{ secrets.%s }}" % k for k in ("WA_TOKEN", "WA_PHONE_ID", "OWNER_WA"))      # a cap message reaches WhatsApp
     assert int(job["timeout-minutes"]) >= core.S("ORG_BATCH_WAIT_MIN", int) + 10                            # one overhead batch wait fits
     from whatifs import builds as BLD                                                                          # the variable is the one pr_state reads

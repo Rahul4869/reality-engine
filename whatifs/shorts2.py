@@ -86,7 +86,8 @@ def cadence(now=None, skip_wait=False):
             RP.short_clear(now)
             from whatifs import notify as NT                 # REVIEW1 S11: a Short made after a run of kept ones closes that run's card at once
             NT.close_key(f"{BREAKER}|", "a new Short was made and is on its way out", prefix=True)
-    week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400); month = sum(1 for t in made if t.strftime("%Y-%m") == now.strftime("%Y-%m"))
+    mk = now.strftime("%Y-%m"); month = sum(1 for t in made if t.strftime("%Y-%m") == mk)
+    week = sum(1 for t in made if 0 <= (now - t).total_seconds() < 7 * 86400 and t.strftime("%Y-%m") == mk)      # TO3 (Duet job 14 F3; the desk's RULING): the week counts THIS month's Shorts - last month's last ones never take a 28-day February's 12th; the gap below still spaces them across the turn
     from whatifs import makeup as MU, push as PU            # ROLES B3 (item 636): a Short lost this month is made up while the month cannot reach its count; a carried one rides the first week
     per_w, per_m, g5 = PU.terms(now, per_w, per_m)            # ROLES B5 (item 639): while the push runs, its rate and the month's count that follows it
     per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month)

@@ -25,9 +25,33 @@ def dispatch(workflow, inputs, ref="main"):
         import requests
         r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
         ok = r.status_code < 300
-        if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN")
+        if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); _refused(workflow, r.status_code)
+    if ok: _accepted(workflow)
     if ok and est is not None: _book(inputs, est)
     return ok
+
+# ------------------------------------------------------------------ TO2 (REVIEW1 area 3 #7, Duet job 15 F11 / job 16 M1): GitHub's refusals are never silent
+REFUSED_WHAT = {"special.yml": "the job that makes the Shorts and the specials", "claude-build.yml": "a build of a change or a repair",
+                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "checks.yml": "the checks of a merged change"}
+REFUSED_KEY = "pipeline_stop|github|"      # one alarm a workflow GitHub refuses to start; it closes by itself at the first start GitHub accepts
+
+def _refused(workflow, code):
+    """A start GitHub refused (an answer of 300 or more): ONE alarm a workflow says what does not run and why, in plain words - never only a WARN line.
+    The tick tries again at its next run; the alarm stays one row (its key) and leaves by itself when a start is accepted (_accepted). Never raises."""
+    try:
+        from whatifs import notify as NT
+        what = REFUSED_WHAT.get(workflow, f"the job {workflow}")
+        NT.send("pipeline_stop", f"GitHub refused to start {what} (it answered {int(code)}). Until GitHub accepts, it does not run; the pipeline asks again at every run. "
+                "The usual cause is the pipeline's GitHub key: expired, or missing a right. This message leaves by itself once GitHub accepts.",
+                tier="now", urgent=True, dedupe_key=REFUSED_KEY + workflow)
+    except Exception as x: log(f"the refused start of {workflow} was not told: {scrub(x)[:120]}", "WARN")
+
+def _accepted(workflow):
+    """A start GitHub accepted closes the alarm of an earlier refusal of the same workflow (FACE2 F5: the point that saw the cause gone closes it)."""
+    try:
+        from whatifs import notify as NT
+        if any(r.get("dedupe_key") == REFUSED_KEY + workflow for r in NT.open_rows()): NT.close_key(REFUSED_KEY + workflow, "GitHub accepted the start")
+    except Exception as x: log(f"the refusal alarm of {workflow} was not closed: {scrub(x)[:120]}", "WARN")
 
 # ------------------------------------------------------------------ item 630 (TOOLS I2, AMENDMENT 1): the build's money - a maintenance job on the pay-per-use key
 BUILD_WF = "claude-build.yml"
@@ -62,7 +86,7 @@ def _priced(inputs):
     except Exception as x:
         log(f"the build money door could not read the month ({scrub(x)[:160]}): the build waits for the 1st", "WARN"); est, room = None, 0.0
     if est is None or est > room:
-        LAST["held"] = True; wait(inputs, est); return None
+        LAST["held"] = True; wait(inputs, est, room=room); return None
     out = dict(inputs); mid = _model_id()
     if mid: out["model"] = mid
     cap = min(S("BUILD_MAX_USD", float), room / max(1e-9, S("USD_INR", float)))      # the hard cap never above what the month's build money has left
@@ -95,35 +119,87 @@ def _first_of_next_month(now):
     import datetime as dt
     return (now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=32)).replace(day=1)
 
-def wait(inputs, est, now=None):
+AGAIN_CARD_H = 72           # TO1 (b): the card of a build the 1st could not start either lives this long; his silence then drops it (no build waits for ever)
+
+def holds_at(est, room, repair=False):
+    """TO1 (b, g): the month's budget (his figure: governor.cap_inr less the carried breakout fund, the one eleven's budget card sets) that would hold a build
+    of `est` rupees now: the present budget plus what the door is short, rounded UP to Rs 50. The door's two parts are read as governor.build_room_inr
+    reads them (the maintenance part left, the money free after the month's videos; a repair also the reserve of the days left) WITHOUT its floor at 0,
+    so a month whose videos already need more than the budget is asked enough (one rupee of budget is at least one rupee of room: the answer is on the
+    safe side). None: no larger budget inside ELEVEN_BUDGET_OFFER_INR holds it, the upper stop (BUILDS_MONTH_INR) does not, or the month cannot be read."""
+    import math
+    if est is None: return None
+    try:
+        from whatifs import governor as G
+        if est > S("BUILDS_MONTH_INR", float) - G.builds_spent_inr(): return None
+        prod = G.production_room_inr(); sp = G.split()
+        maint = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr() + min(0.0, prod)
+        free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp["reserve_inr"] if repair else 0.0)
+        now_b = G.cap_inr() - G.breakout_fund_inr()
+    except Exception as x: log(f"the budget that would hold a build was not read ({scrub(x)[:120]})", "WARN"); return None
+    y = int(math.ceil((now_b + max(0.0, est - (maint + free))) / 50.0 - 1e-9) * 50)
+    return y if now_b < y <= S("ELEVEN_BUDGET_OFFER_INR", int) else None
+
+def wait(inputs, est, now=None, room=None):
     """A build the month's build money does not hold waits for the 1st: kept in BUILD_WAITING (newest 5; one entry a build), taken off the machine-time
     hold (it is never started twice), and ONE card a month tells him what it is, about how many rupees, and that it will be built on the 1st:
-    Build on the 1st (also what silence does) / Drop it. There is no 'build it anyway'."""
+    Build on the 1st (also what silence does) / Drop it. There is no 'build it anyway'.
+    TO1 (g): a REPAIR's card gives him the choice at once - the budget that would hold it (holds_at, inside Rs 6,350) / Wait for the 1st (silence).
+    TO1 (b): a build that already waited a month and that the 1st could not start either is never a second silent month: ONE card says the month's budget
+    does not hold it, with the budget that would (when one inside Rs 6,350 does) and Drop it; his silence drops it after AGAIN_CARD_H hours."""
     from whatifs import notify as NT
     now = now or now_utc(); m = now.strftime("%Y-%m"); k = _key(inputs)
-    q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd")}}]
+    again = any(x.get("key") == k and str(x.get("month") or "") < m for x in waiting())
+    q = [x for x in waiting() if x.get("key") != k] + [{"key": k, "month": m, "inputs": {a: b for a, b in inputs.items() if a not in ("model", "max_usd")}, **({"again": m} if again else {})}]
     set_setting("BUILD_WAITING", json.dumps(q[-5:]))
     try:
         held = json.loads(S("MACHINE_HELD_BUILDS") or "[]")
         if isinstance(held, list) and [x for x in held if isinstance(x, dict) and _key(x) == k]:
             set_setting("MACHINE_HELD_BUILDS", json.dumps([x for x in held if not (isinstance(x, dict) and _key(x) == k)]))
     except ValueError: pass
-    NT.register("build_wait", on_answer=_on_wait_answer)
-    what = "A repair of a failed run" if inputs.get("kind") == "repair" else f"Your change \"{scrub(str(inputs.get('spec') or ''))[:160].strip()}\""
+    NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default)
+    repair = inputs.get("kind") == "repair"
+    what = "A repair of a failed run" if repair else f"Your change \"{scrub(str(inputs.get('spec') or ''))[:160].strip()}\""
     rs = f"about Rs {est:,.0f}" if est is not None else "a few hundred rupees at most"
     hours = max(1, int((_first_of_next_month(now) - now).total_seconds() // 3600))
+    y = holds_at(est, room, repair) if (again or repair) and room is not None else None
     try:
-        NT.send("build_wait", f"{what} waits for the 1st. It costs {rs}, and a build never takes money a video still needs this month. It will be built on the 1st.",
-                [("Build on the 1st", f"WAIT1ST {k}"), ("Drop it", f"DROP {k}")], tier="now", urgent=False, default="built on the 1st", expires_h=hours,
-                dedupe_key=f"build_wait|{k}|{m}")
+        if again:
+            NT.send("build_wait", f"{what} could not be built on the 1st either: this month's budget does not hold it ({rs}). "
+                    + (f"A month's budget of Rs {y:,} would. " if y else f"No budget up to Rs {S('ELEVEN_BUDGET_OFFER_INR', int):,} holds it this month. ") + "If you do nothing, it is dropped.",
+                    ([(f"Set {y:,}", f"BUDGETSET {y} {k}")] if y else []) + [("Drop it", f"DROP {k}")], tier="now", urgent=False,
+                    default="dropped: it is not built", expires_h=AGAIN_CARD_H, dedupe_key=f"build_wait|{k}|{m}")
+        elif repair and y:
+            NT.send("build_wait", f"{what} waits: this month's budget does not hold it ({rs}). A month's budget of Rs {y:,} would, and it starts at once. "
+                    "If you do nothing, it is built on the 1st.",
+                    [(f"Set {y:,}", f"BUDGETSET {y} {k}"), ("Wait for the 1st", f"WAIT1ST {k}")], tier="now", urgent=False, default="built on the 1st", expires_h=hours,
+                    dedupe_key=f"build_wait|{k}|{m}")
+        else:
+            NT.send("build_wait", f"{what} waits for the 1st. It costs {rs}, and a build never takes money a video still needs this month. It will be built on the 1st.",
+                    [("Build on the 1st", f"WAIT1ST {k}"), ("Drop it", f"DROP {k}")], tier="now", urgent=False, default="built on the 1st", expires_h=hours,
+                    dedupe_key=f"build_wait|{k}|{m}")
     except Exception as x: log(f"the card of a waiting build was not sent ({scrub(x)[:160]})", "WARN")
-    log(f"a build waits for the 1st ({rs}): the month's build money does not hold it")
+    log(f"a build waits for the 1st ({rs}): the month's build money does not hold it" + (" - the second month: his card asks" if again else ""))
 
 def _on_wait_answer(row, choice):
     c = str(choice).upper().split()
     if c and c[0] == "DROP" and len(c) > 1:
         return "dropped: it will not be built" if _drop(str(choice).split()[1]) else "it was no longer waiting"
+    if c and c[0] == "BUDGETSET" and len(c) > 2:                                   # TO1 (b, g): his budget, as eleven's budget card sets it; then the build is asked at once
+        from whatifs import eleven as EL
+        said_ = EL._budget_answer(row, f"BUDGETSET {c[1]}")
+        x = next((x for x in waiting() if x.get("key") == str(choice).split()[2]), None)
+        if not said_.startswith("done") or not x: return said_ if not x else said_ + "; the build still waits"
+        return said_ + ("; the build started" if dispatch(BUILD_WF, dict(x.get("inputs") or {})) else "; the build still waits")
     return "it will be built on the 1st"
+
+def _on_wait_default(row):
+    """TO1 (b): his silence on the second month's card drops the build (it is told on the card: "If you do nothing, it is dropped"). Every other
+    build_wait card's silence is "built on the 1st": nothing to do here."""
+    from whatifs import notify as NT
+    if not str(row.get("default_action") or "").startswith("dropped"): return
+    k = str(row.get("dedupe_key") or "").split("|")[1] if str(row.get("dedupe_key") or "").count("|") >= 2 else ""
+    NT.outcome(row, "dropped: it is not built" if k and _drop(k) else "it was no longer waiting")
 
 def start_waiting(now=None):
     """The first tick of a later month starts what waited for the 1st, each through the door again (one still held waits for the next 1st, with
@@ -160,7 +236,7 @@ def commit_state(sha):
     """'green' | 'red' | 'pending' for the check runs of one commit (FAKE: green)."""
     if FAKE: return "green"
     import requests
-    runs = requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), params={"per_page": 100}, timeout=30).json().get("check_runs", []) if sha else []
+    runs = _read(requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), params={"per_page": 100}, timeout=30), "check-runs").get("check_runs", []) if sha else []
     if not runs or not all(r.get("status") == "completed" for r in runs): return "pending"
     if not any(str(r.get("name") or "").startswith(SUITE_JOB) for r in runs): return "pending"
     return "green" if all(r.get("conclusion") in ("success", "skipped", "neutral") for r in runs) else "red"
@@ -179,15 +255,24 @@ def pr_state(n):
     branch lives in another repository (a fork, or a head repository GitHub no longer names) - such a change is never merged from here."""
     if FAKE: return {"mergeable": True, "checks": "green", "merged": False, "head": "fake", "state": "open", "merge_sha": "", "cross": False}
     import requests
-    repo = env("GH_REPO"); pr = requests.get(f"{API}/repos/{repo}/pulls/{n}", headers=_h(), timeout=30).json()
+    repo = env("GH_REPO"); pr = _read(requests.get(f"{API}/repos/{repo}/pulls/{n}", headers=_h(), timeout=30), f"pull request #{n}")
     sha = (pr.get("head") or {}).get("sha", "")
     cross = str(((pr.get("head") or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower()
     return {"mergeable": pr.get("mergeable"), "checks": commit_state(sha), "merged": bool(pr.get("merged")), "head": sha, "state": str(pr.get("state") or ""),
             "merge_sha": str(pr.get("merge_commit_sha") or "") if pr.get("merged") else "", "cross": cross}
 
+def _read(r, what):
+    """TO2 (REVIEW1 area 3 #7, Duet job 16 M1): GitHub's answer to a read, as a dict - an answer of 300 or more (a token that may not read: 401, 403,
+    404) RAISES ("GitHub said <code> ..."), so it is never taken for an open pull request, pending checks or a fork: the sweep keeps the card
+    (could not look), a Merge tap says GitHub refused it."""
+    if r.status_code >= 300: raise RuntimeError(f"GitHub said {r.status_code} to the read of {what}: {str(getattr(r, 'text', ''))[:80]}")
+    b = r.json()
+    return b if isinstance(b, dict) else {}
+
 def merge_pr(n, why="owner"):
     """Squash-merge pull request n when every check is green. Returns (ok, message)."""
-    st = pr_state(n)
+    try: st = pr_state(n)
+    except Exception as e: return False, f"#{n} not merged: {scrub(e)[:160]}"      # TO2: a read GitHub refused (_read) is said, never a fork or pending
     if st.get("merged"): return True, f"#{n} was already merged"
     if st.get("cross"): return False, f"#{n} not merged: its branch lives in another repository (a fork); open it and read it yourself"      # AF-L7a (audit M2)
     if st.get("checks") != "green": return False, f"#{n} not merged: checks are {st.get('checks')}"
@@ -218,12 +303,14 @@ def _cards(n):
     from whatifs import notify as NT
     return [r for r in NT.open_rows() if r.get("kind") == "build_ready" and (str(r.get("text_ref") or "").strip() or _pr_of(r)) == str(n)]
 
-def _keep_open(row, why=None, hours="keep"):
+def _keep_open(row, why=None, hours="keep", default=None):
     """The card stays (or is open again), with GitHub's reason on it when `why` is given. `hours`: "keep" = its clock as it was; a number = its default
-    is tried again then; 0 = no clock (it waits while its pull request is open; the tick's sweep closes it when GitHub merged or closed it)."""
+    is tried again then; 0 = no clock (it waits while its pull request is open; the tick's sweep closes it when GitHub merged or closed it).
+    `default` (TO2): the card's default from now on (a held tweak: it waits; it no longer merges by itself)."""
     import re, datetime as dt
     upd = {"status": "OPEN", "answered_at": "", "answer": ""}
-    if why: upd["text"] = re.sub(r" Not merged yet: [^.]*\.$", "", str(row.get("text") or "")) + f" Not merged yet: {why}."
+    if why: upd["text"] = re.sub(r" Not merged yet: .*$", "", str(row.get("text") or ""), flags=re.S) + f" Not merged yet: {why}."      # TO2: the reason is always last (a file name's dot never keeps an old one)
+    if default: upd["default_action"] = default
     if hours != "keep": upd["expires_at"] = (now_utc() + dt.timedelta(hours=float(hours))).strftime("%Y-%m-%dT%H:%M:%SZ") if hours else ""
     store().update("Owner_Actions", "id", row["id"], upd)
 
@@ -278,28 +365,52 @@ def _guarded(files):
     names = [str((f or {}).get("filename") or "").replace("\\", "/") for f in files or []]
     return [p for p in names if p.startswith((".github/", "tools/")) or p in PROTECTED]
 
+MERGE_CARD_DAYS = 7          # TO2 (REVIEW1 area 3 #4, Duet job 16 M8): a change he has not answered lives this long - then it is closed on GitHub and its card with it
+
+def _left_h(row):
+    """Hours a Merge card (and its change) still has of its MERGE_CARD_DAYS, counted from the card's own `created`; a card without one: the whole span."""
+    from whatifs.core import parse_iso
+    t = parse_iso(row.get("created"))
+    return max(0.0, MERGE_CARD_DAYS * 24 - ((now_utc() - t).total_seconds() / 3600 if t else 0.0))
+
+def _expire(row, n):
+    """TO2: the card's MERGE_CARD_DAYS are over and he never answered - "expires after 7 days" is what happens: the pull request is closed on GitHub (its
+    branch kept) and the card closes with one plain line. A change GitHub shows merged or closed meanwhile is said as it is; a close GitHub refused keeps
+    the card open with the reason, tried again in 24 h (never "ran by default" for a close that did not happen)."""
+    from whatifs import notify as NT
+    try: s = pr_state(n)
+    except Exception: s = None
+    if s and s.get("merged"): NT.outcome(row, "merged on GitHub"); return
+    if s and str(s.get("state") or "").lower() == "closed": NT.outcome(row, "closed on GitHub"); return
+    if close_pr(n):
+        log(f"#{n} closed: no answer in {MERGE_CARD_DAYS} days"); NT.outcome(row, f"closed after {MERGE_CARD_DAYS} days with no answer: change #{n} is not merged"); return
+    _keep_open(row, "GitHub did not close it yet", hours=24)
+
 def _on_default(row):
-    """Decision 11: a TWEAK the owner ordered merges by itself 24 h after every check is green; features and repairs only wait.
-    AF-L7a (audit M1 b): a tweak whose real diff touches a guarded file (_guarded) never merges by itself - a new card waits for his tap."""
+    """Decision 11: a TWEAK the owner ordered merges by itself 24 h after every check is green; features and repairs only wait - each at most
+    MERGE_CARD_DAYS from its card, then the change is closed and the card with it (TO2: "expires after 7 days" is true).
+    AF-L7a (audit M1 b): a tweak whose real diff touches a guarded file (_guarded) never merges by itself - its ONE card stays open for his tap with
+    the reason (TO2, Duet job 16 M5: never a second card beside a row that reads "ran by default: auto-merge")."""
+    n = _pr_of(row)
+    if _left_h(row) <= 0: return _expire(row, n)
     if str(row.get("default_action") or "").startswith("auto-merge"):
-        n = _pr_of(row); files = pr_files(n)
+        files = pr_files(n)
         held = _guarded(files) or ([] if FAKE or files else ["its whole diff (GitHub did not give it: unreadable or 100+ files)"])      # real mode: an unread diff never merges by itself
         if held:
-            from whatifs import notify as NT
             log(f"#{n} is not merged by itself: it changes {', '.join(held[:3])}", "WARN")
-            NT.send("build_ready", f"Change #{n} changes {', '.join(held[:3])} (workflows, tools or a guarded file), so it never merges by itself. Tap Merge when you want it live.",
-                    [("Merge", f"MERGE #{n}"), ("Reject", f"REJECT #{n}")], tier="now", urgent=False, default="waits; expires after 7 days", expires_h=24 * 7, dedupe_key=f"build|{n}|held")
+            _keep_open(row, f"it changes {', '.join(held[:3])} (workflows, tools or a guarded file), so it never merges by itself - tap Merge when you want it live",
+                       hours=_left_h(row), default="waits; expires after 7 days")
             return
         ok, msg = merge_pr(n, "auto-merge after 24 h green (decision 11)"); log(msg)
         from whatifs import notify as NT
         if ok: NT.outcome(row, f"merged #{n} by itself after 24 h green"); return
-        _keep_open(row, _plain(msg), hours=24); return               # K12: a merge GitHub refused never reads "ran by default" - the card is open again with the reason, tried again in 24 h
+        _keep_open(row, _plain(msg), hours=min(24.0, _left_h(row))); return      # K12: a merge GitHub refused never reads "ran by default" - the card is open again with the reason, tried again in 24 h
     from whatifs import notify as NT
-    try: s = pr_state(_pr_of(row))                                    # K12: a card never expires while its pull request is open
+    try: s = pr_state(n)                                              # K12: a card never expires while its pull request is open - inside its MERGE_CARD_DAYS
     except Exception: s = None
     if s and s.get("merged"): NT.outcome(row, "merged on GitHub")
     elif s and str(s.get("state") or "").lower() == "closed": NT.outcome(row, "closed on GitHub")
-    else: _keep_open(row, hours=0)                                   # open (or GitHub unread): it waits, with no clock, for his tap or the sweep
+    else: _keep_open(row, hours=_left_h(row))                        # open (or GitHub unread): it waits for his tap or the sweep until its MERGE_CARD_DAYS end
 
 def build_ready(pr, kind, branch="", request="", note="", minutes="", stopped=""):
     """Called by claude-build.yml once the pull request exists: one owner message with Merge / Reject (notify, 'now' tier). A build the organisation
@@ -320,4 +431,4 @@ def ensure_registered():
     global NT_REGISTERED
     if not NT_REGISTERED:
         from whatifs import notify as NT
-        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer); NT_REGISTERED = True
+        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default); NT_REGISTERED = True
