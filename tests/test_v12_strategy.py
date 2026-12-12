@@ -737,14 +737,15 @@ def ladder_row(i, fmt, engaged, measured=True, day=0):
     core.store().append("Ladder", [{"id": f"L{fmt}{i}", "format": fmt, "posted": core.iso(D0 + dt.timedelta(days=day)), "state": "POSTED", "evidence": "measured" if measured else "",
                                     "engaged": engaged * 3, "first": json.dumps({"days": 3, "engaged": engaged}) if measured else ""}])
 
-def test_a_short_format_is_judged_on_its_first_eight_against_the_others_first_quartile(setting):
+def test_a_short_format_is_judged_on_its_first_eight_on_a_gap_eight_shorts_can_tell(setting):
+    """THIRD PR T8 (WS7): the Short formats are judged on a 2x gap in median views and the Shorts that gap needs (8 tell only a gap of about 7.3x)."""
     setting("STRATEGY_ON", "TRUE"); setting("SHORT_SHARE_S2", "40")
     for i, v in enumerate([20, 30, 50, 80, 90, 120, 200, 400]): ladder_row(i, "S1", v, day=i)                 # the others: Q1 = 30 + 0.75 x (50 - 30) = 45
-    for i, v in enumerate([10, 10, 20, 20, 30, 30, 40, 300]): ladder_row(i, "S2", v, day=i)                   # X: median 25 (its mean 57.5 would have saved it)
-    assert STR.q1([20, 30, 50, 80, 90, 120, 200, 400]) == 45 and statistics.median([10, 10, 20, 20, 30, 30, 40, 300]) == 25
+    for i, v in enumerate([1, 1, 2, 2, 3, 3, 4, 300]): ladder_row(i, "S2", v, day=i)                          # X: median 2.5, 34x under the others' 85 (its mean 39.5 would have saved it)
+    assert STR.q1([20, 30, 50, 80, 90, 120, 200, 400]) == 45 and statistics.median([1, 1, 2, 2, 3, 3, 4, 300]) == 2.5 and STR.gap_need(85 / 2.5) == 3
     assert STR.judge(D0 + dt.timedelta(days=30)) >= 1
     j = [r for r in decisions() if r["state"] == "judged" and r["key"] == "SHORT_SHARE_S2"]; nb = json.loads(j[0]["numbers"])
-    assert len(j) == 1 and (nb["point"], nb["median"], nb["q1"], nb["verdict"], nb["target"]) == (8, 25.0, 45.0, "below", 20)
+    assert len(j) == 1 and (nb["point"], nb["median"], nb["q1"], nb["verdict"], nb["target"], nb["need"]) == (8, 2.5, 45.0, "below", 20, 3)
     assert STR.targets(D0 + dt.timedelta(days=30))["SHORT_SHARE_S2"]["target"] == "20"
     STR.judge(D0 + dt.timedelta(days=31)); assert len([r for r in decisions() if r["state"] == "judged" and r["key"] == "SHORT_SHARE_S2"]) == 1      # judged ONCE at a point
 
@@ -911,9 +912,9 @@ def test_the_lever_table_is_strategys_where_the_plan_is(setting):
 def test_a_point_judges_the_first_p_items_only(setting):
     setting("STRATEGY_ON", "TRUE"); setting("SHORT_SHARE_S2", "40")
     for i, v in enumerate([20, 30, 50, 80, 90, 120, 200, 400]): ladder_row(i, "S1", v, day=i)
-    for i, v in enumerate([10, 10, 20, 20, 30, 30, 40, 300] + [900] * 7): ladder_row(i, "S2", v, day=i)       # seven later winners do not rewrite the eighth item's verdict
+    for i, v in enumerate([1, 1, 2, 2, 3, 3, 4, 300] + [900] * 7): ladder_row(i, "S2", v, day=i)              # seven later winners do not rewrite the eighth item's verdict
     STR.judge(D0 + dt.timedelta(days=40))
-    nb = json.loads(next(r for r in decisions() if r["state"] == "judged" and r["key"] == "SHORT_SHARE_S2")["numbers"]); assert nb["verdict"] == "below" and nb["median"] == 25.0
+    nb = json.loads(next(r for r in decisions() if r["state"] == "judged" and r["key"] == "SHORT_SHARE_S2")["numbers"]); assert nb["verdict"] == "below" and nb["median"] == 2.5
 
 # ------------------------------------------------------------------ step 5: the watch book (whatifs/org/risk.py)
 from whatifs.org import risk as RISK
@@ -1714,7 +1715,7 @@ def test_one_whole_month_of_daily_rounds_keeps_every_limit(monkeypatch, setting)
     monkeypatch.delenv("WI_SHORT_FORMAT", raising=False); monkeypatch.delenv("WI_FORMAT", raising=False)
     for k in ("FORMAT_SHARE_F1", "FORMAT_SHARE_F2", "FORMAT_SHARE_F3", "SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3"): setting(k, core.DEFAULTS[k][0])   # 60 / 20 / 20 and 40 / 40 / 20: conftest's shares would be HIS hand
     day0 = dt.datetime(2027, 3, 1, 9, 0, tzinfo=dt.timezone.utc); s = core.store(); t0 = day0 - dt.timedelta(days=50)
-    shorts = [("S1", 100 + i) for i in range(8)] + [("S3", 40 + i) for i in range(8)] + [("S2", 10 + i) for i in range(8)]
+    shorts = [("S1", 100 + i) for i in range(8)] + [("S3", 5 + i) for i in range(8)] + [("S2", 1 + i) for i in range(8)]      # THIRD PR T8 (WS7): gaps of 12x, that 8 Shorts can tell
     s.append("Ladder", [{"id": f"WM{n:02d}", "format": f, "posted": core.iso(t0 + dt.timedelta(hours=n)), "state": "READ", "evidence": "measured",
                          "first": json.dumps({"days": 3, "engaged": v})} for n, (f, v) in enumerate(shorts)])
     longs = [("F1", 100 + i) for i in range(4)] + [("F3", 40 + i) for i in range(8)] + [("F2", 10 + i) for i in range(8)]

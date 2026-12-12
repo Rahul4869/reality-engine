@@ -225,8 +225,12 @@ def _whole_line():
     try: n, m = (int(x) for x in p[0].split(" of ")); x = int(float(p[1] or 0))
     except (ValueError, IndexError): return ""
     if m <= 0 or p[2:3] != [now_utc().strftime("%Y-%m")] or not FMT.short_shares().get("C"): return ""
-    if n >= m: return f"Whole-story Shorts this month: the money carries all {m}."
-    return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month, everything included, would carry all {m}." if x > 0 else "")
+    from whatifs import costguard as CG                                               # THIRD PR T8 (WS9, C-b): once C's writing is measured, the line says it
+    try: w = CG.write_inr("C")
+    except Exception: w = {"measured": False}
+    ws9 = f" Their writing is priced on its real bill: Rs {w['inr']:,.0f} a Short." if w.get("measured") else ""
+    if n >= m: return f"Whole-story Shorts this month: the money carries all {m}." + ws9
+    return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month, everything included, would carry all {m}." if x > 0 else "") + ws9
 
 def _money():
     from whatifs import governor as G
@@ -895,6 +899,10 @@ def _views(SBD, rows, day0):
     tile = {"id": "views_28", "label": "Views, last 28 days", "v": SBD._num(r["views_28"], int), "change_7d": _change_7d(have, "views_28"), "unit": "", "src": src}
     return [tile], ({"views_series": {"label": "Views a day, last 28 days", "src": src, "points": pts}} if pts else {})
 
+# THIRD PR T8 (WS8; the research of 12 Dec 2026, NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md row 7): the Programme's odds, said plainly and never promised
+PROGRAMME_ODDS = ("Of 39 small channels like this one, counted in December 2026, 10 reached 1 million Shorts views in 90 days and 4 reached 10 million - "
+                  "the Shorts pool's bar from 1 Feb 2027: about 1 in 10. That is what others reached, never a promise.")
+
 def _goal():
     SBD, rows, last = _sb(); bar = SBD.bars(); allb = SBD._bars(); until = str(bar.get("until") or "")[:10]
     days = (dt.date.fromisoformat(until) - _ist_today()).days if until else None
@@ -910,7 +918,7 @@ def _goal():
         {"id": "hours", "label": "Public watch hours of long videos, 12 months", "v": last["hours"], "of": int(bar.get("hours") or 0), "change_7d": _change_7d(rows, "hours"), "unit": " h", "src": "Scoreboard"},
         {"id": "shorts", "label": "Or: Shorts views, 90 days", "v": last["shorts"], "of": int(bar.get("shorts") or 0), "change_7d": _change_7d(rows, "shorts_90"), "unit": "", "src": "Scoreboard"}]
     return {"name": "YouTube Partner Programme", "deadline": until, "days_left": days, "after": after, "bars": bars,
-            "pace": "Subscribers: the bar is reached." if eta == 0 else (f"Subscribers: about {eta} days at this pace." if eta else ""),
+            "pace": "Subscribers: the bar is reached." if eta == 0 else (f"Subscribers: about {eta} days at this pace." if eta else ""), "odds": PROGRAMME_ODDS,
             "income": {"inr": round(inc), "src": "Revenue_Log", "earning": inc > 0}}
 
 def _videos():

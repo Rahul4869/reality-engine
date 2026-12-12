@@ -90,6 +90,38 @@ def _voice_item(short=False):
     from whatifs import eleven as EL, governor as G
     return "eleven_tts" if EL.picked() and G.tool_on("voice_short" if short else "voice_long") else "gemini_tts"
 
+# THIRD PR T8 (WS9, C-b; the desk's ruling 4): A SHORT'S WRITING ESTIMATE FOLLOWS ITS MEASURED BILL, by itself. With fewer than WRITE_MEASURED_MIN
+# Shorts of a format measured, the plan uses the written allowance (REPLAN_SHORT_INR x formats.short_scale: C Rs 94.5 of writing); from the
+# WRITE_MEASURED_MIN-th on, the average of the last WRITE_MEASURED_LAST measured writings of that format times WRITE_MARGIN - so the whole-story slots
+# are never held back (nor over-promised) by an unmeasured figure. The dashboard's whole-story line says which it is (dash._whole_line).
+WRITE_MEASURED_MIN = 3
+WRITE_MEASURED_LAST = 10
+WRITE_MARGIN = 1.15
+WRITE_ROLES = ("short_writer", "jury", "jury_flash", "jury_claude")      # the calls of the writing line: the scripts, the blind jury (room2.JURY), the fixes
+
+def write_measured(fmt):
+    """WS9: [Rs] the measured writing bill of each Short of format `fmt` that has one, oldest first - its Cost_Log rows of a measured basis whose
+    role is a call of the writing line (WRITE_ROLES)."""
+    from whatifs import shorts2 as SH
+    ids = {str(r["id"]): str(r.get("ts") or "") for r in SH._rows() if str(r.get("format") or "") == str(fmt or "") and r.get("id")}
+    if not ids: return []
+    tot = {}
+    for r in store().rows("Cost_Log"):
+        e = str(r.get("episode_id") or "")
+        if e not in ids or not str(r.get("basis") or "").startswith("measured") or str(r.get("role") or "").rsplit(":", 1)[-1] not in WRITE_ROLES: continue
+        try: tot[e] = tot.get(e, 0.0) + float(r.get("inr") or 0)
+        except (TypeError, ValueError): continue
+    return [tot[e] for e in sorted(tot, key=lambda e: ids[e]) if tot[e] > 0]
+
+def write_inr(fmt):
+    """WS9: {inr, n, measured, est} - one Short's writing in format `fmt`: the written allowance until WRITE_MEASURED_MIN Shorts of the format are
+    measured, then the average of the last WRITE_MEASURED_LAST of them times WRITE_MARGIN."""
+    from whatifs import formats as FMT
+    est = S("REPLAN_SHORT_INR", float) * FMT.short_scale(fmt); m = write_measured(fmt)
+    if len(m) < WRITE_MEASURED_MIN: return {"inr": est, "n": len(m), "measured": False, "est": est}
+    last = m[-WRITE_MEASURED_LAST:]
+    return {"inr": sum(last) / len(last) * WRITE_MARGIN, "n": len(m), "measured": True, "est": est}
+
 def _sound_line(fmt, sec):
     """tools V3; the tools join part B (h7): a Short's share of the month's SOUND LINE - the library's real need, governor.sound_line_usd (the 2nd and
     3rd pieces of a kind it still lacks for the formats planned this month, at most ELEVEN_SOUND_USD_MONTH, less what yields), spread over the month's
@@ -266,7 +298,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         boost = FIN.boost("THINK_BOOST_VARIANTS")                         # v12 V4: more scripts while the Claude credit's lane is open (closed: the base's lines, key for key)
         _short_L = [_line("hero_clips", "every second of the Short but the loop's: clips of the hero model", hero_s, hero_inr, "visuals", "s", "hero_clip", {"clip_kling": n_clips}),
                 _line("pictures", "the start picture of each beat", pics, MD.still_usd(*SH._still_size()) * u, "visuals", "", "image", {"image": pics}),
-                _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, S("REPLAN_SHORT_INR", float) * FMT.short_scale(fmt or FMT.short_current()), "ai_writing", "", None, {"text:short_writer": n_var + 1}),
+                _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, write_inr(fmt or FMT.short_current())["inr"], "ai_writing", "", None, {"text:short_writer": n_var + 1}),      # THIRD PR T8 (WS9, C-b): follows the measured bill
                 _line("voice", "the guide's voice, by the second", 1, voice_inr(sec, short=True), "tts", "", _voice_item(short=True), {"voice_job": 1})] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float) * FMT.short_scale(fmt or FMT.short_current()), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": 1}), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing", "", None, {"video:gem_pro": 1})]
         from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
         from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try

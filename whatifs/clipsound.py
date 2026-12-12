@@ -25,7 +25,7 @@ SILENT_RMS = 1e-3            # a reply quieter than this (about -60 dBFS) is no 
 FADE_IN_S, FADE_OUT_S = 0.15, 0.10      # each clip sound comes in and goes out softly (no click on a scene change; the accent stays on top)
 XFADE_S = 0.30               # the code-made place texture hands over to a clip sound (and back) over this long
 PEAK_OVER_DB = 12.0          # a clip sound's peak stays within this many dB above its own level (a slam never jumps over the voice)
-BED_MIN_S = 1.0              # a Short of format A or B keeps at least this many seconds of pause outside the clip sounds, where check short_bed measures its music
+BED_MIN_S = 1.0              # a Short of a scenes format (A, B, C) keeps at least this many seconds of pause outside the clip sounds, where check short_bed measures its music
 SR = 48000
 
 
@@ -285,7 +285,7 @@ def _stretch(src, slow, dst):
 def short_pieces(shots, clips, pl, units, wd, ep):
     """THE CLIP SOUNDS OF A SHORT (shorts2.make, after its clips exist): [(sound, start, seconds)] - one for each paid clip (never a still moved by
     code, never the loop) whose sound came back, placed where its shot plays and stretched as its picture is slowed. A Short whose camera is scenes
-    (A, B) records them in its plan's sounds (`skip`: check short_bed measures the music outside them, as outside the rise and the hits) and keeps
+    (A, B, C) records them in its plan's sounds (`skip`: check short_bed measures the music outside them, as outside the rise and the hits) and keeps
     at least BED_MIN_S of pause outside them: the clip sounds that would leave less are not laid (those clips keep the code-made sound). [] = none."""
     if not on(): return []
     from whatifs import shorts2 as SH

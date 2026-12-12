@@ -41,6 +41,8 @@ TOP_LINES = 2                    # JOIN5 (the desk): the top line is at most two
 _TYPE = {}                       # JOIN5: the measurement, once per run for a font, a fonts folder and a frame height
 _STYLE_FMT = ("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, "
               "Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
+STILL_REPORT_PCT = 20.0          # THIRD PR T8 (WS4): a Short still for this share of its length or more is REPORTED (hits 5 of 30, non-hits 12 of 30); whether it
+                                 # holds is decided after the first real Shorts - nothing is held on it today
 OPEN_S = 3.0                     # the first seconds that must move (camera push or motion in the picture) - the owner's verdict: six still seconds
 OPEN_TRAVEL_MIN = 0.02           # the least mean change (share of 255 grey levels) between the first frame and the frame at OPEN_S
 CUT_MIN = 0.06                   # a scene change on the file: the mean change between two neighbouring frames (share of 255) at least this ...
@@ -60,7 +62,7 @@ _STOP = set("the a an and or of to in on at by for with from into onto over unde
 
 
 def on(fmt):
-    """Is `fmt` a Short format whose camera is 'scenes' (A, B)?"""
+    """Is `fmt` a Short format whose camera is 'scenes' (A, B, C)?"""
     return str((FMT.SHORTS.get(str(fmt or "")) or {}).get("camera") or "") == "scenes"
 
 
@@ -642,10 +644,10 @@ def ass(tl, path, pl, W, H):
     for k, sc_ in enumerate(scenes):                           # format B: the one wrong way and right way, as a badge on its scene
         tag = {"wrong": ("WRONG WAY", "&H002020D0"), "right": ("RIGHT WAY", "&H0030A030")}.get(str(sc_.get("role") or ""))
         if tag: ev.append(f"Dialogue: 3,{_ts(sc_['start'])},{_ts(sc_['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
-    fits = _fits(W, H, m)
+    fits = _fits(W, H, m); cap_ws = []
     for a, e, words in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits):
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
-        ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{words}")
+        ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{words}"); cap_ws.append(_width(words, s, W, H, m))
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
     cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
@@ -656,6 +658,9 @@ def ass(tl, path, pl, W, H):
     bw_ = max(("WRONG WAY", "RIGHT WAY"), key=lambda t: _width(t, bgs, W, H, m))
     bgs = max(least_size(H, m), min(bgs, _fit(bw_, bgs, br - bl, W, H, m)))      # set smaller to hold the span, never under least_size
     b_wide = _width(bw_, bgs, W, H, m) > br - bl                   # the floor won: the box reaches past the span (type_report's one row)
+    cap_low = (H - cap_mv + edge(cap)) / float(H)                  # THIRD PR T8 (WS1): the captions' lowest ink (they stand on the margin and grow upwards)
+    cap_n = {"cap_lines": len(cap_ws), "cap_past_w": sum(1 for w_ in cap_ws if x + w_ / 2.0 > W * BADGE_SPAN[1]),      # WS1: centred caption lines past
+             "cap_past_h": len(cap_ws) if cap_low > BADGE_LOW else 0}                                                  # 0.82 W and 0.80 H - counted, never held
     head = ("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n" % (W, H) + _STYLE_FMT
             + style % ("Cap", FONT, cap, "&H00FFFFFF", edge(cap), 3, 2, cap_mv)
             + style % ("Top", FONT, top, "&H00FFFFFF", edge(top), 3, 8, int(H * 0.07))
@@ -667,7 +672,7 @@ def ass(tl, path, pl, W, H):
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
     pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
-                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}))      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -809,6 +814,10 @@ def type_report(path, pl, units):
         if gp < mn - 1e-9: p.append(f"the badge (WRONG WAY / RIGHT WAY) is {gp:g}% of the frame height (at least {mn:g}%)")
         if m.get("badge_wide"):                                # JOINB J9: one plain row - the readable floor won over the player's buttons (not a problem: the words stay readable)
             out["badge_row"] = f"the badge (WRONG WAY / RIGHT WAY) is set at its readable floor and its box still reaches past {BADGE_SPAN[1]:g} of the width, near the player's buttons: the floor wins"
+    if m.get("cap_lines") is not None:                         # THIRD PR T8 (WS1): one plain row - how many caption lines pass the player's buttons (never a problem)
+        out["cap_lines"], out["cap_past_w"], out["cap_past_h"] = int(m["cap_lines"]), int(m.get("cap_past_w") or 0), int(m.get("cap_past_h") or 0)
+        out["cap_row"] = (f"{out['cap_past_w']} of {out['cap_lines']} caption lines reach past {BADGE_SPAN[1]:g} of the width (the player's buttons), "
+                          f"{out['cap_past_h']} past {BADGE_LOW:g} of the height")
     return out
 
 
@@ -824,7 +833,13 @@ def open_report(path):
     if not cells: p.append("the first seconds of the file cannot be measured")
     if still: p.append(f"{len(still)} of {len(cells)} half seconds of the first {OPEN_S:g} s do not move (at {', '.join(f'{c:g}' for c in still[:6])} s)")
     if travel < OPEN_TRAVEL_MIN: p.append(f"the frame at {OPEN_S:g} s is only {travel:g} away from frame 1 (at least {OPEN_TRAVEL_MIN:g}): no push, no motion in the picture")
-    return {"cells": len(cells), "moving": len(cells) - len(still), "least": round(min((ch for _, ch in cells), default=0.0), 3), "travel": travel, "problems": p}
+    runs, cur = [], 0                                          # THIRD PR T8 (WS4): the whole Short - its still stretches (RUN half seconds in a row or more: one quiet
+    for _c, ch in MOT._cells(fr, 0.0, dur, MOT.GAP_SHORT) + [(None, lim)]:      # half second is no freeze), as a share of its length; reported, never a problem
+        if ch < lim: cur += 1
+        else: runs, cur = runs + ([cur] if cur >= MOT.RUN else []), 0
+    still_s = sum(runs) * MOT.CELL_S
+    return {"cells": len(cells), "moving": len(cells) - len(still), "least": round(min((ch for _, ch in cells), default=0.0), 3), "travel": travel, "problems": p,
+            "still_pct": round(100.0 * still_s / dur, 1) if dur else 0.0, "still_long_s": max(runs, default=0) * MOT.CELL_S}
 
 
 def cuts_of(path, until):

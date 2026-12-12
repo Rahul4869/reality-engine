@@ -345,12 +345,12 @@ SHORT_VOICE = "DIRECTOR"                                   # one guide speaks to
 SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel <<CHANNEL>>: one law of nature is different and it happens to "
                "the VIEWER. He is swiping a feed and does not know what comes next: the first sentence and the first picture are everything.\n"
                "RULES. ONE voice, the guide, speaking to 'you' in the present tense. The FIRST sentence is the hook: at most {hook} words, short enough to be said inside "
-               "{by:g} seconds (about {hw} words at the guide's pace), and it says the impossible thing the first picture shows. ONE idea; at most {nums} spoken number in the whole Short; everyday words only - no expert "
+               "{by:g} seconds (about {hw} words at the guide's pace), and it says the impossible thing the first picture shows; it puts 'you' or 'your' on the screen in the first second (among its first four words). THE TITLE speaks to the viewer too: 'you' or 'your' in it wherever the idea allows (a title that begins 'What if' keeps those words). ONE idea; at most {nums} spoken number in the whole Short; everyday words only - no expert "
                "word a viewer who never studied science would not know. No greeting, no channel name, and never an ask (no like, follow, subscribe, comment, 'full video', "
                "'link'). HUMAN VOICE: one sharp, warm person talking to a friend - never an announcer, a textbook or an AI. Never use these phrases: {tells}. The LAST line hands back to the first picture: a word of the first sentence returns in it, so that the video loops into its own beginning. "
                "A complete story in {lo:g} to {hi:g} seconds of speech (about {wlo} to {whi} words) - never a trailer and never a cut-down of a longer video.\n"
                "PICTURES. Every beat names what the viewer SEES: first person, eye level, his own hands or body where natural, one place, real light; the impossible "
-               "thing is already happening in the first frame. No faces of people, no text or logo in a picture, no courtroom.")
+               "thing is already happening in the first frame, and the first picture MOVES as his eyes would (stepping in, looking up, turning toward it). No faces of people, no text or logo in a picture, no courtroom.")
 SHORT_BRIEF = {
     "S1": ("FORMAT S1 \"THE SECOND IT CHANGED\". Four beats, in this order, each bigger than the one before: (1) picture - the impossible picture in the viewer's own "
            "room, the second the law changes; (2) consequence - what it does to him in the next minute; (3) consequence - a bigger one, outside his door; (4) question - "
@@ -362,9 +362,9 @@ SHORT_BRIEF = {
            "(1) idea - the whole idea in the hook; (2) why - the one reason it is true, as a picture; (3) scale - how big it gets; (4) return - the camera arrives back "
            "where it started and the last line says what the viewer now sees differently. No question is needed."),
     "A": ("FORMAT A \"IF THIS HAPPENED TO YOU\", WITH A CLOCK. The title asks the premise as ONE plain question, in the viewer's own place (your room, your bath, "
-          "your street): name that thing in \"subject\" (at most four words) and let the title ask about it. 7 to 10 SCENES, one beat each, each ONE sentence of "
+          "your street), with 'you' or 'your' in it: name that thing in \"subject\" (at most four words) and let the title ask about it. 7 to 10 SCENES, one beat each, each ONE sentence of "
           "about 8 to 11 words (3 to 4 seconds; the hook shorter), in this order: (1) shock - the thing already there in the viewer's own place at second 0, its sentence spoken to the viewer: it speaks to 'you' (your table, your bath); the promise on top of the "
-          "screen is \"IF THIS ...\" in at most six words; (2) clock - one scene for each moment after it, each bigger than the last, each with \"label\": the TIME "
+          "screen is \"IF THIS ...\" in at most six words, with 'you' or 'your' in it (IF THIS HIT YOUR STREET); (2) clock - one scene for each moment after it, each bigger than the last, each with \"label\": the TIME "
           "PASSED since second 0 as a number and a unit (0.3 seconds, 5 minutes, 6 days), climbing from scene to scene; (3) verdict - the largest consequence, with its "
           "label, and \"verdict\": the answer to the title's question in exactly two words, stamped on the last scene; its line is left unfinished, ending in '...', "
           "so that the end runs into the start. Every scene's picture shows the subject in the viewer's world at that moment: every scene follows from the "
@@ -378,10 +378,12 @@ SHORT_BRIEF = {
           "\"right\" - the right way (each with its own label); (3) next - the evening, its line says what tomorrow brings. Give \"bar\": ONE word for what fills "
           "through the day (OXYGEN, HEAT, LOAD); the screen shows it filling. The numbers live in the labels (the hook may say one)."),
     "C": ("FORMAT C \"THE WHOLE STORY\": the whole what-if, from its first second to its end, told to the viewer INSIDE THIS ONE SHORT. The title asks the "
-          "premise as ONE plain question beginning 'What if', at most 13 words, in everyday words - no date, holiday, news story, real person or brand in it. Name "
+          "premise as ONE plain question beginning 'What if', at most 13 words, in everyday words, spoken to the viewer - 'you' or 'your' in it wherever the "
+          "idea allows (What if your shadow walked away?) - no date, holiday, news story, real person or brand in it. Name "
           "the thing the title asks about in \"subject\" (at most four words): every scene's picture shows it. 30 to 42 SCENES, one beat each, each ONE sentence of "
           "8 to 12 words (about four seconds; the hook shorter), in this order: (1) shock - ONE scene: the thing already happening in the viewer's own place at "
-          "second 0, its sentence spoken to the viewer (your garden, your bath); the promise on top of the screen is \"IF THIS ...\" in at most six words; and "
+          "second 0, its sentence spoken to the viewer (your garden, your bath); the promise on top of the screen is \"IF THIS ...\" in at most six words, "
+          "with 'you' or 'your' in it; and "
           "the first seconds show the premise as a picture. (2) stage - 5 or 6 STAGES, each later than the last. Every scene of a stage carries the SAME "
           "\"label\": the TIME PASSED since second 0 as a number and a unit (10 seconds, 3 hours, 4 days, 40 years), climbing from stage to stage. Each stage "
           "is 4 to 7 scenes: what you see first; the ONE plain cause; what it does to you and to the people around you; and its last scene makes the next stage "
@@ -393,7 +395,8 @@ SHORT_BRIEF = {
           "'follow' or 'stay tuned'. The numbers live in the labels (the hook may say one)."),
 }
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright, in the viewer's "
-                "own world (a phone screen in daylight shows it plainly), never the same picture twice. No faces of people, no text or logo in a picture, no "
+                "own world (a phone screen in daylight shows it plainly), never the same picture twice. The FIRST scene's picture is seen through the viewer's "
+                "own eyes - first person, eye level, his hands or feet where natural - with the thing already moving: the hero clip opens the Short on it. No faces of people, no text or logo in a picture, no "
                 "courtroom.")      # JOB 3: the PICTURES paragraph of SHORT_HOUSE for a format whose camera is scenes
 SHORT_JSON_SCENES = ("JSON only: {{\"title\": \"<= 60 characters, the plain question\", \"subject\": \"the thing the title asks about, at most four words\", "
                      "\"promise\": \"IF THIS ..., at most {pw} words, on top of the screen for the first seconds\", \"beats\": [{{\"role\": \"<the beat's name from the "

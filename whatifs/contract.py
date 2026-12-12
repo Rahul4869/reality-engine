@@ -1064,7 +1064,8 @@ def p_short_type(ctx):
     if r["problems"]: return FAIL, ("; ".join(r["problems"])[:300] + font)[:380]
     bar = f", the label over its bar {r['bar_pct']:g}%" if "bar_pct" in r else ""      # J3: B's "PANIC n%" is measured too
     bar += f", the badge {r['badge_pct']:g}%" if "badge_pct" in r else ""              # TOOLS PART B W11: B's WRONG WAY / RIGHT WAY, under the captions, measured as its own block
-    return PASS, f"on the made file the top line is {r['top_pct']:g}% and the captions {r['cap_pct']:g}%{bar} of the frame height (at least {r['min_pct']:g}%){font}"
+    cap = f"; {r['cap_row']}" if r.get("cap_row") else ""                             # THIRD PR T8 (WS1): the caption lines past the player's buttons, counted
+    return PASS, f"on the made file the top line is {r['top_pct']:g}% and the captions {r['cap_pct']:g}%{bar} of the frame height (at least {r['min_pct']:g}%){cap}{font}"
 
 def p_short_open_move(ctx):
     """JOB 3 (D13; point 2): THE FIRST THREE SECONDS MOVE - on the made file, every half second of the first three seconds changes (the motion
@@ -1074,9 +1075,11 @@ def p_short_open_move(ctx):
     if f is None: return out
     try: r = AB.open_report(f["path"])
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
-    if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
+    still = (f"; the whole Short stands still for {r['still_pct']:g}% of its length (longest {r['still_long_s']:g} s" + (f", {AB.STILL_REPORT_PCT:g}% or more: reported - whether "
+             f"it holds a Short is decided after the first real Shorts)" if r['still_pct'] >= AB.STILL_REPORT_PCT else ")")) if "still_pct" in r else ""      # THIRD PR T8 (WS4)
+    if r["problems"]: return FAIL, ("; ".join(r["problems"])[:300] + still)[:380]
     return PASS, (f"on the made file {r['moving']} of {r['cells']} half seconds of the first {AB.OPEN_S:g} s move (the least change {r['least']:g}, at least "
-                  f"{S('SHORT_CHANGE_MIN', float):g}); frame 1 to {AB.OPEN_S:g} s: {r['travel']:g} (at least {AB.OPEN_TRAVEL_MIN:g})")
+                  f"{S('SHORT_CHANGE_MIN', float):g}); frame 1 to {AB.OPEN_S:g} s: {r['travel']:g} (at least {AB.OPEN_TRAVEL_MIN:g}){still}")
 
 def p_short_scenes(ctx):
     """JOB 3 (D13; point 3): THE SCENES ON THE MADE FILE - its cuts before the loop, counted on the file, are the plan's scenes, inside the format's range."""
@@ -1391,7 +1394,7 @@ FEATURES = [
     ("short_shape",   "short",  p_short_shape,  "a Short has its format's length, hands its last line back to the first, asks for nothing, is an animated clip in every second and loops into its first frame, captions above the buttons (the viewer's seat for a Short)"),
     ("short_sights",  "short",  p_short_sights, "a Short shows a new sight every few seconds, each planned from the sentence it is under: at least SHORT_SIGHTS_MIN different pictures per 30 s, none longer than SHORT_HOLD_MAX_S, at most SHORT_REPEAT_MAX_PCT replayed (the loop included), no two neighbours of the same subject and framing, the viewer's body only where a line is about it (PR14)"),
     ("short_kept",    "short",  p_short_kept,   "a Short is what its Short format says and is not like the last ten Shorts (Short formats as data)"),
-    ("short_story",   "short",  p_short_story,  "a Short of format A follows from its title's question: its format's count of scenes, the subject the title asks about in every scene's picture, the label of the time passed climbing, the verdict in two words, the last line unfinished (JOB 3; another format: not part of it)"),
+    ("short_story",   "short",  p_short_story,  "a Short of a scenes format (A, B, C) follows from its title's question as its format asks: its format's count of scenes, the subject the title asks about in every scene's picture, its labels climbing, A's and C's verdict in two words, A's last line unfinished, B's evening and C's finished last line (JOB 3, PART B C; another format: not part of it)"),
     ("short_contract", "short", p_short_contract, "every department that worked on a Short (the Shorts Studio, Sound, Audience) ran under the department contract before the short gate"),
     ("short_psyche", "short", p_short_psyche, "every Short carries its drives: one tag of psyche.DRIVES for the premise, the title, the hook and each line, the lead never the house constant - checked before anything is made"),          # v12 V4b step 7 (memo 3.7 (b), DQ 4)
     # v12 F301: stage "compilation" = the gate of the month's compilation FILE (whatifs/spinoff.py compile_month), after it is made and before it is uploaded; a film that fails is kept and not uploaded
@@ -1404,11 +1407,11 @@ FEATURES = [
     ("short_sound",   "short_file", p_short_sound, "a Short sounds from its first frame: its place's own sound inside SHORT_SOUND_BY_S seconds at full level, the guide's first word inside SHORT_VOICE_BY_S seconds - measured on the finished file"),
     ("short_variety", "short_file", p_short_variety, "the Short's pictures are not mostly near-copies of the pictures of one of our last ten Shorts"),      # v12 V5 step 11 (miss 275; RUL-J2: the look bar's row `short_look` stays DRAWN-b's)
     ("short_look",    "short_file", p_short_look, "the look bar for a Short: a strong judge, blind, found at least LOOK_BAR_PCT of the look points in its pictures, in a call where the owner's reference sheets passed and the Short's own flattened picture did not; a Short below the bar twice - the second time after its free re-grade - is kept and waits for his tap, never more than LOOK_HOLDS_MAX_RUN Shorts in a row; a call that cannot be calibrated holds nothing"),      # v12 DRAWN-b (L1a)
-    ("short_type",    "short_file", p_short_type, "the top line and the captions of a Short of format A read at a glance on a phone: each at least SHORT_TYPE_MIN_PCT of the frame height, measured on the made file (JOB 3; another format: not part of it)"),
-    ("short_open_move", "short_file", p_short_open_move, "the first three seconds of a Short of format A move: every half second changes and the frame at 3 s has travelled from frame 1, measured on the made file (JOB 3)"),
-    ("short_scenes",  "short_file", p_short_scenes, "a Short of format A shows its planned scenes: the scenes counted on the made file are the plan's, inside the format's range (JOB 3)"),
+    ("short_type",    "short_file", p_short_type, "the top line and the captions of a Short of a scenes format (A, B, C) read at a glance on a phone: each at least SHORT_TYPE_MIN_PCT of the frame height, measured on the made file; the caption lines past 0.82 of the width or 0.80 of the height counted, never held (JOB 3; THIRD PR T8 WS1; another format: not part of it)"),
+    ("short_open_move", "short_file", p_short_open_move, "the first three seconds of a Short of a scenes format (A, B, C) move: every half second changes and the frame at 3 s has travelled from frame 1, measured on the made file; the whole Short's still share reported, never held yet (JOB 3; THIRD PR T8 WS4)"),
+    ("short_scenes",  "short_file", p_short_scenes, "a Short of a scenes format (A, B, C) shows its planned scenes: the scenes counted on the made file are the plan's, inside the format's range (JOB 3)"),
     ("short_stranger", "short_file", p_short_stranger, "a stranger who sees ONLY the finished Short, with its sound (one call), says in one sentence its premise's subject and event, understood it by SHORT_GET_IT_BY_S, found at most SHORT_MISMATCH_MAX scenes whose picture does not show what the voice says, heard a clear voice and would watch again at least SHORT_WATCH_MIN of 10 - code decides (his item 623)"),
-    ("short_bed",     "short_file", p_short_bed, "a Short of format A sounds a music bed 6 to 26 dB under the voice and an accent on every scene change, measured on the made file (JOB 3)"),
+    ("short_bed",     "short_file", p_short_bed, "a Short of a scenes format (A, B, C) sounds a music bed 6 to 26 dB under the voice and an accent on every scene change, measured on the made file (JOB 3)"),
     # v12 V2c-b2: stage "release" = the release gate of a standalone Short (whatifs/release.py), judged AFTER the uploads from the platforms' own answers; the Short is public by then: nothing is held
     ("release_sheet", "release", p_release_sheet, "every setting of a Short's release sheet that code sets was kept by YouTube, Instagram and Facebook as each platform itself answers (or was repaired once), and each got the one master file (the release sheet)"),
 ]

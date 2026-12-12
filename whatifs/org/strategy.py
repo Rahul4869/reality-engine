@@ -121,33 +121,54 @@ def _judged(rows, rule, key):
     return sorted([r for r in rows if r.get("rule") == rule and r["key"] == key and r["state"] == "judged"], key=lambda r: int(_js(r.get("numbers"), {}).get("point") or 0))
 
 SHORT_FLOOR_IN_TEN = 1      # PART B C (the desk, 12 Dec): a Short format that is on never falls under ONE slot in ten by the lever's judgement - so it can come back
+SHORT_TWO_X_NEED = 66       # THIRD PR T8 (WS7, the research's row 11): the Shorts a format needs before a 2x difference in median views can be told apart
+                            # (8 cannot tell hit rates apart: 199-435 a format); a larger gap is told sooner - need(r) = 66 x (ln 2 / ln r)^2, so 8 Shorts
+                            # move the mix only on a gap of about 7.3x, 16 on about 4.1x; under 2x own results never move it (the mix stays on the outside count)
+
+def gap_need(ratio, need2=SHORT_TWO_X_NEED):
+    """WS7: how many of its own Shorts a format needs before a gap of `ratio` (the others' median / its median) is believed; None under 2x (never)."""
+    if not ratio or ratio < 2.0: return None
+    return int(math.ceil(need2 * (math.log(2.0) / math.log(ratio)) ** 2 - 1e-9))
 
 def judge_arms(rule, prefix, items, p1, p2, omin, noun, now=None, st=None, floor_in_ten=0):
     """JUDGEMENT POINTS (research 7): an arm X is judged ONCE at each point p - its FIRST p items (by publishing time) against every item of the OTHER
     arms published up to X's p-th. BELOW = median(X) < Q1(others). At p1: below -> half the share it held, down to a multiple of 5; at p2: below -> 0
     (never for the last arm above 0), not below -> the share it held before p1. PART B C: floor_in_ten (SHORT_ARMS: SHORT_FLOOR_IN_TEN) - an arm that is on
-    (its cell above 0) is never judged under that many slots in ten of the arms' shares together. Writes the rows (state judged); returns how many."""
+    (its cell above 0) is never judged under that many slots in ten of the arms' shares together. Writes the rows (state judged); returns how many.
+    THIRD PR T8 (WS7 and C-c): rule SHORT_ARMS judges on a 2x difference in MEDIAN views - BELOW = the others' median is at least twice X's AND X has
+    the Shorts that gap needs (gap_need); its points go on past p2 to half of SHORT_TWO_X_NEED and to SHORT_TWO_X_NEED, each judged as p2 (a later
+    reading exists: a format halved on 8 Shorts is judged again, and a gap under 2x never moves the mix)."""
     st = st or store(); now = now or now_utc(); rows = _rows(st); n = 0
     tot = sum(max(0, int(float(_cell(k) or 0))) for k in DEFAULTS if k.startswith(prefix)); fl = int(math.ceil(tot * floor_in_ten / 10.0)) if floor_in_ten else 0
     arms = sorted({a for a, *_r in items} | {k[len(prefix):] for k in DEFAULTS if k.startswith(prefix)})
+    gap = rule == "SHORT_ARMS"                                                     # WS7: the Short formats' own loop
+    points = sorted({p1, p2, max(p2, SHORT_TWO_X_NEED // 2), max(p2, SHORT_TWO_X_NEED)}) if gap else (p1, p2)
     for arm in arms:
         key = prefix + arm; mine = [x for x in items if x[0] == arm]; done = {int(_js(r.get("numbers"), {}).get("point") or 0) for r in _judged(rows, rule, key)}
-        for p in (p1, p2):
+        for p in points:
             if len(mine) < p or p in done: continue
             first = [x[2] for x in mine[:p]]; tp = mine[p - 1][1]; others = [x[2] for x in items if x[0] != arm and x[1] <= tp]
             if len(others) < omin: continue
             med, q = float(statistics.median(first)), float(q1(others)); below = med < q; cell = int(float(_cell(key) or 0))
+            mo = float(statistics.median(others)); ratio = (mo / med if med > 0 else (math.inf if mo > 0 else 0.0)); need = gap_need(ratio) if gap else None
+            if gap: below = need is not None and p >= need                         # WS7: a 2x gap in medians, and the Shorts that gap needs
             if p == p1: held = cell; target = (cell // 2) // 5 * 5 if below else cell
             else:
                 held = int(_js((_judged(rows, rule, key) or [{}])[0].get("numbers"), {}).get("held") or cell)
                 last = all(int(float(_cell(k) or 0)) == 0 for k in DEFAULTS if k.startswith(prefix) and k != key)
                 target = (cell if last else 0) if below else held
             if fl and cell > 0 and below: target = max(int(target), min(cell, fl))      # PART B C: never under one slot in ten while the format is on
-            verdict = (f"below: the median of its first {p} {noun} ({med:g}) is under the others' first quartile ({q:g}, {len(others)} {noun})" if below
-                       else f"not below: the median of its first {p} {noun} ({med:g}) against the others' first quartile ({q:g}, {len(others)} {noun})")
-            if p == p2 and below and target: verdict += " - the last arm above 0 keeps its share"
+            if gap:                                                                # WS7: the words say the gap and the Shorts it needs
+                gw = "a gap under 2x never moves the mix" if need is None else f"a {ratio:.1f}x gap needs {need} of its own {noun}"
+                verdict = (f"below: the median of its first {p} {noun} ({med:g}) is {ratio:.1f}x under the others' median ({mo:g}, {len(others)} {noun}) - {gw}" if below
+                           else f"not below: the median of its first {p} {noun} ({med:g}) against the others' median ({mo:g}, {len(others)} {noun}) - {gw}")
+            else:
+                verdict = (f"below: the median of its first {p} {noun} ({med:g}) is under the others' first quartile ({q:g}, {len(others)} {noun})" if below
+                           else f"not below: the median of its first {p} {noun} ({med:g}) against the others' first quartile ({q:g}, {len(others)} {noun})")
+            if p != p1 and below and target: verdict += " - the last arm above 0 keeps its share"
+            gn = {"others_median": mo, "ratio": round(ratio, 2) if math.isfinite(ratio) else None, "need": need} if gap else {}
             row = {"id": _did(rule, key, str(p), str(target), now), "ts": iso(now), "rule": rule, "key": key, "old": str(cell), "new": str(p), "why": verdict, "ticket": "",
-                   "numbers": json.dumps({"point": p, "median": med, "q1": q, "n_others": len(others), "verdict": "below" if below else "not below", "target": target, "held": held}),
+                   "numbers": json.dumps({"point": p, "median": med, "q1": q, "n_others": len(others), "verdict": "below" if below else "not below", "target": target, "held": held, **gn}),
                    "effect_before": "", "effect_after": "", "prediction": "", "state": "judged", "told": "", "frozen_until": "", "observed": "", "scored": "", "briefed": ""}
             st.append(TAB, [row]); rows.append(row); n += 1
     return n
