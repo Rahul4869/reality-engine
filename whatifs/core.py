@@ -373,7 +373,14 @@ class SheetStore:
         st = self._sheet_state(); st["keep"] = max(SHEET_READ_KEEP_S, float(keep_s)); tabs = list(tabs)
         if not tabs: return 0
         gen = st["gen"]
-        got = self._req("GET", self.API + self.id + "/values:batchGet", params={"ranges": [f"'{t}'" for t in tabs], "majorDimension": "ROWS"})
+        ask = lambda ts: self._req("GET", self.API + self.id + "/values:batchGet", params={"ranges": [f"'{t}'" for t in ts], "majorDimension": "ROWS"})
+        try: got = ask(tabs)
+        except RuntimeError as x:      # JOINB (the desk's word, 12 Dec): a tab the Sheet does not hold yet (ensure_tabs makes it at the next learn or Setup) fails the whole
+            if "Unable to parse range" not in str(x): raise      # batch - Google answers 400; it is asked once more for the tabs the Sheet holds (one request for their names
+            meta = self._req("GET", self.API + self.id + "?fields=sheets.properties.title")      # between); the missing tab is read alone, as before the batch
+            have = {s["properties"]["title"] for s in (meta or {}).get("sheets", [])}; tabs = [t for t in tabs if t in have]
+            if not tabs: return 0
+            got = ask(tabs)
         vrs = (got or {}).get("valueRanges") or []
         if st["gen"] != gen or len(vrs) != len(tabs): return 0
         now = time.monotonic()
