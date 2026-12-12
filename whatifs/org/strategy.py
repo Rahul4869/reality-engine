@@ -634,7 +634,7 @@ def weekly(now=None, st=None):
     if not _weekly_due(now): return ""
     L, sh = effect("STANDARD_MAX_LONG_PER_MONTH", _cell("STANDARD_MAX_LONG_PER_MONTH"), now), S("SHORTS_PER_MONTH", int)
     sp = G.split(now); mf = G.month_fit(L, sh, now=now)
-    money = f"it fits, Rs {mf['free_inr']:.0f} free (it buys moving seconds)" if mf["fits"] else f"the money pays {sp['fit']} Shorts, not {sh}"
+    money = f"it fits, Rs {mf['free_inr']:.0f} free (it buys moving seconds)" if mf["fits"] else (f"the money pays {sp['fit']} Shorts, not {sh}" if sp["fit"] < sh else f"Rs {-mf['free_inr']:.0f} short of it: the reserve and shorter Short clips bridge it until his budget tap")      # hook (the tools join part B, the desk's ruling: the count is never reduced)
     fm = " / ".join(f"{k} {v}" for k, v in sorted(FMT.shares().items())); sm = " / ".join(f"{k} {v}" for k, v in sorted(FMT.short_shares().items()))
     out = [f"Strategy, week of {now:%d %b}: the plan is {L} long videos and {sh} Shorts this month - {money}. Formats {fm}; Short formats {sm}."]
     cnt = counting(now)
