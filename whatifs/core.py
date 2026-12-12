@@ -482,6 +482,7 @@ DEFAULTS = {
  "DASH_DOWN_COUNT": ("0", "JOB 19 (9): auto - the dashboard writes refused in a row (a write that goes sets it back to 0)"),
  "FAIL_CAUSE_ON": ("TRUE", "JOB 19 (8): the failed-tries mail and its card say, in plain words, when an outside service stopped a try (fal's balance ran out, Claude refused the pipeline's key, YouTube did not answer). FALSE = only that it stopped, as before"),
  "OUTAGE_FREE_TRIES_ON": ("TRUE", "JOB 19 (2): TRUE = a long video's try that failed on an OUTSIDE service (fal, Claude, Google, YouTube did not answer, ran out of balance or refused the key) does not use up the slot's two tries while at least 6 hours are left before the slot, so a one-hour outage never loses the slot. FALSE = every failed try counts, as before"),
+ "OUTAGE_FREE_TRIES_MAX": ("3", "DUET 20 (2): at most this many outside-failed tries of ONE slot are free (OUTAGE_FREE_TRIES_ON), shared by every failed row of the slot; the next ones count against its two, so an on-and-off outage pays at most 2 + this many tries a slot. 0 = every try counts"),
  "REEL1_DELAY_MIN": ("15", "minutes after its slot at which a long video's release step runs: is it public? then the channel comment, the carousel of a trial, status LIVE (v12 V2c-b2b: no reel goes out with it; the cell keeps its old name)"),
  "RELEASE_GIVEUP_HOURS": ("24", "a reel release still impossible this many hours after the slot is closed (it never blocks new videos)"),
  "PRIVATE_ALERT_HOURS": ("2", "email once if the long video is still private this long after its slot"),
