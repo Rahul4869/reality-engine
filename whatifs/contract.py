@@ -1083,6 +1083,8 @@ def p_short_scenes(ctx):
     from whatifs import shortab as AB
     f, out = _ab_file(ctx)
     if f is None: return out
+    import cv2; from whatifs import formats as FMT; _c = cv2.VideoCapture(f["path"]); sec = _c.get(cv2.CAP_PROP_FRAME_COUNT) / (_c.get(cv2.CAP_PROP_FPS) or 30.0); _c.release()      # PART B C: never past
+    if sec > FMT.PLATFORM_MAX_S: return FAIL, f"{sec:.1f} s on the made file is over the platform's three minutes (a Short is at most {FMT.PLATFORM_MAX_S:g} s): it is never uploaded"      # the platform's three minutes
     try: r = AB.scenes_report(f["path"], f["plan"], str(f.get("format")))
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
