@@ -96,7 +96,9 @@ def test_a_row_that_cannot_be_the_hero_says_why(market):
 def test_the_line_is_what_the_months_plan_can_pay_for_a_second_of_hero_clip(market, setting):
     setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); assert 0.067 < line < 0.069 and G.month_room_inr() == 6370 - 100 - 200 - 420, line          # the join: measured 0.045704 (was 0.048387): the stranger's look and hearing are paid lines of every video now (the MEND list's K11/K14 on the Short and the long video, the join's K14b; the mend's base read 0.046062) - the band moved with the truth, its width kept; his item 379: cap 5200: line 0.043781 + 200 / ((4 x 108 x 1.10 + 12 x 31.2) x 99 = 84,110.4) = 0.046159; Rs 5,200 less the reserve, the earmark and the organisation's caps; his item 395, cap 5350 (RULING_PR1C RED A): line measured 0.048387, room 5350 - 720 = 4630; the tools join part B (h6): at the seed 6370 (the standing need) measured 0.067986
     setting("FAL_HERO_MODEL", H3); assert G.line_usd_s() == pytest.approx(line)                                    # it does not depend on the PRICE of the model in use
-    setting("SHORTS_PER_MONTH", "20"); more = G.line_usd_s(); assert more < line
+    setting("SHORTS_PER_MONTH", "20"); more = G.line_usd_s(); b = G.yields()["bridge"]
+    with G.assume((), None): before = G.plan_parts()["line"]                                                # THIRD PR T9 (M-d, pin moved BY DESIGN; was `more < line`): more Shorts leave less for a second of clip
+    assert before < line and (more < line or (b and b["clip_s_max"] is not None and more >= CL.hero_usd_s() - 1e-9)), (line, before, more, b)      # in the plan; a month bridged by the even cut (now reaching S1-S3 too) pays the hero after it
     setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "900"); assert G.line_usd_s() < line
     setting("MONTH_RESERVE_INR", "300"); setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=7000"); assert G.line_usd_s() > line      # the tools join part B (h6): a cap above the seed 6370 (was 6000 above 5350)
     setting("MONTH_CAP_OVERRIDES", ""); setting("LLM_EST_INR", "400"); assert G.line_usd_s() < line                    # dearer writing leaves less for a second of clip
@@ -220,7 +222,8 @@ def test_a_short_buys_each_shot_one_clip_as_long_as_the_shot_and_slows_nothing(m
     long = dict(pl, shots=[dict(pl["shots"][0], end=12.5)] + pl["shots"][1:])
     assert any("one clip covers at most 10 s" in p for p in SEAT.shape_report(sc, "S1", t["units"], long)["problems"])
 
-def test_with_the_market_off_a_shorts_clips_are_five_seconds_and_slowed_and_an_older_short_keeps_how_it_was_played(setting):
+def test_with_the_market_off_a_shorts_clips_are_five_seconds_and_slowed_and_an_older_short_keeps_how_it_was_played(setting, monkeypatch):
+    monkeypatch.setattr(G, "short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # THIRD PR T9 (M-d, pin moved BY DESIGN): a month not bridged - this month is bridged and its even cut now puts a still among the clips (tests/test_third_t9.py)
     sc = good("S2"); pl = SH.plan(sc, tl(sc), "S2"); paid = pl["shots"][:-1]
     assert all(s["buy"] == 5 for s in paid) and any(s["slow"] > 1.0 for s in paid) and max(s["slow"] for s in pl["shots"]) <= 1.3 + 1e-6
     assert SH.slow_of({"start": 0.0, "end": 6.5}) == pytest.approx(1.3) and SH.slow_of({"start": 0.0, "end": 4.0}) == 1.0          # a Short planned before this batch has no 'slow' on its plan
@@ -273,7 +276,7 @@ def test_start_pictures_stills_and_the_voice_are_counted_at_what_is_really_paid(
     setting("TTS_ENGINE", "kokoro"); assert CG.voice_inr(540) == 0 and "TTS_EST_INR" not in core.DEFAULTS
     assert G.tier_saving(G.TIERS[1]) == pytest.approx(u * (4 * 0.006 + 4 * 0.02), abs=0.01)         # a tier's saving at the still price really paid
 
-def test_a_short_has_lines_of_its_own(market, setting):
+def test_a_short_has_lines_of_its_own(market, setting, monkeypatch):
     for fmt, secs_, pics in (("S1", 28, 4), ("S2", 36, 4), ("S3", 28, 1)):          # the middle of the band, every beat a paid clip of whole seconds (the loop's saving is not counted: upward only)
         L = {l["key"]: l for l in CG.lines("short", fmt=fmt)}; assert list(L) == ["hero_clips", "pictures", "writing", "voice", "stranger", "stranger_ear", "short_localize"]      # v12 F302: + the translation's line (a pin moved BY CONSEQUENCE of the costguard line); the join: + the stranger's look and hearing (the MEND list's K11, K14 lines)
         assert (L["hero_clips"]["n"], L["hero_clips"]["unit"], L["hero_clips"]["item"], L["pictures"]["n"]) == (secs_, "s", "hero_clip", pics), (fmt, L["hero_clips"])
@@ -281,6 +284,7 @@ def test_a_short_has_lines_of_its_own(market, setting):
         lo, hi = FMT.short_len(fmt); assert L["voice"]["inr"] == pytest.approx(2 * T.est_inr((lo + hi) / 2), abs=0.01) and L["voice"]["calls"] == {"voice_job": 1}
     assert 100 < SH.est_inr("S1") < 110 and SH.est_inr("S2") > SH.est_inr("S1") > SH.est_inr("S3")      # the join (JOIN3 F2): was 90..100 (Rs 99.08); measured 106.1 = 99.08 + the stranger's look 3.69 + its hearing 3.32 - two paid calls of every Short (the MEND list's K11, K14, commit 8bec652; his item 623), nothing else moved
     setting("CLIP_VALUE_ON", "FALSE"); setting("FAL_HERO_MODEL", KLING); setting("PRICE_KLING_USD", "0.42")
+    monkeypatch.setattr(G, "short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # THIRD PR T9 (M-d, pin moved BY DESIGN): a month not bridged - the dearer old clip bridges this month and its even cut now reaches S1 (25 s, 5 clips; pinned in tests/test_third_t9.py)
     old = {l["key"]: l for l in CG.lines("short", fmt="S1")}; assert old["hero_clips"]["n"] == 30 and old["hero_clips"]["calls"] == {"clip_kling": 6} and 287 < SH.est_inr("S1") < 302      # the join (JOIN3 F2): was 280..295 (Rs 292.5 on b2394b8); measured 299.5 = 292.5 + the stranger's look 3.69 + its hearing 3.32 (the MEND list's K11, K14, 8bec652), the band moved by those 7.01
 
 def test_reconcile_names_a_paid_item_without_a_line_and_a_counted_line_that_was_exceeded(market):
@@ -313,7 +317,7 @@ def test_the_months_split_says_how_many_shorts_fit(market, setting, monkeypatch)
     assert sp["need_long_inr"] == pytest.approx(4 * G.full_episode_inr() * 1.1, abs=1) and sp["short_inr"] == pytest.approx(G.short_inr(), abs=0.1)
     setting("BUDGET_FLOOR_INR", "5350"); setting("BUDGET_CEILING_INR", "5350")                                  # the tools join part B: the old cap, which does not pay 12 Shorts at H3 (the seed 6370 does)
     setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); setting("SHORT_SIGHTS_ON", "TRUE"); sp = G.split(DEC); b = G.yields(DEC)["bridge"]      # sights on (as shipped): S1 and S2 buy SHORT_CLIP_S_MAX seconds; S3's one shot does not follow it
-    assert sp["fits"] and sp["fit"] == sp["plan"] == 12 and b and b["reserve_inr"] > 0 and b["cut_s"] > 0, (sp, b)      # the desk's ruling: never nine of twelve - the reserve and fewer clip seconds in every Short bridge it           # at USD 0.06 a second: nine, not twelve (his item 379: cap 5200: room 4480 - 2117 - 300 = 2063 / 224.7 = 9.18; was 1863 / 224.7 = 8.29 = eight)
+    assert sp["fits"] and sp["fit"] == sp["plan"] == 12 and b and b["cut_s"] > 0 and b["short_inr"] == 0 and 0 <= b["reserve_inr"] <= b["gap_inr"], (sp, b)      # the desk's ruling: never nine of twelve - the reserve and fewer clip seconds in every Short bridge it (THIRD PR T9, M-d, pin moved BY DESIGN; was reserve_inr > 0: the even cut now reaches S3's one shot too, and its step alone can cover the gap - the reserve is booked only for what the cut leaves)          # at USD 0.06 a second: nine, not twelve (his item 379: cap 5200: room 4480 - 2117 - 300 = 2063 / 224.7 = 9.18; was 1863 / 224.7 = 8.29 = eight)
     setting("FAL_HERO_MODEL", KLING); sp = G.split(DEC); assert sp["fit"] == 12 or (not sp["fits"] and sp["short_by_inr"] > sp["reserve_inr"] and G.yields(DEC)["bridge"]["short_inr"] > 0), sp      # dearer still: twelve while the bridge holds; fewer only past the reserve AND the first sight's clip        # at the price of the model this batch replaced: six (his item 379: cap 5200: Rs 200 more room; was five)
     setting("SHORTS_PER_MONTH", "4"); assert G.split(DEC)["fits"] and G.split(DEC)["fit"] == 4
     setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); setting("MONTH_RESERVE_INR", "0"); assert G.split(DEC)["fit"] == 12      # his item 379: cap 5200: (4480 - 2117) / the model's Short = 7; was 6
