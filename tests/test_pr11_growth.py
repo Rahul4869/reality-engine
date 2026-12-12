@@ -100,7 +100,8 @@ def _tight(setting):
     from whatifs import governor as G
     for k, v in (("BUDGET_CEILING_INR", "5800"), ("BUDGET_FLOOR_INR", "5800"), ("SPLIT_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_PER_MONTH", "40"),
                  ("GROWTH_ALLOWANCE_INR", "5000")): setting(k, v)
-    sp = G.split(); assert sp["fit"] < sp["plan"] and 0 <= sp["free_inr"] < sp["short_inr"], sp                    # fewer Shorts fit than planned: under one Short is free
+    n = G.split()["more"]; setting("SHORTS_PER_MONTH", str(n))                                                    # the tools join part B (the desk's ruling: the count is never reduced): the month planned at the Shorts its money pays
+    sp = G.split(); assert sp["fit"] == sp["plan"] == n and 0 <= sp["free_inr"] < sp["short_inr"], sp            # every planned Short paid: under one Short is free
     left = max(0, min(G.episodes_left_this_month(), G.max_long_videos() - G.long_videos_this_month()))
     return G, sp, left
 
@@ -259,8 +260,11 @@ def month_fit(n_long, n_short, extra_inr=0.0, now=None):
 def split(now=None):
     """THE MONTH'S SPLIT as the money sees it NOW: what production may still spend, what the long videos still to come need (with the safety
     margin), the part of MONTH_RESERVE_INR that belongs to the days left, what one Short costs - and how many Shorts FIT beside the long videos:
-    this month in all (`fit`) against what SHORTS_PER_MONTH asks (`plan`). `fits` False = the plan is larger than the money: the cadence makes
-    `fit` Shorts, spread over the month, and the owner is told once (split_tell)."""
+    this month in all (`fit`) against what SHORTS_PER_MONTH asks (`plan`). THE COUNT IS NEVER REDUCED (the desk's ruling on the tools join part B):
+    `fit` is never under `plan` for want of hero money - a month whose money is short of the plan is bridged (yields' `bridge`: the reserve's free
+    room, then fewer clip seconds in every Short - `short_inr` is the Short at those seconds) and put to him once (yield_tell); `more` is how many
+    the money pays with the reserve kept whole, `short_by_inr` what the money as it stands now is short of the Shorts still to make. Only money
+    really SPENT past the whole reserve and past the plan's own gap (the bridge's short_inr, which the budget line tells him) makes fewer."""
     import calendar
     from whatifs import shorts2 as SH
     now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]; left_days = days - now.day + 1
@@ -270,11 +274,17 @@ def split(now=None):
     reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
     room = production_room_inr(); one = max(1.0, short_inr())
     more = max(0, int((room - need_long - reserve) // one))
-    fit = made + min(max(0, plan - made), more)
+    short_by = max(0.0, max(0, plan - made) * one + need_long + reserve - room)
+    try: br = yields(now).get("bridge")
+    except Exception as e: log(f"the month's bridge was not read: {str(e)[:100]}", "WARN"); br = None
+    if short_by <= reserve + (br["short_inr"] if br else 0.0) + 0.5: fit = max(made, plan)      # the desk's ruling: never fewer for want of the plan's money - the reserve and shorter clips bridge it, the rest is put to him (yield_tell) and held by the money stop (on head: made + min(plan - made, more))
+    else: fit = made + min(max(0, plan - made), more)                            # money really SPENT past the whole reserve and past the plan's own gap: as on head (the money stop, his tap)
     return {"room_inr": round(room, 0), "long_left": long_left, "long_inr": round(full_episode_inr(), 1), "need_long_inr": round(need_long, 0), "reserve_inr": round(reserve, 0),
             "short_inr": round(one, 1), "made": made, "plan": plan, "fit": fit, "more": more, "fits": fit >= plan, "days_left": left_days,
-            "free_inr": round(room - need_long - reserve - max(0, fit - made) * one, 0)}
-'''          # governor.month_fit and governor.split as 2dbfe55 ships them, word for word
+            "free_inr": round(room - need_long - reserve - max(0, fit - made) * one, 0), "bridge": br,
+            "reserve_bridge_inr": round(br["reserve_inr"], 0) if br else 0, "reserve_free_inr": round(max(0.0, reserve - (br["reserve_inr"] if br else 0.0)), 0),
+            "short_by_inr": round(short_by, 0)}
+'''          # governor.month_fit and governor.split as 2dbfe55 ships them, word for word (split: as the tools join part B ships it - the desk's ruling, the count is never reduced - less the credit line's two lines)
 
 def _ahead(monkeypatch, setting, on, lines=(OPEN,)):
     from whatifs import governor as GV
