@@ -437,3 +437,15 @@ def test_j8_tv_f_a_failed_sample_is_left_out_and_the_trial_and_blind_cards_offer
     b = VL._blind(row); rows = _rows_of("voice_trial"); assert len(rows) == 2, b
     btn = json.loads(rows[-1]["buttons"]); assert [x[0] for x in btn] == ["Use 1", "Use 2"] and btn[0][1] == "VOICETRIAL ELEVEN v4" and btn[1][1].startswith("VOICETRIAL GOOGLE"), btn
 
+
+def test_j8_w_b_the_budget_reached_alarm_says_what_keep_does(monkeypatch):
+    """W's words rule, found by the cards proof of 0424ca0 (owner_cards_4: PART 2 row 17): the money_stop alarm's two buttons are Set and Keep;
+    its words said what Set does and never Keep."""
+    from whatifs import publish as PUB, notify as NT
+    from tests import test_partb_words as PW
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
+    core.set_setting("TWO_SCREENS_ON", "TRUE"); core.set_setting("PHONE_SHAPE_ON", "TRUE")
+    aid = G.cap_reached_tell("the month's money for AI and services is used up")
+    row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+    assert [b[0] for b in json.loads(row["buttons"])][1:] and not PW._named(row), (PW._named(row), NT.phone(row, ""))
+
