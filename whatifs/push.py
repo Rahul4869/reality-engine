@@ -114,7 +114,7 @@ def limits(now=None):
 def _names(mk): return dt.date(int(mk[:4]), int(mk[5:7]), 1).strftime("%B")
 
 def offer(now=None):
-    """ONE card, once: the push, with its figures - Start or Keep the present plan. Only his tap on Start turns PUSH_ON on; silence keeps the plan."""
+    """ONE card, once: the push, with its figures - Start or Keep present plan (THIRD PR T14: 17 characters, whole on WhatsApp's 20). Only his tap on Start turns PUSH_ON on; silence keeps the plan."""
     now = now or now_utc()
     if str(S("PUSH_OFFERED") or "").strip() or S("PUSH_ON", bool) or not _until() or _today(now) > _until(): return None
     from whatifs import governor as G, notify as NT
@@ -126,7 +126,7 @@ def offer(now=None):
             + f". While a Short takes off, one more a day on it for {S('PUSH_WINNER_DAYS', int)} days (at most {S('PUSH_WINNER_SHORTS_MONTH', int)} a month), paid only from "
             + " / ".join(f"Rs {float((money().get(k) or {}).get('winner') or 0):,.0f}" for k in lim) + " of those limits. It ends by itself after "
             + f"{end.day} {end:%b}; Stop any day.")
-    aid = NT.send("push", text, [("Start", "PUSH START"), ("Keep the present plan", "PUSH KEEP")], tier="now", default="the present plan stays", expires_h=72, dedupe_key="push|offer")
+    aid = NT.send("push", text, [("Start", "PUSH START"), ("Keep present plan", "PUSH KEEP")], tier="now", default="the present plan stays", expires_h=72, dedupe_key="push|offer")
     set_setting("PUSH_OFFERED", f"{iso(now)} {aid}"); return aid
 
 def _parse(s):
@@ -185,10 +185,13 @@ def daily(now=None):
     return offer(now)
 
 def _answer(row, choice):
+    """His tap, answered in a plain sentence: WhatsApp and the dashboard show it after "Done: " (THIRD PR T14: never a bare True)."""
     c = str(choice or "").strip().upper()
-    if c == "PUSH START": return start()
-    if c == "PUSH STOP": return stop("his Stop")
-    if c == "PUSH KEEP": log("push: he kept the present plan"); return True
+    if c == "PUSH START":
+        if start(): end = dt.date.fromisoformat(_until()); return f"the push is on until {end.day} {end:%b}."
+        return "the push is already on." if S("PUSH_ON", bool) else "the push's date has passed; the present plan stays."
+    if c == "PUSH STOP": stop("his Stop"); return "the push is stopped; the month limits are back as they were."
+    if c == "PUSH KEEP": log("push: he kept the present plan"); return "the present plan stays."
     return False
 
 def register():
