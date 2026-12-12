@@ -715,7 +715,7 @@ WORD = "his word"                       # `checks` of a kept Short he posted wit
 LOOKS = ("short_look", "short_stranger")      # the checks that LOOK at the finished film (the look bar, the stranger)
 NOT_PART = ("not part of format", "a record, never a hold", "the look check is off", "the look bar is switched off")      # an N/A of a look row that is no check of the Short (contract.off, RECORD_NOTE, LOOK_OFF)
 
-def _named(text):
+def _names_in(text):
     import re as _re
     m = _re.search(r"\(([^()]*)\)\s*$", str(text or "")); return [n.strip() for n in (m.group(1) if m else "").split(",") if n.strip()]
 
@@ -743,7 +743,7 @@ def rule(sid, word=False):
     if str(row.get("status") or "").startswith("HELD (his word"): return "you said Don't publish"
     ck = str(row.get("checks") or "").strip()
     if word or ck.lower().startswith(WORD):
-        names = _named(ck) if ck.lower().startswith(WORD) else _named(row.get("status"))
+        names = _names_in(ck) if ck.lower().startswith(WORD) else _names_in(row.get("status"))
         if not names or not SH.judged_only({"id": sid, "status": "(" + ", ".join(names) + ")"}): return "it has a fault the pipeline found: your word overrules a judgement only"
     elif ck.lower() != "pass": return "not every check of it ran and passed"
     bad = looked_not(sid, word=bool(word or ck.lower().startswith(WORD)))
@@ -778,7 +778,7 @@ def approved(sid, kept_ok=False):
         if not kept_ok: _refuse(sid, why, now)
         return f"{sid} is not posted: {why}"
     upd = {"status": "APPROVED"}
-    if kept_ok and not str(row.get("checks") or "").strip().lower().startswith(WORD): upd["checks"] = f"{WORD} ({', '.join(_named(row.get('status')))})"[:120]
+    if kept_ok and not str(row.get("checks") or "").strip().lower().startswith(WORD): upd["checks"] = f"{WORD} ({', '.join(_names_in(row.get('status')))})"[:120]
     store().update("Specials", "id", sid, upd)
     out = short(sid) or {}
     if out.get("refused"): return f"{sid} is not posted: {out['refused']}"
