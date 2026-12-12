@@ -146,10 +146,13 @@ def test_s3_the_kept_shorts_card_offers_post_it_only_when_a_judgement_kept_the_l
         assert len(c) == 1, (sid, c); btn = [b[0] for b in json.loads(c[0]["buttons"])]
         if post: assert btn == ["Post it", "Keep it"] and "Post it posts that one" in c[0]["text"], c[0]
         else:
-            assert btn == [] and not NT.asks(c[0]) and "Post it" not in c[0]["text"] and "not a matter of taste" in c[0]["text"] and "Nothing for you to do." in c[0]["text"], c[0]      # was: Post it on every card
+            assert btn == [] and not NT.asks(c[0]) and "Post it" not in c[0]["text"], c[0]      # was: Post it on every card
+            if "not every gate ran" in status:      # JOINB (W9, 29d0e96 + 366c138, W's words by design): a round that could not run is said as such; no "Nothing for you to do"
+                assert "one round of its checks could not run" in c[0]["text"] and "Nothing for you to do." not in c[0]["text"], c[0]
+            else: assert "not a matter of taste" in c[0]["text"] and "Nothing for you to do." in c[0]["text"], c[0]
         assert SH.judged_only(rows[-1]) is post, sid
         if not post:
-            assert "The next Short is made after a 72-hour wait." in c[0]["text"], c[0]["text"]
+            assert ("the next Short is tried after a 72-hour wait." if "not every gate ran" in status else "The next Short is made after a 72-hour wait.") in c[0]["text"], c[0]["text"]
             assert SP._kept_answer(c[0], f"SHORTS KEPT POST {sid}").startswith("kept: it has a fault the pipeline found") and posted == []      # a typed or old tap posts nothing
     SP._kept_answer({}, "SHORTS KEPT POST SH209912120601"); assert posted == [("SH209912120601", True)]                                  # a judgement: his word posts it
 
