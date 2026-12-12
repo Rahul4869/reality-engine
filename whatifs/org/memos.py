@@ -397,6 +397,17 @@ STALL_KEY = "pipeline_stop|stall|"
 MADE = PASSED + ("HOLD_QC", "HELD_BY_OWNER", "STUCK_PRIVATE")      # a long video that was made (uploaded or waiting with its film)
 STALL_TOLD_BY = ("ladder", "money_stop")      # an open card of these kinds already told him why no long video starts (the ladder's Make it anyway; the month's money)
 
+def _money_stops(rows, now):
+    """DUET 20 (9): was the month's money stop told THIS month (BUDGET_MAIL_MONTH, or its alarm money_stop|<month> in any state - answered, lapsed)
+    and does the month's money still hold a new long video back (governor.can_start_episode refused for money)? Then nothing starts until the 1st
+    or his tap, and the stall alarm is not sent. A refusal that cannot be read counts as still holding."""
+    mk = now.strftime("%Y-%m")
+    if str(S("BUDGET_MAIL_MONTH") or "") != mk and not any(str(r.get("dedupe_key") or "") == f"money_stop|{mk}" for r in rows): return False
+    try:
+        from whatifs import governor as G
+        ok, why = G.can_start_episode(); return not ok and G.start_reason(why) == "money"
+    except Exception as e: log(f"the stall check: the month's money was not read ({scrub(e)[:100]}) - its money alarm stands", "WARN"); return True
+
 def stall(st=None, now=None):
     """TOOLS PART B W12 (REVIEW1 area 3 no. 12): a stall reaches him ONCE. A long video was due (a slot passed in the last STALL_DAYS days), none
     was made in those days and none is in the making, the pipeline is not paused, and no open card already says why (STALL_TOLD_BY): ONE alarm
@@ -418,6 +429,7 @@ def stall(st=None, now=None):
         last = max((t for t in (parse_iso(r.get("updated")) or parse_iso(r.get("slot_et")) for r in eps if r.get("status") in MADE) if t), default=None)
         rows = st.rows("Owner_Actions"); key = STALL_KEY + (last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else "never")
         if any(r.get("dedupe_key") == key for r in rows) or any(r.get("kind") in STALL_TOLD_BY and r.get("status") in ("OPEN", "QUEUED") for r in rows): return ""
+        if _money_stops(rows, now): return ""                       # DUET 20 (9): the month's money alarm told him why; "tries again at every run" would be a false cause
         return NT.send("pipeline_stop", f"No long video was made in {STALL_DAYS} days: the one due on {NT.his_time(slot)} was not made, and none is being made now. "
                        "The pipeline tries again at every run, and this message closes by itself when a video is in the making (Seen closes it now). Anything that needs you "
                        "is a card of its own on your list.", tier="now", dedupe_key=key)
