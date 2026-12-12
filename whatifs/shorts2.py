@@ -545,6 +545,7 @@ def write(topic, fmt, hook, ep, hist):
     if day: base += f"SERIES DAY: {day}\n" + (f"YESTERDAY (DAY {day - 1}) ENDED ON: '{topic['yesterday']}' - today keeps that promise.\n" if topic.get("yesterday") and day > 1 else "")      # COMPANY C1
     base += _company(topic, ep)                                         # COMPANY C2 (audit S3, S5, S8): what the company knows, capped at COMPANY_MAX characters
     base += _offer(fmt)                                                 # ROLES R2 (item 636): this week's occasions and rising angles, an offer taken only when it fits
+    from whatifs import seedbook as SEED; base += SEED.hints(topic)     # SEED (12 Dec): a seed's first-line ideas and first picture - hints, never fixed text ('' for any other topic)
     from whatifs.org import finance as FIN
     n = max(1, S("SHORTS_VARIANTS", int)) + FIN.boost("THINK_BOOST_VARIANTS")          # v12 V4: more scripts while the Claude credit's lane is open (they feed the blind jury)
     outs = ask_many([dict(role="short_writer", system=system, prompt=base + f"Variant {k + 1} of {n}: make it genuinely different from an obvious take.", episode=ep,
