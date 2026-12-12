@@ -336,7 +336,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     except UploadIdLost:                                                          # JOB 19 (3): the video is on YouTube, its id unknown - held, a ledger row (the next run asks the session first) and ONE alarm
         from whatifs.core import JOB
         _upload_unknown(path, session.get("loc") or "", "short" if short else "long", fsha, script_sha, led, now, body["status"],
-                        why=f"The upload of \"{str(title or 'your video').strip()[:80]}\" reached YouTube, but YouTube did not say which video it is, so it is not uploaded again.")      # its title, never an id
+                        why=f"The upload of \"{str(title or 'your video').strip()[:80]}\" reached YouTube, but YouTube did not say which video it is, so it is not uploaded again by this run.")      # its title, never an id; list R: "by this run" - what the NEXT run does is the sentence after it (a long upload with no script, or the ledger off: nothing checks first)
         raise
     except Exception:
         if session.get("loc") and session.get("asked") == "unknown": _upload_unknown(path, session["loc"], "short" if short else "long", fsha, script_sha, led, now, body["status"])      # PATCH2 P1: the question was lost on the last try - a row and ONE alarm, never a silent give-up
