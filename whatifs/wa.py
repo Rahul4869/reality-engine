@@ -278,6 +278,14 @@ def send_group(g, demo=False):
     send_buttons(txt, btns)
     return txt + (f"\n[chart: {os.path.basename(chart)}]" if chart else "")
 
+def _own_line(row, lbl):
+    """TOOLS PART B W2: a choice of a list says its own line - "Topic 3" carries the card's numbered line "3. ..." (at most 72 characters), so a
+    topic the phone's three lines left out is still read where he taps it; "" when the card numbers none."""
+    from whatifs import notify as NT
+    m = re.search(r"(\d+)$", str(lbl))
+    ln = next((x for x in NT.lines_of(row.get("text")) if m and re.match(rf"{m.group(1)}\.\s", x)), "") if m else ""
+    return ln.split(None, 1)[1][:72] if " " in ln else ""
+
 def send_card(aid):
     """A reply: one row - its text, what his silence does, and its buttons (more than three: a list whose rows are ACT|<id>|<i>)."""
     row = next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), None)
@@ -287,7 +295,7 @@ def send_card(aid):
     from whatifs import notify as NT                                     # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
     text = NT.phone(row, tail) if NT.phone_on() else str(row.get("text") or "") + ("\n" + tail if tail else "")
     pairs = [(str(lbl), f"ACT|{aid}|{i}") for i, (lbl, _v) in enumerate(btns)] if row.get("status") in ("OPEN", "QUEUED") else []
-    if len(pairs) > 3: send_list(text, "Choose", [(p, lbl, "") for lbl, p in pairs])
+    if len(pairs) > 3: send_list(text, "Choose", [(p, lbl, _own_line(row, lbl)) for lbl, p in pairs])
     elif pairs: send_buttons(text, pairs)
     elif btns and row.get("status") not in ("OPEN", "QUEUED"): text = NT.settled(row); send_text(text)      # TOOLS JOIN list R (job 16 T4; Duet's 4bb2f7a, on REVIEW1 A11's words): a settled question is never asked again - he reads what happened to it
     else: send_text(text + ("" if row.get("status") in ("OPEN", "QUEUED") else f"\n({str(row.get('status')).lower()})"))

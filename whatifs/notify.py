@@ -432,7 +432,8 @@ def sentences(text):
     (a quoted sentence inside a sentence: 'It opens "The moon stops." and promises ...')."""
     out = []
     for t in lines_of(text):
-        cuts = [m for m in re.finditer(r"(?<=[.!?])\s+(?![a-z])|(?<=[.!?]\")\s+(?![a-z])", t) if t[:m.start()].count('"') % 2 == 0]      # never inside quotes
+        cuts = [m for m in re.finditer(r"(?<=[.!?])\s+(?![a-z])|(?<=[.!?]\")\s+(?![a-z])", t) if t[:m.start()].count('"') % 2 == 0      # never inside quotes
+                and not re.fullmatch(r"\s*\d{1,3}[.)]", t[:m.start()])]                                       # W2: nor after a list's "1." at a line's start
         out += [x for x in (t[a:b].strip() for a, b in zip([0] + [m.end() for m in cuts], [m.start() for m in cuts] + [len(t)])) if x]
     return out
 
@@ -442,8 +443,12 @@ def labels(row):
     except Exception: return []
 
 def says_button(s, names):
-    """TOOLS PART B W2 (ruling A5): does sentence `s` say what one of his buttons does - it names the button's words, as they are written on it?"""
-    return any(re.search(r"(?<![A-Za-z0-9])" + re.escape(b) + r"(?![A-Za-z0-9])", s) for b in names)
+    """TOOLS PART B W2 (ruling A5): does sentence `s` say what one of his buttons does - it names the button's words, as they are written on it
+    (a numbered one also by its range: "Topic 1 to Topic 8" names "Topic 3")?"""
+    def _in_range(b):
+        m = re.fullmatch(r"(.+) (\d+)", str(b))
+        return bool(m) and any(int(a) <= int(m.group(2)) <= int(z) for a, z in re.findall(re.escape(m.group(1)) + r" (\d+) to " + re.escape(m.group(1)) + r" (\d+)", s))
+    return any(re.search(r"(?<![A-Za-z0-9])" + re.escape(b) + r"(?![A-Za-z0-9])", s) or _in_range(b) for b in names)
 
 def phone_lines(text, n=PHONE_LINES, width=PHONE_LINE_CHARS, buttons=()):
     """A row's words as at most `n` lines for a phone: its first sentences, each whole when it fits `width` characters, else its whole words that

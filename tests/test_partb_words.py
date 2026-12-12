@@ -1,7 +1,6 @@
 """TOOLS PART B (builder W, 12 Dec 2026): the words he reads - every card read as he reads it, on WhatsApp, on the dashboard and in the e-mail's
 first lines. One test an item (W1-W4, W6-W10, W12, W13); each is red on 8015d81 and green with its commit. Every rule runs through the real code."""
 import datetime as dt, json, re
-import pytest
 from whatifs import core, notify as NT
 
 Z = "%Y-%m-%dT%H:%M:%SZ"
@@ -61,6 +60,57 @@ def test_w2_a_script_preview_card_shows_its_opening_and_its_promise_and_stays_of
     assert "'The Moon Stops'" in out and '"Tonight the moon stops. Everyone looks up."' in out and "promises what one night without the moon would cost us" in out, out
     assert "Approve makes it your next long video; Reject drops it." in out and "e-mail" not in out, out
     assert "Moon" not in DS._text(row) and "Approve" in json.dumps(json.loads(row["buttons"]))      # the privacy choice stays: the dashboard shows its plain name only
+
+
+# ------------------------------------------------------------------ W2: every tap on the card is said on the card, and a numbered list stays one line a topic
+def _named(r):
+    """The buttons of row r that its WhatsApp words (notify.phone) never name."""
+    words = NT.phone(r, "")
+    return [b for b in NT.labels(r) if not NT.says_button(words, [b])]
+
+def test_w2_every_tap_of_the_pick_pin_review_ab_breakout_and_week_cards_is_said_on_the_card(monkeypatch, setting):
+    from whatifs import publish as PUB, packaging as PK, ladder as LAD, touches as TO, contract as CON
+    from tests import test_v12_owner as OW, test_v12_afb_bowner as AF, test_roles_o as RO
+    setting("TWO_SCREENS_ON", "TRUE"); setting("PHONE_SHAPE_ON", "TRUE")
+    monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": True)
+    for site in [x for x in OW.ROAD if x[0] in (1, 27)]: site[-1](monkeypatch, setting)      # the pin card and the title pick, as PART 2 drives them
+    st = core.store(); now = core.now_utc()
+    st.append("Episodes", [{"episode_id": "EPW2", "yt_id": "vW2", "slot_et": (now - dt.timedelta(days=1)).strftime(Z), "status": "LIVE", "title": "The Moon Stops"}])
+    st.append("Packaging_Tests", [{"episode_id": "EPW2", "yt_id": "vW2", "variant": k, "title": f"T {k}", "thumb_file": ""} for k in "AB"])
+    setting("NATIVE_TEST_REMINDER_ON", "TRUE"); PK.ab_ready(now)
+    st.append("Ladder", [{"id": "SHW2", "topic": "moons", "title": "Moon Short", "yt_id": "ytW2", "state": "POSTED"}])
+    LAD.order_followup("SHW2", "ytW2", 900, 100, 48, now=now)
+    setting("WEEK_PICK_ON", "TRUE"); RO._bench(4); TO.week_pick(now)
+    AF._quiet(monkeypatch); vid = AF._long("EPW2R", "UPLOADED"); CON.await_approval("EPW2R", vid, core.iso(AF.SLOT), "s")
+    rows = {r["kind"]: r for r in st.rows("Owner_Actions")}
+    for k in ("pin_comment", "title_pick", "ab_ready", "breakout", "week_pick", "creative_review"):
+        assert k in rows and not _named(rows[k]), (k, _named(rows.get(k) or {"buttons": "[]"}), NT.phone(rows[k], "") if k in rows else "")
+    assert "Moon Short" in rows["breakout"]["text"] and "SHW2" not in rows["breakout"]["text"]                     # W6: named by its title
+    assert "vidROW1" not in rows["pin_comment"]["text"] and "API" not in rows["pin_comment"]["text"]
+    w = NT.phone(rows["week_pick"], "")
+    assert "\n1. Headline 0" in w and not re.search(r"^\d+\.$", w, re.M), w                                         # a numbered line is one line, never "1." alone
+    assert NT.sentences("1. Headline 0\n2. Headline 1") == ["1. Headline 0", "2. Headline 1"]
+    from whatifs import wa as WA
+    assert WA._own_line(rows["week_pick"], "Topic 2") == "Headline 1" and WA._own_line(rows["breakout"], "Stop it") == ""      # a list's choice carries its own line
+
+
+def test_w2_the_ready_short_card_says_what_remake_does_and_its_subject_stays(monkeypatch, setting):
+    from tests import test_mend_11dec as M
+    SH, SP, sid, posted = M._short8(monkeypatch, setting, sid="SH209912120302"); M._queued(monkeypatch)
+    setting("TWO_SCREENS_ON", "TRUE"); setting("PHONE_SHAPE_ON", "TRUE"); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    SH._hand_over({"id": sid}, M._SC8, "x.mp4", None, 0, core.now_utc(), gates=M._GATES8)
+    r = _open("special_ready"); assert len(r) == 1 and not _named(r[0]), (r, NT.phone(r[0], "") if r else "")
+    assert NT.sentences(r[0]["text"])[0] == "Your new Short waits for your Approve (nothing is posted yet)."      # the e-mail's subject is still this sentence
+
+
+def test_w6_the_pin_region_late_upload_pick_below_bar_and_skipped_cards_name_no_id(monkeypatch, setting):
+    from whatifs import publish as PUB
+    from tests import test_v12_owner as OW
+    setting("TWO_SCREENS_ON", "TRUE"); monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": True)
+    for site in [x for x in OW.ROAD if x[0] in (1, 3, 18, 28, 29, 30)]: site[-1](monkeypatch, setting)      # PART 2's own drivers
+    kinds = ("pin_comment", "region", "uploads_private", "pick_ack", "below_bar", "slot_skipped")
+    rows = [r for r in core.store().rows("Owner_Actions") if r["kind"] in kinds]
+    assert {r["kind"] for r in rows} == set(kinds) and not [r for r in rows if re.search(r"EPROW|vidROW|\(\)", r["text"])], [r["text"][:120] for r in rows]
 
 
 # ------------------------------------------------------------------ W3: the keys with no end date are ONE card, which leaves by itself when settled
