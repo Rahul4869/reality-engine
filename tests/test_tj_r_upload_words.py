@@ -1,4 +1,4 @@
-"""TOOLS JOIN PART B, list R (rework of Duet's 7cd5493 / 4baf4fc, JOB 19 (3)): the "done, id unknown" alarm never says both "it is not uploaded
+"""TOOLS JOIN PART B, list R (rework of Duet's ea4d692 / 7cd5493, JOB 19 (3)): the "done, id unknown" alarm never says both "it is not uploaded
 again" and "it can be uploaded a second time". An upload with no script (Case Files, spinoff.py) has nothing that asks YouTube first on the next
 run (publish._upload_unknown: kept False), so the sentence before must speak of THIS run only. Real path of publish.yt_upload against a planted
 network; fake mode otherwise."""
