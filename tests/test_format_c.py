@@ -1,6 +1,6 @@
 """PART B LIST C (the desk, 12 Dec 2026; NOTES/LIVE_AUDIT/TOOLS_PARTB_FORMATC_BRIEF.md) - FORMAT C "The whole story": the whole what-if inside one Short
 of about 2:00 to 2:45, built on the machinery of the scenes formats A and B. Every rule is proven both ways: it passes when kept and fails when broken."""
-import json, math, os, re
+import json, math, os
 import pytest
 from whatifs import core, contract as CON, formats as FMT, shorts2 as SH, fakes as FK, shortab as AB, costguard as CG
 from whatifs.org import shortseat as SEAT

@@ -1,14 +1,17 @@
 """THIRD PR (the desk's ruling, 12 Dec 2026): GitHub's two-factor sign-in is a duty of EVERY owner, so it is a row of the seed (whatifs/org/seed/duties.json),
 dated after:setup+30 - never his own date (tests/test_v12_b10.py: the seed is the same for every owner; his date goes in the delivery note). It reaches
 him seven days before its day with a Done button, turns urgent once if the day passes undone, and leaves by itself when he taps Done."""
-import datetime as dt, json
-from whatifs import core, notify as NT
+import datetime as dt
+import json
+
+from whatifs import core
+from whatifs import notify as NT
 from whatifs.org import duties as DUT
 
 WHAT = ("GitHub two-factor sign-in: turn it on yourself before the date GitHub gave you (GitHub > Settings > Password and authentication). "
         "Save the recovery codes it shows once")
 
-def _d(y, m, d): return dt.datetime(y, m, d, 9, tzinfo=dt.timezone.utc)
+def _d(y, m, d): return dt.datetime(y, m, d, 9, tzinfo=dt.UTC)
 def _cards(st): return [r for r in st.rows("Owner_Actions") if r["kind"] == "duty" and WHAT in str(r.get("dedupe_key") or "")]
 
 

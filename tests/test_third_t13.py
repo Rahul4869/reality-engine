@@ -4,13 +4,16 @@
 tick - and wrote last month's two figures though they had not changed. MENDED: the snapshot's tabs come in the tick's one batch read
 (manage.TICK_TABS) and governor.record_month_close writes a figure only when it changed. Nothing a tick does is left out: the same action, the
 same snapshot, the same writes when a figure changes (tests/test_v12_strategy.py)."""
-import copy, re
-from whatifs import core
+import copy
+import re
+
 from tests.test_job2b_tick import _live, _on_sheet
+from whatifs import core
 
 
 def _idle_tick_as_live(monkeypatch, setting):
-    from whatifs import manage as MG, dash as DS
+    from whatifs import dash as DS
+    from whatifs import manage as MG
     from whatifs.org import finance as FIN
     _live(setting); setting("PRODUCE_AHEAD_HOURS", "0"); setting("DASH_ON", "TRUE")
     snaps = []
@@ -18,7 +21,7 @@ def _idle_tick_as_live(monkeypatch, setting):
     MG.tick(); MG.tick()                                                                        # the day's first tick did its daily work (and what it spent moved the month's figure); the next is the idle tick of every half hour
     local = core.store(); d = copy.deepcopy(local.d)
     local.d = copy.deepcopy(d); monkeypatch.setattr(core, "_store", local); FIN.forget(); core._settings_cache = None
-    G, sent, _dispatched = _on_sheet(monkeypatch, True)
+    _G, sent, _dispatched = _on_sheet(monkeypatch, True)
     answer, cells = core.requests.request, []
     def keep(method, url, **kw):
         if method != "GET" and "/values/Settings" in url: cells.extend(r[0] for r in (kw.get("json") or {}).get("values") or [])

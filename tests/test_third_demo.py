@@ -2,8 +2,10 @@
 Sheet the Shorts mix A 42 / B 25 / C 33, and its first Short is drawn by its id (SH + the minute; formats.short_pick), so a third of the minutes drew
 the whole story C (about 2:20) - longer than the demo's small long video, and red on tests/test_v12_b10.py's one long video and one Short. The demo's
 own Sheet now draws no C (tools/demo.py own_sheet); the rehearsal makes the whole story, and the owner's own Sheet keeps its share."""
-from whatifs import core, formats as FMT, manage as MG
 from tools import demo as DM
+from whatifs import core
+from whatifs import formats as FMT
+from whatifs import manage as MG
 
 DAY = [f"SH20261212{m // 60:02d}{m % 60:02d}" for m in range(24 * 60)]      # the first Short's id at every minute of a day
 
