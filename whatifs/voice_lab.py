@@ -35,7 +35,7 @@ def main(backend=None):
         html.append("</ul><p>E is voice C with the human pacing switched off, for comparison. If you don't choose within 72 hours, A is used.</p>")
         NT.mail("voice_pick", "Fallback narrator voice (optional - your designed character voices are used)", "".join(html), buttons=[("Noted", "NOTED")],      # v10.2 (#9)
                 default="voice A is used", expires_h=S("VOICE_WAIT_HOURS", float),          # v12 B-OWNER: what the tick does at silence (manage: VOICE_WAIT_HOURS)
-                text="Voice samples are in your e-mail. To choose one, type A, B, C or D in the Sheet's VOICE cell.")
+                text="Voice samples are in your e-mail. To choose one, type A, B, C or D in the Sheet's VOICE cell. Noted closes this message.")      # JOINB J8 (W-b)
     return links
 
 if __name__ == "__main__":

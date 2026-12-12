@@ -238,7 +238,8 @@ def audit_nudge(eps):
     if st_ == "not_sent":
         NT.mail("api_audit", "Reminder: send the YouTube API audit form", dedupe_key="api_audit", html="<p>Your first video is uploaded but stays <b>private</b>, and new videos are paused, until Google approves this project (the YouTube API audit).</p>"
                   "<p>The form is not sent yet. Your setup papers have it step by step, with every answer written out (the audit step, Part B); it takes about 20 minutes. "
-                  "After sending it, write \"sent\" in your Sheet's Settings tab on the line API_AUDIT_STATUS.</p>")
+                  "After sending it, write \"sent\" in your Sheet's Settings tab on the line API_AUDIT_STATUS.</p>"
+                  "<p>Done closes this reminder; while the form is not sent it comes again after 6 days.</p>")      # JOINB J8 (W-b): his one button said
     else:
         NT.mail("api_audit_wait", "Waiting for the YouTube API audit", html="<p>The audit form was sent. New videos are paused until Google approves it, so no money is spent on videos that would stay private.</p>"
                   "<p>When Google's approval email arrives, write \"approved\" in your Sheet's Settings tab on the line API_AUDIT_STATUS; production restarts by itself within 30 minutes. "
@@ -710,7 +711,8 @@ def pr_ready():
     merge = f"https://github.com/{repo}/issues/new?title={quote('MERGE #' + n)}&body={quote('Press Submit new issue. The robot merges the change only if every check is still green.')}"
     html = (f"<p><b>A code change passed every check</b> (Plan Guard, all unit tests, the full offline rehearsal):<br>#{n} {title}</p>"
             f"<p><a href='{merge}'>Merge it: click, then press the green <b>Submit new issue</b></a></p><p><a href='{url}'>Review it on GitHub first</a> "
-            "(the green Merge button there works too).</p><p>After the merge the next half-hourly run uses the new pipeline by itself. To drop the change, close the pull request.</p>")
+            "(the green Merge button there works too).</p><p>After the merge the next half-hourly run uses the new pipeline by itself. To drop the change, close the pull request.</p>"
+            "<p>Merge merges it if every check is still green; Reject closes the pull request and the change is dropped.</p>")      # JOINB J8 (W-b): both buttons said
     try: NT.mail("build_ready", f"Change ready to merge: #{n}", html, buttons=[("Merge", f"MERGE #{n}"), ("Reject", f"REJECT #{n}")], default="it waits; it closes after 7 days", expires_h=168, dedupe_key=f"build|{n}"); return merge
     except Exception as x: log(f"change-ready email failed: {scrub(x)}", "WARN"); return None
 

@@ -294,7 +294,7 @@ def _r38(mp, setting):                                                         #
 def _r39(mp, setting):
     import tools.repair as RP
     RP._tell_owner("whatifs/premise.py", "this file guards money, quality or publishing")
-VOICE_TEXT = "Voice samples are in your e-mail. To choose one, type A, B, C or D in the Sheet's VOICE cell."
+VOICE_TEXT = "Voice samples are in your e-mail. To choose one, type A, B, C or D in the Sheet's VOICE cell. Noted closes this message."      # JOINB J8 (W-b): its button said
 
 # THE TABLE OF PART 2 (one table: step 2a types the 17 rows of manage.py and episode.py, step 2b the other 22):
 # (#, place, kind, subject, "row" = one row of its kind / "copy" = no new row (the screens carry it through another row), its key, what else the row holds, the call)
