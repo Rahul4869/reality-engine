@@ -440,6 +440,8 @@ def test_k4_a_rewrite_of_a_format_b_short_keeps_its_bar_and_its_series(monkeypat
 def test_k6_a_scenes_short_buys_the_same_clips_and_costs_the_same_with_the_sights_lever_false_or_true(monkeypatch, setting, tmp_path):
     from whatifs import shorts2 as SH, costguard as CG
     from whatifs.org import shortseat as SEAT
+    from whatifs import governor as G
+    monkeypatch.setattr(G, "short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # JOINB (34adf3c, the desk's ruling: seconds, never the count): the month's bridge held still - here the lever alone moves
     out = {}
     for fmt in ("A", "B"):
         sc = SH.write({"premise": "What if you woke up on Mars?", "origin": "bench"}, fmt, "question", f"SH20991211090{len(out)}", [])
