@@ -189,6 +189,29 @@ def CK_assets(ep):
     return CK._assets_of(next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep))
 
 
+# ------------------------------------------------------------------ J9: format B's badge clear of the Shorts player's own buttons
+@pytest.mark.parametrize("ratio,adv", [(0.47, 0.55), (0.62, 0.62), (0.72, 0.62)])
+def test_j9_the_badge_box_stays_between_0044_and_082_of_the_width_centred_or_the_readable_floor_wins_with_one_row(tmp_path, monkeypatch, ratio, adv):
+    """As W built it the box was about 83% of the width (0.08-0.91), its right end under the player's buttons. BADGE_SPAN is YouTube's own drawing of
+    the vertical safe area (48 px left, 192 px right of 1080)."""
+    from whatifs import shortab as AB
+    from tests.test_join5_type import B_PLAN
+    m = {"font": AB.FONT, "ratio": ratio, "top": 0.25, "adv": adv, "k": None, "measured": True}
+    monkeypatch.setattr(AB, "measure", lambda h: m); monkeypatch.setattr(AB, "ANTON", str(tmp_path / "no_font_here.ttf"))
+    W, H = 1080, 1920; pl = dict(B_PLAN); text = open(AB.ass({"units": []}, str(tmp_path / "b.ass"), pl, W, H), encoding="utf-8").read()
+    st = [ln for ln in text.splitlines() if ln.startswith("Style: Badge,")][0].split(",")
+    bs, bo, ml, mr = int(st[2]), int(st[16]), int(st[19]), int(st[20])
+    assert AB.BADGE_SPAN == (0.044, 0.82) and ml == round(W * 0.044) + bo and W - mr == round(W * 0.82) - bo, (ml, mr, bo)      # centred on its space
+    widest = max(AB._width(t, bs, W, H, m) for t in ("WRONG WAY", "RIGHT WAY"))
+    held = ml - bo + (W - ml - mr - widest) / 2.0 >= W * 0.044 - 1 and ml - bo + (W - ml - mr + widest) / 2.0 + 2 * bo <= W * 0.82 + 1
+    assert bs >= AB.least_size(H, m) and (held or bs == AB.least_size(H, m)), (bs, widest, ml, mr)
+    assert bool(pl["type"].get("badge_wide")) == (not held), pl["type"]
+    if not held:
+        monkeypatch.setattr(AB, "_probe", lambda p: (W, H)); monkeypatch.setattr(AB, "_frame", lambda *a, **k: None); monkeypatch.setattr(AB, "text_height", lambda *a, **k: int(0.05 * H))
+        r = AB.type_report("made.mp4", pl, [])
+        assert not [x for x in r["problems"] if "badge" in x] and "readable floor" in r["badge_row"] and "0.82" in r["badge_row"], r      # a row, never a hold
+
+
 # ------------------------------------------------------------------ J6: a re-made thumbnail is known to the estimate (JOIN5 + D9b)
 def test_j6_a_remade_key_art_is_inside_the_estimates_ceiling_no_warn_and_a_runaway_still_is_an_overrun(monkeypatch):
     from whatifs import costguard as CG

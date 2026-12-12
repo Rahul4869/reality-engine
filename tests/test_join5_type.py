@@ -43,6 +43,12 @@ def test_every_style_of_words_is_set_so_its_capitals_reach_the_aim_by_the_measur
         sz = pl["type"]["sizes"]; lo = AB.least_size(H, m)
         for st, fs in (("Cap", AB.CAP_FS), ("Top", AB.TOP_FS), ("Label", AB.LABEL_FS), ("Stamp", AB.STAMP_FS), ("Bar", AB.BAR_FS), ("Badge", AB.BADGE_FS)):      # TOOLS PART B W11: the badge too
             style = int([ln for ln in text.splitlines() if ln.startswith(f"Style: {st},")][0].split(",")[2])
+            if st == "Badge":                                                                         # JOINB J9 (the desk's figure): the badge's box stays inside BADGE_SPAN of the width,
+                span = W * (AB.BADGE_SPAN[1] - AB.BADGE_SPAN[0])                                       # clear of the player's buttons - at the aim when the span holds it, else set smaller
+                wide = max(AB._width(t, style, W, H, m) for t in ("WRONG WAY", "RIGHT WAY"))           # to the span, never under the readable floor (the floor wins: type_report's row)
+                tp = pl["type"]; floor_won = style == lo and (tp.get("badge_wide") is True or "badge_band" not in tp)      # the floor won: the plan says so where a badge is drawn
+                assert style == sz[st] >= lo and (100.0 * ratio * style / H >= aim - 1e-9 or wide <= span or floor_won), (st, style, ratio, wide, span, tp.get("badge_wide"))
+                continue
             assert style == sz[st] >= int(H * fs) and 100.0 * ratio * style / H >= aim - 1e-9, (st, style, ratio)
             for t, y, s, k, w in _events(text, st):
                 s = s or style

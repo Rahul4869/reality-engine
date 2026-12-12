@@ -31,6 +31,7 @@ BAR_BOX_Y = 0.212                # J3: the top of the bar itself, under its labe
 BADGE_FS = 0.042                 # TOOLS PART B W11: format B's badge (WRONG WAY / RIGHT WAY), its designed size - raised to SHORT_TYPE_AIM_PCT by `sizes` as every style
 BADGE_TOP = 0.64                 # W11 (the desk's ruling (b)): the badge stands under the captions, its box from here down, never touching their last line ...
 BADGE_LOW = 0.80                 # ... and its box never past this share of the height (TYPE_CAP's end: the platform's buttons below)
+BADGE_SPAN = (0.044, 0.82)       # JOINB J9: ... and its box between these shares of the width (YouTube's own drawing of a vertical video's safe area: 48 px left, 192 px right of 1080 - the Shorts player's buttons stand on the right), centred on that space; the words set smaller to fit, never under least_size (the readable floor wins, and type_report says so)
 FONT = "Anton"                   # JOIN5: the ASS Fontname of every style of words a scenes Short burns in (a test names another INSTALLED font to prove the measuring)
 RATIO_SAFE = 0.47                # JOIN5: the capitals' height per ASS size when the measurement cannot be made (below every figure GitHub measured for Anton, 0.485)
 PROBE = "HOME WATER"             # JOIN5: the capitals the measurement draws (round and flat letters, as a caption has)
@@ -598,6 +599,10 @@ def ass(tl, path, pl, W, H):
     bo = max(4, int(H * 0.012)); bgs = sz["Badge"]                  # W11: the badge's box reaches `bo` round its line (BorderStyle 3)
     badge_y = max(int(H * BADGE_TOP), H - cap_mv + edge(cap) + 3 + 2 * bo)      # its box's top at least `bo` under the captions' last line, their edge and shadow
     bgs = max(least_size(H, m), min(bgs, int(H * BADGE_LOW) - bo - badge_y))     # a very short font's aim past BADGE_LOW: set smaller, never under least_size
+    bl, br = int(round(W * BADGE_SPAN[0])) + bo, int(round(W * BADGE_SPAN[1])) - bo      # JOINB J9: the words' room inside the box's span (its edge `bo` each side)
+    bw_ = max(("WRONG WAY", "RIGHT WAY"), key=lambda t: _width(t, bgs, W, H, m))
+    bgs = max(least_size(H, m), min(bgs, _fit(bw_, bgs, br - bl, W, H, m)))      # set smaller to hold the span, never under least_size
+    b_wide = _width(bw_, bgs, W, H, m) > br - bl                   # the floor won: the box reaches past the span (type_report's one row)
     head = ("[Script Info]\nScriptType: v4.00+\nWrapStyle: 2\nPlayResX: %d\nPlayResY: %d\n\n[V4+ Styles]\n" % (W, H) + _STYLE_FMT
             + style % ("Cap", FONT, cap, "&H00FFFFFF", edge(cap), 3, 2, cap_mv)
             + style % ("Top", FONT, top, "&H00FFFFFF", edge(top), 3, 8, int(H * 0.07))
@@ -605,11 +610,11 @@ def ass(tl, path, pl, W, H):
             + style % ("Stamp", FONT, stp, acc, edge(stp), 4, 8, int(H * 0.15))
             + style % ("Bar", FONT, bfs, "&H00FFFFFF", edge(bfs), 3, 8, int(H * BAR_Y))
             + "Style: Box,%s,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % FONT
-            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,40,40,%d,1\n" % (FONT, bgs, bo, badge_y)
+            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,%d,%d,%d,1\n" % (FONT, bgs, bo, bl, W - br, badge_y)
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
     pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
-                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}))      # W11: where the badge's box stands, for type_report
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}))      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
@@ -749,6 +754,8 @@ def type_report(path, pl, units):
         bh_ = sorted(text_height(_frame(path, (float(x["start"]) + float(x["end"])) / 2, w, h), int(h * float(bb[0])), min(h, int(h * float(bb[1])) + 1), boxed=True) for x in tags)
         out["badge_pct"] = gp = round(100.0 * (bh_[0] if bh_ else 0) / h, 1)
         if gp < mn - 1e-9: p.append(f"the badge (WRONG WAY / RIGHT WAY) is {gp:g}% of the frame height (at least {mn:g}%)")
+        if m.get("badge_wide"):                                # JOINB J9: one plain row - the readable floor won over the player's buttons (not a problem: the words stay readable)
+            out["badge_row"] = f"the badge (WRONG WAY / RIGHT WAY) is set at its readable floor and its box still reaches past {BADGE_SPAN[1]:g} of the width, near the player's buttons: the floor wins"
     return out
 
 
