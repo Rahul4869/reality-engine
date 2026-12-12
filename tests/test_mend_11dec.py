@@ -348,7 +348,7 @@ def test_k3_a_kept_short_is_not_counted_and_waits_held_wait_h_as_a_held_one(monk
     monkeypatch.setattr(LAD, "open_orders", lambda: [{"video_key": "SHW1", "plan": ""}]); monkeypatch.setattr(SH, "_order_premise", lambda q: "a new topic")
     assert SH.order_due(now) == {"video_key": "SHW1", "plan": ""}                                            # the weekly cap counts no kept Short
     import inspect; src = inspect.getsource(SH.run)
-    assert src.index("elif publish: rec.update(_hand_over(") < src.index("LAD.order_done(topic[\"follow_of\"], ep, now)") and 'if _kept(rec): LAD.order_tried(topic["follow_of"], "made and kept, not posted: "' in src      # (a)
+    assert src.index("elif publish: rec.update(_hand_over(") < src.index("LAD.order_done(topic[\"follow_of\"], ep, now, kept=") and "made and kept" not in src.split("LAD.order_done(topic[\"follow_of\"], ep, now, kept=")[0].split("elif publish: rec.update(_hand_over(")[1]      # (a); LIST D (D4): a kept follow-up closes its order (tests/test_partb_d_reorder.py)
 
 def test_k3_the_stop_after_three_kept_shorts_sends_one_card_and_either_answer_clears_it(monkeypatch, setting):
     import datetime as dt

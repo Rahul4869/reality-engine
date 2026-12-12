@@ -1270,9 +1270,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"].get("units") or []))      # v12 V2c-b: every Short is a step on the ladder - its numbers decide whether its topic gets the long video
         if gf is not None and not gf["ok"]: rec.update(_file_hold(rec, gf, publish))      # v12 V2d-b: made, kept, on the ladder - and NOT handed to Publishing; J4: no Approve is put to him (item 619)
         elif publish: rec.update(_hand_over(rec, sc, out, made.get("cover"), reviewed, now, gates=(g, gf)))
-        if brk:                                                 # K3 (a) (MEND list): the order is closed only by a Short that goes out (an approved long-video breakout has two); a kept one is a try
-            if _kept(rec): LAD.order_tried(topic["follow_of"], "made and kept, not posted: " + str(rec.get("status"))[:100], now)
-            else: LAD.order_done(topic["follow_of"], ep, now)
+        if brk:                                                 # LIST D (D4): a follow-up MADE is the order's paid Short - kept or not; a kept one is never ordered again (16 paid Shorts in 96 hours)
+            LAD.order_done(topic["follow_of"], ep, now, kept=str(rec.get("status")) if _kept(rec) else "")
         log(f"Short {ep} ({fmt} '{FMT.short_name(fmt)}', hook {arch}{', holdout' if choice.get('holdout') else ''}; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): "
             f"{sc['title']} -> {rec['status']}", episode=ep)
         return dict(rec, ok=True, path=out)

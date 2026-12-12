@@ -423,13 +423,14 @@ def order_tried(key, why, now=None):
     try: store().update(QUEUE, "video_key", key, {"plan": f"1 follow-up Short; last try {iso(now or now_utc())}: {str(why)[:160]}"})
     except Exception as e: log(f"order note not written: {scrub(e)[:80]}", "WARN")
 
-def order_done(key, short_id, now=None):
-    """The follow-up Short was made: the order is closed with the Short that paid it, and its overdue memo (if one was written) with that proof."""
+def order_done(key, short_id, now=None, kept=""):
+    """The follow-up Short was made: the order is closed with the Short that paid it, and its overdue memo (if one was written) with that proof.
+    LIST D (D4): `kept` = the status of a follow-up that was made and KEPT - it paid its pictures, so it closes the order too (on the plan's words)."""
     st = store(); q = next((x for x in st.rows(QUEUE) if x.get("video_key") == key and x.get("status") in ("ORDERED", "OVERDUE", "APPROVED", "FOLLOWUP 1")), None)
     if not q: return False
     left = max(0, int(_n(q.get("left"), 1)) - 1)
     st.update(QUEUE, "video_key", key, {"left": left, "status": q["status"] if left > 0 else "DONE", "done": short_id,
-                                        "plan": str(q.get("plan") or "").split("; last try ", 1)[0]})      # JOIN4: this try ended in a Short - its start mark (REVIEW1 S2) never makes the next follow-up wait ORDER_WAIT_H
+                                        "plan": str(q.get("plan") or "").split("; last try ", 1)[0] + (f"; made and kept, not posted: {str(kept)[:100]}" if kept else "")})      # JOIN4: this try ended in a Short - its start mark (REVIEW1 S2) never makes the next follow-up wait ORDER_WAIT_H
     try:
         from whatifs.org import runner as ORG, memos as MEM
         if ORG.on():
