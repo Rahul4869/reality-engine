@@ -50,6 +50,19 @@ def test_to2_a_refused_read_of_a_pull_request_is_never_an_open_one_or_a_fork(git
     BLD.ensure_registered(); aid = BLD.build_ready("7", "feature")
     assert BLD.sweep() == 0 and _card(aid)["status"] == "OPEN"                                                # could not look: the card stays, nothing is closed on a guess
 
+def test_to2_an_empty_answer_is_could_not_read_never_no_pull_request_or_green(github):
+    ans, sent = github
+    for body in ({}, [], "", {"message": "ok"}):                                         # a token that may not read can be answered 200 with nothing in it
+        ans["/pulls/9"] = (body, 200)
+        with pytest.raises(RuntimeError, match="could not read pull request #9"): BLD.pr_state("9")
+        ok, msg = BLD.merge_pr("9"); assert not ok and "could not read" in msg and not [s for s in sent if s[0] == "put"], msg
+    ans["/pulls/9"] = ({"head": {"sha": "abc", "repo": {"full_name": "owner/repo"}}, "state": "open", "merged": False}, 200)
+    for body in ({}, {"total_count": 3}):                                                  # check runs that are not there are never "green" nor "pending"
+        ans["check-runs"] = (body, 200)
+        with pytest.raises(RuntimeError, match="could not read check-runs"): BLD.commit_state("abc")
+        with pytest.raises(RuntimeError, match="could not read check-runs"): BLD.pr_state("9")
+    ans["check-runs"] = ({"total_count": 0, "check_runs": []}, 200); assert BLD.commit_state("abc") == "pending"      # a commit with no run yet: pending, as GitHub says
+
 def test_to2_refused_check_runs_are_never_pending_for_ever(github):
     ans, _ = github
     ans["/pulls/8"] = ({"head": {"sha": "abc", "repo": {"full_name": "owner/repo"}}, "state": "open", "merged": False}, 200)
@@ -365,3 +378,33 @@ def test_to4_the_humour_share_row_no_code_reads_is_marked_retired_on_his_sheet_o
     assert MG.retired_marks(st) == ["HUMOUR_SHARE"] and MG.retired_marks(st) == []
     row = next(r for r in st.rows("Settings") if r.get("key") == "HUMOUR_SHARE")
     assert row["value"] == "20" and row["note"].startswith("RETIRED: MEND2 M2 ruling 4")       # his value stays as he last saw it
+
+
+# ------------------------------------------------------------------ TO1 (c, d, g): free money first, the maintenance part last; a repair has no upper stop
+def _a_month_with_free_money(setting):
+    setting("SHORTS_PER_MONTH", "4"); setting("BUILDS_ON", "TRUE")
+    sp = G.split(); free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"]
+    assert free > 2 * BLD.est_inr(), sp                                                    # the month's videos leave room beside them
+    return free
+
+def test_to1c_a_build_is_paid_from_the_free_money_first_and_the_maintenance_part_stays_whole(github, setting):
+    free = _a_month_with_free_money(setting); whole = core.S("BUDGET_MAINT_RESERVE_INR", float)
+    fit, can = G.split()["fit"], G.can_start_episode()[0]
+    assert BLD.request_build("Show a small countdown clock in the cold open", "tweak") and G.builds_spent_inr() == pytest.approx(BLD.est_inr())
+    assert G.build_reserve_used_inr() == 0.0                                               # the free money paid it
+    sp = G.split(); assert sp["fit"] == fit and G.can_start_episode()[0] == can              # no video of the month lost a rupee it needs
+    left = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"]
+    assert left == pytest.approx(free - BLD.est_inr(), abs=1.0)
+    assert G.build_room_inr(repair=True) >= whole                                          # the maintenance part waits whole for a repair
+
+def test_to1c_the_maintenance_part_pays_only_what_the_free_money_could_not(setting):
+    setting("SHORTS_PER_MONTH", "40")                                                       # no free money: the plan is more than fits
+    core.cost(G.BUILD_ITEM, "anthropic", 1, 0.5, "build", role=G.BUILD_ITEM, basis="estimate"); core.flush_costs()
+    assert G.build_reserve_used_inr() == pytest.approx(G.builds_spent_inr())               # all of it on the maintenance part, as before
+
+def test_to1dg_two_repairs_in_one_month_both_start(github, setting):
+    _a_month_with_free_money(setting)
+    assert BLD.request_build("REPAIR. the Shorts job stops: a traceback in shorts2", "repair")
+    assert BLD.request_build("REPAIR. the tick stops: a traceback in manage", "repair")
+    assert G.builds_spent_inr() == pytest.approx(2 * BLD.est_inr()) and 2 * BLD.est_inr() > core.S("BUILDS_MONTH_INR", float)      # past the Rs 200 stop
+    assert _rows("build_wait") == [] and BLD.waiting() == []

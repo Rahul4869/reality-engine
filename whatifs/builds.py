@@ -236,7 +236,7 @@ def commit_state(sha):
     """'green' | 'red' | 'pending' for the check runs of one commit (FAKE: green)."""
     if FAKE: return "green"
     import requests
-    runs = _read(requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), params={"per_page": 100}, timeout=30), "check-runs").get("check_runs", []) if sha else []
+    runs = _read(requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), params={"per_page": 100}, timeout=30), "check-runs", need="check_runs")["check_runs"] if sha else []
     if not runs or not all(r.get("status") == "completed" for r in runs): return "pending"
     if not any(str(r.get("name") or "").startswith(SUITE_JOB) for r in runs): return "pending"
     return "green" if all(r.get("conclusion") in ("success", "skipped", "neutral") for r in runs) else "red"
@@ -255,19 +255,22 @@ def pr_state(n):
     branch lives in another repository (a fork, or a head repository GitHub no longer names) - such a change is never merged from here."""
     if FAKE: return {"mergeable": True, "checks": "green", "merged": False, "head": "fake", "state": "open", "merge_sha": "", "cross": False}
     import requests
-    repo = env("GH_REPO"); pr = _read(requests.get(f"{API}/repos/{repo}/pulls/{n}", headers=_h(), timeout=30), f"pull request #{n}")
+    repo = env("GH_REPO"); pr = _read(requests.get(f"{API}/repos/{repo}/pulls/{n}", headers=_h(), timeout=30), f"pull request #{n}", need="head")
     sha = (pr.get("head") or {}).get("sha", "")
     cross = str(((pr.get("head") or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower()
     return {"mergeable": pr.get("mergeable"), "checks": commit_state(sha), "merged": bool(pr.get("merged")), "head": sha, "state": str(pr.get("state") or ""),
             "merge_sha": str(pr.get("merge_commit_sha") or "") if pr.get("merged") else "", "cross": cross}
 
-def _read(r, what):
+def _read(r, what, need=""):
     """TO2 (REVIEW1 area 3 #7, Duet job 16 M1): GitHub's answer to a read, as a dict - an answer of 300 or more (a token that may not read: 401, 403,
     404) RAISES ("GitHub said <code> ..."), so it is never taken for an open pull request, pending checks or a fork: the sweep keeps the card
     (could not look), a Merge tap says GitHub refused it."""
-    if r.status_code >= 300: raise RuntimeError(f"GitHub said {r.status_code} to the read of {what}: {str(getattr(r, 'text', ''))[:80]}")
-    b = r.json()
-    return b if isinstance(b, dict) else {}
+    if r.status_code >= 300: raise RuntimeError(f"could not read {what}: GitHub said {r.status_code}: {str(getattr(r, 'text', ''))[:80]}")
+    try: b = r.json()
+    except ValueError: b = None
+    if not isinstance(b, dict) or (need and need not in b):       # the desk's TO2 ruling: an EMPTY answer is not an answer either - never "no pull request" or "green"
+        raise RuntimeError(f"could not read {what}: GitHub's answer has no {need or 'body'}")
+    return b
 
 def merge_pr(n, why="owner"):
     """Squash-merge pull request n when every check is green. Returns (ok, message)."""
