@@ -1509,11 +1509,11 @@ def clear_to_post(ep, scheduled=False, his=False):
     return True, "every check passed"
 
 def _ist(slot_iso):
-    """A slot as he reads it: India time, "Sat 21 Nov 20:30"."""
+    """A slot as he reads it: India time, "Sat 21 Nov, 8:30 pm" (TOOLS PART B W7: notify.his_time, his one clock form)."""
     from whatifs.core import parse_iso
-    from zoneinfo import ZoneInfo
+    from whatifs import notify as NT
     t = parse_iso(slot_iso)
-    return t.astimezone(ZoneInfo("Asia/Kolkata")).strftime("%a %d %b %H:%M") if t else str(slot_iso or "")
+    return NT.his_time(t) if t else str(slot_iso or "")
 
 def _silence_no(ep, why, row=None):
     """v12 B-OWNER (PART F, CF-3 (c), CF-5 (a)): every "no" of his silence - the check's, or `approve`'s own - is told on ONE open `silence|<ep>` row
