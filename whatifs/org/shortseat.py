@@ -41,7 +41,8 @@ def clip_count():
     """PR14: how many hero clips one Short buys under the sights: SHORT_CLIP_S_MAX seconds / the hero's shortest clip (at least one)."""
     from whatifs import clips as CL
     shortest = max(1, int(CL.buy(0.1)[1]))
-    return max(1, int(S("SHORT_CLIP_S_MAX", float) // shortest))
+    from whatifs import governor as G
+    return max(1, int(G.short_clip_s_max() // shortest))      # hook (the tools join part B, the desk's ruling: the count is never reduced): SHORT_CLIP_S_MAX, or fewer seconds in every Short while the month's gap is bridged past its reserve
 
 def light(gray):
     """PR14: {luma, contrast, ok} of one picture (a 2-D grey array), measured in the band of the picture that never carries words (motion.BAND): its
