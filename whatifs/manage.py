@@ -611,9 +611,7 @@ def _produce_slot(eps):
         log(f"budget gate: not starting a new episode - {why}", "WARN")
         mk = now_utc().strftime("%Y-%m")
         if S("BUDGET_MAIL_MONTH") != mk:
-            NT.mail("money_stop", "Monthly budget reached", dedupe_key=f"money_stop|{mk}", html=f"<p>{why}.</p><p>Videos that are already scheduled still publish. New videos resume on the 1st of next month, "
-                      "or raise the month's money in your Sheet's Settings tab if you want to spend more. Nothing else is needed.</p>")
-            set_setting("BUDGET_MAIL_MONTH", mk)
+            G.cap_reached_tell(why)      # hook (the tools join part B, W5): the alarm carries the budget card's one tap, never a trip to the Sheet
         return None
     try: ok_m, why_m = MT.room("produce")                       # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share
     except Exception: ok_m, why_m = True, ""                    # a room check that fails never holds anything
