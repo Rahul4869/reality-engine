@@ -988,9 +988,9 @@ def make(sc, v, pl, ep, wd):
             pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
             if s.get("src") == "picture" or not clips: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh); pics += 1
             else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
-            if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor it is made ONCE more in clear light
+            if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
                 first = SEAT.light_of(img)
-                if not first["ok"]: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh); pics += 1; first = dict(SEAT.light_of(img), remade=True)
+                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh); pics += 1; first = dict(SEAT.light_of(img), remade=True)
             if s.get("type") == "still": _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code
             else:
                 MD.animate(None, img, _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot

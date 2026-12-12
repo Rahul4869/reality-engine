@@ -988,7 +988,7 @@ def p_short_moving(ctx):
 def p_short_first(ctx):
     """PR14 (D13): FRAME 1 READS ON A PHONE IN DAYLIGHT - the first frame of the finished file, in the band that never carries words, is at least
     SHORT_FIRST_LUMA_MIN bright with SHORT_FIRST_CONTRAST_MIN spread of grey (make() measures its picture before its clip is bought and makes it
-    once more in clear light when it is under the floor)."""
+    once more in clear light when it is under the floor plus SEAT.FIRST_MARGIN, the measured drift from picture to file - THIRD PR)."""
     from whatifs.org import shortseat as SEAT
     f, out = _short_file(ctx)
     if f is None: return out
