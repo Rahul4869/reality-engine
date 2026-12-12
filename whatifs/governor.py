@@ -123,7 +123,8 @@ def rollover_month(now=None):
 
 def record_month_close():
     """Keeps LAST_MONTH_* current every tick (the values at month end are what rollover uses)."""
-    set_setting("LAST_MONTH_CAP_INR", f"{cap_inr():.0f}"); set_setting("LAST_MONTH_SPEND_INR", f"{own_spend_inr():.0f}")      # v12 V4: his own money (the credit's cover is his unspent money)
+    for k, v in (("LAST_MONTH_CAP_INR", f"{cap_inr():.0f}"), ("LAST_MONTH_SPEND_INR", f"{own_spend_inr():.0f}")):      # v12 V4: his own money (the credit's cover is his unspent money)
+        if str(S(k) or "") != v: set_setting(k, v)                     # THIRD PR T13: written only when it changed (unchanged, an idle tick spent 4 Sheet requests on it)
 
 def cap_inr():
     rec = last_month_revenue()
