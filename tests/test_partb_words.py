@@ -101,6 +101,7 @@ def test_w2_the_ready_short_card_says_what_remake_does_and_its_subject_stays(mon
     SH._hand_over({"id": sid}, M._SC8, "x.mp4", None, 0, core.now_utc(), gates=M._GATES8)
     r = _open("special_ready"); assert len(r) == 1 and not _named(r[0]), (r, NT.phone(r[0], "") if r else "")
     assert NT.sentences(r[0]["text"])[0] == "Your new Short waits for your Approve (nothing is posted yet)."      # the e-mail's subject is still this sentence
+    assert "only your own hand in each app takes it down" in NT.phone(r[0], "If you do nothing: x.")         # what no button takes back stays on his phone
 
 
 def test_w6_the_pin_region_late_upload_pick_below_bar_and_skipped_cards_name_no_id(monkeypatch, setting):

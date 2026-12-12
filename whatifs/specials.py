@@ -495,7 +495,7 @@ def _await_review(path, c, kind, episode, beats, checks="", seen="", wait_h=None
         h = max(1.0, float(wait_h or 0) or S("CREATIVE_REVIEW_WAIT_H", float))      # LIVE_AUDIT M2 (item 223): the pipeline's own cell for how long a checked video waits for his tap (never under 1 hour, as the cell says); PART O O3: a Short past the first ones waits SHORT_EYE_WAIT_H
         from whatifs import touches as TO
         if kind == "short" and TO.eye_on(): TO.eye_card(episode, str(c.get("title") or ""), h, tail, seen)      # PART O O3: the same ONE row, reworked to Good / Don't publish
-        else: NT.send("special_ready", head + " Remake makes a new one instead." + f" If you do nothing for {h:g} hours it is posted by your silence; once it is public, only your own hand in each app takes it down." + tail,
+        else: NT.send("special_ready", head + f" If you do nothing for {h:g} hours it is posted by your silence, and Remake makes a new one instead; once it is public, only your own hand in each app takes it down." + tail,
                 btn, tier="now", urgent=True, episode=episode, default=f"posted after {h:g} hours when its checks passed", expires_h=h, dedupe_key=f"special|{episode}")
     elif kind == "short":                                          # item 619 (the desk, JOB 4): a Short whose checks did not all run and pass is never put to him with an Approve
         return keep_short(None, episode, checks, fid=fid)
