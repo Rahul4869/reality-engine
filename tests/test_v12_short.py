@@ -54,7 +54,7 @@ def _writer(monkeypatch, first=None, fix=None):
 # ------------------------------------------------------------------ Short formats are data
 def test_short_formats_are_rows_of_data_and_the_pick_keeps_the_shares(setting, monkeypatch):
     ids = {f[0] for f in CON.FEATURES}
-    assert set(FMT.SHORTS) == set(OLD) | {"A", "B"} and all(len(FMT.SHORTS[k]["beats"]) == 4 and FMT.SHORTS[k]["camera"] in ("cut", "one_shot") for k in OLD)
+    assert set(FMT.SHORTS) == set(OLD) | {"A", "B", "C"} and all(len(FMT.SHORTS[k]["beats"]) == 4 and FMT.SHORTS[k]["camera"] in ("cut", "one_shot") for k in OLD)
     assert not any(set(f) & ids for f in FMT.SHORTS.values()) and not any("devices" in f for f in FMT.SHORTS.values())     # a Short format can loosen no check
     assert "object_on_trial" not in FMT.SHORT_HOOKS and set(FMT.SHORT_HOOKS) <= set(__import__("whatifs.brain", fromlist=["x"]).HOOK_ARCHETYPES)
     assert FMT.short_shares() == {"S1": 40, "S2": 40, "S3": 20} and FMT.short_len("S1") == (20.0, 35.0) and FMT.short_len("S2") == (20.0, 45.0) and FMT.short_len("S3") == (20.0, 35.0)

@@ -332,7 +332,15 @@ SHORTS = {
     "B": {"name": "Your first day", "status": "on", "share": "SHORT_SHARE_B", "max_s": "SHORT_MAX_S_B", "min_s": "SHORT_MIN_S_B", "camera": "scenes",
           "beats": ("arrive", "hour", "next"), "turn": ("wrong", "right"), "ending": "next_day", "scenes": (12, 16), "caption_words": 2, "top_s": 2.0, "label": "hour",
           "bar": True, "hooks": ("you_pov",), "fits": ("F02_time", "F07_places", "F08_rules")},      # COMPANY C1: a place or a rule to live in, day after day
+    # PART B LIST C (the desk, 12 Dec; the outside count: the 19 what-if Shorts that broke out 12 Oct - 11 Dec ran 2:05 to 2:58): THE WHOLE STORY - the
+    # whole what-if inside one Short of about 2:00 to 2:45, on A's machinery (a scene a sentence under the time passed, the verdict in two words) with
+    # B's turn (wrong / right), told in 5 or 6 stages; its last line is FINISHED (ending "whole"); "tail" = the verdict's own scenes at the end
+    "C": {"name": "The whole story", "status": "on", "share": "SHORT_SHARE_C", "max_s": "SHORT_MAX_S_C", "min_s": "SHORT_MIN_S_C", "camera": "scenes",
+          "beats": ("shock", "stage", "verdict"), "turn": ("wrong", "right"), "ending": "whole", "scenes": (30, 42), "tail": (3, 4), "stages": (5, 6),
+          "caption_words": 2, "top_s": 3.0, "label": "clock", "hooks": ("you_pov",),
+          "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
 }
+PLATFORM_MAX_S = 178.0       # PART B C (YouTube Help "Understand three-minute YouTube Shorts", read 12 Dec 2026): a vertical video of up to 3 minutes is a Short - ours never over 178 s
 SHORT_VOICE = "DIRECTOR"                                   # one guide speaks to "you"; nobody is on screen
 SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel <<CHANNEL>>: one law of nature is different and it happens to "
                "the VIEWER. He is swiping a feed and does not know what comes next: the first sentence and the first picture are everything.\n"
@@ -427,14 +435,27 @@ def short_hooks(key):
 
 def short_len(key):
     """(shortest, longest) seconds a Short of this format may be (SHORT_MIN_S and the format's own cell: levers of D14)."""
-    if SHORTS.get(key, {}).get("camera") == "scenes": _, lo, hi = scenes_cells(key); return lo, max(lo, hi)        # JOB 3: a format of scenes has its own shortest
+    if SHORTS.get(key, {}).get("camera") == "scenes": _, lo, hi = scenes_cells(key); hi = min(hi, PLATFORM_MAX_S); return min(lo, hi), max(lo, hi)        # JOB 3: a format of scenes has its own shortest; PART B C: never past the platform's three minutes
     lo = S("SHORT_MIN_S", float); hi = S(SHORTS[key]["max_s"], float) if key in SHORTS else lo
     return lo, max(lo, hi)
 
 def scenes_cells(key):
     """JOB 3: (share, shortest s, longest s) of a format whose camera is "scenes", each read from its own cell by name (levers of D14)."""
     if key == "B": return S("SHORT_SHARE_B", int), S("SHORT_MIN_S_B", float), S("SHORT_MAX_S_B", float)
+    if key == "C": return S("SHORT_SHARE_C", int), S("SHORT_MIN_S_C", float), S("SHORT_MAX_S_C", float)      # PART B C: the whole story
     return S("SHORT_SHARE_A", int), S("SHORT_MIN_S_A", float), S("SHORT_MAX_S_A", float)
+
+WRITE_SCENES = 16            # PART B C: the most scenes the writing allowance of one Short (REPLAN_SHORT_INR) and its 1,500 answer tokens were set for (format B)
+
+def short_scale(key):
+    """PART B C (the desk's ruling 1): how many times one Short's WRITING a format costs - 1 up to WRITE_SCENES scenes (S1-S3, A, B: as before), else its
+    most scenes over WRITE_SCENES (C: 42 / 16): every script, the jury and the fix are that much longer."""
+    hi = ((SHORTS.get(str(key or "")) or {}).get("scenes") or (0, 0))[1]
+    return max(1.0, hi / float(WRITE_SCENES))
+
+def short_tokens(key):
+    """PART B C: the answer tokens one writing of a Short of `key` may use - 1,500 as before, more for a format of more scenes (C: about 4,000)."""
+    return int(round(1500 * short_scale(key)))
 
 def short_shares():
     """{format: share} of the Short formats that can be picked now (switched on, share above 0)."""
