@@ -187,7 +187,7 @@ def _breakout_card(key, y, v, base, kind):
     rel = f"{v / base:.1f}x the usual {int(base)}" if base else f"{int(v)} views in 48 h (no history yet)"
     from whatifs import ladder as LAD
     sequel = "the best of them can earn the sequel as a long video" if LAD.on() else "a sequel premise for the next long slot"
-    NT.send("breakout", f"BREAKOUT: your {kind} {NT.title_of(key) if NT.title_of(key) != "a video" else NT.title_of(y)} is at {rel}. Strike while it's hot: 2 follow-up Shorts on its topic; {sequel} "
+    NT.send("breakout", f"BREAKOUT: your {kind} {NT.title_of(key) if NT.title_of(key) != 'a video' else NT.title_of(y)} is at {rel}. Strike while it's hot: 2 follow-up Shorts on its topic; {sequel} "
             f"(paid from the breakout fund / reserve). https://youtu.be/{y}",
             [("Approve follow-ups", f"BREAKOUT GO {key}"), ("Not this one", f"BREAKOUT NO {key}")],
             tier="now", urgent=True, default="not approved", expires_h=36, dedupe_key=f"breakout|{y}")
