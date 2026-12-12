@@ -201,6 +201,21 @@ def test_j6_a_remade_key_art_is_inside_the_estimates_ceiling_no_warn_and_a_runaw
     assert r["over"] == ["image_premium: 5 paid, 2 estimated"] and warns, (r, warns)                         # more than each key art made again once: an overrun
 
 
+# ------------------------------------------------------------------ J3: ONE figure on his money cards (M-b)
+def test_j3_the_yield_line_the_budget_card_and_the_alarm_offer_one_figure_even_with_the_library_full(setting, monkeypatch):
+    """With the sound library full the month's need was Rs 6,370 and the yield and gap lines said "Set Rs 6,370", while the budget card (sent once,
+    as the library stood when it went) said "Set Rs 6,375": two figures for one tap. Now every line offers governor.budget_figure."""
+    from tests.test_tools_partb_money import _shipped, _fill, _clock, _cap, DEC
+    from whatifs import eleven as EL, notify as NT
+    _shipped(setting, monkeypatch); _fill(); _clock(monkeypatch, DEC); _cap(setting, 5800)
+    fig = G.budget_figure(DEC); assert fig == 6375 == G.cells_most_inr() and G.month_need_inr(now=DEC) <= fig, (fig, G.month_need_inr(now=DEC))
+    aid = G.yield_tell(DEC); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+    assert f"Tap Set Rs {fig:,}" in t["text"] and f'["Set Rs {fig:,}", "BUDGETSET {fig}"]' in t["buttons"], t
+    need, offer = EL.month_need_inr(); assert offer == fig, (need, offer)
+    cid = EL.budget_card(); card = next(r for r in core.store().rows("Owner_Actions") if r["id"] == cid)
+    assert f'["Set Rs {fig:,}", "BUDGETSET {fig}"]' in card["buttons"], card["buttons"]
+
+
 # ------------------------------------------------------------------ J7: a repair's room (TO-a, M-g) - a waiting repair is one card, one entry
 def test_j7_failures_with_differing_tracebacks_while_a_repair_waits_send_one_card_and_keep_one_entry_the_newest(setting, monkeypatch):
     from whatifs import builds as BLD

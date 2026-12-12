@@ -767,19 +767,24 @@ def limit_inr():
     """The month's limit as the cap cells set it (the cap less the breakout fund: what his tap sets)."""
     return cap_inr() - breakout_fund_inr()
 
-def month_need_inr(full_library=False, now=None):
+def month_need_inr(full_library=False, now=None, sound_usd=None):
     """h8: the smallest limit (rounded UP to Rs 10) at which the month's plan with EVERY new tool on - nothing yields - pays the hero clip in use:
     the sound line as the library stands this month (full_library=True: a standing month, the library full: the STANDING NEED, the seed).
     A build (BUILD_EST_USD, BUILDS_MONTH_INR) is never in it (h9): a build is paid from the maintenance part and money free after every video."""
     import math
     from whatifs import clips as CL
-    with assume((), 0.0 if full_library else None): p = plan_parts()
+    with assume((), 0.0 if full_library else sound_usd): p = plan_parts()      # JOINB J3: sound_usd = the sound line assumed (None: as the library stands)
     need = limit_inr() + CL.hero_usd_s() * p["secs"] * p["u"] - p["left"]
     return int(math.ceil(need / 10.0 - 1e-9) * 10)
 
 def budget_figure(now=None):
-    """h8: the budget card's figure - the month's need, never above cells_most_inr() (Rs 6,375: Rs 6,375 + GitHub's machines = his Rs 6,500)."""
-    return min(month_need_inr(now=now), cells_most_inr())
+    """h8: the budget card's figure - the month's need, never above cells_most_inr() (Rs 6,375: Rs 6,375 + GitHub's machines = his Rs 6,500).
+    JOINB J3 (M-b): ONE figure on every money card he sees (the budget card, the line of what yields or of the gap, the budget-reached alarm): the need
+    of the DEAREST month - the sound line at its most (ELEVEN_SOUND_USD_MONTH, as when the library is still filling) - so a line sent in a month whose
+    library is full never offers Rs 6,370 beside the card's Rs 6,375; one tap of it pays every month."""
+    from whatifs import eleven as EL
+    most = max(0.0, S("ELEVEN_SOUND_USD_MONTH", float)) if EL.sound_on() else 0.0
+    return min(max(month_need_inr(now=now, sound_usd=most), month_need_inr(now=now)), cells_most_inr())
 
 def yielded_words(off):
     """The plain words of what yields (h2), in YIELD_STEPS' order; the sound variety alone is the library filling as the money allows - not told."""

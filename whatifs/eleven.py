@@ -752,8 +752,7 @@ def month_need_inr():
     plan with EVERY new tool on pays the hero clip, the sound line as the library stands this month; the figure the card offers = that need, never
     above governor.cells_most_inr() (his Rs 6,500 all-in less GitHub's most: Rs 6,375)."""
     from whatifs import governor as G
-    need = G.month_need_inr()
-    return need, min(need, G.cells_most_inr())
+    return G.month_need_inr(), G.budget_figure()      # JOINB J3 (M-b): the card's figure is governor.budget_figure, the one figure every money line offers
 
 def budget_card():
     """V5: ONCE, after the tools are live, one card - the figure, what it buys in videos, what was done to avoid it, what speaks until he taps and

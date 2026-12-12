@@ -110,13 +110,13 @@ def test_h2_one_plain_line_names_the_tap_and_leaves_by_itself(setting, monkeypat
     row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     assert row["kind"] == "budget" and NT.klass("budget") == NT.CARD and NT.group("budget") == "money" and len(NT.name("budget")) <= 24
     t = row["text"]
-    assert "Google's voice" in t and "Tap Set Rs 6,370" in t and "all 4 long videos and 12 Shorts are made either way" in t and "Sheet" not in t, t
-    assert '["Set Rs 6,370", "BUDGETSET 6370"]' in row["buttons"], row["buttons"]
+    assert "Google's voice" in t and "Tap Set Rs 6,375" in t and "all 4 long videos and 12 Shorts are made either way" in t and "Sheet" not in t, t      # JOINB J3: ONE figure - governor.budget_figure (the need with the month's sound, never above Rs 6,375)
+    assert '["Set Rs 6,375", "BUDGETSET 6375"]' in row["buttons"], row["buttons"]
     lines, _cut = NT.phone_lines(t)
-    assert "Tap Set Rs 6,370" in " ".join(lines) and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines      # the tap is on his phone, not only on the dashboard
+    assert "Tap Set Rs 6,375" in " ".join(lines) and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines      # the tap is on his phone, not only on the dashboard
     assert G.yield_tell(DEC) == aid                                         # once: the same yields, the same row
-    NT.answer(aid, "BUDGETSET 6370")                                        # his one tap: the cells, then the line leaves by itself
-    assert core.S("BUDGET_FLOOR_INR") == core.S("BUDGET_CEILING_INR") == "6370" and G.yields()["off"] == frozenset()
+    NT.answer(aid, "BUDGETSET 6375")                                        # his one tap: the cells, then the line leaves by itself
+    assert core.S("BUDGET_FLOOR_INR") == core.S("BUDGET_CEILING_INR") == "6375" and G.yields()["off"] == frozenset()
     assert not [r for r in NT.open_rows() if str(r.get("dedupe_key") or "").startswith("budget|")]
 
 
@@ -241,8 +241,8 @@ def test_count_never_reduced_his_5800_in_january_the_reserve_bridges_and_the_car
     assert _hero_paid()[0] and G.line_usd_s() >= CL.hero_usd_s() - 1e-9 and "money pays" not in SH.cadence(JAN, skip_wait=True)[1]
     aid = G.yield_tell(JAN); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
     assert f"Rs 5,800 this month is Rs {br['gap_inr']:,.0f} short of the plan" in t and "all 12 Shorts and 4 long videos are still made" in t, t
-    assert "Until you tap, the month's reserve covers the gap." in t and "Tap Set Rs 6,370 to cover it; it also brings back the new voice" in t and "Rs 6,370 + GitHub's machines = your Rs 6,500" in t, t      # the library full: the month's need
-    lines, cut = NT.phone_lines(t); assert lines[0].endswith("still made.") and lines[2].startswith("Tap Set Rs 6,370") and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines
+    assert "Until you tap, the month's reserve covers the gap." in t and "Tap Set Rs 6,375 to cover it; it also brings back the new voice" in t and "Rs 6,375 + GitHub's machines = your Rs 6,500" in t, t      # the library full: the month's need
+    lines, cut = NT.phone_lines(t); assert lines[0].endswith("still made.") and lines[2].startswith("Tap Set Rs 6,375") and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines
     assert G.yield_tell(JAN) == aid                                                                       # once
     _cap(setting, 6375)                                                                                   # raised: no card, no bridge, every tool on
     assert G.yield_tell(JAN) is None and not [r for r in NT.open_rows() if str(r.get("dedupe_key") or "").startswith("budget|")]
