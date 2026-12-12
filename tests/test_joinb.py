@@ -169,3 +169,15 @@ def test_j5_the_ear_hears_one_take_once_even_across_runners(monkeypatch, tmp_pat
 def CK_assets(ep):
     from whatifs import checkpoint as CK
     return CK._assets_of(next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep))
+
+
+# ------------------------------------------------------------------ J6: a re-made thumbnail is known to the estimate (JOIN5 + D9b)
+def test_j6_a_remade_key_art_is_inside_the_estimates_ceiling_no_warn_and_a_runaway_still_is_an_overrun(monkeypatch):
+    from whatifs import costguard as CG
+    warns = []; monkeypatch.setattr(CG, "log", lambda msg, level="INFO", *a, **k: warns.append(msg) if level == "WARN" else None)
+    L = CG.lines("long"); ka = next(l for l in L if l["key"] == "key_art")
+    assert ka["n"] == G.premium_images() == 2 and ka["most"] == 4 and ka["inr"] == round(2 * ka["unit_inr"], 2), ka      # the estimate's money: the plain count
+    core.cost("image_premium", "fal", 3, 0.0, "EPJ6A"); r = CG.reconcile("EPJ6A", L, "long")
+    assert r["over"] == [] and r["lines"]["image_premium"] == 2 and not warns, (r, warns)                     # was: "image_premium: 3 paid, 2 estimated" (a WARN)
+    core.cost("image_premium", "fal", 5, 0.0, "EPJ6B"); r = CG.reconcile("EPJ6B", L, "long")
+    assert r["over"] == ["image_premium: 5 paid, 2 estimated"] and warns, (r, warns)                         # more than each key art made again once: an overrun

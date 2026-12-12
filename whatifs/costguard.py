@@ -48,9 +48,11 @@ def lines_daily(now=None):
     rows = _month_rows(now); a = overhead_month(now); x = max(0.0, sum(_inr(r) for r in rows) - a)
     return f"Videos Rs {x:,.0f}; the organisation Rs {a:,.0f} of Rs {envelope():,.0f}."
 
-def _line(key, what, n, unit_inr, stage, unit="", item=None, calls=None):
-    return {"key": key, "what": what, "n": n, "unit": unit, "unit_inr": round(float(unit_inr), 4), "inr": round(float(n) * float(unit_inr), 2), "stage": stage,
-            "item": item, "calls": dict(calls or {})}
+def _line(key, what, n, unit_inr, stage, unit="", item=None, calls=None, most=None):
+    """One line of the cost model. `most` (JOINB J6): the most of a COUNTED item a video may pay by design - a ceiling reconcile allows beyond `n`,
+    the estimate's money staying `n` (the plain count)."""
+    return dict({"key": key, "what": what, "n": n, "unit": unit, "unit_inr": round(float(unit_inr), 4), "inr": round(float(n) * float(unit_inr), 2), "stage": stage,
+                 "item": item, "calls": dict(calls or {})}, **({"most": most} if most is not None else {}))
 
 def total(L): return round(sum(l["inr"] for l in L), 2)
 
@@ -287,7 +289,8 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
          _line("start_frames", "the reference-locked start picture of each animated scene", k, S("PRICE_GEM_IMAGE_USD", float) * u, "visuals", "", "image_ref", {"image_ref": k}),
          _line("stills", "pictures", st_n, MD.still_usd(S("STILL_W", int), S("STILL_H", int)) * u, "visuals", "", "image", {"image": st_n}),
          live,
-         _line("key_art", "the thumbnail and its runner-up", G.premium_images(), S("PRICE_THUMB_USD", float) * u, "visuals", "", "image_premium", {"image_premium": G.premium_images()}),
+         _line("key_art", "the thumbnail and its runner-up", G.premium_images(), S("PRICE_THUMB_USD", float) * u, "visuals", "", "image_premium", {"image_premium": G.premium_images()},
+               most=2 * G.premium_images()),      # JOINB J6: a key art whose two free redraws still fail the phone check is made again ONCE (the thumbnail: D9b; its runner-up: JOIN5) - known to the estimate as its ceiling
          _line("voice", "the narration, by the second", 1, voice_inr(S("RUNTIME_MAX_SEC", float)), "tts", "", _voice_item(), {"voice_job": 1}),
          _line("writing", "the writers' room, the juries and every edit of the script", 1, max(0.0, S("LLM_EST_INR", float) - S("HOOK_LAB_EST_INR", float)), "ai_writing", "", None, {t: None for t in TEXT}),
          _line("thinking", "thinking tokens of the text models", 1, S("THINK_EST_INR", float), "thinking"),
@@ -361,13 +364,14 @@ def reconcile(episode, L, kind=""):
             if r.get("episode_id") != episode or stage_of(r.get("item"), r.get("provider")) != "visuals": continue      # pictures and clips only (a summary row is no paid item: its stage is 'other')
             try: paid[r["item"]] = paid.get(r["item"], 0.0) + float(r.get("units") or 0)
             except (TypeError, ValueError): pass
-        want = {}
+        want, most = {}, {}
         for l in L:
-            if l.get("item") and l["stage"] == "visuals": want[l["item"]] = want.get(l["item"], 0.0) + float(l["n"])
+            if l.get("item") and l["stage"] == "visuals":
+                want[l["item"]] = want.get(l["item"], 0.0) + float(l["n"]); most[l["item"]] = most.get(l["item"], 0.0) + float(l.get("most", l["n"]))      # JOINB J6: a line's ceiling by design
         unlisted = sorted(i for i in paid if i not in want and paid[i] > 0)
         from whatifs import clips as _CL
         counted = COUNTED + (("living_clip",) if _CL.living() is not None else ())          # v12 V2d-b: living seconds are a budget - more paid than planned is an overrun
-        over = sorted(f"{i}: {paid[i]:g} paid, {want[i]:g} estimated" for i in paid if i in want and i in counted and paid[i] > want[i] + 1e-6)
+        over = sorted(f"{i}: {paid[i]:g} paid, {want[i]:g} estimated" for i in paid if i in want and i in counted and paid[i] > max(want[i], most[i]) + 1e-6)
         out = {"paid": paid, "lines": want, "unlisted": unlisted, "over": over, "est_inr": total(L)}
         store().append("Cost_Log", [{"ts": iso(), "episode_id": episode, "item": "cost_lines_summary", "provider": "summary", "units": 0, "inr": 0, "basis": "summary",
                                      "est_inr": out["est_inr"], "role": (f"{kind}: " + json.dumps({"paid": paid, "lines": want, "unlisted": unlisted, "over": over}, sort_keys=True))[:900]}])
