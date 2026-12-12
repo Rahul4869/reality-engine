@@ -144,19 +144,27 @@ def month_inr(engine, model=None):
     return round(sum(one(s, k > 0) * n for k, (s, n) in enumerate(secs)) * (1 + max(0, S("TTS_RETAKES", int))), 0)
 
 def blind(short=None):
-    """ONE blind card, once (ELEVEN_TRIAL_AT, stamped before anything is paid): the same lines with the same direction three ways - 1 Eleven v4,
+    """ONE blind card, once (ELEVEN_TRIAL_AT, stamped once the card was really sent - DUET 20 (12)): the same lines with the same direction three ways - 1 Eleven v4,
     2 Eleven v4 Turbo (its page lists the tags and the timestamps; else Eleven v4 in a second voice), 3 Google's newest voice, directed - and
-    "Use 1" / "Use 2" / "Use 3" with no brand. His silence keeps 1 (the shipped pick)."""
+    "Use 1" / "Use 2" / "Use 3" with no brand. His silence keeps 1 (the shipped pick). DUET 20 (12): through the money door as the K12 card (trial):
+    the three takes priced and asked of governor.extras_allowed before anything is paid; nothing while the Shorts' new voice yields this month."""
     if not S("VOICE_TRIAL_ON", bool) or str(S("ELEVEN_TRIAL_AT") or "").strip(): return {}
     from whatifs.manage import paused
     if paused(): return {}
     if short is not None and not ((short or {}).get("ok") and str((short or {}).get("made") or "").strip()): return {}
     row = _newest()
     if row is None: return {}
-    set_setting("ELEVEN_TRIAL_AT", iso())
-    try: return _blind(row)
+    from whatifs import governor as G, tts_gemini as TG, eleven as EL
+    if not G.tool_on("voice_short"): log("the blind voice card waits: the Shorts' new voice yields this month (nothing paid for it)", "INFO"); return {}
+    sec = len(" ".join(_lines(row)).split()) / max(1.0, S("WPM_ESTIMATE", float)) * 60.0
+    est = round(2 * EL.voice_inr(sec, EL.model_id("v4")) + TG.est_inr(sec, "pro-tts"), 2)      # takes 1 and 2 at Eleven v4's price (Turbo's is lower), take 3 on Google's Pro model
+    ok, why = G.extras_allowed(est)
+    if not ok: log(f"the blind voice card waits: the month's money refused it (Rs {est:.2f}; {why})", "WARN"); return {}
+    try: out = _blind(row)
     except Exception as e:
-        log(f"the blind voice card was not made ({scrub(e)[:160]}): clear the cell ELEVEN_TRIAL_AT to try it once more", "WARN"); return {}
+        log(f"the blind voice card was not made ({scrub(e)[:160]}): it is tried again after a later Short", "WARN"); return {}
+    if out: set_setting("ELEVEN_TRIAL_AT", iso())
+    return out
 
 def _blind(row):
     import os, subprocess
@@ -197,7 +205,8 @@ def _blind(row):
     text = "\n".join([f"Your videos' voice: the same lines said the same way {'three times' if len(ways) == 3 else 'twice'} - tap a link to hear it, then the button of the one you like best."]
                       + [f"Use {k}: {links[k - 1]} - about Rs {month[k - 1]:,.0f} a month." for k in range(1, len(ways) + 1)] + [f"Making these cost about Rs {inr:.2f}."])
     buttons = [(f"Use {k}", f"VOICETRIAL {ways[k - 1][3]}") for k in range(1, len(ways) + 1)]
-    NT.send("voice_trial", text, buttons, tier="now", default="voice 1 stays", expires_h=S("VOICE_WAIT_HOURS", float), dedupe_key="voice_blind|" + iso())
+    if not NT.send("voice_trial", text, buttons, tier="now", default="voice 1 stays", expires_h=S("VOICE_WAIT_HOURS", float), dedupe_key="voice_blind|" + iso()):
+        raise RuntimeError("the card was not sent")                  # DUET 20 (12): no card, no stamp
     log(f"blind voice card sent: 1 Eleven v4 {v1}, 2 {two[3]}, 3 Google {gv}{' (Pro)' if pro else ''}; about Rs {inr:.2f}")
     return {"ways": [w[3] for w in ways], "links": links, "inr": round(inr, 2)}
 
