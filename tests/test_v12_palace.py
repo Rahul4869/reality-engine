@@ -317,7 +317,7 @@ def test_every_founding_item_is_valid_evidenced_and_points_at_real_code():
     refs = [(i["seed_key"], a) for i in items for a in i["applied_in"]]; assert len(refs) > 120 and [x for x in refs if not P.ref_ok(x[1])] == []
     own = [i for i in items if i["owner_input"]]; assert len(own) >= 25 and all(i["confidence"] == 1.0 and any(e["type"] == "owner decision" and e["finding"] for e in i["evidence"]) for i in own)
     kinds = {i["kind"] for i in items}; assert {"owner_preference", "policy_rule", "technique", "strategy", "tool_fact", "takeaway", "audience_insight"} <= kinds
-    assert {i["seed_file"] for i in items} == {"owner.json", "breakout.json", "feel.json", "platform.json", "build.json"} and sum(i["batch"] == "B2" for i in items) >= 10
+    assert {i["seed_file"] for i in items} == {"owner.json", "breakout.json", "feel.json", "platform.json", "build.json", "title_habits.json"} and sum(i["batch"] == "B2" for i in items) >= 10      # SEED (12 Dec): + the 13 title habits
     assert all(i["confidence"] < 0.6 for i in items if [e["type"] for e in i["evidence"]] == ["research digest"])       # honest: second-hand research is not 'proven'
 
 def test_seeding_is_idempotent_and_never_resurrects_a_status(monkeypatch):
