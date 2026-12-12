@@ -51,13 +51,15 @@ def _cap(setting, c):
     setting("BUDGET_FLOOR_INR", str(c)); setting("BUDGET_CEILING_INR", str(c)); _forget()
 
 
-def _fill(n=3, kinds=("music", "rise", "hit")):
-    """n pieces of each kind, format (A, B) and length on file (Sound_Library rows; a full library is ELEVEN_SOUND_VARIANTS of each)."""
-    from whatifs import shortab as AB
+def _fill(n=3, kinds=("music", "rise", "hit"), every=True):
+    """n pieces of each kind, format (A, B) and length on file (Sound_Library rows; a full library is ELEVEN_SOUND_VARIANTS of each). THIRD PR T11:
+    `every` = every music length the format's band reaches (B's 50-64 s: a 60 s and a 120 s bed); every=False = the band's middle only (the old fill)."""
+    from whatifs import shortab as AB, formats as FMT
     rows = []
     for f in ("A", "B"):
-        sec = CG.short_shots(f)[3]
-        for kind, b in (("music", EL._bucket("music", sec)), ("rise", EL._bucket("rise", AB.RISE_S)), ("hit", EL._bucket("hit", AB.HIT_S))):
+        sec = CG.short_shots(f)[3]; lo, hi = FMT.short_len(f)
+        mus = sorted({EL._bucket("music", sec)} | ({EL._bucket("music", lo), EL._bucket("music", hi)} if every else set()))
+        for kind, b in [("music", m) for m in mus] + [("rise", EL._bucket("rise", AB.RISE_S)), ("hit", EL._bucket("hit", AB.HIT_S))]:
             if kind not in kinds: continue
             for i in range(n):
                 rows.append({"ts": f"2026-11-0{i + 1}T00:00:00Z", "kind": kind, "mood": f, "bucket": b, "file": f"drive:pbm{f}{kind}{i}", "seconds": 1,
@@ -124,11 +126,33 @@ def test_h2_one_plain_line_names_the_tap_and_leaves_by_itself(setting, monkeypat
 def test_h7_the_sound_line_is_what_the_library_still_lacks(setting, monkeypatch):
     _shipped(setting, monkeypatch); _clock(monkeypatch, DEC); _cap(setting, 6375)
     sp = G.sound_plan()
-    assert sp["first_usd"] == pytest.approx(1.214, abs=0.01) and sp["variety_usd"] == pytest.approx(2 * sp["first_usd"], abs=0.01) and sp["line_usd"] == 1.5      # empty: the stop
+    m120 = EL._price("music", 120)                                                                         # THIRD PR T11: B's 120 s bed is in the plan (moved BY DESIGN)
+    assert sp["first_usd"] == pytest.approx(1.214 + m120, abs=0.01) and sp["variety_usd"] == pytest.approx(2 * sp["first_usd"], abs=0.01) and sp["line_usd"] == 1.5      # empty: the stop
     _fill(1); sp = G.sound_plan(); assert sp["first_usd"] == 0 and sp["line_usd"] == 1.5                  # the first pieces are no line; the 2nd and 3rd are
-    _fill(1); sp = G.sound_plan(); assert sp["variety_usd"] == pytest.approx(1.214, abs=0.01) and sp["line_usd"] == sp["variety_usd"]
+    _fill(1); sp = G.sound_plan(); assert sp["variety_usd"] == pytest.approx(1.214 + m120, abs=0.01) and sp["line_usd"] == 1.5      # T11: still past the month's most
     _fill(1); sp = G.sound_plan(); assert sp == {"first_usd": 0.0, "variety_usd": 0.0, "bought_usd": 0.0, "line_usd": 0.0}
     assert not [l for l in CG.lines("short", fmt="A") if l["key"] == "sound"]                              # a full library charges no Short for ever
+
+
+def test_t11_the_plan_counts_every_music_length_a_formats_band_reaches(setting, monkeypatch):
+    """THIRD PR T11 (the desk, 12 Dec 2026: a money gap of the "no silly gap" kind): a B Short runs 50-64 s, and fal bills music by the started minute,
+    so its bed is a 60 s OR a 120 s piece. The plan counts EVERY music length a format's band reaches: the first 120 s piece is a first piece (from
+    the room MONTH_RESERVE_INR keeps, once), its 2nd and 3rd follow the variety rule of every other piece; B's length is never shortened. A standing
+    month (the library full) still needs the seed, under Rs 6,375, with nothing yielding; while it fills, the sound variety alone gives way."""
+    _shipped(setting, monkeypatch); _clock(monkeypatch, DEC); _cap(setting, 6375)
+    from whatifs import formats as FMT
+    assert FMT.short_len("B") == (50.0, 64.0) and EL._bucket("music", 64) == 120 and EL._bucket("music", CG.short_shots("B")[3]) == 60
+    have = {(f, k, b) for f, k, b, _u, _h in G._sound_pieces()}; m120 = EL._price("music", 120)
+    assert {("A", "music", 60), ("B", "music", 60), ("B", "music", 120)} <= have and ("A", "music", 120) not in have
+    sp = G.sound_plan(); assert sp["first_usd"] == pytest.approx(1.214 + m120, abs=0.01) and sp["variety_usd"] == pytest.approx(2 * sp["first_usd"], abs=0.01)
+    _fill(3, every=False); sp = G.sound_plan()                                                             # every middle piece on file, no 120 s bed yet:
+    assert sp["first_usd"] == pytest.approx(m120, abs=1e-4) and sp["variety_usd"] == pytest.approx(2 * m120, abs=1e-4) and sp["line_usd"] == 1.5      # still a line
+    assert [l for l in CG.lines("short", fmt="B") if l["key"] == "sound"] and not [l for l in CG.lines("short", fmt="A") if l["key"] == "sound"]      # B carries it
+    got = _buys(monkeypatch); assert EL.piece("music", "B", 120, "SHT11a") is not None and got == [("music", "B", 120)]      # a 62 s B Short: its first bed
+    _fill(3); sp = G.sound_plan(); assert sp == {"first_usd": 0.0, "variety_usd": 0.0, "bought_usd": 0.0, "line_usd": 0.0}      # the library full
+    assert not [l for l in CG.lines("short", fmt="B") if l["key"] == "sound"]
+    need = G.month_need_inr(full_library=True); assert need == G.month_need_inr() <= 6375, need                                # the standing need: unmoved
+    _cap(setting, need); assert G.yields()["off"] == frozenset()
 
 
 def test_h7_the_variety_yields_only_as_far_as_the_hero_needs(setting, monkeypatch):

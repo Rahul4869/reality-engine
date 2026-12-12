@@ -591,6 +591,13 @@ def _bucket(kind, sec):
     if kind == "music": return int(max(1, math.ceil(float(sec) / 60.0 - 1e-9)) * 60)      # fal bills music by the started minute
     return round(max(0.5, math.ceil(float(sec) * 2 - 1e-9) / 2.0), 1)
 
+def music_buckets(fmt, seconds):
+    """THIRD PR T11 (the desk, 12 Dec 2026): every music bed a Short of format `fmt` can take - the bucket of `seconds` and of EVERY length its band
+    reaches (formats.short_len; fal bills music by the started minute: a B Short of 50-64 s takes a 60 s or a 120 s bed). Its length is never cut for it."""
+    from whatifs import formats as FMT
+    lo, hi = FMT.short_len(fmt)
+    return sorted({_bucket("music", seconds), *range(_bucket("music", lo), _bucket("music", hi) + 1, 60)})
+
 def _price(kind, bucket):
     return bucket / 60.0 * S("PRICE_ELEVEN_MUSIC_USD_MIN", float) if kind == "music" else bucket * S("PRICE_ELEVEN_SFX_USD_S", float)
 
@@ -606,10 +613,11 @@ def _need(total, sounds):
 def sound_inr(fmt, seconds):
     """A Short's line in the cost model while the library still buys (it holds fewer than ELEVEN_SOUND_VARIANTS of a kind): the pieces it would buy,
     at most its share of the month's sound money (ELEVEN_SOUND_USD_MONTH over SHORTS_PER_MONTH) - the month never buys more than that cap, so twelve
-    Shorts are never counted as twelve minutes of music. 0 once the library holds what this Short needs."""
+    Shorts are never counted as twelve minutes of music. 0 once the library holds what this Short needs. THIRD PR T11: its music at every length its
+    format's band reaches (music_buckets), so a format lacks while any bed it can take lacks a piece."""
     if not sound_on() or fmt not in MOOD: return 0.0
     from whatifs import shortab as AB
-    need = [("music", _bucket("music", seconds)), ("rise", _bucket("rise", AB.RISE_S)), ("hit", _bucket("hit", AB.HIT_S))]
+    need = [("music", b) for b in music_buckets(fmt, seconds)] + [("rise", _bucket("rise", AB.RISE_S)), ("hit", _bucket("hit", AB.HIT_S))]
     usd = sum(_price(k, b) for k, b in need if len(_rows(k, fmt, b)) < S("ELEVEN_SOUND_VARIANTS", int))
     return min(usd, S("ELEVEN_SOUND_USD_MONTH", float) / max(1, S("SHORTS_PER_MONTH", int))) * S("USD_INR", float)
 

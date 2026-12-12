@@ -230,7 +230,7 @@ def test_v4_the_cost_model_prices_the_voice_by_the_engine_in_use_before_and_afte
     assert L["voice"]["item"] == "eleven_tts" and L["voice"]["inr"] == pytest.approx(EL.chars(sec) / 1000 * 0.08 * u * rt, abs=0.01), L["voice"]
     assert LL["voice"]["item"] == "eleven_tts" and LL["voice"]["inr"] == pytest.approx(EL.chars(core.S("RUNTIME_MAX_SEC", float)) / 1000 * 0.08 * u * rt, abs=0.01)
     share = G.sound_line_usd() / core.S("SHORTS_PER_MONTH", int)      # the tools join part B (h7): an empty library - the month's sound line (the variety it lacks, at most ELEVEN_SOUND_USD_MONTH) over the month's Shorts
-    assert G.sound_line_usd() == core.S("ELEVEN_SOUND_USD_MONTH", float) and G.sound_plan()["first_usd"] == pytest.approx(2 * (0.6 + 2.0 * 0.002 + 1.5 * 0.002), abs=0.001)      # the first pieces are no line
+    assert G.sound_line_usd() == core.S("ELEVEN_SOUND_USD_MONTH", float) and G.sound_plan()["first_usd"] == pytest.approx(2 * (0.6 + 2.0 * 0.002 + 1.5 * 0.002) + 1.2, abs=0.001)      # the first pieces are no line (THIRD PR T11: + B's 120 s bed, USD 1.2 - moved BY DESIGN)
     assert L["sound"]["stage"] == "sound" and L["sound"]["inr"] == pytest.approx(share * u, abs=0.01), L["sound"]
     assert 12 * L["sound"]["inr"] <= core.S("ELEVEN_SOUND_USD_MONTH", float) * u * 12 / core.S("SHORTS_PER_MONTH", int) + 12 * 0.005 + 1e-9      # the line's rupees are rounded to the paisa
     assert "sound" not in LL                                                                 # a long video keeps its code-made bed

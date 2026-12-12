@@ -621,13 +621,14 @@ def _assumed(): return getattr(_ASSUME, "v", None)
 
 def _sound_pieces():
     """h7: [(format, kind, bucket, usd, held)] - the pieces a Short of each format planned this month (a share above 0, a mood of its own) takes
-    from the library: its music (the length of the format's Short), the rise and the hit; their price and how many the library holds."""
+    from the library: its music, the rise and the hit; their price and how many the library holds. THIRD PR T11 (the desk, 12 Dec 2026): its music
+    at EVERY length the format's band reaches (formats.short_len; fal bills music by the started minute - a B Short of 50-64 s takes a 60 s or a
+    120 s bed), so every bed a Short can need has its first piece and its variety in the plan; a format's length is never shortened for it."""
     from whatifs import eleven as EL, formats as FMT, shortab as AB, costguard as CG
     out = []
     for f, w in FMT.short_shares().items():
         if w <= 0 or f not in EL.MOOD: continue
-        sec = CG.short_shots(f)[3]
-        for kind, b in (("music", EL._bucket("music", sec)), ("rise", EL._bucket("rise", AB.RISE_S)), ("hit", EL._bucket("hit", AB.HIT_S))):
+        for kind, b in [("music", m) for m in EL.music_buckets(f, CG.short_shots(f)[3])] + [("rise", EL._bucket("rise", AB.RISE_S)), ("hit", EL._bucket("hit", AB.HIT_S))]:
             out.append((f, kind, b, EL._price(kind, b), len(EL._rows(kind, f, b))))
     return out
 
