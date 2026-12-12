@@ -69,7 +69,7 @@ def test_d1_post_it_is_his_word_over_a_judgement_only_asked_again_at_the_moment_
     def kept(sid, void):
         n = _eye_short(monkeypatch, setting, sid)
         st.update("Specials", "id", sid, {"status": "FILE_HELD (short_stranger)", "checks": ""}); NT.close_key(f"special|{sid}", "kept")
-        st.append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": "short_file", "feature": "short_stranger", "status": "FAIL", "evidence": "a stranger did not get it"}])
+        st.append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": "short_file", "feature": "short_stranger", "status": "FAIL", "evidence": "A stranger who saw only the film did not get it"}])      # DUET 20 (3): the judge's own first words (pin moved BY DESIGN)
         if void: _void_look(sid)
         return n
     n = kept("SH209912120941", void=True)

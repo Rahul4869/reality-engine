@@ -162,15 +162,16 @@ JUDGED = ("short_stranger", "short_look")      # REVIEW1 S3 (the desk's ruling):
 def judged_only(r):
     """REVIEW1 S3: was this kept Short kept ONLY by judgements (JUDGED) that ran and said FAIL - each named check's newest row on Feature_Ledger
     is FAIL? Never for a fault the pipeline measured (short_type, short_scenes, short_open_move ...), never for a check that could not look or a
-    gate that did not run: only such a Short may be posted on his word."""
+    gate that did not run: only such a Short may be posted on his word. DUET 20 (3): and each FAIL is the judge's own verdict (release.judged) - a
+    crashed probe or the integrity fail is no judgement."""
     m = re.search(r"\(([^()]*)\)\s*$", str(r.get("status") or ""))
     names = [n.strip() for n in (m.group(1) if m else "").split(",") if n.strip()]
     if not names or any(n not in JUDGED for n in names): return False
     last = {}
     for x in store().rows("Feature_Ledger"):
-        if x.get("episode_id") == r.get("id") and x.get("stage") in ("short", "short_file"): last[str(x.get("feature"))] = x.get("status")
+        if x.get("episode_id") == r.get("id") and x.get("stage") in ("short", "short_file"): last[str(x.get("feature"))] = x
     from whatifs import release as REL                 # LIST D (D1, D2): and no look of it COULD NOT LOOK - a FILE_HELD names only its FAILs, never a void look
-    return all(last.get(n) == "FAIL" for n in names) and not REL.looked_not(r.get("id"), word=True)
+    return all(REL.judged(last.get(n)) for n in names) and not REL.looked_not(r.get("id"), word=True)
 
 def _breaker(rows):
     """K3 (c) (MEND list): the stop after SHORT_STOP_AFTER Shorts in a row fired, and Shorts among them were MADE and KEPT - ONE card, once a run (its

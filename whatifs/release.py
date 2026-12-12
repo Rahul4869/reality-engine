@@ -715,18 +715,26 @@ WORD = "his word"                       # `checks` of a kept Short he posted wit
 LOOKS = ("short_look", "short_stranger")      # the checks that LOOK at the finished film (the look bar, the stranger)
 NOT_PART = ("not part of format", "a record, never a hold", "the look check is off", "the look bar is switched off", "switched off (CONTRACT_OFF)")      # an N/A of a look row that is no check of the Short (contract.off, RECORD_NOTE, LOOK_OFF)
 
+JUDGED_SAYS = (("short_look", "below your look bar: "), ("short_stranger", "A stranger who "))      # DUET 20 (3): the first words ONLY the judge's own verdict writes (look.verdict, stranger.verdict)
+
+def judged(x):
+    """DUET 20 (3): is this Feature_Ledger row of a look check a JUDGEMENT that said FAIL - its evidence opens with the judge's own verdict words
+    (JUDGED_SAYS)? A crashed probe, the integrity fail (the stored verdict is not the code's) or no file at the gate is no judgement: his word never overrules it."""
+    x = x if isinstance(x, dict) else {}; say = dict(JUDGED_SAYS).get(str(x.get("feature") or ""))
+    return bool(say) and x.get("status") == "FAIL" and str(x.get("evidence") or "").startswith(say)
+
 def _names_in(text):
     import re as _re
     m = _re.search(r"\(([^()]*)\)\s*$", str(text or "")); return [n.strip() for n in (m.group(1) if m else "").split(",") if n.strip()]
 
 def looked_not(sid, word=False):
     """LIST D (D2): the look checks (LOOKS) of Short sid whose NEWEST row on Feature_Ledger did not look and pass - N/A because it COULD NOT LOOK (a
-    void judge, a stranger whose answer could not be read), WAIVED, or FAIL (a FAIL is no fault here only on `word`: his Post it overrules a judgement).
-    A look that is not part of the Short (NOT_PART) is none of them."""
+    void judge, a stranger whose answer could not be read), WAIVED, or FAIL (a FAIL is no fault here only on `word`, and only when it is a judgement:
+    `judged`, DUET 20 (3)). A look that is not part of the Short (NOT_PART) is none of them."""
     last = {}
     for x in store().rows("Feature_Ledger"):
         if x.get("episode_id") == sid and x.get("stage") == "short_file" and x.get("feature") in LOOKS: last[x["feature"]] = x
-    return [f for f, x in last.items() if not (x.get("status") == "PASS" or (word and x.get("status") == "FAIL")
+    return [f for f, x in last.items() if not (x.get("status") == "PASS" or (word and judged(x))
                                                or (x.get("status") == "N/A" and str(x.get("evidence") or "").startswith(NOT_PART)))]
 
 def rule(sid, word=False):

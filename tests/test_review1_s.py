@@ -119,7 +119,9 @@ def test_s2_the_job_clock_is_the_first_step_of_the_shorts_job_and_its_limit_is_t
 
 # ------------------------------------------------------------------ S3: "Post it" only for a judgement - never a measured fault, never a check that did not run
 def _ledger(sid, stage, feature, status):
-    core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": stage, "feature": feature, "status": status, "evidence": "x"}])
+    from whatifs import release as REL          # DUET 20 (3): a judgement's FAIL carries the judge's own first words (REL.JUDGED_SAYS); a measured fault's does not (pin moved BY DESIGN)
+    ev = (dict(REL.JUDGED_SAYS).get(feature, "") if status == "FAIL" else "") + "x"
+    core.store().append("Feature_Ledger", [{"ts": core.iso(), "episode_id": sid, "stage": stage, "feature": feature, "status": status, "evidence": ev}])
 
 
 def test_s3_the_kept_shorts_card_offers_post_it_only_when_a_judgement_kept_the_last_one(monkeypatch, setting):
