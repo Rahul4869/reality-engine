@@ -887,6 +887,10 @@ def split_tell(now=None):
     now = now or now_utc(); mk = now.strftime("%Y-%m")
     try: yield_tell(now)                                         # the tools join part B (h2): what yields is told (and leaves) at every tick, before the Shorts' count is read
     except Exception as e: log(f"the line about what yields this month was not written: {str(e)[:100]}", "WARN")
+    try:                                                         # THIRD PR T2: the dashboard's whole-story line follows the plan at every tick (formats.whole_carried; nothing sent)
+        from whatifs import formats as FMT
+        FMT.whole_carried(now, write=True)
+    except Exception as e: log(f"the whole-story reading was not refreshed: {str(e)[:100]}", "WARN")
     if not S("SHORTS_TRACK_ON", bool) or str(S("SPLIT_TOLD_MONTH") or "") == mk: return False
     sp = split(now)
     if sp["fits"]: return False

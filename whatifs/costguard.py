@@ -98,7 +98,7 @@ def _sound_line(fmt, sec):
     from whatifs import eleven as EL, formats as FMT, governor as G
     fmt = fmt or FMT.short_current()
     if not EL.sound_on() or fmt not in EL.MOOD: return []
-    sh = FMT.short_shares(); tot = sum(sh.values()) or 1; n = max(1, S("SHORTS_PER_MONTH", int))
+    sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; n = max(1, S("SHORTS_PER_MONTH", int))      # THIRD PR T2: the Shorts the PLAN makes (a C it does not carry is made as A or B)
     lack = {f for f in sh if f in EL.MOOD and EL.sound_inr(f, short_shots(f)[3]) > 0} or {f for f in sh if f in EL.MOOD}      # the formats whose library still lacks (all full: what this month bought is spread over every format)
     if fmt not in lack: return []                                 # this format's pieces all on file: it carries no share
     w = sum(v for f, v in sh.items() if f in lack) / tot

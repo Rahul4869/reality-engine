@@ -216,15 +216,17 @@ def _cover():
     return FIN.cover() if FIN.on() else G.credit_cover_inr()
 
 def _whole_line():
-    """PART B C10 (the desk, 12 Dec 2026): the budget card's whole-story line, read from cell WHOLE_CARRIED (formats.whole_carried writes it at each draw,
-    rule h10) and never worked out again here: 'Whole-story Shorts this month: N of M carried.' and, when N is under M, 'Rs X more a month would carry
-    all M.' - '' when no whole story is wanted this month (M 0, the cell of another month, or format C at 0)."""
+    """PART B C10; THIRD PR T2 (the desk's ruling 1, 12 Dec 2026): the whole-story line under the month's money, read from cell WHOLE_CARRIED (formats.whole_carried
+    writes it at each draw and at every tick, worked out by the month's plan at the real limit - never typed): 'Whole-story Shorts this month: the money carries
+    N of M.' and, while N is under M, the ONE all-in figure a month that carries them all; when all are carried: '... the money carries all M.' (the figure
+    leaves by itself) - '' when no whole story is wanted this month (M 0, the cell of another month, or format C at 0). One line on the page: no card, no button."""
     from whatifs import formats as FMT
     p = str(S("WHOLE_CARRIED") or "").split("|")
     try: n, m = (int(x) for x in p[0].split(" of ")); x = int(float(p[1] or 0))
     except (ValueError, IndexError): return ""
     if m <= 0 or p[2:3] != [now_utc().strftime("%Y-%m")] or not FMT.short_shares().get("C"): return ""
-    return f"Whole-story Shorts this month: {n} of {m} carried." + (f" Rs {x:,} more a month would carry all {m}." if n < m and x > 0 else "")
+    if n >= m: return f"Whole-story Shorts this month: the money carries all {m}."
+    return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month, everything included, would carry all {m}." if x > 0 else "")
 
 def _money():
     from whatifs import governor as G

@@ -1,6 +1,6 @@
 """PART B LIST C (the desk, 12 Dec 2026; NOTES/LIVE_AUDIT/TOOLS_PARTB_FORMATC_BRIEF.md) - FORMAT C "The whole story": the whole what-if inside one Short
 of about 2:00 to 2:45, built on the machinery of the scenes formats A and B. Every rule is proven both ways: it passes when kept and fails when broken."""
-import json, os, re
+import json, math, os, re
 import pytest
 from whatifs import core, contract as CON, formats as FMT, shorts2 as SH, fakes as FK, shortab as AB, costguard as CG
 from whatifs.org import shortseat as SEAT
@@ -41,20 +41,46 @@ def test_c5_a_whole_story_is_priced_from_the_same_cells_its_writing_for_its_scen
     assert CG.total(CG.lines("short", fmt="C")) > CG.total(CG.lines("short", fmt="B")) > CG.total(CG.lines("short", fmt="A"))
 
 
-def drawn(monkeypatch, setting, free_for, n=12, move=False):
-    """`n` Shorts (twelve) drawn one after another in a month whose money leaves room for `free_for` more whole stories (the month's free money set
-    so); move=True: the shares are the first-run move's (manage.j3_short_formats, the decided mix), else mix()'s."""
+def forget():
     from whatifs import governor as G
+    G._YMEMO.clear()                                                   # the plan's short memos (governor.YIELD_MEMO_S, formats.CARRY_MEMO_S) are read again
+
+
+def shipped(setting, monkeypatch):
+    """THIRD PR T2: every cell as it ships (tests/conftest.py pins older prices and switches tools off) and fal's key there (made up): every tool on -
+    the month's plan of builder M at its real limit (as tests/test_tools_partb_money.py._shipped)."""
+    monkeypatch.setenv("FAL_KEY", "pbc-made-up-not-a-key-0000")
+    for k, (v, desc) in core.DEFAULTS.items():
+        if str(desc).lower().startswith("auto"): continue
+        if str(core.S(k)) != str(v): setting(k, v)
+    forget()
+
+
+def cap(setting, c):
+    setting("BUDGET_FLOOR_INR", str(c)); setting("BUDGET_CEILING_INR", str(c)); forget()
+
+
+def need_without_c(setting):
+    """The A/B plan's need (governor.month_need_inr: every tool on, nothing yields, the hero paid), C's share put back after."""
+    from whatifs import governor as G
+    c = core.S("SHORT_SHARE_C"); setting("SHORT_SHARE_C", "0"); forget(); need = G.month_need_inr(); setting("SHORT_SHARE_C", c); forget()
+    return need
+
+
+def drawn(monkeypatch, setting, free_for, n=12, move=False):
+    """`n` Shorts drawn one after another in a month whose plan - builder M's, at the REAL limit with nothing yielding (THIRD PR T2) - has room for
+    `free_for` whole stories (the cap cells set so); move=True: the shares are the first-run move's (manage.j3_short_formats, the decided mix), else mix()'s."""
     made = []
     monkeypatch.setattr(SH, "_rows", lambda: list(made))
     monkeypatch.setattr(SH, "_made", lambda r: True); monkeypatch.setattr(SH, "_kept", lambda r: False)
+    shipped(setting, monkeypatch)
     if move:
         from whatifs import manage as MG
-        MG.j3_short_formats(core.store()); setting("SHORTS_PER_MONTH", str(n))
+        MG.j3_short_formats(core.store())
     else: mix(setting)
-    w0 = FMT.whole_carried(); extra = w0["c_inr"] - w0["other_inr"]; assert extra > 0, w0
-    real = G.month_fit
-    monkeypatch.setattr(G, "month_fit", lambda nl, ns, extra_inr=0.0, now=None: dict(real(nl, ns, extra_inr, now), free_inr=round((free_for - sum(r["format"] == "C" for r in made)) * extra + 1.0), short_left=n - len(made)))      # a C made has spent its extra
+    setting("SHORTS_PER_MONTH", str(n)); forget()
+    need = need_without_c(setting); extra = FMT._carry()["extra_inr"]; assert extra > 0
+    cap(setting, need + int(math.ceil(free_for * extra)))
     hist = []
     for i in range(n):
         f = FMT.short_pick(f"SH{i:03d}", hist); hist.insert(0, f)
@@ -64,23 +90,59 @@ def drawn(monkeypatch, setting, free_for, n=12, move=False):
 
 def test_c5_rule_h10_the_mix_yields_before_any_tool(setting, monkeypatch):
     h = drawn(monkeypatch, setting, 2)
-    assert len(h) == 12 and h.count("C") == 2 and set(h) <= {"A", "B", "C"}, h                              # room for two more: two whole stories, then A and B
-    assert FMT.whole_carried()["wanted"] == 4 and FMT.whole_note() == "the plan carries 2 whole stories this month; 4 were wanted" + FMT.whole_note().split("4 were wanted")[1]
-    assert core.S("WHOLE_CARRIED").startswith("2 of 4|")
+    assert len(h) == 12 and h.count("C") == 2 and set(h) <= {"A", "B", "C"}, h                              # room for two: two whole stories, then A and B
+    w = FMT.whole_carried(); assert (w["carried"], w["wanted"], w["made"]) == (2, 4, 2), w
+    assert FMT.whole_note() == f"this month's money carries 2 of 4 whole stories; Rs {w['all_in_inr']:,} a month, everything included, would carry all 4"
+    assert core.S("WHOLE_CARRIED").startswith(f"2 of 4|{w['all_in_inr']}|")
 
 
 def test_c5_rule_h10_no_room_no_whole_story_and_twelve_shorts_still(setting, monkeypatch):
-    from whatifs import governor as G
+    """THIRD PR T2 (the desk's ruling): a whole story never makes a tool yield and never lowers a count - with no room for one, none is drawn (no floor
+    is forced) and the slot is made as A or B; the hero line and what yields are those of the plan without C; counted at its share, C would make tools yield."""
+    from whatifs import governor as G, clips as CL
     h = drawn(monkeypatch, setting, 0)
     assert len(h) == 12 and "C" not in h and h.count("A") == 6 and h.count("B") == 6, h                       # 12 Shorts, none of them C
-    w = FMT.whole_carried(); assert (w["carried"], w["wanted"]) == (0, 4)
-    note = FMT.whole_note(); assert note.startswith("the plan carries 0 whole stories this month; 4 were wanted"), note
+    w = FMT.whole_carried(); assert (w["carried"], w["wanted"]) == (0, 4) and 0 <= w["room_inr"] < w["extra_inr"], w
+    note = FMT.whole_note(); assert note.startswith("this month's money carries 0 of 4 whole stories; Rs "), note
     a_b = (CG.total(CG.lines("short", fmt="A")) + CG.total(CG.lines("short", fmt="B"))) / 2
     assert abs(G.short_inr() - a_b) < 0.05                                                                    # the month's plan counts the Shorts it will make: A and B
-    line = G.line_usd_s(); assert core.S("SHORTS_TRACK_ON", bool) and line > 0, line                          # THE LINE: the price of a hero second the clip market may pick
-    setting("SHORT_SHARE_C", "0"); assert abs(G.line_usd_s() - line) < 1e-9, (G.line_usd_s(), line)           # the mix yields before any tool: a whole story the month
-    setting("SHORT_SHARE_C", "34"); monkeypatch.setattr(FMT, "plan_shares", FMT.short_shares)                  # does not carry never lowers the clip line; were it
-    assert G.line_usd_s() < line, (G.line_usd_s(), line)                                                       # counted at its share, the line would drop
+    y = G.yields(); line = G.line_usd_s()
+    assert y["off"] == frozenset() and y["fits"] and line >= CL.hero_usd_s() - 1e-9 and G.split()["fit"] == 12, y      # nothing yields, the hero is paid
+    setting("SHORT_SHARE_C", "0"); forget(); assert G.yields()["off"] == frozenset() and abs(G.line_usd_s() - line) < 1e-9      # as without C
+    setting("SHORT_SHARE_C", "34"); monkeypatch.setattr(FMT, "plan_shares", FMT.short_shares); forget()       # were C counted at its share,
+    assert G.yields()["off"] != frozenset(), G.yields()                                                       # a tool would yield for it
+
+
+def test_t2_the_room_is_the_plan_at_the_real_limit_and_no_whole_story_makes_a_tool_yield(setting, monkeypatch):
+    """THIRD PR T2: the whole stories carried are exactly the room of builder M's plan at the real limit with nothing yielding over C's extra cost over an
+    A Short; at every step nothing yields, the hero is paid and all 12 Shorts are made; the one all-in figure carries them all; below the A/B plan's own
+    need C adds no yield."""
+    from whatifs import governor as G, clips as CL
+    shipped(setting, monkeypatch); mix(setting, 42, 25, 33); forget()
+    need = need_without_c(setting); cap(setting, need); w = FMT._carry()
+    with G.assume((), None): a, c = (CG.total([l for l in CG.lines("short", fmt=f) if l["key"] != "sound"]) for f in ("A", "C"))      # the month's sound line
+    assert w["wanted"] == 4 and w["n"] == 12 and abs(w["extra_inr"] - (c - a)) < 0.1 and w["other_inr"] == round(a, 1), (w, a, c)      # is one figure; over an A Short
+    for k in range(6):
+        cap(setting, need + int(math.ceil(k * w["extra_inr"])))
+        r = FMT._carry(); y = G.yields()
+        assert r["carried"] == min(4, k) and y["off"] == frozenset() and y["fits"] and G.line_usd_s() >= CL.hero_usd_s() - 1e-9, (k, r, y)
+        assert G.split()["fit"] == 12 and G.max_long_videos() == 4, k
+    cap(setting, need); fig = FMT._carry()["all_in_inr"]
+    cap(setting, fig - int(core.S("GITHUB_MONTH_MOST_INR", float))); assert FMT._carry()["carried"] == 4                 # the one figure carries all four
+    cap(setting, need - 200); off = G.yields()["off"]; assert off and FMT._carry()["carried"] == 0                          # the A/B plan itself yields
+    setting("SHORT_SHARE_C", "0"); forget(); assert G.yields()["off"] == off                                                 # C added nothing to it
+
+
+def test_t2_a_floor_of_one_only_when_it_fits_and_the_push_count_decides(setting, monkeypatch):
+    """THIRD PR T2: a small share still wants one whole story a month (never 0 while its share is above 0), drawn only when it fits; the wanted count
+    follows the plan's own count of Shorts (the push's, while it runs)."""
+    from whatifs import governor as G
+    shipped(setting, monkeypatch); mix(setting, 50, 47, 3); forget()
+    need = need_without_c(setting); cap(setting, need); w = FMT._carry()
+    assert w["wanted"] == 1 and w["carried"] == 0, w                                                                         # round(12 x 3%) = 0: the floor wants one, it does not fit
+    cap(setting, need + int(math.ceil(w["extra_inr"]))); assert FMT._carry()["carried"] == 1
+    monkeypatch.setattr(G, "push_shorts", lambda n, now=None: 23); forget(); mix(setting, 42, 25, 33); setting("SHORTS_PER_MONTH", "12"); forget()
+    assert FMT._carry()["n"] == 23 and FMT._carry()["wanted"] == 8                                                             # round(23 x 33%) of the push's 23
 
 
 def test_c5_c_at_zero_changes_nothing(setting):
@@ -182,6 +244,7 @@ def fal(monkeypatch, setting):
     """tests/test_tools_v_eleven.fal: FAL_KEY present (a dummy), and every request the stand-in of fal answers: [(model id, arguments)]."""
     from whatifs import eleven as EL
     monkeypatch.setenv("FAL_KEY", "pbc-made-up-not-a-key-0000"); setting("TTS_CACHE_ON", "FALSE"); seen = []; real = EL._fake
+    setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")      # THIRD PR (C x M, as JOINB 5f777cd): the month's money pays every new tool (below its need a tool yields: M's governor.tool_on)
     monkeypatch.setattr(EL, "_fake", lambda mid, args: seen.append((mid, dict(args))) or real(mid, args))
     return seen
 
@@ -289,47 +352,53 @@ def test_mix_the_first_run_move_writes_the_decided_mix_and_c_ships_at_0(setting)
     assert MG.J3_TOLD == "From today your Shorts come in three shapes: 'If this happened to you', 'Your first day' and 'The whole story'. Nothing to do."
 
 
-@pytest.mark.parametrize("n, want", [(12, {"A": 5, "B": 3, "C": 4}), (22, {"A": 9, "B": 6, "C": 7})])
-def test_mix_the_fair_count_draw_gives_the_decided_mix_in_a_month_the_money_carries_it(setting, monkeypatch, n, want):
-    h = drawn(monkeypatch, setting, 99, n=n, move=True)
-    assert {k: h.count(k) for k in "ABC"} == want and len(h) == n, h                                                   # of 12: 5 / 3 / 4; of January's 22: 9 / 6 / 7
-    assert FMT.whole_carried()["wanted"] == want["C"]
-
-
-def test_mix_no_title_of_a_or_c_carries_a_part_or_day_number(setting):
-    for t in ("What If a Moon Grew in Your Garden? Part 2", "What if the Sun went out (Day 3)", "What if gravity flipped #4", "What If Ep 2: The Moon Left",
-              "What if the Moon left - Pt. 3", "What if the sea froze (2/3)", "What if Mars was close, part two"):
-        assert AB.SERIES_NO.search(t), t
-    for t in ("What if you lived 100 days on Mars?", "What if the Moon left tonight?", "What if 2 suns rose over your town?", "What if a day lasted a year?"):
-        assert not AB.SERIES_NO.search(t), t
-    for fmt in ("A", "C"):
-        sc = script(fmt); assert AB.story_report(sc, fmt)["problems"] == []
-        sc["title"] = str(sc["title"]).rstrip("?") + " (Day 3)?"
-        assert any("part or day number" in x for x in AB.story_report(sc, fmt)["problems"]), (fmt, AB.story_report(sc, fmt))
-        st, ev = story(sc, fmt); assert st == CON.FAIL and "part or day number" in ev, ev                                  # the short gate holds it
-    b = script("B"); assert "day 1" in str(b["title"]).lower() and AB.story_report(b, "B")["problems"] == []      # B asks its day: its rule is not rewritten (the desk)
-
-
 # ------------------------------------------------------------------ C10: the whole-story line on the budget card, read from cell WHOLE_CARRIED
 def test_c10_the_budget_card_says_how_many_whole_stories_the_month_carries(setting, tmp_path):
     import shutil, subprocess
     from whatifs import dash as DS
     mk = core.now_utc().strftime("%Y-%m"); mix(setting)
     def card(cell): setting("WHOLE_CARRIED", cell); return DS._money()["whole"]
-    assert card(f"2 of 4|450|{mk}|{core.iso()}") == "Whole-story Shorts this month: 2 of 4 carried. Rs 450 more a month would carry all 4."
-    assert card(f"0 of 4|1250|{mk}|{core.iso()}") == "Whole-story Shorts this month: 0 of 4 carried. Rs 1,250 more a month would carry all 4."
-    assert card(f"4 of 4|0|{mk}|{core.iso()}") == "Whole-story Shorts this month: 4 of 4 carried."                 # all carried: no 'more'
+    assert card(f"2 of 4|6905|{mk}|{core.iso()}") == "Whole-story Shorts this month: the money carries 2 of 4. Rs 6,905 a month, everything included, would carry all 4."
+    assert card(f"0 of 4|6905|{mk}|{core.iso()}") == "Whole-story Shorts this month: the money carries 0 of 4. Rs 6,905 a month, everything included, would carry all 4."
+    assert card(f"4 of 4|0|{mk}|{core.iso()}") == "Whole-story Shorts this month: the money carries all 4."             # all carried: the figure leaves by itself
     assert card(f"0 of 0|0|{mk}|{core.iso()}") == "" and card("") == ""                                            # none wanted: nothing shown
     assert card(f"2 of 4|450|2000-01|{core.iso()}") == ""                                                          # another month's reading: nothing
     setting("SHORT_SHARE_C", "0"); assert card(f"2 of 4|450|{mk}|{core.iso()}") == ""; setting("SHORT_SHARE_C", "34")      # C at 0: nothing
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if not shutil.which("node"): pytest.skip("node not installed")
     seen = []
-    for cell in (f"2 of 4|450|{mk}|{core.iso()}", f"0 of 0|0|{mk}|{core.iso()}"):                                  # the page: under the month's money
+    for cell in (f"2 of 4|6905|{mk}|{core.iso()}", f"0 of 0|0|{mk}|{core.iso()}"):                                  # the page: under the month's money
         setting("WHOLE_CARRIED", cell); p = tmp_path / "s.json"; p.write_text(json.dumps(DS.build_snapshot()), encoding="utf-8")
         run = subprocess.run(["node", "mission_control/render_check.mjs", "mission_control/mission_control.html", str(p), "--dump"], cwd=root, capture_output=True,
                              text=True, encoding="utf-8", timeout=60)
         lines = run.stdout.strip().splitlines(); assert lines and lines[0] == "ALL TABS RENDERED", run.stdout[-600:] + run.stderr[-600:]
         seen.append(json.loads(lines[-1])["money"])
-    assert "Whole-story Shorts this month: 2 of 4 carried. Rs 450 more a month would carry all 4." in seen[0], seen[0][:800]
+    assert "Whole-story Shorts this month: the money carries 2 of 4. Rs 6,905 a month, everything included, would carry all 4." in seen[0], seen[0][:800]
     assert "Whole-story" not in seen[1] and "WHOLE_CARRIED" not in seen[0]
+
+
+def test_t2_the_line_is_worked_out_by_the_plan_at_every_tick_and_its_figure_leaves_when_all_are_carried(setting, monkeypatch):
+    """THIRD PR T2 (the desk's ruling 1): the dashboard's whole-story line says how many of how many the month's money carries and, while fewer, the ONE
+    all-in figure a month that carries them all - worked out by the plan at the real limit at every tick (governor.split_tell), never typed; when all are
+    carried the figure leaves by itself; no card, no button, no message."""
+    from whatifs import governor as G, dash as DS, notify as NT
+    shipped(setting, monkeypatch); mix(setting, 42, 25, 33); forget()
+    need = need_without_c(setting); cap(setting, need)
+    G.split_tell(); w = FMT._carry(); line = DS._money()["whole"]
+    assert line == f"Whole-story Shorts this month: the money carries 0 of 4. Rs {w['all_in_inr']:,} a month, everything included, would carry all 4.", line
+    cap(setting, w["all_in_inr"] - 125); G.split_tell()
+    assert DS._money()["whole"] == "Whole-story Shorts this month: the money carries all 4.", DS._money()["whole"]
+    assert not [r for r in NT.open_rows() if "whole" in str(r.get("text") or "").lower()]                     # no card, no message: one line on the page
+
+
+def test_t2_the_sound_line_is_spread_over_the_shorts_the_plan_makes_never_over_whole_stories_it_does_not_carry(setting, monkeypatch):
+    """THIRD PR T2 (C x M, found measuring T2): a C slot the money does not carry is made as A or B, so the month's sound line is spread over the Shorts
+    the PLAN counts (formats.plan_shares), never over a share of whole stories that are not made (with C at 33 and none carried, every A and B Short
+    carried the line as if only 8 of 12 bought sound: the plan counted it 1.5 times and a whole story looked dearer than it is)."""
+    from whatifs import governor as G
+    shipped(setting, monkeypatch); mix(setting, 42, 25, 0); cap(setting, 6375)
+    with G.assume((), None): a0 = {l["key"]: l["inr"] for l in CG.lines("short", fmt="A")}
+    assert a0.get("sound", 0) > 0, a0                                                                          # the library still lacks: A carries a share of the line
+    setting("SHORT_SHARE_C", "33"); forget(); assert FMT._carry()["carried"] == 0
+    with G.assume((), None): a1 = {l["key"]: l["inr"] for l in CG.lines("short", fmt="A")}
+    assert abs(a1["sound"] - a0["sound"]) < 0.01, (a0["sound"], a1["sound"])

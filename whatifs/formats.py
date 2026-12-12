@@ -508,62 +508,85 @@ def short_pick(episode, history=(), premise=""):
 _CARRY = threading.local()
 
 def plan_shares():
-    """PART B C, rule h10: the shares the month's MONEY PLAN counts (governor.short_inr) - short_shares() as they are, except format C, which is counted
-    at the whole stories the month carries (whole_carried), its other slots at the other formats' price. C at 0 (as it ships): short_shares(), as before."""
+    """PART B C, rule h10; THIRD PR T2 (the desk's ruling, 12 Dec 2026): the shares the month's MONEY PLAN counts (governor.short_inr, plan_parts) -
+    short_shares() as they are, except format C, which is counted at the whole stories the month carries (whole_carried: the room of the plan at the
+    REAL limit with nothing yielding), its other slots at the other formats' shares. C at 0 (as it ships): short_shares(), as before."""
     sh = short_shares()
     if not sh.get("C"): return sh
     rest = {k: v for k, v in sh.items() if k != "C"}
     if not sum(rest.values()): return sh
     if getattr(_CARRY, "busy", False): return rest
-    w = whole_carried(); n = max(1, S("SHORTS_PER_MONTH", int)); tot = float(sum(sh.values())); c = min(n, w["carried"]) / n; r = float(sum(rest.values()))
+    w = _carry(); n = max(1, w["n"]); tot = float(sum(sh.values())); c = min(n, w["carried"]) / n; r = float(sum(rest.values()))
     return dict({k: tot * (1 - c) * v / r for k, v in rest.items()}, C=tot * c)
 
-def whole_carried(now=None, write=False):
-    """PART B C, rule h10 (the desk, 12 Dec 2026): THE MIX YIELDS BEFORE ANY TOOL. How many whole stories (format C) this month's money carries WITH
-    EVERY TOOL ON AND THE HERO CLIPS PAID: the month as governor.month_fit counts it (the long videos still to make with the safety margin, the Shorts
-    still to make, the reserve of the days left, against the production room left), every Short still to make priced as the other formats, and each
-    C still to make adding what a C costs more (costguard's own lines). `wanted` = the whole stories the lever's share asks of SHORTS_PER_MONTH;
-    `carried` = the most of them that fit (those made this month count); `more_inr` = what more a WHOLE month's plan needs to carry `wanted` (rounded
-    up to Rs 25; 0 when it carries them). write=True keeps the reading in cell WHOLE_CARRIED for the owner's budget card. The draw (short_pick) gives
-    a C only while fewer than `carried` were made this month - else the slot goes to A or B: the month's Shorts are always made, no tool is switched
-    off and no hero second is lost for a whole story."""
-    from whatifs import governor as G, costguard as CG
-    from whatifs.core import now_utc, set_setting, iso
-    sh = short_shares(); n = max(0, S("SHORTS_PER_MONTH", int)); tot = sum(sh.values()) or 1
-    wanted = int(round(n * sh.get("C", 0) / tot)) if sh.get("C") else 0
-    out = {"wanted": wanted, "carried": 0, "made": 0, "more_inr": 0, "c_inr": 0.0, "other_inr": 0.0, "free_inr": 0.0}
-    if not wanted: return out
-    now = now or now_utc(); mk = now.strftime("%Y-%m")
-    from whatifs import shorts2 as SH
-    from whatifs.core import parse_iso
-    out["made"] = sum(1 for r in SH._rows() if str(r.get("format") or "") == "C" and not SH._followup(r) and SH._made(r) and not SH._kept(r)
-                      and parse_iso(r.get("ts")) and parse_iso(r["ts"]).strftime("%Y-%m") == mk)
+CARRY_MEMO_S = 5.0           # THIRD PR T2: a reading of the room for whole stories is used again for at most this many seconds (as governor.YIELD_MEMO_S)
+
+def _carry(now=None):
+    """THIRD PR T2 (the desk's ruling, 12 Dec 2026): A WHOLE STORY NEVER MAKES A TOOL YIELD AND NEVER LOWERS A COUNT. The month's plan of builder M
+    (governor.plan_parts) priced at the month's REAL limit with NOTHING yielding - the long videos with the safety margin, the month's Shorts (the push's
+    count while it runs) every one at the other formats' price, the reserve kept, the sound line as the library stands, the hero clip paid for every
+    hero second (clips.hero_usd_s) - leaves `room_inr`; a whole story costs `extra_inr` more than an A Short (costguard's own lines but a Short's share of
+    the month's sound line, which stays one figure a month: its writing, voice, pictures and stranger; the writing estimate follows the measured bill, WS9). `wanted` = the whole stories the mix asks of the month's Shorts, at
+    least one while C's share is above 0; `carried` = the most of them the room pays (0 when not even one fits: no floor is forced, the slot is made as
+    A or B). `all_in_inr` = the ONE figure a month, everything included (the cap cells + GitHub's most, GITHUB_MONTH_MOST_INR), at which the plan
+    carries all `wanted` (rounded up to Rs 10; worked out, never typed). Read again whenever a Short is planned; used again for CARRY_MEMO_S."""
+    import math, time
+    from whatifs import governor as G, costguard as CG, clips as CL, core as _core
+    sh = short_shares(); rest = {k: v for k, v in sh.items() if k != "C"}
+    out = {"n": 0, "wanted": 0, "carried": 0, "c_inr": 0.0, "other_inr": 0.0, "extra_inr": 0.0, "room_inr": 0.0, "all_in_inr": 0}
+    if not sh.get("C") or not sum(rest.values()): return out
+    now = now or _core.now_utc(); sto = _core.settings()
+    key = (now.strftime("%Y-%m-%d"), G.env_key(), len(_core.safe_rows("Sound_Library")), S("BUDGET_FLOOR_INR"), S("BUDGET_CEILING_INR"))
+    hit = G._YMEMO.get("carry")
+    if hit and hit[0] is sto and hit[1] == key and time.monotonic() - hit[2] < CARRY_MEMO_S: return dict(hit[3])
     was = getattr(_CARRY, "busy", False); _CARRY.busy = True
     try:
-        c_inr = CG.total(CG.lines("short", fmt="C")); other = G.short_inr(); fit = G.month_fit(G.max_long_videos(), n, now=now)
-        whole = G.month_room_inr() - max(0.0, S("MONTH_RESERVE_INR", float)) - G.max_long_videos() * G.full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float) - n * other
+        hero = CL.hero_usd_s()
+        with G.assume((), None): var = G.sound_plan(now)["line_usd"] if G._tools_live() else 0.0
+        with G.assume((), var):                                                      # every tool on, the sound line as the library stands
+            def own(f): return CG.total([l for l in CG.lines("short", fmt=f) if l["key"] != "sound"])      # the month's sound line is ONE figure a month (the
+            p = G.plan_parts(); c_inr = own("C")                                                             # library's need) spread over the Shorts made: a C made
+            base = "A" if "A" in rest else min(rest, key=own)                                                # instead of an A saves none of it; the desk: C's extra
+            o_inr = own(base)                                                                                # over an A Short
+        lim = G.limit_inr()
     finally: _CARRY.busy = was
-    extra = max(0.0, c_inr - other); free = float(fit["free_inr"]); left = max(0, int(fit["short_left"]))
-    more = max(0, min(left, wanted - out["made"]))                                       # the whole stories still to make, at most the Shorts still to make
-    while more and more * extra > free: more -= 1
-    out.update(carried=min(wanted, out["made"]) + more, c_inr=round(c_inr, 1), other_inr=round(other, 1), free_inr=round(free, 0))
-    short_ = wanted * extra - whole
-    out["more_inr"] = int(-(-short_ // 25) * 25) if out["carried"] < wanted and short_ > 0 else 0
+    n = int(p["n_short"]); tot = float(sum(sh.values()))
+    wanted = max(1, int(round(n * sh["C"] / tot))) if n else 0
+    room = p["left"] - hero * p["secs"] * p["u"]; extra = max(0.0, c_inr - o_inr)
+    carried = wanted if extra <= 1e-9 else max(0, min(wanted, int(math.floor(room / extra + 1e-9))))
+    need = lim + wanted * extra - room
+    out.update(n=n, wanted=wanted, carried=carried, c_inr=round(c_inr, 1), other_inr=round(o_inr, 1), extra_inr=round(extra, 1), room_inr=round(room, 1),
+               all_in_inr=int(math.ceil(need / 10.0 - 1e-9) * 10) + int(round(max(0.0, S("GITHUB_MONTH_MOST_INR", float)))))
+    G._YMEMO["carry"] = (sto, key, time.monotonic(), dict(out))
+    return out
+
+def whole_carried(now=None, write=False):
+    """PART B C, rule h10; THIRD PR T2: how many whole stories (format C) this month's money carries with every tool on and the hero paid (_carry), and
+    `made` - the whole stories made this month. The draw (short_pick) gives a C only while fewer than `carried` were made; else the slot goes to A or B:
+    the month's Shorts are always made, no tool yields and no hero second is lost for a whole story. write=True keeps the reading in cell WHOLE_CARRIED
+    ('N of M|all-in figure (0 when all are carried)|month|when') for the dashboard's line (dash._whole_line)."""
+    from whatifs.core import now_utc, set_setting, iso, parse_iso
+    now = now or now_utc(); mk = now.strftime("%Y-%m")
+    out = dict(_carry(now), made=0)
+    if not out["wanted"]: return out
+    from whatifs import shorts2 as SH
+    out["made"] = sum(1 for r in SH._rows() if str(r.get("format") or "") == "C" and not SH._followup(r) and SH._made(r) and not SH._kept(r)
+                      and parse_iso(r.get("ts")) and parse_iso(r["ts"]).strftime("%Y-%m") == mk)
     if write:
-        val = f"{out['carried']} of {out['wanted']}|{out['more_inr']}|{mk}"
+        val = f"{out['carried']} of {out['wanted']}|{out['all_in_inr'] if out['carried'] < out['wanted'] else 0}|{mk}"
         if str(S("WHOLE_CARRIED") or "").split("|")[:3] != val.split("|"):
             set_setting("WHOLE_CARRIED", val + "|" + iso())
-            from whatifs.core import log; log("Shorts: " + whole_note(), "INFO")      # the reading changed: one line (the owner's budget card reads the cell)
+            from whatifs.core import log; log("Shorts: " + whole_note(), "INFO")      # the reading changed: one line (the dashboard reads the cell)
     return out
 
 def whole_note():
-    """PART B C, rule h10: the line of data for the owner's budget card (another builder words the card): the plan carries N whole stories this month,
-    M were wanted, Rs X more a month would carry them - read from cell WHOLE_CARRIED ('' when no whole story is wanted)."""
+    """PART B C, rule h10; THIRD PR T2: the log's line of the reading in cell WHOLE_CARRIED: the money carries N of M whole stories this month, and,
+    while N is under M, the one all-in figure a month that carries all M ('' when no whole story is wanted)."""
     p = str(S("WHOLE_CARRIED") or "").split("|")
     if len(p) < 3 or " of " not in p[0]: return ""
     n, m = p[0].split(" of "); x = int(p[1] or 0)
     if int(m) <= 0: return ""
-    return f"the plan carries {n} whole stories this month; {m} were wanted" + (f"; Rs {x:,} more a month would carry them" if int(n) < int(m) and x > 0 else "")
+    return f"this month's money carries {n} of {m} whole stories" + (f"; Rs {x:,} a month, everything included, would carry all {m}" if int(n) < int(m) and x > 0 else "")
 
 def short_brief(key, hook="", avoid=()):
     """The writer's brief of a Short in format `key`: the house rules with the seat's numbers, the format's beats, the hook archetype the learning core
