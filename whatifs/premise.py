@@ -17,7 +17,7 @@ def below_bar_mail(episode, notes, title=""):
         from whatifs import publish as PUB
         li = "".join(f"<li>{n['kind']}: best score {n['best']} (bar {n['bar']})</li>" for n in notes)
         NT.mail("below_bar", "A video was made below the quality bar (best version used)", episode=episode, html=
-                  f"<p>Episode {episode or ''} {title or ''}: no slot was skipped, so the best-scoring version was made.</p><ul>{li}</ul>"
+                  f"<p>{repr(str(title)) if title else 'Your next long video'}: no slot was skipped, so the best-scoring version was made.</p><ul>{li}</ul>"      # TOOLS PART B W6: no id
                   "<p>Every score is kept in your Sheet. To steer the next one, write what you want in your dashboard's box (More, Write to the pipeline). "
                   "To skip such slots instead, switch on \"Skip a slot below the bar\" in your dashboard (More, Controls).</p>")
         return True
@@ -310,8 +310,10 @@ def skip_slot(why, episode=None, slot=None):
         try: store().update("Episodes", "episode_id", episode, {"status": "SKIPPED", "notes": str(why)[:380], "updated": iso()})
         except Exception: pass
     log(f"slot skipped: {why}", "WARN", episode)
+    from whatifs.core import parse_iso
+    at = parse_iso(str(slot)) if len(str(slot or "")) > 10 else None; when = NT.his_time(at) if at else str(slot or "")      # TOOLS PART B W6/W7: no id; his clock
     NT.mail("slot_skipped", "A slot was skipped: nothing reached the quality bar", episode=episode, html=
-              f"<p>Slot {slot or ''} ({episode or ''}) was <b>skipped</b>. Nothing was spent on pictures.</p><p>{why}</p>"
+              f"<p>The long video {('due on ' + when) if when else 'of this slot'} was <b>skipped</b>. Nothing was spent on pictures.</p><p>{why}</p>"
               "<p>Quality over quantity: no video was made below the bar. The next slot tries again with fresh ideas. To guide it, write what you want in "
               "your dashboard's box (More, Write to the pipeline).</p>")
     return {"ok": False, "skipped": "quality", "episode": episode, "why": str(why)[:300]}
