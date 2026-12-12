@@ -92,7 +92,7 @@ def test_f4_one_voice_trial_three_samples_one_tap_each_and_his_silence_keeps_tod
     assert all(len({x[2] for x in tt}) == 3 for tt, _v, _m in calls)                         # every line said its own way, in all three
     row = _rows_of("voice_trial")[0]; t = row["text"]; ps = out["per_short"]
     assert json.loads(row["buttons"]) == [["Use 1", "VOICETRIAL KEEP"], ["Use 2", "VOICETRIAL PRO"], ["Use 3", f"VOICETRIAL {voices[2]}"]]
-    assert t.count("https://example.invalid/") == 3 and "new voice 1 stays" in row["default_action"] and "https://example.invalid/" in NT.phone(row), t
+    assert t.count("https://drive.google.com/file/d/") == 3 and "new voice 1 stays" in row["default_action"] and t.count("https://drive.google.com/file/d/") == NT.phone(row).count("https://drive.google.com/file/d/"), t      # TOOLS PART B W8 (moved BY DESIGN): a link he can tap and hear
     assert f"Rs {out['inr']:.2f}" in t and out["seconds"] > 0 and round(TG.est_inr(out["seconds"]), 2) < out["inr"] < round(TG.est_inr(out["seconds"], "pro-tts"), 2) + 0.01, out      # its cost from the price cells
     assert ps["today"] == round(TG.est_inr(ps["seconds"]), 2) and ps["pro"] == round(TG.est_inr(ps["seconds"], "pro-tts"), 2) and f"about Rs {ps['pro'] - ps['today']:.2f} more a Short" in t, (ps, t)
     NT.answer(row["id"], f"VOICETRIAL {voices[2]}"); pick = core.S("SHORT_GUIDE_VOICE")
@@ -106,6 +106,6 @@ def test_f4_one_voice_trial_three_samples_one_tap_each_and_his_silence_keeps_tod
     NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=core.S("VOICE_WAIT_HOURS", float) + 1))
     assert [r["status"] for r in _rows_of("voice_trial")][-1] == "DEFAULTED" and core.S("SHORT_GUIDE_VOICE") == "" and not core.S("SHORT_VOICE_PRO_ON", bool)      # the new voice 1 stays
     monkeypatch.setitem(TG._PRO, "id", None); setting("VOICE_TRIAL_AT", ""); VL.trial()         # no Pro voice model in Google's list: two ways only
-    assert json.loads(_rows_of("voice_trial")[-1]["buttons"]) == [["Use 1", "VOICETRIAL KEEP"], ["Use 3", f"VOICETRIAL {voices[2]}"]]
+    assert json.loads(_rows_of("voice_trial")[-1]["buttons"]) == [["Use 1", "VOICETRIAL KEEP"], ["Use 2", f"VOICETRIAL {voices[2]}"]]      # TOOLS PART B W8 (moved BY DESIGN): the buttons numbered as shown
     setting("VOICE_TRIAL_ON", "FALSE"); setting("VOICE_TRIAL_AT", ""); n = len(calls); assert VL.trial() == {} and len(calls) == n      # his switch off: nothing
     assert "VL.trial(short=out_s)" in inspect.getsource(CLI)

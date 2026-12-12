@@ -257,7 +257,7 @@ def test_v2_the_blind_card_three_takes_no_brand_and_his_tap_sets_the_engine(tmp_
     row = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "voice_trial"][-1]
     btn = json.loads(row["buttons"]); assert [b[0] for b in btn] == ["Use 1", "Use 2", "Use 3"], btn
     for word in ("Eleven", "Google", "Pro", "Turbo"): assert word not in row["text"] and all(word not in b[0] for b in btn), word      # blind: no brand on the card
-    assert row["text"].count("https://example.invalid/") == 3 and out["inr"] > 0 and "voice 1 stays" in row["default_action"]
+    assert row["text"].count("https://drive.google.com/file/d/") == 3 and "example.invalid" not in row["text"] and out["inr"] > 0 and "voice 1 stays" in row["default_action"]
     said = NT.answer(row["id"], btn[1][1]); assert core.S("VOICE_ENGINE_PICK") == "eleven" and core.S("ELEVEN_MODEL") == "turbo"
     reply = VL._answer(row, btn[1][1]); assert "Eleven v4 Turbo" in reply and "a month" in reply and f"Rs {VL.month_inr('eleven', 'turbo'):,.0f}" in reply, (said, reply)
     reply = VL._answer(row, btn[2][1]); assert core.S("VOICE_ENGINE_PICK") == "google" and "Google" in reply and "a month" in reply

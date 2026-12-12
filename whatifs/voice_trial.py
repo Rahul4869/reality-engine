@@ -72,6 +72,10 @@ def trial(now=None, short=None):
     except Exception as e:
         log(f"voice trial not made ({scrub(e)[:160]}): clear the cell VOICE_TRIAL_AT to try it once more", "WARN"); return {}
 
+def listen(fid):
+    """TOOLS PART B W8: the link of a sample he taps and hears - Drive's own page of the file, never a raw download address."""
+    return f"https://drive.google.com/file/d/{fid}/view"
+
 def _say(lines, fmt, voice, style, model, wd, name, engine="gemini"):
     """One sample: the Short's own voice road (narrate: every line directed, one take, levelled whole, the clarity chain). (wav, paid seconds, model).
     tools V2: engine = the engine the sample must be voiced by (eleven.forcing chooses it around the call)."""
@@ -100,7 +104,7 @@ def _trial(row):
     def up(w):
         m = w[:-4] + ".mp3"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", w, "-b:a", "160k", m], check=True, timeout=120)
-        return PUB.drive_upload(m, os.path.basename(m), public=True)[1]
+        return listen(PUB.drive_upload(m, os.path.basename(m), public=True)[0])
     ways = [(one, None, "voice_trial_1")] + ([(one, pro, "voice_trial_2")] if pro else []) + [(other, None, "voice_trial_3")]
     links, inr, secs, models, made = [], 0.0, 0.0, [], []
     for (gv, gs), mid, name in ways:
@@ -109,16 +113,16 @@ def _trial(row):
         links.append(up(w)); models.append(used or TG.tts_model()); made.append(((gv, gs), mid, name))
     ways = made
     inr = round(inr, 2); sec1, rs1, rs2 = per_short(fmt); more = round(rs2 - rs1, 2)
-    tail = f"3 {other[0]}, a second voice, directed - about Rs {rs1:.2f} a Short."
-    if pro:
-        text = (f"Your Shorts' new voice, the same lines three ways. 1 {links[0]} the new voice: every line said for its moment, one flowing take - what your "
-                f"Shorts use now (about Rs {rs1:.2f} a Short). 2 {links[1]} the same on Google's Pro voice model, a preview - about Rs {more:.2f} more a Short "
-                f"(Rs {rs2:.2f}); your tap switches it on. " + tail.replace("3 ", f"3 {links[2]} ", 1) + f" Making these cost about Rs {inr:.2f}.")
+    one_ = f"Use 1: {links[0]} - the new voice: every line said for its moment, one flowing take; what your Shorts use now, about Rs {rs1:.2f} a Short."
+    if pro:                                                      # TOOLS PART B W8: one sample a line, its link to tap and hear, its price, the number of its button
+        text = "\n".join(("Your Shorts' voice, the same lines three ways: tap a link to hear it, then the button of its number.", one_,
+                           f"Use 2: {links[1]} - the same on Google's Pro voice model, a preview: about Rs {more:.2f} more a Short (Rs {rs2:.2f}); your tap switches it on.",
+                           f"Use 3: {links[2]} - {other[0]}, a second voice, directed: about Rs {rs1:.2f} a Short.", f"Making these cost about Rs {inr:.2f}."))
         buttons = [("Use 1", "VOICETRIAL KEEP"), ("Use 2", "VOICETRIAL PRO"), ("Use 3", f"VOICETRIAL {other[0]}")]
-    else:                                                        # the Pro voice model is not in Google's list today: two ways only
-        text = (f"Your Shorts' new voice, the same lines two ways. 1 {links[0]} the new voice: every line said for its moment, one flowing take - what your "
-                f"Shorts use now (about Rs {rs1:.2f} a Short). " + tail.replace("3 ", f"3 {links[1]} ", 1) + f" Making these cost about Rs {inr:.2f}.")
-        buttons = [("Use 1", "VOICETRIAL KEEP"), ("Use 3", f"VOICETRIAL {other[0]}")]
+    else:                                                        # the Pro voice model is not in Google's list today: two ways only, numbered as shown
+        text = "\n".join(("Your Shorts' voice, the same lines two ways: tap a link to hear it, then the button of its number.", one_,
+                           f"Use 2: {links[1]} - {other[0]}, a second voice, directed: about Rs {rs1:.2f} a Short.", f"Making these cost about Rs {inr:.2f}."))
+        buttons = [("Use 1", "VOICETRIAL KEEP"), ("Use 2", f"VOICETRIAL {other[0]}")]
     NT.send("voice_trial", text, buttons, tier="now", default="the new voice 1 stays", expires_h=S("VOICE_WAIT_HOURS", float), dedupe_key="voice_trial|" + iso())
     log(f"voice trial sent: {one[0]} (today's model{', ' + str(pro) if pro else ''}), {other[0]}; {secs:.1f} s of speech, about Rs {inr:.2f}")
     return {"voices": [w[0][0] for w in ways], "models": models, "seconds": secs, "inr": inr, "links": links, "per_short": {"seconds": sec1, "today": rs1, "pro": rs2}}
@@ -167,7 +171,7 @@ def _blind(row):
     def up(w):
         m = w[:-4] + ".mp3"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", w, "-b:a", "160k", m], check=True, timeout=120)
-        return PUB.drive_upload(m, os.path.basename(m), public=True)[1]
+        return listen(PUB.drive_upload(m, os.path.basename(m), public=True)[0])
     links, inr = [], 0.0
     with FMT.short_using(fmt if fmt in FMT.SHORTS else FMT.short_current()):
         for k, (eng, mdl, voice, _ans) in enumerate(ways, 1):
@@ -179,8 +183,9 @@ def _blind(row):
                 with EL.forcing("google"): w, s, used = _say(lines, fmt, gv, gs, pro, wd, name)
                 inr += TG.est_inr(s, used)
             links.append(up(w))
-    text = (f"Your videos' voice: the same lines, said the same way, three times. Listen and pick the one you like best. 1 {links[0]} 2 {links[1]} "
-            f"3 {links[2]} Making these cost about Rs {inr:.2f}.")
+    month = [month_inr(eng, mdl if eng == "eleven" else pro) for eng, mdl, _v, _a in ways]      # TOOLS PART B W8: the price on each line (a month of his videos' voice)
+    text = "\n".join(["Your videos' voice: the same lines said the same way three times - tap a link to hear it, then the button of the one you like best."]
+                      + [f"Use {k}: {links[k - 1]} - about Rs {month[k - 1]:,.0f} a month." for k in (1, 2, 3)] + [f"Making these cost about Rs {inr:.2f}."])
     buttons = [("Use 1", f"VOICETRIAL {ways[0][3]}"), ("Use 2", f"VOICETRIAL {ways[1][3]}"), ("Use 3", f"VOICETRIAL {ways[2][3]}")]
     NT.send("voice_trial", text, buttons, tier="now", default="voice 1 stays", expires_h=S("VOICE_WAIT_HOURS", float), dedupe_key="voice_blind|" + iso())
     log(f"blind voice card sent: 1 Eleven v4 {v1}, 2 {two[3]}, 3 Google {gv}{' (Pro)' if pro else ''}; about Rs {inr:.2f}")

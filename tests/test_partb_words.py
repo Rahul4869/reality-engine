@@ -131,6 +131,20 @@ def test_w7_every_clock_word_is_his_india_form():
     assert "NT.his_time(slot)" in inspect.getsource(HD)
 
 
+# ------------------------------------------------------------------ W8: the voice-trial card - one sample a line, a link he can hear, the price on each line
+def test_w8_the_voice_trial_card_one_sample_a_line_with_a_link_he_can_hear_and_its_price(monkeypatch, setting):
+    from whatifs import voice_trial as VL
+    from tests.test_job4b_face import _made_short, _rows_of
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("PHONE_SHAPE_ON", "TRUE"), ("VOICE_TRIAL_ON", "TRUE"), ("VOICE_TRIAL_AT", ""), ("SHORT_GUIDE_VOICE", ""), ("TTS_CACHE_ON", "FALSE")): setting(k, v)
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    _made_short("SH209912120941", yt="vidV", status="POSTED"); VL.trial(short={"ok": True, "made": "2099-12-12T09:41:00Z"})
+    row = _rows_of("voice_trial")[0]; uses = [x for x in row["text"].split("\n") if x.startswith("Use ")]
+    assert [x.split(":")[0] for x in uses] == [b[0] for b in json.loads(row["buttons"])] == ["Use 1", "Use 2", "Use 3"], (uses, row["buttons"])
+    assert all(re.match(r"Use \d: https://drive\.google\.com/file/d/[^/\s]+/view - .*Rs \d+\.\d\d", x) for x in uses), uses
+    assert ".." not in row["text"] and "example.invalid" not in row["text"], row["text"]
+    out = NT.phone(row); assert all(x in out for x in uses) and "e-mail" not in out, out      # every line whole on his phone
+
+
 # ------------------------------------------------------------------ W10: his line's card is compact and leaves once its use has passed
 def test_w10_the_line_card_is_compact_and_leaves_once_his_line_is_on_record(monkeypatch, setting):
     from whatifs.org import verdicts as V
