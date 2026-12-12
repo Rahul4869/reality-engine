@@ -300,10 +300,23 @@ def builds_spent_inr():
         except (TypeError, ValueError): pass
     return tot
 
-def build_reserve_used_inr():
-    """The part of BUDGET_MAINT_RESERVE_INR this month's builds used: a build is paid from the maintenance part first, so production's room
-    (production_room_inr) is the same after it. No build row = 0.0: production's room is today's to the rupee."""
-    return min(max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)), builds_spent_inr())
+def build_reserve_used_inr(now=None):
+    """The part of BUDGET_MAINT_RESERVE_INR this month's builds used. TOOLS PART B TO1 (c), the desk's ruling: a build is paid from the FREE money
+    first (the month's money left after every video still to be made is set aside: build_room_inr's `free`) and from the maintenance part LAST, so
+    the maintenance part stays for a repair later in the month and no video's money is ever touched. The reserve carries only what the free money
+    could not: min(reserve, builds, the free money's shortfall with the reserve whole). Inside that reading of the free money the reserve counts as
+    whole (the guard below: split -> production_room_inr reads this function again). The free money unread = the reserve first, as before. No build
+    row = 0.0: production's room is today's to the rupee."""
+    spent = builds_spent_inr(); whole = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float))
+    if spent <= 0 or whole <= 0 or getattr(build_reserve_used_inr, "_busy", False): return 0.0
+    build_reserve_used_inr._busy = True
+    try:
+        sp = split(now); free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"]
+    except Exception as e:
+        from whatifs.core import scrub
+        log(f"the free money was not read ({scrub(e)[:120]}): this month's builds are counted on the maintenance part first", "WARN"); free = -spent
+    finally: build_reserve_used_inr._busy = False
+    return round(min(whole, spent, max(0.0, -free)), 2)
 
 def build_room_inr(repair=False, now=None):
     """What a build may still spend this month - a MAINTENANCE job, never money a video needs: (1) what is left of the maintenance part
