@@ -312,7 +312,7 @@ def build_reserve_used_inr(now=None):
     if spent <= 0 or whole <= 0 or getattr(build_reserve_used_inr, "_busy", False): return 0.0
     build_reserve_used_inr._busy = True
     try:
-        sp = split(now); free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"]
+        free = build_free_inr(False, now)      # THIRD PR T9 follow-up: build_room_inr's `free` by the same function (a bridge's saving is never a build's)
     except Exception as e:
         from whatifs.core import scrub
         log(f"the free money was not read ({scrub(e)[:120]}): this month's builds are counted on the maintenance part first", "WARN"); free = -spent
@@ -329,10 +329,19 @@ def build_room_inr(repair=False, now=None):
     if monthly_cap_reached(maintenance=True): return 0.0
     room = production_room_inr()
     maint = max(0.0, max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - build_reserve_used_inr() + min(0.0, room))      # production's overshoot into the reserve is not there to spend
-    sp = split(now)
-    free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp.get("reserve_free_inr", sp["reserve_inr"]) if repair else 0.0)      # every planned Short counts, not only those that fit; a repair never takes the reserve's part that bridges the month (part B)
+    free = build_free_inr(repair, now)
     stop = float("inf") if repair else max(0.0, S("BUILDS_MONTH_INR", float) - builds_spent_inr())
     return round(max(0.0, min(stop, maint + max(0.0, free))), 2)
+
+def build_free_inr(repair=False, now=None):
+    """Part (2) and (3) of build_room_inr WITHOUT its floor at 0 (builds.holds_at reads the same): the month's money free after the videos still to make."""
+    sp = split(now)
+    free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp.get("reserve_free_inr", sp["reserve_inr"]) if repair else 0.0)      # every planned Short counts, not only those that fit; a repair never takes the reserve's part that bridges the month (part B)
+    if (sp.get("bridge") or {}).get("clip_s_max") is not None:      # THIRD PR T9 follow-up (item 557): while the bridge shrinks every Short's clip seconds, what that saves is the plan's, never a
+        y = yields(now)                                              # build's - the Shorts still to make count at their whole price (else a poorer month, cut deeper, showed MORE room for a build)
+        with assume(y.get("off") or (), y.get("variety_usd")): whole = max(1.0, short_inr())
+        free -= max(0, max(sp["fit"], sp["plan"]) - sp["made"]) * max(0.0, whole - sp["short_inr"])
+    return free
 
 def production_room_inr():
     """v8.7: what production may still spend this month. The maintenance reserve is kept INSIDE the cap (it was above it until v8.6, so a month could total

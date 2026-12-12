@@ -187,3 +187,18 @@ def test_m_e_a_scenes_short_buys_fewer_clip_seconds_under_a_bridge_never_its_fir
         return sum(float(s["buy"]) for s in k), pl["shots"][0]["type"]
     cell = core.S("SHORT_CLIP_S_MAX", float); full, first = paid_s(cell); cut, first2 = paid_s(cell - 10.0); low, first3 = paid_s(0.0)
     assert 0 < cut < full <= cell and cut <= cell - 10.0 and first == first2 == first3 == "kling" and 0 < low <= cut, (full, cut, low)      # never under the first scene's clip
+
+
+# ------------------------------------------------------------------ M-d follow-up (item 557): a bridge's saving is never a build's room
+@pytest.mark.parametrize("mix", ({"S1": 40, "S2": 40, "S3": 20, "A": 0, "B": 0, "C": 0}, {"S1": 0, "S2": 0, "S3": 0, "A": 42, "B": 25, "C": 33}))
+def test_m_d_a_poorer_month_cut_deeper_never_shows_more_room_for_a_build(setting, mix):
+    from whatifs import governor as G
+    from tests.test_partb_to import _month_short_by_a_little
+    _month_short_by_a_little(setting)
+    for f, w in mix.items(): setting(f"SHORT_SHARE_{f}", str(w))
+    got = {}
+    for bud in ("6000", "5000"):
+        setting("BUDGET_FLOOR_INR", bud); setting("BUDGET_CEILING_INR", bud); G._YMEMO.clear()
+        got[bud] = (G.build_room_inr(), G.build_room_inr(repair=True), (G.yields().get("bridge") or {}).get("clip_s_max"))
+    assert got["5000"][2] is not None, got                                                      # the poorer month is bridged by shorter clips in every Short
+    assert got["5000"][0] <= got["6000"][0] and got["5000"][1] <= got["6000"][1], got           # and never shows more room for a build or a repair

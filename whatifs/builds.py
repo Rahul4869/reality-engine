@@ -140,9 +140,9 @@ def holds_at(est, room, repair=False):
     try:
         from whatifs import governor as G
         if not repair and est > S("BUILDS_MONTH_INR", float) - G.builds_spent_inr(): return None      # TO1 (g): the upper stop is never a repair's
-        prod = G.production_room_inr(); sp = G.split()
+        prod = G.production_room_inr()
         maint = max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr() + min(0.0, prod)
-        free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp.get("reserve_free_inr", sp["reserve_inr"]) if repair else 0.0)      # JOINB: as build_room_inr reads it (M: never the reserve's part that bridges the month)
+        free = G.build_free_inr(repair)      # THIRD PR T9 follow-up: as build_room_inr reads it, by the same function (a bridge's saving is never a build's); JOINB: M, never the reserve's part that bridges the month)
         now_b = G.cap_inr() - G.breakout_fund_inr(); most = G.cells_most_inr()
     except Exception as x: log(f"the budget that would hold a build was not read ({scrub(x)[:120]})", "WARN"); return None
     y = int(math.ceil((now_b + max(0.0, est - (maint + free))) / 50.0 - 1e-9) * 50)
