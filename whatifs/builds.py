@@ -73,9 +73,16 @@ def _model_id():
     except Exception as x: log(f"the build's model was not read ({scrub(x)[:120]}): the workflow's stand-by is used", "WARN"); mid = ""
     return mid if _MODEL_ID.match(mid) else ""
 
+REPAIR_SPEC = "REPAIR."      # tools/repair.py's spec of a failed run starts so (its traceback follows)
+
 def _key(inputs):
+    """A build's one key (its waiting entry, its card, the machine-time hold). JOINB J7 (TO-a): every repair of a FAILED RUN has one key - while one
+    waits, a later failure (another traceback, other numbers in it) takes its place with the newest traceback: never a second entry, a second card
+    or a second repair started for it. A repair asked by its own words (a revert, execute.py) keeps its own key."""
     import hashlib
-    return hashlib.sha1(json.dumps({k: str(inputs.get(k) or "") for k in ("spec", "kind", "request")}, sort_keys=True).encode()).hexdigest()[:12]
+    b = {k: str(inputs.get(k) or "") for k in ("spec", "kind", "request")}
+    if b["kind"] == "repair" and b["spec"].startswith(REPAIR_SPEC): b["spec"] = REPAIR_SPEC
+    return hashlib.sha1(json.dumps(b, sort_keys=True).encode()).hexdigest()[:12]
 
 def _priced(inputs):
     """The build money door (governor.build_room_inr), BEFORE anything is dispatched. (inputs with its model and its hard cap, the estimate in rupees),

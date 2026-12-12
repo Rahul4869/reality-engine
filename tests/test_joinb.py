@@ -181,3 +181,20 @@ def test_j6_a_remade_key_art_is_inside_the_estimates_ceiling_no_warn_and_a_runaw
     assert r["over"] == [] and r["lines"]["image_premium"] == 2 and not warns, (r, warns)                     # was: "image_premium: 3 paid, 2 estimated" (a WARN)
     core.cost("image_premium", "fal", 5, 0.0, "EPJ6B"); r = CG.reconcile("EPJ6B", L, "long")
     assert r["over"] == ["image_premium: 5 paid, 2 estimated"] and warns, (r, warns)                         # more than each key art made again once: an overrun
+
+
+# ------------------------------------------------------------------ J7: a repair's room (TO-a, M-g) - a waiting repair is one card, one entry
+def test_j7_failures_with_differing_tracebacks_while_a_repair_waits_send_one_card_and_keep_one_entry_the_newest(setting, monkeypatch):
+    from whatifs import builds as BLD
+    from tests.test_partb_to import _month_short_by_a_little
+    started = []; monkeypatch.setattr(BLD, "_book", lambda inputs, est: started.append(inputs))      # a build started books its row
+    _month_short_by_a_little(setting); monkeypatch.setattr(G, "build_room_inr", lambda repair=False, now=None: 100.0)      # TO-a measured: the room of a repair is the maintenance part, Rs 100 against its Rs 148.5
+    tb = lambda n, f: (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\nTraceback (most recent call last):\n  File \"/home/runner/work/repo/repo/whatifs/{f}.py\", "
+                       f"line {n}, in tick\nKeyError: 'slot_{n}'\nFile most likely at fault: whatifs/{f}.py. ... sig{n:010d}")
+    for n, f in ((101, "manage"), (2202, "manage"), (37, "episode")):                                  # the same failure with other numbers, then another failure
+        assert not BLD.request_build(tb(n, f), "repair")
+    cards = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "build_wait"]
+    w = BLD.waiting()
+    assert len(cards) == 1 and len(w) == 1 and "whatifs/episode.py" in w[0]["inputs"]["spec"] and not started, (cards, w, started)      # was: three cards, three entries
+    assert not BLD.request_build("Revert the merge commit abc1234 of pull request #9 with git revert and nothing else: its checks are red on main.", "repair")
+    assert len(BLD.waiting()) == 2                                                                      # a repair asked by its own words keeps its own place
