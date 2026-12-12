@@ -1159,10 +1159,10 @@ def test_a_duty_whose_date_code_cannot_read_is_named_not_silent(tmp_path):
     assert any("1 Jan 2027" in r["line"] and "cannot be read" in r["line"] and r["ok"] for r in out)
 
 def test_the_seed_is_the_same_for_every_owner_and_is_written_once(tmp_path):
-    st = _fresh(tmp_path, "d8"); assert DUT.seed(st, _d(2026, 11, 29)) == 4 and DUT.seed(st, _d(2026, 11, 29)) == 0
+    st = _fresh(tmp_path, "d8"); assert DUT.seed(st, _d(2026, 11, 29)) == 5 and DUT.seed(st, _d(2026, 11, 29)) == 0      # THIRD PR (the desk, 12 Dec 2026): + GitHub two-factor sign-in, setup + 30 days (pin moved BY DESIGN)
     rows = {r["date"]: r for r in st.rows("Duties")}
     assert rows["2027-01-01"]["cells"] == CELLS11 and "Flash" in rows["2027-01-01"]["what"] and rows["2027-02-27"]["every"] == "90", sorted(rows)       # the runner's price: setup day + 90
-    assert {r["date"] for r in st.rows("Duties")} - {"2027-01-01", "2027-02-27"} == {"after:first_e_ticket+EXEC_VERIFY_DAYS", "after:first_weekly+7"}
+    assert {r["date"] for r in st.rows("Duties")} - {"2027-01-01", "2027-02-27", "2026-12-29"} == {"after:first_e_ticket+EXEC_VERIFY_DAYS", "after:first_weekly+7"}
     assert not any(re.search(r"10 Jan|1 Feb|2027-01-10|2027-02-01", json.dumps(r)) for r in st.rows("Duties")), "no date of his own is in the seed (MISS B 313: the launch session reads each from its page)"
     import whatifs.manage as MG
     assert "DUT10.sweep()" in inspect.getsource(MG.tick) and "DUT10.seed(st)" in inspect.getsource(MG.setup), "the tick sweeps and setup seeds"
