@@ -92,7 +92,8 @@ def test_a_short_is_compared_with_shorts_only(monkeypatch, tmp_path):
     assert [(r["episode_id"], r["kind"]) for r in _rows()] == [(LONG_ON_A, "long"), ("SH202612010001", "short"), ("SH202612010002", "short")]
     s, why = CON.p_look_variety({"ep": LONG_ON_B, "master": "s1.mp4"})          # and a long film is compared with long films only
     assert s == CON.FAIL and why == f"100% of its pictures are near-copies of {LONG_ON_A}'s (limit 60%)", why
-    monkeypatch.setattr(MOT, "on", lambda: False); assert short("SH202612010003", "s3.mp4")[0] == CON.NA          # the Short's file gate off: not applicable, as for the other Short checks
+    monkeypatch.setattr(MOT, "on", lambda: False); s, why = short("SH202612010003", "s1.mp4")          # JOINB J1 (a71fb44): the motion ladder's switch holds only the motion check -
+    assert s == CON.FAIL and "near-copies of SH20261201000" in why, (s, why)                                    # the Short's file is still judged, the same pictures still caught
     monkeypatch.setattr(MOT, "on", lambda: True)
     assert CON.p_short_variety({"ep": "SH202612010004", "short_file": {}})[0] == CON.FAIL          # no finished Short at the gate of its file: held, never passed
 
