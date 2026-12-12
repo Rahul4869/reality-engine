@@ -172,3 +172,27 @@ def test_w10_the_line_card_is_compact_and_leaves_once_his_line_is_on_record(monk
     assert [r["episode_id"] for r in _open("maker_line")] == ["SHW11"], _open("maker_line")      # his line is on record: its card left
     core.store().update("Ladder", "id", "SHW11", {"state": "USED"}); V.sync()
     assert _open("maker_line") == [] and len(_all("maker_line")) == 2                            # its long video is planned: its card left
+
+
+# ------------------------------------------------------------------ W12: a stall reaches him once; a video in the making is in the making
+def test_w12_producing_holds_a_resume_an_approval_wait_a_qc_hold_and_a_failed_row_waiting_for_its_retry():
+    from whatifs.org import memos as M
+    st = core.store(); now = core.now_utc()
+    assert {"RESUMING", "AWAITING_APPROVAL", "HOLD_QC"} <= set(M.PRODUCING)
+    st.append("Episodes", [{"episode_id": "EPF1", "status": "FAILED", "slot_et": (now - dt.timedelta(hours=2)).strftime(Z), "notes": "attempts=1", "yt_id": ""}])
+    assert M._in_production(st, now)                                                  # it waits for its second try
+    st.update("Episodes", "episode_id", "EPF1", {"notes": "attempts=2"}); assert not M._in_production(st, now)      # both tries spent
+    st.update("Episodes", "episode_id", "EPF1", {"notes": "attempts=1"}); assert not M._in_production(st, now + dt.timedelta(hours=5))      # its slot is 6 hours past
+
+
+def test_w12_a_stall_reaches_him_once_and_leaves_when_a_video_is_in_the_making(setting):
+    from whatifs.org import memos as M
+    st = core.store(); now = core.now_utc(); old = (now - dt.timedelta(days=12)).strftime(Z)
+    st.append("Episodes", [{"episode_id": "EPOLD", "status": "LIVE", "yt_id": "y1", "slot_et": old, "updated": old}])
+    assert M.stall(st, now)
+    for h in (1, 30, 24 * 9): assert M.stall(st, now + dt.timedelta(hours=h)) == ""         # the same stall: never a second message, however many slots it misses
+    c = _all("pipeline_stop"); assert len(c) == 1 and "No long video was made in 7 days" in c[0]["text"] and "closes by itself" in c[0]["text"], c
+    assert re.search(r"due on \w{3} \d+ \w{3}, \d+:\d\d [ap]m", c[0]["text"]), c[0]["text"]
+    st.append("Episodes", [{"episode_id": "EPNEW", "status": "PLANNING", "slot_et": (now + dt.timedelta(days=1)).strftime(Z)}])
+    assert M.stall(st, now + dt.timedelta(days=10)) == "" and _open("pipeline_stop") == [], _all("pipeline_stop")      # a video in the making: it left by itself
+    import inspect; assert 'rep["stall"] = stall(st, now)' in inspect.getsource(M.watchdog)

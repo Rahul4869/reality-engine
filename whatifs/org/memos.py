@@ -374,12 +374,54 @@ def sweep_episodes(st=None, now=None, rs=None):
         except MemoError as e: log(f"memo {m['id']} not closed with its episode: {e}", "WARN")
     return n
 
-PRODUCING = ("PLANNING", "VOICING", "VISUALS", "UPLOADED")      # JOB 2B N2: a long video in the making (manage._produce_slot's busy statuses)
+PRODUCING = ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "RESUMING", "AWAITING_APPROVAL", "HOLD_QC")      # JOB 2B N2: a long video in the making (manage._produce_slot's busy statuses); TOOLS PART B W12: a clean stop that resumes, a film waiting for its review or held by its final check are in the making too
 
-def _in_production(st):
-    """JOB 2B N2: is a long video in the making now? A read that fails holds nothing back: the ladder climbs as before."""
-    try: return any(r.get("status") in PRODUCING for r in st.rows("Episodes"))
+def _retry_waits(r, rows, now=None):
+    """TOOLS PART B W12: a FAILED long video waiting for its retry - not uploaded, its slot not 6 hours past (manage._produce_slot's own window), and
+    its slot has had fewer than the two tries manage._produce_slot gives it."""
+    from whatifs.checkpoint import attempts
+    t = parse_iso(r.get("slot_et")); now = now or now_utc()
+    if r.get("status") != "FAILED" or str(r.get("yt_id") or "").strip() or not t or now > t + dt.timedelta(hours=6): return False
+    return sum(attempts(x) for x in rows if x.get("slot_et") == r.get("slot_et") and x.get("status") == "FAILED") < 2
+
+def _in_production(st, now=None):
+    """JOB 2B N2: is a long video in the making now? A read that fails holds nothing back: the ladder climbs as before.
+    TOOLS PART B W12: PRODUCING, and a FAILED row waiting for its retry (`_retry_waits`)."""
+    try:
+        eps = st.rows("Episodes")
+        return any(r.get("status") in PRODUCING or _retry_waits(r, eps, now) for r in eps)
     except Exception as e: log(f"watchdog: the videos in the making were not read, the ladder climbs as before: {scrub(e)[:120]}", "WARN"); return True
+
+STALL_DAYS = 7          # TOOLS PART B W12: a long video due (its slot passed) and none made for this many days, none in the making = a stall (the plan's one long video a week)
+STALL_KEY = "pipeline_stop|stall|"
+MADE = PASSED + ("HOLD_QC", "HELD_BY_OWNER", "STUCK_PRIVATE")      # a long video that was made (uploaded or waiting with its film)
+STALL_TOLD_BY = ("ladder", "money_stop")      # an open card of these kinds already told him why no long video starts (the ladder's Make it anyway; the month's money)
+
+def stall(st=None, now=None):
+    """TOOLS PART B W12 (REVIEW1 area 3 no. 12): a stall reaches him ONCE. A long video was due (a slot passed in the last STALL_DAYS days), none
+    was made in those days and none is in the making, the pipeline is not paused, and no open card already says why (STALL_TOLD_BY): ONE alarm
+    "Production stopped" (key pipeline_stop|stall|<the newest made video's time>: the stall's own start) - never a second for that stall, whatever
+    its state and however many slots it misses. When a long video is in the making or made again, an open stall alarm closes by itself
+    (notify.close_key); a later stall starts from a newer made video, so it is a new key. Never raises. Returns the alarm's id, or ''."""
+    from whatifs import notify as NT
+    try:
+        st = st or store(); now = now or now_utc(); since = now - dt.timedelta(days=STALL_DAYS); eps = st.rows("Episodes")
+        made = any(r.get("status") in MADE and (parse_iso(r.get("updated")) or parse_iso(r.get("slot_et")) or now) >= since for r in eps)
+        if made or _in_production(st, now):
+            if any(r.get("status") in ("OPEN", "QUEUED") and str(r.get("dedupe_key") or "").startswith(STALL_KEY) for r in st.rows("Owner_Actions")):
+                NT.close_key(STALL_KEY, "a long video is in the making again", prefix=True)
+            return ""
+        if not any((parse_iso(r.get("updated")) or now) < since for r in eps): return ""      # the pipeline made no long video before these days: nothing has stopped
+        from whatifs.manage import next_slots, paused
+        slot = next((s for s in next_slots(1, after=since) if s < now), None)
+        if slot is None or paused(): return ""
+        last = max((t for t in (parse_iso(r.get("updated")) or parse_iso(r.get("slot_et")) for r in eps if r.get("status") in MADE) if t), default=None)
+        rows = st.rows("Owner_Actions"); key = STALL_KEY + (last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else "never")
+        if any(r.get("dedupe_key") == key for r in rows) or any(r.get("kind") in STALL_TOLD_BY and r.get("status") in ("OPEN", "QUEUED") for r in rows): return ""
+        return NT.send("pipeline_stop", f"No long video was made in {STALL_DAYS} days: the one due on {NT.his_time(slot)} was not made, and none is being made now. "
+                       "The pipeline tries again at every run, and this message closes by itself when a video is in the making. Anything that needs you "
+                       "is a card of its own on your list.", tier="now", dedupe_key=key)
+    except Exception as e: log(f"the stall check did not run: {scrub(e)[:140]}", "WARN"); return ""
 
 def watchdog(st=None, now=None):
     """Every tick: a memo whose acknowledge or resolve clock ran out (or that failed more often than its type allows) climbs one level; an unread
@@ -412,7 +454,8 @@ def watchdog(st=None, now=None):
                 escalate(m["id"], "not resolved in time", "clock", st, now); rep["escalated"].append(m["id"])
         except Exception as e: log(f"watchdog: memo {m['id']} skipped: {scrub(e)[:140]}", "WARN")
     rep["swept"] = sweep_episodes(st, now)
-    try: owner_sweep(st)                                                     # FINISHED BY FABLE (CA2-12): a stuck item's card stands only while its memo is LIVE
+    rep["stall"] = stall(st, now)                                            # TOOLS PART B W12: a stall reaches him ONCE
+    try: owner_sweep(st)                                                    # FINISHED BY FABLE (CA2-12): a stuck item's card stands only while its memo is LIVE
     except Exception as e: log(f"watchdog: stuck-item cards not cleared: {scrub(e)[:140]}", "WARN")
     sent = 0; cap = int(S("ORG_OWNER_REMINDS_MAX", float) or 0)
     for m in sorted([x for x in rows(st) if x["status"] in LIVE and x["level"] >= 2 and x["owner_visible"] and not _desk_holds(x, st, now)], key=lambda x: (_URG.get(x["urgency"], 1), x["sla_due"])):
