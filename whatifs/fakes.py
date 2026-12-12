@@ -68,15 +68,20 @@ def _past_opening(parts, k):
     line-up reads: at least PLAIN_OPENING_SEC of speech at WPM_ESTIMATE before it, with half again as margin (a voice may run faster; the hook and the
     forced lines put in front later only add to it), and a sixth or more of the words still after it. In a real-length script the middle is minutes
     in; only a WI_SMALL script (about 12 lines) put the line on the 30-s edge - 71-74 words in, 28.0-33.5 s on 28 saved films - where the id's voice
-    timing decided whether the line-up heard the last case's title (a decoy, word for word, in the rehearsal). A script too short keeps the middle."""
+    timing decided whether the line-up heard the last case's title (a decoy, word for word, in the rehearsal). A script too short for both rules (a
+    WI_SMALL script of about 125 words: EP202612120423 in the 9cd3bb2 replay kept the middle, word 57, and was said at 28.98 s once the Short's hook
+    and headline were put in front) gets the first line past the margin with one spoken line still after it; shorter still, the latest such line."""
     try:
         from whatifs.core import S as _S
         need = 1.5 * max(5.0, _S("PLAIN_OPENING_SEC", float)) / 60.0 * max(60.0, _S("WPM_ESTIMATE", float))
     except Exception: return k
     said = [0 if l.startswith(("## BEAT", "[pause")) else len(re.sub(r"^[A-Z]+:\s*", "", re.sub(r"\[[^\]]*\]", " ", l).strip()).split()) for l in parts]
-    for j in range(k, len(parts)):
-        if sum(said[:j]) >= need and not parts[j].startswith(("## BEAT", "[pause")) and sum(said[j:]) >= sum(said) / 6.0: return j
-    return k
+    spoken = [j for j in range(k, len(parts)) if not parts[j].startswith(("## BEAT", "[pause")) and any(said[j:])]
+    for j in spoken:
+        if sum(said[:j]) >= need and sum(said[j:]) >= sum(said) / 6.0: return j
+    for j in spoken:
+        if sum(said[:j]) >= need: return j
+    return spoken[-1] if spoken else k
 
 def _inside_on():
     try:

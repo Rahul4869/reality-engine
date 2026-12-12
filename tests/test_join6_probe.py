@@ -72,3 +72,26 @@ def test_join6_the_stand_in_callback_is_never_said_inside_the_opening_the_line_u
     kept = FK._keep_given_callback(script.split("\n"), "NARRATION:\n[DIRECTOR] [calm] Remember the last case: if rain fell upward for an hour.\n")
     at = next(i for i, l in enumerate(kept) if "Remember the last case: " in l)
     assert sum(said(l) for l in kept[:at]) >= 1.5 * opening_words(), "a rewrite put the callback back inside the opening"
+
+# EP202612120423's script as the stand-in writer handed it to fake_cite in the 9cd3bb2 replay (ep10a, F1, the shadow Short's topic, WI_SMALL): 125 words.
+# No line has both the opening's margin before it and a sixth of the words after it, so the middle (word 57) was kept; the Short's hook and headline
+# (14 words) were put in front later and the callback was said at 28.98-32.30 s - both readers took the rain decoy, as on PR 15's paid run 2.
+SMALL_10A = ("## BEAT 1", "[PUNCH] [DIRECTOR] [calm] Right now, you and about eight billion people are doing something ordinary.",
+             "[tension] [SKEPTIC] But at exactly noon, all of you do it at once.", "DIRECTOR: That adds up to a number nobody has ever written down for you.",
+             "[SKEPTIC] [aside] And somewhere, you still reply 'k' to a long text... [beat] classic. Objection: gravity.", "## BEAT 2",
+             "[tension] [DIRECTOR] The first ten seconds look harmless to you.", "SKEPTIC: Then the water in front of you starts to change colour.", "[pause:short]",
+             "[PUNCH] [DIRECTOR] [reveal] By the end of the hour, the coastline you know has moved. Objection: gravity.", "## BEAT 3",
+             "[tension] [SKEPTIC] And the strangest part is what happens to you.", "DIRECTOR: So you keep both feet on the floor... just in case.",
+             "[SKEPTIC] [calm] Right now, you and about eight billion people are doing something ordinary.", "[tension] [DIRECTOR] But at exactly noon, all of you do it at once.")
+
+def test_join6_a_small_script_s_callback_is_put_past_the_opening_too():
+    system = ("PALACE CITATIONS: cite what you use.\nMUST CITE (continuity): [PI-0123456789]\n"
+              "- [PI-0123456789] ACCEPTED: Case 3 (rain): What if rain fell upward for an hour?")
+    for body in (list(SMALL_10A), list(SMALL_10A[:9]) + list(SMALL_10A[10:12])):                         # 125 words; and 72, too few for the margin
+        lines = FK.fake_cite({"script": "\n".join(body)}, system)["script"].split("\n")
+        at = next(i for i, l in enumerate(lines) if "Remember the last case: " in l)
+        before, after = sum(said(l) for l in lines[:at]), [l for l in lines[at + 1:] if said(l)]
+        total = sum(said(l) for l in body)
+        assert after and (before >= 1.5 * opening_words() if total - said(body[-1]) >= 1.5 * opening_words() else at == len(lines) - 2), (total, before, at, lines[at - 1:at + 2])
+        kept = FK._keep_given_callback(body, "NARRATION:\n" + lines[at] + "\n")
+        assert kept.index(lines[at]) == at, "a rewrite puts the callback where fake_cite puts it"
