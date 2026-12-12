@@ -304,3 +304,16 @@ def test_j8_s_3_the_length_question_proposes_no_build():
     from whatifs import seedbook as SEED
     q = SEED.LENGTH_Q
     assert "propose" not in q and "as a build" not in q and "tell the owner" in q and "2:05-2:58" in q and len(q) <= 300, q
+
+
+def test_j8_the_budget_reached_alarm_says_its_reason_once(monkeypatch):
+    """W's words rule (coordinator A): the money_stop alarm said "is used up" in its sentence and again in a "(why.)" paragraph of the governor's reason."""
+    from whatifs import publish as PUB
+    sent = []; monkeypatch.setattr(PUB, "email", lambda *a, **k: sent.append(" ".join(str(x) for x in a) + " " + " ".join(str(v) for v in k.values())) or True)
+    core.set_setting("TWO_SCREENS_ON", "TRUE")                                                      # his two screens: the alarm is a row
+    aid = G.cap_reached_tell("the month's money for AI and services is used up: Rs 6,370 of Rs 6,370 spent")
+    row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+    assert row["kind"] == "money_stop" and str(row["text"]).count("used up") == 1, row["text"]
+    assert sent and all(x.count("used up") <= 1 for x in sent), sent
+
+

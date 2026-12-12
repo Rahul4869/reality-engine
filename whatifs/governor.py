@@ -846,7 +846,8 @@ def cap_reached_tell(why):
     tail = (f" Tap Set Rs {fig:,} to go on now (Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included)."
             if can else f" It is already at your Rs {S('BUDGET_ALL_IN_INR', float):,.0f} all-in, so nothing more can be added.")
     btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), (f"Keep Rs {lim:,.0f}", "BUDGETSET KEEP")] if can else [("OK", "OK")]
-    aid = NT.mail("money_stop", "Monthly budget reached", f"<p>{head}{tail}</p><p>({str(why)[:200]}.)</p>", buttons=btns, default=f"Rs {lim:,.0f} stays until the 1st",
+    log(f"the month's money is used up ({str(why)[:200]}): his one alarm is sent", "WARN")      # JOINB J8 (W's words rule): the reason stays in the log - the alarm says it once, in its own sentence
+    aid = NT.mail("money_stop", "Monthly budget reached", f"<p>{head}{tail}</p>", buttons=btns, default=f"Rs {lim:,.0f} stays until the 1st",
                   expires_h=72, dedupe_key=f"money_stop|{mk}", text=head + tail)
     set_setting("BUDGET_MAIL_MONTH", mk)
     return aid
