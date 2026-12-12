@@ -17,6 +17,7 @@ from tests.test_tools_clip_sound import _clip, _live_fal, _rows as _clip_rows, _
 def fal(monkeypatch, setting):
     """FAL_KEY present (a dummy), the voice cache off, every request answered by the stand-in of fal: [(model id, arguments)]."""
     monkeypatch.setenv("FAL_KEY", DUMMY); setting("TTS_CACHE_ON", "FALSE"); seen = []; real = EL._fake
+    setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")      # JOINB (TV x M): the month's money pays every new tool, as tests/test_tools_v_eleven.py's fal (below its need a tool yields: M's governor.tool_on) - set at the join
     monkeypatch.setattr(EL, "_fake", lambda mid, args: seen.append((mid, dict(args))) or real(mid, args))
     return seen
 
