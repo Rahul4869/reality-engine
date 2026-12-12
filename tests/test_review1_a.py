@@ -219,7 +219,7 @@ def test_a8_strategy_and_advice_speak_in_words(setting):
     t = STR.text_of(r)
     assert t.startswith("Strategy decided: Short format A: 30% of the Shorts instead of 50%. Why: below.") and "SHORT_SHARE_A" not in t and "->" not in t, t
     p = STR.plain("playbook:packager", "", "Write the thumbnail's words big.")
-    assert p == "a new rule for the packager: Write the thumbnail's words big." and "playbook:" not in p, p
+    assert p == "a new rule for the packager: Write the thumbnail's words big" and "playbook:" not in p, p      # TOOLS PART B (moved BY DESIGN): its own stop goes - the card puts one after it, never ".."
 
 
 def test_a8_the_advice_names_no_cell(monkeypatch, setting):

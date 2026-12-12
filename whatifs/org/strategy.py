@@ -376,7 +376,7 @@ def rule_of(key): return next((r for r in RULES if key in r["keys"]), None)
 def plain(key, old, new):
     if str(key).startswith("playbook:") and key not in WORDS:                 # REVIEW1 A8: a playbook rule in words, never "playbook:<role> from empty to ..."
         role = str(key).split(":", 1)[1].replace("_", " ")
-        return f"a new rule for the {role}: {new}" if not old else f"the {role}'s rule now reads: {new} (it read: {old})"
+        return f"a new rule for the {role}: {str(new).rstrip('.')}" if not old else f"the {role}'s rule now reads: {str(new).rstrip('.')} (it read: {str(old).rstrip('.')})"      # TOOLS PART B W8: never ".." before the card's own stop
     return WORDS.get(key, "{key} from {old} to {new}").format(key=key, old=old or "empty", new=new or "empty")
 
 def targets(now=None):
