@@ -179,9 +179,13 @@ def test_the_line_the_model_pick_may_cost_pays_the_floor_too(ladder, setting, mo
     assert 0.02 < with_floor < low and CL.choice()["row"]["id"] == HEY and CL.choice()["fits"]                    # more seconds to pay = a lower line; today's pick still fits
     setting("CLIP_MODELS", json.dumps(_rows(hey={"usd_s": {"480p": 0.01, "768p": 0.01, "1080p": 0.06, "2k": 0.06}}))); assert G.line_usd_s() == pytest.approx(with_floor, abs=1e-6)      # the line is what the PLAN can pay for a moving second - a living second too - whatever a model costs
     setting("CLIP_MODELS", core.DEFAULTS["CLIP_MODELS"][0])
-    setting("MOVING_SHARE_MIN_LONG", "60"); p = CL.choice(); assert G.line_usd_s() < 0.02 and p["fits"] is False and "does not fit" in p["why"]      # a floor the month cannot pay is SAID, never hidden
+    setting("MOVING_SHARE_MIN_LONG", "60"); p = CL.choice(); b = G.yields()["bridge"]                               # the desk's ruling (the tools join part B): the gap is bridged - the reserve, then fewer clip seconds in every Short - and SAID (yield_tell)
+    aid = G.yield_tell(); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
+    assert b["short_inr"] > 0 and G.line_usd_s() < 0.02 and p["fits"] is False and "does not fit" in p["why"], b      # a floor the month cannot pay is SAID, never hidden (these Shorts' beats do not follow SHORT_CLIP_S_MAX: no cut)
+    assert "short of the plan" in t and "all 12 Shorts and 4 long videos are still planned" in t and "money stop holds the last of them" in t, t      # ... and put to him: the count kept      # a floor the month cannot pay is SAID, never hidden
 
 def test_what_the_split_leaves_free_buys_more_seconds_up_to_the_target(ladder, setting, monkeypatch):
+    setting("BUDGET_FLOOR_INR", "5350"); setting("BUDGET_CEILING_INR", "5350"); setting("SHORTS_PER_MONTH", "8")      # the tools join part B (h6): the cap and the Shorts this arithmetic was written at (the seeds are 6370 and 12 now)
     _december(monkeypatch); sp = G.split(DEC); f = G.moving_floor("ladder"); m = core.S("BUDGET_SAFETY_MARGIN", float)
     p = G.moving_plan("ladder", now=DEC); extra = int(sp["free_inr"] // (sp["long_left"] * m * f["inr_s"]))
     assert sp["fits"] and sp["free_inr"] > 0 and extra > 0 and p["living_s"] == min(f["living_target_s"], 81 + extra) and p["living_floor_s"] == 81

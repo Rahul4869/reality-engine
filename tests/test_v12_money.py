@@ -98,7 +98,7 @@ def test_the_line_is_what_the_months_plan_can_pay_for_a_second_of_hero_clip(mark
     setting("FAL_HERO_MODEL", H3); assert G.line_usd_s() == pytest.approx(line)                                    # it does not depend on the PRICE of the model in use
     setting("SHORTS_PER_MONTH", "20"); more = G.line_usd_s(); assert more < line
     setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "900"); assert G.line_usd_s() < line
-    setting("MONTH_RESERVE_INR", "300"); setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=6000"); assert G.line_usd_s() > line
+    setting("MONTH_RESERVE_INR", "300"); setting("MONTH_CAP_OVERRIDES", core.now_utc().strftime("%Y-%m") + "=7000"); assert G.line_usd_s() > line      # the tools join part B (h6): a cap above the seed 6370 (was 6000 above 5350)
     setting("MONTH_CAP_OVERRIDES", ""); setting("LLM_EST_INR", "400"); assert G.line_usd_s() < line                    # dearer writing leaves less for a second of clip
 
 def test_the_stewards_replacement_for_the_hero_follows_the_same_rule(market, setting, monkeypatch):
@@ -106,7 +106,7 @@ def test_the_stewards_replacement_for_the_hero_follows_the_same_rule(market, set
     _quiet(monkeypatch); assert CL.choice()["row"]["id"] == HEY
     nxt = STW.next_candidate("hero", after=HEY); assert nxt == {"id": H3, "usd": pytest.approx(0.30)} == STW.next_candidate("hero")      # the best OTHER model by the same rule; three times the price: the price-ratio rule would have refused it
     h = STW.health(); h[HEY] = {"status": "dead"}; STW._save(h)
-    p = CL.choice(); assert p["row"]["id"] == H3 and p["fits"] is False                                              # a dead model sets no floor and is not eligible
+    p = CL.choice(); assert p["row"]["id"] == H3 and p["fits"] is True                                               # a dead model sets no floor and is not eligible (the tools join part B: the seed 6370 pays H3's USD 0.06 a second - the line is 0.068)
     assert STW.ensure("hero") == H3 and core.S("FAL_HERO_MODEL") == H3 and core.S("PRICE_KLING_USD", float) == pytest.approx(0.30)
     assert [r["to"] for r in core.store().rows("Model_Changes")] == [H3] and any(r["kind"] == "model_switch" for r in core.store().rows("Owner_Actions"))
     STW._save({H3: {"status": "dead"}}); setting("CLIP_MODELS", json.dumps(_rows(hey={"elo": 1000}, max={"elo": 1001})))      # now the model in use (H3) is dead and everything left ranks far below it:
@@ -311,10 +311,12 @@ def test_the_months_split_says_how_many_shorts_fit(market, setting, monkeypatch)
     monkeypatch.setattr(G, "episodes_left_this_month", lambda: 4)
     sp = G.split(DEC); assert sp["fits"] and sp["fit"] == sp["plan"] == 12 and sp["long_left"] == 4 and sp["reserve_inr"] == 300 and sp["free_inr"] > 900, sp
     assert sp["need_long_inr"] == pytest.approx(4 * G.full_episode_inr() * 1.1, abs=1) and sp["short_inr"] == pytest.approx(G.short_inr(), abs=0.1)
-    setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); sp = G.split(DEC); assert not sp["fits"] and sp["fit"] == 9, sp           # at USD 0.06 a second: nine, not twelve (his item 379: cap 5200: room 4480 - 2117 - 300 = 2063 / 224.7 = 9.18; was 1863 / 224.7 = 8.29 = eight)
-    setting("FAL_HERO_MODEL", KLING); sp = G.split(DEC); assert not sp["fits"] and sp["fit"] == 6, sp        # at the price of the model this batch replaced: six (his item 379: cap 5200: Rs 200 more room; was five)
+    setting("BUDGET_FLOOR_INR", "5350"); setting("BUDGET_CEILING_INR", "5350")                                  # the tools join part B: the old cap, which does not pay 12 Shorts at H3 (the seed 6370 does)
+    setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); setting("SHORT_SIGHTS_ON", "TRUE"); sp = G.split(DEC); b = G.yields(DEC)["bridge"]      # sights on (as shipped): S1 and S2 buy SHORT_CLIP_S_MAX seconds; S3's one shot does not follow it
+    assert sp["fits"] and sp["fit"] == sp["plan"] == 12 and b and b["reserve_inr"] > 0 and b["cut_s"] > 0, (sp, b)      # the desk's ruling: never nine of twelve - the reserve and fewer clip seconds in every Short bridge it           # at USD 0.06 a second: nine, not twelve (his item 379: cap 5200: room 4480 - 2117 - 300 = 2063 / 224.7 = 9.18; was 1863 / 224.7 = 8.29 = eight)
+    setting("FAL_HERO_MODEL", KLING); sp = G.split(DEC); assert sp["fit"] == 12 or (not sp["fits"] and sp["short_by_inr"] > sp["reserve_inr"] and G.yields(DEC)["bridge"]["short_inr"] > 0), sp      # dearer still: twelve while the bridge holds; fewer only past the reserve AND the first sight's clip        # at the price of the model this batch replaced: six (his item 379: cap 5200: Rs 200 more room; was five)
     setting("SHORTS_PER_MONTH", "4"); assert G.split(DEC)["fits"] and G.split(DEC)["fit"] == 4
-    setting("SHORTS_PER_MONTH", "12"); setting("MONTH_RESERVE_INR", "0"); assert G.split(DEC)["fit"] == 7      # his item 379: cap 5200: (4480 - 2117) / the model's Short = 7; was 6
+    setting("SHORTS_PER_MONTH", "12"); setting("FAL_HERO_MODEL", H3); setting("MONTH_RESERVE_INR", "0"); assert G.split(DEC)["fit"] == 12      # his item 379: cap 5200: (4480 - 2117) / the model's Short = 7; was 6
     mid = DEC.replace(day=16); setting("MONTH_RESERVE_INR", "300"); assert G.split(mid)["reserve_inr"] == pytest.approx(300 * 16 / 31, abs=1)      # the reserve belongs to the days left
 
 def _made(n, now, apart_h=60):

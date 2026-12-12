@@ -330,7 +330,7 @@ def build_room_inr(repair=False, now=None):
     room = production_room_inr()
     maint = max(0.0, max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - build_reserve_used_inr() + min(0.0, room))      # production's overshoot into the reserve is not there to spend
     sp = split(now)
-    free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp["reserve_inr"] if repair else 0.0)      # every planned Short counts, not only those that fit
+    free = sp["free_inr"] - max(0, sp["plan"] - sp["fit"]) * sp["short_inr"] + (sp.get("reserve_free_inr", sp["reserve_inr"]) if repair else 0.0)      # every planned Short counts, not only those that fit; a repair never takes the reserve's part that bridges the month (part B)
     stop = float("inf") if repair else max(0.0, S("BUILDS_MONTH_INR", float) - builds_spent_inr())
     return round(max(0.0, min(stop, maint + max(0.0, free))), 2)
 
@@ -611,8 +611,9 @@ YIELD_MEMO_S = 5.0            # a reading of yields() is used again for at most 
 
 class assume:
     """with governor.assume(off, variety_usd): the plan computed AS IF the tools in `off` yielded and the month's sound variety line were
-    `variety_usd` USD (None = the library's real need, sound_plan) - the yields' own arithmetic and the figures (nothing yields: assume((), ...))."""
-    def __init__(self, off=(), variety_usd=None): self.v = (frozenset(off), variety_usd)
+    `variety_usd` USD (None = the library's real need, sound_plan) and a Short's hero clip seconds were `clip_s` (None = SHORT_CLIP_S_MAX) - the
+    yields' own arithmetic, the bridge's and the figures (nothing yields: assume((), ...))."""
+    def __init__(self, off=(), variety_usd=None, clip_s=None): self.v = (frozenset(off), variety_usd, clip_s)
     def __enter__(self): self.was = getattr(_ASSUME, "v", None); _ASSUME.v = self.v; return self
     def __exit__(self, *a): _ASSUME.v = self.was; return False
 
@@ -696,33 +697,40 @@ def yields(now=None):
                 if line >= hero - 1e-9: break
             out["fits"] = line >= hero - 1e-9
             if not out["fits"]:                                                       # the desk's ruling: the count is never reduced - the gap is bridged and put to him
-                b = bridge_of(last, hero); out.update(bridge=b, line=b["line"])
+                b = bridge_of(last, hero, out["off"]); out.update(bridge=b, line=b["line"])
     _YMEMO["v"] = (sto, key, time.monotonic(), out)
     return out
 
-def bridge_of(p, hero):
-    """THE COUNT IS NEVER REDUCED (the desk's ruling on the tools join part B): the month's plan `p` (plan_parts, every tool already yielded) is
-    short of the hero clip at its limit - the gap is bridged, in this order, never by a Short or a long video: (1) the free room of the month's
-    reserve (MONTH_RESERVE_INR), booked plainly (reserve_inr); (2) only past it, the Shorts' hero clip seconds shrink EVENLY across the month's Shorts
-    (cut_s each; clip_s_max = SHORT_CLIP_S_MAX less it, never under the first sight's clip - the opening still moves); a long video's plan is not
-    touched. short_inr = what even both do not cover (the budget card says so). Returns {gap_inr, reserve_inr, cut_s, clip_s_max, short_inr, line}."""
+def bridge_of(p, hero, off=frozenset()):
+    """THE COUNT IS NEVER REDUCED (the desk's ruling on the tools join part B): the month's plan `p` (plan_parts, every tool in `off` already
+    yielded) is short of the hero clip at its limit - the gap is bridged, in this order, never by a Short or a long video: (1) the free room of the
+    month's reserve (MONTH_RESERVE_INR), booked plainly (reserve_inr); (2) only past it, the hero clip seconds of EVERY Short shrink evenly - the
+    most a Short buys (clip_s_max, whole clips of the hero's shortest) steps down from SHORT_CLIP_S_MAX (clip_s_was) until the plan, priced again,
+    pays the hero; never under the first sight's clip (the opening still moves); a long video's plan is not touched. short_inr = what even both do
+    not cover (the budget card says so). Returns {gap_inr, reserve_inr, cut_s (a Short's seconds less, on the plan's average), clip_s_was,
+    clip_s_max (None = no cut), short_inr, line}."""
     from whatifs import clips as CL
-    u = p["u"]; gap = max(0.0, hero * p["secs"] * u - p["left"]); r = min(gap, max(0.0, p["reserve"])); gap2 = gap - r; cut = 0.0
-    if gap2 > 1e-6 and p["n_short"] > 0 and hero > 0:
-        try: first = float(CL.buy(0.1)[1])                                            # the first sight's clip: the hero's shortest
-        except Exception: first = 0.0
-        cut = min(max(0.0, p["short_s"] - first), gap2 / (p["n_short"] * hero * u))
-    secs = p["secs"] - p["n_short"] * cut; left = p["left"] + r
-    rest = max(0.0, gap2 - cut * p["n_short"] * hero * u)
-    return {"gap_inr": round(gap, 2), "reserve_inr": round(r, 2), "cut_s": round(cut, 2),
-            "clip_s_max": (round(max(0.0, S("SHORT_CLIP_S_MAX", float) - cut), 2) if cut > 0 else None), "short_inr": round(rest, 2),
-            "line": (max(0.0, left / secs / u) if secs > 0 else 0.0)}
+    u = p["u"]; res = max(0.0, p["reserve"]); cell = S("SHORT_CLIP_S_MAX", float); gap = max(0.0, hero * p["secs"] * u - p["left"])
+    def done(q, clip):
+        g = max(0.0, hero * q["secs"] * u - q["left"]); r = min(g, res)
+        return {"gap_inr": round(gap, 2), "reserve_inr": round(r, 2), "cut_s": round(max(0.0, p["short_s"] - q["short_s"]), 2), "clip_s_was": cell,
+                "clip_s_max": clip, "short_inr": round(max(0.0, g - r), 2), "line": (max(0.0, (q["left"] + r) / q["secs"] / u) if q["secs"] > 0 else 0.0)}
+    if gap <= res + 1e-6 or p["n_short"] <= 0 or hero <= 0: return done(p, None)
+    try: step = max(1, int(CL.buy(0.1)[1]))                                       # the hero's shortest clip: what one Short's clip count is made of (org/shortseat.clip_count)
+    except Exception: return done(p, None)
+    q, clip, k = p, None, int(cell // step) - 1
+    while k >= 1:
+        with assume(off, 0.0, float(k * step)): q = plan_parts()
+        clip = float(k * step)
+        if hero * q["secs"] * u - q["left"] <= res + 1e-6: break
+        k -= 1
+    return done(q, clip)
 
 def short_clip_s_max(now=None):
     """The hero clip seconds one Short buys (org/shortseat.clip_count): SHORT_CLIP_S_MAX, or - while this month's gap is bridged past the
     reserve (bridge_of) - that less the even cut. Inside the plan's own arithmetic (assume) the cell itself."""
-    cell = S("SHORT_CLIP_S_MAX", float)
-    if _assumed() is not None: return cell
+    cell = S("SHORT_CLIP_S_MAX", float); a = _assumed()
+    if a is not None: return cell if len(a) < 3 or a[2] is None else float(a[2])
     b = yields(now).get("bridge")
     return b["clip_s_max"] if b and b.get("clip_s_max") is not None else cell
 
@@ -790,7 +798,7 @@ def yield_tell(now=None):
     words = yielded_words(y["off"]); br = y.get("bridge")
     if not words and not br:
         NT.close_key("budget|", "every new tool is paid again this month", prefix=True); return None
-    tag = ",".join(sorted(i for i in y["off"] if i != "sound_variety")) + ("|short" if br else "")
+    tag = ",".join(sorted(i for i in y["off"] if i != "sound_variety")) + (f"|short|{limit_inr():.0f}" if br else "")      # a new limit with a gap: a new line (the gap's figures change)
     for r in NT.open_rows():                                                  # a newer set of yields takes the older line's place; nothing piles up
         k = str(r.get("dedupe_key") or "")
         if k.startswith("budget|") and k != pre + tag: NT.close_key(k, "a newer line about this month's money took its place")
@@ -803,13 +811,14 @@ def yield_tell(now=None):
     if "clip_sound" in off: said.append("real sound under the clips")
     allin = f"Rs {fig:,} + GitHub's machines = your Rs {S('BUDGET_ALL_IN_INR', float):,.0f}, everything included."
     if br:                                                                     # the desk's ruling: the plan itself is short - the facts, the count kept, the tap, what it brings back
-        n_s = max(0, S("SHORTS_PER_MONTH", int)); cover = "the month's reserve covers it"
-        if br["cut_s"] > 0: cover = f"the reserve and shorter clips cover it ({br['clip_s_max']:.0f} s of moving clip a Short, not {S('SHORT_CLIP_S_MAX', float):.0f})"
+        n_s = max(0, S("SHORTS_PER_MONTH", int)); cover = "the month's reserve covers the gap"
+        if br["clip_s_max"] is not None: cover = f"the reserve and shorter clips cover the gap: at most {br['clip_s_max']:.0f} s of moving clip in every Short, not {br['clip_s_was']:.0f}"
         back = ("; it also brings back " + ", ".join(w.split(" (")[0] for w in said)) if said else ""
-        text = (f"Rs {lim:,.0f} this month is Rs {br['gap_inr']:,.0f} short of the plan" + (" even with the new tools waiting" if said else "") + f", so {cover}: all {n_s} Shorts and "
-                f"{max_long_videos()} long videos are still made."
-                + (f" Tap Set Rs {fig:,} to cover it{back}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most.")
-                + (f" Rs {br['short_inr']:,.0f} is still not covered; the month's money stop holds it." if br["short_inr"] > 0.5 else ""))
+        rest = br["short_inr"] > 0.5                                             # his phone shows three sentences: the gap and the count, how it is bridged, the tap
+        text = (f"Rs {lim:,.0f} this month is Rs {br['gap_inr']:,.0f} short of the plan; all {n_s} Shorts and {max_long_videos()} long videos are "
+                + (f"still planned, but Rs {br['short_inr']:,.0f} stays uncovered and the month's money stop holds the last of them." if rest else "still made.")
+                + f" Until you tap, {cover}."
+                + (f" Tap Set Rs {fig:,} to cover it{back}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most."))
     else:
         made = f"all {max_long_videos()} long videos and {max(0, S('SHORTS_PER_MONTH', int))} Shorts are made either way"
         text = (f"Rs {lim:,.0f} this month does not pay every new tool, so these wait: " + "; ".join(said) + "."
@@ -842,8 +851,9 @@ def split(now=None):
     margin), the part of MONTH_RESERVE_INR that belongs to the days left, what one Short costs - and how many Shorts FIT beside the long videos:
     this month in all (`fit`) against what SHORTS_PER_MONTH asks (`plan`). THE COUNT IS NEVER REDUCED (the desk's ruling on the tools join part B):
     `fit` is never under `plan` for want of hero money - a month whose money is short of the plan is bridged (yields' `bridge`: the reserve's free
-    room, then fewer clip seconds in every Short) and put to him once (yield_tell); `more` is how many the money alone would pay, `bridge` the
-    bridge, `short_by_inr` what the money as it stands now is short of the Shorts still to make."""
+    room, then fewer clip seconds in every Short - `short_inr` is the Short at those seconds) and put to him once (yield_tell); `more` is how many
+    the money pays with the reserve kept whole, `short_by_inr` what the money as it stands now is short of the Shorts still to make. Only money
+    really SPENT past the whole reserve and past the plan's own gap (the bridge's short_inr, which the budget line tells him) makes fewer."""
     import calendar
     from whatifs import shorts2 as SH
     now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]; left_days = days - now.day + 1
@@ -855,14 +865,16 @@ def split(now=None):
     if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b (ships OFF): the cover the open credit line will still pay; OFF = ah stays 0.0, list prices as before
         from whatifs.org import finance as FIN; ah = FIN.ahead(now, long_left, max(0, plan - made))
     more = max(0, int((room + ah - need_long - reserve) // one))
-    fit = max(made, plan)                                                         # never fewer than planned for want of hero money (was: made + min(plan - made, more))
+    short_by = max(0.0, max(0, plan - made) * one + need_long + reserve - room - ah)
     try: br = yields(now).get("bridge")
     except Exception as e: log(f"the month's bridge was not read: {str(e)[:100]}", "WARN"); br = None
+    if short_by <= reserve + (br["short_inr"] if br else 0.0) + 0.5: fit = max(made, plan)      # the desk's ruling: never fewer for want of the plan's money - the reserve and shorter clips bridge it, the rest is put to him (yield_tell) and held by the money stop (on head: made + min(plan - made, more))
+    else: fit = made + min(max(0, plan - made), more)                            # money really SPENT past the whole reserve and past the plan's own gap: as on head (the money stop, his tap)
     return {"room_inr": round(room, 0), "long_left": long_left, "long_inr": round(full_episode_inr(), 1), "need_long_inr": round(need_long, 0), "reserve_inr": round(reserve, 0),
             "short_inr": round(one, 1), "made": made, "plan": plan, "fit": fit, "more": more, "fits": fit >= plan, "days_left": left_days,
             "free_inr": round(room + ah - need_long - reserve - max(0, fit - made) * one, 0), "bridge": br,
             "reserve_bridge_inr": round(br["reserve_inr"], 0) if br else 0, "reserve_free_inr": round(max(0.0, reserve - (br["reserve_inr"] if br else 0.0)), 0),
-            "short_by_inr": round(max(0.0, max(0, plan - made) * one + need_long + reserve - room - ah), 0)}
+            "short_by_inr": round(short_by, 0)}
 
 def split_tell(now=None):
     """Once a month, when fewer Shorts fit the money than SHORTS_PER_MONTH asks: one message with both numbers and why. True = sent now."""

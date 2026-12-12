@@ -227,15 +227,17 @@ def test_count_never_reduced_his_5800_in_january_the_reserve_bridges_and_the_car
     y = G.yields(); br = y["bridge"]; sp = G.split(JAN)
     assert not y["fits"] and br and 0 < br["reserve_inr"] == br["gap_inr"] < core.S("MONTH_RESERVE_INR", float) and br["cut_s"] == 0 and br["short_inr"] == 0, y
     assert sp["fit"] == sp["plan"] == 12 and sp["fits"] and sp["reserve_bridge_inr"] == round(br["reserve_inr"]) and sp["bridge"] == br, sp      # the reserve's read-out shows the bridge
+    from whatifs import dash as D
+    assert D._money()["reserve_line"] == f"Month's reserve: Rs {br['reserve_inr']:,.0f} of Rs 300 holds this month's plan until your budget tap", D._money()
     assert _hero_paid()[0] and G.line_usd_s() >= CL.hero_usd_s() - 1e-9 and "money pays" not in SH.cadence(JAN, skip_wait=True)[1]
     aid = G.yield_tell(JAN); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
     assert f"Rs 5,800 this month is Rs {br['gap_inr']:,.0f} short of the plan" in t and "all 12 Shorts and 4 long videos are still made" in t, t
-    assert "the month's reserve covers it" in t and "Tap Set Rs 6,370 to cover it; it also brings back the new voice" in t and "Rs 6,370 + GitHub's machines = your Rs 6,500" in t, t      # the library full: the month's need
-    lines, _cut = NT.phone_lines(t); assert "Tap Set Rs 6,370" in " ".join(lines) and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines
+    assert "Until you tap, the month's reserve covers the gap." in t and "Tap Set Rs 6,370 to cover it; it also brings back the new voice" in t and "Rs 6,370 + GitHub's machines = your Rs 6,500" in t, t      # the library full: the month's need
+    lines, cut = NT.phone_lines(t); assert lines[0].endswith("still made.") and lines[2].startswith("Tap Set Rs 6,370") and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines
     assert G.yield_tell(JAN) == aid                                                                       # once
     _cap(setting, 6375)                                                                                   # raised: no card, no bridge, every tool on
     assert G.yield_tell(JAN) is None and not [r for r in NT.open_rows() if str(r.get("dedupe_key") or "").startswith("budget|")]
-    y = G.yields(); assert y["bridge"] is None and y["off"] == frozenset() and y["fits"] and G.split(JAN)["reserve_bridge_inr"] == 0
+    y = G.yields(); assert y["bridge"] is None and y["off"] == frozenset() and y["fits"] and G.split(JAN)["reserve_bridge_inr"] == 0 and D._money()["reserve_line"] is None
 
 
 def test_count_never_reduced_a_gap_past_the_reserve_shrinks_every_shorts_clip_seconds_never_the_count(setting, monkeypatch):
@@ -244,10 +246,13 @@ def test_count_never_reduced_a_gap_past_the_reserve_shrinks_every_shorts_clip_se
     n0, long0 = SEAT.clip_count(), [l["n"] for l in CG.lines("long") if l["key"] == "hero_clips"]
     _cap(setting, 5350)
     y = G.yields(); br = y["bridge"]; sp = G.split(JAN)
-    assert br["reserve_inr"] == core.S("MONTH_RESERVE_INR", float) and br["cut_s"] > 0 and br["clip_s_max"] < core.S("SHORT_CLIP_S_MAX", float), br
-    assert br["clip_s_max"] >= CL.buy(0.1)[1] and 1 <= SEAT.clip_count() < n0 and G.short_clip_s_max() == br["clip_s_max"], (br, SEAT.clip_count(), n0)      # never under the first sight's clip
+    assert br["gap_inr"] > core.S("MONTH_RESERVE_INR", float) >= br["reserve_inr"] > 0 and br["cut_s"] > 0 and br["short_inr"] == 0 and br["clip_s_max"] < br["clip_s_was"] <= core.S("SHORT_CLIP_S_MAX", float), br      # whole clips: the cut may leave part of the reserve free
+    assert br["clip_s_max"] >= int(CL.buy(0.1)[1]) and 1 <= SEAT.clip_count() < n0 and G.short_clip_s_max() == br["clip_s_max"], (br, SEAT.clip_count(), n0)      # never under the first sight's clip
     assert sp["fit"] == sp["plan"] == 12, sp                                                              # 12 Shorts with fewer clip seconds each, never 11
+    from whatifs import dash as D
+    assert D._money()["reserve_line"].endswith(f"until your budget tap; every Short has at most {br['clip_s_max']:.0f} s of moving clip, not {br['clip_s_was']:.0f}"), D._money()
     assert [l["n"] for l in CG.lines("long") if l["key"] == "hero_clips"] == long0                        # a long video's plan is not touched
     assert _hero_paid()[0]
     aid = G.yield_tell(JAN); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
-    assert f"the reserve and shorter clips cover it ({br['clip_s_max']:.0f} s of moving clip a Short, not 25)" in t and "all 12 Shorts" in t, t
+    assert f"Until you tap, the reserve and shorter clips cover the gap: at most {br['clip_s_max']:.0f} s of moving clip in every Short, not {br['clip_s_was']:.0f}." in t and "Rs 5,350 this month is" in t and "all 12 Shorts" in t, t
+    lines, cut = NT.phone_lines(t); assert lines[2].startswith("Tap Set Rs") and all(len(l) <= NT.PHONE_LINE_CHARS for l in lines), lines
