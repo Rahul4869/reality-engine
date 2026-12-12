@@ -484,28 +484,26 @@ B_PREMISE = re.compile(r"\b(day|days|week|weeks|weekend|month|months|year|years|
 def short_pick(episode, history=(), premise=""):
     """The format of a new Short. SHORT_FORMAT_FORCE (or the env var WI_SHORT_FORMAT) wins. Otherwise the format furthest below its share among the last
     ten Shorts (`history`: their formats, newest first), so 40 / 40 / 20 is 4, 4 and 2 of ten and never a coin; the first Short of a Sheet is drawn by its id.
-    PART B C: while format C has a share, among the last SHORTS_PER_MONTH - 1 Shorts instead, so the decided mix 42 / 25 / 33 is 5 / 3 / 4 of every 12
-    (9 / 6 / 7 of 22); with C at 0 (as it ships) the last ten, as before.
     MEND2 M2 ruling 6: a premise (given) that names no place and no day (B_PREMISE) skips B - unless B is the only format with a share."""
     force = str(os.environ.get("WI_SHORT_FORMAT") or S("SHORT_FORMAT_FORCE") or "").strip().upper()
     if force in SHORTS and SHORTS[force]["status"] == "on": return force
-    sh = short_shares(); win = max(10, S("SHORTS_PER_MONTH", int) - 1) if sh.get("C") else 10; whole = 0      # PART B C: with a whole story in the mix the fair count
-    if premise and "B" in sh and not B_PREMISE.search(str(premise)):                                    # covers the month (5 / 3 / 4 of every 12); else the last ten
+    sh = short_shares()
+    if premise and "B" in sh and not B_PREMISE.search(str(premise)):
         alt = {k: v for k, v in sh.items() if k != "B"}
         if sum(alt.values()): sh = alt
     if not premise and sh.get("C") and sum(v for k, v in sh.items() if k != "C"):      # PART B C, rule h10 (the desk, 12 Dec): the mix yields before any tool -
         w = whole_carried(write=True)                                                 # a whole story only while the month's money carries one more with every tool on
-        if w["made"] >= w["carried"]: whole = sh["C"]; sh = {k: v for k, v in sh.items() if k != "C"}      # its share stays in the count: the others fill its
-    total = sum(sh.values())                                                                                  # slots in their own proportion (9 / 6 / 7 of 22)
+        if w["made"] >= w["carried"]: sh = {k: v for k, v in sh.items() if k != "C"}
+    total = sum(sh.values())
     if not total: return "S1"
-    hist = [h for h in history if h in SHORTS][:win]
+    hist = [h for h in history if h in SHORTS][:10]
     if not hist:
         x = int(hashlib.sha1(str(episode).encode("utf-8")).hexdigest(), 16) % total; acc = 0
         for k, v in sh.items():
             acc += v
             if x < acc: return k
-    n = len(hist) + 1; order = list(sh); tot = total + whole
-    return max(order, key=lambda k: (round(sh[k] / tot - hist.count(k) / n, 6), -order.index(k)))
+    n = len(hist) + 1; order = list(sh)
+    return max(order, key=lambda k: (round(sh[k] / total - hist.count(k) / n, 6), -order.index(k)))
 
 _CARRY = threading.local()
 
