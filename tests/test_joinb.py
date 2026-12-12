@@ -395,3 +395,20 @@ def test_j8_to_b_a_ticket_whose_pull_request_github_never_lets_the_tick_read_get
     by = core.parse_iso(trow(t["id"])["verify_by"]); assert by
     EXE.engine_tick(now=by + H); row = trow(t["id"])
     assert row["state"] not in ("pr_open", "dispatched", "merged"), row                                   # was: pr_open for ever
+
+
+def test_j8_w_b_the_audit_change_ready_sheets_and_voice_cards_say_what_each_button_does(monkeypatch, setting):
+    """W-b: five cards outside W's files never said what their buttons do (W's rule: every button named in the card's own words) - the audit
+    reminder's Done, the change-ready card's Reject, the two sheets cards' Approve / Remake and the voice card's Noted."""
+    from whatifs import publish as PUB, notify as NT
+    from tests import test_v12_owner as OW, test_partb_words as PW
+    setting("TWO_SCREENS_ON", "TRUE"); setting("PHONE_SHAPE_ON", "TRUE")
+    monkeypatch.setattr(PUB, "email", lambda subj, html, kind="essential": True)
+    for site in [x for x in OW.ROAD if x[0] in (14, 20, 34, 35, 38)]: site[-1](monkeypatch, setting)
+    rows = {}
+    for r in core.store().rows("Owner_Actions"): rows.setdefault((r["kind"], r["text"][:12]), r)
+    want = {"api_audit", "build_ready", "sheets_review", "voice_pick"}
+    got = [r for r in rows.values() if r["kind"] in want]
+    assert {r["kind"] for r in got} == want and len([r for r in got if r["kind"] == "sheets_review"]) == 2, sorted(rows)
+    for r in got:
+        assert not PW._named(r), (r["kind"], PW._named(r), NT.phone(r, ""))
