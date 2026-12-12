@@ -611,10 +611,12 @@ def _compare_frame(g, t, W, H, img, d, ov):
     for k, (r, col) in enumerate(((a, (120, 220, 255, 255)), (b, (255, 190, 70, 255)))):
         y = H * (0.35 + 0.26 * k); wmax = W * 0.62 * frac(r["value"]) * e
         d.text((W * 0.1, y - H * 0.075), r["name"].upper(), font=small, fill=(230, 235, 240, 255))
-        d.rectangle([W * 0.1, y, W * 0.1 + max(4, wmax), y + H * 0.07], fill=col)
+        bb = d.textbbox((0, 0), _fmt(r["value"], g.get("unit", "")), font=big); ink = bb[3] - bb[1]      # THIRD PR T7 (the frames looked at): the bar holds its value's
+        bh = max(H * 0.07, ink + 2 * H * 0.008); ty = y + (bh - ink) / 2 - bb[1]                          # words whole, centred in it (dark words inside it never run past it)
+        d.rectangle([W * 0.1, y, W * 0.1 + max(4, wmax), y + bh], fill=col)
         vt = _fmt(r["value"] * e, g.get("unit", "")); vw = d.textlength(vt, font=big); vx = W * 0.1 + max(4, wmax) + W * 0.015
-        if vx + vw > W * 0.97 and wmax >= vw + W * 0.03: d.text((W * 0.1 + wmax - W * 0.015 - vw, y + H * 0.004), vt, font=big, fill=(8, 12, 18, 255))      # THIRD PR T7: a
-        else: d.text((min(vx, W * 0.97 - vw), y + H * 0.004), vt, font=big, fill=(255, 255, 255, 255))          # value too long for the room right of its bar goes inside the bar's end
+        if vx + vw > W * 0.97 and wmax >= vw + W * 0.03: d.text((W * 0.1 + wmax - W * 0.015 - vw, ty), vt, font=big, fill=(8, 12, 18, 255))      # THIRD PR T7: a
+        else: d.text((min(vx, W * 0.97 - vw), ty), vt, font=big, fill=(255, 255, 255, 255))          # value too long for the room right of its bar goes inside the bar's end
     if e > 0.9: d.text((W * 0.1, H * 0.86), f"{ratio:,.0f}x" if ratio >= 10 else f"{ratio:.1f}x", font=big, fill=(255, 255, 255, 255))
 
 def graphic_frame(g, t, W, H, bg=None):

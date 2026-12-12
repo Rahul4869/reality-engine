@@ -983,3 +983,25 @@ def test_the_plan_step_and_the_gate_keep_the_card_where_the_share_is_not_said(se
     assert rec["by"] == "code" and rec["why"] == "a percentage the script does not state" and out2[2]["scene"]["template"] == "count"      # the Director's card content stays, the reason on record
     st, why = CON.p_drawn_plan({"shots": [dict(s, scene=dict(out[2]["scene"])) if k == 2 else s for k, s in enumerate(out2)], "units": units2, "d": d2, "total": total})
     assert st == "FAIL" and "a percentage the script does not state" in why                 # the gate asks verify AGAIN: a planted mark does not pass
+
+
+def test_third_pr_t7_a_value_drawn_inside_its_compare_bar_stays_whole_inside_it():
+    """THIRD PR T7 (the frames looked at): a value too long for the room right of its bar is drawn inside the bar's end in dark words - the bar
+    holds those words whole (at the capitals floor they are taller than the old bar, and the part under it vanished on the dark ground)."""
+    from PIL import Image, ImageDraw
+    from whatifs import media as MED
+    W, H = 1920, 1080
+    img = Image.new("RGBA", (W, H), (5, 7, 10, 255)); real = ImageDraw.Draw(img); calls = []
+
+    class Rec:
+        def __getattr__(self, k): return getattr(real, k)
+        def text(self, xy, t, font=None, fill=None): calls.append(("t", xy, t, font, fill)); real.text(xy, t, font=font, fill=fill)
+        def rectangle(self, box, fill=None): calls.append(("r", box, fill)); real.rectangle(box, fill=fill)
+    g = {"kind": "compare", "label": "How far they are from your own front door now", "unit": "km away",      # a letter under the line (y): the tallest ink
+         "a": {"name": "The Moon at night", "value": 384000}, "b": {"name": "The Sun at its nearest", "value": 150000000}}
+    MED._compare_frame(g, 1.0, W, H, img, Rec(), None)
+    dark = [c for c in calls if c[0] == "t" and tuple(c[4]) == (8, 12, 18, 255)]
+    bar = [c[1] for c in calls if c[0] == "r" and tuple(c[2]) == (255, 190, 70, 255)]
+    assert dark and bar, (dark, bar)                                                          # the long value stands inside its bar
+    (_, (x, y), t, f, _), box = dark[0], bar[0]; bb = f.getbbox(t)
+    assert box[0] <= x + bb[0] and x + bb[2] <= box[2] and box[1] <= y + bb[1] and y + bb[3] <= box[3], ((x, y), bb, box)
