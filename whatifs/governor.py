@@ -801,6 +801,9 @@ def yielded_words(off):
     """The plain words of what yields (h2), in YIELD_STEPS' order; the sound variety alone is the library filling as the money allows - not told."""
     return [YIELD_WORDS[i] for s in YIELD_STEPS for i in s if i in off and i != "sound_variety"]
 
+TAP_HOLDS = "your budget from this month on, until you change it"      # THIRD PR (the desk, 12 Dec 2026; DUET 20 (14)): his Set Rs X tap writes the cap cells
+#                                                                  (eleven._budget_answer) - the month's budget line says so in few words, inside the tap's sentence (his phone keeps it whole)
+
 def yield_tell(now=None):
     """h2: ONE plain line to him while a tool he would hear yields this month (his limit is too small for every new tool), naming the tap that
     restores it (the budget card's: Set Rs <figure>); it leaves by itself when nothing yields any more. The sound variety alone is not told (nothing
@@ -834,11 +837,11 @@ def yield_tell(now=None):
         text = (f"Rs {lim:,.0f} this month is Rs {br['gap_inr']:,.0f} short of the plan; all {n_s} Shorts and {max_long_videos()} long videos are "
                 + (f"still planned, but Rs {br['short_inr']:,.0f} stays uncovered and the month's money stop holds the last of them." if rest else "still made.")
                 + f" Until you tap, {cover}."
-                + (f" Tap Set Rs {fig:,} to cover it{back}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most."))
+                + (f" Tap Set Rs {fig:,} to cover it{back} ({TAP_HOLDS}). {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most."))
     else:
         made = f"all {max_long_videos()} long videos and {max(0, S('SHORTS_PER_MONTH', int))} Shorts are made either way"
         text = (f"Rs {lim:,.0f} this month does not pay every new tool, so these wait: " + "; ".join(said) + "."
-                + (f" Tap Set Rs {fig:,} to bring them back; {made}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most; {made}."))
+                + (f" Tap Set Rs {fig:,} to bring them back ({TAP_HOLDS}); {made}. {allin}" if can else f" Your all-in Rs {S('BUDGET_ALL_IN_INR', float):,.0f} is the most; {made}."))
     btns = [(f"Set Rs {fig:,}", f"BUDGETSET {fig}"), ("OK", "OK")] if can else [("OK", "OK")]
     import calendar
     left_h = max(1.0, (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0)
