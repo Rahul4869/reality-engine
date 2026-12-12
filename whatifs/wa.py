@@ -1,6 +1,6 @@
 """The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt, json, os, re
+import json, os, re
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_setting, scrub, FAKE, _plain      # v12 B-OWNER: _plain lives in core (one definition)
 
 def configured():
@@ -74,8 +74,18 @@ def over_cap():
     from whatifs import costguard as CG
     m = CG.owner_messages(); return m["spent"] >= m["cap"]
 
+def _body(text, n, buttons=()):
+    """TOOLS PART B W13: the words of a message type that shows line breaks (a text message's body, an interactive message's body): his card's
+    lines stay lines - tags go, a <br> or a paragraph's end is a line break, the spaces of a line run together, at most one empty line in a row
+    (Meta refuses none of these there; only a template's parameter refuses a line break: `_one_line`). Over `n` characters (the type's limit) it
+    ends with whole sentences (notify.fit): never half a sentence, never half an address."""
+    from whatifs import notify as NT
+    t = re.sub(r"<br\s*/?>|</(?:p|div|li|tr)\s*>", "\n", str(text or ""), flags=re.I).replace("\r", "\n")
+    t = re.sub(r"\n{3,}", "\n\n", "\n".join(" ".join(_plain(p).split()) for p in t.split("\n"))).strip()
+    return t if len(t) <= n else NT.fit(t, n - 4, buttons)
+
 def send_text(text, kind=None, now=None):
-    return _go({"type": "text", "text": {"body": _plain(text)[:4000]}}, kind, now)
+    return _go({"type": "text", "text": {"body": _body(text, 4000)}}, kind, now)
 
 def send_buttons(text, buttons, kind=None, now=None):
     """Up to 3 reply buttons [(title, id)]; titles are cut to 20 characters (WhatsApp limit). More than three choices go out as a list (`send_list`,
@@ -83,7 +93,7 @@ def send_buttons(text, buttons, kind=None, now=None):
     rows[:10]). The masters card stays within ten (tests/test_v12_f318.py::test_the_masters_card_never_outgrows_a_whatsapp_list)."""
     if len(buttons) > 3: return send_list(text, "Choose", [(i, t, "") for t, i in buttons], kind=kind, now=now)
     bs = [{"type": "reply", "reply": {"id": str(i)[:256], "title": str(t)[:20]}} for t, i in buttons[:3]]
-    return _go({"type": "interactive", "interactive": {"type": "button", "body": {"text": _plain(text)[:1024]}, "action": {"buttons": bs}}}, kind, now)
+    return _go({"type": "interactive", "interactive": {"type": "button", "body": {"text": _body(text, 1024, [str(t) for t, _i in buttons[:3]])}, "action": {"buttons": bs}}}, kind, now)
 
 MENU_ROWS = [("today", "Today", "next slot, what's being made"), ("numbers", "Numbers", "views, retention, subs + chart"),
              ("hot_topics", "Hot topics", "cited signals this week"), ("recommendations", "What to post", "next cases + Shorts ideas"),
@@ -94,7 +104,7 @@ def send_list(text, button, rows, header="Reality Engine", kind=None, now=None):
     """Interactive list (max 10 rows; title <= 24, description <= 72 characters). rows = [(id, title, description)]."""
     if len(rows) > 10: log(f"WhatsApp list cut to 10 of {len(rows)} choices: {_plain(text)[:60]}", "WARN")      # RUL-U3k U1-3: the cut is never silent
     sec = [{"title": "Menu", "rows": [{"id": str(i)[:200], "title": str(t)[:24], "description": str(dd)[:72]} for i, t, dd in rows[:10]]}]
-    return _go({"type": "interactive", "interactive": {"type": "list", "header": {"type": "text", "text": header[:60]}, "body": {"text": _plain(text)[:1024]},
+    return _go({"type": "interactive", "interactive": {"type": "list", "header": {"type": "text", "text": header[:60]}, "body": {"text": _body(text, 1024)},
                                                        "action": {"button": str(button)[:20], "sections": sec}}}, kind, now)
 
 def send_image(path, caption=""):
@@ -126,7 +136,8 @@ def send_section(name, demo=False):
 
 def send_template(text, options, payloads):
     """The approved utility template: {{1}} = the text, {{2}} = '1) A  2) B  3) C'; quick replies 1/2/3 carry the payloads."""
-    comps = [{"type": "body", "parameters": [{"type": "text", "text": _plain(text)[:900]}, {"type": "text", "text": _plain("  ".join(f"{i + 1}) {o}" for i, o in enumerate(options)))[:200] or "-"}]}]
+    from whatifs import notify as NT                                     # TOOLS PART B W1/W13: a template's parameter is one line, whole sentences
+    comps = [{"type": "body", "parameters": [{"type": "text", "text": NT.fit(_one_line(text), 900)}, {"type": "text", "text": _plain("  ".join(f"{i + 1}) {o}" for i, o in enumerate(options)))[:200] or "-"}]}]
     for i, p in enumerate(payloads[:3]):
         comps.append({"type": "button", "sub_type": "quick_reply", "index": str(i), "parameters": [{"type": "payload", "payload": str(p)[:256]}]})
     return _post({"type": "template", "template": {"name": S("WA_TEMPLATE_NAME"), "language": {"code": S("WA_TEMPLATE_LANG")}, "components": comps}})
@@ -144,8 +155,10 @@ SECTIONS = {"posted": ("today", "numbers"), "learned": ("experiments", "learned"
             "plan": ("strategy", "recommendations"), "money": ("money",)}      # R18 (7 g): each group opens with the older sections it replaces
 
 def _one_line(text):
-    """A template's parameter holds no line break, tab or run of spaces (Meta refuses them)."""
-    return re.sub(r"\s+", " ", _plain(text)).strip()
+    """A template's parameter holds no line break, tab or run of spaces (Meta refuses them). TOOLS PART B W1: its lines are joined so that each
+    ends in its own stop or " -" (notify.one_line) - no two lines run together."""
+    from whatifs import notify as NT
+    return re.sub(r"\s+", " ", NT.one_line(text)).strip()
 
 def open_template():
     """The Open template as `ensure_templates` submits it (category UTILITY; {{1}} the label, {{2}} the head; ONE quick reply "Open")."""
@@ -157,12 +170,13 @@ def send_open(label, line, payload, kind="reply", now=None):
     """THE ONE TEMPLATE outside the 24-hour window: {{1}} = the label, {{2}} = one line (an alarm's whole text, cut at 700 characters); the quick reply
     "Open" carries `payload` (OPEN|morning, OPEN|needs, OPEN|alarm|<id>). His tap is a message of his: it opens the window, and the list comes as a reply."""
     from whatifs import notify as NT                                     # FINISHED BY FABLE (CA-7b, R1-55): the template's line never holds half an address
-    comps = [{"type": "body", "parameters": [{"type": "text", "text": _one_line(label)[:60]}, {"type": "text", "text": NT.whole(_one_line(line), 700) or "-"}]},
+    comps = [{"type": "body", "parameters": [{"type": "text", "text": _one_line(label)[:60]}, {"type": "text", "text": NT.fit(_one_line(line), 700) or "-"}]},
              {"type": "button", "sub_type": "quick_reply", "index": "0", "parameters": [{"type": "payload", "payload": str(payload)[:256]}]}]
     return _post({"type": "template", "template": {"name": S("WA_OPEN_TEMPLATE"), "language": {"code": S("WA_TEMPLATE_LANG")}, "components": comps}}, kind=kind, now=now)
 
 def _hhmm(ts):
-    t = parse_iso(ts); return t.astimezone(dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%H:%M") if t else ""
+    from whatifs import notify as NT                                     # TOOLS PART B W7: his India clock words ("Sat 12 Dec, 9:58 am"), never a bare "09:58"
+    t = parse_iso(ts); return NT.his_time(t) if t else ""
 
 def _decision(r):
     """A decision's list row: (CARD|<id>, its plain name, "<default> at HH:MM") - India time; a hold waits for his tap."""
@@ -201,7 +215,7 @@ def _push_alarm(row, now):
         pairs = [(str(lbl), f"ACT|{row['id']}|{i}") for i, (lbl, _v) in enumerate(btns)]
         return send_buttons(text, pairs, kind="alarm", now=now) if pairs else send_text(text, kind="alarm", now=now)
     from whatifs import notify as NT                                     # FINISHED BY FABLE (CA-7b, R1-55): cut whole here, or send_open would get half an address
-    return send_open(OPEN_LABELS["alarm"], NT.whole(text, 700), f"OPEN|alarm|{row['id']}", kind="alarm", now=now)
+    return send_open(OPEN_LABELS["alarm"], text, f"OPEN|alarm|{row['id']}", kind="alarm", now=now)      # TOOLS PART B W13: send_open fits it in whole sentences
 
 def _push_list(kind, now, text):
     """The morning message and the "Needs you" list. Over WA_MONTHLY_CAP_INR they stop on WhatsApp, and one `wa_cap` row says so."""
@@ -216,7 +230,7 @@ def _push_list(kind, now, text):
         line = f"Needs you: {len(rows)} decision{'s' if len(rows) != 1 else ''}." + (f" And {more} more on the dashboard." if more > 0 else "")
         if in_window(now): return send_list(line, "Open", [_decision(r) for r in rows[:10]], kind="needs", now=now)
         first = rows[0] if rows else {}
-        head = line + (f" The first closes at {_hhmm(first.get('expires_at'))}: {first.get('default_action')}." if first.get("expires_at") and first.get("default_action") else "")
+        head = line + (f" The first closes on {_hhmm(first.get('expires_at'))}: {first.get('default_action')}." if first.get("expires_at") and first.get("default_action") else "")
         return send_open(OPEN_LABELS["needs"], head, "OPEN|needs", kind="needs", now=now)
     if in_window(now): return send_list(text or OPEN_LABELS["morning"], "Open", _menu_rows(), kind="morning", now=now)
     return send_open(OPEN_LABELS["morning"], text, "OPEN|morning", kind="morning", now=now)
@@ -231,7 +245,7 @@ def group_text(g, view=None, now=None, cut=1024):
         view = view or OV.build()
         parts += [DG.learned() if s == "learned" else OV.render(s, view) for s in secs]
     rows = NT.group_rows(g, now)
-    parts.append("\n".join(f"- {NT.whole(r.get('text') or '', 300)}" + (f" ({NT.closed_label(r)})" if r.get("channel") == "self" else f" ({NT.ran_label(r)})" if r.get("status") == "DEFAULTED" else "") for r in rows) if rows else "Nothing here now.")
+    parts.append("\n".join(f"- {NT.fit(NT.one_line(r.get('text') or ''), 300)}" +(f" ({NT.closed_label(r)})" if r.get("channel") == "self" else f" ({NT.ran_label(r)})" if r.get("status") == "DEFAULTED" else "") for r in rows) if rows else "Nothing here now.")
     out = "\n\n".join(p for p in parts if p)
     if cut and len(out) > cut:
         tail = "\n... more on the dashboard"; keep = out[:cut - len(tail)]

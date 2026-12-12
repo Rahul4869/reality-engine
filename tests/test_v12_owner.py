@@ -648,7 +648,7 @@ def test_a_day_later_it_is_said_again(monkeypatch, setting):
     at(0); a = NT.send("money_stop", "Monthly budget reached", dedupe_key="money_stop|2026-11")
     at(1); NT.send("money_stop", "Monthly budget reached (again)", dedupe_key="money_stop|2026-11"); assert len(bodies) == 1
     at(25); assert NT.send("money_stop", "Still at the month's cap", dedupe_key="money_stop|2026-11") == a and len(bodies) == 2
-    assert bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x3 since Fri 10:30: Still at the month's cap"), bodies[-1]
+    assert bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x3 since Fri 20 Nov, 10:30 am: Still at the month's cap"), bodies[-1]      # TOOLS PART B W7 (moved BY DESIGN): his India clock words
     assert [x["action_id"] for x in _alarms_told()] == [a, a] and _row(a)["delivered_at"] == core.iso(T + dt.timedelta(hours=25))
     at(26); NT.send("money_stop", "Still at the cap", dedupe_key="money_stop|2026-11"); assert len(bodies) == 2 and int(_row(a)["count"]) == 4
 
@@ -1767,7 +1767,7 @@ def test_an_alarm_meta_refused_or_a_repeat_that_did_not_go_is_said_again(monkeyp
     monkeypatch.setattr(WA, "_wire", lambda body: "")                                                                                  # WhatsApp takes nothing
     at(25); assert NT.send("kids_flag", "Still made for kids", dedupe_key="kids|CA316") == b and len(bodies) == 3                     # the day-later repeat: its push returned ''
     monkeypatch.setattr(WA, "_wire", lambda body: bodies.append(body) or f"wamid.T{len(bodies)}")
-    at(26); assert NT.alarm_retry() == 1 and bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x2 since Fri 10:30: Still made for kids"), bodies[-1]
+    at(26); assert NT.alarm_retry() == 1 and bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x2 since Fri 20 Nov, 10:30 am: Still made for kids"), bodies[-1]      # TOOLS PART B W7 (moved BY DESIGN)
     assert NT.alarm_retry() == 0 and len(bodies) == 4                                                                                 # said: never a third push
     monkeypatch.setattr(NT, "now_utc", core.now_utc)                                     # R1-116's bound reads WA_Outbox's `ts`, written by `iso()`: one clock
     c = NT.send("risk_gone", "planted: Meta refuses it every time", dedupe_key="gone|CA316")

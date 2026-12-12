@@ -35,8 +35,8 @@ def _text(r, n=None):
     film = NT.watch(r.get("text"))[1]; w = f" Watch: {film}" if film else ""      # K5 (MEND list): a card about a made film always shows its link - whole, after the words
     if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r)) + (f" Watch it: {film}" if film else "")
     if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind"))) + w
-    t = re.sub(r"<[^>]+>", "", str(r.get("text", "")))
-    return (NT.watch(t)[0][:n] + w) if film else t[:n]
+    t = "\n".join(NT.lines_of(r.get("text", "")))      # TOOLS PART B W1/W13: his card's lines, one a line (the page keeps them); a tag never glues two words
+    return (NT.fit(NT.watch(t)[0], n, NT.labels(r)) + w) if film else NT.fit(t, n, NT.labels(r))      # W2: whole sentences; what a button does is never cut
 
 def _special_what(r):
     """Item 596: what a special's card is, from its own Remake verb ("SPECIAL REMAKE <kind>", specials._await_review): "Short", "cast intro" or "special"."""
@@ -104,7 +104,7 @@ def _docket():
         exp = parse_iso(r.get("expires_at")); created = parse_iso(r.get("created"))
         txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
         if r.get("kind") == "idea": txt = _builds(r) or txt                  # PATCH2 O2: an idea card shows the words its tap (ACT) builds, whole
-        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": txt if r.get("kind") == "idea" else txt[:400],
+        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": txt if r.get("kind") == "idea" or two else txt[:400],      # TOOLS PART B W2: `_text` cut it already, never half a sentence
                       "default_label": r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": verbs, **({"links": _links(r)} if two else {})})
     # title/thumbnail picks still open (before the 2-hour freeze)
@@ -161,7 +161,7 @@ def _decided_two(now=None):
         elif r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since: ran = True      # PK1: closed by itself, 48 hours
         else: continue
         btns = [] if ran else json.loads(r.get("buttons") or "[]"); txt = _text(r)
-        out.append({"id": r["id"], "kind": "decided", "title": txt[:90], "why": txt[:400],
+        out.append({"id": r["id"], "kind": "decided", "title": txt[:90], "why": txt,      # TOOLS PART B W2: `_text` cut it at 400, never half a sentence
                     "default_label": NT.closed_label(r) if r.get("channel") == "self" else NT.ran_label(r) if ran else (r.get("default_action") or "It stays"),
                     "default_at": (r.get("answered_at") or "") if ran else "", "window_h": 0, "links": _links(r),
                     "verbs": {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}})

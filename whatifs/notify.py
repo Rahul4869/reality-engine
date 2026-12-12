@@ -282,11 +282,26 @@ def whole(text, n):
     if len(text) > n and s >= 0 and s + len(re.match(r"\S+", text[s:]).group(0)) > n: return text[:s].rstrip()
     return text[:n]
 
+_BREAK = re.compile(r"<br\s*/?>|</(?:p|div|li|tr|h[1-6]|ul|ol|table)\s*>", re.I)      # TOOLS PART B W1: the tags that end a line
+
+def lines_of(text):
+    """TOOLS PART B W1/W13: a text or a mail's html as its plain lines - a line break, <br> and the end of a paragraph, a list item or a table row end
+    a line (a tag that ends a line never glues two words: "Late?Uploaded" was one); every other tag goes; the spaces of a line run together; no
+    empty line. `core._plain` stays the one plain line of each."""
+    t = _BREAK.sub("\n", str(text or "")).replace("\r", "\n")
+    return [x for x in (" ".join(_plain(p).split()) for p in t.split("\n")) if x]
+
+def one_line(text):
+    """TOOLS PART B W1: the lines as ONE line, for a place that takes no line break (a template's parameter, an e-mail subject): a line that does not
+    end in its own stop ends in " -", so no two lines run together."""
+    ls = lines_of(text)
+    return " ".join(x if k == len(ls) - 1 or x.rstrip("\"')")[-1:] in ".!?:;" else x + " -" for k, x in enumerate(ls))
+
 def subject(text, n=70):
     """finish-7dec 12 (02 item 596): an e-mail subject from a row's words, at most `n` characters: the whole sentences that fit; when the first one
     alone is longer, its whole words that fit and "..." - never a cut inside a word (the cut at 70 made "If you do nothing" read "If you do not": the
     opposite of the card)."""
-    t = " ".join(str(text).split())
+    t = " ".join(one_line(text).split())
     if len(t) <= n: return t
     ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", t) if m.end() <= n]
     if ends: return t[:ends[-1]]
@@ -296,11 +311,11 @@ def _screen_text(subject, html, buttons=()):
     """R1-52 (4), inside PART 2 (item 149: the screens are the road, the mail the copy): a mail's words as its row shows them. A link he must follow is
     written out as the memo writes one in a row - "<the link's words>: <address>" - before the tags go: only https, never an address with a query or a
     fragment, and never in a row that carries a button that asks (there the button is the road). The cut at 1,500 characters never leaves half an
-    address. `core._plain` stays the one definition of a plain line."""
+    address. `core._plain` stays the one definition of a plain line. TOOLS PART B W1/W13: the mail's lines stay lines (`lines_of`)."""
     body = str(html)
     if not asks({"buttons": json.dumps([[str(l), str(v)] for l, v in (buttons or ())])}):
         body = _LINK.sub(lambda m: m.group(2) if _plain(m.group(2)) == m.group(1) else f"{m.group(2)}: {m.group(1)}", body)
-    return whole(_plain(str(subject) + ". " + body), 1500)
+    return whole("\n".join(lines_of(str(subject) + ". " + body)), 1500)
 
 
 def mail(kind, subject, html, level="essential", screens=True, buttons=(), episode=None, default=None, expires_h=None, dedupe_key=None, text=None):
@@ -338,7 +353,7 @@ def _alarm(kind, text, buttons, episode, default, expires_h, key, mailed=False, 
         t = parse_iso(r.get("delivered_at"))
         if t and (now - t).total_seconds() >= ALARM_REGROUP_H * 3600:
             since = (parse_iso(r.get("created")) or now).astimezone(IST)
-            _tell(r, now, f"x{n} since {since:%a %H:%M}: {str(text)[:1400]}")
+            _tell(r, now, f"x{n} since {his_time(since)}: {str(text)[:1400]}")      # TOOLS PART B W7: his India clock words
         return r["id"]
     aid = _new_id(); exp = (now + dt.timedelta(hours=float(expires_h))).strftime("%Y-%m-%dT%H:%M:%SZ") if expires_h else ""
     btns = list(buttons or ()) or [("Seen", "SEEN")]
@@ -393,7 +408,7 @@ def alarm_retry(now=None):
         if r.get("id") in last and last[r["id"]].get("status") != "failed" and not owed: continue
         if recent.get(r.get("id"), 0) >= 3: continue                   # R1-116: three pushes in 24 h - it waits; the e-mail and the dashboard carry it
         k = int(r.get("count") or 1)
-        words = f"x{k} since {(parse_iso(r.get('created')) or now).astimezone(IST):%a %H:%M}: {str(r.get('last_text') or r.get('text'))}" if k > 1 else None
+        words = f"x{k} since {his_time(parse_iso(r.get('created')) or now)}: {str(r.get('last_text') or r.get('text'))}" if k > 1 else None      # TOOLS PART B W7
         if _tell(r, now, words): n += 1
     return n
 
@@ -412,25 +427,63 @@ def quiet_kinds():
     """ROLES B2 (item 636): the organisation's notice kinds that need no act of his (cell ORG_QUIET_KINDS); empty = every one is sent as before."""
     return {x.strip() for x in str(S("ORG_QUIET_KINDS") or "").split(",") if x.strip()}
 
-def phone_lines(text, n=PHONE_LINES, width=PHONE_LINE_CHARS):
-    """A row's words as at most `n` lines for a phone: its first sentences, each whole when it fits `width` characters, else its whole words that
-    fit and " ..." - an https address is whole or not there. Returns (lines, cut): cut = some words were left out."""
-    t = " ".join(_plain(str(text or "")).split())
-    if n <= 0 or not t: return [], bool(t)
+def sentences(text):
+    """The sentences of a text, in order - a line of the text (`lines_of`) always ends one; never a cut inside quotes, nor before a small letter
+    (a quoted sentence inside a sentence: 'It opens "The moon stops." and promises ...')."""
     out = []
-    cuts = [m for m in re.finditer(r"(?<=[.!?])\s+|(?<=[.!?]\")\s+", t) if t[:m.start()].count('"') % 2 == 0]      # never inside quotes
-    sents = [t[a:b].strip() for a, b in zip([0] + [m.end() for m in cuts], [m.start() for m in cuts] + [len(t)])]
-    for s in [x for x in sents if x][:n]:
-        if len(s) > width:
-            keep = ""
+    for t in lines_of(text):
+        cuts = [m for m in re.finditer(r"(?<=[.!?])\s+(?![a-z])|(?<=[.!?]\")\s+(?![a-z])", t) if t[:m.start()].count('"') % 2 == 0]      # never inside quotes
+        out += [x for x in (t[a:b].strip() for a, b in zip([0] + [m.end() for m in cuts], [m.start() for m in cuts] + [len(t)])) if x]
+    return out
+
+def labels(row):
+    """The words of a row's buttons, as he sees them."""
+    try: return [str(l) for l, _v in json.loads(row.get("buttons") or "[]") if str(l).strip()]
+    except Exception: return []
+
+def says_button(s, names):
+    """TOOLS PART B W2 (ruling A5): does sentence `s` say what one of his buttons does - it names the button's words, as they are written on it?"""
+    return any(re.search(r"(?<![A-Za-z0-9])" + re.escape(b) + r"(?![A-Za-z0-9])", s) for b in names)
+
+def phone_lines(text, n=PHONE_LINES, width=PHONE_LINE_CHARS, buttons=()):
+    """A row's words as at most `n` lines for a phone: its first sentences, each whole when it fits `width` characters, else its whole words that
+    fit and " ..." - an https address is whole or not there. Returns (lines, cut): cut = some words were left out.
+    TOOLS PART B W2 (ruling A5): a sentence that says what one of his `buttons` does is always kept, whole and in its place (never cut, never
+    left for another screen); the first sentence (what the card is) stays too; the next sentences fill the room left, and only these make the lines
+    more than `n`."""
+    sents = sentences(text)
+    if n <= 0 or not sents: return [], bool(sents)
+    said = [k for k, s in enumerate(sents) if buttons and says_button(s, buttons)]
+    need = ([0] if said and 0 not in said else []) + said
+    keep = sorted(set(need) | set([k for k in range(len(sents)) if k not in need][:max(0, n - len(need))]))
+    out = []
+    for k in keep:
+        s = sents[k]
+        if len(s) > width and k not in said:
+            keep_ = ""
             for w in s.split(" "):
-                if keep and len(keep) + 1 + len(w) > width:
-                    if w.startswith("https://"): keep += " " + w
+                if keep_ and len(keep_) + 1 + len(w) > width:
+                    if w.startswith("https://"): keep_ += " " + w
                     break
-                keep = f"{keep} {w}".strip()
-            s = keep.rstrip(" ,;:-") + " ..."
+                keep_ = f"{keep_} {w}".strip()
+            s = keep_.rstrip(" ,;:-") + " ..."
         out.append(s)
-    return out, " ".join(out) != t
+    return out, out != sents
+
+def fit(text, n, buttons=()):
+    """TOOLS PART B W2: `text` in at most `n` characters, its lines kept - whole sentences only, never half of one (the first alone longer: its whole
+    words and " ..."); a sentence that says what one of his `buttons` does is kept whole even past `n`."""
+    t = str(text or "")
+    if len(t) <= n: return t
+    out, size, full = [], 0, False
+    for line in t.split("\n"):
+        keep = []
+        for s in sentences(line):
+            if says_button(s, buttons) or (not full and size + len(s) + 1 <= n): keep.append(s); size += len(s) + 1
+            elif not full and size == 0: keep.append(subject(s, n).rstrip(".") + " ..."); size = n; full = True
+            else: full = True
+        if keep: out.append(" ".join(keep))
+    return "\n".join(out)
 
 WATCH_RE = re.compile(r"\bWatch[^:.<]{0,40}: (https://[^\s<>\"']+?)(?=[.,;]?(?:\s|$|<))")      # K5: 'Watch: <link>', 'Watch it (private): <link>', 'Watch that minute: <link>'
 
@@ -443,12 +496,14 @@ def watch(text):
 
 def phone(row, tail=None):
     """His WhatsApp words of a row: the headline (its plain name), at most PHONE_LINES lines - what his silence does (`tail`; by default its
-    default_action) is the last - and, where words were left out, where the whole text is (the dashboard; the e-mail for a kind no screen shows)."""
+    default_action) is the last - and, where words were left out, where the whole text is (the dashboard).
+    TOOLS PART B W2 (ruling A5): the card ITSELF says what each of his buttons does (`phone_lines` keeps those sentences) and what his silence does;
+    it never sends him to the e-mail - a kind whose text no screen shows (DASH_PRIVATE) names no other place."""
     d = str(row.get("default_action") or "")
     tail = (f"If you do nothing: {d}." if d else "") if tail is None else tail
     words, film = watch(row.get("text"))                          # K5: the film's link is a line of its own, outside the PHONE_LINES
-    lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0))
-    if cut and lines: lines[-1] += " (whole text: " + ("your e-mail" if row.get("kind") in DASH_PRIVATE else "your dashboard") + ")"
+    lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0), buttons=labels(row))
+    if cut and lines and row.get("kind") not in DASH_PRIVATE: lines[-1] += " (whole text: your dashboard)"
     return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or name(row.get('kind'))}*"] + lines + ([f"Watch: {film}"] if film else []) + ([tail] if tail else []))
 
 def _email_body(row):
@@ -462,9 +517,10 @@ def _email_body(row):
         words = escape(str(words or ""), quote=False)
     if phone_on() and row.get("kind") not in DASH_PRIVATE:        # JOB 4 (a): three lines and one button; the e-mail of a kind no screen shows keeps every word
         words, film = watch(words)                                # K5: the film's link on a line of its own, outside the three lines
-        lines, cut = phone_lines(words, PHONE_LINES - (1 if d else 0))
+        lines, cut = phone_lines(words, PHONE_LINES - (1 if d else 0), buttons=labels(row))      # TOOLS PART B W2: what each button does stays
         from html import escape
         words = "<br>".join(escape(x, quote=False) for x in lines) + (" <i>(whole text: your dashboard)</i>" if cut else "") + (f"<br>Watch: <a href='{escape(film)}'>{escape(film)}</a>" if film else "")
+    else: words = str(words or "").replace("\n", "<br>")          # TOOLS PART B W13: a row's lines stay lines in the mail
     return f"<p>{words}</p>" + (f"<p data-answers='1'>{links}</p>" if links else "") + dflt
 
 
@@ -731,7 +787,7 @@ def out_of_band(kind, text, kv=None):
     try: seen = (kind, day) in _OOB_SENT or (kv is not None and kv.get(key) == day)
     except Exception: seen = (kind, day) in _OOB_SENT
     if seen: return None
-    line = whole(re.sub(r"\s+", " ", _plain(scrub(text))).strip(), 700) or "-"
+    line = whole(one_line(scrub(text)), 700) or "-"                  # TOOLS PART B W1: a template's parameter is one line, no two lines run together
     d0 = C.DEFAULTS
     body = {"type": "template", "template": {"name": d0["WA_OPEN_TEMPLATE"][0], "language": {"code": d0["WA_TEMPLATE_LANG"][0]}, "components": [
         {"type": "body", "parameters": [{"type": "text", "text": "Alarm"}, {"type": "text", "text": line}]},

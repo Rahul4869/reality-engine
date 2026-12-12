@@ -1,0 +1,51 @@
+"""TOOLS PART B (builder W, 12 Dec 2026): the words he reads - every card read as he reads it, on WhatsApp, on the dashboard and in the e-mail's
+first lines. One test an item (W1-W4, W6-W10, W12, W13); each is red on 8015d81 and green with its commit. Every rule runs through the real code."""
+import datetime as dt, json, re
+import pytest
+from whatifs import core, notify as NT
+
+Z = "%Y-%m-%dT%H:%M:%SZ"
+def _open(kind): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == kind and r.get("status") in ("OPEN", "QUEUED")]
+def _all(kind): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == kind]
+
+
+# ------------------------------------------------------------------ W1: two lines never run together when a card is flattened
+def test_w1_flattened_lines_keep_a_space_and_a_stop_between_them():
+    assert NT.subject("<p>The upload finished</p><p>Watch it tonight</p>") == "The upload finished - Watch it tonight"
+    assert NT.one_line("First line\nSecond line.") == "First line - Second line." and NT.one_line("Ends with a stop.\nNext") == "Ends with a stop. Next"
+    assert NT.one_line("<p>One</p><p>Two</p>") == "One - Two" and NT.lines_of("a<br>b</div>c") == ["a", "b", "c"]
+    assert NT._screen_text("Subj", "<p>a b</p><p>c d</p>") == "Subj. a b\nc d"          # the dashboard row keeps the card's lines
+
+
+# ------------------------------------------------------------------ W13: WhatsApp keeps his lines where the message type carries them
+def test_w13_a_whatsapp_body_keeps_its_lines_and_a_template_parameter_has_none_and_no_run_together(monkeypatch, setting):
+    from whatifs import wa as WA
+    went = []
+    monkeypatch.setattr(WA, "_go", lambda body, kind=None, now=None: went.append(body) or "wamid.x")
+    monkeypatch.setattr(WA, "_post", lambda body, kind=None, now=None: went.append(body) or "wamid.t")
+    WA.send_buttons("*Ready*\nLine one.\nKeep it keeps it.", [("Keep it", "K")]); WA.send_text("A.\nB."); WA.send_list("Two.\nLines.", "Open", [("r1", "Row", "")])
+    assert went[0]["interactive"]["body"]["text"] == "*Ready*\nLine one.\nKeep it keeps it." and went[1]["text"]["body"] == "A.\nB.", went
+    assert went[2]["interactive"]["body"]["text"] == "Two.\nLines.", went[2]
+    WA.send_template("*Ready*\nThe first line\nThe second line.", ["Keep it"], ["K"])
+    p = went[3]["template"]["components"][0]["parameters"][0]["text"]
+    assert p == "*Ready* - The first line - The second line." and "\n" not in p and "  " not in p, p
+    WA.send_open("ALARM", "Line one\nLine two.", "OPEN|alarm|x")
+    assert went[4]["template"]["components"][0]["parameters"][1]["text"] == "Line one - Line two.", went[4]
+    long_ = "\n".join(f"Sentence number {i} says something he may need to know." for i in range(40)) + "\nKeep it keeps the Short."
+    WA.send_buttons(long_, [("Keep it", "K")]); b = went[5]["interactive"]["body"]["text"]
+    assert len(b) <= 1024 + 60 and b.endswith("Keep it keeps the Short.") and all(x.endswith(".") for x in b.split("\n")), b      # the 1,024 never cuts a sentence; the button's sentence stays
+
+
+# ------------------------------------------------------------------ W2: the card itself says what each button does; nothing sends him to the e-mail
+def test_w2_the_phone_card_keeps_every_button_sentence_whole_and_never_names_the_email(setting):
+    setting("PHONE_SHAPE_ON", "TRUE")
+    text = ("A first sentence about what this card is. A second sentence with a detail. A third one with another. A fourth one. "
+            "Keep it leaves the video as it is; Drop it removes it from the plan.")
+    row = {"kind": "title_pick", "text": text, "buttons": json.dumps([["Keep it", "K"], ["Drop it", "D"]]), "default_action": "it stays"}
+    out = NT.phone(row)
+    assert "Keep it leaves the video as it is; Drop it removes it from the plan." in out and "A first sentence about what this card is." in out, out
+    assert "e-mail" not in out and out.endswith("If you do nothing: it stays."), out
+    from whatifs import dash as DS
+    r = {"kind": "title_pick", "text": "Words of a long card. " * 30 + "Keep it leaves the video as it is.", "buttons": json.dumps([["Keep it", "K"]])}
+    t = DS._text(r)
+    assert t.endswith("Keep it leaves the video as it is.") and all(s.endswith(".") for s in NT.sentences(t)), t      # the 400 cut keeps whole sentences and the button's one
