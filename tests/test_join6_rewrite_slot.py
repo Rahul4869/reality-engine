@@ -40,7 +40,7 @@ def _production(monkeypatch, setting, held):
 def _clean():
     for e in _rows(): shutil.rmtree(os.path.join(core.WORK, e["episode_id"]), ignore_errors=True)
 
-FIRST = "EP209906070900"
+FIRST = "EP209906130917"      # JOINB: an id no other test file uses (test_v12_motion owns the one this file had; its test of that rule was red)
 
 def test_join6_a_slot_held_by_the_line_up_is_written_once_more_at_the_next_tick_about_the_same_topic_and_made(monkeypatch, setting):
     slot = _production(monkeypatch, setting, lambda ep: ep == FIRST)
