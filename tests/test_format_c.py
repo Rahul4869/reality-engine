@@ -211,3 +211,42 @@ def test_c3_a_whole_story_speaks_in_a_s_voice_and_its_last_line_lands(setting):
     sc = script(); d = SV.plan(FMT.short_lines(sc), "C", [b["role"] for b in sc["beats"]], [b.get("label", "") for b in sc["beats"]], sc["subject"], sc["verdict"])
     assert "hanging" not in d[-1]["feel"] and "landing whole" in d[-1]["feel"] and "warning" in d[14]["feel"] and "relieved" in d[15]["feel"]
     assert FMT.short_tokens("C") > 1500 and "max_tokens=FMT.short_tokens(fmt)" in open(SH.__file__, encoding="utf-8").read()
+
+
+# ------------------------------------------------------------------ C4: every check and gate knows a whole story; never past three minutes
+def _clip(path, sec):
+    import subprocess
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=36x64:r=5", "-t", str(sec), "-pix_fmt", "yuv420p", path], check=True)
+    return path
+
+
+def test_c4_the_length_of_a_whole_story_is_held_at_the_short_gate_both_ways(setting):
+    sc = script(); assert AB.on("C")                                                                 # the four checks of the made file run on C (_ab_file)
+    for pace, ok in ((0.40, True), (0.27, False), (0.47, False)):
+        t = tl_of(sc, pace=pace)
+        with FMT.short_using("C"): pl = SEAT.shape(SH.plan(sc, t, "C"), sc, "C")
+        probs = SEAT.shape_report(sc, "C", t["units"], pl)["problems"]
+        assert (probs == []) == ok, (pace, t["duration"], probs)                                     # under 125 s or over 165 s: the short gate holds it, as A's
+        if not ok: assert any("second" in p or " s " in p for p in probs), probs
+
+
+def test_c4_a_made_file_over_the_platform_s_three_minutes_is_never_uploaded(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(AB, "scenes_report", lambda path, pl, fmt: seen.append(path) or {"problems": [], "found": 34, "cuts": [1.0]})
+    for sec, bad in ((179, True), (150, False)):
+        p = _clip(str(tmp_path / f"c{sec}.mp4"), sec)
+        monkeypatch.setattr(CON, "_ab_file", lambda ctx, p=p: ({"path": p, "plan": {"scenes": [1]}, "format": "C"}, None))
+        st, ev = CON.p_short_scenes({})
+        assert (st == CON.FAIL and "over the platform's three minutes" in ev and "never uploaded" in ev) if bad else st == CON.PASS, (sec, st, ev)
+    assert seen == [str(tmp_path / "c150.mp4")]
+
+
+def test_c4_facebook_skips_a_whole_story_with_a_plain_note_never_a_fail(monkeypatch):
+    from whatifs import release as RL
+    pr = {"w": 1080, "h": 1920, "sec": 150.0, "fps": 30}
+    assert RL.fit("youtube", pr, small=False) == [] and RL.fit("instagram", pr, small=False) == []
+    assert RL.fit("facebook", pr, small=False) == ["150 s is outside the 3 to 90 s of a Facebook Reel"]
+    saved = []; monkeypatch.setattr(RL, "connected", lambda p: ""); monkeypatch.setattr(RL, "_save", lambda *a, **k: saved.append((a, k)))
+    monkeypatch.setitem(RL._SEND, "facebook", lambda *a: (_ for _ in ()).throw(AssertionError("sent")))
+    assert RL._one("facebook", {"id": "SHC"}, "x.mp4", "d", "c.png", pr, {}, None, None) == RL.SKIPPED and RL.SKIPPED in RL.GOOD
+    assert saved[0][1]["state"] == RL.SKIPPED and saved[0][1]["note"] == "150 s is outside the 3 to 90 s of a Facebook Reel"
