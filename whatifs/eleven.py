@@ -656,7 +656,8 @@ def piece(kind, mood, bucket, seed, sr=48000):
     if mine:
         try: return _load(mine[-1], sr)
         except Exception as e: log(f"this Short's {kind} could not be read again ({scrub(e)[:120]})", "WARN")
-    if len(rows) < max(1, S("ELEVEN_SOUND_VARIANTS", int)):
+    from whatifs import governor as G      # hook (the tools join part B, h2 + h7): a yield stops BUYING, never playing a kept piece - the first piece of a kind only while the Shorts' music is on, a variety piece only while the month's sound line holds its price
+    if len(rows) < max(1, S("ELEVEN_SOUND_VARIANTS", int)) and G.tool_on("short_music") and (not rows or (G.tool_on("sound_variety") and _price(kind, bucket) <= G.variety_left_usd() + 1e-9)):
         a = _buy(kind, mood, bucket, seed, sr)
         if a is not None: return a
     if not rows: return None
