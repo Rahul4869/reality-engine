@@ -23,6 +23,11 @@ jobs:
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}   # TO2 (Duet job 6 #3): the default route (builds.request_build -> claude-build.yml, the pipeline's own pay-per-use ANTHROPIC_KEY; item 630: no subscription) starts through /repos/<GH_REPO>/...
+      # TO2: a card this job writes (a repair the month's room cannot hold: [Set Rs y] [Wait for the 1st]) goes to WhatsApp at once, as every card of
+      # his (notify._deliver_now -> wa.send_action); never the merge token here: the API repair runs a file a model wrote (tests/test_v11_audit.py)
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
       WI_WORK: rh
       MAX_REPAIRS: "3"
     steps:

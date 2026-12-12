@@ -16,6 +16,8 @@ def test_jobs_that_run_the_pipeline_can_message_the_owner_and_start_jobs():
             assert "WA_TOKEN: ${{ secrets.WA_TOKEN }}" in t, p
             if p.replace("\\", "/").endswith("/research.yml"):      # MEND2 M3 (the desk's ruling, 11 Dec): the job that reads web pages through models holds no merge
                 assert "GH_MERGE_TOKEN" not in t and "GH_ACTIONS_TOKEN" not in t and "github.token" not in t, p      # token - MEND2 ruling h2 (a pin moved BY DESIGN): it makes no GitHub call, so it holds no token at all (tests/test_mend2_11dec.py)
+            elif p.replace("\\", "/").endswith("/repair.yml"):      # TOOLS PART B TO2 (a pin moved BY DESIGN): the repair job names its repository now; it runs a file a model
+                assert "GH_MERGE_TOKEN" not in t and "GH_TOKEN: ${{ github.token }}" in t and "actions: write" in t, p      # wrote (the API repair), so it holds no merge token - it starts claude-build.yml with its own token
             else: assert "GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}" in t, p
 
 def test_tick_may_start_workflows_and_special_accepts_new_kinds():
