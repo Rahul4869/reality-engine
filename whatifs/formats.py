@@ -551,7 +551,9 @@ def whole_carried(now=None, write=False):
     out["more_inr"] = int(-(-short_ // 25) * 25) if out["carried"] < wanted and short_ > 0 else 0
     if write:
         val = f"{out['carried']} of {out['wanted']}|{out['more_inr']}|{mk}"
-        if str(S("WHOLE_CARRIED") or "").split("|")[:3] != val.split("|"): set_setting("WHOLE_CARRIED", val + "|" + iso())
+        if str(S("WHOLE_CARRIED") or "").split("|")[:3] != val.split("|"):
+            set_setting("WHOLE_CARRIED", val + "|" + iso())
+            from whatifs.core import log; log("Shorts: " + whole_note(), "INFO")      # the reading changed: one line (the owner's budget card reads the cell)
     return out
 
 def whole_note():
