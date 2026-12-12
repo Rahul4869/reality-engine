@@ -140,7 +140,8 @@ def test_the_shape_of_a_short_length_hand_back_and_no_ask(setting):
     for fine in ("You would like it here.", "You follow the light across the full moon.", "Nobody will comment on it.", "You share the room with it."):
         assert not any("an ask" in p for p in SEAT.shape_report(with_line(sc, 2, "By evening the street is quiet. " + fine), "S1", t["units"])["problems"]), fine
 
-def test_the_plan_is_an_animated_clip_in_every_second_and_ends_on_the_first_clip():
+def test_the_plan_is_an_animated_clip_in_every_second_and_ends_on_the_first_clip(monkeypatch):
+    monkeypatch.setattr("whatifs.governor.short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # THIRD PR T9 (M-d, pin moved BY DESIGN): a month not bridged - this month is bridged and its even cut puts a still in (tests/test_third_bridged_short.py)
     for fmt in OLD:
         sc = good(fmt); t = tl(sc); pl = SH.plan(sc, t, fmt); shots = pl["shots"]
         assert shots[0]["start"] == 0.0 and shots[0]["src"] == "picture" and shots[-1]["end"] == pl["seconds"] == t["duration"]
@@ -330,6 +331,7 @@ def test_the_real_production_makes_a_short_in_every_format(monkeypatch, setting)
 def test_the_loop_is_closed_on_the_finished_file_and_an_open_loop_is_seen(monkeypatch, tmp_path):
     """The offline clips barely move, so they cannot tell a closed loop from an open one (a deliberate break showed it): here every clip scrolls."""
     import shutil
+    monkeypatch.setattr("whatifs.governor.short_clip_s_max", lambda now=None: core.S("SHORT_CLIP_S_MAX", float))      # THIRD PR T9 (M-d, pin moved BY DESIGN): a month not bridged - this month is bridged and its even cut puts a still in (tests/test_third_bridged_short.py)
     n = [0]
     def moving(image_url, image_path, prompt, path, episode, hero=False, **k):
         n[0] += 1

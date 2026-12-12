@@ -559,6 +559,7 @@ def route(verb):
         try: choice = btns[int(parts[2])][1]
         except (ValueError, IndexError): return False, "unknown button"
         out = NT.answer(parts[1], choice, who="dash")
+        if out.startswith(NT.UNDONE): return False, out[len(NT.UNDONE):]      # THIRD PR T14 (Duet's F7): his tap did not do what it asked - "Not done: " and why
         return not out.startswith(NT.SETTLED), out      # REVIEW1 A11: a late tap changed nothing - "Not done: That was already settled: ..."
     if head in ("BUILD", "PARK") and len(parts) == 2:
         row = next((r for r in store().rows("Owner_Actions") if r.get("id") == parts[1]), None)

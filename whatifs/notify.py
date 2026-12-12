@@ -572,6 +572,8 @@ def flush():
     return n
 
 
+UNDONE = "Not done: "      # THIRD PR T14 (Duet's F7): the first words of a handler's answer when his tap did NOT do what it asked (a refused push Start);
+#                            dash.route answers it as not done, with the words after it
 SETTLED = "That was already settled: "      # REVIEW1 A11: the first words of the answer to a late or second tap
 
 def settled(row):

@@ -362,8 +362,17 @@ def fix_sweep(now=None):
     return 0
 
 DASH_TABS = ("Lessons", "Playbook", "Dash_Acks", "Analytics", "Scoreboard", "Data_Rules", "Cache_Stats", "Decisions", "Run_Log", "Expiry_Calendar", "Risks", "Features",
-             "Trend_Brief", "Demand_Signals", "Slop_Scores", "Model_Changes", "Experiments", "Palace_Items", "Exams", "Core_Screens", "Breakout_Scores", "Premise_Bench", "Outlier_Lab", "Gold")      # THIRD PR T13: the dashboard snapshot's 24 tabs (dash.publish, every tick on the live road)
-#                                                         came alone, one Sheet request each; the tick's one batch reads them with TICK_TABS (tick() below)
+             "Trend_Brief", "Demand_Signals", "Slop_Scores", "Model_Changes", "Experiments", "Palace_Items", "Exams", "Core_Screens", "Breakout_Scores", "Premise_Bench", "Outlier_Lab",
+             "LanguageWatch", "Candidates")      # THIRD PR T13: the dashboard snapshot's tabs (dash.publish, every tick on the live road) came alone, one Sheet
+#                                                         request each; the tick's one batch reads them with TICK_TABS (tick() below). LanguageWatch and Candidates: the
+#                                                         weekly line in the snapshot's plan (strategy.brief -> weekly) while it is due. Premise_Bench and Palace_Items are
+#                                                         also read in every tick by seedbook.judge once the seeds are in (Duet's F5) and by touches.follow (F6)
+WORD_TABS = ("Palace_Playbooks",)      # THIRD PR (Duet's F6): touches.follow reads it in every tick while a word of his waits to be used once
+
+def _exam_tab():
+    """THIRD PR T13: the snapshot's 24th tab, the exam's own, read in the same batch - named only by org/exam.py (the bad-twin scan, test_v12_v4c_3)."""
+    from whatifs.org import exam as EX
+    return (EX.TAB,)
 
 TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk", "Owner_Verdicts", "WA_Outbox", "Specials", "Appetite", "Appetite_Plans",
              "Breakout_Queue", "Monitor48", "Ladder", "Release_Sheet", "HD_Wait", "Revenue_Log", "Cost_Log", "Memos", "Tickets", "Org_Audit", "Duties",
@@ -374,7 +383,7 @@ TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
     JOB["name"] = "tick"
-    try: store().hold(TICK_TABS + DASH_TABS, TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
+    try: store().hold(TICK_TABS + DASH_TABS + WORD_TABS + _exam_tab(), TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
     kill_check()
     if S("TWO_SCREENS_ON", bool):

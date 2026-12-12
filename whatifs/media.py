@@ -529,18 +529,21 @@ def clean_graphic(g):
     """Validate a Director graphic. Returns a safe dict (kind counter | timeline | compare) or None when it cannot be drawn (the shot then becomes a normal still)."""
     if not isinstance(g, dict): return None
     kind = str(g.get("kind") or "counter").lower()
+    # THIRD PR T7 (the desk's ruling (a)): cut to drawn.BOUND, the one place of the numbers - a cleaned graphic is never over the kit's bound;
+    # a compare's unit over the kit's unit_cmp is still refused there: the number card stays
+    from whatifs.drawn import BOUND as B
     try:
         if kind == "timeline":
-            ev = [{"t": _cut(x.get("t", ""), 14), "text": _cut(x.get("text", ""), 34)} for x in (g.get("events") or []) if isinstance(x, dict) and str(x.get("text") or "").strip()][:5]
-            return {"kind": "timeline", "label": _cut(g.get("label", ""), 48), "events": ev} if len(ev) >= 2 else None
+            ev = [{"t": _cut(x.get("t", ""), B["t"]), "text": _cut(x.get("text", ""), B["text"])} for x in (g.get("events") or []) if isinstance(x, dict) and str(x.get("text") or "").strip()][:5]
+            return {"kind": "timeline", "label": _cut(g.get("label", ""), B["label"]), "events": ev} if len(ev) >= 2 else None
         if kind == "compare":
             a, b = g.get("a") or {}, g.get("b") or {}
             av, bv = float(a.get("value")), float(b.get("value"))
             if av <= 0 or bv <= 0: return None
-            return {"kind": "compare", "label": _cut(g.get("label", ""), 48), "unit": _cut(g.get("unit", ""), 16),
-                    "a": {"name": _cut(a.get("name", "A"), 22), "value": av}, "b": {"name": _cut(b.get("name", "B"), 22), "value": bv}}
+            return {"kind": "compare", "label": _cut(g.get("label", ""), B["label"]), "unit": _cut(g.get("unit", ""), B["unit"]),
+                    "a": {"name": _cut(a.get("name", "A"), B["name"]), "value": av}, "b": {"name": _cut(b.get("name", "B"), B["name"]), "value": bv}}
         float(g.get("from", 0)); float(g.get("to", 100))
-        return dict(g, kind="counter", **({"label": _cut(g["label"], 48)} if "label" in g else {}))       # U1b finding 5: its label at a word, like the others
+        return dict(g, kind="counter", **({"label": _cut(g["label"], B["label"])} if "label" in g else {}))       # U1b finding 5: its label at a word, like the others
     except Exception: return None
 
 def _wrap(d, text, f, maxw):

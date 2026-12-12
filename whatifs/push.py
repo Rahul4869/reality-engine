@@ -184,12 +184,19 @@ def daily(now=None):
     if on(now): return panel(now)
     return offer(now)
 
+def _on_day(u):
+    try: d = dt.date.fromisoformat(u); return f"{d.day} {d:%b}"
+    except ValueError: return ""
+
 def _answer(row, choice):
-    """His tap, answered in a plain sentence: WhatsApp and the dashboard show it after "Done: " (THIRD PR T14: never a bare True)."""
-    c = str(choice or "").strip().upper()
+    """His tap, answered in a plain sentence: WhatsApp and the dashboard show it after "Done: " (THIRD PR T14: never a bare True). A Start that did
+    not start (start() refused it: the push is on already, or its last day passed) is said after "Not done: ", with why (notify.UNDONE; Duet's F7)."""
+    from whatifs import notify as NT
+    c = str(choice or "").strip().upper(); u = _until(); day = _on_day(u)
     if c == "PUSH START":
-        if start(): end = dt.date.fromisoformat(_until()); return f"the push is on until {end.day} {end:%b}."
-        return "the push is already on." if S("PUSH_ON", bool) else "the push's date has passed; the present plan stays."
+        if start(): return f"the push is on until {day}."
+        if not u or _today() > u: return NT.UNDONE + "the push did not start - its last day" + (f", {day}," if day else "") + " has passed; the present plan stays."
+        return NT.UNDONE + f"the push did not start - it is already on, until {day}."
     if c == "PUSH STOP": stop("his Stop"); return "the push is stopped; the month limits are back as they were."
     if c == "PUSH KEEP": log("push: he kept the present plan"); return "the present plan stays."
     return False

@@ -100,10 +100,12 @@ MENU_ROWS = [("today", "Today", "next slot, what's being made"), ("numbers", "Nu
              ("observations", "Observations", "what the engine noticed"), ("strategy", "Strategy", "the plan and why"),
              ("experiments", "Experiments", "tests running"), ("money", "Spend", "money vs cap + chart")]
 
+LIST_DESC = 72          # a list row's description: at most 72 characters (WhatsApp)
+
 def send_list(text, button, rows, header="Reality Engine", kind=None, now=None):
     """Interactive list (max 10 rows; title <= 24, description <= 72 characters). rows = [(id, title, description)]."""
     if len(rows) > 10: log(f"WhatsApp list cut to 10 of {len(rows)} choices: {_plain(text)[:60]}", "WARN")      # RUL-U3k U1-3: the cut is never silent
-    sec = [{"title": "Menu", "rows": [{"id": str(i)[:200], "title": str(t)[:24], "description": str(dd)[:72]} for i, t, dd in rows[:10]]}]
+    sec = [{"title": "Menu", "rows": [{"id": str(i)[:200], "title": str(t)[:24], "description": str(dd)[:LIST_DESC]} for i, t, dd in rows[:10]]}]
     return _go({"type": "interactive", "interactive": {"type": "list", "header": {"type": "text", "text": header[:60]}, "body": {"text": _body(text, 1024)},
                                                        "action": {"button": str(button)[:20], "sections": sec}}}, kind, now)
 
@@ -180,10 +182,17 @@ def _hhmm(ts):
     t = parse_iso(ts); return NT.his_time(t) if t else ""
 
 def _decision(r):
-    """A decision's list row: (CARD|<id>, its plain name, "<default> at HH:MM") - India time; a hold waits for his tap."""
+    """A decision's list row: (CARD|<id>, its plain name, "<default> at <his time>") - India time; a hold waits for his tap. THIRD PR (Duet's F10):
+    the time is always whole - a default too long for the row (LIST_DESC) is shortened at a word, with "...", never the time."""
     from whatifs import notify as NT
-    d = r.get("default_action") or "it waits for your tap"; at = _hhmm(r.get("expires_at"))
-    return (f"CARD|{r['id']}", NT.name(r.get("kind")), f"{d} at {at}" if at else d)
+    d = str(r.get("default_action") or "it waits for your tap"); at = _hhmm(r.get("expires_at"))
+    if not at: return (f"CARD|{r['id']}", NT.name(r.get("kind")), d)
+    tail = f" at {at}"; room = LIST_DESC - len(tail)
+    if len(d) > room:
+        c = d[:room - 3]
+        if d[room - 3:room - 2] != " ": c = c.rsplit(" ", 1)[0]
+        d = c.rstrip(" ,;:-") + "..."
+    return (f"CARD|{r['id']}", NT.name(r.get("kind")), d + tail)
 
 def _decisions():
     from whatifs import notify as NT
