@@ -290,6 +290,11 @@ def refill_bench(force=False, episode=None):
     have = own_rows(bench_rows()); want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
     if not force and len(have) >= S("PREMISE_BENCH_MIN", int): return 0
     if want <= 0: return 0
+    from whatifs.manage import paused
+    if paused():                                            # JOINB J2 (the desk's ruling): nothing is paid while the channel is paused - the refill is owed to the
+        owed = "FORCE" if force or str(S("PREMISE_REFILL_OWED") or "").strip().upper() == "FORCE" else "TRUE"      # first tick after his Resume / Start (manage.tick), before its first pick
+        if str(S("PREMISE_REFILL_OWED") or "").strip().upper() != owed: set_setting("PREMISE_REFILL_OWED", owed)
+        log(f"premise bench: {len(have)} ready - no refill while the channel is paused (nothing is paid); it runs at the first run after his Resume"); return 0
     from whatifs import governor as G
     room = G.production_room_inr(); need = G.min_episode_cost_inr() * S("BUDGET_SAFETY_MARGIN", float) + S("PREMISE_BENCH_EST_INR", float)      # never blocks the next video
     if not force and room < need:

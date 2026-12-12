@@ -82,6 +82,24 @@ def test_j2_the_seed_loads_free_while_paused_and_is_judged_at_the_first_tick_aft
     n = len([o for o in order if o[0] == "judge"]); MG.tick(); assert len([o for o in order if o[0] == "judge"]) == n      # judged once: the next tick asks nothing
 
 
+def test_j2_the_bench_refill_pays_nothing_while_paused_and_runs_at_the_first_tick_after_resume_before_the_first_pick(monkeypatch, setting):
+    """The desk's ruling (J2, the bench refill): NOTHING PAID WHILE PAUSED holds for it too - setup's first fill and the daily learn job's refill make
+    no paid call while PAUSED; the refill runs at the first tick after his Resume / Start, before that tick's first pick, once."""
+    from whatifs import premise as PR, manage as MG, builds as BLD, publish as PUB
+    setting("TWO_SCREENS_ON", "TRUE"); setting("SEED_ON", "FALSE"); monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
+    order = []; real = PR._bench_make
+    monkeypatch.setattr(PR, "_bench_make", lambda want, episode=None: order.append(("refill", want)) or real(want, episode))
+    monkeypatch.setattr(SH, "due", lambda *a, **k: True)
+    monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": order.append(("dispatch", inputs.get("kind"))) or True)
+    setting("PAUSED", "TRUE"); assert not PR.bench_rows()
+    assert PR.refill_bench(force=True) == 0 and PR.refill_bench() == 0 and order == [], order          # setup's fill (force) and the learn job's refill: nothing paid
+    MG.tick(); assert order == [], order                                                                # a paused tick pays nothing either
+    setting("PAUSED", "FALSE"); MG.tick()                                                              # the first tick after his Resume
+    assert order and order[0][0] == "refill" and ("dispatch", "short") in order and order.index(("dispatch", "short")) > 0, order
+    assert len(PR.bench_rows()) >= core.S("PREMISE_BENCH_MIN", int), len(PR.bench_rows())
+    n = len([o for o in order if o[0] == "refill"]); MG.tick(); assert len([o for o in order if o[0] == "refill"]) == n      # once: the next tick asks nothing
+
+
 # ------------------------------------------------------------------ J4: the engine that spoke (TV-b, TV-c, TV-d)
 def test_j4_the_engine_that_spoke_is_one_word_on_the_rows_and_the_ready_card_says_when_the_stand_by_spoke(monkeypatch, setting):
     from whatifs import voice as VO, episode as EP

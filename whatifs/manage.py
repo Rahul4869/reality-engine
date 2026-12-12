@@ -456,6 +456,12 @@ def tick():
         try:                                                    # K12 (MEND list): every open Merge card asks GitHub once - merged or closed there closes it (unread: it stays)
             from whatifs import builds as BDS; BDS.sweep()
         except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
+        try:                                                    # JOINB J2 (the desk's ruling): a bench refill owed while paused runs here, once, before the first pick
+            owed = str(S("PREMISE_REFILL_OWED") or "").strip().upper()
+            if owed in ("TRUE", "FORCE"):
+                from whatifs import premise as PR_; set_setting("PREMISE_REFILL_OWED", "")      # cleared first: a refill is tried once, never at every tick
+                PR_.refill_bench(force=owed == "FORCE" and not PR_.bench_rows())      # setup's forced fill only while the bench is still empty
+        except Exception as x: log(f"owed bench refill skipped: {scrub(x)}", "WARN")
         try:                                                    # JOINB J2 (S-2): the seed's one-time judging, paid only outside a pause - at the first tick after his Resume / Start,
             from whatifs import seedbook as SEED_               # BEFORE this tick starts a Short (its pick); judged once, nothing waits after it (a read of the bench, no model call)
             if S("SEED_ON", bool) and str(S("SEED_DONE") or "").strip(): SEED_.judge()
