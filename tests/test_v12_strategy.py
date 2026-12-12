@@ -84,9 +84,9 @@ def test_the_pace_is_the_newest_readings_when_the_brief_leaves_before_the_days_r
 def test_a_reading_of_an_earlier_day_is_said_to_be_one(setting):
     """RUL-MU2fix 28: the line says whose day its numbers are when today's reading is missing; a reading of today says nothing more."""
     setting("STRATEGY_ON", "TRUE"); plant({"date": "2026-11-14", "subs": 40})
-    assert SB.line(SB_NOW).endswith("(the numbers of 2026-11-14: today's could not be read)"), SB.line(SB_NOW)          # older than yesterday: a real failure
+    assert SB.line(SB_NOW).endswith("(the numbers of Sat 14 Nov: today's could not be read)"), SB.line(SB_NOW)      # DUET 20 (20): his kind of date (pin moved BY DESIGN)          # older than yesterday: a real failure
     plant({"date": "2026-11-15", "subs": 40})
-    assert SB.line(SB_NOW).endswith("(the numbers of 2026-11-15: today's reading comes with the daily learning job)"), SB.line(SB_NOW)      # CR-MU2fix 4: yesterday's row is the normal morning
+    assert SB.line(SB_NOW).endswith("(the numbers of Sun 15 Nov: today's reading comes with the daily learning job)"), SB.line(SB_NOW)      # CR-MU2fix 4: yesterday's row is the normal morning
     plant({"date": "2026-11-16", "subs": 40})
     assert not SB.line(SB_NOW).endswith("today's could not be read)"), SB.line(SB_NOW)
     assert "(the numbers of" not in SB.line(SB_NOW), SB.line(SB_NOW)      # reader TG 3: a reading of today says nothing more

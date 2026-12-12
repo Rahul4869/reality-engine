@@ -14,6 +14,13 @@ def on():
 
 def _day(now): return (now or now_utc()).astimezone(dt.timezone.utc).date()
 
+def _his_day(d):
+    """DUET 20 (20): a reading's day (its row's UTC date) as every owner text says a day - notify.his_time's own day part ("Fri 11 Dec");
+    what cannot be read is shown as it came."""
+    from whatifs import notify as NT
+    try: return NT.his_time(dt.datetime.combine(dt.date.fromisoformat(str(d or "").strip()), dt.time(12), dt.timezone.utc)).split(",")[0]
+    except ValueError: return str(d or "")
+
 def _subs():
     """The channel's subscriber count (exact under 1,000), or None with a WARN. The signed-in channel (`mine=true`): no name or id in code."""
     if FAKE: return None
@@ -104,8 +111,8 @@ def line(now=None):
         rise = dt.date.fromisoformat(str(bar["until"])) + dt.timedelta(days=1)
         R = f" The bars rise on {rise:%d %b %Y}: {int(later['hours']):,} hours or {int(later['shorts']):,} Shorts views."
     D = ("" if str(r.get("date") or "") == now.date().isoformat() else
-         (f" (the numbers of {r.get('date')}: today's reading comes with the daily learning job)" if str(r.get("date") or "") == (now.date() - dt.timedelta(days=1)).isoformat()
-          else f" (the numbers of {r.get('date')}: today's could not be read)"))
+         (f" (the numbers of {_his_day(r.get('date'))}: today's reading comes with the daily learning job)" if str(r.get("date") or "") == (now.date() - dt.timedelta(days=1)).isoformat()
+          else f" (the numbers of {_his_day(r.get('date'))}: today's could not be read)"))      # DUET 20 (20): his kind of date, never 2026-12-11
     fb = first_bar(now)                                                          # ROLES B4 (item 636): both gates, each as have / need with its pace in weeks
     if fb is not None: return f"Scoreboard: {_gate('first tier', fb, rows)} | {_gate('full gate', bar, rows)}{E}.{R}" + D
     return (f"Scoreboard: {head} | Shorts views that count: {shorts:,} of {bar_s:,} in 90 days - {shorts / 90:,.0f} a day, the bar needs {bar_s / 90:,.0f}"
