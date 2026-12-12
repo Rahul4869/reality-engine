@@ -1,6 +1,7 @@
 """PART B LIST C (the desk, 12 Dec 2026; NOTES/LIVE_AUDIT/TOOLS_PARTB_FORMATC_BRIEF.md) - FORMAT C "The whole story": the whole what-if inside one Short
 of about 2:00 to 2:45, built on the machinery of the scenes formats A and B. Every rule is proven both ways: it passes when kept and fails when broken."""
 import json, os, re
+import pytest
 from whatifs import core, contract as CON, formats as FMT, shorts2 as SH, fakes as FK, shortab as AB, costguard as CG
 from whatifs.org import shortseat as SEAT
 
@@ -126,3 +127,87 @@ def test_c2_every_rule_of_the_whole_story_holds_it_when_broken():
     no_tail = broken(lambda s: [b.update(role="stage") for b in s["beats"][-4:-1]])                                               # one verdict scene only
     assert any("on the last 3 to 4 scenes" in x for x in FMT.short_kept_report(no_tail, "C")["problems"])
     assert FMT.short_kept_report(broken(lambda s: s["beats"][15].update(role="stage")), "C")["problems"]                         # the turn is not whole
+
+
+# ------------------------------------------------------------------ C3: the plan and the sound - one picture a scene, today's clip seconds, A's music repeated
+def tl_of(sc, pace=0.40, lead=0.12, gap=0.42):
+    """A voice timeline as the voice job makes it (tests/test_job3_short_formats.tl_of) at the guide's own pace, 150 words a minute."""
+    from whatifs.voice import parse_script
+    units, t = [], lead
+    for line in FMT.short_lines(sc):
+        for u in parse_script(f"[DIRECTOR] {line}"):
+            ws = []
+            for w in u.text.split(): ws.append({"w": w, "s": round(t, 3), "e": round(t + pace - 0.03, 3)}); t += pace
+            units.append({"text": u.text, "start": ws[0]["s"], "end": ws[-1]["e"], "speaker": "DIRECTOR", "words": ws}); t += gap
+    return {"units": units, "duration": round(t - gap + 0.6, 2)}
+
+
+def live(setting):
+    for k in ("CLIP_VALUE_ON", "SPLIT_ON", "FAL_HERO_MODEL", "PRICE_KLING_USD"): setting(k, core.DEFAULTS[k][0])
+    setting("SHORT_SIGHTS_ON", "TRUE")
+
+
+def test_c3_a_whole_story_is_planned_one_picture_a_scene_with_today_s_clip_seconds_and_its_moments(setting):
+    live(setting); sc = script(); t = tl_of(sc); u = t["units"]
+    with FMT.short_using("C"): pl = SEAT.shape(SH.plan(sc, t, "C"), sc, "C")
+    shots = [s for s in pl["shots"] if s["src"] != "loop"]; n = len(sc["beats"])
+    assert 125 <= pl["seconds"] <= 165 and len(shots) == n == len(pl["scenes"]) == 34, (pl["seconds"], len(shots))
+    assert shots[0]["start"] == 0.0 and shots[0]["type"] == "kling" and all(s["type"] in ("kling", "still") for s in shots)
+    paid = sum(float(s["buy"]) for s in shots if s["type"] == "kling"); assert 0 < paid <= core.S("SHORT_CLIP_S_MAX", float), paid      # the same clip seconds as A
+    assert sum(s["type"] == "still" for s in shots) >= n - 8 and all(s.get("move") for s in shots if s["type"] == "still")              # every other scene a moving still
+    assert pl["verdict"] == "New mountain" and [s["label"] for s in shots][1:6] == ["10 seconds"] * 5
+    snd = pl["sounds"]; why = [h["why"] for h in snd["hits"]]; starts = [s["start"] for s in shots]
+    assert why.count("stage") == 5 and why.count("verdict") == 1 and why.count("turn") == 1, why                                       # a hit where each stage begins, the turn, the verdict
+    v = next(h["at"] for h in snd["hits"] if h["why"] == "verdict"); assert v == starts[30] and snd["rise"] and snd["rise"][1] <= v       # the rise into the verdict's first scene
+    assert SEAT.shape_report(sc, "C", u, pl)["problems"] == []
+    rows = {r["feature"]: (r["status"], r["evidence"]) for r in CON.run("short", {"ep": "SHC", "short": {"script": sc, "format": "C", "hook": "you_pov", "units": u, "plan": pl, "last": []}}, "SHC", write=False)["rows"]}
+    for f in ("short_open", "short_plain", "short_shape", "short_kept", "short_story"): assert rows[f][0] == CON.PASS, (f, rows[f])
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        txt = open(AB.ass(t, os.path.join(d, "c.ass"), pl, 1080, 1920), encoding="utf-8").read()
+    assert txt.count(",Label,") == 6 and "NEW MOUNTAIN" in txt and "WRONG WAY" in txt and "RIGHT WAY" in txt      # a stage's label once (5 stages + the verdict's), the stamp, the turn's badges
+
+
+@pytest.fixture
+def fal(monkeypatch, setting):
+    """tests/test_tools_v_eleven.fal: FAL_KEY present (a dummy), and every request the stand-in of fal answers: [(model id, arguments)]."""
+    from whatifs import eleven as EL
+    monkeypatch.setenv("FAL_KEY", "pbc-made-up-not-a-key-0000"); setting("TTS_CACHE_ON", "FALSE"); seen = []; real = EL._fake
+    monkeypatch.setattr(EL, "_fake", lambda mid, args: seen.append((mid, dict(args))) or real(mid, args))
+    return seen
+
+
+def test_c3_a_whole_story_buys_no_sound_and_its_music_is_a_kept_piece_repeated_without_a_gap(tmp_path, fal, setting):
+    import numpy as np, soundfile as sf
+    from whatifs import eleven as EL
+    snd = {"textures": [], "rise": [118.0, 120.0], "hits": [{"at": 20.0, "why": "stage"}, {"at": 120.3, "why": "verdict"}], "skip": [[19.65, 21.4], [118.0, 121.7]]}
+    cuts = [round(4.2 * i, 2) for i in range(1, 34)]
+    with FMT.short_using("C"):
+        assert EL.bed_pieces(140.0, snd, "SHC0") is None and os.path.exists(AB.music_bed(140.0, cuts, "SHC0", str(tmp_path / "c0.wav"), sounds=snd)[0]) and fal == []      # no piece kept: the code-made bed, nothing bought
+    with FMT.short_using("A"):
+        AB.music_bed(31.0, [4.0, 9.5, 15.0], "SHCA", str(tmp_path / "a.wav"), sounds={"textures": [], "rise": [26.0, 28.0], "hits": [{"at": 28.3, "why": "verdict"}], "skip": [[26.0, 28.3], [28.05, 29.7]]})
+    bought = len(fal); assert bought == 3 and EL.sound_inr("C", 150.0) == 0.0                                                         # A's library: music, rise, hit
+    with FMT.short_using("C"):
+        pieces = EL.bed_pieces(140.0, snd, "SHC1")
+        p, kind = AB.music_bed(140.0, cuts, "SHC1", str(tmp_path / "c1.wav"), sounds=snd)
+    assert len(fal) == bought and kind == "music" and pieces and len(pieces["music"]) >= 140 * 48000, (len(fal), kind)                 # nothing bought for the whole story
+    a = EL._lead(EL.kept_piece("music", "A", 60, "SHC1"), 48000); f = int(1.5 * 48000); L = len(a); sr = 48000
+    m = EL.music(pieces, int(140 * sr)); win = int(0.1 * sr)
+    lv = lambda x: 20 * np.log10(np.sqrt(np.mean(np.square(x))) + 1e-9)
+    mid = np.median([lv(m[i:i + win]) for i in range(0, len(m) - win, win)]); joins = [k * (L - f) for k in range(1, 4) if k * (L - f) + f < len(m)]
+    assert joins, (L, len(m))
+    for j in joins:                                                                                                                   # the level across each join: no gap, no click
+        around = [lv(m[i:i + win]) for i in range(max(0, j - sr), min(len(m) - win, j + f + sr), win)]
+        assert min(around) > mid - 6.0 and max(around) < mid + 6.0, (j, min(around), max(around), mid)
+        jump = np.abs(np.diff(m[j - win:j + f + win])).max(); assert jump < 4 * np.percentile(np.abs(np.diff(m)), 99.9), (j, jump)
+    y, r = sf.read(p); assert abs(len(y) / r - 140.0) < 0.05
+
+
+def test_c3_a_whole_story_speaks_in_a_s_voice_and_its_last_line_lands(setting):
+    from whatifs import shortvoice as SV, eleven as EL
+    setting("ELEVEN_VOICE_A", "Brian"); setting("ELEVEN_VOICE_B", "Chris")
+    assert SV.guide("C") == SV.guide("A")
+    with FMT.short_using("C"): assert EL.speakers("x", None, "SHC|short")["NARRATOR"] == "Brian"
+    sc = script(); d = SV.plan(FMT.short_lines(sc), "C", [b["role"] for b in sc["beats"]], [b.get("label", "") for b in sc["beats"]], sc["subject"], sc["verdict"])
+    assert "hanging" not in d[-1]["feel"] and "landing whole" in d[-1]["feel"] and "warning" in d[14]["feel"] and "relieved" in d[15]["feel"]
+    assert FMT.short_tokens("C") > 1500 and "max_tokens=FMT.short_tokens(fmt)" in open(SH.__file__, encoding="utf-8").read()
