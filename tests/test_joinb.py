@@ -412,3 +412,28 @@ def test_j8_w_b_the_audit_change_ready_sheets_and_voice_cards_say_what_each_butt
     assert {r["kind"] for r in got} == want and len([r for r in got if r["kind"] == "sheets_review"]) == 2, sorted(rows)
     for r in got:
         assert not PW._named(r), (r["kind"], PW._named(r), NT.phone(r, ""))
+
+
+def test_j8_tv_f_a_failed_sample_is_left_out_and_the_trial_and_blind_cards_offer_the_others(monkeypatch, setting):
+    """TV-f: one sample of the voice trial (or of the blind card) that cannot be made no longer loses the whole card: it is left out, the others are
+    offered numbered as shown, each button still carrying its own voice. The first sample (what his videos use now) stays required."""
+    from whatifs import voice_trial as VL
+    from tests.test_job4b_face import _made_short, _rows_of
+    from whatifs import notify as NT
+    from tests.test_tools_v_eleven import DUMMY
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("PHONE_SHAPE_ON", "TRUE"), ("VOICE_TRIAL_ON", "TRUE"), ("VOICE_TRIAL_AT", ""), ("SHORT_GUIDE_VOICE", ""), ("TTS_CACHE_ON", "FALSE")): setting(k, v)
+    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    real = VL._say
+    def say(lines, fmt, voice, style, model, wd, name, engine="gemini"):
+        if name in ("voice_trial_3", "voice_blind_2"): raise RuntimeError("the voice service said 500")
+        return real(lines, fmt, voice, style, model, wd, name, engine=engine)
+    monkeypatch.setattr(VL, "_say", say)
+    _made_short("SH209912120942", yt="vidV2", status="POSTED"); out = VL.trial(short={"ok": True, "made": "2099-12-12T09:42:00Z"})
+    rows = _rows_of("voice_trial"); assert len(rows) == 1, out
+    btn = json.loads(rows[0]["buttons"]); uses = [x for x in rows[0]["text"].splitlines() if x.startswith("Use ")]
+    assert [b[0] for b in btn] == [x.split(":")[0] for x in uses] and len(btn) == 2 and btn[0][1] == "VOICETRIAL KEEP" and rows[0]["text"].startswith("Your Shorts' voice, the same lines two ways"), (btn, rows[0]["text"])
+    monkeypatch.setenv("FAL_KEY", DUMMY); setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")      # the blind card: the stand-in of fal (tests/test_tools_v_eleven's fal)
+    row = {"id": "SHBL2", "format": "A", "script": chr(10).join(("In ten seconds the Moon touches the sea.", "You feel the floor tilt under you.", "The tide never comes back."))}
+    b = VL._blind(row); rows = _rows_of("voice_trial"); assert len(rows) == 2, b
+    btn = json.loads(rows[-1]["buttons"]); assert [x[0] for x in btn] == ["Use 1", "Use 2"] and btn[0][1] == "VOICETRIAL ELEVEN v4" and btn[1][1].startswith("VOICETRIAL GOOGLE"), btn
+
