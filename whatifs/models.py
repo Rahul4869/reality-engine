@@ -870,21 +870,25 @@ def _drift_report(r, e=None):
         return DR.report_success(r) if e is None else DR.report_failure(r, e)
     except Exception as x: log(f"drift report for {r} failed: {type(x).__name__}", "WARN")
 
-_REFUSED = {}            # JOB 19 (12, job 15 F6): provider ("c" / "g") -> when it said its balance or its day's quota ran out (this job's memory only)
+_REFUSED = {}            # JOB 19 (12, job 15 F6): provider ("c" / "g"), or (provider, model) for a quota refusal -> until when (time.monotonic) this job does not ask it again
+QUOTA_HOLD_S = 60        # TOOLS JOIN list R (rework of F6): Google's 429 "You exceeded your current quota" reads the same for a limit of the MINUTE and of the DAY in
+                         # the words a refusal keeps (models._gemini: the first 300 characters), and each limit is a MODEL's: one minute, that model only
 
-def _refusal(prov, e):
-    """JOB 19 (12, F6): True when the provider refused for want of money (any provider) or of its quota (Google's 429 RESOURCE_EXHAUSTED): that
-    provider is not asked again by this job for REFUSAL_HOLD_MIN minutes (0 = asked again by every call, as before). A refused key is not held."""
+def _refusal(prov, e, r=None):
+    """JOB 19 (12, F6): True when the provider refused for want of money (any provider: the whole provider is not asked again by this job for
+    REFUSAL_HOLD_MIN minutes) or Google refused a model for its quota (a 429 RESOURCE_EXHAUSTED: that MODEL is not asked again for QUOTA_HOLD_S -
+    list R's rework: a burst over the minute's limit never takes Google away for half an hour, and one model's quota never closes the others).
+    REFUSAL_HOLD_MIN 0 = asked again by every call, as before. A refused key is not held."""
     if S("REFUSAL_HOLD_MIN", float) <= 0: return False
     from whatifs import steward as STW
     t = str(e)
-    if STW.account_fault(t) == "money" or (prov == "g" and re.search(r"\b429\b", t) and re.search(r"resource_exhausted|quota", t, re.I)):
-        _REFUSED[prov] = time.monotonic(); return True
+    if STW.account_fault(t) == "money": _REFUSED[prov] = time.monotonic() + S("REFUSAL_HOLD_MIN", float) * 60; return True
+    if prov == "g" and re.search(r"\b429\b", t) and re.search(r"resource_exhausted|quota", t, re.I): _REFUSED[(prov, r)] = time.monotonic() + QUOTA_HOLD_S; return True
     return False
 
-def _held(prov):
-    t = _REFUSED.get(prov)
-    return t is not None and time.monotonic() - t < S("REFUSAL_HOLD_MIN", float) * 60
+def _held(prov, r=None):
+    now = time.monotonic()
+    return any(now < _REFUSED.get(k, 0.0) for k in (prov, (prov, r)))
 
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
@@ -921,7 +925,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     if not claude_allowed(): chain = [x for x in chain if x[0] == "g"] + [x for x in chain if x[0] == "c"]     # v8.1: Claude stays the LAST resort (a stale balance estimate must never leave a role with no model)
     last = None; refreshed = False; parse_fails = 0; first = chain[0] if chain else None; eff = effort_for(task, ecls)
     for prov, r in chain:
-        if _held(prov):                                                        # JOB 19 (12, F6): its balance or quota ran out earlier in this job
+        if _held(prov, r):                                                     # JOB 19 (12, F6): its balance or quota ran out earlier in this job
             last = last or RuntimeError(f"{'claude' if prov == 'c' else 'gemini'} refused earlier in this job: its balance or quota ran out"); continue
         mt = max_tokens
         for attempt in range(2):
@@ -955,7 +959,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
             except Exception as e:
                 last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 from whatifs import steward as STW; STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
-                if _refusal(prov, e): break                            # JOB 19 (12, F6): not asked again, no wait
+                if _refusal(prov, e, r): break                         # JOB 19 (12, F6): not asked again, no wait
                 time.sleep(3 + 5 * attempt)
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
