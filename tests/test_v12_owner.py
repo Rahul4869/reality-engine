@@ -328,7 +328,7 @@ ROAD = [
     (26, "manage.py monthly_brief", "monthly_brief", "Monthly brief", "row", None, {}, _r26),
     (27, "packaging.py record", "title_pick", "Pick the title + thumbnail of your next long video", "row", "title_pick|EPROW27",
      {"buttons": [["Keep A", "PICK EPROW27 A"], ["Pick B", "PICK EPROW27 B"], ["Pick C", "PICK EPROW27 C"]], "default_action": "A goes out"}, _r27),
-    (28, "packaging.py _pick_reply", "pick_ack", "Your pick for EPROW28: applied: B", "row", "pick_ack|EPROW28|applied: B|1", {}, _r28),
+    (28, "packaging.py _pick_reply", "pick_ack", "Your pick for your next long video: applied: B", "row", "pick_ack|EPROW28|applied: B|1", {}, _r28),
     (29, "premise.py below_bar_mail", "below_bar", "A video was made below the quality bar", "row", "below_bar|EPROW29|{india_day}", {}, _r29),
     (30, "premise.py skip_slot", "slot_skipped", "A slot was skipped", "row", "slot_skipped|EPROW30|{india_day}", {}, _r30),
     (31, "preview.py run (nothing reached the bar)", "preview_none", "Script Preview: nothing reached the bar", "row", None, {}, _r31),
@@ -1568,7 +1568,7 @@ def test_two_different_messages_of_one_kind_on_one_day_both_stand(monkeypatch, s
     assert [r["text"].split(".")[0] for r in of("mode_ack")] == ["Budget mode: Runway", "Budget mode: Standard", "Budget mode: Runway"], [r["text"][:40] for r in of("mode_ack")]
     assert all(r["status"] == "OPEN" for r in of("mode_ack"))
     for t in ("applied: B", "applied: C", "applied: C"): PK._pick_reply("EP209911261100", t)
-    assert [r["text"].split(". ")[0] for r in of("pick_ack")] == ["Your pick for EP209911261100: applied: B", "Your pick for EP209911261100: applied: C"]
+    assert [r["text"].split(". ")[0] for r in of("pick_ack")] == ["Your pick for your next long video: applied: B", "Your pick for your next long video: applied: C"]
     RP._tell_owner("whatifs/premise.py", "this file guards money, quality or publishing"); RP._tell_owner("whatifs/preview.py", "this file guards money, quality or publishing")
     assert ["premise.py" in of("repair_waiting")[0]["text"], "preview.py" in of("repair_waiting")[1]["text"]] == [True, True]
     setting("TWO_SCREENS_ON", "FALSE"); assert NT.said_key("mode_ack", "budget", "RUNWAY") is None

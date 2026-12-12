@@ -115,8 +115,8 @@ def record(ep, vid, vs, thumbs):
         dl = pick_deadline(ep); when = NT.his_time(dl) if dl else f"{S('THUMB_APPROVAL_HOURS')} hours"
         btns = [("Keep A" if v["key"] == "A" else f"Pick {v['key']}", f"PICK {ep} {v['key']}") for v in vs]      # v12 B-OWNER: the mail's own picks, one tap each
         hrs = max(0.01, (dl - now_utc()).total_seconds() / 3600) if dl else S("THUMB_APPROVAL_HOURS", float)        # the card expires at the pick deadline
-        try: NT.mail("title_pick", "Pick the title + thumbnail of your next long video", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html=f"<p>The video is scheduled with A: Keep A leaves it so. Pick another before <b>{when}</b> (2 hours before release) and it is "
-                       f"switched before release; no pick = A stays.</p><ul>{li}</ul>"
+        try: NT.mail("title_pick", "Pick the title + thumbnail of your next long video", buttons=btns, episode=ep, default="A goes out", expires_h=hrs, html="<p>The video is scheduled with A: Keep A leaves it so; " + " or ".join(f"Pick {v['key']}" for v in vs if v["key"] != "A") + f", tapped before <b>{when}</b> (2 hours before release), "
+                       f"switches it to that one before release; no pick = A stays.</p><ul>{li}</ul>"
                        f"<p>Optional, after release: YouTube's own A/B test (Studio on a computer, or Chrome on your phone with Desktop site): "
                        f"<a href='https://studio.youtube.com/video/{vid}/edit'>open this video in Studio</a> → Test &amp; Compare.</p>")
         except Exception as e: log(f"packaging pick email not sent: {str(e)[:120]}", "WARN", ep)
@@ -173,7 +173,8 @@ def _remember_pick(rows, key):
 def _pick_reply(ep, text):
     try:
         from whatifs import publish as PUB
-        NT.mail("pick_ack", f"Your pick for {ep}: {text}", f"<p>{text}</p>", episode=ep, dedupe_key=NT.said_key("pick_ack", ep, text))
+        t = next((str(x.get("title")) for x in store().rows("Episodes") if x.get("episode_id") == ep and x.get("title")), "")      # TOOLS PART B W6: its title, never its id
+        NT.mail("pick_ack", f"Your pick for {repr(t) if t else 'your next long video'}: {text}", f"<p>{text}</p>", episode=ep, dedupe_key=NT.said_key("pick_ack", ep, text))
     except Exception as e: log(f"pick reply not sent: {str(e)[:120]}", "WARN", ep)
 
 def apply_pick(title):
@@ -338,7 +339,7 @@ def ab_ready(now=None):
                          if str(r.get("thumb_file") or "").startswith("drive:") else "") + "." for r in rows)
         NT.send("ab_ready", f"Optional: YouTube's own A/B test is ready for \"{str(e.get('title') or ep)[:80]}\" - {len(rows)} titles and thumbnails. "
                 f"On your phone: open https://studio.youtube.com/video/{e['yt_id']}/edit in Chrome, tick Desktop site in Chrome's menu, then choose Test & Compare (or open it on a computer). "
-                f"Tap I started it and the pipeline changes nothing of this video while the test runs. {pairs}",
+                f"Tap I started it and the pipeline changes nothing of this video while the test runs; Leave it closes this note. {pairs}",
                 [("I started it", f"NATIVETEST {ep}"), ("Leave it", "OK")], episode=ep, tier="week", dedupe_key=f"ab_ready|{ep}")
         n += 1
     return n
