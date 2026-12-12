@@ -4,9 +4,10 @@ import os, re, json, zipfile
 from whatifs.core import log, store, S, scrub
 from whatifs import publish as PUB
 
-ORDER = ("plan", "assets", "hold")
+ORDER = ("voice", "plan", "assets", "hold")      # JOINB J5 (TV-a): "voice" - the narration banked the moment it is final, so a resume never voices it again
 _PATTERNS = {
-    "plan": [r"^plan\.json$", r"^hooks\.json$", r"^voice[^/]*\.(wav|json)$"],
+    "voice": [r"^voice[^/]*\.(wav|json)$"],      # the narration's files and voice_stage.json (the draw, the room's script, the plan, the take)
+    "plan": [r"^plan\.json$", r"^hooks\.json$"],
     "assets": [r"^assets\.json$", r"^img\d+\.jpg$", r"^clip\d+\.mp4$"],
     "hold": [r"^thumb[^/]*\.jpg$", r"^cover\d(_raw)?\.jpg$", r"^reel\d\.mp4$", r"^thumb_raw\.jpg$"],
 }

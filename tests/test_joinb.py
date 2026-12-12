@@ -107,3 +107,65 @@ def test_j4_the_voices_check_never_passes_when_it_could_not_read_the_engine():
     assert sb[0] == CON.PASS and "gemini (stand-by)" in sb[1] and "money is used up" in sb[1], sb
     blind = CON.p_voices({"timeline": {"voice_fallback": []}})
     assert blind[0] == CON.FAIL and "no record of which voice engine spoke" in blind[1], blind      # was PASS: it never read the engine
+
+
+# ------------------------------------------------------------------ J5: a resume never pays the narration or the ear again (TV-a)
+class _Cut(BaseException):
+    """The plan stage stopped after its narration (a failed package call, the runner's cut)."""
+
+
+def test_j5_a_plan_stage_stopped_after_its_narration_resumes_from_the_voice_checkpoint_and_never_voices_or_writes_again(monkeypatch):
+    import shutil
+    from tools.rehearsal import ToneVoice
+    import whatifs.voice as V
+    from whatifs import publish as PUB, episode as EP, manage as MG, room as ROOM, checkpoint as CK
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
+    monkeypatch.setattr(V, "KokoroBackend", lambda blend: ToneVoice()); MG.setup(); core.set_setting("VOICE", "C")
+    fz = dt.datetime(2026, 11, 4, 3, 17, 9, tzinfo=dt.timezone.utc); monkeypatch.setattr(EP, "now_utc", lambda: fz)
+    slot = (fz + dt.timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ"); ep = "EP" + fz.strftime("%Y%m%d%H%M")
+    n = {"voice": 0, "room": 0, "pkg": 0}
+    real_narrate, real_room, real_pkg = EP.narrate, ROOM.run_room, ROOM.package
+    def narrate(*a, **k): n["voice"] += 1; return real_narrate(*a, **k)
+    def run_room(*a, **k): n["room"] += 1; return real_room(*a, **k)
+    def package(*a, **k):
+        n["pkg"] += 1
+        if n["pkg"] == 1: raise _Cut("the job was cut after its narration")
+        return real_pkg(*a, **k)
+    monkeypatch.setattr(EP, "narrate", narrate); monkeypatch.setattr(ROOM, "run_room", run_room); monkeypatch.setattr(ROOM, "package", package)
+    stop = {"at": None}
+    def plan_check(S_, units):                                 # the test ends once the resumed plan is saved: the rest of the film is not its subject
+        stop["at"] = CK._assets_of(next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep)); raise _Cut("stopped after the resumed plan")
+    monkeypatch.setattr(EP, "plan_check", plan_check)
+    try:
+        with pytest.raises(_Cut): EP.produce(slot)
+        a = CK._assets_of(next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep))
+        assert "_ckpt_voice.zip" in a and "_ckpt_plan.zip" not in a and n == {"voice": 1, "room": 1, "pkg": 1}, (a, n)      # the narration is banked the moment it is final
+        core.store().update("Episodes", "episode_id", ep, {"status": "FAILED", "notes": "timed out | attempts=1"})
+        shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True)                                                    # a new runner: nothing on its disk
+        with pytest.raises(_Cut): EP.produce(slot)
+    finally: shutil.rmtree(os.path.join(core.WORK, ep), ignore_errors=True)
+    assert n == {"voice": 1, "room": 1, "pkg": 2}, n                                                                       # never voiced, never written again
+    assert "_ckpt_plan.zip" in stop["at"] and "_ckpt_voice.zip" not in stop["at"], stop                                   # the plan's zip holds the voice's files: one checkpoint
+    assert CK.ORDER[0] == "voice" and any(__import__("re").match(p, "voice_stage.json") for p in CK._PATTERNS["voice"])
+
+
+def test_j5_the_ear_hears_one_take_once_even_across_runners(monkeypatch, tmp_path):
+    from whatifs import episode as EP, stranger as STRG
+    ep = "EP209912121730"; core.store().append("Episodes", [{"episode_id": ep, "status": "PRODUCING", "assets": {"_ckpt_voice.zip": "f1"}}])
+    wav = tmp_path / "voice.wav"; wav.write_bytes(b"RIFF-a-take-of-the-film")
+    asked = []
+    monkeypatch.setattr(STRG, "hear_long", lambda *a, **k: asked.append(a) or {"status": "fail", "why": "the opening says nothing", "line": "the opening says nothing"})
+    vo = type("VO", (), {"wav_path": str(wav)})()
+    S_ = {"d": {"premise": "What if the Moon left?"}, "room": {"spine": {"premise": "What if the Moon left?"}}}
+    first = EP._ear_reasons(S_, ep, vo, str(tmp_path), None)
+    EP._EAR_HEARD.discard(ep)                                                                                              # a new runner: a new process
+    again = EP._ear_reasons(dict(S_), ep, vo, str(tmp_path), None)
+    assert len(asked) == 1 and first == again and first and first[0][2] is False, (asked, first, again)                  # the same verdict, paid once
+    a = CK_assets(ep); assert a["_ckpt_voice.zip"] == "f1" and a["_ear"]["res"]["status"] == "fail", a
+    wav.write_bytes(b"RIFF-a-new-take"); EP._EAR_HEARD.discard(ep)
+    EP._ear_reasons(dict(S_), ep, vo, str(tmp_path), None); assert len(asked) == 2                                         # a new take is heard
+
+
+def CK_assets(ep):
+    from whatifs import checkpoint as CK
+    return CK._assets_of(next(e for e in core.store().rows("Episodes") if e["episode_id"] == ep))

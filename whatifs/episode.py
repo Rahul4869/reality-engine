@@ -169,79 +169,92 @@ def fits(stage):
     left = time_left_min()
     return left is None or CLOCK["stops"] >= 2 or left >= stage_min(stage)
 
-def _stage_plan(ep, out, eps_left, slot_iso):
-    """Steps 1-3 of an episode. Returns a JSON-able state dict (this is what the 'plan' checkpoint stores)."""
+def _stage_plan(ep, out, eps_left, slot_iso, vstate=None):
+    """Steps 1-3 of an episode. Returns a JSON-able state dict (this is what the 'plan' checkpoint stores). JOINB J5 (TV-a): `vstate` = the saved
+    state of the checkpoint stage "voice" (saved the moment the narration is final): a resume takes the draw, the room's script and the narration
+    as saved - nothing before them is written, voiced or paid again - and the plan goes on from there."""
     st = store(); eps_left = eps_left or episodes_left_this_month()
-    d = DRAW(ep, "collective"); d["slot"] = slot_iso
-    try:                                                     # v11 (K163): the monthly Deep Trial
-        from whatifs import deeptrial as DT; DT.maybe(d, ep, slot_iso)
-    except Exception as x: log(f"Deep Trial check skipped: {scrub(x)}", "WARN", ep)
-    SAL.mark(d, ep)                                          # v12 V4b (step 3a): THE DRAW, BEFORE THE FORMAT - the launch flagship is marked before an approved draft or the format is taken
-    mp = G.moving_plan(None, d.get("runtime_sec"), mine=True, ep=ep)       # v12 V4c (P-E): its OWN estimate (the drawn line follows its arm) | v12 V2d-b: the moving seconds this video gets - the floor, plus what the month's split leaves free, up to the target
-    if mp["on"]: d["living_s"] = mp["living_s"]
-    plan = plan_for_episode(est_cost_inr(d), eps_left, living_s=d.get("living_s"), floor_s=mp.get("living_floor_s"))
-    if plan.get("hold"): raise RuntimeError(plan["reason"] + " - nothing was spent; the slot is skipped (budget gate)")
-    d["kling"], d["living"] = plan["kling"], plan["living"]; _apply_tier(d, plan)
-    if mp["on"]:
-        d["living_s"] = plan["living_s"]
-        d["moving"] = {"floor_pct": mp["floor_pct"], "target_pct": mp["target_pct"], "own_s": mp["own_s"], "living_s": plan["living_s"], "living_floor_s": mp["living_floor_s"],
-                       "bought_pct": round(100.0 * (mp["own_s"] + plan["living_s"]) / max(1.0, mp["runtime_s"]), 1), "free_inr": mp["free_inr"]}
-    from whatifs import preview as PV
-    took = PV.take_approved(ep) if not fix_mode() and not d.get("salvo") else None          # v8.10: an approved Script Preview is used as written (not paid for twice) - v12 V4b: never for a salvo draw (the pair is written inside production; a stray draft keeps its status)
-    if took:
-        sd, room = took
-        for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec", "format", "ladder", "room_v2", "doctor_learned"):
-            if k in sd: d[k] = sd[k]
-        d["from_preview"] = True; d["preview_room_ts"] = sd.get("_t_last")      # v10.2: when the approved draft was written
-    log(f"draw: {json.dumps(d)} | spend plan: {plan['reason']}")
-    if not took and "format" not in d: d["format"] = FMT.pick(ep, d)      # v12 V2b (issue 77): the format is known when D4 loads its playbook (run_room finds it in the draw and picks nothing)
-    with FMT.using(d.get("format") or ""):
-        SAL.use(d)                                           # v12 V4b (step 3a): the salvo role is kept beside the format
-        room = ORG.work("D4", "write", ep, (lambda b: took[1]) if took else (lambda b: ROOM.run_room(d, ep)), measure=WR.m_room, topic=str(d.get("ptype") or ""),
-                        adopt=(took[1] or {}).get("org_session") if took else None, legacy=(took[1] or {}).get("_legacy_draft") if took else None)      # v12: an approved Script Preview is adopted as written - with its D4 draft run's proof (B6a); an owner-approved draft from before B6a is recorded as such
-    FMT.use(d.get("format") or ""); SAL.use(d)              # v12 V2a: everything after the room (voice, package, shots) is made in the episode's format
-    if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))          # v12 B6a: D4's continuity takeaway - the case record (canon once it is on air)
-    from whatifs.org import repairs as RP                   # ROLES B1 (item 636): what went INTO the video is judged BEFORE the voice is paid and repairs itself once
-    room = RP.before_voice(ep, d, room, took, lambda: ORG.work("D4", "write", ep, lambda b: ROOM.run_room(d, ep), measure=WR.m_room, topic=str(d.get("ptype") or "")))
-    from whatifs import ladder as LAD                       # v12 V2c-b: where this video's topic comes from - its promoted Short, else the override on record ('' = neither: check topic_ladder holds it)
-    d["ladder"] = str(room["spine"].get("ladder") or (d.get("ladder") if took else "") or LAD.claim() or "")
-    d["ptype"] = room["spine"].get("ptype", d["ptype"])
-    if room["spine"].get("family"): d["strategies"]["family"] = room["spine"]["family"]; d["family"] = room["spine"]["family"]
-    st.update("Episodes", "episode_id", ep, {"premise": room["spine"]["premise"], "ptype": d["ptype"], "presentation_format": room["spine"].get("presentation_format", "classic"),
-                                              "status": "VOICING", "draw_json": d, "updated": iso()})
-    _mark_premise(room["spine"]["premise"], ep)
-    script = room["script"]["script"]
-    if not took:                                            # v12 V4c step 4: the script doctor - BEFORE the hook lab, the fact gates and every later gate; an adopted draft was read at its writing (the Doctor row)
-        from whatifs import doctor as DOC
-        script = DOC.run(script, ep)
-    from whatifs import opening as OPEN                     # v12 V2c-b2b: the footage of the Short this video is about - its pictures open the video and its hook is the first line
-    from whatifs.org import repairs as RP                   # v12 B7 step 2: an archive that could not be read is fetched once more (free), ONE try an episode
-    opn = RP.refetch(ep, d, out, OPEN.fetch(d, out))
-    script, hook_rec = HOOKS.run_hooks(script, room["spine"], ep, out, proven=OPEN.proven(opn))
-    room["script"]["script"] = script
-    beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
-    clean, beat_marks, beats = _strip_beats(script)
-    from whatifs import maker as MAKER                      # v12 V1c (D7): his own last words for this topic - taken once, on record; into the VOICE, never into the script
-    mk = MAKER.take(d, ep, clean) if MAKER.on() and (d.get("salvo") or {}).get("role") != "flagship" else None          # v12 V4b (step 3b, R15): a flagship carries no maker's line (it would be heard after its cliff); his line waits, unused
-    mk_no = MAKER.refusal(d) if MAKER.on() and not mk else None      # v12 B9 (MISS B 195): the reason a line of his was not taken travels with the plan
-    voiced, vbeats = MAKER.attach(clean, beats, mk)
-    hook = RX.ensure_units if FE.mode() != "classic" else None
-    vkw = dict(style=d["strategies"]["voice"] or "slow_burn", seed=ep, speaker_blends=speaker_blends(d.get("guest"), d.get("cast")), unit_hook=hook)
-    vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 V2b: every unit knows its beat
-    floor = 20 if SMALL else S("RUNTIME_MIN_SEC", int) + 3
-    for attempt in range(2):
-        if vo.duration >= floor: break
-        short = floor - vo.duration; add_words = int(short / 60 * S("WPM_ESTIMATE", float) * 1.25) + 40
-        log(f"narration {vo.duration:.0f}s is under {floor}s - asking the writer for ~{add_words} more words (free step)", "WARN")
-        longer = ROOM.extend(room, script, add_words, ep)
-        if longer: script = longer; clean, beat_marks, beats = _strip_beats(script); voiced, vbeats = MAKER.attach(clean, beats, mk)
-        vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 B6b (open issue 14): the longer script is narrated inside Sound's own run
-    if vo.duration < floor:
-        raise RuntimeError(f"narration {vo.duration:.0f}s still under {floor}s - not spending on visuals; will retry")
-    room["script"]["script"] = script
-    tl = json.load(open(vo.timeline_path)); units = tl["units"]
-    if tl.get("voice_fallback") and not S("VOICE_FALLBACK_OK", bool):
-        raise RuntimeError(f"character voice {tl['voice_fallback']} could not load - stopping before any picture money is spent (a third narrator voice is never used); will retry")
+    if vstate:                                               # JOINB J5 (TV-a): a resume after the narration
+        d, plan, room, hook_rec, opn, mk, mk_no = (vstate[k] for k in ("d", "plan", "room", "hook_rec", "opening", "maker", "maker_no"))
+        FMT.use(d.get("format") or ""); SAL.use(d)
+        from whatifs import maker as MAKER, opening as OPEN      # what the rest of the plan stage uses of the part not made again
+        script = room["script"]["script"]; clean, beat_marks, beats = _strip_beats(script)
+        beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
+        vo = _vo_of(vstate, out); tl = json.load(open(vo.timeline_path)); units = tl["units"]
+        log(f"resuming from the saved 'voice' checkpoint: the script and its narration ({vo.duration:.1f}s) are not paid for again", "INFO", ep)
+    else:
+        d = DRAW(ep, "collective"); d["slot"] = slot_iso
+        try:                                                     # v11 (K163): the monthly Deep Trial
+            from whatifs import deeptrial as DT; DT.maybe(d, ep, slot_iso)
+        except Exception as x: log(f"Deep Trial check skipped: {scrub(x)}", "WARN", ep)
+        SAL.mark(d, ep)                                          # v12 V4b (step 3a): THE DRAW, BEFORE THE FORMAT - the launch flagship is marked before an approved draft or the format is taken
+        mp = G.moving_plan(None, d.get("runtime_sec"), mine=True, ep=ep)       # v12 V4c (P-E): its OWN estimate (the drawn line follows its arm) | v12 V2d-b: the moving seconds this video gets - the floor, plus what the month's split leaves free, up to the target
+        if mp["on"]: d["living_s"] = mp["living_s"]
+        plan = plan_for_episode(est_cost_inr(d), eps_left, living_s=d.get("living_s"), floor_s=mp.get("living_floor_s"))
+        if plan.get("hold"): raise RuntimeError(plan["reason"] + " - nothing was spent; the slot is skipped (budget gate)")
+        d["kling"], d["living"] = plan["kling"], plan["living"]; _apply_tier(d, plan)
+        if mp["on"]:
+            d["living_s"] = plan["living_s"]
+            d["moving"] = {"floor_pct": mp["floor_pct"], "target_pct": mp["target_pct"], "own_s": mp["own_s"], "living_s": plan["living_s"], "living_floor_s": mp["living_floor_s"],
+                           "bought_pct": round(100.0 * (mp["own_s"] + plan["living_s"]) / max(1.0, mp["runtime_s"]), 1), "free_inr": mp["free_inr"]}
+        from whatifs import preview as PV
+        took = PV.take_approved(ep) if not fix_mode() and not d.get("salvo") else None          # v8.10: an approved Script Preview is used as written (not paid for twice) - v12 V4b: never for a salvo draw (the pair is written inside production; a stray draft keeps its status)
+        if took:
+            sd, room = took
+            for k in ("strategies", "rhythm_plan", "playbook", "cast", "guest", "promise", "next_tease", "owners_cut", "family", "ptype", "research_brief", "retention_check", "table_read", "hook_sec", "format", "ladder", "room_v2", "doctor_learned"):
+                if k in sd: d[k] = sd[k]
+            d["from_preview"] = True; d["preview_room_ts"] = sd.get("_t_last")      # v10.2: when the approved draft was written
+        log(f"draw: {json.dumps(d)} | spend plan: {plan['reason']}")
+        if not took and "format" not in d: d["format"] = FMT.pick(ep, d)      # v12 V2b (issue 77): the format is known when D4 loads its playbook (run_room finds it in the draw and picks nothing)
+        with FMT.using(d.get("format") or ""):
+            SAL.use(d)                                           # v12 V4b (step 3a): the salvo role is kept beside the format
+            room = ORG.work("D4", "write", ep, (lambda b: took[1]) if took else (lambda b: ROOM.run_room(d, ep)), measure=WR.m_room, topic=str(d.get("ptype") or ""),
+                            adopt=(took[1] or {}).get("org_session") if took else None, legacy=(took[1] or {}).get("_legacy_draft") if took else None)      # v12: an approved Script Preview is adopted as written - with its D4 draft run's proof (B6a); an owner-approved draft from before B6a is recorded as such
+        FMT.use(d.get("format") or ""); SAL.use(d)              # v12 V2a: everything after the room (voice, package, shots) is made in the episode's format
+        if ORG.on(): CANON.record(ep, room, ORG.last_session("D4", "write", ep))          # v12 B6a: D4's continuity takeaway - the case record (canon once it is on air)
+        from whatifs.org import repairs as RP                   # ROLES B1 (item 636): what went INTO the video is judged BEFORE the voice is paid and repairs itself once
+        room = RP.before_voice(ep, d, room, took, lambda: ORG.work("D4", "write", ep, lambda b: ROOM.run_room(d, ep), measure=WR.m_room, topic=str(d.get("ptype") or "")))
+        from whatifs import ladder as LAD                       # v12 V2c-b: where this video's topic comes from - its promoted Short, else the override on record ('' = neither: check topic_ladder holds it)
+        d["ladder"] = str(room["spine"].get("ladder") or (d.get("ladder") if took else "") or LAD.claim() or "")
+        d["ptype"] = room["spine"].get("ptype", d["ptype"])
+        if room["spine"].get("family"): d["strategies"]["family"] = room["spine"]["family"]; d["family"] = room["spine"]["family"]
+        st.update("Episodes", "episode_id", ep, {"premise": room["spine"]["premise"], "ptype": d["ptype"], "presentation_format": room["spine"].get("presentation_format", "classic"),
+                                                  "status": "VOICING", "draw_json": d, "updated": iso()})
+        _mark_premise(room["spine"]["premise"], ep)
+        script = room["script"]["script"]
+        if not took:                                            # v12 V4c step 4: the script doctor - BEFORE the hook lab, the fact gates and every later gate; an adopted draft was read at its writing (the Doctor row)
+            from whatifs import doctor as DOC
+            script = DOC.run(script, ep)
+        from whatifs import opening as OPEN                     # v12 V2c-b2b: the footage of the Short this video is about - its pictures open the video and its hook is the first line
+        from whatifs.org import repairs as RP                   # v12 B7 step 2: an archive that could not be read is fetched once more (free), ONE try an episode
+        opn = RP.refetch(ep, d, out, OPEN.fetch(d, out))
+        script, hook_rec = HOOKS.run_hooks(script, room["spine"], ep, out, proven=OPEN.proven(opn))
+        room["script"]["script"] = script
+        beat_names = [b.get("purpose", f"Part {b.get('n')}") for b in room["bible"].get("beats", [])]
+        clean, beat_marks, beats = _strip_beats(script)
+        from whatifs import maker as MAKER                      # v12 V1c (D7): his own last words for this topic - taken once, on record; into the VOICE, never into the script
+        mk = MAKER.take(d, ep, clean) if MAKER.on() and (d.get("salvo") or {}).get("role") != "flagship" else None          # v12 V4b (step 3b, R15): a flagship carries no maker's line (it would be heard after its cliff); his line waits, unused
+        mk_no = MAKER.refusal(d) if MAKER.on() and not mk else None      # v12 B9 (MISS B 195): the reason a line of his was not taken travels with the plan
+        voiced, vbeats = MAKER.attach(clean, beats, mk)
+        hook = RX.ensure_units if FE.mode() != "classic" else None
+        vkw = dict(style=d["strategies"]["voice"] or "slow_burn", seed=ep, speaker_blends=speaker_blends(d.get("guest"), d.get("cast")), unit_hook=hook)
+        vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 V2b: every unit knows its beat
+        floor = 20 if SMALL else S("RUNTIME_MIN_SEC", int) + 3
+        for attempt in range(2):
+            if vo.duration >= floor: break
+            short = floor - vo.duration; add_words = int(short / 60 * S("WPM_ESTIMATE", float) * 1.25) + 40
+            log(f"narration {vo.duration:.0f}s is under {floor}s - asking the writer for ~{add_words} more words (free step)", "WARN")
+            longer = ROOM.extend(room, script, add_words, ep)
+            if longer: script = longer; clean, beat_marks, beats = _strip_beats(script); voiced, vbeats = MAKER.attach(clean, beats, mk)
+            vo = ORG.work("D7", "voice", ep, lambda b: narrate(voiced, blend(), os.path.join(out, "voice"), line_beats=vbeats, **vkw), measure=WR.m_voice)      # v12 B6b (open issue 14): the longer script is narrated inside Sound's own run
+        if vo.duration < floor:
+            raise RuntimeError(f"narration {vo.duration:.0f}s still under {floor}s - not spending on visuals; will retry")
+        room["script"]["script"] = script
+        tl = json.load(open(vo.timeline_path)); units = tl["units"]
+        if tl.get("voice_fallback") and not S("VOICE_FALLBACK_OK", bool):
+            raise RuntimeError(f"character voice {tl['voice_fallback']} could not load - stopping before any picture money is spent (a third narrator voice is never used); will retry")
+        CK.save(out, ep, "voice", {"voice_stage.json": {"ep": ep, "slot": slot_iso, "d": d, "plan": plan, "room": room, "hook_rec": hook_rec, "opening": opn, "maker": mk, "maker_no": mk_no,
+                                                       "vo": {"wav": os.path.basename(vo.wav_path), "timeline": os.path.basename(vo.timeline_path), "duration": vo.duration, "voiceprint": vo.voiceprint, "style": vo.style}}})      # JOINB J5 (TV-a): the narration is banked the moment it is final
     if hook_rec: HOOKS.verify_in_narration(hook_rec, units); _save_hook_final(hook_rec, out)
     SAL.seal(d, clean, room, ep)                            # v12 V4b (step 3b, R15 review 9): the flagship's cliff and sequel record - the narration is final; written to draw_json below
     log(f"narration {vo.duration:.1f}s, {len(units)} units, voice {vo.voiceprint}" + (f", character voice fallback for {tl['voice_fallback']}" if tl.get("voice_fallback") else ""))
@@ -809,19 +822,24 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         except Exception as e: log(f"the health-check alarm was not closed: {scrub(e)[:100]}", "WARN")
     try:
         stage = CK.restore(ep, out) if prev else None
-        if fix and not stage: raise RuntimeError("no saved checkpoint for this held video (checkpoints are kept in your Drive; they may have been deleted)")
+        if fix and stage in (None, "voice"): raise RuntimeError("no saved checkpoint for this held video (checkpoints are kept in your Drive; they may have been deleted)")
+        vstate = None
+        if stage == "voice":                                   # JOINB J5 (TV-a): only the narration was banked - the plan is made from it (a fresh plan from here on)
+            try: vstate = json.load(open(os.path.join(out, "voice_stage.json")))
+            except (OSError, ValueError) as e: log(f"the saved narration could not be read ({type(e).__name__}) - the plan is made afresh", "WARN", ep)
+            stage = None
         if stage:
             S_ = json.load(open(os.path.join(out, "plan.json")))
             log(f"resuming from the saved '{stage}' checkpoint: the AI writing is not paid for again" + (" and neither are the saved pictures and clips" if stage != "plan" else ""))
             if not fal_allowed(): raise RuntimeError("image credit is empty or the monthly cap is reached - nothing more will be spent; will retry next hour")
         else:
             if not fal_allowed(): raise RuntimeError("image credit is empty - top up fal.ai (reminder email sent); will retry next hour")
-            if S("CONTRACT_ON", bool) and S("RESEARCH_ON", bool):   # v10.2: research is mandatory; the room only READS the brief (v9.2), so production makes sure one exists
+            if S("CONTRACT_ON", bool) and S("RESEARCH_ON", bool) and not vstate:   # v10.2: research is mandatory; the room only READS the brief (v9.2), so production makes sure one exists
                 try:
                     from whatifs import research as RS_
                     RS_.room_research(ep, allow_run=True)
                 except Exception as e: log(f"research before the room failed: {scrub(e)[:120]} (the contract will report it)", "WARN", ep)
-            S_ = _stage_plan(ep, out, eps_left, slot_iso); CK.save(out, ep, "plan", {"plan.json": S_})
+            S_ = _stage_plan(ep, out, eps_left, slot_iso, vstate=vstate); CK.save(out, ep, "plan", {"plan.json": S_})
             set_setting("OWNER_BRIEF_ACTIVE", "")                  # v10.3: the owner brief was used by this episode's room
             consume_tease(S_)              # v8.9.1: the teased premise is used up only now that the plan (which made it) is safely saved
             from whatifs import ladder as LAD; LAD.use(S_["d"].get("ladder"), ep)      # v12 V2c-b: and so is the promoted Short's topic (or the override)
@@ -960,7 +978,17 @@ def _ear_reasons(S_, ep, vo, out, stage):
         _EAR_HEARD.add(ep)
         d = (S_ or {}).get("d") or {}; room = (S_ or {}).get("room") or {}; spine = (room.get("spine") or {}) if isinstance(room, dict) else {}
         title = (d.get("promise") or {}).get("title") or spine.get("headline") or ""
-        res = STRG.hear_long(vo.wav_path, spine.get("premise") or d.get("premise") or "", title, ep, out or os.path.dirname(str(vo.wav_path)) or ".")
+        from whatifs import release as REL                  # JOINB J5 (TV-a): the ear's verdict is kept by the take's SHA-256 on the Episodes row (assets["_ear"]):
+        try: sha = REL.sha(vo.wav_path)                      # a resume that hears the SAME take (the "voice" checkpoint) reads it and pays nothing
+        except OSError: sha = ""
+        row = next((r for r in store().rows("Episodes") if r.get("episode_id") == ep), None)
+        c = CK._assets_of(row).get("_ear") if row is not None else None
+        if sha and isinstance(c, dict) and c.get("sha") == sha and isinstance(c.get("res"), dict) and c["res"].get("status") in ("pass", "fail"):
+            log(f"{ep}: the stranger's ear already heard this very take ({c['res']['status']}) - its verdict is read, nothing is paid again", "INFO", ep); res = c["res"]
+        else:
+            res = STRG.hear_long(vo.wav_path, spine.get("premise") or d.get("premise") or "", title, ep, out or os.path.dirname(str(vo.wav_path)) or ".")
+            if sha and row is not None and res.get("status") in ("pass", "fail"):
+                store().update("Episodes", "episode_id", ep, {"assets": dict(CK._assets_of(row), _ear={"sha": sha, "res": {k: res.get(k) for k in ("status", "why", "line")}})})
         S_["ear"] = {"status": res.get("status"), "why": res.get("why"), "answer": res.get("answer")}
         return [(STRG.KEY_EAR_LONG, str(res.get("line") or res.get("why") or "")[:400], False)] if res.get("status") == "fail" else []
     except Exception as e:
