@@ -108,21 +108,25 @@ def _trial(row):
     ways = [(one, None, "voice_trial_1")] + ([(one, pro, "voice_trial_2")] if pro else []) + [(other, None, "voice_trial_3")]
     links, inr, secs, models, made = [], 0.0, 0.0, [], []
     for (gv, gs), mid, name in ways:
-        w, s, used = _say(lines, fmt, gv, gs, mid, wd, name); secs += s; inr += TG.est_inr(s, used)
-        if mid and used != mid: pro = None; continue             # the Pro model answered 'not found' while it was made: that sample is not offered
-        links.append(up(w)); models.append(used or TG.tts_model()); made.append(((gv, gs), mid, name))
+        try:
+            w, s, used = _say(lines, fmt, gv, gs, mid, wd, name); secs += s; inr += TG.est_inr(s, used)
+            if mid and used != mid: pro = None; continue         # the Pro model answered 'not found' while it was made: that sample is not offered
+            links.append(up(w)); models.append(used or TG.tts_model()); made.append(((gv, gs), mid, name))
+        except Exception as e:                                   # JOINB J8 (TV-f): a sample that cannot be made is left out; the card offers the others
+            if name == "voice_trial_1": raise                    # the first is what his Shorts use now: without it there is nothing to compare
+            log(f"voice trial: sample {name[-1]} was not made ({scrub(e)[:140]}) - the card offers the others", "WARN")
+            if mid: pro = None
     ways = made
+    if len(ways) < 2: raise RuntimeError("only one sample of the voice trial could be made")
     inr = round(inr, 2); sec1, rs1, rs2 = per_short(fmt); more = round(rs2 - rs1, 2)
-    one_ = f"Use 1: {links[0]} - the new voice: every line said for its moment, one flowing take; what your Shorts use now, about Rs {rs1:.2f} a Short."
-    if pro:                                                      # TOOLS PART B W8: one sample a line, its link to tap and hear, its price, the number of its button
-        text = "\n".join(("Your Shorts' voice, the same lines three ways: tap a link to hear it, then the button of its number.", one_,
-                           f"Use 2: {links[1]} - the same on Google's Pro voice model, a preview: about Rs {more:.2f} more a Short (Rs {rs2:.2f}); your tap switches it on.",
-                           f"Use 3: {links[2]} - {other[0]}, a second voice, directed: about Rs {rs1:.2f} a Short.", f"Making these cost about Rs {inr:.2f}."))
-        buttons = [("Use 1", "VOICETRIAL KEEP"), ("Use 2", "VOICETRIAL PRO"), ("Use 3", f"VOICETRIAL {other[0]}")]
-    else:                                                        # the Pro voice model is not in Google's list today: two ways only, numbered as shown
-        text = "\n".join(("Your Shorts' voice, the same lines two ways: tap a link to hear it, then the button of its number.", one_,
-                           f"Use 2: {links[1]} - {other[0]}, a second voice, directed: about Rs {rs1:.2f} a Short.", f"Making these cost about Rs {inr:.2f}."))
-        buttons = [("Use 1", "VOICETRIAL KEEP"), ("Use 2", f"VOICETRIAL {other[0]}")]
+    kinds = ["keep" if n == "voice_trial_1" else ("pro" if m else "other") for _v, m, n in ways]      # TOOLS PART B W8: one sample a line, its link, its price, its button's number
+    say = {"keep": f"the new voice: every line said for its moment, one flowing take; what your Shorts use now, about Rs {rs1:.2f} a Short.",
+           "pro": f"the same on Google's Pro voice model, a preview: about Rs {more:.2f} more a Short (Rs {rs2:.2f}); your tap switches it on.",
+           "other": f"{other[0]}, a second voice, directed: about Rs {rs1:.2f} a Short."}
+    pay = {"keep": "VOICETRIAL KEEP", "pro": "VOICETRIAL PRO", "other": f"VOICETRIAL {other[0]}"}
+    text = "\n".join([f"Your Shorts' voice, the same lines {'three' if len(kinds) == 3 else 'two'} ways: tap a link to hear it, then the button of its number."]
+                     + [f"Use {k}: {links[k - 1]} - {say[x]}" for k, x in enumerate(kinds, 1)] + [f"Making these cost about Rs {inr:.2f}."])
+    buttons = [(f"Use {k}", pay[x]) for k, x in enumerate(kinds, 1)]
     NT.send("voice_trial", text, buttons, tier="now", default="the new voice 1 stays", expires_h=S("VOICE_WAIT_HOURS", float), dedupe_key="voice_trial|" + iso())
     log(f"voice trial sent: {one[0]} (today's model{', ' + str(pro) if pro else ''}), {other[0]}; {secs:.1f} s of speech, about Rs {inr:.2f}")
     return {"voices": [w[0][0] for w in ways], "models": models, "seconds": secs, "inr": inr, "links": links, "per_short": {"seconds": sec1, "today": rs1, "pro": rs2}}
@@ -172,21 +176,27 @@ def _blind(row):
         m = w[:-4] + ".mp3"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", w, "-b:a", "160k", m], check=True, timeout=120)
         return listen(PUB.drive_upload(m, os.path.basename(m), public=True)[0])
-    links, inr = [], 0.0
+    links, inr, made = [], 0.0, []
     with FMT.short_using(fmt if fmt in FMT.SHORTS else FMT.short_current()):
         for k, (eng, mdl, voice, _ans) in enumerate(ways, 1):
             name = f"voice_blind_{k}"
-            if eng == "eleven":
-                with EL.forcing("eleven", mdl, voice): w, n, used = _say(lines, fmt, gv, gs, None, wd, name, engine="eleven")
-                inr += n / 1000.0 * EL.usd_1k(used or EL.model_id(mdl)) * S("USD_INR", float)
-            else:
-                with EL.forcing("google"): w, s, used = _say(lines, fmt, gv, gs, pro, wd, name)
-                inr += TG.est_inr(s, used)
-            links.append(up(w))
+            try:
+                if eng == "eleven":
+                    with EL.forcing("eleven", mdl, voice): w, n, used = _say(lines, fmt, gv, gs, None, wd, name, engine="eleven")
+                    inr += n / 1000.0 * EL.usd_1k(used or EL.model_id(mdl)) * S("USD_INR", float)
+                else:
+                    with EL.forcing("google"): w, s, used = _say(lines, fmt, gv, gs, pro, wd, name)
+                    inr += TG.est_inr(s, used)
+                links.append(up(w)); made.append(ways[k - 1])
+            except Exception as e:                               # JOINB J8 (TV-f): a take that cannot be made is left out; the card offers the others
+                if k == 1: raise                                 # take 1 is the shipped pick his silence keeps
+                log(f"blind voice card: take {k} was not made ({scrub(e)[:140]}) - the card offers the others", "WARN")
+    ways = made
+    if len(ways) < 2: raise RuntimeError("only one take of the blind voice card could be made")
     month = [month_inr(eng, mdl if eng == "eleven" else pro) for eng, mdl, _v, _a in ways]      # TOOLS PART B W8: the price on each line (a month of his videos' voice)
-    text = "\n".join(["Your videos' voice: the same lines said the same way three times - tap a link to hear it, then the button of the one you like best."]
-                      + [f"Use {k}: {links[k - 1]} - about Rs {month[k - 1]:,.0f} a month." for k in (1, 2, 3)] + [f"Making these cost about Rs {inr:.2f}."])
-    buttons = [("Use 1", f"VOICETRIAL {ways[0][3]}"), ("Use 2", f"VOICETRIAL {ways[1][3]}"), ("Use 3", f"VOICETRIAL {ways[2][3]}")]
+    text = "\n".join([f"Your videos' voice: the same lines said the same way {'three times' if len(ways) == 3 else 'twice'} - tap a link to hear it, then the button of the one you like best."]
+                      + [f"Use {k}: {links[k - 1]} - about Rs {month[k - 1]:,.0f} a month." for k in range(1, len(ways) + 1)] + [f"Making these cost about Rs {inr:.2f}."])
+    buttons = [(f"Use {k}", f"VOICETRIAL {ways[k - 1][3]}") for k in range(1, len(ways) + 1)]
     NT.send("voice_trial", text, buttons, tier="now", default="voice 1 stays", expires_h=S("VOICE_WAIT_HOURS", float), dedupe_key="voice_blind|" + iso())
     log(f"blind voice card sent: 1 Eleven v4 {v1}, 2 {two[3]}, 3 Google {gv}{' (Pro)' if pro else ''}; about Rs {inr:.2f}")
     return {"ways": [w[3] for w in ways], "links": links, "inr": round(inr, 2)}
