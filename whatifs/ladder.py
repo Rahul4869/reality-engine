@@ -339,6 +339,21 @@ def used_by(episode):
     """Has this long video already taken its ladder row (a retry keeps the topic its first attempt took)?"""
     return bool(episode) and any(r.get("episode_id") == episode for r in rows())
 
+def release(episode, why="dropped for a rewrite"):
+    """JOIN6: the long video `episode` was dropped for a rewrite before any picture was paid (contract._drop_for_rewrite: the script gate's one
+    rewrite, his [Rewrite] tap, the salvo's clock): the ladder row IT used is given back - a promoted Short to PROMOTED, an override to OVERRIDE,
+    its episode id cleared - so the slot's fresh episode writes the same topic and `use` marks it its own. Before this the row stayed USED by a
+    dropped video: the ladder gate found no waiting Short and the slot waited for one. A row of another video, a Short passed over or set aside
+    is never touched. Returns the ids given back."""
+    if not episode: return []
+    out = []
+    for r in rows():
+        if r.get("episode_id") != episode: continue
+        if r.get("state") == "USED": _set(r["id"], state="PROMOTED", episode_id="", note=_note(r, f"given back: {episode} {why}")); out.append(r["id"])
+        elif r.get("state") == "OVERRIDE_USED": _set(r["id"], state="OVERRIDE", episode_id=""); out.append(r["id"])         # its note is his reason: kept as it was
+    if out: log(f"ladder: {', '.join(out)} given back - {episode} was {why}; the slot's fresh episode writes the same topic")
+    return out
+
 def runner_ups(n=3):
     """The other Shorts that could be promoted next, best first, as pitches: what a long video can truthfully tease as 'next'."""
     rs = rows(); w = waiting(rs); _k, order = rank(candidates(rs))

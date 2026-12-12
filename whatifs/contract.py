@@ -1788,6 +1788,8 @@ def _drop_for_rewrite(ep, why="contract"):
         from whatifs import checkpoint as CK; CK.clear(ep)
     except Exception: pass
     store().update("Episodes", "episode_id", ep, {"status": "DROPPED", "notes": f"dropped for a rewrite ({why})", "updated": iso()})      # v12 B7 step 4: why = "repair loop: <checks>" when the loop drops it
+    from whatifs import ladder as LAD
+    LAD.release(ep, f"dropped for a rewrite ({why})")                     # JOIN6: its topic is given back - the fresh episode writes the same topic, never a slot left waiting
 
 def register():
     from whatifs import notify as NT
