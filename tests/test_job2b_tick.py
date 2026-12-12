@@ -158,3 +158,29 @@ def test_a_tick_with_work_due_starts_it_and_does_exactly_what_it_did_without_the
     assert (a1, d1) == (a0, d0), (name, a0, a1, d0, d1)
     assert [x for x in sent1 if x[0] != "GET"] == [x for x in sent0 if x[0] != "GET"], (name, "the same writes in the same order")
     assert len([1 for m, _ in sent1 if m == "GET"]) < len([1 for m, _ in sent0 if m == "GET"]), (name, "and fewer reads")
+
+def test_a_sheet_without_a_tab_yet_keeps_the_ticks_one_batch_and_the_tick_goes_on(monkeypatch, setting):
+    """JOINB (the desk's word, 12 Dec: Sound_Library joins TICK_TABS): a Sheet that does not hold one of the tick's tabs yet (his live Sheet before
+    ensure_tabs makes it, at the next learn or Setup). Google answers the whole batch 400 "Unable to parse range": the batch is asked once more for
+    the tabs the Sheet holds (one request for their names between), the missing tab is read alone as before, and the tick goes on."""
+    from whatifs import manage as MG
+    from whatifs.org import finance as FIN
+    _live(setting); setting("PRODUCE_AHEAD_HOURS", "0")
+    MG.tick()                                                                   # the first tick of the day does its daily work, as in the idle tick's test
+    local = core.store(); local.d = copy.deepcopy(local.d); FIN.forget(); core._settings_cache = None
+    G, sent, _dispatched = _on_sheet(monkeypatch)
+    G.pop("Sound_Library"); stub = core.requests.request
+    def google(method, url, **kw):                                              # Google's answer to a batch that names a tab the Sheet does not hold
+        bad = [r for r in (kw.get("params") or {}).get("ranges", []) if r.strip("'") not in G] if url.endswith("values:batchGet") else []
+        if not bad: return stub(method, url, **kw)
+        sent.append((method, "batchGet")); r = _Resp({"error": {"code": 400, "message": f"Unable to parse range: {bad[0]}", "status": "INVALID_ARGUMENT"}})
+        r.status_code = 400; return r
+    monkeypatch.setattr(core.requests, "request", google)
+    sh = core.store()
+    assert sh.hold(["Episodes", "Sound_Library", "Specials"], core.TICK_READ_KEEP_S) == 2 and sent == [("GET", "batchGet"), ("GET", ""), ("GET", "batchGet")], sent
+    n = len(sent); sh.rows("Episodes"); sh.rows("Specials"); assert len(sent) == n, sent[n:]          # the two it holds are kept for the tick
+    sent.clear(); core._settings_cache = None
+    assert MG.tick() == {"action": "idle"}                                      # the tick goes on
+    reads = [t for m, t in sent if m == "GET"]
+    assert reads[:3] == ["batchGet", "", "batchGet"] and reads.count("batchGet") == 2 and reads.count("") == 1, reads
+    assert not [t for t in reads[3:] if t in MG.TICK_TABS and t != "Sound_Library" and t not in {x for m, x in sent if m != "GET"}], reads      # every tab the Sheet holds came in the batch
