@@ -507,7 +507,8 @@ def phone(row, tail=None):
     d = str(row.get("default_action") or "")
     tail = (f"If you do nothing: {d}." if d else "") if tail is None else tail
     words, film = watch(row.get("text"))                          # K5: the film's link is a line of its own, outside the PHONE_LINES
-    lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0), buttons=labels(row))
+    btn = labels(row); lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0), buttons=btn)
+    if btn == ["Seen"] and lines and not says_button(words, btn): lines[-1] += " Seen closes this message."      # TOOLS PART B W2: an alarm's one button, said
     if cut and lines and row.get("kind") not in DASH_PRIVATE: lines[-1] += " (whole text: your dashboard)"
     return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or name(row.get('kind'))}*"] + lines + ([f"Watch: {film}"] if film else []) + ([tail] if tail else []))
 

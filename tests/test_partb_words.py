@@ -63,6 +63,15 @@ def test_w2_a_script_preview_card_shows_its_opening_and_its_promise_and_stays_of
 
 
 # ------------------------------------------------------------------ W2: every tap on the card is said on the card, and a numbered list stays one line a topic
+def test_w2_an_alarms_one_seen_button_is_said_on_the_phone_and_never_twice(setting):
+    setting("TWO_SCREENS_ON", "TRUE")
+    aid = NT.send("uploads_private", "YouTube is keeping uploads private again. New videos are paused.", tier="now", dedupe_key="w2seen|1")
+    row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid); ph = NT.phone(row, "")
+    assert NT.labels(row) == ["Seen"] and ph.endswith("New videos are paused. Seen closes this message.") and ph.count("Seen") == 1, ph
+    said = dict(row, text="This closes by itself when it mends (Seen closes it now).")
+    assert NT.phone(said, "").count("Seen") == 1, NT.phone(said, "")                                # a card that says it already is not told twice
+
+
 def _named(r):
     """The buttons of row r that its WhatsApp words (notify.phone) never name."""
     words = NT.phone(r, "")
