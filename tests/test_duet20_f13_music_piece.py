@@ -32,7 +32,7 @@ def _variety(monkeypatch):
     monkeypatch.setattr(G, "tool_on", lambda k: True); monkeypatch.setattr(G, "variety_left_usd", lambda *a, **k: 100.0)
 
 
-def test_the_own_piece_is_found_by_a_live_drive_id(fal, drive, setting, monkeypatch):
+def test_the_own_piece_is_found_by_a_live_drive_id(fal, drive, setting, monkeypatch):      # noqa: F811 (the fixture fal, imported above)
     setting("ELEVEN_SOUND_VARIANTS", "3"); _variety(monkeypatch)
     a = EL.piece("music", "A", 60, "SHF13A")
     assert a is not None and len(fal) == 1 and len(_lib()) == 1 and _lib()[0]["file"].startswith("drive:1AbCd000")
@@ -43,7 +43,7 @@ def test_the_own_piece_is_found_by_a_live_drive_id(fal, drive, setting, monkeypa
     assert len(fal) == 2
 
 
-def test_an_upload_that_fails_after_the_row_never_drops_the_paid_piece(fal, setting, monkeypatch):
+def test_an_upload_that_fails_after_the_row_never_drops_the_paid_piece(fal, setting, monkeypatch):      # noqa: F811 (the fixture fal, imported above)
     setting("ELEVEN_SOUND_VARIANTS", "3"); _variety(monkeypatch)
     def down(path, name, public=False, parent=None): raise RuntimeError("drive upload 503")
     monkeypatch.setattr(PUB, "drive_upload", down)
@@ -52,7 +52,7 @@ def test_an_upload_that_fails_after_the_row_never_drops_the_paid_piece(fal, sett
     assert EL.piece("music", "A", 60, "SHF13C") is not None and len(fal) == 1                      # a remake on this machine buys nothing
 
 
-def test_a_row_that_was_not_written_never_drops_the_paid_piece(fal, setting, monkeypatch):
+def test_a_row_that_was_not_written_never_drops_the_paid_piece(fal, setting, monkeypatch):      # noqa: F811 (the fixture fal, imported above)
     setting("ELEVEN_SOUND_VARIANTS", "3"); _variety(monkeypatch)
     monkeypatch.setattr(EL, "safe_append", lambda tab, rows_: False)
     a = EL.piece("music", "A", 60, "SHF13D")
@@ -60,6 +60,6 @@ def test_a_row_that_was_not_written_never_drops_the_paid_piece(fal, setting, mon
     assert EL.piece("music", "A", 60, "SHF13D") is not None and len(fal) == 1
 
 
-def test_a_fake_rows_file_is_written_as_before(fal, setting):
+def test_a_fake_rows_file_is_written_as_before(fal, setting):      # noqa: F811 (the fixture fal, imported above)
     EL.piece("music", "A", 60, "SHF13E")
     f = _lib()[0]["file"]; assert f.startswith("drive:sound_music_A_60_") and f.endswith(".wav") and "#" not in f

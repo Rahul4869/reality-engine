@@ -2,7 +2,6 @@
 qc.vision_check says it did not look in its info - "no frames", or "unavailable" while QC_VISION_REQUIRED is FALSE - with no problem; such a pass
 is neither kept nor read back from an older record: a retry asks the judge again. A check the judge looked at is kept as before. Fake mode."""
 import inspect
-import pytest
 from whatifs import episode as EP, qc as QC
 
 

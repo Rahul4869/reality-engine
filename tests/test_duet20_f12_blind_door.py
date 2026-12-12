@@ -20,7 +20,7 @@ def short(setting, monkeypatch):
     return {"ok": True, "made": made}, calls
 
 
-def test_a_shut_extras_door_pays_nothing_and_stamps_nothing(fal, short, monkeypatch):
+def test_a_shut_extras_door_pays_nothing_and_stamps_nothing(fal, short, monkeypatch):      # noqa: F811 (the fixture fal, imported above)
     sh, calls = short; asked = []
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: asked.append(est) or (False, "growth allowance used (Rs 600 of Rs 600)"))
     assert VL.trial(short=sh) == {}
@@ -28,21 +28,21 @@ def test_a_shut_extras_door_pays_nothing_and_stamps_nothing(fal, short, monkeypa
     assert [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "voice_trial"] == []
 
 
-def test_an_open_door_is_asked_for_all_three_takes_and_the_card_goes(fal, short, monkeypatch):
+def test_an_open_door_is_asked_for_all_three_takes_and_the_card_goes(fal, short, monkeypatch):      # noqa: F811 (the fixture fal, imported above)
     sh, calls = short; asked = []; real = G.extras_allowed
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: asked.append(est) or real(est, kind, ref))
     out = VL.trial(short=sh)
     assert out and len(asked) == 1 and asked[0] >= out["inr"] - 0.01 and core.S("ELEVEN_TRIAL_AT"), (asked, out)      # the estimate covers what the takes cost
 
 
-def test_the_stamp_waits_for_the_card(fal, short, monkeypatch):
+def test_the_stamp_waits_for_the_card(fal, short, monkeypatch):      # noqa: F811 (the fixture fal, imported above)
     sh, _calls = short
     def no(*a, **k): raise RuntimeError("take 1 was not voiced by eleven")
     monkeypatch.setattr(VL, "_say", no)
     assert VL.trial(short=sh) == {} and not core.S("ELEVEN_TRIAL_AT")          # no card: tried again after a later Short
 
 
-def test_while_the_shorts_new_voice_yields_nothing_is_paid(fal, short, monkeypatch):
+def test_while_the_shorts_new_voice_yields_nothing_is_paid(fal, short, monkeypatch):      # noqa: F811 (the fixture fal, imported above)
     sh, calls = short; real = G.tool_on
     monkeypatch.setattr(G, "tool_on", lambda item, now=None: False if item == "voice_short" else real(item, now))
     assert VL.trial(short=sh) == {} and tts(fal) == [] and calls == [] and not core.S("ELEVEN_TRIAL_AT")
