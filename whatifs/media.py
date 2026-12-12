@@ -290,6 +290,24 @@ def _code_motion(image_path, path, sec=5.0):
     W, H = S("STILL_W", int), S("STILL_H", int)
     return _portrait_motion(image_path, path, sec, W - W % 2, H - H % 2)
 
+URL_EXT = ".url"           # THIRD PR T9 (TV-e): beside a clip fal made, the address it was fetched from (one line)
+
+def keep_url(path, url):
+    """THIRD PR T9 (TV-e): the fal address of a clip just fetched, kept beside it (<clip>.url): clipsound sends that address first, before it uploads
+    the clip itself. Never raises (a clip without it is uploaded as before)."""
+    try:
+        u = str(url or "").strip()
+        if u.startswith("https://"):
+            with open(str(path) + URL_EXT, "w", encoding="utf-8", newline="\n") as f: f.write(u + "\n")
+    except OSError as e: log(f"the fal address of {os.path.basename(str(path))} was not kept ({str(e)[:80]}): its sound uploads the clip", "WARN")
+
+def kept_url(path):
+    """THIRD PR T9 (TV-e): the fal address kept beside a clip ('' = none)."""
+    try:
+        with open(str(path) + URL_EXT, encoding="utf-8") as f: u = f.read().strip()
+        return u if u.startswith("https://") else ""
+    except OSError: return ""
+
 def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_usd, seconds=None, market=None):
     market = hero if market is None else market                   # v12 V2d-b: a living clip of the motion ladder is a clip of the market too (its row, its seconds)
     if not image_url:
@@ -310,7 +328,7 @@ def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_
             o = fal_settle(u, timeout=900)
             url_ = ((o or {}).get("video") or {}).get("url")
             if not url_: return None
-            _paid_dl(url_, path)
+            _paid_dl(url_, path); keep_url(path, url_)
             if market and CL.on() and image_path and os.path.exists(image_path):      # the same measured guard as a clip bought now (animate)
                 same, words = CL.shape_ok(path, image_path)
                 if not same: raise RuntimeError(f"the clip came back in another shape than its start picture ({words})")
@@ -319,7 +337,7 @@ def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_
     cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode)      # v8.3: logged before the download; v12 V2d: a clip of the market is logged in SECONDS
     url = (out.get("video") or {}).get("url")
     if not url: raise RuntimeError(f"no video in fal reply: {str(out)[:200]}")
-    _paid_dl(url, path)
+    _paid_dl(url, path); keep_url(path, url)      # THIRD PR T9 (TV-e): its fal address kept - the clip's sound sends it first
     return path
 
 def restyle(video_path, prompt, path, episode, seconds):

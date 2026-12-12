@@ -1,4 +1,4 @@
-"""Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second an animated clip planned by code, the loop closed by code, and the viewer's seat for a Short before any picture is paid. See docs/CURRENT/SYSTEM.md."""
+"""Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, json, math, os, re, subprocess
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub
@@ -18,12 +18,45 @@ def _made(r):
     nothing about whether it was made. Only on a Sheet that does not have the column yet (Setup has not run since the upgrade) the old reading
     stands in, on the safe side: a row that is neither a refusal nor a crash counts as made, so the cadence can never run away."""
     if "made" in r: return bool(str(r.get("made") or "").strip())
-    return not str(r.get("status") or "").startswith(("HELD", "FAILED", MAKING))
+    return not str(r.get("status") or "").startswith(("HELD", "FAILED", MAKING, VOICE_WAITING))
 
 def _held(r): return not _made(r) and str(r.get("status") or "").startswith("HELD")          # refused by the short gate: written, voiced, judged - and NOT made
 
 MAKING = "MAKING"                       # REVIEW1 S2: a Short's row from BEFORE its first paid call; how it ended is written over it (one row)
 MAKING_STALE_MIN = 60                   # special.yml's timeout-minutes: a MAKING row older than this was left by a job its time limit cut off - a crash
+
+VOICE_WAITING = "VOICE_WAITING"         # THIRD PR T9 (TV-b, ruling A): the new voice failed its first run - script kept, voiced first at the next run
+_FIRST_VOICE = set()                    # the Shorts on their first run in this job (voice() asks narrate for no stand-by on them)
+
+def voice_waiting():
+    """THIRD PR T9 (TV-b, ruling A): the oldest Short whose new voice failed on its first run and that keeps its script (status VOICE_WAITING,
+    one voice try spent) - the next run voices it first; None when there is none."""
+    w = [r for r in _rows() if str(r.get("status") or "").startswith(VOICE_WAITING) and not str(r.get("made") or "").strip() and str(r.get("draft") or "").strip()]
+    return min(w, key=lambda r: str(r.get("ts") or "")) if w else None
+
+def _resumed(row):
+    """THIRD PR T9 (TV-b): (brk, ep, hist, fmt, topic, choice) of a waiting Short, as its first run had them - its order, format, topic and hook."""
+    d = json.loads(row["draft"])
+    return bool(d.get("brk")), str(row["id"]), history(), str(row.get("format") or d.get("fmt")), dict(d["topic"]), dict(d.get("choice") or {"level": row.get("hook"), "holdout": False})
+
+DRAFT_MAX = 45000                       # a Sheet cell holds 50,000 characters: a longer draft is not kept (the Short fails as before)
+
+def _voice_wait(rec, sc, topic, choice, brk, e, now):
+    """THIRD PR T9 (TV-b, ruling A): the new voice failed a Short on its first run - its row keeps the script (column draft: the writers' JSON, the
+    topic, the hook) and one voice try (voice_tries), status VOICE_WAITING; the next run voices it first and, at a second failure, Google's voice
+    speaks. Returns the run's record, or None when the draft could not be kept (the Short then fails as before)."""
+    ep = rec["id"]
+    try:
+        draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk)},
+                           ensure_ascii=True, default=str)
+        if len(draft) > DRAFT_MAX: raise ValueError(f"its draft has {len(draft)} characters")
+        _put(dict(rec, status=VOICE_WAITING + " (voiced again first at the next run)", voice_tries=1, draft=draft))
+    except Exception as x: log(f"Short {ep}: its script was not kept for the voice's second try ({scrub(x)[:100]})", "WARN", ep); return None
+    if brk:
+        from whatifs import ladder as LAD
+        LAD.order_tried(topic["follow_of"], "its new voice failed once: the Short is voiced again first at the next run", now)
+    log(f"Short {ep}: the new voice failed its first try ({scrub(e)[:120]}) - its script is kept and it is voiced again first at the next run", "WARN", ep)
+    return {"ok": False, "skipped": "voice", "id": ep, "why": "the new voice failed its first try: voiced again first at the next run"}
 
 def _cut(r, now=None):
     t = parse_iso(r.get("ts")); return str(r.get("status") or "") == MAKING and (not t or ((now or now_utc()) - t).total_seconds() > MAKING_STALE_MIN * 60)
@@ -203,7 +236,7 @@ def due(now=None, skip_wait=False):
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False
     from whatifs import push as PU                                                  # ROLES B5 (item 639): the push's daily Short on a winner is due too
-    return bool(order_due(now) or PU.order_due(now)) or cadence(now, skip_wait)[0]
+    return bool(voice_waiting() or order_due(now) or PU.order_due(now)) or cadence(now, skip_wait)[0]      # THIRD PR T9 (TV-b): a Short waiting for its voice is due
 
 def room_for_one(now=None):
     """PART O O3b: would this month still pay one more Short of the cadence? The doors cadence() and run() ask, in their order: SHORTS_PER_MONTH,
@@ -650,7 +683,7 @@ def voice(sc, ep, wd, sub="voice"):
     if not gv and str(S("TTS_ENGINE") or "gemini").strip().lower() == "gemini": raise RuntimeError("no designed voice for the guide of a Short")
     d = Blend(d.name, d.parts, gvoice=gv, gstyle=fs if fv else getattr(d, "gstyle", ""))
     vo = narrate(FMT.short_text(sc), d, os.path.join(wd, sub), style=VOICE_STYLE, seed=f"{ep}|short", speaker_blends={FMT.SHORT_VOICE: d},
-                 unit_hook=SV.hook(sc), take=True, model=TG.pro_model())      # K12 V1: every line directed; V2: the take levelled whole; V4: the Pro model only on his tap
+                 unit_hook=SV.hook(sc), take=True, model=TG.pro_model(), eleven_once=ep in _FIRST_VOICE)      # THIRD PR T9 (TV-b); K12 V1: every line directed; V2: the take levelled whole; V4: the Pro model only on his tap
     with open(vo.timeline_path, encoding="utf-8") as f: tl = json.load(f)
     return {"wav": vo.wav_path, "timeline": tl, "seconds": float(vo.duration)}
 
@@ -697,12 +730,28 @@ def plan(sc, tl, fmt):
         for j in range(n):
             src = "picture" if (not shots or (j == 0 and cam == "cut")) else "chain"
             shots.append(dict({"i": len(shots), "beat": bi, "type": "kling", "src": src, "start": round(a + j * step, 2), "end": round(a + (j + 1) * step, 2), "picture": pic(bi)}, **paid(step)))
+    bridge_cut(shots)                                                    # THIRD PR T9 (M-d): the month's even cut reaches these Shorts too
     if shots:
         ln = total - shots[-1]["end"]; have = float(shots[0]["buy"])          # the loop is the FIRST clip played backwards: as many of its bought seconds as the loop shot needs
         shots.append({"i": len(shots), "beat": len(lines) - 1, "type": "kling", "src": "loop", "loop": True, "start": shots[-1]["end"], "end": total, "picture": pic(0),
                       "buy": 0, "slow": round(max(1.0, ln / max(0.1, min(ln, have))), 4)})
     return {"format": fmt, "seconds": total, "shots": shots, "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float)},
             "promise": {"text": " ".join(str(sc.get("promise") or "").split()), "at": 0.0}}
+
+def bridge_cut(shots):
+    """THIRD PR T9 (M-d): a Short planned a clip every second (S3's one shot; S1 and S2 with SHORT_SIGHTS_ON off) shrinks by the same hero clip
+    seconds as every other Short while the month's gap is bridged past the reserve (governor.bridge_of: SHORT_CLIP_S_MAX less short_clip_s_max) -
+    its last clips, never the first, become pictures moved by code (a 'bridge' still the seat takes as animated). In a month that is not bridged
+    nothing changes: their camera needs a clip every second, and the month's plan prices them so (costguard.short_shots). Changes `shots` in place."""
+    from whatifs import governor as G
+    try: cut = max(0.0, S("SHORT_CLIP_S_MAX", float) - float(G.short_clip_s_max()))
+    except Exception as e: log(f"the month's clip cut was not read ({scrub(e)[:80]}): the Short keeps its clips", "WARN"); return shots
+    k = 0
+    for s in reversed(shots[1:]):
+        if cut <= 1e-6: break
+        cut -= float(s.get("buy") or 0)
+        s.update(type="still", sight=True, bridge=True, move=SEAT.STILL_MOVES[k % len(SEAT.STILL_MOVES)], buy=0, slow=1.0); k += 1
+    return shots
 
 def _sights_of(sc):
     """PR14: [(beat, sentence, sight)] for every sentence the guide speaks, in the order the voice job speaks them (its own parser): the writer's
@@ -1165,19 +1214,23 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
                 log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
-    order = order_due(now)                                                        # v12 V2c-b: a winner's follow-up comes before the cadence (its clock is running)
+    wait = None if episode_id else voice_waiting()                               # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,
+    order = {} if wait else order_due(now)                                       # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
+    #                                                                              follow-up comes before the cadence (its clock is running)
     from whatifs import push as PU
-    if not order and not episode_id: order = PU.order_due(now)                   # ROLES B5 (item 639): while the push runs, a winner's daily Short (paid only from its part)
-    if not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
-    brk = bool(order)                                                             # COMPANY C1: an order is the one breakout topic (pick_topic's first rule)
-    ep = str(episode_id or f"{(PU.EP_PREFIX if order.get('push') else 'BRK') if brk else 'SH'}{now:%Y%m%d%H%M}")      # BRK ids: every cost of a follow-up is charged to the breakout fund (PSH: to the push's winner part)
-    hist = history(); topic = pick_topic(order, now) if order else None          # JOIN4 J4 (MEND2 ruling 6): an order carries its premise, fixed BEFORE the format -
-    fmt = (FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"]) if topic   # the pick is told it (B is skipped for a premise with no place and no day)
-           else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
-    if brk and order.get("push") and order.get("format") in FMT.SHORTS: fmt = order["format"]      # ROLES B5: the push's Short on a winner keeps the winner's format
-    topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
-    if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
-    choice = hook_for(fmt, hist, ep); arch = choice["level"]
+    if not wait and not order and not episode_id: order = PU.order_due(now)                   # ROLES B5 (item 639): while the push runs, a winner's daily Short (paid only from its part)
+    if not wait and not order and not force and not cadence(now, skip_wait)[0]: return {"ok": False, "skipped": "not due", "why": cadence(now, skip_wait)[1]}
+    if wait: brk, ep, hist, fmt, topic, choice = _resumed(wait); arch = choice["level"]
+    else:
+        brk = bool(order)                                                             # COMPANY C1: an order is the one breakout topic (pick_topic's first rule)
+        ep = str(episode_id or f"{(PU.EP_PREFIX if order.get('push') else 'BRK') if brk else 'SH'}{now:%Y%m%d%H%M}")      # BRK ids: every cost of a follow-up is charged to the breakout fund (PSH: to the push's winner part)
+        hist = history(); topic = pick_topic(order, now) if order else None          # JOIN4 J4 (MEND2 ruling 6): an order carries its premise, fixed BEFORE the format -
+        fmt = (FMT.short_pick(ep, [h["format"] for h in hist], premise=topic["premise"]) if topic   # the pick is told it (B is skipped for a premise with no place and no day)
+               else FMT.short_pick(ep, [h["format"] for h in hist]))                  # COMPANY C1 (audit S2, S-a): the format first ...
+        if brk and order.get("push") and order.get("format") in FMT.SHORTS: fmt = order["format"]      # ROLES B5: the push's Short on a winner keeps the winner's format
+        topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
+        if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
+        choice = hook_for(fmt, hist, ep); arch = choice["level"]
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
     if not ok:
@@ -1185,16 +1238,19 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
            "premise": topic["premise"], "hook": arch, "script": "", "sec": ""}
-    try: store().append("Specials", [dict(rec, status=MAKING)])      # REVIEW1 S2: on record BEFORE the first paid call - a job its time limit cuts off leaves this row (the cadence waits, the stop after SHORT_STOP_AFTER sees it)
+    if wait: rec.update(title=wait.get("title") or "", script=wait.get("script") or "", voice_tries=int(float(wait.get("voice_tries") or 1)) + 1)      # the second try
+    (_FIRST_VOICE.discard if wait else _FIRST_VOICE.add)(ep)         # THIRD PR T9 (TV-b): its first run - a failure of the new voice keeps it for one more try
+    try: (_put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=MAKING))      # REVIEW1 S2: on record BEFORE the first paid call - a job its time limit cuts off leaves this row (the cadence waits, the stop after SHORT_STOP_AFTER sees it)
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
     if brk: LAD.order_tried(topic["follow_of"], "a follow-up Short was started; nothing after this line means its job was cut off before the Short was finished", now)      # REVIEW1 S2: the next try waits ORDER_WAIT_H
     try:
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         with FMT.short_using(fmt):
-            sc = ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist), measure=m_write, topic=fmt)
+            sc = (json.loads(wait["draft"])["sc"] if wait else                    # THIRD PR T9 (TV-b): the kept script - never written (nor paid) twice
+                  ORG.work("D14", "write", ep, lambda b: write(topic, fmt, arch, ep, hist), measure=m_write, topic=fmt))
             rec.update(title=sc["title"], script="\n".join(FMT.short_lines(sc)))
             from whatifs.org import psyche as PSY            # v12 V4b step 7a (memo 3.7 (b)): the same ONE tag call on the premise, the title and each line - checked at the short gate (short_psyche), where nothing is paid yet
-            if PSY.on(): sc["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc.get("title", ""), FMT.short_lines(sc)))
+            if PSY.on() and not wait: sc["_drives"] = PSY.tag(ep, PSY.short_items(topic["premise"], sc.get("title", ""), FMT.short_lines(sc)))
             v = ORG.work("D7", "short_voice", ep, lambda b: voice(sc, ep, wd), measure=m_voice)
             pl = ORG.work("D13", "short_seat", ep, lambda b: SEAT.shape(plan(sc, v["timeline"], fmt), sc, fmt), measure=SEAT.m_shape)
             ctx = {"ep": ep, "short": {"script": sc, "format": fmt, "hook": arch, "units": v["timeline"].get("units") or [], "plan": pl, "last": hist}}
@@ -1282,6 +1338,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             f"{sc['title']} -> {rec['status']}", episode=ep)
         return dict(rec, ok=True, path=out)
     except Exception as e:
+        from whatifs.voice import NewVoiceOnce
+        if isinstance(e, NewVoiceOnce) and not wait and "sc" in locals():      # THIRD PR T9 (TV-b, ruling A): kept with its script, voiced first at the next run
+            r_ = _voice_wait(rec, sc, topic, choice, brk, e, now)
+            if r_: return r_
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
         if brk: LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)

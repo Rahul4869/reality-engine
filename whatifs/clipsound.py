@@ -139,6 +139,22 @@ class Billed(RuntimeError):
     """A request fal billed (its Cost_Log row is written) that gave no sound to keep: the clip is marked, never bought again (_mark_paid)."""
 
 
+def _by_url(clip, a, sec, text, seed, ep):
+    """THIRD PR T9 (TV-e): one request on the clip's own fal address (media.keep_url) when the part is the whole clip - the model fetches it, nothing
+    is uploaded. None = no address, a part of a longer clip, or fal refused it before taking the job (the clip is then uploaded as before); a job
+    fal took and may bill raises Billed, as the upload's does."""
+    from whatifs import media as MD
+    u = MD.kept_url(clip)
+    if not u or a > 0.01 or float(sec) > MAX_S or abs(float(sec) - _probe(clip)) > 0.05: return None
+    try: out = MD.fal_run(model(), args(u, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
+    except MD.FalUnsettled as e:
+        cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep, basis="unsettled"); raise Billed(f"unsettled: {scrub(e)[:120]}") from e
+    except Exception as e:
+        log(f"the clip sound of {os.path.basename(str(clip))} by its fal address was refused ({scrub(e)[:100]}): the clip is uploaded", "WARN", ep); return None
+    cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep)      # logged before the download (it is billed)
+    return out
+
+
 def _buy(clip, a, sec, text, seed, ep, tmp):
     """One request (one part of a clip): the money door, the call, its Cost_Log row before the download, the reply's sound track as a wav. A failure
     after the row is written raises Billed."""
@@ -150,6 +166,8 @@ def _buy(clip, a, sec, text, seed, ep, tmp):
     else:
         from whatifs.governor import fal_allowed
         if not fal_allowed(): raise RuntimeError("fal credit exhausted")
+        out = _by_url(clip, a, sec, text, seed, ep)                    # THIRD PR T9 (TV-e): the clip's own fal address first - nothing uploaded
+    if not FAKE and out is None:
         small = os.path.join(tmp, f"part_{a:.0f}.mp4")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{float(sec):.3f}", "-i", clip, "-vf", f"scale=-2:{SIDE}", "-an", "-c:v", "libx264",
                         "-preset", "veryfast", "-crf", "23", small], check=True, timeout=300)

@@ -1,6 +1,17 @@
 """Every role's brief (the prompt templates), packed for prompt caching; filled with fill(), never str.format. See docs/CURRENT/SYSTEM.md."""
 from whatifs.data import DIRECTORS
 
+BIBLE_ASKS = {"like": '"like":"a witty in-world like ask for THIS premise, <=22 words, spoken by the Curious One or the Director"',
+              "subscribe": '"subscribe":"a witty in-world subscribe ask tied to an open loop or what comes next, <=22 words"',
+              "share": '"share":"a witty \'send it to the friend who...\' ask aimed at a kind of person from THIS premise, <=22 words"'}
+
+MOVES_ALL = "push_parallax | pull | drift | orbit | handheld | rack_focus | kb_roll | whip_settle"      # the trial's (a 'cut' format) moves, word for word
+
+def bible_asks(kinds):
+    """THIRD PR T9 (TO-c): the bible's "cta" lines for the kinds of ask the format carries (formats.asks: F1 subscribe, F3 none, the trial all three) -
+    never a like, subscribe or share line a format does not carry (the bible's template asked all three of every format)."""
+    return ",".join(BIBLE_ASKS[k] for k in ("like", "subscribe", "share") if k in tuple(kinds or ()))
+
 def fill(t, **kw):
     from whatifs.data import AI_TELLS
     kw.setdefault("tells", ", ".join(AI_TELLS))
@@ -17,6 +28,8 @@ def fill(t, **kw):
     kw.setdefault("existing", "[]")
     kw.setdefault("runner_up", RUNNER_UP)          # U1 J 199 (CR-U1FIX-a 6): room.package passes its one order; any other fill of PACKAGER gets the plain one, never the placeholder
     kw.setdefault("asks", ASKS_ALL)                  # v12 V2b: the writer's asks paragraph; room._run_room fills it with formats.asks_brief()
+    kw.setdefault("moves", MOVES_ALL)               # THIRD PR T9 (TO-c): the director is offered only the moves its format lets through (room passes path.MOVES for F1 and F3)
+    kw.setdefault("cta", bible_asks(("like", "subscribe", "share")))      # THIRD PR T9 (TO-c): the bible asks for the format's own asks; room passes formats.asks()
     for k, v in kw.items(): t = t.replace("@@" + k.upper() + "@@", str(v))
     return t
 
@@ -101,7 +114,7 @@ ROLE: SHOWRUNNER. Merge the memos into ONE production bible. Resolve every confl
 SPINE: @@SPINE@@  MEMOS: @@MEMOS@@  DRAW: @@DRAW@@
 TABLE-READ OBJECTIONS (each one must appear in "conflicts" with your decision and which department gave way): @@OBJECTIONS@@
 Return JSON: {"conflicts":[{"issue":"","decision":""}],"beats":[{"n":1,"purpose":"","feeling":"","visual_world":"","sound":"","key_line":""}],
-"look":"one art-direction sentence appended to every image prompt (lighting, palette, lens, grain)","recurring_motif":"","presenters":{"director":"original repeatable visual description","skeptic":"original repeatable visual description"},"cta":{"like":"a witty in-world like ask for THIS premise, <=22 words, spoken by the Curious One or the Director","subscribe":"a witty in-world subscribe ask tied to an open loop or what comes next, <=22 words","share":"a witty 'send it to the friend who...' ask aimed at a kind of person from THIS premise, <=22 words"}}"""
+"look":"one art-direction sentence appended to every image prompt (lighting, palette, lens, grain)","recurring_motif":"","presenters":{"director":"original repeatable visual description","skeptic":"original repeatable visual description"},"cta":{@@CTA@@}}"""
 
 WRITER = HOUSE + """
 ROLE: WRITER. Write the full narration, ~@@WORDS@@ words (between @@WMIN@@ and @@WMAX@@), following the bible beat by beat.
@@ -125,7 +138,7 @@ PEAK UNITS (the line after each is a reaction): @@PEAKS@@. Put the kling and liv
 Mix by premise type @@PTYPE@@: cosmic = more stock + graphics; body/collective = more stills.
 Exactly @@LIVING@@ living shots and @@KLING@@ kling shots placed at the strongest moments (the peak must be kling).
 Image prompts: concrete subject, camera, lens, light, mood, NO text in image, no real people, no logos. End with the LOOK.
-CAMERA MOVE (free, done by code on stills): you may give a still "camera" = push_parallax | pull | drift | orbit | handheld | rack_focus | kb_roll | whip_settle.
+CAMERA MOVE (free, done by code on stills): you may give a still "camera" = @@MOVES@@.
 Strong moves (whip_settle, orbit, push_parallax) for the opening and the shot right before a reaction; quieter ones (drift, rack_focus, handheld) for explanation;
 never the same move on two shots in a row; leave it out when unsure (code chooses). v8.10 POV moves pov_rush | impact_shake | debris work on ANY shot type
 (also stock and graphic) when the immersion rules below are on; "pov" = eyes|object|hands|helmet|vehicle|ground.

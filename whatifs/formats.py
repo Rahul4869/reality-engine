@@ -394,7 +394,7 @@ SHORT_BRIEF = {
           "with a full stop, never with '...'. Nothing is held back for another video: never 'full video', 'part 2', 'next time', 'tomorrow' at the end, "
           "'follow' or 'stay tuned'. The numbers live in the labels (the hook may say one)."),
 }
-SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright, in the viewer's "
+SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright (B's arrival: the place itself, at person height), in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. The FIRST scene's picture is seen through the viewer's "
                 "own eyes - first person, eye level, his hands or feet where natural - with the thing already moving: the hero clip opens the Short on it. No faces of people, no text or logo in a picture, no "
                 "courtroom.")      # JOB 3: the PICTURES paragraph of SHORT_HOUSE for a format whose camera is scenes
@@ -602,6 +602,8 @@ def short_brief(key, hook="", avoid=()):
     house = SHORT_HOUSE.format(hook=S("SHORT_HOOK_WORDS_MAX", int), by=by, hw=hw, nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
                                wlo=int(lo * wps * 0.9), whi=int(hi * wps * 0.85), tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
     house = channel_text(house)                                       # RULING_B10D (6): the channel's own name goes in where the house rules are used
+    if hook and hook not in short_hooks(key): hook = short_hooks(key)[0]      # THIRD PR T9 (TO-c): a hook this format's writer cannot follow (verdict_first on A, B or C
+    #                                                                       = the verdict twice, two endings) never reaches its brief: the format's own hook instead
     arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook, '')}." if hook else ""
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")

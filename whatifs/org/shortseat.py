@@ -347,7 +347,7 @@ def _moving_still(s, fmt=None):
     K6 (MEND list): a format whose camera is SCENES (A and B: shortab plans its scenes as moving stills by design) never needs the lever - with it
     FALSE the seat must not turn those stills into paid clips (the same paid clips and the same cost either way)."""
     scenes = str((FMT.SHORTS.get(str(fmt)) or {}).get("camera") or "") == "scenes"
-    return s.get("type") == "still" and bool(s.get("sight")) and s.get("move") in STILL_MOVES and (scenes or S("SHORT_SIGHTS_ON", bool))
+    return s.get("type") == "still" and bool(s.get("sight")) and s.get("move") in STILL_MOVES and (scenes or S("SHORT_SIGHTS_ON", bool) or bool(s.get("bridge")))      # THIRD PR T9 (M-d): a bridge still (shorts2.bridge_cut)
 
 def m_shape(plan):
     """Measures of D13's run for a Short (they become its takeaway)."""

@@ -156,7 +156,9 @@ def short_shots(fmt):
     if CL.hero(): per = sec / beats; nb = beats
     else: nb = beats - 1; per = max(0.0, sec - CL.OLD_CLIP_S) / nb      # the older way: 5-second clips, the loop is one of them and the last beat is free
     each = max(1, math.ceil(per / CL.longest() - 1e-6))
-    return nb * each, per / each, (nb if cut else 1), sec
+    from whatifs import governor as G                                     # THIRD PR T9 (M-d): the month's even cut reaches a Short of a clip every second too (shorts2.bridge_cut)
+    less = max(0.0, S("SHORT_CLIP_S_MAX", float) - float(G.short_clip_s_max())); b = float(CL.buy(per / each)[1]) if CL.hero() else float(CL.OLD_CLIP_S)
+    return max(1, nb * each - int(math.ceil(less / max(0.1, b) - 1e-6))), per / each, (nb if cut else 1), sec
 
 def _psyche_line(kind):
     """v12 V4b (step 7, memo 3.0 and 3.7): the psyche tag calls of one video (route psyche) - ONE a long video or a Short; a long video gets a second
