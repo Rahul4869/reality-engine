@@ -531,6 +531,9 @@ def _release(sid, path, cov, now):
     st = store(); row = _short_row(sid)
     if not row: raise RuntimeError(f"{sid} is not a standalone Short on record")
     if not str(row.get("made") or "").strip(): raise RuntimeError(f"{sid} was never made: there is nothing to release")
+    if not any(str(r.get("native_id") or "").strip() for r in records(sid)):        # LIST D (D2): nothing of it is out yet - the release rule is asked NOW, by every path
+        why = rule(sid)                                                    # (a Short already up somewhere went out under the rule: finishing it sends no new Short)
+        if why: _refuse(sid, why, now, word=str(row.get("checks") or "").strip().lower().startswith(WORD)); return {"id": sid, "refused": why, "states": {}}
     queue(sid, now)
     if not LA.uploads_open():
         st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (uploads are not confirmed open)"})
@@ -707,19 +710,78 @@ def report(sid, now=None):
     no = not_ours()
     return True, "; ".join(parts) + f"; {sum(no.values())} rows are not the machine's to set ({', '.join(f'{v} {k}' for k, v in sorted(no.items()))})"
 
+# ------------------------------------------------------------------ LIST D (D1, D2): THE RELEASE RULE, asked at the moment a Short is sent
+WORD = "his word"                       # `checks` of a kept Short he posted with "Post it": "his word (<the judgements he overruled>)" - his word outlives a retry
+LOOKS = ("short_look", "short_stranger")      # the checks that LOOK at the finished film (the look bar, the stranger)
+NOT_PART = ("not part of format", "a record, never a hold", "the look check is off", "the look bar is switched off")      # an N/A of a look row that is no check of the Short (contract.off, RECORD_NOTE, LOOK_OFF)
+
+def _named(text):
+    import re as _re
+    m = _re.search(r"\(([^()]*)\)\s*$", str(text or "")); return [n.strip() for n in (m.group(1) if m else "").split(",") if n.strip()]
+
+def looked_not(sid, word=False):
+    """LIST D (D2): the look checks (LOOKS) of Short sid whose NEWEST row on Feature_Ledger did not look and pass - N/A because it COULD NOT LOOK (a
+    void judge, a stranger whose answer could not be read), WAIVED, or FAIL (a FAIL is no fault here only on `word`: his Post it overrules a judgement).
+    A look that is not part of the Short (NOT_PART) is none of them."""
+    last = {}
+    for x in store().rows("Feature_Ledger"):
+        if x.get("episode_id") == sid and x.get("stage") == "short_file" and x.get("feature") in LOOKS: last[x["feature"]] = x
+    return [f for f, x in last.items() if not (x.get("status") == "PASS" or (word and x.get("status") == "FAIL")
+                                               or (x.get("status") == "N/A" and str(x.get("evidence") or "").startswith(NOT_PART)))]
+
+def rule(sid, word=False):
+    """LIST D (D1, D2; K13): THE RELEASE RULE, read fresh AT THE MOMENT a Short is sent, by every path that sends one (his Good or Approve, his silence,
+    ready_sweep, his Post it, settle, the hand-over: all reach `_release`). '' = it may go out now; else why not, in plain words. A Short goes out
+    only when it is on record, made, not stopped by his Don't publish, its record carries its pass (`checks` = "pass") - or, on his word (`word`,
+    or `checks` = "his word (...)"), when only judgements kept it (shorts2.judged_only, asked now) - and no look of it could not look
+    (`looked_not`): a record's word "pass" written by older code is never trusted over its own ledger. (The ladder's window is settle's own door;
+    a late tap is the card's clock: notify.answer runs no handler on a card that closed.)"""
+    from whatifs import shorts2 as SH
+    row = _short_row(sid)
+    if not row: return "it is not on record"
+    if not str(row.get("made") or "").strip(): return "it was never made"
+    if str(row.get("status") or "").startswith("HELD (his word"): return "you said Don't publish"
+    ck = str(row.get("checks") or "").strip()
+    if word or ck.lower().startswith(WORD):
+        names = _named(ck) if ck.lower().startswith(WORD) else _named(row.get("status"))
+        if not names or not SH.judged_only({"id": sid, "status": "(" + ", ".join(names) + ")"}): return "it has a fault the pipeline found: your word overrules a judgement only"
+    elif ck.lower() != "pass": return "not every check of it ran and passed"
+    bad = looked_not(sid, word=bool(word or ck.lower().startswith(WORD)))
+    return f"not every check of it ran and passed ({', '.join(bad)})" if bad else ""
+
+def _refuse(sid, why, now, word=False):
+    """LIST D (D2): the release rule said no at the moment of sending - nothing is sent anywhere. Every platform record not out is closed (SKIPPED and
+    judged: settle finishes it, no "never went up" memo, no release gate) and a Short not yet kept is KEPT (it costs the month no Short) with the one
+    held line he already knows (specials.keep_short: no button, nothing to do). On his word the Short is kept already: his tap's answer says it."""
+    from whatifs import specials as SP
+    for r in records(sid):
+        if not str(r.get("native_id") or "").strip(): _save(sid, r["platform"], now, state=SKIPPED, checked=iso(now), note=f"not sent: {why}"[:300])
+    log(f"Short {sid} is not sent: {why} (the release rule, asked at the moment of sending)", "WARN", sid)
+    row = _short_row(sid) or {}; s = str(row.get("status") or "")
+    if word or s.startswith(("HELD", "FILE_HELD")): return
+    try:
+        upd = SP.keep_short(None, sid, why, fid=str(row.get("file") or "").replace("drive:", "")); upd.pop("file", None)
+        store().update("Specials", "id", sid, upd)
+    except Exception as e: log(f"Short {sid}: kept, but its record or its line was not written ({scrub(e)[:120]})", "WARN", sid)
+
 # ------------------------------------------------------------------ the pass that finishes (every tick)
 def approved(sid, kept_ok=False):
     """The owner approved a Short: it goes out through the same run as every other Short (its own words, its master, its cover). K13 (MEND list; the
-    face audit's F7): the release rule is asked AT THE MOMENT OF RELEASE, whatever card the tap came from - an Approve on a card of the older code
-    included: a Short whose record does not carry its pass (`checks` = "pass", written at hand-over only when every check of both its gates ran and
-    passed) is not posted. `kept_ok` = his own "Post it" on the card of kept Shorts (K3): his word posts that one Short."""
+    face audit's F7) and LIST D (D1, D2): the release rule (`rule`) is asked AT THE MOMENT OF RELEASE, whatever card the tap came from - an Approve
+    on a card of the older code, a late tap included. `kept_ok` = his own "Post it" on the card of kept Shorts (K3): his word posts that one Short
+    when only judgements kept it - its record then carries "his word (...)", so a retry of its upload asks the same rule."""
     row = _short_row(sid)
     if not row: return f"{sid} not found"
-    if not kept_ok and str(row.get("checks") or "").strip().lower() != "pass":
-        log(f"Short {sid} is not posted on a tap: its record carries no pass of every check (the release rule, K13)", "WARN", sid)
-        return f"{sid} is not posted: not every check of it ran and passed"
-    store().update("Specials", "id", sid, {"status": "APPROVED"})
+    now = now_utc(); why = rule(sid, word=kept_ok)
+    if why:
+        log(f"Short {sid} is not posted on a tap: {why} (the release rule, K13)", "WARN", sid)
+        if not kept_ok: _refuse(sid, why, now)
+        return f"{sid} is not posted: {why}"
+    upd = {"status": "APPROVED"}
+    if kept_ok and not str(row.get("checks") or "").strip().lower().startswith(WORD): upd["checks"] = f"{WORD} ({', '.join(_named(row.get('status')))})"[:120]
+    store().update("Specials", "id", sid, upd)
     out = short(sid) or {}
+    if out.get("refused"): return f"{sid} is not posted: {out['refused']}"
     return f"posted {sid}" if out.get("yt_id") else f"{sid} is approved and waits: {out.get('waiting') or 'the upload did not go through yet'}"
 
 def settle(now=None):

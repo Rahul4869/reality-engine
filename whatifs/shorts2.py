@@ -136,7 +136,8 @@ def judged_only(r):
     last = {}
     for x in store().rows("Feature_Ledger"):
         if x.get("episode_id") == r.get("id") and x.get("stage") in ("short", "short_file"): last[str(x.get("feature"))] = x.get("status")
-    return all(last.get(n) == "FAIL" for n in names)
+    from whatifs import release as REL                 # LIST D (D1, D2): and no look of it COULD NOT LOOK - a FILE_HELD names only its FAILs, never a void look
+    return all(last.get(n) == "FAIL" for n in names) and not REL.looked_not(r.get("id"), word=True)
 
 def _breaker(rows):
     """K3 (c) (MEND list): the stop after SHORT_STOP_AFTER Shorts in a row fired, and Shorts among them were MADE and KEPT - ONE card, once a run (its
