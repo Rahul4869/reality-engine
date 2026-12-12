@@ -438,7 +438,7 @@ def p_thumbs(ctx):
     t, tb, ok = ctx.get("thumb"), ctx.get("thumb_b"), ctx.get("thumb_ok")
     if not t or not os.path.exists(t): return FAIL, "no thumbnail"
     if not ok: return FAIL, "the thumbnail failed the phone-size check"
-    if S("PKG_RESCUE_ON", bool) and not tb: return FAIL, "no runner-up thumbnail for the packaging rescue"
+    if S("PKG_RESCUE_ON", bool) and not tb: return PASS, "thumbnail passed the phone check; no runner-up: the packaging rescue has nothing to swap in"      # LIST D (D9): a note - never a hold, never a lower Breakout Score
     return PASS, "thumbnail passed the phone check" + (", runner-up ready" if tb else "")
 
 def p_titles(ctx):

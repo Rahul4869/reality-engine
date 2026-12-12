@@ -1023,6 +1023,26 @@ def _held_words(d, title, slot_iso):
     return f"{title} is uploaded and private. It goes public at {_ist(slot_iso)} once its Part 2 is ready and its review card is approved - by you or by your silence."
 
 
+def _main_thumb(pkg, room, out, ep, fix):
+    """The main thumbnail (A) of a long video: reused on a one-click fix; a weak one is first redrawn from the same key art (free, twice) and only
+    then made once more from new key art (paid). LIST D (D9b): that new picture is checked like the first, and its result is what `thumb_ok` carries
+    (before, okt stayed False: a good new picture still held the film "the thumbnail failed the phone-size check"). Returns (thumb, okt, have_art)."""
+    have_art = fix and os.path.exists(os.path.join(out, "thumb.jpg"))
+    if have_art: thumb = os.path.join(out, "thumb.jpg"); thumb_master = thumb; phone = ART.phone_check(Image.open(thumb))
+    else: thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", room["spine"]["premise"]), pkg.get("thumb_text", ""), out, ep)
+    okt, tinfo = QC.check_thumb(thumb, phone)
+    for boost in (1, 2):
+        if okt or have_art: break
+        log(f"thumbnail weak {tinfo}: redrawing the same key art with stronger contrast (free, try {boost})", "WARN")
+        thumb, thumb_master, phone = ART.recompose(out, pkg.get("thumb_text", ""), boost); okt, tinfo = QC.check_thumb(thumb, phone)
+    if not okt and not have_art:
+        log(f"thumbnail still weak {tinfo}, making new key art once", "WARN")
+        thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", "") + ", higher contrast, brighter subject", pkg.get("thumb_text", ""), out, ep, seed=ep + "b")
+        okt, tinfo = QC.check_thumb(thumb, phone)      # LIST D (D9b): the new key art is checked like the first
+        if not okt: log(f"the new key art is weak too {tinfo}: the film is held for its main thumbnail", "WARN")
+    return thumb, okt, have_art
+
+
 def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
     d, room, shots, pkg, chs, hook_rec = S_["d"], S_["room"], S_["shots"], tidy_pkg(S_["pkg"]), S_["chs"], S_["hook_rec"]
     rx = reaction_events(units, shots)
@@ -1049,17 +1069,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
                    "dropped": atm_.dropped, "pulses": len({p for p, _ in atm_.pulse_log})}) if atm_ else ""})
     except Exception as e: log(f"render minutes not logged: {e}", "WARN", ep)
     # ---- packaging art: reuse on a one-click fix; a weak thumbnail is first redrawn from the same key art (free) and only then re-made (paid)
-    have_art = fix and os.path.exists(os.path.join(out, "thumb.jpg"))
-    if have_art: thumb = os.path.join(out, "thumb.jpg"); thumb_master = thumb; phone = ART.phone_check(Image.open(thumb))
-    else: thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", room["spine"]["premise"]), pkg.get("thumb_text", ""), out, ep)
-    okt, tinfo = QC.check_thumb(thumb, phone)
-    for boost in (1, 2):
-        if okt or have_art: break
-        log(f"thumbnail weak {tinfo}: redrawing the same key art with stronger contrast (free, try {boost})", "WARN")
-        thumb, thumb_master, phone = ART.recompose(out, pkg.get("thumb_text", ""), boost); okt, tinfo = QC.check_thumb(thumb, phone)
-    if not okt and not have_art:
-        log(f"thumbnail still weak {tinfo}, making new key art once", "WARN")
-        thumb, thumb_master, phone = ART.thumbnail(pkg.get("thumb_prompt", "") + ", higher contrast, brighter subject", pkg.get("thumb_text", ""), out, ep, seed=ep + "b")
+    thumb, okt, have_art = _main_thumb(pkg, room, out, ep, fix)
     thumb_b = _thumb_b(pkg, room, out, ep, fix)          # v8.5 packaging rescue: a runner-up thumbnail with a DIFFERENT idea, used only if the video lags
     # ---- final QC of the long video: full check, free fixes, small capped paid fixes; anything left = HOLD (never uploaded)
     chk = QC.full_check(job.qc_ctx()); notes = []
