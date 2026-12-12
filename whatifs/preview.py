@@ -109,9 +109,18 @@ def run(mode="preview"):
     except Exception as e: log(f"preview breakdown skipped: {scrub(e)[:120]}", "WARN")
     NT.mail("script_preview", f"Script Preview: {title[:60]}", body, buttons=[("Approve", f"APPROVE {draft}"), ("Reject", f"REJECT {draft}")],      # v12 B-OWNER: the mail's own two links
             default="the draft is not used: the next slot writes its own script", expires_h=72, dedupe_key=f"preview|{draft}",
-            text="A script preview is ready. It is in your e-mail.")                                                   # the title is an unreleased premise: never on a screen
+            text=card_words(title, units, spine))                                                   # the title is an unreleased premise: the dashboard shows the card's plain name only (notify.DASH_PRIVATE)
     log(f"preview {draft} saved as DRAFT (premise not used up)"); flush_log()
     return {"ok": True, "draft": draft, "est_cost_inr": est, "shots": len(shots)}
+
+def card_words(title, units, spine):
+    """TOOLS PART B W2 (ruling A5): his WhatsApp card ITSELF carries what he decides on - the script's title, its opening line and its one-line promise
+    - and says what each button does in the sentence that names them (notify.phone_lines keeps that sentence whole). The dashboard shows the kind's
+    plain name only (DASH_PRIVATE): the privacy choice stays."""
+    opening = " ".join(str((units[0] or {}).get("text") if units else "").split())
+    promise = " ".join(str((spine.get("promise") or {}).get("text") or "").split()).rstrip(".")
+    said = " and ".join(([f"opens \"{opening}\""] if opening else []) + ([f"promises {promise}"] if promise else []))
+    return "A script for your next long video is ready" + (f": '{title}'. " if str(title or "").strip() else ". ") + (f"It {said}: " if said else "") + "Approve makes it your next long video; Reject drops it."
 
 def decide(title):
     """'APPROVE DRAFT...' / 'REJECT DRAFT...' from the owner's one-click issue. v9: 'PICK EP<id> B' applies a packaging pick."""

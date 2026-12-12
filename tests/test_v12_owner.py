@@ -333,7 +333,7 @@ ROAD = [
     (30, "premise.py skip_slot", "slot_skipped", "A slot was skipped", "row", "slot_skipped|EPROW30|{india_day}", {}, _r30),
     (31, "preview.py run (nothing reached the bar)", "preview_none", "Script Preview: nothing reached the bar", "row", None, {}, _r31),
     (32, "preview.py run", "script_preview", "Script Preview: ", "row", "preview|DRAFT209911270900",
-     {"text": "A script preview is ready. It is in your e-mail.", "buttons": [["Approve", "APPROVE DRAFT209911270900"], ["Reject", "REJECT DRAFT209911270900"]],
+     {"text": "A script for your next long video is ready: 'What If Every Pillow Floated Away?'. It opens \"YOU wake up.\": Approve makes it your next long video; Reject drops it.", "buttons": [["Approve", "APPROVE DRAFT209911270900"], ["Reject", "REJECT DRAFT209911270900"]],
       "default_action": "the draft is not used: the next slot writes its own script"}, _r32),
     (33, "preview.py decide (MODE)", "mode_ack", "Budget mode: Standard", "row", None, {}, _r33),
     (34, "sheets.py masters", "sheets_review", "New Toybox Noir character masters to approve", "row", "sheets|masters|VALE|{india_day}",

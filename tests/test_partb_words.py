@@ -49,3 +49,15 @@ def test_w2_the_phone_card_keeps_every_button_sentence_whole_and_never_names_the
     r = {"kind": "title_pick", "text": "Words of a long card. " * 30 + "Keep it leaves the video as it is.", "buttons": json.dumps([["Keep it", "K"]])}
     t = DS._text(r)
     assert t.endswith("Keep it leaves the video as it is.") and all(s.endswith(".") for s in NT.sentences(t)), t      # the 400 cut keeps whole sentences and the button's one
+
+
+def test_w2_a_script_preview_card_shows_its_opening_and_its_promise_and_stays_off_the_dashboard(setting):
+    from whatifs import preview as PV, dash as DS
+    setting("PHONE_SHAPE_ON", "TRUE")
+    t = PV.card_words("The Moon Stops", [{"text": "Tonight the moon stops. Everyone looks up."}], {"promise": {"text": "what one night without the moon would cost us"}})
+    row = {"kind": "script_preview", "text": t, "buttons": json.dumps([["Approve", "APPROVE D1"], ["Reject", "REJECT D1"]]),
+           "default_action": "the draft is not used: the next slot writes its own script"}
+    out = NT.phone(row)
+    assert "'The Moon Stops'" in out and '"Tonight the moon stops. Everyone looks up."' in out and "promises what one night without the moon would cost us" in out, out
+    assert "Approve makes it your next long video; Reject drops it." in out and "e-mail" not in out, out
+    assert "Moon" not in DS._text(row) and "Approve" in json.dumps(json.loads(row["buttons"]))      # the privacy choice stays: the dashboard shows its plain name only
