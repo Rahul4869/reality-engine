@@ -414,6 +414,17 @@ def _money_stops(rows, now):
         ok, why = G.can_start_episode(); return not ok and G.start_reason(why) == "money"
     except Exception as e: log(f"the stall check: the month's money was not read ({scrub(e)[:100]}) - its money alarm stands", "WARN"); return True
 
+def _count_met(slot, now):
+    """UPDATE2 D2 (20D finding 2): was this slot not due by design - its month's long videos all made? For a slot of this month the governor's
+    own door answers (can_start_episode refused for 'count', its make-up room counted); for a slot of an earlier month, that month's count
+    against the month's maximum. Then nothing starts until the next month and "tries again at every run" would be false. A read that fails
+    counts as not met: the stall alarm stands."""
+    try:
+        from whatifs import governor as G
+        if slot.strftime("%Y-%m") != now.strftime("%Y-%m"): return G.long_videos_this_month(slot) >= G.max_long_videos()
+        ok, why = G.can_start_episode(); return not ok and G.start_reason(why) == "count"
+    except Exception as e: log(f"the stall check: the month's count was not read ({scrub(e)[:100]}) - the stall alarm stands", "WARN"); return False
+
 def stall(st=None, now=None):
     """TOOLS PART B W12 (REVIEW1 area 3 no. 12): a stall reaches him ONCE. A long video was due (a slot passed in the last STALL_DAYS days), none
     was made in those days and none is in the making, the pipeline is not paused, and no open card already says why (STALL_TOLD_BY): ONE alarm
@@ -430,7 +441,7 @@ def stall(st=None, now=None):
             return ""
         if not any((parse_iso(r.get("updated")) or now) < since for r in eps): return ""      # the pipeline made no long video before these days: nothing has stopped
         from whatifs.manage import next_slots, paused
-        slot = next((s for s in next_slots(1, after=since) if s < now), None)
+        slot = next((s for s in next_slots(7, after=since) if s < now and not _count_met(s, now)), None)      # UPDATE2 D2: a slot of a month whose count is met was not due
         if slot is None or paused(): return ""
         last = max((t for t in (_made_at(r) for r in eps) if t), default=None)
         rows = st.rows("Owner_Actions"); key = STALL_KEY + (last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else "never")
