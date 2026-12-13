@@ -457,7 +457,7 @@ shard reported as ERROR or FAILED is run again on ddff245a (same settings: WI_NO
 Shards 2, 3 and 5 ended (rc 1, 2 h 42 to 2 h 45). Their FAILED lines hold 17 ids I had not seen red before (v12_release, v12_repair_1..4, v12_owner, v12_money, v12_motion); they failed inside the disk-full stretch and are in the re-run with the rest - nothing is called a fault before the re-run says so. The shards' own time limit
 (21000 s) was paused so that the slow machine cannot cut a shard short.
 (results when they end)
-## E2. THE CALENDAR (running; first date done)
+## E2. THE CALENDAR (all six dates done)
 
 How it runs: the clock door is time-machine (a Python package, pip-installed in the job's own venv): a pytest plugin travels the
 whole test process to the date at pytest_configure, with the clock ticking (/home/claude/e2/dateplug.py; never the machine's clock).
@@ -591,4 +591,24 @@ index 642198d..d823355 100644
      r = PRM.explore_bench(NOW); assert r == {"made": 1, "entered": 1, "displaced": 1}, r
 ```
 
-### 14 Dec 00:30, 30 Jan 18:00, 13 Dec 15:00, then 1 Jan 00:30 again: running in that order
+### The other four dates: nothing new
+- 14 Dec 2026 00:30: 8 failed, 2,233 passed, 1 skipped (89 min) - the seven real-clock reds and E2-2 (node's clock).
+- 13 Dec 2026 15:00: 8 failed, 2,233 passed, 1 skipped (96 min) - the same eight.
+- 1 Jan 2027 00:30 (run again after the disk stretch): 13 failed, 2,228 passed, 1 skipped (96 min) - the eight, E2-1's four, E2-3.
+- 30 Jan 2027 18:00: 14 failed, 2,227 passed, 1 skipped (96 min) - the eight, E2-1's four, E2-3, and E2-4's bench test (v4c_5;
+  the roles_r pair is still green here, as computed: its rows are 45 days old only from 31 Jan 06:00).
+
+### E2 in one place
+All six dates ran (the 175 lighter files at each; the challenger and bench helpers traced by hand into the heavier ones).
+- PRODUCT: E2-3 - from 1 Jan 2027 the dated TTS price step (tts_gemini.py:44) makes format B dearer to make than S1-S3's dearest; the
+  desk decides how the rule and B meet.
+- Date-bound tests that will go red on the real calendar (test-only mends above, each green at every date):
+  about 20 Dec 2026 - E2-1 (six challenger tests: the typed 31 Dec credit end); about 26 Jan 2027 - E2-4 v4c_5; 31 Jan 2027 - E2-4 roles_r.
+- Not a fault: E2-2 (node reads the machine's clock).
+- No other test is red under any of the six dates.
+
+## THE END OF ROUND 2
+On ddff245a: the review (E3, R1-R12), the whole suite (E1: 23 red tests, 13 with test-only mends, 10 one money fault, E1-3), the free
+rehearsal GREEN, Plan Guard GREEN with every mend, and the calendar (E2: one product finding, nine date-bound tests with mends).
+The desk's decisions, most serious first: E1-3 (the hook line breaks his Rs 6,375 / Rs 6,370 money limits), R1 (an old card acts after
+a Resume), E2-3 (format B over its cost rule from 1 Jan 2027), then R2-R12.
