@@ -1,6 +1,6 @@
-JOB 22 PART 2: RUNNING on cf51f96 (not a verdict yet): suite 0 of 6 parts green so far, steps green, 0 of 19 rehearsals ok so far, no red yet
+JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only the known R1; steps green; delta proof on 86dfffe running; 2 of 2 rehearsals done ok (19 due)
 
-Written 21:25 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 21:42 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -9,7 +9,7 @@ the unit suite runs with no fonts folder, as on GitHub, where the font step come
 
 ## Reds
 
-None so far.
+- s5 FAILED tests/test_dash1_yardstick.py::test_the_line_counts_his_days_from_the_first_post
 
 
 On 58eb445, before cf51f96 was named (information only, stopped at 21:24 UTC as the desk asked): about 20 minutes of the six parts, 475
@@ -53,12 +53,12 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 0 tests so far, 0 failed so far | 0 |
-| 2 | running, 0 tests so far, 0 failed so far | 0 |
-| 3 | running, 0 tests so far, 0 failed so far | 0 |
-| 4 | running, 0 tests so far, 0 failed so far | 0 |
-| 5 | running, 0 tests so far, 0 failed so far | 0 |
-| 6 | running, 0 tests so far, 0 failed so far | 0 |
+| 1 | running, 98 tests so far, 0 failed so far | 0 |
+| 2 | running, 1 tests so far, 0 failed so far | 0 |
+| 3 | running, 52 tests so far, 0 failed so far | 0 |
+| 4 | running, 85 tests so far, 0 failed so far | 0 |
+| 5 | running, 98 tests so far, 1 failed so far | 1 |
+| 6 | running, 106 tests so far, 0 failed so far | 0 |
 
 Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video: not reached yet
 
@@ -70,14 +70,21 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 - L1 trial: L1 TRIAL: winner skia (available, the same bytes twice, error 0.101 <= 0.8 x 0.244, at most 1.5 x own's time)
 - L1 trial again with libEGL installed, so the candidate loads as on GitHub: L1 TRIAL: winner skia (available, the same bytes twice, error 0.101 <= 0.8 x 0.244, at most 1.5 x own's time)
 
-## Step 3: the free rehearsal at the 19 minutes GitHub may draw (0 done, 0 ok; 0 Short(s) on the designed fallback, no Kept line)
+## The final head 86dfffe: the delta proof
+
+- 79 test files: every tests/test_dash1_*.py, tests/test_rest_w7_weekly_yardstick.py, tests/test_v12_owner.py and every other file that imports whatifs.dash or whatifs.digests: running
+- The two yardstick files with the clock fixed: running
+- Plan Guard: running
+- The rehearsals and Shorts not started before 21:41 UTC run on the final head (the head of each run is in its result cell).
+
+## Step 3: the free rehearsal at the 19 minutes GitHub may draw (2 done, 2 ok; 0 Short(s) on the designed fallback, no Kept line)
 
 | id | mode | result | each Short: format, status, bed, sounds, kept title line | finding |
 |---|---|---|---|---|
-| EP202612140030 | rehearsal | running | | |
-| EP202612140035 | rehearsal | running | | |
-| EP202612140040 | rehearsal | not started | | |
-| EP202612140045 | rehearsal | not started | | |
+| EP202612140030 | rehearsal | cf51f96 rc=0 ok (1007 s) | SH202612140030 B POSTED, bed 16.6 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.73 s of 50.73 s; SHB202612140030 A POSTED, bed 16.8 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.25 s of 28.25 s; SHC202612140030 C POSTED, bed 15.6 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 130.17 s of 129.17 s | none |
+| EP202612140035 | rehearsal | cf51f96 rc=0 ok (987 s) | SH202612140035 A POSTED, bed 16.6 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.39 s of 28.39 s; SHB202612140035 B POSTED, bed 16.7 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.64 s of 50.64 s; SHC202612140035 C POSTED, bed 16.0 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 138.82 s of 137.82 s | none |
+| EP202612140040 | rehearsal | running | | |
+| EP202612140045 | rehearsal | running | | |
 | EP202612140050 | rehearsal | not started | | |
 | EP202612140055 | rehearsal | not started | | |
 | EP202612140100 | rehearsal | not started | | |
