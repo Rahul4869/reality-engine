@@ -426,6 +426,11 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
     try: natural = humanize and str(S("PACING_MODE")).strip().lower() != "classic"
     except Exception: natural = humanize
     pacer = _Pacer(rng, st) if natural else None
+    gap_cap = 9e9                                                  # THE ONE PR q2 (13 Dec): a Short's lines follow each other with at most SHORT_GAP_MAX_S of silence; long videos unchanged
+    if take and str(seed or "").endswith("|short"):
+        try: gap_cap = S("SHORT_GAP_MAX_S", float) if S("SHORT_GAP_MAX_S", float) > 0 else 9e9
+        except Exception: gap_cap = 9e9
+    last_tail = 0.0                                                # q2: the silence already left after the line before counts in the gap
     for i, u in enumerate(units):
         sm, gb, ga = TAGS.get(u.tag, TAGS["none"])
         t_gap0 = t; breath_here = False        # v7.4: remember which pauses were planned, so the cut map can tell them from dead air
@@ -448,10 +453,10 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
                 b = _breath(rng, bdb); pre = max(0.05, gap - b.size / SR - 0.08)
                 add(_sil(pre)); add(b); add(_sil(0.08)); breath_here = True
             else:
-                add(_sil(gap))
+                add(_sil(min(gap, max(0.0, gap_cap - last_tail)) if i else gap))
         else:
-            speed = 1.0; add(_sil((0.25 if i else 0) + u.gap_before))
-        pause_before = t - t_gap0
+            speed = 1.0; add(_sil(min(gap_cap, (0.25 if i else 0) + u.gap_before) if i else u.gap_before))
+        pause_before = t - t_gap0; last_tail = 0.0
         if engine in ("gemini", "eleven"):
             audio, words = be.take(i, u)
         elif hasattr(be, "register_speaker") and hasattr(be, "packs"):
@@ -479,7 +484,7 @@ def narrate(script: str, blend: Blend, out_base: str, style: str = "slow_burn",
         timeline.append(entry)
         if humanize:
             pa = float(getattr(u, "pause_after", 0) or 0)
-            tail = ga + ((pacer.hesitation() if natural else rng.uniform(0.35, 0.60)) if u.hesitate_after else 0.0) + pa
+            tail = min(gap_cap, ga + ((pacer.hesitation() if natural else rng.uniform(0.35, 0.60)) if u.hesitate_after else 0.0) + pa); last_tail = tail      # q2: within a Short's cap
             if tail:
                 add(_sil(tail)); entry["pause_after"] = round(tail, 3)
                 entry["pause_after_reasons"] = ([f"tag:{u.tag}"] if ga > 0 else []) + (["hesitation"] if u.hesitate_after else []) + (["direction"] if pa > 0 else [])

@@ -32,6 +32,7 @@ def _form(picture=True, long=False):
     return ('{"about": "<one sentence: what is this about>", "happens": ["<what happens, in order>"], '
             '"understood_at_s": <the second at which you understood what it is about; null if you never did>, '
             + ('"mismatch": [<the numbers of the scenes (1 = the first) whose picture does not show what the voice says>], ' if picture else "")
+            + ('"defects": [<the numbers of the scenes that show a deformed or melted face or hand, or garbled or misspelled text>], ' if picture else "")      # THE ONE PR (13 Dec): the Shorts' defect reject, in the same call
             + _VOICE + ", "
             + ('"music": {"present": "yes|no", "effect": "fits|distracts|none", "why": "<one sentence>"}, ' if picture else "")
             + f'"watch": <1 to 10: would you {keep}>, "watch_why": "<the one reason>"}}')
@@ -64,7 +65,7 @@ def fake_answer(premise, title, picture=True):
     a = {"about": f"A video about {str(premise or title).strip().rstrip('?.!')}.", "happens": ["it opens on the idea", "it shows what follows"], "understood_at_s": 2,
          "voice": {"clear": "yes", "natural": "yes", "same_tone": "no", "grabs": "yes", "hanging": "yes", "odd_stress": "none", "too_quiet": "none", "person": "yes", "fits": "yes",
                    "why": "a fake voice"}, "watch": 7, "watch_why": "the offline answer"}
-    if picture: a.update(mismatch=[], music={"present": "yes", "effect": "fits", "why": "a fake bed"})
+    if picture: a.update(mismatch=[], defects=[], music={"present": "yes", "effect": "fits", "why": "a fake bed"})
     return a
 
 def verdict(ans, premise, title, kind="short"):
@@ -91,6 +92,9 @@ def verdict(ans, premise, title, kind="short"):
     if at is None: p.append("it never understood the topic")
     elif at > by + 1e-6: p.append(f"it understood the topic only at {at:g} s (by {by:g} s)")
     if kind == "short" and len(mm) > S("SHORT_MISMATCH_MAX", int): p.append(f"{len(mm)} scenes do not show what the voice says (at most {S('SHORT_MISMATCH_MAX', int)})")
+    dd = sorted({int(str(d).strip()) for d in (ans.get("defects") if isinstance(ans.get("defects"), list) else []) if str(d).strip().isdigit()})      # THE ONE PR (13 Dec): as qc.vision
+    if kind == "short" and (len(dd) >= 2 or dd == [1]):                                                                      # holds a long video - two scenes, or the first, with a visible defect
+        p.append("the first scene shows a deformed face or hand or garbled text" if dd == [1] else f"{len(dd)} scenes show a deformed face or hand or garbled text")
     if str(v.get("clear") or "").strip().lower() != "yes": p.append("the voice is not clear")
     if k < wmin - 1e-6: p.append(f"it would {'keep listening' if ear else 'keep watching' if long else 'watch again'} only {k:g}/10 (at least {wmin:g})")
     who = (("heard only the opening" if long else "heard only the voice") if ear else ("saw only the opening" if long else "saw only the film"))
@@ -179,10 +183,12 @@ def long_card(cctx):
     said = (r or {}).get("line") if isinstance(r, dict) and r.get("line") else "The stranger's eye could not look at its opening (" + str((r or {}).get("why") or "it did not run") + ")."
     return f"{said} Approve posts it, Hold keeps it private. If you do nothing: it is not posted, and the next long video takes its place this month. "
 
-def miss_inr(seconds, psyche=True):
-    """K14: what one ear MISS costs beyond the hearing (the rewrite on the opening retry's road): one writer's call, the psyche tags again, the voice again."""
+def miss_inr(seconds, psyche=True, fmt=None):
+    """K14: what one ear MISS costs beyond the hearing (the rewrite on the opening retry's road): one writer's call, the psyche tags again, the voice again.
+    THE ONE PR D9 (review 20D 7): the writer's call at the format's real size (formats.short_scale, as costguard's writing line) - C's rewrite is longer."""
     from whatifs import costguard as CG
-    return round(S("SHORT_VARIANT_EST_INR", float) + (S("PSYCHE_EST_INR", float) if psyche else 0.0) + CG.voice_inr(float(seconds or 0), short=True), 2)      # REVIEW1 B7: a Short's guide is priced as a Short's voice (the Pro voice while his tap has it on)
+    from whatifs import formats as FMT
+    return round(S("SHORT_VARIANT_EST_INR", float) * (FMT.short_scale(fmt) if fmt else 1.0) + (S("PSYCHE_EST_INR", float) if psyche else 0.0) + CG.voice_inr(float(seconds or 0), short=True), 2)      # REVIEW1 B7: a Short's guide is priced as a Short's voice (the Pro voice while his tap has it on)
 
 def record(rec_field, moment, res):
     """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars

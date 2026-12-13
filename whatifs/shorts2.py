@@ -382,7 +382,10 @@ def pick_topic(order=None, now=None, fmt=None):
     st = store(); made, dropped = _spent_premises()
     if order:
         key = order.get("video_key"); said = next((str(s.get("script") or "") for s in st.rows("Specials") if s.get("id") == key), "")
-        return {"premise": _order_premise(order), "origin": "breakout", "follow_of": key, "said": said}
+        prem = _order_premise(order); norm = lambda x: " ".join(str(x or "").split()).lower()      # 6-month study G5 (13 Dec): the winner's title frame, and the subjects it already carried
+        frame = next((str(s.get("title") or "") for s in st.rows("Specials") if s.get("id") == key), "") or next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")
+        used = [str(s.get("title") or "") for s in st.rows("Specials") if norm(s.get("premise")) == norm(prem) and str(s.get("title") or "").strip()]
+        return {"premise": prem, "origin": "breakout", "follow_of": key, "said": said, "frame": frame, "used": used[-8:]}
     own = _owner_topic(made, dropped)                                   # PART O O1: a topic he sent is the next Short's (after a winner's follow-up)
     if own: return own
     if fmt and (FMT.SHORTS.get(fmt) or {}).get("ending") == "next_day":
@@ -672,11 +675,18 @@ def write(topic, fmt, hook, ep, hist, title=""):
         system += LRN0.card_prompt("short")      # v12 B8 step 14b: the card's rule text, "" while it has none
     except Exception as e: log(f"short card text not read: {type(e).__name__}: {scrub(e)[:160]}", "WARN", ep)      # SHORT_FIXES F2: the fault's own words, not its type only
     base = f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n" + (f"EARLIER SHORTS (format: opener): {' | '.join(before)}\n" if before else "")
-    if topic.get("origin") == "breakout":                              # v12 V2c-b: the follow-up of a winner continues it - a repeat would be held by short_kept
-        base += ("THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. Write the NEXT Short for those viewers: the next consequence, or the question it left open - "
-                 "the same premise from a new side, never the same lines again.\n" + (f"THE WINNER SAID: {' / '.join(str(topic.get('said')).splitlines())[:600]}\n" if topic.get("said") else ""))
     from whatifs import shortab as AB
     day = AB.day_of(topic["premise"]) if AB.on(fmt) and FMT.SHORTS[fmt].get("ending") == "next_day" else 0      # JOB 3: a Short of format B tells one day of its premise's series
+    if topic.get("origin") == "breakout":                              # v12 V2c-b: the follow-up of a winner continues it - a repeat would be held by short_kept
+        if topic.get("frame") and not day:                             # 6-month study G5 (13 Dec ruling): the winner's TITLE FRAME with a NEW SUBJECT each time (B's Day n stays as it was)
+            base += (f"THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR, titled '{topic['frame']}'. Keep its TITLE FRAME - the same sentence shape and the same kind of "
+                     "change happening to YOU - with a NEW SUBJECT: a different thing, place or part of you changed the same way, never a subject already used and never the "
+                     "same lines again. The PREMISE above is the winner's, for its frame; your first line states the new subject's own what-if.\n" +
+                     (f"SUBJECTS ALREADY USED IN THIS FRAME (titles): {' | '.join(topic.get('used') or [])}\n" if topic.get("used") else ""))
+        else:
+            base += ("THIS IS THE FOLLOW-UP OF A SHORT THAT REAL VIEWERS STAYED FOR. Write the NEXT Short for those viewers: the next consequence, or the question it left open - "
+                     "the same premise from a new side, never the same lines again.\n")
+        base += f"THE WINNER SAID: {' / '.join(str(topic.get('said')).splitlines())[:600]}\n" if topic.get("said") else ""
     if day: base += f"SERIES DAY: {day}\n" + (f"YESTERDAY (DAY {day - 1}) ENDED ON: '{topic['yesterday']}' - today keeps that promise.\n" if topic.get("yesterday") and day > 1 else "")      # COMPANY C1
     base += _company(topic, ep)                                         # COMPANY C2 (audit S3, S5, S8): what the company knows, capped at COMPANY_MAX characters
     base += _offer(fmt)                                                 # ROLES R2 (item 636): this week's occasions and rising angles, an offer taken only when it fits
@@ -1102,8 +1112,11 @@ def make(sc, v, pl, ep, wd):
             if s.get("src") == "picture" or not clips: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh); pics += 1
             else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
             if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
-                first = SEAT.light_of(img)
-                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh); pics += 1; first = dict(SEAT.light_of(img), remade=True)
+                first = _first_light(img)
+                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh); pics += 1; first = dict(_first_light(img), remade=True)
+                if not first["ok"]:                                  # THE ONE PR D4 (review 20D 4 ii): made again and still under the floor - held BEFORE any clip is bought
+                    raise RuntimeError(f"frame 1 stays too dark or flat for a phone even made again in clear light (mean grey {first['luma']:g}, at least {first['luma_min']:g}; "
+                                       f"spread {first['contrast']:g}, at least {first['contrast_min']:g}): held before its clips were bought, none paid")
             if s.get("type") == "still": _sight_still(img, clip, s, ep)          # PR14: a sight between paid clips, moved by code
             else:
                 MD.animate(None, img, _sight_motion(s.get("picture") or "", s.get("view")) if s.get("sight") else _motion_prompt(s.get("picture") or "", s.get("src")), clip, ep, hero=True, seconds=sec); paid += 1      # v12 V2d: bought as long as its shot
@@ -1143,12 +1156,31 @@ def make(sc, v, pl, ep, wd):
     return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
             "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
 
-def regrade(made, shots):
-    """The look bar's free fix of a Short: the SAME paid clips, sound and captions joined again with the house grade under the captions. Buys nothing."""
+def _first_light(img):
+    """Frame 1's picture measured as the finished file will show it (SEAT.light_of): THE ONE PR D1 (review 20D 1) - with SHORT_GRADE_ON every Short
+    is graded (render.GRADE takes about 14 grey levels off), so the margin is measured on the GRADED picture; ungraded otherwise (as shipped)."""
+    from whatifs.org import shortseat as SEAT
+    if not S("SHORT_GRADE_ON", bool): return SEAT.light_of(img)
     from whatifs import render as RN
-    p = made["parts"]
-    _assemble(shots, p["clips"], p["snd"], p["ass"], p["fd"], made["path"] + ".look.mp4", p["total"], grade=RN.GRADE)
-    os.replace(made["path"] + ".look.mp4", made["path"])
+    g = img + ".graded.png"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", img, "-vf", RN.GRADE, "-frames:v", "1", g], check=True, timeout=120)
+    return dict(SEAT.light_of(g), graded=True)
+
+def regrade(made, shots):
+    """The look bar's free fix of a Short: the SAME paid clips, sound and captions joined again with the house grade under the captions. Buys nothing.
+    THE ONE PR D1 (review 20D 1): the free fix may never make frame 1 fail - a graded file whose frame 1 fails short_first's measure where the file
+    before it passed is set aside (renamed, kept) and the Short keeps its own file: {"grade_aside": why}; the look verdict stays his to overrule."""
+    from whatifs import render as RN
+    from whatifs.org import shortseat as SEAT
+    p = made["parts"]; look = made["path"] + ".look.mp4"
+    _assemble(shots, p["clips"], p["snd"], p["ass"], p["fd"], look, p["total"], grade=RN.GRADE)
+    if S("SHORT_SIGHTS_ON", bool):
+        before, after = SEAT.light_of(made["path"]), SEAT.light_of(look)
+        if before["ok"] and not after["ok"]:
+            os.replace(look, made["path"] + ".look_aside.mp4")
+            why = f"the free grade would take frame 1 to mean grey {after['luma']:g}, spread {after['contrast']:g} (at least {after['luma_min']:g} and {after['contrast_min']:g}): set aside"
+            log(f"Short: {why}; the Short keeps its file", "WARN"); return {"grade_aside": why}
+    os.replace(look, made["path"])
     return {"loop_diff": _loop_diff(made["path"]), "graded": True}
 
 def m_make(r):
@@ -1274,7 +1306,7 @@ def _ear(sc, v, pl, g, ep, fmt, arch, hist, wd, topic, brk, rec):
         from whatifs.core import cost_mark
         from whatifs.models import ask
         from whatifs.org import runner as ORG, wraps as WR, psyche as PSY
-        psy = PSY.on(); est = STRG.miss_inr(float(v.get("seconds") or 0), psy)
+        psy = PSY.on(); est = STRG.miss_inr(float(v.get("seconds") or 0), psy, fmt)      # D9: at the format's real size
         rest = sum(l["inr"] for l in CG.lines("short", fmt=fmt, shots=pl.get("shots"), seconds=pl.get("seconds")) if l["stage"] == "visuals")
         ok, why = G.extras_allowed(est + rest, kind="breakout") if brk else _budget_ok(est + rest)
         if not ok:
@@ -1349,6 +1381,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
     if not ok:
+        if wait: _put(dict(wait, status=("FAILED (set aside: no money for its voice again - " + str(why)[:70] + ")")[:120]))      # THE ONE PR D5 (review 20D 11): it steps aside with its reason - never due on every tick, never blocking orders, the push, the cadence
         if brk: LAD.order_tried(topic["follow_of"], f"no money ({str(why)[:100]})", now)
         log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
     rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
@@ -1414,15 +1447,15 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
             if LOOK.on():
                 again_ok = True; always = S("SHORT_GRADE_ON", bool)              # with the lever on, `make` has graded this Short already: nothing free is left to change
                 if "grade" in LOOK.logged_fix(ep) and not always:                # change 11: a later pass makes the Short its stored verdict was given to
-                    try: made.update(regrade(made, pl["shots"]))
+                    try: made.update(regrade(made, pl["shots"]))                  # D1: a grade set aside leaves the Short as made; the judge then looks at it fresh
                     except Exception as e: again_ok = False; log(f"Short {ep}: its logged look fix could not be made again ({scrub(e)[:100]}) - not judged, not held", "WARN", ep)
                 if again_ok:
                     lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short"), measure=LOOK.m_run))
                     if lk.get("status") == "fail" and not lk.get("fix"):
                         fx = "none" if always else "grade"
                         try:
-                            if fx == "grade": made.update(regrade(made, pl["shots"]))
-                            lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))
+                            rg = regrade(made, pl["shots"]) if fx == "grade" else {}; made.update(rg)
+                            if not rg.get("grade_aside"): lk = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, made["path"], wd, "short", fixed=fx), measure=LOOK.m_run))      # D1: set aside = the first verdict stands, a judgement he may overrule
                         except Exception as e: log(f"Short {ep}: the look fix failed ({scrub(e)[:100]}) - the Short stays as it was made", "WARN", ep)
             from whatifs import stranger as STRG                 # K11 (MEND list, his item 623): ONE call sees ONLY the finished film with its sound; code decides; every answer on the record
             sg = STRG.look(made["path"], topic["premise"], sc["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)

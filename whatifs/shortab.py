@@ -22,6 +22,7 @@ CAP_FS = 0.080                   # the captions' font size, as a share of the fr
 TOP_FS = 0.068                   # the top line's font size (it wraps to a second line, never runs off the frame)
 LABEL_FS = 0.058                 # the scene label's font size (the time passed)
 STAMP_FS = 0.075                 # the verdict's stamp
+STAMP_READ_S = 1.0               # THE ONE PR D8 (review 20D 10): the verdict's stamp shows at least this long - a last scene too short for it, it starts earlier
 PAIR_CHARS = 12                  # J3: the letters a caption group should keep under when it is chosen (_sentence_groups); each group is fitted to its one line by _fit, never wrapped into the picture's band
 LINE_CHARS = 10                  # J3: the letters a caption line holds at CAP_FS without the film's own font (the stand-in font is wider than Anton)
 ANTON = os.path.join("fonts", "Anton-Regular.ttf")      # the font of the burned-in words, as make() hands libass its folder (shorts2.make)
@@ -661,7 +662,7 @@ def ass(tl, path, pl, W, H):
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},Label,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, lab)}{pp}{ln}")
     vd = _clean(pl.get("verdict")).upper(); stamp = {}
     if vd and scenes:
-        a = float(scenes[-1]["start"]) + 0.3
+        a = max(0.0, min(float(scenes[-1]["start"]) + 0.3, loop_at - STAMP_READ_S))      # D8: it always shows, long enough to be read
         if loop_at - a > 0.3:                                  # REVIEW1 S10: fitted at 160%; JOIN5: wrapped at its size, never under least_size, the pop no wider than the line
             lines, s = _wrap(vd, stp, avail, W, H, m, 1.0, 2); pp = pop(lines, s, 1.6, 220)
             y_ink = max(ink(H * 0.15, STAMP_FS), last + edge(s) + PITCH_GAP * H); blk, _end = _block(lines, s, y_ink, H, m)      # JOIN5: under the last scene's label

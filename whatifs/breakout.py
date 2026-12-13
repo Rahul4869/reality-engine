@@ -131,7 +131,7 @@ def short_winner(v, hist):
 
 def apv_min(fmt):
     """UPDATE 1 U8 (revised): the average percentage viewed a winner of this format needs - WINNER_APV_MIN (A, B), WINNER_APV_MIN_C for C (longer)."""
-    return S("WINNER_APV_MIN_C" if str(fmt or "") == "C" else "WINNER_APV_MIN", float)
+    return S("WINNER_APV_MIN_C", float) if str(fmt or "") == "C" else S("WINNER_APV_MIN", float)
 
 def retention_gate(yt_id, published, fmt):
     """UPDATE 1 U8 (revised, 13 Dec - a follow-up spends his money, so views alone never order one): (passes, plain words). Readable from YouTube
