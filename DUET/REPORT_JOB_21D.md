@@ -47,10 +47,10 @@ I stopped after three tries at this fault, as START.md says. The desk's choice o
 - let the sound after the last word hold to the last frame instead of decaying (a bed that sustains, or a short limiter on
   the lifted region), which is U14's own promise, "no fade-out at the end".
 Not a mend: raising SHORT_END_WITHIN_DB or END_LIFT_MAX_DB (limits).
-Side note from the same run: with the title mend, floor_his_word fails at its O3 line, "the checked Short was not handed to
-his eye, or something of it is out already", 'FILE_HELD (short_sound)', with three platform records in the work folder
-(facebook, youtube, instagram FAKE files of SH209911120900). I have not checked whether those records were written before
-the hold or belong to the long video's own path; I will look in round 2 (a held Short with an upload record would be serious).
+Side note from the same run: with the title mend, floor_his_word fails at its O3 line, 'FILE_HELD (short_sound)', and its
+message lists three platform files of SH209911120900. Not a product fault as far as I can see: with no card for his eye (the
+Short was held), the test's own t0 is None (its lines 87-88) and it then lists every file of that id in the shared
+_platform folder, earlier tests' included. The real red is the status, FILE_HELD by short_sound.
 
 ### U2. The sellable package carries other creators' channel ids - shard 1
 - FAILED tests/test_v12_b10.py::test_the_real_package_texts_are_clean_beyond_the_named_baseline
