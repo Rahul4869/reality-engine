@@ -65,7 +65,7 @@ index 24a37f8..a04b6c7 100644
      if topic.get("origin") == "breakout":                              # v12 V2c-b: the follow-up of a winner continues it - a repeat would be held by short_kept
 ```
 
-### Red 2 (run 2, 124 s): a Short's last 0.3 s is quieter than U14 allows
+### Red 2 (run 2, 124 s; seen again in a third run): a Short's last 0.3 s is quieter than U14 allows
 - Message: tools/rehearsal.py AssertionError ('O3: the checked Short was not handed to his eye, or something of it is out already',
   'SH202612130641', 'FILE_HELD (short_sound)'). Gate of the finished file: "short_sound: its last 0.3 s fade to 16 dB under the speaking
   level (within 13): the loop does not join" (contract.py:1027, SHORT_END_WITHIN_DB 13, core.py:1828). Format B, 51 s.
@@ -74,10 +74,48 @@ index 24a37f8..a04b6c7 100644
   to 12.0 (passes). So in the run, master's lift step (shortab.py:838-843) did not act although the loudness step did: the units or the
   speaking level master saw differed from what the check measures, or the lift was skipped. I could not pin which in the time.
 - Not every time: two more B Shorts in my runs were lifted correctly (18.3 dB -> 12.0) and passed.
+- SEEN AGAIN (third run, format A, 28 s): "its last 0.3 s fade to 13.4 dB under the speaking level (within 13)". Here the cause is clear.
+  On that run's own mix.wav: measured as shortab.master measures (the 48 kHz samples) the tail is 12.0 dB under - exactly master's target
+  (within - 1); measured as the check measures (shortab.end_db: ffmpeg, 16 kHz mono) the SAME file is 13.3, the mp4 13.4. The two
+  measures differ by more than master's 1 dB margin, so master stops at "pass" and the gate fails.
+- A SECOND FAULT IN THE SAME LIFT (product, money-neutral, sound): that mix.wav is written PCM_16 and has 26 clipped samples at 27.80 s,
+  just after the last word (27.48 s) - the lift raised a sound after the last word past full scale. Its true peak reads +0.3 dBTP
+  (ffmpeg ebur128), above the -1 dBTP that master promises (SHORT_TRUE_PEAK_DB; shortab.py:840-848). No check reads the peak, so a
+  clipped Short passes the gate whenever the tail happens to pass.
 - MEND (product, for the desk): make the gate and the master share one measurement - after the loudness step, measure the tail of the
   written file exactly as contract.py measures it (shortab.end_db on the file, the timeline the check uses) and lift again when it is still
   over SHORT_END_WITHIN_DB; and log master's end_db, lufs and peak into the Short's record so a red can be traced. Not a limit change.
 - Related, from the pre-review (round 2 will confirm): master is one gain with no limiter (shortab.py:847), so a file can also miss the
   -16 to -12 LUFS band of the same check.
+
+### Red 3 (with the title mend in, two runs, 123 s and 124 s): the whole-story Short (format C) is too short
+- Message: tools/rehearsal.py AssertionError ('the whole-story Short was not made', ... 'SHC2026121307..', 'failed': ['short_shape']);
+  the short gate: "short_shape: the Short is 124 s long (format C: 125 to 165 s)". Seen with the title arm forced to question as well
+  as to statement, so it is not the title mend.
+- Cause: THE ONE PR q2 caps the silence between a Short's lines at SHORT_GAP_MAX_S 0.25 s (core.py:1824; voice.py, the gap_cap lines),
+  and U12 directs the guide at SHORT_WPS 3.0. The offline writer's one C script (fakes.py:329-364, 34 lines, 370 words) was sized for
+  the old gaps and pace; it now speaks for 123-124 s, under the band. fakes.py is not in the diff.
+- Why no one-file mend fits: test_format_c.tl_of (tests/test_format_c.py:204) still times a script at 0.40 s a word and 0.42 s gaps. On
+  that clock the same script is 162.58 s (band top 165); on the new voice it is 124 (band floor 125). The two clocks differ by about
+  30% and the band is 125-165, so lengthening the script by 12 words made the rehearsal's clock fit but test_c3 and test_c4 red
+  (167.38 s) - I tried it and threw it away.
+- MEND (for the desk; test + offline writer, no limit touched): time test_format_c.tl_of at the product's own pace - 1/SHORT_WPS seconds
+  a word and SHORT_GAP_MAX_S between lines (on that clock today's script is 132.3 s) - and lengthen the C script by about 40 plain words so
+  both clocks sit near the middle of the band (about 145 s). test_c4's own explicit paces stay as they are.
+
+### Red 4 (fourth run, format A): the bed of a Short measures out of its band
+- Message: rehearsal O3 again, 'FILE_HELD (short_bed)': "short_bed: the bed is 27.2 dB under the voice (from 6 to 26 dB)".
+- Cause (traced from the code, one run seen): U13 moves SHORT_BED_UNDER_DB 14 -> 20 (core.py, manage.py UPDATE1_FLIPS) and makes the bed
+  beat-led with no held note (SHORT_BED_PAD_ON FALSE), while check short_bed (shortab.py:1015-1031) still measures the bed only inside the
+  Short's pauses against the fixed band BED_UNDER (6, 26) (shortab.py:52). With the q2 gap cap the pauses are short ("the music needs
+  1 s of pause to be measured" in the log), a beat-led bed has quiet gaps between its notes, and 6 dB of room over a 20 dB target is
+  not enough: the made file read 27.2.
+- MEND (product, for the desk): set the bed's gain from the check's own measurement on the mixed file (as the fix-up of red 2 should),
+  or measure the bed on its own track before the mix. Changing BED_UNDER is a limit change and the desk's call, not mine.
+
+### What the rehearsal reds mean
+Four separate causes, each tied to the clock or the Short's id, so GitHub's rehearsal can be red or green on the same commit. In my five
+runs on FINAL HEAD 5 it went red every time, at a different point. Red 1 has a tested mend (above); reds 2, 3 and 4 need product or test
+changes the desk should choose.
 
 L1 trial: rc 0 (the candidate needs libEGL, absent here - same as before). Node 17/17, Plan Guard GREEN.
