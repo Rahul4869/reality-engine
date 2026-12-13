@@ -289,17 +289,27 @@ def _build_lines():
     return [_line("build", "one build of a change or a repair by Claude Code (an estimate; one build's hard cap is BUILD_MAX_USD)", 1,
                   S("BUILD_EST_USD", float) * S("USD_INR", float), "build", "", "build_claude", None)]
 
+def _outlier_lines():
+    """REST M2 (Duet 21E R10): the Outlier Lab's month is a line of the one table - up to OUTLIER_LAB_DAILY watched hits a day for 30 days, each
+    priced as outlier_lab.watch_inr; 0 while the lab cannot run (outlier_lab.month_watches). An extra the growth allowance pays (governor.extras_allowed
+    kind 'outlier'): never a line of a video or of month_fit, so no production total reads it. Its Cost_Log role is the line's own name."""
+    from whatifs import outlier_lab as OLB
+    n = OLB.month_watches()
+    return [_line(OLB.LINE, "the Outlier Lab: the first minute of a few small channels' hits a day, watched at low resolution (an extra: the growth allowance pays it)",
+                  n, OLB.watch_inr(), "ai_writing", "", "gemini_flash", {"text:" + OLB.LINE: n})]
+
 def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
     cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
     long video that opens on its own pictures: an override, or the ladder off), 'ladder' (a long video about a promoted Short: its opening is that
     Short's footage, already paid - one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'), 'short' (fmt = its Short format; shots = its real plan once
-    it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
+    it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching), 'outlier' (the Outlier Lab's month, REST M2). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
     is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
     if kind == "voice_trial": return _trial_lines()      # UPDATE2 D3: the blind voice card - a one-off card, never a line of a video
+    if kind == "outlier": return _outlier_lines()      # REST M2: the Outlier Lab's month - an extra, never a line of a video
     if kind == "build": return _build_lines()      # item 630 (TOOLS I2): one build on the pay-per-use key - a maintenance job, never a line of a video
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
