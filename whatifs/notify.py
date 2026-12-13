@@ -177,7 +177,8 @@ def renew(row, now=None):
     now = now or now_utc(); c = parse_iso(row.get("created")); t = parse_iso(row.get("expires_at"))
     w = max(dt.timedelta(hours=1), (t - c) if c and t and t > c else dt.timedelta(hours=24))
     store().update("Owner_Actions", "id", row["id"], {"expires_at": (now + w).strftime("%Y-%m-%dT%H:%M:%SZ")})
-    log(f"{row['id']} ({row.get('kind')}): its time ended while the pipeline was not running; it is younger than {S('CARD_OLD_DAYS', float):g} days, so it waits a fresh window")
+    why = "a protective default is never lapsed" if row.get("kind") in RENEW_ALWAYS else f"it is younger than {S('CARD_OLD_DAYS', float):g} days"
+    log(f"{row['id']} ({row.get('kind')}): its time ended while the pipeline was not running; {why}, so it waits a fresh window")
 
 def lapse_words(row, now=None):
     """DASH1: the answer a LAPSED row keeps - what happened, in his words."""
