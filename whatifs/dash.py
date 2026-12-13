@@ -283,7 +283,7 @@ def _modes():
     sh = S("SHORTS_PER_MONTH", int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
     return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {S('RUNWAY_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, smaller research and chat." + stay},
             {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {S('STANDARD_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
-            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {S('GROWTH_MAX_LONG_PER_MONTH', int)} long videos a month. It switches on by itself when revenue arrives; nothing to tap."}]
+            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {S('GROWTH_MAX_LONG_PER_MONTH', int)} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
 
 HEALTH_NOTE = {"ok": "",
                "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",
@@ -622,7 +622,9 @@ def route(verb):
     if head == "PICK" and len(parts) == 3: return True, str(PV.decide(f"PICK {parts[1]} {parts[2]}"))
     if head == "MODE" and len(parts) == 2 and parts[1].lower() in MODE_IDS:
         m = MODE_IDS[parts[1].lower()]
-        if m == "growth": return False, "Growth switches on by itself when revenue arrives"
+        if m == "growth":                                                    # REST W2: his tap on Growth hands the mode back to the revenue (no tap of his kept)
+            set_setting("BUDGET_MODE", "standard"); set_setting("BUDGET_MODE_TAPPED", "FALSE")
+            return True, "Growth switches on by itself when revenue arrives; until then the mode is Standard"
         return True, str(PV.decide(f"MODE {m.upper()}"))
     if head in ("MERGE", "REJECT") and len(parts) == 2 and parts[1].isdigit():
         return BD.tap(parts[1], head, "dash")      # K12 (MEND list): the card closes only when GitHub really merged or closed it; #1 never closes #10 to #19
