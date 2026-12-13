@@ -1,6 +1,6 @@
 JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only the known R1; steps green; delta proof on 86dfffe running; 4 of 4 rehearsals done ok (19 due); findings outside your expected bed range, each check passing: SHC202612140040 short_bed 15.3 dB
 
-Written 22:01 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 22:12 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -58,12 +58,12 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 117 tests so far, 0 failed so far | 0 |
-| 2 | running, 113 tests so far, 1 failed so far | 1 |
-| 3 | running, 96 tests so far, 0 failed so far | 0 |
+| 1 | running, 146 tests so far, 0 failed so far | 0 |
+| 2 | running, 138 tests so far, 1 failed so far | 1 |
+| 3 | running, 98 tests so far, 0 failed so far | 0 |
 | 4 | running, 115 tests so far, 0 failed so far | 0 |
-| 5 | running, 107 tests so far, 1 failed so far | 1 |
-| 6 | running, 139 tests so far, 0 failed so far | 0 |
+| 5 | running, 108 tests so far, 1 failed so far | 1 |
+| 6 | running, 157 tests so far, 0 failed so far | 0 |
 
 Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video: not reached yet
 
