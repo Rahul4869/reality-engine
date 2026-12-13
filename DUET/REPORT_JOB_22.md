@@ -1,6 +1,6 @@
-JOB 22 PART 2: RED on 58eb445: s5 FAILED tests/test_dash1_yardstick.py::test_the_line_counts_his_days_from_the_first_post
+JOB 22 PART 2: RUNNING on cf51f96 (not a verdict yet): suite 0 of 6 parts green so far, steps green, 0 of 19 rehearsals ok so far, no red yet
 
-Written 21:16 UTC 13 Dec. Part 2 head 58eb44543c1c (week-10dec-cand); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 21:25 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -9,8 +9,16 @@ the unit suite runs with no fonts folder, as on GitHub, where the font step come
 
 ## Reds
 
-- s5 FAILED tests/test_dash1_yardstick.py::test_the_line_counts_his_days_from_the_first_post
+None so far.
 
+
+On 58eb445, before cf51f96 was named (information only, stopped at 21:24 UTC as the desk asked): about 20 minutes of the six parts, 475
+tests run, one red (R1 below); rehearsals EP202612140030 and EP202612140035 both ok (Shorts B/A/C, beds 15.6 to 16.8 dB, A and B on their
+stems, clip_sound = hero_clip = 5 each, kept title line on every Short, contract short 7/7 and short_file 9/9 on each). Everything in the
+tables below runs on cf51f96 from 21:24 UTC; the 19 rehearsals start again there.
+
+R1 is the known red on cf51f96 too (the desk took the mend, 21:20 UTC): tests/test_dash1_yardstick.py, both tests, while the clock is
+between 18:30 and 24:00 UTC. It is named in the first line when cf51f96's part 5 meets it.
 
 ### R1 (PRODUCT, a clock fault; red from 18:30 to 24:00 UTC every day): tests/test_dash1_yardstick.py, both tests
 
@@ -45,12 +53,12 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 87 tests so far, 0 failed so far | 0 |
-| 2 | running, 1 tests so far, 0 failed so far | 0 |
-| 3 | running, 1 tests so far, 0 failed so far | 0 |
-| 4 | running, 84 tests so far, 0 failed so far | 0 |
-| 5 | running, 59 tests so far, 1 failed so far | 1 |
-| 6 | running, 106 tests so far, 0 failed so far | 0 |
+| 1 | running, 0 tests so far, 0 failed so far | 0 |
+| 2 | running, 0 tests so far, 0 failed so far | 0 |
+| 3 | running, 0 tests so far, 0 failed so far | 0 |
+| 4 | running, 0 tests so far, 0 failed so far | 0 |
+| 5 | running, 0 tests so far, 0 failed so far | 0 |
+| 6 | running, 0 tests so far, 0 failed so far | 0 |
 
 Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video: not reached yet
 
@@ -59,7 +67,7 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 - Restore from Word copies: restored 0 files
 - Dashboard node tests: # pass 17
 - Plan Guard: PLAN GUARD: GREEN
-- L1 trial: L1 TRIAL: winner own (the candidate is not available (ImportError: libEGL.so.1: cannot open shared object file: No such file or directory))
+- L1 trial: L1 TRIAL: winner skia (available, the same bytes twice, error 0.101 <= 0.8 x 0.244, at most 1.5 x own's time)
 - L1 trial again with libEGL installed, so the candidate loads as on GitHub: L1 TRIAL: winner skia (available, the same bytes twice, error 0.101 <= 0.8 x 0.244, at most 1.5 x own's time)
 
 ## Step 3: the free rehearsal at the 19 minutes GitHub may draw (0 done, 0 ok; 0 Short(s) on the designed fallback, no Kept line)
@@ -92,7 +100,7 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 | EP202612140130 | rehearsal | not started | | |
 | EP202612140140 | rehearsal | not started | | |
 
-## Step 4: what is left of part 1, on 58eb445
+## Step 4: what is left of part 1, on cf51f96
 
 | id | mode | result | each Short | finding |
 |---|---|---|---|---|
