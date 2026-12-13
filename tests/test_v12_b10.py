@@ -1875,7 +1875,7 @@ def test_the_demo_makes_one_long_video_and_one_short_without_any_key(tmp_path):
     # the command itself: no WI_FAKE and a (useless) key in the environment - it sets fake mode itself, makes the two videos, prints the two paths and DEMO: GREEN
     out = tmp_path / "demo"; t0 = time.time()
     r = subprocess.run([sys.executable, "-m", "whatifs.cli", "demo", "--out", str(out)], env={**_env_without("WI_FAKE", "WI_WORK", "WI_SMALL"), "FAL_KEY": "useless-key"},
-                       cwd=ROOT, capture_output=True, text=True, timeout=900)
+                       cwd=ROOT, capture_output=True, text=True, timeout=2400)      # THE ONE PR: was 900 s - two whole fake films; a busy machine took it past 15 min (no test depends on machine speed)
     lines = r.stdout.strip().splitlines(); took = time.time() - t0
     assert r.returncode == 0 and lines[-1] == "DEMO: GREEN", (r.returncode, "seconds", round(took), lines[-4:], r.stderr[-300:])
     big, small = out / "long_video.mp4", out / "short.mp4"
