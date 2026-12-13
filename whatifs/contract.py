@@ -1616,11 +1616,13 @@ def review_sweep():
     that ended or an upload check that passed lets it out; a failed check never does (the pattern of floor.eye_sweep). Returns the videos approved.
     PART F: only a card whose default was "approved by your silence" (CF-2); one video that raises never stops the others (CF-3 (a))."""
     if not S("TWO_SCREENS_ON", bool): return 0
+    from whatifs import notify as NT
     st = store(); msgs = st.rows("Owner_Actions"); n = 0
     for e in st.rows("Episodes"):
         if e.get("status") != "AWAITING_APPROVAL": continue
         mine = [m for m in msgs if m.get("kind") == "creative_review" and m.get("episode_id") == e.get("episode_id")]
         if not (mine and mine[-1].get("status") == "DEFAULTED" and mine[-1].get("default_action") == "approved by your silence"): continue
+        if NT.too_old(mine[-1]): continue                          # MEND3 M6: a card older than CARD_OLD_DAYS (a long pause) is never asked again: nothing approved
         try: ans = approve_by_silence(e["episode_id"], mine[-1])
         except Exception as x: ans = ""; log(f"review sweep: {e['episode_id']} skipped: {scrub(x)[:160]}", "WARN", e["episode_id"])
         if ans.startswith("approved"): n += 1

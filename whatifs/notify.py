@@ -160,6 +160,21 @@ def aged(row, now=None):
     d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
     return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d))
 
+def when(s):
+    """MEND3 M6/M7: a time on record as a UTC datetime, or None - "...Z" with or without fractions, "+00:00" or no zone (UTC, as the Sheet keeps it)."""
+    t = parse_iso(str(s or "").strip())
+    if t is None and str(s or "").strip():
+        try: t = dt.datetime.fromisoformat(str(s).strip().replace("Z", "+00:00"))
+        except ValueError: return None
+    return t if t is None or t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+def too_old(row, now=None, keys=("created",)):
+    """MEND3 M6 (the desk's ruling, 13 Dec 2026): is this row older than CARD_OLD_DAYS days (0 = off), by the first of `keys` that reads as a time
+    (a card: "created"; a Short: "made", then "ts")? What is that old is never re-asked, posted, approved or merged by a sweep or a default; a row
+    with no readable time is never called old by a guess."""
+    d = S("CARD_OLD_DAYS", float); c = next((t for t in (when((row or {}).get(k)) for k in keys) if t), None)
+    return bool(d > 0 and c and (now or now_utc()) - c > dt.timedelta(days=d))
+
 RENEW_ALWAYS = ("risk_gone",)      # DASH1 L (the desk's word, 13 Dec 2026): a protective default (the uploads close for a video gone from YouTube) is never lapsed - the scan never cards a still-gone video again (org/risk.run) - at any age it waits a fresh window, live, and then runs
 
 def renewable(row, now=None):

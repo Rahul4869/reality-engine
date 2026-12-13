@@ -623,11 +623,12 @@ def _eye_silence(row):
 
 def eye_sweep():
     """Every tick: a film still waiting for approval whose newest floor_eye card has DEFAULTED is approved again (a default that failed is tried again)."""
+    from whatifs import notify as NT
     st = store(); msgs = st.rows("Owner_Actions"); n = 0
     for e in st.rows("Episodes"):
         if e.get("status") != "AWAITING_APPROVAL": continue
         mine = [m for m in msgs if m.get("kind") == "floor_eye" and m.get("episode_id") == e.get("episode_id")]
-        if mine and mine[-1].get("status") == "DEFAULTED" and _approve_eye(e["episode_id"], mine[-1]): n += 1
+        if mine and mine[-1].get("status") == "DEFAULTED" and not NT.too_old(mine[-1]) and _approve_eye(e["episode_id"], mine[-1]): n += 1      # MEND3 M6: never one older than CARD_OLD_DAYS
     return n
 
 def register():

@@ -551,6 +551,7 @@ def ready_sweep():
         from whatifs import shorts2 as SH2; SH2.hand_again()
     except Exception as e: log(f"the failed hand-overs were not tried again: {scrub(e)[:160]}", "WARN")
     if not S("TWO_SCREENS_ON", bool): return 0
+    from whatifs import notify as NT
     st = store(); msgs = st.rows("Owner_Actions"); n = 0
     for r in st.rows("Specials"):
         if r.get("kind") == "short" and str(r.get("checks") or "").strip().lower() != "pass":      # K13 (MEND list; F7): an open review of a Short that is NOT checked - a card of the older code
@@ -562,6 +563,7 @@ def ready_sweep():
         if r.get("status") != "AWAITING_APPROVAL": continue
         mine = [m for m in msgs if m.get("kind") in ("special_ready", "special_review") and m.get("episode_id") == r.get("id")]
         if not mine or mine[-1].get("kind") != "special_ready" or mine[-1].get("status") != "DEFAULTED": continue
+        if NT.too_old(mine[-1]): continue                          # MEND3 M6: a card older than CARD_OLD_DAYS (a long pause) is never asked again: nothing posted
         try:
             if str(_ready_silence(mine[-1])).startswith("posted"): n += 1
         except Exception as e: log(f"a special his silence should post was not posted, tried again at the next tick: {scrub(e)[:160]}", "WARN", r.get("id"))
