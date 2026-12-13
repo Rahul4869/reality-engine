@@ -141,6 +141,26 @@ def _hook(row):
     s = SEAT.sentences(first)
     return (s[0] if s else first).strip()
 
+DANGER = set("fell fall falls falling hit hits crash crashes crashed explode explodes exploded explosion flood floods flooded fire fires burn burns "
+              "burning storm storms quake earthquake tsunami volcano erupts erupted asteroid meteor comet attack attacks collapse collapses collapsed freeze "
+              "freezes froze frozen drown drowning poison poisoned radiation shark sharks lightning heatwave blackout outbreak virus plague sinkhole avalanche "
+              "tornado hurricane stranded trapped vanish vanished vanishes disappears disappeared stops stopped".split())      # UPDATE2 G15: a premise that is a danger
+TAG_MAX = 30                     # publish.clean_meta cuts a longer tag: a phrase over it is left out, never cut
+
+def search_phrases(row, n=5):
+    """UPDATE2 G15: up to n search phrases as people type them, built by code from the Short's own premise and title (no model call; only its own
+    words, so never another channel's name): 'what if <it>', 'what would happen if <it>', 'what to do if <it>' when the premise is a danger
+    (DANGER), and the subject's own words (its "subject", else its first topic word). Each at most TAG_MAX characters."""
+    def low(t): return " ".join(re.sub(r"[^A-Za-z0-9' ]", " ", str(t or "")).lower().split())
+    src = str(row.get("premise") or "").strip() or str(row.get("title") or "").strip()
+    m = re.match(r"\s*what\s+if\s+(.+)", src, re.I); it = low(m.group(1)) if m else ""
+    cands = [f"what if {it}", f"what would happen if {it}"] + ([f"what to do if {it}"] if set(it.split()) & DANGER else []) if it else []
+    cands.append(low(row.get("subject")) or " ".join(topic_words(row, 1)))
+    out = []
+    for c in cands:
+        if c and len(c) <= TAG_MAX and c not in out: out.append(c)
+    return out[:n]
+
 def _second(row):
     """UPDATE2 G8: one more sentence of the situation spoken to 'you' - the first sentence after the hook in the Short's script with 'you' or 'your'
     in it (code, from its own record; no model call); '' when there is none."""
@@ -163,12 +183,13 @@ def texts(row):
     {'youtube': {title, description, tags}, 'instagram': {caption}, 'facebook': {description}}. YouTube: the title is the title, the description
     opens on the hook. Instagram: the caption opens on the hook (its first line is what shows before 'more'); no link (a caption cannot carry one).
     Facebook: title, then hook. No ask anywhere: a Short asks for nothing. UPDATE2 G8: YouTube's description opens on the hook and, on a line
-    of its own, one more sentence of the situation spoken to 'you' (_second), then its lines, then 3 to 5 hashtags (yt_hashtags)."""
+    of its own, one more sentence of the situation spoken to 'you' (_second), then its lines, then 3 to 5 hashtags (yt_hashtags). UPDATE2 G15: its
+    tags are the three fixed words plus up to five search phrases from its own title and premise (search_phrases)."""
     title = " ".join(str(row.get("title") or "").split()); hook = _hook(row) or title
     def tags(p): return " ".join(hashtags(LIMITS[p]))
     two = _second(row) if _hook(row) else ""
     return {"youtube": {"title": title[:100], "description": "\n".join(x for x in (hook, two or None, "", PROMISE, HOW, " ".join(yt_hashtags(row))) if x is not None).strip(),
-                        "tags": list(dict.fromkeys([t.lstrip("#") for t in hashtags(8)] + ["what if"]))},
+                        "tags": list(dict.fromkeys([t.lstrip("#") for t in hashtags(8)] + ["what if"] + search_phrases(row)))},      # UPDATE2 G15: + its search phrases
             "instagram": {"caption": "\n".join(x for x in (hook, "", title, HOW, tags("instagram")) if x is not None).strip()},
             "facebook": {"description": "\n".join(x for x in (title, hook, HOW, tags("facebook")) if x is not None).strip()}}
 

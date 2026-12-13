@@ -117,14 +117,14 @@ ROW = {"id": "SHT", "kind": "short", "title": "The  Day the Moon Left", "format"
 
 def test_every_platform_gets_its_own_words_built_from_the_shorts_own_record(setting):
     t = REL.texts(ROW); yt, ig, fb = t["youtube"], t["instagram"]["caption"], t["facebook"]["description"]
-    assert yt["title"] == "The Day the Moon Left" and yt["description"].startswith("The Moon just left.\n") and yt["tags"] == ["whatif", "science", "what if"]
+    assert yt["title"] == "The Day the Moon Left" and yt["description"].startswith("The Moon just left.\n") and yt["tags"] == ["whatif", "science", "what if", "moon"]      # UPDATE2 G15
     assert ig.startswith("The Moon just left.\n") and fb.startswith("The Day the Moon Left\nThe Moon just left.")      # Instagram opens on the hook (its first line shows before 'more'); Facebook on the title
     assert len({yt["description"], ig, fb}) == 3 and all(REL.HOW in x for x in (yt["description"], ig, fb))                # three texts, each says how it was made
     assert all(REL.text_issues(p, x) == [] for p, x in (("youtube", yt["description"]), ("youtube", yt["title"]), ("instagram", ig), ("facebook", fb)))
     assert not [w for w in ("reality on trial", "subscribe", "#shorts", "link in bio", "Tuesday") if w.lower() in (yt["description"] + ig + fb + " ".join(yt["tags"])).lower()]
     setting("SHORT_HASHTAGS", "#a #b #c #d #e #f #g #a")
     t = REL.texts(ROW); assert t["youtube"]["description"].count("#") == 5 and t["instagram"]["caption"].count("#") == 5 and t["facebook"]["description"].count("#") == 3
-    setting("SHORT_HASHTAGS", ""); assert "#" not in REL.texts(ROW)["instagram"]["caption"] and REL.texts(ROW)["youtube"]["tags"] == ["what if"]
+    setting("SHORT_HASHTAGS", ""); assert "#" not in REL.texts(ROW)["instagram"]["caption"] and REL.texts(ROW)["youtube"]["tags"] == ["what if", "moon"]
     assert REL.texts(dict(ROW, script=""))["youtube"]["description"].startswith("The Day the Moon Left")       # no script on the record: the title stands in, never an empty line
 
 def test_a_text_that_carries_an_ask_a_courtroom_word_a_link_or_too_many_hashtags_is_recognised_and_ordinary_words_are_not():
@@ -160,7 +160,7 @@ def test_a_short_goes_out_as_three_native_uploads_of_one_master_and_every_row_ha
     for p in REL.PLATFORMS:
         assert set(rec[p]["receipts"]) == set(REL.rows_of(p)) and all(v[0] in REL.GOOD for v in rec[p]["receipts"].values()), (p, rec[p]["receipts"])
     yt = _sent(sid, "youtube"); ig = _sent(sid, "instagram"); fb = _sent(sid, "facebook")
-    assert yt["snippet"]["title"] == row["title"] and "#shorts" not in (yt["snippet"]["title"] + yt["snippet"]["description"]).lower() and yt["snippet"]["tags"] == ["whatif", "science", "what if"]
+    assert yt["snippet"]["title"] == row["title"] and "#shorts" not in (yt["snippet"]["title"] + yt["snippet"]["description"]).lower() and yt["snippet"]["tags"] == ["whatif", "science", "what if"] + REL.search_phrases(row)      # UPDATE2 G15
     assert yt["status"] == {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "embeddable": True, "license": "youtube", "containsSyntheticMedia": True}
     assert json.loads(ig["trial_params"]) == {"graduation_strategy": "SS_PERFORMANCE"} and ig["audio_name"] == core.channel_name() and ig["cover_url"].endswith("cover.jpg") and ig["is_ai_generated"] == "true" and "share_to_feed" not in ig
     assert fb["video_state"] == "PUBLISHED" and fb["is_ai_generated"] == "true" and len({yt["snippet"]["description"], ig["caption"], fb["description"]}) == 3      # never one text for all three
