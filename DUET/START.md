@@ -692,3 +692,25 @@ held); the bed 15.5 to 17.5 dB, read on the stems for formats A and B (on the fi
 (one paid sound a clip); no "is not laid" line. ANYTHING ELSE IS A FINDING: the Short's id, the check's name, its line.
 REPORT: DUET/REPORT_JOB_22.md on duet/final-check-4; push its first version after the first 3 rehearsals, then every 30
 minutes; first line "JOB 22 PART 1: n of 12 rehearsals ok, m of 20 Shorts ok" or "JOB 22 PART 1: RED" with the ids.
+
+### JOB 22 HEAD (PART 2, the joined head - THIS GOES FIRST): 58eb44543c1c42623a39b4dd9f5edfe1451e0ea5 on branch week-10dec-cand (written 20:52 UTC)
+This is the head the ONE paid push will carry: part 1's head + the last sound mend (the practice run's stand-in pictures
+are made distinct; short_scenes records its weakest cut) + seven dashboard and message mends + the Short's title line kept
+to the last frame (cell SHORT_TITLE_KEPT_ON TRUE; the unit suite runs it off through tests/conftest.py).
+DO, in this order, and push the report after each step:
+1. THE WHOLE UNIT SUITE in the six shards EXACTLY as .github/workflows/checks.yml splits and orders them (the same split:
+   GitHub's order is what must be green). Report every red test id with its shard, the cause in two lines, and whether it
+   is red alone. WATCH BY NAME: tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video (it failed once
+   on the laptop inside a 41-file run - "palace_health ... evidence needs a real date that is not in the future (got
+   2026-12-11)" - and passes alone): say its result in its shard and what ran before it.
+2. Every step of checks.yml outside pytest (restore, the dashboard's node tests, Plan Guard, the L1 trial).
+3. THE FREE REHEARSAL (the part 1 command (a)) at the minutes GitHub's step is expected to draw: EP202612140030 and every
+   5 minutes to EP202612140200 (19 ids). For each Short of each run: the part 1 line (format, status, bed dB and where it
+   was read, clip_sound rows against hero_clip rows) AND for the title line: "contract short: 7/7 pass" and
+   "contract short_file: 9/9 pass" are logged; work/<id>/captions.ass holds one "Style: Kept," line and one Dialogue line
+   of style Kept that runs past the Short's last second; for format B its text is never "DAY n". A Short with no Kept line
+   and every check passing is the designed fallback: count those.
+4. What is left of part 1 (its 12 rehearsals and 20 short-mode Shorts) runs on THIS head, not on 7ba2f83.
+FIRST LINE of DUET/REPORT_JOB_22.md: "JOB 22 PART 2: GREEN on <commit>: suite s1..s6 green, steps green, n of 19 rehearsals
+ok" - or "JOB 22 PART 2: RED on <commit>:" with every red id. Push a first version the moment step 1's first shard ends.
+The desk makes the paid push on this line. No product edit; never push to week-10dec-one or week-10dec-cand.
