@@ -48,7 +48,7 @@ def test_u13_to_u16_a_made_short_is_dry_does_not_fade_is_mastered_and_speaks_at_
     winners(setting)
     sc, v, pl, m, wd = made_a(tmp_path, setting, ep="SHU13")
     u = v["timeline"]["units"]
-    br = AB.bed_report(m["path"], u, pl); assert br["problems"] == [] and 17.0 <= br["under_db"] <= 23.0, br
+    br = AB.bed_report(m["path"], u, pl); assert br["problems"] == [] and 14.0 <= br["under_db"] <= 20.0, br      # the shipped 17 (13 Dec 2026; was 20), 3 dB either side
     lu, pk = AB.loudness(m["path"]); assert -15.0 <= lu <= -13.0 and pk <= -0.7, (lu, pk)
     ed = AB.end_db(m["path"], u); assert ed is not None and ed <= 13.0, ed
     assert float(u[0]["words"][0]["s"] if u[0].get("words") else u[0]["start"]) <= 0.4
