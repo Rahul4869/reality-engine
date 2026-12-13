@@ -1106,10 +1106,11 @@ def p_short_scenes(ctx):
     if sec > FMT.PLATFORM_MAX_S: return FAIL, f"{sec:.1f} s on the made file is over the platform's three minutes (a Short is at most {FMT.PLATFORM_MAX_S:g} s): it is never uploaded"      # the platform's three minutes
     try: r = AB.scenes_report(f["path"], f["plan"], str(f.get("format")))
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
-    if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
+    wk = f"; weakest planned cut {r['weakest']:g}, floor {r['floor']:g}" if r.get("weakest") is not None else ""      # SOUND S1: how near the pictures come to the floor (never a limit)
+    if r["problems"]: return FAIL, ("; ".join(r["problems"])[:380 - len(wk)] + wk)[:380]
     from whatifs import formats as FMT
     lo, hi = FMT.SHORTS[str(f.get("format"))]["scenes"]
-    return PASS, f"{r['found']} scenes counted on the made file, as planned (format {f.get('format')}: {lo} to {hi}); cuts at " + ", ".join(f"{c:g}" for c in r["cuts"][:16]) + " s"
+    return PASS, f"{r['found']} scenes counted on the made file, as planned (format {f.get('format')}: {lo} to {hi}){wk}; cuts at " + ", ".join(f"{c:g}" for c in r["cuts"][:16]) + " s"
 
 def p_short_bed(ctx):
     """JOB 3 (D7; point 4): A MUSIC BED UNDER THE VOICE, AN ACCENT ON EVERY SCENE CHANGE - on the made file, the level in the pauses away from a scene
