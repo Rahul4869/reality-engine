@@ -59,3 +59,31 @@ def test_q2_a_shorts_lines_follow_each_other_with_at_most_a_quarter_second_of_si
         return [round(float(b["start"]) - float(a["end"]), 3) for a, b in zip(u, u[1:])]
     old, new = gaps("0", "a"), gaps("0.25", "b")
     assert len(old) == len(new) >= 2 and max(old) > 0.3 and max(new) <= 0.25 + 0.02, (old, new)       # the beat before the last line was 0.35 s and more
+
+
+# ------------------------------------------------------------------ E3: the spoken word in the accent - only the colour moves
+def test_e3_the_word_being_spoken_takes_the_accent_and_the_caption_events_words_sizes_and_measure_stay(tmp_path, setting):
+    import re
+    import subprocess
+    import numpy as np
+    from tests.test_third_t10 import _unit
+    assert core.DEFAULTS["SHORT_CAPTION_LIT_ON"][0] == "TRUE"
+    words = [_unit("Your bath is boiling now.", 0.0)]
+    def made(on, name):
+        setting("SHORT_CAPTION_LIT_ON", on); pl = {"captions": {"words": 2}, "seconds": 3, "loop_at": 3}
+        a = AB.ass({"units": words}, str(tmp_path / f"{name}.ass"), pl, 1080, 1920); out = str(tmp_path / f"{name}.mp4")
+        caps = [ln.split(",,", 1)[1].split(",,", 1)[1] for ln in open(a, encoding="utf-8").read().splitlines() if ",Cap," in ln and ln.startswith("Dialogue:")]
+        times = [ln.split(",")[1:3] for ln in open(a, encoding="utf-8").read().splitlines() if ",Cap," in ln and ln.startswith("Dialogue:")]
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x4a5a6a:s=1080x1920:d=3:r=10", "-vf", f"ass={AB._q(a)}:fontsdir={AB._q(AB.fonts_dir())}",
+                        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-pix_fmt", "yuv444p", out], check=True, timeout=300)
+        return caps, times, pl, out
+    old, t_old, p_old, f_old = made("FALSE", "off"); new, t_new, p_new, f_new = made("TRUE", "on")
+    strip = lambda cs: [re.sub(r"\{\\1c[^}]*\}", "", c) for c in cs]
+    assert strip(new) == old and t_new == t_old and p_new["type"]["sizes"] == p_old["type"]["sizes"] and any(len(re.sub(r"[{][^}]*[}]", "", c).split()) > 1 for c in old), (new, old)      # same events, words, sizes, timing
+    acc = np.array([int(AB.lit_colour()[x:x + 2], 16) for x in (6, 4, 2)])                              # (r, g, b) of &HBBGGRR&
+    def amber(path, t):
+        fr = AB._frame(path, t, 1080, 1920)[int(1920 * 0.55):].astype(int)                                 # the captions' half
+        return max(int((np.abs(fr - c).max(axis=2) < 40).sum()) for c in (acc, acc[::-1]))           # in either channel order
+    assert amber(f_new, 0.5) > 30 and amber(f_old, 0.5) == 0, (amber(f_new, 0.5), amber(f_old, 0.5))      # BATH is being spoken at 0.5 s: lit
+    tr_old = AB.type_report(f_old, p_old, words); tr_new = AB.type_report(f_new, p_new, words)
+    assert abs(tr_new["cap_pct"] - tr_old["cap_pct"]) <= 0.3 and not [x for x in tr_new["problems"] if "captions" in x], (tr_old, tr_new)      # the caption check stays whole

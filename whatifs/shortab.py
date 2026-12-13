@@ -424,7 +424,23 @@ def _sentence_groups(ws, n, fits=None):
     return best[0][1] if best[0] else [ws[i:i + 1] for i in range(L)]
 
 
-def caption_groups(units, n, fits=None):
+def lit_colour():
+    """THE ONE PR E3 (13 Dec): the house accent (shorts2._accent, the kit's amber) as an ASS override colour &HBBGGRR&."""
+    from whatifs.shorts2 import _accent
+    r, g, b = _accent()[0]
+    return "&H%02X%02X%02X&" % (b, g, r)
+
+def lit_words(words, starts, a, e, colour):
+    """THE ONE PR E3 (13 Dec): a caption group of two or more words with the word being spoken in the accent - the same line, the same words and
+    widths, the same event and timing; only the colour moves (an instant \\t at each word's start, back to white at the next word's). One word, or
+    times that do not match the words: the words as they were."""
+    ws = words.split()
+    if len(ws) < 2 or len(ws) != len(starts): return words
+    ms = [max(0, int(round((float(t) - a) * 1000))) for t in starts] + [max(0, int(round((e - a) * 1000)))]
+    return " ".join("{\\1c&HFFFFFF&\\t(%d,%d,\\1c%s)\\t(%d,%d,\\1c&HFFFFFF&)}%s" % (ms[k], ms[k] + 1, colour, max(ms[k] + 1, ms[k + 1]), max(ms[k] + 2, ms[k + 1] + 1), w)
+                    for k, w in enumerate(ws))
+
+def caption_groups(units, n, fits=None, times=False):
     """[(start, end, words)] of the captions: J3 - two or three words a group (n = the format's caption_words), a group of one word only at the end
     of a sentence (_sentence_groups), each group from its first word until the next group starts (inside its unit) or its last word ends.
     JOIN5: `fits` (ass and type_report pass the same, from the measured font) - a pair too wide for the line at the floor goes a word at a time,
@@ -442,7 +458,8 @@ def caption_groups(units, n, fits=None):
         if cur: gs += _sentence_groups(cur, max(1, n), fits)
         for j, g in enumerate(gs):
             end = float(gs[j + 1][0]["s"]) if j + 1 < len(gs) else float(g[-1]["e"]) + 0.12
-            out.append((float(g[0]["s"]), max(float(g[0]["s"]) + 0.08, end), " ".join(_clean(x["w"]).upper() for x in g)))
+            out.append((float(g[0]["s"]), max(float(g[0]["s"]) + 0.08, end), " ".join(_clean(x["w"]).upper() for x in g))
+                       + ((tuple(float(x["s"]) for x in g),) if times else ()))      # THE ONE PR E3: times=True adds each word's start (ass lights the spoken word)
     return out
 
 
@@ -686,10 +703,10 @@ def ass(tl, path, pl, W, H):
     for k, sc_ in enumerate(scenes):                           # format B: the one wrong way and right way, as a badge on its scene
         tag = {"wrong": ("WRONG WAY", "&H002020D0"), "right": ("RIGHT WAY", "&H0030A030")}.get(str(sc_.get("role") or ""))
         if tag: ev.append(f"Dialogue: 3,{_ts(sc_['start'])},{_ts(sc_['end'])},Badge,,0,0,0,,{{\\3c{tag[1]}\\4c{tag[1]}}}{tag[0]}")
-    fits = _fits(W, H, m); cap_ws = []
-    for a, e, words in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits):
+    fits = _fits(W, H, m); cap_ws = []; lit = lit_colour() if S("SHORT_CAPTION_LIT_ON", bool) else ""
+    for a, e, words, starts in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True):
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
-        ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{words}"); cap_ws.append(_width(words, s, W, H, m))
+        ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
     cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
