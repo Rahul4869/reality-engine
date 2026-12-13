@@ -475,4 +475,6 @@ tests/test_v12_owner_face.py:107); node reads the machine's clock, which a Pytho
 than today the "5 hours old" snapshot is not old to node, so the page is rightly green. Red also at 13 Dec 15:00 for the same reason
 (a few hours ahead of the machine). Green on the real clock. No mend: under a whole-process clock (libfaketime) both sides agree.
 
+Plan Guard with all eight test-only mends of E1 and E2 applied together on ddff245a (to2, owner name, d2, f10, eleven, k12/m5, b8b, launch): GREEN.
+
 ### 1 Jan 00:30, 1 Feb 06:00, 14 Dec 00:30, 30 Jan 18:00, 13 Dec 15:00: running in that order
