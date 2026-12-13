@@ -1,6 +1,6 @@
 JOB 22 PART 2: RUNNING on 58eb445 (not a verdict yet): suite 0 of 6 parts green so far, steps green, 0 of 19 rehearsals ok so far, no red yet
 
-Written 21:06 UTC 13 Dec. Part 2 head 58eb44543c1c (week-10dec-cand); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 21:16 UTC 13 Dec. Part 2 head 58eb44543c1c (week-10dec-cand); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -12,16 +12,45 @@ the unit suite runs with no fonts folder, as on GitHub, where the font step come
 None so far.
 
 
+### R1 (PRODUCT, a clock fault; red from 18:30 to 24:00 UTC every day): tests/test_dash1_yardstick.py, both tests
+
+Seen: shard 5 at about 21:13 UTC, test_the_line_counts_his_days_from_the_first_post, 'Day 3 of 15' where 'Day 4 of 15' is expected. Red alone
+too. With the clock fixed (time-machine): both tests of the file pass at 05:00, 12:00 and 18:29 UTC and both fail at 18:31 and 23:59 UTC.
+Cause: dash._yardstick keeps a post when the UTC date of its ts (ts[:10]) is on or after FIRST15_FROM, which is an India date. From 18:30
+to 24:00 UTC the first post (made in India's small hours of that date) has a UTC date one day earlier and drops out, so day 1 moves.
+It is the product, not the test: a post he makes between 00:00 and 05:30 India time on his FIRST15_FROM day is left out of his yardstick.
+GitHub's paid check run between 18:30 and 24:00 UTC is red on this. Mend in the product (one line, for the desk; I made no product edit):
+
+```diff
+diff --git a/whatifs/dash.py b/whatifs/dash.py
+index b945f02..36aa567 100644
+--- a/whatifs/dash.py
++++ b/whatifs/dash.py
+@@ -442,7 +442,7 @@ def _yardstick(now=None):
+     days = S("FIRST15_DAYS", int); frm = str(S("FIRST15_FROM") or "").strip()[:10]
+     if days <= 0 or not frm: return ""
+     now = now or now_utc()
+-    posts = [p for p in _released_long(now) + _released_shorts() if str(p.get("at") or "")[:10] >= frm and parse_iso(p.get("at"))]
++    posts = [p for p in _released_long(now) + _released_shorts() if parse_iso(p.get("at")) and (parse_iso(p["at"]) + dt.timedelta(hours=5, minutes=30)).date().isoformat() >= frm]
+     if not posts: return ""
+     first = min(parse_iso(p["at"]) for p in posts); d0 = (first + dt.timedelta(hours=5, minutes=30)).date()
+     n = (_ist_today() - d0).days + 1
+```
+
+With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_rest_w7_weekly_yardstick.py, 4 tests) pass at 00:10, 05:00,
+10:00, 12:00, 18:31, 21:00 and 23:59 UTC. No test-only mend fits: the test is right to expect day 4.
+
+
 ## Step 1: the unit suite, six parts as checks.yml splits them (RE_SHARD=i/6, WI_NO_SKIPS=1, python -m pytest tests -q)
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 0 tests so far, 0 failed so far | 0 |
-| 2 | running, 0 tests so far, 0 failed so far | 0 |
-| 3 | running, 0 tests so far, 0 failed so far | 0 |
-| 4 | running, 59 tests so far, 0 failed so far | 0 |
-| 5 | running, 0 tests so far, 0 failed so far | 0 |
-| 6 | running, 95 tests so far, 0 failed so far | 0 |
+| 1 | running, 71 tests so far, 0 failed so far | 0 |
+| 2 | running, 1 tests so far, 0 failed so far | 0 |
+| 3 | running, 1 tests so far, 0 failed so far | 0 |
+| 4 | running, 84 tests so far, 0 failed so far | 0 |
+| 5 | running, 40 tests so far, 1 failed so far | 0 |
+| 6 | running, 106 tests so far, 0 failed so far | 0 |
 
 Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video: not reached yet
 
