@@ -49,7 +49,7 @@ def test_every_kind_with_a_default_handler_lapses_with_nothing_run(monkeypatch):
     for k in kinds: monkeypatch.setitem(NT.DEFAULTS, k, lambda row: ran.append(row["kind"]))
     ids = [_card(k, 24 * 20, ep="") for k in kinds]
     NT.expire_defaults()
-    assert ran == [] and [_row(a)["status"] for a in ids] == [("OPEN" if k in NT.RENEW_ALWAYS else NT.LAPSED) for k in kinds]      # the desk's word: risk_gone waits a fresh window, live
+    assert ran == [k for k in kinds if k in NT.PROTECTIVE] and [_row(a)["status"] for a in ids] == [("DEFAULTED" if k in NT.PROTECTIVE else NT.LAPSED) for k in kinds]      # MEND3 M2: a protective default runs
 
 def test_a_card_three_hours_late_in_a_running_pipeline_still_runs_its_default(monkeypatch):
     ran = _spy_special(monkeypatch)

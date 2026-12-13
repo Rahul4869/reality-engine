@@ -148,6 +148,7 @@ LAPSE_WORDS = "lapsed: its time ended while the pipeline was not running, so not
 def stale(row, now=None):
     """DASH1 L: is this open row's deadline more than CARD_LAPSE_H hours past (0 = off)? A running pipeline ticks several times a day and runs a due
     default within hours; a row this late is one whose time ended while nothing ran (a pause, an outage) - a card he never saw live."""
+    if row.get("kind") in PROTECTIVE: return False                    # MEND3 M2: a protective card is never stale - never lapsed, never hidden from either screen
     h = S("CARD_LAPSE_H", float); t = parse_iso(row.get("expires_at"))
     return bool(h > 0 and t and (now or now_utc()) - t > dt.timedelta(hours=h)) or aged(row, now)
 
@@ -175,7 +176,8 @@ def too_old(row, now=None, keys=("created",)):
     d = S("CARD_OLD_DAYS", float); c = next((t for t in (when((row or {}).get(k)) for k in keys) if t), None)
     return bool(d > 0 and c and (now or now_utc()) - c > dt.timedelta(days=d))
 
-RENEW_ALWAYS = ("risk_gone",)      # DASH1 L (the desk's word, 13 Dec 2026): a protective default (the uploads close for a video gone from YouTube) is never lapsed - the scan never cards a still-gone video again (org/risk.run) - at any age it waits a fresh window, live, and then runs
+PROTECTIVE = {"risk_gone"}      # MEND3 M2 (the desk's ruling, 13 Dec 2026; Duet R4): a protective default (the uploads close for a video gone from YouTube: reversible - an upload after
+#                                a real take-down is not) is never lapsed, renewed or hidden by the stale filter; late, it RUNS at the first tick, as before DASH1 (the lock alarm says so, with its undo tap)
 
 def renewable(row, now=None):
     """DASH1 L (the desk's rule, 13 Dec 2026): a row whose deadline ended more than CARD_LAPSE_H hours ago (a pause, an outage) but whose card is younger
@@ -183,15 +185,15 @@ def renewable(row, now=None):
     pipeline is never lost to an outage - so the next tick gives the same card a fresh window (its own length) instead of closing it. Older: it lapses."""
     _ensure_handlers()
     d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created")); t = parse_iso(row.get("expires_at")); h = S("CARD_LAPSE_H", float)
-    late = bool(h > 0 and c and t and row.get("kind") in DEFAULTS and not aged(row, now) and (now or now_utc()) - t > dt.timedelta(hours=h))
-    return late and (row.get("kind") in RENEW_ALWAYS or (d > 0 and (now or now_utc()) - c <= dt.timedelta(days=d)))
+    late = bool(h > 0 and c and t and row.get("kind") in DEFAULTS and row.get("kind") not in PROTECTIVE and not aged(row, now) and (now or now_utc()) - t > dt.timedelta(hours=h))
+    return late and d > 0 and (now or now_utc()) - c <= dt.timedelta(days=d)
 
 def renew(row, now=None):
     """DASH1 L: the card of `renewable` gets its window again from now (expires - created, at least one hour); nothing runs, nothing is closed."""
     now = now or now_utc(); c = parse_iso(row.get("created")); t = parse_iso(row.get("expires_at"))
     w = max(dt.timedelta(hours=1), (t - c) if c and t and t > c else dt.timedelta(hours=24))
     store().update("Owner_Actions", "id", row["id"], {"expires_at": (now + w).strftime("%Y-%m-%dT%H:%M:%SZ")})
-    why = "a protective default is never lapsed" if row.get("kind") in RENEW_ALWAYS else f"it is younger than {S('CARD_OLD_DAYS', float):g} days"
+    why = f"it is younger than {S('CARD_OLD_DAYS', float):g} days"
     log(f"{row['id']} ({row.get('kind')}): its time ended while the pipeline was not running; {why}, so it waits a fresh window")
 
 def lapse_words(row, now=None):
@@ -212,8 +214,8 @@ def overdue_words(row, now=None):
     if not t: return ""
     h = S("CARD_LAPSE_H", float)
     if not paused(): return f"Its time ended {his_time(t)}: {d} at the next check."
-    if h <= 0: return f"Its time ended {his_time(t)}, while paused: {d} at the first check after the pause."
-    c = parse_iso(row.get("created")); young = row.get("kind") in RENEW_ALWAYS or bool(c and (now or now_utc()) - c <= dt.timedelta(days=S("CARD_OLD_DAYS", float)) and row.get("kind") in DEFAULTS)
+    if h <= 0 or row.get("kind") in PROTECTIVE: return f"Its time ended {his_time(t)}, while paused: {d} at the first check after the pause."      # MEND3 M2
+    c = parse_iso(row.get("created")); young = bool(c and (now or now_utc()) - c <= dt.timedelta(days=S("CARD_OLD_DAYS", float)) and row.get("kind") in DEFAULTS)
     return (f"Its time ended {his_time(t)}, while paused: if you resume by {his_time(t + dt.timedelta(hours=h))}, {d} at the first check; later "
             + ("it waits for you again for as long as it did at first." if young else "it closes with nothing done."))
 
@@ -760,7 +762,7 @@ def expire_defaults(now=None):
                 except Exception as e: log(f"the late card {r.get('id')} was not given a fresh window: {scrub(e)[:120]}", "WARN")
             else: old.append(r)
             continue
-        if r.get("kind") in DEFAULTS and r.get("kind") not in RENEW_ALWAYS and too_old(r, now):      # MEND3 M1 (Duet R1): THE ONE PLACE defaults run - never for a card made more
+        if r.get("kind") in DEFAULTS and r.get("kind") not in PROTECTIVE and too_old(r, now):      # MEND3 M1 (Duet R1): THE ONE PLACE defaults run - never for a card made more
             old.append(r); continue                                                                  # than CARD_OLD_DAYS ago (a renewed card is judged again when its fresh window ends): it lapses
         status = "DEFAULTED" if r.get("default_action") else "EXPIRED"
         st.update("Owner_Actions", "id", r["id"], {"status": status, "answered_at": iso(), "answer": r.get("default_action") or ""})

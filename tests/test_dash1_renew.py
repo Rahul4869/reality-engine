@@ -45,7 +45,7 @@ def test_the_cell_at_0_lapses_every_late_card_as_l_did(monkeypatch, setting):
     NT.expire_defaults()
     assert ran == [] and next(r for r in _rows("special_ready") if r["id"] == aid)["status"] == NT.LAPSED
 
-def test_a_30_day_old_late_risk_gone_waits_a_fresh_window_live_then_closes_the_uploads(monkeypatch, setting):
+def test_a_30_day_old_late_risk_gone_runs_its_protective_default_at_the_first_tick(monkeypatch, setting):
     setting("TWO_SCREENS_ON", "TRUE")
     NT._ensure_handlers(); ran = []
     monkeypatch.setattr(NT, "_ensure_handlers", lambda: None)
@@ -55,11 +55,5 @@ def test_a_30_day_old_late_risk_gone_waits_a_fresh_window_live_then_closes_the_u
                                            "buttons": json.dumps([["I deleted it", "RISK MINE vid1"], ["Close the uploads now", "RISK CLOSE vid1"]]), "default_action": "the uploads close",
                                            "expires_at": _iso(made + dt.timedelta(hours=48)), "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "",
                                            "dedupe_key": "risk_gone|vid1", "urgent": "1"}])
-    NT.expire_defaults()                                                               # tick 1 after his Resume: nothing closes yet
-    row = next(r for r in _rows("risk_gone") if r["id"] == aid); left = NT.parse_iso(row["expires_at"]) - core.now_utc()
-    assert row["status"] == "OPEN" and dt.timedelta(hours=47) < left <= dt.timedelta(hours=48) and ran == [] and not _rows("lapsed")
-    from whatifs import dash as DS
-    card = next(c for c in DS.build_snapshot()["alarms"] if c["id"] == aid)
-    assert card["buttons"] and "Found " in card["text"] and "If you don't tap: the uploads close " in card["text"]      # live, with its plain line
-    NT.expire_defaults(core.now_utc() + dt.timedelta(hours=49))
-    assert ran == [aid] and next(r for r in _rows("risk_gone") if r["id"] == aid)["status"] == "DEFAULTED"      # its protective default runs, as in normal running
+    NT.expire_defaults()                                                               # MEND3 M2 (the desk's ruling; was "waits a fresh window, live"): tick 1 after his Resume runs it
+    assert ran == [aid] and next(r for r in _rows("risk_gone") if r["id"] == aid)["status"] == "DEFAULTED" and not _rows("lapsed")
