@@ -73,6 +73,7 @@ def fresh_store(tmp_path):
     core.set_setting("DUTIES_ON", "FALSE")      # RULING_B10D (4): the dated seed duty (2027-01-01) never makes another test depend on today's date; duties tests set TRUE
     core.set_setting("CLIP_SOUND_ON", "FALSE")      # TOOLS S1: the older tests pin today's sound and today's cost lines; the clips' own sounds have their own tests (tests/test_tools_clip_sound.py)
     core.set_setting("SEED_ON", "FALSE")      # SEED (12 Dec): the older tests run without the seed (their benches, judge calls and research agenda as written); its own tests: tests/test_seed_s.py
+    core.set_setting("SHORT_HOOK_WORDS_MAX", "12")      # UPDATE2 E2: the older tests' Shorts keep the hook of 12 words they were written to; the 8 of the new default has its own tests (tests/test_update2_e2.py)
     yield
     core._settings_cache = None
 
