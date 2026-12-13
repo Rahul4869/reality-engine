@@ -105,7 +105,7 @@ def test_the_one_time_move_puts_the_switch_and_the_list_on_his_sheet_and_moves_t
     done = M.update1_move(st)
     vals = {r["key"]: r["value"] for r in st.rows("Settings")}
     assert done[:3] == ["SMALL_WATCH_ON", "SMALL_WATCH_LIST", "OUTLIER_LAB_QUERY"] and vals["SMALL_WATCH_ON"] == "TRUE" and vals["SMALL_WATCH_LIST"] == "seed", (done, keys)
-    assert vals["SHORT_BED_UNDER_DB"] == "20" and vals["SHORT_VOICE_BY_S"] == "0.4"           # U13, U16: the old defaults (14 dB, 1.0 s) moved once
+    assert vals["SHORT_BED_UNDER_DB"] == "17" and vals["SHORT_VOICE_BY_S"] == "0.4"           # U13, U16: the old defaults (14 dB, 1.0 s) moved once
     assert vals["OUTLIER_LAB_QUERY"] == "what if you" and vals["UPDATE1_DONE"]
     setting("SMALL_WATCH_ON", "FALSE"); assert M.update1_move(st) == [] and core.S("SMALL_WATCH_ON") == "FALSE"      # never twice; his own value stays
 

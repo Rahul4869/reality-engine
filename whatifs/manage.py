@@ -1333,7 +1333,7 @@ UPDATE1_FLIPS = (("OUTLIER_LAB_QUERY", ("what if",)), ("SHORT_BED_UNDER_DB", ("1
 def update1_move(st):
     """ONE time (UPDATE 1, its own done cell UPDATE1_DONE), in the manner of mix_c_move: the small-channel watch's switch and list reach his Sheet as
     rows of their own, at their shipped values (a key his Sheet lacks is read at its default; written so he sees them and can add a channel) - a row he
-    already has is never overwritten; and OUTLIER_LAB_QUERY (the niche's words), SHORT_BED_UNDER_DB (14 -> 20) and SHORT_VOICE_BY_S (1.0 -> 0.4) move
+    already has is never overwritten; and OUTLIER_LAB_QUERY (the niche's words), SHORT_BED_UNDER_DB (14 -> 17) and SHORT_VOICE_BY_S (1.0 -> 0.4) move
     only while they still hold the old default (a value he typed stays). The done cell keeps what it found. Never runs twice. Returns the cells written."""
     if str(S("UPDATE1_DONE") or "").strip(): return []
     have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []

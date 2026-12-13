@@ -12,13 +12,13 @@ from whatifs.org import shortseat as SEAT
 
 def winners(setting):
     for k, v in (("SHORT_WPS", "3.0"), ("SHORT_BED_PAD_ON", "FALSE"), ("SHORT_LUFS", "-14"), ("SHORT_TRUE_PEAK_DB", "-1"), ("SHORT_END_WITHIN_DB", "13"),
-                 ("SHORT_BED_UNDER_DB", "20"), ("SHORT_VOICE_BY_S", "0.4")): setting(k, v)
+                 ("SHORT_BED_UNDER_DB", "17"), ("SHORT_VOICE_BY_S", "0.4")): setting(k, v)
 
 
 def test_the_cells_ship_as_measured():
     d = core.DEFAULTS
     assert (d["SHORT_WPS"][0], d["SHORT_BED_PAD_ON"][0], d["SHORT_LUFS"][0], d["SHORT_TRUE_PEAK_DB"][0], d["SHORT_END_WITHIN_DB"][0], d["SHORT_BED_UNDER_DB"][0],
-            d["SHORT_VOICE_BY_S"][0]) == ("3.0", "FALSE", "-14", "-1", "13", "20", "0.4")
+            d["SHORT_VOICE_BY_S"][0]) == ("3.0", "FALSE", "-14", "-1", "13", "17", "0.4")
 
 
 def test_u12_the_script_is_written_and_the_guide_directed_for_three_words_a_second(setting):
