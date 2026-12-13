@@ -45,6 +45,7 @@ KINDS = {
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
     # INFORM, what was done - by group
     **_kinds(INFORM, "decided", "strategy", "decided_post", "pick_ack", "sheets_locked", "special_held", "appetite", "dept_line"),      # v12 V4b step 6c: "appetite" - the early release told, its Undo and Bring it back
+    **_kinds(INFORM, "decided", "lapsed"),      # DASH1 L: the one line that old items whose time ended while the pipeline was not running were closed with nothing done (written closed: 48 hours, then it leaves)
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "posted", "cold_start"),      # UPDATE 1 U5: cold start told once (coldstart.cold_tell) - what changed by itself and the one hand check; it leaves when a Short passes the line
@@ -71,6 +72,7 @@ def group(kind):
 
 NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or alarm him - what a list row and the dashboard call it (within 24 characters, WhatsApp's limit for a row's title); a layman reads these, never the code's word
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
+    "lapsed": "Old items closed",      # DASH1 L
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "Production stopped", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private",
@@ -113,7 +115,7 @@ def group_rows(g, now=None, limit=20):
     else:
         now = now or now_utc(); since = (now - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
         rows = [r for r in store().rows("Owner_Actions")
-                if (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED"))
+                if (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED") and not stale(r, now))      # DASH1 L: one past its lapse is listed nowhere
                 or (g == "decided" and r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since)
                 or (g == "decided" and r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since)]      # PK1: closed by itself, 48 hours
     return sorted(rows, key=lambda r: str(r.get("created") or ""), reverse=True)[:limit]
@@ -135,9 +137,52 @@ def asks(row):
     return any(str(v).strip().split(" ")[0].upper() not in _SEEN_VERBS for _l, v in btns if str(v).strip())
 
 def needs(rows=None):
-    """THE one definition of "Needs you": open HOLD rows, open CARD rows that ask him (`asks`), and open rows of a kind the register does not know."""
+    """THE one definition of "Needs you": open HOLD rows, open CARD rows that ask him (`asks`), and open rows of a kind the register does not know.
+    DASH1 L: never a row whose deadline passed more than CARD_LAPSE_H hours ago (`stale`): it no longer waits for him - the next tick closes it with nothing done."""
     rows = open_rows() if rows is None else [r for r in rows if r.get("status") in ("OPEN", "QUEUED")]
-    return [r for r in rows if r.get("kind") not in KINDS or klass(r.get("kind")) == HOLD or (klass(r.get("kind")) == CARD and asks(r))]
+    return [r for r in rows if not stale(r) and (r.get("kind") not in KINDS or klass(r.get("kind")) == HOLD or (klass(r.get("kind")) == CARD and asks(r)))]
+
+# ------------------------------------------------------------------ DASH1 L (the desk's ruling, 13 Dec 2026): A CARD THAT WENT STALE WHILE THE PIPELINE WAS NOT RUNNING LAPSES WITH NOTHING DONE
+LAPSED = "LAPSED"      # the status of a row closed by `lapse`: its default did not run; the row and what it concerned are kept
+LAPSE_WORDS = "lapsed: its time ended while the pipeline was not running, so nothing was done"      # the row's answer (what a late tap is told: `settled`)
+
+def stale(row, now=None):
+    """DASH1 L: is this open row's deadline more than CARD_LAPSE_H hours past (0 = off)? A running pipeline ticks several times a day and runs a due
+    default within hours; a row this late is one whose time ended while nothing ran (a pause, an outage) - a card he never saw live."""
+    h = S("CARD_LAPSE_H", float); t = parse_iso(row.get("expires_at"))
+    return bool(h > 0 and t and (now or now_utc()) - t > dt.timedelta(hours=h))
+
+def overdue(row, now=None):
+    """DASH1 L (4): is this row's deadline past? Its default runs at the next tick (or it lapses): both screens offer it no live tap and never say "in now"."""
+    t = parse_iso(row.get("expires_at")); return bool(t and (now or now_utc()) >= t)
+
+def overdue_words(row, now=None):
+    """DASH1 L (4): what an open row past its deadline does, in his words - the line both screens show in place of its taps."""
+    from whatifs.manage import paused
+    t = parse_iso(row.get("expires_at")); d = str(row.get("default_action") or "it closes").strip().rstrip(".")
+    if not t: return ""
+    h = S("CARD_LAPSE_H", float)
+    if not paused(): return f"Its time ended {his_time(t)}: {d} at the next check."
+    if h <= 0: return f"Its time ended {his_time(t)}, while paused: {d} at the first check after the pause."
+    return f"Its time ended {his_time(t)}, while paused: if you resume by {his_time(t + dt.timedelta(hours=h))}, {d} at the first check; later it closes with nothing done."
+
+def lapse(rows, now=None, tell=True):
+    """DASH1 L: close `rows` as LAPSED - their default handler does NOT run (nothing posted, merged or changed) and nothing is deleted: the row keeps its
+    kind, text and episode, the made video and the branch stay where they are. `tell`: ONE closed row "Old items closed" (both screens show it 48 hours as
+    a row closed by itself, the digest lists it once, then it leaves) - never a flood. Never raises; returns how many were closed."""
+    now = now or now_utc(); n = 0
+    for r in rows:
+        try: store().update("Owner_Actions", "id", r["id"], {"status": LAPSED, "answered_at": iso(now), "answer": LAPSE_WORDS[:120], "channel": "lapse"}); n += 1
+        except Exception as e: log(f"the stale row {r.get('id')} was not closed: {scrub(e)[:120]}", "WARN")
+    if n: log(f"{n} owner row(s) whose time ended more than {S('CARD_LAPSE_H', float):g} hours ago closed as {LAPSED}: no default ran")
+    if n and tell:
+        txt = f"{n} old item{'s' if n != 1 else ''} from before the pause {'were' if n != 1 else 'was'} closed. Nothing was posted, merged or changed."
+        try:
+            store().append("Owner_Actions", [{"id": _new_id(), "created": iso(now), "tier": "week", "kind": "lapsed", "episode_id": "", "text": txt, "buttons": "[]",
+                                              "default_action": "", "expires_at": "", "status": "ANSWERED", "answered_at": iso(now), "answer": f"{SELF_CLOSED}: nothing was needed",
+                                              "channel": "self", "delivered_at": "", "dedupe_key": f"lapsed|{iso(now)}", "urgent": ""}])
+        except Exception as e: log(f"the line about the closed old items was not written: {scrub(e)[:120]}", "WARN")
+    return n
 
 def _on():
     return S("TWO_SCREENS_ON", bool)
@@ -583,7 +628,8 @@ def settled(row):
     st, a = str(row.get("status") or ""), str(row.get("answer") or "").strip().rstrip(".")
     try: label = next((str(l) for l, v in json.loads(row.get("buttons") or "[]") if str(v) == a), "")
     except Exception: label = ""
-    if st == "DEFAULTED": what = f"it ran by default ({a or row.get('default_action') or 'nothing changed'})"
+    if st == LAPSED: what = "its time ended while the pipeline was not running, so it closed with nothing done"      # DASH1 L
+    elif st == "DEFAULTED": what = f"it ran by default ({a or row.get('default_action') or 'nothing changed'})"
     elif st == "EXPIRED": what = "it closed by itself; nothing was needed"
     elif a.startswith(SELF_CLOSED): what = "it " + a
     elif a.startswith("done: "): what = a[len("done: "):]
@@ -604,6 +650,8 @@ def answer(aid, choice, who="owner"):
                     or (row["kind"] == "duty" and str(r.get("dedupe_key") or "").split("|", 1)[-1] == tail))), None)
         if new: return answer(new["id"], choice, who)
     if row.get("status") not in ("OPEN", "QUEUED"): return settled(row)
+    if stale(row):                                                # DASH1 L: a tap on an old message whose time ended long ago acts on nothing - it closes, and he is told so
+        lapse([row], tell=False); return settled(dict(row, status=LAPSED, answer=LAPSE_WORDS))
     st.update("Owner_Actions", "id", aid, {"status": "ANSWERED", "answered_at": iso(), "answer": str(choice)[:120], "channel": who})
     _default_alarms_gone()                                        # REVIEW1 A9: his tap settles the card - an alarm of its failed default leaves now
     out = ""
@@ -618,13 +666,15 @@ def answer(aid, choice, who="owner"):
 
 
 def expire_defaults(now=None):
-    """Silence = the default. Runs the registered default and marks the row DEFAULTED (or EXPIRED when there is no default); a default that raised is opened again for the next tick (P2-M3)."""
+    """Silence = the default. Runs the registered default and marks the row DEFAULTED (or EXPIRED when there is no default); a default that raised is opened again for the next tick (P2-M3).
+    DASH1 L: a row whose deadline passed more than CARD_LAPSE_H hours ago is never defaulted: it LAPSES (`lapse`) - no default runs, one line says so."""
     _ensure_handlers()
-    now = now or now_utc(); st = store(); n = 0
+    now = now or now_utc(); st = store(); n = 0; old = []
     for r in st.rows("Owner_Actions"):
         if r.get("status") not in ("OPEN", "QUEUED"): continue
         t = parse_iso(r.get("expires_at"))
         if not t or now < t: continue
+        if stale(r, now): old.append(r); continue
         status = "DEFAULTED" if r.get("default_action") else "EXPIRED"
         st.update("Owner_Actions", "id", r["id"], {"status": status, "answered_at": iso(), "answer": r.get("default_action") or ""})
         d = DEFAULTS.get(r.get("kind"))
@@ -640,6 +690,7 @@ def expire_defaults(now=None):
                 except Exception as x: log(f"the alarm for the failed default of {r['id']} was not sent: {scrub(x)[:120]}", "WARN")
                 continue
         n += 1
+    if old: lapse(old, now)
     _default_alarms_gone(now)
     return n
 

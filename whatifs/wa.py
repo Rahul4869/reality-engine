@@ -186,6 +186,7 @@ def _decision(r):
     the time is always whole - a default too long for the row (LIST_DESC) is shortened at a word, with "...", never the time."""
     from whatifs import notify as NT
     d = str(r.get("default_action") or "it waits for your tap"); at = _hhmm(r.get("expires_at"))
+    if NT.overdue(r): return (f"CARD|{r['id']}", NT.name(r.get("kind")), "Its time ended: " + d[:LIST_DESC - 16].rstrip(" ,;:-"))      # DASH1 L (4): never a past time as if it were ahead
     if not at: return (f"CARD|{r['id']}", NT.name(r.get("kind")), d)
     tail = f" at {at}"; room = LIST_DESC - len(tail)
     if len(d) > room:
@@ -239,7 +240,7 @@ def _push_list(kind, now, text):
         more = len(rows) - 10
         line = f"Needs you: {len(rows)} decision{'s' if len(rows) != 1 else ''}." + (f" And {more} more on the dashboard." if more > 0 else "")
         if in_window(now): return send_list(line, "Open", [_decision(r) for r in rows[:10]], kind="needs", now=now)
-        first = rows[0] if rows else {}
+        first = next((r for r in rows if not NT.overdue(r)), {})      # DASH1 L (4): "the first closes on" names a time still ahead
         head = line + (f" The first closes on {_hhmm(first.get('expires_at'))}: {first.get('default_action')}." if first.get("expires_at") and first.get("default_action") else "")
         return send_open(OPEN_LABELS["needs"], head, "OPEN|needs", kind="needs", now=now)
     if in_window(now): return send_list(text or OPEN_LABELS["morning"], "Open", _menu_rows(), kind="morning", now=now)
@@ -303,10 +304,11 @@ def send_card(aid):
     row = next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), None)
     if not row: send_text("That message is no longer open."); return "(no such row)"
     btns = json.loads(row.get("buttons") or "[]"); at = _hhmm(row.get("expires_at"))
-    tail = f"If you do nothing: {row['default_action']}" + (f" (from {at})" if at else "") + "." if row.get("default_action") else ""
     from whatifs import notify as NT                                     # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
+    late = row.get("status") in ("OPEN", "QUEUED") and NT.overdue(row)      # DASH1 L (4): past its deadline - what happens in words, and no live tap
+    tail = NT.overdue_words(row) if late else f"If you do nothing: {row['default_action']}" + (f" (from {at})" if at else "") + "." if row.get("default_action") else ""
     text = NT.phone(row, tail) if NT.phone_on() else str(row.get("text") or "") + ("\n" + tail if tail else "")
-    pairs = [(str(lbl), f"ACT|{aid}|{i}") for i, (lbl, _v) in enumerate(btns)] if row.get("status") in ("OPEN", "QUEUED") else []
+    pairs = [(str(lbl), f"ACT|{aid}|{i}") for i, (lbl, _v) in enumerate(btns)] if row.get("status") in ("OPEN", "QUEUED") and not late else []
     if len(pairs) > 3: send_list(text, "Choose", [(p, lbl, _own_line(row, lbl)) for lbl, p in pairs])
     elif pairs: send_buttons(text, pairs)
     elif btns and row.get("status") not in ("OPEN", "QUEUED"): text = NT.settled(row); send_text(text)      # TOOLS JOIN list R (job 16 T4; Duet's 4bb2f7a, on REVIEW1 A11's words): a settled question is never asked again - he reads what happened to it

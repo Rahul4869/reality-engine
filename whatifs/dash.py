@@ -55,8 +55,10 @@ def _builds(r):
     return "" if words == str(r.get("text", "")) else f"Build this? {words}"
 
 def _verbs(r):
-    """FINISHED BY FABLE (CB-7): the taps an OPEN row still offers, in the docket's shape {label: "ACT|<id>|<i>"} (`route` answers them); a closed row offers none."""
-    if r.get("status") not in ("OPEN", "QUEUED"): return {}
+    """FINISHED BY FABLE (CB-7): the taps an OPEN row still offers, in the docket's shape {label: "ACT|<id>|<i>"} (`route` answers them); a closed row offers none.
+    DASH1 L (4): nor does a row past its deadline (its default runs at the next tick, or it lapses)."""
+    from whatifs import notify as NT
+    if r.get("status") not in ("OPEN", "QUEUED") or NT.overdue(r): return {}
     try: btns = json.loads(r.get("buttons") or "[]")
     except Exception: btns = []
     return {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}
@@ -104,9 +106,11 @@ def _docket():
         exp = parse_iso(r.get("expires_at")); created = parse_iso(r.get("created"))
         txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
         if r.get("kind") == "idea": txt = _builds(r) or txt                  # PATCH2 O2: an idea card shows the words its tap (ACT) builds, whole
+        late = two and NT.overdue(r)                                          # DASH1 L (4): past its deadline - no live tap, never "in now": what happens, in words
         cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": txt if r.get("kind") == "idea" or two else txt[:400],      # TOOLS PART B W2: `_text` cut it already, never half a sentence
-                      "default_label": r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
-                      "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": verbs, **({"links": _links(r)} if two else {})})
+                      "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
+                      "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": {} if late else verbs,
+                      **({"links": _links(r)} if two else {}), **({"overdue": True} if late else {})})
     # title/thumbnail picks still open (before the 2-hour freeze)
     eps = {e.get("episode_id"): e for e in st.rows("Episodes")}
     by = {}
@@ -309,9 +313,9 @@ def _alarms(two):
     """The open rows of class ALARM, newest first (pinned first on Home): an incident with its count and the time of its newest firing."""
     from whatifs import notify as NT
     if not two: return []
-    rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM]
-    return [{"id": r["id"], "kind": r.get("kind"), "title": _text(r, 90), "text": _text(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
-             "buttons": {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
+    rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]      # DASH1 L: one past its lapse is listed nowhere
+    return [{"id": r["id"], "kind": r.get("kind"), "title": _text(r, 90), "text": _text(r) + (" " + NT.overdue_words(r) if NT.overdue(r) else ""), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
+             "buttons": {} if NT.overdue(r) else {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
             for r in sorted(rows, key=lambda x: str(x.get("created") or ""), reverse=True)]
 
 def _groups(two, now=None):

@@ -774,6 +774,7 @@ function caseCard(c, say) {
   const ran = /^ran by default/.test(c.default_label || "");      // a card says what is true of it
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
   const fuse = c.kind === "decided" ? (ran ? `<div class="fuse"><p><b>${esc(c.default_label)}</b>${c.default_at ? ", " + esc(ago(c.default_at)) : ""}.</p></div>` : "")
+    : c.overdue ? `<div class="fuse"><p>${esc(c.default_label)}</p></div>`
     : deadline ? `<div class="fuse"><div class="fuse-line"><i style="width:${pct.toFixed(1)}%"></i></div>
       <p>If you don't tap: <b>${esc(c.default_label)}</b> in ${esc(left(c.default_at))}.</p></div>`
     : `<div class="fuse"><p class="muted">No deadline: it waits for your tap.</p></div>`;
@@ -837,7 +838,7 @@ function needRow(it) {
   if (expanded.has(c.id)) return `<div class="opened">${caseCard(c, true)}${less(c.id)}</div>`;
   const vs = Object.entries(c.verbs || {}), links = (c.links || []).filter(u => /^https:\/\//.test(u));
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
-  const sub = deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";
+  const sub = c.overdue ? String(c.default_label || "") : deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";      // DASH1 L (4): past its deadline - its own words, never "in now"
   const one = vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's answer sits on the row
   const two = c.kind !== "pick" && vs.length === 2;      // finish-7dec 13 (ONE TAP): a card with two answers (Approve, Remake; Merge now, Reject) shows both on its row
   const main = c.kind === "pick" ? "" : two ? `<div class="nbtns">${verbButtons(c)}</div>`
