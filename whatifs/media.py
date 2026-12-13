@@ -175,7 +175,7 @@ def video_args(model, image_url, prompt, hero=False):
 
 RETIRED_MODELS = ("fal-ai/veo3.1", "fal-ai/kling-video/v2.1/")          # v10.1: retired or being retired on fal (Nov 2026)
 
-def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model=None):
+def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model=None, tail=""):      # tail: THE ONE PR F1L - words that go LAST, after the style lock (a Short's first picture)
     w = w or S("STILL_W", int); h = h or S("STILL_H", int)
     from whatifs import v91 as V91
     if V91.on("LIGHTING_DIRECTIVE_ON"):                      # v9.1: lighting + composition directive (the style lock is added after it, never cut)
@@ -201,6 +201,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
         sw = style_words()
         if sw and sw not in prompt: prompt = prompt.rstrip(". ") + ". " + sw
     except Exception: pass
+    if str(tail or "").strip() and not premium: prompt = prompt.rstrip(". ") + ". " + str(tail).strip()      # THE ONE PR F1L: after the lock and the look, so they win for this picture
     args = {"prompt": prompt, "image_size": {"width": w, "height": h}, "num_images": 1, "enable_safety_checker": True}
     if not premium: args["num_inference_steps"] = 4
     else: args["safety_tolerance"] = "2"

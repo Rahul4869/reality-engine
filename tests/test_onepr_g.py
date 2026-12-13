@@ -147,3 +147,21 @@ def test_v1_the_months_elevenlabs_stop_is_usd_10_and_a_sheet_still_at_6_moves_on
     setting("UPDATE1_DONE", ""); setting("ELEVEN_MONTH_USD", "6"); M.update1_move(core.store()); assert core.S("ELEVEN_MONTH_USD") == "10"
     setting("UPDATE1_DONE", ""); setting("ELEVEN_MONTH_USD", "8"); M.update1_move(core.store()); assert core.S("ELEVEN_MONTH_USD") == "8"       # a value he typed stays
     setting("ELEVEN_MONTH_USD", "10"); assert EL.door(0.5, "voice", spent=9.4)[0] and not EL.door(0.7, "voice", spent=9.4)[0]           # the stop reads 10
+
+
+# ------------------------------------------------------------------ F1L: a Short's first picture carries its own light words, last, after the style lock
+def test_f1l_a_shorts_first_picture_carries_its_light_words_last_and_nothing_else_changes(setting, monkeypatch):
+    import inspect
+    from whatifs import media as MD
+    words = core.DEFAULTS["SHORT_FIRST_LIGHT"][0]; assert words.startswith("clear bright light on the subject") and SH._f1l() == {"tail": words}
+    sent = []
+    monkeypatch.setattr(MD, "FAKE", False); monkeypatch.setattr(MD, "fal_allowed", lambda: True); monkeypatch.setattr(MD, "cost", lambda *a, **k: None)
+    monkeypatch.setattr(MD, "fal_run", lambda m, args, **k: (sent.append(args["prompt"]), {"images": [{"url": "u"}]})[1]); monkeypatch.setattr(MD, "_paid_dl", lambda url, path: None)
+    setting("MODEL_STEWARD_ON", "FALSE")
+    MD.still("a red barn in a wide field", "f0.png", "SHF1L", seed="SHF1L|0", w=720, h=1280, **SH._f1l())
+    MD.still("a red barn in a wide field", "f0.png", "SHF1L", seed="SHF1L|0", w=720, h=1280)
+    lock = str(core.S("STYLE_LOCK")).strip()
+    assert sent[0] == sent[1].rstrip(". ") + ". " + words and lock in sent[1] and sent[0].index(lock) < sent[0].index(words), sent      # last, after the lock; without it: as before
+    setting("SHORT_FIRST_LIGHT", ""); assert SH._f1l() == {}                                                                     # empty: nothing is passed, the call as before
+    src = inspect.getsource(SH.make)
+    assert src.count("_f1l()") == 2 and '**({} if s["i"] else _f1l())' in src and 'seed=f"{ep}|0|light", w=sw, h=sh, **_f1l())' in src      # the first picture and its one remake only

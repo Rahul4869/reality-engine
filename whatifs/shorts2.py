@@ -484,6 +484,11 @@ def _cold():
         return RSK.mode() if RSK.cold_start()["on"] else ""
     except Exception as e: log(f"Shorts: cold start was not read ({scrub(e)[:100]})", "WARN"); return ""
 
+def _f1l():
+    """THE ONE PR F1L: the words of SHORT_FIRST_LIGHT as still()'s tail for a Short's FIRST picture and its one remake; empty cell = nothing passed (the call as before)."""
+    w = str(S("SHORT_FIRST_LIGHT") or "").strip()
+    return {"tail": w} if w else {}
+
 def _still_size():
     """A vertical 9:16 picture as large as the long side of the long video's stills (multiples of 16)."""
     h = S("STILL_W", int) // 16 * 16; return int(h * 9 / 16) // 16 * 16, h
@@ -1115,11 +1120,11 @@ def make(sc, v, pl, ep, wd):
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
             pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
-            if s.get("src") == "picture" or not clips: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh); pics += 1
+            if s.get("src") == "picture" or not clips: MD.still(pp, img, ep, seed=f"{ep}|{s['i']}", w=sw, h=sh, **({} if s["i"] else _f1l())); pics += 1      # F1L: the first picture's own light
             else: _frame_at(clips[-1], (float(prev["end"]) - float(prev["start"])) / slow_of(prev), img)      # the frame the clip before was showing when its shot ended
             if not s["i"] and S("SHORT_SIGHTS_ON", bool):           # PR14: frame 1 measured BEFORE its clip is bought; under the floor + SEAT.FIRST_MARGIN (THIRD PR) it is made ONCE more in clear light
                 first = _first_light(img)
-                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh); pics += 1; first = dict(_first_light(img), remade=True)
+                if not first["ok"] or first["luma"] < first["luma_min"] + SEAT.FIRST_MARGIN or first["contrast"] < first["contrast_min"] + SEAT.FIRST_MARGIN: MD.still(pp + FIRST_LIGHT, img, ep, seed=f"{ep}|0|light", w=sw, h=sh, **_f1l()); pics += 1; first = dict(_first_light(img), remade=True)
                 if not first["ok"]:                                  # THE ONE PR D4 (review 20D 4 ii): made again and still under the floor - held BEFORE any clip is bought
                     raise RuntimeError(f"frame 1 stays too dark or flat for a phone even made again in clear light (mean grey {first['luma']:g}, at least {first['luma_min']:g}; "
                                        f"spread {first['contrast']:g}, at least {first['contrast_min']:g}): held before its clips were bought, none paid")
