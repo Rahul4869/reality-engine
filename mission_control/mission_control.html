@@ -1115,7 +1115,7 @@ function controlsCard() {
       ${"character_theater" in st || "character_theater" in sw ? tg("character_theater", "Characters on screen", "Your approved character portraits appear in the videos.") : ""}
       ${"clip_sound" in st || "clip_sound" in sw ? tg("clip_sound", "Real sound under every clip", "A sound model watches each moving clip and makes the sound of what it shows, under the voice. About Rs 2.5 a Short. Off: the sound made by code.") : ""}
       ${S.program && "shorts_series" in S.program ? tp("shorts_series", "Shorts Series - kept for the day you are in the Partner Program; nothing changes today") + tp("hype_ask", "Ask for Hype - kept for the day you are in the Partner Program; nothing changes today") : ""}
-      ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>Every topic starts as a Short. Each one is animated in every second.</small></p>
+      ${known(st.shorts_per_week) ? `<div class="switch-row"><p>Shorts a week<small>Every topic starts as a Short. A tap sets how many a week at once, from the next Short on${known(((S.videos || {}).cost || {}).short_inr) ? `; each Short costs about ${inr(S.videos.cost.short_inr)}` : ""}.</small></p>
         <div class="stepper"><button data-step="-1" aria-label="Fewer Shorts">−</button><output id="spd">${st.shorts_per_week}</output><button data-step="1" aria-label="More Shorts">+</button></div></div>` : ""}
       <div class="actions"><button class="btn ghost wide" data-undo="1">Undo the last change</button>
         <a class="btn wide" href="${S.whatsapp ? "https://wa.me/" + esc(S.whatsapp) : "#"}" ${S.whatsapp ? 'target="_blank" rel="noopener"' : 'aria-disabled="true"'} data-wa="1">Talk it through on WhatsApp</a></div>
