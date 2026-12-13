@@ -437,6 +437,19 @@ index b2054f1..f998b88 100644
 ```
 
 ### The six shards on ddff245a
+RESULT (checks.yml's way: six shards, WI_NO_SKIPS=1, no fonts folder, Python 3.11; started 08:41 UTC):
+| shard | first pass                         | minutes |
+| 1/6   | 7 failed, 761 passed, 217 errors   | 173     |
+| 2/6   | 10 failed, 732 passed, 236 errors  | 162     |
+| 3/6   | 5 failed, 702 passed, 248 errors   | 165     |
+| 4/6   | 12 failed, 721 passed, 220 errors  | 170     |
+| 5/6   | 12 failed, 694 passed, 245 errors  | 162     |
+| 6/6   | 5 failed, 733 passed, 239 errors   | 167     |
+Every error is "No space left on device" (my machine's disk, see the note below). Every id reported ERROR or FAILED was run again on
+ddff245a: shards 2, 3, 5 (756 ids): 12 failed, 744 passed, 0 errors (49 min); shards 1, 4, 6 (700 ids): 11 failed, 689 passed,
+0 errors (55 min). So the whole suite on ddff245a has 23 red tests and no others, all traced above: E1-1 (1), E1-2 (1), E1-3 (10,
+the money fault), E1-4 (1), E1-5 (2), E1-6 (2), E1-7 (2), E1-8 (2), E1-9 (2). With the eight test-only mends, 13 of them are green;
+the 10 of E1-3 wait on the desk's money decision.
 DISK NOTE (my machine, not the product): around 11:00-11:30 UTC this machine's disk allowance ran out (old test folders from
 earlier rounds in /tmp). Every shard took a stretch of "OSError: [Errno 28] No space left on device" errors (about 200-250 each) and the
 calendar run of 1 Jan errored the same way. I cleared the old folders (27 GB free again). Nothing is counted from that stretch: every id a
