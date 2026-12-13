@@ -282,7 +282,8 @@ def test_j7_guard_b_at_5800_in_january_a_repair_starts_from_the_free_part_and_th
     and the reserve still covers the bridge."""
     from tests.test_tools_partb_money import JAN
     BLD, started = _repair_door(setting, monkeypatch, JAN, 5800)
-    sp0 = G.split(); assert sp0["reserve_bridge_inr"] == 61 and sp0["fits"] and sp0["fit"] == 12, sp0
+    from whatifs import costguard as CG
+    sp0 = G.split(); assert abs(sp0["reserve_bridge_inr"] - (61 + 12 * CG.hook_call_inr("judge"))) <= 1 and sp0["fits"] and sp0["fit"] == 12, sp0      # 21E E1-3 under ruling (b): Rs 61 + the 12 Shorts' first-line judge calls at its true price (Flash, Rs 0.45 each)
     assert G.build_room_inr() < BLD.est_inr() <= G.build_room_inr(repair=True), (G.build_room_inr(), G.build_room_inr(repair=True))
     assert BLD.request_build("REPAIR. a traceback", "repair") and len(started) == 1 and not _waits(), (started, _waits())
     sp1 = G.split()
