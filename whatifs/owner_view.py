@@ -29,7 +29,8 @@ def today(now=None):
     nxt = None
     try: nxt = (MG.next_slots(1, now) or [None])[0]
     except Exception: pass
-    making = [e for e in eps if str(e.get("status", "")).upper() in ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "SCHEDULED", "AWAITING_APPROVAL", "HOLD_QC", "HELD")]
+    making = [e for e in eps if str(e.get("status", "")).upper() in ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "SCHEDULED", "AWAITING_APPROVAL", "HOLD_QC", "HELD")
+              and MG.KEPT_PRIVATE not in str(e.get("notes") or "")]      # MEND3 M8: a video kept private after the pause is not in progress
     out = {"now": iso(now), "paused": MG.paused() if hasattr(MG, "paused") else False}
     if nxt:
         hrs = max(0.0, (nxt - now).total_seconds() / 3600)

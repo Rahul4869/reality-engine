@@ -152,7 +152,10 @@ def _held_young(held, st):
     for e in held:
         ts = [t for t in (parse_iso(e.get("updated")), parse_iso(e.get("slot_et"))) if t]
         (old if ts and now - min(ts) > dt.timedelta(days=d) else young).append(e)
-    new = [e for e in old if KEPT_PRIVATE not in str(e.get("notes") or "")]
+    new = []
+    for e in [e for e in old if KEPT_PRIVATE not in str(e.get("notes") or "")]:      # MEND3 M8 (Duet R12): the notes are marked FIRST - a mark that failed is
+        try: st.update("Episodes", "episode_id", e["episode_id"], {"notes": _note(e, KEPT_PRIVATE)}); new.append(e)      # never a line repeated every tick
+        except Exception as x: log(f"{e.get('episode_id')}: its kept-private mark was not written: {scrub(x)[:120]}", "WARN")
     if new:
         names = "; ".join(str(e.get("title") or e.get("episode_id") or "a video")[:80] for e in new)
         txt = f"{len(new)} video{'s' if len(new) != 1 else ''} approved before the pause {'stay' if len(new) != 1 else 'stays'} private: {names}. Nothing was posted."
@@ -160,7 +163,6 @@ def _held_young(held, st):
             st.append("Owner_Actions", [{"id": NT._new_id(), "created": iso(), "tier": "week", "kind": "lapsed", "episode_id": "", "text": txt, "buttons": "[]",
                                          "default_action": "", "expires_at": "", "status": "ANSWERED", "answered_at": iso(), "answer": f"{NT.SELF_CLOSED}: nothing was needed",
                                          "channel": "self", "delivered_at": "", "dedupe_key": "held_old|" + ",".join(str(e.get("episode_id")) for e in new), "urgent": ""}])
-            for e in new: st.update("Episodes", "episode_id", e["episode_id"], {"notes": _note(e, KEPT_PRIVATE)})
             log(f"{len(new)} video(s) held more than {d:g} days stay private at the pause's end: " + ", ".join(str(e.get("episode_id")) for e in new))
         except Exception as x: log(f"the line about videos kept private after the pause was not written: {scrub(x)[:120]}", "WARN")
     return young
