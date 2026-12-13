@@ -546,6 +546,7 @@ DEFAULTS = {
  "HOOKS_ON": ("TRUE", "TRUE = write, validate and score ten opening lines per episode"),
  "HOOK_APPLY_MODE": ("auto", "auto = use the best line as the opening if it passes every check; suggest = only record the candidates for a human to pick"),
  "HOOK_STAKE_ON": ("TRUE", "v12 V4b: TRUE = the hook lab's chosen line must hold a question or a 'you' on every road (one refill asks for one); FALSE = a paid film can be held by the first three seconds' rule again"),
+ "HOOK_TRIES": ("3", "UPDATE2 LH (his order, 13 Dec): rounds of the long video's hook lab at most - when a judged round chose no line, a fresh set is written and judged again; the best round is kept; after the last round all is as before (the writer's opening stays, the film goes on). 1 = the one round of before"),
  "HOOK_MIN_SCORE": ("7.0", "lowest combined score (0-10) a line needs to be applied automatically"),
  # v7.4 cut map (review only; nothing is ever removed automatically)
  "CUTMAP_ON": ("TRUE", "TRUE = analyse the rendered narration/video and write a reviewable cut map"),
