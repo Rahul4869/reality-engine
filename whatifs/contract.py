@@ -1626,7 +1626,7 @@ def review_sweep():
         if e.get("status") != "AWAITING_APPROVAL": continue
         mine = [m for m in msgs if m.get("kind") == "creative_review" and m.get("episode_id") == e.get("episode_id")]
         if not (mine and mine[-1].get("status") == "DEFAULTED" and mine[-1].get("default_action") == "approved by your silence"): continue
-        if NT.too_old(mine[-1]): continue                          # MEND3 M6: a card older than CARD_OLD_DAYS (a long pause) is never asked again: nothing approved
+        if NT.old_hold(mine[-1], e["episode_id"]): continue       # MEND3 M6: a card older than CARD_OLD_DAYS (a long pause) is never asked again: nothing approved; REST W4: he is asked once
         try: ans = approve_by_silence(e["episode_id"], mine[-1])
         except Exception as x: ans = ""; log(f"review sweep: {e['episode_id']} skipped: {scrub(x)[:160]}", "WARN", e["episode_id"])
         if ans.startswith("approved"): n += 1
