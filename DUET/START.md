@@ -633,3 +633,9 @@ Head: 976b40dd0d99bc749406d47f78de798e9d144b22 on branch week-10dec-one. It is 4
 Plan Guard is RED on 4d298ce and green on this head). whatifs/, tools/, docs/ and .github/ are byte-identical to 4d298ce: whatever of
 F1-F3 you have already run on 4d298ce stands; run what is not yet started on this head, and Plan Guard and test_v12_learn_b8b.py,
 test_v12_fx_e.py, test_v12_launch.py once on it. The stop stays 13:00 UTC; reds first, pushed as each part ends.
+
+## THE PULL REQUEST'S HEAD IS NAMED (13 Dec, ~12:10 UTC) - round 3 goes on
+Head: 2cc323861cab893cf49ce139b5216075c983f3f4 on week-10dec-one = 976b40d + ONE test line (tests/test_joinb.py j7 guard b: the
+January bridge pin reads 61 + 12 x the judge's cost line, your E1-3 case under the flash price). Nothing else differs: all of F1-F3
+run on 4d298ce or 976b40d stands; run tests/test_joinb.py once on this head. The pull request opens from this head at about 13:30 UTC;
+anything red you find before then: push it at once, reds first. Stop stays 13:00 UTC for new work; a running part may end.
