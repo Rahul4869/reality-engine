@@ -270,9 +270,19 @@ def _money():
             "reserve_line": res_line,
             "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
             "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
-            "modes": [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
-                      {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
-                      {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]}
+            "modes": _modes()}
+
+def _modes():
+    """The three spending modes his Money tab offers (his tap MODE). DASH1 C: each says what it makes from its own cells (RUNWAY_/STANDARD_/GROWTH_MAX_LONG_PER_MONTH,
+    SHORTS_PER_MONTH) and, as every tap must, what the tap changes and what staying put means; with DASH_TIDY_ON FALSE the words as before."""
+    if not S("DASH_TIDY_ON", bool):
+        return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
+                {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
+                {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]
+    sh = S("SHORTS_PER_MONTH", int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
+    return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {S('RUNWAY_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, smaller research and chat." + stay},
+            {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {S('STANDARD_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
+            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {S('GROWTH_MAX_LONG_PER_MONTH', int)} long videos a month. It switches on by itself when revenue arrives; nothing to tap."}]
 
 HEALTH_NOTE = {"ok": "",
                "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",

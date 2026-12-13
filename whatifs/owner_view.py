@@ -171,13 +171,22 @@ def observations(n=6):
     if not obs: out["empty"] = "Observations start after the first videos have 48-72 hours of analytics."
     return out
 
+WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+
+def _per_week():
+    """DASH1 C: the Shorts a week in force, read from its cells - the push's rate while his push runs (push.terms: PUSH_SHORTS_PER_WEEK), else
+    SHORTS_PER_WEEK - as a word up to ten ("three"), else digits."""
+    from whatifs import push as PU
+    w = PU.terms(now_utc(), max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
+    return WORDS[w] if 0 <= w < len(WORDS) else str(w)
+
 def strategy():
     from whatifs import governor as G
     t = today(); rec = recommendations(2); mode = "standard"
     try: mode = G.budget_mode()
     except Exception: pass
     plan = []
-    if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked (three Shorts a week, each a topic of its own).")
+    if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked ({_per_week() if _tidy() else 'three'} Shorts a week, each a topic of its own).")      # DASH1 C: the cadence in force, never typed
     if rec.get("next_cases"): plan.append(("Next long video's strongest idea: " if _tidy() else "Strongest idea on the bench: ") + rec["next_cases"][0]["premise"])
     if _tidy() and rec.get("shorts"): plan.append("Next Short's topic: " + str(rec["shorts"][0].get("topic") or ""))      # DASH1 D: what will really be made next
     rules = _rows("Data_Rules")[-2:]
