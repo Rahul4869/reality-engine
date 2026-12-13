@@ -268,7 +268,8 @@ def tap_words(row):
             est = f"about Rs {est_inr():,.0f}, "
         except Exception: est = ""
         return (f"{lab('BUILD', 'Build it')}: the pipeline writes this change ({est}at most Rs {S('BUILD_MAX_USD', float) * S('USD_INR', float):,.0f}, from the month's "
-                f"build money) and it comes back to you as a card with Merge and Reject before it goes in. {lab('PARK', 'Park')}: nothing is built; your words stay on record.")
+                f"build money) and it comes back to you as a card with Merge and Reject" + (": a small change goes in by itself 24 hours after its checks pass unless you tap Reject; "      # MEND3 M9 (a): builds.py 453
+                "a larger one waits for your Merge." if S("AUTO_MERGE_TWEAKS_ON", bool) else " before it goes in.") + f" {lab('PARK', 'Park')}: nothing is built; your words stay on record.")
     if k == "org_stuck" and {"KEEP", "DROP"} <= verbs:
         return (f"{lab('KEEP', 'Keep pushing')}: one more window for it (a Short that never went up is sent once more) and you are told again if it is still stuck; "
                 f"the tap itself costs nothing. {lab('DROP', 'Drop it')}: it is closed as your decision. No tap: nothing happens until you tap.")
@@ -790,7 +791,7 @@ def expire_defaults(now=None):
                 try: st.update("Owner_Actions", "id", r["id"], {"status": r.get("status"), "answered_at": r.get("answered_at") or "", "answer": r.get("answer") or ""})
                 except Exception as x: log(f"the card {r['id']} whose default failed was not opened again: {scrub(x)[:120]}", "WARN")
                 try: send("pipeline_stop", f"A default stopped with an error: \"{name(r.get('kind'))}\" - \"{r.get('default_action') or 'its expiry'}\" may not have been applied. "      # FACE2 T2: the error's name is in the log line above
-                          "The message stays open: you can still answer it, and the default is tried again at the next run.", tier="now", urgent=True,
+                          "The message stays open and the default is tried again at the next run.", tier="now", urgent=True,      # MEND3 M9 (b): its card shows no taps once past its time
                           episode=r.get("episode_id") or None, dedupe_key=f"pipeline_stop|default|{r['id']}")
                 except Exception as x: log(f"the alarm for the failed default of {r['id']} was not sent: {scrub(x)[:120]}", "WARN")
                 continue
