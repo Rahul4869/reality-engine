@@ -33,3 +33,12 @@ def test_the_line_says_the_pause_only_while_it_stands(monkeypatch, setting):
     setting("PAUSED", "TRUE")
     a2 = _card(24 * 6); NT.lapse([r for r in _rows() if r["id"] == a2], now=core.now_utc() + dt.timedelta(seconds=2))
     assert "1 old item from before the pause was closed. Nothing was posted, merged or changed." in [r["text"] for r in _rows() if r.get("kind") == "lapsed"]
+
+def test_a_card_lapsed_by_its_age_alone_is_told_so(monkeypatch):
+    NT._ensure_handlers(); monkeypatch.setattr(NT, "_ensure_handlers", lambda: None)
+    monkeypatch.setitem(NT.DEFAULTS, "build_wait", lambda row: None)
+    aid = _card(2, days_old=15)                                                        # its time ended 2 hours ago in a running pipeline; made 15 days ago (M1)
+    NT.expire_defaults()
+    row = next(r for r in _rows() if r["id"] == aid)
+    assert row["status"] == NT.LAPSED and row["answer"] == "closed after 14 days with nothing done"
+    assert [r["text"] for r in _rows() if r.get("kind") == "lapsed"] == ["1 old item open more than 14 days was closed. Nothing was posted, merged or changed."]
