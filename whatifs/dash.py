@@ -396,9 +396,31 @@ def _plan(two, now=None):
     brief = _section(lambda: {"lines": [x for x in str(STR.brief(now) or "").splitlines() if x.strip()]})
     rule = _section(OV.strategy)
     out["lines"] = (brief.get("lines") or []) + (rule.get("plan") or [])
+    if S("DASH_TIDY_ON", bool):                                                  # DASH1 P: a few plain lines he reads in ten seconds; the CEO's full brief stays in its own tab and on WhatsApp
+        out["lines"] = _section(lambda: {"lines": _plain_plan(now)}).get("lines") or []; out["department_line"] = {"note": ""}      # its note is a builder's line, not his
     try: out["slots"] = [{"at": s.strftime("%Y-%m-%dT%H:%M:%SZ")} for s in next_slots(5)]
     except Exception as e: log(f"dashboard: the next slots are not available ({type(e).__name__})", "WARN")
     return out
+
+def _plain_plan(now=None):
+    """DASH1 P (his word of 13 Dec 2026: the plan read like a log): at most six plain lines read from the rows and cells the page already shows -
+    this month's videos made of planned (`_videos`), the next slot and its topic, the next Short's topic (`owner_view.recommendations`, the
+    pipeline's own order), the month's money used of its cap (`governor`), the push while it runs (`push.terms`). No markup, no internal counts."""
+    from whatifs import governor as G, owner_view as OV, push as PU
+    now = now or now_utc(); out = []
+    m = (_videos().get("month") or {}); lg, sh = m.get("long") or {}, m.get("shorts") or {}
+    out.append(f"This month: {lg.get('done', 0)} of {lg.get('plan', 0)} long videos and {sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
+    rec = OV.recommendations(1); t = OV.today(now)
+    idea = ((rec.get("next_cases") or [{}])[0]).get("premise") or ""
+    slot = (t.get("next_slot") or {}).get("ist") or ""
+    if slot: out.append(f"Next long video: {slot}" + (f" - {idea}." if idea else " - its topic is chosen before it is written."))
+    if rec.get("shorts"): out.append(f"Next Short: {rec['shorts'][0].get('topic') or ''}.")
+    out.append(f"Money this month: Rs {G.own_spend_inr():,.0f} used of Rs {G.cap_inr():,.0f}.")
+    if PU.on(now):
+        w = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
+        end = dt.date.fromisoformat(PU._until())
+        out.append(f"The push runs until {end.day} {end:%b}: {w} Shorts a week, a winner followed daily.")
+    return [l.replace("*", "") for l in out][:6]
 
 def _owner_money(two, now=None):
     """The Money tab's new lines: his WhatsApp month (`costguard.owner_messages`, PART 8), the treasury's note and (v12 V4b step 10) the credit's field and (V4c step 14) the monthly savings line
