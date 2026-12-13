@@ -1,12 +1,13 @@
-"""UPDATE2 H2 (his order, 13 Dec 2026 07:09 UTC: "Yes, add it"): a Short's FIRST LINE is scored by the hook lab's OWN judge and rubric (hooks._judge:
-the critic role with prompts.HOOK_SCORE; hooks.combine, 0 to 10) right after its script is written (shorts2.write) and BEFORE any voice, still or
-clip is bought. Under the bar (CONTRACT_HOOK_MIN_SCORE, the same 0-10 scale) the opening line ALONE is rewritten by the lab's own writer (role
-"hooks") and scored again, at most SHORT_HOOK_TRIES times; the best-scoring version is kept and the Short goes on. Never a hold, never a dead end:
-after the tries the best one posts, as yesterday's code would have posted it (today's rule: new numbers aim and record). A rewrite is taken only
-when the viewer's seat finds the changed script no worse (shortseat.script_issues: the hook's length, the hand-back word of the loop) - the rest of
-the script is never touched. A judge or rewrite call that fails never stops the Short: the script goes on as written and the row says "hook not
-scored". The score and the tries used go on the Short's row (Specials hook_score, hook_tries) for the learning. SHORT_HOOK_SCORE_ON FALSE =
-yesterday's path: nothing is called and nothing is written."""
+"""A Short's first line scored by the hook lab's own judge before any voice is bought; under the bar rewritten, the best kept, never a hold. See docs/CURRENT/SYSTEM.md."""
+# UPDATE2 H2 (his order, 13 Dec 2026 07:09 UTC: "Yes, add it"): a Short's FIRST LINE is scored by the hook lab's OWN judge and rubric (hooks._judge:
+# the critic role with prompts.HOOK_SCORE; hooks.combine, 0 to 10) right after its script is written (shorts2.write) and BEFORE any voice, still or
+# clip is bought. Under the bar (CONTRACT_HOOK_MIN_SCORE, the same 0-10 scale) the opening line ALONE is rewritten by the lab's own writer (role
+# "hooks") and scored again, at most SHORT_HOOK_TRIES times; the best-scoring version is kept and the Short goes on. Never a hold, never a dead end:
+# after the tries the best one posts, as yesterday's code would have posted it (today's rule: new numbers aim and record). A rewrite is taken only
+# when the viewer's seat finds the changed script no worse (shortseat.script_issues: the hook's length, the hand-back word of the loop) - the rest of
+# the script is never touched. A judge or rewrite call that fails never stops the Short: the script goes on as written and the row says "hook not
+# scored". The score and the tries used go on the Short's row (Specials hook_score, hook_tries) for the learning. SHORT_HOOK_SCORE_ON FALSE =
+# yesterday's path: nothing is called and nothing is written.
 from whatifs.core import S, log, scrub
 from whatifs import formats as FMT
 
