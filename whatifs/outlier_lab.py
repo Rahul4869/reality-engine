@@ -19,6 +19,24 @@ def _small():
     from whatifs import smallwatch as SW
     return [{"id": r["video_id"], "title": r.get("title") or ""} for r in SW.recent(14) if r.get("video_id")]
 
+LINE = "outlier_lab"          # REST M2: the name of the lab's line (costguard.lines("outlier")) and of its watches' Cost_Log role
+
+def month_watches():
+    """REST M2: the watches a month may make - OUTLIER_LAB_DAILY a day for 30 days while the lab can run (the cells run() reads), else 0."""
+    if not S("OUTLIER_LAB_ON", bool) or (S("OBS_LAB_ENDS_ON", bool) and not S("SMALL_WATCH_ON", bool)): return 0
+    return max(0, S("OUTLIER_LAB_DAILY", int)) * 30
+
+class _booked:
+    """REST M2: inside this block a watch's Cost_Log row carries the lab's name (LINE) - models.ask_video books the role of the thread's last task,
+    so the lab's money went under another task's name or none; the money view ('Research and ideas') and the growth allowance (GROWTH_ITEMS:
+    outlier) read the role. The tags are put back after the call, a fault too."""
+    def __enter__(self):
+        from whatifs import models as MDL
+        self.m = MDL; self.was = (getattr(MDL._CUR, "task", None), getattr(MDL._CALL, "task", None)); MDL._CUR.task = MDL._CALL.task = LINE; return self
+    def __exit__(self, *exc):
+        for o, v in ((self.m._CUR, self.was[0]), (self.m._CALL, self.was[1])): o.__dict__.pop("task", None) if v is None else setattr(o, "task", v)
+        return False
+
 def watch_inr():
     """UPDATE 1 U4: the rupees one watch is assumed to cost before it starts - OBS_WATCH_EST_INR a watched minute, OUTLIER_LAB_SECONDS long (was Rs 1.0)."""
     return S("OBS_WATCH_EST_INR", float) * S("OUTLIER_LAB_SECONDS", int) / 60.0
@@ -38,9 +56,10 @@ def run():
     for c in cands:
         ok, why = G.extras_allowed(watch_inr(), "outlier")                    # UPDATE 1 U4: growth allowance, then production first - never money a video needs
         if not ok: log(f"Outlier Lab paused: {why}"); break
-        card = ask_video("You are a short-form video craft analyst. Watch only what you are given. Describe the TECHNIQUE, never the content to copy. "
-                         "JSON only: {hook_device, first_frame, cut_rhythm, sound_moment, caption_style, why_it_works, how_to_adapt}",
-                         "Analyse this video's opening.", f"https://www.youtube.com/watch?v={c['id']}", S("OUTLIER_LAB_SECONDS", int))
+        with _booked():                                                       # REST M2: the watch is booked under the lab's own line
+            card = ask_video("You are a short-form video craft analyst. Watch only what you are given. Describe the TECHNIQUE, never the content to copy. "
+                             "JSON only: {hook_device, first_frame, cut_rhythm, sound_moment, caption_style, why_it_works, how_to_adapt}",
+                             "Analyse this video's opening.", f"https://www.youtube.com/watch?v={c['id']}", S("OUTLIER_LAB_SECONDS", int))
         status = "no answer"
         if isinstance(card, dict) and card.get("why_it_works"):
             try:
