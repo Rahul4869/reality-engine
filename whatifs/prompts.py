@@ -169,7 +169,11 @@ Return JSON: {"titles":["best 3, best first"],"thumb_text":"<=4 words","thumb_pr
 "description":"150-250 words, first line hooks, then summary, then 'Chapters' placeholder, then 3 hashtags","tags":["15 tags"],"pinned_comment":"a question that sparks replies, then one short witty line that invites a like or a share"}"""
 # U1 J 199 (#222): ONE order about the runner-up thumbnail. PACKAGER holds the placeholder @@RUNNER_UP@@ and room.package fills it with exactly one of
 # these two: this one (word for word the two lines PACKAGER held) for a film that is not one story, story.RUNNER_UP for a one-story film.
-RUNNER_UP = ("Also make a RUNNER-UP thumbnail (thumb_prompt_b + thumb_text_b) built on a DIFFERENT idea (another object, angle, scale or emotion; not a re-roll of the first).\n"
+# UPDATE2 G7: the runner-up of a film that is not one story is asked as TWO PANELS with the same words as the first (the first stays as it is)
+RUNNER_UP = ("Also make a RUNNER-UP thumbnail (thumb_prompt_b + thumb_text_b) built on a DIFFERENT idea: TWO PANELS side by side in one 16:9 frame, split "
+             "down the middle - before | after (the same place a second before and a second after), or you | the thing (your hand, your window, at its "
+             "scale | the impossible thing) - and thumb_text_b is the SAME 1-3 words as thumb_text.\n"
+             "Each panel follows the thumbnail rules above (one subject, bright on dark); no real person's face, no other channel's look. "
              "It goes live only if the first package under-performs, so it should pair with your 2nd title and still keep the script's promise.")
 
 HUMANIZE = HOUSE + """
