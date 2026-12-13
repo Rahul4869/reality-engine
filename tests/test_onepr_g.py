@@ -171,7 +171,9 @@ def test_f1l_a_shorts_first_picture_carries_its_light_words_last_and_nothing_els
 def test_hook_calls_never_make_a_tool_yield_four_long_and_twelve_shorts_fit_the_shipped_cap(monkeypatch, tmp_path):
     import datetime as dt
     from whatifs import manage as M, governor as G, eleven as EL, costguard as CG
+    from whatifs.org import palace as PAL
     when = dt.datetime(2026, 12, 1, 6, 0, tzinfo=dt.timezone.utc)                                        # the 1st: the whole month ahead (Duet 21B's reading)
+    seed_was = dict(PAL._SEED)                                                                             # the Palace seed cache, given back as found: read on the 1 Dec clock its problems would outlive this test
     monkeypatch.setattr(core, "_to_clock", lambda: when, raising=False); was = core.now_utc.__code__
     core.now_utc.__code__ = (lambda: _to_clock()).__code__                                                 # noqa: F821 - resolved in core's globals (as test_partb_to's clock)
     try:
@@ -181,7 +183,7 @@ def test_hook_calls_never_make_a_tool_yield_four_long_and_twelve_shorts_fit_the_
         assert core.S("SHORT_HOOK_SCORE_ON") == "TRUE" and y["off"] == frozenset() and f["fits"] and f["free_inr"] >= 0, (y, f)      # no tool yields, the plan fits
         assert L["hook_lab"]["n"] == 1 and L["voice"]["inr"] > 100 and L["voice"]["item"] == "eleven_tts", (L["hook_lab"], L["voice"])      # one round; the long voice is ElevenLabs'
         S = {ln["key"]: ln for ln in CG.lines("short", fmt="A")}; assert S["short_hook_score"]["n"] == 1 and "short_hook_rewrite" not in S, S["short_hook_score"]
-    finally: core.now_utc.__code__ = was; G._YMEMO.clear()
+    finally: core.now_utc.__code__ = was; G._YMEMO.clear(); PAL._SEED.clear(); PAL._SEED.update(seed_was)
 
 
 def test_shipped_a_shorts_first_line_is_scored_once_and_never_rewritten(setting, monkeypatch):
