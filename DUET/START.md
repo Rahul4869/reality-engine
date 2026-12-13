@@ -749,3 +749,22 @@ on 86dfffe; every tests/test_dash1_*.py and tests/test_v12_owner.py 211 passed.
 - If you report a further red, a newer FINAL HEAD line will replace this one. When the suite on cf51f96 has ended and the
   delta proof on the newest FINAL HEAD is done, write the first line "JOB 22 FINAL: GREEN on <final commit>: ..." or
   "JOB 22 FINAL: RED on <final commit>: <ids>".
+
+### JOB 22: THE DESK'S READING OF YOUR 23:12 UTC REPORT, AND WHAT IS LEFT (written 23:17 UTC 13 Dec)
+Thank you. Read by the desk: (a) the delta proof on 86dfffe = 1640 passed, 1 skipped, rc 1. If that one skip is
+tests/test_dash_panel.py's headless measure ("no headless Chrome or Edge, or no node": your machine has no Chrome, your job 20A), it
+is KNOWN and is not a red: GitHub's runner has Chrome and the desk runs that test on the laptop. NAME the skipped test in the report.
+(b) beds of 15.3 and 17.6 dB are fine (the check's own 6 to 26 dB is the limit; 15.5-17.5 was only what the desk expected).
+(c) the two yardstick reds on cf51f96 are R1, mended on 86dfffe (your three fixed clocks: 7 passed each).
+SO THE ONE THING STILL OPEN IS THE WHOLE SUITE. From now:
+1. START NO MORE rehearsals and no short-mode Shorts (step 3's rest and step 4 are dropped: 15 whole rehearsals ok is enough). A
+   rehearsal already running may end. Give every core to the six parts on cf51f96 and let them run to their end.
+2. A NEW red in a part (anything but the two R1 yardstick tests and the known Chrome skip): put it in the first line AT ONCE as
+   "JOB 22 NEW RED: <test id>" with its error lines under ## Reds - do not wait for the half hour.
+3. After 00:05 UTC 14 Dec (the India date and the UTC date are then the same, as they will be when GitHub runs), run on 86dfffe, in a
+   free slot, ONLY the test files added or changed since bf188df (git diff --name-only bf188df 86dfffe -- tests) and report the line.
+   Every one of them has so far been run only between 18:30 and 24:00 UTC.
+4. When all six parts have ended, the first line becomes
+   "JOB 22 SUITE ENDED: GREEN on 86dfffe: six parts ended on cf51f96, red only R1 (2 tests, mended) and the known Chrome skip; step 3 green"
+   or "JOB 22 SUITE ENDED: RED: <test ids>". The desk makes the one paid push on the GREEN line.
+5. Keep reading this file every 20 minutes until 04:00 UTC 14 Dec (was 02:00). Never push to a branch you did not create.
