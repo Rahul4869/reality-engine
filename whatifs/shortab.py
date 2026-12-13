@@ -45,6 +45,9 @@ PROBE = "HOME WATER"             # JOIN5: the capitals the measurement draws (ro
 TABLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?%'-:;&$/+#()"     # JOIN5: the letters whose widths _table measures (a lower-case letter counts as its capital)
 PITCH_GAP = 0.004                # JOIN5: the gap between the edges of two lines of one block, a share of the height (libass would step a whole ASS size: twice the capitals in Anton)
 TOP_LINES = 2                    # JOIN5 (the desk): the top line is at most two lines at a time; a longer promise is shown in pages of two lines inside the format's first seconds
+TITLE_Y = 0.03                   # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it SETTLES to one compact line kept to the last frame (SHORT_TITLE_KEPT_ON) - its ink from this share of the height ...
+TITLE_FS = 0.042                 # ... at this size (a share of the height, as TOP_FS), the top line's words, face and colours ...
+TITLE_MIN_FS = 0.034             # ... set smaller to hold its one line down to this, and only then cut at a word with "..." (never mid-word); above the labels' highest ink or not kept (kept_title)
 _TYPE = {}                       # JOIN5: the measurement, once per run for a font, a fonts folder and a frame height
 _STYLE_FMT = ("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, "
               "Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
@@ -652,6 +655,23 @@ def _block(lines, s, y_ink, H, m):
     return [(y0 + k * p, ln) for k, ln in enumerate(lines)], end
 
 
+def kept_title(text, W, H, m, room):
+    """LOOK G19: (line, ASS size, its box top, its ink top, the row its edge ends on) of the compact title the top line settles to - ONE line, its ink
+    from TITLE_Y of the height, at TITLE_FS set smaller to hold the line down to TITLE_MIN_FS, only then cut at a word with "..." (never mid-word);
+    its edge ending by `room` (the highest ink of the words under it less the gap between two blocks) - set smaller for that too, never under
+    TITLE_MIN_FS; None when even that does not hold (the top line leaves as before)."""
+    avail = avail_of(W); hi, lo = int(H * TITLE_FS), int(H * TITLE_MIN_FS); ws = text.split(); line = text
+    s = _fit(line, hi, avail, W, H, m)
+    if s < lo:
+        s = lo
+        while len(ws) > 1 and _width(" ".join(ws) + "...", s, W, H, m) > avail: ws = ws[:-1]
+        line = " ".join(ws) + "..."; s = min(s, _fit(line, s, avail, W, H, m))      # a first word too long for the line alone: set at the size that holds it
+    def place(s_): return _block([line], s_, H * TITLE_Y + max(3, s_ // 9), H, m)
+    (blk, end) = place(s)
+    while end > room and s > lo: s -= 1; (blk, end) = place(s)
+    return (line, s, blk[0][0], int(round(H * TITLE_Y)), end) if end <= room else None
+
+
 def ass(tl, path, pl, W, H):
     """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
     from the second scene on, the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
@@ -677,6 +697,14 @@ def ass(tl, path, pl, W, H):
             blk, end = _block(pg, s, ink(H * 0.035, TOP_FS), H, m); low = max(low, end)
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Top,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, top)}{ln}")      # above the band that never carries words
             t = e
+    kp, kp_ty, kp_style = None, {}, ""                         # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it does not leave - it SETTLES to one compact line,
+    if pr and S("SHORT_TITLE_KEPT_ON", bool):                   # the same words, face and colours, kept to the last frame (the loop join included), above every label
+        fin = max(loop_at, float(pl.get("seconds") or 0)) + 1.0; kp = kept_title(pr, W, H, m, ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H) if fin - top_s > 0.1 else None
+        if kp:                                                  # nothing under it moves: the labels, B's bar and the stamp stand where they stood
+            ev.append(f"Dialogue: 2,{_ts(top_s)},{_ts(fin)},Kept,,0,0,0,,{{\\an8\\pos({x},{kp[2]})}}{kp[0]}")
+            kp_style = "Style: Kept,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,3,8,40,40,%d,1\n" % (FONT, kp[1], edge(kp[1]), kp[3])
+            kp_ty = {"title_band": [round(kp[3] / H, 4), round((kp[4] + 0.004 * H) / H, 4)], "title_at": [round(top_s, 3), round(fin, 3)], "title_s": kp[1], "title_line": kp[0]}
+        else: kp_ty = {"title_none": "no room above the labels at the least size"}
     def pop(lines, s, peak, ms):                               # JOIN5: the pop as large as `peak` but never past the line (the words rest at their size; only the pop gives way)
         k = int(100 * peak)
         while k > 100 and any(_width(ln_, s * k / 100.0, W, H, m) > avail for ln_ in lines): k -= 1
@@ -726,13 +754,14 @@ def ass(tl, path, pl, W, H):
     spans = mark_spans(loop_at) if name and scenes else []
     if spans:
         ms = _fit(name, max(8, int(round(H * MARK_PCT / 100.0 / max(0.05, float(m["ratio"]))))), int(W * MARK_W), W, H, m)
-        mk_y = ink(H * 0.035, TOP_FS); blk_m, end_m = _block([name], ms, mk_y, H, m)
+        mk_y = ink(H * 0.035, TOP_FS) if not kp else kp[3] - 1 - float(m["ratio"]) * ms - edge(ms); blk_m, end_m = _block([name], ms, mk_y, H, m)      # LOOK G19: the kept title holds
+        if kp and (end_m > kp[3] or mk_y - edge(ms) < 0): end_m, mk = H, {"mark_none": "no room above the kept title"}      # that place - the mark stands above it, edge to edge, in the frame
         if end_m <= ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H:      # its lowest ink above the labels' highest (their edge) by the gap between two blocks
             al = "&H%02X&" % int(round(255 * (1.0 - max(0.0, min(1.0, S("SHORT_NAME_MARK_OPACITY", float))))))
             for a, e in spans: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Mark,,0,0,0,,{{\\an8\\pos({x},{blk_m[0][0]})\\alpha{al}\\fad({MARK_FADE_MS},{MARK_FADE_MS})}}{name}")
             mk_style = "Style: Mark,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,%d,0,8,40,40,%d,1\n" % (FONT, ms, max(2, ms // 16), int(H * 0.035))
             mk = {"mark_band": [round((mk_y - 0.006 * H) / H, 4), round((end_m + 0.004 * H) / H, 4)], "mark_at": [[round(a, 3), round(e, 3)] for a, e in spans], "mark_s": ms}
-        else: mk = {"mark_none": "no room above the labels"}
+        else: mk = mk or {"mark_none": "no room above the labels"}
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
     cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
@@ -753,11 +782,11 @@ def ass(tl, path, pl, W, H):
             + style % ("Stamp", FONT, stp, acc, edge(stp), 4, 8, int(H * 0.15))
             + style % ("Bar", FONT, bfs, "&H00FFFFFF", edge(bfs), 3, 8, int(H * BAR_Y))
             + "Style: Box,%s,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % FONT
-            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,%d,%d,%d,1\n" % (FONT, bgs, bo, bl, W - br, badge_y) + mk_style
+            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,%d,%d,%d,1\n" % (FONT, bgs, bo, bl, W - br, badge_y) + mk_style + kp_style
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
     pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
-                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk, **kp_ty)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 
