@@ -152,11 +152,11 @@ def stale(row, now=None):
     h = S("CARD_LAPSE_H", float); t = parse_iso(row.get("expires_at"))
     return bool(h > 0 and t and (now or now_utc()) - t > dt.timedelta(hours=h)) or aged(row, now)
 
-AGE_KINDS = ("org_stuck", "idea", "strategy")      # DASH1 B2: rows with no clock of their own that would otherwise stand for ever
+AGE_KINDS = ("org_stuck", "strategy")      # DASH1 B2: rows with no clock of their own that would otherwise stand for ever; never "idea": his own ideas are never closed by silence or age (v12 B-OWNER, wa.py; the desk's ruling of 13 Dec 2026)
 
 def aged(row, now=None):
-    """DASH1 B2: an open row of AGE_KINDS with no deadline of its own (a stuck item's wait, an idea, a decision's Undo) older than CARD_OLD_DAYS days
-    (0 = off): it closes as LAPSED with nothing done - the idea stays on record (Owner_Desk keeps his words), the decision stays in force, the stuck
+    """DASH1 B2: an open row of AGE_KINDS with no deadline of its own (a stuck item's wait, a decision's Undo) older than CARD_OLD_DAYS days
+    (0 = off): it closes as LAPSED with nothing done - the decision stays in force, the stuck
     item stays with its department (a later reminder is a new, current card)."""
     d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
     return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d))
@@ -165,7 +165,6 @@ def lapse_words(row, now=None):
     """DASH1: the answer a LAPSED row keeps - what happened, in his words."""
     if not aged(row, now): return LAPSE_WORDS
     d = S("CARD_OLD_DAYS", float)
-    if row.get("kind") == "idea": return f"parked by itself after {d:g} days: nothing was built; your words stay on record"
     if row.get("kind") == "strategy": return f"closed after {d:g} days: the decision stays in force"
     return f"closed after {d:g} days with nothing done"
 

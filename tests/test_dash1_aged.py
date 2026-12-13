@@ -1,4 +1,4 @@
-"""DASH1 B2: a stuck item's wait, an idea or a decision's Undo card open more than CARD_OLD_DAYS closes with nothing done and is listed nowhere. See docs/CURRENT/SYSTEM.md."""
+"""DASH1 B2: a stuck item's wait or a decision's Undo card open more than CARD_OLD_DAYS closes with nothing done and is listed nowhere; his own idea never. See docs/CURRENT/SYSTEM.md."""
 import datetime as dt, json
 from whatifs import core, notify as NT, dash as DS
 
@@ -18,13 +18,13 @@ def test_old_clockless_rows_close_with_nothing_done_and_leave_both_screens(setti
     ran = []
     monkeypatch.setitem(NT.HANDLERS, "org_stuck", lambda r, c: ran.append(c)); monkeypatch.setitem(NT.HANDLERS, "idea", lambda r, c: ran.append(c))
     snap = DS.build_snapshot(); shown = {c["id"] for c in snap["docket"] + snap["decided"]} | {r["id"] for g in snap["groups"].values() for r in g}
-    assert "NEW_STUCK" in shown and not shown & {"OLD_STUCK", "OLD_IDEA", "OLD_DEC"}
+    assert {"NEW_STUCK", "OLD_IDEA"} <= shown and not shown & {"OLD_STUCK", "OLD_DEC"}          # his idea of 20 days stays listed (the ruling of 13 Dec 2026)
     NT.expire_defaults()
     st = {r["id"]: r for r in core.store().rows("Owner_Actions")}
-    assert [st[k]["status"] for k in ("OLD_STUCK", "OLD_IDEA", "OLD_DEC", "NEW_STUCK")] == ["LAPSED", "LAPSED", "LAPSED", "OPEN"] and ran == []
-    assert st["OLD_IDEA"]["answer"].startswith("parked by itself after 14 days: nothing was built") and "stays in force" in st["OLD_DEC"]["answer"]
+    assert [st[k]["status"] for k in ("OLD_STUCK", "OLD_IDEA", "OLD_DEC", "NEW_STUCK")] == ["LAPSED", "OPEN", "LAPSED", "OPEN"] and ran == []
+    assert st["OLD_IDEA"]["answer"] == "" and "stays in force" in st["OLD_DEC"]["answer"]
     line = [r["text"] for r in st.values() if r["kind"] == "lapsed"]
-    assert line == ["3 old items open more than 14 days were closed. Nothing was posted, merged or changed."]
+    assert line == ["2 old items open more than 14 days were closed. Nothing was posted, merged or changed."]
     assert NT.answer("OLD_STUCK", "KEEP M1").endswith("closed after 14 days with nothing done.") and ran == []      # a late tap acts on nothing
 
 def test_the_cell_off_keeps_them_standing(setting):
@@ -32,3 +32,12 @@ def test_the_cell_off_keeps_them_standing(setting):
     _row("OLD_STUCK", "org_stuck", 20, [["Keep pushing", "KEEP M1"], ["Drop it", "DROP M1"]])
     NT.expire_defaults()
     assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == "OLD_STUCK")["status"] == "OPEN"
+
+def test_his_own_idea_of_any_age_stays_with_its_plain_line(setting):
+    setting("TWO_SCREENS_ON", "TRUE")
+    _row("OLD_IDEA", "idea", 90, [["Build it", "BUILD"], ["Park", "PARK"]])
+    NT.expire_defaults()
+    row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == "OLD_IDEA")
+    assert row["status"] == "OPEN" and not NT.stale(row)
+    listed = [r for g in DS.build_snapshot()["groups"].values() for r in g if r["id"] == "OLD_IDEA"]
+    assert listed and "Park: nothing is built" in listed[0]["text"]
