@@ -714,3 +714,12 @@ DO, in this order, and push the report after each step:
 FIRST LINE of DUET/REPORT_JOB_22.md: "JOB 22 PART 2: GREEN on <commit>: suite s1..s6 green, steps green, n of 19 rehearsals
 ok" - or "JOB 22 PART 2: RED on <commit>:" with every red id. Push a first version the moment step 1's first shard ends.
 The desk makes the paid push on this line. No product edit; never push to week-10dec-one or week-10dec-cand.
+
+### JOB 22 HEAD (PART 2) IS NOW: cf51f96600740ea883f8ba38de03095192f5dab0 on branch week-10dec-cand (written 21:19 UTC) - THE LAST HEAD
+= 58eb445 + two commits: f96a0de (the Outlier Lab's month is a named money line: whatifs/costguard.py, whatifs/outlier_lab.py,
+tests/test_rest_m2_outlier_line.py) and cf51f96 (TEST ONLY, tests/test_onepr_g.py: test_hook_calls_never_make_a_tool_yield...
+gives the Palace seed cache back; it left "date in the future" seed problems behind for every later long video in its
+process - the cause of the test_patch2_whole failure named above; it runs in part 1 of 6).
+THE GREEN LINE MUST BE ON THIS HEAD: all six shards, the steps outside pytest and the 19 rehearsals, as part 2 says. If you
+are in the middle of 58eb445: stop it, fetch this head and start part 2 again on it (anything already finished on 58eb445
+is information: say it in one line). Nothing else changes. This is the commit the one paid push will carry.
