@@ -52,7 +52,7 @@ def test_a_short_with_a_deformed_face_or_hand_or_garbled_text_in_its_first_scene
 def test_q2_a_shorts_lines_follow_each_other_with_at_most_a_quarter_second_of_silence(tmp_path, setting):
     import os
     from tests.test_pr14_short_pictures import film
-    assert core.DEFAULTS["SHORT_GAP_MAX_S"][0] == "0"          # 13 Dec 2026: ships off until check short_bed's reading no longer needs the pauses
+    assert core.DEFAULTS["SHORT_GAP_MAX_S"][0] == "0.25"       # SOUND S2 (13 Dec 2026): the tight gaps ship again - short_bed reads the bed on the mix's stems
     def gaps(cap, sub):
         setting("SHORT_GAP_MAX_S", cap); wd = str(tmp_path / sub); os.makedirs(wd)
         u = SH.voice(film(), "SHQ2", wd)["timeline"]["units"]

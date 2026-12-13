@@ -1113,15 +1113,18 @@ def p_short_scenes(ctx):
 
 def p_short_bed(ctx):
     """JOB 3 (D7; point 4): A MUSIC BED UNDER THE VOICE, AN ACCENT ON EVERY SCENE CHANGE - on the made file, the level in the pauses away from a scene
-    change (the bed) against the level while the guide speaks: the bed 6 to 26 dB under the voice; at every scene change an accent above the bed."""
+    change (the bed) against the level while the guide speaks: the bed 6 to 26 dB under the voice; at every scene change an accent above the bed.
+    SOUND S2: with too little pause on the file, the two levels come from the mix's stems and the file must carry that bed (shortab.bed_report)."""
     from whatifs import shortab as AB
     f, out = _ab_file(ctx)
     if f is None: return out
     try: r = AB.bed_report(f["path"], f.get("units") or [], f["plan"])
     except Exception as e: return FAIL, f"could not measure: {scrub(e)[:120]}"
     if r["problems"]: return FAIL, "; ".join(r["problems"])[:380]
-    return PASS, (f"on the made file the voice is {r['voice_db']:g} dBFS and the bed {r['bed_db']:g} dBFS: {r['under_db']:g} dB under it ({AB.BED_UNDER[0]:g} to "
-                  f"{AB.BED_UNDER[1]:g}); an accent on {r['accents']} of {r['changes']} scene changes")
+    st = (f"; read on its stems ({r['pause_s']:g} s of pause on the file): the file carries that bed within {abs(r['carry_db']):g} dB at {r['carry_s']:g} s of pause"
+          if r.get("read") == "stems" else "")      # SOUND S2
+    return PASS, (f"{'on its stems' if st else 'on the made file'} the voice is {r['voice_db']:g} dBFS and the bed {r['bed_db']:g} dBFS: {r['under_db']:g} dB under it ({AB.BED_UNDER[0]:g} to "
+                  f"{AB.BED_UNDER[1]:g}); an accent on {r['accents']} of {r['changes']} scene changes" + st)
 
 # ------------------------------------------------------------------ v12 V2c: the short gate (stage "short": a standalone Short, before any picture is paid)
 def _short(ctx):

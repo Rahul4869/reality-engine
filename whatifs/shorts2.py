@@ -1147,6 +1147,7 @@ def make(sc, v, pl, ep, wd):
         else: beat_secs.append(float(s["end"]) - float(s["start"]))
         last_beat = s["beat"]
     from whatifs import motion as MOT, sound as SD, clipsound as CS
+    if pl.get("scenes"): pl["stems"] = AB.stem_paths(os.path.join(wd, "mix.wav"))      # SOUND S2: the mix's stems, named in the plan for check short_bed (every clip sound is laid)
     cs_ = CS.short_pieces(shots, clips, pl, tl.get("units") or [], wd, ep) if CS.on() else []      # TOOLS S1: each paid clip's own sound (none = today's sound, call for call)
     kp_ = {"keep": CS.keep(max(2, int(float(total) * CS.SR)), CS.SR, cs_)} if cs_ else {}; cl_ = {"clips": cs_} if cs_ else {}
     if pl.get("scenes"):                                       # JOB 3 (the owner's verdict: no sound): a music bed made by code under the voice, an accent on every scene change
@@ -1155,7 +1156,8 @@ def make(sc, v, pl, ep, wd):
         bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"), **kp_)
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
     snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {})) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), **cl_)
-    mst = AB.master(snd, tl.get("units") or []) if (S("SHORT_LUFS", float) < 0 or S("SHORT_END_WITHIN_DB", float) > 0) else {}      # UPDATE 1 U14 + U15: no fade-out at the end; -14 LUFS, true peak -1 dBTP
+    if pl.get("stems") and not cs_: pl["stems"].pop("clips", None)      # SOUND S2: a clips' stem only when clip sounds were laid
+    mst = AB.master(snd, tl.get("units") or [], **({"stems": list(pl["stems"].values())} if pl.get("stems") else {})) if (S("SHORT_LUFS", float) < 0 or S("SHORT_END_WITHIN_DB", float) > 0) else {}      # UPDATE 1 U14 + U15: no fade-out at the end; -14 LUFS, true peak -1 dBTP
     fd = AB.fonts_dir()                                         # JOIN5: the folder shortab.measure measured the font in
     if os.name == "nt": ass, fd = ("'" + p.replace("\\", "/").replace(":", "\\:") + "'" for p in (ass, fd))      # Windows dev laptops only: a drive colon breaks ffmpeg filter arguments
     out = os.path.join(wd, f"{ep}.mp4")
