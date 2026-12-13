@@ -114,8 +114,8 @@ index 24a37f8..a04b6c7 100644
   or measure the bed on its own track before the mix. Changing BED_UNDER is a limit change and the desk's call, not mine.
 
 ### What the rehearsal reds mean
-Four separate causes, each tied to the clock or the Short's id, so GitHub's rehearsal can be red or green on the same commit. In my five
-runs on FINAL HEAD 5 it went red every time, at a different point. Red 1 has a tested mend (above); reds 2, 3 and 4 need product or test
+Four separate causes, each tied to the clock or the Short's id, so GitHub's rehearsal can be red or green on the same commit. In my six
+runs on FINAL HEAD 5 (two plain, four with the title arm forced) it went red every time, at a different point. Red 1 has a tested mend (above); reds 2, 3 and 4 need product or test
 changes the desk should choose.
 
 L1 trial: rc 0 (the candidate needs libEGL, absent here - same as before). Node 17/17, Plan Guard GREEN.
