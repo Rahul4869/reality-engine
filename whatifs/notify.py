@@ -198,7 +198,7 @@ def renew(row, now=None):
 
 def lapse_words(row, now=None):
     """DASH1: the answer a LAPSED row keeps - what happened, in his words."""
-    if not aged(row, now): return LAPSE_WORDS
+    if not aged(row, now) and (stale(row, now) or not too_old(row, now)): return LAPSE_WORDS      # MEND3 M5: a card lapsed by its age alone (M1) is told so
     d = S("CARD_OLD_DAYS", float)
     if row.get("kind") == "strategy": return f"closed after {d:g} days: the decision stays in force"
     return f"closed after {d:g} days with nothing done"
@@ -248,7 +248,7 @@ def lapse(rows, now=None, tell=True):
     if n: log(f"{n} owner row(s) whose time ended more than {S('CARD_LAPSE_H', float):g} hours ago closed as {LAPSED}: no default ran")
     if n and tell:
         from whatifs.manage import paused
-        late = any(not aged(r, now) for r in rows)                      # DASH1 B2: a row closed by age alone was not "from before the pause"
+        late = any(not aged(r, now) and stale(r, now) for r in rows)    # DASH1 B2: a row closed by age alone was not "from before the pause" (MEND3: nor one of M1)
         when = "from before the pause" if paused() else "whose time had long passed"      # MEND3 M5 (b): no resume time is on record - "the pause" only while it stands
         txt = (f"{n} old item{'s' if n != 1 else ''} {when if late else 'open more than ' + format(S('CARD_OLD_DAYS', float), 'g') + ' days'} "
                f"{'were' if n != 1 else 'was'} closed. Nothing was posted, merged or changed.")
