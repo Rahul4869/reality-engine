@@ -72,3 +72,20 @@ def test_cut_strips_the_text_first_then_measures_it():
     g = MD.clean_graphic({"kind": "timeline", "label": " L ", "events": [{"t": "1", "text": "   "}, {"t": " Second 1 ", "text": " a "}, {"t": "9", "text": "b"}]})
     assert g["label"] == "L" and g["events"] == [{"t": "Second 1", "text": "a"}, {"t": "9", "text": "b"}]
     assert MD.clean_graphic({"kind": "timeline", "label": "L", "events": [{"t": "1", "text": "  "}, {"t": "9", "text": "b"}]}) is None
+
+
+def test_update2_d7_a_number_card_never_loses_its_unit():
+    """UPDATE2 D7 (Duet 20D finding 13): the cut keeps whole words inside the bound and never parts a number from its unit - "After 1 minute" (14
+    characters, over the time's 12) draws as "1 minute", never "After 1"; a unit BEFORE its number keeps the plain cut ("Day 3"); a number and its
+    unit that cannot fit together refuse the graphic (a normal still), never a bare number. Texts with no number are cut as before."""
+    assert B["t"] == 12
+    g = MD.clean_graphic({"kind": "timeline", "label": "How high the pillows go", "events": [{"t": "After 1 minute", "text": "Pillows drift over the roofs"},
+                                                                                             {"t": "After 3 hours", "text": "They pass the airliners"}]})
+    assert [e["t"] for e in g["events"]] == ["1 minute", "3 hours"], g
+    assert MD._cut("Day 3 everything ends", B["t"]) == "Day 3"                        # its unit is the word before: the plain cut keeps both
+    assert MD._cut("The sea rises 40 metres over the city tonight", B["text"]) == "The sea rises 40 metres over"
+    s = "Pillows rise above the airliners at 9000 metres tonight"; c = MD._cut(s, B["text"])
+    assert c == "Pillows rise above the" and c in s, c                                # the number falls past the bound with its unit: no bare number
+    assert MD.clean_graphic({"kind": "timeline", "label": "L", "events": [{"t": "In 100 kilometres", "text": "a"}, {"t": "Second 9", "text": "b"}]}) is None
+    g = MD.clean_graphic({"kind": "counter", "from": 0, "to": 9, "label": "Pillows that pass the airliners every 10 minutes tonight"})
+    assert "10 minutes" in g["label"] and len(g["label"]) <= B["label"], g

@@ -517,13 +517,34 @@ def _cut(s, n):
     """A director's text bounded at n characters AT A WORD (open issue 248): the last space inside the bound, never mid-word; a text whose word ends at the
     bound is kept to it. v12 U1 (J 217): a first word longer than the bound (no space to cut at) is never hard-cut - ValueError, and clean_graphic refuses
     the graphic (the shot then becomes a normal still). v12 U1b (finding 6 (c)): the text is stripped FIRST, then measured - a leading space never
-    cuts inside the first word nor leaves an empty text."""
+    cuts inside the first word nor leaves an empty text. UPDATE2 D7 (Duet 20D finding 13): a number never loses its unit - when the cut would end on a
+    number (a word with a digit) and drop the word after it (its unit; not when the word before is its unit: "Day 3", "Second 9"), the text kept is
+    the run of whole words inside the bound that holds the number WITH its unit, from as near the start as fits ("After 1 minute" at 12 characters
+    is "1 minute", never "After 1"); a number and its unit alone over the bound - ValueError: the graphic is refused, never a bare number."""
     s = str(s if s is not None else "").strip()
     if len(s) <= n: return s
-    if s[n] == " ": return s[:n].rstrip()
-    sp = s[:n].rfind(" ")
-    if sp <= 0: raise ValueError(f"a first word longer than {n} characters: refused, never cut mid-word")
-    return s[:sp].rstrip()
+    if s[n] == " ": c = s[:n].rstrip()
+    else:
+        sp = s[:n].rfind(" ")
+        if sp <= 0: raise ValueError(f"a first word longer than {n} characters: refused, never cut mid-word")
+        c = s[:sp].rstrip()
+    w = s.split(); k = len(c.split())
+    if _keeps_unit(w, k): return c
+    for a in range(k):                                                   # UPDATE2 D7: the number with its unit, from as near the start as fits
+        for b in range(len(w), k, -1):
+            t = " ".join(w[a:b])
+            if len(t) <= n: return t
+    raise ValueError(f"a number and its unit longer than {n} characters: refused, never a number without its unit")
+
+UNIT_FIRST = ("second", "minute", "hour", "day", "night", "week", "month", "year", "decade", "century", "stage", "step", "phase", "level", "part", "round")
+
+def _keeps_unit(w, k):
+    """UPDATE2 D7: do the first k of the words w keep their last number with its unit? A number that ends the kept words with a word after it lost its
+    unit - unless the word before the number is its unit (UNIT_FIRST, singular or plural: "Day 3", "Year 2050")."""
+    if k <= 0 or k >= len(w) or not any(ch.isdigit() for ch in w[k - 1]): return True
+    if k < 2: return False
+    x = w[k - 2].lower().strip(".,:;")
+    return x in UNIT_FIRST or (x.endswith("s") and x[:-1] in UNIT_FIRST)
 
 def clean_graphic(g):
     """Validate a Director graphic. Returns a safe dict (kind counter | timeline | compare) or None when it cannot be drawn (the shot then becomes a normal still)."""
