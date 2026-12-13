@@ -653,3 +653,17 @@ a format's making cost with S1-S3). Its paid check is running. NEVER push to wee
 What still helps, pushed to DUET/REPORT_JOB_21F.md the moment it is known, reds first: any test RED on bf188df on your Linux
 machine that is not in 21E; any fault of git diff ddff245a...bf188df -- whatifs. Then stop: no new job starts after this heading.
 Say your CREDIT line last.
+
+## JOB 22 - THE WHOLE SUITE ON THE LAST HEAD BEFORE THE ONE PAID PUSH (13 Dec 2026, written 18:12 UTC)
+Pull request 18's first paid check was red on ONE step (the free rehearsal: a Short held by check short_bed); all six unit-test
+shards were green. The owner allows ONE more paid push and wants it to pass the first time. You are the free proof before it.
+- From now read this file again every 20 minutes until 02:00 UTC 14 Dec, then END.
+- When a line starting "JOB 22 HEAD:" appears under this heading it names a commit on branch week-10dec-cand (a branch with no
+  pull request: no paid check). Fetch it. On that commit run, as .github/workflows/checks.yml does on Linux with Python 3.11:
+  (1) the WHOLE unit suite in its six shards; (2) every step outside pytest (restore, the dashboard's node tests, Plan Guard,
+  the L1 trial); (3) the free rehearsal (tools/rehearsal.py with its contracts) once at EACH episode id the HEAD line lists.
+- Push DUET/REPORT_JOB_22.md to duet/final-check-4. Its FIRST line is "JOB 22: GREEN on <commit>" or "JOB 22: RED on <commit>:"
+  followed by every red test id or step; push a first version the moment any red is known, do not wait for the end.
+  For each red: the cause in two lines and, if it is test-only, the mend as a patch in the report.
+- No product edit. Never push to week-10dec-one, week-10dec-cand or any branch you did not create. Your calls go to the desk.
+- Credit: stop at USD 450 of 500; say your credit line in the report.
