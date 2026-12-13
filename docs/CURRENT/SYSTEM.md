@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 183 code modules, 1424 settings, 121 Sheet tabs, 25 GitHub workflows.
+- Size: 183 code modules, 1425 settings, 121 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -542,7 +542,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/seedbook.py | The seed: 30 measured-pattern Short topics loaded once onto the premise bench as priors, through every gate a topic passes today. |
 | whatifs/sheets.py | The one-time character sheets workflow: expression sheets and the courtroom set under a hard lifetime image cap. |
 | whatifs/shortab.py | JOB 3: the Short formats whose camera is "scenes" (DECISION.md): their story, plan, words and sound, and the checks of the made file. |
-| whatifs/shorthook.py | UPDATE2 H2 (his order, 13 Dec 2026 07:09 UTC: "Yes, add it"): a Short's FIRST LINE is scored by the hook lab's OWN judge and rubric (hooks._judge: |
+| whatifs/shorthook.py | A Short's first line scored by the hook lab's own judge before any voice is bought; under the bar rewritten, the best kept, never a hold. |
 | whatifs/shorts2.py | Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. |
 | whatifs/shortslab.py | Shorts Lab: the weekly list of winning Shorts for the owner to link to the full episode. |
 | whatifs/shortvoice.py | The voice of a Short: every line directed by code from what its script already carries, one take, a voice per format, the Pro voice model only on his tap. |
@@ -964,7 +964,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
 | thinking tokens of the text models | 1 | 40.0 | 40.0 |
 | the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
-| the hook lab: ten opening lines and their judge | 1 | 4.0 | 4.0 |
+| the hook lab: ten opening lines and their judge (up to 3 rounds under the bar) | 3 | 4.0 | 12.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
@@ -979,7 +979,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 108 s | 0.099 | 10.69 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 706.63 |
+| one video | | | 714.63 |
 ### ladder
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -992,7 +992,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
 | thinking tokens of the text models | 1 | 40.0 | 40.0 |
 | the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
-| the hook lab, run only when the Short's hook has no question and no 'you' (V4's repair C25) | 1 | 4.0 | 4.0 |
+| the hook lab, run only when the Short's hook has no question and no 'you' (V4's repair C25) | 3 | 4.0 | 12.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
@@ -1007,7 +1007,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 96 s | 0.099 | 9.5 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 674.46 |
+| one video | | | 682.46 |
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1056,13 +1056,13 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| long videos | 4 | 706.63 | 2826.52 |
+| long videos | 4 | 714.63 | 2858.52 |
 | Shorts (the formats' shares as the month's plan counts them) | 13 | 130.84 | 1700.89 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5047.1 |
+| one month | | | 5079.1 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
