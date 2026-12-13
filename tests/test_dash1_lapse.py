@@ -90,7 +90,7 @@ def test_the_page_says_the_late_cards_words_and_never_in_now():
     assert 'const sub = c.overdue ? String(c.default_label || "")' in page and ': c.overdue ? `<div class="fuse"><p>${esc(c.default_label)}</p></div>`' in page
 
 def test_the_cell_at_0_keeps_every_default_however_late(monkeypatch, setting):
-    setting("CARD_LAPSE_H", "0"); ran = _spy_special(monkeypatch)
+    setting("CARD_LAPSE_H", "0"); setting("CARD_OLD_DAYS", "0"); ran = _spy_special(monkeypatch)
     aid = _card("special_ready", 24 * 30)
     NT.expire_defaults()
     assert ran == [aid] and _row(aid)["status"] == "DEFAULTED" and NT.stale(_row(aid)) is False
