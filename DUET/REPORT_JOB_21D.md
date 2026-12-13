@@ -35,8 +35,22 @@ Cause: the same fault as rehearsal Red 1 (the offline writer does not know the t
 move on and stop at short_sound, "13.3 dB under (within 13)", the same every run at their fixed ids: rehearsal Red 2.
 In one hand run of s2's production with the title mend, its C Short stopped first at 123 s: rehearsal Red 3. These two
 tests go green only when Reds 1, 2 and 3 are all mended. Red 2's mend (master() measured with the gate's own end_db, the
-lift held under -1 dBFS) lifts a saved file 13.3 -> 12.0 with peak -1.0, but inside the test it still read 13.3 in my last
-try; I am still on it and will add the patch only once a test proves it.
+lift held under -1 dBFS) lifts a saved file 13.3 -> 12.0 with peak -1.0, but the test stays red. Traced inside the test
+(SH209911120900, format A): before master the last 0.3 s sit 32.4 dB under the speaking level; master makes mix.wav 12.0;
+the gate reads the made SH209911120900.mp4 at 13.2. Two reasons: (a) the made file is AAC - it decodes 28.331 s against the
+mix's 28.310 s, so the gate's last 0.3 s is shifted by about 21 ms of encoder tail and loses the louder start of the window
+(the mix's last 0.3 s: -21.9 dBFS at its start, -40 at its end - the end itself decays); (b) the lift cannot go further,
+because the region it lifts holds a loud hit (-20.8 dBFS at 0.4 s from the end) and one flat gain would clip it - so a
+third try, landing the lift 3 dB inside the limit, still made 11.8 in the mix and 13.1 in the file.
+I stopped after three tries at this fault, as START.md says. The desk's choice of mend, each a product change:
+- measure and lift on the made file itself (master after _assemble, re-mux the audio once; shorts2.py:1148, 1093), and
+- let the sound after the last word hold to the last frame instead of decaying (a bed that sustains, or a short limiter on
+  the lifted region), which is U14's own promise, "no fade-out at the end".
+Not a mend: raising SHORT_END_WITHIN_DB or END_LIFT_MAX_DB (limits).
+Side note from the same run: with the title mend, floor_his_word fails at its O3 line, "the checked Short was not handed to
+his eye, or something of it is out already", 'FILE_HELD (short_sound)', with three platform records in the work folder
+(facebook, youtube, instagram FAKE files of SH209911120900). I have not checked whether those records were written before
+the hold or belong to the long video's own path; I will look in round 2 (a held Short with an upload record would be serious).
 
 ### U2. The sellable package carries other creators' channel ids - shard 1
 - FAILED tests/test_v12_b10.py::test_the_real_package_texts_are_clean_beyond_the_named_baseline
