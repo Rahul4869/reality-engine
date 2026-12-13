@@ -38,7 +38,7 @@ def test_a_stale_build_ready_does_not_merge(monkeypatch):
     monkeypatch.setitem(NT.DEFAULTS, "build_ready", lambda row: ran.append(row["id"]))
     from whatifs import builds as BD
     monkeypatch.setattr(BD, "ensure_registered", lambda: None)
-    aid = _card("build_ready", 24 * 10, default="auto-merge 24 h after every check is green", buttons=(("Merge now", "MERGE"), ("Reject", "REJECT")), ep="")
+    aid = _card("build_ready", 24 * 20, default="auto-merge 24 h after every check is green", buttons=(("Merge now", "MERGE"), ("Reject", "REJECT")), ep="")
     NT.expire_defaults()
     assert ran == [] and _row(aid)["status"] == NT.LAPSED
 
@@ -49,7 +49,7 @@ def test_every_kind_with_a_default_handler_lapses_with_nothing_run(monkeypatch):
     for k in kinds: monkeypatch.setitem(NT.DEFAULTS, k, lambda row: ran.append(row["kind"]))
     ids = [_card(k, 24 * 20, ep="") for k in kinds]
     NT.expire_defaults()
-    assert ran == [] and [_row(a)["status"] for a in ids] == [NT.LAPSED] * len(ids)
+    assert ran == [] and [_row(a)["status"] for a in ids] == [("OPEN" if k in NT.RENEW_ALWAYS else NT.LAPSED) for k in kinds]      # the desk's word: risk_gone waits a fresh window, live
 
 def test_a_card_three_hours_late_in_a_running_pipeline_still_runs_its_default(monkeypatch):
     ran = _spy_special(monkeypatch)

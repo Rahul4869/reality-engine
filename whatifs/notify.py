@@ -161,6 +161,24 @@ def aged(row, now=None):
     d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
     return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d))
 
+RENEW_ALWAYS = ("risk_gone",)      # DASH1 L (the desk's word, 13 Dec 2026): a protective default (the uploads close for a video gone from YouTube) is never lapsed - the scan never cards a still-gone video again (org/risk.run) - at any age it waits a fresh window, live, and then runs
+
+def renewable(row, now=None):
+    """DASH1 L (the desk's rule, 13 Dec 2026): a row whose deadline ended more than CARD_LAPSE_H hours ago (a pause, an outage) but whose card is younger
+    than CARD_OLD_DAYS days, of a kind whose silence does something (a default handler): what it is about is current - a checked video of the running
+    pipeline is never lost to an outage - so the next tick gives the same card a fresh window (its own length) instead of closing it. Older: it lapses."""
+    _ensure_handlers()
+    d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created")); t = parse_iso(row.get("expires_at")); h = S("CARD_LAPSE_H", float)
+    late = bool(h > 0 and c and t and row.get("kind") in DEFAULTS and not aged(row, now) and (now or now_utc()) - t > dt.timedelta(hours=h))
+    return late and (row.get("kind") in RENEW_ALWAYS or (d > 0 and (now or now_utc()) - c <= dt.timedelta(days=d)))
+
+def renew(row, now=None):
+    """DASH1 L: the card of `renewable` gets its window again from now (expires - created, at least one hour); nothing runs, nothing is closed."""
+    now = now or now_utc(); c = parse_iso(row.get("created")); t = parse_iso(row.get("expires_at"))
+    w = max(dt.timedelta(hours=1), (t - c) if c and t and t > c else dt.timedelta(hours=24))
+    store().update("Owner_Actions", "id", row["id"], {"expires_at": (now + w).strftime("%Y-%m-%dT%H:%M:%SZ")})
+    log(f"{row['id']} ({row.get('kind')}): its time ended while the pipeline was not running; it is younger than {S('CARD_OLD_DAYS', float):g} days, so it waits a fresh window")
+
 def lapse_words(row, now=None):
     """DASH1: the answer a LAPSED row keeps - what happened, in his words."""
     if not aged(row, now): return LAPSE_WORDS
@@ -180,7 +198,9 @@ def overdue_words(row, now=None):
     h = S("CARD_LAPSE_H", float)
     if not paused(): return f"Its time ended {his_time(t)}: {d} at the next check."
     if h <= 0: return f"Its time ended {his_time(t)}, while paused: {d} at the first check after the pause."
-    return f"Its time ended {his_time(t)}, while paused: if you resume by {his_time(t + dt.timedelta(hours=h))}, {d} at the first check; later it closes with nothing done."
+    c = parse_iso(row.get("created")); young = row.get("kind") in RENEW_ALWAYS or bool(c and (now or now_utc()) - c <= dt.timedelta(days=S("CARD_OLD_DAYS", float)) and row.get("kind") in DEFAULTS)
+    return (f"Its time ended {his_time(t)}, while paused: if you resume by {his_time(t + dt.timedelta(hours=h))}, {d} at the first check; later "
+            + ("it waits for you again for as long as it did at first." if young else "it closes with nothing done."))
 
 def lapse(rows, now=None, tell=True):
     """DASH1 L: close `rows` as LAPSED - their default handler does NOT run (nothing posted, merged or changed) and nothing is deleted: the row keeps its
@@ -220,6 +240,9 @@ def tap_words(row):
     if k == "org_stuck" and {"KEEP", "DROP"} <= verbs:
         return (f"{lab('KEEP', 'Keep pushing')}: one more window for it (a Short that never went up is sent once more) and you are told again if it is still stuck; "
                 f"the tap itself costs nothing. {lab('DROP', 'Drop it')}: it is closed as your decision. No tap: nothing happens until you tap.")
+    if k == "risk_gone" and "RISK" in verbs:                                             # DASH1 L: a renewed late one says when it was found
+        return (f"Found {his_time(parse_iso(row.get('created')))}. {lab('RISK MINE', 'I deleted it')}: the uploads stay open. "
+                f"{lab('RISK CLOSE', 'Close the uploads now')}: no video goes up until you open them again; it costs nothing.") if parse_iso(row.get("created")) else ""
     if k == "strategy" and "STRATEGY" in verbs:
         return (f"{lab('STRATEGY UNDO', 'Undo')}: this decision, and any later one on the same setting, is taken back and no rule moves that setting for "
                 f"{S('STRATEGY_UNDO_FREEZE_DAYS', int)} days; it costs nothing. No tap: it stays.")
@@ -691,7 +714,7 @@ def answer(aid, choice, who="owner"):
                     or (row["kind"] == "duty" and str(r.get("dedupe_key") or "").split("|", 1)[-1] == tail))), None)
         if new: return answer(new["id"], choice, who)
     if row.get("status") not in ("OPEN", "QUEUED"): return settled(row)
-    if stale(row):                                                # DASH1 L: a tap on an old message whose time ended long ago acts on nothing - it closes, and he is told so
+    if stale(row) and not renewable(row):                         # DASH1 L: a tap on an old message whose time ended long ago acts on nothing - it closes, and he is told so
         lapse([row], tell=False); return settled(dict(row, status=LAPSED, answer=lapse_words(row)))
     st.update("Owner_Actions", "id", aid, {"status": "ANSWERED", "answered_at": iso(), "answer": str(choice)[:120], "channel": who})
     _default_alarms_gone()                                        # REVIEW1 A9: his tap settles the card - an alarm of its failed default leaves now
@@ -716,7 +739,12 @@ def expire_defaults(now=None):
         if aged(r, now): old.append(r); continue                     # DASH1 B2: no clock of its own and older than CARD_OLD_DAYS - closed with nothing done
         t = parse_iso(r.get("expires_at"))
         if not t or now < t: continue
-        if stale(r, now): old.append(r); continue
+        if stale(r, now):                                            # DASH1 L: late past CARD_LAPSE_H - a young card waits again, an old one lapses
+            if renewable(r, now):
+                try: renew(r, now)
+                except Exception as e: log(f"the late card {r.get('id')} was not given a fresh window: {scrub(e)[:120]}", "WARN")
+            else: old.append(r)
+            continue
         status = "DEFAULTED" if r.get("default_action") else "EXPIRED"
         st.update("Owner_Actions", "id", r["id"], {"status": status, "answered_at": iso(), "answer": r.get("default_action") or ""})
         d = DEFAULTS.get(r.get("kind"))
