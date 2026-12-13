@@ -731,7 +731,8 @@ def answer(aid, choice, who="owner"):
                     or (row["kind"] == "duty" and str(r.get("dedupe_key") or "").split("|", 1)[-1] == tail))), None)
         if new: return answer(new["id"], choice, who)
     if row.get("status") not in ("OPEN", "QUEUED"): return settled(row)
-    if stale(row) and not renewable(row):                         # DASH1 L: a tap on an old message whose time ended long ago acts on nothing - it closes, and he is told so
+    if stale(row) and not renewable(row) and row.get("kind") in DEFAULTS:      # DASH1 L: a tap on an old message whose time ended long ago acts on nothing - it closes, and he is told so;
+        #                                                                         MEND3 M3 (Duet R8): only a kind whose silence acts - any other tap (decided_post "Take it down") is his own act and runs
         lapse([row], tell=False); return settled(dict(row, status=LAPSED, answer=lapse_words(row)))
     st.update("Owner_Actions", "id", aid, {"status": "ANSWERED", "answered_at": iso(), "answer": str(choice)[:120], "channel": who})
     _default_alarms_gone()                                        # REVIEW1 A9: his tap settles the card - an alarm of its failed default leaves now
