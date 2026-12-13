@@ -44,9 +44,24 @@ def cold_why(c):
     return "topic", got
 
 def mode():
-    """What cold start changes now: "" (off), "opening", "pace" or "topic" - the daily learning run's reading (COLD_WHY), cheap for every reader."""
+    """What cold start changes now: "" (off), "opening", "pace" or "topic" - the daily learning run's reading (COLD_WHY). REST W6 (Duet R12): only
+    while cold start is on - a Short past the line ends the reading for every reader at once, not at the next daily run."""
     w = str(S("COLD_WHY") or "").strip().lower()
-    return w if w in WHYS else ""
+    return w if w in WHYS and cold_start()["on"] else ""
+
+def _opening_words():
+    """REST W6 (Duet R12): what the OPENING reading really changes in the formats in use (formats.short_shares) - a new kind of opening where the
+    format has more than one (formats.short_hooks: C has one), a new title form where its title can change (A and C, both SHORT_TITLE_ARMS; B's
+    series title never changes); "" when neither can."""
+    from whatifs import formats as FMT
+    used = list(FMT.short_shares()) or list(FMT.SHORTS)
+    arms = {a.strip() for a in str(S("SHORT_TITLE_ARMS") or "").split("|")} & set(FMT.TITLE_FORMS)
+    op = [f for f in used if len(FMT.short_hooks(f)) > 1]; ti = [f for f in used if f in FMT.TITLE_STATEMENT and len(arms) > 1]
+    if len(op) == len(used) and len(ti) == len(used): return "a new kind of opening and title form each time"
+    if len(op) == len(used): return "a new kind of opening each time" + (", and a new title form where the format allows" if ti else "")
+    if len(ti) == len(used): return "a new title form each time" + (", and a new kind of opening where the format allows" if op else "")
+    parts = [w for w, fs in (("a new kind of opening", op), ("a new title form", ti)) if fs]
+    return " and ".join(parts) + " where the format allows" if parts else ""
 
 def cold_hits(now=None):
     """The small channels' hits of the last COLD_HIT_DAYS days (smallwatch.recent), highest multiple first - what a cold-start topic answers."""
@@ -57,7 +72,9 @@ def cold_text(line, hits, why="topic", read=True):
     """His words (three sentences, each whole on his phone): what the near-zero views mean, WHICH of the three it found and what changes by itself,
     the one hand check."""
     n = int(line)
-    what = {"opening": "Most viewers swipe away in the first seconds, so the next Shorts change by themselves: a new opening, first line and title form each time.",
+    ow = _opening_words()                                                                     # REST W6: true for each format in use
+    what = {"opening": (f"Most viewers swipe away at once, so the next Shorts change by themselves: {ow}." if ow else
+                        "Most viewers swipe away at once; the formats in use open one way and keep one title form, so nothing there changes by itself."),
             "pace": "Viewers stay at the start but leave before the end, so the next Shorts change by themselves: a new picture every 1.5 seconds and tighter words."}.get(why)
     if not what:
         lead = "Viewers who see them stay, so the topic or reach is what fails" if read else "How long viewers stay is not readable yet, so the topic is changed first"
