@@ -1,6 +1,6 @@
-JOB 22 FINAL: RED on 86dfffe: the delta proof: see below; findings outside your expected bed range, each check passing: SHC202612140040 short_bed 15.3 dB, SHC202612140110 short_bed 17.6 dB
+JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only the known R1; steps green; delta proof on 86dfffe green; 12 of 12 rehearsals done ok (19 due); findings outside your expected bed range, each check passing: SHC202612140040 short_bed 15.3 dB, SHC202612140110 short_bed 17.6 dB
 
-Written 23:18 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 23:20 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
