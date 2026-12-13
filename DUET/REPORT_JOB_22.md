@@ -1,6 +1,6 @@
-JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only R1 (mended); steps green; delta proof on 86dfffe green but for the known Chrome skip; rehearsals stopped as the desk asked: 12 of 12 ok; tests changed since bf188df on 86dfffe after 00:05 UTC: not run yet
+JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only R1 (mended); steps green; delta proof on 86dfffe green but for the known Chrome skip; rehearsals stopped as the desk asked: 13 of 13 ok; tests changed since bf188df on 86dfffe after 00:05 UTC: not run yet
 
-Written 23:25 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 23:57 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -69,12 +69,12 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 303 tests so far, 0 failed so far | 0 |
-| 2 | running, 450 tests so far, 1 failed so far | 1 |
-| 3 | running, 406 tests so far, 0 failed so far | 0 |
-| 4 | running, 219 tests so far, 0 failed so far | 0 |
-| 5 | running, 384 tests so far, 1 failed so far | 1 |
-| 6 | running, 397 tests so far, 0 failed so far | 0 |
+| 1 | running, 461 tests so far, 0 failed so far | 0 |
+| 2 | running, 641 tests so far, 1 failed so far | 1 |
+| 3 | running, 487 tests so far, 0 failed so far | 0 |
+| 4 | running, 433 tests so far, 0 failed so far | 0 |
+| 5 | running, 576 tests so far, 1 failed so far | 1 |
+| 6 | running, 515 tests so far, 0 failed so far | 0 |
 
 Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video: shard 6: passed (test 159 of its shard; 70 files ran before it in this process, the last three: tests/test_patch2_owner.py, tests/test_patch2_publish.py, tests/test_patch2_shipped_s5.py)
 
@@ -98,7 +98,7 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 
 - 23 files (git diff --name-only bf188df 86dfffe -- tests), started : running
 
-## Step 3: the free rehearsal (12 done; the rest dropped by the desk at 23:17 UTC, 12 ok; 0 Short(s) on the designed fallback, no Kept line)
+## Step 3: the free rehearsal (13 done; the rest dropped by the desk at 23:17 UTC, 13 ok; 0 Short(s) on the designed fallback, no Kept line)
 
 | id | mode | result | each Short: format, status, bed, sounds, kept title line | finding |
 |---|---|---|---|---|
@@ -111,7 +111,7 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 | EP202612140100 | rehearsal | 86dfffe rc=0 ok (989 s) | SH202612140100 A POSTED, bed 16.6 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.30 s of 28.3 s; SHB202612140100 B POSTED, bed 16.7 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.31 s of 50.31 s; SHC202612140100 C POSTED, bed 16.9 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 137.14 s of 136.14 s | none |
 | EP202612140105 | rehearsal | 86dfffe rc=0 ok (974 s) | SH202612140105 B POSTED, bed 16.6 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.67 s of 50.67 s; SHB202612140105 A POSTED, bed 16.8 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.30 s of 28.3 s; SHC202612140105 C POSTED, bed 16.1 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 137.31 s of 136.31 s | none |
 | EP202612140110 | rehearsal | 86dfffe rc=0 ok (1026 s) | SH202612140110 B POSTED, bed 16.6 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.73 s of 50.73 s; SHB202612140110 A POSTED, bed 16.8 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.27 s of 28.27 s; SHC202612140110 C POSTED, bed 17.6 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 131.38 s of 130.38 s | FINDING (check passes): SHC202612140110 short_bed 17.6 dB (PASS): on the made file the voice is -15.1 dBFS and the bed -32.7 dBFS: 17.6 dB under it (6 to 26); an accent on 33 of 33 scene changes |
-| EP202612140115 | rehearsal | running | | |
+| EP202612140115 | rehearsal | 86dfffe rc=0 ok (909 s) | SH202612140115 B POSTED, bed 16.6 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.58 s of 50.58 s; SHB202612140115 A POSTED, bed 16.7 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.39 s of 28.39 s; SHC202612140115 C POSTED, bed 16.8 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 138.60 s of 137.6 s | none |
 | EP202612140120 | rehearsal | not started | | |
 | EP202612140125 | rehearsal | not started | | |
 | EP202612140130 | rehearsal | not started | | |
