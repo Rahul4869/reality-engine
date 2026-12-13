@@ -95,7 +95,8 @@ def test_to2_a_merge_card_unanswered_for_7_days_closes_its_change_and_itself(git
     assert "expires after 7 days" in _card(aid)["default_action"]
     NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=24 * 3))                                       # not due yet: nothing happens
     assert _card(aid)["status"] == "OPEN" and not [s for s in sent if s[0] == "patch"]
-    _age(aid, 7.01); NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=24 * 7 + 1))
+    _age(aid, 7.01); core.store().update("Owner_Actions", "id", aid, {"expires_at": core.iso(core.now_utc() - dt.timedelta(hours=0.24))})      # sent 7.01 days ago: its 7-day window ended a quarter hour ago
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=1))      # 21E under MEND3 M1: one clock - the tick at now + 7 days + 1 h saw a card of 14.05 days (past CARD_OLD_DAYS), so no default ran
     c = _card(aid)
     assert c["status"] == "DEFAULTED" and c["answer"] == "closed after 7 days with no answer: change #22 is not merged", c
     assert [s for s in sent if s[0] == "patch"] == [("patch", "https://api.github.com/repos/owner/repo/pulls/22", {"state": "closed"})]
