@@ -404,4 +404,75 @@ So E1-3 is ten red tests. No test-only mend: the expected figures are his money 
 
 ### The six shards on ddff245a
 (results when they end)
-## E2. THE CALENDAR (next)
+## E2. THE CALENDAR (running; first date done)
+
+How it runs: the clock door is time-machine (a Python package, pip-installed in the job's own venv): a pytest plugin travels the
+whole test process to the date at pytest_configure, with the clock ticking (/home/claude/e2/dateplug.py; never the machine's clock).
+What runs: the 236 test files that reach governor.py, push.py, finance.py, scoreboard.py, org/strategy.py, org/memos.py, notify.py or
+manage.py. 175 of them (2,242 tests) run at every date; the 61 heavier ones that make whole productions (about 2 h a date on this
+4-core machine beside the six shards) are left out at faked dates, and the date-bound helpers found below were traced into them by hand.
+Left out: test_af_L2.py test_af_L7a.py test_finish_7dec_b.py test_job_imports.py test_join6_rewrite_slot.py test_join_11dec.py test_joinb.py test_mend2_11dec.py test_mend_11dec.py test_onepr_g.py test_partb_to.py test_partb_words.py test_patch1_publish.py test_pr10_machine_time.py test_red1_two_trials.py test_review1_b.py test_tools_partb_money.py test_tv_bad_day.py test_v10_growth.py test_v12_afb_bowner.py test_v12_b10.py test_v12_council_8.py test_v12_craftbook_f309.py test_v12_creative.py test_v12_cutdowns.py test_v12_desk9_11.py test_v12_drawn_b.py test_v12_exec.py test_v12_f305.py test_v12_floor.py test_v12_floor_holds.py test_v12_floor_report.py test_v12_hdgate.py test_v12_ladder.py test_v12_launch.py test_v12_layman.py test_v12_learn_1.py test_v12_learn_10.py test_v12_learn_16.py test_v12_look.py test_v12_money.py test_v12_motion.py test_v12_mru1e.py test_v12_opening_e2e.py test_v12_org.py test_v12_owner.py test_v12_pk.py test_v12_release.py test_v12_repair_9.py test_v12_strategy.py test_v12_u1fix_256.py test_v12_v4c_1.py test_v12_v4c_7.py test_v12_v5_8.py test_v810.py test_v82.py test_v83.py test_v87.py test_v89.py test_v891.py test_v94a.py
+Order of the dates: 31 Dec 23:30, 1 Jan 00:30, 1 Feb 06:00, 14 Dec 00:30, 30 Jan 18:00, 13 Dec 15:00 (UTC).
+
+### 31 Dec 2026 23:30 UTC: 12 failed, 2,229 passed, 1 skipped (86 min)
+Seven of the twelve are red on the real clock too (E1-4 d2, E1-5 patch2_owner x2, E1-6 f10 x2, E1-7 eleven v1/v3): not date-only.
+The other five are date-only:
+
+E2-1 (DATE-BOUND TESTS THAT GO RED ON THE REAL CALENDAR ABOUT 20 DEC - mend before then). No product fault.
+- tests/test_v12_learn_b8b.py::test_a_dropped_line_never_shifts_a_maker
+  tests/test_v12_learn_b8b.py:167: assert [('', '')] == [('fable', 'sonnet')]
+- tests/test_v12_learn_b8b.py::test_two_titles_of_one_rank_are_a_tie_never_the_first_listed
+  tests/test_v12_learn_b8b.py:191: assert (0 == 3) - no challenger lines (9 candidates, not 12)
+- tests/test_v12_learn_b8b.py::test_the_title_duel_wins_only_the_applied_title
+  tests/test_v12_learn_b8b.py:212: 'The Sea Left And Nobody Told Us' in [] - the challenger's title never came
+- tests/test_v12_fx_e.py::test_a_challengers_line_the_lab_did_not_choose_never_wins_the_hook_duel
+  tests/test_v12_fx_e.py:214: 'Did the sea really leave for a day?' in set() - no challenger lines
+- found by tracing the same kind of helper in a left-out file (red at 31 Dec, green on the real clock):
+  tests/test_v12_launch.py::test_the_hook_card_adds_three_challenger_lines_before_the_blind_judging_the_judge_never_sees_a_family_and_one_row_says_who_won
+  tests/test_v12_launch.py::test_the_title_card_joins_one_challenger_set_to_the_packagers_titles_only_when_drawn_and_its_lines_show_only_while_a_card_can_act
+Cause: the helpers b8b._lane (tests/test_v12_learn_b8b.py:25) and launch._ch_lane (tests/test_v12_launch.py:1694) type
+CLAUDE_CREDIT_UNTIL = "2026-12-31", and models.challenger_share (whatifs/models.py:213-217) gives the challenger share x0.5 inside the
+last 14 days before that day and x0 inside the last 7 - as meant. So these tests lose their challengers as the real calendar nears 31 Dec.
+Measured with the clock door (fx_e + b8b + the five _ch_lane tests, 45 in all): green at 16 Dec and 17 Dec 12:00; 3 red at 20 Dec and at
+24 Dec 12:00; 6 red from 31 Dec on. CI on the real clock goes red around 20 Dec.
+TEST-ONLY MEND (the tests hold their own clock: the credit ends 60 days after the test's now). With it, all 45 are green on the real clock
+and at all six dates (b8b + fx_e: 40 passed at each; the five _ch_lane tests: 5 passed at each). The _ch_lane tests that pass their own
+fixed now (27 Nov) and type their own CLAUDE_CREDIT_UNTIL are unchanged.
+```
+diff --git a/tests/test_v12_learn_b8b.py b/tests/test_v12_learn_b8b.py
+index 5b201f4..4673a9c 100644
+--- a/tests/test_v12_learn_b8b.py
++++ b/tests/test_v12_learn_b8b.py
+@@ -22,7 +22,7 @@ def _rows(card=None):
+ def _lane(monkeypatch, setting, open_=True):
+     from whatifs import governor as G
+     from whatifs.org import finance as FIN
+-    setting("CHALLENGER_ON", "TRUE"); setting("CLAUDE_CREDIT_UNTIL", "2026-12-31")
++    setting("CHALLENGER_ON", "TRUE"); setting("CLAUDE_CREDIT_UNTIL", (core.now_utc() + dt.timedelta(days=60)).strftime("%Y-%m-%d"))      # holds its own clock: 60 days ahead of the test's now, outside the last-14-days taper
+     for c in ("HOOK", "TITLE", "SHORT"): setting(f"CHALLENGER_SHARE_{c}", "100")
+     monkeypatch.setattr(FIN, "lane", lambda now=None: {"open": True} if open_ else None); monkeypatch.setattr(G, "claude_allowed", lambda *a, **k: True)
+diff --git a/tests/test_v12_launch.py b/tests/test_v12_launch.py
+index 884935a..803dea7 100644
+--- a/tests/test_v12_launch.py
++++ b/tests/test_v12_launch.py
+@@ -1691,8 +1691,9 @@ def _ch_rows(wins, card):
+ def _ch_key(pct):
+     return next(f"K{i}" for i in range(5000) if int(hashlib.sha1(f"K{i}".encode()).hexdigest(), 16) % 100 == pct)
+ 
+-def _ch_lane(monkeypatch, setting, until="2026-12-31"):
++def _ch_lane(monkeypatch, setting, until=None):
+     import datetime as dt
++    until = until or (core.now_utc() + dt.timedelta(days=60)).strftime("%Y-%m-%d")      # holds its own clock: the credit ends 60 days after the test's now, outside the taper
+     from whatifs import governor as G
+     from whatifs.org import finance as FIN
+     setting("CHALLENGER_ON", "TRUE"); setting("CLAUDE_CREDIT_UNTIL", until); lane = [{"open": True}]
+```
+
+E2-2 (NOT A FAULT - the clock door cannot reach node): tests/test_v12_owner_face.py::test_a_failed_health_read_is_never_the_green_light
+  tests/test_v12_owner_face.py:355: ('old', ['every recent run is fine', 'tag high">OK<', 'class="light "'])
+The case "old" sets generated_at = the test's now - 5 h and renders the page with node (mission_control/render_check.mjs, called at
+tests/test_v12_owner_face.py:107); node reads the machine's clock, which a Python clock door does not move. At a faked date later
+than today the "5 hours old" snapshot is not old to node, so the page is rightly green. Red also at 13 Dec 15:00 for the same reason
+(a few hours ahead of the machine). Green on the real clock. No mend: under a whole-process clock (libfaketime) both sides agree.
+
+### 1 Jan 00:30, 1 Feb 06:00, 14 Dec 00:30, 30 Jan 18:00, 13 Dec 15:00: running in that order
