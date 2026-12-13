@@ -933,7 +933,7 @@ def test_both_screens_show_the_same_and_what_ran_by_default(monkeypatch, setting
     from whatifs import manage as MG                                                                    # the next five slots inside next_slots' 21 days (3 at one a week)
     assert snap["plan"]["slots"] and [s["at"] for s in snap["plan"]["slots"]] == [s.strftime("%Y-%m-%dT%H:%M:%SZ") for s in MG.next_slots(5)]
     assert snap["money"]["whatsapp"]["src"] and "cap" in snap["money"]["whatsapp"]
-    assert snap["learning"]["appetite"]["note"].endswith("It needs nothing from you.") and "batch" not in snap["learning"]["appetite"]["note"] and snap["plan"]["department_line"]["note"]      # FACE2 T5 (moved): the appetite reading has landed; never a batch name
+    assert snap["learning"]["appetite"]["note"].endswith("It needs nothing from you.") and "batch" not in snap["learning"]["appetite"]["note"] and snap["learning"]["department_line"]["note"] and snap["plan"]["department_line"]["note"] == ""      # DASH1 P: once, under learning      # FACE2 T5 (moved): the appetite reading has landed; never a batch name
 
 def test_no_number_without_its_source(monkeypatch, setting):
     """PART 6 (P13's lesson: never a number without its source). PLANTED: a research item with views and no `src` is left out of the snapshot and an
@@ -1500,7 +1500,7 @@ def test_an_after_launch_note_says_what_it_asks_of_him(setting):
     treasury's note, which names his own recharge, says what holds until then."""
     setting("TWO_SCREENS_ON", "TRUE"); s = DS.build_snapshot()
     assert s["learning"]["department_line"]["note"] == "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you."
-    assert s["plan"]["department_line"]["note"] == s["learning"]["department_line"]["note"]
+    assert s["plan"]["department_line"]["note"] == ""      # DASH1 P: the plan is its few plain lines; the note stands once, under learning (the page's own sample: line 519)
     assert s["learning"]["features"]["note"] == "The feature watch comes after the launch. It needs nothing from you."
     assert s["money"]["treasury"]["note"] == DS.NOTES["treasury_off"] == "The monthly recharge advice is switched off; the top-up reminders reach you as before."      # FACE2 T5 (moved): the treasury has landed; conftest runs RECHARGE_ADVICE_ON FALSE, so the note says what holds (its ON words: tests/test_face2.py T5)
     assert all("after the launch" not in n or "nothing from you" in n for n in DS.NOTES.values()), DS.NOTES
