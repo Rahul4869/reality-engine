@@ -13,6 +13,19 @@ SC = {"title": "Your Sand Weighs A Mountain", "promise": "a grain of sand", "bea
 def _sc(): return {k: (list(dict(b) for b in v) if k == "beats" else v) for k, v in SC.items()}
 
 
+def test_the_first_line_is_scored_before_any_voice_and_its_score_is_on_the_row(setting, monkeypatch):
+    setting("SHORT_HOOK_SCORE_ON", "TRUE"); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    monkeypatch.setattr(SH, "pick_topic", lambda order=None, now=None, fmt=None: {"premise": "What if a grain of sand weighed as much as a mountain?"})
+    seen = []; real = SHH.score
+    monkeypatch.setattr(SHH, "score", lambda sc, ep: seen.append("score") or real(sc, ep))
+    def voice(*a, **k): seen.append("voice"); raise RuntimeError("the test stops at the first spend")
+    monkeypatch.setattr(SH, "voice", voice)
+    SH.run(force=True, publish=False, now=core.now_utc())
+    assert seen[:2] == ["score", "voice"], seen                                                      # scored, then the first money (the voice)
+    row = [r for r in core.store().rows("Specials") if r.get("kind") == "short"][-1]
+    assert float(row["hook_score"]) >= core.S("CONTRACT_HOOK_MIN_SCORE", float) and str(row["hook_tries"]) == "0", row      # the practice Short passes the fake judge
+
+
 def test_under_the_bar_three_tries_at_most_and_the_best_line_is_kept(setting, monkeypatch):
     setting("SHORT_HOOK_SCORE_ON", "TRUE"); monkeypatch.setattr(SEAT, "script_issues", lambda *a, **k: [])
     scores = {SC["beats"][0]["line"]: 5.0, "one": 6.0, "two": 5.5, "three": 6.2}; asked = []
