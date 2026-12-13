@@ -46,8 +46,11 @@ TABLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?%'-:;&$/+#()"     # JOIN5: the 
 PITCH_GAP = 0.004                # JOIN5: the gap between the edges of two lines of one block, a share of the height (libass would step a whole ASS size: twice the capitals in Anton)
 TOP_LINES = 2                    # JOIN5 (the desk): the top line is at most two lines at a time; a longer promise is shown in pages of two lines inside the format's first seconds
 TITLE_Y = 0.03                   # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it SETTLES to one compact line kept to the last frame (SHORT_TITLE_KEPT_ON) - its ink from this share of the height ...
-TITLE_FS = 0.042                 # ... at this size (a share of the height, as TOP_FS), the top line's words, face and colours ...
-TITLE_MIN_FS = 0.034             # ... set smaller to hold its one line down to this, and only then cut at a word with "..." (never mid-word); above the labels' highest ink or not kept (kept_title)
+TITLE_FS = 0.042                 # ... at this size (a share of the height, as TOP_FS), the top line's face and colours (its words: kept_line) ...
+TITLE_MIN_FS = 0.034             # ... set smaller to hold its one line down to this, never under it; above the labels' highest ink or not kept (header)
+HEAD_TOP = 0.018                 # G19 (the desk's ruling 18:32): with the name mark in the Short, two tiers - the mark's ink from here, the kept line under it; no ink above it
+MARK_INK_MIN = 0.014             # ... to fit, the mark's size steps down first, its ink (letters and outline) never under this share of the height ...
+TIER_GAP = (0.008, 0.004)        # ... then the gap between the two tiers, from the first share down to the second; then the kept line's size (to TITLE_MIN_FS)
 _TYPE = {}                       # JOIN5: the measurement, once per run for a font, a fonts folder and a frame height
 _STYLE_FMT = ("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, "
               "Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
@@ -293,7 +296,7 @@ def plan(sc, tl, fmt):
             "promise": {"text": " ".join(str((sc or {}).get("promise") or "").split()), "at": 0.0},
             "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") in ("unfinished", "whole") else "",      # PART B C: stamped on a whole story too
             **({"promise": {"text": f"DAY {int((sc or {}).get('day') or 1)}", "at": 0.0}, "bar": " ".join(str((sc or {}).get("bar") or "").split()[:1]).upper()}
-               if f.get("ending") == "next_day" else {})}
+               if f.get("ending") == "next_day" else {}), **kept_name(sc, f)}      # LOOK G19: the Short's own short name for its kept line (cell on only)
 
 
 VIEW_ZOOM_STEP = 0.2             # UPDATE 1 U17: each later view of a clip is this much closer (a crop of the same clip: 1.2, 1.4, at most VIEW_ZOOM_MAX)
@@ -655,21 +658,50 @@ def _block(lines, s, y_ink, H, m):
     return [(y0 + k * p, ln) for k, ln in enumerate(lines)], end
 
 
-def kept_title(text, W, H, m, room):
-    """LOOK G19: (line, ASS size, its box top, its ink top, the row its edge ends on) of the compact title the top line settles to - ONE line, its ink
-    from TITLE_Y of the height, at TITLE_FS set smaller to hold the line down to TITLE_MIN_FS, only then cut at a word with "..." (never mid-word);
-    its edge ending by `room` (the highest ink of the words under it less the gap between two blocks) - set smaller for that too, never under
-    TITLE_MIN_FS; None when even that does not hold (the top line leaves as before)."""
-    avail = avail_of(W); hi, lo = int(H * TITLE_FS), int(H * TITLE_MIN_FS); ws = text.split(); line = text
-    s = _fit(line, hi, avail, W, H, m)
-    if s < lo:
-        s = lo
-        while len(ws) > 1 and _width(" ".join(ws) + "...", s, W, H, m) > avail: ws = ws[:-1]
-        line = " ".join(ws) + "..."; s = min(s, _fit(line, s, avail, W, H, m))      # a first word too long for the line alone: set at the size that holds it
-    def place(s_): return _block([line], s_, H * TITLE_Y + max(3, s_ // 9), H, m)
-    (blk, end) = place(s)
-    while end > room and s > lo: s -= 1; (blk, end) = place(s)
-    return (line, s, blk[0][0], int(round(H * TITLE_Y)), end) if end <= room else None
+def kept_name(sc, f):
+    """LOOK G19 (the desk's ruling 18:32): {"kept": {names, marker}} on the plan with SHORT_TITLE_KEPT_ON - the Short's own short names for its kept
+    line where the top line does not hold one line or is only a marker (format B's DAY n), first to last: B's series stem (its title less its day),
+    then the subject (the writer's shortest field naming what the Short is about, at most four words). No new call, no new field. Off: {}."""
+    if not S("SHORT_TITLE_KEPT_ON", bool): return {}
+    marker = f.get("ending") == "next_day"
+    names = [[k, " ".join(str((sc or {}).get(k) or "").split())] for k in (("series", "subject") if marker else ("subject",))]
+    return {"kept": {"names": [x for x in names if x[1]], "marker": marker}}
+
+
+def kept_line(pl, W, H, m):
+    """LOOK G19 (the desk's ruling 18:32): (line, the largest ASS size up to TITLE_FS it holds one line at, where it came from) of the kept line, in
+    this order: the full top line if it holds at TITLE_MIN_FS or more (never a top line that is a marker: B's DAY n); else the Short's first name
+    (kept_name) that holds; only else cut at a word with "..." (never mid-word; the top line, else the first name). None = nothing to keep."""
+    avail, hi, lo = avail_of(W), int(H * TITLE_FS), int(H * TITLE_MIN_FS); kp = pl.get("kept") or {}
+    pr = "" if kp.get("marker", bool(pl.get("bar"))) else _clean((pl.get("promise") or {}).get("text")).upper()
+    cands = ([("top line", pr)] if pr else []) + [(k, _clean(v).upper()) for k, v in kp.get("names") or [] if _clean(v).strip()]
+    for src, text in cands:
+        if _fit(text, hi, avail, W, H, m) >= lo: return text, _fit(text, hi, avail, W, H, m), src
+    ws = cands[0][1].split() if cands else []
+    while len(ws) > 1 and _width(" ".join(ws) + "...", lo, W, H, m) > avail: ws = ws[:-1]
+    return (" ".join(ws) + "...", lo, "cut") if ws and _width(" ".join(ws) + "...", lo, W, H, m) <= avail else None
+
+
+def header(s, W, H, m, room, ms=0):
+    """LOOK G19: where the kept line (at ASS size `s`) stands - ((size, box top, ink top, ink end), mark), rows in pixels to a fraction (libass
+    places a \\pos at a fraction of a pixel), every ink edge included, its last row by `room`. No name mark in the Short (ms 0): the kept line
+    alone, its ink from TITLE_Y, set smaller for the room down to TITLE_MIN_FS. With the mark (its S1 size `ms`; the desk's ruling 18:32): two
+    tiers from HEAD_TOP (no ink above it) - the mark, then the kept line; to fit, the mark's size steps down (its ink never under MARK_INK_MIN),
+    then the gap between the tiers (TIER_GAP), then the kept line's size; mark = (size, box top, ink top, ink end). None = it does not fit."""
+    r, tp, lo = float(m["ratio"]), float(m["top"]), int(H * TITLE_MIN_FS)
+    def th(s_): return r * s_ + 2 * max(3, int(s_) // 9)                   # the kept line's ink: its capitals and its edge (the Top style's)
+    def mh(s_): return r * s_ + 2 * max(2, int(s_) // 16)                  # the mark's ink: its capitals and its own thin outline (the Mark style's)
+    top, gap = (HEAD_TOP * H, TIER_GAP[0] * H) if ms else (TITLE_Y * H, 0.0)
+    def tier(): return mh(ms) + gap if ms else 0.0
+    def need(): return top + tier() + th(s) + 0.02                           # the hundredths a \pos is written to
+    while ms and need() > room and ms > 1 and mh(ms - 1) >= MARK_INK_MIN * H: ms -= 1
+    while ms and need() > room and gap > TIER_GAP[1] * H: gap = max(TIER_GAP[1] * H, gap - 1)
+    while need() > room and s > lo: s -= 1
+    if need() > room: return None
+    y1 = top + tier()
+    def at(y): return math.ceil(y * 100 - 1e-6) / 100.0                  # a box top to the hundredth, never above where its ink may start
+    kept = (s, at(y1 + max(3, s // 9) - tp * s), y1, y1 + th(s) + 0.01)
+    return kept, ((ms, at(top + max(2, ms // 16) - tp * ms), top, top + mh(ms) + 0.01) if ms else None)
 
 
 def ass(tl, path, pl, W, H):
@@ -697,14 +729,6 @@ def ass(tl, path, pl, W, H):
             blk, end = _block(pg, s, ink(H * 0.035, TOP_FS), H, m); low = max(low, end)
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Top,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, top)}{ln}")      # above the band that never carries words
             t = e
-    kp, kp_ty, kp_style = None, {}, ""                         # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it does not leave - it SETTLES to one compact line,
-    if pr and S("SHORT_TITLE_KEPT_ON", bool):                   # the same words, face and colours, kept to the last frame (the loop join included), above every label
-        fin = max(loop_at, float(pl.get("seconds") or 0)) + 1.0; kp = kept_title(pr, W, H, m, ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H) if fin - top_s > 0.1 else None
-        if kp:                                                  # nothing under it moves: the labels, B's bar and the stamp stand where they stood
-            ev.append(f"Dialogue: 2,{_ts(top_s)},{_ts(fin)},Kept,,0,0,0,,{{\\an8\\pos({x},{kp[2]})}}{kp[0]}")
-            kp_style = "Style: Kept,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,3,8,40,40,%d,1\n" % (FONT, kp[1], edge(kp[1]), kp[3])
-            kp_ty = {"title_band": [round(kp[3] / H, 4), round((kp[4] + 0.004 * H) / H, 4)], "title_at": [round(top_s, 3), round(fin, 3)], "title_s": kp[1], "title_line": kp[0]}
-        else: kp_ty = {"title_none": "no room above the labels at the least size"}
     def pop(lines, s, peak, ms):                               # JOIN5: the pop as large as `peak` but never past the line (the words rest at their size; only the pop gives way)
         k = int(100 * peak)
         while k > 100 and any(_width(ln_, s * k / 100.0, W, H, m) > avail for ln_ in lines): k -= 1
@@ -752,16 +776,26 @@ def ass(tl, path, pl, W, H):
     mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
     name = _clean(channel_name()).upper() if S("SHORT_NAME_MARK_ON", bool) else ""      # line's place (its words gone by then), above the labels - never over any other words
     spans = mark_spans(loop_at) if name and scenes else []
+    ms = _fit(name, max(8, int(round(H * MARK_PCT / 100.0 / max(0.05, float(m["ratio"]))))), int(W * MARK_W), W, H, m) if spans else 0
+    hd, kp_ty, kp_style = None, {}, ""                         # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it does not leave - it SETTLES to one compact line
+    if pr and S("SHORT_TITLE_KEPT_ON", bool):                   # (kept_line: the top line, else the Short's name, only else cut) kept to the last frame, the loop join included,
+        fin = max(loop_at, float(pl.get("seconds") or 0)) + 1.0; kl = kept_line(pl, W, H, m)      # under the name mark (two tiers, header) and above every label - nothing under it moves
+        hd = header(kl[1], W, H, m, ink(H * 0.07, LABEL_FS) - 0.5 - edge(lab) - PITCH_GAP * H, ms) if kl and fin - top_s > 0.1 else None
+        if hd:
+            ev.append(f"Dialogue: 2,{_ts(top_s)},{_ts(fin)},Kept,,0,0,0,,{{\\an8\\pos({x},{hd[0][1]})}}{kl[0]}")
+            kp_style = "Style: Kept,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,3,8,40,40,%d,1\n" % (FONT, hd[0][0], edge(hd[0][0]), int(H * TITLE_Y))
+            kp_ty = {"title_band": [round(hd[0][2] / H, 4), round(hd[0][3] / H, 4)], "title_at": [round(top_s, 3), round(fin, 3)], "title_s": hd[0][0], "title_line": kl[0], "title_from": kl[2]}
+        else: kp_ty = {"title_none": "nothing to keep at its least size" if not kl else "no room above the labels at the least sizes"}
     if spans:
-        ms = _fit(name, max(8, int(round(H * MARK_PCT / 100.0 / max(0.05, float(m["ratio"]))))), int(W * MARK_W), W, H, m)
-        mk_y = ink(H * 0.035, TOP_FS) if not kp else kp[3] - 1 - float(m["ratio"]) * ms - edge(ms); blk_m, end_m = _block([name], ms, mk_y, H, m)      # LOOK G19: the kept title holds
-        if kp and (end_m > kp[3] or mk_y - edge(ms) < 0): end_m, mk = H, {"mark_none": "no room above the kept title"}      # that place - the mark stands above it, edge to edge, in the frame
+        if hd and hd[1]: ms, mk_y, end_m, blk_m = hd[1][0], hd[1][2] + max(2, hd[1][0] // 16), hd[1][3], [(hd[1][1], name)]      # G19: the header's upper tier
+        else: mk_y = ink(H * 0.035, TOP_FS); blk_m, end_m = _block([name], ms, mk_y, H, m)
         if end_m <= ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H:      # its lowest ink above the labels' highest (their edge) by the gap between two blocks
             al = "&H%02X&" % int(round(255 * (1.0 - max(0.0, min(1.0, S("SHORT_NAME_MARK_OPACITY", float))))))
             for a, e in spans: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Mark,,0,0,0,,{{\\an8\\pos({x},{blk_m[0][0]})\\alpha{al}\\fad({MARK_FADE_MS},{MARK_FADE_MS})}}{name}")
             mk_style = "Style: Mark,%s,%d,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,%d,0,8,40,40,%d,1\n" % (FONT, ms, max(2, ms // 16), int(H * 0.035))
             mk = {"mark_band": [round((mk_y - 0.006 * H) / H, 4), round((end_m + 0.004 * H) / H, 4)], "mark_at": [[round(a, 3), round(e, 3)] for a, e in spans], "mark_s": ms}
-        else: mk = mk or {"mark_none": "no room above the labels"}
+            if hd and hd[1]: mk["mark_band"] = [round(hd[1][2] / H, 4), round(hd[1][3] / H, 4)]      # G19: in the header, its ink itself (no ink above HEAD_TOP)
+        else: mk = {"mark_none": "no room above the labels"}
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
     cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
