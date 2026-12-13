@@ -94,18 +94,20 @@ def _paid_dl(url, path):
 # ---------------- fake assets (rehearsal) ----------------
 FAKE_FINE = (500, 200, 60, 24, 40)   # PR14 step 4: an offline SHORT picture's fine detail - this many small spots, h/200 to h/60 across, each 24 to 40 grey levels lighter or darker than what lies under it
 
-def fake_image(path, w, h, seed, label="", fine=False):
+def fake_image(path, w, h, seed, label="", fine=False, tone=None):
     """An offline picture: a gradient and 18 large soft shapes. fine = True (a Short's picture, PR14 step 4): small spots on top as well, so that
     any part of it has detail as a real picture does - the long video's opening window cuts the middle of a Short's upright picture and enlarges
-    it 1.78 times, and the large shapes alone can leave that window almost bare (check opening_shown then reads the film's grade, not the picture)."""
+    it 1.78 times, and the large shapes alone can leave that window almost bare (check opening_shown then reads the film's grade, not the picture).
+    tone = (lo, hi) grey levels (SOUND S1, _fake_apart): every colour of the gradient and the shapes inside them; None = as before, byte for byte."""
     rng = random.Random(seed); img = Image.new("RGB", (w, h))
     d = ImageDraw.Draw(img)
-    c1 = (rng.randint(0, 60), rng.randint(20, 90), rng.randint(60, 140)); c2 = (rng.randint(150, 255), rng.randint(80, 180), rng.randint(20, 90))
+    def col(*rg): return tuple(rng.randint(*(tone or r)) for r in rg)
+    c1 = col((0, 60), (20, 90), (60, 140)); c2 = col((150, 255), (80, 180), (20, 90))
     for y in range(h):
         k = y / h; d.line([(0, y), (w, y)], fill=tuple(int(c1[i] * (1 - k) + c2[i] * k) for i in range(3)))
     for _ in range(18):
         x, y, r = rng.randint(0, w), rng.randint(0, h), rng.randint(h // 30, h // 6)
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(rng.randint(0, 255), rng.randint(0, 255), rng.randint(0, 255)))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=col((0, 255), (0, 255), (0, 255)))
     if fine:                                                   # drawn after the shapes from the same seed: the shapes and the gradient are as before
         px = img.load(); n, a, b, k0, k1 = FAKE_FINE
         for _ in range(n):
@@ -114,6 +116,31 @@ def fake_image(path, w, h, seed, label="", fine=False):
     img = img.filter(ImageFilter.GaussianBlur(2))
     if label: ImageDraw.Draw(img).text((20, 20), label[:60], fill=(255, 255, 255))
     img.save(path, quality=92); return path
+
+FAKE_APART = 0.20            # SOUND S1 (the desk's ruling, 13 Dec 2026): an offline Short's picture sits at least this far from the one before it in check short_scenes' band (mean change, share of 255; other pairs read 0.26 to 0.28)
+
+
+def _band(path):
+    """The band check short_scenes reads a picture in (shortab.cuts_of: 0.30 to 0.52 of the height, 64 x 24, grey), shares of 255."""
+    im = Image.open(path).convert("L"); w, h = im.size
+    return np.asarray(im.crop((0, int(h * 0.30), w, int(h * 0.30) + max(1, int(h * 0.22)))).resize((64, 24), Image.BOX), np.float32) / 255.0
+
+
+def _fake_apart(path, w, h, seed, label, fine):
+    """SOUND S1 (fake mode only): a Short's picture (f<i>.png, seed '<ep>|<i>') drawn too near the picture before it in its folder (less than
+    FAKE_APART in the band) is drawn again in the opposite tone: every colour at least FAKE_APART darker than a light neighbour's band mean, or
+    lighter than a dark one's - their band means, and so their mean change, then lie at least FAKE_APART apart by construction. Returns `path`."""
+    import re
+    m = re.fullmatch(r"f(\d+)\.png", os.path.basename(str(path))); dr = os.path.dirname(os.path.abspath(str(path)))
+    if not m or not str(seed).endswith(f"|{m.group(1)}"): return path
+    before = [int(q[1:-4]) for q in os.listdir(dr) if re.fullmatch(r"f\d+\.png", q) and int(q[1:-4]) < int(m.group(1))]
+    if not before: return path
+    prev = _band(os.path.join(dr, f"f{max(before)}.png"))
+    if float(np.mean(np.abs(_band(path) - prev))) >= FAKE_APART: return path
+    mp = float(np.mean(prev)); a = int(255 * FAKE_APART) + 8
+    tone = (0, max(8, int(255 * mp) - a)) if mp >= 0.5 else (min(247, int(255 * mp) + a), 255)
+    return fake_image(path, w, h, seed, label, fine=fine, tone=tone)
+
 
 FAKE_DRIFT_S = 16.0          # an offline clip crosses its picture once in this many seconds (longer than the longest clip any model sells)
 FAKE_ZOOM = 1.3              # an offline clip shows its picture this much larger than its frame (the room it travels in)
@@ -190,7 +217,8 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
             prompt = with_directive(prompt, S("IMAGE_PROMPT_MAX_CHARS", int) - (len(lock_) + 2 if lock_ and not premium else 0) - sw_len, vertical=h > w, keep=_nb)
     if FAKE:
         cost("image_premium" if premium else "image", "fal", 1, 0.0, episode)      # v12 V2d: offline, what WOULD be paid is on record without a rupee - the estimate is checked against it (costguard.reconcile)
-        return fake_image(path, w, h, seed or prompt, prompt, fine=str(episode or "").startswith("SH")), None      # PR14 step 4: a Short's picture carries fine detail; a long video's is byte for byte as before
+        fake_image(path, w, h, seed or prompt, prompt, fine=str(episode or "").startswith("SH"))      # PR14 step 4: a Short's picture carries fine detail; a long video's is byte for byte as before
+        return _fake_apart(path, w, h, seed or prompt, prompt, str(episode or "").startswith("SH")), None      # SOUND S1: a Short's scene never looks like the one before it
     if not fal_allowed(): raise RuntimeError("fal credit exhausted")
     watched = model is None and S("MODEL_STEWARD_ON", bool)         # AF-L4 (audit e): a picture model's failure is told to the Model Steward like a clip's; never the bake-off's explicit model
     model = model or (S("FAL_PREMIUM_MODEL") if premium else S("FAL_STILL_MODEL"))      # v10: an explicit model only for the bake-off

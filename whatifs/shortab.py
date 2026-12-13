@@ -1034,8 +1034,9 @@ def open_report(path):
             "still_pct": round(100.0 * still_s / dur, 1) if dur else 0.0, "still_long_s": max(runs, default=0) * MOT.CELL_S}
 
 
-def cuts_of(path, until):
-    """The scene changes of a made file before second `until`: the moments the band that never carries words jumps (CUT_MIN and CUT_RATIO)."""
+def cuts_of(path, until, strength=False):
+    """The scene changes of a made file before second `until`: the moments the band that never carries words jumps (CUT_MIN and CUT_RATIO);
+    strength = True (SOUND S1): [(second, the jump)] - how far over the floor each cut is."""
     fps = 30.0; w, h = 64, 24
     raw = subprocess.run(["ffmpeg", "-v", "error", "-t", f"{max(0.1, until):.3f}", "-i", path, "-vf", f"fps={fps:g},crop=iw:ih*0.22:0:ih*0.30,scale={w}:{h}:flags=area,format=gray",
                           "-f", "rawvideo", "-"], capture_output=True, timeout=600).stdout
@@ -1045,19 +1046,22 @@ def cuts_of(path, until):
     d = np.mean(np.abs(np.diff(fr, axis=0)), axis=(1, 2)); out = []
     for k in range(len(d)):
         near = np.concatenate([d[max(0, k - 6):k], d[k + 1:k + 7]])
-        if d[k] >= CUT_MIN and d[k] >= CUT_RATIO * (float(np.median(near)) if len(near) else 0.0): out.append(round((k + 1) / fps, 2))
+        if d[k] >= CUT_MIN and d[k] >= CUT_RATIO * (float(np.median(near)) if len(near) else 0.0): out.append((round((k + 1) / fps, 2), round(float(d[k]), 3)) if strength else round((k + 1) / fps, 2))
     return out
 
 
 def scenes_report(path, pl, fmt):
-    """POINT 3 ON THE MADE FILE: {found, planned, cuts, problems} - the scenes counted on the file (its cuts before the loop, plus one) are the scenes
-    the plan holds, and their count is inside the format's range."""
+    """POINT 3 ON THE MADE FILE: {found, planned, cuts, problems, weakest, floor} - the scenes counted on the file (its cuts before the loop, plus
+    one) are the scenes the plan holds, and their count is inside the format's range. SOUND S1: `weakest` = the smallest jump of a cut found at a
+    planned scene change (None without one), `floor` = CUT_MIN - how near the pictures come to the floor (reported, never a limit)."""
     sc = (pl or {}).get("scenes") or []; loop_at = float((pl or {}).get("loop_at") or (pl or {}).get("seconds") or 0); lo, hi = FMT.SHORTS[fmt]["scenes"]
     vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part")]      # UPDATE 1 U17: a cut between two views of one scene is no new scene
-    cuts = [c for c in cuts_of(path, loop_at - 0.1) if c > 0.15 and not any(abs(c - x) <= 0.2 for x in vw)]; found = len(cuts) + 1; p = []
+    raw = cuts_of(path, loop_at - 0.1, strength=True); ps = [float(s["start"]) for s in sc[1:]]
+    cuts = [c for c, _d in raw if c > 0.15 and not any(abs(c - x) <= 0.2 for x in vw)]; found = len(cuts) + 1; p = []
+    at = [dd for c, dd in raw if c > 0.15 and any(abs(c - x) <= 0.2 for x in ps)]
     if found != len(sc): p.append(f"{found} scenes found on the file, the plan holds {len(sc)} (cuts at {', '.join(f'{c:g}' for c in cuts[:12])} s)")
     if not lo <= found <= hi: p.append(f"{found} scenes (format {fmt}: {lo} to {hi})")
-    return {"found": found, "planned": len(sc), "cuts": cuts, "problems": p}
+    return {"found": found, "planned": len(sc), "cuts": cuts, "problems": p, "weakest": min(at) if at else None, "floor": CUT_MIN}
 
 
 def _db(x): return round(20 * math.log10(max(1e-6, float(np.sqrt(np.mean(x ** 2))) if len(x) else 1e-6)), 1)

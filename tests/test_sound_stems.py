@@ -70,3 +70,4 @@ def test_a_short_made_under_the_shipped_cells_passes_short_bed_and_short_scenes(
     sc, v, pl, m, wd = made(tmp_path, setting, "B", "SHS2B"); u = v["timeline"]["units"]
     rw = rows(m, u, pl, "B", "SHS2B")
     for f in ("short_bed", "short_scenes"): assert rw[f][0] == CON.PASS, (f, rw[f])
+    assert f"floor {AB.CUT_MIN:g}" in rw["short_scenes"][1] and "weakest planned cut" in rw["short_scenes"][1], rw["short_scenes"]      # SOUND S1: how near the pictures come
