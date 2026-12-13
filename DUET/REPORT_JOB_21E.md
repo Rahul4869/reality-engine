@@ -517,4 +517,65 @@ than today the "5 hours old" snapshot is not old to node, so the page is rightly
 
 Plan Guard with all eight test-only mends of E1 and E2 applied together on ddff245a (to2, owner name, d2, f10, eleven, k12/m5, b8b, launch): GREEN.
 
-### 1 Jan 00:30, 1 Feb 06:00, 14 Dec 00:30, 30 Jan 18:00, 13 Dec 15:00: running in that order
+### 1 Jan 2027 00:30 UTC: spoiled by the disk stretch (629 errors); it runs again after the last date.
+
+### 1 Feb 2027 06:00 UTC: 16 failed, 2,225 passed, 1 skipped (71 min)
+Twelve are the ones above (the seven real-clock reds, E2-1's four, E2-2). Four are new:
+
+E2-3 (PRODUCT RULE BROKEN BY A DATED PRICE - from 1 Jan 2027 00:00 UTC; say first): format B becomes dearer to make than the dearest
+of S1-S3, which the rule forbids.
+- tests/test_job3_short_formats.py::test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_passes_every_check_of_its_file
+  tests/test_job3_short_formats.py:250: (103.9, 104.8, {'S1': 100.9, 'S2': 103.8, 'S3': 98.5}) assert 104.8 <= 103.8
+Cause: whatifs/tts_gemini.py:44 price_out switches to PRICE_GEM_TTS_OUT_2027 (USD 18 a million, from USD 9; core.py:651-652) on
+1 Jan 2027, by itself, as meant. The Short's voice line (whatifs/costguard.py:326, voice_inr by the second) doubles from Rs 2.62 to Rs 5.23
+for B, and B is the longest format, so its making estimate rises past S2's. The rule (the test's comment, K11/K14: "no Short dearer to
+MAKE than today's dearest"; only the stranger's eye and ear, priced by the second, may rise) is then broken. Green at 31 Dec 23:30, red
+at 1 Jan 00:30 and 1 Feb 06:00. On the real calendar CI goes red on 1 Jan 2027.
+No test-only mend: pinning the test's clock would hide a broken rule, and leaving the voice out of the comparison loosens it. The
+desk's choice, a product or rule decision: (a) the rule also lets the voice rise by the second (as the stranger's eye and ear), or
+(b) B's making is brought back under S2 in 2027 (fewer paid seconds, or its length band), or (c) the bar is set from 2027 prices.
+
+E2-4 (DATE-BOUND TESTS - red on the real calendar from about 26 Jan and 31 Jan 2027). No product fault.
+- tests/test_v12_v4c_5.py::test_the_bench_never_grows_past_its_target
+  tests/test_v12_v4c_5.py:41: {'made': 1, 'entered': 1, 'displaced': 0} != displaced 1
+- tests/test_roles_r.py::test_r3_the_drives_a_short_paid_for_reach_the_learning_core_and_it_learns_per_drive
+- tests/test_roles_r.py::test_r3_cell_false_keeps_the_old_row
+  tests/test_roles_r.py:173: {'ok': False, 'skipped': 'no topic'}
+Cause: the tests stamp bench rows at their own fixed time (v4c_5 through _open's patched core clock: 11 Dec 06:00; roles_r: added =
+16 Dec), but whatifs/premise.py:160-163 _age_days reads premise's own now_utc, which the tests leave on the machine's clock. Once the
+machine is more than PREMISE_BENCH_MAX_AGE_DAYS (45) past the stamp, bench_rows (premise.py:170) drops the rows as stale. A small product
+note beside it: shorts2.pick_topic(now=...) (shorts2.py:395) does not hand its `now` to the bench's age check, so a run told another
+time still judges age by the machine's date; harmless in production, where both are the machine's.
+TEST-ONLY MEND (the tests hold their own clock for the age check too). Green: 49 passed on the real clock, at 13 Dec 15:00, 30 Jan 18:00
+and 1 Feb 06:00.
+```
+diff --git a/tests/test_roles_r.py b/tests/test_roles_r.py
+index baeaa13..9ad30b6 100644
+--- a/tests/test_roles_r.py
++++ b/tests/test_roles_r.py
+@@ -165,8 +165,9 @@ def test_r2_the_occasion_heads_up_goes_to_him_only_when_a_special_will_really_be
+ 
+ # ------------------------------------------------------------------ R3: what a Short paid for is used - its drives reach the learning core
+ def _whole_short(monkeypatch, sid, when):
+-    from whatifs import shorts2 as SH, publish as PUB, notify as NT
++    from whatifs import shorts2 as SH, publish as PUB, notify as NT, premise as PRM
+     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
++    monkeypatch.setattr(PRM, "now_utc", lambda: when)      # holds its own clock: the bench row added at `when` is judged for age at `when`, never by the machine's date
+     st().append("Premise_Bench", [{"bench_id": f"B{sid}", "premise": f"What if the Moon left tonight {sid}?", "headline": "x", "family": "", "ptype": "collective",
+                                    "status": "READY", "claude_score": 9, "gemini_score": 9, "combined": 9, "added": iso(when)}])
+     core.set_setting("SHORTS_REVIEW_FIRST_N", "3"); core.set_setting("PSYCHE_TAGS_ON", "TRUE")
+diff --git a/tests/test_v12_v4c_5.py b/tests/test_v12_v4c_5.py
+index 642198d..d823355 100644
+--- a/tests/test_v12_v4c_5.py
++++ b/tests/test_v12_v4c_5.py
+@@ -36,6 +36,7 @@ def test_exploration_needs_a_judge_that_sees(setting, monkeypatch):
+ 
+ def test_the_bench_never_grows_past_its_target(setting, monkeypatch):
+     _open(setting, monkeypatch); _exam_row("premise", 90, TS); setting("PREMISE_BENCH_TARGET", "2")
++    monkeypatch.setattr(PRM, "now_utc", lambda: NOW)      # holds its own clock: the bench rows stamped at NOW are judged for age at NOW, never by the machine's date
+     lo = _bench("A low premise about tides", 6.0); _bench("A high premise about moons", 7.0)
+     monkeypatch.setattr(PRM, "_bench_make", _cands(("A better premise about dust", 9.0)))
+     r = PRM.explore_bench(NOW); assert r == {"made": 1, "entered": 1, "displaced": 1}, r
+```
+
+### 14 Dec 00:30, 30 Jan 18:00, 13 Dec 15:00, then 1 Jan 00:30 again: running in that order
