@@ -667,3 +667,28 @@ shards were green. The owner allows ONE more paid push and wants it to pass the 
   For each red: the cause in two lines and, if it is test-only, the mend as a patch in the report.
 - No product edit. Never push to week-10dec-one, week-10dec-cand or any branch you did not create. Your calls go to the desk.
 - Credit: stop at USD 450 of 500; say your credit line in the report.
+
+### JOB 22 HEAD (PART 1, the sound proof): 7ba2f83ad5686e3a69eb9b62228b0be6b69d6589 on branch week-10dec-cand (written 19:45 UTC)
+This head = pull request 18's head bf188df + the sound mends (the bed read on the mix's stems, the tight gaps back, one paid
+sound a clip, a frame read twice before a check gives up). The laptop's disk cannot hold this proof: it is yours. START IT NOW;
+PART 2 (the joined head: the whole unit suite) is named under a later "JOB 22 HEAD (PART 2)" line at about 21:40 UTC - when it
+appears, PART 2 goes first and what is left of part 1 after it.
+SETUP, from the repo root of the head: Python 3.11, ffmpeg, the pip lines of .github/workflows/checks.yml, NO key in the env;
+the fonts exactly as checks.yml fetches them (fonts/Anton-Regular.ttf and fonts/Inter-Bold.ttf).
+(a) ONE WHOLE REHEARSAL at an id (the same run as checks.yml's free rehearsal with the minute's id fixed):
+    python tools/sweep.py --one EP202612140100 --work /tmp/r0100 --mode rehearsal > r0100.log 2>&1; echo rc=$?
+    GREEN = rc=0 and the last line RESULT {... "outcome": "ok" ...}. The rehearsal empties its own work folder (re-use it).
+    Run it at these 12 ids: EP202612131553 EP202612131522 EP202612131531 EP202612131513 EP202612131534 EP202612131546
+    EP202612140050 EP202612140100 EP202612140110 EP202612140120 EP202612140130 EP202612140140
+(b) ONE SHORT-MODE SHORT at an id: the same command with --mode short. A PAST id is always HELD by the organisation gate in
+    short mode (not a fault): use future ids. Run these 20: EP209901010900, then every 3 minutes to EP209901010957.
+(c) PER RUN, report one line a Short from these two reads:
+    grep -E -- "-> |is not laid|keeps the code-made sound|FAILED|^RESULT" r0100.log
+    and, from the run's sheet (any *sheet*.json under the work folder): each Short's id, format, status; the Feature_Ledger row
+    feature short_bed: its "N dB under" figure and whether its evidence says "on its stems"; from Cost_Log the count of rows
+    item clip_sound and item hero_clip for that Short.
+EXPECTED: every rehearsal rc=0 "ok"; no "-> FILE_HELD" and no "HELD" (short mode: none besides nothing - future ids are not
+held); the bed 15.5 to 17.5 dB, read on the stems for formats A and B (on the file for C); clip_sound rows = hero_clip rows
+(one paid sound a clip); no "is not laid" line. ANYTHING ELSE IS A FINDING: the Short's id, the check's name, its line.
+REPORT: DUET/REPORT_JOB_22.md on duet/final-check-4; push its first version after the first 3 rehearsals, then every 30
+minutes; first line "JOB 22 PART 1: n of 12 rehearsals ok, m of 20 Shorts ok" or "JOB 22 PART 1: RED" with the ids.
