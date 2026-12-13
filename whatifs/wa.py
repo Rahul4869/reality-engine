@@ -307,10 +307,11 @@ def send_card(aid):
     from whatifs import notify as NT                                     # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
     late = row.get("status") in ("OPEN", "QUEUED") and NT.overdue(row)      # DASH1 L (4): past its deadline - what happens in words, and no live tap
     tail = NT.overdue_words(row) if late else f"If you do nothing: {row['default_action']}" + (f" (from {at})" if at else "") + "." if row.get("default_action") else ""
-    tap = "" if late or row.get("status") not in ("OPEN", "QUEUED") else NT.tap_words(row)      # DASH1 B1: what each tap changes and costs - its sentences name the buttons, so the phone's lines keep them
+    shut = late and NT.tap_gone(row)                                      # REST W3: a protective row keeps its taps while open
+    tap = "" if shut or row.get("status") not in ("OPEN", "QUEUED") else NT.tap_words(row)      # DASH1 B1: what each tap changes and costs - its sentences name the buttons, so the phone's lines keep them
     shown = dict(row, text=f"{row.get('text') or ''} {tap}".strip()) if tap else row
     text = NT.phone(shown, tail) if NT.phone_on() else str(shown.get("text") or "") + ("\n" + tail if tail else "")
-    pairs = [(str(lbl), f"ACT|{aid}|{i}") for i, (lbl, _v) in enumerate(btns)] if row.get("status") in ("OPEN", "QUEUED") and not late else []
+    pairs = [(str(lbl), f"ACT|{aid}|{i}") for i, (lbl, _v) in enumerate(btns)] if row.get("status") in ("OPEN", "QUEUED") and not shut else []
     if len(pairs) > 3: send_list(text, "Choose", [(p, lbl, _own_line(row, lbl)) for lbl, p in pairs])
     elif pairs: send_buttons(text, pairs)
     elif btns and row.get("status") not in ("OPEN", "QUEUED"): text = NT.settled(row); send_text(text)      # TOOLS JOIN list R (job 16 T4; Duet's 4bb2f7a, on REVIEW1 A11's words): a settled question is never asked again - he reads what happened to it

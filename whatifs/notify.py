@@ -207,6 +207,11 @@ def overdue(row, now=None):
     """DASH1 L (4): is this row's deadline past? Its default runs at the next tick (or it lapses): both screens offer it no live tap and never say "in now"."""
     t = parse_iso(row.get("expires_at")); return bool(t and (now or now_utc()) >= t)
 
+def tap_gone(row, now=None):
+    """REST W3: does an open row past its deadline show no live tap? Yes (`overdue`), except a protective row (PROTECTIVE): his tap on it always runs
+    (`answer`), so both screens keep its taps while it is open, beside the words of what happens with no tap."""
+    return overdue(row, now) and row.get("kind") not in PROTECTIVE
+
 def overdue_words(row, now=None):
     """DASH1 L (4): what an open row past its deadline does, in his words - the line both screens show in place of its taps.
     MEND3 M4 (Duet R9): the handlers are registered first (a paused tick's dash.publish had DEFAULTS empty) and the words follow the rules as they
