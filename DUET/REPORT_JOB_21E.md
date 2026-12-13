@@ -99,5 +99,54 @@ pending a policy review).
 - Earlier suspicions now fixed: SHORT_VOICE_BY_S 0.4 is only an aim, the hold is at SHORT_VOICE_HOLD_S 1.0; end_db None is
   aim-only, no longer a gate.
 
-## E1. THE UNIT TESTS (running)
+## E1. THE UNIT TESTS (six shards running since 08:46 UTC; the rehearsal started 09:05 UTC)
+### First: round 1's reds run again alone on ddff245a (no fonts folder, WI_NO_SKIPS=1, real clock 13 Dec)
+The 4 date tests, both t13 idle-tick tests and the whole of test_v12_b10.py are GREEN now (test_partb_to.py, test_third_t13.py,
+test_v12_b10.py, test_joinb j7: 155 passed). Two REDS:
+
+E1-1. tests/test_partb_to.py::test_to2_a_tweak_with_red_checks_is_tried_daily_only_inside_its_7_days
+  AssertionError: {'id': ..., 'created': '2026-12-05T20:48:04Z', 'kind': 'build_ready', ...} assert ('LAPSED' == 'DEFAULTED')
+  Cause: the test ages the card 7.5 days and then jumps the clock 8 days in one step; to DASH1 L that is a pause - the card is
+  then 15.5 days old and more than 48 h late, so it lapses instead of reaching build_ready's own 7-day close. In running, the
+  tick meets the renewed day's end within 30 minutes. The product is right here; the test's jump is not a running tick.
+  TEST-ONLY MEND (test_partb_to.py: 26 passed; Plan Guard GREEN): the tick after the renewed day ends.
+```
+diff --git a/tests/test_partb_to.py b/tests/test_partb_to.py
+index ff3c040..5bc0c66 100644
+--- a/tests/test_partb_to.py
++++ b/tests/test_partb_to.py
+@@ -109,7 +109,7 @@ def test_to2_a_tweak_with_red_checks_is_tried_daily_only_inside_its_7_days(githu
+     monkeypatch.setattr(BLD, "pr_state", lambda n: {"merged": False, "state": "open", "checks": "red"})
+     _age(aid, 1.0); NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=25))
+     c = _card(aid); assert c["status"] == "OPEN" and c["text"].endswith("Not merged yet: a check failed.") and c["expires_at"], c      # tried again in 24 h
+-    _age(aid, 7.5); NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=24 * 8))
++    _age(aid, 7.5); NT.expire_defaults(now=core.parse_iso(_card(aid)["expires_at"]) + dt.timedelta(minutes=30))      # the tick after its renewed day ends (a jump of 8 days is a pause: DASH1's lapse)
+     c = _card(aid); assert c["status"] == "DEFAULTED" and c["answer"].startswith("closed after 7 days with no answer"), c     # never re-fired for ever
+ 
+ 
+```
+
+E1-2. tests/test_v12_owner.py::test_every_decision_has_a_plain_name
+  AssertionError: ['cold_start', 'lapsed'] - set(NT.NAMES) == set(asked) fails: Extra items in the left set: 'lapsed', 'cold_start'
+  Cause: notify.py:74-75 gives two INFORM kinds a plain name ("Shorts not shown yet", "Old items closed"); the test demands the
+  names be exactly the asked kinds. The names are right for him (both rows show on his screens); the 77 asked kinds are unchanged.
+  TEST-ONLY MEND (passes; the extras named one by one, so a third unnamed extra still fails):
+```
+diff --git a/tests/test_v12_owner.py b/tests/test_v12_owner.py
+index b2054f1..7753072 100644
+--- a/tests/test_v12_owner.py
++++ b/tests/test_v12_owner.py
+@@ -1004,7 +1004,7 @@ def test_every_decision_has_a_plain_name():
+     name of its own within WhatsApp's 24 characters - never the code's word ("Floor eye", "Hd blocked", "Ypp tier"); a kind outside the table keeps
+     its own word with spaces."""
+     asked = [k for k, (c, _g) in NT.KINDS.items() if c in (NT.ALARM, NT.HOLD, NT.CARD)]
+-    assert len(asked) == 77 and "input_unread" in asked and set(NT.NAMES) == set(asked), sorted(set(asked) ^ set(NT.NAMES))      # the join: + shorts_kept (the MEND list's card: Shorts are being kept), 71 -> 72; U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)      # JOB 4B F3: short_title 69 -> 70; F4: voice_trial 70 -> 71      # tools V5: voice_budget (CARD, the budget card of the new voice and sound): the tools join 72 -> 73 (a pin moved BY DESIGN; on its own base 71 -> 72)      # TOOLS I2 (item 630, AMENDMENT 1): build_wait (CARD, a build that waits for the 1st): the tools join 73 -> 74 (a pin moved BY DESIGN; on its own base 71 -> 72)      # ROLES B5 (item 639): push (CARD, the push's one card): the tools join 74 -> 75 (a pin moved BY DESIGN; on its own base 71 -> 72)      # JOB 19 (1): + recharge (CARD, a provider says its balance ran out): 75 -> 76 (a pin moved BY DESIGN; Duet's 847c53e on its base: 72 -> 73)      # TOOLS JOIN PART B (the join): R's recharge AND M's budget (the tools join part B h2: the one plain line while a tool waits for money) both: 76 -> 77 (a pin moved BY DESIGN at the join; each on its own base 75 -> 76)
++    assert len(asked) == 77 and "input_unread" in asked and set(NT.NAMES) == set(asked) | {"cold_start", "lapsed"}, sorted(set(asked) ^ set(NT.NAMES))      # 21E: two INFORM rows with a plain name of their own (U5 cold start, DASH1 lapsed)      # the join: + shorts_kept (the MEND list's card: Shorts are being kept), 71 -> 72; U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)      # JOB 4B F3: short_title 69 -> 70; F4: voice_trial 70 -> 71      # tools V5: voice_budget (CARD, the budget card of the new voice and sound): the tools join 72 -> 73 (a pin moved BY DESIGN; on its own base 71 -> 72)      # TOOLS I2 (item 630, AMENDMENT 1): build_wait (CARD, a build that waits for the 1st): the tools join 73 -> 74 (a pin moved BY DESIGN; on its own base 71 -> 72)      # ROLES B5 (item 639): push (CARD, the push's one card): the tools join 74 -> 75 (a pin moved BY DESIGN; on its own base 71 -> 72)      # JOB 19 (1): + recharge (CARD, a provider says its balance ran out): 75 -> 76 (a pin moved BY DESIGN; Duet's 847c53e on its base: 72 -> 73)      # TOOLS JOIN PART B (the join): R's recharge AND M's budget (the tools join part B h2: the one plain line while a tool waits for money) both: 76 -> 77 (a pin moved BY DESIGN at the join; each on its own base 75 -> 76)
+     for k in asked:
+         n = NT.name(k); assert n == NT.NAMES[k] and 3 < len(n) <= 24 and "_" not in n and n[0].isupper(), (k, n)
+     assert NT.name("floor_eye") == "Watch before it posts" and NT.name("hd_blocked") == "Video kept private" and NT.name("ypp_tier") == "Apply for monetisation"
+```
+
+### The six shards on ddff245a
+(results when they end)
 ## E2. THE CALENDAR (next)
