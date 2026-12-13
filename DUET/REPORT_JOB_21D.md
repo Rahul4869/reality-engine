@@ -19,6 +19,69 @@ MEND: the test-only patch in 21A applies to 42eaeb41 unchanged (git apply --chec
 Shards 5 and 6 already show one F each in the running suite.
 
 
+## THE UNIT TESTS, SHARD BY SHARD (shard 1 has ended; shards 2 to 6 are at 46-74%)
+Shard 1: 3 failed, 967 passed, 1 skipped (the Chrome-only skip), 4744 deselected, rc 1, 84 min.
+The reds of shards 2 to 6 below were found while they run: each F's place in the -q dot line, matched to the shard's own
+collected order (RE_SHARD=i/6 --collect-only); the method put the 4 date tests at their right places. Each was then run
+again alone on a clean copy of 42eaeb41 (no fonts folder, WI_NO_SKIPS=1). Beyond the 4 date tests above:
+
+### U1. Two Short productions held: the title arm (rehearsal Red 1), then the tail of a Short (Red 2) - shard 1
+- FAILED tests/test_v12_floor_his_word.py::test_a_long_video_about_a_promoted_short_ends_on_his_line_and_pays_nothing_for_it
+  AssertionError: the Short of this id was not made: {"ok": false, "held": true, "id": "SH209911120900", "kind": "short",
+  "format": "A", "failed": ["short_story"], "premise": "What if the wind kept every word you said?"}
+- FAILED tests/test_patch2_shipped_s2.py::test_two_shorts_are_made_and_released_under_the_shipped_switches
+  tests/test_patch2_shipped_s2.py:20: checks {'FAIL': 1, 'N/A': 1, 'PASS': 6} (assert 1 == 0)
+Cause: the same fault as rehearsal Red 1 (the offline writer does not know the title arm). With the title mend in, both
+move on and stop at short_sound, "13.3 dB under (within 13)", the same every run at their fixed ids: rehearsal Red 2.
+In one hand run of s2's production with the title mend, its C Short stopped first at 123 s: rehearsal Red 3. These two
+tests go green only when Reds 1, 2 and 3 are all mended. Red 2's mend (master() measured with the gate's own end_db, the
+lift held under -1 dBFS) lifts a saved file 13.3 -> 12.0 with peak -1.0, but inside the test it still read 13.3 in my last
+try; I am still on it and will add the patch only once a test proves it.
+
+### U2. The sellable package carries other creators' channel ids - shard 1
+- FAILED tests/test_v12_b10.py::test_the_real_package_texts_are_clean_beyond_the_named_baseline
+  tests/test_v12_b10.py:570: 65 personal hits of kind channel_id, for example
+  'whatifs/smallwatch.json:131: channel_id ("key": "UCS_SDs_CE5-Z2cJjiasP1Cw"' and
+  'tests/test_update_watch.py:35: channel_id (setting("SMALL_WATCH_LIST", "@onehandle, grower:UCabcdefghijklmnopqrstuv, ...'
+Cause: UPDATE 1 U2 added whatifs/smallwatch.json (61 real YouTube channel ids of watched small channels) and its test
+(4 made-up ids); tools/package.py personal_hits finds them and neither file is in the named baseline (_allowed, package.py:142).
+Mend: the desk's choice, not a test change of mine - leave smallwatch.json out of the package (it names other people's
+channels in a product meant for a buyer) or name both files in the baseline. Widening the baseline to get green would be
+loosening a check, so I give no patch.
+
+### U3. The idle tick reads Technique_Library alone - shards 3 and 6 (PRODUCT MEND, tested)
+- FAILED tests/test_third_t13.py::test_t13_an_idle_tick_reads_no_tab_alone_while_his_words_wait_and_after_the_seeds_are_judged
+  tests/test_third_t13.py:67: tabs read alone in the idle tick: ['Technique_Library']   (shard 3)
+- FAILED tests/test_third_t13.py::test_t13_an_idle_tick_with_the_dashboard_reads_no_tab_alone_that_it_did_not_write
+  tests/test_third_t13.py:39: tabs read alone in the idle tick: ['Technique_Library']   (shard 6)
+Cause: UPDATE 1 U11 put notdone.week_lines() into the dashboard's observations (whatifs/owner_view.py:124-126), which the
+snapshot builds in every tick; notdone.pending reads TABS_SEEN (notdone.py:27, 130) and Technique_Library is not in the
+tick's one batch read (manage.py DASH_TABS). On the live road that is one more Sheet request every 30 minutes.
+Mend: read it in the batch. With it: tests/test_third_t13.py and tests/test_job2b_tick.py 13 passed; Plan Guard GREEN.
+```
+--- a/whatifs/manage.py	2026-12-13 07:37:28.037647834 +0000
++++ b/whatifs/manage.py	2026-12-13 08:23:55.300700137 +0000
+@@ -363,10 +363,11 @@
+ 
+ DASH_TABS = ("Lessons", "Playbook", "Dash_Acks", "Analytics", "Scoreboard", "Data_Rules", "Cache_Stats", "Decisions", "Run_Log", "Expiry_Calendar", "Risks", "Features",
+              "Trend_Brief", "Demand_Signals", "Slop_Scores", "Model_Changes", "Experiments", "Palace_Items", "Exams", "Core_Screens", "Breakout_Scores", "Premise_Bench", "Outlier_Lab",
+-             "LanguageWatch", "Candidates")      # THIRD PR T13: the dashboard snapshot's tabs (dash.publish, every tick on the live road) came alone, one Sheet
++             "LanguageWatch", "Candidates", "Technique_Library")      # THIRD PR T13: the dashboard snapshot's tabs (dash.publish, every tick on the live road) came alone, one Sheet
+ #                                                         request each; the tick's one batch reads them with TICK_TABS (tick() below). LanguageWatch and Candidates: the
+ #                                                         weekly line in the snapshot's plan (strategy.brief -> weekly) while it is due. Premise_Bench and Palace_Items are
+ #                                                         also read in every tick by seedbook.judge once the seeds are in (Duet's F5) and by touches.follow (F6)
++#                                                         Technique_Library: the snapshot's "not done by us yet" lines (notdone.week_lines, UPDATE 1 U11) read it in every tick
+ WORD_TABS = ("Palace_Playbooks",)      # THIRD PR (Duet's F6): touches.follow reads it in every tick while a word of his waits to be used once
+ 
+ def _exam_tab():
+```
+
+### U4. Two tests red inside their shard and green alone (order-dependent) - shards 4 and 6
+- tests/test_patch2_shipped_s1.py::test_one_long_video_is_made_whole_under_the_shipped_switches (shard 4)
+- tests/test_v12_b10.py::test_a_buyers_channel_never_shows_the_sellers_name (shard 6)
+Both pass when run alone on the same copy, so a test run before them leaves state behind. Their own messages print when
+the shards end; I add them and the cause then.
+
 ## THE REHEARSAL IS RED ON FINAL HEAD 5 (fonts folder in, as checks.yml's shard 1)
 Two runs, two different reds. Both depend on the time the Short is drawn, so GitHub can be green or red on the same commit.
 
