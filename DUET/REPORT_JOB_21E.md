@@ -402,6 +402,40 @@ the same one cause. Each is red as shipped and green with SHORT_HOOK_SCORE_ON FA
   tests/test_tools_partb_money.py:121: after "Set Rs 6,375" the yields are not empty (the tap he is told to make does not fit).
 So E1-3 is ten red tests. No test-only mend: the expected figures are his money limits. The mend stays the desk's (see above).
 
+E1-9 (found in the re-run after the disk stretch; red alone too): two tests of tests/test_v12_owner.py
+- tests/test_v12_owner.py::test_an_after_launch_note_says_what_it_asks_of_him
+  tests/test_v12_owner.py:1503: assert '' == 'The department line is built. It speaks after about ten long videos: ...'
+- tests/test_v12_owner.py::test_both_screens_show_the_same_and_what_ran_by_default
+  tests/test_v12_owner.py:936: ... and snap["plan"]["department_line"]["note"] -> ''
+Cause: commit 01c4fb4 (DASH1 P, his word of 13 Dec) empties the plan block's department-line note while DASH_TIDY_ON (whatifs/dash.py:403,
+"its note is a builder's line, not his"); DASH_TIDY_ON ships TRUE. The tests still ask for the note in the plan block. Not a fault.
+TEST-ONLY MEND: the plan's note is empty while DASH_TIDY_ON, and as before when it is FALSE. Green both ways (2 passed with the cell TRUE,
+2 passed with it FALSE); the learning block's note is still asserted word for word.
+```
+diff --git a/tests/test_v12_owner.py b/tests/test_v12_owner.py
+index b2054f1..f998b88 100644
+--- a/tests/test_v12_owner.py
++++ b/tests/test_v12_owner.py
+@@ -933,7 +933,7 @@ def test_both_screens_show_the_same_and_what_ran_by_default(monkeypatch, setting
+     from whatifs import manage as MG                                                                    # the next five slots inside next_slots' 21 days (3 at one a week)
+     assert snap["plan"]["slots"] and [s["at"] for s in snap["plan"]["slots"]] == [s.strftime("%Y-%m-%dT%H:%M:%SZ") for s in MG.next_slots(5)]
+     assert snap["money"]["whatsapp"]["src"] and "cap" in snap["money"]["whatsapp"]
+-    assert snap["learning"]["appetite"]["note"].endswith("It needs nothing from you.") and "batch" not in snap["learning"]["appetite"]["note"] and snap["plan"]["department_line"]["note"]      # FACE2 T5 (moved): the appetite reading has landed; never a batch name
++    assert snap["learning"]["appetite"]["note"].endswith("It needs nothing from you.") and "batch" not in snap["learning"]["appetite"]["note"] and (snap["plan"]["department_line"]["note"] == "") == core.S("DASH_TIDY_ON", bool)      # DASH1 P: no builder's note in the plan while tidy; FACE2 T5 (moved): the appetite reading has landed; never a batch name
+ 
+ def test_no_number_without_its_source(monkeypatch, setting):
+     """PART 6 (P13's lesson: never a number without its source). PLANTED: a research item with views and no `src` is left out of the snapshot and an
+@@ -1500,7 +1500,7 @@ def test_an_after_launch_note_says_what_it_asks_of_him(setting):
+     treasury's note, which names his own recharge, says what holds until then."""
+     setting("TWO_SCREENS_ON", "TRUE"); s = DS.build_snapshot()
+     assert s["learning"]["department_line"]["note"] == "The department line is built. It speaks after about ten long videos: each of its five numbers needs 4 new videos against 6 before. It needs nothing from you."
+-    assert s["plan"]["department_line"]["note"] == s["learning"]["department_line"]["note"]
++    assert s["plan"]["department_line"]["note"] == ("" if core.S("DASH_TIDY_ON", bool) else s["learning"]["department_line"]["note"])      # DASH1 P: the plan block carries no builder's note while DASH_TIDY_ON
+     assert s["learning"]["features"]["note"] == "The feature watch comes after the launch. It needs nothing from you."
+     assert s["money"]["treasury"]["note"] == DS.NOTES["treasury_off"] == "The monthly recharge advice is switched off; the top-up reminders reach you as before."      # FACE2 T5 (moved): the treasury has landed; conftest runs RECHARGE_ADVICE_ON FALSE, so the note says what holds (its ON words: tests/test_face2.py T5)
+     assert all("after the launch" not in n or "nothing from you" in n for n in DS.NOTES.values()), DS.NOTES
+```
+
 ### The six shards on ddff245a
 DISK NOTE (my machine, not the product): around 11:00-11:30 UTC this machine's disk allowance ran out (old test folders from
 earlier rounds in /tmp). Every shard took a stretch of "OSError: [Errno 28] No space left on device" errors (about 200-250 each) and the
