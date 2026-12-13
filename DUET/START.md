@@ -582,3 +582,27 @@ ROUND 2 (DUET/REPORT_JOB_21E.md): after round 1, fetch branch duet-jobs every 10
    "THE FINAL HEAD 6 IS NAMED" (stop waiting at 14:00 UTC and say so). On that commit: D1 again, the reds first; then
    D2, the review of git diff d5c3d11...FINAL HEAD 6 for faults only, the most serious first, as written in job 21.
 Stop at USD 450 used in all, as before.
+
+## THE FINAL HEAD 6 IS NAMED (written by the desk, 13 Dec 2026 08:34 UTC) - JOB 21 ROUND 2
+FINAL HEAD 6: ddff245a26dc01a0842c8e7e55b3df2f1b8fb516 (branch week-10dec-one on GitHub; 99 files, +4,370 / -221 against d5c3d11).
+It is today's whole code: your 21A test mends are in (the date, the fonts, the 840 s limit of the five whole-production tests
+is now 2400 s). The builder's own whole suite runs on the laptop beside you; the paid check follows only when both are known.
+Report file: DUET/REPORT_JOB_21E.md on duet/final-check-4, pushed at the first red, again at each part's end. In this order:
+E1. THE UNIT TESTS AS checks.yml RUNS THEM (six shards, WI_NO_SKIPS=1, no fonts folder, Python 3.11), the reds first, then the
+    fonts step and the free rehearsal. Each red: test id, its own message, the cause, a test-only or product mend as a patch.
+E2. THE CALENDAR, while E1 runs if you can: a hunt on the laptop reached only 144 of 398 date-suspect tests. With a faked clock
+    (libfaketime or the repo's own clock door, never the machine's clock) run the tests that reach governor.py, push.py,
+    finance.py, scoreboard.py, org/strategy.py, org/memos.py, notify.py and manage.py under: 13 Dec 2026 15:00 UTC,
+    14 Dec 00:30, 31 Dec 23:30, 1 Jan 2027 00:30, 30 Jan 18:00, 1 Feb 06:00. Each test that is red only under a date: id, cause,
+    a test-only mend that makes it hold its own clock. A PRODUCT fault found this way: say so first, with file:line.
+E3. THE REVIEW of git diff d5c3d11...FINAL HEAD 6, faults only, the most serious first, file:line and a failing case each.
+    Read hardest, in this order, because they act on the live channel at the owner's first Resume after a month's pause:
+    (a) whatifs/notify.py lapse / stale / the renew (CARD_LAPSE_H 48, CARD_OLD_DAYS 14): can any default handler still run
+        for a card older than 14 days; can a card of normal running be lapsed wrongly; can risk_gone act at the moment of
+        Resume; can the one summary row repeat; (b) manage.resume_held and shorts2.hand_again's age rule; (c) what else acts
+        by itself at the first tick after a Resume that these do not cover (release.settle sends a queued Short up to 30 days
+        old: known); (d) whatifs/shorthook.py and its one call in shorts2.py: can it pay twice on a retry, hold a Short, or
+        change a script when the judge fails; costguard.hook_call_inr against governor.month_fit(4, 12) (must fit, no yield);
+    (e) breakout.retention_gate, coldstart.cold_why, the title arms; (f) dash.py / owner_view.py: any tap whose words do not
+        match what its handler does.
+Stop waiting for nothing: this is the last head unless a red is mended. Stop at USD 450 used in all, as before.
