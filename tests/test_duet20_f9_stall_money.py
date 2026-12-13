@@ -17,6 +17,8 @@ def _stall_rows(): return [r for r in core.store().rows("Owner_Actions") if r.ge
 @pytest.fixture
 def stopped(setting, monkeypatch):
     setting("TWO_SCREENS_ON", "TRUE")
+    monkeypatch.setattr(core, "_f9_clock", dt.datetime(2026, 12, 12, 10, 0, tzinfo=dt.timezone.utc), raising=False)      # UPDATE2 H1: the test holds its own clock (mid-month: "now + 80 h" stays in the alarm's month; on the real clock it was red in the last 80 hours of every month)
+    monkeypatch.setattr(core.now_utc, "__code__", (lambda: _f9_clock).__code__)      # noqa: F821 - read in core's globals, where the line above put it (the door of tests/test_partb_to.py's clock)
     st = core.store(); now = core.now_utc(); old = (now - dt.timedelta(days=12)).strftime(Z)
     st.append("Episodes", [{"episode_id": "EPOLD", "status": "LIVE", "yt_id": "y1", "slot_et": old, "updated": old}])
     monkeypatch.setattr(G, "can_start_episode", lambda: (False, MONEY))
