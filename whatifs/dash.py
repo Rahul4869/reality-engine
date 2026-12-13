@@ -420,7 +420,40 @@ def _plain_plan(now=None):
         w = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
         end = dt.date.fromisoformat(PU._until())
         out.append(f"The push runs until {end.day} {end:%b}: {w} Shorts a week, a winner followed daily.")
+    y = _yardstick(now)                                                          # DASH1 Y: his 15-day yardstick, one line while it stands
+    if y: out.append(y)
     return [l.replace("*", "") for l in out][:6]
+
+def _big(n):
+    """DASH1 Y: a count as he says it - 1 crore, 25 lakh, else 21,500."""
+    n = int(n)
+    if n >= 10_000_000 and n % 10_000_000 == 0: return f"{n // 10_000_000} crore"
+    if n >= 100_000 and n % 100_000 == 0: return f"{n // 100_000} lakh"
+    return f"{n:,}"
+
+def _yardstick(now=None):
+    """DASH1 Y (the yardstick he set, 13 Dec 2026): for FIRST15_DAYS days from the first public post dated on or after FIRST15_FROM, one line - the best
+    post's views (the highest of the window's posts: Analytics `views` of a public long video by its Episodes `slot_et`, Specials `views_7d` of a
+    posted Short by its `ts`) and the subscribers gained (Scoreboard `subs`: the newest row less the newest row dated on or before the first post's
+    day) against FIRST15_VIEWS and FIRST15_SUBS; two more days a closing line; then nothing. Before the first post nothing. Rows only read."""
+    days = S("FIRST15_DAYS", int); frm = str(S("FIRST15_FROM") or "").strip()[:10]
+    if days <= 0 or not frm: return ""
+    now = now or now_utc()
+    posts = [p for p in _released_long(now) + _released_shorts() if str(p.get("at") or "")[:10] >= frm and parse_iso(p.get("at"))]
+    if not posts: return ""
+    first = min(parse_iso(p["at"]) for p in posts); d0 = (first + dt.timedelta(hours=5, minutes=30)).date()
+    n = (_ist_today() - d0).days + 1
+    if n > days + 2: return ""
+    end = first + dt.timedelta(days=days)
+    seen = [p["views"] for p in posts if parse_iso(p["at"]) < end and p.get("views") is not None]
+    _SBD, rows, last = _sb(); base = [r for r in rows if str(r.get("date") or "")[:10] <= d0.isoformat()]
+    subs = (last["subs"] - _SBD._num(base[-1].get("subs"), int)) if base and last.get("subs") is not None and _SBD._num(base[-1].get("subs"), int) is not None else None
+    if n > days:
+        return (f"Your first {days} days: best post {_big(max(seen)) + ' views' if seen else 'views not read yet'}"
+                + (f", {_big(max(0, subs))} subscribers gained." if subs is not None else "."))
+    return (f"Day {n} of {days}: your best post has {_big(max(seen)) + ' views' if seen else 'views not read yet'}"
+            + (f"; the channel gained {_big(max(0, subs))} subscribers." if subs is not None else ".")
+            + f" Your yardstick: {_big(S('FIRST15_VIEWS', int))} views on one post and {_big(S('FIRST15_SUBS', int))} subscribers by day {days}.")
 
 def _owner_money(two, now=None):
     """The Money tab's new lines: his WhatsApp month (`costguard.owner_messages`, PART 8), the treasury's note and (v12 V4b step 10) the credit's field and (V4c step 14) the monthly savings line
