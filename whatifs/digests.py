@@ -128,6 +128,12 @@ def head(kind="daily", now=None):
         ml = FIN.lapse_lines(now) if STR.weekly_day(now, IST) else []
         if ml: lines.append(NT.whole(" ".join(ml), 240))
     except Exception as e: log(f"the morning head's credit line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # REST W7: his 15-day yardstick - the dashboard's own line (dash._yardstick), word for word
+        try:
+            from whatifs import dash as DS
+            y = DS._yardstick(now)
+            if y: lines.append(y)
+        except Exception as e: log(f"the weekly head's yardstick line was not built: {scrub(e)[:120]}", "WARN")
     if kind == "weekly":                                                              # UPDATE 1 U11: at most 3 lines of what winning channels do and we cannot yet - after the
         from whatifs import notdone as ND                                             # alarms, "Needs you" and the money lines (never in their place); a line the cut leaves out
         lines += [l for l, _g in ND.week_lines(now)]                                  # stays on the dashboard and waits for the next weekly message (stamped told only once it went)
