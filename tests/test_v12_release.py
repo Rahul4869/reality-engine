@@ -129,7 +129,7 @@ def test_every_platform_gets_its_own_words_built_from_the_shorts_own_record(sett
 
 def test_a_text_that_carries_an_ask_a_courtroom_word_a_link_or_too_many_hashtags_is_recognised_and_ordinary_words_are_not():
     assert "an ask" in REL.text_issues("youtube", "Subscribe for more.")[0] and "courtroom" in REL.text_issues("instagram", "Dr. Grimm objects.")[0]
-    assert REL.text_issues("instagram", "Watch https://youtu.be/x") == ["a link"] and REL.text_issues("youtube", "#a #b #c #d") == ["4 hashtags (at most 3)"]
+    assert REL.text_issues("instagram", "Watch https://youtu.be/x") == ["a link"] and REL.text_issues("youtube", "#a #b #c #d #e") == [] and REL.text_issues("youtube", "#a #b #c #d #e #f") == ["6 hashtags (at most 5)"]      # UPDATE2 G8: YouTube's 3 to 5 hashtags
     assert REL.text_issues("instagram", "#a #b #c #d #e") == [] and REL.text_issues("instagram", "#a #b #c #d #e #f")
     for fine in ("The Moon just left. You felt it in your knees.", "Would you follow the light?", "You like the quiet. It does not like you.", "The sea keeps its own counsel."):
         assert REL.text_issues("youtube", fine) == [], fine                                               # only what code can RECOGNISE as wrong is named
