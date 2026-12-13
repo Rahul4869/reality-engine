@@ -183,6 +183,151 @@ index d795263..b31ea2f 100644
      sp1 = G.split()
 ```
 
+E1-4 to E1-7: seven more reds, found early by the calendar run and then run on the real clock (13 Dec): all seven are red today,
+in the plain suite too. All are tests not moved with a deliberate change of this head; the product does what its commit says.
+Each mend is TEST-ONLY and tested on ddff245a (the four files pass whole; Plan Guard GREEN with all of them in).
+
+E1-4. tests/test_partb_d_release.py::test_d2_his_good_his_silence_and_the_sweep_send_nothing_when_a_look_could_not_look
+  tests/test_partb_d_release.py:37: AssertionError: ('silence', 'AWAITING_APPROVAL') assert 'AWAITING_APPROVAL' == 'HELD (short_look)'
+  Cause: "his silence" is played as one jump of 80 h; to DASH1 L that is a pause (more than CARD_LAPSE_H 48 h late), so the card
+  is given a fresh window and nothing runs. The same as E1-1. Mend: the tick after its time ends (4 passed, 452 s).
+```
+diff --git a/tests/test_partb_d_release.py b/tests/test_partb_d_release.py
+index 9777f5d..b20f55c 100644
+--- a/tests/test_partb_d_release.py
++++ b/tests/test_partb_d_release.py
+@@ -31,9 +31,9 @@ def test_d2_his_good_his_silence_and_the_sweep_send_nothing_when_a_look_could_no
+     for sid, how in (("SH209912120911", "good"), ("SH209912120912", "silence"), ("SH209912120913", "sweep")):
+         n = _eye_short(monkeypatch, setting, sid); _void_look(sid); card = _cards(sid, "special_ready")[0]
+         if how == "good": said = NT.answer(card["id"], f"SPECIAL GOOD {sid}")
+-        elif how == "silence": NT.expire_defaults(core.now_utc() + dt.timedelta(hours=80)); said = _cards(sid, "special_ready")[0]["status"]
++        elif how == "silence": NT.expire_defaults(core.parse_iso(card["expires_at"]) + dt.timedelta(minutes=30)); said = _cards(sid, "special_ready")[0]["status"]
+         else: core.store().update("Owner_Actions", "id", card["id"], {"status": "DEFAULTED"}); said = SP.ready_sweep()
+-        assert n == {"youtube": 0, "instagram": 0, "facebook": 0}, (how, n, said)                                   # FAILED before: posted on all three
++        assert n == {"youtube": 0, "instagram": 0, "facebook": 0}, (how, n, said)                                   # FAILED before: posted on all three (21E: silence = the tick after its time ends; 80 h at once is a pause to DASH1 L)
+         row = _row(sid); assert row["status"] == "HELD (short_look)" and SH._kept(row) and not row["yt_id"], (how, row["status"])      # kept: it costs the month no Short
+         held = _cards(sid, "special_held"); assert len(held) == 1 and "kept, not posted" in held[0]["text"], (how, held)              # the one held line he knows
+         assert all(r["state"] == REL.SKIPPED and r["checked"] for r in REL.records(sid)), (how, REL.records(sid))                   # nothing left for settle to send
+```
+
+E1-5. tests/test_patch2_owner.py::test_an_idea_card_on_the_page_shows_the_words_its_tap_builds and
+      tests/test_patch2_owner.py::test_the_older_docket_shows_the_words_its_idea_tap_builds
+  tests/test_patch2_owner.py:31: assert 'Build this? ...ay on record.' == 'Build this? ... and make its' (+ " Build it: the pipeline
+  writes this change (about Rs 148, at most Rs 198, ...) ... Not now: nothing is built; your words stay on record.")
+  tests/test_patch2_owner.py:53: AssertionError: (745, 500)
+  Cause: DASH1 B1 (c3e4aa3) puts notify.tap_words after the card's words. The words the tap builds are still whole and first,
+  and the tap still builds exactly them. Mend: each assertion keeps its exact form with tap_words after it (7 passed).
+  (Note R7: for an idea the model marks tweak, those same tap words are not true - the review's finding, not this test's.)
+```
+diff --git a/tests/test_patch2_owner.py b/tests/test_patch2_owner.py
+index 5524285..d351ce8 100644
+--- a/tests/test_patch2_owner.py
++++ b/tests/test_patch2_owner.py
+@@ -14,6 +14,10 @@ def _desk_idea(n):
+     """An idea row as the desk writes it (whatifs/org/desk.py 517): 300 characters of his line in its text, 500 in its key."""
+     return NT.send("idea", f"Build this? {LINE[:300]}", TAPS, tier="week", dedupe_key=f"idea|desk{n}|" + json.dumps({"spec": LINE, "kind": "feature"}))
+ 
++def _tw(aid):
++    """21E: DASH1 B1 puts what each tap does after the card's words (notify.tap_words) - the words the tap builds stay whole before it."""
++    return " " + NT.tap_words(next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid))
++
+ def _build_calls(monkeypatch):
+     """Every build a tap starts, as (kind, words) - whatever road starts it (route's own, or the row's handler: both import builds.request_build)."""
+     import whatifs.builds as BD
+@@ -28,10 +32,10 @@ def test_an_idea_card_on_the_page_shows_the_words_its_tap_builds(monkeypatch, se
+     setting("TWO_SCREENS_ON", "TRUE")
+     aid = _desk_idea(7)
+     card = next(c for c in DS._groups(True)["inputs"] if c["id"] == aid)
+-    assert card["text"] == f"Build this? {LINE}" and card["verbs"] == {"Build it": f"ACT|{aid}|0", "Not now": f"ACT|{aid}|1"}, card
++    assert card["text"] == f"Build this? {LINE}" + _tw(aid) and card["verbs"] == {"Build it": f"ACT|{aid}|0", "Not now": f"ACT|{aid}|1"}, card
+     calls = _build_calls(monkeypatch)
+     assert DS.route(card["verbs"]["Build it"]) == (True, "build started")
+-    assert calls == [("feature", LINE)] and card["text"] == f"Build this? {calls[0][1]}", calls
++    assert calls == [("feature", LINE)] and card["text"] == f"Build this? {calls[0][1]}" + _tw(aid), calls
+     assert all(c["id"] != aid for c in DS._groups(True)["inputs"])                                          # answered: the card is gone
+ 
+ 
+@@ -50,9 +54,9 @@ def test_the_older_docket_shows_the_words_its_idea_tap_builds(monkeypatch, setti
+         card = cards[aid]; calls.clear()
+         assert card["verbs"]["Build it"] == f"ACT|{aid}|0" and card["title"] == card["why"][:90], card
+         assert DS.route(card["verbs"]["Build it"]) == (True, "build started") and len(calls) == 1, calls
+-        assert card["why"] in (calls[0][1], f"Build this? {calls[0][1]}"), (len(card["why"]), len(calls[0][1]))
+-    assert cards[keyed]["why"] == f"Build this? {LINE}" and len(cards[keyed]["why"]) == 512
+-    assert cards[own]["why"] == calls[0][1] and len(cards[own]["why"]) == 1230
++        assert card["why"] in (calls[0][1] + _tw(aid), f"Build this? {calls[0][1]}" + _tw(aid)), (len(card["why"]), len(calls[0][1]))
++    assert cards[keyed]["why"] == f"Build this? {LINE}" + _tw(keyed) and len(cards[keyed]["why"]) == 512 + len(_tw(keyed))
++    assert cards[own]["why"] == calls[0][1] + _tw(own) and len(cards[own]["why"]) == 1230 + len(_tw(own))
+ 
+ 
+ # ------------------------------------------------------------------ O3: one unread record keeps the other; the unknown one is neither done nor told
+```
+
+E1-6. tests/test_third_f10.py::test_f10_the_time_of_a_long_default_is_whole_in_his_list and
+      tests/test_third_f10.py::test_f10_the_row_as_whatsapp_gets_it_ends_on_the_whole_time
+  tests/test_third_f10.py:17: ('nothing changes; it is reported in the morning message', 'Its time ended: nothing changes; ...')
+  tests/test_third_f10.py:27: ' in the morning message' != ' at Sat 12 Dec, 9:58 am'
+  Cause: DATE-BOUND. The row's time is fixed at 12 Dec 09:58 IST; since that passed, DASH1 L (wa.py:189) rightly shows "Its time
+  ended". Mend: the test holds its own clock before that time (2 passed).
+```
+diff --git a/tests/test_third_f10.py b/tests/test_third_f10.py
+index c098317..9c13880 100644
+--- a/tests/test_third_f10.py
++++ b/tests/test_third_f10.py
+@@ -1,12 +1,20 @@
+ """THIRD PR (the desk, 12 Dec 2026; Duet's review of 7a5a1fa, finding 10): his WhatsApp list of the decisions that wait shows each card's default
+ "at <his time>" (wa._decision); a list row's description is cut at 72 characters (wa.send_list), so a long default lost the time - "... message at
+ Sat 12 Dec, 9:" for the cards' own fallback default. The time is always whole: a long default is shortened at a word, with "...", never the time."""
++import datetime as dt
++import pytest
+ from whatifs import notify as NT
+ from whatifs import wa as WA
+ 
+ AT = "2026-12-12T04:28:00Z"        # 9:58 am in India
+ 
+ 
++@pytest.fixture(autouse=True)
++def _clock_before_at(monkeypatch):
++    """21E: the row's time is still ahead (the tests were written on 12 Dec; past AT, DASH1 L shows "Its time ended")."""
++    monkeypatch.setattr(NT, "now_utc", lambda: dt.datetime(2026, 12, 12, 3, 0, tzinfo=dt.timezone.utc))
++
++
+ def _row(default): return {"id": "A-F10", "kind": "push", "default_action": default, "expires_at": AT}
+ 
+ 
+```
+
+E1-7. tests/test_tools_v_eleven.py::test_v1_past_the_months_stop_the_voice_is_googles_and_one_plain_note_tells_him and
+      tests/test_tools_v_eleven.py::test_v3_any_piece_missing_or_the_caps_make_the_whole_bed_code_made
+  tests/test_tools_v_eleven.py:195: assert (True and True is False) where True = EL.wanted(); :326: assert (True is False)
+  Cause: THE ONE PR V1 (bc73b49) moved ELEVEN_MONTH_USD from 6 to 10; the figures in these tests (5.99 + 0.02, 4.5) were the
+  stop at 6. Mend: these two tests set the stop they were written for; what they prove (the stop, the note, the voice first) is
+  unchanged (19 passed).
+```
+diff --git a/tests/test_tools_v_eleven.py b/tests/test_tools_v_eleven.py
+index 1cbd8fc..6929992 100644
+--- a/tests/test_tools_v_eleven.py
++++ b/tests/test_tools_v_eleven.py
+@@ -191,6 +191,7 @@ def test_v1_the_cache_never_pays_twice_and_is_keyed_by_engine_model_voice_text_a
+ 
+ # ------------------------------------------------------------------ V1 (d): the month stop and its ONE plain note
+ def test_v1_past_the_months_stop_the_voice_is_googles_and_one_plain_note_tells_him(tmp_path, fal, setting):
++    setting("ELEVEN_MONTH_USD", "6")      # 21E: the stop these figures were written for (THE ONE PR V1 ships 10: the stop itself is what this test proves)
+     core.cost("eleven_tts", "fal", 70000, 5.99, "OLD"); core.flush_costs()
+     assert EL.wanted() and EL.door(0.02)[0] is False                                        # the door: what is left cannot pay this narration
+     v = voice_of(script("A"), "SHEL5A", tmp_path)
+@@ -322,7 +323,7 @@ def test_v3_any_piece_missing_or_the_caps_make_the_whole_bed_code_made(tmp_path,
+         setting("ELEVEN_SOUND_USD_MONTH", "0.5"); n = len(rows("eleven_sound"))
+         p = AB.music_bed(31.0, [4.0, 9.5], "SHCAP", str(tmp_path / "cap.wav"), sounds=SOUNDS)[0]
+         assert np.array_equal(sf.read(p)[0], code("SHCAP", "c2.wav")) and len(rows("eleven_sound")) == n      # the sound's month cap: nothing bought
+-        setting("ELEVEN_SOUND_USD_MONTH", "1.5"); core.cost("eleven_tts", "fal", 60000, 4.5, "V"); core.flush_costs()
++        setting("ELEVEN_SOUND_USD_MONTH", "1.5"); setting("ELEVEN_MONTH_USD", "6"); core.cost("eleven_tts", "fal", 60000, 4.5, "V"); core.flush_costs()      # 21E: the stop of these figures (ships 10)
+         assert EL.door(0.6, "sound")[0] is False and "voice keeps" in EL.door(0.6, "sound")[1]      # the voice has first call on the month's money
+         monkeypatch.setattr(EL, "music", lambda pieces, n: np.asarray(pieces["music"][:n], np.float64) * 40)      # a bed so loud no accent stands out
+         setting("ELEVEN_MONTH_USD", "50"); p = AB.music_bed(31.0, [4.0, 9.5], "SHLOUD", str(tmp_path / "loud.wav"), sounds=SOUNDS)[0]
+```
+Seen while E1-7 ran: the agent proxy refused three connections to trends.google.com from this machine during that minute. Six
+shards and the calendar run were running beside it, so I cannot yet say which test reached for a real service; I will look.
+
 ### The six shards on ddff245a
 (results when they end)
 ## E2. THE CALENDAR (next)
