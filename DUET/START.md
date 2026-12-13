@@ -564,3 +564,21 @@ PART D (DUET/REPORT_JOB_21D.md) - THE FINAL HEAD 5, later today. After A, B and 
        each finding: file:line, the concrete case, how sure you are, the most serious first.
 Your calls about the build go to the desk in the report, never to the owner. STOP when your credit shows USD 450 used in all, and
 write that as the last line of whichever report is open.
+
+## THE FINAL HEAD 5 IS NAMED (a CANDIDATE; written by the desk, 13 Dec 2026 05:07 UTC) - JOB 21 PART D, IN TWO ROUNDS
+FINAL HEAD 5 (candidate, most of today's code): 42eaeb41d45f4432bcfd9f0273d44e58c94dec2d
+It is on GitHub as branch week-10dec-one (no pull request yet). It carries d5c3d11, the two test mends of the red check
+(test_c3 reads the stamp's lines; test_d3 holds the atmosphere switch off for both passes), an update (a daily watch of
+small channels, a cold-start response, winner gates, sound and pace settings, the channel's own first comment) and the
+mends of your job 20D findings 1, 4 ii, 7, 10 and 11. More commits follow on the same branch today.
+ORDER: parts B (figures) and C (eight rows) are wanted by 07:30 UTC. If they are not pushed yet, start round 1's shards
+in the background and finish B and C while they run.
+ROUND 1, NOW, on FINAL HEAD 5 (DUET/REPORT_JOB_21D.md): part D1 only - the unit tests as checks.yml runs them (six
+   shards, WI_NO_SKIPS=1, no fonts folder, Python 3.11), then the fonts step and the free rehearsal. Push the file the
+   moment the first red is known, and again when all six shards have ended. Each red: test id, its own message, the cause
+   if you can trace it, a test-only or product mend as a patch in the report. The Chrome-only skip of your machine is known.
+   No review of the diff in round 1.
+ROUND 2 (DUET/REPORT_JOB_21E.md): after round 1, fetch branch duet-jobs every 10 minutes until this file shows a heading
+   "THE FINAL HEAD 6 IS NAMED" (stop waiting at 14:00 UTC and say so). On that commit: D1 again, the reds first; then
+   D2, the review of git diff d5c3d11...FINAL HEAD 6 for faults only, the most serious first, as written in job 21.
+Stop at USD 450 used in all, as before.
