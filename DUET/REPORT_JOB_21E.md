@@ -1,0 +1,103 @@
+CREDIT: USD 302 of 500 used
+
+# JOB 21 ROUND 2 - FINAL HEAD 6 (ddff245a)
+
+Order of this file: E3 (the review, done first because it needs no machine), then E1 (the unit tests, running: six shards
+started 08:46 UTC on this 4-core machine) and E2 (the calendar). Each part is pushed when it ends.
+
+## E3. THE REVIEW of git diff d5c3d11...ddff245a - faults only, most serious first
+Read by two readers in parallel (notify / resume / taps; and hook score / retention / cold start / titles / the earlier
+suspicions), then the top findings checked by me against the code. Line numbers are in ddff245a.
+
+### R1. A card older than 14 days still runs its default after a Resume - notify.py:166-173 with expire_defaults 742-747 (CONFIRMED)
+Case: a special_ready card created 13.5 days before Resume, 72 h window, ended during the pause. First tick after Resume:
+stale (more than CARD_LAPSE_H 48 h late) and renewable (13.5 <= CARD_OLD_DAYS 14) -> renew() gives it now + 72 h. At
+Resume + 72 h it is overdue but only minutes late, so not stale: expire_defaults marks it DEFAULTED and runs its handler.
+The card is then 16.5 days old. The same road auto-merges a build_ready tweak and posts an old Short via special_ready.
+Why: the 14-day test is made only at renew time, and the fresh window is added on top of it.
+Mend: judge the age again when the renewed window ends (lapse a renewed card whose created is past CARD_OLD_DAYS at that
+moment), or cap the fresh window at created + CARD_OLD_DAYS.
+
+### R2. The follow-up gate passes when it could not look - breakout.py:136-147 retention_gate (CONFIRMED)
+Its own docstring says "a follow-up spends his money, so views alone never order one", but when YouTube Analytics has no
+reading yet (it is 48 to 72 h late; most orders are judged at the 24 h mark) or the read fails, it returns True, "retention
+not read", and the paid follow-up is ordered on views alone. An order placed at 24 h is never judged again at 48 h.
+Mend: not readable -> not yet (wait for the 48 h mark, then a readable answer or no order), never a pass.
+
+### R3. A failed views read is written as 0 views and now drives cold start - breakout.py:173 (CONFIRMED; reported in 21C, still present)
+YouTube refuses videos.list (quota, 403) -> _views returns {} -> at the 24/48 h mark row[col] = views.get(y, 0); the mark is
+never read again (line 171 skips a filled cell). Three such Shorts give coldstart.cold_start three readings of 0 against
+COLD_VIEWS_48H 100: cold start switches on, he is told "Your last 3 Shorts each got under 100 views ..." (false), and
+COLD_WHY changes topic, opening, pace and word rate of the next Shorts. The ladder's fast clock and short_winner see 0 too.
+Mend: write nothing for an id the read did not return (the cell stays empty and is read at the next tick).
+
+### R4. risk_gone around a Resume - risk.py:79-82, notify.py:164/170, dash.py:327 (LIKELY)
+During the pause the row is hidden from both screens once its expiry is 48 h past, so he loses "Close the uploads now".
+At Resume it is renewed for 12 h with no new push: for those 12 h uploads stay open while, in the same first tick,
+resume_held re-schedules, release.settle sends and the review/ready sweeps approve - what this default exists to stop.
+(Expiry less than 48 h before Resume: the default runs at once instead, after resume_held but before release.settle.)
+Mend: a protective default runs at the first tick after a Resume (RENEW_ALWAYS should mean "act", not "wait 12 h again").
+
+### R5. False message after a lapse - notify.py:767-785 _default_alarms_gone, and lapse() notify.py:214 (CONFIRMED by a reader's snippet)
+A card whose default failed carries the alarm "A default stopped with an error ... tried again at the next run". When the
+card then lapses, the alarm closes as "closed by itself: you answered the message" - he answered nothing and the default
+was never retried. lapse() also always says "from before the pause" for a row not aged, also when there was no pause.
+
+### R6. Three sweeps re-ask an old refused default with no age rule - contract.py:1613 review_sweep, specials.py:546 ready_sweep, org/floor.py:624 eye_sweep (POSSIBLE)
+The lapse rule covers only OPEN rows. A creative_review / special_ready / floor_eye card that DEFAULTED before the pause and
+was refused (uploads locked) is asked again every tick; at the first tick after Resume with locks open it approves or posts
+a long video or Short of any age. The diff gave an age rule to resume_held and hand_again, not to these three.
+
+### R7. Taps whose words do not match the handler - notify.py:233-239, dash.py:283 (CONFIRMED / POSSIBLE)
+- The idea tap says the build "comes back to you as a card with Merge and Reject before it goes in"; for an idea the model
+  marked tweak, request_build(spec, "tweak") builds a tweak, and with AUTO_MERGE_TWEAKS_ON TRUE (default) builds.py:452-457
+  merges it 24 h after green when he stays silent. (CONFIRMED by reading)
+- Mode tap "A tap switches to this mode from now on": with GROWTH_AUTO_ON TRUE and revenue logged, a tap on Standard
+  leaves governor.budget_mode() at growth. (POSSIBLE)
+- dash.py:57-60, 109-114, 327-331: a card whose default raised is reopened with its old, past expires_at, so both screens
+  remove its taps while the pipeline_stop alarm tells him "you can still answer it". (CONFIRMED by reading)
+
+### R8. A protective tap on an old row is refused - notify.py:717 answer() (LIKELY)
+"Take it down" on a decided_post card (168 h window, no default handler) tapped more than about 9 days into a pause is
+lapsed: nothing is unposted and he is told it "closed with nothing done". Before this diff the tap ran.
+
+### R9. overdue_words promises the wrong thing - notify.py:193-203 (CONFIRMED by a reader's snippet)
+`young` reads DEFAULTS without _ensure_handlers(); in the paused tick's dash.publish DEFAULTS is not filled, so build_ready,
+special_ready, creative_review and others are shown "later it closes with nothing done" although renewable() will renew
+them. And `young` is judged at display time, not at the Resume it talks about.
+
+### R10. Money with no line in costguard.lines (hard rule 2) - outlier_lab.py:28, clipsound.py:316 (CONFIRMED; 21C, still present)
+- OBS_LAB_ENDS_ON, SMALL_WATCH_ON and OUTLIER_LAB_ON default TRUE, so the Outlier Lab runs again: up to 3 watched hits a day
+  at about Rs 2.3 each (about Rs 200 a month), gated by extras_allowed but with no cost line.
+- Clip sounds: every later view of a clip scene (src "same") is a new file and a new paid sound request, running to the
+  clip's end; costguard counts only non-"same" shots and reconcile does not flag it. Small money, paid twice.
+
+### R11. A public comment can be posted twice, and its retries can eat the upload quota - ladder.py:585-606 own_comment (LIKELY)
+State is saved once after the loop: a raise for the next row, a cut job or a POST that succeeds but times out -> the next
+pass posts the same comment again. A refused insert is retried every 30-minute tick for 48 h, about 4,900 quota units per
+Short against 10,000 a day, with no drift.yt_allowed guard. SHORT_OWN_COMMENT_ON ships TRUE (FIRST_COMMENT_ON ships off
+pending a policy review).
+
+### R12. Smaller
+- coldstart.py:60: "a new opening, first line and title form each time" - format C has one hook kind and B's title form never
+  changes; COLD_WHY outlives cold start up to a day (shortab.views and shortseat read COLD.mode() unguarded).
+- coldstart.py:39 cold_why: one Short's Analytics reading decides the cause for all three.
+- contract.py:1028: an unmeasured loudness is written "the Short is None LUFS loud, outside -16 to -12".
+- manage.py:155-163 _held_young: the summary row is written before the notes are marked, in one try - if the notes update
+  fails, it repeats every tick; at Resume two "Old items closed" rows appear (lapse and _held_young). Old HELD videos stay
+  HELD with no tap, and owner_view.today lists them as in progress.
+- shorts2 hand_again: when made and ts both fail parse_iso (Z form only), born is None and the Short is handed over at any age.
+- hdgate.py:164-171 (older code): every WAITING Short is finished at the first tick after Resume, whatever its age.
+
+### Checked and found sound
+- (d) shorthook.py: no double payment on a VOICE_WAITING retry (score and tries come from the row), never holds a Short, a
+  failed or empty judge leaves the script unchanged, calls logged via models.ask -> core.cost, line short_hook_score in
+  costguard.py:331-335. month_fit(4, 12) with defaults on the 1st: need Rs 4,912, room Rs 5,460, fits, no yield. Watch: the
+  judge's cost line counts 1,100 output tokens but its limit is 3,000 with thinking (worst about Rs 3.6 a call).
+  With SHORT_HOOK_TRIES above 0 (ships 0) a rewrite is checked by shortseat only, not against the drawn hook kind.
+- (e) the title arms: both statement sentences are swapped in the A and C briefs; the arm is never a hold.
+- Earlier suspicions now fixed: SHORT_VOICE_BY_S 0.4 is only an aim, the hold is at SHORT_VOICE_HOLD_S 1.0; end_db None is
+  aim-only, no longer a gate.
+
+## E1. THE UNIT TESTS (running)
+## E2. THE CALENDAR (next)
