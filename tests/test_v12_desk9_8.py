@@ -49,7 +49,7 @@ def test_apply_now_is_one_card_the_day_the_bar_is_met(setting):
     assert SB.apply_now(NOW)
     rows = tier_rows(); assert len(rows) == 1, rows
     r = rows[0]; assert r["dedupe_key"] == KEY and r["tier"] == "now", r
-    assert "Studio > Earn" in r["text"] and "this card does not count them" in r["text"] and "2026-11-27" in r["text"], r["text"]
+    assert "Studio > Earn" in r["text"] and "this card does not count them" in r["text"] and "Fri 27 Nov" in r["text"] and "2026-11-27" not in r["text"], r["text"]      # UPDATE2 D10: his kind of date (scoreboard._his_day)
     assert "1 to 30 days" not in r["text"]                                    # V42: no dated fact of the review's length - the sentence ends at "tap it."
     SB.apply_now(NOW); plant({"date": "2026-11-28", "subs": 1010, "hours": 4010, "shorts_90": 0}); SB.apply_now(NOW + dt.timedelta(days=1))
     assert len(tier_rows()) == 1, tier_rows()
