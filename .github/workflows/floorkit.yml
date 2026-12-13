@@ -1,0 +1,155 @@
+name: Floor kit
+# v12 V1c (the judged floor): ONCE, the first minute of the video the channel's owner rejected becomes the canary every floor session is judged against.
+# Three steps on a phone: (1) in Drive, the video -> Share -> "Anyone with the link" -> Copy link; (2) here: Run workflow, paste the link (and the video's
+# YouTube id, or nothing) -> Run; (3) when the message "has its reference" arrives: Share -> Restricted. The link is read from the event file by the code
+# and is never printed: it is in no env block and on no command line.
+on:
+  workflow_dispatch:
+    inputs:
+      link:
+        description: "The share link of the video you rejected (Drive: Anyone with the link)"
+        required: false
+        default: ""
+      yt:
+        description: "Its YouTube id (optional)"
+        required: false
+        default: ""
+      # v12 launch pack (row FR-1b): the first-run commands are started by hand from this same page, so that no key ever has to sit on the owner's
+      # laptop. The default, floorkit, is today's behaviour exactly (the two boxes above are read as before). Any other pick skips the kit job and
+      # runs the job named firstrun below: firstrun (the first-run verification), nativetest (YouTube's Test and Compare marker for one episode:
+      # also type its id in the box below), salvo (arms the launch flagship, once, at launch) or lookkit (finish-7dec 8b: his look kit filed online -
+      # up to 4 picture links in the link box above, separated by spaces; the word replace first to put new pictures over a filed kit). Nothing else.
+      task:
+        description: "What to run: floorkit (the default: the kit from the link above), firstrun, nativetest (needs the episode id below), salvo, or lookkit (up to 4 picture links in the link box)"
+        required: false
+        default: floorkit
+        type: choice
+        options:
+          - floorkit
+          - firstrun
+          - nativetest
+          - salvo
+          - lookkit
+      episode:
+        description: "The episode id for nativetest (EP...); leave empty for everything else"
+        required: false
+        default: ""
+        type: string
+permissions:
+  contents: read
+jobs:
+  floorkit:
+    if: ${{ inputs.task == 'floorkit' }}      # the one added line of this job: a first-run pick must not also file a kit from an empty link
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: floorkit            # never two kit runs at once; NOT the group produce (behind a render the run would wait with his file shared)
+      cancel-in-progress: false
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      FAL_KEY: ${{ secrets.FAL_KEY }}
+      PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+      META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
+      AA_API_KEY: ${{ secrets.AA_API_KEY }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      GH_REPO: ${{ github.repository }}
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
+      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+      - name: Python packages
+        run: |
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+      - name: File the canary's kit
+        env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+        run: python -m whatifs.cli floorkit
+  # The first-run job (row FR-1b). It runs only when the pick above is not floorkit. The pick and the episode id reach the shell only through env, never inside
+  # the script text; an unknown pick or a malformed episode id is refused in the job's first step, before anything is installed, and the job then ends red. No key is printed, traced or
+  # written to a summary or an artifact: the keys sit in the job env exactly as in the kit job above, and the step prints only what the code prints.
+  firstrun:
+    if: ${{ inputs.task != 'floorkit' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: firstrun            # never two first-run steps at once; NOT the group floorkit (a kit run holds his file shared for up to two hours) and NOT the group produce
+      cancel-in-progress: false
+    env:
+      SHEET_ID: ${{ secrets.SHEET_ID }}
+      G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+      G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+      G_REFRESH: ${{ secrets.G_REFRESH }}
+      G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
+      GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      FAL_KEY: ${{ secrets.FAL_KEY }}
+      PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+      META_PAGE_KEY: ${{ secrets.META_PAGE_KEY }}
+      AA_API_KEY: ${{ secrets.AA_API_KEY }}
+      OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+      GH_REPO: ${{ github.repository }}
+      WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+      WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+      OWNER_WA: ${{ secrets.OWNER_WA }}
+      GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}
+    steps:
+      - name: "Check the pick first (refused here, before anything is installed)"
+        env:
+          CMD: ${{ inputs.task }}
+          EP: ${{ inputs.episode }}
+        run: |
+          set -eu
+          case "$CMD" in
+            firstrun|salvo|lookkit) [ -z "$EP" ] || { echo "::error::refused before install: only nativetest takes an episode id"; exit 2; } ;;
+            nativetest) [[ "$EP" =~ ^EP[A-Za-z0-9_]+$ ]] || { echo "::error::refused before install: nativetest needs an episode id such as EP..."; exit 2; } ;;
+            *) echo "::error::refused before install: unknown command"; exit 2 ;;
+          esac
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Python packages
+        run: |
+          pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements.txt
+      - name: "Run the one command (an unknown command or episode id is refused first)"
+        env:
+          CMD: ${{ inputs.task }}
+          EP: ${{ inputs.episode }}
+          # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+        run: |
+          set -eu
+          case "$CMD" in
+            firstrun|salvo|lookkit)
+              [ -z "$EP" ] || { echo "::error::refused: only nativetest takes an episode id"; exit 2; }
+              python -m whatifs.cli "$CMD" ;;
+            nativetest)
+              [[ "$EP" =~ ^EP[A-Za-z0-9_]+$ ]] || { echo "::error::refused: nativetest needs an episode id such as EP..."; exit 2; }
+              python -m whatifs.cli "$CMD" "$EP" ;;
+            *)
+              echo "::error::refused: unknown command"; exit 2 ;;
+          esac

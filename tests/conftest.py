@@ -1,0 +1,122 @@
+"""Test setup: offline fake mode, a throw-away work folder, a fresh local store for every test. No keys, no network."""
+import os, sys, tempfile, shutil
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+_TMP = tempfile.mkdtemp(prefix="wi_tests_")
+os.environ["WI_FAKE"] = "1"; os.environ["WI_SMALL"] = "1"; os.environ["WI_WORK"] = os.path.join(_TMP, "work")
+for k in ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY"): os.environ.pop(k, None)
+import pytest
+from whatifs import core
+
+# v12 V2d: what the older tests were written for - the hero clip model of that time at a flat price for a 5-second clip, and a cadence the month's money does not bind
+OLD_CLIPS = {"CLIP_VALUE_ON": "FALSE", "SPLIT_ON": "FALSE", "FAL_HERO_MODEL": "fal-ai/kling-video/o3/standard/image-to-video", "PRICE_KLING_USD": "0.42"}
+# v12 V2d-b: ... and with living stills as they were (eight flat-priced five-second clips, a clip cut by the micro-cuts, the older sound under a Short). The motion
+# ladder has its own tests (test_v12_motion), the rehearsal and the sweep run it. The money tests of V2d-a switch the clip market on and keep THIS off.
+OLD_MOTION = {"MOTION_LADDER_ON": "FALSE", "FAL_LIVING_MODEL": "fal-ai/ltx-video/image-to-video", "PRICE_LIVING_USD": "0.02"}
+# v12 V2b: ... and with the inside of a format as it was (no voice rule, no camera path, the asks and the tease of every format, a name chip for every voice,
+# the shares 70 / 30 / 0). Each entry is added in the step of the batch that adds its cell; the batch's own tests are tests/test_v12_inside.py.
+OLD_INSIDE = {"INSIDE_ON": "FALSE", "ENDINGS_ON": "FALSE", "CHIP_DRAWN_ONLY_ON": "FALSE", "CAMERA_PATH_ON": "FALSE",
+              "FORMAT_SHARE_F1": "70", "FORMAT_SHARE_F2": "30", "FORMAT_SHARE_F3": "0"}
+# v12 V1c: ... and with the floor, his verdict, the maker's line, one story and the cast by format switched off (each entry is added in the step of the
+# batch that adds its cell; the batch's own tests are tests/test_v12_floor.py).
+OLD_VIEW = {"CAST_BY_FORMAT_ON": "FALSE", "VIEW_FLOOR_ON": "FALSE", "OWNER_VERDICT_ON": "FALSE", "MAKER_LINE_ON": "FALSE", "ONE_STORY_ON": "FALSE"}
+OLD_V4B = {"SHORT_TELLS_ON": "FALSE", "HOOK_STAKE_ON": "FALSE", "ANTI_MYTH_ON": "FALSE", "SALVO_ON": "FALSE", "PSYCHE_TAGS_ON": "FALSE", "DEPTH_ON": "FALSE", "CHALLENGER_ON": "FALSE", "RING_FENCE_ON": "FALSE", "CREDIT_BURN_ON": "FALSE", "ASK_RULE_ON": "FALSE"}      # v12 V4b: ... and without the launch week's switches (FALSE = exactly the code V4b is built on; each step adds its own) - a change BY DESIGN: the batch's own tests set them
+OLD_STRATEGY = {"STRATEGY_ON": "FALSE", "ORG_BUILDS_ON": "TRUE"}      # v12 V4: the older tests run without the CEO (no scoreboard line, no review, no watch, no desk; the credit a view) - a change BY DESIGN; the older tests keep the organisation's code builds on as they were - tests/test_v12_exec.py walks that road (RR-36, BY DESIGN)
+# v12 DRAWN: ... and with the number cards as they were (no drawn scene, no writer's call). The batch's own tests are tests/test_v12_drawn.py.
+OLD_DRAWN = {"DRAWN_ON": "FALSE"}
+OLD_LOOK = {"LOOK_BAR_ON": "FALSE"}                        # v12 DRAWN-b: the older tests run without the look bar (its own tests: tests/test_v12_look.py)
+OLD_V4C = {"CREDIT_WIDE_ON": "FALSE", "EXAM_ON": "FALSE", "DOCTOR_ON": "FALSE", "EXPLORE_ROUNDS_WEEK": "0", "CORE_PIN_ON": "FALSE", "CORE_SCREEN_ON": "FALSE", "ACT_OR_EXPLAIN_ON": "FALSE", "INVEST_CASE_ON": "FALSE", "PREMORTEM_ON": "FALSE", "AUDITOR_ON": "FALSE", "TREASURY_ON": "FALSE", "RECHARGE_ADVICE_ON": "FALSE", "FEATURE_WATCH_ON": "FALSE", "BUILD_CAPS_ON": "FALSE", "CREDIT_WINDOW_MAX_D": "120"}      # v12 V4c (step 18: the older tests plant a window of up to ~50 days; the step's own tests set 35): the older tests run without the credit's wide lanes (steps 6-7 add CORE_PIN_ON, CORE_SCREEN_ON; each step adds its own switch here; the batch's own tests are tests/test_v12_v4c_<n>.py)
+# v12 DRAWN (P19): the older tests run with the talking cast on, as they were written
+OLD_LIVING = {"LIVING_CHARACTERS_ON": "TRUE", "V12DRAWN_FLIPS_DONE": "test", "V12DRAWNB_FLIPS_DONE": "test"}      # v12 DRAWN-b (F-2): neither move runs in an older test
+# v12 B-OWNER: ... and with the owner's messages as they were (the e-mail path; every entry is added in the step of the batch that adds its cell). The batch's own tests are tests/test_v12_owner.py.
+# RUL-MU2fix 2: from TAKEAWAY_SCOREBOARD_FROM (30 Nov) the older tests' real-clock Takeaways rows would be judged on the scoreboard; its own tests (test_v12_learn_8) switch it on
+OLD_LEARN = {"LEARN_LOOP_ON": "FALSE", "STRATEGY_UNREAD_FAILS": "FALSE", "LIBRARIAN_ON": "FALSE", "COMMENT_FILTER_ON": "FALSE", "TAKEAWAY_SCOREBOARD_ON": "FALSE", "DRAWN_FREE_ON": "FALSE", "DRAWN_JUDGE_ON": "FALSE", "DRAWN_SCRIPT_CHECK_ON": "FALSE"}          # v12 B8: the older tests see HEAD - no case, memo or verdict of the learning loop; its own tests switch it on (tests/test_v12_learn_<n>.py)
+OLD_ROLES_R = {"RESULTS_DIGEST_CHARS": "0", "OCCASION_AHEAD_DAYS": "0", "SHORT_OFFER_CHARS": "0", "OCCASION_HEADSUP_IF_MADE": "FALSE", "SUBS_EVIDENCE_WEIGHT": "0", "RESEARCH_RESULTS_N": "0", "RESEARCH_NO_USE_DAYS": "0", "OPT_JUDGED_BY_VIEWERS": "FALSE", "SHORT_LOST_LINES_ON": "FALSE"}      # ROLES PART R (item 636): the older tests run without the results reaching the next video (each cell's old value = today's bytes); its own tests: tests/test_roles_r.py
+OLD_TURN = {"DRAWN_TURN_ON": "FALSE"}      # v12 F305: the older tests - and B8's one-look tests (test_v12_learn_15, _16) - run without the turned look; its own tests: tests/test_v12_f305.py
+OLD_SCREENS = {"TWO_SCREENS_ON": "FALSE", "HD_GATE_ON": "FALSE"}
+# v12 V5: ... and without the aspect map and the Observatory (each entry is added in the step of the batch that adds its cell). The batch's own tests are tests/test_v12_v5_<n>.py.
+OLD_OBS = {"ASPECT_MAP_ON": "FALSE", "OBS_LAB_ENDS_ON": "FALSE", "EVIDENCE_FIRST_ON": "FALSE", "LOOK_GUARD_ON": "FALSE"}
+OLD_COUNCIL = {"COUNCIL_ON": "FALSE", "PALACE_PLAYBOOK_TOKENS_BY_DEPT": '{"D4": 2400}'}      # v12 B6b: the older tests run without the Council (test_v12_council_*)
+# v12 B7: ... and with the repair loop off (a failure holds at once, as before B7). The batch's own tests are tests/test_v12_repair_<n>.py.
+OLD_REPAIR = {"REPAIR_LOOP_ON": "FALSE"}
+OLD_DESK9 = {"DESK_CLOCK_ON": "FALSE"}      # v12 B9: the older tests run with the desk's clock off (HEAD's acknowledgement, no due, no late row, the check N/A) - the clock has its own tests (tests/test_v12_desk9_*.py)
+OLD_DRIFT = {"DRIFT_ON": "FALSE", "YT_QUOTA_ON": "FALSE"}      # v12 DRIFT: the older tests run without the drift book (the reason: they pin the behaviour before it); tests/test_v12_drift.py turns it on
+OLD_F314 = {"SHORT_LOCALIZE_HOLDOUT": "0", "LANGUAGE_WATCH_ON": "FALSE"}      # v12 F314: the older tests translate every Short they run (no Short is held out by its id) and their ticks read no Short by country; the lane has its own tests (tests/test_v12_f314.py)
+OLD_ROLES_B = {"GATE_RECORD_ROWS": "", "PRE_VOICE_CHECK_ON": "FALSE", "MONTHLY_BRIEF_ON": "TRUE", "ORG_QUIET_KINDS": "", "ROLES_B2_DONE": "test", "YPP_FIRST_BARS": "", "MAKEUP_ON": "FALSE", "PUSH_OFFERED": "test"}      # ROLES B (item 636): every entry is added in the item that adds its cell (builder B's own line)
+OLD_JOB2B = {"OWNER_ACT_ONLY_ON": "FALSE"}      # JOB 2B N2: the older tests climb the memo ladder and ping a dead model as before; its own tests: tests/test_job2b_quiet.py
+OLD_FACE = {"PHONE_SHAPE_ON": "FALSE"}      # JOB 4 (a): the older tests read every message whole, as before; the phone shape has its own tests (tests/test_job4_face.py)
+OLD_MEND2 = {"PALACE_STALE_OUT_ON": "FALSE"}      # MEND2 ruling 5: the older tests count the founding items as seeded and serve his concept in every format; its own tests: tests/test_mend2_11dec.py
+OLD_HOOK2 = {"SHORT_HOOK_SCORE_ON": "FALSE", "HOOK_TRIES": "1"}      # UPDATE2 H2: the older tests make their Shorts without the first line's score (their calls and cost lines as written); its own tests: tests/test_update2_h2.py
+OLD_SIGHTS = {"SHORT_SIGHTS_ON": "FALSE"}      # PR14: the older tests plan a Short one clip a beat with the whole last beat as its loop; the sights have their own tests (tests/test_pr14_short_pictures.py)
+OLD_ROLES_O = {"OWNER_READBACK_ON": "FALSE", "MEASURES_ON": "FALSE", "SHORT_EYE_ON": "FALSE", "WEEK_PICK_ON": "FALSE", "PARTS_EARN_ON": "FALSE"}      # PART O: the older tests run with the desk as it was (a wish TAKEN as a standing rule, an order adopted at once); its own tests: tests/test_roles_o.py
+OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48H": "0", "WINNER_FLOOR_VIEWS": "0", "SHORT_TITLE_ARMS": "question", "SHORT_OPENINGS_2_ON": "FALSE", "SHORT_PLAYBOOK_RULES": "0", "SHORT_BRIEF_LINES": "0", "SHORT_WPS": "0", "SHORT_BED_PAD_ON": "TRUE", "SHORT_LUFS": "0", "SHORT_END_WITHIN_DB": "0", "SHORT_BED_UNDER_DB": "14", "SHORT_VOICE_BY_S": "1.0", "SHORT_OWN_COMMENT_ON": "FALSE", "SHORT_VIEW_S": "0", "WINNER_ENGAGED_MIN": "0", "WINNER_APV_MIN": "0", "WINNER_APV_MIN_C": "0", "SHORT_GAP_MAX_S": "0", "SHORT_CAPTION_LIT_ON": "FALSE", "SHORT_NAME_MARK_ON": "FALSE"}      # UPDATE 1 (13 Dec 2026): the older tests run without the small channels' watch, cold start, the winner's floor, the title arms, the second openings and the Shorts' rules and brief line; their own tests: tests/test_update_*.py
+
+@pytest.fixture(autouse=True)
+def fresh_store(tmp_path):
+    core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
+    core._settings_cache = None
+    with core._clock: core._cost_buf.clear(); core._session.clear()      # v8.1: spend counters are module-level, so every test starts with an empty month
+    with core._lock: core._logbuf.clear()          # ... and an EMPTY log buffer: core.log keeps up to 40 lines in memory, so a line of one test was flushed into a LATER test's Sheet (found by the six-part run of the Checks: tests/test_v12_v5_9.py saw an earlier test's 'owner action' line); a line of one test never reaches the next test's Run_Log
+    core._last_cost_flush[0] = __import__("time").time()          # v12 V2d: ... and with a FRESH flush clock - the cost log sends its rows by itself when its last sending is over 45 s old, which emptied the buffer under a test that reads it whenever a slow test had run before in the same process
+    core._base["v"] = None
+    from whatifs.org import finance as _fin; _fin.forget()          # v12 V4: Finance's cached read of Cost_Log never leaks between tests
+    from whatifs import models as _m, fakes as _f          # v8.11: cache bookkeeping and the fake cache server start empty in every test
+    _m.CACHE.__init__(); _f.FAKE_ANTHROPIC.reset(); _m._models = None
+    _m._REFUSED.clear()          # JOB 19 (12): a provider's refusal remembered by one test's "job" never reaches the next test
+    import shutil as _sh; _sh.rmtree(os.path.join(core.WORK, "_tts_cache"), ignore_errors=True)      # v9: the audio cache never leaks between tests
+    core.set_setting("CREATIVE_REVIEW_FIRST_N", "0")
+    core.set_setting("V11_FLIPS_DONE", "test")
+    core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
+    core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
+    for _k, _v in list(OLD_ROLES_B.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+    from whatifs import formats as _fm; _fm.use("")
+    core.set_setting("DEEP_TRIAL_ON", "FALSE")                  # v11: the monthly Deep Trial is tested on its own (test_v11_deeptrial)                  # v11: the November allowance flip is tested on its own (test_v11_stage_a)            # v10.2: older tests expect direct scheduling; the owner review gate is tested in test_v102 + the rehearsal
+    core.set_setting("DUTIES_ON", "FALSE")      # RULING_B10D (4): the dated seed duty (2027-01-01) never makes another test depend on today's date; duties tests set TRUE
+    core.set_setting("CLIP_SOUND_ON", "FALSE")      # TOOLS S1: the older tests pin today's sound and today's cost lines; the clips' own sounds have their own tests (tests/test_tools_clip_sound.py)
+    core.set_setting("SEED_ON", "FALSE")      # SEED (12 Dec): the older tests run without the seed (their benches, judge calls and research agenda as written); its own tests: tests/test_seed_s.py
+    core.set_setting("SHORT_HOOK_WORDS_AIM", "12")      # UPDATE2 E2: the older tests' briefs keep the hook of 12 words they were written to; the aim of 8 has its own tests (tests/test_update2_e2.py)
+    yield
+    core._settings_cache = None
+
+_SKIPPED = []          # v12 B0b: every skipped test of the run, for the no-skip rule (tests/skip_policy.py)
+_FAILED_IDS = []       # v12 B0b: the episode ids a FAILED test printed. Some tests make time-based ids and the fake pipeline is seeded by the id, so the id reproduces the failure (tools/sweep.py)
+def pytest_runtest_logreport(report):
+    if report.skipped and not hasattr(report, "wasxfail"):
+        why = report.longrepr[2] if isinstance(report.longrepr, tuple) and len(report.longrepr) == 3 else report.longrepr
+        _SKIPPED.append(f"{report.nodeid}: {why}")
+    if getattr(report, "failed", False):
+        import re
+        ids = sorted(set(re.findall(r"EP\d{12}", str(getattr(report, "capstdout", "") or "") + str(getattr(report, "capstderr", "") or ""))))
+        line = f"{report.nodeid}: {', '.join(ids[:6])}"
+        if ids and line not in _FAILED_IDS: _FAILED_IDS.append(line)
+
+def _no_skip_verdict(session):
+    from tests.skip_policy import verdict
+    ok, msg = verdict(_SKIPPED)
+    if msg: print("\n" + msg, flush=True)
+    if not ok and session.exitstatus == 0: session.exitstatus = 1          # a strict run (GitHub's Checks) is RED when any test skipped; another failure code is never replaced
+
+def pytest_sessionfinish(session, exitstatus):
+    shutil.rmtree(_TMP, ignore_errors=True)
+    for line in _FAILED_IDS: print("\nEPISODE-IDS " + line, flush=True)          # read by tools/ci_report.py: the ids go onto the public run page
+    _no_skip_verdict(session)
+
+# The unit suite in parallel parts (tests/_shard.py): RE_SHARD="i/N" keeps part i of N (GitHub's Checks run N parts, one machine each); unset or empty = every test
+def pytest_report_header(config):
+    from tests._shard import from_env
+    part = from_env(os.environ)
+    return None if part is None else f"RE_SHARD {part[0]}/{part[1]}: this run holds one of {part[1]} parts of the suite"
+
+def pytest_collection_modifyitems(config, items):
+    from tests._shard import from_env, split
+    part = from_env(os.environ)
+    if part is None: return                                                       # no RE_SHARD: nothing is deselected
+    kept, dropped = split(items, part)                                            # raises when a part keeps none of a real suite
+    if dropped:
+        config.hook.pytest_deselected(items=dropped); items[:] = kept
+
+@pytest.fixture
+def setting():
+    def _set(key, value): core.set_setting(key, value)
+    return _set
+
