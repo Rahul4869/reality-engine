@@ -123,7 +123,7 @@ def test_every_platform_gets_its_own_words_built_from_the_shorts_own_record(sett
     assert all(REL.text_issues(p, x) == [] for p, x in (("youtube", yt["description"]), ("youtube", yt["title"]), ("instagram", ig), ("facebook", fb)))
     assert not [w for w in ("reality on trial", "subscribe", "#shorts", "link in bio", "Tuesday") if w.lower() in (yt["description"] + ig + fb + " ".join(yt["tags"])).lower()]
     setting("SHORT_HASHTAGS", "#a #b #c #d #e #f #g #a")
-    t = REL.texts(ROW); assert t["youtube"]["description"].count("#") == 3 and t["instagram"]["caption"].count("#") == 5 and t["facebook"]["description"].count("#") == 3
+    t = REL.texts(ROW); assert t["youtube"]["description"].count("#") == 5 and t["instagram"]["caption"].count("#") == 5 and t["facebook"]["description"].count("#") == 3
     setting("SHORT_HASHTAGS", ""); assert "#" not in REL.texts(ROW)["instagram"]["caption"] and REL.texts(ROW)["youtube"]["tags"] == ["what if"]
     assert REL.texts(dict(ROW, script=""))["youtube"]["description"].startswith("The Day the Moon Left")       # no script on the record: the title stands in, never an empty line
 
