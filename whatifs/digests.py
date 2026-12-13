@@ -1,7 +1,7 @@
 """The daily and weekly WhatsApp briefs, built only from the owner view. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, set_setting, FAKE, scrub
+import datetime as dt, re
+from whatifs.core import S, log, store, iso, now_utc, set_setting, FAKE, scrub, parse_iso
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
@@ -77,9 +77,31 @@ def _send_old(kind="daily", demo=False, now=None):
     log(f"{kind} brief sent ({sent})"); return {"kind": kind, "via": sent, "chars": len(text), "chart": bool(chart)}
 
 # ------------------------------------------------------------------ v12 B-OWNER (PART 4, item 150): the morning message and the "Needs you" list
+POST_HEAD = "This week's community post, ready to paste:"      # UPDATE2 G11
+_LOWER_FIRST = ("the", "a", "an", "your", "you", "every", "all", "our", "its", "there", "no", "one")
+
+def community_post(now=None):
+    """UPDATE2 G11: the weekly message's one block, text only - POST_HEAD and ONE question about the next what-if, built by code (the brief has no
+    model call: none is added) from the next planned topic: the premise of the next long video not yet out (its slot ahead), else the bench's best
+    ready premise. '' when nothing is planned or a read fails (the message goes as before). Never raises."""
+    try:
+        now = now or now_utc(); far = dt.datetime.max.replace(tzinfo=dt.timezone.utc)
+        eps = [r for r in store().rows("Episodes") if str(r.get("premise") or "").strip() and (parse_iso(r.get("slot_et")) or far) >= now
+               and str(r.get("status") or "").upper() not in ("KILLED", "FAILED", "DROPPED", "SKIPPED")]
+        prem = str(min(eps, key=lambda r: parse_iso(r.get("slot_et")) or far)["premise"]) if eps else ""
+        if not prem.strip():
+            from whatifs import premise as PRM
+            prem = next((str(b["premise"]) for b in PRM.bench_rows(mark_stale=False) if str(b.get("premise") or "").strip()), "")
+        what = " ".join(re.sub(r"^\s*what\s+if\s+", "", prem.strip(), flags=re.I).split()).rstrip(" ?.!")
+        if not what: return ""
+        if what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]
+        return POST_HEAD + "\n" + f"What would you do first if {what}?"
+    except Exception as e: log(f"the weekly community post was not built: {scrub(e)[:120]}", "WARN"); return ""
+
 def head(kind="daily", now=None):
     """The morning message's head: numbers and facts, at most 8 lines and 700 characters, no greeting and no filler - a line appears only when it
-    has something to say. Sunday's is the weekly message, with the week's numbers."""
+    has something to say. Sunday's is the weekly message, with the week's numbers. UPDATE2 G11: the weekly message keeps the room of its
+    community post (community_post, two lines) before the desk's line - the lines above it give up that room, never the alarms and "Needs you"."""
     from whatifs import notify as NT, scoreboard as SB
     now = now or now_utc(); loc = now.astimezone(IST)
     lines = [f"{'Weekly' if kind == 'weekly' else 'Morning'} message, {loc:%a %d %b}"]
@@ -114,7 +136,10 @@ def head(kind="daily", now=None):
     try: dl = DK.brief_line(now)
     except Exception as e: dl = ""; log(f"the morning head's desk line was not built: {scrub(e)[:120]}", "WARN")
     tail = dl or (f"Answers to your inputs: {ans}" if ans else "")
-    if tail: return NT.whole("\n".join(lines[:7]), 700 - len(tail) - 1) + "\n" + tail      # CODEREVIEW_B9_2 C: the desk's slot is reserved - the cut never takes his answers
+    post = community_post(now) if kind == "weekly" else ""                           # UPDATE2 G11: its room is kept, as the desk's
+    if post: tail = post + ("\n" + tail if tail else "")
+    k = 8 - len(tail.splitlines()) if tail else 8
+    if tail: return NT.whole("\n".join(lines[:k]), 700 - len(tail) - 1) + "\n" + tail      # CODEREVIEW_B9_2 C: the desk's slot is reserved - the cut never takes his answers
     return NT.whole("\n".join(lines[:8]), 700)
 
 def whole(now=None):
