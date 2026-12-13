@@ -388,6 +388,20 @@ index 2b3c16a..21a0c6a 100644
 
 ### The free rehearsal on ddff245a (fonts folder in, as shard 1 has it): GREEN, rc 0, 979 s.
 
+E1-3 WIDENED AGAIN (the six shards on ddff245a, 13 Dec ~10:15 UTC): four more red tests in tests/test_tools_partb_money.py,
+the same one cause. Each is red as shipped and green with SHORT_HOOK_SCORE_ON FALSE (the four together: 4 failed -> 4 passed):
+- test_h8_the_standing_need_is_the_seed_and_under_his_ceiling
+  tests/test_tools_partb_money.py:203: (2026-12-15 12:00 UTC, 6380) assert 6380 == 6370
+  The clearest form of the fault: the default month now needs Rs 6,380, above the shipped BUDGET_FLOOR_INR = BUDGET_CEILING_INR
+  = Rs 6,370 and above the most his cells can offer (G.cells_most_inr() = Rs 6,375). Out of the box the month does not fit.
+- test_h8_at_6375_with_an_empty_library_in_a_full_month_everything_is_paid
+  tests/test_tools_partb_money.py:214: y["off"] = {'sound_variety', 'voice_long'} - at Rs 6,375 two tools yield.
+- test_h7_the_variety_yields_only_as_far_as_the_hero_needs
+  tests/test_tools_partb_money.py:161: y["off"] = {'sound_variety', ..., 'voice_long'} where none should yield.
+- test_h2_one_plain_line_names_the_tap_and_leaves_by_itself
+  tests/test_tools_partb_money.py:121: after "Set Rs 6,375" the yields are not empty (the tap he is told to make does not fit).
+So E1-3 is ten red tests. No test-only mend: the expected figures are his money limits. The mend stays the desk's (see above).
+
 ### The six shards on ddff245a
 (results when they end)
 ## E2. THE CALENDAR (next)
