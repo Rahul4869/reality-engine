@@ -57,7 +57,7 @@ def test_routes(monkeypatch, setting):
     monkeypatch.setattr(PV, "decide", lambda t: seen.append(t) or "ok")
     assert DS.route("PICK|EP20261110|B") == (True, "ok") and seen[-1] == "PICK EP20261110 B"
     assert DS.route("MODE|lean")[0] and seen[-1] == "MODE RUNWAY"
-    assert DS.route("MODE|growth")[0] is False
+    assert DS.route("MODE|growth")[0] is True and core.S("BUDGET_MODE_TAPPED") == "FALSE"      # REST W2 (a pin moved by design): his tap on Growth hands the mode back to the revenue
     assert DS.route("PAUSE") == (True, "paused") and core.S("PAUSED", bool); DS.route("RESUME"); assert not core.S("PAUSED", bool)
     assert DS.route("SET|visual_lab|false")[0] and not core.S("VISUAL_LAB_ON", bool)
     assert DS.route("SET|shorts_per_week|4") == (True, "SHORTS_PER_WEEK = 4")              # v12 V2c-b: the Shorts cadence is set in weeks

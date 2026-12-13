@@ -19,7 +19,7 @@ def test_the_modes_read_their_cells_and_say_what_a_tap_does(setting):
     setting("RUNWAY_MAX_LONG_PER_MONTH", "4"); setting("STANDARD_MAX_LONG_PER_MONTH", "4"); setting("SHORTS_PER_MONTH", "12")
     m = {x["id"]: x["text"] for x in DS._money()["modes"]}
     assert m["lean"].startswith("At most 4 long videos and 12 Shorts a month") and m["standard"].startswith("At most 4 long videos and 12 Shorts a month")
-    assert all("with no tap the mode you are in stays" in m[k] for k in ("lean", "standard")) and "nothing to tap" in m["growth"]
+    assert all("with no tap the mode you are in stays" in m[k] for k in ("lean", "standard")) and "A tap here lets it switch by itself again" in m["growth"]      # REST W2 (a pin moved by design)
     assert not any("a week (Saturdays)" in t or "(Tue + Sat)" in t for t in m.values())       # the old typed cadence never shows
 
 def test_the_cell_off_keeps_the_words_as_before(setting, monkeypatch):
