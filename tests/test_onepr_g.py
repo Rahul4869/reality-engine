@@ -165,3 +165,31 @@ def test_f1l_a_shorts_first_picture_carries_its_light_words_last_and_nothing_els
     setting("SHORT_FIRST_LIGHT", ""); assert SH._f1l() == {}                                                                     # empty: nothing is passed, the call as before
     src = inspect.getsource(SH.make)
     assert src.count("_f1l()") == 2 and '**({} if s["i"] else _f1l())' in src and 'seed=f"{ep}|0|light", w=sw, h=sh, **_f1l())' in src      # the first picture and its one remake only
+
+
+# ------------------------------------------------------------------ the desk's ruling (13 Dec): a hook call never costs a video its tools
+def test_hook_calls_never_make_a_tool_yield_four_long_and_twelve_shorts_fit_the_shipped_cap(monkeypatch, tmp_path):
+    import datetime as dt
+    from whatifs import manage as M, governor as G, eleven as EL, costguard as CG
+    when = dt.datetime(2026, 12, 1, 6, 0, tzinfo=dt.timezone.utc)                                        # the 1st: the whole month ahead (Duet 21B's reading)
+    monkeypatch.setattr(core, "_to_clock", lambda: when, raising=False); was = core.now_utc.__code__
+    core.now_utc.__code__ = (lambda: _to_clock()).__code__                                                 # noqa: F821 - resolved in core's globals (as test_partb_to's clock)
+    try:
+        core._store = core.LocalStore(str(tmp_path / "shipped.json")); core._store.ensure_tabs(); core._settings_cache = None
+        M.setup(); monkeypatch.setattr(EL, "picked", lambda *a, **k: True); G._YMEMO.clear()            # a new Sheet as shipped (H2 and LH on), the new voice picked
+        y, f = G.yields(when), G.month_fit(4, 12, now=when); L = {ln["key"]: ln for ln in CG.lines("long")}
+        assert core.S("SHORT_HOOK_SCORE_ON") == "TRUE" and y["off"] == frozenset() and f["fits"] and f["free_inr"] >= 0, (y, f)      # no tool yields, the plan fits
+        assert L["hook_lab"]["n"] == 1 and L["voice"]["inr"] > 100 and L["voice"]["item"] == "eleven_tts", (L["hook_lab"], L["voice"])      # one round; the long voice is ElevenLabs'
+        S = {ln["key"]: ln for ln in CG.lines("short", fmt="A")}; assert S["short_hook_score"]["n"] == 1 and "short_hook_rewrite" not in S, S["short_hook_score"]
+    finally: core.now_utc.__code__ = was; G._YMEMO.clear()
+
+
+def test_shipped_a_shorts_first_line_is_scored_once_and_never_rewritten(setting, monkeypatch):
+    from whatifs import shorthook as SHH
+    from tests.test_update2_h2 import _sc
+    assert core.DEFAULTS["SHORT_HOOK_TRIES"][0] == "0" and core.DEFAULTS["HOOK_TRIES"][0] == "1"          # the desk's ruling: rewrites and rounds wait on his word
+    setting("SHORT_HOOK_SCORE_ON", "TRUE"); setting("SHORT_HOOK_TRIES", core.DEFAULTS["SHORT_HOOK_TRIES"][0])
+    monkeypatch.setattr(SHH, "score", lambda sc, ep: 3.0)                                                   # far under the bar
+    monkeypatch.setattr(SHH, "rewrite", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no paid rewrite while SHORT_HOOK_TRIES is 0")))
+    rec = {}; out = SHH.before_spend(_sc(), "A", "SHF0", [], rec)
+    assert rec == {"hook_score": 3.0, "hook_tries": 0} and out == _sc(), rec                                # scored once, recorded, the Short goes on as written

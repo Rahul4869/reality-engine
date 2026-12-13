@@ -27,7 +27,7 @@ def test_the_first_line_is_scored_before_any_voice_and_its_score_is_on_the_row(s
 
 
 def test_under_the_bar_three_tries_at_most_and_the_best_line_is_kept(setting, monkeypatch):
-    setting("SHORT_HOOK_SCORE_ON", "TRUE"); monkeypatch.setattr(SEAT, "script_issues", lambda *a, **k: [])
+    setting("SHORT_HOOK_SCORE_ON", "TRUE"); setting("SHORT_HOOK_TRIES", "3"); monkeypatch.setattr(SEAT, "script_issues", lambda *a, **k: [])      # THE ONE PR: ships 0 (the desk's ruling); 3 typed here
     scores = {SC["beats"][0]["line"]: 5.0, "one": 6.0, "two": 5.5, "three": 6.2}; asked = []
     monkeypatch.setattr(SHH, "score", lambda sc, ep: scores[SHH._first(sc)])
     monkeypatch.setattr(SHH, "rewrite", lambda sc, ep, fmt, was: asked.append(was) or ["one", "two", "three", "four"][len(asked) - 1])
@@ -39,7 +39,7 @@ def test_under_the_bar_three_tries_at_most_and_the_best_line_is_kept(setting, mo
 
 
 def test_the_fake_path_under_the_bar_never_holds_and_a_failed_judge_never_stops_it(setting, monkeypatch):
-    setting("SHORT_HOOK_SCORE_ON", "TRUE"); setting("CONTRACT_HOOK_MIN_SCORE", "9.5"); monkeypatch.setattr(SEAT, "script_issues", lambda *a, **k: [])
+    setting("SHORT_HOOK_SCORE_ON", "TRUE"); setting("SHORT_HOOK_TRIES", "3"); setting("CONTRACT_HOOK_MIN_SCORE", "9.5"); monkeypatch.setattr(SEAT, "script_issues", lambda *a, **k: [])
     rec = {}; out = SHH.before_spend(_sc(), "A", "SHH3", [], rec)                                      # the fake judge gives 8.62: under this bar every time
     assert rec["hook_tries"] == 3 and 8 < rec["hook_score"] < 9.5 and SHH._first(out) == SC["beats"][0]["line"], rec      # no line beat it: the writer's stays
     def boom(*a, **k): raise RuntimeError("quota")
@@ -54,5 +54,7 @@ def test_switch_off_is_yesterdays_path_and_the_cost_line_counts_the_worst_case(s
     assert SHH.before_spend(sc, "A", "SHH5", [], rec) is sc and rec == {}
     assert "short_hook_score" not in {l["key"] for l in CG.lines("short", fmt="A")}
     setting("SHORT_HOOK_SCORE_ON", "TRUE")
-    ln = next(l for l in CG.lines("short", fmt="A") if l["key"] == "short_hook_score")
-    assert ln["n"] == 7 and abs(ln["inr"] - 7 * core.S("SHORT_HOOK_CALL_EST_INR", float)) < 0.01, ln   # 1 score + 3 x (rewrite + score)
+    ln = next(l for l in CG.lines("short", fmt="A") if l["key"] == "short_hook_score")      # THE ONE PR (the desk's ruling; pins moved by design): shipped, ONE judge call at its true price
+    assert ln["n"] == 1 and abs(ln["inr"] - CG.hook_call_inr("judge")) < 0.01 and 1.2 < ln["inr"] < 1.6 and "short_hook_rewrite" not in {l["key"] for l in CG.lines("short", fmt="A")}, ln
+    setting("SHORT_HOOK_TRIES", "3"); L = {l["key"]: l for l in CG.lines("short", fmt="A")}                                      # raised on his word: the worst case, true prices
+    assert L["short_hook_score"]["n"] == 4 and L["short_hook_rewrite"]["n"] == 3 and 0.05 < CG.hook_call_inr("rewrite") < 0.3, L

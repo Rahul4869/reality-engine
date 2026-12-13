@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 183 code modules, 1426 settings, 121 Sheet tabs, 25 GitHub workflows.
+- Size: 183 code modules, 1425 settings, 121 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -964,7 +964,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
 | thinking tokens of the text models | 1 | 40.0 | 40.0 |
 | the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
-| the hook lab: ten opening lines and their judge (up to 3 rounds under the bar) | 3 | 4.0 | 12.0 |
+| the hook lab: ten opening lines and their judge | 1 | 4.0 | 4.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
@@ -979,7 +979,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 108 s | 0.099 | 10.69 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 714.63 |
+| one video | | | 706.63 |
 ### ladder
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -992,7 +992,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
 | thinking tokens of the text models | 1 | 40.0 | 40.0 |
 | the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
-| the hook lab, run only when the Short's hook has no question and no 'you' (V4's repair C25) | 3 | 4.0 | 12.0 |
+| the hook lab, run only when the Short's hook has no question and no 'you' (V4's repair C25) | 1 | 4.0 | 4.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
 | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
@@ -1007,7 +1007,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 96 s | 0.099 | 9.5 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 682.46 |
+| one video | | | 674.46 |
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1021,8 +1021,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 25 s | 0.099 | 2.48 |
-| the first line scored by the hook lab's judge before any spend; under the bar rewritten and scored again (worst case) | 7 | 1.0 | 7.0 |
-| one video | | | 130.16 |
+| the first line scored by the hook lab's judge before any spend | 1 | 1.4256 | 1.43 |
+| one video | | | 124.59 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1036,8 +1036,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.35 | 3.35 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 25 s | 0.099 | 2.48 |
-| the first line scored by the hook lab's judge before any spend; under the bar rewritten and scored again (worst case) | 7 | 1.0 | 7.0 |
-| one video | | | 132.9 |
+| the first line scored by the hook lab's judge before any spend | 1 | 1.4256 | 1.43 |
+| one video | | | 127.33 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1051,18 +1051,18 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.32 | 3.32 |
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 28 s | 0.099 | 2.77 |
-| the first line scored by the hook lab's judge before any spend; under the bar rewritten and scored again (worst case) | 7 | 1.0 | 7.0 |
-| one video | | | 128.07 |
+| the first line scored by the hook lab's judge before any spend | 1 | 1.4256 | 1.43 |
+| one video | | | 122.5 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| long videos | 4 | 714.63 | 2858.52 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 130.84 | 1700.89 |
+| long videos | 4 | 706.63 | 2826.52 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 125.27 | 1628.48 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5079.1 |
+| one month | | | 4974.69 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
