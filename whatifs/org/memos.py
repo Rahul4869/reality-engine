@@ -400,8 +400,12 @@ STALL_TOLD_BY = ("ladder", "money_stop")      # an open card of these kinds alre
 def _made_at(r):
     """DUET 20 (8): when this long video was MADE - its `uploaded_at`, written only by its upload (episode.py, the column's one writer); None for a
     row not in MADE or never uploaded (a film held at QC is in PRODUCING instead). Never `updated`: the packaging check, the swap judge and
-    recover_stuck rewrite it on an old row with no new video, which closed a stall alarm falsely and opened a second one for the same stall."""
-    return parse_iso(r.get("uploaded_at")) if r.get("status") in MADE else None
+    recover_stuck rewrite it on an old row with no new video, which closed a stall alarm falsely and opened a second one for the same stall.
+    UPDATE2 D6 (20D finding 6): a MADE row uploaded before that stamp existed (no `uploaded_at`, a `yt_id`) falls back as earn.py does - its
+    `public_at`, then its `slot_et` (the old key's own fallback; still never `updated`, for the reason above) - never "never made"."""
+    if r.get("status") not in MADE: return None
+    t = parse_iso(r.get("uploaded_at"))
+    return t or (parse_iso(r.get("public_at")) or parse_iso(r.get("slot_et")) if str(r.get("yt_id") or "").strip() else None)
 
 def _money_stops(rows, now):
     """DUET 20 (9): was the month's money stop told THIS month (BUDGET_MAIL_MONTH, or its alarm money_stop|<month> in any state - answered, lapsed)
@@ -445,7 +449,7 @@ def stall(st=None, now=None):
         if slot is None or paused(): return ""
         last = max((t for t in (_made_at(r) for r in eps) if t), default=None)
         rows = st.rows("Owner_Actions"); key = STALL_KEY + (last.strftime("%Y-%m-%dT%H:%M:%SZ") if last else "never")
-        if any(r.get("dedupe_key") == key for r in rows) or any(r.get("kind") in STALL_TOLD_BY and r.get("status") in ("OPEN", "QUEUED") for r in rows): return ""
+        if any(r.get("dedupe_key") == key or (str(r.get("dedupe_key") or "").startswith(STALL_KEY) and r.get("status") in ("OPEN", "QUEUED")) for r in rows) or any(r.get("kind") in STALL_TOLD_BY and r.get("status") in ("OPEN", "QUEUED") for r in rows): return ""
         if _money_stops(rows, now): return ""                       # DUET 20 (9): the month's money alarm told him why; "tries again at every run" would be a false cause
         return NT.send("pipeline_stop", f"No long video was made in {STALL_DAYS} days: the one due on {NT.his_time(slot)} was not made, and none is being made now. "
                        "The pipeline tries again at every run, and this message closes by itself when a video is in the making (Seen closes it now). Anything that needs you "
