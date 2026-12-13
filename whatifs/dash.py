@@ -107,7 +107,8 @@ def _docket():
         txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
         if r.get("kind") == "idea": txt = _builds(r) or txt                  # PATCH2 O2: an idea card shows the words its tap (ACT) builds, whole
         late = two and NT.overdue(r)                                          # DASH1 L (4): past its deadline - no live tap, never "in now": what happens, in words
-        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": txt if r.get("kind") == "idea" or two else txt[:400],      # TOOLS PART B W2: `_text` cut it already, never half a sentence
+        tap = "" if late else NT.tap_words(r)                                # DASH1 B1: what each tap changes and costs, and what no tap means
+        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": (txt if r.get("kind") == "idea" or two else txt[:400]) + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it already, never half a sentence
                       "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": {} if late else verbs,
                       **({"links": _links(r)} if two else {}), **({"overdue": True} if late else {})})
@@ -164,8 +165,8 @@ def _decided_two(now=None):
         elif r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since: ran = True
         elif r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since: ran = True      # PK1: closed by itself, 48 hours
         else: continue
-        btns = [] if ran else json.loads(r.get("buttons") or "[]"); txt = _text(r)
-        out.append({"id": r["id"], "kind": "decided", "title": txt[:90], "why": txt,      # TOOLS PART B W2: `_text` cut it at 400, never half a sentence
+        btns = [] if ran else json.loads(r.get("buttons") or "[]"); txt = _text(r); tap = "" if ran else NT.tap_words(r)      # DASH1 B1
+        out.append({"id": r["id"], "kind": "decided", "title": txt[:90], "why": txt + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it at 400, never half a sentence
                     "default_label": NT.closed_label(r) if r.get("channel") == "self" else NT.ran_label(r) if ran else (r.get("default_action") or "It stays"),
                     "default_at": (r.get("answered_at") or "") if ran else "", "window_h": 0, "links": _links(r),
                     "verbs": {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}})
@@ -333,7 +334,8 @@ def _groups(two, now=None):
     A row shows 300 characters of its text; PATCH2 O2: an idea row shows, whole, the words its "Build it" tap builds (`_builds`, else its own text)."""
     from whatifs import notify as NT
     if not two: return {g: [] for g in NT.GROUPS}
-    return {g: [{"id": r["id"], "kind": r.get("kind"), "text": (_builds(r) or _text(r)) if r.get("kind") == "idea" else _text(r, 300), "at": r.get("created") or "", "verbs": _verbs(r)}
+    tap = lambda r: (" " + NT.tap_words(r)) if _verbs(r) and NT.tap_words(r) else ""      # DASH1 B1: a row offered with its taps says what each does
+    return {g: [{"id": r["id"], "kind": r.get("kind"), "text": ((_builds(r) or _text(r)) if r.get("kind") == "idea" else _text(r, 300)) + tap(r), "at": r.get("created") or "", "verbs": _verbs(r)}
                 for r in NT.group_rows(g, now, limit=20)] for g in NT.GROUPS}
 
 def _inputs(two):

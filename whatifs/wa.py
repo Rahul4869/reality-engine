@@ -307,7 +307,9 @@ def send_card(aid):
     from whatifs import notify as NT                                     # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
     late = row.get("status") in ("OPEN", "QUEUED") and NT.overdue(row)      # DASH1 L (4): past its deadline - what happens in words, and no live tap
     tail = NT.overdue_words(row) if late else f"If you do nothing: {row['default_action']}" + (f" (from {at})" if at else "") + "." if row.get("default_action") else ""
-    text = NT.phone(row, tail) if NT.phone_on() else str(row.get("text") or "") + ("\n" + tail if tail else "")
+    tap = "" if late or row.get("status") not in ("OPEN", "QUEUED") else NT.tap_words(row)      # DASH1 B1: what each tap changes and costs - its sentences name the buttons, so the phone's lines keep them
+    shown = dict(row, text=f"{row.get('text') or ''} {tap}".strip()) if tap else row
+    text = NT.phone(shown, tail) if NT.phone_on() else str(shown.get("text") or "") + ("\n" + tail if tail else "")
     pairs = [(str(lbl), f"ACT|{aid}|{i}") for i, (lbl, _v) in enumerate(btns)] if row.get("status") in ("OPEN", "QUEUED") and not late else []
     if len(pairs) > 3: send_list(text, "Choose", [(p, lbl, _own_line(row, lbl)) for lbl, p in pairs])
     elif pairs: send_buttons(text, pairs)

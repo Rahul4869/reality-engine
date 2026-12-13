@@ -183,6 +183,29 @@ def lapse(rows, now=None, tell=True):
                                               "channel": "self", "delivered_at": "", "dedupe_key": f"lapsed|{iso(now)}", "urgent": ""}])
         except Exception as e: log(f"the line about the closed old items was not written: {scrub(e)[:120]}", "WARN")
     return n
+def tap_words(row):
+    """DASH1 B1 (his word of 13 Dec 2026: taps "like candies which may change things i may not know about"): one plain line saying what each tap of
+    an idea, a stuck item or a decision changes, what it costs and what no tap means - read from the cells; "" for any other kind (its own text says it)."""
+    if not S("DASH_TIDY_ON", bool): return ""
+    try: btns = [(str(l), str(v).strip().upper()) for l, v in json.loads(row.get("buttons") or "[]")]
+    except Exception: return ""
+    lab = lambda verb, d: next((l for l, v in btns if v.startswith(verb)), d)
+    k = row.get("kind"); verbs = {v.split(" ")[0] for _l, v in btns}
+    if k == "idea" and "BUILD" in verbs:
+        try:
+            from whatifs.builds import est_inr
+            est = f"about Rs {est_inr():,.0f}, "
+        except Exception: est = ""
+        return (f"{lab('BUILD', 'Build it')}: the pipeline writes this change ({est}at most Rs {S('BUILD_MAX_USD', float) * S('USD_INR', float):,.0f}, from the month's "
+                f"build money) and it comes back to you as a card with Merge and Reject before it goes in. {lab('PARK', 'Park')}: nothing is built; your words stay on record.")
+    if k == "org_stuck" and {"KEEP", "DROP"} <= verbs:
+        return (f"{lab('KEEP', 'Keep pushing')}: one more window for it (a Short that never went up is sent once more) and you are told again if it is still stuck; "
+                f"the tap itself costs nothing. {lab('DROP', 'Drop it')}: it is closed as your decision. No tap: nothing happens until you tap.")
+    if k == "strategy" and "STRATEGY" in verbs:
+        return (f"{lab('STRATEGY UNDO', 'Undo')}: this decision, and any later one on the same setting, is taken back and no rule moves that setting for "
+                f"{S('STRATEGY_UNDO_FREEZE_DAYS', int)} days; it costs nothing. No tap: it stays.")
+    return ""
+
 
 def _on():
     return S("TWO_SCREENS_ON", bool)
