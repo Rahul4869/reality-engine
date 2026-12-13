@@ -25,7 +25,7 @@ SILENT_RMS = 1e-3            # a reply quieter than this (about -60 dBFS) is no 
 FADE_IN_S, FADE_OUT_S = 0.15, 0.10      # each clip sound comes in and goes out softly (no click on a scene change; the accent stays on top)
 XFADE_S = 0.30               # the code-made place texture hands over to a clip sound (and back) over this long
 PEAK_OVER_DB = 12.0          # a clip sound's peak stays within this many dB above its own level (a slam never jumps over the voice)
-BED_MIN_S = 1.0              # a Short of a scenes format (A, B, C) keeps at least this many seconds of pause outside the clip sounds, where check short_bed measures its music
+BED_MIN_S = 1.0              # a Short of a scenes format (A, B, C) keeps at least this many seconds of pause outside the clip sounds, where check short_bed measures its music (SOUND S2: under it, its stems)
 SR = 48000
 
 
@@ -310,7 +310,8 @@ def short_pieces(shots, clips, pl, units, wd, ep):
     """THE CLIP SOUNDS OF A SHORT (shorts2.make, after its clips exist): [(sound, start, seconds)] - one for each paid clip (never a still moved by
     code, never the loop) whose sound came back, placed where its shot plays and stretched as its picture is slowed. A Short whose camera is scenes
     (A, B, C) records them in its plan's sounds (`skip`: check short_bed measures the music outside them, as outside the rise and the hits) and keeps
-    at least BED_MIN_S of pause outside them: the clip sounds that would leave less are not laid (those clips keep the code-made sound). [] = none."""
+    at least BED_MIN_S of pause outside them: the clip sounds that would leave less are not laid (those clips keep the code-made sound) - unless its
+    plan names its mix's stems (SOUND S2: check short_bed then reads the bed on them, and every clip sound is laid). [] = none."""
     if not on(): return []
     from whatifs import shorts2 as SH
     paid = [(s, c) for s, c in zip(shots or [], clips or []) if s.get("src") != "loop" and s.get("type") != "still" and c and os.path.isfile(c)]
@@ -326,7 +327,7 @@ def short_pieces(shots, clips, pl, units, wd, ep):
             except Exception as e: log(f"the clip sound of shot {s.get('i')} was not stretched ({scrub(e)[:80]}): the clip keeps the code-made sound", "WARN", ep); continue
         out.append((p, round(a, 3), round(ln, 3)))
     if out and (pl or {}).get("scenes"):
-        out = _room_for_the_bed(out, pl, units, ep)
+        if not (pl or {}).get("stems"): out = _room_for_the_bed(out, pl, units, ep)      # SOUND S2: a Short whose plan names its mix's stems lays every clip sound (short_bed reads the bed on them)
         if out:
             sd = dict(pl.get("sounds") or {}); sd["skip"] = list(sd.get("skip") or []) + [[round(a, 2), round(a + ln, 2)] for _p, a, ln in out]
             sd["clips"] = [[round(a, 2), round(a + ln, 2)] for _p, a, ln in out]; pl["sounds"] = sd

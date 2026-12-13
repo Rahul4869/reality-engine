@@ -824,7 +824,7 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
 
 def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
     """The voice over the bed: the bed set `under_db` (SHORT_BED_UNDER_DB) under the voice's speaking level and held there (no pumping), the
-    voice placed at 0.0 as the voice job made it; the sum scaled down only if it would clip. Returns `out`."""
+    voice placed at 0.0 as the voice job made it; the sum scaled down only if it would clip; its stems written beside it (stem_paths). Returns `out`."""
     import soundfile as sf
     x, r = sf.read(bed, dtype="float64")
     if x.ndim > 1: x = x.mean(1)
@@ -833,13 +833,26 @@ def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
     if vr != r: v = np.interp(np.linspace(0, len(v) - 1, int(len(v) * r / vr)), np.arange(len(v)), v)
     loud = np.abs(v) > 0.02 * (np.max(np.abs(v)) + 1e-9); vr_ = float(np.sqrt(np.mean(v[loud] ** 2))) if loud.any() else 0.1
     g = vr_ * 10 ** (-float(S("SHORT_BED_UNDER_DB", float) if under_db is None else under_db) / 20.0) / BED_RMS
-    y = x * g; e = min(len(y), len(v)); y[:e] += v[:e]
+    bd = x * g; y = bd.copy(); e = min(len(y), len(v)); y[:e] += v[:e]; cl = None
     if clips:                                                   # TOOLS S1: each clip's own sound, under the voice and ducked under its words (clipsound.layer)
         from whatifs import clipsound as CS
-        y += CS.layer(len(y), r, clips, v[:len(y)], gain=hush(len(y), sounds, r))      # ... and hushed with the music before each hit (the moment stays the moment)
-    pk = float(np.max(np.abs(y))) + 1e-9
+        cl = CS.layer(len(y), r, clips, v[:len(y)], gain=hush(len(y), sounds, r)); y += cl      # ... and hushed with the music before each hit (the moment stays the moment)
+    pk = float(np.max(np.abs(y))) + 1e-9; k = 0.89 / pk if pk > 0.89 else 1.0
     if pk > 0.89: y *= 0.89 / pk
-    sf.write(out, np.stack([y, y], 1).astype(np.float32), r); return out
+    sf.write(out, np.stack([y, y], 1).astype(np.float32), r)
+    try:                                                        # SOUND S2: the stems beside the mix, as mixed (check short_bed reads them when the pauses are too short)
+        vo = np.zeros(len(y)); vo[:e] = v[:e]; st = stem_paths(out)
+        for name, z in (("bed", bd), ("voice", vo)) + ((("clips", cl),) if cl is not None else ()): sf.write(st[name], (np.asarray(z, np.float64) * k).astype(np.float32), r, subtype="FLOAT")
+    except Exception as ex:
+        from whatifs.core import log; log(f"the Short's stems were not written ({str(ex)[:120]}): check short_bed reads the file alone", "WARN")
+    return out
+
+
+def stem_paths(out):
+    """SOUND S2: where shortab.mix writes the stems of a Short's mix, beside it (mono, as mixed: the same gains and final scale the mix got) -
+    {"bed": the music bed with its moments and accents, "voice": the guide, "clips": the clips' own sounds (only when there are some)}."""
+    b = os.path.splitext(str(out))[0]
+    return {"bed": b + "_bed.wav", "voice": b + "_voice.wav", "clips": b + "_clips.wav"}
 
 
 LUFS_BAND = (-16.0, -12.0)      # UPDATE 1 U15: check short_sound fails a made Short only outside it (43 of 54 winning Shorts sit between -16 and -13)
@@ -868,13 +881,14 @@ def end_db(path, units, sr=16000):
     if sp is None or len(x) < int(END_S * sr): return None
     return round(20 * math.log10(sp / (float(np.sqrt(np.mean(x[-int(END_S * sr):] ** 2))) + 1e-12)), 1)
 
-def master(path, units):
+def master(path, units, stems=None):
     """UPDATE 1 U14 + U15: the Short's mixed sound made ready, in place, with gain alone (the voice over the bed keeps its own balance):
     (1) no fade-out - when the last END_S s sit more than SHORT_END_WITHIN_DB under the speaking level, the sound after the last word is lifted (a
     0.15 s ramp) to 1 dB inside it; (2) loudness - one gain to SHORT_LUFS integrated, lowered so the true peak stays at SHORT_TRUE_PEAK_DB or under.
-    Each step only with its cell above 0. Returns {end_db, lufs, peak} as made (None where not measured). Never raises."""
+    Each step only with its cell above 0; SOUND S2: the same lift and gain on each of `stems` (the mix's stem files), so they stay as the file got
+    them. Returns {end_db, lufs, peak} as made (None where not measured). Never raises."""
     import soundfile as sf
-    out = {"end_db": None, "lufs": None, "peak": None}
+    out = {"end_db": None, "lufs": None, "peak": None}; env_, gain_, done = None, 1.0, False
     try:
         y, r = sf.read(path, dtype="float64"); mono = y.mean(1) if y.ndim > 1 else y
         within = S("SHORT_END_WITHIN_DB", float); sp = _speaking(mono, units, r); k = int(END_S * r)
@@ -883,17 +897,24 @@ def master(path, units):
             if under > within:
                 g = 10 ** (min(END_LIFT_MAX_DB, under - within + 1.0) / 20.0); a = min(len(mono) - k, int(float(units[-1]["end"]) * r)); ramp = max(1, min(int(0.15 * r), len(mono) - a))
                 env = np.ones(len(mono)); env[a:a + ramp] = np.linspace(1.0, g, ramp); env[a + ramp:] = g
-                y = y * (env[:, None] if y.ndim > 1 else env)
+                y = y * (env[:, None] if y.ndim > 1 else env); env_ = env
         if S("SHORT_LUFS", float) < 0:
             sf.write(path, y.astype(np.float32), r); lu, pk = loudness(path)
             if lu is not None and pk is not None:
-                gain = min(S("SHORT_LUFS", float) - lu, S("SHORT_TRUE_PEAK_DB", float) - pk); y = y * 10 ** (gain / 20.0)
-        sf.write(path, y.astype(np.float32), r)
+                gain = min(S("SHORT_LUFS", float) - lu, S("SHORT_TRUE_PEAK_DB", float) - pk); y = y * 10 ** (gain / 20.0); gain_ = 10 ** (gain / 20.0)
+        sf.write(path, y.astype(np.float32), r); done = True
         if S("SHORT_LUFS", float) < 0: out["lufs"], out["peak"] = loudness(path)
         m2 = y.mean(1) if y.ndim > 1 else y; sp2 = _speaking(m2, units, r)
         if sp2 and len(m2) > k: out["end_db"] = round(20 * math.log10(sp2 / (float(np.sqrt(np.mean(m2[-k:] ** 2))) + 1e-12)), 1)
     except Exception as e:
         from whatifs.core import log; log(f"the Short's sound was not mastered ({str(e)[:160]}): it goes on as mixed", "WARN")
+    for q in (stems or []) if done else []:                     # SOUND S2: each stem as the file got it
+        try:
+            z, zr = sf.read(q, dtype="float64")
+            if env_ is not None: z = z * np.pad(env_, (0, max(0, len(z) - len(env_))), mode="edge")[:len(z)]
+            sf.write(q, (z * gain_).astype(np.float32), zr, subtype="FLOAT")
+        except Exception as e:
+            from whatifs.core import log; log(f"a stem of the Short's sound was not mastered with it ({str(e)[:120]}): check short_bed finds it apart from the file", "WARN")
     return out
 
 
@@ -1053,7 +1074,10 @@ def bed_spans(units, pl):
 def bed_report(path, units, pl, sr=16000):
     """POINT 4 ON THE MADE FILE: {voice_db, bed_db, under_db, accents, changes, problems} - the file's level while the guide speaks against its level
     in the pauses away from a scene change and outside the plan's rise, hush and hits (COMPANY C5: the bed alone): the bed BED_UNDER dB under the voice; and on every scene change an accent at least
-    ACCENT_DB above the bed. Decoded from the file itself (ffmpeg), the whole band."""
+    ACCENT_DB above the bed. Decoded from the file itself (ffmpeg), the whole band. SOUND S2: with less than BED_MIN_S of such pause (the tight gaps
+    of SHORT_GAP_MAX_S) and the mix's stems at hand (stems_at_hand), the two levels are read on the stems - the voice's while it speaks, the bed's
+    over the whole Short away from every scene change, the rise, the hush and the hits - and the file must carry that bed (carry_report: within
+    CARRY_DB of its stems at the same pause instants); an older file without stems is read as before."""
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True, timeout=600).stdout
     x = np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0; p = []
     cuts = [float(s["start"]) for s in ((pl or {}).get("scenes") or [])[1:]]
@@ -1061,8 +1085,19 @@ def bed_report(path, units, pl, sr=16000):
     us = [(float(u["start"]), float(u["end"])) for u in units or []]
     voice = np.concatenate([seg(a + 0.08, b - 0.08) for a, b in us if b - a > 0.2] or [np.zeros(0)])
     sd = (pl or {}).get("sounds") or {}
-    quiet = [seg(a, b) for a, b in bed_spans(units, pl)]
-    bed = np.concatenate(quiet or [np.zeros(0)]); vdb, bdb = _db(voice), _db(bed); under = round(vdb - bdb, 1)
+    spans = bed_spans(units, pl); st = None
+    if sum(b - a for a, b in spans) < _bed_min() - 1e-9: st = stems_at_hand(pl)       # SOUND S2: too little pause to read the bed on the file - its stems, when at hand
+    if st is None:
+        quiet = [seg(a, b) for a, b in spans]
+        bed = np.concatenate(quiet or [np.zeros(0)]); vdb, bdb = _db(voice), _db(bed)
+    else:
+        z = {k: _pcm(q, sr) for k, q in st.items()}; n = min([len(x)] + [len(q) for q in z.values()])
+        z = {k: q[:n] for k, q in z.items()}; rest = z["voice"] + z["clips"] if "clips" in z else z["voice"]
+        def zseg(q, a, b): return q[max(0, int(a * sr)):max(0, int(b * sr))]
+        vdb = _db(np.concatenate([zseg(z["voice"], a + 0.08, b - 0.08) for a, b in us if b - a > 0.2] or [np.zeros(0)]))
+        bed = np.concatenate([zseg(z["bed"], a, b) for a, b in stem_spans(pl, us[-1][1] if us else n / sr)] or [np.zeros(0)]); bdb = _db(bed)
+        carry = carry_report(x[:n], z["bed"], rest, us, n / sr, sr)
+    under = round(vdb - bdb, 1)
     hits = 0; tops = []
     for c in cuts:
         w = seg(c - 0.04, c + 0.12); step = int(0.03 * sr)
@@ -1073,6 +1108,58 @@ def bed_report(path, units, pl, sr=16000):
     elif bdb <= -60: p.append(f"no bed: the pauses are {bdb:g} dBFS")
     elif not BED_UNDER[0] <= under <= BED_UNDER[1]: p.append(f"the bed is {under:g} dB under the voice (from {BED_UNDER[0]:g} to {BED_UNDER[1]:g} dB)")
     if hits < len(cuts): p.append(f"an accent on {hits} of {len(cuts)} scene changes (every one)")
+    if st is not None and carry["frames"] == 0: p.append("no pause on the file to prove it carries the bed its stems hold")
+    elif st is not None and abs(carry["db"]) > CARRY_DB: p.append(f"the file does not carry the bed its stems hold: {carry['db']:+.1f} dB against them at the same "
+                                                                   f"{carry['seconds']:g} s of pause (within {CARRY_DB:g} dB)")
     r = sd.get("rise") or []
     return {"voice_db": vdb, "bed_db": bdb, "under_db": under, "accents": hits, "changes": len(cuts), "problems": p, "accent_db": tops,
-            "hit_db": [_db(seg(float(h["at"]), float(h["at"]) + 0.5)) for h in sd.get("hits") or []], "rise_db": _db(seg(float(r[0]), float(r[1]))) if len(r) == 2 else None}
+            "hit_db": [_db(seg(float(h["at"]), float(h["at"]) + 0.5)) for h in sd.get("hits") or []], "rise_db": _db(seg(float(r[0]), float(r[1]))) if len(r) == 2 else None,
+            **({"read": "stems", "carry_db": carry["db"], "carry_s": carry["seconds"], "pause_s": round(sum(b - a for a, b in spans), 2)} if st is not None else {})}
+
+
+CARRY_DB = 3.0                   # SOUND S2: the file's level in the pauses within this many dB of its stems' at the same instants (it carries the bed)
+CARRY_FRAME_S = 0.02             # ... compared 20 ms at a time
+CARRY_BED_OVER = 2.0             # ... where the bed's energy is at least this many times the voice's and the clips' together (the bed is what sounds there)
+
+
+def _bed_min():
+    from whatifs import clipsound as CS
+    return CS.BED_MIN_S
+
+
+def _pcm(path, sr):
+    """A sound file decoded the way bed_report decodes the made file (ffmpeg, one channel, `sr`): like with like."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True, timeout=600).stdout
+    return np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0
+
+
+def stems_at_hand(pl):
+    """SOUND S2: the stems shortab.mix wrote for this Short and shorts2.make named in its plan ({"bed", "voice"[, "clips"]} paths), when the bed's
+    and the voice's files are on disk; None otherwise (an older file: check short_bed reads the file alone)."""
+    st = (pl or {}).get("stems")
+    if not isinstance(st, dict) or not all(os.path.isfile(str(st.get(k) or "")) for k in ("bed", "voice")): return None
+    return {k: str(st[k]) for k in ("bed", "voice", "clips") if st.get(k) and os.path.isfile(str(st[k]))}
+
+
+def stem_spans(pl, total):
+    """SOUND S2: where the bed's stem is read - the Short up to `total` (its last word: the sound after it may be lifted, UPDATE 1 U14) by
+    bed_spans' own rule (away from the first frame and every scene change, outside the rise, the hush and the hits); the clips' sounds are not in
+    the bed's stem, so their seconds count."""
+    sd = dict((pl or {}).get("sounds") or {}); cl = sd.get("clips") or []; sd["skip"] = [q for q in sd.get("skip") or [] if q not in cl]
+    return [(a, min(b, total)) for a, b in bed_spans([{"start": total, "end": total}], dict(pl or {}, sounds=sd)) if min(b, total) - a > 0.04]
+
+
+def carry_report(x, bed, rest, us, total, sr=16000):
+    """SOUND S2: does the made file carry the bed its stems hold? At every pause between the guide's sentences (and before the first), however
+    short, 20 ms at a time where the bed is what sounds there (CARRY_BED_OVER), the file's level against the stems' sum at the SAME instants (a
+    quiet moment of a beat-led bed is quiet in both). Never after the last word: the end lift (UPDATE 1 U14) sets that level, not the bed.
+    {db: file minus stems, seconds, frames}."""
+    m = int(CARRY_FRAME_S * sr); ex = es = 0.0; k = 0
+    gaps = [(0.0, us[0][0])] + [(us[i][1], us[i + 1][0]) for i in range(len(us) - 1)] if us else [(0.0, total)]
+    for a, b in gaps:
+        i, j = max(0, int((a + 0.03) * sr)), min(len(x), int((b - 0.03) * sr))
+        for f in range(i, j - m + 1, m):
+            eb, er = float(np.sum(bed[f:f + m] ** 2)), float(np.sum(rest[f:f + m] ** 2))
+            if eb <= 1e-10 * m or eb < CARRY_BED_OVER * er: continue
+            ex += float(np.sum(x[f:f + m] ** 2)); es += float(np.sum((bed[f:f + m] + rest[f:f + m]) ** 2)); k += 1
+    return {"db": round(10 * math.log10((ex + 1e-12) / (es + 1e-12)), 1) if k else 0.0, "seconds": round(k * CARRY_FRAME_S, 2), "frames": k}
