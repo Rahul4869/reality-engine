@@ -284,7 +284,11 @@ def lapse(rows, now=None, tell=True):
     if n and tell:
         from whatifs.manage import paused
         late = any(not aged(r, now) and stale(r, now) for r in rows)    # DASH1 B2: a row closed by age alone was not "from before the pause" (MEND3: nor one of M1)
-        when = "from before the pause" if paused() else "whose time had long passed"      # MEND3 M5 (b): no resume time is on record - "the pause" only while it stands
+        ends = sorted(t for t in (parse_iso(r.get("expires_at")) for r in rows if not aged(r, now) and stale(r, now)) if t)
+        a, b = (ends[0].astimezone(IST), ends[-1].astimezone(IST)) if ends else (None, None)      # REST W5: the days his answers were due, in his dates
+        span = ("" if not ends else f"on {a.day} {a:%b}" if a.date() == b.date() else f"{a.day}-{b.day} {b:%b}" if (a.year, a.month) == (b.year, b.month)
+                else f"{a.day} {a:%b}-{b.day} {b:%b}")                                  # short: the line stays whole in the dashboard's 90-character title
+        when = "from before the pause" if paused() else (f"due {span}" if span else "whose time had long passed")      # MEND3 M5 (b): "the pause" only while it stands
         txt = (f"{n} old item{'s' if n != 1 else ''} {when if late else 'open more than ' + format(S('CARD_OLD_DAYS', float), 'g') + ' days'} "
                f"{'were' if n != 1 else 'was'} closed. Nothing was posted, merged or changed.")
         try:
