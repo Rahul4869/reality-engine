@@ -112,7 +112,7 @@ The pictures line only (whatifs/costguard.py:302), at Rs 0.594 a picture:
   The cost model counts a re-take on every narration (TTS_RETAKES 1): then USD 7.36 and USD 9.36, above USD 6.
 - Rupees a month for EVERY video in that voice at the table's rate, as the cost model counts it (with the re-take):
   4 + 12: Rs 729 (4 x 128.30 + 12 x 17.98); 4 + 23: Rs 927. In one take: Rs 364 and Rs 463.
-  Google's voice for the same: 4 + 12 about Rs 125; 4 + 23 about Rs 155 (December's price; about double from 1 Jan 2027).
+  Google's voice for the same (also counted twice): 4 + 12 about Rs 141; 4 + 23 about Rs 179 (December's price; about double from 1 Jan 2027).
 
 ## FOR THE DESK
 1. At ElevenLabs prices the plan counts no format C story in the month (C at 0 in plan_shares), while the live mix makes a third of
