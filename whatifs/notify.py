@@ -760,6 +760,8 @@ def expire_defaults(now=None):
                 except Exception as e: log(f"the late card {r.get('id')} was not given a fresh window: {scrub(e)[:120]}", "WARN")
             else: old.append(r)
             continue
+        if r.get("kind") in DEFAULTS and r.get("kind") not in RENEW_ALWAYS and too_old(r, now):      # MEND3 M1 (Duet R1): THE ONE PLACE defaults run - never for a card made more
+            old.append(r); continue                                                                  # than CARD_OLD_DAYS ago (a renewed card is judged again when its fresh window ends): it lapses
         status = "DEFAULTED" if r.get("default_action") else "EXPIRED"
         st.update("Owner_Actions", "id", r["id"], {"status": status, "answered_at": iso(), "answer": r.get("default_action") or ""})
         d = DEFAULTS.get(r.get("kind"))
