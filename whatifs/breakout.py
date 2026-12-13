@@ -170,7 +170,9 @@ def monitor(now=None):
         row = rows.get(y) or {"yt_id": y, "video_key": key, "kind": kind, "published": pub}
         if row.get(col) not in (None, ""): continue
         if age_h < 24: continue
-        row[col] = views.get(y, 0); row["updated"] = iso(now)
+        if y not in views: continue                               # THE ONE PR R3 (Duet 21E): a read that did not return this id writes NOTHING - the cell
+                                                                  # stays empty and is read at the next tick (a refused read was written as 0 views and drove cold start)
+        row[col] = views[y]; row["updated"] = iso(now)
         if y in rows: st.update("Monitor48", "yt_id", y, row)
         else: st.append("Monitor48", [row]); rows[y] = row
         if kind == "short":                                       # v12 V2c-b: the fast clock of the ladder - judged at BOTH marks, against the same mark

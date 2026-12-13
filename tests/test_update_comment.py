@@ -46,7 +46,7 @@ def test_nothing_while_paused_switched_off_too_old_or_refused(monkeypatch, setti
     setting("PAUSED", "TRUE"); assert LAD.own_comment(NOW) == 0
     setting("PAUSED", "FALSE"); setting("SHORT_OWN_COMMENT_ON", "FALSE"); assert LAD.own_comment(NOW) == 0 and posted == []
     setting("SHORT_OWN_COMMENT_ON", "TRUE"); monkeypatch.setattr(PUB, "yt_comment", lambda vid, text: None)
-    assert LAD.own_comment(NOW) == 0 and core.S("OWN_COMMENT_STATE") == "[]"                              # refused: nothing recorded, tried again at the next pass
+    assert LAD.own_comment(NOW) == 0 and LAD.own_done() == set()                                          # refused: no comment recorded, tried again at the next pass (THE ONE PR R11: the try is counted)
     monkeypatch.setattr(PUB, "yt_comment", lambda vid, text: posted.append((vid, text)) or "C" + vid)
     assert LAD.own_comment(NOW) == 1 and [v for v, _t in posted] == ["Y5"]                                # S4 public 50 hours ago, S6 never public
 

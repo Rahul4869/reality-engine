@@ -1,10 +1,18 @@
 """THIRD PR (the desk, 12 Dec 2026; Duet's review of 7a5a1fa, finding 10): his WhatsApp list of the decisions that wait shows each card's default
 "at <his time>" (wa._decision); a list row's description is cut at 72 characters (wa.send_list), so a long default lost the time - "... message at
 Sat 12 Dec, 9:" for the cards' own fallback default. The time is always whole: a long default is shortened at a word, with "...", never the time."""
+import datetime as dt
+import pytest
 from whatifs import notify as NT
 from whatifs import wa as WA
 
 AT = "2026-12-12T04:28:00Z"        # 9:58 am in India
+
+
+@pytest.fixture(autouse=True)
+def _clock_before_at(monkeypatch):
+    """21E (Duet E1-6): the row's time is still ahead (the tests were written on 12 Dec; past AT, DASH1 L shows "Its time ended")."""
+    monkeypatch.setattr(NT, "now_utc", lambda: dt.datetime(2026, 12, 12, 3, 0, tzinfo=dt.timezone.utc))
 
 
 def _row(default): return {"id": "A-F10", "kind": "push", "default_action": default, "expires_at": AT}

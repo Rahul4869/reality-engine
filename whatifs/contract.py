@@ -1025,7 +1025,8 @@ def p_short_sound(ctx):
     lu = ed = None
     if S("SHORT_LUFS", float) < 0:                                  # UPDATE 1 U15: the made file's loudness - outside -16 to -12 LUFS recorded, no hold
         lu, _pk = AB.loudness(f["path"])
-        if lu is None or not AB.LUFS_BAND[0] <= lu <= AB.LUFS_BAND[1]: aim.append(f"the Short is {lu} LUFS loud, outside {AB.LUFS_BAND[0]:g} to {AB.LUFS_BAND[1]:g} (recorded, no hold)")
+        if lu is None: aim.append("the Short's loudness was not measured (recorded, no hold)")      # THE ONE PR R12 (Duet 21E): never "None LUFS"
+        elif not AB.LUFS_BAND[0] <= lu <= AB.LUFS_BAND[1]: aim.append(f"the Short is {lu} LUFS loud, outside {AB.LUFS_BAND[0]:g} to {AB.LUFS_BAND[1]:g} (recorded, no hold)")
     if S("SHORT_END_WITHIN_DB", float) > 0 and units:               # UPDATE 1 U14: no fade-out - the last 0.3 s within SHORT_END_WITHIN_DB of the speaking level; past it recorded, no hold
         ed = AB.end_db(f["path"], units)
         if ed is not None and ed > S("SHORT_END_WITHIN_DB", float) + 1e-6: aim.append(f"its last {AB.END_S:g} s fade to {ed:g} dB under the speaking level (aim within {S('SHORT_END_WITHIN_DB', float):g}; recorded, no hold)")

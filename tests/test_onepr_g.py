@@ -210,3 +210,48 @@ def test_r1_a_failed_hand_over_made_more_than_card_old_days_ago_is_never_handed_
     core.store().append("Specials", [{"ts": young, "id": sid2, "kind": "short", "title": "t2", "status": SH.HANDOVER_FAILED, "checks": "pass", "made": young, "file": "drive:fY1", "script": "You wake up at noon."}])
     SP.ready_sweep(); row = _sp_row(sid2)
     assert row["status"] == "AWAITING_APPROVAL" and len([x for x in _cards8(sid2) if x["kind"] == "special_ready"]) == 1, (row["status"], _cards8(sid2))   # handed again, as before
+
+
+def test_r3_a_views_read_that_did_not_return_an_id_writes_nothing_and_is_read_at_the_next_tick(monkeypatch, setting):
+    import datetime as dt
+    from whatifs import breakout as BRK, publish as PUB, notify as NT
+    monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    now = dt.datetime(2026, 12, 3, 12, 0, tzinfo=dt.timezone.utc); pub = (now - dt.timedelta(hours=49)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    st = core.store(); st.append("Episodes", [{"episode_id": "E9", "yt_id": "cold9", "slot_et": pub, "status": "LIVE"}])
+    monkeypatch.setattr(BRK, "_views", lambda ids: {})                                          # YouTube refused the read (quota, 403)
+    BRK.monitor(now)
+    assert not [r for r in st.rows("Monitor48") if r.get("yt_id") == "cold9" and str(r.get("v48") or "") != ""], st.rows("Monitor48")      # never a 0
+    monkeypatch.setattr(BRK, "_views", lambda ids: {i: 420 for i in ids}); BRK.monitor(now)     # the next tick reads it
+    assert [int(float(r["v48"])) for r in st.rows("Monitor48") if r.get("yt_id") == "cold9"] == [420], st.rows("Monitor48")
+
+
+def test_r12_an_unmeasured_loudness_is_said_plainly_never_none_lufs(tmp_path, setting, monkeypatch):
+    from tests.test_update_sound import winners, made_a
+    from whatifs import contract as CON, shortab as AB
+    winners(setting); sc, v, pl, m, wd = made_a(tmp_path, setting, ep="SHR12")
+    ctx = {"ep": "SHR12", "short": {"script": sc, "format": "A"}, "short_file": {"path": m["path"], "units": v["timeline"]["units"], "plan": pl}}
+    monkeypatch.setattr(AB, "loudness", lambda path: (None, None))                                   # the loudness could not be read
+    r = CON.p_short_sound(ctx); assert r[0] == CON.PASS and "loudness was not measured (recorded, no hold)" in r[1] and "None" not in r[1], r
+
+
+def test_r11_a_refused_own_comment_is_tried_three_times_at_most_and_each_comment_is_saved_at_once(monkeypatch, setting):
+    import datetime as dt, json
+    from tests.test_update_comment import plant, NOW
+    from whatifs import ladder as LAD, publish as PUB
+    plant(monkeypatch, setting, {"id": "S8", "premise": "What if snow were hot", "yt_id": "Y8", "posted": core.iso(NOW - dt.timedelta(hours=2))},
+          {"id": "S9", "premise": "What if ice sank", "yt_id": "Y9", "posted": core.iso(NOW - dt.timedelta(hours=3))})
+    tries = []
+    monkeypatch.setattr(PUB, "yt_comment", lambda vid, text: tries.append(vid) and None)
+    for h in range(5): LAD.own_comment(NOW + dt.timedelta(minutes=30 * h))                           # five ticks, YouTube refuses every insert
+    assert tries.count("Y8") == 3 and tries.count("Y9") == 3 and LAD.own_done() == set(), tries          # three tries a Short, then none
+    calls = []
+    def once(vid, text):
+        calls.append(vid)
+        if len(calls) > 1: raise RuntimeError("the job was cut")
+        return "C" + vid
+    assert len(json.loads(core.S("OWN_COMMENT_STATE"))) == 2; core.set_setting("OWN_COMMENT_STATE", "[]")                     # a new month of tries
+    monkeypatch.setattr(PUB, "yt_comment", once)
+    try: LAD.own_comment(NOW)
+    except RuntimeError: pass
+    first = {"Y8": "S8", "Y9": "S9"}[calls[0]]
+    assert len(calls) == 2 and LAD.own_done() == {first}, (calls, core.S("OWN_COMMENT_STATE"))          # saved before the next row raised: never posted twice

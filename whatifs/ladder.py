@@ -559,11 +559,12 @@ def first_comment(now=None):
 # ------------------------------------------------------------------ UPDATE 1 U18: the channel's own first comment under each Short (SHORT_OWN_COMMENT_ON)
 OWN_HOURS = 48                   # a Short public longer ago than this gets no first comment (it went out before the switch, or YouTube kept none in time)
 OWN_KEEP = 60                    # OWN_COMMENT_STATE keeps the newest this many
+OWN_TRIES = 3                    # THE ONE PR R11 (Duet 21E): refused tries of one Short at most (each a 50-unit insert); then no more, one log line
 _LOWER = {"you", "your", "the", "a", "an", "all", "every", "everyone", "everything", "we", "our", "there", "it", "no", "nobody", "one", "people", "humans"}
 
 def own_done():
     """The Shorts that already carry the channel's own first comment (OWN_COMMENT_STATE): {short id}."""
-    try: return {str(a.get("short")) for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict)}
+    try: return {str(a.get("short")) for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict) and a.get("cid")}      # R11: a refused try is no comment
     except (TypeError, ValueError): return set()
 
 def own_text(r, link=""):
@@ -589,21 +590,29 @@ def own_comment(now=None):
     if not S("SHORT_OWN_COMMENT_ON", bool): return 0
     from whatifs.manage import paused
     if paused(): return 0
-    from whatifs import publish as PUB
+    from whatifs import publish as PUB, drift as DR
     from whatifs.core import set_setting
+    if not DR.yt_allowed("comment"): return 0                     # THE ONE PR R11: never after YouTube said quotaExceeded for the main bucket today
     now = now or now_utc(); st = store()
     try: state = [a for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict)]
     except (TypeError, ValueError): state = []
-    done, n = {str(a.get("short")) for a in state}, 0
+    done, n = {str(a.get("short")) for a in state if a.get("cid") or int(a.get("tries") or 0) >= OWN_TRIES}, 0
     for r in rows():
         t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
         if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
         link = _long_link(r, st); text = own_text(r, link)
         if not text: continue
         cid = PUB.yt_comment(r["yt_id"], text)
-        if not cid: log(f"ladder: YouTube kept no first comment under Short {sid} - tried again at the next pass", "WARN"); continue
+        if not cid:                                               # R11: a refused try is counted; after OWN_TRIES no more tries (the upload quota is never eaten)
+            tr = next((a for a in state if str(a.get("short")) == sid and not a.get("cid")), None)
+            if tr is None: tr = {"short": sid, "yt": r["yt_id"], "tries": 0}; state.append(tr)
+            tr["tries"] = int(tr.get("tries") or 0) + 1; tr["at"] = iso(now)
+            if tr["tries"] >= OWN_TRIES: done.add(sid); log(f"ladder: YouTube kept no first comment under Short {sid} after {OWN_TRIES} tries - no more tries for it", "WARN")
+            else: log(f"ladder: YouTube kept no first comment under Short {sid} - tried again at the next pass", "WARN")
+            set_setting("OWN_COMMENT_STATE", json.dumps(state[-OWN_KEEP:])); continue
+        state = [a for a in state if not (str(a.get("short")) == sid and not a.get("cid"))]
         state.append({"short": sid, "yt": r["yt_id"], "cid": cid, "at": iso(now), "link": link}); done.add(sid); n += 1
-    if n: set_setting("OWN_COMMENT_STATE", json.dumps(state[-OWN_KEEP:]))
+        set_setting("OWN_COMMENT_STATE", json.dumps(state[-OWN_KEEP:]))      # R11: saved after EACH comment - a later raise or a cut job never posts it twice
     return n
 
 def even_odd(now=None, days=30):
