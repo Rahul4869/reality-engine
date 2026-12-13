@@ -208,16 +208,29 @@ def overdue(row, now=None):
     t = parse_iso(row.get("expires_at")); return bool(t and (now or now_utc()) >= t)
 
 def overdue_words(row, now=None):
-    """DASH1 L (4): what an open row past its deadline does, in his words - the line both screens show in place of its taps."""
+    """DASH1 L (4): what an open row past its deadline does, in his words - the line both screens show in place of its taps.
+    MEND3 M4 (Duet R9): the handlers are registered first (a paused tick's dash.publish had DEFAULTS empty) and the words follow the rules as they
+    will stand at the check they speak of: a protective default runs (M2); a kind whose silence acts runs, waits a fresh window or closes by the
+    card's age then (CARD_LAPSE_H, CARD_OLD_DAYS: M1); any other kind runs by CARD_LAPSE_H alone."""
     from whatifs.manage import paused
-    t = parse_iso(row.get("expires_at")); d = str(row.get("default_action") or "it closes").strip().rstrip(".")
+    _ensure_handlers()
+    now = now or now_utc(); t = parse_iso(row.get("expires_at")); d = str(row.get("default_action") or "it closes").strip().rstrip(".")
     if not t: return ""
-    h = S("CARD_LAPSE_H", float)
-    if not paused(): return f"Its time ended {his_time(t)}: {d} at the next check."
-    if h <= 0 or row.get("kind") in PROTECTIVE: return f"Its time ended {his_time(t)}, while paused: {d} at the first check after the pause."      # MEND3 M2
-    c = parse_iso(row.get("created")); young = bool(c and (now or now_utc()) - c <= dt.timedelta(days=S("CARD_OLD_DAYS", float)) and row.get("kind") in DEFAULTS)
-    return (f"Its time ended {his_time(t)}, while paused: if you resume by {his_time(t + dt.timedelta(hours=h))}, {d} at the first check; later "
-            + ("it waits for you again for as long as it did at first." if young else "it closes with nothing done."))
+    h = S("CARD_LAPSE_H", float); k = row.get("kind"); shut = "it closes with nothing done"; again = "it waits for you again for as long as it did at first"
+    acts = k in DEFAULTS and k not in PROTECTIVE; dd = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
+    old_at = c + dt.timedelta(days=dd) if acts and dd > 0 and c else None                    # after this moment the card's default never runs (M1)
+    if not paused():
+        if k in PROTECTIVE or not stale(row, now): return f"Its time ended {his_time(t)}: " + (shut if acts and too_old(row, now) else d) + " at the next check."
+        return f"Its time ended {his_time(t)}: " + (again if renewable(row, now) else shut) + " at the next check."
+    if h <= 0 or k in PROTECTIVE:
+        return f"Its time ended {his_time(t)}, while paused: " + (f"if you resume by {his_time(old_at)}, {d} at the first check; later {shut}." if old_at and now <= old_at
+                                                                   else f"{shut} at the first check after the pause." if old_at else f"{d} at the first check after the pause.")
+    by = min(t + dt.timedelta(hours=h), old_at) if old_at else t + dt.timedelta(hours=h)
+    renew_by = old_at if acts and old_at and old_at > by else None                            # renewable: a card no older than CARD_OLD_DAYS when he resumes
+    head = f"Its time ended {his_time(t)}, while paused: "
+    if now <= by: return head + f"if you resume by {his_time(by)}, {d} at the first check; " + (f"if you resume by {his_time(renew_by)}, {again}; later {shut}." if renew_by else f"later {shut}.")
+    if renew_by and now <= renew_by: return head + f"if you resume by {his_time(renew_by)}, {again}; later {shut}."
+    return head + f"{shut} at the first check after the pause."
 
 def lapse(rows, now=None, tell=True):
     """DASH1 L: close `rows` as LAPSED - their default handler does NOT run (nothing posted, merged or changed) and nothing is deleted: the row keeps its
