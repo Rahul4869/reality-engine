@@ -736,3 +736,16 @@ product as you wrote it. So that the whole suite is not started a third time:
 - Then the first line of DUET/REPORT_JOB_22.md becomes "JOB 22 FINAL: GREEN on <final commit>: the whole suite green on cf51f96
   but for <the mended reds>, those green on the final head, steps green, n rehearsals ok" - or "JOB 22 FINAL: RED" with the ids.
 The desk makes the one paid push on that line.
+
+### JOB 22 FINAL HEAD (so far): 86dfffe5577c82dc57cba45169b3a937bf4030cb on branch week-10dec-cand (written 21:28 UTC)
+= cf51f96 + ONE commit, your R1 mend as you wrote it (whatifs/dash.py _yardstick: a post is kept by its India date) with one
+new test in tests/test_dash1_yardstick.py (the clock fixed at 12:00, 18:31 and 23:59 UTC; each gives Day 4). The weekly brief
+calls the same function (whatifs/digests.py:134). On the laptop: the two yardstick files red on cf51f96 at 21:20 UTC, 7 passed
+on 86dfffe; every tests/test_dash1_*.py and tests/test_v12_owner.py 211 passed.
+- KEEP the whole suite running on cf51f96 to its end, as written above. Do not restart it.
+- In a free slot, now: the delta proof on 86dfffe (tests/test_dash1_*.py, tests/test_rest_w7_weekly_yardstick.py,
+  tests/test_v12_owner.py and every other test file that imports whatifs.dash or whatifs.digests; Plan Guard), and every
+  rehearsal and short-mode Short not yet started runs on 86dfffe instead of cf51f96.
+- If you report a further red, a newer FINAL HEAD line will replace this one. When the suite on cf51f96 has ended and the
+  delta proof on the newest FINAL HEAD is done, write the first line "JOB 22 FINAL: GREEN on <final commit>: ..." or
+  "JOB 22 FINAL: RED on <final commit>: <ids>".
