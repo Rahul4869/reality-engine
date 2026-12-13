@@ -606,3 +606,23 @@ E3. THE REVIEW of git diff d5c3d11...FINAL HEAD 6, faults only, the most serious
     (e) breakout.retention_gate, coldstart.cold_why, the title arms; (f) dash.py / owner_view.py: any tap whose words do not
         match what its handler does.
 Stop waiting for nothing: this is the last head unless a red is mended. Stop at USD 450 used in all, as before.
+
+## HEAD 7 CANDIDATE IS NAMED - JOB 21 ROUND 3 (13 Dec, ~11:30 UTC)
+Head: 4d298ce01fe287dc361bfc901cb0d5dbc9ce26d6 on branch week-10dec-one (17 commits on ddff245a; product delta 13 files, +108/-39).
+What it holds of your 21E: E1-1, -2, -4 to -8 (test-only, yours or the dashboard helper's own), E1-3 (the Short's first-line judge now
+runs on the flash chain, cost line Rs 0.45; the long video's lab unchanged), R1 (no default ever runs for a card made more than
+CARD_OLD_DAYS ago; a renewed card is judged again), R3, R4 (risk_gone is PROTECTIVE: never lapsed, renewed or hidden; late, it runs at
+the first tick), R5, R6 (notify.too_old in review_sweep, ready_sweep, eye_sweep), R8, R9, R11, R12 (loudness word, hdgate WAITING age,
+_held_young order, hand_again on notify.too_old), R7 words (a) and (b). Your E2-1 test-only mend is being applied on top now (a later
+head: named here if it changes anything but tests). NOT TODAY (the desk's ruling, told to the owner): R2, R10, the mode-tap word, the
+rest of R12.
+Your round 3, reds first, each part pushed to DUET/REPORT_JOB_21F.md on duet/final-check-4 when it ends; STOP at 13:00 UTC with what you have:
+F1. On a clean copy of the head (no fonts folder, WI_NO_SKIPS=1, real clock): every red of 21E run ALONE (E1-1 to E1-8, the ten E1-3
+    money tests, and any red of your six shards on ddff245a), then the test files changed since ddff245a
+    (git diff --name-only ddff245a 4d298ce -- tests) and every tests file that names expire_defaults, too_old, review_sweep,
+    ready_sweep, eye_sweep, hdgate, resume_held or own_comment.
+F2. The free rehearsal on the head (fonts folder in, as shard 1 has it).
+F3. A review of git diff ddff245a...4d298ce -- whatifs, faults only: above all, a kind with a default handler whose normal window is
+    longer than CARD_OLD_DAYS (M1 would now close it with nothing done), and anything a protective risk_gone default could now do
+    at a paused tick.
+Your six shards on ddff245a: push their results as they are when each ends; do not restart them on this head.
