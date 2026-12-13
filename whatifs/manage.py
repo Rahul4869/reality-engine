@@ -139,11 +139,38 @@ def hold_scheduled(reason="paused"):
                 if r.get("dedupe_key") in (f"unscheduled|{ep_}", f"uploads_private|pause|{ep_}"): st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: made private by the pause ({reason})"})
     return n
 
+KEPT_PRIVATE = "kept private after the pause (DASH1)"      # DASH1 H: the note that marks a held video kept private, so it is named to him once
+
+def _held_young(held, st):
+    """DASH1 H (the desk's ruling, 13 Dec 2026): of the HELD videos, those whose hold is younger than CARD_OLD_DAYS days - re-scheduled as before (a short
+    pause never loses an approved video). An older hold (its time = the earlier of its row's `updated` and its slot) is NOT re-scheduled by itself: it
+    stays HELD and private (kept, nothing deleted) and ONE line names it, once ("1 video approved before the pause stays private: <title>. Nothing
+    was posted."). CARD_OLD_DAYS 0 = every held video re-scheduled, as before."""
+    d = S("CARD_OLD_DAYS", float)
+    if d <= 0: return held
+    now = now_utc(); young, old = [], []
+    for e in held:
+        ts = [t for t in (parse_iso(e.get("updated")), parse_iso(e.get("slot_et"))) if t]
+        (old if ts and now - min(ts) > dt.timedelta(days=d) else young).append(e)
+    new = [e for e in old if KEPT_PRIVATE not in str(e.get("notes") or "")]
+    if new:
+        names = "; ".join(str(e.get("title") or e.get("episode_id") or "a video")[:80] for e in new)
+        txt = f"{len(new)} video{'s' if len(new) != 1 else ''} approved before the pause {'stay' if len(new) != 1 else 'stays'} private: {names}. Nothing was posted."
+        try:
+            st.append("Owner_Actions", [{"id": NT._new_id(), "created": iso(), "tier": "week", "kind": "lapsed", "episode_id": "", "text": txt, "buttons": "[]",
+                                         "default_action": "", "expires_at": "", "status": "ANSWERED", "answered_at": iso(), "answer": f"{NT.SELF_CLOSED}: nothing was needed",
+                                         "channel": "self", "delivered_at": "", "dedupe_key": "held_old|" + ",".join(str(e.get("episode_id")) for e in new), "urgent": ""}])
+            for e in new: st.update("Episodes", "episode_id", e["episode_id"], {"notes": _note(e, KEPT_PRIVATE)})
+            log(f"{len(new)} video(s) held more than {d:g} days stay private at the pause's end: " + ", ".join(str(e.get("episode_id")) for e in new))
+        except Exception as x: log(f"the line about videos kept private after the pause was not written: {scrub(x)[:120]}", "WARN")
+    return young
+
 def resume_held():
     """Pause is over: put held videos back on the schedule (their own slot if still ahead, else the next free slot)."""
     st = store(); eps = st.rows("Episodes")
     held = [e for e in eps if e.get("status") == "HELD" and e.get("yt_id")]
     if not held: return
+    held = _held_young(held, st)                                   # DASH1 H: a hold older than CARD_OLD_DAYS stays held and private, named to him once
     taken = {e.get("slot_et") for e in eps if e.get("status") in ("SCHEDULED", "LIVE1", "LIVE")}
     for e in sorted(held, key=lambda x: x.get("slot_et", "")):
         t = parse_iso(e.get("slot_et")); new = e.get("slot_et")
