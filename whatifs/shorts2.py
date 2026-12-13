@@ -1588,6 +1588,7 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
         return upd
 
 HANDOVER_FAILED = "UPLOAD_WAITING (the hand-over failed)"
+HANDOVER_OLD = "UPLOAD_WAITING (the hand-over failed; made too long ago to hand again)"      # THE ONE PR R1: kept as it is, never handed again
 
 def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
     """The road of a FULLY CHECKED Short (from _hand_over; LIST D (D6): its one retry, `hand_again`, takes the same road). out = None on the retry:
@@ -1617,9 +1618,16 @@ def hand_again(now=None):
     raises. Returns the ids handed over again."""
     from whatifs import specials as SP
     from whatifs import stranger as STRG
-    now = now or now_utc(); st = store(); done = []
+    now = now or now_utc(); st = store(); done = []; old = S("CARD_OLD_DAYS", int)      # THE ONE PR R1 (the desk's ruling, 13 Dec): 0 = every age, as before
     for r in [x for x in _rows() if str(x.get("status") or "") == HANDOVER_FAILED and _made(x)]:
         ep = r["id"]; fid = str(r.get("file") or "").replace("drive:", "") or None
+        born = parse_iso(str(r.get("made") or "")) or parse_iso(str(r.get("ts") or ""))
+        if old > 0 and born and now - born > dt.timedelta(days=old):          # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
+            try:                                                              # whose silence posts it, no Publishing - its row kept, marked once, the film stays in Drive
+                st.update("Specials", "id", ep, {"status": HANDOVER_OLD})
+                log(f"Short {ep}: made {(now - born).days} days ago, more than CARD_OLD_DAYS ({old}) - its failed hand-over is not done again; kept, nothing posted", episode=ep)
+            except Exception as x: log(f"Short {ep}: too old to hand again, its mark not written ({scrub(x)[:120]})", "WARN", ep)
+            continue
         try:
             if str(r.get("checks") or "").strip().lower() != "pass": raise RuntimeError("its record carries no pass of every check")      # an older row: never sent without its pass (D2)
             reviewed = sum(1 for x in _rows() if x.get("id") != ep and not _unmade(x) and not _kept(x))

@@ -193,3 +193,20 @@ def test_shipped_a_shorts_first_line_is_scored_once_and_never_rewritten(setting,
     monkeypatch.setattr(SHH, "rewrite", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no paid rewrite while SHORT_HOOK_TRIES is 0")))
     rec = {}; out = SHH.before_spend(_sc(), "A", "SHF0", [], rec)
     assert rec == {"hook_score": 3.0, "hook_tries": 0} and out == _sc(), rec                                # scored once, recorded, the Short goes on as written
+
+
+def test_r1_a_failed_hand_over_made_more_than_card_old_days_ago_is_never_handed_again(monkeypatch, setting):
+    import datetime as dt
+    from tests.test_v12_owner import _short8, _sp_row, _cards8
+    setting("SHORT_EYE_ON", "TRUE"); SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209912121001")
+    assert core.DEFAULTS["CARD_OLD_DAYS"][0] == "14"
+    old = core.iso(core.now_utc() - dt.timedelta(days=30)); young = core.iso(core.now_utc() - dt.timedelta(days=2))
+    core.store().update("Specials", "id", sid, {"status": SH.HANDOVER_FAILED, "checks": "pass", "made": old, "ts": old, "file": "drive:fO1", "script": "You wake up at noon."})
+    for _ in range(3): SP.ready_sweep()                                                                         # three ticks after his Resume
+    row = _sp_row(sid)
+    assert row["status"] == SH.HANDOVER_OLD and not _cards8(sid) and posted == [], (row["status"], _cards8(sid), posted)   # no card whose silence posts it, no Publishing
+    assert row["made"] == old and row["file"] == "drive:fO1" and row["checks"] == "pass", row                             # kept as it is: nothing deleted
+    sid2 = "SH209912121002"
+    core.store().append("Specials", [{"ts": young, "id": sid2, "kind": "short", "title": "t2", "status": SH.HANDOVER_FAILED, "checks": "pass", "made": young, "file": "drive:fY1", "script": "You wake up at noon."}])
+    SP.ready_sweep(); row = _sp_row(sid2)
+    assert row["status"] == "AWAITING_APPROVAL" and len([x for x in _cards8(sid2) if x["kind"] == "special_ready"]) == 1, (row["status"], _cards8(sid2))   # handed again, as before
