@@ -109,7 +109,7 @@ def test_to2_a_tweak_with_red_checks_is_tried_daily_only_inside_its_7_days(githu
     monkeypatch.setattr(BLD, "pr_state", lambda n: {"merged": False, "state": "open", "checks": "red"})
     _age(aid, 1.0); NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=25))
     c = _card(aid); assert c["status"] == "OPEN" and c["text"].endswith("Not merged yet: a check failed.") and c["expires_at"], c      # tried again in 24 h
-    _age(aid, 7.5); NT.expire_defaults(now=core.now_utc() + dt.timedelta(hours=24 * 8))
+    _age(aid, 7.5); NT.expire_defaults(now=core.parse_iso(_card(aid)["expires_at"]) + dt.timedelta(minutes=1))      # DASH1 L: the tick at its own end (days past it with no tick = a card the pause left)
     c = _card(aid); assert c["status"] == "DEFAULTED" and c["answer"].startswith("closed after 7 days with no answer"), c     # never re-fired for ever
 
 

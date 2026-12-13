@@ -413,7 +413,8 @@ def test_k12_a_default_never_says_ran_by_default_for_a_refused_merge_and_never_e
     BD.ensure_registered(); tw = _merge_cards(monkeypatch, setting, "21", kind="tweak")["21"]; ft = _merge_cards(monkeypatch, setting, "22", "23")
     monkeypatch.setattr(BD, "merge_pr", lambda n, why="owner": (False, f"#{n} not merged: checks are red"))
     monkeypatch.setattr(BD, "pr_state", lambda n: {"merged": n == "23", "state": "closed" if n == "23" else "open", "checks": "red"})
-    NT.expire_defaults(now=_later(24 * 8))
+    NT.expire_defaults(now=_later(25))                                                                       # DASH1 L: a running pipeline ticks through the days - the tweak's 24 h end at its own tick
+    NT.expire_defaults(now=_later(24 * 8))                                                                   # (a card 48 h past its end with no tick between is one the pause left: it never runs by itself)
     c = _card(tw)
     assert c["status"] == "OPEN" and c["text"].endswith("Not merged yet: a check failed.") and c["expires_at"], c          # tried again in 24 h, never "ran by default"
     c = _card(ft["22"]); assert c["status"] == "OPEN" and c["expires_at"] and BD._left_h(c) > 0, c            # open on GitHub: it waits - TO2 (a pin moved BY DESIGN): until its 7 days from the card end, then the change and the card close (tests/test_partb_to.py)

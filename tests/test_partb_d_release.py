@@ -31,7 +31,7 @@ def test_d2_his_good_his_silence_and_the_sweep_send_nothing_when_a_look_could_no
     for sid, how in (("SH209912120911", "good"), ("SH209912120912", "silence"), ("SH209912120913", "sweep")):
         n = _eye_short(monkeypatch, setting, sid); _void_look(sid); card = _cards(sid, "special_ready")[0]
         if how == "good": said = NT.answer(card["id"], f"SPECIAL GOOD {sid}")
-        elif how == "silence": NT.expire_defaults(core.now_utc() + dt.timedelta(hours=80)); said = _cards(sid, "special_ready")[0]["status"]
+        elif how == "silence": NT.expire_defaults(core.parse_iso(card["expires_at"]) + dt.timedelta(minutes=1)); said = _cards(sid, "special_ready")[0]["status"]      # DASH1 L: at its own end (80 h with no tick = a card the pause left, never posted by itself)
         else: core.store().update("Owner_Actions", "id", card["id"], {"status": "DEFAULTED"}); said = SP.ready_sweep()
         assert n == {"youtube": 0, "instagram": 0, "facebook": 0}, (how, n, said)                                   # FAILED before: posted on all three
         row = _row(sid); assert row["status"] == "HELD (short_look)" and SH._kept(row) and not row["yt_id"], (how, row["status"])      # kept: it costs the month no Short
