@@ -626,3 +626,10 @@ F3. A review of git diff ddff245a...4d298ce -- whatifs, faults only: above all, 
     longer than CARD_OLD_DAYS (M1 would now close it with nothing done), and anything a protective risk_gone default could now do
     at a paused tick.
 Your six shards on ddff245a: push their results as they are when each ends; do not restart them on this head.
+
+## HEAD 7 FINAL IS NAMED (13 Dec, ~11:42 UTC) - round 3 goes on, on this head
+Head: 976b40dd0d99bc749406d47f78de798e9d144b22 on branch week-10dec-one. It is 4d298ce plus two commits: your E2-1 test-only mend
+(b9b60c5) and a rename (tests/test_mend3_card_words.py -> tests/test_mend3_idea_words.py: Plan Guard bans "card" in a file name, so
+Plan Guard is RED on 4d298ce and green on this head). whatifs/, tools/, docs/ and .github/ are byte-identical to 4d298ce: whatever of
+F1-F3 you have already run on 4d298ce stands; run what is not yet started on this head, and Plan Guard and test_v12_learn_b8b.py,
+test_v12_fx_e.py, test_v12_launch.py once on it. The stop stays 13:00 UTC; reds first, pushed as each part ends.
