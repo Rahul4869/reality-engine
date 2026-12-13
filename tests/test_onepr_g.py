@@ -255,3 +255,12 @@ def test_r11_a_refused_own_comment_is_tried_three_times_at_most_and_each_comment
     except RuntimeError: pass
     first = {"Y8": "S8", "Y9": "S9"}[calls[0]]
     assert len(calls) == 2 and LAD.own_done() == {first}, (calls, core.S("OWN_COMMENT_STATE"))          # saved before the next row raised: never posted twice
+
+
+def test_r1_the_age_of_a_failed_hand_over_is_read_with_fractional_seconds_too(monkeypatch, setting):
+    import datetime as dt
+    from tests.test_v12_owner import _short8, _sp_row, _cards8
+    setting("SHORT_EYE_ON", "TRUE"); SH, SP, sid, posted = _short8(monkeypatch, setting, sid="SH209912121004")
+    old = (core.now_utc() - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S.%fZ")                     # a time with fractions (Duet 21E R12)
+    core.store().update("Specials", "id", sid, {"status": SH.HANDOVER_FAILED, "checks": "pass", "made": old, "ts": old, "file": "drive:fO4", "script": "You wake up at noon."})
+    SP.ready_sweep(); assert _sp_row(sid)["status"] == SH.HANDOVER_OLD and not _cards8(sid) and posted == [], (_sp_row(sid)["status"], _cards8(sid))

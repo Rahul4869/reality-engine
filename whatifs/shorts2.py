@@ -1621,8 +1621,9 @@ def hand_again(now=None):
     now = now or now_utc(); st = store(); done = []; old = S("CARD_OLD_DAYS", int)      # THE ONE PR R1 (the desk's ruling, 13 Dec): 0 = every age, as before
     for r in [x for x in _rows() if str(x.get("status") or "") == HANDOVER_FAILED and _made(x)]:
         ep = r["id"]; fid = str(r.get("file") or "").replace("drive:", "") or None
-        born = parse_iso(str(r.get("made") or "")) or parse_iso(str(r.get("ts") or ""))
-        if old > 0 and born and now - born > dt.timedelta(days=old):          # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
+        from whatifs import notify as NT
+        born = NT.when(r.get("made")) or NT.when(r.get("ts"))                 # MEND3's reader: "...Z" with fractions too (Duet R12: parse_iso read only the plain Z form)
+        if NT.too_old(r, now, keys=("made", "ts")):                            # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
             try:                                                              # whose silence posts it, no Publishing - its row kept, marked once, the film stays in Drive
                 st.update("Specials", "id", ep, {"status": HANDOVER_OLD})
                 log(f"Short {ep}: made {(now - born).days} days ago, more than CARD_OLD_DAYS ({old}) - its failed hand-over is not done again; kept, nothing posted", episode=ep)
