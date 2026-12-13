@@ -150,7 +150,24 @@ def stale(row, now=None):
     """DASH1 L: is this open row's deadline more than CARD_LAPSE_H hours past (0 = off)? A running pipeline ticks several times a day and runs a due
     default within hours; a row this late is one whose time ended while nothing ran (a pause, an outage) - a card he never saw live."""
     h = S("CARD_LAPSE_H", float); t = parse_iso(row.get("expires_at"))
-    return bool(h > 0 and t and (now or now_utc()) - t > dt.timedelta(hours=h))
+    return bool(h > 0 and t and (now or now_utc()) - t > dt.timedelta(hours=h)) or aged(row, now)
+
+AGE_KINDS = ("org_stuck", "idea", "strategy")      # DASH1 B2: rows with no clock of their own that would otherwise stand for ever
+
+def aged(row, now=None):
+    """DASH1 B2: an open row of AGE_KINDS with no deadline of its own (a stuck item's wait, an idea, a decision's Undo) older than CARD_OLD_DAYS days
+    (0 = off): it closes as LAPSED with nothing done - the idea stays on record (Owner_Desk keeps his words), the decision stays in force, the stuck
+    item stays with its department (a later reminder is a new, current card)."""
+    d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
+    return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d))
+
+def lapse_words(row, now=None):
+    """DASH1: the answer a LAPSED row keeps - what happened, in his words."""
+    if not aged(row, now): return LAPSE_WORDS
+    d = S("CARD_OLD_DAYS", float)
+    if row.get("kind") == "idea": return f"parked by itself after {d:g} days: nothing was built; your words stay on record"
+    if row.get("kind") == "strategy": return f"closed after {d:g} days: the decision stays in force"
+    return f"closed after {d:g} days with nothing done"
 
 def overdue(row, now=None):
     """DASH1 L (4): is this row's deadline past? Its default runs at the next tick (or it lapses): both screens offer it no live tap and never say "in now"."""
@@ -172,17 +189,20 @@ def lapse(rows, now=None, tell=True):
     a row closed by itself, the digest lists it once, then it leaves) - never a flood. Never raises; returns how many were closed."""
     now = now or now_utc(); n = 0
     for r in rows:
-        try: store().update("Owner_Actions", "id", r["id"], {"status": LAPSED, "answered_at": iso(now), "answer": LAPSE_WORDS[:120], "channel": "lapse"}); n += 1
+        try: store().update("Owner_Actions", "id", r["id"], {"status": LAPSED, "answered_at": iso(now), "answer": lapse_words(r, now)[:120], "channel": "lapse"}); n += 1
         except Exception as e: log(f"the stale row {r.get('id')} was not closed: {scrub(e)[:120]}", "WARN")
     if n: log(f"{n} owner row(s) whose time ended more than {S('CARD_LAPSE_H', float):g} hours ago closed as {LAPSED}: no default ran")
     if n and tell:
-        txt = f"{n} old item{'s' if n != 1 else ''} from before the pause {'were' if n != 1 else 'was'} closed. Nothing was posted, merged or changed."
+        late = any(not aged(r, now) for r in rows)                      # DASH1 B2: a row closed by age alone was not "from before the pause"
+        txt = (f"{n} old item{'s' if n != 1 else ''} {'from before the pause' if late else 'open more than ' + format(S('CARD_OLD_DAYS', float), 'g') + ' days'} "
+               f"{'were' if n != 1 else 'was'} closed. Nothing was posted, merged or changed.")
         try:
             store().append("Owner_Actions", [{"id": _new_id(), "created": iso(now), "tier": "week", "kind": "lapsed", "episode_id": "", "text": txt, "buttons": "[]",
                                               "default_action": "", "expires_at": "", "status": "ANSWERED", "answered_at": iso(now), "answer": f"{SELF_CLOSED}: nothing was needed",
                                               "channel": "self", "delivered_at": "", "dedupe_key": f"lapsed|{iso(now)}", "urgent": ""}])
         except Exception as e: log(f"the line about the closed old items was not written: {scrub(e)[:120]}", "WARN")
     return n
+
 def tap_words(row):
     """DASH1 B1 (his word of 13 Dec 2026: taps "like candies which may change things i may not know about"): one plain line saying what each tap of
     an idea, a stuck item or a decision changes, what it costs and what no tap means - read from the cells; "" for any other kind (its own text says it)."""
@@ -205,7 +225,6 @@ def tap_words(row):
         return (f"{lab('STRATEGY UNDO', 'Undo')}: this decision, and any later one on the same setting, is taken back and no rule moves that setting for "
                 f"{S('STRATEGY_UNDO_FREEZE_DAYS', int)} days; it costs nothing. No tap: it stays.")
     return ""
-
 
 def _on():
     return S("TWO_SCREENS_ON", bool)
@@ -651,7 +670,7 @@ def settled(row):
     st, a = str(row.get("status") or ""), str(row.get("answer") or "").strip().rstrip(".")
     try: label = next((str(l) for l, v in json.loads(row.get("buttons") or "[]") if str(v) == a), "")
     except Exception: label = ""
-    if st == LAPSED: what = "its time ended while the pipeline was not running, so it closed with nothing done"      # DASH1 L
+    if st == LAPSED: what = "its time ended while the pipeline was not running, so it closed with nothing done" if not a or a.startswith("lapsed:") else "it " + a      # DASH1 L, B2
     elif st == "DEFAULTED": what = f"it ran by default ({a or row.get('default_action') or 'nothing changed'})"
     elif st == "EXPIRED": what = "it closed by itself; nothing was needed"
     elif a.startswith(SELF_CLOSED): what = "it " + a
@@ -674,7 +693,7 @@ def answer(aid, choice, who="owner"):
         if new: return answer(new["id"], choice, who)
     if row.get("status") not in ("OPEN", "QUEUED"): return settled(row)
     if stale(row):                                                # DASH1 L: a tap on an old message whose time ended long ago acts on nothing - it closes, and he is told so
-        lapse([row], tell=False); return settled(dict(row, status=LAPSED, answer=LAPSE_WORDS))
+        lapse([row], tell=False); return settled(dict(row, status=LAPSED, answer=lapse_words(row)))
     st.update("Owner_Actions", "id", aid, {"status": "ANSWERED", "answered_at": iso(), "answer": str(choice)[:120], "channel": who})
     _default_alarms_gone()                                        # REVIEW1 A9: his tap settles the card - an alarm of its failed default leaves now
     out = ""
@@ -695,6 +714,7 @@ def expire_defaults(now=None):
     now = now or now_utc(); st = store(); n = 0; old = []
     for r in st.rows("Owner_Actions"):
         if r.get("status") not in ("OPEN", "QUEUED"): continue
+        if aged(r, now): old.append(r); continue                     # DASH1 B2: no clock of its own and older than CARD_OLD_DAYS - closed with nothing done
         t = parse_iso(r.get("expires_at"))
         if not t or now < t: continue
         if stale(r, now): old.append(r); continue

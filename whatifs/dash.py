@@ -161,7 +161,7 @@ def _decided_two(now=None):
     since = ((now or now_utc()) - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ"); out = []
     for r in store().rows("Owner_Actions"):
         k = r.get("kind")
-        if r.get("status") in ("OPEN", "QUEUED") and k in NT.STANDING_KINDS and NT.group(k) == "decided": ran = False
+        if r.get("status") in ("OPEN", "QUEUED") and k in NT.STANDING_KINDS and NT.group(k) == "decided" and not NT.stale(r, now): ran = False      # DASH1 B2: never one past CARD_OLD_DAYS
         elif r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since: ran = True
         elif r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since: ran = True      # PK1: closed by itself, 48 hours
         else: continue
