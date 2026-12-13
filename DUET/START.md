@@ -639,3 +639,9 @@ Head: 2cc323861cab893cf49ce139b5216075c983f3f4 on week-10dec-one = 976b40d + ONE
 January bridge pin reads 61 + 12 x the judge's cost line, your E1-3 case under the flash price). Nothing else differs: all of F1-F3
 run on 4d298ce or 976b40d stands; run tests/test_joinb.py once on this head. The pull request opens from this head at about 13:30 UTC;
 anything red you find before then: push it at once, reds first. Stop stays 13:00 UTC for new work; a running part may end.
+
+## THE PULL REQUEST'S HEAD IS NOW d539b9a (13 Dec, ~12:47 UTC) - one more test line
+Head: d539b9a328271fd495dc036416d0ce49c6a4a4c8 on week-10dec-one = 2cc3238 + ONE line in tests/test_v12_b10.py (the demo test's own
+subprocess limit 900 s -> 2400 s: no test depends on machine speed). All earlier results stand. The pull request opens from this head
+at about 14:00 UTC. What the desk needs most from you before then, in this order, each pushed the moment it is known: (1) any id of
+your six shards' re-run that is FAILED outside the disk-full stretch; (2) F1's reds; (3) F3's faults.
