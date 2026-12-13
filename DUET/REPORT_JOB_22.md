@@ -1,6 +1,6 @@
-JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only the known R1; steps green; delta proof on 86dfffe green; 12 of 12 rehearsals done ok (19 due); findings outside your expected bed range, each check passing: SHC202612140040 short_bed 15.3 dB, SHC202612140110 short_bed 17.6 dB
+JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only R1 (mended); steps green; delta proof on 86dfffe green but for the known Chrome skip; rehearsals stopped as the desk asked: 12 of 12 ok; tests changed since bf188df on 86dfffe after 00:05 UTC: not run yet
 
-Written 23:20 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 23:21 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -10,7 +10,7 @@ the unit suite runs with no fonts folder, as on GitHub, where the font step come
 ## Reds
 
 
-Outside your EXPECTED bed of 15.5 to 17.5 dB (the check itself passes; its own limit is 6 to 26 dB), so a finding, not a red:
+Beds outside 15.5 to 17.5 dB (fine, the desk read at 23:17 UTC: the check's own limit is 6 to 26 dB):
 - EP202612140040: SHC202612140040 short_bed 15.3 dB (PASS): on the made file the voice is -15.1 dBFS and the bed -30.4 dBFS: 15.3 dB under it (6 to 26); an accent on 33 of 33 scene changes
 - EP202612140110: SHC202612140110 short_bed 17.6 dB (PASS): on the made file the voice is -15.1 dBFS and the bed -32.7 dBFS: 17.6 dB under it (6 to 26); an accent on 33 of 33 scene changes
 
@@ -58,11 +58,11 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 - tests/test_dash_panel.py::test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360 SKIPPED here ("no headless
   Chrome or Edge, or no node"), which WI_NO_SKIPS=1 counts as a failure, so the delta run ends rc=1 with 1640 passed and this one skip.
   This machine has no Chrome and none installs here (Ubuntu's chromium is a snap; the browser download is refused). GitHub's
-  ubuntu runner ships Chrome, so there it runs. I could not prove it either way; its shard of the whole suite will say the same.
+  ubuntu runner ships Chrome, so there it runs. The desk named it KNOWN at 23:17 UTC.
 - While the delta files ran, something asked trends.google.com three times (this machine's proxy refused it: no answer came back).
   The unit step says "no keys, no network"; on GitHub that request would reach Google. Candidates: research.collect_trends (the
-  drift book's weekly look O1 goes through research._http) or manage.trend_scout outside fake mode. I am narrowing it to the test
-  with a request log over the 24 files that touch research, drift or trend_scout; the id follows here.
+  drift book's weekly look O1 goes through research._http) or manage.trend_scout outside fake mode. I began narrowing it to one test with a
+  request log over the 24 files that touch research, drift or trend_scout, and stopped it at 23:21 UTC to give every core to the suite.
 
 
 ## Step 1: the unit suite, six parts as checks.yml splits them (RE_SHARD=i/6, WI_NO_SKIPS=1, python -m pytest tests -q)
@@ -72,7 +72,7 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 | 1 | running, 298 tests so far, 0 failed so far | 0 |
 | 2 | running, 447 tests so far, 1 failed so far | 1 |
 | 3 | running, 406 tests so far, 0 failed so far | 0 |
-| 4 | running, 148 tests so far, 0 failed so far | 0 |
+| 4 | running, 149 tests so far, 0 failed so far | 0 |
 | 5 | running, 384 tests so far, 1 failed so far | 1 |
 | 6 | running, 312 tests so far, 0 failed so far | 0 |
 
@@ -89,11 +89,16 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 ## The final head 86dfffe: the delta proof
 
 - 79 test files: every tests/test_dash1_*.py, tests/test_rest_w7_weekly_yardstick.py, tests/test_v12_owner.py and every other file that imports whatifs.dash or whatifs.digests: rc=1, 1640 passed, 1 skipped in 5027.55s (1:23:47)
+  - skipped (the known one: no headless Chrome or Edge on this machine; GitHub's runner has Chrome): tests/test_dash_panel.py::test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360
 - The two yardstick files with the clock fixed: 2026-12-14T12:00:00+00:00: 7 passed in 2.29s; 2026-12-14T18:31:00+00:00: 7 passed in 2.38s; 2026-12-14T23:59:00+00:00: 7 passed in 15.59s
 - Plan Guard: PLAN GUARD: GREEN
-- The rehearsals and Shorts not started before 21:41 UTC run on the final head (the head of each run is in its result cell).
+- The rehearsals and Shorts not started before 21:41 UTC ran on the final head (the head of each run is in its result cell).
 
-## Step 3: the free rehearsal at the 19 minutes GitHub may draw (12 done, 12 ok; 0 Short(s) on the designed fallback, no Kept line)
+## 86dfffe after 00:05 UTC 14 Dec: the test files added or changed since bf188df
+
+- 23 files (git diff --name-only bf188df 86dfffe -- tests), started : running
+
+## Step 3: the free rehearsal (12 done; the rest dropped by the desk at 23:17 UTC, 12 ok; 0 Short(s) on the designed fallback, no Kept line)
 
 | id | mode | result | each Short: format, status, bed, sounds, kept title line | finding |
 |---|---|---|---|---|
@@ -123,7 +128,7 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 | EP202612140130 | rehearsal | not started | | |
 | EP202612140140 | rehearsal | not started | | |
 
-## Step 4: what is left of part 1, on cf51f96
+## Step 4: what is left of part 1 (dropped by the desk at 23:17 UTC; nothing ran)
 
 | id | mode | result | each Short | finding |
 |---|---|---|---|---|
