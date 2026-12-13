@@ -1,6 +1,6 @@
-JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only the known R1; steps green; delta proof on 86dfffe running; 2 of 2 rehearsals done ok (19 due)
+JOB 22: RUNNING (not a verdict yet): final head 86dfffe; suite on cf51f96 0 of 6 parts ended, red so far only the known R1; steps green; delta proof on 86dfffe running; 4 of 4 rehearsals done ok (19 due); findings outside your expected bed range, each check passing: SHC202612140040 short_bed 15.3 dB
 
-Written 21:42 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 22:01 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -9,6 +9,11 @@ the unit suite runs with no fonts folder, as on GitHub, where the font step come
 
 ## Reds
 
+
+Outside your EXPECTED bed of 15.5 to 17.5 dB (the check itself passes; its own limit is 6 to 26 dB), so a finding, not a red:
+- EP202612140040: SHC202612140040 short_bed 15.3 dB (PASS): on the made file the voice is -15.1 dBFS and the bed -30.4 dBFS: 15.3 dB under it (6 to 26); an accent on 33 of 33 scene changes
+
+- s2 FAILED tests/test_dash1_yardstick.py::test_nothing_before_the_first_post_a_closing_line_then_nothing
 - s5 FAILED tests/test_dash1_yardstick.py::test_the_line_counts_his_days_from_the_first_post
 
 
@@ -53,12 +58,12 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 98 tests so far, 0 failed so far | 0 |
-| 2 | running, 1 tests so far, 0 failed so far | 0 |
-| 3 | running, 52 tests so far, 0 failed so far | 0 |
-| 4 | running, 85 tests so far, 0 failed so far | 0 |
-| 5 | running, 98 tests so far, 1 failed so far | 1 |
-| 6 | running, 106 tests so far, 0 failed so far | 0 |
+| 1 | running, 117 tests so far, 0 failed so far | 0 |
+| 2 | running, 113 tests so far, 1 failed so far | 1 |
+| 3 | running, 96 tests so far, 0 failed so far | 0 |
+| 4 | running, 115 tests so far, 0 failed so far | 0 |
+| 5 | running, 107 tests so far, 1 failed so far | 1 |
+| 6 | running, 139 tests so far, 0 failed so far | 0 |
 
 Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video: not reached yet
 
@@ -77,16 +82,16 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 - Plan Guard: running
 - The rehearsals and Shorts not started before 21:41 UTC run on the final head (the head of each run is in its result cell).
 
-## Step 3: the free rehearsal at the 19 minutes GitHub may draw (2 done, 2 ok; 0 Short(s) on the designed fallback, no Kept line)
+## Step 3: the free rehearsal at the 19 minutes GitHub may draw (4 done, 4 ok; 0 Short(s) on the designed fallback, no Kept line)
 
 | id | mode | result | each Short: format, status, bed, sounds, kept title line | finding |
 |---|---|---|---|---|
 | EP202612140030 | rehearsal | cf51f96 rc=0 ok (1007 s) | SH202612140030 B POSTED, bed 16.6 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.73 s of 50.73 s; SHB202612140030 A POSTED, bed 16.8 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.25 s of 28.25 s; SHC202612140030 C POSTED, bed 15.6 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 130.17 s of 129.17 s | none |
 | EP202612140035 | rehearsal | cf51f96 rc=0 ok (987 s) | SH202612140035 A POSTED, bed 16.6 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.39 s of 28.39 s; SHB202612140035 B POSTED, bed 16.7 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.64 s of 50.64 s; SHC202612140035 C POSTED, bed 16.0 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 138.82 s of 137.82 s | none |
-| EP202612140040 | rehearsal | running | | |
-| EP202612140045 | rehearsal | running | | |
-| EP202612140050 | rehearsal | not started | | |
-| EP202612140055 | rehearsal | not started | | |
+| EP202612140040 | rehearsal | 86dfffe rc=0 ok (1147 s) | SH202612140040 B POSTED, bed 16.5 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.28 s of 50.28 s; SHB202612140040 A POSTED, bed 16.7 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.39 s of 28.39 s; SHC202612140040 C POSTED, bed 15.3 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 132.47 s of 131.47 s | FINDING (check passes): SHC202612140040 short_bed 15.3 dB (PASS): on the made file the voice is -15.1 dBFS and the bed -30.4 dBFS: 15.3 dB under it (6 to 26); an accent on 33 of 33 scene changes |
+| EP202612140045 | rehearsal | 86dfffe rc=0 ok (1143 s) | SH202612140045 B POSTED, bed 16.4 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'YOUR FIRST DAYS WITHOUT THE SHADOW' to 51.48 s of 50.48 s; SHB202612140045 A POSTED, bed 16.7 dB on its stems, clip_sound 5 / hero_clip 5, kept: 'IF THIS APPEARED ON YOUR TABLE' to 29.39 s of 28.39 s; SHC202612140045 C POSTED, bed 16.0 dB on the file, clip_sound 5 / hero_clip 5, kept: 'IF THIS GREW IN YOUR GARDEN' to 134.75 s of 133.75 s | none |
+| EP202612140050 | rehearsal | running | | |
+| EP202612140055 | rehearsal | running | | |
 | EP202612140100 | rehearsal | not started | | |
 | EP202612140105 | rehearsal | not started | | |
 | EP202612140110 | rehearsal | not started | | |
@@ -100,7 +105,7 @@ Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_mak
 | EP202612140150 | rehearsal | not started | | |
 | EP202612140155 | rehearsal | not started | | |
 | EP202612140200 | rehearsal | not started | | |
-| EP202612140050 | rehearsal | not started | | |
+| EP202612140050 | rehearsal | running | | |
 | EP202612140100 | rehearsal | not started | | |
 | EP202612140110 | rehearsal | not started | | |
 | EP202612140120 | rehearsal | not started | | |
