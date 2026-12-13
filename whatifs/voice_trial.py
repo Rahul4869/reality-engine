@@ -2,7 +2,7 @@
 # JOB 4B F4, K12 V5. Fired once (VOICE_TRIAL_AT, stamped before anything is paid) by the Short job, behind VOICE_TRIAL_ON, only after a Short was
 # really made and never in a pause. 1 = the new directed voice on today's model (what the Shorts use; his silence keeps it); 2 = the same on Google's
 # Pro voice model (his tap sets SHORT_VOICE_PRO_ON); 3 = a second voice (VOICE_TRIAL_VOICES), directed (his tap writes SHORT_GUIDE_VOICE).
-from whatifs.core import S, FAKE, WORK, iso, log, scrub, set_setting, store
+from whatifs.core import S, FAKE, WORK, iso, log, scrub, set_setting, store, now_utc
 from whatifs import notify as NT
 
 TRIAL_LINES = ("In ten seconds, the floor under you starts to tilt.", "You grab the table, and the glass slides past your hand.",
@@ -143,6 +143,18 @@ def month_inr(engine, model=None):
         return TG.est_inr(s, model if short else None)                  # Google's Pro model voices the Shorts only (K12 V4)
     return round(sum(one(s, k > 0) * n for k, (s, n) in enumerate(secs)) * (1 + max(0, S("TTS_RETAKES", int))), 0)
 
+def try_inr(sec=None):
+    """UPDATE2 D3: one paid try of the blind card - takes 1 and 2 at Eleven v4's price (Turbo's is lower), take 3 on Google's Pro model. `sec` = the
+    lines' spoken seconds (None = a Short of the current format's middle length: costguard's line)."""
+    from whatifs import eleven as EL, tts_gemini as TG, formats as FMT
+    if sec is None: sec = sum(FMT.short_len(FMT.short_current())) / 2.0
+    return round(2 * EL.voice_inr(sec, EL.model_id("v4")) + TG.est_inr(sec, "pro-tts"), 2)
+
+def tries(now=None):
+    """UPDATE2 D3: the blind card's paid tries this month (ELEVEN_TRIAL_TRIES '<YYYY-MM> <n>'; another month's stamp or an unreadable one = 0)."""
+    t = str(S("ELEVEN_TRIAL_TRIES") or "").split()
+    return int(t[1]) if len(t) == 2 and t[0] == (now or now_utc()).strftime("%Y-%m") and t[1].isdigit() else 0
+
 def blind(short=None):
     """ONE blind card, once (ELEVEN_TRIAL_AT, stamped once the card was really sent - DUET 20 (12)): the same lines with the same direction three ways - 1 Eleven v4,
     2 Eleven v4 Turbo (its page lists the tags and the timestamps; else Eleven v4 in a second voice), 3 Google's newest voice, directed - and
@@ -157,9 +169,12 @@ def blind(short=None):
     from whatifs import governor as G, tts_gemini as TG, eleven as EL
     if not G.tool_on("voice_short"): log("the blind voice card waits: the Shorts' new voice yields this month (nothing paid for it)", "INFO"); return {}
     sec = len(" ".join(_lines(row)).split()) / max(1.0, S("WPM_ESTIMATE", float)) * 60.0
-    est = round(2 * EL.voice_inr(sec, EL.model_id("v4")) + TG.est_inr(sec, "pro-tts"), 2)      # takes 1 and 2 at Eleven v4's price (Turbo's is lower), take 3 on Google's Pro model
+    est = try_inr(sec)                                                  # takes 1 and 2 at Eleven v4's price (Turbo's is lower), take 3 on Google's Pro model
+    n, most = tries(), max(0, S("ELEVEN_TRIAL_TRIES_MAX", int))
+    if n >= most: log(f"the blind voice card waits for next month: its {n} paid tries of this month were made (ELEVEN_TRIAL_TRIES_MAX {most})", "INFO"); return {}
     ok, why = G.extras_allowed(est)
     if not ok: log(f"the blind voice card waits: the month's money refused it (Rs {est:.2f}; {why})", "WARN"); return {}
+    set_setting("ELEVEN_TRIAL_TRIES", f"{now_utc().strftime('%Y-%m')} {n + 1}")      # UPDATE2 D3: the try is counted BEFORE anything is paid
     try: out = _blind(row)
     except Exception as e:
         log(f"the blind voice card was not made ({scrub(e)[:160]}): it is tried again after a later Short", "WARN"); return {}

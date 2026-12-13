@@ -722,6 +722,8 @@ DEFAULTS = {
  "ELEVEN_SOUND_USD_MONTH": ("1.5", "tools V3: most USD of ElevenLabs sound (music, rise, hit) bought in a calendar month; the voice has first call on the month's ElevenLabs money"),
  "ELEVEN_SOUND_VARIANTS": ("3", "tools V3: pieces the library keeps of one kind, format and length before it only re-uses them (the Short's id picks one)"),
  "ELEVEN_TRIAL_AT": ("", "auto - when the blind voice card (tools V2) was sent; it is sent once"),
+ "ELEVEN_TRIAL_TRIES": ("", "auto - the blind voice card's paid tries this month, '<YYYY-MM> <n>' (UPDATE2 D3): stamped BEFORE a try pays, so a card that fails is never paid again without limit"),
+ "ELEVEN_TRIAL_TRIES_MAX": ("2", "UPDATE2 D3: most paid tries of the blind voice card in a calendar month (a try that fails - Eleven cannot speak, a take not voiced - waits for the next month after these); its line in costguard.lines('voice_trial')"),
  "ELEVEN_BUDGET_AT": ("", "auto - when the budget card of the new voice and sound (tools V5) was sent; it is sent once"),
  "BUDGET_ALL_IN_INR": ("6500", "his ceiling for EVERYTHING a month, in rupees: AI, services, retries and GitHub's machines (his items 560 and 629). The cap cells (BUDGET_FLOOR_INR, BUDGET_CEILING_INR) are never offered above this less GITHUB_MONTH_MOST_INR; the push's months have their own all-in limit (PUSH_MONEY)"),
  "GITHUB_MONTH_MOST_INR": ("125", "the most GitHub's machines can cost in a month, in rupees (Rs 0 to 125: the included minutes, then his own GitHub budget) - kept out of his all-in ceiling BUDGET_ALL_IN_INR before the cap cells: Rs 6,375 + GitHub's machines = his Rs 6,500"),

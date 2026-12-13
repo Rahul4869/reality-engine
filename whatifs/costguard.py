@@ -260,6 +260,14 @@ def _compilation_lines(seconds, cases):
             _line("compilation_judge", "the judges of the new words: one fact check, four blind looks", 1, S("COMPILATION_JUDGE_EST_INR", float), "ai_writing", "", None, {"text:research": 1, "text:jury": 2,
                   "text:jury_claude": 2})]
 
+def _trial_lines():
+    """UPDATE2 D3 (Duet 20D finding 3): the blind voice card's own line - at most ELEVEN_TRIAL_TRIES_MAX paid tries a month, each three takes of one
+    Short's lines (voice_trial.try_inr), asked of governor.extras_allowed before it pays. Never a line of a video or of month_fit; its takes are
+    written by eleven and tts_gemini, which the paid-call counter does not see: its `calls` is empty."""
+    from whatifs import voice_trial as VT
+    return [_line("voice_trial", "the blind voice card: one Short's lines said three ways (two ElevenLabs takes, one Google Pro), at most ELEVEN_TRIAL_TRIES_MAX paid tries a month, until it is sent once",
+                  max(0, S("ELEVEN_TRIAL_TRIES_MAX", int)), VT.try_inr(), "tts", "", None, None)]
+
 def _build_lines():
     """item 630 (TOOLS I2): ONE build of a change or a repair by Claude Code on the pipeline's own pay-per-use key, at BUILD_EST_USD (an estimate: the
     action reports no cost to the pipeline; one build's hard cap is BUILD_MAX_USD, handed to Claude Code). A maintenance job: never a line of a video
@@ -278,6 +286,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
+    if kind == "voice_trial": return _trial_lines()      # UPDATE2 D3: the blind voice card - a one-off card, never a line of a video
     if kind == "build": return _build_lines()      # item 630 (TOOLS I2): one build on the pay-per-use key - a maintenance job, never a line of a video
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
