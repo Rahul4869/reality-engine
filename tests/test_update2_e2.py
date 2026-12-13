@@ -1,21 +1,24 @@
-"""UPDATE2 E2: the opening line of a Short has at most 8 words. SHORT_HOOK_WORDS_MAX ships 8 (was 12; shortseat reads it); the writer is told "at most 8
-words, the stake to you, no lead-in"; format B's own opening (at most six words) stays. A Sheet still at the old 12 moves once (manage.UPDATE1_FLIPS,
-the UPDATE 1 move's own done cell); a value he or the learner set stays. Fake mode."""
+"""UPDATE2 E2 (as ruled on delivery day): the writer of a Short is TOLD its opening line has at most 8 words, the stake to you, no lead-in
+(SHORT_HOOK_WORDS_AIM 8, never above the gate). Words to the writer only: the gate keeps SHORT_HOOK_WORDS_MAX 12 as yesterday, so a hook of 9 to 12
+words is never held by short_open and pays no open-retry; no one-time move touches his Sheet. Format B's own opening (at most six words) stays. Fake mode."""
 from whatifs import core, formats as FMT, manage as M
+from whatifs.org import shortseat as SEAT
 
 
-def test_the_cell_ships_8_and_the_writer_is_told_so(setting):
-    assert core.DEFAULTS["SHORT_HOOK_WORDS_MAX"][0] == "8"
-    setting("SHORT_HOOK_WORDS_MAX", core.DEFAULTS["SHORT_HOOK_WORDS_MAX"][0])
+def test_the_writer_is_told_8_words_the_stake_to_you_no_lead_in(setting):
+    assert core.DEFAULTS["SHORT_HOOK_WORDS_AIM"][0] == "8" and core.DEFAULTS["SHORT_HOOK_WORDS_MAX"][0] == "12"
+    setting("SHORT_HOOK_WORDS_AIM", core.DEFAULTS["SHORT_HOOK_WORDS_AIM"][0])
     for f in ("A", "B", "C"):
         br = FMT.short_brief(f)
         assert "at most 8 words, the stake to you, no lead-in" in br, f
         hw = int(br.split("(about ")[1].split(" words at the guide's pace)")[0]); assert hw <= 8, (f, hw)      # the seat's clock may allow fewer, never more
     assert "at most six words" in FMT.SHORT_OPENINGS["pov_words"]                                   # B's own opening stays
+    setting("SHORT_HOOK_WORDS_MAX", "6"); assert "at most 6 words, the stake to you" in FMT.short_brief("A")      # the aim never asks above the gate
 
 
-def test_a_sheet_still_at_12_moves_once_and_his_own_value_stays(setting):
+def test_the_gate_holds_at_12_and_no_move_touches_his_sheet(setting):
+    setting("SHORT_HOOK_WORDS_AIM", "8")
+    ten = {"lines": [{"text": "Your kettle floats up off the stove and keeps rising. You reach out."}]}
+    assert not [p for p in SEAT.open_report(ten)["problems"] if "the hook has" in p]              # a hook of 10 words passes, as yesterday
     setting("UPDATE1_DONE", ""); setting("SHORT_HOOK_WORDS_MAX", "12")
-    assert "SHORT_HOOK_WORDS_MAX" in M.update1_move(core.store()) and core.S("SHORT_HOOK_WORDS_MAX") == "8"
-    setting("UPDATE1_DONE", ""); setting("SHORT_HOOK_WORDS_MAX", "10")
-    assert "SHORT_HOOK_WORDS_MAX" not in M.update1_move(core.store()) and core.S("SHORT_HOOK_WORDS_MAX") == "10" and "SHORT_HOOK_WORDS_MAX=10" in core.S("UPDATE1_DONE")
+    assert "SHORT_HOOK_WORDS_MAX" not in M.update1_move(core.store()) and core.S("SHORT_HOOK_WORDS_MAX") == "12"
