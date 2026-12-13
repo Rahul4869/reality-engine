@@ -45,7 +45,7 @@ def test_the_weekly_scout_sends_every_source_to_its_model_and_searches_the_niche
 
 
 def test_the_search_words_ship_as_cells_with_the_niches_own_words():
-    assert core.DEFAULTS["SCOUT_QUERIES"][0] == "what if you|what if your|what if earth|what if the"
+    assert core.DEFAULTS["SCOUT_QUERIES"][0] == "what if you|what if your|what if earth|what if the|if you ever|what to do if|how to survive"      # UPDATE2 G18
     assert core.DEFAULTS["TECHNIQUE_QUERY"][0] == "what if you" and core.DEFAULTS["OUTLIER_LAB_QUERY"][0] == "what if you"
 
 
