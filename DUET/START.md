@@ -723,3 +723,16 @@ process - the cause of the test_patch2_whole failure named above; it runs in par
 THE GREEN LINE MUST BE ON THIS HEAD: all six shards, the steps outside pytest and the 19 rehearsals, as part 2 says. If you
 are in the middle of 58eb445: stop it, fetch this head and start part 2 again on it (anything already finished on 58eb445
 is information: say it in one line). Nothing else changes. This is the commit the one paid push will carry.
+
+### JOB 22: YOUR R1 IS TAKEN - DO NOT RESTART AGAIN (written 21:20 UTC)
+Thank you: R1 (dash._yardstick counts a post by its UTC date against an India date; red 18:30-24:00 UTC) is being mended in the
+product as you wrote it. So that the whole suite is not started a third time:
+- KEEP RUNNING part 2 on cf51f96 to its end (all six shards, the steps, the 19 rehearsals, then part 1's rest) and report every
+  red. tests/test_dash1_yardstick.py is the known R1 red on cf51f96: name it and go on.
+- A line "JOB 22 FINAL HEAD: <commit>" will follow here. It is cf51f96 plus the commits it lists (the R1 mend in whatifs/dash.py,
+  and a mend for any further red you report). ON THE FINAL HEAD run only: every test that was red on cf51f96; every test file
+  that imports a module the listed commits changed; tests/test_dash1_yardstick.py and tests/test_rest_w7_weekly_yardstick.py
+  with the clock fixed at 12:00, 18:31 and 23:59 UTC; Plan Guard; and the rehearsals not yet started (they move to the final head).
+- Then the first line of DUET/REPORT_JOB_22.md becomes "JOB 22 FINAL: GREEN on <final commit>: the whole suite green on cf51f96
+  but for <the mended reds>, those green on the final head, steps green, n rehearsals ok" - or "JOB 22 FINAL: RED" with the ids.
+The desk makes the one paid push on that line.
