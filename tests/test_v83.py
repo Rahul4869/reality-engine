@@ -169,7 +169,7 @@ def test_a_retried_upload_resumes_the_same_session_and_never_makes_a_second_vide
         if headers.get("Content-Range", "").startswith("bytes */"): return R(200, {"id": "VID_DONE"})      # the first upload had actually completed
         if calls["put"] == 1: raise PUB.requests.ConnectionError("final answer lost")
         raise AssertionError("must not re-send data once the session reports it is complete")
-    monkeypatch.setattr(PUB.requests, "post", post); monkeypatch.setattr(PUB.requests, "put", put)
+    monkeypatch.setattr(PUB.requests, "post", post); monkeypatch.setattr(PUB.requests, "put", put); monkeypatch.setattr(PUB.requests, "get", lambda *a, **k: (_ for _ in ()).throw(PUB.requests.ConnectionError("no network in the tests")))      # THIRD PR (13 Dec 2026): the upload's read-back (verify_upload) had no fake - refused on the laptop, sent out on GitHub
     monkeypatch.setattr(PUB.time, "sleep", lambda s: None)
     vid = PUB.yt_upload(str(f), "T", "D", ["a"], publish_at="2099-01-01T00:00:00Z")
     assert vid == "VID_DONE" and calls["post"] == 1

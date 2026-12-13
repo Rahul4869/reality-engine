@@ -989,7 +989,7 @@ def test_a_failed_read_locks_nothing_and_a_limited_video_is_a_line_only(monkeypa
 
 def test_videos_list_answers_absent_only_inside_an_answer_and_never_from_a_failed_request(monkeypatch, setting):
     import requests
-    setting("STRATEGY_ON", "TRUE"); monkeypatch.setattr(RISK, "FAKE", False)
+    setting("STRATEGY_ON", "TRUE"); monkeypatch.setattr(RISK, "FAKE", False); monkeypatch.setattr("whatifs.publish.gheaders", lambda: {"Authorization": "Bearer t"})      # THIRD PR (13 Dec 2026): Google's sign-in (core.google_access) had no fake - refused on the laptop, sent out on GitHub; the failed request is now the videos.list itself
     monkeypatch.setattr(requests, "get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("down")))
     assert RISK._video_states(["v1"]) is None
 

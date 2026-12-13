@@ -24,7 +24,7 @@ def test_routing_only_in_preprod_for_claude_without_search(monkeypatch, setting)
 def test_batch_failure_falls_back_once_without_recursion(monkeypatch):
     seen = []
     monkeypatch.setattr(M, "FAKE", False)
-    monkeypatch.setattr(M.requests, "post", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("network down")))
+    monkeypatch.setattr(M.requests, "post", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("network down"))); monkeypatch.setattr(M.requests, "get", lambda *a, **k: (_ for _ in ()).throw(ConnectionError("no network in the tests")))      # THIRD PR (13 Dec 2026): the model lists (discover_models) had no fake - refused on the laptop, sent out on GitHub
     monkeypatch.setattr(M, "ask", lambda *a, **k: seen.append(k) or "DIRECT")
     import whatifs.governor as G
     monkeypatch.setattr(G, "claude_allowed", lambda: True); monkeypatch.setattr(G, "monthly_cap_reached", lambda **k: False)
