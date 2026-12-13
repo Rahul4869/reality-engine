@@ -147,8 +147,21 @@ index b2054f1..7753072 100644
      assert NT.name("floor_eye") == "Watch before it posts" and NT.name("hd_blocked") == "Video kept private" and NT.name("ypp_tier") == "Apply for monetisation"
 ```
 
-E1-3 (PRODUCT, money; seen in shard 1, then run alone). Two red tests in tests/test_joinb.py, one cause: the new first-line
-score (UPDATE2 H2, SHORT_HOOK_SCORE_ON ships TRUE; costguard line short_hook_score, 1 judge call at Rs 1.4256 per Short).
+E1-3 (PRODUCT, money - THE MOST SERIOUS RED OF THIS HEAD). Six red tests, one cause: the new first-line score (UPDATE2 H2,
+SHORT_HOOK_SCORE_ON ships TRUE; costguard line short_hook_score, 1 judge call at Rs 1.4256 per Short). With SHORT_HOOK_SCORE_ON
+FALSE all six are green (tests/test_tools_partb_money.py: 17 passed; the two joinb tests pass). Commit 54c2bb0 is titled "a hook
+call never costs a video its tools" - at his own Rs 5,800 it does:
+- tests/test_tools_partb_money.py::test_h2_his_5800_the_tools_yield_in_order_and_every_short_is_made
+  tests/test_tools_partb_money.py:96: Left contains 2 more items, first extra item: 'sound_variety' (['sound_variety', ..., 'voice_long'])
+  At Rs 5,800 two more tools yield than before: the Shorts' sound variety and the long video's voice.
+- tests/test_tools_partb_money.py::test_h8_the_push_january_is_9000_all_in_and_its_shorts_are_priced
+  tests/test_tools_partb_money.py:253: 8750 == 8720 (G.month_need_inr()) - the push January needs Rs 30 more (its Shorts' judge calls).
+- tests/test_tools_partb_money.py::test_count_never_reduced_his_5800_in_january_the_reserve_bridges_and_the_card_goes_once
+  tests/test_tools_partb_money.py:272: assert ('A2027010112000000000003' is None) - a second yield card goes to him in January.
+- tests/test_tools_partb_money.py::test_t11_the_plan_counts_every_music_length_a_formats_band_reaches
+  tests/test_tools_partb_money.py:150: assert ([]) - format B's Short no longer carries its sound line (the sound yielded).
+- the two tests/test_joinb.py tests below.
+The new line: score (UPDATE2 H2, SHORT_HOOK_SCORE_ON ships TRUE; costguard line short_hook_score, 1 judge call at Rs 1.4256 per Short).
 - tests/test_joinb.py::test_j3_the_yield_line_the_budget_card_and_the_alarm_offer_one_figure_even_with_the_library_full
   tests/test_joinb.py:234: AssertionError: (6375, 6380) - assert 6375 == 6375 and 6380 <= 6375 (G.month_need_inr(now=DEC))
   The fault: with the sound library full, a full December now needs Rs 6,380, and the highest figure his budget card, the
@@ -327,6 +340,53 @@ index 1cbd8fc..6929992 100644
 ```
 Seen while E1-7 ran: the agent proxy refused three connections to trends.google.com from this machine during that minute. Six
 shards and the calendar run were running beside it, so I cannot yet say which test reached for a real service; I will look.
+
+E1-8. Two more stale tests of DASH1 L (the same class as E1-1 and E1-4):
+- tests/test_mend_11dec.py::test_k12_a_default_never_says_ran_by_default_for_a_refused_merge_and_never_expires_while_open
+  tests/test_mend_11dec.py:418: 'OPEN' and False - the text is still 'Change #21 (tweak) is built and its checks are running. ...'
+  Cause: one jump of 8 days (_later(24 * 8)) is a pause to DASH1 L: the cards are renewed and nothing runs.
+- tests/test_mend2_11dec.py::test_m5_the_research_job_has_no_road_to_a_merge_or_a_build_start_and_the_tick_merges_on_its_pass
+  tests/test_mend2_11dec.py:298: [('merge', '41')] == [('merge', '41'), ('merge', '42')] - Right contains ('merge', '42')
+  Cause: DATE-BOUND and DASH1 L: the tweak's card expiry is fixed at 2026-12-01, now 12 days late, so it is renewed, not merged.
+TEST-ONLY MEND (both files whole: 46 passed): the tick after each card's time ends; an expiry just past.
+```
+diff --git a/tests/test_mend2_11dec.py b/tests/test_mend2_11dec.py
+index d508b9b..812110b 100644
+--- a/tests/test_mend2_11dec.py
++++ b/tests/test_mend2_11dec.py
+@@ -282,7 +282,7 @@ def test_m5_the_research_job_has_no_road_to_a_merge_or_a_build_start_and_the_tic
+     monkeypatch.setenv("GH_REPO", "owner/repo"); monkeypatch.setenv("GH_MERGE_TOKEN", "merge-token-of-the-tick"); setting("AUTO_MERGE_TWEAKS_ON", "TRUE")
+     t1 = _code_ticket("D12", "Add a sound check for the pause before a punchline"); EXE.apply(MEM.get(t1["id"]))      # the tick's D12 run started a build
+     BLD.build_ready("41", "feature", "", EXE._get(t1["id"], core.store())["request_id"]); pr["41"] = {"checks": "green"}      # its pull request: open, every check green, inside the scope
+-    aid = BLD.build_ready("42", "tweak"); core.store().update("Owner_Actions", "id", aid, {"expires_at": "2026-12-01T00:00:00Z"})      # a tweak's card past its auto-merge time
++    aid = BLD.build_ready("42", "tweak"); core.store().update("Owner_Actions", "id", aid, {"expires_at": core.iso(core.now_utc() - dt.timedelta(minutes=5))})      # a tweak's card past its auto-merge time (21E: just past - a date 12 days gone is a pause to DASH1 L)
+     t2 = _code_ticket("D2", "Add a sound check for the breath before a reveal")                 # a code ticket in D2's own inbox
+     st = core.store(); row1, led1, cards, n = dict(EXE._get(t1["id"], st)), [r for r in st.rows("Lever_Changes") if r["ticket_id"] == t1["id"]], st.rows("Owner_Actions"), len(calls)
+     assert row1["state"] == "pr_open" and calls == [("dispatch", "claude-build.yml")]
+diff --git a/tests/test_mend_11dec.py b/tests/test_mend_11dec.py
+index 2b3c16a..21a0c6a 100644
+--- a/tests/test_mend_11dec.py
++++ b/tests/test_mend_11dec.py
+@@ -1,6 +1,6 @@
+ """THE MEND LIST after the one review (desk e60af892, 11 Dec 2026; NOTES/LIVE_AUDIT/MEND_BRIEF.md): K1 the release rule holds for every Short; K2 the
+ three honest states of a row that is not PASS; K3 a kept Short costs him no Short; K4..K9 and K11 the stranger's eye. Every rule through the real code path."""
+-import json
++import datetime as dt, json
+ from whatifs import core, notify as NT, contract as CON
+ from tests.test_v12_owner import _short8, _cards8, _sp_row, _gates8, _GATES8, _SC8, _later
+ 
+@@ -413,7 +413,7 @@ def test_k12_a_default_never_says_ran_by_default_for_a_refused_merge_and_never_e
+     BD.ensure_registered(); tw = _merge_cards(monkeypatch, setting, "21", kind="tweak")["21"]; ft = _merge_cards(monkeypatch, setting, "22", "23")
+     monkeypatch.setattr(BD, "merge_pr", lambda n, why="owner": (False, f"#{n} not merged: checks are red"))
+     monkeypatch.setattr(BD, "pr_state", lambda n: {"merged": n == "23", "state": "closed" if n == "23" else "open", "checks": "red"})
+-    NT.expire_defaults(now=_later(24 * 8))
++    for cid in (tw, ft["22"], ft["23"]): NT.expire_defaults(now=core.parse_iso(_card(cid)["expires_at"]) + dt.timedelta(minutes=30))      # 21E: the tick after each card's time ends (8 days at once is a pause to DASH1 L)
+     c = _card(tw)
+     assert c["status"] == "OPEN" and c["text"].endswith("Not merged yet: a check failed.") and c["expires_at"], c          # tried again in 24 h, never "ran by default"
+     c = _card(ft["22"]); assert c["status"] == "OPEN" and c["expires_at"] and BD._left_h(c) > 0, c            # open on GitHub: it waits - TO2 (a pin moved BY DESIGN): until its 7 days from the card end, then the change and the card close (tests/test_partb_to.py)
+```
+
+### The free rehearsal on ddff245a (fonts folder in, as shard 1 has it): GREEN, rc 0, 979 s.
 
 ### The six shards on ddff245a
 (results when they end)
