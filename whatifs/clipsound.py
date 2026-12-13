@@ -311,27 +311,40 @@ def short_pieces(shots, clips, pl, units, wd, ep):
     code, never the loop) whose sound came back, placed where its shot plays and stretched as its picture is slowed. A Short whose camera is scenes
     (A, B, C) records them in its plan's sounds (`skip`: check short_bed measures the music outside them, as outside the rise and the hits) and keeps
     at least BED_MIN_S of pause outside them: the clip sounds that would leave less are not laid (those clips keep the code-made sound) - unless its
-    plan names its mix's stems (SOUND S2: check short_bed then reads the bed on them, and every clip sound is laid). [] = none."""
+    plan names its mix's stems (SOUND S2: check short_bed then reads the bed on them, and every clip sound is laid). SOUND S3: one request a clip -
+    a later view of a clip's scene lays that clip's sound from its own place in the scene (_from), nothing bought again. [] = none."""
     if not on(): return []
     from whatifs import shorts2 as SH
     paid = [(s, c) for s, c in zip(shots or [], clips or []) if s.get("src") != "loop" and s.get("type") != "still" and c and os.path.isfile(c)]
-    got = sounds([(c, s.get("picture") or s.get("said") or "") for s, c in paid], ep)
-    if paid and not any(got.get(c) for _s, c in paid): _missed(ep)
-    out = []
+    own = {int(s["i"]): c for s, c in paid if s.get("src") != "same"}      # SOUND S3: ONE paid sound a clip - a later view (src "same", UPDATE 1 U17) is a new file of the same clip, never a new request
+    got = sounds([(c, s.get("picture") or s.get("said") or "") for s, c in paid if s.get("src") != "same"], ep)
+    if paid and not any(got.values()): _missed(ep)
+    out, whole = [], {}
     for s, c in paid:
-        p = got.get(c)
-        if not p: continue
-        a, ln, slow = float(s["start"]), float(s["end"]) - float(s["start"]), SH.slow_of(s)
-        if slow > 1.01:
-            try: p = _stretch(p, slow, os.path.join(wd, f"csnd_{s['i']}.wav"))
-            except Exception as e: log(f"the clip sound of shot {s.get('i')} was not stretched ({scrub(e)[:80]}): the clip keeps the code-made sound", "WARN", ep); continue
-        out.append((p, round(a, 3), round(ln, 3)))
+        k0 = int(s["of"]) if s.get("src") == "same" else int(s["i"]); a, ln, slow = float(s["start"]), float(s["end"]) - float(s["start"]), SH.slow_of(s)
+        if k0 not in whole:                                     # the clip's sound, stretched once as its picture is slowed
+            whole[k0] = got.get(own.get(k0))
+            if whole[k0] and slow > 1.01:
+                try: whole[k0] = _stretch(whole[k0], slow, os.path.join(wd, f"csnd_{k0}.wav"))
+                except Exception as e: log(f"the clip sound of shot {k0} was not stretched ({scrub(e)[:80]}): the clip keeps the code-made sound", "WARN", ep); whole[k0] = None
+        p = whole[k0]
+        if p and s.get("src") == "same": p = _from(p, a - float(shots[k0]["start"]), ln, os.path.join(wd, f"csnd_{s['i']}.wav"))      # SOUND S3: from its own place in the scene
+        if p: out.append((p, round(a, 3), round(ln, 3)))
     if out and (pl or {}).get("scenes"):
         if not (pl or {}).get("stems"): out = _room_for_the_bed(out, pl, units, ep)      # SOUND S2: a Short whose plan names its mix's stems lays every clip sound (short_bed reads the bed on them)
         if out:
             sd = dict(pl.get("sounds") or {}); sd["skip"] = list(sd.get("skip") or []) + [[round(a, 2), round(a + ln, 2)] for _p, a, ln in out]
             sd["clips"] = [[round(a, 2), round(a + ln, 2)] for _p, a, ln in out]; pl["sounds"] = sd
     return out
+
+
+def _from(src, at, ln, dst):
+    """SOUND S3: a later view's sound - its clip's own sound (bought once) from second `at` of its scene for `ln` seconds, written to `dst`; None
+    when the sound has less than 0.1 s left there."""
+    import soundfile as sf
+    x, r = sf.read(src, dtype="float32"); i0 = max(0, int(round(float(at) * r))); x = x[i0:i0 + max(1, int(round(float(ln) * r)))]
+    if len(x) < int(0.1 * r): return None
+    sf.write(dst, x, r, subtype="FLOAT"); return dst
 
 
 def _bed_s(pl, units, extra):
