@@ -36,6 +36,7 @@ def test_exploration_needs_a_judge_that_sees(setting, monkeypatch):
 
 def test_the_bench_never_grows_past_its_target(setting, monkeypatch):
     _open(setting, monkeypatch); _exam_row("premise", 90, TS); setting("PREMISE_BENCH_TARGET", "2")
+    monkeypatch.setattr(PRM, "now_utc", lambda: NOW)      # 21E (Duet E2-4): holds its own clock - the bench rows stamped at NOW are judged for age at NOW, never by the machine's date
     lo = _bench("A low premise about tides", 6.0); _bench("A high premise about moons", 7.0)
     monkeypatch.setattr(PRM, "_bench_make", _cands(("A better premise about dust", 9.0)))
     r = PRM.explore_bench(NOW); assert r == {"made": 1, "entered": 1, "displaced": 1}, r

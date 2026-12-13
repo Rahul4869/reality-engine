@@ -165,8 +165,9 @@ def test_r2_the_occasion_heads_up_goes_to_him_only_when_a_special_will_really_be
 
 # ------------------------------------------------------------------ R3: what a Short paid for is used - its drives reach the learning core
 def _whole_short(monkeypatch, sid, when):
-    from whatifs import shorts2 as SH, publish as PUB, notify as NT
+    from whatifs import shorts2 as SH, publish as PUB, notify as NT, premise as PRM
     monkeypatch.setattr(PUB, "email", lambda *a, **k: True); monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
+    monkeypatch.setattr(PRM, "now_utc", lambda: when)      # 21E (Duet E2-4): holds its own clock - the bench row added at `when` is judged for age at `when`, never by the machine's date
     st().append("Premise_Bench", [{"bench_id": f"B{sid}", "premise": f"What if the Moon left tonight {sid}?", "headline": "x", "family": "", "ptype": "collective",
                                    "status": "READY", "claude_score": 9, "gemini_score": 9, "combined": 9, "added": iso(when)}])
     core.set_setting("SHORTS_REVIEW_FIRST_N", "3"); core.set_setting("PSYCHE_TAGS_ON", "TRUE")
