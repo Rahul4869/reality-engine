@@ -1,5 +1,5 @@
 {
- "_note": "UPDATE 1 (13 Dec 2026) U2: the small channels watch of whatifs/smallwatch.py. channels = the 51 channels of the hit-rate count of 12 Dec (47 core what-if channels and 4 of other fields; key = the channel id where the count has it, else its @handle, looked up once by the pipeline). growers = the fastest growing channels of the desk six-month study, on their own ring. A channel of either list is read daily; the word seed in cell SMALL_WATCH_LIST stands for both lists.",
+ "_note": "UPDATE 1 (13 Dec 2026) U2: the small channels watch of whatifs/smallwatch.py. channels = the 51 channels of the hit-rate count of 12 Dec (47 core what-if channels and 4 of other fields; key = the channel id where the count has it, else its @handle, looked up once by the pipeline). growers = the fastest growing channels of the desk six-month study, on their own ring. A channel of either list is read daily; the word seed in cell SMALL_WATCH_LIST stands for both lists. The growers (13 Dec, the 6-month study's list: the biggest AI-made, the fastest growers, the small fast ones) are watched on ring grower; the four references (not AI-made) on ring reference, for technique only: their hits reach the weekly scout, never the idea bench, the writers or cold start.",
  "channels": [
   {
    "key": "@worldsupclose",
@@ -359,5 +359,148 @@
    "field": "core"
   }
  ],
- "growers": []
+ "growers": [
+  {
+   "key": "UCpA0V0RxVbFR1Vy-3sDm2gA",
+   "handle": "@sixequalsthree",
+   "kind": "biggest"
+  },
+  {
+   "key": "UC63KneSeB7YjCLVx0-Jzang",
+   "handle": "@MolliKroni3D",
+   "kind": "biggest"
+  },
+  {
+   "key": "UCAC8vUH_ApYDppT_bEP-gcw",
+   "handle": "@SkyloxStory",
+   "kind": "biggest"
+  },
+  {
+   "key": "UCLmAP-8njftvQtWJKDuBAkw",
+   "handle": "@WhatHappensIf-h4u",
+   "kind": "biggest"
+  },
+  {
+   "key": "UC5q902RpdLkzhzmm8kGvQXg",
+   "handle": "@AbismoCosmos",
+   "kind": "biggest"
+  },
+  {
+   "key": "UCG4Du2Vw0Tj-T8_Pt90qJwg",
+   "handle": "@thehypotheticalroom",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCBV6H_ZzQHW8O1h7NoiaW_w",
+   "handle": "@Borninlore",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCyzmf8dcggFrtsMEjbqbCxw",
+   "handle": "@TheHiddenComet",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCHyBPUGGDkdjZp2UuDAyo0Q",
+   "handle": "@StickManiaw",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCR0BKELTHuNC8AyExwtP-gQ",
+   "handle": "@TheWhatIfAnimator",
+   "kind": "fastest"
+  },
+  {
+   "key": "UCSEMqo6YXfiod_b3AGhY7Tg",
+   "handle": "@OuranosSky",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCUK7e3Qja5d-muR6b-jiZCw",
+   "handle": "@Questionverse1",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCDbn64mgMnk3ZtQAk3m-7fg",
+   "handle": "@ObservableZoom",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCS1wU6D2QcveLA9XFOfevfA",
+   "handle": "@TimeboundWorld",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCx-xygr-IXaa0qlgKUWAknw",
+   "handle": "@Iron-Clock",
+   "kind": "small fast"
+  },
+  {
+   "key": "UC3Olvz2Nh5VwDaFdjCKPlDg",
+   "handle": "@Buzzly-6",
+   "kind": "small fast"
+  },
+  {
+   "key": "UC-ZVcvVfP5ueoaKqfnpKr9Q",
+   "handle": "@WatchSpaceGlitch",
+   "kind": "small fast"
+  },
+  {
+   "key": "UChaXRIr4oVDcYONKGUbamfw",
+   "handle": "@OuterSpacejourney",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCtX6WRgyBP46-awyM4stgIw",
+   "handle": "@WhatIfMarcel",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCQphF-LvookdEXYs54Vogsg",
+   "handle": "@stickadoxy",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCo3Zyc47NHGA22_ce0y8E9w",
+   "handle": "@ArloWhimsy",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCxbkssR8aPcfOEDyTu7bAQA",
+   "handle": "@nerlfield",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCVxZBn217NIJPX3PRf9MbFw",
+   "handle": "@MapKahanii",
+   "kind": "small fast"
+  },
+  {
+   "key": "UCbf5GfoEG3MrLEvHhSsBUUg",
+   "handle": "@OMEGAIF",
+   "kind": "small fast"
+  }
+ ],
+ "references": [
+  {
+   "key": "UCvz84_Q0BbvZThy75mbd-Dg",
+   "handle": "@zackdfilms",
+   "kind": "reference"
+  },
+  {
+   "key": "UCY0VMCLKF6FiYFYGSQmUuNw",
+   "handle": "@KekLolFilms",
+   "kind": "reference"
+  },
+  {
+   "key": "UCphTF9wHwhCt-BzIq-s4V-g",
+   "handle": "@whatifscienceshow",
+   "kind": "reference"
+  },
+  {
+   "key": "UCj5LSbbMjczTInjlL-e42fQ",
+   "handle": "@AumSumswhatif",
+   "kind": "reference"
+  }
+ ]
 }

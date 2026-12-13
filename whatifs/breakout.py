@@ -127,7 +127,24 @@ def short_winner(v, hist):
     a relative winner also needs WINNER_FLOOR_VIEWS public views - 30 views against a usual of 10 never orders a paid follow-up (nor earns a series' day)."""
     base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
     if base: return v >= S("SHORTS_BREAKOUT_X", float) * base and v >= S("WINNER_FLOOR_VIEWS", float), base
-    return v >= S("SHORTS_WINNER_MIN_VIEWS", float), None
+    return v >= max(S("SHORTS_WINNER_MIN_VIEWS", float), S("WINNER_FLOOR_VIEWS", float)), None      # UPDATE 1 U8 (revised): the floor holds with no history too
+
+def apv_min(fmt):
+    """UPDATE 1 U8 (revised): the average percentage viewed a winner of this format needs - WINNER_APV_MIN (A, B), WINNER_APV_MIN_C for C (longer)."""
+    return S("WINNER_APV_MIN_C" if str(fmt or "") == "C" else "WINNER_APV_MIN", float)
+
+def retention_gate(yt_id, published, fmt):
+    """UPDATE 1 U8 (revised, 13 Dec - a follow-up spends his money, so views alone never order one): (passes, plain words). Readable from YouTube
+    Analytics: the engaged share at least WINNER_ENGAGED_MIN and the average percentage viewed at least apv_min(fmt). Not readable yet: passes, and
+    the words say "retention not read" (views and the multiple decide). Both cells at 0: no gate, no words."""
+    emin, amin = S("WINNER_ENGAGED_MIN", float), apv_min(fmt)
+    if emin <= 0 and amin <= 0: return True, ""
+    from whatifs import publish as PUB
+    eng, apv = PUB.yt_retention(yt_id, str(published or "")[:10])
+    if eng is None or apv is None: return True, "retention not read"
+    if emin > 0 and eng < emin: return False, f"not followed: only {eng * 100:.0f}% of its viewers chose to keep watching (a follow-up needs {emin * 100:.0f}%)"
+    if amin > 0 and apv < amin: return False, f"not followed: viewers watched {apv:.0f}% of it on average (a follow-up needs {amin:.0f}%)"
+    return True, f"engaged {eng * 100:.0f}%, watched {apv:.0f}% on average"
 
 def monitor(now=None):
     """Called by the tick. Records the public views at the 24-hour and the 48-hour mark (real-time: YouTube's own numbers are 48 to 72 hours late).
@@ -162,9 +179,15 @@ def monitor(now=None):
             own = {x.get("id") for x in LAD.rows()}                    # ... and it is compared with its own kind only: cut-down reels, pilots and cast reels are other products
             hist = [float(r[col]) for r in st.rows("Monitor48") if r.get("kind") == "short" and r.get(col) not in (None, "") and r.get("yt_id") != y and r.get("video_key") in own]
             hit, base = short_winner(float(row[col]), hist)
+            lr = LAD.row(key) or {}; why = ""
+            if not hit and base and float(row[col]) >= S("SHORTS_BREAKOUT_X", float) * base:      # UPDATE 1 U8 (revised): a near winner held back by the floor says so
+                why = f"not followed: {int(float(row[col]))} views at the {24 if col == 'v24' else 48}-hour mark, under the {S('WINNER_FLOOR_VIEWS', float):,.0f} a follow-up needs"
+            if hit:
+                hit, why = retention_gate(y, pub, lr.get("format"))
             if hit:
                 found.append({"key": key, "yt_id": y, "views": float(row[col]), "base": base, "kind": kind, "mark": 24 if col == "v24" else 48})
                 LAD.order_followup(key, y, float(row[col]), base, 24 if col == "v24" else 48, now)
+            if why and why not in str((LAD.row(key) or {}).get("note") or ""): LAD._set(key, note=LAD._note(LAD.row(key) or {}, why))      # his dashboard reads the ladder row
             continue
         if col != "v48": continue
         hist = [float(r["v48"]) for r in st.rows("Monitor48") if r.get("kind") == kind and r.get("v48") not in (None, "") and r.get("yt_id") != y]

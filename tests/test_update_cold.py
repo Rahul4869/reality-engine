@@ -8,9 +8,9 @@ from whatifs import premise as PRM
 from whatifs import coldstart as R
 
 NOW = dt.datetime(2026, 12, 20, 6, 0, tzinfo=dt.timezone.utc)
-WORDS = ("Your last 3 Shorts each got under 100 views in their first 48 hours: YouTube has shown them to almost nobody yet. So the next Shorts change "
-         "by themselves: topics from what wins on small what-if channels now, and a new title form and opening each time. One check by hand: in YouTube "
-         "Studio, open Content and see if any of them shows a restriction; this ends by itself when a Short passes 100 views.")
+WORDS = ("Your last 3 Shorts each got under 100 views in their first 48 hours: YouTube has shown them to almost nobody yet. How long viewers stay is not "
+         "readable yet, so the topic is changed first: the next Shorts take their topics from what wins on small what-if channels now. One check by hand: in YouTube "
+         "Studio, open Content and see if any of them shows a restriction; this ends by itself when a Short passes 100 views.")      # 13 Dec ruling: it says which of the three it found
 
 
 def shorts(*v48, extra=()):
@@ -66,18 +66,40 @@ def test_paused_he_is_not_told_and_the_row_leaves_by_itself_when_a_short_passes_
 
 def test_the_message_fits_his_phone_whole():
     for hits in ([{"video_id": "h"}], []):
-        t = R.cold_text(100, hits); ss = NT.sentences(t)
-        assert len(ss) == 3 and all(len(s) <= 160 for s in ss), [len(s) for s in ss]
+        for why in R.WHYS:
+            for read in (True, False):
+                t = R.cold_text(100, hits, why, read); ss = NT.sentences(t)
+                assert len(ss) == 3 and all(len(s) <= 160 for s in ss), [len(s) for s in ss]
 
 
 def test_in_cold_start_the_next_topic_answers_a_small_channels_hit(setting, monkeypatch):
     bench = [{"bench_id": "B1", "premise": "What if the Moon fell", "demand_json": ""},
              {"bench_id": "B2", "premise": "What if your bath boiled", "demand_json": '{"video_id": "h1", "multiple": 6}'}]
     monkeypatch.setattr(PRM, "bench_rows", lambda mark_stale=False: [dict(b) for b in bench])
-    monkeypatch.setattr(SH, "_cold", lambda: False)
+    monkeypatch.setattr(SH, "_cold", lambda: "")
     assert SH.pick_topic(fmt="A")["bench_id"] == "B1"
-    monkeypatch.setattr(SH, "_cold", lambda: True); monkeypatch.setattr(R, "cold_hits", lambda now=None: [{"video_id": "h1"}])
-    assert SH.pick_topic(fmt="A")["bench_id"] == "B2"
+    monkeypatch.setattr(R, "cold_hits", lambda now=None: [{"video_id": "h1"}])
+    for why in ("opening", "pace"): monkeypatch.setattr(SH, "_cold", lambda w=why: w); assert SH.pick_topic(fmt="A")["bench_id"] == "B1"      # only the TOPIC reading changes the topic
+    monkeypatch.setattr(SH, "_cold", lambda: "topic"); assert SH.pick_topic(fmt="A")["bench_id"] == "B2"
+
+
+def test_the_cold_start_reads_why_before_it_changes_anything(setting, monkeypatch):
+    from whatifs import publish as PUB, formats as FMT, shortab as AB
+    from whatifs.org import shortseat as SEAT
+    cold(setting); shorts(12, 30, 40); setting("WINNER_ENGAGED_MIN", "0.60"); setting("WINNER_APV_MIN", "70"); setting("WINNER_APV_MIN_C", "50")
+    c = R.cold_start(); assert c["on"] and len(c["yts"]) == 3
+    assert R.cold_why(c)[0] == "topic"                                                                   # offline nothing is readable: the topic is changed first
+    for got, why in (((0.4, 80.0), "opening"), ((0.7, 50.0), "pace"), ((0.7, 85.0), "topic")):
+        monkeypatch.setattr(PUB, "yt_retention", lambda vid, s, g=got: g); assert R.cold_why(c)[0] == why, (got, why)
+    monkeypatch.setattr(PUB, "yt_retention", lambda vid, s: (0.7, 50.0)); R.cold_tell(NOW)
+    assert core.S("COLD_WHY") == "pace" and R.mode() == "pace" and SH._cold() == "pace"
+    rows = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "cold_start"]; assert "leave before the end" in rows[0]["text"], rows
+    setting("SHORT_WPS", "3.0"); setting("SHORT_VIEW_S", "1.8"); assert SEAT._wps() == 3.2                  # PACE: tighter words ...
+    out = AB.views([{"i": 0, "start": 0.0, "end": 2.0, "type": "still", "src": "picture", "move": "orbit"}]); assert len(out) == 2 and out[0]["end"] == 1.0      # ... and a view every 1.5 s
+    setting("COLD_WHY", "opening"); assert SEAT._wps() == 3.0 and len(AB.views([{"i": 0, "start": 0.0, "end": 2.0, "type": "still", "src": "picture", "move": "orbit"}])) == 1
+    core.store().append("Specials", [{"id": "SH9", "kind": "short", "format": "A", "made": core.iso(NOW)}])
+    core.store().append("Monitor48", [{"yt_id": "y9", "video_key": "SH9", "kind": "short", "published": "2026-12-19T10:00:00Z", "v48": 250}])
+    R.cold_tell(NOW); assert core.S("COLD_WHY") == "" and R.mode() == ""                                  # it ends by itself, and so does its reading
 
 
 def test_in_cold_start_the_opening_and_the_title_form_change_from_the_newest_shorts(setting, monkeypatch):

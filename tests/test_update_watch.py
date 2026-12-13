@@ -28,7 +28,10 @@ def test_the_seed_ships_51_small_channels_with_ids_or_handles_and_an_empty_growe
 
 def test_the_list_cell_expands_the_seed_and_takes_a_typed_channel_and_a_grower(setting):
     setting("SMALL_WATCH_LIST", "seed")
-    assert len(SW.entries()) == 51 and {r for r, _k in SW.entries()} == {"small"}
+    e = SW.entries(); sd = SW.seed(); assert len(sd["channels"]) == 51 and len(sd["growers"]) == 24 and len(sd["references"]) == 4      # the desk's growers of 13 Dec
+    assert {r for r, _k in e} == {"small", "grower", "reference"} and len(e) == len({k.lower() for _r, k in e})
+    hs = {str(c.get("handle")).lower() for c in sd["growers"] + sd["references"]}; small = {k.lower() for r, k in e if r == "small"}
+    assert len(e) == 51 + sum(1 for c in sd["growers"] + sd["references"] if str(c["handle"]).lower() not in small and c["key"].lower() not in small) and hs & small      # a grower already watched by its handle is read once
     setting("SMALL_WATCH_LIST", "@onehandle, grower:UCabcdefghijklmnopqrstuv, not a channel")
     assert SW.entries() == [("small", "@onehandle"), ("grower", "UCabcdefghijklmnopqrstuv")]
 

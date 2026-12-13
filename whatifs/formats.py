@@ -611,12 +611,12 @@ def whole_note():
 TITLE_FORMS = ("question", "statement")
 TITLE_STATEMENT = {
     "A": ("The title asks the premise as ONE plain question, in the viewer's own place (your room, your bath, your street), with 'you' or 'your' in it: name that thing in \"subject\" (at most four words) and let the title ask about it.",
-          "The title says the premise as ONE plain statement, in the viewer's own place (your room, your bath, your street): 'you' or 'your' among its first three words and NO question mark (Your bath is boiling): name that thing in \"subject\" (at most four words) and let the title name it."),
+          "The title says the premise as ONE plain statement, in the viewer's own place (your room, your bath, your street): 'you' or 'your' among its first three words, NO question mark and one or two key words in CAPITALS (Your bath is BOILING): name that thing in \"subject\" (at most four words) and let the title name it."),
     "C": ("The title asks the "
           "premise as ONE plain question beginning 'What if', at most 13 words, in everyday words, spoken to the viewer - 'you' or 'your' in it wherever the "
           "idea allows (What if your shadow walked away?) - no date, holiday, news story, real person or brand in it.",
           "The title says the premise as ONE plain statement, at most 13 words, in everyday words, spoken to the viewer: 'you' or 'your' among its first three "
-          "words and NO question mark (Your shadow walks away for a day) - no date, holiday, news story, real person or brand in it."),
+          "words, NO question mark and one or two key words in CAPITALS (Your shadow WALKS AWAY for a day) - no date, holiday, news story, real person or brand in it."),
 }
 
 def title_text(key, form=""):

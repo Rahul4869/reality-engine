@@ -393,7 +393,7 @@ def pick_topic(order=None, now=None, fmt=None):
     from whatifs import touches as TO
     bench = TO.weigh_picks(bench)                                       # PART O O2: his weekly picks weigh the choice (the same list when he picked nothing)
     week = None; order_ = sorted(_lean_order(bench), key=lambda b: _unfit(fmt, b))      # COMPANY C1: stable - inside each kind the bench order and its lean stay
-    if _cold():                                                         # UPDATE 1 U5: in cold start a premise that answers a small channel's hit of the last 14 days comes first (stable)
+    if _cold() == "topic":                                              # UPDATE 1 U5: in cold start (the TOPIC fails) a premise that answers a small channel's hit of the last 14 days comes first (stable)
         from whatifs import coldstart as RSK
         fresh = {str(r.get("video_id")) for r in RSK.cold_hits(now)}
         if fresh:
@@ -475,11 +475,11 @@ def title_form(fmt, ep=None, cold=False):
     return few[int(hashlib.sha1(str(ep).encode()).hexdigest()[:8], 16) % len(few)] if len(few) > 1 else few[0]
 
 def _cold():
-    """UPDATE 1 U5: is cold start on (coldstart.cold_start)? False when it cannot be read."""
+    """UPDATE 1 U5: what cold start changes ("" off, "opening", "pace", "topic": coldstart.mode, the daily run's reading); "" when it cannot be read."""
     try:
         from whatifs import coldstart as RSK
-        return bool(RSK.cold_start()["on"])
-    except Exception as e: log(f"Shorts: cold start was not read ({scrub(e)[:100]})", "WARN"); return False
+        return RSK.mode() if RSK.cold_start()["on"] else ""
+    except Exception as e: log(f"Shorts: cold start was not read ({scrub(e)[:100]})", "WARN"); return ""
 
 def _still_size():
     """A vertical 9:16 picture as large as the long side of the long video's stills (multiples of 16)."""
@@ -1345,7 +1345,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False):
         if brk and order.get("push") and order.get("format") in FMT.SHORTS: fmt = order["format"]      # ROLES B5: the push's Short on a winner keeps the winner's format
         topic = topic or pick_topic(order, now, fmt)                                  # ... then a topic that fits it
         if not topic: log("Shorts: no unused premise on the bench (the weekly research fills it)", "WARN"); return {"ok": False, "skipped": "no topic"}
-        cold = _cold(); choice = dict(hook_for(fmt, hist, ep, cold=cold), title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
+        cold = _cold() == "opening"; choice = dict(hook_for(fmt, hist, ep, cold=cold), title_form=title_form(fmt, ep, cold=cold)); arch = choice["level"]      # UPDATE 1 U5, U6, U7
     est = est_inr(fmt)
     ok, why = G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget_ok(est)
     if not ok:

@@ -54,10 +54,13 @@ def entries(text=None):
         if part.lower() == "seed":
             sd = seed()
             for c in sd.get("channels") or []: add("small", c.get("key") if isinstance(c, dict) else c)
-            for c in sd.get("growers") or []: add("grower", c.get("key") if isinstance(c, dict) else c)
+            for ring, part_ in (("grower", "growers"), ("reference", "references")):      # the references: technique only (the 6-month study's four)
+                for c in sd.get(part_) or []:
+                    if isinstance(c, dict) and str(c.get("handle") or "").lower() in seen: continue      # already watched under its @handle
+                    add(ring, c.get("key") if isinstance(c, dict) else c)
             continue
         ring, _, key = part.rpartition(":")
-        add("grower" if ring.strip().lower() == "grower" else "small", key)
+        add(ring.strip().lower() if ring.strip().lower() in ("grower", "reference") else "small", key)
     return out
 
 
@@ -164,6 +167,7 @@ def run(now=None):
     if not DR.yt_allowed("main"):
         log("small watch: YouTube's quota for today is spent - the small channels are read tomorrow", "WARN"); return {"read": 0, "listed": len(ents), "filed": 0, "missing": []}
     pairs, missing = resolve(ents)
+    pairs = [p for k, p in enumerate(pairs) if p[2] not in {q[2] for q in pairs[:k]}]      # one channel read once (a seed handle and a grower's id can name the same channel)
     DR.yt_spend("main", 2 * len(pairs), "small_watch")      # counted before the requests (v12 DRIFT S7 step 21), 2 units a channel
     have = {str(r.get("video_id")) for r in safe_rows(TAB) if r.get("video_id")}
     rows, read = [], 0
@@ -181,7 +185,7 @@ def run(now=None):
         safe_append(TAB, rows)
         dem = {str(r.get("video_id")) for r in safe_rows("Demand_Signals")}
         add = [{"ts": iso(now), "video_id": r["video_id"], "title": r["title"], "channel": r["channel"], "views": r["views"], "channel_median": r["usual"],
-                "multiple": r["multiple"], "published": r["published"], "used": ""} for r in rows if r["video_id"] not in dem]
+                "multiple": r["multiple"], "published": r["published"], "used": ""} for r in rows if r["video_id"] not in dem and r["ring"] != "reference"]      # a reference is technique only
         if add: safe_append("Demand_Signals", add)      # the idea bench's proof of demand (premise._demand_text), as craft.file_demand files the outlier rank's
     status("small_watch", not missing, ("not read: " + ", ".join(missing[:12])) if missing else f"{read} small channel(s) read")
     log(f"small watch: {read} of {len(ents)} channel(s) read, {len(rows)} new hit(s) at {HIT_X:g} times their channel's usual filed" + (f"; not read: {', '.join(missing[:8])}" if missing else ""))
@@ -203,12 +207,13 @@ def purge(st=None, now=None):
     return n
 
 
-def recent(days=7, now=None):
-    """The hits filed in the last `days` days (by the Short's own age), highest multiple first; purged rows never."""
+def recent(days=7, now=None, refs=False):
+    """The hits filed in the last `days` days (by the Short's own age), highest multiple first; purged rows never; the references' (technique only)
+    only with `refs` (the weekly scout)."""
     now = now or now_utc(); out = []
     for r in safe_rows(TAB):
         t = parse_iso(str(r.get("published") or ""))
-        if r.get("purged") or not r.get("video_id") or not t or (now - t).total_seconds() > days * 86400: continue
+        if r.get("purged") or not r.get("video_id") or not t or (now - t).total_seconds() > days * 86400 or (r.get("ring") == "reference" and not refs): continue
         out.append(r)
     def mult(r):
         try: return float(r.get("multiple") or 0)
@@ -233,4 +238,4 @@ def rising(now=None, n=2):
 def scout_items(now=None, n=15):
     """UPDATE 1 U2 (c): what the weekly scout's model sees of the small channels - this week's hits, as the scout's other items."""
     return [{"small_channel_hit": True, "ring": r.get("ring"), "channel": r.get("channel"), "title": _clean(r.get("title")), "x_median": r.get("multiple"),
-             "len_s": r.get("length_s"), "age_days": r.get("age_d")} for r in recent(7, now)[:n]]
+             "len_s": r.get("length_s"), "age_days": r.get("age_d")} for r in recent(7, now, refs=True)[:n]]

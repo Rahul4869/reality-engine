@@ -236,7 +236,10 @@ def test_c3_a_whole_story_is_planned_one_picture_a_scene_with_today_s_clip_secon
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         txt = open(AB.ass(t, os.path.join(d, "c.ass"), pl, 1080, 1920), encoding="utf-8").read()
-    assert txt.count(",Label,") == 6 and "NEW MOUNTAIN" in txt and "WRONG WAY" in txt and "RIGHT WAY" in txt      # a stage's label once (5 stages + the verdict's), the stamp, the turn's badges
+    def said(style):      # THE ONE PR M1 (13 Dec): a style's words, its Dialogue lines joined in order - with no fonts folder (GitHub's unit tests) the stand-in font is wider and the stamp wraps onto two lines
+        import re
+        return " ".join(" ".join(re.sub(r"\{[^}]*\}", "", ln.split(",", 9)[9]).replace("\\N", " ").split()) for ln in txt.splitlines() if ln.startswith("Dialogue:") and ln.split(",")[3] == style)
+    assert txt.count(",Label,") == 6 and "NEW MOUNTAIN" in said("Stamp") and "WRONG WAY" in said("Badge") and "RIGHT WAY" in said("Badge")      # a stage's label once (5 stages + the verdict's), the stamp, the turn's badges
 
 
 @pytest.fixture

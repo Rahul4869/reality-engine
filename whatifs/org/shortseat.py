@@ -120,7 +120,9 @@ def hook(sc):
 
 def _wps():
     """The words a second a Short is written for: SHORT_WPS (UPDATE 1 U12: 3.0, as winning Shorts speak), or WPM_ESTIMATE's with it at 0."""
-    return S("SHORT_WPS", float) if S("SHORT_WPS", float) > 0 else max(60.0, S("WPM_ESTIMATE", float)) / 60.0
+    if S("SHORT_WPS", float) <= 0: return max(60.0, S("WPM_ESTIMATE", float)) / 60.0
+    from whatifs import coldstart as COLD                     # 13 Dec ruling: cold start's PACE reading - tighter words for the next Shorts
+    return min(COLD.PACE_WPS_MAX, S("SHORT_WPS", float) + COLD.PACE_WPS_ADD) if COLD.mode() == "pace" else S("SHORT_WPS", float)
 
 def _hook_end(units, n_words):
     """When the hook ENDS on the real voice timeline: the end of the unit in which its last word is spoken (None when the timeline has no times)."""

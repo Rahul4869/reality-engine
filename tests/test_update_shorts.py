@@ -79,7 +79,33 @@ def test_a_relative_winner_needs_the_floor_of_public_views_before_a_paid_follow_
     setting("WINNER_FLOOR_VIEWS", "300"); setting("SHORTS_BREAKOUT_X", "3"); setting("BREAKOUT_MIN_HISTORY", "3")
     assert BK.short_winner(30, [10, 10, 10]) == (False, 10) and BK.short_winner(300, [10, 10, 10])[0]
     setting("WINNER_FLOOR_VIEWS", "0"); assert BK.short_winner(30, [10, 10, 10])[0]
-    assert core.DEFAULTS["WINNER_FLOOR_VIEWS"][0] == "300"
+    assert core.DEFAULTS["WINNER_FLOOR_VIEWS"][0] == "1000"                                                 # U8 revised (13 Dec): 1,000, not 300
+
+
+def test_u8_revised_the_gates_read_retention_once_youtube_gives_it(setting, monkeypatch):
+    from whatifs import publish as PUB
+    d = core.DEFAULTS; assert (d["WINNER_ENGAGED_MIN"][0], d["WINNER_APV_MIN"][0], d["WINNER_APV_MIN_C"][0]) == ("0.60", "70", "50")
+    for k in ("WINNER_ENGAGED_MIN", "WINNER_APV_MIN", "WINNER_APV_MIN_C"): setting(k, d[k][0])
+    assert BK.retention_gate("Y", "2026-12-10T00:00:00Z", "A") == (True, "retention not read")              # offline nothing is readable: views and the multiple decide
+    monkeypatch.setattr(PUB, "yt_retention", lambda vid, s: (0.55, 80.0)); ok, why = BK.retention_gate("Y", "", "A"); assert not ok and "55%" in why and "60%" in why, why
+    monkeypatch.setattr(PUB, "yt_retention", lambda vid, s: (0.7, 65.0)); assert not BK.retention_gate("Y", "", "A")[0] and BK.retention_gate("Y", "", "C")[0]      # C's bar is 50
+    monkeypatch.setattr(PUB, "yt_retention", lambda vid, s: (0.7, 75.0)); assert BK.retention_gate("Y", "", "B")[0]
+    setting("SHORTS_WINNER_MIN_VIEWS", "100"); setting("WINNER_FLOOR_VIEWS", "1000"); assert not BK.short_winner(500, [])[0] and BK.short_winner(1000, [])[0]      # the floor with no history too
+
+
+def test_u8_revised_a_relative_winner_held_back_says_which_gate_on_its_ladder_row(monkeypatch, setting):
+    import datetime as dt
+    from tests.test_v12_ladder import _quiet, _short, _row, _monitored, NOW
+    from whatifs import publish as PUB, ladder as LAD
+    for k in ("WINNER_FLOOR_VIEWS", "WINNER_ENGAGED_MIN", "WINNER_APV_MIN", "WINNER_APV_MIN_C"): setting(k, core.DEFAULTS[k][0])
+    _quiet(monkeypatch); st = core.store()
+    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=NOW, v24=100 * (i + 1), v48=300 * (i + 1))      # the usual at 24 hours: 200
+    for k in ("SHF", "SHR", "SHW"): _short(k, "p" + k, 0, now=NOW - dt.timedelta(hours=25))
+    ret = {"yt_SHR": (0.5, 80.0)}; monkeypatch.setattr(PUB, "yt_retention", lambda vid, s: ret.get(vid, (None, None)))
+    _monitored(monkeypatch, {"yt_SHF": 900, "yt_SHR": 5000, "yt_SHW": 5000})
+    assert [f["key"] for f in BK.monitor(NOW)] == ["SHW"] and [q["video_key"] for q in st.rows("Breakout_Queue")] == ["SHW"]
+    assert "under the 1,000 a follow-up needs" in _row("SHF")["note"] and "only 50% of its viewers" in _row("SHR")["note"] and "retention not read" in _row("SHW")["note"]
+    assert LAD.row("SHF") and not [q for q in st.rows("Breakout_Queue") if q["video_key"] in ("SHF", "SHR")]
 
 
 # ------------------------------------------------------------------ U9: the spread's margin

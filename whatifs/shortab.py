@@ -178,6 +178,8 @@ def story_report(sc, fmt):
         t = " ".join(str((sc or {}).get("title") or "").split())
         if "?" in t or not re.search(r"\byou(r|rs)?\b", " ".join(t.split()[:3]), re.I):
             p.append(f"the title '{t[:60]}' is not ONE plain statement with 'you' or 'your' in its first three words and no question mark")
+        caps = [w for w in re.findall(r"[A-Za-z']+", t) if len(w) > 1 and w.upper() == w]      # 6-month study G14: one or two key words in capitals
+        if not 1 <= len(caps) <= 2: p.append(f"the title '{t[:60]}' has {len(caps)} words in capitals; the statement carries one or two key words in CAPITALS")
     return {"scenes": len(beats), "subject": subj, "labels": labels, "verdict": verdict, "problems": p[:6]}
 
 
@@ -299,6 +301,8 @@ def views(shots):
     from whatifs.org import shortseat as SEAT
     step = S("SHORT_VIEW_S", float)
     if step <= 0: return shots
+    from whatifs import coldstart as COLD
+    if COLD.mode() == "pace": step = min(step, COLD.PACE_VIEW_S)      # 13 Dec ruling: cold start's PACE reading - a new view every 1.5 s
     out = []
     for s in shots:
         a0, L = float(s["start"]), float(s["end"]) - float(s["start"])

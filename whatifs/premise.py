@@ -200,7 +200,7 @@ def _cold_fresh():
     """UPDATE 1 U5: the video ids of the small channels' hits of the last 14 days while cold start is on (coldstart.cold_start), else an empty set."""
     try:
         from whatifs import coldstart as RSK
-        return {str(r.get("video_id")) for r in RSK.cold_hits()} if RSK.cold_start()["on"] else set()
+        return {str(r.get("video_id")) for r in RSK.cold_hits()} if RSK.cold_start()["on"] and RSK.mode() == "topic" else set()
     except Exception as e: log(f"cold start not read for the bench: {scrub(e)[:120]}", "WARN"); return set()
 
 COLD_REFILL_N = 3            # UPDATE 1 U5: the premises cold start asks of the bench at least

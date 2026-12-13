@@ -9,6 +9,10 @@ from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting
 COLD_N = 3                  # the newest Shorts read at their 48-hour mark that decide it
 COLD_TELL_DAYS = 7          # he is told at most once in this many days
 COLD_HIT_DAYS = 14          # the small channels' hits a cold-start topic may answer
+WHYS = ("opening", "pace", "topic")      # 13 Dec ruling: what fails, read before anything changes (COLD_WHY)
+PACE_VIEW_S = 1.5           # PACE: a new view at most this often (U17's SHORT_VIEW_S when lower)
+PACE_WPS_ADD = 0.2          # PACE: this many words a second more (U12's SHORT_WPS), never past PACE_WPS_MAX
+PACE_WPS_MAX = 3.2
 
 def cold_start(st=None):
     """{"on", "line", "views", "ids"}: on = each of the newest COLD_N Shorts the pipeline made (Specials, kind short) that have a 48-hour reading
@@ -21,18 +25,43 @@ def cold_start(st=None):
                  key=lambda m: (str(m.get("published") or ""), str(m.get("video_key") or "")))[-COLD_N:]
     try: views = [float(m["v48"]) for m in mon]
     except (TypeError, ValueError): return out
-    return dict(out, on=len(views) == COLD_N and all(v < line for v in views), views=views, ids=[str(m.get("video_key")) for m in mon])
+    return dict(out, on=len(views) == COLD_N and all(v < line for v in views), views=views, ids=[str(m.get("video_key")) for m in mon],
+                yts=[(str(m.get("yt_id") or ""), str(m.get("published") or "")[:10]) for m in mon])
+
+def cold_why(c):
+    """13 Dec ruling (the cold start reads WHY first): YouTube Analytics' engaged share and average percentage viewed of the newest Shorts (`c`) -
+    engaged under WINNER_ENGAGED_MIN = "opening" (they swipe away at once); engaged fine but most under their format's U8 bar (breakout.apv_min) =
+    "pace" (they leave before the end); both fine, or not readable yet = "topic" (the topic or the reach)."""
+    from whatifs import publish as PUB, breakout as BK, ladder as LAD
+    got = []
+    for key, (yt, pub) in zip(c.get("ids") or [], c.get("yts") or []):
+        eng, apv = PUB.yt_retention(yt, pub) if yt else (None, None)
+        if eng is not None and apv is not None: got.append((eng, apv, BK.apv_min((LAD.row(key) or {}).get("format"))))
+    if not got: return "topic", None
+    emin = S("WINNER_ENGAGED_MIN", float)
+    if emin > 0 and sum(g[0] for g in got) / len(got) < emin: return "opening", got
+    if sum(1 for g in got if g[2] > 0 and g[1] < g[2]) * 2 > len(got): return "pace", got
+    return "topic", got
+
+def mode():
+    """What cold start changes now: "" (off), "opening", "pace" or "topic" - the daily learning run's reading (COLD_WHY), cheap for every reader."""
+    w = str(S("COLD_WHY") or "").strip().lower()
+    return w if w in WHYS else ""
 
 def cold_hits(now=None):
     """The small channels' hits of the last COLD_HIT_DAYS days (smallwatch.recent), highest multiple first - what a cold-start topic answers."""
     from whatifs import smallwatch as SW
     return SW.recent(COLD_HIT_DAYS, now)
 
-def cold_text(line, hits):
-    """His words (three sentences, each whole on his phone): what the near-zero views mean, what changes by itself, the one hand check."""
+def cold_text(line, hits, why="topic", read=True):
+    """His words (three sentences, each whole on his phone): what the near-zero views mean, WHICH of the three it found and what changes by itself,
+    the one hand check."""
     n = int(line)
-    what = ("So the next Shorts change by themselves: topics from what wins on small what-if channels now, and a new title form and opening each time."
-            if hits else "So the next Shorts change by themselves: a new title form and opening each time, and topics from small what-if channels' hits once they come.")
+    what = {"opening": "Most viewers swipe away in the first seconds, so the next Shorts change by themselves: a new opening, first line and title form each time.",
+            "pace": "Viewers stay at the start but leave before the end, so the next Shorts change by themselves: a new picture every 1.5 seconds and tighter words."}.get(why)
+    if not what:
+        lead = "Viewers who see them stay, so the topic or reach is what fails" if read else "How long viewers stay is not readable yet, so the topic is changed first"
+        what = lead + (": the next Shorts take their topics from what wins on small what-if channels now." if hits else ": the next Shorts take topics from small what-if channels' hits as they come.")
     return (f"Your last {COLD_N} Shorts each got under {n} views in their first 48 hours: YouTube has shown them to almost nobody yet. " + what +
             f" One check by hand: in YouTube Studio, open Content and see if any of them shows a restriction; this ends by itself when a Short passes {n} views.")
 
@@ -43,11 +72,14 @@ def cold_tell(now=None, st=None):
     st = st or store(); now = now or now_utc(); c = cold_start(st)
     if not c["on"]:
         if c["line"] > 0: NT.close_key("cold_start|", "a Short passed the line", prefix=True)
+        if S("COLD_WHY"): set_setting("COLD_WHY", "")
         return ""
+    why, got = cold_why(c)
+    if S("COLD_WHY") != why: set_setting("COLD_WHY", why); log(f"cold start reads {why}: {got or 'retention not readable yet'}", "WARN")
     from whatifs.manage import paused
     if paused(): return ""
     t = parse_iso(str(S("COLD_TOLD_AT") or ""))
     if t and now - t < dt.timedelta(days=COLD_TELL_DAYS): return ""
-    aid = NT.send("cold_start", cold_text(c["line"], cold_hits(now)), tier="now", expires_h=24 * COLD_TELL_DAYS, dedupe_key="cold_start|" + now.strftime("%Y-%m-%d"))
+    aid = NT.send("cold_start", cold_text(c["line"], cold_hits(now), why, got is not None), tier="now", expires_h=24 * COLD_TELL_DAYS, dedupe_key="cold_start|" + now.strftime("%Y-%m-%d"))
     set_setting("COLD_TOLD_AT", iso(now)); log(f"cold start: the newest {COLD_N} Shorts read {c['views']} public views at 48 hours (line {c['line']:g}) - he was told", "WARN")
     return aid
