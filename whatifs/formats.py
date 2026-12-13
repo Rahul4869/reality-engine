@@ -379,7 +379,9 @@ SHORT_BRIEF = {
           "PASSED since second 0 as a number and a unit (0.3 seconds, 5 minutes, 6 days), climbing from scene to scene; (3) verdict - the largest consequence, with its "
           "label, and \"verdict\": the answer to the title's question in exactly two words, stamped on the last scene; its line is left unfinished, ending in '...', "
           "so that the end runs into the start. Every scene's picture shows the subject in the viewer's world at that moment: every scene follows from the "
-          "title's question, in order. The numbers live in the labels (the hook may say one)."),
+          "title's question, in order. THE BEATS IN TIME (UPDATE2 E1): inside the first 12 seconds (by the third scene) one scene shows what it does at YOUR scale - your body, your room or your street; before the verdict, ONE twist the viewer did not expect - "
+          "what everyone would guess turns out wrong, in one scene; the verdict's scene is the biggest picture of the Short, its peak. "
+          "The numbers live in the labels (the hook may say one)."),
     "B": ("FORMAT B \"YOUR FIRST DAY ...\", A NUMBERED SERIES TOLD TO YOU. The premise becomes a place the viewer lives in for a day (your first day on Mars, "
           "4,000 m under the sea, with no gravity): give the series its stem in \"series\" (at most 40 characters, beginning with 'Your'); the title is the stem "
           "and the day of the series as the prompt names it (SERIES DAY), e.g. 'Your First Days on Mars (Day 1)'. Name the place or thing of the premise in "
@@ -387,7 +389,9 @@ SHORT_BRIEF = {
           "seconds; the hook shorter), in this order: (1) arrive - the viewer arrives, a person-height view of the place, its sentence spoken to the viewer: it speaks to 'you' (you step out, your window); (2) hour - one scene for each moment of the day, each "
           "with \"label\": the clock of the day (07:00, 09:30), climbing; exactly once, two scenes in a row have the roles \"wrong\" - the way most people would do it - and "
           "\"right\" - the right way (each with its own label); (3) next - the evening, its line says what tomorrow brings. Give \"bar\": ONE word for what fills "
-          "through the day (OXYGEN, HEAT, LOAD); the screen shows it filling. The numbers live in the labels (the hook may say one)."),
+          "through the day (OXYGEN, HEAT, LOAD); the screen shows it filling. THE BEATS IN TIME (UPDATE2 E1): inside the first 12 seconds (by the third scene) one scene shows what the place does at YOUR scale - your body, your room or your street; "
+          "the wrong / right pair is the twist the viewer did not expect; the last scene of the hours, before the evening, is the biggest picture of the "
+          "Short, its peak. The numbers live in the labels (the hook may say one)."),
     "C": ("FORMAT C \"THE WHOLE STORY\": the whole what-if, from its first second to its end, told to the viewer INSIDE THIS ONE SHORT. The title asks the "
           "premise as ONE plain question beginning 'What if', at most 13 words, in everyday words, spoken to the viewer - 'you' or 'your' in it wherever the "
           "idea allows (What if your shadow walked away?) - no date, holiday, news story, real person or brand in it. Name "
@@ -403,7 +407,9 @@ SHORT_BRIEF = {
           "that stage's label. (3) verdict - the last 3 or 4 scenes, under a label at least as late as the last stage's: the largest consequence; \"verdict\": "
           "the answer to the title's question in exactly two words, stamped on the last scene. The very LAST sentence is FINISHED and spoken to 'you': it ends "
           "with a full stop, never with '...'. Nothing is held back for another video: never 'full video', 'part 2', 'next time', 'tomorrow' at the end, "
-          "'follow' or 'stay tuned'. The numbers live in the labels (the hook may say one)."),
+          "'follow' or 'stay tuned'. THE BEATS IN TIME (UPDATE2 E1): inside the first 12 seconds (by the third scene) one scene shows what it does at YOUR scale - your body, your room or your street; the wrong / right pair is the twist "
+          "the viewer did not expect, before the peak; the verdict's scenes are the biggest picture of the Short, its peak. The numbers live in the labels "
+          "(the hook may say one)."),
 }
 SHORT_SCENES = ("PICTURES. One picture a SCENE: what the screen shows while the scene's sentence is said - the subject itself, close and bright (B's arrival: the place itself, at person height), in the viewer's "
                 "own world (a phone screen in daylight shows it plainly), never the same picture twice. The FIRST scene's picture is seen through the viewer's "
