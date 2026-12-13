@@ -170,7 +170,7 @@ def tick(now=None):
     except Exception as e: rows = []; log(f"HD gate: tab {TAB} could not be read this tick - no Short waiting for HD was looked at: {scrub(e)[:160]}", "WARN")      # CI-2: never in silence
     from whatifs import notify as NT
     for r in rows:
-        if NT.too_old(r, now, keys=("made", "ts", "uploaded")):                     # MEND3 M7 (Duet R12): a Short waiting since before a long pause is passed over and kept
+        if NT.old_hold(r, r.get("vid"), now, keys=("made", "ts", "uploaded"), what="Short" if r.get("kind") == "short" else "video"):      # REST W4: asked once; MEND3 M7 (Duet R12): a Short waiting since before a long pause is passed over and kept
             if not str(r.get("note") or "").startswith(OLD_NOTE):                   # private - marked once, never finished at the first tick after a Resume; nothing deleted
                 try: _set(r["vid"], note=OLD_NOTE); log(f"HD gate: {r.get('vid')} went up more than {S('CARD_OLD_DAYS', float):g} days ago - kept private, not made public by itself")
                 except Exception as e: log(f"HD gate: {r.get('vid')} is too old to finish; its mark was not written: {scrub(e)[:120]}", "WARN")

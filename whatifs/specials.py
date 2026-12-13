@@ -563,7 +563,7 @@ def ready_sweep():
         if r.get("status") != "AWAITING_APPROVAL": continue
         mine = [m for m in msgs if m.get("kind") in ("special_ready", "special_review") and m.get("episode_id") == r.get("id")]
         if not mine or mine[-1].get("kind") != "special_ready" or mine[-1].get("status") != "DEFAULTED": continue
-        if NT.too_old(mine[-1]): continue                          # MEND3 M6: a card older than CARD_OLD_DAYS (a long pause) is never asked again: nothing posted
+        if NT.old_hold(mine[-1], r.get("id"), what="Short" if r.get("kind") == "short" else "video"): continue      # MEND3 M6: a card older than CARD_OLD_DAYS (a long pause) is never asked again: nothing posted; REST W4: he is asked once
         try:
             if str(_ready_silence(mine[-1])).startswith("posted"): n += 1
         except Exception as e: log(f"a special his silence should post was not posted, tried again at the next tick: {scrub(e)[:160]}", "WARN", r.get("id"))

@@ -628,7 +628,7 @@ def eye_sweep():
     for e in st.rows("Episodes"):
         if e.get("status") != "AWAITING_APPROVAL": continue
         mine = [m for m in msgs if m.get("kind") == "floor_eye" and m.get("episode_id") == e.get("episode_id")]
-        if mine and mine[-1].get("status") == "DEFAULTED" and not NT.too_old(mine[-1]) and _approve_eye(e["episode_id"], mine[-1]): n += 1      # MEND3 M6: never one older than CARD_OLD_DAYS
+        if mine and mine[-1].get("status") == "DEFAULTED" and not NT.old_hold(mine[-1], e["episode_id"]) and _approve_eye(e["episode_id"], mine[-1]): n += 1      # MEND3 M6: never one older than CARD_OLD_DAYS; REST W4: he is asked once
     return n
 
 def register():

@@ -41,6 +41,7 @@ KINDS = {
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
     **_kinds(CARD, "money", "budget"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself
     **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
+    **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
     # INFORM, what was done - by group
@@ -89,6 +90,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
     "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
     "budget": "New tools wait: money",      # the tools join part B (h2)
+    "old_private": "Old video kept private",      # REST W4
 }
 
 def title_of(ref, start=False):
@@ -178,6 +180,39 @@ def too_old(row, now=None, keys=("created",)):
 
 PROTECTIVE = {"risk_gone"}      # MEND3 M2 (the desk's ruling, 13 Dec 2026; Duet R4): a protective default (the uploads close for a video gone from YouTube: reversible - an upload after
 #                                a real take-down is not) is never lapsed, renewed or hidden by the stale filter; late, it RUNS at the first tick, as before DASH1 (the lock alarm says so, with its undo tap)
+
+OLD_KIND = "old_private"      # REST W4 (the desk's design, 13 Dec 2026): a video a sweep or the HD gate passes over for its age (M6, M7) - ONE row, asked once; neither in DEFAULTS nor PROTECTIVE
+OLD_PUBLISH, OLD_KEEP = "OLDVID PUBLISH", "OLDVID KEEP"
+
+def old_hold(row, ref, now=None, keys=("created",), what="video"):
+    """REST W4: is the video `ref` (a film's episode id, a special's id, a Short's YouTube id) passed over because `row` is older than CARD_OLD_DAYS
+    (`too_old`) and his "Publish it" has not waived that for it? Passed over: he is asked once (`old_ask`). After his "Publish it" the caller sends it
+    down its own checked path, the same as a fresh one - the tap itself publishes nothing."""
+    if not too_old(row, now, keys) or old_waived(ref): return False
+    old_ask(ref, what); return True
+
+def old_waived(ref):
+    """REST W4: did he tap "Publish it" on the one row about this video?"""
+    return any(r.get("kind") == OLD_KIND and r.get("episode_id") == str(ref) and r.get("status") == "ANSWERED" and str(r.get("answer") or "").upper().startswith(OLD_PUBLISH)
+               for r in store().rows("Owner_Actions"))
+
+def old_ask(ref, what="video"):
+    """REST W4: ONE row a video, whatever became of it (key old_private|<ref>): which video, that it is kept private, Publish it / Leave it private.
+    No tap: it stays private and the row leaves by itself after CARD_OLD_DAYS (item 638). Never raises; the row id or ""."""
+    key = f"{OLD_KIND}|{ref}"
+    try:
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
+        d = S("CARD_OLD_DAYS", float); vid = title_of(ref, start=True)
+        txt = (f"{vid} was made more than {d:g} days ago, so it was not published by itself: it is kept private. "
+               f"Publish it: it goes through the same checks as a new {what} and goes up only if they pass. Leave it private: it stays private.")
+        return send(OLD_KIND, txt, [("Publish it", f"{OLD_PUBLISH} {ref}"), ("Leave it private", f"{OLD_KEEP} {ref}")], episode=str(ref), tier="week",
+                    default="it stays private", expires_h=d * 24, dedupe_key=key)
+    except Exception as e: log(f"the old {what} {ref} kept private was not told: {scrub(e)[:120]}", "WARN"); return ""
+
+def _old_answer(row, choice):
+    if str(choice).upper().startswith(OLD_PUBLISH): return "it goes through its checks at the next run and goes up only if they pass."
+    return "it stays private."
+register(OLD_KIND, on_answer=_old_answer)
 
 def renewable(row, now=None):
     """DASH1 L (the desk's rule, 13 Dec 2026): a row whose deadline ended more than CARD_LAPSE_H hours ago (a pause, an outage) but whose card is younger
