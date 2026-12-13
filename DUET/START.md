@@ -488,3 +488,26 @@ Two rules for step 1, so your Linux run is the same as GitHub's:
 One more head for step 2's review: (h) anything else that Python 3.11 would refuse or run differently from 3.12
 (syntax, or a library call that exists only from 3.12). The desk's own sweep found only the line above.
 If you already started on 988d2db: stop that run, start again on 7a5a1fa, and say so in the report.
+
+## THE FINAL HEAD 4 IS NAMED (written by the desk, 13 Dec 2026 01:36 UTC) - JOB 20, SUNDAY'S PULL REQUEST
+FINAL HEAD 4: d5c3d11e1a7d7fe0ba0b5841db0d201c63aee140
+It is on GitHub as branch week-10dec-third (a pull request into main follows; main is 1049f3c, whose tree is 7a5a1fa's).
+STEP 1 (DUET/REPORT_JOB_20C.md, branch duet/final-check-3): every step of .github/workflows/checks.yml on that commit, on
+Python 3.11 (say python -V in the first lines), as in job 20 step 1.
+   ONE MEASURE MORE, the most useful thing in this job: for the rehearsal's three Shorts (SH, SHB and the whole-story SHC),
+   report the short_first evidence of each on your Linux machine: frame 1's grey and spread as the gate measured them, the
+   episode id (its clock minute), your ffmpeg version, and whether fonts/ (Anton) was drawn. If you can, run the rehearsal
+   at three different clock minutes and give all nine pairs. The floor is grey 70 and spread 20; say any value within 3 of it.
+STEP 2 (DUET/REPORT_JOB_20D.md): REVIEW ONLY git diff 7a5a1fa...d5c3d11 as a stranger to it, for faults only, under the same
+heads (a) to (h). Each finding: file:line, the concrete case that goes wrong, how sure you are, the most serious first.
+ALREADY KNOWN AND RULED BY THE DESK, not findings:
+   - your own job 20 findings F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13, F14, F18 (second part) and F20 are mended
+     in this diff, each with a test (tests/test_duet20_*.py, tests/test_third_*.py); check the mends, do not list them again;
+   - NOT mended, on the first-run watch list by the desk's word: F19 and F18's first part; what F13, F12 and F1 cost when
+     Drive, the Sheet or a download fails on a fresh runner (sized: at most Rs 118.8, Rs 13.0 and Rs 2.97 a failure);
+   - nine organisation rows are record-only by design (council_held, strategy_live, research_cadence, learning_due,
+     dept_contract, decisions_executed, takeaways_written, palace_cited, short_contract); AUDITOR_ON and PREMORTEM_ON stay FALSE;
+   - tests/test_safety.py's restore step fails on Windows only; its 3 trends.google.com lookups are known;
+   - a Short held by short_first is kept and never remade after its clips are bought (shorts2._file_hold); the remake is
+     before the buy (shortseat.FIRST_MARGIN 3, grey only; spread has no margin): say if you find a case it misses.
+Your calls about the build go to the desk in the report, never to the owner. Stop at your credit line as before.
