@@ -1,6 +1,6 @@
-JOB 22 FINAL: RED on 86dfffe: the delta proof: see below; findings outside your expected bed range, each check passing: SHC202612140040 short_bed 15.3 dB, SHC202612140110 short_bed 17.6 dB, SHC202612140110 short_bed 17.6 dB
+JOB 22 FINAL: RED on 86dfffe: the delta proof: see below; findings outside your expected bed range, each check passing: SHC202612140040 short_bed 15.3 dB, SHC202612140110 short_bed 17.6 dB
 
-Written 23:12 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
+Written 23:18 UTC 13 Dec. Part 2 head cf51f96600740 (week-10dec-cand, the last head); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
 
 Setup: Linux, Python 3.11.18, ffmpeg, the pip set of checks.yml, none of the pipeline's keys in the env (this machine's own git and cloud
@@ -12,7 +12,6 @@ the unit suite runs with no fonts folder, as on GitHub, where the font step come
 
 Outside your EXPECTED bed of 15.5 to 17.5 dB (the check itself passes; its own limit is 6 to 26 dB), so a finding, not a red:
 - EP202612140040: SHC202612140040 short_bed 15.3 dB (PASS): on the made file the voice is -15.1 dBFS and the bed -30.4 dBFS: 15.3 dB under it (6 to 26); an accent on 33 of 33 scene changes
-- EP202612140110: SHC202612140110 short_bed 17.6 dB (PASS): on the made file the voice is -15.1 dBFS and the bed -32.7 dBFS: 17.6 dB under it (6 to 26); an accent on 33 of 33 scene changes
 - EP202612140110: SHC202612140110 short_bed 17.6 dB (PASS): on the made file the voice is -15.1 dBFS and the bed -32.7 dBFS: 17.6 dB under it (6 to 26); an accent on 33 of 33 scene changes
 
 - s2 FAILED tests/test_dash1_yardstick.py::test_nothing_before_the_first_post_a_closing_line_then_nothing
@@ -55,15 +54,25 @@ index b945f02..36aa567 100644
 With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_rest_w7_weekly_yardstick.py, 4 tests) pass at 00:10, 05:00,
 10:00, 12:00, 18:31, 21:00 and 23:59 UTC. No test-only mend fits: the test is right to expect day 4.
 
+### Two side notes on the delta proof (not reds of the head)
+- tests/test_dash_panel.py::test_home_stays_within_its_height_at_390_and_no_view_scrolls_sideways_at_360 SKIPPED here ("no headless
+  Chrome or Edge, or no node"), which WI_NO_SKIPS=1 counts as a failure, so the delta run ends rc=1 with 1640 passed and this one skip.
+  This machine has no Chrome and none installs here (Ubuntu's chromium is a snap; the browser download is refused). GitHub's
+  ubuntu runner ships Chrome, so there it runs. I could not prove it either way; its shard of the whole suite will say the same.
+- While the delta files ran, something asked trends.google.com three times (this machine's proxy refused it: no answer came back).
+  The unit step says "no keys, no network"; on GitHub that request would reach Google. Candidates: research.collect_trends (the
+  drift book's weekly look O1 goes through research._http) or manage.trend_scout outside fake mode. I am narrowing it to the test
+  with a request log over the 24 files that touch research, drift or trend_scout; the id follows here.
+
 
 ## Step 1: the unit suite, six parts as checks.yml splits them (RE_SHARD=i/6, WI_NO_SKIPS=1, python -m pytest tests -q)
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 268 tests so far, 0 failed so far | 0 |
-| 2 | running, 331 tests so far, 1 failed so far | 1 |
-| 3 | running, 383 tests so far, 0 failed so far | 0 |
-| 4 | running, 136 tests so far, 0 failed so far | 0 |
+| 1 | running, 298 tests so far, 0 failed so far | 0 |
+| 2 | running, 447 tests so far, 1 failed so far | 1 |
+| 3 | running, 406 tests so far, 0 failed so far | 0 |
+| 4 | running, 148 tests so far, 0 failed so far | 0 |
 | 5 | running, 384 tests so far, 1 failed so far | 1 |
 | 6 | running, 312 tests so far, 0 failed so far | 0 |
 
