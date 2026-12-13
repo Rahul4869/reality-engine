@@ -1,4 +1,4 @@
-JOB 22 PART 2: RUNNING on 58eb445 (not a verdict yet): suite 0 of 6 parts green so far, steps green, 0 of 19 rehearsals ok so far, no red yet
+JOB 22 PART 2: RED on 58eb445: s5 FAILED tests/test_dash1_yardstick.py::test_the_line_counts_his_days_from_the_first_post
 
 Written 21:16 UTC 13 Dec. Part 2 head 58eb44543c1c (week-10dec-cand); part 1 head 7ba2f83. CREDIT: USD 302 of 500 used (the last reading I was
 given; the stop is USD 450).
@@ -9,7 +9,7 @@ the unit suite runs with no fonts folder, as on GitHub, where the font step come
 
 ## Reds
 
-None so far.
+- s5 FAILED tests/test_dash1_yardstick.py::test_the_line_counts_his_days_from_the_first_post
 
 
 ### R1 (PRODUCT, a clock fault; red from 18:30 to 24:00 UTC every day): tests/test_dash1_yardstick.py, both tests
@@ -45,11 +45,11 @@ With this mend both yardstick files (tests/test_dash1_yardstick.py, tests/test_r
 
 | part | state | red |
 |---|---|---|
-| 1 | running, 71 tests so far, 0 failed so far | 0 |
+| 1 | running, 87 tests so far, 0 failed so far | 0 |
 | 2 | running, 1 tests so far, 0 failed so far | 0 |
 | 3 | running, 1 tests so far, 0 failed so far | 0 |
 | 4 | running, 84 tests so far, 0 failed so far | 0 |
-| 5 | running, 40 tests so far, 1 failed so far | 0 |
+| 5 | running, 59 tests so far, 1 failed so far | 1 |
 | 6 | running, 106 tests so far, 0 failed so far | 0 |
 
 Watched by name, tests/test_patch2_whole.py::test_the_atmosphere_timing_tool_makes_its_video: not reached yet
