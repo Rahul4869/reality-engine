@@ -242,8 +242,10 @@ def lapse(rows, now=None, tell=True):
         except Exception as e: log(f"the stale row {r.get('id')} was not closed: {scrub(e)[:120]}", "WARN")
     if n: log(f"{n} owner row(s) whose time ended more than {S('CARD_LAPSE_H', float):g} hours ago closed as {LAPSED}: no default ran")
     if n and tell:
+        from whatifs.manage import paused
         late = any(not aged(r, now) for r in rows)                      # DASH1 B2: a row closed by age alone was not "from before the pause"
-        txt = (f"{n} old item{'s' if n != 1 else ''} {'from before the pause' if late else 'open more than ' + format(S('CARD_OLD_DAYS', float), 'g') + ' days'} "
+        when = "from before the pause" if paused() else "whose time had long passed"      # MEND3 M5 (b): no resume time is on record - "the pause" only while it stands
+        txt = (f"{n} old item{'s' if n != 1 else ''} {when if late else 'open more than ' + format(S('CARD_OLD_DAYS', float), 'g') + ' days'} "
                f"{'were' if n != 1 else 'was'} closed. Nothing was posted, merged or changed.")
         try:
             store().append("Owner_Actions", [{"id": _new_id(), "created": iso(now), "tier": "week", "kind": "lapsed", "episode_id": "", "text": txt, "buttons": "[]",
@@ -809,7 +811,8 @@ def _default_alarms_gone(now=None):
             if a.get("status") not in ("OPEN", "QUEUED") or not k.startswith(pre): continue
             c = by.get(k[len(pre):])
             if not c or c.get("status") in ("OPEN", "QUEUED"): continue      # a card not on record is never closed by a guess; an open card keeps its alarm
-            why = ("the default ran at a later try" if c.get("status") == "DEFAULTED" else "you answered the message" if c.get("channel") not in ("", "self", None)
+            why = ("the default ran at a later try" if c.get("status") == "DEFAULTED" else "its message closed with nothing done, so the default was not tried again"      # MEND3 M5 (a)
+                   if c.get("status") == LAPSED else "you answered the message" if c.get("channel") not in ("", "self", None)
                    and not str(c.get("answer") or "").startswith("done: ") else "the message was settled")
             store().update("Owner_Actions", "id", a["id"], {"status": "ANSWERED", "answered_at": iso(now), "answer": (SELF_CLOSED + ": " + why)[:120], "channel": "self"}); n += 1
     except Exception as e: log(f"the alarms of failed defaults were not closed: {scrub(e)[:120]}", "WARN")

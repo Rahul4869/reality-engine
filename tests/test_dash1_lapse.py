@@ -63,7 +63,7 @@ def test_the_one_line_appears_once_on_both_screens_and_leaves_by_itself(monkeypa
     for h in (24 * 30, 24 * 29, 24 * 20): _card("special_ready", h)
     NT.expire_defaults(); NT.expire_defaults()
     lines = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "lapsed"]
-    assert len(lines) == 1 and lines[0]["text"] == "3 old items from before the pause were closed. Nothing was posted, merged or changed."
+    assert len(lines) == 1 and lines[0]["text"] == "3 old items whose time had long passed were closed. Nothing was posted, merged or changed."
     assert lines[0]["status"] == "ANSWERED" and lines[0]["channel"] == "self"                         # closed: never "Needs you", never a tap
     assert [r["id"] for r in NT.group_rows("decided")] == [lines[0]["id"]] and not NT.needs()
     from whatifs import dash as DS
