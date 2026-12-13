@@ -924,9 +924,22 @@ def _probe(path):
     w, h = (int(x) for x in pr.stdout.strip().split(",")[:2]); return w, h
 
 
+FRAME_TRIES = 3                  # SOUND S4 (the desk's ruling, 13 Dec 2026): a frame of a made file read short is read again, in all this many times ...
+FRAME_WAIT_S = 0.5               # ... this long apart; still short, the check that asked FAILS "the frame at X s could not be read" (never 0% words)
+
+
 def _frame(path, t, w, h):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120).stdout
-    return np.frombuffer(raw[:w * h * 3], np.uint8).reshape(h, w, 3) if len(raw) >= w * h * 3 else None
+    """One frame of a made file at second t (h x w x 3, RGB). SOUND S4: ffmpeg's exit and the read's length are checked - a short read (a busy
+    machine) is tried again, FRAME_TRIES in all; still short it raises "the frame at X s could not be read", never None, so a check that could not
+    look fails with those words (check short_type: "could not measure: ...") and never reads 0% words."""
+    import time
+    why = ""
+    for k in range(FRAME_TRIES):
+        if k: time.sleep(FRAME_WAIT_S)
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, t):.3f}", "-i", path, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120)
+        if r.returncode == 0 and len(r.stdout or b"") >= w * h * 3: return np.frombuffer(r.stdout[:w * h * 3], np.uint8).reshape(h, w, 3)
+        why = f"ffmpeg exit {r.returncode}, {len(r.stdout or b'')} of {w * h * 3} bytes"
+    raise RuntimeError(f"the frame at {t:g} s could not be read ({why}, {FRAME_TRIES} tries)")
 
 
 def text_height(img, y0, y1, boxed=False, fill=None):
