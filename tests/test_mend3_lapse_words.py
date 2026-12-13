@@ -29,7 +29,8 @@ def test_the_line_says_the_pause_only_while_it_stands(monkeypatch, setting):
     NT._ensure_handlers(); monkeypatch.setattr(NT, "_ensure_handlers", lambda: None)
     monkeypatch.setitem(NT.DEFAULTS, "build_wait", lambda row: None)
     a1 = _card(24 * 5); NT.lapse([r for r in _rows() if r["id"] == a1])
-    assert [r["text"] for r in _rows() if r.get("kind") == "lapsed"] == ["1 old item whose time had long passed was closed. Nothing was posted, merged or changed."]
+    e = core.parse_iso(next(r for r in _rows() if r["id"] == a1)["expires_at"]).astimezone(NT.IST)    # REST W5 (a pin moved by design): the day his answer was due
+    assert [r["text"] for r in _rows() if r.get("kind") == "lapsed"] == [f"1 old item due on {e.day} {e:%b} was closed. Nothing was posted, merged or changed."]
     setting("PAUSED", "TRUE")
     a2 = _card(24 * 6); NT.lapse([r for r in _rows() if r["id"] == a2], now=core.now_utc() + dt.timedelta(seconds=2))
     assert "1 old item from before the pause was closed. Nothing was posted, merged or changed." in [r["text"] for r in _rows() if r.get("kind") == "lapsed"]
