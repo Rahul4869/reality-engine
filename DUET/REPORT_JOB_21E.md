@@ -403,6 +403,12 @@ the same one cause. Each is red as shipped and green with SHORT_HOOK_SCORE_ON FA
 So E1-3 is ten red tests. No test-only mend: the expected figures are his money limits. The mend stays the desk's (see above).
 
 ### The six shards on ddff245a
+DISK NOTE (my machine, not the product): around 11:00-11:30 UTC this machine's disk allowance ran out (old test folders from
+earlier rounds in /tmp). Every shard took a stretch of "OSError: [Errno 28] No space left on device" errors (about 200-250 each) and the
+calendar run of 1 Jan errored the same way. I cleared the old folders (27 GB free again). Nothing is counted from that stretch: every id a
+shard reported as ERROR or FAILED is run again on ddff245a (same settings: WI_NO_SKIPS=1, no fonts folder), and 1 Jan runs again.
+Shards 2, 3 and 5 ended (rc 1, 2 h 42 to 2 h 45; their reds that are not disk errors are the known ones). The shards' own time limit
+(21000 s) was paused so that the slow machine cannot cut a shard short.
 (results when they end)
 ## E2. THE CALENDAR (running; first date done)
 
