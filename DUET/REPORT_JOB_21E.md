@@ -147,6 +147,42 @@ index b2054f1..7753072 100644
      assert NT.name("floor_eye") == "Watch before it posts" and NT.name("hd_blocked") == "Video kept private" and NT.name("ypp_tier") == "Apply for monetisation"
 ```
 
+E1-3 (PRODUCT, money; seen in shard 1, then run alone). Two red tests in tests/test_joinb.py, one cause: the new first-line
+score (UPDATE2 H2, SHORT_HOOK_SCORE_ON ships TRUE; costguard line short_hook_score, 1 judge call at Rs 1.4256 per Short).
+- tests/test_joinb.py::test_j3_the_yield_line_the_budget_card_and_the_alarm_offer_one_figure_even_with_the_library_full
+  tests/test_joinb.py:234: AssertionError: (6375, 6380) - assert 6375 == 6375 and 6380 <= 6375 (G.month_need_inr(now=DEC))
+  The fault: with the sound library full, a full December now needs Rs 6,380, and the highest figure his budget card, the
+  yield line and the alarm can offer is Rs 6,375 (G.cells_most_inr / budget_figure). So the card tells him "Tap Set Rs 6,375"
+  for a month that does not fit at Rs 6,375 - a false message on his money, and the month must yield after he did as told.
+  With SHORT_HOOK_SCORE_ON FALSE the need is about Rs 6,363 and the test is green.
+  Mend: the desk's choice, a product change - let budget_figure / cells_most_inr reach the month's real need (with the hook
+  line), or make room for the line inside the old ceiling. Not mine to pick: both move a money limit.
+- tests/test_joinb.py::test_j7_guard_b_at_5800_in_january_a_repair_starts_from_the_free_part_and_the_bridge_stays
+  tests/test_joinb.py:285: AssertionError: {'room_inr': 4890.0, ...} assert (78.0 == 61)
+  The reserve's bridge for January at Rs 5,800 is now Rs 78: Rs 61 + 12 Shorts x Rs 1.43 (with the hook score off it is 61
+  again and the test passes). The rest of the guard holds at 78 (the month fits, all 12 Shorts, the repair starts).
+  TEST-ONLY MEND, only if the desk keeps the hook line as it is (it is a fixed number moving with a new line, not a limit):
+```
+diff --git a/tests/test_joinb.py b/tests/test_joinb.py
+index d795263..b31ea2f 100644
+--- a/tests/test_joinb.py
++++ b/tests/test_joinb.py
+@@ -278,11 +278,11 @@ def test_j7_guard_a_at_6375_with_the_reserve_unspent_a_repair_starts_with_no_car
+ 
+ 
+ def test_j7_guard_b_at_5800_in_january_a_repair_starts_from_the_free_part_and_the_bridge_stays(setting, monkeypatch):
+-    """Guard (b): Rs 61 of the reserve bridges January at Rs 5,800; the repair starts from the free part; afterwards the month still fits (all 12 Shorts)
++    """Guard (b): Rs 78 of the reserve bridges January (21E: Rs 61 before UPDATE2 H2 - the first-line judge, 12 Shorts x Rs 1.43) at Rs 5,800; the repair starts from the free part; afterwards the month still fits (all 12 Shorts)
+     and the reserve still covers the bridge."""
+     from tests.test_tools_partb_money import JAN
+     BLD, started = _repair_door(setting, monkeypatch, JAN, 5800)
+-    sp0 = G.split(); assert sp0["reserve_bridge_inr"] == 61 and sp0["fits"] and sp0["fit"] == 12, sp0
++    sp0 = G.split(); assert sp0["reserve_bridge_inr"] == 78 and sp0["fits"] and sp0["fit"] == 12, sp0
+     assert G.build_room_inr() < BLD.est_inr() <= G.build_room_inr(repair=True), (G.build_room_inr(), G.build_room_inr(repair=True))
+     assert BLD.request_build("REPAIR. a traceback", "repair") and len(started) == 1 and not _waits(), (started, _waits())
+     sp1 = G.split()
+```
+
 ### The six shards on ddff245a
 (results when they end)
 ## E2. THE CALENDAR (next)
