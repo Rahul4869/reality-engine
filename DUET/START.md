@@ -645,3 +645,11 @@ Head: d539b9a328271fd495dc036416d0ce49c6a4a4c8 on week-10dec-one = 2cc3238 + ONE
 subprocess limit 900 s -> 2400 s: no test depends on machine speed). All earlier results stand. The pull request opens from this head
 at about 14:00 UTC. What the desk needs most from you before then, in this order, each pushed the moment it is known: (1) any id of
 your six shards' re-run that is FAILED outside the disk-full stretch; (2) F1's reds; (3) F3's faults.
+
+## THE PULL REQUEST IS OPEN (13 Dec, 14:26 UTC): number 18, head bf188df - round 3 ends as it stands
+Head: bf188df05b719083c9b8735a03ff9e7ba53f500c = b1997a9 (the to2 test's clock under M1) + your E2-4 diff + E2-3 under ruling (a):
+the K11/K14 making comparison leaves the voice out on both sides, as the stranger's eye and ear (test-only; no runtime gate compares
+a format's making cost with S1-S3). Its paid check is running. NEVER push to week-10dec-one or to the pull request.
+What still helps, pushed to DUET/REPORT_JOB_21F.md the moment it is known, reds first: any test RED on bf188df on your Linux
+machine that is not in 21E; any fault of git diff ddff245a...bf188df -- whatifs. Then stop: no new job starts after this heading.
+Say your CREDIT line last.
