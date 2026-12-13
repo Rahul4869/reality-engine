@@ -100,8 +100,9 @@ def community_post(now=None):
 
 def head(kind="daily", now=None):
     """The morning message's head: numbers and facts, at most 8 lines and 700 characters, no greeting and no filler - a line appears only when it
-    has something to say. Sunday's is the weekly message, with the week's numbers. UPDATE2 G11: the weekly message keeps the room of its
-    community post (community_post, two lines) before the desk's line - the lines above it give up that room, never the alarms and "Needs you"."""
+    has something to say. Sunday's is the weekly message, with the week's numbers. UPDATE2 G11: the weekly message carries its community
+    post (community_post, two lines) before the desk's line, only in the room its lines leave inside 8 lines and 700 characters - never in the
+    place of an alarm, "Needs you" or any line above it (a week without that room has no post)."""
     from whatifs import notify as NT, scoreboard as SB
     now = now or now_utc(); loc = now.astimezone(IST)
     lines = [f"{'Weekly' if kind == 'weekly' else 'Morning'} message, {loc:%a %d %b}"]
@@ -136,8 +137,8 @@ def head(kind="daily", now=None):
     try: dl = DK.brief_line(now)
     except Exception as e: dl = ""; log(f"the morning head's desk line was not built: {scrub(e)[:120]}", "WARN")
     tail = dl or (f"Answers to your inputs: {ans}" if ans else "")
-    post = community_post(now) if kind == "weekly" else ""                           # UPDATE2 G11: its room is kept, as the desk's
-    if post: tail = post + ("\n" + tail if tail else "")
+    post = community_post(now) if kind == "weekly" else ""                           # UPDATE2 G11: only in the room the lines above leave
+    if post and len(lines) + 2 + bool(tail) <= 8 and len("\n".join(lines)) + len(post) + len(tail) + 2 <= 700: tail = post + ("\n" + tail if tail else "")
     k = 8 - len(tail.splitlines()) if tail else 8
     if tail: return NT.whole("\n".join(lines[:k]), 700 - len(tail) - 1) + "\n" + tail      # CODEREVIEW_B9_2 C: the desk's slot is reserved - the cut never takes his answers
     return NT.whole("\n".join(lines[:8]), 700)

@@ -18,6 +18,10 @@ def test_the_next_long_video_gives_the_weeks_question():
     assert "This week's community post, ready to paste:\nWhat would you do first if the Moon fell?" in top and "Needs you" in top, top
     assert len(top) <= 700 and len(top.splitlines()) <= 8, top
     assert "community post" not in DG.head("daily", now)
+    from whatifs import notify as NT
+    for k in range(6): NT.send("pipeline_stop", f"Alarm number {k}: something needs a look.", tier="now", dedupe_key=f"g11|{k}")
+    top = DG.head("weekly", now)
+    assert "community post" not in top and top.count("ALARM open:") >= 4, top                  # a full week: the alarms keep their places, no post
 
 
 def test_the_bench_stands_in_and_nothing_planned_sends_no_block():
