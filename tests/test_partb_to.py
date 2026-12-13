@@ -147,7 +147,7 @@ def _month_short_by_a_little(setting):
     setting("SHORTS_PER_MONTH", "11"); setting("BUILDS_ON", "TRUE")                                         # the month's videos leave the build only the maintenance part
     setting("BUDGET_FLOOR_INR", "6000"); setting("BUDGET_CEILING_INR", "6000")      # JOINB (TO x M): under M's split 10 Shorts at Rs 6,370 left Rs 200 (the build started); at Rs 6,000 with 11 the room is Rs 119 and a budget under M's ceiling Rs 6,375 holds it - set at the join
 
-def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_that_holds_it(github, setting):
+def test_to1b_a_build_the_1st_cannot_start_either_gets_one_card_with_the_budget_that_holds_it(github, setting, clock):      # THE ONE PR (13 Dec): the clock held - the room grows as the month runs out (red from 13 Dec ~05 UTC)
     ans, sent = github; _month_short_by_a_little(setting)
     assert not BLD.request_build(SPEC, "tweak") and len(_rows("build_wait")) == 1
     k = BLD._key({"spec": SPEC, "kind": "tweak"}); now = core.now_utc(); _last_month(k, now)
@@ -173,14 +173,14 @@ def test_to1b_his_silence_on_the_second_months_card_drops_the_build(github, sett
     c = _card(c["id"]); assert c["status"] == "DEFAULTED" and c["answer"] == "dropped: it is not built" and BLD.waiting() == [], c
     assert BLD.start_waiting(BLD._first_of_next_month(now) + dt.timedelta(days=1)) == []                      # never a third month
 
-def test_to1g_a_repair_the_room_does_not_hold_gets_the_choice_at_once(github, setting):
+def test_to1g_a_repair_the_room_does_not_hold_gets_the_choice_at_once(github, setting, clock):      # THE ONE PR: the clock held (as to1b)
     _month_short_by_a_little(setting)
     assert not BLD.request_build("REPAIR. a traceback", "repair")
     c = _rows("build_wait")[0]; k = BLD._key({"spec": "REPAIR. a traceback", "kind": "repair"}); y = BLD.holds_at(BLD.est_inr(), G.build_room_inr(repair=True), True)
     assert y and json.loads(c["buttons"]) == [[f"Set {y:,}", f"BUDGETSET {y} {k}"], ["Wait for the 1st", f"WAIT1ST {k}"]], c["buttons"]
     assert c["default_action"] == "built on the 1st" and f"A budget of Rs {y:,} would, and it starts at once; Set makes it your budget for this month and every month after, until you change it." in c["text"]
 
-def test_to1_the_budget_said_really_holds_the_build(setting):
+def test_to1_the_budget_said_really_holds_the_build(setting, clock):      # THE ONE PR: the clock held (as to1b)
     """holds_at is read on the safe side: with the budget it names, the door (governor.build_room_inr) holds the build."""
     _month_short_by_a_little(setting); est = BLD.est_inr()
     y = BLD.holds_at(est, G.build_room_inr()); assert y and G.build_room_inr() < est

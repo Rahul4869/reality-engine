@@ -53,4 +53,4 @@ def test_picture_check_covers_the_opening_window(setting):
 def test_technique_library_columns_are_appended_not_moved():
     cols = core.TABS["Technique_Library"]
     assert cols[:12] == ["ts", "video_id", "title", "channel", "views", "hook_device", "first_3s_visual", "cut_rhythm", "sound_moment", "payoff_structure", "evidence", "source_url"]
-    assert cols[12:] == ["applies_when", "status", "value_case"]
+    assert cols[12:] == ["applies_when", "status", "value_case", "mark"]      # THE ONE PR: UPDATE 1 U11 added "mark" (notdone.py) - a pin moved by design

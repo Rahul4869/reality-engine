@@ -303,7 +303,8 @@ def test_j7_guard_d_when_the_reserves_free_part_is_under_the_repairs_need_the_ca
     from tests.test_partb_to import _month_short_by_a_little
     started = []; real = BLD._book; monkeypatch.setattr(BLD, "_book", lambda inputs, est: started.append(inputs) or real(inputs, est))
     _month_short_by_a_little(setting)
-    assert G.build_room_inr(repair=True) < BLD.est_inr(), G.build_room_inr(repair=True)
+    need = round(G.build_room_inr(repair=True) + 50.0, 2); monkeypatch.setattr(BLD, "est_inr", lambda *a, **k: need)      # THE ONE PR (13 Dec): the case held by
+    assert G.build_room_inr(repair=True) < BLD.est_inr(), G.build_room_inr(repair=True)                                     # construction - the room grows as the month's long slots pass (red from 13 Dec 05 UTC)
     assert not BLD.request_build("REPAIR. a traceback", "repair") and not started and len(_waits()) == 1
 
 
