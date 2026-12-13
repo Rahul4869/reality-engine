@@ -288,7 +288,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if kind == "short":
         from whatifs import shorts2 as SH, formats as FMT                 # PART B C: the writing of a format of more scenes costs more (formats.short_scale)
         if shots is not None:
-            paid = [s for s in shots if s.get("src") != "loop" and s.get("type") != "still"]; n_clips = len(paid); pics = sum(1 for s in paid if s.get("src") == "picture") or (1 if paid else 0)
+            paid = [s for s in shots if s.get("src") not in ("loop", "same") and s.get("type") != "still"]; n_clips = len(paid); pics = sum(1 for s in paid if s.get("src") == "picture") or (1 if paid else 0)
             if any(s.get("sight") for s in shots): pics = sum(1 for s in shots if s.get("src") == "picture") + 1      # PR14: every sight is a made picture (a clip's start or a moving still) and frame 1 may be made once more
             hero_s = sum(int(s.get("buy") or CL.buy(float(s["end"]) - float(s["start"]))[1]) for s in paid)
             sec = float(seconds or (shots[-1]["end"] if shots else 0))

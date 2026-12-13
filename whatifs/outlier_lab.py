@@ -13,19 +13,30 @@ def _search():
                                             "relevanceLanguage": "en", "safeSearch": "strict"}, headers=gheaders(), timeout=30).json()
     return [{"id": i["id"]["videoId"], "title": i["snippet"]["title"]} for i in r.get("items", []) if i.get("id", {}).get("videoId")]
 
+def _small():
+    """UPDATE 1 U4: the small channels' hits of the last 14 days (smallwatch, measured at 3 times their channel's usual views or more), highest multiple
+    first - what the lab watches while the wide daily search stays ended (OBS_LAB_ENDS_ON)."""
+    from whatifs import smallwatch as SW
+    return [{"id": r["video_id"], "title": r.get("title") or ""} for r in SW.recent(14) if r.get("video_id")]
+
+def watch_inr():
+    """UPDATE 1 U4: the rupees one watch is assumed to cost before it starts - OBS_WATCH_EST_INR a watched minute, OUTLIER_LAB_SECONDS long (was Rs 1.0)."""
+    return S("OBS_WATCH_EST_INR", float) * S("OUTLIER_LAB_SECONDS", int) / 60.0
+
 def run():
-    if S("OBS_LAB_ENDS_ON", bool): return []                                   # v12 V5 step 6: the daily watching call has ended (FALSE = the lab as built)
+    small = S("OBS_LAB_ENDS_ON", bool)                                         # v12 V5 step 6: the wide daily search has ended (FALSE = the lab as built)
+    if small and not S("SMALL_WATCH_ON", bool): return []                      # UPDATE 1 U4: with it ended the lab watches only the small channels' hits, an extra that yields first
     if not S("OUTLIER_LAB_ON", bool): return []
     from whatifs import governor as G, orchestra as OR
     if not OR.heavy_allowed(what="Outlier Lab"): return []
     seen = {r.get("video_id") for r in store().rows("Outlier_Lab")}
-    try: cands = [c for c in _search() if c["id"] not in seen][:S("OUTLIER_LAB_DAILY", int)]
+    try: cands = [c for c in (_small() if small else _search()) if c["id"] not in seen][:S("OUTLIER_LAB_DAILY", int)]
     except Exception as e: log(f"Outlier Lab search failed: {scrub(e)[:100]}", "WARN"); return []
     from whatifs.models import ask_video
     from whatifs import craft as CR
     done = []
     for c in cands:
-        ok, why = G.extras_allowed(1.0, "outlier")
+        ok, why = G.extras_allowed(watch_inr(), "outlier")                    # UPDATE 1 U4: growth allowance, then production first - never money a video needs
         if not ok: log(f"Outlier Lab paused: {why}"); break
         card = ask_video("You are a short-form video craft analyst. Watch only what you are given. Describe the TECHNIQUE, never the content to copy. "
                          "JSON only: {hook_device, first_frame, cut_rhythm, sound_moment, caption_style, why_it_works, how_to_adapt}",

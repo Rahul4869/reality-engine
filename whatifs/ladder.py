@@ -422,7 +422,8 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
         from whatifs import notify as NT
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
         NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short on its topic is being made within {int(hours)} hours "
-                f"(paid from the breakout fund or the reserve). Nothing to do; Stop it means no follow-up is made. https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
+                f"(paid from the breakout fund or the reserve). Nothing to do; Stop it means no follow-up is made. "
+                + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
                 tier="now", urgent=True, default="the follow-up is made", expires_h=hours, dedupe_key=f"breakout|{yt_id}")
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
@@ -541,7 +542,7 @@ def first_comment(now=None):
             for k, v in (("a", "va"), ("b", "vb")): tot[a.get(k)] = tot.get(a.get(k), 0) + int(a.get(v) or 0)
         for i, v in tot.items():
             if i and row(i): _set(i, votes=v)
-    mk, done, every, n = now.strftime("%Y-%m"), {a.get("short") for a in asks}, max(1, S("FIRST_COMMENT_EVERY", int)), 0
+    mk, done, every, n = now.strftime("%Y-%m"), {a.get("short") for a in asks} | own_done(), max(1, S("FIRST_COMMENT_EVERY", int)), 0      # UPDATE 1 U18: one channel comment a Short - its own question wins
     pub = sorted(((parse_iso(r.get("posted")), r) for r in rows() if r.get("yt_id") and not str(r.get("id") or "").startswith("BRK") and parse_iso(r.get("posted"))), key=lambda x: x[0])
     pub = [(t, r) for t, r in pub if t.strftime("%Y-%m") == mk]
     for k, (t, r) in enumerate(pub, 1):
@@ -553,6 +554,56 @@ def first_comment(now=None):
         asks.append({"short": r["id"], "yt": r["yt_id"], "cid": cid, "a": got[1]["id"], "b": got[2]["id"], "ta": _title(got[1]), "tb": _title(got[2]),
                      "text": got[0], "at": iso(now), "read": "", "va": 0, "vb": 0}); n = 1; changed = True; break
     if changed: set_setting("FIRST_COMMENT_STATE", json.dumps(asks[-60:]))
+    return n
+
+# ------------------------------------------------------------------ UPDATE 1 U18: the channel's own first comment under each Short (SHORT_OWN_COMMENT_ON)
+OWN_HOURS = 48                   # a Short public longer ago than this gets no first comment (it went out before the switch, or YouTube kept none in time)
+OWN_KEEP = 60                    # OWN_COMMENT_STATE keeps the newest this many
+_LOWER = {"you", "your", "the", "a", "an", "all", "every", "everyone", "everything", "we", "our", "there", "it", "no", "nobody", "one", "people", "humans"}
+
+def own_done():
+    """The Shorts that already carry the channel's own first comment (OWN_COMMENT_STATE): {short id}."""
+    try: return {str(a.get("short")) for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict)}
+    except (TypeError, ValueError): return set()
+
+def own_text(r, link=""):
+    """One plain question from the Short's own premise, by rule (no model call; no ask for likes, subscribers or shares): 'If <the what-if>, what
+    would you do first?'; with `link` (its long video is public) a second paragraph 'Full story: <link>'. "" when the row has no premise or title."""
+    p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
+    if p.lower().startswith("what if "): p = p[8:].strip()
+    if not p: return ""
+    w = p.split()[0]
+    if w.lower() in _LOWER: p = w.lower() + p[len(w):]
+    return f"If {p}, what would you do first?" + (chr(10) * 2 + "Full story: " + link if link else "")
+
+def _long_link(r, st):
+    """The youtu.be link of the long video made about this Short (its ladder row's episode_id) once that video is LIVE, else ""."""
+    ep = str(r.get("episode_id") or "")
+    e = next((x for x in st.rows("Episodes") if x.get("episode_id") == ep), None) if ep else None
+    return f"https://youtu.be/{e['yt_id']}" if e and e.get("yt_id") and str(e.get("status") or "").upper() == "LIVE" else ""
+
+def own_comment(now=None):
+    """UPDATE 1 U18 (SHORT_OWN_COMMENT_ON): every Short public under OWN_HOURS with no first comment of the channel yet gets ONE (own_text, through
+    publish.yt_comment, the youtube.force-ssl scope the sign-in holds); kept on OWN_COMMENT_STATE by YouTube's comment id, so a Short is never
+    commented twice. Never while paused. YouTube's API cannot pin a comment: pinning stays his optional tap. Returns the comments YouTube kept."""
+    if not S("SHORT_OWN_COMMENT_ON", bool): return 0
+    from whatifs.manage import paused
+    if paused(): return 0
+    from whatifs import publish as PUB
+    from whatifs.core import set_setting
+    now = now or now_utc(); st = store()
+    try: state = [a for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict)]
+    except (TypeError, ValueError): state = []
+    done, n = {str(a.get("short")) for a in state}, 0
+    for r in rows():
+        t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
+        if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
+        link = _long_link(r, st); text = own_text(r, link)
+        if not text: continue
+        cid = PUB.yt_comment(r["yt_id"], text)
+        if not cid: log(f"ladder: YouTube kept no first comment under Short {sid} - tried again at the next pass", "WARN"); continue
+        state.append({"short": sid, "yt": r["yt_id"], "cid": cid, "at": iso(now), "link": link}); done.add(sid); n += 1
+    if n: set_setting("OWN_COMMENT_STATE", json.dumps(state[-OWN_KEEP:]))
     return n
 
 def even_odd(now=None, days=30):

@@ -10,7 +10,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 6; Google's voice, engine `gemini`, is its whole stand-by).
 - Cadence: at most 4 long videos a month, on Sat (US Eastern); 3 standalone Shorts a week, 12 a month at most - every topic starts as a Short and the promote rule picks the long video's topic (`whatifs/ladder.py`); spin-offs: the Case Files countdown and the monthly Deep Trial.
-- Size: 179 code modules, 1388 settings, 120 Sheet tabs, 25 GitHub workflows.
+- Size: 182 code modules, 1410 settings, 121 Sheet tabs, 25 GitHub workflows.
 
 ## 2. How it runs
 - Code: the Python package `whatifs/` runs on GitHub Actions (`python -m whatifs.cli <command>`). State lives in one Google Sheet (tabs and columns are
@@ -326,9 +326,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Cost_Log | 17 | ts, episode_id, item, provider, units, inr ... |  |
 | Run_Log | 5 | ts, job, episode_id, level, message |  |
 | Revenue_Log | 4 | month, source, inr_received, note |  |
-| Trend_Brief | 5 | week, kind, item, detail, source |  |
+| Trend_Brief | 6 | week, kind, item, detail, source, mark |  |
 | Lessons | 4 | ts, lesson, evidence, applies_to |  |
-| Playbook | 13 | rule_id, department, rule, metric, source, evidence ... | the older research rulebook (whatifs/playbook.py); NOT a Palace playbook |
+| Playbook | 14 | rule_id, department, rule, metric, source, evidence ... | the older research rulebook (whatifs/playbook.py); NOT a Palace playbook |
 | Strategy_Log | 7 | ts, dimension, action, name, replaces, mean_at_change ... |  |
 | Analytics | 28 | episode_id, yt_id, pulled, views, avg_view_pct, avg_view_sec ... |  |
 | Repairs | 5 | ts, file, error, result, pr |  |
@@ -341,7 +341,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Voice_Check | 7 | ts, voice, source, listed, synth_ok, multi_speaker_ok ... |  |
 | Premise_Scores | 16 | ts, episode_id, round, premise, headline, source ... |  |
 | Craft_Notebook | 5 | added, note, applies_to, priority, active |  |
-| Technique_Library | 15 | ts, video_id, title, channel, views, hook_device ... | the outlier-video library (techniques seen in other channels' outliers); NOT the learning core |
+| Technique_Library | 16 | ts, video_id, title, channel, views, hook_device ... | the outlier-video library (techniques seen in other channels' outliers); NOT the learning core |
 | Owners_Cut | 11 | ts, episode_id, round, inside_scene, weirdness_hook, emotional_peaks ... |  |
 | Script_Previews | 11 | draft_id, created, status, premise, title, hook ... |  |
 | Dash_Acks | 5 | ts, id, verb, ok, note |  |
@@ -361,6 +361,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Reach | 6 | key, date, video_id, impressions, ctr, updated |  |
 | Breakout_Scores | 8 | ts, episode_id, format, score, grade, weakest ... |  |
 | Obs_Pairs | 17 | id, week, ring, chan, chan_h, small ... |  |
+| Small_Watch | 15 | id, ts, ring, channel, channel_id, video_id ... |  |
 | Monitor48 | 7 | yt_id, video_key, kind, published, v24, v48 ... |  |
 | Breakout_Queue | 7 | ts, video_key, status, plan, left, due ... |  |
 | Jury_Log | 7 | ts, episode_id, stage, judge, order, ranking ... |  |
@@ -458,6 +459,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |
 | whatifs/clips.py | The clip market (D6): the clip models as the provider's own pages state them, the rule that picks the best-ranked model the month's plan can pay, the request built from a model's row, and clips bought and priced by the second. |
 | whatifs/clipsound.py | Real sound for each moving clip: a video-to-audio model on fal makes the sound of what the clip shows, laid under the voice (CLIP_SOUND_ON). |
+| whatifs/coldstart.py | Cold start: the newest Shorts all under the line at 48 hours - topics, title form and opening change by themselves; he is told once a week. |
 | whatifs/community.py | The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. |
 | whatifs/contract.py | Feature Contract: every promised feature is a named HARD check at a stage, judged from real evidence; a FAIL holds the episode and sends the owner a decision message. |
 | whatifs/core.py | Settings, storage (Google Sheet or local rehearsal store), logging, cost log and Google sign-in. |
@@ -503,6 +505,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
 | whatifs/models.py | Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. |
 | whatifs/motion.py | The motion ladder (Visual Production, D6): the moving seconds of a video as a budget - placed by code on lines that can show a whole clip, cut by one rule the renderer and the checks share, and found again on the finished file. |
+| whatifs/notdone.py | The mark of every technique the outside learning files (done by us, can do now, needs) and the weekly not-done lines. |
 | whatifs/notify.py | The one owner-messaging layer with no-spam tiers; every owner message goes through notify.send(). |
 | whatifs/observatory.py | The Breakout Observatory (D2): a fixed watch-list, a hit and its sibling of the same channel, both watched blind on the closed sheet of the aspect map, patterns counted by code, one bridge into the arm book. |
 | whatifs/occasions.py | Calendar-aware special reels: the special-reel slots go first to the month's best-loved occasions. |
@@ -547,6 +550,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/showfx.py | The trial's signature devices drawn by code at render time (reconstruction stack, HUD, jury meter, exhibit pins, teacup, letterbox). |
 | whatifs/similarity.py | Script similarity guard: a MinHash fingerprint of every final script, compared with the last 10. |
 | whatifs/slop.py | Slop Guard: one 0-100 'AI slop' risk score per video from existing measurements. |
+| whatifs/smallwatch.py | The small channels' daily watch: their Shorts at 3 times their channel's usual views, filed as proof of demand. |
 | whatifs/sound.py | Sound design: code-generated textures under the shots, per-world beds, story events and a music bed that moves. |
 | whatifs/specials.py | Specials: short cast reels that are not episode cut-downs (cast intro, occasion reels). |
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
@@ -1060,6 +1064,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
 | Card | Kind | Class | Group | If you do not answer |
 |---|---|---|---|---|
+| Shorts not shown yet | cold_start | inform | posted | nothing changes; it is reported in the morning message |
 | Marked made for kids | kids_flag | alarm | needs | nothing changes; it is reported in the morning message |
 | Policy watch | policy | alarm | needs | nothing changes; it is reported in the morning message |
 | Uploads locked | risk_lock | alarm | needs | nothing changes; it is reported in the morning message |

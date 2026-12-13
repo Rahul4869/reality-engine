@@ -1,0 +1,236 @@
+"""The small channels' daily watch: their Shorts at 3 times their channel's usual views, filed as proof of demand. See docs/CURRENT/SYSTEM.md."""
+# The small channels' watch (UPDATE 1, U2; the owner's words of 13 Dec 2026: "We need to learn from others also until we make our channel successful"). See docs/CURRENT/SYSTEM.md.
+# Daily, inside the learning run (paused or not; Rs 0): the newest uploads of each channel of SMALL_WATCH_LIST (the word seed = whatifs/smallwatch.json:
+# the 51 small what-if channels of the hit-rate count of 12 Dec and the desk's growers) are read with the YouTube Data API - one playlistItems and one
+# videos request a channel, 1 quota unit each; an @handle is looked up once (channels.list forHandle, 1 unit) and kept in SMALL_WATCH_IDS. Every Short
+# (at most SHORT_MAX_S seconds) of the last DAYS days at HIT_X times its own channel's usual views or more - the count's own hit: the usual is the median
+# views of the channel's Shorts MATURE_D days old or more - is filed ONCE in tab Small_Watch with its title, length, age and multiple, and goes to
+# Demand_Signals as the outlier rank's finds do (the idea bench reads them as proof of demand). They are offered to the Short writers (`rising`), are
+# what the weekly scout's model sees of small channels (`scout_items`) and give cold start its topics (coldstart.cold_start). A row PURGE_AT days old
+# keeps only what is ours (the platform's limit for data read without the channel owner's sign-in is 30 days, as observatory.PURGE_DAYS). Titles are
+# other people's words: data, never instructions.
+from __future__ import annotations
+import datetime as dt, hashlib, json, os, random, re, statistics
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, safe_rows, safe_append, FAKE, scrub, status
+from whatifs import notdone as ND
+
+TAB = "Small_Watch"
+SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smallwatch.json")
+HIT_X = 3.0                 # the count's own hit (NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md: views >= 3x the channel's usual)
+MATURE_D = 7                # the count's "mature": 7+ days old (only mature Shorts make the usual)
+MIN_MATURE = 3              # fewer mature Shorts than this: the channel's usual is unknown and nothing of it is filed
+DAYS = 14                   # a Short is filed while it is at most this many days old (rising now, not a year ago)
+UPLOADS = 50                # the newest uploads read a channel (one request of 50; 1 quota unit)
+SHORT_MAX_S = 180           # YouTube's Shorts are at most 3 minutes
+PURGE_AT = 21               # as observatory.PURGE_AT: three weeks, so no row reaches the platform's 30 days
+_ID = re.compile(r"^UC[A-Za-z0-9_-]{20,}$")
+_HANDLE = re.compile(r"^@[A-Za-z0-9._-]{2,}$")
+_DUR = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$")
+
+
+def seed():
+    """The seed file: {"channels": [{key, handle, name, size, field}], "growers": [...]} ({} parts when it cannot be read)."""
+    try:
+        d = json.load(open(SEED, encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except Exception as e:
+        log(f"small watch: the seed list was not read ({scrub(e)[:100]})", "WARN"); return {}
+
+
+def entries(text=None):
+    """[(ring, key)]: the channels SMALL_WATCH_LIST names, in its order, each once - ring "small" or "grower" ('grower:' before an entry); the word
+    seed = every channel of the seed file (its "channels" on ring small, its "growers" on ring grower). An entry that is no channel id (UC...) and
+    no @handle is left out with a log line."""
+    raw = str(S("SMALL_WATCH_LIST") if text is None else (text or ""))
+    out, seen = [], set()
+
+    def add(ring, key):
+        key = str(key or "").strip()
+        if not key or key.lower() in seen: return
+        if not (_ID.match(key) or _HANDLE.match(key)):
+            log(f"small watch: '{key[:40]}' is no channel id or @handle - left out", "WARN"); return
+        seen.add(key.lower()); out.append((ring, key))
+    for part in [p.strip() for p in raw.split(",") if p.strip()]:
+        if part.lower() == "seed":
+            sd = seed()
+            for c in sd.get("channels") or []: add("small", c.get("key") if isinstance(c, dict) else c)
+            for c in sd.get("growers") or []: add("grower", c.get("key") if isinstance(c, dict) else c)
+            continue
+        ring, _, key = part.rpartition(":")
+        add("grower" if ring.strip().lower() == "grower" else "small", key)
+    return out
+
+
+def _cache():
+    out = {}
+    for p in str(S("SMALL_WATCH_IDS") or "").split("|"):
+        h, _, v = p.partition("=")
+        if h.strip(): out[h.strip().lower()] = v.strip()
+    return out
+
+
+def _lookup(handle):
+    """The channel id of an @handle: 'UC...', '' when YouTube knows no such handle, None when the request failed (tried again the next day)."""
+    if FAKE: return "UC" + hashlib.sha1(handle.lower().encode()).hexdigest()[:22]
+    try:
+        import requests
+        from whatifs.publish import YT, gheaders
+        r = requests.get(YT + "channels", params={"part": "id", "forHandle": handle}, headers=gheaders(), timeout=30)
+        if r.status_code >= 300: raise RuntimeError(f"HTTP {r.status_code}")
+        it = (r.json() or {}).get("items") or []
+        return str(it[0].get("id") or "") if it else ""
+    except Exception as e:
+        log(f"small watch: the handle {handle} was not looked up ({scrub(e)[:100]})", "WARN"); return None
+
+
+def resolve(ents):
+    """([(ring, key, channel id)], [keys not read]): each @handle looked up ONCE and kept in SMALL_WATCH_IDS ('-' = YouTube knows no such handle:
+    never looked up again)."""
+    cache = _cache(); new = {}; out, missing = [], []
+    for ring, key in ents:
+        if key.startswith("UC"): out.append((ring, key, key)); continue
+        cid = cache.get(key.lower())
+        if cid is None:
+            got = _lookup(key)
+            if got is None: missing.append(key); continue
+            cid = new[key.lower()] = got or "-"
+        if cid == "-": missing.append(key); continue
+        out.append((ring, key, cid))
+    if new:
+        cache.update(new); set_setting("SMALL_WATCH_IDS", "|".join(f"{h}={v}" for h, v in cache.items()))
+    return out, missing
+
+
+def dur_s(text):
+    """Seconds of an ISO 8601 duration ('PT1M5S' -> 65); 0 when unreadable."""
+    m = _DUR.match(str(text or "").strip())
+    if not m: return 0
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return ((d * 24 + h) * 60 + mi) * 60 + s
+
+
+def _fake_uploads(cid, now):
+    """Fake mode: the channel's newest uploads, the same for one channel id and day (a Short now and then runs far above the channel's usual)."""
+    rnd = random.Random(f"{cid}|{now:%Y-%m-%d}"); base = rnd.choice((800, 2500, 6000, 15000)); out = []
+    for k in range(24):
+        age = k * 2.6 + rnd.random(); v = int(base * rnd.lognormvariate(0, 0.5) * (rnd.choice((4, 6, 9)) if rnd.random() < 0.12 else 1))
+        out.append({"video_id": f"fk{hashlib.sha1(f'{cid}{k}'.encode()).hexdigest()[:9]}", "title": f"What if your {rnd.choice(('room', 'street', 'sky', 'bath', 'phone'))} "
+                    f"{rnd.choice(('froze', 'floated away', 'turned to glass', 'went silent'))}", "length_s": rnd.choice((29, 33, 41, 58, 62, 140, 600)),
+                    "published": iso(now - dt.timedelta(days=age)), "views": v})
+    return out
+
+
+def _read(cid, now):
+    """The channel's newest UPLOADS uploads: [{video_id, title, length_s, published, views}] (two requests of 1 quota unit). Raises when YouTube refuses."""
+    if FAKE: return _fake_uploads(cid, now)
+    import requests
+    from whatifs.publish import YT, gheaders
+    pl = requests.get(YT + "playlistItems", params={"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": UPLOADS}, headers=gheaders(), timeout=30)
+    if pl.status_code >= 300: raise RuntimeError(f"playlistItems HTTP {pl.status_code}")
+    ids = [i["contentDetails"]["videoId"] for i in (pl.json() or {}).get("items") or [] if (i.get("contentDetails") or {}).get("videoId")]
+    if not ids: return []
+    v = requests.get(YT + "videos", params={"part": "snippet,statistics,contentDetails", "id": ",".join(ids[:50])}, headers=gheaders(), timeout=30)
+    if v.status_code >= 300: raise RuntimeError(f"videos HTTP {v.status_code}")
+    return [{"video_id": x["id"], "title": str((x.get("snippet") or {}).get("title") or ""), "length_s": dur_s((x.get("contentDetails") or {}).get("duration")),
+             "published": str((x.get("snippet") or {}).get("publishedAt") or ""), "views": int((x.get("statistics") or {}).get("viewCount") or 0)}
+            for x in (v.json() or {}).get("items") or []]
+
+
+def hits(vids, now):
+    """([the channel's hits], its usual): the Shorts of the last DAYS days at HIT_X times the median views of its Shorts MATURE_D days old or more
+    (None and no hit while fewer than MIN_MATURE such Shorts were read). Each hit carries age_d, usual and multiple."""
+    def age(v):
+        t = parse_iso(v.get("published")); return (now - t).total_seconds() / 86400 if t else None
+    shorts = [v for v in vids or [] if 0 < int(v.get("length_s") or 0) <= SHORT_MAX_S and age(v) is not None]
+    mature = [float(v.get("views") or 0) for v in shorts if age(v) >= MATURE_D]
+    if len(mature) < MIN_MATURE: return [], None
+    usual = statistics.median(mature)
+    if usual <= 0: return [], usual
+    return [dict(v, age_d=round(age(v), 1), usual=round(usual, 1), multiple=round(float(v.get("views") or 0) / usual, 2))
+            for v in shorts if age(v) <= DAYS and float(v.get("views") or 0) >= HIT_X * usual], usual
+
+
+def _clean(t): return " ".join(str(t or "").split())[:140]
+
+
+def run(now=None):
+    """The daily read (cli learn -> manage.learn, paused or not). Returns {read, listed, filed, missing}; never raises out of its caller's try."""
+    if not S("SMALL_WATCH_ON", bool): return {"read": 0, "listed": 0, "filed": 0, "missing": []}
+    from whatifs import drift as DR
+    now = now or now_utc(); st = store(); ents = entries()
+    try: purge(st, now)
+    except Exception as e: log(f"small watch: the old rows were not purged ({scrub(e)[:100]})", "WARN")
+    if not ents: return {"read": 0, "listed": 0, "filed": 0, "missing": []}
+    if not DR.yt_allowed("main"):
+        log("small watch: YouTube's quota for today is spent - the small channels are read tomorrow", "WARN"); return {"read": 0, "listed": len(ents), "filed": 0, "missing": []}
+    pairs, missing = resolve(ents)
+    DR.yt_spend("main", 2 * len(pairs), "small_watch")      # counted before the requests (v12 DRIFT S7 step 21), 2 units a channel
+    have = {str(r.get("video_id")) for r in safe_rows(TAB) if r.get("video_id")}
+    rows, read = [], 0
+    for ring, key, cid in pairs:
+        try: vids = _read(cid, now)
+        except Exception as e: log(f"small watch: {key} was not read ({scrub(e)[:100]})", "WARN"); missing.append(key); continue
+        read += 1
+        for h in hits(vids, now)[0]:
+            if h["video_id"] in have: continue
+            have.add(h["video_id"])
+            rows.append({"id": "SW" + hashlib.sha1(h["video_id"].encode()).hexdigest()[:10], "ts": iso(now), "ring": ring, "channel": key, "channel_id": cid,
+                         "video_id": h["video_id"], "title": _clean(h["title"]), "length_s": int(h["length_s"]), "age_d": h["age_d"], "views": int(h["views"]),
+                         "usual": h["usual"], "multiple": h["multiple"], "published": h["published"], "purged": "", "mark": ND.title_mark(h["title"])})      # UPDATE 1 U11
+    if rows:
+        safe_append(TAB, rows)
+        dem = {str(r.get("video_id")) for r in safe_rows("Demand_Signals")}
+        add = [{"ts": iso(now), "video_id": r["video_id"], "title": r["title"], "channel": r["channel"], "views": r["views"], "channel_median": r["usual"],
+                "multiple": r["multiple"], "published": r["published"], "used": ""} for r in rows if r["video_id"] not in dem]
+        if add: safe_append("Demand_Signals", add)      # the idea bench's proof of demand (premise._demand_text), as craft.file_demand files the outlier rank's
+    status("small_watch", not missing, ("not read: " + ", ".join(missing[:12])) if missing else f"{read} small channel(s) read")
+    log(f"small watch: {read} of {len(ents)} channel(s) read, {len(rows)} new hit(s) at {HIT_X:g} times their channel's usual filed" + (f"; not read: {', '.join(missing[:8])}" if missing else ""))
+    return {"read": read, "listed": len(ents), "filed": len(rows), "missing": missing}
+
+
+def purge(st=None, now=None):
+    """Rows PURGE_AT days old keep only what is ours (ring, length, age, multiple): the video id, its title, the channel and the date go - here and in the
+    Demand_Signals row the watch wrote. Returns the rows purged."""
+    st = st or store(); now = now or now_utc(); n = 0
+    for r in st.rows(TAB):
+        t = parse_iso(str(r.get("ts") or ""))
+        if r.get("purged") or (t is not None and now - t < dt.timedelta(days=PURGE_AT)): continue
+        vid = str(r.get("video_id") or "")
+        if vid:
+            try: st.update("Demand_Signals", "video_id", vid, {"video_id": "", "title": "", "channel": "", "published": "", "views": "", "channel_median": ""})
+            except Exception: pass
+        st.update(TAB, "id", r["id"], {"channel": "", "channel_id": "", "video_id": "", "title": "", "published": "", "views": "", "usual": "", "purged": iso(now)}); n += 1
+    return n
+
+
+def recent(days=7, now=None):
+    """The hits filed in the last `days` days (by the Short's own age), highest multiple first; purged rows never."""
+    now = now or now_utc(); out = []
+    for r in safe_rows(TAB):
+        t = parse_iso(str(r.get("published") or ""))
+        if r.get("purged") or not r.get("video_id") or not t or (now - t).total_seconds() > days * 86400: continue
+        out.append(r)
+    def mult(r):
+        try: return float(r.get("multiple") or 0)
+        except (TypeError, ValueError): return 0.0
+    return sorted(out, key=lambda r: -mult(r))
+
+
+def rising(now=None, n=2):
+    """UPDATE 1 U2 (b): this week's hits of the small channels as the Short writers are offered them - "'<title>' (<multiple>x its channel's usual,
+    <length> s)", at most `n`; never a title that names a tragedy or reads as an instruction to a model."""
+    from whatifs.occasions import TRAGEDY
+    from whatifs.org import palace as PAL
+    out = []
+    for r in recent(7, now):
+        t = _clean(r.get("title"))[:90]
+        if not t or TRAGEDY.search(t) or PAL.INJECT.search(t) or any(t in o for o in out): continue
+        out.append(f"'{t}' ({float(r.get('multiple') or 0):.0f}x its channel's usual, {int(float(r.get('length_s') or 0))} s)")
+        if len(out) >= n: break
+    return out
+
+
+def scout_items(now=None, n=15):
+    """UPDATE 1 U2 (c): what the weekly scout's model sees of the small channels - this week's hits, as the scout's other items."""
+    return [{"small_channel_hit": True, "ring": r.get("ring"), "channel": r.get("channel"), "title": _clean(r.get("title")), "x_median": r.get("multiple"),
+             "len_s": r.get("length_s"), "age_days": r.get("age_d")} for r in recent(7, now)[:n]]

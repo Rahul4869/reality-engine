@@ -69,9 +69,9 @@ TABS = {
                                                                                                        # (basis = measured); one 'summary' row per video: measured vs estimated AI ₹ (inr = 0)
  "Run_Log":      ["ts", "job", "episode_id", "level", "message"],
  "Revenue_Log":  ["month", "source", "inr_received", "note"],
- "Trend_Brief":  ["week", "kind", "item", "detail", "source"],
+ "Trend_Brief":  ["week", "kind", "item", "detail", "source", "mark"],      # UPDATE 1 U11: mark = done by us / can do now / needs (notdone.py)
  "Lessons":      ["ts", "lesson", "evidence", "applies_to"],
- "Playbook":     ["rule_id", "department", "rule", "metric", "source", "evidence", "status", "added", "plays_on", "sum_on", "plays_off", "sum_off", "note"],      # v8.7: research-graded rules (K68)
+ "Playbook":     ["rule_id", "department", "rule", "metric", "source", "evidence", "status", "added", "plays_on", "sum_on", "plays_off", "sum_off", "note", "mark"],      # UPDATE 1 U11: mark (notdone.py)      # v8.7: research-graded rules (K68)
  "Strategy_Log": ["ts", "dimension", "action", "name", "replaces", "mean_at_change", "note"],      # v8.6: every automatic strategy change, its evaluation and any rollback
  "Analytics":    ["episode_id", "yt_id", "pulled", "views", "avg_view_pct", "avg_view_sec", "ret30", "ctr", "ctr_kind", "likes", "shares", "subs", "score", "from_shorts", "diagnosis", "data_note", "shorts_views", "shorts_subs",
                   "impressions", "wtpi", "rel30", "rel_avg", "engaged_views", "days", "first_json", "ripe_views", "ripe_sec", "ripe_at"],      # v12 V4 (appended): the RIPE reading of a long video, ARM_RIPE_DAYS after its slot (rule ARMS)      # v12 V2c-b (appended): days = processed days a Short's reading covers, first_json = its first LADDER_READ_DAYS days
@@ -91,7 +91,7 @@ TABS = {
                      "chosen", "note", "ctr", "rel30", "avg_view_pct"],                                     # every pitch + both blind scores; filled with results later
  "Craft_Notebook":  ["added", "note", "applies_to", "priority", "active"],                                 # owner notes: top-priority creative input
  "Technique_Library": ["ts", "video_id", "title", "channel", "views", "hook_device", "first_3s_visual", "cut_rhythm", "sound_moment", "payoff_structure",
-                       "evidence", "source_url", "applies_when", "status", "value_case"],                     # technique observations; v9.3.2: when it fits, its status and the honest value case
+                       "evidence", "source_url", "applies_when", "status", "value_case", "mark"],      # UPDATE 1 U11: mark (notdone.py)                     # technique observations; v9.3.2: when it fits, its status and the honest value case
  "Owners_Cut":      ["ts", "episode_id", "round", "inside_scene", "weirdness_hook", "emotional_peaks", "payoff", "originality", "mean", "passed", "notes"],
  "Script_Previews": ["draft_id", "created", "status", "premise", "title", "hook", "est_cost_inr", "approved_at", "episode_id", "room_json", "note"],
  "Dash_Acks":       ["ts", "id", "verb", "ok", "note"],
@@ -111,6 +111,7 @@ TABS = {
  "Reach":           ["key", "date", "video_id", "impressions", "ctr", "updated"],   # v11 (K162): Reporting API channel_reach_basic_a1
  "Breakout_Scores": ["ts", "episode_id", "format", "score", "grade", "weakest", "components", "missing"],   # v11 (K158)
  "Obs_Pairs": ["id", "week", "ring", "chan", "chan_h", "small", "kind", "hit_id", "sib_id", "hit_date", "sib_date", "collected", "sheet_hit", "sheet_sib", "state", "inr", "purged"],   # v12 V5 step 6: NO column for a view count, a median or a multiple
+ "Small_Watch": ["id", "ts", "ring", "channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published", "purged", "mark"],   # UPDATE 1 U2: the small channels' hits, filed daily by whatifs/smallwatch.py (21 days on, only ring, length, age and multiple stay)
  "Monitor48":       ["yt_id", "video_key", "kind", "published", "v24", "v48", "updated"],                        # v11 (K158)
  "Breakout_Queue":  ["ts", "video_key", "status", "plan", "left", "due", "done"],          # v12 V2c-b: + due (the clock of a winner's follow-up), done (the Short that paid it)
  "Jury_Log":        ["ts", "episode_id", "stage", "judge", "order", "ranking", "n"],   # v11 (K157): every blind jury decision (judges are scored later)
@@ -893,7 +894,7 @@ DEFAULTS = {
  "OUTLIER_LAB_ON": ("TRUE", "v10 (K142): daily, up to OUTLIER_LAB_DAILY standout videos are watched (first seconds) and judged as technique cards"),
  "OUTLIER_LAB_DAILY": ("3", "v10: videos a day (carry-over value)"),
  "OUTLIER_LAB_SECONDS": ("60", "v10: seconds of each video the model watches"),
- "OUTLIER_LAB_QUERY": ("what if", "v10: the search the Outlier Lab starts from"),
+ "OUTLIER_LAB_QUERY": ("what if you", "v10: the search the Outlier Lab starts from (UPDATE 1 U3: the count's commonest hit-title opening; was 'what if')"),
  "BAKEOFF_CLIP_MODELS": ("fal-ai/kling-video/v2.6/pro/image-to-video,wan/v2.6/image-to-video/flash,fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video", "v10.1: candidates vs the current hero model (ids and prices verified on fal 8 Nov 2026; no Kling 3)"),
  "BAKEOFF_CLIP_PRICES": ("0.35,0.25,0.19", "v10.1: their USD price per clip (Kling 2.6 Pro silent 5 s; Wan 2.6 Flash 720p 5 s; Hailuo 2.3 Fast 768p 6 s)"),
  "BAKEOFF_CAP_INR": ("400", "v10: most the one-time bake-off may cost"),
@@ -1454,7 +1455,7 @@ DEFAULTS = {
  "LONG_GET_IT_BY_S": ("15", "K11b (a starting value: no benchmark exists): the stranger must have understood a long video's topic by this second of its opening (check film_stranger)"),
  "LONG_WATCH_MIN": ("6", "K11b (a starting value: no benchmark exists): the stranger's 1 to 10 for keeping watching a long video must be at least this (check film_stranger)"),
  "SHORT_SERIES_DAYS_MAX": ("3", "COMPANY C1: a series of format B goes on day by day on the same premise up to this many parts (THIRD PR T5: a next day only when the day before earned it at its 48-hour reading - the winner line, breakout.short_winner - else the next B Short is a new topic's Day 1); a starting value, no benchmark"),
- "SHORT_BED_UNDER_DB": ("14", "JOB 3 (the owner's verdict: no sound): the music bed of a Short of format A or B is mixed this many dB under the guide's speaking level (check short_bed reads it on the made file: 6 to 26 dB passes)"),
+ "SHORT_BED_UNDER_DB": ("20", "JOB 3 (the owner's verdict: no sound): the music bed of a Short of format A or B is mixed this many dB under the guide's speaking level (check short_bed reads it on the made file: 6 to 26 dB passes). UPDATE 1 U13: 20, was 14 - winning Shorts are drier (a held bed about 23 dB under in hits, 18 in non-hits; H/NOTES/STEP1_WHAT_WINS/SOUND_OF_WINNERS_13DEC.md)"),
  "SHORT_HOOK_WORDS_MAX": ("12", "v12 V2c: the first spoken sentence of a Short (the hook) has at most this many words"),
  "SHORT_HOOK_BY_S": ("3", "v12 V2c: the hook must END inside this many seconds of the real voice (about 6 in 10 viewers swipe away inside 3 seconds)"),
  "PALACE_STALE_OUT_ON": ("TRUE", "MEND2 ruling 5 (11 Dec): TRUE = the Palace's upkeep supersedes, once, the founding items that no longer hold for every format they are served to (palace.STALE), and his concept of the trial's world is not served to a format that is no trial; FALSE = as before"),
@@ -1531,7 +1532,7 @@ DEFAULTS = {
  "STOCK_MAX_S": ("4", "v12 V2d-b: a line longer than this is not shown as real footage (an anchor, never a passage)"),
  "SHORT_SOUND_BY_S": ("0.1", "v12 V2d-b (a lever of Sound, D7; raising it needs you): a Short must SOUND inside this many seconds of its first frame, measured on the finished file (check short_sound)"),
  "SHORT_SOUND_MIN_DB": ("-40", "v12 V2d-b: how loud (dBFS, mean level) the first fifth of a second of a Short must at least be - a fade-in from silence is not a sound from the first frame"),
- "SHORT_VOICE_BY_S": ("1.0", "v12 V2d-b: the guide's first word of a Short starts inside this many seconds (the real voice timeline; check short_sound)"),
+ "SHORT_VOICE_BY_S": ("0.4", "v12 V2d-b: the guide's first word of a Short starts inside this many seconds (the real voice timeline, placed at 0.0 in the made file; check short_sound). UPDATE 1 U16: 0.4, was 1.0 - nearly every winning Short speaks its first word by 0.3 s"),
  "CLIP_SOUND_ON": ("TRUE", "TOOLS S1 (his items 623, 629): TRUE = every moving clip bought from fal (a Short's, a long video's) gets its own sound from the video-to-audio model FAL_CLIP_SOUND_MODEL, laid under the voice in place of the code-made place texture for its seconds (the music, the rise, the hit and the accents stay); a failure, a time-out or a silent reply keeps that clip's code-made sound, never a failed or held video. FALSE = today's sound, sample for sample"),
  "FAL_CLIP_SOUND_MODEL": ("fal-ai/mmaudio-v2", "TOOLS S1: the video-to-audio model on fal that makes a clip's own sound (its page, read 11 Dec 2026: a clip of 1 to 30 seconds and a prompt in, the clip with its sound on it out; commercial use permitted)"),
  "PRICE_CLIP_SOUND_USD_S": ("0.001", "TOOLS S1: USD a second of a clip's own sound (FAL_CLIP_SOUND_MODEL's fal page, read 11 Dec 2026: $0.001 per second), counted in whole seconds a request"),
@@ -1800,6 +1801,29 @@ DEFAULTS = {
  "LOOK_SIMILAR_MAX": ("0.6", "v12 V5: a film is held when more than this share of its sampled pictures are near-copies of ONE of the last ten films of its kind (0.3-0.95)"),
  "LOOK_HOLD_ON": ("FALSE", "v12 V5: a film over LOOK_SIMILAR_MAX is HELD [FALSE = the share is measured, stored and said in the check's words and nothing is held; set TRUE at the pilot once both kinds of pairs are measured on real films (3.P, P3)]"),
  "OBS_LAB_ENDS_ON": ("TRUE", "v12 V5: the Outlier Lab's daily watching call has ended; its money is the Observatory's [FALSE = the lab watches daily as built]"),
+ # UPDATE 1 (13 Dec 2026, the owner's words: "We need a SOLID tactics actually implemented to get that initial and consistent push throughout"; "We need to learn from others also until we make our channel successful")
+ "SMALL_WATCH_ON": ("TRUE", "UPDATE 1 U2: daily, in the learning run (paused or not, Rs 0), the newest uploads of the channels of SMALL_WATCH_LIST are read (about 2 YouTube quota units a channel); every Short of the last 14 days at 3 times its channel's usual views or more (the count's own hit) is filed in tab Small_Watch with its title, length, age and multiple, goes to the idea bench as proof of demand, is offered to the Short writers and is what the weekly scout sees of small channels [FALSE = nothing is read]"),
+ "SMALL_WATCH_LIST": ("seed", "UPDATE 1 U2: the channels the small-channel watch reads, comma separated: @handles or channel ids (UC...); 'grower:' before one keeps it on the growers' ring; the word seed = every channel of the repo's list whatifs/smallwatch.json (the 51 small what-if channels of the count of 12 Dec and the fastest growers). Add a channel after a comma; an @handle is looked up once"),
+ "SMALL_WATCH_IDS": ("", "auto - UPDATE 1 U2: the channel id each @handle of SMALL_WATCH_LIST was found to have (@handle=UC...|...; '-' = no such handle), looked up once"),
+ "UPDATE1_DONE": ("", "auto - UPDATE 1: when the one-time move put the small-channel watch's list and switch on the Sheet (and moved OUTLIER_LAB_QUERY off the old 'what if' it still held), and what it found"),
+ "SCOUT_QUERIES": ("what if you|what if your|what if earth|what if the", "UPDATE 1 U3: the weekly trend scout's YouTube searches (100 quota units each), separated by | - the niche's own words: the first words of the hit titles of the count of 12 Dec ('what if you' 54 of the 309 hits, 'what if the' 15, 'what if your' 12, 'what if earth' 8)"),
+ "TECHNIQUE_QUERY": ("what if you", "UPDATE 1 U3: the search of the weekly technique study (the top longer and short videos of the last 30 days; 100 quota units for each length) - the count's commonest hit-title opening"),
+ "COLD_VIEWS_48H": ("100", "UPDATE 1 U5: COLD START - when each of the newest 3 Shorts read at their 48-hour mark has fewer public views than this, the next Shorts take their topics from the small channels' hits of the last 14 days (when there are any) and change the title form and the kind of opening from one Short to the next; he is told once (at most once in 7 days); it ends by itself when a Short passes this line [0 = no cold start]"),
+ "COLD_TOLD_AT": ("", "auto - UPDATE 1 U5: when he was last told of cold start (at most once in 7 days)"),
+ "COLD_REFILL_AT": ("", "auto - UPDATE 1 U5: when cold start last asked the idea bench for premises that answer the small channels' hits (at most once in 7 days, only when the month's money keeps the videos' room)"),
+ "WINNER_FLOOR_VIEWS": ("300", "UPDATE 1 U8: a Short at SHORTS_BREAKOUT_X times the usual is a winner (its paid follow-up ordered, a series' next day earned) only with at least this many public views too - 30 views against a usual of 10 never spends money [0 = no floor]"),
+ "SHORT_TITLE_ARMS": ("question|statement", "UPDATE 1 U7: the title forms of formats A and C, given half and half until our own numbers decide (the learning core's title evidence): question = today's one plain question; statement = a plain statement with 'you' or 'your' in its first three words and no question mark (the count: 'you/your' in the first words 26% hits against 15%, no question mark 21% against 15%). One form alone = that form always. Format B's series title stays"),
+ "SHORT_OPENINGS_2_ON": ("TRUE", "UPDATE 1 U6: formats A and B each open on one of two kinds, rotated by the learning core: today's (you_pov) and one measured in hits' first second (A: your_eyes_move, the moving view of a place through the viewer's eyes, 8 of 30 hits against 0 of 30; B: your_words, 'you/your' in 1-3 word caption groups from frame 1, 10 of 30 against 4 of 30) [FALSE = the one kind of each]"),
+ "SHORT_PLAYBOOK_RULES": ("2", "UPDATE 1 U10: the most playbook rules (the weekly sourced research, trial and kept ones) that reach a Short's writers, where they fit a Short [0 = none, the long videos only as before]"),
+ "SHORT_BRIEF_LINES": ("1", "UPDATE 1 U10: the most lines of the weekly topic research brief that reach a Short's writers [0 = none, the long videos only as before]"),
+ "SHORT_WPS": ("3.0", "UPDATE 1 U12: the words a second a Short's narration is written and directed for - the writers' word band for the format's seconds and the seat's clock count at it, and the guide is directed brisk (hits run at 3.0 words a second, non-hits 2.45) [0 = WPM_ESTIMATE and the directions as before]"),
+ "SHORT_BED_PAD_ON": ("FALSE", "UPDATE 1 U13: TRUE = the code-made music bed of a Short holds a sustained chord pad as before; FALSE = it is beat-led: short plucked chords, bass and drums, no held note (a held-note bed sat under 5 of 20 hits against 15 of 24 non-hits)"),
+ "SHORT_LUFS": ("-14", "UPDATE 1 U15: a Short's sound is mastered to this integrated loudness (LUFS), its true peak at SHORT_TRUE_PEAK_DB or lower; check short_sound reads the made file and fails only outside -16 to -12 [0 = no mastering, no reading]"),
+ "SHORT_TRUE_PEAK_DB": ("-1", "UPDATE 1 U15: the highest true peak of a Short's mastered sound (dBTP); the loudness gives way to it"),
+ "SHORT_END_WITHIN_DB": ("13", "UPDATE 1 U14: no fade-out at a Short's end - its last 0.3 s stays within this many dB of the guide's speaking level so the loop joins (hits 12.8 dB, non-hits 19.3); the sound after the last word is lifted to it and check short_sound reads it on the made file [0 = as before]"),
+ "SHORT_OWN_COMMENT_ON": ("TRUE", "UPDATE 1 U18: TRUE = each Short public under 48 hours gets ONE comment of the channel: a plain question from its own premise (If <the what-if>, what would you do first?), and Full story: <link> when the long video about it is live; never twice, never while paused; YouTube cannot pin by API - pinning is your optional tap [FALSE = no comment]"),
+ "OWN_COMMENT_STATE": ("[]", "auto - UPDATE 1 U18: the Shorts that carry the channel's first comment: [{short, yt, cid, at, link}], the newest 60"),
+ "SHORT_VIEW_S": ("1.8", "UPDATE 1 U17: a scenes Short (A, B, C) shows a new view about every this many seconds - a scene longer than 1.2 times this is cut into views of the SAME picture or clip in a new framing (a punch-in, the other camera move, the clip cropped closer); nothing is bought [0 = one picture a scene, as before]"),
  "SIMILARITY_STRICT_ON": ("TRUE", "v12 V5 (open issue 217): a script whose similarity guard could not read the earlier fingerprints is held [FALSE = it answers 0 as built]"),
  "EVIDENCE_FIRST_ON": ("TRUE", "v12 V5 (launch pack): a trial's two sides each argue on an exhibit, the verdict follows the meter and its deciding point is sourced [FALSE = the plan is not judged for it]"),
  "REPAIR_LOOP_ON": ("TRUE", "v12 B7: the repair loop - a failed promise gets its one written repair before a hold; FALSE = a failure holds at once, as before B7"),

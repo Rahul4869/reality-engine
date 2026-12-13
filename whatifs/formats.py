@@ -340,6 +340,17 @@ SHORTS = {
           "caption_words": 2, "top_s": 3.0, "label": "clock", "hooks": ("you_pov",),
           "fits": ("F01_body", "F03_scale", "F04_senses", "F05_tech", "F06_nature", "F09_space", "F10_food", "F11_future", "F12_everyone", "F02_time", "F07_places", "F08_rules")},
 }
+# UPDATE 1 U6 (13 Dec 2026): formats A and B each get ONE more kind of opening beside you_pov, each taken from what the count measured in hits' first
+# second (NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md, 60 Shorts read frame by frame): A - the moving view of a place through the viewer's eyes, 8 of 30 hits
+# against 0 of 30 other Shorts; B - 'you/your' (or POV) in the words on screen in the first second, 10 of 30 against 4 of 30, in caption groups of 1-3
+# words, 11 of 30 against 8 of 30. Not in brain.HOOK_ARCHETYPES (the long video's cold opens read that list): the Shorts' own kinds, with SHORT_OPENINGS_2_ON.
+SHORT_OPENINGS = {
+    "eyes_move": ("the first sentence is your own move into your own place: 'you' or 'your' among its first three words and a verb of moving (you open, you "
+                  "step, you turn), and the impossible thing is what your eyes meet at its end; the first picture is that move, seen through your eyes, already walking"),
+    "pov_words": ("the first sentence begins with 'You' or 'Your' as its very first word and is at most six words, said as two short groups of one to three words "
+                  "('Your first breath. No air.'), so that the first words on screen in the first second are yours"),
+}
+SHORT_OPENING_OF = {"A": "eyes_move", "B": "pov_words"}
 PLATFORM_MAX_S = 178.0       # PART B C (YouTube Help "Understand three-minute YouTube Shorts", read 12 Dec 2026): a vertical video of up to 3 minutes is a Short - ours never over 178 s
 SHORT_VOICE = "DIRECTOR"                                   # one guide speaks to "you"; nobody is on screen
 SHORT_HOUSE = ("You write ONE standalone vertical Short (YouTube Shorts, Instagram Reels) for the channel <<CHANNEL>>: one law of nature is different and it happens to "
@@ -447,8 +458,11 @@ class short_using:
 def short_name(key): return SHORTS[key]["name"] if key in SHORTS else ""
 
 def short_hooks(key):
-    """COMPANY C3: the hook archetypes a Short of format `key` can open on (the format's own "hooks", else every one of SHORT_HOOKS)."""
-    return tuple((SHORTS.get(key) or {}).get("hooks") or SHORT_HOOKS)
+    """COMPANY C3: the hook archetypes a Short of format `key` can open on (the format's own "hooks", else every one of SHORT_HOOKS). UPDATE 1 U6: with
+    SHORT_OPENINGS_2_ON, A and B also open on their measured kind (SHORT_OPENING_OF), so the learning core has two to rotate."""
+    base = tuple((SHORTS.get(key) or {}).get("hooks") or SHORT_HOOKS)
+    more = SHORT_OPENING_OF.get(key)
+    return base + (more,) if more and more not in base and S("SHORT_OPENINGS_2_ON", bool) else base
 
 def short_len(key):
     """(shortest, longest) seconds a Short of this format may be (SHORT_MIN_S and the format's own cell: levers of D14)."""
@@ -591,27 +605,48 @@ def whole_note():
     if int(m) <= 0: return ""
     return f"this month's money carries {n} of {m} whole stories" + (f"; Rs {x:,} a month, everything included, would carry all {m}" if int(n) < int(m) and x > 0 else "")
 
-def short_brief(key, hook="", avoid=()):
+# UPDATE 1 U7 (13 Dec 2026): the title of formats A and C in two arms, half and half until our own numbers decide (shorts2.title_form): today's ONE plain
+# question, and a plain statement with 'you' or 'your' in its first three words and no question mark (the count of 12 Dec, small channels: 'you/your' in the
+# first words 72 of 278 = 26% hits against 72 of 466 = 15% in the same channels; no question mark 117 of 556 = 21% against 89 of 612 = 15%). B's series title stays.
+TITLE_FORMS = ("question", "statement")
+TITLE_STATEMENT = {
+    "A": ("The title asks the premise as ONE plain question, in the viewer's own place (your room, your bath, your street), with 'you' or 'your' in it: name that thing in \"subject\" (at most four words) and let the title ask about it.",
+          "The title says the premise as ONE plain statement, in the viewer's own place (your room, your bath, your street): 'you' or 'your' among its first three words and NO question mark (Your bath is boiling): name that thing in \"subject\" (at most four words) and let the title name it."),
+    "C": ("The title asks the "
+          "premise as ONE plain question beginning 'What if', at most 13 words, in everyday words, spoken to the viewer - 'you' or 'your' in it wherever the "
+          "idea allows (What if your shadow walked away?) - no date, holiday, news story, real person or brand in it.",
+          "The title says the premise as ONE plain statement, at most 13 words, in everyday words, spoken to the viewer: 'you' or 'your' among its first three "
+          "words and NO question mark (Your shadow walks away for a day) - no date, holiday, news story, real person or brand in it."),
+}
+
+def title_text(key, form=""):
+    """UPDATE 1 U7: the format's brief with its title sentence in `form` (statement = TITLE_STATEMENT's; anything else = the brief as it is)."""
+    b = SHORT_BRIEF[key]
+    if form == "statement" and key in TITLE_STATEMENT: b = b.replace(*TITLE_STATEMENT[key])
+    return b
+
+def short_brief(key, hook="", avoid=(), title=""):
     """The writer's brief of a Short in format `key`: the house rules with the seat's numbers, the format's beats, the hook archetype the learning core
     picked, the openers of the last Shorts to stay away from, and the JSON shape."""
     from whatifs import brain as BR
     from whatifs.data import AI_TELLS
-    from whatifs.org.shortseat import LEAD_S
-    lo, hi = short_len(key); wps = max(60.0, S("WPM_ESTIMATE", float)) / 60.0; by = S("SHORT_HOOK_BY_S", float)
+    from whatifs.org.shortseat import LEAD_S, _wps
+    lo, hi = short_len(key); wps = _wps(); by = S("SHORT_HOOK_BY_S", float)      # UPDATE 1 U12: SHORT_WPS
     hw = min(S("SHORT_HOOK_WORDS_MAX", int), max(1, int((by * 1.15 - LEAD_S) * wps)))      # JOB 5: the words the seat's own clock lets the hook have (shortseat.script_issues)
     house = SHORT_HOUSE.format(hook=S("SHORT_HOOK_WORDS_MAX", int), by=by, hw=hw, nums=S("SHORT_NUMBERS_MAX", int), lo=lo, hi=hi,
                                wlo=int(lo * wps * 0.9), whi=int(hi * wps * 0.85), tells=", ".join(AI_TELLS))      # v12 V4b step 1: the long video's own list of AI phrases
     house = channel_text(house)                                       # RULING_B10D (6): the channel's own name goes in where the house rules are used
     if hook and hook not in short_hooks(key): hook = short_hooks(key)[0]      # THIRD PR T9 (TO-c): a hook this format's writer cannot follow (verdict_first on A, B or C
     #                                                                       = the verdict twice, two endings) never reaches its brief: the format's own hook instead
-    arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook, '')}." if hook else ""
+    arch = f"\nHOOK ARCHETYPE (for the first sentence): {hook} - {BR.HOOK_ARCHETYPES.get(hook) or SHORT_OPENINGS.get(hook, '')}." if hook else ""      # UPDATE 1 U6: a Short's own kind
     away = ("\nSTAY AWAY FROM THESE OPENERS (the last Shorts began with them; begin differently and build differently): " + "; ".join(f"'{a}'" for a in avoid if a) + "."
             if [a for a in avoid if a] else "")
     if SHORTS[key]["camera"] == "scenes":                                   # JOB 3: one picture a scene, the clock, the verdict (DECISION.md)
         j = SHORT_JSON_SCENES.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))
         if SHORTS[key]["ending"] == "next_day":                             # JOB 5: a series' title, its series and bar; no promise or verdict (shortab.plan shows DAY n and no verdict)
             j = re.sub(r'"promise": "[^"]*", ', "", j.replace("the plain question", "the series' stem and its day")).replace('"verdict": "two words"', '"series": "the stem", "bar": "ONE word"')
-        return house.split("\nPICTURES.")[0] + "\n" + SHORT_SCENES + "\n" + SHORT_BRIEF[key] + arch + away + "\n" + j
+        if title == "statement" and key in TITLE_STATEMENT: j = j.replace("the plain question", "the plain statement, no question mark")      # UPDATE 1 U7
+        return house.split("\nPICTURES.")[0] + "\n" + SHORT_SCENES + "\n" + title_text(key, title) + arch + away + "\n" + j
     if S("SHORT_SIGHTS_ON", bool) and SHORTS[key]["camera"] == "cut":          # PR14: a sight for every sentence replaces the one picture a beat (eye level, hands where natural, one place)
         views, pay = S("SHORT_VIEWS_ON", bool), S("SHORT_PAYOFF_ON", bool); j = SHORT_JSON_SIGHTS.format(pw=S("SHORT_PROMISE_WORDS_MAX", int))      # PR14 step 3: the views, the payoff
         if views: j = j.replace("what the viewer's eyes see during", "what the screen shows during").replace('"... its second sentence"]', '"... its second sentence"], "views": ["close, unseen or eyes: the first sight\'s view", "... the second\'s"]')
@@ -681,7 +716,8 @@ def short_kept_report(sc, fmt, hook="", last=()):
         lk = likeness(text, other)
         if lk >= lim: alike.append(str(r.get("id") or "")); p.append(f"it reads like Short {r.get('id')}: {lk:.0%} of the three-word phrases are the same (limit {lim:.0%})")
         elif op and op == opener(other): alike.append(str(r.get("id") or "")); p.append(f"it opens with the same three words as Short {r.get('id')} ('{op}')")
-    if hook and len(short_hooks(fmt)) > 1 and (fmt, str(hook)) in [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]:      # COMPANY C3: a format of ONE hook kind cannot rotate it
+    taken = [(str(r.get("format") or ""), str(r.get("hook") or "")) for r in rows[:2]]
+    if hook and len(short_hooks(fmt)) > 1 and (fmt, str(hook)) in taken and [h for h in short_hooks(fmt) if (fmt, h) not in taken]:      # COMPANY C3: a format of ONE hook kind cannot rotate it; UPDATE 1 U6: nor one whose kinds were BOTH the last two
         p.append(f"format {fmt} with the hook '{hook}' was one of the last two Shorts: the pick must rotate")
     return {"format": fmt, "roles": roles, "trial_words": words, "alike": alike, "problems": p}
 

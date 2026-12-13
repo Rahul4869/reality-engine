@@ -162,7 +162,9 @@ def story_report(sc, fmt):
         if last.endswith(("...", "\u2026")) or not last.endswith((".", "!", "?")) or not re.search(r"\byou(r|rs)?\b", last, re.I):
             p.append("the last line is not finished: the story ends in one whole sentence spoken to 'you', with a full stop, never '...'")
         title = " ".join(str((sc or {}).get("title") or "").split())
-        if not re.match(r"what if\b", title, re.I) or len(title.split()) > 13 or WHOLE_PEG.search(title):
+        if (sc or {}).get("title_form") == "statement":                    # UPDATE 1 U7: the statement arm (its own check at the end), at most 13 words, no peg
+            if len(title.split()) > 13 or WHOLE_PEG.search(title): p.append(f"the title '{title[:70]}' is not ONE plain statement of at most 13 words with no date, holiday or news in it")
+        elif not re.match(r"what if\b", title, re.I) or len(title.split()) > 13 or WHOLE_PEG.search(title):
             p.append(f"the title '{title[:70]}' is not ONE plain 'What if ...' question of at most 13 words with no date, holiday or news in it")
         tail = [str(b.get("line") or "") for b in beats[-int((f.get("tail") or (3, 4))[1]):]]
         said = "\n".join([title] + [str(b.get("line") or "") for b in beats])
@@ -172,6 +174,10 @@ def story_report(sc, fmt):
         if len(verdict.split()) != 2: p.append(f"the verdict is {len(verdict.split())} words ('{verdict[:40]}'); it is the answer to the title's question in exactly two words")
         last = str(beats[-1].get("line") or "").strip() if beats else ""
         if not last.endswith("..."): p.append("the last line is finished; it is left unfinished ('...') so that the end runs into the start")
+    if (sc or {}).get("title_form") == "statement":                        # UPDATE 1 U7: the title arm the code chose (shorts2.title_form), never the writer's
+        t = " ".join(str((sc or {}).get("title") or "").split())
+        if "?" in t or not re.search(r"\byou(r|rs)?\b", " ".join(t.split()[:3]), re.I):
+            p.append(f"the title '{t[:60]}' is not ONE plain statement with 'you' or 'your' in its first three words and no question mark")
     return {"scenes": len(beats), "subject": subj, "labels": labels, "verdict": verdict, "problems": p[:6]}
 
 
@@ -272,13 +278,42 @@ def plan(sc, tl, fmt):
                       "picture": shots[0]["picture"], "said": "", "frame": "wide", "body": False, "sight": True, "buy": 0, "label": shots[-1]["label"], "role": shots[-1]["role"],
                       "slow": round(max(1.0, ln / max(0.1, min(ln, float(shots[0]["buy"] or 1)))), 4)})
     scenes = [{"start": s["start"], "end": s["end"], "label": s["label"], "role": s["role"]} for s in shots if s.get("src") != "loop"]
+    sounds = moments(shots, fmt, total, (sc or {}).get("subject")); shots = views(shots)      # UPDATE 1 U17: the scenes and their sounds as planned, then each scene's views
     return {"format": fmt, "seconds": total, "shots": shots, "scenes": scenes, "loop_at": shots[-1]["start"] if shots else total, "top_s": float(f.get("top_s") or 3.0),
-            "sounds": moments(shots, fmt, total, (sc or {}).get("subject")),      # COMPANY C5: make() renders them beside the bed, short_bed measures the bed outside them
+            "sounds": sounds,      # COMPANY C5: make() renders them beside the bed, short_bed measures the bed outside them
             "captions": {"on": True, "margin": S("REEL_CAPTION_MARGIN_PCT", float), "words": int(f.get("caption_words") or 1)},
             "promise": {"text": " ".join(str((sc or {}).get("promise") or "").split()), "at": 0.0},
             "verdict": " ".join(str((sc or {}).get("verdict") or "").split()) if f.get("ending") in ("unfinished", "whole") else "",      # PART B C: stamped on a whole story too
             **({"promise": {"text": f"DAY {int((sc or {}).get('day') or 1)}", "at": 0.0}, "bar": " ".join(str((sc or {}).get("bar") or "").split()[:1]).upper()}
                if f.get("ending") == "next_day" else {})}
+
+
+VIEW_ZOOM_STEP = 0.2             # UPDATE 1 U17: each later view of a clip is this much closer (a crop of the same clip: 1.2, 1.4, at most VIEW_ZOOM_MAX)
+VIEW_ZOOM_MAX = 1.6
+
+def views(shots):
+    """UPDATE 1 U17 (SHORT_VIEW_S): the winners show a new view every 1.2 to 2 s, a scenes Short one picture a scene (3 to 4 s). A scene longer than
+    1.2 x SHORT_VIEW_S is cut into views of about that length, each the SAME picture or clip in a new framing (src 'same', part 1, 2..., `of` = its
+    scene's first view): a moving still's later view is its picture punched in (detail) under the other library move, a clip's later view the clip
+    running on, cropped closer. Nothing is bought: no new picture, no new clip (scene_s keeps the clip the scene buys). 0 = one view a scene."""
+    from whatifs.org import shortseat as SEAT
+    step = S("SHORT_VIEW_S", float)
+    if step <= 0: return shots
+    out = []
+    for s in shots:
+        a0, L = float(s["start"]), float(s["end"]) - float(s["start"])
+        n = math.ceil(L / step - 1e-6) if s.get("src") != "loop" and L > step * 1.2 else 1
+        first = len(out)
+        for q in range(n):
+            v = dict(s, i=len(out), start=round(a0 + L * q / n, 2), end=round(a0 + L * (q + 1) / n, 2) if q + 1 < n else s["end"])
+            if n > 1: v.update(scene_at=round(a0, 2), scene_s=round(L, 2))
+            if q:
+                v.update(src="same", part=q, of=first, buy=0)
+                if s.get("type") == "still":
+                    mv = SEAT.STILL_MOVES; v.update(move=mv[(mv.index(s["move"]) + q) % len(mv)] if s.get("move") in mv else s.get("move"), detail=q % 2 == 1)
+                else: v["zoom"] = round(min(VIEW_ZOOM_MAX, 1.0 + VIEW_ZOOM_STEP * q), 2)
+            out.append(v)
+    return out
 
 
 def moments(shots, fmt, total, subject=""):
@@ -714,6 +749,14 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
             if q in (0, 2): kick[j0:j1] += np.sin(2 * np.pi * (45 + 50 * np.exp(-u * 25)) * u) * np.exp(-u * 9)
             k0 = j0 + int(beat * sr / 2); k1 = min(i1, k0 + int(0.05 * sr))
             if k1 > k0: hat[k0:k1] += np.diff(rng.standard_normal(k1 - k0 + 1)) * np.exp(-(t[k0:k1] - t[k0]) * 80)
+    if not S("SHORT_BED_PAD_ON", bool):                         # UPDATE 1 U13: beat-led - the chord is plucked on every beat and dies away inside it (no held note)
+        pad = np.zeros(n)
+        for b in range(int(math.ceil(total / bar)) + 1):
+            for q in range(4):
+                j0 = int((b * bar + q * beat) * sr); j1 = min(n, j0 + int(beat * sr))
+                if j1 <= j0: continue
+                u = t[j0:j1] - t[j0]
+                for st in prog[b % 4]: pad[j0:j1] += np.sin(2 * np.pi * hz(root + st) * u) * np.exp(-u * 9) * np.minimum(1.0, u / 0.004)
     pad /= np.sqrt(np.mean(pad ** 2)) + 1e-9
     bed = 0.55 * pad + 0.35 * bass + 0.3 * kick + 0.05 * hat
     bed *= BED_RMS / (np.sqrt(np.mean(bed ** 2)) + 1e-9)
@@ -726,7 +769,8 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
         if e > i0: bed[i0:e] += s[:e - i0] * 1.2
     for at in [0.0] + [float(c) for c in cuts or []]: accent(at)
     ramp = max(1, int(0.004 * sr)); bed[:ramp] *= np.linspace(0, 1, ramp)
-    tail = min(n, int(0.25 * sr)); bed[-tail:] *= np.linspace(1, 0.2, tail)
+    if S("SHORT_END_WITHIN_DB", float) <= 0:                    # UPDATE 1 U14: no fade-out at the end (the loop joins); 0 = the tail fades as before
+        tail = min(n, int(0.25 * sr)); bed[-tail:] *= np.linspace(1, 0.2, tail)
     sf.write(path, np.stack([bed, bed], 1).astype(np.float32), sr); return path, "music"
 
 
@@ -748,6 +792,61 @@ def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
     pk = float(np.max(np.abs(y))) + 1e-9
     if pk > 0.89: y *= 0.89 / pk
     sf.write(out, np.stack([y, y], 1).astype(np.float32), r); return out
+
+
+LUFS_BAND = (-16.0, -12.0)      # UPDATE 1 U15: check short_sound fails a made Short only outside it (43 of 54 winning Shorts sit between -16 and -13)
+END_S = 0.3                     # UPDATE 1 U14: the end of a Short that must not fade (the loop's join)
+END_LIFT_MAX_DB = 24.0          # ... lifted at most this much (a silent tail is never made loud: it has nothing to lift)
+
+def loudness(path):
+    """UPDATE 1 U15: (integrated loudness LUFS, true peak dBTP) of a sound or video file, read by ffmpeg's EBU R128 meter; (None, None) unread."""
+    pr = subprocess.run(["ffmpeg", "-nostats", "-hide_banner", "-i", str(path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True, timeout=600)
+    i = re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", pr.stderr); p = re.findall(r"Peak:\s+(-?[\d.]+|-inf) dBFS", pr.stderr)
+    def num(v):
+        try: return float(v)
+        except (TypeError, ValueError): return None
+    return (num(i[-1]) if i else None), (num(p[-1]) if p else None)
+
+def _speaking(x, units, sr):
+    """The RMS of the sound while the guide speaks (inside each sentence, 80 ms from its edges); None without a sentence."""
+    seg = [x[max(0, int((float(u["start"]) + 0.08) * sr)):max(0, int((float(u["end"]) - 0.08) * sr))] for u in units or [] if float(u["end"]) - float(u["start"]) > 0.2]
+    seg = [s for s in seg if len(s)]
+    return float(np.sqrt(np.mean(np.concatenate(seg) ** 2))) if seg else None
+
+def end_db(path, units, sr=16000):
+    """UPDATE 1 U14 ON THE MADE FILE: how many dB the last END_S seconds sit under the guide's speaking level (None when not measured)."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True, timeout=600).stdout
+    x = np.frombuffer(raw, "<i2").astype(np.float64) / 32768.0; sp = _speaking(x, units, sr)
+    if sp is None or len(x) < int(END_S * sr): return None
+    return round(20 * math.log10(sp / (float(np.sqrt(np.mean(x[-int(END_S * sr):] ** 2))) + 1e-12)), 1)
+
+def master(path, units):
+    """UPDATE 1 U14 + U15: the Short's mixed sound made ready, in place, with gain alone (the voice over the bed keeps its own balance):
+    (1) no fade-out - when the last END_S s sit more than SHORT_END_WITHIN_DB under the speaking level, the sound after the last word is lifted (a
+    0.15 s ramp) to 1 dB inside it; (2) loudness - one gain to SHORT_LUFS integrated, lowered so the true peak stays at SHORT_TRUE_PEAK_DB or under.
+    Each step only with its cell above 0. Returns {end_db, lufs, peak} as made (None where not measured). Never raises."""
+    import soundfile as sf
+    out = {"end_db": None, "lufs": None, "peak": None}
+    try:
+        y, r = sf.read(path, dtype="float64"); mono = y.mean(1) if y.ndim > 1 else y
+        within = S("SHORT_END_WITHIN_DB", float); sp = _speaking(mono, units, r); k = int(END_S * r)
+        if within > 0 and sp and len(mono) > k and units:
+            tail = float(np.sqrt(np.mean(mono[-k:] ** 2))) + 1e-12; under = 20 * math.log10(sp / tail)
+            if under > within:
+                g = 10 ** (min(END_LIFT_MAX_DB, under - within + 1.0) / 20.0); a = min(len(mono) - k, int(float(units[-1]["end"]) * r)); ramp = max(1, min(int(0.15 * r), len(mono) - a))
+                env = np.ones(len(mono)); env[a:a + ramp] = np.linspace(1.0, g, ramp); env[a + ramp:] = g
+                y = y * (env[:, None] if y.ndim > 1 else env)
+        if S("SHORT_LUFS", float) < 0:
+            sf.write(path, y.astype(np.float32), r); lu, pk = loudness(path)
+            if lu is not None and pk is not None:
+                gain = min(S("SHORT_LUFS", float) - lu, S("SHORT_TRUE_PEAK_DB", float) - pk); y = y * 10 ** (gain / 20.0)
+        sf.write(path, y.astype(np.float32), r)
+        if S("SHORT_LUFS", float) < 0: out["lufs"], out["peak"] = loudness(path)
+        m2 = y.mean(1) if y.ndim > 1 else y; sp2 = _speaking(m2, units, r)
+        if sp2 and len(m2) > k: out["end_db"] = round(20 * math.log10(sp2 / (float(np.sqrt(np.mean(m2[-k:] ** 2))) + 1e-12)), 1)
+    except Exception as e:
+        from whatifs.core import log; log(f"the Short's sound was not mastered ({str(e)[:160]}): it goes on as mixed", "WARN")
+    return out
 
 
 # ------------------------------------------------------------------ the checks that read the MADE file
@@ -872,7 +971,8 @@ def scenes_report(path, pl, fmt):
     """POINT 3 ON THE MADE FILE: {found, planned, cuts, problems} - the scenes counted on the file (its cuts before the loop, plus one) are the scenes
     the plan holds, and their count is inside the format's range."""
     sc = (pl or {}).get("scenes") or []; loop_at = float((pl or {}).get("loop_at") or (pl or {}).get("seconds") or 0); lo, hi = FMT.SHORTS[fmt]["scenes"]
-    cuts = [c for c in cuts_of(path, loop_at - 0.1) if c > 0.15]; found = len(cuts) + 1; p = []
+    vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part")]      # UPDATE 1 U17: a cut between two views of one scene is no new scene
+    cuts = [c for c in cuts_of(path, loop_at - 0.1) if c > 0.15 and not any(abs(c - x) <= 0.2 for x in vw)]; found = len(cuts) + 1; p = []
     if found != len(sc): p.append(f"{found} scenes found on the file, the plan holds {len(sc)} (cuts at {', '.join(f'{c:g}' for c in cuts[:12])} s)")
     if not lo <= found <= hi: p.append(f"{found} scenes (format {fmt}: {lo} to {hi})")
     return {"found": found, "planned": len(sc), "cuts": cuts, "problems": p}

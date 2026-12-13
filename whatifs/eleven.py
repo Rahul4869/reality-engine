@@ -28,10 +28,10 @@ DOC_VOICES = ("Aria", "Roger", "Sarah", "Laura", "Charlie", "George", "Callum", 
 CLOSEST = {"Brian": ("Roger", "George", "Daniel"), "Chris": ("Eric", "Will", "Liam"), "George": ("Daniel", "Brian", "Roger"), "Roger": ("Brian", "George", "Bill"),
            "Liam": ("Will", "Eric", "Chris"), "Alice": ("Laura", "Sarah", "Matilda"), "Jessica": ("Laura", "Sarah", "Matilda"), "Lily": ("Alice", "Laura", "Sarah")}
 TAGS_USED = ("[whispers]", "[sighs]", "[exhales]", "[curious]", "[excited]", "[laughs]")      # each one on ElevenLabs' v4 list
-MOOD = {"A": "Cinematic instrumental underscore for a short science story: a slow mysterious pulse that builds tension, then awe; minor key; "
-             "steady and unobtrusive so a voice can speak over it; no vocals",
-        "B": "Tense instrumental underscore: calm at first, then tightening steadily with a ticking pulse; minor key; steady and unobtrusive so a "
-             "voice can speak over it; no vocals"}
+MOOD = {"A": "Beat-led instrumental underscore for a short science story: a dry, tight pulse of drums, plucked notes and short bass notes that builds "
+             "tension, then awe; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals",
+        "B": "Beat-led tense instrumental underscore: a dry ticking pulse of drums, plucked notes and short bass notes, calm at first, then tightening "
+             "steadily; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals"}      # UPDATE 1 U13: hits are drier (a held-note bed under 5 of 20 hits, 15 of 24 non-hits)
 KEEPS = {"C": "A"}      # PART B C (the desk's ruling 2, 12 Dec): a format that never buys a sound - the whole story takes the pieces kept for A's mood
 SOUND = {"rise": "A cinematic riser that swells and builds tension upward into an impact; no music, no voices",
          "hit": "A deep cinematic boom hit with a heavy wooden gavel strike and a short ringing tail; no music, no voices"}

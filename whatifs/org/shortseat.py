@@ -118,7 +118,9 @@ def hook(sc):
     lines = FMT.short_lines(sc); ss = sentences(lines[0]) if lines else []
     return ss[0] if ss else ""
 
-def _wps(): return max(60.0, S("WPM_ESTIMATE", float)) / 60.0
+def _wps():
+    """The words a second a Short is written for: SHORT_WPS (UPDATE 1 U12: 3.0, as winning Shorts speak), or WPM_ESTIMATE's with it at 0."""
+    return S("SHORT_WPS", float) if S("SHORT_WPS", float) > 0 else max(60.0, S("WPM_ESTIMATE", float)) / 60.0
 
 def _hook_end(units, n_words):
     """When the hook ENDS on the real voice timeline: the end of the unit in which its last word is spoken (None when the timeline has no times)."""

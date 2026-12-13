@@ -1017,9 +1017,18 @@ def p_short_sound(ctx):
     if r["peak_db"] > -0.1: p.append(f"the first second clips ({r['peak_db']:g} dBFS)")
     if v0 is None: p.append("no voice timeline reached the gate")
     elif v0 > vb + 1e-6: p.append(f"the guide's first word starts at {v0:g} s (inside {vb:g} s)")
+    from whatifs import shortab as AB
+    lu = ed = None
+    if S("SHORT_LUFS", float) < 0:                                  # UPDATE 1 U15: the made file's loudness, failed only outside -16 to -12 LUFS
+        lu, _pk = AB.loudness(f["path"])
+        if lu is None or not AB.LUFS_BAND[0] <= lu <= AB.LUFS_BAND[1]: p.append(f"the Short is {lu} LUFS loud (from {AB.LUFS_BAND[0]:g} to {AB.LUFS_BAND[1]:g})")
+    if S("SHORT_END_WITHIN_DB", float) > 0 and units:               # UPDATE 1 U14: no fade-out - the last 0.3 s of the made file within SHORT_END_WITHIN_DB of the speaking level
+        ed = AB.end_db(f["path"], units)
+        if ed is not None and ed > S("SHORT_END_WITHIN_DB", float) + 1e-6: p.append(f"its last {AB.END_S:g} s fade to {ed:g} dB under the speaking level (within {S('SHORT_END_WITHIN_DB', float):g}): the loop does not join")
     if p: return FAIL, "; ".join(p)[:380]
     return PASS, (f"sound from {r['onset_s']:g} s (limit {by:g} s), the first fifth of a second at {r['db_200']:g} dBFS (at least {mn:g}), the first second at {r['db_1000']:g} dBFS; "
-                  f"the guide speaks from {v0:g} s" + (f"; the place sounds of {f.get('sound')}" if f.get("sound") else ""))
+                  f"the guide speaks from {v0:g} s" + (f"; the place sounds of {f.get('sound')}" if f.get("sound") else "")
+                  + (f"; {lu:g} LUFS" if lu is not None else "") + (f"; the last {AB.END_S:g} s {ed:g} dB under the speaking level" if ed is not None else ""))
 
 def p_short_variety(ctx):
     """v12 V5 step 11 (D6; RUL-J2: not DRAWN-b's `p_short_look`): THE LOOK ACROSS UPLOADS FOR A SHORT - the Short's finished file, as `p_short_moving` reads it,

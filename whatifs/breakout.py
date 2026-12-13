@@ -123,9 +123,10 @@ def _recent_videos(now):
 
 def short_winner(v, hist):
     """(is it a winner, the base it was measured against): a Short's public views at one mark against the median of the channel's EARLIER Shorts at
-    the SAME mark (SHORTS_BREAKOUT_X times it); with fewer than BREAKOUT_MIN_HISTORY earlier Shorts the line is SHORTS_WINNER_MIN_VIEWS."""
+    the SAME mark (SHORTS_BREAKOUT_X times it); with fewer than BREAKOUT_MIN_HISTORY earlier Shorts the line is SHORTS_WINNER_MIN_VIEWS. UPDATE 1 U8:
+    a relative winner also needs WINNER_FLOOR_VIEWS public views - 30 views against a usual of 10 never orders a paid follow-up (nor earns a series' day)."""
     base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
-    if base: return v >= S("SHORTS_BREAKOUT_X", float) * base, base
+    if base: return v >= S("SHORTS_BREAKOUT_X", float) * base and v >= S("WINNER_FLOOR_VIEWS", float), base
     return v >= S("SHORTS_WINNER_MIN_VIEWS", float), None
 
 def monitor(now=None):

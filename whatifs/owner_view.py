@@ -121,6 +121,10 @@ def observations(n=6):
     for m in _board():                                                       # v12 B9 (step 7b, issue 43): a verdict exactly as the code computed it
         obs.append({"text": f"Review Board: {m['body'].get('verdict')} - {m['what']}", "kind": "observed",
                     "src": "Review Board (the verdict is computed by code from its judges' answers)", "date": _date(m.get("created"))})
+    try:                                                                     # UPDATE 1 U11: what winning channels do and we cannot yet (at most 3; they leave once told or done)
+        from whatifs import notdone as ND
+        for l, g in ND.week_lines(): obs.append({"text": l, "kind": "observed", "src": "the outside watch", "date": _date(g["newest"].isoformat() if g.get("newest") else "")})
+    except Exception: pass
     nums = numbers()
     vids = nums.get("videos") or []
     if len(vids) >= 2:

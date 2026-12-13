@@ -8,6 +8,7 @@ from whatifs.core import S, log
 
 LOUD = {-2: "almost a whisper", -1: "softly", 0: "", 1: "with more force", 2: "loud, projecting"}
 ABSOLUTE = ("everything", "everyone", "every", "nothing", "nobody", "never", "whole", "gone", "forever", "only", "none", "last", "all")
+BRISK = {"": "brisk, about three words a second", "unhurried": "brisk but clear", "slow": "steady, never slow", "a little quicker": "quick", "quicker": "quick and driving"}      # UPDATE 1 U12 (SHORT_WPS above 0)
 PAUSE_AFTER_HOOK = 0.15                 # a breath of air after the hook (never before it: the hook must end inside its seconds)
 PAUSE_BEFORE_LAST = 0.35                # the beat of silence before the last line hangs
 
@@ -86,6 +87,8 @@ def plan(lines, fmt="", roles=None, labels=None, subject="", verdict=""):
         elif line.endswith("!"): d["loud"] = min(2, d["loud"] + 1)
         elif line.endswith(("...", "\u2026")): d["feel"] += ", trailing off"
         out.append(d)
+    if S("SHORT_WPS", float) > 0:                                       # UPDATE 1 U12: the guide speaks brisk - about three words a second, as winning Shorts do (never a sped-up file)
+        for d in out: d["pace"] = BRISK.get(d["pace"], d["pace"])
     return out
 
 def text_of(d):

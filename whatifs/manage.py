@@ -560,6 +560,9 @@ def tick():
     try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
         from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
     except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
+    try:                                                        # UPDATE 1 U18: the channel's own first comment under each new Short (never while paused)
+        if S("SHORT_OWN_COMMENT_ON", bool): from whatifs import ladder as LADO; LADO.own_comment()
+    except Exception as x: log(f"own comment skipped: {scrub(x)}", "WARN")
     try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
         if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
     except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")
@@ -749,11 +752,12 @@ def trend_scout():
     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's weekly looks, OUTSIDE the Sunday test and after the model refresh (a Monday it misses is looked at by money_check's catch-up, RULINGS_U3n 2)
     try: DR.run("weekly")
     except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("weekly", e)
+    found, chart, outl, gtr = [], [], [], []                      # UPDATE 1 U1: each source in its own list, so each gets its share of what the model sees
     if not FAKE:
         try:
             after = (now_utc() - dt.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
             from whatifs import drift as DR
-            for q in ["what if", "what would happen if", "science explained", "space facts"]:
+            for q in [x.strip() for x in str(S("SCOUT_QUERIES") or "").split("|") if x.strip()]:      # UPDATE 1 U3: the niche's own words, a cell
                 if not DR.yt_allowed("search"): break      # v12 DRIFT S7 step 22: a research read is skipped, never an upload
                 DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
                 r = requests.get("https://www.googleapis.com/youtube/v3/search", headers=gheaders(), params={"part": "snippet", "q": q, "type": "video",
@@ -763,23 +767,31 @@ def trend_scout():
                 if ids:
                     v = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics,contentDetails", "id": ids}, timeout=30).json()
                     for x in v.get("items", []):
-                        api.append({"title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount"),
-                                    "len": x["contentDetails"]["duration"]})
+                        found.append({"title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount"),
+                                      "len": x["contentDetails"]["duration"]})
             ch = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics", "chart": "mostPopular",
                               "regionCode": "US", "videoCategoryId": "28", "maxResults": 15}, timeout=30).json()
-            for x in ch.get("items", []): api.append({"chart": "US science top", "title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount")})
-            api += _outliers()
+            for x in ch.get("items", []): chart.append({"chart": "US science top", "title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount")})
+            outl = _outliers()
         except Exception as e: log(f"youtube trend pull failed: {e}", "WARN")
         try:
             rss = requests.get("https://trends.google.com/trending/rss?geo=US", timeout=30).text
-            api.append({"google_trends_us": re.findall(r"<title>([^<]+)</title>", rss)[1:20]})
+            gtr = [{"google_trends_us": re.findall(r"<title>([^<]+)</title>", rss)[1:20]}]
         except Exception as e: log(f"google trends failed: {e}", "WARN")
-    rep = ask("research", P.fill(P.TRENDS, channels=S("TREND_CHANNELS"), api=json.dumps(api[:40])), "Research now. Return the JSON only.",
+    small = []
+    try:                                                         # UPDATE 1 U2 (c): this week's hits of the small channels (the daily watch's tab; no request here)
+        if S("SMALL_WATCH_ON", bool):
+            from whatifs import smallwatch as SW; small = SW.scout_items()
+    except Exception as e: log(f"the small channels' hits were not read for the scout: {scrub(e)[:120]}", "WARN")
+    api = _scout_items([outl, small, chart, gtr, found])          # UPDATE 1 U1: the measured outliers first, then each source in turn - none falls past the cut
+    rep = ask("research", P.fill(P.TRENDS, channels=S("TREND_CHANNELS"), api=json.dumps(api)), "Research now. Return the JSON only.",
               search=True, fake_key="research", temperature=0.3)
     wk = now_utc().strftime("%G-W%V"); rows = []
-    for x in rep.get("exploding", [])[:12]: rows.append({"week": wk, "kind": "exploding", "item": x.get("title", ""), "detail": json.dumps(x.get("patterns", {}))[:900], "source": x.get("channel", "")})
-    for x in rep.get("rules_for_room", [])[:8]: rows.append({"week": wk, "kind": "rule", "item": x, "detail": "", "source": "trend scout"})
-    for x in rep.get("rising_angles", [])[:6]: rows.append({"week": wk, "kind": "angle", "item": x, "detail": "", "source": "trend scout"})
+    from whatifs import notdone as ND                            # UPDATE 1 U11: every technique filed carries its mark (by code): done by us / can do now / needs
+    def _pat(x): p = x.get("patterns", {}); return list(p.values()) if isinstance(p, dict) else [p]
+    for x in rep.get("exploding", [])[:12]: rows.append({"week": wk, "kind": "exploding", "item": x.get("title", ""), "detail": json.dumps(x.get("patterns", {}))[:900], "source": x.get("channel", ""), "mark": ND.row_mark(_pat(x))})
+    for x in rep.get("rules_for_room", [])[:8]: rows.append({"week": wk, "kind": "rule", "item": x, "detail": "", "source": "trend scout", "mark": ND.label(*ND.mark(x))})
+    for x in rep.get("rising_angles", [])[:6]: rows.append({"week": wk, "kind": "angle", "item": x, "detail": "", "source": "trend scout", "mark": ND.CAN})
     crit = []
     for x in rep.get("platform_changes", [])[:8]:
         rows.append({"week": wk, "kind": "platform", "item": x.get("change", ""), "detail": x.get("severity", ""), "source": x.get("source", "")})
@@ -802,6 +814,19 @@ def trend_scout():
             except Exception as x: log(f"the policy alarm did not go - the finding stays untold, a paused tick tells him: {scrub(x)[:120]}", "ERROR")
         else: log("policy items already acted on before - no new pause")
     flush_log(); return rep
+
+SCOUT_ITEMS = 40             # the most items the weekly scout's model sees (as before: api[:40])
+
+def _scout_items(groups, n=SCOUT_ITEMS):
+    """UPDATE 1 U1: what the weekly scout's model sees - each source its share of the `n` items: one of each source in turn (the first of each, then the
+    second of each ...), so the 8 channels' outliers, the small channels' hits, the US science chart and Google Trends are never cut off behind the
+    40 search results (before: api[:40] with the searches first). A source with fewer items leaves its room to the others."""
+    lists = [list(g) for g in groups if g]; out = []; i = 0
+    while len(out) < n and any(i < len(g) for g in lists):
+        for g in lists:
+            if i < len(g) and len(out) < n: out.append(g[i])
+        i += 1
+    return out
 
 def _official(src):
     """v8.3: the channel is paused only for a policy change reported by an official YouTube / Google page (a search headline alone could be planted by anyone).
@@ -899,6 +924,14 @@ def learn():
     except Exception as x: log(f"JOB 3 switch skipped: {scrub(x)}", "WARN")
     try: mix_c_move(st)                                          # THIRD PR T4: the decided mix A 42 / B 25 / C 33 reaches a Sheet whose JOB 3 move ran before C (once)
     except Exception as x: log(f"JOB 3 mix move skipped: {scrub(x)}", "WARN")
+    try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
+    except Exception as x: log(f"UPDATE 1 move skipped: {scrub(x)}", "WARN")
+    try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
+        from whatifs import smallwatch as SWT; SWT.run()
+    except Exception as x: log(f"the small channels' watch skipped: {scrub(x)}", "WARN")
+    try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
+        from whatifs import coldstart as COLD; COLD.cold_tell()
+    except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
@@ -1263,6 +1296,26 @@ def mix_c_move(st):
         if S("TWO_SCREENS_ON", bool): NT.send("strategy", J3_TOLD, tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key="strategy|mix_c_move")
     except Exception as e: log(f"JOB 3 mix: the Decided row was not written: {scrub(e)[:120]}", "WARN")
     return ["SHORT_SHARE_" + k for k in J3_MIX]
+
+UPDATE1_CELLS = ("SMALL_WATCH_ON", "SMALL_WATCH_LIST")      # UPDATE 1 U2: the watch's switch and list, put on his Sheet as rows of their own
+UPDATE1_LAB_LEFT = "what if"                                  # UPDATE 1 U3: OUTLIER_LAB_QUERY's old default (the lab is ended; its search moves only while the cell holds this)
+UPDATE1_FLIPS = (("OUTLIER_LAB_QUERY", ("what if",)), ("SHORT_BED_UNDER_DB", ("14", "14.0")), ("SHORT_VOICE_BY_S", ("1.0", "1")))      # UPDATE 1 U3, U13, U16: moved only while left at the old default
+
+def update1_move(st):
+    """ONE time (UPDATE 1, its own done cell UPDATE1_DONE), in the manner of mix_c_move: the small-channel watch's switch and list reach his Sheet as
+    rows of their own, at their shipped values (a key his Sheet lacks is read at its default; written so he sees them and can add a channel) - a row he
+    already has is never overwritten; and OUTLIER_LAB_QUERY (the niche's words), SHORT_BED_UNDER_DB (14 -> 20) and SHORT_VOICE_BY_S (1.0 -> 0.4) move
+    only while they still hold the old default (a value he typed stays). The done cell keeps what it found. Never runs twice. Returns the cells written."""
+    if str(S("UPDATE1_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []
+    for k in UPDATE1_CELLS:
+        if k not in have: set_setting(k, DEFAULTS[k][0]); done.append(k)
+    for k, olds in UPDATE1_FLIPS:
+        if have.get(k) in olds: set_setting(k, DEFAULTS[k][0]); done.append(k)
+    kept = [f"{k}={have[k]}" for k in UPDATE1_CELLS + tuple(k for k, _o in UPDATE1_FLIPS) if k in have and k not in done]
+    set_setting("UPDATE1_DONE", iso() + " wrote " + (",".join(done) or "none") + ("; kept " + ",".join(kept) if kept else ""))
+    if done: log("UPDATE 1: " + ", ".join(done) + " written on the Sheet (the small channels' watch: its switch and its list; the lab's search; the Shorts' bed and first word)")
+    return done
 
 # JOB 2B N3 (LIVE_AUDIT M9 item 11, rows C9/F3): the two live Gemini ids with no MODEL_PRICES row, read on Google's own pricing page on 10 Dec 2026
 # (ai.google.dev/gemini-api/docs/pricing, served at aistudio.google.com/docs/pricing; Standard, paid tier, USD a million tokens; "read" = the cache

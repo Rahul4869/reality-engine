@@ -105,6 +105,9 @@ def head(kind="daily", now=None):
         ml = FIN.lapse_lines(now) if STR.weekly_day(now, IST) else []
         if ml: lines.append(NT.whole(" ".join(ml), 240))
     except Exception as e: log(f"the morning head's credit line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # UPDATE 1 U11: at most 3 lines of what winning channels do and we cannot yet - after the
+        from whatifs import notdone as ND                                             # alarms, "Needs you" and the money lines (never in their place); a line the cut leaves out
+        lines += [l for l, _g in ND.week_lines(now)]                                  # stays on the dashboard and waits for the next weekly message (stamped told only once it went)
     try:
         from whatifs.org import desk as DK; ans = len(DK.lines(now))
     except Exception as e: ans = 0; log(f"the morning head's answers were not counted: {scrub(e)[:120]}", "WARN")
@@ -133,6 +136,10 @@ def _send_new(kind="daily", now=None):
     try: mailed = bool(PUB.email(f"Reality Engine {kind} brief", "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))
     except Exception as e: log(f"{kind} message e-mail failed: {scrub(e)[:120]}", "WARN")
     if took or mailed:
+        if kind == "weekly":                                                      # UPDATE 1 U11: a not-done line that WENT leaves; one the head's cut left out waits for next week
+            try:
+                from whatifs import notdone as ND; ND.told([(l, g) for l, g in ND.week_lines(now) if l in top], now)
+            except Exception as e: log(f"the not-done lines were not stamped told: {scrub(e)[:120]}", "WARN")
         try:
             from whatifs.org import strategy as STR; STR.briefed(now)
         except Exception as e: log(f"the message's rows were not stamped: {scrub(e)[:120]}", "WARN")
