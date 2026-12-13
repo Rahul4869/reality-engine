@@ -315,6 +315,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
         _short_L += _clip_sound_line(hero_s)                             # TOOLS S1: the sound of every second of its paid clips
+        if S("SHORT_HOOK_SCORE_ON", bool):                               # UPDATE2 H2: the first line's score and its rewrites under the bar, at their worst case
+            _short_L.append(_line("short_hook_score", "the first line scored by the hook lab's judge before any spend; under the bar rewritten and scored again (worst case)",
+                                  1 + 2 * max(0, S("SHORT_HOOK_TRIES", int)), S("SHORT_HOOK_CALL_EST_INR", float), "ai_writing", "", None, {"text:critic": 1 + max(0, S("SHORT_HOOK_TRIES", int)), "text:hooks": max(0, S("SHORT_HOOK_TRIES", int))}))
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)
